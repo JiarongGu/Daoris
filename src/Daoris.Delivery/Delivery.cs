@@ -44,6 +44,7 @@ public sealed partial class Delivery : IDelivery
     readonly DeliveryRows rows;
     readonly object sync = new();
     readonly Dictionary<string, FactLog<RunFact>> logs = [];
+    readonly Dictionary<string, CancellationTokenSource> stops = [];   // what ends the gate or reader a look is running for a run
     readonly HashSet<string> acting = [];   // runs a look is carrying out now: a second look leaves them be
     readonly Dictionary<string, List<Channel<(long Seq, RunFact Fact)>>> watchers = [];
 
@@ -79,6 +80,12 @@ public sealed partial class Delivery : IDelivery
     {
         var state = Fold(run.Value);
         if (state.Stopped is null && state.Landed is null) Append(run.Value, new Stopped(reason));
+        lock (sync) { if (stops.TryGetValue(run.Value, out var running)) running.Cancel(); }   // ends the gate's process tree, or the reader
+        while (true)   // a look in flight returns the copies itself, once what it runs has ended
+        {
+            lock (sync) { if (!acting.Contains(run.Value)) break; }
+            await Task.Delay(20, ct);
+        }
         await ActAsync(run.Value, ct);
     }
 
@@ -117,7 +124,15 @@ public sealed partial class Delivery : IDelivery
             if (state.Stopped is null && state.Landed is null && state.Candidate is not null)
             {
                 step = Step.Prove;
-                await ProveAsync(id, ct);
+                using var stop = new CancellationTokenSource();
+                lock (sync) stops[id] = stop;
+                try
+                {
+                    using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, stop.Token);
+                    await ProveAsync(id, linked.Token);
+                }
+                catch (OperationCanceledException) when (stop.IsCancellationRequested && !ct.IsCancellationRequested) { }   // stopped: Return follows
+                finally { lock (sync) stops.Remove(id); }
                 state = Fold(id);
                 step = Step.Land;
                 if (state.Stopped is null && Judgement.Of(state, Requirements(state)).Step == Step.Land) await LandAsync(id, state, ct);

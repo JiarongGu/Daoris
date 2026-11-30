@@ -14,7 +14,7 @@ public sealed partial class Delivery
 
     static readonly Regex Verdict = new(@"^(?<word>PASS|RED)\b[\s:\-]*(?<rest>.*)$", RegexOptions.Singleline);
 
-    async Task<Result> ReadAsync(string id, RunState run, Answerer who, TimeSpan limit, CancellationToken ct)
+    async Task<Result> ReadAsync(string id, RunState run, Answerer who, string copyPath, TimeSpan limit, CancellationToken ct)
     {
         var main = options.Locate(new RepoId(run.Taken.Repo));
         var prompt = Prompt(Candidates.Patch(main, run.Taken.Line, run.Candidate!.Commit, MaxPatch), Candidates.Brief(main, run.Taken.Line, MaxBrief));
@@ -24,8 +24,8 @@ public sealed partial class Delivery
         Agents.Run reading;
         try
         {
-            reading = await options.Agents!.StartAsync(new StartRequest(who.Agent!, who.Account, run.Taken.CopyPath, prompt, null, null, null, [],
-                (_, _) => Task.FromResult(PermissionVerdict.Deny("a reader reads and changes nothing"))), deadline.Token);
+            reading = await options.Agents!.StartAsync(new StartRequest(who.Agent!, who.Account, copyPath, prompt, null, null, null, [],
+                (_, _) => Task.FromResult(PermissionVerdict.Deny("a reader reads and changes nothing")), RunMode.Read), deadline.Token);
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return new Result(Outcome.TimedOut, "the reader did not start in time", null); }
         catch (Exception e) when (e is ArgumentException or InvalidOperationException) { return new Result(Outcome.Refused, e.Message, null); }
@@ -40,6 +40,7 @@ public sealed partial class Delivery
                 switch (fact)
                 {
                     case Said s: said.Append(s.Text); break;
+                    case MessageEnded: said.Clear(); break;   // only the last message is the verdict
                     case TierRan t: tier = t.Ran ?? t.Acknowledged ?? t.Asked; break;
                     case TurnEnded: await reading.FinishAsync(); break;   // one turn is the whole reading
                     case Ended e: end = e; break;
@@ -71,7 +72,7 @@ public sealed partial class Delivery
     static string Prompt(string patch, string brief) => $"""
         You are the reader of a change that is about to land on its line. Read the change below against the repository's brief; you may read
         files in this copy, and you may not change anything. Begin your last message with PASS if the change may land, or with RED followed by
-        what must be fixed. Nothing but your verdict and, for RED, your findings.
+        what must be fixed. Your last message is the verdict: nothing but your verdict and, for RED, your findings.
 
         # The change
 

@@ -20,13 +20,14 @@ public abstract record RunFact;
 public sealed record Taken(string Repo, string Quest, string Branch, string Line, string CopyId, string CopyPath) : RunFact;
 /// <summary>Paths are the files the candidate changes against the line (what the owner's condition reads).</summary>
 public sealed record Submitted(Candidate Candidate, IReadOnlyList<string>? Paths = null) : RunFact;
-/// <summary>A requirement put to an answerer (`gate:&lt;name&gt;`, `agent:&lt;id&gt;[:&lt;account&gt;]` or `holder`), to answer by Deadline.</summary>
-public sealed record Asked(string Requirement, string Answerer, DateTimeOffset? Deadline) : RunFact;
+/// <summary>Asked, Answered and Red are for one candidate, named by its Commit: a fact for another is ignored.
+/// A requirement put to an answerer (`gate:&lt;name&gt;`, `agent:&lt;id&gt;[:&lt;account&gt;]` or `holder`), to answer by Deadline.</summary>
+public sealed record Asked(string Requirement, string Answerer, DateTimeOffset? Deadline, string Commit = "") : RunFact;
 /// <summary>The answer to the open ask. Key is what it was given for: the candidate's tree for a gate, its change for the reader and the owner.
 /// Tier is the model tier that ran, where a model read.</summary>
-public sealed record Answered(string Requirement, Outcome Outcome, string? Findings, string Key = "", string? Tier = null) : RunFact;
+public sealed record Answered(string Requirement, Outcome Outcome, string? Findings, string Key = "", string? Tier = null, string Commit = "") : RunFact;
 /// <summary>The run goes back to Build: what the requirement found, for the builder.</summary>
-public sealed record Red(string Requirement, string Findings) : RunFact;
+public sealed record Red(string Requirement, string Findings, string Commit = "") : RunFact;
 /// <summary>Why code could not act at a step; written once per reason, so its time is when the wait began.</summary>
 public sealed record Blocked(Step Step, string On, string Why, IReadOnlyList<string> Paths) : RunFact;
 /// <summary>The first line commit seen with the candidate on the line; written once.</summary>
@@ -66,9 +67,9 @@ internal sealed record RunState(
             state = fact switch
             {
                 Submitted s => state with { Candidate = s.Candidate, CandidateAt = at, Paths = s.Paths ?? [], History = [], Open = null, Red = null },
-                Asked a => state with { Open = a, OpenAt = at },
+                Asked a when a.Commit == state.Candidate?.Commit => state with { Open = a, OpenAt = at },
                 Answered a => Answer(state, a, at),
-                Red r => state with { Red = r, RedAt = at },
+                Red r when r.Commit == state.Candidate?.Commit => state with { Red = r, RedAt = at },
                 Blocked b => state with { Block = b, BlockedAt = at },
                 Landed l => state with { Landed = l, LandedAt = at },
                 Returned => state with { Freed = true, FreedAt = at },
@@ -81,8 +82,10 @@ internal sealed record RunState(
 
     static RunState Answer(RunState state, Answered a, DateTimeOffset at)
     {
+        var current = a.Commit == state.Candidate?.Commit;
+        if (!current && a.Outcome != Outcome.Pass) return state;   // a pass still counts where its key fits; nothing else counts for another candidate
         var reply = new Reply(a.Requirement, state.Open?.Answerer ?? "", a.Outcome, a.Findings, a.Key, a.Tier, at);
         var kept = a.Outcome == Outcome.Pass ? new Dictionary<string, Reply>(state.Kept) { [a.Requirement] = reply } : state.Kept;
-        return state with { History = [.. state.History, reply], Kept = kept, Open = null };
+        return state with { History = current ? [.. state.History, reply] : state.History, Kept = kept, Open = current ? null : state.Open };
     }
 }

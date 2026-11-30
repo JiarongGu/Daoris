@@ -14,24 +14,55 @@ public sealed partial class Delivery
     /// <summary>Who may answer a requirement: the machine's answerers, in the order they are tried. The role's holder is never in it.</summary>
     sealed record Answerer(string Id, AgentId? Agent, AccountId? Account);
 
+    /// <summary>The copy Prove works in: its own, a clean checkout at the candidate on a branch of its own, never the builder's working copy.
+    /// Taken when the first ask needs it, and again if a new candidate arrives; returned when Prove is done.</summary>
+    sealed class ProveCopy(ICopies copies, RepoId repo, string branch, string holder) : IAsyncDisposable
+    {
+        CopyLease? lease;
+        string? commit;
+
+        public async Task<string> PathAsync(string at, CancellationToken ct)
+        {
+            if (lease is not null && commit == at) return lease.Path;
+            await DisposeAsync();
+            lease = await copies.TakeAsync(new CopyRequest(repo, branch, at, holder), ct);
+            commit = at;
+            return lease.Path;
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            if (lease is null) return;
+            var held = lease;
+            lease = null;
+            await copies.ReturnAsync(held, CancellationToken.None);
+        }
+    }
+
     async Task ProveAsync(string id, CancellationToken ct)
     {
+        await using var copy = new ProveCopy(options.Copies, new RepoId(Fold(id).Taken.Repo), "prove/" + id, id + ":prove");
         while (true)
         {
             var run = Fold(id);
             if (run.Stopped is not null || run.Landed is not null || run.Candidate is null) return;
+            if (run.Open is { Answerer: "holder" } held)   // the holder is asked again: nothing was lost but the wait
+            {
+                if (!await AskHolderAsync(id, run, held.Requirement, run.History.LastOrDefault(h => h.Requirement == held.Requirement), ct)) return;
+                continue;
+            }
             if (run.Open is { } orphan)   // this look holds the run, so an ask still open belongs to a host that is gone
             {
-                Append(id, new Answered(orphan.Requirement, Outcome.Broken, "the host restarted while this was asked", RunState.KeyOf(orphan.Requirement, run.Candidate)));
+                Append(id, new Answered(orphan.Requirement, Outcome.Broken, "the host restarted while this was asked", RunState.KeyOf(orphan.Requirement, run.Candidate), null, run.Candidate.Commit));
                 continue;
             }
             if (Judgement.Of(run, Requirements(run)) is not { Step: Step.Prove } waiting) return;
-            if (!await AskNextAsync(id, run, waiting.On["requirement:".Length..], ct)) return;
+            if (!await AskNextAsync(id, run, waiting.On["requirement:".Length..], copy, ct)) return;
         }
     }
 
     /// <summary>Asks the next party; false where nothing can be asked now (a broken answer is being waited out, or the owner has not looked).</summary>
-    async Task<bool> AskNextAsync(string id, RunState run, string requirement, CancellationToken ct)
+    async Task<bool> AskNextAsync(string id, RunState run, string requirement, ProveCopy copy, CancellationToken ct)
     {
         var mine = run.History.Where(h => h.Requirement == requirement).ToList();
         var last = mine.LastOrDefault();
@@ -50,7 +81,7 @@ public sealed partial class Delivery
             var tried = mine.Select(m => m.Answerer).Distinct().ToList();   // the first answerer, one other, then the holder
             chosen = tried.Count >= 2 ? null : all.FirstOrDefault(a => !tried.Contains(a.Id));
         }
-        return chosen is null ? await AskHolderAsync(id, run, requirement, last, ct) : await AskAsync(id, run, requirement, chosen, declaration, ct);
+        return chosen is null ? await AskHolderAsync(id, run, requirement, last, ct) : await AskAsync(id, run, requirement, chosen, declaration, copy, ct);
     }
 
     async Task<bool> AskHolderAsync(string id, RunState run, string requirement, Reply? last, CancellationToken ct)
@@ -59,10 +90,10 @@ public sealed partial class Delivery
         var answer = await options.Answerers.HolderAsync(new RunId(id), requirement, why, ct);
         if (answer is null && requirement == "owner") return false;   // nobody has looked yet; the next look asks again
         var key = RunState.KeyOf(requirement, run.Candidate!);
-        Append(id, new Asked(requirement, "holder", null));
+        Append(id, new Asked(requirement, "holder", null, run.Candidate!.Commit));
         if (answer is null)
         {
-            Append(id, new Answered(requirement, Outcome.Refused, "nobody holds the role that answers this", key));
+            Append(id, new Answered(requirement, Outcome.Refused, "nobody holds the role that answers this", key, null, run.Candidate!.Commit));
             Append(id, new Stopped($"{requirement}: {why}; nobody holds the role that could answer"));
             return true;
         }
@@ -70,13 +101,16 @@ public sealed partial class Delivery
         return true;
     }
 
-    async Task<bool> AskAsync(string id, RunState run, string requirement, Answerer who, Declaration declaration, CancellationToken ct)
+    async Task<bool> AskAsync(string id, RunState run, string requirement, Answerer who, Declaration declaration, ProveCopy copy, CancellationToken ct)
     {
         var gate = declaration.Gates.FirstOrDefault(g => g.Name == requirement);
         var span = TimeSpan.FromMinutes(gate?.Minutes ?? declaration.Readers?.Minutes ?? (gate is null ? DefaultReaderMinutes : DefaultGateMinutes));
-        Append(id, new Asked(requirement, who.Id, clock.Now + span));
+        // A heavy gate's time begins when its place is granted, so the ask, with its deadline, is written then.
+        await using var place = gate is { Heavy: true } ? await options.Leases.TakeAsync("heavy", options.HeavyPlaces, id, $"gate {gate.Name}", $"{id}:{gate.Name}", ct) : null;
+        var path = await copy.PathAsync(run.Candidate!.Commit, ct);
+        Append(id, new Asked(requirement, who.Id, clock.Now + span, run.Candidate.Commit));
         Result result;
-        try { result = gate is not null ? await RunGateAsync(id, run, gate, span * options.Minute.TotalMinutes, ct) : await ReadAsync(id, run, who, span * options.Minute.TotalMinutes, ct); }
+        try { result = gate is not null ? await RunGateAsync(id, gate, path, run.Candidate.Tree, span * options.Minute.TotalMinutes, ct) : await ReadAsync(id, run, who, path, span * options.Minute.TotalMinutes, ct); }
         catch (Exception e) when (e is not OperationCanceledException) { result = new Result(Outcome.Broken, e.Message, null); }
         return Conclude(id, run.Candidate!, requirement, result);
     }
@@ -84,11 +118,14 @@ public sealed partial class Delivery
     /// <summary>Writes the answer, unless the run moved on while it was asked: then it was an answer for what no longer is.</summary>
     bool Conclude(string id, Candidate asked, string requirement, Result result)
     {
-        var now = Fold(id);
-        if (now.Stopped is not null || now.Candidate?.Commit != asked.Commit) return false;
-        Append(id, new Answered(requirement, result.Outcome, result.Findings, RunState.KeyOf(requirement, asked), result.Tier));
-        if (result.Outcome == Outcome.Red) Append(id, new Red(requirement, result.Findings ?? ""));
-        return true;
+        lock (sync)   // the check and the append are one step: a submit cannot come between them
+        {
+            var now = Fold(id);
+            if (now.Stopped is not null || now.Candidate?.Commit != asked.Commit) return false;
+            Append(id, new Answered(requirement, result.Outcome, result.Findings, RunState.KeyOf(requirement, asked), result.Tier, asked.Commit));
+            if (result.Outcome == Outcome.Red) Append(id, new Red(requirement, result.Findings ?? "", asked.Commit));
+            return true;
+        }
     }
 
     IReadOnlyList<Answerer> Answerers(string id, string requirement, Declaration declaration)

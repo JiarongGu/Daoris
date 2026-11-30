@@ -112,8 +112,7 @@ public class DeliveryTests
         Assert.Equal(Step.Stopped, rig.Delivery.Judge(run).Step);
         Assert.Equal(Step.Stopped, rig.Delivery.Judge(second).Step);
         Assert.Equal(RowState.Failed, answer.Row!.State);
-        var refused = await rig.Delivery.Rows.PressAsync(new Press(second.Value, "stop", null), Bound);
-        Assert.NotNull(refused.Refusal);   // a finished run offers no stop
+        Assert.NotNull((await rig.Delivery.Rows.PressAsync(new Press(second.Value, "stop", null), Bound)).Refusal);   // a finished run offers no stop
     }
 
     [Fact]
@@ -158,16 +157,17 @@ public class DeliveryTests
         Assert.Equal(new Waiting(Step.Build, "builder", t, null, "submit"), Judge([], At(0, taken)));
         Assert.Equal((Step.Land, "code", t.AddMinutes(1)), Tuple(Judge([], At(0, taken), At(1, new Submitted(candidate)))));
         Assert.Equal((Step.Prove, "requirement:checks", t.AddMinutes(1)), Tuple(Judge(["checks", "reader"], At(0, taken), At(1, new Submitted(candidate)))));
-        var pass = new Answered("checks", Outcome.Pass, null, "tree");
+        var pass = new Answered("checks", Outcome.Pass, null, "tree", null, "abc");
         Assert.Equal((Step.Prove, "requirement:reader", t.AddMinutes(2)), Tuple(Judge(["checks", "reader"], At(0, taken), At(1, new Submitted(candidate)), At(2, pass))));
-        var ask = new Asked("checks", "gate:checks", t.AddMinutes(16));
+        var ask = new Asked("checks", "gate:checks", t.AddMinutes(16), "abc");
         Assert.Equal(new Waiting(Step.Prove, "requirement:checks", t.AddMinutes(2), t.AddMinutes(16), "answer"), Judge(["checks"], At(0, taken), At(1, new Submitted(candidate)), At(2, ask)));
         Assert.Equal(new Waiting(Step.Build, "builder", t.AddMinutes(3), null, "fix"),   // a red goes back to the builder
-            Judge(["checks"], At(0, taken), At(1, new Submitted(candidate)), At(2, ask), At(3, new Red("checks", "why"))));
-        var broken = new Answered("checks", Outcome.Broken, null, "tree");
+            Judge(["checks"], At(0, taken), At(1, new Submitted(candidate)), At(2, ask), At(3, new Red("checks", "why", "abc"))));
+        var broken = new Answered("checks", Outcome.Broken, null, "tree", null, "abc");
         Waiting Retry(int streak) => Judge(["checks"], [At(0, taken), At(1, new Submitted(candidate)), .. Enumerable.Range(0, streak).SelectMany(i => new[] { At(2 + 2 * i, ask), At(3 + 2 * i, broken) })]);
         Assert.Equal([1, 4, 16], new[] { 1, 2, 3 }.Select(s => (Retry(s).Deadline!.Value - Retry(s).Since).TotalMinutes));   // asked again after these minutes
         Assert.Null(Retry(4).Deadline);   // and then it counts as refused
+        Assert.Equal(Step.Prove, Judge(["checks"], At(0, taken), At(1, new Submitted(candidate with { Commit = "def" })), At(2, new Red("checks", "late", "abc"))).Step);   // a red for an earlier candidate is ignored
         var blocked = new Blocked(Step.Land, "conflict", "clash", ["a.txt"]);
         Assert.Equal((Step.Land, "conflict", t.AddMinutes(2)), Tuple(Judge([], At(0, taken), At(1, new Submitted(candidate)), At(2, blocked))));
         Assert.Equal((Step.Return, "code", t.AddMinutes(3)), Tuple(Judge([], At(0, taken), At(1, new Submitted(candidate)), At(2, blocked), At(3, new Landed("w")))));
@@ -188,9 +188,7 @@ public class DeliveryTests
                             "owner": [ { "paths": ["canon/**"], "why": "the doctrine" } ] } }
             """);
         Assert.Equal(("release", true), (full.Line, full.Push));
-        Assert.Equal(new Gate("checks", "node tools/rebuild-checks.ts", true, 15), Assert.Single(full.Gates));
-        Assert.Equal(["openai", "anthropic"], full.Readers!.Families);
-        Assert.Equal(["canon/**"], Assert.Single(full.Owner).Paths);
+        Assert.Equal((new Gate("checks", "node tools/rebuild-checks.ts", true, 15), "openai,anthropic"), (Assert.Single(full.Gates), string.Join(",", full.Readers!.Families)));
         Assert.Equal(["checks", "reader"], full.Requirements);
     }
 

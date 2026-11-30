@@ -9,16 +9,15 @@ public sealed partial class Delivery
 {
     const int FindingLines = 40;
 
-    async Task<Result> RunGateAsync(string id, RunState run, Gate gate, TimeSpan limit, CancellationToken ct)
+    async Task<Result> RunGateAsync(string id, Gate gate, string copyPath, string tree, TimeSpan limit, CancellationToken ct)
     {
         var words = SplitCommand(gate.Run);
-        var spec = new ProcessSpec(words[0], words[1..], run.Taken.CopyPath, new Dictionary<string, string?>(), false, "");
-        await using var place = gate.Heavy ? await options.Leases.TakeAsync("heavy", options.HeavyPlaces, id, $"gate {gate.Name}", $"{id}:{gate.Name}", ct) : null;
+        var spec = new ProcessSpec(words[0], words[1..], copyPath, new Dictionary<string, string?>(), false, "");
 
         var keep = Path.Combine(folder, id);
         Directory.CreateDirectory(keep);
         await using var process = held.Start(spec, $"gate:{id}:{gate.Name}");
-        await using var log = new StreamWriter(Path.Combine(keep, $"{Uri.EscapeDataString(gate.Name)}.{run.Candidate!.Tree[..8]}.log"), false, new UTF8Encoding(false));
+        await using var log = new StreamWriter(Path.Combine(keep, $"{Uri.EscapeDataString(gate.Name)}.{tree[..8]}.log"), false, new UTF8Encoding(false));
         var tail = new Queue<string>();
         var gateway = new object();
         async Task Pump(IAsyncEnumerable<string> lines)
@@ -34,7 +33,7 @@ public sealed partial class Delivery
         var pumping = Task.WhenAll(Pump(process.Lines), Pump(process.ErrorLines));
 
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        deadline.CancelAfter(limit);   // from the start, after the wait for a place
+        deadline.CancelAfter(limit);   // begun when the place was granted
         Outcome outcome;
         try
         {

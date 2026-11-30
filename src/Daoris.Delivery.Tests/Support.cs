@@ -91,14 +91,12 @@ sealed class Rig : IDisposable
     public readonly Accounts Accounts;
     public readonly SpyAgents Spy;
     public readonly FakeAnswerers Answerers = new();
-    /// <summary>The family of the run's builder; the reader must be of another.</summary>
     public string? BuilderFamily = "stub";
     public Func<AgentId, IReadOnlyList<AccountId>> AccountsOf = _ => [];
     readonly AgentFleet fleet;
     readonly int heavy;
     readonly TimeSpan minute;
 
-    /// <summary>Files are committed with the declaration, on the line before the copies are taken.</summary>
     public Rig(string? declaration = null, int max = 3, (string, string)[]? files = null, int heavy = 2, TimeSpan? minute = null)
     {
         this.heavy = heavy;
@@ -114,9 +112,7 @@ sealed class Rig : IDisposable
         {
             Programs = new Dictionary<string, string> { ["stub"] = stub, ["stub-quiet"] = stub },
             Zone = TimeZoneInfo.Utc,
-            OpenTimeout = TimeSpan.FromSeconds(60),
-            ReadTimeout = TimeSpan.FromSeconds(60),
-            QuietPoll = TimeSpan.FromMilliseconds(20),
+            OpenTimeout = TimeSpan.FromSeconds(60), ReadTimeout = TimeSpan.FromSeconds(60), QuietPoll = TimeSpan.FromMilliseconds(20),
         });
         Spy = new SpyAgents(fleet);
         Delivery = Open();
@@ -130,7 +126,6 @@ sealed class Rig : IDisposable
         Agents = Spy, Answerers = Answerers, HeavyPlaces = heavy, Minute = minute, BuilderFamily = _ => BuilderFamily, AccountsOf = agent => AccountsOf(agent),
     });
 
-    /// <summary>An account of the stub agent, signed in; its home is where a test leaves the stub's switches.</summary>
     public async Task<AccountId> SignIn(string name)
     {
         var id = Accounts.Add(new AgentId("stub"), name, Scratch.Sub("home-" + name));
@@ -142,7 +137,6 @@ sealed class Rig : IDisposable
 
     public string RunFolder(RunId run) => Path.Combine(Scratch.Sub("state"), "runs", run.Value);
 
-    /// <summary>The run's facts as the log holds them now.</summary>
     public FactLog<RunFact> Log(RunId run) => new(Path.Combine(Scratch.Sub("state"), "runs"), run.Value, Clock);
 
     public List<RunFact> All(RunId run) => [.. Log(run).Read().Select(e => e.Fact)];

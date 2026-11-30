@@ -114,8 +114,10 @@ ran, and when). Words in `src/Daoris.Delivery/Words.json`.
 
 1. The fact log per run, the judge, the rows, the declaration's reading, Land and Return with Copies' two new members
    (`MergeToLineAsync`, `PushAsync`), with `SubmitAsync` as the only way a candidate arrives: behaviours 1, 5, 6 (land), 7.
-2. Prove: the gates, the reader through Agents, the owner through unit 6, the five outcomes and their next parties:
-   behaviours 2, 3, 4, 6 (prove).
+2. Prove (landed): the gates, the reader through Agents, the five outcomes and their next parties: behaviours 2, 3, 4,
+   6 (prove). Prove works in a copy of its own at the candidate (`prove/<run>`), never the builder's; the reader starts in
+   Agents' read mode. Unit 6 stands behind the `IAnswerers` port (the role's holder, and whether the owner is asked): its
+   default answers nobody and never asks the owner, until unit 6 implements it.
 
 M1 needs units 5 and 6 beside it: unit 6 turns an ask into a quest and answers who holds a role; unit 5 starts the
 builder on the run's copy, submits its commit, and carries a red's findings back to it.
