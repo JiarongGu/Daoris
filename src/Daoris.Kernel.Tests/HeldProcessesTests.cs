@@ -79,10 +79,11 @@ public class HeldProcessesTests : IDisposable
         Assert.Equal(0, await p.Exited);
     }
 
-    // A variable this process already inherits, found rather than set, so no test changes the environment other tests read.
-    static string Inherited() => Environment.GetEnvironmentVariables().Keys.Cast<string>()
-        .First(k => !new[] { "PATH", "SystemRoot", "TEMP", "TMP" }.Contains(k, StringComparer.OrdinalIgnoreCase)
-            && Environment.GetEnvironmentVariable(k) is { Length: > 0 });
+    // A variable this test process inherits: set once, never changed or removed, so no test races another over it. An
+    // arbitrary inherited one picked some a child is given back anyway (the processor count), and the tests failed by order.
+    const string InheritedName = "DAORIS_TEST_INHERITED";
+    static HeldProcessesTests() => Environment.SetEnvironmentVariable(InheritedName, "inherited");
+    static string Inherited() => InheritedName;
 
     static string Quoted(string text) => System.Text.Json.JsonSerializer.Serialize(text);
 
