@@ -21,8 +21,8 @@ their later amendments.
 - The product is rebuilt unit by unit from each unit's purpose, the window with it, and each cut-over deletes the old
   modules and every test of them (D379). The rebuild does not run through the product's own delivery: the steward builds
   with subagents in worktrees and lands through a small land tool.
-- The install is frozen at 0.0.53 (724cf62) and keeps serving the other workspaces; a break there is mended
-  on a side branch from its tag that never merges back. It is replaced once, when the new shell and window run.
+- The old install (0.0.53, 724cf62) is closed and serves no workspace. The new one starts clean at M2: a fresh home,
+  workspaces set up again, accounts signed in again, no old record carried over.
 
 ## The units
 
@@ -121,7 +121,7 @@ wave 3 opens.
 
 | Risk | Held by |
 |---|---|
-| Weeks with no working product | The spine first, a headless M1 before any page, the frozen install serving meanwhile |
+| Weeks with no working product | The spine first, a headless M1 before any page; nothing depends on the old install, which is closed |
 | The second system grows back | Ceilings enforced by the census; a note that cannot fit is redrawn, not granted more |
 | Hard-won facts lost (provider words, Windows process and git quirks) | The harvest sheet and the fix log read per unit; the pilot chosen to test exactly this |
 | Contracts churn between units | Contract types written by Opus in the kernel's contract project; at most three units open |

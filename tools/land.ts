@@ -11,7 +11,8 @@ export function land(branch: string, o: Options): { ok: boolean; message: string
   mkdirSync(join(main, "local", "land"), { recursive: true });
   const logFile = join(main, "local", "land", `${branch.replaceAll("/", "-")}.log`);
   const run = (cmd: string[], cwd: string, timeout = 120_000) => {
-    const r = spawnSync(cmd[0], cmd.slice(1), { cwd, encoding: "utf8", timeout });
+    // A fast-forward that deletes thousands of files prints a line each; the default 1 MB buffer killed git mid-checkout.
+    const r = spawnSync(cmd[0], cmd.slice(1), { cwd, encoding: "utf8", timeout, maxBuffer: 256 * 1024 * 1024 });
     const out = ((r.stdout ?? "") + (r.stderr ?? "")).trim();
     appendFileSync(logFile, `$ ${cmd.join(" ")}\n${out}\n`);
     return { ok: r.status === 0, out };
@@ -64,7 +65,7 @@ export function land(branch: string, o: Options): { ok: boolean; message: string
   if (o.dryRun) return { ok: true, message: "dry run: checks green, nothing landed" };
 
   const before = git(main, "rev-parse", "HEAD").out;
-  if (!git(main, "merge", "--ff-only", branch).ok) return refuse(`main would not fast-forward; see ${logFile}`);
+  if (!git(main, "merge", "--ff-only", "--quiet", branch).ok) return refuse(`main would not fast-forward; see ${logFile}`);
   if (o.push && !git(main, "push", "origin", "main").ok) return refuse(`landed locally, push failed; see ${logFile}`);
   const range = git(main, "log", "--oneline", `${before}..HEAD`).out;
   let rows = "(no census)";
