@@ -11,5 +11,7 @@
     <Project Path="src/Daoris.Delivery.Tests/Daoris.Delivery.Tests.csproj" />
     <Project Path="src/Daoris.Work/Daoris.Work.csproj" />
     <Project Path="src/Daoris.Work.Tests/Daoris.Work.Tests.csproj" />
+    <Project Path="src/Daoris.Lines/Daoris.Lines.csproj" />
+    <Project Path="src/Daoris.Lines.Tests/Daoris.Lines.Tests.csproj" />
   </Folder>
 </Solution>

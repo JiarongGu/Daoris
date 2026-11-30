@@ -3,6 +3,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Daoris.Agents.Tests" />
     <InternalsVisibleTo Include="Daoris.Delivery.Tests" />
+    <InternalsVisibleTo Include="Daoris.Lines.Tests" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Words.json" />

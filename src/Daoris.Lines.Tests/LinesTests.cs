@@ -1,0 +1,190 @@
+using System.Reflection;
+using System.Text.Json;
+using Daoris.Copies;
+using Daoris.Delivery;
+using Daoris.Kernel.Rows;
+using Daoris.Work;
+using Xunit;
+using Outcome = Daoris.Delivery.Outcome;
+
+namespace Daoris.Lines.Tests;
+
+[Trait("Category", "Process")]
+public class LinesTests
+{
+    static CancellationToken Bound => World.Bound;
+
+    [Fact]
+    public async Task An_ask_becomes_a_quest_and_a_line_the_builder_commits_the_run_lands_it_returns_the_copy_and_the_quest_is_done()
+    {
+        using var world = new World(max: 1);
+        var quest = await world.Quest("Add b", "stub:build b.txt feature");
+        var line = await world.Lines.StartAsync(quest, World.Id, Bound);
+        var run = world.RunOf(line);
+
+        await world.Until(line, f => f.OfType<Submitted>().Any(), "the builder's commit submitted");
+        Assert.Equal(Step.Land, world.Delivery.Judge(run).Step);
+        await world.Delivery.LookAsync(Bound);   // the run proves nothing here (no gate is declared), lands the candidate and returns the copy
+        var done = await World.RowWhere(world.WorkRows("quest"), r => r.Id == $"quest/{quest.Value}" && r.State == RowState.Done);
+
+        Assert.Equal(RowState.Done, done.State);
+        Assert.Equal(Step.Done, world.Delivery.Judge(run).Step);
+        Assert.Equal("feature", File.ReadAllText(Path.Combine(world.Repo.Folder, "b.txt")));
+        Assert.Equal(Landing.Landed, (await world.Copies.IsOnAsync(World.Id, world.Facts(line).OfType<Submitted>().Single().Commit, "main", Bound)).Answer);
+        await world.Copies.TakeAsync(new CopyRequest(World.Id, "next", "main", "test"), Bound);   // the one copy this repository may hold was returned
+
+        var row = await World.RowWhere(world.Lines.Rows, r => r.Kind == "line" && r.State == RowState.Done);
+        Assert.Equal("Add b", row.Title.Authored);
+        var part = await World.RowWhere(world.Lines.Rows, r => r.Kind == "part" && r.State == RowState.Done);
+        Assert.Equal([part.Id], row.Children);
+        Assert.Equal("stub-small", part.Evidence.Tier);
+        Assert.Equal("a", part.Detail!.Words!.Args!["account"]);
+    }
+
+    [Fact]
+    public async Task A_reds_findings_reach_the_idle_builder_once_and_its_fix_is_submitted_as_a_new_candidate()
+    {
+        using var world = new World();
+        var line = await world.Start("Add b", "stub:build b.txt feature");
+        var run = world.RunOf(line);
+        await world.Until(line, f => f.OfType<TurnEnded>().Any(), "the first turn's end");
+        var first = world.Facts(line).OfType<Submitted>().Single().Commit;
+
+        world.Delivery.Inject(new Answered("checks", Outcome.Red, "b.txt is wrong.\nstub:build fix.txt fixed"));
+        await world.Until(line, f => f.OfType<Submitted>().Count() == 2, "the fix submitted");
+
+        var facts = world.Facts(line);
+        Assert.Equal(1, facts.OfType<Said>().Count(s => s.By == "delivery"));
+        Assert.Single(facts.OfType<Delivered>());
+        Assert.Equal("2", world.Turns(line));
+        Assert.NotEqual(first, facts.OfType<Submitted>().Last().Commit);
+
+        await world.Delivery.LookAsync(Bound);
+        await World.RowWhere(world.WorkRows("quest"), r => r.State == RowState.Done);
+        Assert.True(File.Exists(Path.Combine(world.Repo.Folder, "fix.txt")) && File.Exists(Path.Combine(world.Repo.Folder, "b.txt")));
+    }
+
+    [Fact]
+    public async Task A_turn_with_no_commit_gets_one_word_and_two_in_a_row_ask_the_build_supervisor_and_say_so_when_nobody_answers()
+    {
+        using var world = new World();
+        var line = await world.Start("Think", "Only think about it.");
+        await world.Until(line, f => f.OfType<Waits>().Any(), "the line's wait");
+
+        var facts = world.Facts(line);
+        Assert.Equal(2, facts.OfType<TurnEnded>().Count());
+        Assert.Equal(1, facts.OfType<Said>().Count(s => s.By == "lines"));
+        Assert.Single(facts.OfType<Delivered>());
+        Assert.Equal(("build", line), Assert.Single(world.Supervision.Asked));
+        Assert.Equal("nobody", facts.OfType<Waits>().Single().Why);
+        Assert.Equal("2", world.Turns(line));   // nothing went on silently after the ask
+
+        var opening = facts.OfType<TurnEnded>().First().Last;   // the stub echoes the first prompt
+        foreach (var told in new[] { "not your memory", "\"Think\"", "branch `" + line.Value + "`", "Add a file.", "Only think about it.", World.Trailer })
+            Assert.Contains(told, opening);
+        Assert.Contains(Line.NudgeWords, facts.OfType<TurnEnded>().Last().Last);
+        var row = await World.RowWhere(world.Lines.Rows, r => r.Kind == "line" && r.State == RowState.NeedsYou);
+        Assert.Equal("lines.waits.nobody", row.WaitsOn!.Words!.Key);
+    }
+
+    [Fact]
+    public async Task A_word_said_while_a_turn_runs_waits_for_its_end_and_is_delivered_once()
+    {
+        using var world = new World();
+        var line = await world.Start("Add w", "stub:hold");   // the first turn is held until `release` exists
+        await world.Lines.SayAsync(line, "stub:build w.txt hello", Level.Ordinary, "owner", Bound);
+        Assert.False(world.Facts(line).OfType<Delivered>().Any());
+        Assert.Equal("1", world.Turns(line));
+
+        File.WriteAllText(Path.Combine(world.StubHome, "release"), "");
+        await world.Until(line, f => f.OfType<Submitted>().Any(), "the word's work submitted");
+
+        var facts = world.Facts(line);
+        Assert.Equal([1], facts.OfType<Delivered>().Select(d => d.Word));
+        Assert.Equal("2", world.Turns(line));
+        Assert.Single(facts.OfType<Said>());
+        Assert.False(facts.OfType<Waits>().Any());   // the word came before the no-commit word would have
+    }
+
+    [Fact]
+    public async Task A_now_word_of_the_owner_stops_the_turn_first_and_one_of_anyone_else_is_ordinary()
+    {
+        using var world = new World();
+        var line = await world.Start("Add n", "stub:wait");   // the turn runs until it is cancelled
+        await world.Lines.SayAsync(line, "a claim", Level.Now, "helper", Bound);
+        Assert.Equal(Level.Ordinary, world.Facts(line).OfType<Said>().Single().Level);
+        Assert.False(world.Facts(line).OfType<PartEnded>().Any());
+
+        await world.Lines.SayAsync(line, "stub:build n.txt now", Level.Now, "owner", Bound);
+        await world.Until(line, f => f.OfType<Submitted>().Any(), "the work after the stop submitted");
+
+        var facts = world.Facts(line);
+        Assert.Equal(["Cancelled"], facts.OfType<PartEnded>().Select(e => e.How));
+        var parts = facts.OfType<PartOpened>().ToList();
+        Assert.Equal(("start", "now"), (parts[0].Why, parts[1].Why));
+        Assert.Equal(parts[0].Conversation, parts[1].Conversation);   // the same conversation goes on
+        Assert.Equal([1, 2], facts.OfType<Delivered>().Select(d => d.Word));
+        Assert.Equal(1, facts.OfType<Said>().Count(s => s.Level == Level.Now));
+    }
+
+    [Fact]
+    public void Each_trigger_comes_to_one_decision_a_pure_function_of_the_facts()
+    {
+        var started = new Started("q", "r", "run", "q", "T", "B", "A", "base", "c", "p", "stub");
+        LineState Of(params LineFact[] facts) => LineState.Of(facts.Select(f => (DateTimeOffset.UnixEpoch, f)).Prepend((DateTimeOffset.UnixEpoch, (LineFact)started)));
+        var open = new PartOpened(1, "stub", "a", "conv", "start");
+        LineFact[] ended(bool waits) => [new TurnEnded(1, false, waits, "")];
+
+        Assert.IsType<Decision.Hold>(Decider.Decide(Of(open, new Closed("tip")), Trigger.TurnEnded));
+        Assert.IsType<Decision.Hold>(Decider.Decide(Of(open, new Stopped("why")), Trigger.WordKept));
+        Assert.IsType<Decision.Wait>(Decider.Decide(Of(open, new Said(1, "w", Level.Ordinary, "owner", null)), Trigger.WordKept));   // a turn runs
+        Assert.IsType<Decision.Resume>(Decider.Decide(Of([open, .. ended(false), new Said(1, "w", Level.Ordinary, "owner", null)]), Trigger.WordKept));
+        Assert.IsType<Decision.Interrupt>(Decider.Decide(Of(open, new Said(1, "w", Level.Now, "owner", null)), Trigger.WordKept));
+        Assert.IsType<Decision.Resume>(Decider.Decide(Of([open, new Said(1, "w", Level.Ordinary, "owner", null), .. ended(true)]), Trigger.TurnEnded));   // words go before a nudge
+        Assert.IsType<Decision.Wait>(Decider.Decide(Of([open, .. ended(false)]), Trigger.TurnEnded));
+        Assert.IsType<Decision.Nudge>(Decider.Decide(Of([open, .. ended(true)]), Trigger.TurnEnded));
+        Assert.Equal(new Decision.Ask("build"), Decider.Decide(Of([open, .. ended(true), .. ended(true)]), Trigger.TurnEnded));
+        Assert.IsType<Decision.Nudge>(Decider.Decide(Of([open, .. ended(true), new TurnEnded(1, true, false, ""), .. ended(true)]), Trigger.TurnEnded));   // a commit breaks the run
+    }
+
+    [Fact]
+    public void A_brief_is_bounded_by_weight_cuts_the_oldest_turns_first_and_says_what_it_cut()
+    {
+        var started = new Started("q", "r", "run", "q", "T", "B", "the ask", "base", "c", "p", "stub");
+        var facts = new LineFact[] { new PartOpened(1, "stub", "a", "conv", "start"), new TurnEnded(1, true, false, "OLDEST " + new string('x', 200)), new TurnEnded(1, true, false, "MIDDLE " + new string('x', 200)),
+            new TurnEnded(1, true, false, "NEWEST " + new string('x', 200)) };
+        var state = LineState.Of(facts.Select(f => (DateTimeOffset.UnixEpoch, f)).Prepend((DateTimeOffset.UnixEpoch, (LineFact)started)));
+
+        var whole = Brief.Of(state, 100_000);
+        Assert.StartsWith("This brief is not your memory", whole);
+        Assert.Contains("the ask", whole);
+        Assert.DoesNotContain("left out", whole);
+        var bound = Brief.Weight(whole) - 100;
+        var cut = Brief.Of(state, bound);
+        Assert.True(Brief.Weight(cut) <= bound);
+        Assert.DoesNotContain("OLDEST", cut);
+        Assert.Contains("NEWEST", cut);
+        Assert.Contains("1 earlier turn was left out", cut);
+
+        Assert.Equal(4 * 3 + 1, Brief.Weight("道衍の한a"));   // a Han, kana or Hangul character weighs 3
+        var long_ = Brief.Prompt("standing", new string('x', Brief.FileAbove), brief => "brief.md");
+        Assert.Contains("brief.md", long_);
+        Assert.True(long_.Length < Brief.PromptLimit);
+    }
+
+    [Fact]
+    public void Every_catalogue_key_the_unit_emits_is_in_both_languages()
+    {
+        var assembly = typeof(Lines).Assembly;
+        using var stream = assembly.GetManifestResourceStream(assembly.GetManifestResourceNames().Single(n => n.EndsWith("Words.json", StringComparison.Ordinal)))!;
+        var catalogue = JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, string>>>(stream)!;
+        var named = typeof(Lines).Assembly.GetType("Daoris.Lines.LinesWords")!.GetFields(BindingFlags.Public | BindingFlags.Static).Select(f => (string)f.GetRawConstantValue()!).Order().ToList();
+        Assert.Equal(named, catalogue.Keys.Order());
+        foreach (var (key, texts) in catalogue)
+        {
+            Assert.Equal(["en", "zh"], texts.Keys.Order());
+            Assert.Contains(texts["zh"], c => c >= 0x4e00 && c <= 0x9fff);
+            Assert.False(string.IsNullOrWhiteSpace(texts["en"]), key);
+        }
+    }
+}
