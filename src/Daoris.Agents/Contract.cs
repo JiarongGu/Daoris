@@ -22,9 +22,9 @@ public sealed record PermissionVerdict(VerdictKind Kind, string? Reason = null)
     public static PermissionVerdict Deny(string reason) => new(VerdictKind.Deny, reason);
 }
 
-/// <summary>Build is the agent's own default. Read puts the agent in its own read-only mode (Claude's plan mode, Codex's read-only sandbox)
+/// <summary>Build is the agent's own default, its approval mode: its permission asks arise. Full is its no-ask mode (Claude's bypass, Codex's full-access sandbox), set before the prompt: no ask arises; an agent with no such mode refuses the start. Read puts the agent in its own read-only mode (Claude's plan mode, Codex's read-only sandbox)
 /// before the prompt; an agent with no such mode refuses the start and says so.</summary>
-public enum RunMode { Build, Read }
+public enum RunMode { Build, Read, Full }
 
 public sealed record StartRequest(AgentId Agent, AccountId? Account, string WorkingDirectory, string Prompt,
     string? Model, string? Effort, string? ResumeConversation, IReadOnlyList<Connector> Connectors,

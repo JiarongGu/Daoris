@@ -126,6 +126,50 @@ public class PermissionTests
     }
 
     [Fact]
+    public async Task A_full_builder_starts_in_the_agents_no_ask_mode_and_no_ask_is_raised_or_judged()
+    {
+        using var world = new World();
+        var line = await world.Start("Ask", "stub:allowkeys");
+
+        await world.Until(line, f => f.OfType<TurnEnded>().Any(), "the turn's end");
+
+        Assert.Equal(RunMode.Full, world.Spy.Started.First(r => r.Prompt.Contains("stub:allowkeys")).Mode);
+        Assert.Equal("bypassPermissions", File.ReadAllText(Path.Combine(world.StubHome, "mode")));
+        Assert.Contains("answers: auto auto auto", world.Facts(line).OfType<TurnEnded>().First().Last);
+        var questions = new List<Row>();
+        try
+        {
+            await foreach (var change in world.WorkRows("question").Watch(new CancellationTokenSource(TimeSpan.FromMilliseconds(500)).Token))
+                if (change is Upserted u) questions.Add(u.Row);
+        }
+        catch (OperationCanceledException) { }
+        Assert.Empty(questions);
+    }
+
+    [Fact]
+    public async Task A_restricted_builder_starts_in_the_agents_approval_mode_and_its_ask_reaches_the_judge()
+    {
+        using var world = new World();
+        Cast(world, """{"role":"build","place":"machine","agent":"stub","account":"any","access":"restricted"}""");
+
+        var line = await world.Start("Ask", "stub:allowkeys");
+        var question = await World.RowWhere(world.WorkRows("question"), r => r.Title.Authored!.Contains("Write"));   // the stub's ask names no place: unclassed, the owner's
+
+        Assert.Equal(RowState.NeedsYou, question.State);
+        Assert.Equal(RunMode.Build, world.Spy.Started.First(r => r.Prompt.Contains("stub:allowkeys")).Mode);
+        Assert.False(File.Exists(Path.Combine(world.StubHome, "mode")));
+    }
+
+    [Fact]
+    public async Task A_harness_with_no_no_ask_mode_refuses_a_full_start_with_its_reason()
+    {
+        using var world = new World();
+        var refused = await Assert.ThrowsAsync<ArgumentException>(() => world.Fleet.StartAsync(
+            new StartRequest(AgentId.OpenAiCompatible, null, world.Scratch.Sub("x"), "hi", null, null, null, [], (_, _) => Task.FromResult(PermissionVerdict.AllowOnce), RunMode.Full), World.Bound));
+        Assert.Contains("no-ask mode", refused.Message);
+    }
+
+    [Fact]
     public async Task A_cast_row_for_another_agent_gives_the_builder_no_model_of_its_own()
     {
         using var world = new World();

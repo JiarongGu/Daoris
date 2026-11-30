@@ -1,4 +1,5 @@
 {
+  "lines.waits.permission": { "en": "The builder asks your leave for something the policy makes yours; see the question", "zh": "构建者请求你批准一项按策略归你决定的操作，请查看该问题" },
   "lines.waits.run": { "en": "Waiting for the run's next step", "zh": "等待交付的下一步" },
   "lines.waits.nobody": { "en": "The builder made no commit in two turns and nobody supervises the build role; it needs you", "zh": "构建者连续两轮没有提交，而构建角色没有人监督，需要你来处理" },
   "lines.waits.supervisor": { "en": "The builder made no commit in two turns; the build supervisor was asked", "zh": "构建者连续两轮没有提交，已询问构建监督者" },

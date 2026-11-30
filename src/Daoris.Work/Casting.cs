@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace Daoris.Work;
 
-sealed record CastRow(string? Role, string? Place, string? Agent, string? Account, string? Model = null, string? Effort = null);
+sealed record CastRow(string? Role, string? Place, string? Agent, string? Account, string? Model = null, string? Effort = null, string? Access = null);
 sealed record CastFile(IReadOnlyList<CastRow>? Roles);
 
 /// <summary>What one reading of the cast says. A table with any row missing a field or carrying an unknown one is unreadable as a
@@ -49,7 +49,7 @@ sealed record CastTable(IReadOnlyList<Holder> Rows, bool Readable)
     }
 }
 
-/// <summary>The cast: a small table in the home (`casting.json`: role, place, agent kind, account rule, and a model and effort when asked),
+/// <summary>The cast: a small table in the home (`casting.json`: role, place, agent kind, account rule, and a model, an effort and an access (`full`, the default, or `restricted`) when asked),
 /// read afresh by each caller.</summary>
 sealed class Casting(string home)
 {
@@ -70,9 +70,9 @@ sealed class Casting(string home)
         try
         {
             var rows = JsonSerializer.Deserialize<CastFile>(File.ReadAllText(path), Strict)?.Roles ?? [];
-            if (rows.Any(r => r is not { Role.Length: > 0, Place.Length: > 0, Agent.Length: > 0, Account.Length: > 0 } || r.Role.Trim().Length == 0))
+            if (rows.Any(r => r is not { Role.Length: > 0, Place.Length: > 0, Agent.Length: > 0, Account.Length: > 0 } || r.Role.Trim().Length == 0 || r.Access is not (null or "full" or "restricted")))
                 return new([], false);
-            return new([.. rows.Select(r => new Holder(r.Role!, Normalize(r.Place), r.Agent!, r.Account!, r.Model, r.Effort))], true);
+            return new([.. rows.Select(r => new Holder(r.Role!, Normalize(r.Place), r.Agent!, r.Account!, r.Model, r.Effort, r.Access ?? "full"))], true);
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return new([], false); }
     }

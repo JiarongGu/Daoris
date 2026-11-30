@@ -38,6 +38,13 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
     bool retaken;   // the copy is one this line took again after a restart, which Delivery does not know to return
     Part? current;
 
+    Asking? asking;
+    Asking Asks => asking ??= new Asking(owner, id, () => State, Append, () => copy.Path);
+
+    /// <summary>The builder's `ask` to a role, and its `say` to the line's supervisor (the connector's two tools).</summary>
+    public Task<string> AskRoleAsync(string role, string words, CancellationToken ct) => Asks.AskRoleAsync(role, words, ct);
+    public Task<bool> SayToSupervisorAsync(string words, CancellationToken ct) => Options.Supervision.AskAsync(Decider.BuildRole, id, words, ct);
+
     LinesOptions Options => owner.Options;
     CancellationToken Life => owner.Life.Token;
 
@@ -87,8 +94,13 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
     {
         var state = State;
         agent ??= AgentOf(state);
-        var started = await Options.Agents.StartAsync(new StartRequest(agent, account, copy.Path, prompt, null, null, resume, [],
-            (_, _) => Task.FromResult(PermissionVerdict.AllowForRun)), ct);
+        // The model and effort are the cast row's for the build role, where the row is for the agent that opens (a model names one agent's own).
+        // The access is the role's whatever the agent: `full` (the default) is the harness's no-ask mode, `restricted` its approval mode, whose asks go to the judge.
+        var cast = Options.Casting.Of(Decider.BuildRole, new RepoId(state.Started.Repo));
+        var tier = cast is not null && cast.Agent == agent.Value ? cast : null;
+        var started = await Options.Agents.StartAsync(new StartRequest(agent, account, copy.Path, prompt, tier?.Model, tier?.Effort, resume,
+            Options.ConnectorFor is { } connect ? [connect(id)] : [], (ask, _) => Asks.PermitAsync(ask, Life),
+            cast?.Access == "restricted" ? RunMode.Build : RunMode.Full), ct);
         var part = new Part(state.Parts.Count + 1, started, Options.AccountName(started.Account)) { Resumed = resume is not null, Sent = resume is null ? "" : prompt };
         Append(new PartOpened(part.Id, agent.Value, part.Name, started.Account.Value, started.Conversation, why));
         current = part;

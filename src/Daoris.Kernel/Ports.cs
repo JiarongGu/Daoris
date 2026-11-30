@@ -19,3 +19,24 @@ public interface ISupervision
 {
     Task<bool> AskAsync(string role, string line, string question, CancellationToken ct);
 }
+
+/// <summary>What a role is cast to as a start needs it: the agent kind, the account rule (`any` or an account), the model and effort the
+/// cast row asks for.</summary>
+public sealed record Casted(string Agent, string Account, string? Model, string? Effort, string Access = "full");
+
+/// <summary>Where a repository sits and who a role is cast to there (the narrowest row that covers the place). Work implements it; the
+/// composition wires it into Lines and Delivery.</summary>
+public interface ICasting
+{
+    /// <summary>The place ("machine/workspace/repository") the policy and the cast read a repository at.</summary>
+    string PlaceOf(RepoId repo);
+    /// <summary>The holder of the role at the repository's place; null when nobody is cast.</summary>
+    Casted? Of(string role, RepoId repo);
+}
+
+/// <summary>The default: nobody is cast, and every repository sits at the machine.</summary>
+public sealed class NobodyCasts : ICasting
+{
+    public string PlaceOf(RepoId repo) => "machine";
+    public Casted? Of(string role, RepoId repo) => null;
+}

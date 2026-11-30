@@ -118,12 +118,15 @@ sealed class Rig : IDisposable
         Delivery = Open();
     }
 
+    /// <summary>Who the reader role is cast to; nobody by default.</summary>
+    public ICasting Casting { get; set; } = new NobodyCasts();
+
     public Leases Leases => new(new FileStore(Scratch.Sub("leases")), Clock);
 
     /// <summary>A delivery over the same folders: what a restart is.</summary>
     public Delivery Open() => Delivery = new Delivery(new DeliveryOptions(Slots, _ => Repo.Folder, Scratch.Sub("state"), Leases, Clock)
     {
-        Agents = Spy, Answerers = Answerers, HeavyPlaces = heavy, Minute = minute, BuilderFamily = _ => BuilderFamily, AccountsOf = agent => AccountsOf(agent),
+        Agents = Spy, Answerers = Answerers, Casting = Casting, HeavyPlaces = heavy, Minute = minute, BuilderFamily = _ => BuilderFamily, AccountsOf = agent => AccountsOf(agent),
     });
 
     public async Task<AccountId> SignIn(string name)
@@ -194,6 +197,13 @@ sealed class SpyAgents(IAgents inner) : IAgents
     public Task<Used?> ReadUsageAsync(AccountId account, CancellationToken ct) => inner.ReadUsageAsync(account, ct);
     public Task<bool?> SignInAsync(AccountId account, CancellationToken ct) => inner.SignInAsync(account, ct);
     public Task<InquiryAnswer> InquireAsync(Inquiry inquiry, CancellationToken ct) => Inquiries.AskAsync(this, inquiry, ct);   // through this wrapper's own start
+}
+
+/// <summary>A cast of one role to one agent with a model and effort, wherever a repository sits.</summary>
+sealed class CastOnce(string role, Casted row) : ICasting
+{
+    public string PlaceOf(RepoId repo) => "machine";
+    public Casted? Of(string asked, RepoId repo) => asked == role ? row : null;
 }
 
 /// <summary>The work unit's part, scripted: what the role's holder answers (null: nobody) and whether the owner is asked.</summary>

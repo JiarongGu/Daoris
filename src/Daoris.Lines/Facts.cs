@@ -25,6 +25,8 @@ namespace Daoris.Lines;
 [JsonDerivedType(typeof(Released), "released")]
 [JsonDerivedType(typeof(LandedOn), "landed-on")]
 [JsonDerivedType(typeof(Closed), "closed")]
+[JsonDerivedType(typeof(OwnerAsked), "owner-asked")]
+[JsonDerivedType(typeof(OwnerAnswered), "owner-answered")]
 public abstract record LineFact;
 
 /// <summary>The quest as taken (its title, brief and the ask's words as written), the run, and the copy the run took: its path goes to the
@@ -61,6 +63,9 @@ public sealed record Released : LineFact;
 public sealed record LandedOn(string Tip, string Line, string Candidate) : LineFact;
 /// <summary>The quest closed Done on this landed tip.</summary>
 public sealed record Closed(string Tip) : LineFact;
+/// <summary>A builder's permission ask went to the owner as this question; the line needs them until it is answered (or its part ends).</summary>
+public sealed record OwnerAsked(string Question) : LineFact;
+public sealed record OwnerAnswered(string Question) : LineFact;
 
 internal sealed record PartView(int Id, string Agent, string Account, string AccountId, string Conversation, string Why, DateTimeOffset At, string? Tier, string? Ended, DateTimeOffset EndedAt);
 internal enum Phase { Held, Sending, Delivered }
@@ -72,7 +77,7 @@ internal sealed record TurnView(int Part, string Last);
 internal sealed record LineState(
     Started Started, IReadOnlyList<PartView> Parts, IReadOnlyList<WordView> Words, IReadOnlyList<TurnView> Turns, bool Running,
     string? Submitted, int Streak, string? Asked, int? Unsettled, string? Waits, string? HandingTo, string? Stopped, bool Released, LandedOn? Landing, string? Tip,
-    int Failures, string? FailedWhy, DateTimeOffset? FailedAt, bool PlaceAsked,
+    int Failures, string? FailedWhy, DateTimeOffset? FailedAt, bool PlaceAsked, IReadOnlyList<string> OwnerAsks,
     DateTimeOffset Since)
 {
     public PartView? Open => Parts.LastOrDefault(p => p.Ended is null);
@@ -85,7 +90,7 @@ internal sealed record LineState(
         LineState? state = null;
         foreach (var (at, fact) in facts)
         {
-            if (fact is Started started) { state = new LineState(started, [], [], [], false, null, 0, null, null, null, null, null, false, null, null, 0, null, null, false, at); continue; }
+            if (fact is Started started) { state = new LineState(started, [], [], [], false, null, 0, null, null, null, null, null, false, null, null, 0, null, null, false, [], at); continue; }
             if (state is null) continue;
             state = (fact switch
             {
@@ -94,6 +99,8 @@ internal sealed record LineState(
                     Parts = [.. state.Parts, new PartView(p.Part, p.Agent, p.Account, p.AccountId, p.Conversation, p.Why, at, null, null, at)], Running = true, Waits = null, Failures = 0, FailedWhy = null, FailedAt = null, PlaceAsked = false,
                     HandingTo = state.HandingTo == p.Agent ? null : state.HandingTo,
                 },
+                OwnerAsked q => state with { OwnerAsks = [.. state.OwnerAsks, q.Question] },
+                OwnerAnswered q => state with { OwnerAsks = [.. state.OwnerAsks.Where(x => x != q.Question)] },
                 PartTier t => state with { Parts = [.. state.Parts.Select(p => p.Id == t.Part ? p with { Tier = t.Ran } : p)] },
                 Said s => state with { Words = [.. state.Words, new WordView(s.Word, s.Words, s.Level, s.By, s.Key, Phase.Held)] },
                 Sending s => state with { Words = Mark(state, s.Word, Phase.Sending), Running = true, Waits = null },
@@ -105,7 +112,7 @@ internal sealed record LineState(
                     Streak = state.Submitted is null ? state.Streak + 1 : state.Streak,
                 },
                 Settled => state with { Unsettled = null, Waits = null },
-                PartEnded e => state with { Running = false, Parts = [.. state.Parts.Select(p => p.Id == e.Part ? p with { Ended = e.How, EndedAt = at } : p)] },
+                PartEnded e => state with { Running = false, OwnerAsks = [], Parts = [.. state.Parts.Select(p => p.Id == e.Part ? p with { Ended = e.How, EndedAt = at } : p)] },
                 Submitted s => state with { Submitted = s.Commit, Streak = 0, Asked = null },
                 Asked { Role: "place" } => state with { PlaceAsked = true },
                 Asked a => state with { Asked = a.Supervised ? "supervisor" : "nobody" },

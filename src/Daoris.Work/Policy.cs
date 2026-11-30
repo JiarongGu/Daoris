@@ -22,13 +22,15 @@ sealed class Policy
     {
         "work.done", "work.accept", "task.approve", "work.recover", "line.land", "remote.push", "release.start", "publish.outside",
         "spend.money", "direction.set", "check.narrow", "agent.version", "reach.widen", "command.change", "history.rewrite",
-        "data.delete", PolicyChange,
+        "data.delete", "unclassed", PolicyChange,
     };
 
+    /// <summary>`unclassed` is what a builder's ask is when Lines' table cannot class it: the owner's, until a row says otherwise.</summary>
     static readonly IReadOnlyList<RiskRow> Seed =
     [
         new("history.rewrite", "machine", "owner", null),
         new("data.delete", "machine", "owner", null),
+        new("unclassed", "machine", "owner", null),
     ];
 
     readonly string folder;

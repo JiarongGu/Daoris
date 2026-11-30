@@ -39,6 +39,7 @@ static class Acp
     static readonly string[] Models = ["stub-small", "stub-large"];
     static string home = "";
     static string model = Models[0];
+    static string? accessMode;
     static string conversation = "";
 
     public static int Run(string homeFolder)
@@ -131,7 +132,7 @@ static class Acp
                 if (method == "session/load") Update("agent_message_chunk", "replayed from before");
                 return new JsonObject { ["configOptions"] = ConfigOptions() };
             case "session/set_mode":
-                File.WriteAllText(Path.Combine(home, "mode"), p["modeId"]!.GetValue<string>());
+                File.WriteAllText(Path.Combine(home, "mode"), accessMode = p["modeId"]!.GetValue<string>());
                 return new JsonObject();
             case "session/set_config_option":
                 var value = p["value"]!.GetValue<string>();
@@ -248,6 +249,7 @@ static class Acp
 
     static string Ask(string title, string kind, string name, string detail)
     {
+        if (accessMode is "bypassPermissions") return "auto";   // the harness's no-ask mode: no ask arises, everything is pre-approved
         Send(new JsonObject
         {
             ["id"] = 9000,

@@ -113,6 +113,7 @@ internal sealed class LineRows : IRowSource
         {
             { Tip: not null } => (RowState.Done, null),
             { Stopped: not null } => (RowState.Failed, null),
+            { OwnerAsks.Count: > 0 } => (RowState.NeedsYou, Text.Of(LinesWords.WaitsPermission)),
             { Waits: { } w } when w.StartsWith("ended:", StringComparison.Ordinal) =>
                 (RowState.NeedsYou, Text.Of(LinesWords.WaitsEnded, new Dictionary<string, string> { ["kind"] = w["ended:".Length..] })),
             { Waits: Line.PlaceWait, Failures: > 0 } => (RowState.Waiting, Text.Of(LinesWords.WaitsRetry, new Dictionary<string, string> { ["why"] = state.FailedWhy ?? "" })),

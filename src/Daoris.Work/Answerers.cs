@@ -36,6 +36,17 @@ public sealed class Answerers(Work work, Places? places = null, IClock? clock = 
         work.Judge(new Act("line.land", where.Of(repo), $"line:{line}", paths)).Class == Class.Owner;
 }
 
+/// <summary>The kernel's casting port, answered by this unit: the cast row of a role at a repository's place, read afresh on each call.</summary>
+public sealed class Casts(Work work, Places? places = null) : ICasting
+{
+    readonly Places where = places ?? new();
+
+    public string PlaceOf(RepoId repo) => where.Of(repo);
+
+    public Casted? Of(string role, RepoId repo) =>
+        work.HolderOf(role, where.Of(repo)) is { } holder && holder.Role == role ? new Casted(holder.Agent, holder.Account, holder.Model, holder.Effort, holder.Access) : null;
+}
+
 /// <summary>The kernel's supervisor port, answered by this unit: the question goes to the supervisor the build role reports to. MakersOf
 /// names the sessions that built the line, who never answer for it.</summary>
 public sealed class SupervisorQuestions(Work work, Func<string, string>? placeOf = null, IClock? clock = null, Func<string, IReadOnlyList<string>>? makersOf = null) : ISupervision

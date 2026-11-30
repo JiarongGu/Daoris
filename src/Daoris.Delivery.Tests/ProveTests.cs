@@ -112,6 +112,22 @@ public class ProveTests
         Assert.Equal(Landing.Landed, (await rig.Slots.IsOnAsync(Rig.Id, commit, "main", Bound)).Answer);
     }
 
+    [Theory]
+    [InlineData("stub-quiet", "stub-large", "high")]
+    [InlineData("another-agent", null, null)]
+    public async Task A_reader_starts_with_the_model_and_effort_casting_gives_the_reader_role_only_when_the_row_is_for_its_agent(string agent, string? model, string? effort)
+    {
+        using var rig = new Rig(Readers(), files: [.. Files, ("AGENTS.md", "stub:say PASS")]);
+        rig.Casting = new CastOnce("reader", new Casted(agent, "any", "stub-large", "high"));
+        rig.Open();
+        await rig.SignIn("a");
+        var (_, _) = await Submitted(rig);
+        await rig.Delivery.LookAsync(Bound);
+
+        var start = Assert.Single(rig.Spy.Started);
+        Assert.Equal((model, effort), (start.Model, start.Effort));
+    }
+
     [Fact]
     public async Task A_readers_RED_returns_its_findings_and_the_requirement_row_says_who_read_and_which_tier()
     {

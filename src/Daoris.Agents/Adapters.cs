@@ -29,6 +29,8 @@ internal abstract class AgentAdapter
     public virtual UsageProbe? Usage => null;
     /// <summary>The id of the agent's own read-only mode, set with `session/set_mode`; null for an agent that has none.</summary>
     public virtual string? ReadModeId => null;
+    /// <summary>The id of the agent's own no-ask mode (every permission pre-approved by the agent itself); null for an agent that has none.</summary>
+    public virtual string? FullModeId => null;
     /// <summary>True for an agent whose turn can say no end: quiet with no call open ends the turn (CODEXWAKE1).</summary>
     public virtual bool QuietEndsTurn => false;
     /// <summary>The accounts this agent runs under.</summary>
@@ -79,6 +81,7 @@ internal sealed class ClaudeAdapter : AgentAdapter
     public override string? HomeVariable => "CLAUDE_CONFIG_DIR";
     public override string Program => "claude-code-acp";
     public override string? ReadModeId => "plan";
+    public override string? FullModeId => "bypassPermissions";
     public override IReadOnlyList<string> Arguments => [];
     protected override IReadOnlyList<string> Openings => ["you(?:'|’)ve hit your ", "authentication required"];
 
@@ -125,6 +128,7 @@ internal sealed class CodexAdapter : AgentAdapter
     public override string? HomeVariable => "CODEX_HOME";
     public override string Program => "codex-acp";
     public override string? ReadModeId => "read-only";
+    public override string? FullModeId => "full-access";
     public override bool QuietEndsTurn => true;
     protected override IReadOnlyList<string> Openings =>
         ["you(?:'|’)ve hit your usage limit", "you hit your spend cap set by the owner of your workspace", "not logged in"];

@@ -31,6 +31,7 @@ sealed class StubAdapter(AgentId id, bool quiet, bool models = true) : AgentAdap
     public override string? HomeVariable => "DAORIS_STUB_HOME";
     public override string Program => "daoris-stub-agent";
     public override string? ReadModeId => "read";
+    public override string? FullModeId => "bypassPermissions";
     public override IReadOnlyList<string> Arguments => ["acp"];
     public override bool QuietEndsTurn => quiet;
     public override IReadOnlyDictionary<string, string> Needs(LaunchInput input) =>

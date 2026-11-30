@@ -49,6 +49,8 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
             throw new ArgumentException($"{request.Agent.Value} does not offer model '{model}'; it offers: {string.Join(", ", adapter.Models)}", nameof(request));
         if (request.Mode == RunMode.Read && adapter.ReadModeId is null)
             throw new ArgumentException($"{request.Agent.Value} has no read-only mode, so it cannot be started to read", nameof(request));
+        if (request.Mode == RunMode.Full && adapter.FullModeId is null)
+            throw new ArgumentException($"{request.Agent.Value} has no no-ask mode, so it cannot be started with full access", nameof(request));
         var lives = request.ResumeConversation is { } resume ? accounts.OwnerOf(resume) : null;
         var account = request.Account ?? lives ?? accounts.Choose(request.Agent, request.Model)
             ?? throw new InvalidOperationException($"no account of {request.Agent.Value} is ready to start");
@@ -142,7 +144,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
     IDoor Door(AgentAdapter adapter, StartRequest request, AccountFact fact, RunCore core) =>
         new AcpDoor(new DoorStart(held, core, adapter, o.Zone, () => LaunchEnvironment.Prepare(adapter, Input(adapter, fact, request.WorkingDirectory)),
             Owner(adapter, new AccountId(fact.Id)), request.WorkingDirectory, request.Model, request.Effort, request.ResumeConversation, request.AskPermission,
-            o.QuietEnd, o.QuietPoll, o.EndpointOf(new AccountId(fact.Id))?.Key, request.Mode == RunMode.Read ? adapter.ReadModeId : null));
+            o.QuietEnd, o.QuietPoll, o.EndpointOf(new AccountId(fact.Id))?.Key, request.Mode switch { RunMode.Read => adapter.ReadModeId, RunMode.Full => adapter.FullModeId, _ => null }));
 
     LaunchInput Input(AgentAdapter adapter, AccountFact fact, string cwd) =>
         new(fact.Folder, cwd, o.Inherited ?? Current(), o.ClaudeExecutable, o.EndpointOf(new AccountId(fact.Id)), o.Programs.GetValueOrDefault(adapter.Id.Value));

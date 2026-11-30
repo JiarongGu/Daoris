@@ -168,6 +168,7 @@ sealed class World : IDisposable
             Clock = Clock, Supervision = Supervision, Trailer = Trailer,
             AccountName = id => Accounts.List().Single(a => a.Id == id).Name,
             Accounts = new FleetAccounts(Accounts, _ => Pick),
+            Casting = new Daoris.Work.Casts(work),
         });
     }
 
