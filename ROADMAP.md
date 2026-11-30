@@ -177,7 +177,7 @@ wave 3 opens.
 | Setting a repository up (its declaration, gates, casting, risk record) has no design yet, and is the owner's first act at M2 | Designed in wave 4b, before the page that does it |
 | After M2 the home's shape is a contract the "no compatibility" rule (D323) meets | The steward proposes when D323 ends, before M2 |
 | A running host updated with a line in the middle of a turn | Restart recovery is proved for a crash; a swap gets its own test at Shell's first slice |
-| What proves a press is the owner's is stated, not built | The pipe's owner key is Host slice 1's, tested before any owner command |
+| What proves a press is the owner's | The Host's owner key (32 bytes, its file and the pipe limited to the owner's Windows user) and the press's HMAC, time window and replay set keep out other users and forged, stale or replayed presses. An agent runs as the owner's own user with full access, so it could read the key; the owner accepts that (2026-12-01), as with any agent tool run under their account |
 | Heavy runs bounded by a fixed lease count again | Measured from the machine at Host slice 1 |
 | Design moves fast with one steward, unseen by the owner | The owner sees M1.5 run before the page is built |
 
