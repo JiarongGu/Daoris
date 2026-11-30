@@ -133,6 +133,8 @@ internal sealed class Keeper : IDisposable
         catch (CopyRefusedException e) { Refuse(slot, e); throw; }
     }, ct);
 
+    public Task<string> HeadOfAsync(CopyLease copy, CancellationToken ct) => Locked(() => SlotGit.HeadOf(PathOf(Held(copy).N)), ct);
+
     public async Task ReturnAsync(CopyLease copy, CancellationToken ct)
     {
         await Locked(() =>

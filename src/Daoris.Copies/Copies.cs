@@ -60,6 +60,8 @@ public sealed class Copies : ICopies, IDisposable
 
     public Task<SaveId> SaveAsync(CopyLease copy, CancellationToken ct) => For(copy.Repo).SaveAsync(copy, ct);
 
+    public Task<string> HeadOfAsync(CopyLease copy, CancellationToken ct) => For(copy.Repo).HeadOfAsync(copy, ct);
+
     public Task ReturnAsync(CopyLease copy, CancellationToken ct) => For(copy.Repo).ReturnAsync(copy, ct);
 
     public Task<CopyLease> RestoreAsync(SaveId save, string holder, CancellationToken ct)

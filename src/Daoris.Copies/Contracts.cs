@@ -38,6 +38,8 @@ public interface ICopies
     /// <summary>Waits in the repository's queue, its reason visible.</summary>
     Task<CopyLease> TakeAsync(CopyRequest request, CancellationToken ct);
     Task<SaveId> SaveAsync(CopyLease copy, CancellationToken ct);
+    /// <summary>The commit the held copy's checkout stands on, read in-process; refuses a copy that is not held.</summary>
+    Task<string> HeadOfAsync(CopyLease copy, CancellationToken ct);
     /// <summary>Saves first if anything is unsaved, then frees.</summary>
     Task ReturnAsync(CopyLease copy, CancellationToken ct);
     Task<CopyLease> RestoreAsync(SaveId save, string holder, CancellationToken ct);

@@ -78,6 +78,24 @@ public class SlotTests
     }
 
     [Fact]
+    public async Task HeadOf_reads_the_commit_a_held_copy_stands_on_and_refuses_a_copy_that_was_returned()
+    {
+        using var rig = new Rig();
+        var copies = rig.Open();
+        var a = await Take(copies, "work-a");
+        Assert.Equal(Sha(a.Path), await copies.HeadOfAsync(a, Guard()));
+        File.WriteAllText(In(a, "b.txt"), "two\n");
+        Repo.GitIn(a.Path, true, "add", "-A");
+        Repo.GitIn(a.Path, true, "commit", "-q", "-m", "work");
+        var made = Sha(a.Path);
+        Assert.Equal(made, await copies.HeadOfAsync(a, Guard()));
+
+        await copies.ReturnAsync(a, Guard());
+        var refused = await Assert.ThrowsAsync<CopyRefusedException>(() => copies.HeadOfAsync(a, Guard()));
+        Assert.Equal(CopyRefusedException.NotHeld, refused.Reason.Key);
+    }
+
+    [Fact]
     public async Task Take_makes_a_slot_reuses_a_free_one_in_place_and_queues_first_come_first_served()
     {
         using var rig = new Rig();

@@ -176,6 +176,13 @@ static class SlotGit
         return 0;
     });
 
+    /// <summary>The commit a slot's checkout stands on.</summary>
+    public static string HeadOf(string slotPath) => Guard(() =>
+    {
+        using var slot = new Repository(slotPath);
+        return slot.Head.Tip.Sha;
+    });
+
     /// <summary>The branch and the head a save holds.</summary>
     public static (string Branch, string Head) ReadSave(string mainPath, string id) => Guard(() =>
     {
