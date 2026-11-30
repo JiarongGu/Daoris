@@ -121,6 +121,8 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
         return ReadUsageAsync(account, ct);
     }
 
+    public Task<InquiryAnswer> InquireAsync(Inquiry inquiry, CancellationToken ct) => Inquiries.AskAsync(this, inquiry, ct);
+
     public async Task<bool?> SignInAsync(AccountId account, CancellationToken ct)
     {
         var fact = accounts.Fact(account);

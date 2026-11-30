@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.RegularExpressions;
 using Daoris.Agents;
 using Daoris.Copies;
@@ -6,8 +5,9 @@ using Daoris.Kernel;
 
 namespace Daoris.Delivery;
 
-/// <summary>The reader: an agent of another family than the builder's, started in the run's copy with every permission ask denied, given
-/// the change against the line and the repository's brief. What it says begins `PASS` or `RED` (then its findings); anything else is Broken.</summary>
+/// <summary>The reader: an agent of another family than the builder's, asked in the run's copy (Agents' inquiry: read-only, every permission
+/// ask denied, ended at the deadline), given the change against the line and the repository's brief. What it says begins `PASS` or `RED`
+/// (then its findings); anything else is Broken. This unit reads the verdict; Agents never reads the words.</summary>
 public sealed partial class Delivery
 {
     const int MaxPatch = 60_000, MaxBrief = 20_000;
@@ -18,45 +18,8 @@ public sealed partial class Delivery
     {
         var main = options.Locate(new RepoId(run.Taken.Repo));
         var prompt = Prompt(Candidates.Patch(main, run.Taken.Line, run.Candidate!.Commit, MaxPatch), Candidates.Brief(main, run.Taken.Line, MaxBrief));
-        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        deadline.CancelAfter(limit);
-
-        Agents.Run reading;
-        try
-        {
-            reading = await options.Agents!.StartAsync(new StartRequest(who.Agent!, who.Account, copyPath, prompt, null, null, null, [],
-                (_, _) => Task.FromResult(PermissionVerdict.Deny("a reader reads and changes nothing")), RunMode.Read), deadline.Token);
-        }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return new Result(Outcome.TimedOut, "the reader did not start in time", null); }
-        catch (Exception e) when (e is ArgumentException or InvalidOperationException) { return new Result(Outcome.Refused, e.Message, null); }
-
-        var said = new StringBuilder();
-        string? tier = null;
-        Ended? end = null;
-        try
-        {
-            await foreach (var fact in reading.Facts.WithCancellation(deadline.Token))
-            {
-                switch (fact)
-                {
-                    case Said s: said.Append(s.Text); break;
-                    case MessageEnded: said.Clear(); break;   // only the last message is the verdict
-                    case TierRan t: tier = t.Ran ?? t.Acknowledged ?? t.Asked; break;
-                    case TurnEnded: await reading.FinishAsync(); break;   // one turn is the whole reading
-                    case Ended e: end = e; break;
-                }
-            }
-        }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return new Result(Outcome.TimedOut, "the reader did not answer in time", tier); }
-        finally { if (end is null) await reading.CancelAsync(); }
-
-        return end switch
-        {
-            { Kind: EndKind.Done } => Parse(said.ToString().Trim(), tier),
-            { Kind: EndKind.Limit or EndKind.Access } => new Result(Outcome.Refused, end.Raw, tier),
-            { Kind: EndKind.Fatal } when end.Raw?.Contains("refusal", StringComparison.OrdinalIgnoreCase) == true => new Result(Outcome.Refused, end.Raw, tier),
-            _ => new Result(Outcome.Broken, end?.Raw ?? "the reader ended without a word", tier),
-        };
+        var answer = await options.Agents!.InquireAsync(new Inquiry(who.Agent!, who.Account, copyPath, prompt, limit), ct);
+        return answer.Outcome == Outcome.Pass ? Parse(answer.LastMessage.Trim(), answer.Tier) : new Result(answer.Outcome, answer.Raw, answer.Tier);
     }
 
     static Result Parse(string words, string? tier)

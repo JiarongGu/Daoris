@@ -257,6 +257,7 @@ public class AccountRowsTests : IDisposable
 
         public IReadOnlyList<AgentInfo> Known => [];
         public Task<Run> StartAsync(StartRequest request, CancellationToken ct) => throw new NotSupportedException();
+        public Task<InquiryAnswer> InquireAsync(Inquiry inquiry, CancellationToken ct) => throw new NotSupportedException();
         public Task<bool?> SignInAsync(AccountId account, CancellationToken ct) => throw new NotSupportedException();
 
         public Task<Used?> ReadUsageAsync(AccountId account, CancellationToken ct)

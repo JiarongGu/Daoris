@@ -47,6 +47,9 @@ public interface IAgents
     /// refuses one for want of authentication, null when it could not be asked. A refusal makes the agent's `authenticate` run with the method it
     /// offers, which may open the owner's browser; the owner completes it there.</summary>
     Task<bool?> SignInAsync(AccountId account, CancellationToken ct);
+    /// <summary>The one way to ask an agent a question: a Read-mode run, every permission ask denied, ended at the deadline (TimedOut); a limit,
+    /// sign-out or refusal is Refused, a crash Broken, a clean end Pass with the last message as said. It never reads the words.</summary>
+    Task<InquiryAnswer> InquireAsync(Inquiry inquiry, CancellationToken ct);
 }
 
 public enum EndKind { Done, Limit, Access, Transient, Fatal, Cancelled }

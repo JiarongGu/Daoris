@@ -84,6 +84,7 @@ sealed class FlakyAgents(Func<IAgents> inner) : IAgents
         Fail > 0 ? Task.FromException<Daoris.Agents.Run>(new IOException("the agent would not start", Fail--)) : inner().StartAsync(request, ct);
     public Task<Used?> ReadUsageAsync(AccountId account, CancellationToken ct) => inner().ReadUsageAsync(account, ct);
     public Task<bool?> SignInAsync(AccountId account, CancellationToken ct) => inner().SignInAsync(account, ct);
+    public Task<InquiryAnswer> InquireAsync(Inquiry inquiry, CancellationToken ct) => Inquiries.AskAsync(this, inquiry, ct);
 }
 
 sealed class RecordingSupervision : ISupervision
