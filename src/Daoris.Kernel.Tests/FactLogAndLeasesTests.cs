@@ -36,10 +36,13 @@ public class FactLogAndLeasesTests
         Assert.False(second.IsCompleted);
 
         await first.DisposeAsync();
-        await using var got = await second;
+        var got = await second;
         Assert.False(third.IsCompleted);
         Assert.Equal("b", got.Holder);
         Assert.Equal(1, leases.Of("git").Single(v => v.Holder == "c").Place);
+
+        await got.DisposeAsync();
+        await using var last = await third;   // no waiter is left polling the folder when the scratch is removed
     }
 
     [Fact]

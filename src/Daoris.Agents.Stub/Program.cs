@@ -89,7 +89,7 @@ static class Acp
             case "session/new":
                 if (File.Exists(Path.Combine(home, "signed-out"))) throw new Refusal(-32000, "Authentication required");
                 conversation = "stub-" + Guid.NewGuid().ToString("N")[..8];
-                File.WriteAllText(Turns(conversation), "0");
+                CountTurns(conversation, 0);
                 return new JsonObject { ["sessionId"] = conversation };
             case "session/resume":
             case "session/load":
@@ -118,7 +118,7 @@ static class Acp
     static JsonNode Prompt(string text)
     {
         var turns = int.Parse(File.ReadAllText(Turns(conversation))) + 1;
-        File.WriteAllText(Turns(conversation), turns.ToString());
+        CountTurns(conversation, turns);
         if (text.Contains("stub:hold")) while (!File.Exists(Path.Combine(home, "release"))) Thread.Sleep(10);
         if (text.Contains("stub:crash")) { Console.Error.WriteLine("stub crashed"); throw new Exit(3); }
         if (text.Contains("stub:internal")) throw new Refusal(-32000, "internal error");
@@ -257,6 +257,14 @@ static class Acp
     }
 
     static string Turns(string id) => Path.Combine(home, "conversations", id);
+
+    // Replaced whole, so a test reading the count while a turn starts sees the old or the new, never a file open for writing.
+    static void CountTurns(string id, int turns)
+    {
+        var temp = Path.Combine(home, "conversations", id + ".tmp");
+        File.WriteAllText(temp, turns.ToString());
+        File.Move(temp, Turns(id), true);
+    }
 
     sealed class Refusal(int code, string message) : Exception(message) { public int Code { get; } = code; }
     sealed class Exit(int code) : Exception { public int Code { get; } = code; }

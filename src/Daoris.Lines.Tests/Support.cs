@@ -200,8 +200,12 @@ sealed class World : IDisposable
 
     public RunId RunOf(LineId line) => new(Facts(line).OfType<Started>().Single().Run);
 
-    public string Turns(LineId line) =>
-        File.ReadAllText(Path.Combine(StubHome, "conversations", Facts(line).OfType<PartOpened>().First().Conversation));
+    public string Turns(LineId line)
+    {
+        // Opened for sharing: the stub may be replacing the count as a turn begins.
+        using var stream = new FileStream(Path.Combine(StubHome, "conversations", Facts(line).OfType<PartOpened>().First().Conversation), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        return new StreamReader(stream).ReadToEnd();
+    }
 
     /// <summary>Waits for what the line's facts will show; a wait that never ends fails the test instead of hanging it.</summary>
     public async Task Until(LineId line, Func<IReadOnlyList<LineFact>, bool> done, string what)
