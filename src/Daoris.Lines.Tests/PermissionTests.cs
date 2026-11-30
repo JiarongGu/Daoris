@@ -1,0 +1,139 @@
+using Daoris.Agents;
+using Daoris.Kernel;
+using Daoris.Kernel.Rows;
+using Daoris.Work;
+using Xunit;
+using Outcome = Daoris.Kernel.Outcome;
+
+namespace Daoris.Lines.Tests;
+
+/// <summary>A builder's permission asks go through Work's judge: what the policy passes is allowed, a role's holder answers a role's, the
+/// owner answers the owner's, and a question nobody answers by its deadline is a denial with its reason.</summary>
+[Trait("Category", "Process")]
+public class PermissionTests
+{
+    static readonly Daoris.Work.Channel Owner = new(Door.OwnerKey, "owner");
+
+    /// <summary>A line whose builder is quiet, and the callback its builder's start was given.</summary>
+    static async Task<(LineId Line, string Copy, Func<PermissionAsk, Task<PermissionVerdict>> Ask)> Open(World world)
+    {
+        var line = await world.Start("Look", "just look");
+        await world.Until(line, f => f.OfType<Settled>().Any(), "the first turn's end");
+        var copy = world.Facts(line).OfType<Started>().Single().CopyPath;
+        var request = world.Spy.Started.First(r => r.WorkingDirectory == copy);
+        return (line, copy, ask => request.AskPermission(ask, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(60)));
+    }
+
+    static Task<Row> QuestionAbout(World world, string words) => World.RowWhere(world.WorkRows("question"), r => r.Title.Authored!.Contains(words));
+
+    static async Task Propose(World world, params RiskRow[] rows)
+    {
+        var proposal = await world.Work.ProposeAsync(rows, World.Bound);
+        await world.Work.AcceptAsync(proposal.Id, proposal.Digest, Owner, World.Bound);
+    }
+
+    static void Cast(World world, string rows) => File.WriteAllText(Path.Combine(world.Scratch.Sub("work"), "casting.json"), "{\"roles\":[" + rows + "]}");
+
+    [Fact]
+    public async Task A_write_inside_the_lines_copy_is_allowed_for_the_run_and_asks_nobody()
+    {
+        using var world = new World();
+        var (_, copy, ask) = await Open(world);
+
+        var relative = await ask(new PermissionAsk("Write", """{"file_path":"notes.txt","content":"x"}"""));
+        var absolute = await ask(new PermissionAsk("Edit", $$"""{"file_path":{{System.Text.Json.JsonSerializer.Serialize(Path.Combine(copy, "sub", "a.txt"))}}}"""));
+
+        Assert.NotEqual(VerdictKind.Deny, relative.Kind);
+        Assert.NotEqual(VerdictKind.Deny, absolute.Kind);
+    }
+
+    [Theory]
+    [InlineData("Bash", """{"command":"git push --force origin main"}""")]
+    [InlineData("Bash", """{"command":"git reset --hard origin/main"}""")]
+    [InlineData("Bash", """{"command":"rm -rf /outside/place"}""")]
+    [InlineData("Teleport", """{"to":"elsewhere"}""")]
+    public async Task What_the_policy_makes_the_owners_is_asked_of_the_owner_the_line_needs_them_and_their_answer_goes_back_to_the_builder(string tool, string detail)
+    {
+        using var world = new World();
+        var (line, _, ask) = await Open(world);
+
+        var asking = ask(new PermissionAsk(tool, detail));
+        var question = await QuestionAbout(world, detail);
+        Assert.Equal(RowState.NeedsYou, question.State);
+        await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.State == RowState.NeedsYou);
+        Assert.False(asking.IsCompleted);
+
+        await world.Work.AnswerAsync(new QuestionId(question.Id["question/".Length..]), Outcome.Refused, "not this one", Owner, World.Bound);
+        var denied = await asking;
+        Assert.Equal(VerdictKind.Deny, denied.Kind);
+        Assert.Contains("not this one", denied.Reason);
+    }
+
+    [Fact]
+    public async Task The_owners_yes_allows_the_ask_once()
+    {
+        using var world = new World();
+        var (_, _, ask) = await Open(world);
+
+        var asking = ask(new PermissionAsk("Bash", """{"command":"git push --force origin main"}"""));
+        var question = await QuestionAbout(world, "git push --force");
+        await world.Work.AnswerAsync(new QuestionId(question.Id["question/".Length..]), Outcome.Pass, "go on", Owner, World.Bound);
+
+        Assert.Equal(VerdictKind.AllowOnce, (await asking).Kind);
+    }
+
+    [Theory]
+    [InlineData("YES", VerdictKind.AllowOnce)]
+    [InlineData("NO", VerdictKind.Deny)]
+    public async Task What_the_policy_gives_a_role_is_asked_of_the_roles_holder_and_the_builder_waits_for_its_answer(string said, VerdictKind expected)
+    {
+        using var world = new World();
+        Cast(world, """{"role":"reviewer","place":"machine","agent":"stub","account":"any"}""");
+        await Propose(world, new RiskRow("remote.push", "machine", "role", "reviewer"));
+        var (_, _, ask) = await Open(world);
+
+        var verdict = await ask(new PermissionAsk("Bash", $$"""{"command":"git push origin work stub:say {{said}}"}"""));
+
+        Assert.Equal(expected, verdict.Kind);
+    }
+
+    [Fact]
+    public async Task A_question_nobody_answers_by_its_deadline_denies_the_ask_with_the_reason()
+    {
+        using var world = new World();
+        var (_, _, ask) = await Open(world);
+
+        var asking = ask(new PermissionAsk("Teleport", """{"to":"elsewhere"}"""));
+        await QuestionAbout(world, "elsewhere");
+        world.Clock.Now += TimeSpan.FromHours(2);
+
+        var verdict = await asking;
+        Assert.Equal(VerdictKind.Deny, verdict.Kind);
+        Assert.Contains("deadline", verdict.Reason);
+    }
+
+    [Fact]
+    public async Task The_builders_start_carries_the_model_and_effort_casting_gives_its_role_and_the_tier_that_ran_is_said()
+    {
+        using var world = new World();
+        Cast(world, """{"role":"build","place":"machine","agent":"stub","account":"any","model":"stub-large","effort":"high"}""");
+
+        var line = await world.Start("Look", "just look");
+
+        var request = world.Spy.Started.First(r => r.WorkingDirectory == world.Facts(line).OfType<Started>().Single().CopyPath);
+        Assert.Equal(("stub-large", "high"), (request.Model, request.Effort));
+        await world.Until(line, f => f.OfType<PartTier>().Any(t => t.Ran == "stub-large"), "the tier that ran");
+    }
+
+    [Fact]
+    public async Task A_cast_row_for_another_agent_gives_the_builder_no_model_of_its_own()
+    {
+        using var world = new World();
+        Cast(world, """{"role":"build","place":"machine","agent":"codex-acp","account":"any","model":"gpt-9","effort":"high"}""");
+
+        var line = await world.Start("Look", "just look");
+
+        var request = world.Spy.Started.First(r => r.WorkingDirectory == world.Facts(line).OfType<Started>().Single().CopyPath);
+        Assert.Equal((null, null), (request.Model, request.Effort));
+    }
+}

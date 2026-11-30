@@ -151,6 +151,16 @@ public class QuestionTests
     }
 
     [Fact]
+    public async Task An_act_nothing_could_class_is_the_owners_by_its_own_kind_and_a_question_to_the_owner_may_name_it()
+    {
+        using var s = new Scratch();
+        var work = s.Work();
+        var verdict = work.Judge(new Act("unclassed", "machine/ws/repo", "line:l1", []));
+        Assert.Equal((Class.Owner, "machine unclassed"), (verdict.Class, verdict.Rule));   // a kind the table knows, not an unknown one
+        await work.AskAsync(ToOwner(act: "unclassed"), Ct);
+    }
+
+    [Fact]
     public async Task Only_the_session_started_for_a_role_question_answers_it_and_never_the_asker_its_makers_or_a_channel_without_lineage()
     {
         using var s = new Scratch();
