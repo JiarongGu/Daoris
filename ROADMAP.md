@@ -24,6 +24,11 @@ their later amendments.
   the root (such as `f9ceb68f54`) is read from that bundle.
 - The old install (0.0.53, 724cf62) is closed and serves no workspace. The new one starts clean at M2: a fresh home,
   workspaces set up again, accounts signed in again, no old record carried over.
+- M1 was reached on 2026-12-01, headless: an ask became a quest, a stub agent built, a gate and a reader of another family
+  passed in a clean copy, the run landed proved by content, the copies returned and the quest closed Done; a run crashed in
+  the middle of Prove landed once. Six units hold about 6,800 production lines; the repository about 22 thousand. Not yet
+  proved: a real agent building, a process that hosts the units, the risk judge on a builder's acts, a runner for role
+  holders, any door for the owner. The whole-product pass at M1 replanned what follows (below).
 
 ## The units
 
@@ -45,7 +50,35 @@ account design does in about 1,400 lines what 21,000 do today.
 | 10 | Doctrine CLI and devkit | Canon, sync, lock, check, the offline commands; mostly a test prune. | Daoris.Cli, Daoris.Devkit | ~13k | 8k / 8k |
 | 11 | Tools | Worktree set-up, land, the check runner, the censuses, publish, the window driver; no product rule. | tools, less the merge tool | ~47k | 4k / 2k |
 
-The total ceiling is about 125 thousand production and 75 thousand test lines.
+**Recomputed at M1.** The first ceilings were drawn from old sizes at about one line for seven; the units came out at one
+for thirty to one for a hundred, so a ceiling eight times the measure could never trip the stop rule. A finished unit now
+gets about twice its measure; a unit with open slices its measure plus those slices at the observed rate (300 to 600
+production lines a slice), times one and a half; tests stay at 0.7 of production (Agents 0.8, since the stub counts there).
+Three units split: the headless **Host** (composition, the looks, the pipe, the owner's commands) comes out of Shell and
+comes first; **Views** (.NET) and **Page** (TypeScript) are counted apart; the shared host leaves Work as **Exchange**, a
+network process with its own trust rule.
+
+| Unit | At M1 | Ceiling |
+|---|---|---|
+| Kernel | 751 | 2,000 / 1,400 |
+| Agents | 1,640 | 3,500 / 2,800 |
+| Copies | 1,241 | 2,500 / 1,750 |
+| Delivery | 1,029 | 3,000 / 2,100 |
+| Lines | 1,228 | 3,000 / 2,100 |
+| Work | 877 | 2,500 / 1,750 |
+| Exchange | 0 | 2,500 / 1,750 |
+| Knowledge | 0 | 3,000 / 2,100 |
+| Host | 0 | 1,500 / 1,000 |
+| Shell and install | 0 | 4,000 / 2,500 |
+| Views | 0 | 2,000 / 1,400 |
+| Page | 0 | 12,000 / 4,000 |
+| Doctrine CLI and devkit | 5,945 | 6,500 / 3,500 |
+| Tools | 221 | 1,500 / 800 |
+
+The total ceiling is about 47,500 production and 29,000 test lines; Shell and Page are recomputed after their first slice.
+Two boundaries are corrected before the next slices build on them: Work stands on the kernel alone (the ports it
+implements move into the kernel, as `Outcome` did), and asking an agent a question is one mechanism (a read-mode run with
+a deadline and a verdict from its last message) that Delivery's reader and the role-holder runner both call.
 
 ## Order
 
@@ -55,8 +88,9 @@ The total ceiling is about 125 thousand production and 75 thousand test lines.
 | 1. Pilot | 2, with 1's first slice (store, held processes); the window's row contract fixed | A stub and one real provider start, answer and end under the new account record |
 | 2. Ground | 3, the rest of 1 (fact log, queue); 10 beside them | A copy is taken, changed, proved on a line and returned |
 | 3. Spine | 4, then 5; 6 beside 4 | M1: headless, one ask becomes a quest, a stub agent builds, checks and a reader pass, it lands, the copy returns, the run survives a restart |
-| 4. Face | 8; 9's shell, Home, session panel and decision card | M2: the installed app is the new one |
-| 5. Rest | 7; 9's remaining places; 11 finished | Every unit is cut over |
+| 4a. Real, headless | Host slice 1 (one process composing the units, the look timer, recovery at start, a store lock); the owner's commands on the CLI door as presses over the pipe (set up a repository, add and sign in an account, ask, answer, list rows); Agents: a real build on a scratch repository and the recorded shapes, model and effort from casting; Lines: a builder's permission asks through Work's judge, a connector so a builder can ask; Work: the role-holder runner over the one read-run mechanism; then a hardening slice sized by what the first real runs break | M1.5: a real ask on this repository lands through the product, headless; the owner sees it run before any page is drawn |
+| 4b. Face | Views; Shell slice 1 (the window process, home, publish and swap); the page: Home with the decision card, the session panel, Company's accounts with sign-in, the ask composer for one repository; setting a repository up; the brief and area documents rewritten for the new tree | M2: on a real repository the owner signs an account in, asks in their own words, a real agent builds, a reader of another family reads, the gates run, it lands, and the owner saw and answered everything through the window |
+| 5. Rest | Knowledge; the remaining places; Delivery's pull request and release routes; Lines' conversation carry and parking; Exchange; CANONPRUNE1; tools finished | Every unit is cut over |
 
 The pilot is Agents: a clear boundary (a start request in, a run of facts out), the account design already drawn, a stub
 provider that keeps its tests cheap, every later unit needs it, and it tests the worst case honestly, since provider words
@@ -84,11 +118,18 @@ is built once, in wave 4, against real rows, and `Daoris.Web` is deleted whole i
 
 - **A design note per unit** (Opus, at most 400 lines): purpose, the contract's types, the behaviours to prove, the
   ceiling, and a harvest sheet of at most 100 lines of facts read out of the old code, tests and the fix log.
-- **Builders** (Sonnet, at most three) work in worktrees on `rw/<unit>-<slice>`, in disjoint folders, from the note.
+- **Builders** (Sonnet, at most three, one a unit) work in worktrees on `rw/<unit>-<slice>`, in disjoint folders, from
+  the note. Tests come first by shape: a slice's first commit holds its tests alone, the hand-back quotes their failing
+  run, and the land tool refuses a slice whose first commit touches production.
 - **Checks per landing, under five minutes:** the new solution builds; the unit's tests; the size census (a unit over its
   ceiling fails, and the repository total only falls); the private-name scan; catalogue keys in English and Chinese;
   project references as the only layering rule.
-- **Review:** one close review (Opus) per slice; one wide review from another family at each cut-over.
+- **Review:** two reviews on every slice, each found blockers through M1: the steward's close reading, and a second
+  reader by lens (what loosens, what lands unproved, what a crash leaves; and the tests against the note's behaviours);
+  a reader of another family at each cut-over.
+- **Flakes:** a test that fails once and passes on a rerun is quarantined that day with a row of its own; a census counts
+  sleeps and real timers in tests and only falls; tests that start processes run one at a time.
+- **Cost:** each slice records its builder, fix and review tokens by model beside its line counts.
 - **Land:** `tools/land.ts` rebases, runs the checks and fast-forwards main. A red main stops every builder.
 - **Cut-over:** the full set from clean, the deleting change, then the numbers recorded.
 
@@ -130,6 +171,13 @@ wave 3 opens.
 | Token burn | Sonnet builds from short notes; Opus reads diffs, not trees; whole-product passes only at the pilot, M1, M2 and the end |
 | Sign-ins and records vanish at M2 | Said to the owner beforehand; signing in again is theirs |
 | Siblings move meanwhile (the window kit, the memory service) | Pinned versions through the rebuild; requests to their owners, never edits |
+| The first real runs break what the stub hides (permission storms, long turns, a limit mid-turn, an agent that commits nothing) | A hardening slice after M1.5, sized by what it finds |
+| Setting a repository up (its declaration, gates, casting, risk record) has no design yet, and is the owner's first act at M2 | Designed in wave 4b, before the page that does it |
+| After M2 the home's shape is a contract the "no compatibility" rule (D323) meets | The steward proposes when D323 ends, before M2 |
+| A running host updated with a line in the middle of a turn | Restart recovery is proved for a crash; a swap gets its own test at Shell's first slice |
+| What proves a press is the owner's is stated, not built | The pipe's owner key is Host slice 1's, tested before any owner command |
+| Heavy runs bounded by a fixed lease count again | Measured from the machine at Host slice 1 |
+| Design moves fast with one steward, unseen by the owner | The owner sees M1.5 run before the page is built |
 
 ## Replanning
 
