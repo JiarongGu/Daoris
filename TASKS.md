@@ -28,6 +28,9 @@ sheet, never back here as a row.
 
 - **KITCENSUS1** (tools): the census walks the filesystem, so a checkout's untracked files count; it counts tracked files
   only (`git ls-files`), which also makes it fast in a cold worktree.
+- **RESTARTFLAKE1** (lines): `MovesTests.A_restart_in_the_middle_of_a_turn…` failed once under the land's parallel run
+  (an empty collection where the resumed conversation's turn was expected) and passes alone six of six; it guards crash
+  recovery, so it is fixed at its cause (the event it waits on, not time), never skipped.
 - **CANONPRUNE1** (canon): the doctrine's packs and knowledge still carry the old product's content (desktop-app,
   durable-jobs, family pins now a convention nothing checks, rooms read by a program that is gone); each pack and entry is
   kept only if a served repository uses it, and what stays is reworded to the rebuilt product.
