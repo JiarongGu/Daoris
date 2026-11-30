@@ -19,10 +19,15 @@ public sealed record Verdict(Class Class, string? Role, string Rule, string Reas
 /// <summary>Delivery's five outcomes; defined here until Delivery lands on main, then this one goes.</summary>
 public enum Outcome { Pass, Red, Refused, TimedOut, Broken }
 
-/// <summary>A close: Done only on code's proof (a landed witness), Declined only with a reason. An agent's word is neither.</summary>
+/// <summary>Code's proof that a quest's work is on a line: the quest it is for, the line, its tip and the answer. Defined here until
+/// Delivery's witness lands on main.</summary>
+public sealed record BoundWitness(QuestId Quest, string Line, string Tip, Landing Answer);
+
+/// <summary>A close: Done only on code's proof (a landed witness bound to the quest), Declined only with a reason. An agent's word
+/// is neither.</summary>
 public abstract record Closing
 {
-    public sealed record Done(Proof Witness) : Closing;
+    public sealed record Done(BoundWitness Witness) : Closing;
     public sealed record Declined(string Reason) : Closing;
 }
 

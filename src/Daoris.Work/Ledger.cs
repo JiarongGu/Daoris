@@ -76,8 +76,12 @@ sealed class Ledger
         {
             case Closing.Done done:
                 if (phase != Phase.Taken) throw WorkWords.Refuse($"{quest.Value} is not taken", WorkWords.RefusedState);
-                if (done.Witness.Answer != Copies.Landing.Landed) throw WorkWords.Refuse("only a landed witness closes a quest as done", WorkWords.RefusedWord);
-                quests.Append(new QuestFact("done", quest.Value, Witness: done.Witness.LineTip));
+                var w = done.Witness;
+                if (w.Answer != Copies.Landing.Landed || w.Quest != quest || string.IsNullOrWhiteSpace(w.Line) || string.IsNullOrWhiteSpace(w.Tip))
+                    throw WorkWords.Refuse("only a landed witness bound to this quest, with its line and tip, closes it as done", WorkWords.RefusedWord);
+                var key = $"{w.Line}@{w.Tip}";
+                if (Quests().Any(q => q.Witness == key)) throw WorkWords.Refuse("this witness already closed a quest", WorkWords.RefusedWord);
+                quests.Append(new QuestFact("done", quest.Value, Witness: key));
                 break;
             case Closing.Declined declined:
                 if (string.IsNullOrWhiteSpace(declined.Reason)) throw WorkWords.Refuse("a decline gives a reason", WorkWords.RefusedReason);

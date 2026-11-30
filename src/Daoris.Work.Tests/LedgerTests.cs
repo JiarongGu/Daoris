@@ -8,7 +8,7 @@ public class LedgerTests
 {
     static readonly CancellationToken Ct = CancellationToken.None;
     static readonly RepoId Repo = new("alpha");
-    static readonly Proof Landed = new(Landing.Landed, "ancestor", "abc123", []);
+    static BoundWitness Landed(QuestId q, string tip = "abc123") => new(q, "main", tip, Landing.Landed);
 
     static async Task<(Work Work, QuestId Quest)> Published(Scratch s, string words = "Make the thing, 做好它")
     {
@@ -61,12 +61,29 @@ public class LedgerTests
         await work.TakeAsync(quest, "a", Ct);
 
         foreach (var word in new[] { Landing.NotLanded, Landing.Unknown })
-            await Assert.ThrowsAsync<WorkRefusedException>(() => work.CloseAsync(quest, new Closing.Done(new Proof(word, "said done", "", [])), Ct));
+            await Assert.ThrowsAsync<WorkRefusedException>(() => work.CloseAsync(quest, new Closing.Done(new BoundWitness(quest, "main", "abc123", word)), Ct));
         Assert.Equal(RowState.Working, (await Rows.Of(work, "quest", 1)).Values.Single().State);
 
-        await work.CloseAsync(quest, new Closing.Done(Landed), Ct);
+        await work.CloseAsync(quest, new Closing.Done(Landed(quest)), Ct);
         Assert.Equal(RowState.Done, (await Rows.Of(work, "quest", 1)).Values.Single().State);
         Assert.Equal(RowState.Done, (await Rows.Of(work, "ask", 1)).Values.Single().State);
+    }
+
+    [Fact]
+    public async Task A_witness_must_name_its_quest_carry_a_line_and_tip_and_close_only_one_quest()
+    {
+        using var s = new Scratch();
+        var (work, quest) = await Published(s);
+        var other = await work.PublishAsync(new AskId((await Rows.Of(work, "ask", 1)).Keys.Single()[4..]), Repo, "second", "x", Ct);
+        await work.TakeAsync(quest, "a", Ct);
+        await work.TakeAsync(other, "a", Ct);
+
+        foreach (var bad in new[] { Landed(other), Landed(quest, ""), Landed(quest) with { Line = "" } })
+            await Assert.ThrowsAsync<WorkRefusedException>(() => work.CloseAsync(quest, new Closing.Done(bad), Ct));
+
+        await work.CloseAsync(quest, new Closing.Done(Landed(quest)), Ct);
+        await Assert.ThrowsAsync<WorkRefusedException>(() => work.CloseAsync(other, new Closing.Done(Landed(other)), Ct));   // the same line and tip
+        await work.CloseAsync(other, new Closing.Done(Landed(other, "def456")), Ct);
     }
 
     [Fact]
@@ -75,7 +92,7 @@ public class LedgerTests
         using var s = new Scratch();
         var (work, quest) = await Published(s);
         await Assert.ThrowsAsync<WorkRefusedException>(() => work.CloseAsync(quest, new Closing.Declined(" "), Ct));
-        await Assert.ThrowsAsync<WorkRefusedException>(() => work.CloseAsync(quest, new Closing.Done(Landed), Ct));   // not taken yet
+        await Assert.ThrowsAsync<WorkRefusedException>(() => work.CloseAsync(quest, new Closing.Done(Landed(quest)), Ct));   // not taken yet
         await work.CloseAsync(quest, new Closing.Declined("not ours"), Ct);
 
         Assert.False(await work.TakeAsync(quest, "a", Ct));

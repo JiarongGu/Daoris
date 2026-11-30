@@ -13,7 +13,8 @@ public class JudgeTests
     [InlineData("work.done", Class.None)]
     [InlineData("line.land", Class.None)]
     [InlineData("remote.push", Class.None)]
-    [InlineData("anything.else", Class.None)]
+    [InlineData("anything.else", Class.Owner)]
+    [InlineData("Work.Done", Class.Owner)]
     [InlineData("history.rewrite", Class.Owner)]
     [InlineData("data.delete", Class.Owner)]
     [InlineData("policy.change", Class.Owner)]
@@ -57,9 +58,8 @@ public class JudgeTests
         Assert.Equal(1, Said(s, "risk.unreadable"));
 
         File.WriteAllText(Path.Combine(s.Path, "risk.json"), """{"revision":3,"rows":[{"kind":"work.done","place":"machine","class":"sometimes"}]}""");
-        var verdict = work.Judge(new Act("work.done", "machine", "a", []));
-        Assert.Equal(Class.Owner, verdict.Class);
-        Assert.Contains("3", verdict.Reason);
+        Assert.Equal(Class.Owner, Judged(work, "work.done", "machine"));
+        Assert.Equal(1, Said(s, "risk.unreadable"));
     }
 
     [Fact]
@@ -87,6 +87,66 @@ public class JudgeTests
 
         await work.AcceptAsync(proposal.Id, proposal.Digest, Owner, Ct);
         Assert.Equal(Class.Owner, Judged(work, "work.done"));
+    }
+
+    [Theory]
+    [InlineData("""{"revision":1,"rows":[null]}""")]
+    [InlineData("""{"revision":1,"rows":[{"place":"machine","class":"none"}]}""")]
+    [InlineData("""{"revision":1,"rows":[{"kind":"work.done","place":"machine"}]}""")]
+    [InlineData("""{"revision":1,"rows":[{"kind":"work.done","place":"machine","class":"role"}]}""")]
+    [InlineData("""{"revision":1,"rows":[{"kind":"work.done","place":"machine","class":"sometimes"}]}""")]
+    [InlineData("""{"revision":1,"rows":[{"kind":"nonsense","place":"machine","class":"none"}]}""")]
+    [InlineData("null")]
+    public void A_malformed_record_is_unreadable_and_never_an_exception(string text)
+    {
+        using var s = new Scratch();
+        File.WriteAllText(Path.Combine(s.Path, "risk.json"), text);
+        var work = s.Work();
+        Assert.Equal(Class.Owner, Judged(work, "work.done"));
+        Assert.Equal(1, Said(s, "risk.unreadable"));
+    }
+
+    [Fact]
+    public void An_unreadable_record_never_falls_back_to_its_spare()
+    {
+        using var s = new Scratch();
+        File.WriteAllText(Path.Combine(s.Path, "risk.json.spare"), """{"revision":1,"rows":[]}""");
+        File.WriteAllText(Path.Combine(s.Path, "risk.json"), "{ torn");
+        Assert.Equal(Class.Owner, Judged(s.Work(), "work.done"));
+        File.Delete(Path.Combine(s.Path, "risk.json"));
+        Assert.Equal(Class.Owner, Judged(s.Work(), "work.done"));   // a spare without its record is not the record either
+    }
+
+    [Fact]
+    public async Task An_exact_kind_beats_a_star_and_equal_precision_takes_the_stricter_class_whatever_the_order()
+    {
+        using var s = new Scratch();
+        var work = s.Work();
+        var proposal = await work.ProposeAsync(
+        [
+            new("work.done", "machine/a", "owner", null), new("*", "machine/a", "none", null),
+            new("work.accept", "machine/b", "role", "supervisor"), new("work.accept", "machine/b", "none", null),
+            new("line.land", "machine/c", "none", null), new("line.land", "machine/c", "role", "supervisor"),
+        ], Ct);
+        await work.AcceptAsync(proposal.Id, proposal.Digest, Owner, Ct);
+
+        Assert.Equal(Class.Owner, Judged(work, "work.done", "machine/a"));
+        Assert.Equal(Class.None, Judged(work, "remote.push", "machine/a"));
+        Assert.Equal(Class.Role, Judged(work, "work.accept", "machine/b"));
+        Assert.Equal(Class.Role, Judged(work, "line.land", "machine/c"));
+    }
+
+    [Fact]
+    public async Task Accepting_recomputes_the_digest_from_the_rows_as_stored()
+    {
+        using var s = new Scratch();
+        var work = s.Work();
+        var proposal = await work.ProposeAsync([new("work.done", "machine", "owner", null)], Ct);
+        var log = Path.Combine(s.Path, "policy.jsonl");
+        File.WriteAllText(log, File.ReadAllText(log).Replace("\"class\":\"owner\"", "\"class\":\"none\""));
+
+        await Assert.ThrowsAsync<WorkRefusedException>(() => work.AcceptAsync(proposal.Id, proposal.Digest, Owner, Ct));
+        Assert.False(File.Exists(Path.Combine(s.Path, "risk.json")));
     }
 
     [Fact]

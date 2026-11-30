@@ -17,6 +17,14 @@ sealed class Policy
     public const string PolicyChange = "policy.change";
     const string Record = "risk";
 
+    /// <summary>The closed list of act kinds, compared exactly; a kind outside it is the owner's. A later slice adds its own here.</summary>
+    static readonly HashSet<string> Kinds = new(StringComparer.Ordinal)
+    {
+        "work.done", "work.accept", "task.approve", "work.recover", "line.land", "remote.push", "release.start", "publish.outside",
+        "spend.money", "direction.set", "check.narrow", "agent.version", "reach.widen", "command.change", "history.rewrite",
+        "data.delete", PolicyChange,
+    };
+
     static readonly IReadOnlyList<RiskRow> Seed =
     [
         new("history.rewrite", "machine", "owner", null),
@@ -49,29 +57,42 @@ sealed class Policy
         }
         if (unreadableSaid) { journal.Append(new RiskFact("risk.restored", Revision: file.Revision)); unreadableSaid = false; }
 
+        if (!Kinds.Contains(act.Kind))
+            return Hold(act, new Verdict(Class.Owner, null, "unknown-kind", $"'{act.Kind}' is not a kind the policy knows, so the owner's"), file.Revision);
+
+        // The narrowest place wins; at one place an exact kind beats `*`; at equal precision the stricter class wins.
         var rows = Seed.Concat(file.Rows ?? []).Where(r => Covers(r, act)).ToList();
         if (rows.Count == 0) return new Verdict(Class.None, null, "default", $"nothing restricts {act.Kind} here (revision {file.Revision})");
-        var depth = rows.Max(r => Depth(r.Place));
-        var row = rows.Last(r => Depth(r.Place) == depth);
+        var row = rows.OrderByDescending(r => (Depth(r.Place), r.Kind == act.Kind, Rank(r))).First();
         var rule = $"{row.Place} {row.Kind}";
-        var verdict = row.Class?.ToLowerInvariant() switch
+        var verdict = Rank(row) switch
         {
-            "none" => new Verdict(Class.None, null, rule, $"passes at {row.Place} (revision {file.Revision})"),
-            "role" when !string.IsNullOrWhiteSpace(row.Role) => new Verdict(Class.Role, row.Role, rule, $"{row.Role} answers (revision {file.Revision})"),
-            "owner" => new Verdict(Class.Owner, null, rule, $"the owner's (revision {file.Revision})"),
-            _ => new Verdict(Class.Owner, null, rule, $"class '{row.Class}' is not known, so the owner's (revision {file.Revision})"),
+            0 => new Verdict(Class.None, null, rule, $"passes at {row.Place} (revision {file.Revision})"),
+            1 => new Verdict(Class.Role, row.Role, rule, $"{row.Role} answers (revision {file.Revision})"),
+            _ => new Verdict(Class.Owner, null, rule, $"the owner's (revision {file.Revision})"),
         };
         return Hold(act, verdict, file.Revision);
     }
+
+    static int Rank(RiskRow row) => row.Class switch { "none" => 0, "role" => 1, _ => 2 };
+
+    /// <summary>A row is well formed when it names a known kind (or `*`), a place and a class of none, role or owner; role names its role.</summary>
+    static bool Valid(RiskRow? row) =>
+        row is { Kind: { } kind, Place: { } place, Class: { } cls }
+        && (kind == "*" || Kinds.Contains(kind)) && !string.IsNullOrWhiteSpace(place)
+        && (cls is "none" or "owner" || cls == "role" && !string.IsNullOrWhiteSpace(row.Role));
+
+    static string Digest(IReadOnlyList<RiskRow> rows) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(rows, new JsonSerializerOptions(JsonSerializerDefaults.Web))))).ToLowerInvariant();
 
     public Proposal Propose(IReadOnlyList<RiskRow> rows)
     {
         foreach (var row in rows)
         {
-            if (string.IsNullOrWhiteSpace(row.Kind) || string.IsNullOrWhiteSpace(row.Place)) throw WorkWords.Refuse("a row names its kind and place", WorkWords.RefusedRow);
-            if (row.Kind == PolicyChange) throw WorkWords.Refuse("policy.change is fixed", WorkWords.RefusedFixed);
+            if (row?.Kind == PolicyChange) throw WorkWords.Refuse("policy.change is fixed", WorkWords.RefusedFixed);
+            if (!Valid(row)) throw WorkWords.Refuse("a row names a known kind, a place and a class", WorkWords.RefusedRow);
         }
-        var digest = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(rows, new JsonSerializerOptions(JsonSerializerDefaults.Web))))).ToLowerInvariant();
+        var digest = Digest(rows);
         var proposal = new Proposal("p-" + Guid.NewGuid().ToString("N")[..8], digest, rows);
         proposals.Append(new PolicyFact("proposed", proposal.Id, digest, rows, Load().File.Revision));
         return proposal;
@@ -84,7 +105,7 @@ sealed class Policy
         using var _ = await home.LockAsync("risk-write", TimeSpan.FromSeconds(30), ct);
         var proposal = proposals.Read().Select(e => e.Fact).FirstOrDefault(f => f.Type == "proposed" && f.Id == id)
             ?? throw WorkWords.Refuse($"no proposal {id}", WorkWords.RefusedProposal);
-        if (!string.Equals(proposal.Digest, digest, StringComparison.OrdinalIgnoreCase)) throw WorkWords.Refuse("the digest does not match", WorkWords.RefusedDigest);
+        if (!string.Equals(Digest(proposal.Rows), digest, StringComparison.OrdinalIgnoreCase)) throw WorkWords.Refuse("the digest does not match", WorkWords.RefusedDigest);
         var current = Load().File.Revision;
         if (current != proposal.BaseRevision) throw WorkWords.Refuse("the policy moved since this was proposed", WorkWords.RefusedStale);
         home.Write(Record, new RiskFile(current + 1, proposal.Rows));
@@ -101,12 +122,17 @@ sealed class Policy
 
     (RiskFile File, bool Readable) Load()
     {
-        var file = home.Read<RiskFile>(Record);
-        if (file is null) return (new RiskFile(0, []), !Exists());
-        return (file, file.Rows is null || file.Rows.All(r => !string.IsNullOrWhiteSpace(r.Kind) && !string.IsNullOrWhiteSpace(r.Place)));
+        // The main file alone: the store's spare is an older record and never stands in for it.
+        var path = Path.Combine(folder, Record + ".json");
+        var empty = new RiskFile(0, []);
+        if (!File.Exists(path)) return (empty, !File.Exists(path + ".spare"));
+        try
+        {
+            var file = JsonSerializer.Deserialize<RiskFile>(File.ReadAllText(path), new JsonSerializerOptions(JsonSerializerDefaults.Web));
+            return file is not null && (file.Rows ?? []).All(Valid) ? (file, true) : (empty, false);
+        }
+        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return (empty, false); }
     }
-
-    bool Exists() => File.Exists(Path.Combine(folder, Record + ".json")) || File.Exists(Path.Combine(folder, Record + ".json.spare"));
 
     static bool Covers(RiskRow row, Act act) =>
         (row.Kind == act.Kind || row.Kind == "*") && (act.Place == row.Place || act.Place.StartsWith(row.Place + "/", StringComparison.Ordinal));
