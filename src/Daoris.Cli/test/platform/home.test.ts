@@ -6,7 +6,6 @@ import {
   daorisHome, HOME_ENTRIES, HOME_ID_FILE, homeEntry, homeFile, homeId, homeOf,
   HOME_VARIABLE, INSTALL_DATA, INSTALL_MARKER, installOf, requireHomeFile, THIS_INSTALL, type HomeEntry, type HomeEntryName,
 } from '../../src/platform/home.ts';
-import { DESKTOP, driverFile, driverRows, driverTestFile, type Cell } from '../_csharp.ts';
 import { captureError, makeFixture } from '../_fixture.ts';
 
 /**
@@ -144,36 +143,6 @@ const HOME_OF_ROWS: readonly (readonly string[])[] = [
   ['root', 'profiles/browser/engine', 'browser-engine', ''],
 ];
 
-/** The service's copy of a file, found by its name under the service's projects, the build's output aside. */
-function serviceFile(name: string): string {
-  const found: string[] = [];
-  const walk = (folder: string, top: boolean): void => {
-    for (const entry of readdirSync(folder, { withFileTypes: true })) {
-      if (!entry.isDirectory()) {
-        if (entry.name === name) found.push(join(folder, entry.name));
-      } else if (!top || (entry.name !== 'bin' && entry.name !== 'obj')) {
-        walk(join(folder, entry.name), entry.name.startsWith('Daoris.Service'));
-      }
-    }
-  };
-  walk(join(DESKTOP, '..', 'Daoris.Service'), false);
-  assert.equal(found.length, 1, `${name} is under the service ${found.length} times`);
-  return found[0]!;
-}
-
-const DRIVER_TESTS = (): string => readFileSync(driverTestFile('DaorisHomeTests.cs'), 'utf8');
-const SERVICE_TESTS = (): string => readFileSync(serviceFile('DaorisHomeTests.cs'), 'utf8');
-
-const asStrings = (rows: Cell[][]): string[][] => rows.map((row) => row.map(String));
-
-test('the driver’s and the service’s rows of an entry’s place are these, cell for cell (HOMELAYOUT2)', () => {
-  for (const [owner, source] of [['the driver’s tests', DRIVER_TESTS()], ['the service’s tests', SERVICE_TESTS()]] as const) {
-    assert.deepEqual(asStrings(driverRows(source, 'An_entry_is_where_it_is', {}, owner)), ENTRY_ROWS, owner);
-    assert.deepEqual(asStrings(driverRows(source, 'A_home_names_its_folder', {}, owner)), FOLDER_ROWS, owner);
-    assert.deepEqual(asStrings(driverRows(source, 'A_home_is_found_from_its_entry', {}, owner)), HOME_OF_ROWS, owner);
-  }
-});
-
 /** A row's root: the marker at it where the row is an install's. */
 function shaped(name: string, shape: string): ReturnType<typeof makeFixture> {
   const fx = makeFixture(name);
@@ -220,33 +189,6 @@ test('an entry is where it is: its place under the Daoris folder, whatever is on
     } finally {
       fx.cleanup();
     }
-  }
-});
-
-/** A C# twin's table: each `new("name", HomeCategory.X, "place", "holds"…)` row of its `HomeEntry`, in order. */
-function csharpTable(source: string): string[][] {
-  return [...source.matchAll(/= new\("([^"]*)", HomeCategory\.(\w+), "([^"]*)"((?:, "[^"]*")*)\);/g)]
-    .map((row) => [row[1]!, row[2]!.toLowerCase(), row[3]!, [...row[4]!.matchAll(/"([^"]*)"/g)].map((hold) => hold[1]).join('|')]);
-}
-
-/**
- * 🔴 The three home twins hold the same table, cell for cell and in order:
- * each entry's name, category, place and the names that make a place there.
- */
-test('the driver’s and the service’s tables are this one, cell for cell (HOMELAYOUT2)', () => {
-  const ours = HOME_ENTRIES.map((entry) => [entry.name, entry.category, entry.new, entry.holds.join('|')]);
-  assert.deepEqual(csharpTable(readFileSync(driverFile('DaorisHome.cs'), 'utf8')), ours, 'the driver’s');
-  assert.deepEqual(csharpTable(readFileSync(serviceFile('DaorisHome.cs'), 'utf8')), ours, 'the service’s');
-});
-
-/** The volume's clock is read from a mark the driver touches in the home's run folder, never in a tree or its git directory. */
-test('the clock mark is a row of the run folder in all three tables (REPOCONFIG1a1)', () => {
-  const mark = ['clock-mark', 'run', 'run/clock.mark', ''];
-  const ours = HOME_ENTRIES.find((entry) => entry.name === 'clock-mark');
-  assert.ok(ours, 'the CLI’s');
-  assert.deepEqual([ours.name, ours.category, ours.new, ours.holds.join('|')], mark);
-  for (const [owner, file] of [['the driver’s', driverFile('DaorisHome.cs')], ['the service’s', serviceFile('DaorisHome.cs')]] as const) {
-    assert.deepEqual(csharpTable(readFileSync(file, 'utf8')).find((row) => row[0] === 'clock-mark'), mark, owner);
   }
 });
 

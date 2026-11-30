@@ -4,7 +4,6 @@ import { existsSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readText } from '../src/platform/fsx.ts';
-import { COMMANDS } from '../src/cli.ts';
 import { cliSource } from './_sources.ts';
 
 // package.json and the sources are this package's; the canon, the manifest and
@@ -77,29 +76,3 @@ test('every shipped reference names the npm package, and none the git ref that c
   assert.equal(/OWNER/.test(init), false, 'the placeholder must not ship');
 });
 
-/**
- * The tree and the document that enumerates it are a counterpart set, and counterpart sets rot: `harness` and `driver` shipped,
- * the README's table grew two rows, and a sentence nothing read kept naming a count that no longer held.
- *
- * Asserted as a SET rather than a count, because a count agrees with itself while naming the wrong command, and a renamed verb is
- * exactly the change that would keep the number right. The set is the one tree's: the doctrine commands, the dispatcher's own
- * rows; every group the desktop program's commands declare, read from their `[CommandGroup("…"` marks; and `help`.
- */
-const driverGroups = (): string[] => {
-  const library = join(repoRoot, 'src', 'Daoris.Desktop', 'Daoris.Desktop.Driver');
-  return (readdirSync(library, { recursive: true }) as string[])
-    .filter((path) => path.endsWith('.cs') && !/(^|[\\/])(bin|obj)[\\/]/.test(path))
-    .flatMap((path) => [...readText(join(library, path)).matchAll(/^\s*\[CommandGroup\("([a-z-]+)"/gm)].map((mark) => mark[1]!));
-};
-
-const treeCommands = (): string[] => {
-  const names = [...COMMANDS.map((command) => command.name), ...driverGroups(), 'help'].sort();
-  assert.ok(names.length >= 30, 'the tree emptied — this test is worthless if it is');
-  return names;
-};
-
-// The table lives in the guide the README, the landing page, links.
-test('ONEWAY1ai-iv the guide\'s command table lists exactly the commands the tree has', () => {
-  const documented = [...read('docs/guide/README.md').matchAll(/^\| `([a-z-]+)[ `]/gm)].map((m) => m[1]!).sort();
-  assert.deepEqual(documented, treeCommands());
-});

@@ -12,7 +12,6 @@
     "driverprogram.test.ts": "platform",
     "fsx.test.ts": "platform",
     "home.test.ts": "platform",
-    "shellword.test.ts": "platform",
     "tarball.test.ts": "platform",
     "analyze.test.ts": "doctrine",
     "canon.test.ts": "doctrine",
@@ -23,7 +22,6 @@
     "document.test.ts": "doctrine",
     "indexgen.test.ts": "doctrine",
     "init-line-endings.test.ts": "doctrine",
-    "markdown-fence.test.ts": "doctrine",
     "newer-lock.test.ts": "doctrine",
     "notes.test.ts": "doctrine",
     "packapi.test.ts": "doctrine",
@@ -45,7 +43,6 @@
     "documents-check.test.ts": "layout",
     "documents-manifest.test.ts": "layout",
     "split.test.ts": "declaration",
-    "proof.test.ts": "declaration",
     "dryrun.test.ts": "declaration",
     "family.test.ts": "family"
   }

@@ -1,7 +1,13 @@
 import { readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { oneNamed } from './_csharp.ts';
+
+/** The one path of the name among those found under a project, or why the name names none: absent, or found twice. */
+function oneNamed(project: string, name: string, found: readonly string[]): string {
+  if (found.length === 1) return found[0]!;
+  if (found.length === 0) throw new Error(`no ${name} under ${project}: a source read by name must be there, at any depth`);
+  throw new Error(`${name} is under ${project} ${found.length} times, so its name does not say which: ${found.join(', ')}`);
+}
 
 /**
  * The CLI's sources, found by name wherever they lie under `src/`: the

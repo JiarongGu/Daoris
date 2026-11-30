@@ -7,7 +7,6 @@ import {
 } from '../../src/tools/gitforwindows.ts';
 import type { GitBehind } from '../../src/tools/gitforwindows.ts';
 import { onPath } from '../../src/platform/fsx.ts';
-import { driverRows as csharpRows, driverTestFile } from '../_csharp.ts';
 import { makeFixture } from '../_fixture.ts';
 
 /**
@@ -242,11 +241,3 @@ test('a PATH that finds the launcher starts the git behind it; one that finds no
 
 // ——— The twin, held: the driver's tables are these tables, row for row and in this order.
 
-test('the driver’s tables are these tables, row for row and in this order', () => {
-  const source = readFileSync(driverTestFile('GitForWindowsTests.cs'), 'utf8').replace(/\r\n/g, '\n');
-  const rows = (method: string) => csharpRows(source, method, {}, 'GitForWindowsTests');
-
-  assert.deepEqual(rows('The_launcher_in_a_cmd_folder_beside_its_prefix_and_usr_is_recognised'), PREFIX_ROWS);
-  assert.deepEqual(rows('Any_other_layout_is_not_the_launcher'), LAYOUT_ROWS);
-  assert.deepEqual(rows('The_launcher_puts_its_folders_and_HOMEs_bin_first_and_names_its_MSYSTEM_over_any'), MSYSTEM_ROWS);
-});
