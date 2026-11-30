@@ -47,6 +47,8 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
         var adapter = accounts.Adapter(request.Agent) ?? throw new ArgumentException($"unknown agent '{request.Agent.Value}'; known: {Names()}", nameof(request));
         if (request.Model is { } model && adapter.Models.Count > 0 && !adapter.Models.Contains(model, StringComparer.OrdinalIgnoreCase))
             throw new ArgumentException($"{request.Agent.Value} does not offer model '{model}'; it offers: {string.Join(", ", adapter.Models)}", nameof(request));
+        if (request.Mode == RunMode.Read && adapter.ReadModeId is null)
+            throw new ArgumentException($"{request.Agent.Value} has no read-only mode, so it cannot be started to read", nameof(request));
         var lives = request.ResumeConversation is { } resume ? accounts.OwnerOf(resume) : null;
         var account = request.Account ?? lives ?? accounts.Choose(request.Agent, request.Model)
             ?? throw new InvalidOperationException($"no account of {request.Agent.Value} is ready to start");
@@ -138,7 +140,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
     IDoor Door(AgentAdapter adapter, StartRequest request, AccountFact fact, RunCore core) =>
         new AcpDoor(new DoorStart(held, core, adapter, o.Zone, () => LaunchEnvironment.Prepare(adapter, Input(adapter, fact, request.WorkingDirectory)),
             Owner(adapter, new AccountId(fact.Id)), request.WorkingDirectory, request.Model, request.Effort, request.ResumeConversation, request.AskPermission,
-            o.QuietEnd, o.QuietPoll, o.EndpointOf(new AccountId(fact.Id))?.Key));
+            o.QuietEnd, o.QuietPoll, o.EndpointOf(new AccountId(fact.Id))?.Key, request.Mode == RunMode.Read ? adapter.ReadModeId : null));
 
     LaunchInput Input(AgentAdapter adapter, AccountFact fact, string cwd) =>
         new(fact.Folder, cwd, o.Inherited ?? Current(), o.ClaudeExecutable, o.EndpointOf(new AccountId(fact.Id)), o.Programs.GetValueOrDefault(adapter.Id.Value));

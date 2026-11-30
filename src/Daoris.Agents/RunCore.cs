@@ -24,6 +24,8 @@ internal sealed class RunCore(Accounts accounts, AccountId account, IClock clock
 
     public void Said(string text) => Emit(new Said(Now, text));
 
+    public void MessageEnded() => Emit(new MessageEnded(Now), record: false);
+
     public void Tier(string? asked, string? acknowledged, string? ran)
     {
         if (asked is not null || acknowledged is not null || ran is not null) Emit(new TierRan(Now, asked, acknowledged, ran));

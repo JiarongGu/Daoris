@@ -15,6 +15,13 @@ public class StubRunTests : IDisposable
     static T One<T>(IEnumerable<RunFact> facts) where T : RunFact => facts.OfType<T>().Single();
 
     [Fact]
+    public async Task A_read_start_is_refused_by_an_agent_with_no_read_only_mode_naming_it()
+    {
+        var refused = await Assert.ThrowsAsync<ArgumentException>(() => h.Fleet.StartAsync(h.Request("x", agent: AgentId.OpenAiCompatible) with { Mode = RunMode.Read }, CancellationToken.None));
+        Assert.Contains("openai-compatible", refused.Message);
+    }
+
+    [Fact]
     public async Task A_start_says_names_its_tier_ends_its_turn_then_hands_on_the_usage_it_read_and_finishes_done()
     {
         var account = await h.SignedIn(TestAgents.Stub, "a");

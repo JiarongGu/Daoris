@@ -111,6 +111,8 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
             await Request(resume ? "session/resume" : "session/load", cwd, ct);
             replaying = false;
         }
+        if (s.ModeId is { } mode)   // not asked of a refusal: a reader that is not read-only must not start
+            await Request("session/set_mode", new JsonObject { ["sessionId"] = conversation, ["modeId"] = mode }, ct);
         foreach (var (id, value) in new[] { ("model", s.Model), ("effort", s.Effort) })
         {
             if (value is null) continue;
@@ -283,12 +285,14 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
     {
         var kind = Str(update["sessionUpdate"]);
         string? text = null;
+        var broke = false;
         lock (turn)
         {
             heard = true;
             lastHeard = s.Core.Now;
             if (kind is "tool_call" or "tool_call_update")
             {
+                broke = lastMessage.Length > 0;
                 lastMessage.Clear();
                 var call = Str(update["toolCallId"]) ?? "";
                 if (Str(update["status"]) is "completed" or "failed") openCalls.Remove(call); else openCalls.Add(call);
@@ -299,6 +303,7 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
                 text = chunk;
             }
         }
+        if (broke) s.Core.MessageEnded();
         if (text is not null) s.Core.Said(text);
     }
 

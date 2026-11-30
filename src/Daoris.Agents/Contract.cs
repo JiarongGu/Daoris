@@ -22,9 +22,13 @@ public sealed record PermissionVerdict(VerdictKind Kind, string? Reason = null)
     public static PermissionVerdict Deny(string reason) => new(VerdictKind.Deny, reason);
 }
 
+/// <summary>Build is the agent's own default. Read puts the agent in its own read-only mode (Claude's plan mode, Codex's read-only sandbox)
+/// before the prompt; an agent with no such mode refuses the start and says so.</summary>
+public enum RunMode { Build, Read }
+
 public sealed record StartRequest(AgentId Agent, AccountId? Account, string WorkingDirectory, string Prompt,
     string? Model, string? Effort, string? ResumeConversation, IReadOnlyList<Connector> Connectors,
-    Func<PermissionAsk, CancellationToken, Task<PermissionVerdict>> AskPermission);
+    Func<PermissionAsk, CancellationToken, Task<PermissionVerdict>> AskPermission, RunMode Mode = RunMode.Build);
 
 /// <summary>An OpenAI-compatible API an account is held by. The key is sealed: it is handed only in its own variable and never printed.</summary>
 public sealed record ApiEndpoint(string BaseUrl, string Model, string Key)
@@ -49,6 +53,8 @@ public enum EndKind { Done, Limit, Access, Transient, Fatal, Cancelled }
 
 public abstract record RunFact(DateTimeOffset At);
 public sealed record Said(DateTimeOffset At, string Text) : RunFact(At);
+/// <summary>The agent's message so far ended (it began a call): what is said after it is a new message.</summary>
+public sealed record MessageEnded(DateTimeOffset At) : RunFact(At);
 public sealed record TierRan(DateTimeOffset At, string? Asked, string? Acknowledged, string? Ran) : RunFact(At);
 public sealed record Used(DateTimeOffset At, IReadOnlyList<WindowUse> Windows) : RunFact(At);
 public sealed record Limited(DateTimeOffset At, string? Family, DateTimeOffset? ResetsAt, string Raw) : RunFact(At);

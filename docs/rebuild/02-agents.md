@@ -59,7 +59,11 @@ public sealed record AccountId(string Value);
 
 public sealed record StartRequest(AgentId Agent, AccountId? Account, string WorkingDirectory, string Prompt,
     string? Model, string? Effort, string? ResumeConversation, IReadOnlyList<Connector> Connectors,
-    Func<PermissionAsk, CancellationToken, Task<PermissionVerdict>> AskPermission);
+    Func<PermissionAsk, CancellationToken, Task<PermissionVerdict>> AskPermission, RunMode Mode = RunMode.Build);
+
+// Read puts the agent in its own read-only mode before the prompt (`session/set_mode`: Claude's `plan`, Codex's `read-only`); an agent with
+// none (the API kind) refuses a Read start, naming itself. A mode that cannot be set fails the start; the permission callback is a second guard.
+public enum RunMode { Build, Read }
 
 public enum VerdictKind { AllowOnce, AllowForRun, Deny }
 public sealed record PermissionVerdict(VerdictKind Kind, string? Reason = null);   // who answers, and whether it waits on the owner, is the caller's
@@ -199,7 +203,8 @@ Slice 2 as built (`AgentFleet : IAgents`, `AcpDoor`, `Daoris.Agents.Stub`):
 - The stub is not in the shipped adapter list: the tests register it (with a variant whose turn can say no end).
 - The job object is attached right after the process starts: `Process.Start` cannot start suspended, so a child made in
   that gap is outside the job and is found by the tree kill instead.
-- No mode exists on `StartRequest`, so "unmapped modes" has nothing to refuse yet.
+- `StartRequest.Mode` is Build or Read; a Read start of an agent with no read-only mode is refused with its reason. A run also hands on
+  `MessageEnded` when the agent's message is cut by a call, so a starter can read its last message alone.
 
 ## Cut-over (after slice 2, on the owner-agreed rebuild rule D379)
 

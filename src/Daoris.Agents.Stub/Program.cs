@@ -96,6 +96,9 @@ static class Acp
                 if (!File.Exists(Turns(conversation))) throw new Refusal(-32002, "unknown conversation " + conversation);
                 if (method == "session/load") Update("agent_message_chunk", "replayed from before");
                 return new JsonObject();
+            case "session/set_mode":
+                File.WriteAllText(Path.Combine(home, "mode"), p["modeId"]!.GetValue<string>());
+                return new JsonObject();
             case "session/set_config_option":
                 var value = p["value"]!.GetValue<string>();
                 if (p["configId"]!.GetValue<string>() == "model")
@@ -127,6 +130,16 @@ static class Acp
             // The same name under another title, then the same title under another kind and name.
             var answers = new[] { Ask("Edit a.txt", "edit", "Write", ""), Ask("Edit b.txt", "edit", "Write", ""), Ask("Edit b.txt", "execute", "Bash", "") };
             Update("agent_message_chunk", "answers: " + string.Join(" ", answers));
+            return Stop("end_turn");
+        }
+        if (text.Contains("stub:twice "))
+        {
+            // Two messages with a finished call between them: the words after the cue, split at the first `|`.
+            var both = text[(text.IndexOf("stub:twice ", StringComparison.Ordinal) + "stub:twice ".Length)..].Split('|', 2);
+            Update("agent_message_chunk", both[0]);
+            Send(new JsonObject { ["method"] = "session/update", ["params"] = new JsonObject
+                { ["sessionId"] = conversation, ["update"] = new JsonObject { ["sessionUpdate"] = "tool_call", ["toolCallId"] = "t1", ["status"] = "completed" } } });
+            Update("agent_message_chunk", both[^1]);
             return Stop("end_turn");
         }
         if (text.Contains("stub:say "))
