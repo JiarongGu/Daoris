@@ -18,6 +18,7 @@ internal sealed class CopyRows : IRowSource
     readonly object gate = new();
     readonly List<Channel<RowChange>> watchers = [];
     readonly Dictionary<string, (string Content, Row Row)> known = [];
+    readonly Dictionary<string, long> high = [];   // the highest version each row id has had, kept after its removal
     readonly long start;
 
     public CopyRows(Func<Task<IReadOnlyList<Keeper>>> started, Func<IReadOnlyList<Keeper>> keepers, IClock clock)
@@ -65,7 +66,7 @@ internal sealed class CopyRows : IRowSource
         try { await keeper.RemoveAsync(int.Parse(press.RowId[(keeper.Name.Length + 3)..], CultureInfo.InvariantCulture), ct); }
         catch (CopyRefusedException e) { return new Answer(null, e.Reason); }
         Refresh();
-        return new Answer(row with { Version = row.Version + 1, State = RowState.Off, Acts = [] }, null);
+        lock (gate) return new Answer(row with { Version = high[row.Id], State = RowState.Off, Acts = [] }, null);
     }
 
     /// <summary>Reads the keepers again and sends each row that differs from the one last sent, with a higher version.</summary>
@@ -77,20 +78,17 @@ internal sealed class CopyRows : IRowSource
             foreach (var fresh in current)
             {
                 var content = JsonSerializer.Serialize(fresh);
-                var row = fresh;
-                if (known.TryGetValue(row.Id, out var last))
-                {
-                    if (last.Content == content) continue;
-                    row = row with { Version = last.Row.Version + 1 };
-                }
-                else row = row with { Version = start };
+                if (known.TryGetValue(fresh.Id, out var last) && last.Content == content) continue;
+                var version = high.TryGetValue(fresh.Id, out var seen) ? seen + 1 : start;   // a first sight starts at the clock
+                high[fresh.Id] = version;
+                var row = fresh with { Version = version };
                 known[row.Id] = (content, row);
                 Send(new Upserted(row));
             }
             foreach (var gone in known.Keys.Except(current.Select(r => r.Id)).ToList())
             {
                 known.Remove(gone);
-                Send(new Removed(gone));
+                Send(new Removed(gone, ++high[gone]));
             }
         }
     }
