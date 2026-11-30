@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Daoris.Kernel;
 
 namespace Daoris.Delivery;
 

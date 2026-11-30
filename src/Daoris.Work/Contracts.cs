@@ -16,8 +16,6 @@ public sealed record Requirement(string Words, string? Shows);
 public sealed record Act(string Kind, string Place, string Actor, IReadOnlyList<string> Paths);
 public enum Class { None, Role, Owner }
 public sealed record Verdict(Class Class, string? Role, string Rule, string Reason);
-/// <summary>Delivery's five outcomes; defined here until Delivery lands on main, then this one goes.</summary>
-public enum Outcome { Pass, Red, Refused, TimedOut, Broken }
 
 /// <summary>Code's proof that a quest's work is on a line: the quest it is for, the line, its tip and the answer. Defined here until
 /// Delivery's witness lands on main.</summary>

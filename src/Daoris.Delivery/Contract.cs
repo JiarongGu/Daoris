@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using Daoris.Copies;
+using Daoris.Kernel;
 using Daoris.Kernel.Rows;
 
 namespace Daoris.Delivery;
@@ -10,9 +11,6 @@ public sealed record Candidate(string Commit, string Tree, string Change);
 
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum Step { Build, Prove, Land, Return, Done, Stopped }
-
-[JsonConverter(typeof(JsonStringEnumConverter))]
-public enum Outcome { Pass, Red, Refused, TimedOut, Broken }
 
 /// <summary>What a run waits on, since when and until when. On is a code: `builder`, `requirement:&lt;name&gt;`, `code`, `lease`,
 /// `conflict`, `git` or `fault`.</summary>
