@@ -154,9 +154,11 @@ sealed class World : IDisposable
             OpenTimeout = TimeSpan.FromSeconds(60),
         });
         Spy = new SpyAgents(Fleet);
+        // The composition: Work answers Delivery's port (nobody holds a role here, and no policy makes a landing the owner's).
+        var work = new WorkUnit(new WorkOptions(Scratch.Sub("work"), Clock));
         Delivery = new WatchedDelivery(new DeliveryUnit(new DeliveryOptions(Copies, _ => Repo.Folder, Scratch.Sub("runs"),
-            new Leases(new FileStore(Scratch.Sub("leases")), Clock), Clock) { Agents = Spy, BuilderFamily = _ => "stub" }));
-        Work = new FlakyWork(new WorkUnit(new WorkOptions(Scratch.Sub("work"), Clock)));
+            new Leases(new FileStore(Scratch.Sub("leases")), Clock), Clock) { Agents = Spy, BuilderFamily = _ => "stub", Answerers = new Daoris.Work.Answerers(work, clock: Clock) }));
+        Work = new FlakyWork(work);
         Lines = new Lines(new LinesOptions(Work, Delivery, Copies, Flaky, Scratch.Sub("lines-state"), TestAgents.Stub)
         {
             Clock = Clock, Supervision = Supervision, Trailer = Trailer,
