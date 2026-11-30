@@ -1,0 +1,231 @@
+using Daoris.Kernel;
+using Daoris.Kernel.Rows;
+using Xunit;
+
+namespace Daoris.Work.Tests;
+
+/// <summary>The inquiry port, scripted: what each ask was, and what the agent behind it does. A script calls `started` with the session it
+/// opened, as the real one does once its run exists.</summary>
+sealed class ScriptedInquirer(Func<InquiryAsk, Func<string, Task>, CancellationToken, Task<InquiryReply>> script) : IInquirer
+{
+    public List<InquiryAsk> Asked { get; } = [];
+
+    public Task<InquiryReply> InquireAsync(InquiryAsk ask, Func<string, Task> started, CancellationToken ct)
+    {
+        lock (Asked) Asked.Add(ask);
+        return script(ask, started, ct);
+    }
+
+    /// <summary>An agent that opens a session and says <paramref name="last"/> as its last message.</summary>
+    public static ScriptedInquirer Says(string last, string session = "s-1", string tier = "sonnet-4") =>
+        new(async (_, started, _) => { await started(session); return new InquiryReply(Outcome.Pass, last, tier, "", session); });
+}
+
+/// <summary>A runner over a work unit, ended and awaited when the test is done.</summary>
+sealed class Running : IAsyncDisposable
+{
+    readonly CancellationTokenSource stop = new(TimeSpan.FromSeconds(60));
+    readonly Task loop;
+
+    public Running(Work work, IInquirer inquirer, IClock clock) =>
+        loop = new HolderRunner(work, inquirer, clock, new HolderOptions(_ => Path.GetTempPath(), TimeSpan.FromMilliseconds(5))).RunAsync(stop.Token);
+
+    public async ValueTask DisposeAsync()
+    {
+        stop.Cancel();
+        try { await loop.WaitAsync(TimeSpan.FromSeconds(20)); } catch (OperationCanceledException) { }
+    }
+}
+
+public class HolderTests
+{
+    static readonly CancellationToken Ct = CancellationToken.None;
+
+    sealed class Rig : IDisposable
+    {
+        public readonly Scratch Scratch = new();
+        public readonly FakeClock Clock = new();
+        public DateTimeOffset Deadline => Clock.Now + TimeSpan.FromHours(1);
+
+        public Rig(params string[] cast) =>
+            File.WriteAllText(System.IO.Path.Combine(Scratch.Path, "casting.json"), "{\"roles\":[" + string.Join(",", cast) + "]}");
+
+        public Work Work() => new(new WorkOptions(Scratch.Path, Clock));
+
+        public Question Ask(string what = "Is this change sound?", string place = "machine/ws/repo") =>
+            new("builder-1", "sonnet", "reader", false, what, "", "", "", "", Deadline, "run-1") { Place = place };
+
+        public void Dispose() => Scratch.Dispose();
+    }
+
+    static string Cast(string role, string place, string agent, string extra = "") =>
+        $$"""{"role":"{{role}}","place":"{{place}}","agent":"{{agent}}","account":"any"{{extra}}}""";
+
+    static async Task<QuestionAnswer> First(Work work, string asker = "builder-1")
+    {
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        await foreach (var answered in work.Answers(asker, cts.Token)) return answered;
+        throw new InvalidOperationException("no answer came");
+    }
+
+    static async Task UntilAsync(Func<bool> done, string what)
+    {
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        while (!done()) { if (cts.IsCancellationRequested) throw new TimeoutException("never saw: " + what); await Task.Delay(10); }
+    }
+
+    static async Task<Row> TheRow(Work work, QuestionId id) => (await Rows.Of(work, "question", 1))[$"question/{id.Value}"];
+
+    [Fact]
+    public async Task A_role_question_whose_casting_names_a_holder_starts_one_inquiry_with_the_holders_agent_the_words_the_place_and_the_deadline()
+    {
+        using var rig = new Rig(Cast("reader", "machine", "claude", ",\"model\":\"sonnet\",\"effort\":\"high\""));
+        var work = rig.Work();
+        var gate = new TaskCompletionSource();
+        var inquirer = new ScriptedInquirer(async (_, started, _) => { await started("s-1"); await gate.Task; return new InquiryReply(Outcome.Pass, "YES sound", "sonnet-4", "", "s-1"); });
+        await using var running = new Running(work, inquirer, rig.Clock);
+
+        await work.AskAsync(rig.Ask(), Ct);
+        await UntilAsync(() => inquirer.Asked.Count > 0, "the inquiry");
+        await Task.Delay(100);   // the runner looks again while the inquiry runs; it must not start a second
+        gate.SetResult();
+        await First(work);
+
+        var ask = Assert.Single(inquirer.Asked);
+        Assert.Equal(("claude", null, "sonnet", "high"), (ask.Agent, ask.Account, ask.Model, ask.Effort));
+        Assert.Equal(TimeSpan.FromHours(1), ask.Deadline);
+        Assert.Contains("Is this change sound?", ask.Prompt);
+        Assert.Contains("machine/ws/repo", ask.Prompt);
+    }
+
+    [Theory]
+    [InlineData("YES sound", Outcome.Pass, "sound")]
+    [InlineData("  YES: it holds, and here is why\nsecond line ", Outcome.Pass, "it holds, and here is why\nsecond line")]
+    [InlineData("NO the tests do not cover it", Outcome.Red, "the tests do not cover it")]
+    [InlineData("YES", Outcome.Pass, "YES")]
+    public async Task The_holders_last_message_yes_or_no_answers_the_question_with_its_words_and_the_tier_that_ran(string last, Outcome outcome, string words)
+    {
+        using var rig = new Rig(Cast("reader", "machine", "claude"));
+        var work = rig.Work();
+        await using var running = new Running(work, ScriptedInquirer.Says(last, "s-7", "opus-4"), rig.Clock);
+
+        var id = await work.AskAsync(rig.Ask(), Ct);
+        var answered = await First(work);
+
+        Assert.Equal((id, outcome, words, "s-7", "opus-4"), (answered.Id, answered.Outcome, answered.Words, answered.By, answered.Tier));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("I think it is fine.")]
+    [InlineData("yes")]
+    [InlineData("YESTERDAY it was fine")]
+    [InlineData("Not NO, not YES")]
+    public async Task Any_other_last_message_is_broken_and_the_question_is_not_passed_up(string last)
+    {
+        using var rig = new Rig(Cast("reader", "machine", "claude"), Cast("supervisor", "machine", "codex"));
+        var work = rig.Work();
+        var inquirer = ScriptedInquirer.Says(last);
+        await using var running = new Running(work, inquirer, rig.Clock);
+
+        await work.AskAsync(rig.Ask(), Ct);
+        var answered = await First(work);
+
+        Assert.Equal((Outcome.Broken, "s-1"), (answered.Outcome, answered.By));
+        Assert.Single(inquirer.Asked);
+    }
+
+    [Theory]
+    [InlineData("never-started")]
+    [InlineData("timed-out")]
+    [InlineData("refused")]
+    [InlineData("throws")]
+    public async Task A_holder_that_cannot_start_times_out_or_is_refused_moves_the_question_up_its_line(string failure)
+    {
+        using var rig = new Rig(Cast("reader", "machine/ws/repo", "claude"), Cast("supervisor", "machine/ws", "codex"));
+        var work = rig.Work();
+        var inquirer = new ScriptedInquirer(async (ask, started, _) =>
+        {
+            if (ask.Agent == "codex") { await started("s-codex"); return new InquiryReply(Outcome.Pass, "YES from above", "gpt-5", "", "s-codex"); }
+            switch (failure)
+            {
+                case "never-started": return new InquiryReply(Outcome.Refused, "", null, "no account is ready", null);
+                case "throws": throw new InvalidOperationException("the agent would not start");
+                case "timed-out": await started("s-claude"); return new InquiryReply(Outcome.TimedOut, "", "sonnet-4", "no answer in time", "s-claude");
+                default: await started("s-claude"); return new InquiryReply(Outcome.Refused, "", "sonnet-4", "a limit", "s-claude");
+            }
+        });
+        await using var running = new Running(work, inquirer, rig.Clock);
+
+        await work.AskAsync(rig.Ask(), Ct);
+        var answered = await First(work);
+
+        Assert.Equal(["claude", "codex"], inquirer.Asked.Select(a => a.Agent));
+        Assert.Equal((Outcome.Pass, "s-codex", "gpt-5"), (answered.Outcome, answered.By, answered.Tier));
+    }
+
+    [Fact]
+    public async Task When_every_holder_up_the_line_has_failed_the_question_is_the_one_final_exit_notice_that_says_why()
+    {
+        using var rig = new Rig(Cast("reader", "machine/ws/repo", "claude"));
+        var work = rig.Work();
+        var inquirer = new ScriptedInquirer((_, _, _) => Task.FromResult(new InquiryReply(Outcome.Refused, "", null, "a limit", null)));
+        await using var running = new Running(work, inquirer, rig.Clock);
+
+        var id = await work.AskAsync(rig.Ask(), Ct);
+        var row = await TheRow(work, id);
+        for (var i = 0; i < 300 && row.State != RowState.NeedsYou; i++)
+        {
+            await Task.Delay(10);
+            row = await TheRow(work, id);
+        }
+
+        Assert.Equal((RowState.NeedsYou, "work.exit.detail"), (row.State, row.Detail!.Words!.Key));
+        Assert.Contains("a limit", row.Detail.Words.Args!["tried"]);
+        Assert.Single(inquirer.Asked);
+    }
+
+    [Fact]
+    public async Task An_answer_from_any_session_but_the_bound_one_is_still_refused_while_the_inquiry_runs()
+    {
+        using var rig = new Rig(Cast("reader", "machine", "claude"));
+        var work = rig.Work();
+        var gate = new TaskCompletionSource();
+        var inquirer = new ScriptedInquirer(async (_, started, _) => { await started("s-bound"); await gate.Task; return new InquiryReply(Outcome.Pass, "YES sound", "sonnet-4", "", "s-bound"); });
+        await using var running = new Running(work, inquirer, rig.Clock);
+
+        var id = await work.AskAsync(rig.Ask(), Ct);
+        await UntilAsync(() => work.BoundSession(id) == "s-bound", "the session bound");
+
+        var refused = await Assert.ThrowsAsync<WorkRefusedException>(() =>
+            work.AnswerAsync(id, Outcome.Pass, "me too", new Channel(Door.SessionKey, "s-other", [], "sonnet-4"), Ct));
+        Assert.Equal("work.refused.unbound", refused.Reason.Key);
+        gate.SetResult();
+        Assert.Equal("s-bound", (await First(work)).By);
+    }
+
+    [Fact]
+    public async Task A_restart_while_an_inquiry_runs_starts_it_again_and_the_dead_session_no_longer_answers()
+    {
+        using var rig = new Rig(Cast("reader", "machine", "claude"));
+        var first = rig.Work();
+        var id = await first.AskAsync(rig.Ask(), Ct);
+        var dying = new ScriptedInquirer(async (_, started, ct) => { await started("s-old"); await Task.Delay(Timeout.Infinite, ct); return null!; });
+        await using (new Running(first, dying, rig.Clock))
+            await UntilAsync(() => first.BoundSession(id) == "s-old", "the first session bound");
+
+        var second = rig.Work();   // the process started again over the same home
+        var gate = new TaskCompletionSource();
+        var again = new ScriptedInquirer(async (_, started, _) => { await started("s-new"); await gate.Task; return new InquiryReply(Outcome.Pass, "YES sound", "sonnet-4", "", "s-new"); });
+        await using var running = new Running(second, again, rig.Clock);
+        await UntilAsync(() => second.BoundSession(id) == "s-new", "the question bound to the new session");
+
+        var refused = await Assert.ThrowsAsync<WorkRefusedException>(() =>
+            second.AnswerAsync(id, Outcome.Pass, "from the dead", new Channel(Door.SessionKey, "s-old", [], "sonnet-4"), Ct));
+        Assert.Equal("work.refused.unbound", refused.Reason.Key);
+        gate.SetResult();
+        var answered = await First(second);
+        Assert.Equal(("s-new", Outcome.Pass), (answered.By, answered.Outcome));
+        Assert.Single(again.Asked);
+    }
+}
