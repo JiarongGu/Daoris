@@ -15,7 +15,10 @@ references Host.
 `DAORIS_HOME`, else `%LOCALAPPDATA%\Daoris`. A clean start (D379): nothing is read from the old install's home. Inside:
 `host.lock` (one host per home, held for its life, naming the holder), `owner.key` (32 random bytes made at first start,
 its file's access limited to the current Windows user), each unit's folder (`agents/`, `copies/`, `work/`, `delivery/`,
-`lines/`), `repositories.json` (each registered repository: a name and its path), `risk.json` and `casting.json` (Work's).
+`lines/`), `repositories.json` (each registered repository: a name and its path), `risk.json` and `casting.json` (Work's), `host.log`
+(a line for each look that threw, `look <stage>: <words>`) and an optional `agents.json` (`{ programs, claudeExecutable }`:
+the programs the owner has started in place of an agent's own, which is how the tests run the stub as Claude's adapter).
+`host.lock` holds `{ pid, pipe, since }` and stays readable to others while held.
 
 ## Serving
 
@@ -30,7 +33,11 @@ current user. A look never overlaps itself; a look that throws is logged with it
 A press over the pipe is one JSON line: `{ verb, args, at, mac }`, where `mac` is an HMAC-SHA256 of the rest under
 `owner.key`; the host refuses a press whose mac is wrong or whose `at` is more than two minutes from its clock, and keeps
 the last 1,000 macs to refuse a replay. A verified press is the owner's channel (Work's `Channel` for the owner). Answers
-are one JSON line back.
+are one JSON line back, `{ ok, text }`. On the wire `at` is milliseconds since the epoch and `mac` is the lower-case hex of the
+HMAC over the UTF-8 of the JSON array `[verb, args, at]`; a refusal's words say `mac`, `stale` or `replay`. The pipe's
+name is `daoris-<user>-<first 12 hex of SHA-256 of the home's path>`. `DAORIS_HOST_LOOK_SECONDS` sets the look's period
+(15), and `DAORIS_HOST_FAULT=<stage>` makes that stage throw at each look (`delivery`, `lines`), so a test can prove a look
+that throws is survived.
 
 | Verb | Does |
 |---|---|

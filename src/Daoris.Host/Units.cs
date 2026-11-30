@@ -1,0 +1,62 @@
+using Daoris.Agents;
+using Daoris.Copies;
+using Daoris.Delivery;
+using Daoris.Kernel;
+using Daoris.Kernel.Rows;
+using Daoris.Lines;
+using Daoris.Work;
+using Slots = Daoris.Copies.Copies;
+using DeliveryUnit = Daoris.Delivery.Delivery;
+using LinesUnit = Daoris.Lines.Lines;
+using WorkUnit = Daoris.Work.Work;
+
+namespace Daoris.Host;
+
+/// <summary>The units composed over one home: Work's implementations of the kernel's ports wired into Delivery and Lines. Opening them is
+/// the recovery: Copies reconciles the slots it kept, and Lines reopens the lines its home holds (a run's own look resumes it).</summary>
+sealed class Units : IDisposable
+{
+    public static readonly AgentId Builder = AgentId.ClaudeCode;
+
+    public readonly Accounts Accounts;
+    public readonly AgentFleet Fleet;
+    public readonly Slots Copies;
+    public readonly WorkUnit Work;
+    public readonly DeliveryUnit Delivery;
+    public readonly LinesUnit Lines;
+    public readonly IReadOnlyList<IRowSource> Sources;
+
+    public Units(Home home)
+    {
+        var clock = new SystemClock();
+        var (programs, claude) = home.AgentPrograms();
+        Accounts = new Accounts(new FileStore(home.Sub("agents/accounts")), clock);
+        Fleet = new AgentFleet(Accounts, new HeldProcesses(home.Sub("agents/held"), clock), clock, new AgentFleetOptions { Programs = programs, ClaudeExecutable = claude });
+        Func<RepoId, string> locate = repo => home.Repositories().TryGetValue(repo.Value, out var path) ? path : throw new ArgumentException($"no repository named {repo.Value}");
+        Copies = new Slots(new CopiesOptions(locate, home.Sub("copies/slots"), home.Sub("copies/state"), clock));
+        Work = new WorkUnit(new WorkOptions(home.Sub("work"), clock));
+        Delivery = new DeliveryUnit(new DeliveryOptions(Copies, locate, home.Sub("delivery/runs"), new Leases(new FileStore(home.Sub("delivery/leases")), clock), clock)
+        {
+            Agents = Fleet,
+            Held = new HeldProcesses(home.Sub("delivery/held"), clock),
+            Answerers = new Answerers(Work, clock: clock),
+            BuilderFamily = _ => "anthropic",
+        });
+        Lines = new LinesUnit(new LinesOptions(Work, Delivery, Copies, Fleet, home.Sub("lines"), Builder)
+        {
+            Clock = clock,
+            Supervision = new SupervisorQuestions(Work, clock: clock),
+            Accounts = new FleetAccounts(Accounts),
+            AccountName = id => Accounts.List().FirstOrDefault(a => a.Id == id)?.Name ?? id.Value,
+        });
+        Sources = [new AccountRows(Accounts, Fleet, clock), Copies.Rows, .. Work.Rows, Delivery.Rows, Lines.Rows];
+    }
+
+    /// <summary>Ends the lines' parts as the end of the process would, and lets go of what the units hold.</summary>
+    public void Dispose()
+    {
+        Lines.Dispose();
+        Fleet.Dispose();
+        Copies.Dispose();
+    }
+}

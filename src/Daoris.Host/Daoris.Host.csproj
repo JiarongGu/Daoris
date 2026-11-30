@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\Rebuild.props" />
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>daoris-host</AssemblyName>
+    <RootNamespace>Daoris.Host</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Daoris.Kernel\Daoris.Kernel.csproj" />
+    <ProjectReference Include="..\Daoris.Agents\Daoris.Agents.csproj" />
+    <ProjectReference Include="..\Daoris.Copies\Daoris.Copies.csproj" />
+    <ProjectReference Include="..\Daoris.Work\Daoris.Work.csproj" />
+    <ProjectReference Include="..\Daoris.Delivery\Daoris.Delivery.csproj" />
+    <ProjectReference Include="..\Daoris.Lines\Daoris.Lines.csproj" />
+  </ItemGroup>
+</Project>

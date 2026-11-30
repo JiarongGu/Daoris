@@ -15,7 +15,7 @@ public class HostTests
         await home.OkAsync("account", "sign-in", "a");
     }
 
-    static bool QuestDone(string rows) => Regex.IsMatch(rows, @"^quest/[^\t]+\tquest\tDone\t", RegexOptions.Multiline);
+    static bool QuestDone(string rows) => Regex.IsMatch(rows, @"^\s*quest/[^\t]+\tquest\tDone\t", RegexOptions.Multiline);
 
     [Fact]
     public async Task A_second_host_on_the_same_home_refuses_and_names_the_first()
@@ -90,7 +90,7 @@ public class HostTests
         await home.ServeAsync();
         await SetUp(home, repo);
 
-        await home.OkAsync("ask", "r", "stub:build b.txt feature");
+        await home.OkAsync("ask", "r", "Add b.txt\nstub:build b.txt feature");
 
         var rows = await home.UntilAsync("the quest done", QuestDone, "rows");
         Assert.Matches(@"(?m)^line/[^\t]+\tline\t", rows);
@@ -107,7 +107,7 @@ public class HostTests
         var repo = home.NewRepo();
         var host = await home.ServeAsync();
         await SetUp(home, repo);
-        await home.OkAsync("ask", "r", "stub:hold\nstub:build b.txt feature");   // the builder holds until `release` exists
+        await home.OkAsync("ask", "r", "Add b.txt\nstub:hold\nstub:build b.txt feature");   // the builder holds until `release` exists
         var agents = Path.Combine(home.Folder, "agents");
         var until = DateTime.UtcNow.AddSeconds(60);
         while (!Directory.Exists(agents) || !Directory.GetFiles(agents, "*", SearchOption.AllDirectories).Any(f => Path.GetDirectoryName(f)!.EndsWith("conversations")))
@@ -118,7 +118,12 @@ public class HostTests
 
         host.Crash();
         foreach (var folder in Directory.GetDirectories(agents, "conversations", SearchOption.AllDirectories))
+        {
+            // The agent no longer has the conversation, so its resume is refused and the line goes on as a briefed new part, whose brief
+            // holds the turn until `release` exists.
+            foreach (var conversation in Directory.GetFiles(folder)) File.Delete(conversation);
             File.WriteAllText(Path.Combine(Path.GetDirectoryName(folder)!, "release"), "");
+        }
         await home.ServeAsync();
 
         await home.UntilAsync("the quest done after recovery", QuestDone, "rows");
