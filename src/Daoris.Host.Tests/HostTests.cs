@@ -135,7 +135,7 @@ public class HostTests
     public async Task A_look_that_throws_is_logged_by_its_stage_and_the_next_look_runs()
     {
         using var home = new Home();
-        await home.ServeAsync(new Dictionary<string, string> { ["DAORIS_HOST_FAULT"] = "lines" });   // Lines' look throws, every time
+        await home.ServeAsync(new Dictionary<string, string> { ["DAORIS_HOST_FAULT"] = "lines", ["DAORIS_HOST_TESTING"] = "1" });   // Lines' look throws, every time
 
         var log = Path.Combine(home.Folder, "host.log");
         var until = DateTime.UtcNow.AddSeconds(30);
@@ -151,5 +151,100 @@ public class HostTests
         Assert.True(Regex.Matches(text, @"look lines: ").Count >= 2, "the look that threw was not followed by another");
         Assert.DoesNotContain("look delivery: ", text);   // the stage before it was not blamed
         Assert.Equal(0, (await home.RunAsync("rows")).Exit);   // and the host still answers
+    }
+
+    static Dictionary<string, string> Testing(params (string, string)[] more) =>
+        new(more.Select(m => KeyValuePair.Create(m.Item1, m.Item2))) { ["DAORIS_HOST_TESTING"] = "1" };
+
+    static int Count(string text, string pattern) => Regex.Matches(text, pattern).Count;
+
+    [Fact]
+    public async Task A_key_that_is_not_exactly_32_bytes_is_regenerated_and_said_and_no_temporary_file_stays()
+    {
+        using var home = new Home();
+        File.WriteAllBytes(Path.Combine(home.Folder, "owner.key"), [1, 2, 3, 4, 5]);   // a short key a crash left
+        await home.ServeAsync();
+
+        Assert.Equal(32, home.Key.Length);
+        Assert.Contains("owner.key", home.LogText());
+        Assert.Empty(Directory.GetFiles(home.Folder, "owner.key.*"));
+        Assert.Equal(0, (await home.RunAsync("rows")).Exit);   // and the client signs with the new key
+    }
+
+    [Fact]
+    public async Task A_press_stamped_before_the_hosts_start_is_refused_even_with_a_right_mac()
+    {
+        using var home = new Home();
+        await home.ServeAsync();
+        var since = DateTimeOffset.Parse(home.Lock()["since"]!.GetValue<string>()).ToUnixTimeMilliseconds();
+
+        var captured = await home.PressAsync("rows", [], since - 5_000);   // inside the two minutes, but before this host began
+
+        Assert.False(captured["ok"]!.GetValue<bool>());
+        Assert.Contains("before", captured["text"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task A_mac_still_inside_its_window_is_never_forgotten_however_many_presses_follow()
+    {
+        using var home = new Home();
+        await home.ServeAsync();
+        var first = Home.Now + 1;
+        Assert.True((await home.PressAsync("rows", [], first))["ok"]!.GetValue<bool>());
+        // Verified presses of a verb the host does not know (cheap to answer): each leaves its mac among those remembered.
+        for (var i = 2; i <= 1_100; i++) await home.PressAsync("nothing", [], Home.Now + i);
+
+        var replay = await home.PressAsync("rows", [], first);
+
+        Assert.False(replay["ok"]!.GetValue<bool>());
+        Assert.Contains("replay", replay["text"]!.GetValue<string>());
+    }
+
+    [Theory]
+    [InlineData("abc")]
+    [InlineData("0")]
+    [InlineData("-3")]
+    public async Task A_bad_look_period_is_ignored_with_a_log_line_and_the_host_serves(string period)
+    {
+        using var home = new Home();
+        await home.ServeAsync(new Dictionary<string, string> { ["DAORIS_HOST_LOOK_SECONDS"] = period });
+
+        await home.LogUntilAsync("the ignored period", t => t.Contains("DAORIS_HOST_LOOK_SECONDS"));
+        Assert.Equal(0, (await home.RunAsync("rows")).Exit);
+    }
+
+    [Fact]
+    public async Task The_fault_knob_is_honoured_only_when_testing_is_also_said()
+    {
+        using var home = new Home();
+        await home.ServeAsync(new Dictionary<string, string> { ["DAORIS_HOST_FAULT"] = "lines" });
+
+        await home.LogUntilAsync("the ignored fault", t => t.Contains("DAORIS_HOST_FAULT"));
+        await Task.Delay(2_000);   // several looks at this pace
+        Assert.DoesNotContain("look lines: ", home.LogText());
+    }
+
+    [Fact]
+    public async Task A_log_that_cannot_be_written_never_stops_the_looks_and_each_failed_write_is_counted()
+    {
+        using var home = new Home();
+        Directory.CreateDirectory(Path.Combine(home.Folder, "host.log"));   // nothing can be written there
+        var host = await home.ServeAsync(Testing(("DAORIS_HOST_FAULT", "delivery")));
+
+        var until = DateTime.UtcNow.AddSeconds(30);
+        while (Count(host.Error, "log write failed") < 2 && DateTime.UtcNow < until) await Task.Delay(100);
+
+        Assert.True(Count(host.Error, "log write failed") >= 2, "the host's error stream: " + host.Error);
+        Assert.Equal(0, (await home.RunAsync("rows")).Exit);
+    }
+
+    [Fact]
+    public async Task A_stage_that_runs_past_its_bound_is_cancelled_and_logged_and_the_next_looks_still_run()
+    {
+        using var home = new Home();
+        await home.ServeAsync(Testing(("DAORIS_HOST_FAULT", "lines:hang"), ("DAORIS_HOST_STAGE_SECONDS", "1")));
+
+        await home.LogUntilAsync("two stages cancelled", t => Count(t, @"look lines: .*timed out") >= 2);
+        Assert.DoesNotContain("look delivery: ", home.LogText());
     }
 }

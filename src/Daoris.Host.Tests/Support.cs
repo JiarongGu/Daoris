@@ -130,6 +130,26 @@ sealed class Home : IDisposable
 
     public byte[] Key => File.ReadAllBytes(System.IO.Path.Combine(Folder, "owner.key"));
 
+    /// <summary>What `host.log` holds now ("" before it exists); it is read while the host may be writing.</summary>
+    public string LogText()
+    {
+        var path = System.IO.Path.Combine(Folder, "host.log");
+        if (!File.Exists(path)) return "";
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        return new StreamReader(stream).ReadToEnd();
+    }
+
+    /// <summary>Waits until the log shows what the test wants (a wait that never ends fails with the log).</summary>
+    public async Task LogUntilAsync(string what, Func<string, bool> done)
+    {
+        var until = DateTime.UtcNow.AddSeconds(30);
+        while (!done(LogText()))
+        {
+            if (DateTime.UtcNow > until) throw new TimeoutException("never saw in host.log: " + what + "; it holds: " + LogText());
+            await Task.Delay(100);
+        }
+    }
+
     /// <summary>What `host.lock` says of its holder: `{ pid, pipe }`. It is readable while held.</summary>
     public JsonObject Lock()
     {
