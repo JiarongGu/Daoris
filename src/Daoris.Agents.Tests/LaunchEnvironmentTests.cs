@@ -77,4 +77,21 @@ public class LaunchEnvironmentTests : IDisposable
         Assert.Equal("C:\\tools\\acp.js", LaunchEnvironment.Prepare(claude, set).Program);
     }
 
+    // An npm install leaves, in its .bin folder, a shell script named for the program and a .cmd beside it: the script cannot be started on
+    // Windows, the .cmd is what resolves to node and the program's own script.
+    [Fact]
+    public void An_npm_program_named_without_its_extension_is_started_as_the_cmd_shim_beside_it_where_there_is_one()
+    {
+        var bin = dir.Sub("bin");
+        Directory.CreateDirectory(bin);
+        var script = Path.Combine(bin, "agent");
+        File.WriteAllText(script, "#!/bin/sh\n");
+        File.WriteAllText(script + ".cmd", "@ECHO off\r\n");
+        var input = new LaunchInput(dir.Sub("home"), dir.Path, Inherited, Program: script);
+
+        var program = LaunchEnvironment.Prepare(AgentAdapter.For(AgentId.CodexAcp)!, input).Program;
+
+        Assert.Equal(OperatingSystem.IsWindows() ? script + ".cmd" : script, program);
+    }
+
 }

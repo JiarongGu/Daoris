@@ -1,0 +1,180 @@
+using System.Text.Json.Nodes;
+using Xunit;
+
+namespace Daoris.Agents.Tests;
+
+/// <summary>Each shape a real adapter was recorded to use, played back through the door by the stub (its `replay.json` names what each
+/// method answers, and `requests.jsonl` is what the door sent). The words are the recording's, never a test author's.</summary>
+[Trait("Category", "Process")]
+public class RecordedShapeTests : IDisposable
+{
+    readonly Harness h = new();
+
+    public void Dispose() => h.Dispose();
+
+    static JsonObject Ok(JsonNode result) => new() { ["result"] = result.DeepClone() };
+    static JsonObject Refused(JsonNode error) => new() { ["error"] = error.DeepClone() };
+
+    static JsonObject Reply(Recording r, string section)
+    {
+        var node = r.At(section);
+        return node["error"] is { } error ? Refused(error) : Ok(node["result"] ?? node);
+    }
+
+    void Replay(string home, JsonObject replay) => File.WriteAllText(Path.Combine(home, "replay.json"), replay.ToJsonString());
+
+    JsonObject SignedState(Recording r, string state) => new()
+    {
+        ["initialize"] = Ok(r.At("initialize")),
+        ["auth/status"] = Ok(r.At(state + ".authStatus")),
+        ["session/new"] = Reply(r, state + ".sessionNew"),
+    };
+
+    static IEnumerable<JsonObject> Requests(string home) =>
+        File.ReadAllLines(Path.Combine(home, "requests.jsonl")).Select(l => (JsonObject)JsonNode.Parse(l)!);
+
+    [Theory]
+    [MemberData(nameof(Recording.Each), MemberType = typeof(Recording))]
+    public async Task Sign_in_reads_the_agent_s_own_auth_status_so_a_session_the_agent_takes_while_signed_out_is_still_signed_out(string adapter)
+    {
+        var r = Recording.Load(adapter);
+        var account = h.Accounts.Add(TestAgents.Stub, "a", h.Home("a"));
+
+        Replay(h.Home("a"), SignedState(r, "signedOut"));
+        Assert.False(await h.Fleet.SignInAsync(account, CancellationToken.None));
+        Assert.Equal(AccountState.SignedOut, h.Accounts.List().Single().State);
+
+        Replay(h.Home("a"), SignedState(r, "signedIn"));
+        Assert.True(await h.Fleet.SignInAsync(account, CancellationToken.None));
+        Assert.Equal(AccountState.Ready, h.Accounts.List().Single().State);
+    }
+
+    [Theory]
+    [MemberData(nameof(Recording.Each), MemberType = typeof(Recording))]
+    public async Task A_refused_session_authenticates_with_the_first_method_that_is_not_an_api_key(string adapter)
+    {
+        var r = Recording.Load(adapter);
+        var method = r.FirstOwnerMethod();
+        if (method is null) return;   // an agent that offers no method (Claude) is signed in by its own login, read from auth/status alone
+        var account = h.Accounts.Add(TestAgents.Stub, "a", h.Home("a"));
+        Replay(h.Home("a"), SignedState(r, "signedOut"));
+
+        await h.Fleet.SignInAsync(account, CancellationToken.None);
+
+        Assert.Equal(method, File.ReadAllText(Path.Combine(h.Home("a"), "authenticated")));
+    }
+
+    [Theory]
+    [MemberData(nameof(Recording.Each), MemberType = typeof(Recording))]
+    public async Task Model_and_effort_are_set_by_the_config_ids_the_session_offered_and_the_tier_is_acknowledged(string adapter)
+    {
+        var r = Recording.Load(adapter);
+        var (modelId, effortId) = (r.ConfigId("model"), r.ConfigId("thought_level"));
+        var (model, effort) = (r.Text("setModel.value"), r.Text("setEffort.value"));
+        var account = await SignedIn(r);
+        Replay(h.Home("a"), SignedState(r, "signedIn")
+            .With("session/set_config_option:" + modelId, Ok(r.At("setModel.result")))
+            .With("session/set_config_option:" + effortId, Ok(r.At("setEffort.result"))));
+
+        var (run, facts) = await h.Start(h.Request("hello", model: model, account: account) with { Effort = effort });
+        var turn = await facts.ThroughTurn();
+
+        var sets = Requests(h.Home("a")).Where(m => m["method"]!.GetValue<string>() == "session/set_config_option").Select(m => m["params"]!).ToList();
+        Assert.Equal([(modelId, model), (effortId, effort)], sets.Select(p => (p["configId"]!.GetValue<string>(), p["value"]!.GetValue<string>())));
+        var tier = turn.OfType<TierRan>().Single();
+        Assert.Equal((model, model), (tier.Asked, tier.Acknowledged));
+        await run.CancelAsync();
+    }
+
+    [Theory]
+    [MemberData(nameof(Recording.Each), MemberType = typeof(Recording))]
+    public async Task A_model_or_effort_the_agent_refuses_is_asked_and_not_acknowledged_with_the_run_going_on(string adapter)
+    {
+        var r = Recording.Load(adapter);
+        var account = await SignedIn(r);
+        Replay(h.Home("a"), SignedState(r, "signedIn")
+            .With("session/set_config_option:" + r.ConfigId("model"), Refused(r.At("badModel.error"))));
+
+        var (run, facts) = await h.Start(h.Request("hello", model: "no-such-model", account: account));
+        var turn = await facts.ThroughTurn();
+
+        var tier = turn.OfType<TierRan>().Single();
+        Assert.Equal(("no-such-model", null), (tier.Asked, tier.Acknowledged));
+        Assert.IsType<TurnEnded>(turn.Last());
+        await run.CancelAsync();
+    }
+
+    [Theory]
+    [MemberData(nameof(Recording.Each), MemberType = typeof(Recording))]
+    public async Task The_tier_that_ran_is_read_from_where_the_recorded_turn_says_it(string adapter)
+    {
+        var r = Recording.Load(adapter);
+        var account = await SignedIn(r);
+        Replay(h.Home("a"), SignedState(r, "signedIn").With("session/prompt", Ok(r.At("prompt.result"))));
+
+        var (run, facts) = await h.Start(h.Request("hello", account: account));
+        var turn = await facts.ThroughTurn();
+
+        Assert.Equal(r.Text("prompt.ran"), turn.OfType<TierRan>().Single().Ran);
+        await run.CancelAsync();
+    }
+
+    [Theory]
+    [MemberData(nameof(Recording.Each), MemberType = typeof(Recording))]
+    public async Task A_prompt_refused_for_want_of_authentication_ends_the_run_as_a_sign_out(string adapter)
+    {
+        var r = Recording.Load(adapter);
+        if (r.Root["signedOut"]?["promptError"] is null) return;   // an agent that refuses at session/new has no prompt error to play
+        var account = await SignedIn(r);
+        Replay(h.Home("a"), SignedState(r, "signedIn").With("session/prompt", Refused(r.At("signedOut.promptError"))));
+
+        var (_, facts) = await h.Start(h.Request("hello", account: account));
+        var through = await facts.ThroughEnd();
+
+        Assert.Single(through.OfType<SignedOut>());
+        Assert.Equal(EndKind.Access, through.OfType<Ended>().Single().Kind);
+    }
+
+    [Theory]
+    [MemberData(nameof(Recording.Each), MemberType = typeof(Recording))]
+    public void The_recorded_usage_answer_reads_as_the_windows_it_holds(string adapter)
+    {
+        var r = Recording.Load(adapter);
+        var now = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
+        var windows = adapter == "claude-acp" ? UsageReads.Claude(r.Text("usage.line"), now) : UsageReads.Codex(r.Text("usage.line"), now);
+
+        Assert.NotNull(windows);
+        Assert.Equal(r.At("usage.expected").AsArray().Select(w => w!["window"]!.GetValue<string>()), windows.Select(w => w.Window));
+        Assert.Equal(r.At("usage.expected").AsArray().Select(w => w!["share"]!.GetValue<double>()), windows.Select(w => w.UsedShare));
+    }
+
+    [Theory]
+    [MemberData(nameof(Recording.Each), MemberType = typeof(Recording))]
+    public void Each_recorded_refusal_reads_as_the_kind_the_recording_names(string adapter)
+    {
+        var r = Recording.Load(adapter);
+        var agent = adapter == "claude-acp" ? AgentId.ClaudeCode : AgentId.CodexAcp;
+        foreach (var refusal in (r.Root["refusals"] as JsonArray) ?? [])
+        {
+            var failure = AgentAdapter.For(agent)!.Read(refusal!["words"]!.GetValue<string>(), new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero), TimeZoneInfo.Utc);
+            Assert.Equal(Enum.Parse<EndKind>(refusal["kind"]!.GetValue<string>()), failure.Kind);
+        }
+    }
+
+    async Task<AccountId> SignedIn(Recording r)
+    {
+        var account = h.Accounts.Add(TestAgents.Stub, "a", h.Home("a"));
+        Replay(h.Home("a"), SignedState(r, "signedIn"));
+        Assert.True(await h.Fleet.SignInAsync(account, CancellationToken.None));
+        return account;
+    }
+}
+
+static class ReplayExtensions
+{
+    public static JsonObject With(this JsonObject replay, string method, JsonObject reply)
+    {
+        replay[method] = reply;
+        return replay;
+    }
+}

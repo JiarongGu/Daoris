@@ -9,6 +9,9 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
   </ItemGroup>
   <ItemGroup>
+    <None Include="Recordings\**\*.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\Daoris.Agents\Daoris.Agents.csproj" />
     <ProjectReference Include="..\Daoris.Agents.Stub\Daoris.Agents.Stub.csproj" />
   </ItemGroup>
