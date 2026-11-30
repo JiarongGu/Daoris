@@ -336,7 +336,14 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
             finally { lock (turn) { asking--; lastHeard = s.Core.Now; } }
         }
         if (verdict.Kind == VerdictKind.AllowForRun) lock (allowedForRun) allowedForRun.Add(key);
-        var wanted = verdict.Kind == VerdictKind.Deny ? new[] { "reject_once", "reject_always" } : ["allow_once", "allow_always"];
+        // An allow-once never chooses an `allow_always` option (it would outlive the ask): where the agent offers only that, the ask is rejected.
+        // A run-wide allowance is the door's own (above), and may fall back to the agent's always option.
+        var wanted = verdict.Kind switch
+        {
+            VerdictKind.Deny => new[] { "reject_once", "reject_always" },
+            VerdictKind.AllowOnce => ["allow_once", "reject_once", "reject_always"],   // the agent offered only an always option: denied
+            _ => ["allow_once", "allow_always"],
+        };
         var option = wanted.Select(kind => options.FirstOrDefault(o => Str(o["kind"]) == kind)).FirstOrDefault(o => o is not null);
         var outcome = option is null ? new JsonObject { ["outcome"] = "cancelled" }
             : new JsonObject { ["outcome"] = "selected", ["optionId"] = Str(option["optionId"]) };
