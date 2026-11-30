@@ -25,7 +25,24 @@ public sealed class Lines : ILines, IDisposable
         Clock = options.Clock ?? new SystemClock();
         Folder = Path.Combine(options.State, "lines");
         rows = new LineRows(() => [.. Open().Select(l => (l.Id, l.State))], (id, words, level, ct) => SayAsync(new LineId(id), words, level, LinesOptions.Owner, ct),
-            (id, ct) => StopAsync(new LineId(id), "stopped from the window", ct), Clock);
+            (id, ct) => StopAsync(new LineId(id), "stopped from the window", ct), (id, agent, ct) => HandOverAsync(new LineId(id), new AgentId(agent), ct), Clock);
+        Restore();
+    }
+
+    /// <summary>The lines this home already holds: each is read from its facts, watches its run again, and where its part's process is gone
+    /// (this host did not start it) resumes it or opens a briefed part.</summary>
+    void Restore()
+    {
+        if (!Directory.Exists(Folder)) return;
+        foreach (var file in Directory.GetFiles(Folder, "*.jsonl"))
+        {
+            var quest = Path.GetFileNameWithoutExtension(file);
+            var log = new FactLog<LineFact>(Folder, quest, Clock);
+            if (log.Read().FirstOrDefault().Fact is not Started started) continue;
+            var line = new Line(this, quest, new RunId(started.Run), new CopyLease(started.CopyId, new RepoId(started.Repo), started.Branch, started.CopyPath), log);
+            lines[quest] = line;
+        }
+        foreach (var line in lines.Values) line.Resume();
     }
 
     public IRowSource Rows => rows;
@@ -43,7 +60,7 @@ public sealed class Lines : ILines, IDisposable
         lock (sync) lines[quest.Value] = line;
         line.Append(new Started(quest.Value, repo.Value, run.Value, quest.Value, title, brief, ask, await Options.Copies.HeadOfAsync(copy, ct),
             copy.Id, copy.Path, Options.Builder.Value));
-        await line.OpenFirstPartAsync(Path.Combine(Folder, quest.Value + ".brief.md"), ct);
+        await line.OpenFirstPartAsync(ct);
         line.Watch();
         return new LineId(quest.Value);
     }
@@ -51,7 +68,7 @@ public sealed class Lines : ILines, IDisposable
     public Task SayAsync(LineId line, string words, Level level, string by, CancellationToken ct) =>
         Find(line).SayAsync(words, by, by == LinesOptions.Owner ? level : Level.Ordinary, ct);
 
-    public Task HandOverAsync(LineId line, AgentId agent, CancellationToken ct) => throw new NotSupportedException("a hand-over arrives with the next slice");
+    public Task HandOverAsync(LineId line, AgentId agent, CancellationToken ct) => Find(line).HandOverAsync(agent, ct);
 
     public Task StopAsync(LineId line, string reason, CancellationToken ct) => Find(line).StopAsync(reason, ct);
 

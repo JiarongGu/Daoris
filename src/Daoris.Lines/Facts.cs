@@ -9,6 +9,7 @@ namespace Daoris.Lines;
 [JsonDerivedType(typeof(Started), "started")]
 [JsonDerivedType(typeof(PartOpened), "part-opened")]
 [JsonDerivedType(typeof(PartTier), "part-tier")]
+[JsonDerivedType(typeof(Handing), "handing")]
 [JsonDerivedType(typeof(Said), "said")]
 [JsonDerivedType(typeof(Sending), "sending")]
 [JsonDerivedType(typeof(Delivered), "delivered")]
@@ -29,7 +30,9 @@ public abstract record LineFact;
 /// builder, never to a row. Base is the commit the copy stood on, which is not the builder's work.</summary>
 public sealed record Started(string Quest, string Repo, string Run, string Branch, string Title, string Brief, string AskWords, string Base,
     string CopyId, string CopyPath, string Agent) : LineFact;
-public sealed record PartOpened(int Part, string Agent, string Account, string Conversation, string Why) : LineFact;
+public sealed record PartOpened(int Part, string Agent, string Account, string AccountId, string Conversation, string Why) : LineFact;
+/// <summary>A hand-over to this agent is asked for and waits for the turn that runs to end; a part opening clears it.</summary>
+public sealed record Handing(string Agent) : LineFact;
 /// <summary>The tier that actually ran, as the agent acknowledged it.</summary>
 public sealed record PartTier(int Part, string? Ran) : LineFact;
 /// <summary>Key names where a word came from (a red's answer), so a replay of that source adds it once.</summary>
@@ -56,7 +59,7 @@ public sealed record LandedOn(string Tip, string Line, string Candidate) : LineF
 /// <summary>The quest closed Done on this landed tip.</summary>
 public sealed record Closed(string Tip) : LineFact;
 
-internal sealed record PartView(int Id, string Agent, string Account, string Conversation, string Why, DateTimeOffset At, string? Tier, string? Ended, DateTimeOffset EndedAt);
+internal sealed record PartView(int Id, string Agent, string Account, string AccountId, string Conversation, string Why, DateTimeOffset At, string? Tier, string? Ended, DateTimeOffset EndedAt);
 internal enum Phase { Held, Sending, Delivered }
 internal sealed record WordView(int Id, string Words, Level Level, string By, string? Key, Phase Phase);
 internal sealed record TurnView(int Part, string Last);
@@ -65,7 +68,7 @@ internal sealed record TurnView(int Part, string Last);
 /// the build); a commit ends it, and so ends the ask made for it (`Asked`).</summary>
 internal sealed record LineState(
     Started Started, IReadOnlyList<PartView> Parts, IReadOnlyList<WordView> Words, IReadOnlyList<TurnView> Turns, bool Running,
-    string? Submitted, int Streak, string? Asked, int? Unsettled, string? Waits, string? Stopped, bool Released, LandedOn? Landing, string? Tip,
+    string? Submitted, int Streak, string? Asked, int? Unsettled, string? Waits, string? HandingTo, string? Stopped, bool Released, LandedOn? Landing, string? Tip,
     DateTimeOffset Since)
 {
     public PartView? Open => Parts.LastOrDefault(p => p.Ended is null);
@@ -78,13 +81,13 @@ internal sealed record LineState(
         LineState? state = null;
         foreach (var (at, fact) in facts)
         {
-            if (fact is Started started) { state = new LineState(started, [], [], [], false, null, 0, null, null, null, null, false, null, null, at); continue; }
+            if (fact is Started started) { state = new LineState(started, [], [], [], false, null, 0, null, null, null, null, null, false, null, null, at); continue; }
             if (state is null) continue;
             state = (fact switch
             {
                 PartOpened p => state with
                 {
-                    Parts = [.. state.Parts, new PartView(p.Part, p.Agent, p.Account, p.Conversation, p.Why, at, null, null, at)], Running = true, Waits = null,
+                    Parts = [.. state.Parts, new PartView(p.Part, p.Agent, p.Account, p.AccountId, p.Conversation, p.Why, at, null, null, at)], Running = true, Waits = null, HandingTo = null,
                 },
                 PartTier t => state with { Parts = [.. state.Parts.Select(p => p.Id == t.Part ? p with { Tier = t.Ran } : p)] },
                 Said s => state with { Words = [.. state.Words, new WordView(s.Word, s.Words, s.Level, s.By, s.Key, Phase.Held)] },
@@ -101,6 +104,7 @@ internal sealed record LineState(
                 Submitted s => state with { Submitted = s.Commit, Streak = 0, Asked = null },
                 Asked a => state with { Asked = a.Supervised ? "supervisor" : "nobody" },
                 Waits w => state with { Waits = w.Why },
+                Handing h => state with { HandingTo = h.Agent },
                 Stopped s => state with { Stopped = s.Reason, Running = false },
                 Daoris.Lines.Released => state with { Released = true, Waits = null },
                 LandedOn l => state with { Landing = l },

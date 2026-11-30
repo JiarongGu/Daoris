@@ -7,10 +7,10 @@ namespace Daoris.Lines;
 internal static class LinesWords
 {
     public const string WaitsRun = "lines.waits.run", WaitsNobody = "lines.waits.nobody", WaitsSupervisor = "lines.waits.supervisor",
-        WaitsEnded = "lines.waits.ended", WaitsFault = "lines.waits.fault", WaitsUncertain = "lines.waits.uncertain";
+        WaitsEnded = "lines.waits.ended", WaitsFault = "lines.waits.fault", WaitsUncertain = "lines.waits.uncertain", WaitsPlace = "lines.waits.place";
     public const string PartRunning = "lines.part.running", PartEnded = "lines.part.ended";
-    public const string ActSay = "lines.act.say", ActStop = "lines.act.stop";
-    public const string RefusedVerb = "lines.refused.verb", RefusedRow = "lines.refused.row", RefusedWords = "lines.refused.words";
+    public const string ActSay = "lines.act.say", ActStop = "lines.act.stop", ActHandOver = "lines.act.hand-over";
+    public const string RefusedVerb = "lines.refused.verb", RefusedRow = "lines.refused.row", RefusedWords = "lines.refused.words", RefusedAgent = "lines.refused.agent", RefusedHandOver = "lines.refused.hand-over";
 
     public static Words Say(string key, params (string Name, string Value)[] args) =>
         new(key, args.Length == 0 ? null : args.ToDictionary(a => a.Name, a => a.Value));

@@ -1,6 +1,17 @@
+using Daoris.Agents;
+
 namespace Daoris.Lines;
 
-internal enum Trigger { WordKept, TurnEnded }
+/// <summary>A word kept, a turn's end, or a part that cannot go on and needs a place (it hit a limit, or its process is gone).</summary>
+internal enum Trigger { WordKept, TurnEnded, Place }
+
+/// <summary>An agent's accounts as the line read them once, to be judged: Decide never reads an account itself, and the account it picks is
+/// the account the line opens (one walk).</summary>
+internal sealed record Candidate(AgentId Agent, IReadOnlyList<AccountReading> Accounts);
+
+/// <summary>What a decision may weigh of accounts. Current is the account of the part that cannot go on; Picked the owner's choice for the line;
+/// Same the accounts of the part's agent; Next the role's other agents in order; Named the accounts of the agent a hand-over names.</summary>
+internal sealed record Reach(AccountId Current, AccountId? Picked, IReadOnlyList<AccountReading> Same, IReadOnlyList<Candidate> Next, IReadOnlyList<AccountReading> Named);
 
 /// <summary>What one trigger comes to: the answer is one of these, and it never reads an account.</summary>
 internal abstract record Decision
@@ -15,17 +26,23 @@ internal abstract record Decision
     public sealed record Ask(string Role) : Decision;
     public sealed record Wait(string Why) : Decision;
     public sealed record Hold(string Why) : Decision;
+    /// <summary>Open the next part on this agent and account: the part's own account, where it is ready again, goes on in its conversation;
+    /// any other is briefed. Why is `limit`, `restart` or `agent`.</summary>
+    public sealed record Move(AgentId Agent, AccountId Account, string Why) : Decision;
+    /// <summary>No account is ready: wait for the earliest moment one is.</summary>
+    public sealed record Park(DateTimeOffset Until) : Decision;
 }
 
-/// <summary>The one pure decision: a function of the line's facts and the trigger. Moves only at a turn's end are slice 2's members.</summary>
+/// <summary>The one pure decision: a function of the line's facts, the trigger and what accounts were read for it.</summary>
 static class Decider
 {
     public const string BuildRole = "build";
 
-    public static Decision Decide(LineState line, Trigger trigger)
+    public static Decision Decide(LineState line, Trigger trigger, Reach? reach = null)
     {
         if (line.Tip is not null) return new Decision.Hold("closed");
         if (line.Stopped is not null) return new Decision.Hold("stopped");
+        if (trigger == Trigger.Place) return Place(line, reach!);
         var pending = line.Pending;
         if (trigger == Trigger.WordKept)
         {
@@ -36,6 +53,8 @@ static class Decider
         }
         if (line.Open is null) return new Decision.Hold("no part");
         if (line.Running) return new Decision.Wait("turn");   // a word already started the next turn
+        if (line.HandingTo is { } to)
+            return reach?.Named.FirstOrDefault(a => a.Ready) is { } named ? new Decision.Move(new AgentId(to), named.Id, "agent") : new Decision.Hold("no account");
         if (pending.Count > 0) return new Decision.Resume();
         return line.Streak switch
         {
@@ -43,5 +62,22 @@ static class Decider
             1 => new Decision.Nudge(),
             _ => line.Asked is null ? new Decision.Ask(BuildRole) : new Decision.Wait("asked"),
         };
+    }
+
+    /// <summary>Where a part that cannot go on goes: its own account where it is ready again, another ready account of the same agent, the
+    /// role's next agent; else the earliest reset of any of them. A line the owner picked an account for has that account only.</summary>
+    static Decision Place(LineState line, Reach reach)
+    {
+        var last = line.Parts.LastOrDefault();
+        var agent = new AgentId(last?.Agent ?? line.Started.Agent);
+        var why = last?.Ended == "Lost" ? "restart" : "limit";
+        IReadOnlyList<AccountReading> same = reach.Picked is { } pick ? [.. reach.Same.Where(a => a.Id == pick)] : reach.Same;
+        IReadOnlyList<Candidate> next = reach.Picked is null ? reach.Next : [];
+        if (same.FirstOrDefault(a => a.Id == reach.Current && a.Ready) is { } own) return new Decision.Move(agent, own.Id, why);
+        if (same.FirstOrDefault(a => a.Ready) is { } other) return new Decision.Move(agent, other.Id, why);
+        foreach (var candidate in next)
+            if (candidate.Accounts.FirstOrDefault(a => a.Ready) is { } ready) return new Decision.Move(candidate.Agent, ready.Id, "agent");
+        var earliest = same.Concat(next.SelectMany(c => c.Accounts)).Min(a => a.ReadyAt);
+        return earliest is { } at ? new Decision.Park(at) : new Decision.Hold("no account");
     }
 }

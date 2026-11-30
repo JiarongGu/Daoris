@@ -7,7 +7,7 @@ static class Brief
 {
     /// <summary>The first prompt must fit this many characters; past <see cref="FileAbove"/> the brief goes to a file the prompt names.</summary>
     public const int PromptLimit = 32_767, FileAbove = 30_000;
-    const int TurnCap = 4_000, TextCap = 8_000;
+    const int TurnCap = 4_000;
 
     /// <summary>A Han, kana or Hangul character weighs 3, any other 1, so a bound on weight bounds what a prompt costs in either script.</summary>
     public static int Weight(string text)
@@ -32,12 +32,13 @@ static class Brief
     /// first and the brief says how many.</summary>
     public static string Of(LineState line, int bound)
     {
+        var share = bound / 4;   // what the ask, the quest's brief and a red's findings may each weigh: the rest of the bound is the turns'
         var fixedPart = new StringBuilder();
         fixedPart.Append("This brief is not your memory. It is what Daoris kept of this line, written without a model; trust the repository over it.\n\n");
-        fixedPart.Append($"The ask, as written:\n{Clip(line.Started.AskWords, TextCap)}\n\nThe quest's brief:\n{Clip(line.Started.Brief, TextCap)}\n");
+        fixedPart.Append($"The ask, as written:\n{ClipWeight(line.Started.AskWords, share)}\n\nThe quest's brief:\n{ClipWeight(line.Started.Brief, share)}\n");
         var red = line.Words.LastOrDefault(w => w.By == "delivery");
         var tail = new StringBuilder();
-        if (red is not null) tail.Append($"\nThe last red's findings:\n{red.Words}\n");
+        if (red is not null) tail.Append($"\nThe last red's findings:\n{ClipWeight(red.Words, share)}\n");
         if (line.Submitted is not null) tail.Append($"\nThe last commit submitted: {line.Submitted}\n");
 
         var turns = line.Turns.Select(t => $"Part {t.Part}'s last message of a turn:\n{Cap(t.Last)}\n").ToList();
@@ -81,6 +82,17 @@ static class Brief
 
     /// <summary>The text cut to <paramref name="cap"/> characters, the cut said.</summary>
     public static string Clip(string text, int cap) => text.Length <= cap ? text : text[..cap] + $" [cut: {text.Length - cap} characters left out]";
+
+    /// <summary>The text cut so that it weighs at most <paramref name="weight"/>, the cut said.</summary>
+    static string ClipWeight(string text, int weight)
+    {
+        if (Weight(text) <= weight) return text;
+        var room = Math.Max(0, weight - 48);   // what the cut's own words weigh
+        var used = 0;
+        var at = 0;
+        while (at < text.Length && used + Weight(text[at].ToString()) <= room) used += Weight(text[at++].ToString());
+        return text[..at] + $" [cut: {text.Length - at} characters left out]";
+    }
 
     static string Cut(int dropped) => dropped == 0 ? "" : $"\n[{dropped} earlier turn{(dropped == 1 ? " was" : "s were")} left out to fit the bound.]\n";
 

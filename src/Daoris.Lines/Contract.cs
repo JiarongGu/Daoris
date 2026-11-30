@@ -38,6 +38,34 @@ public sealed class NobodySupervises : ISupervision
     public Task<bool> AskAsync(string role, LineId line, string question, CancellationToken ct) => Task.FromResult(false);
 }
 
+/// <summary>An account of an agent as a line sees it now: whether a part can open on it, and where it is not ready, when it is believed to
+/// be (null: not by waiting).</summary>
+public sealed record AccountReading(AccountId Id, bool Ready, DateTimeOffset? ReadyAt);
+
+/// <summary>What a line reads of accounts when a part must go somewhere: the accounts of an agent in the order to try them, and the one the
+/// owner picked for a line, if any (a line is never moved off it).</summary>
+public interface ILineAccounts
+{
+    IReadOnlyList<AccountReading> Of(AgentId agent);
+    AccountId? PickedFor(LineId line);
+}
+
+/// <summary>The default: no account is known, so a part that must go elsewhere holds with its reason.</summary>
+public sealed class NoAccounts : ILineAccounts
+{
+    public IReadOnlyList<AccountReading> Of(AgentId agent) => [];
+    public AccountId? PickedFor(LineId line) => null;
+}
+
+/// <summary>Agents' accounts as lines read them; the owner's picks are given by <paramref name="picked"/>.</summary>
+public sealed class FleetAccounts(Accounts accounts, Func<LineId, AccountId?>? picked = null) : ILineAccounts
+{
+    public IReadOnlyList<AccountReading> Of(AgentId agent) =>
+        [.. accounts.Of(agent).Select(a => new AccountReading(a.Id, a.State is AccountState.Ready or AccountState.NearLimit, a.State == AccountState.Limited ? a.LimitedUntil : null))];
+
+    public AccountId? PickedFor(LineId line) => picked?.Invoke(line);
+}
+
 /// <summary>What the lines work with. State is where each line keeps its fact log; Builder is the agent the `build` role casts.</summary>
 public sealed record LinesOptions(IWork Work, IDelivery Delivery, ICopies Copies, IAgents Agents, string State, AgentId Builder)
 {
@@ -45,6 +73,9 @@ public sealed record LinesOptions(IWork Work, IDelivery Delivery, ICopies Copies
     public const string Owner = "owner";
 
     public IClock? Clock { get; init; }
+    /// <summary>The agents the `build` role casts after Builder, in order: where a part goes when no account of the one before is ready.</summary>
+    public IReadOnlyList<AgentId> Then { get; init; } = [];
+    public ILineAccounts Accounts { get; init; } = new NoAccounts();
     public ISupervision Supervision { get; init; } = new NobodySupervises();
     /// <summary>An account as the owner knows it; its id by default.</summary>
     public Func<AccountId, string> AccountName { get; init; } = id => id.Value;

@@ -18,6 +18,9 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
 {
     const int LastCap = 4_000, FindingsCap = 4_000, TurnBudget = 28_000;
     internal const string NudgeWords = "The run is waiting for a commit of your work on this branch. Commit what you have and end your turn.";
+    internal const string PlaceWait = "place";
+    internal const string ResetWords = "The limit on your account has lifted. Go on with the work.";
+    internal const string RestartWords = "Daoris restarted and your conversation goes on here. Look at the repository, then go on with the work.";
     internal const string AskedOfSupervisor = "The builder ended two turns in a row with no commit while the run waits for one.";
 
     sealed class Part(int id, Run run, string name)
@@ -26,7 +29,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         public Run Run = run;
         public string Name = name;
         public string Last = "";
-        public bool Superseded;
+        public bool Superseded, Wrote;
         public readonly TaskCompletionSource Ended = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
@@ -48,16 +51,9 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
 
     // ---- parts ----
 
-    public async Task OpenFirstPartAsync(string briefFile, CancellationToken ct)
+    public async Task OpenFirstPartAsync(CancellationToken ct)
     {
-        var state = State;
-        var prompt = Brief.Prompt(Brief.Standing(state.Started, Options.Trailer), Brief.Of(state, Options.BriefBound), brief =>
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(briefFile)!);
-            File.WriteAllText(briefFile, brief);
-            return briefFile;
-        });
-        try { await OpenPartAsync("start", prompt, null, null, ct); }
+        try { await OpenPartAsync("start", BriefedPrompt(State), null, Options.Accounts.PickedFor(new LineId(id)), ct); }
         catch (Exception e) when (e is not OperationCanceledException)
         {
             Append(new Waits("fault:" + e.Message));
@@ -65,17 +61,30 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         }
     }
 
-    /// <summary>Opens the next part; the one before has ended (its fact written) by now.</summary>
-    async Task OpenPartAsync(string why, string prompt, string? resume, AccountId? account, CancellationToken ct)
+    /// <summary>What a part with no memory of the line is told first: the standing words and the brief, the brief in a file where it is long.</summary>
+    string BriefedPrompt(LineState state) =>
+        Brief.Prompt(Brief.Standing(state.Started, Options.Trailer), Brief.Of(state, Options.BriefBound), brief => Spill("brief")(brief));
+
+    static AgentId AgentOf(LineState state) => new(state.Parts.LastOrDefault()?.Agent ?? state.Started.Agent);
+
+    /// <summary>Opens the next part, on the part before it agent unless one is named; the one before has ended (its fact written) by now.</summary>
+    async Task OpenPartAsync(string why, string prompt, string? resume, AccountId? account, CancellationToken ct, AgentId? agent = null)
     {
         var state = State;
-        var agent = new AgentId(state.Started.Agent);
+        agent ??= AgentOf(state);
         var started = await Options.Agents.StartAsync(new StartRequest(agent, account, copy.Path, prompt, null, null, resume, [],
             (_, _) => Task.FromResult(PermissionVerdict.AllowForRun)), ct);
         var part = new Part(state.Parts.Count + 1, started, Options.AccountName(started.Account));
-        Append(new PartOpened(part.Id, agent.Value, part.Name, started.Conversation, why));
+        Append(new PartOpened(part.Id, agent.Value, part.Name, started.Account.Value, started.Conversation, why));
         current = part;
         _ = Task.Run(() => PumpAsync(part));
+    }
+
+    /// <summary>The part's end is written once, by whoever ends it first.</summary>
+    void WriteEnd(Part part, string how)
+    {
+        lock (part) { if (part.Wrote) return; part.Wrote = true; }
+        Append(new PartEnded(part.Id, how));
     }
 
     /// <summary>Reads a part's facts: its last message and tier, a turn's end, its end. The starter is the run's single reader.</summary>
@@ -93,9 +102,16 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
                         await Guarded(SettleAsync);
                         break;
                     case Ended ended:
-                        Append(new PartEnded(part.Id, ended.Kind.ToString()));
-                        if (ended.Kind is not (EndKind.Done or EndKind.Cancelled) && !State.Over) Append(new Waits("ended:" + ended.Kind));
+                        if (Life.IsCancellationRequested) break;   // the process is ending: the part is lost as a crash would lose it, and the next start finds it so
+                        WriteEnd(part, ended.Kind.ToString());
                         part.Ended.TrySetResult();
+                        if (State.Over) break;
+                        if (ended.Kind == EndKind.Limit && !part.Superseded)
+                        {
+                            Append(new Waits(PlaceWait));   // a limit is a turn's end: the part goes on elsewhere, or waits
+                            await Guarded(PlaceAsync);
+                        }
+                        else if (ended.Kind is not (EndKind.Done or EndKind.Cancelled)) Append(new Waits("ended:" + ended.Kind));
                         break;
                 }
         }
@@ -112,16 +128,35 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         {
             var state = State;
             if (state.Over || state.Unsettled is not { } turn) return;
-            var head = await Options.Copies.HeadOfAsync(copy, Life);
-            if (head != (state.Submitted ?? state.Started.Base))
-            {
-                await Options.Delivery.SubmitAsync(run, head, Life);
-                Append(new Submitted(head));
-            }
-            await ActAsync(Decider.Decide(State, Trigger.TurnEnded));
+            await SubmitHeadAsync(state);
+            await ActAsync(DecideEnd(State));
             Append(new Settled(turn));
         }
         finally { gate.Release(); }
+    }
+
+    /// <summary>The copy's head: a commit beyond the last submitted is the builder's, and goes to Delivery.</summary>
+    async Task SubmitHeadAsync(LineState state)
+    {
+        var head = await Options.Copies.HeadOfAsync(copy, Life);
+        if (head == (state.Submitted ?? state.Started.Base)) return;
+        await Options.Delivery.SubmitAsync(run, head, Life);
+        Append(new Submitted(head));
+    }
+
+    /// <summary>What a turn's end comes to; accounts are read only where a hand-over waits for it.</summary>
+    Decision DecideEnd(LineState state) =>
+        Decider.Decide(state, Trigger.TurnEnded, state.HandingTo is { } to ? ReachOf(state, new AgentId(to)) : null);
+
+    /// <summary>What accounts say now, read once for one decision: the part's own, its agent's, the role's other agents', and a named agent's.</summary>
+    Reach ReachOf(LineState state, AgentId? named = null)
+    {
+        var accounts = Options.Accounts;
+        var agent = AgentOf(state);
+        var own = new AccountId(state.Parts.LastOrDefault()?.AccountId ?? "");
+        var others = new[] { Options.Builder }.Concat(Options.Then).Where(a => a != agent).Distinct();
+        return new Reach(own, accounts.PickedFor(new LineId(id)), accounts.Of(agent), [.. others.Select(a => new Candidate(a, accounts.Of(a)))],
+            named is null ? [] : [.. accounts.Of(named).Where(a => named != agent || a.Id != own)]);
     }
 
     // ---- words ----
@@ -139,7 +174,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
             if (key is not null && state.Words.Any(w => w.Key == key)) return;
             Append(new Said(state.Words.Count + 1, words, level, by, key));
             var decision = Decider.Decide(State, Trigger.WordKept);
-            if (decision is not Decision.Interrupt) { await Guarded(() => ActAsync(decision)); return; }
+            if (decision is not Decision.Interrupt || current is null) { await Guarded(() => ActAsync(decision)); return; }
             stopping = current!;
             stopping.Superseded = true;
         }
@@ -160,8 +195,12 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
     /// <summary>Acts on a decision, the gate held.</summary>
     async Task ActAsync(Decision decision)
     {
+        if (current is null) return;   // after a restart nothing is told to a part until one is open again
         switch (decision)
         {
+            case Decision.Move move:
+                await MoveAsync(move);
+                break;
             case Decision.Nudge:
                 Append(new Said(State.Words.Count + 1, NudgeWords, Level.Ordinary, "lines", null));
                 await TellAsync(text => current!.Run.SayAsync(text, Life));
@@ -178,10 +217,11 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
 
     /// <summary>Says the held words that fit one turn. Each is marked `Sending` before, `Delivered` after saying succeeded; a throw puts them
     /// back to held for the next turn's end.</summary>
-    async Task TellAsync(Func<string, Task> send)
+    async Task TellAsync(Func<string, Task> send, string? prefix = null)
     {
-        var (text, words) = Brief.Told(State.Pending, TurnBudget, Spill("word"));
-        if (words.Count == 0) return;
+        var (told, words) = Brief.Told(State.Pending, TurnBudget, Spill("word"));
+        if (words.Count == 0 && prefix is null) return;
+        var text = prefix is null ? told : words.Count == 0 ? prefix : prefix + "\n\n" + told;
         foreach (var word in words) Append(new Sending(word));
         try { await send(text); }
         catch
@@ -199,6 +239,74 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         File.WriteAllText(path, text);
         return path;
     };
+
+    // ---- moves ----
+
+    /// <summary>The part ended with a limit, or its process is gone: where the line goes next is read from the accounts once and decided once;
+    /// when nothing is ready the line waits, and each look asks again, so the wake is the look itself.</summary>
+    Task PlaceAsync() => WithGate(PlaceHeldAsync);
+
+    /// <summary>The same, the gate held.</summary>
+    async Task PlaceHeldAsync()
+    {
+        var state = State;
+        if (state.Over || state.Open is not null || state.Parts.Count == 0) return;
+        if (Decider.Decide(state, Trigger.Place, ReachOf(state)) is Decision.Move move) await MoveAsync(move);
+        else if (state.Waits != PlaceWait) Append(new Waits(PlaceWait));
+    }
+
+    /// <summary>Opens the part a move says, the gate held. A part still running is ended first; the account the decision judged is the account
+    /// opened. Its own account, ready again, goes on in its own conversation told only why; anything else is briefed.</summary>
+    async Task MoveAsync(Decision.Move move)
+    {
+        if (current is { Wrote: false } old)
+        {
+            await old.Run.FinishAsync();   // the old part ends before the new one opens
+            WriteEnd(old, "Done");
+        }
+        var state = State;
+        var last = state.Parts.Last();
+        var goesOn = move.Account.Value == last.AccountId && move.Agent.Value == last.Agent && last.Conversation.Length > 0;
+        if (goesOn)
+            await TellAsync(text => OpenPartAsync(move.Why, text, last.Conversation, move.Account, Life, move.Agent), move.Why == "restart" ? RestartWords : ResetWords);
+        else
+            await OpenPartAsync(move.Why, BriefedPrompt(state), null, move.Account, Life, move.Agent);
+    }
+
+    /// <summary>The next part on the named agent, briefed, in the same copy. A turn that runs finishes first.</summary>
+    public Task HandOverAsync(AgentId agent, CancellationToken ct) => WithGate(async () =>
+    {
+        var state = State;
+        if (state.Tip is not null) throw new InvalidOperationException("the quest is closed");
+        if (state.Stopped is not null) throw new InvalidOperationException("the line is stopped");
+        if (Options.Agents.Known.All(k => k.Id != agent)) throw new InvalidOperationException($"{agent.Value} is not an agent this machine knows");
+        if (ReachOf(state, agent).Named.All(a => !a.Ready))
+            throw new InvalidOperationException(agent == AgentOf(state) ? $"the line is on {agent.Value} and its account already" : $"no account of {agent.Value} is ready");
+        Append(new Handing(agent.Value));
+        if (!state.Running && state.Open is not null) await ActAsync(DecideEnd(State));
+    }, ct);
+
+    /// <summary>After a restart: what the ended process left of its part is settled and ended (lost), and the line goes on where it can.</summary>
+    public Task RecoverAsync() => Guarded(() => WithGate(async () =>
+    {
+        var state = State;
+        if (current is { Wrote: false }) return;   // a process of this host holds the part
+        if (state.Open is { } stale)
+        {
+            if (state.Unsettled is { } turn && state.Stopped is null) { await SubmitHeadAsync(state); Append(new Settled(turn)); }
+            Append(new PartEnded(stale.Id, state.Stopped is not null ? "Cancelled" : state.Landing is not null || state.Tip is not null ? "Done" : "Lost"));
+            state = State;
+            if (!state.Over && state.Landing is null) Append(new Waits(PlaceWait));
+        }
+        if (State is { Over: false, Landing: null, Waits: PlaceWait, Open: null }) await PlaceHeldAsync();
+    }));
+
+    async Task WithGate(Func<Task> act, CancellationToken? ct = null)
+    {
+        await gate.WaitAsync(ct ?? Life);
+        try { await act(); }
+        finally { gate.Release(); }
+    }
 
     // ---- the run ----
 
@@ -290,8 +398,17 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         var state = State;
         if (state.Stopped is not null) await ReleaseAsync(ct);
         else if (state.Landing is not null && state.Tip is null) await LandedAsync();
+        else if (state.Over) return;
+        else if (state.Open is not null && current is null || state.Waits == PlaceWait) await RecoverAsync();   // a restart's part, or a wait for an account: ask again
         else if (state.Unsettled is not null) await SettleAsync();
     });
+
+    /// <summary>A line found on disk: its run is watched again and a part this host did not start is dealt with.</summary>
+    public void Resume()
+    {
+        if (!State.Over) Watch();
+        _ = RecoverAsync();
+    }
 
     /// <summary>Lets go of the part still open, as the end of the process would.</summary>
     public void Release()

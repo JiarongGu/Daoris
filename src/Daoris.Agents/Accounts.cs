@@ -65,6 +65,13 @@ public sealed class Accounts
             AccountJudge.State(a, now), a.RetryAt, a.Note, a.Windows, AccountJudge.UsedShare(a, now), AccountJudge.LimitedUntil(a, now))).ToList();
     }
 
+    /// <summary>The accounts an agent runs under, in the order they were added, each as judged now.</summary>
+    public IReadOnlyList<AccountView> Of(AgentId agent)
+    {
+        var key = (Adapter(agent) ?? throw new ArgumentException($"unknown agent '{agent.Value}'; known: {Names()}", nameof(agent))).AccountKey;
+        return [.. List().Where(a => a.Agent.Value == key)];
+    }
+
     internal AccountFact Fact(AccountId account) =>
         Load().FirstOrDefault(a => a.Id == account.Value) ?? throw new KeyNotFoundException($"no account '{account.Value}'");
 

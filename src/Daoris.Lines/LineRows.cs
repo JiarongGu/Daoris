@@ -15,6 +15,7 @@ internal sealed class LineRows : IRowSource
     readonly Func<IReadOnlyList<(string Id, LineState State)>> states;
     readonly Func<string, string, Level, CancellationToken, Task> say;
     readonly Func<string, CancellationToken, Task> stop;
+    readonly Func<string, string, CancellationToken, Task> handOver;
     readonly object gate = new();
     readonly List<Channel<RowChange>> watchers = [];
     readonly Dictionary<string, (string Content, Row Row)> known = [];
@@ -22,11 +23,12 @@ internal sealed class LineRows : IRowSource
     readonly long start;
 
     public LineRows(Func<IReadOnlyList<(string Id, LineState State)>> states, Func<string, string, Level, CancellationToken, Task> say,
-        Func<string, CancellationToken, Task> stop, IClock clock)
+        Func<string, CancellationToken, Task> stop, Func<string, string, CancellationToken, Task> handOver, IClock clock)
     {
         this.states = states;
         this.say = say;
         this.stop = stop;
+        this.handOver = handOver;
         start = clock.Now.ToUnixTimeMilliseconds();
     }
 
@@ -62,6 +64,13 @@ internal sealed class LineRows : IRowSource
         if (row.Acts.All(a => a.Verb != press.Verb)) return Refuse(LinesWords.RefusedVerb, ("verb", press.Verb));
         var line = press.RowId[(LineKind.Length + 1)..];
         if (press.Verb == "stop") await stop(line, ct);
+        else if (press.Verb == "hand-over")
+        {
+            var agent = press.Payload is { ValueKind: JsonValueKind.Object } p && p.TryGetProperty("agent", out var a) ? a.GetString() : null;
+            if (string.IsNullOrWhiteSpace(agent)) return Refuse(LinesWords.RefusedAgent);
+            try { await handOver(line, agent, ct); }
+            catch (InvalidOperationException e) { return Refuse(LinesWords.RefusedHandOver, ("why", e.Message)); }
+        }
         else
         {
             var words = press.Payload is { ValueKind: JsonValueKind.Object } p && p.TryGetProperty("words", out var w) ? w.GetString() : null;
@@ -106,6 +115,7 @@ internal sealed class LineRows : IRowSource
             { Stopped: not null } => (RowState.Failed, null),
             { Waits: { } w } when w.StartsWith("ended:", StringComparison.Ordinal) =>
                 (RowState.NeedsYou, Text.Of(LinesWords.WaitsEnded, new Dictionary<string, string> { ["kind"] = w["ended:".Length..] })),
+            { Waits: Line.PlaceWait } => (RowState.Waiting, Text.Of(LinesWords.WaitsPlace)),
             { Waits: { } w } => (RowState.NeedsYou, Text.Of(LinesWords.WaitsFault, new Dictionary<string, string> { ["why"] = w["fault:".Length..] })),
             { Running: true } => (RowState.Working, null),
             { Uncertain.Count: > 0 } => (RowState.NeedsYou, Text.Of(LinesWords.WaitsUncertain, new Dictionary<string, string> { ["count"] = state.Uncertain.Count.ToString(CultureInfo.InvariantCulture) })),
@@ -114,7 +124,7 @@ internal sealed class LineRows : IRowSource
             _ => (RowState.Waiting, Text.Of(LinesWords.WaitsRun)),
         };
         IReadOnlyList<Act> acts = state.Over ? [] :
-            [new Act("say", LinesWords.Say(LinesWords.ActSay), false), new Act("stop", LinesWords.Say(LinesWords.ActStop), true)];
+            [new Act("say", LinesWords.Say(LinesWords.ActSay), false), new Act("hand-over", LinesWords.Say(LinesWords.ActHandOver), false), new Act("stop", LinesWords.Say(LinesWords.ActStop), true)];
         var parts = state.Parts.Select(p => PartRow(line, p)).ToList();
         yield return new Row(id, LineKind, 0, Text.Written(state.Started.Title), Text.Written(state.Started.Branch), rowState, waits, state.Since, null,
             acts, new Evidence("read", state.Since, null), [.. parts.Select(p => p.Id)]);

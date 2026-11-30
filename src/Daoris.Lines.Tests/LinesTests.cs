@@ -211,7 +211,7 @@ public class LinesTests
     {
         var started = new Started("q", "r", "run", "q", "T", "B", "A", "base", "c", "p", "stub");
         LineState Of(params LineFact[] facts) => LineState.Of(facts.Select(f => (DateTimeOffset.UnixEpoch, f)).Prepend((DateTimeOffset.UnixEpoch, (LineFact)started)));
-        var open = new PartOpened(1, "stub", "a", "conv", "start");
+        var open = new PartOpened(1, "stub", "a", "a-id", "conv", "start");
         LineFact[] ended() => [new TurnEnded(1, "")];
 
         Assert.IsType<Decision.Hold>(Decider.Decide(Of(open, new Closed("tip")), Trigger.TurnEnded));
@@ -231,7 +231,7 @@ public class LinesTests
     {
         var started = new Started("q", "r", "run", "q", "T", "B", "A", "base", "c", "p", "stub");
         LineState Of(params LineFact[] facts) => LineState.Of(facts.Select(f => (DateTimeOffset.UnixEpoch, f)).Prepend((DateTimeOffset.UnixEpoch, (LineFact)started)));
-        var open = new PartOpened(1, "stub", "a", "conv", "start");
+        var open = new PartOpened(1, "stub", "a", "a-id", "conv", "start");
         var said = new Said(1, "w", Level.Ordinary, "owner", null);
 
         var sent = Of(open, new TurnEnded(1, ""), said, new Sending(1));   // the process ended between Sending and Delivered
@@ -270,7 +270,7 @@ public class LinesTests
     public void A_brief_is_bounded_by_weight_cuts_the_oldest_turns_first_and_says_what_it_cut()
     {
         var started = new Started("q", "r", "run", "q", "T", "B", "the ask", "base", "c", "p", "stub");
-        var facts = new LineFact[] { new PartOpened(1, "stub", "a", "conv", "start"), new TurnEnded(1, "OLDEST " + new string('x', 200)), new TurnEnded(1, "MIDDLE " + new string('x', 200)),
+        var facts = new LineFact[] { new PartOpened(1, "stub", "a", "a-id", "conv", "start"), new TurnEnded(1, "OLDEST " + new string('x', 200)), new TurnEnded(1, "MIDDLE " + new string('x', 200)),
             new TurnEnded(1, "NEWEST " + new string('x', 200)) };
         var state = LineState.Of(facts.Select(f => (DateTimeOffset.UnixEpoch, f)).Prepend((DateTimeOffset.UnixEpoch, (LineFact)started)));
 

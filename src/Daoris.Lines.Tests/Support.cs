@@ -96,40 +96,73 @@ sealed class World : IDisposable
     public readonly Scratch Scratch = new();
     public readonly FakeClock Clock = new();
     public readonly Repo Repo;
-    public readonly Slots Copies;
-    public readonly WatchedDelivery Delivery;
-    public readonly FlakyWork Work;
-    public readonly AgentFleet Fleet;
     public readonly RecordingSupervision Supervision = new();
-    public readonly Lines Lines;
+    public readonly Accounts Accounts;
+    public readonly AccountId A;
+    public readonly AccountId? B;
     public readonly string StubHome;
+    public Slots Copies = null!;
+    public WatchedDelivery Delivery = null!;
+    public FlakyWork Work = null!;
+    public AgentFleet Fleet = null!;
+    public SpyAgents Spy = null!;
+    public Lines Lines = null!;
+    /// <summary>The account the owner picked for every line, if any.</summary>
+    public AccountId? Pick { get; set; }
+    readonly int max;
 
-    public World(int max = 2)
+    /// <summary>A repository with the declaration and files given (committed before the base); a second account of the stub when asked.</summary>
+    public World(int max = 2, string? declaration = null, (string, string)[]? files = null, bool second = false)
     {
+        this.max = max;
         Repo = new Repo(Scratch);
+        if (declaration is not null) Repo.Commit("daoris.gates.json", declaration, "declare");
+        foreach (var (file, text) in files ?? []) Repo.Commit(file, text, "add " + file);
         Repo.Commit("a.txt", "one\n", "base");
-        Copies = new Slots(new CopiesOptions(_ => Repo.Folder, Scratch.Sub("root"), Scratch.Sub("copies-state")) { Max = max });
-        Delivery = new WatchedDelivery(new DeliveryUnit(new DeliveryOptions(Copies, _ => Repo.Folder, Scratch.Sub("runs"),
-            new Leases(new FileStore(Scratch.Sub("leases")), Clock), Clock)));
-        Work = new FlakyWork(new WorkUnit(new WorkOptions(Scratch.Sub("work"), Clock)));
+        Accounts = new Accounts(new FileStore(Scratch.Sub("accounts")), Clock, TestAgents.All);
+        StubHome = Scratch.Sub("stub-home");
+        A = Accounts.Add(TestAgents.Stub, "a", StubHome);
+        if (second) B = Accounts.Add(TestAgents.Stub, "b", Scratch.Sub("stub-home-b"));
+        Open();
+        foreach (var account in new[] { A, B }.OfType<AccountId>())
+            if (Fleet.SignInAsync(account, Bound).Result != true) throw new InvalidOperationException("the stub would not sign in");
+    }
 
-        var accounts = new Accounts(new FileStore(Scratch.Sub("accounts")), Clock, TestAgents.All);
+    /// <summary>Every unit over the same folders: what the process starting again is.</summary>
+    void Open()
+    {
+        Copies = new Slots(new CopiesOptions(_ => Repo.Folder, Scratch.Sub("root"), Scratch.Sub("copies-state")) { Max = max });
         var stub = Path.Combine(AppContext.BaseDirectory, "Daoris.Agents.Stub" + (OperatingSystem.IsWindows() ? ".exe" : ""));
-        Fleet = new AgentFleet(accounts, new HeldProcesses(Scratch.Sub("held"), Clock), Clock, new AgentFleetOptions
+        Fleet = new AgentFleet(Accounts, new HeldProcesses(Scratch.Sub("held"), Clock), Clock, new AgentFleetOptions
         {
-            Programs = new Dictionary<string, string> { ["stub"] = stub },
+            Programs = new Dictionary<string, string> { ["stub"] = stub, ["stub-quiet"] = stub },
             Zone = TimeZoneInfo.Utc,
             OpenTimeout = TimeSpan.FromSeconds(60),
         });
-        StubHome = Scratch.Sub("stub-home");
-        var account = accounts.Add(TestAgents.Stub, "a", StubHome);
-        if (Fleet.SignInAsync(account, Bound).Result != true) throw new InvalidOperationException("the stub would not sign in");
-        Lines = new Lines(new LinesOptions(Work, Delivery, Copies, Fleet, Scratch.Sub("lines-state"), TestAgents.Stub)
+        Spy = new SpyAgents(Fleet);
+        Delivery = new WatchedDelivery(new DeliveryUnit(new DeliveryOptions(Copies, _ => Repo.Folder, Scratch.Sub("runs"),
+            new Leases(new FileStore(Scratch.Sub("leases")), Clock), Clock) { Agents = Spy, BuilderFamily = _ => "stub" }));
+        Work = new FlakyWork(new WorkUnit(new WorkOptions(Scratch.Sub("work"), Clock)));
+        Lines = new Lines(new LinesOptions(Work, Delivery, Copies, Spy, Scratch.Sub("lines-state"), TestAgents.Stub)
         {
             Clock = Clock, Supervision = Supervision, Trailer = Trailer,
-            AccountName = id => accounts.List().Single(a => a.Id == id).Name,
+            AccountName = id => Accounts.List().Single(a => a.Id == id).Name,
+            Accounts = new FleetAccounts(Accounts, _ => Pick),
         });
     }
+
+    /// <summary>The host ends and starts again over the same folders: every part's process is gone, no fact says so.</summary>
+    public void Reopen()
+    {
+        Lines.Dispose();
+        Fleet.Dispose();
+        Copies.Dispose();
+        Open();
+    }
+
+    /// <summary>The run's facts as its log holds them.</summary>
+    public IReadOnlyList<RunFact> RunFacts(RunId run) =>
+        [.. new FactLog<RunFact>(Path.Combine(Scratch.Sub("runs"), "runs"), run.Value, Clock).Read().Select(e => e.Fact)];
 
     /// <summary>An ask, published as a quest.</summary>
     public async Task<QuestId> Quest(string title, string brief, string ask = "Add a file.")
@@ -150,7 +183,7 @@ sealed class World : IDisposable
     /// <summary>Waits for what the line's facts will show; a wait that never ends fails the test instead of hanging it.</summary>
     public async Task Until(LineId line, Func<IReadOnlyList<LineFact>, bool> done, string what)
     {
-        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(40));
         while (!done(Facts(line)))
         {
             if (stop.IsCancellationRequested) throw new TimeoutException("never saw: " + what);
@@ -161,7 +194,7 @@ sealed class World : IDisposable
     /// <summary>The first row of a kind that satisfies the test, from the snapshot or a later change.</summary>
     public static async Task<Row> RowWhere(IRowSource source, Func<Row, bool> match)
     {
-        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(40));
         await foreach (var change in source.Watch(stop.Token))
             if (change is Upserted u && match(u.Row)) return u.Row;
         throw new InvalidOperationException("no row matched");
