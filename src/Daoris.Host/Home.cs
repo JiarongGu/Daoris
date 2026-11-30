@@ -67,11 +67,22 @@ sealed class Home
     }
 
     /// <summary>The owner's key: 32 random bytes made at the first start, its file limited to the current user from its creation.</summary>
-    public byte[] EnsureKey()
+    public byte[] EnsureKey(Action<string> log)
     {
-        if (File.Exists(KeyFile)) return File.ReadAllBytes(KeyFile);
-        var key = RandomNumberGenerator.GetBytes(32);
-        using (var stream = Limited.Create(KeyFile)) stream.Write(key);
+        const int Length = 32;
+        foreach (var left in Directory.GetFiles(Folder, "owner.key.*.tmp")) File.Delete(left);   // a start that crashed part-way
+        if (File.Exists(KeyFile))
+        {
+            var found = File.ReadAllBytes(KeyFile);
+            if (found.Length == Length) return found;
+            log($"owner.key held {found.Length} bytes, not {Length}; a new key was made");
+        }
+        // Written where it cannot be read by others (the file's access is set as it is created), then moved into place: a crash leaves the old
+        // key or the new one, never a short or empty one.
+        var key = RandomNumberGenerator.GetBytes(Length);
+        var temp = Sub($"owner.key.{Guid.NewGuid():N}.tmp");
+        using (var stream = Limited.Create(temp)) stream.Write(key);
+        File.Move(temp, KeyFile, true);
         return key;
     }
 

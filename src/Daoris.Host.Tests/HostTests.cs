@@ -167,7 +167,7 @@ public class HostTests
 
         Assert.Equal(32, home.Key.Length);
         Assert.Contains("owner.key", home.LogText());
-        Assert.Empty(Directory.GetFiles(home.Folder, "owner.key.*"));
+        Assert.Empty(Directory.GetFiles(home.Folder, "owner.key.*.tmp"));
         Assert.Equal(0, (await home.RunAsync("rows")).Exit);   // and the client signs with the new key
     }
 

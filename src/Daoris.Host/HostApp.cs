@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.IO.Pipes;
 using System.Text;
 using System.Text.Json;
@@ -34,19 +33,18 @@ static class HostApp
     static async Task<int> ServeAsync(Home home)
     {
         using var held = home.TakeLock();
-        var key = home.EnsureKey();
         var log = new HostLog(home.Sub("host.log"));
+        var key = home.EnsureKey(log.Write);
         using var life = new CancellationTokenSource();
         Console.CancelKeyPress += (_, e) => { e.Cancel = true; life.Cancel(); };
         AppDomain.CurrentDomain.ProcessExit += (_, _) => life.Cancel();
 
         using var units = new Units(home);   // opening the units is the recovery
-        var period = TimeSpan.FromSeconds(double.Parse(Environment.GetEnvironmentVariable("DAORIS_HOST_LOOK_SECONDS") ?? "15", CultureInfo.InvariantCulture));
         var looks = new Looks(
         [
-            ("delivery", Looks.Faulty("delivery", units.Delivery.LookAsync)),
-            ("lines", Looks.Faulty("lines", units.Lines.LookAsync)),
-        ], period, log.Write);
+            ("delivery", Knobs.Faulty("delivery", units.Delivery.LookAsync, log.Write)),
+            ("lines", Knobs.Faulty("lines", units.Lines.LookAsync, log.Write)),
+        ], Knobs.Period(log.Write), Knobs.Bound(log.Write), log.Write);
         var verbs = new Verbs(home, units, () => _ = looks.Once(life.Token));
         var verifier = new Verifier(key);
 

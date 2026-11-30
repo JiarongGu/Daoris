@@ -46,11 +46,12 @@ static class Wire
 sealed class Verifier(byte[] key, TimeProvider? time = null)
 {
     public static readonly TimeSpan Window = TimeSpan.FromMinutes(2);
-    const int Remembered = 1000;
 
     readonly TimeProvider clock = time ?? TimeProvider.System;
+    readonly long started = (time ?? TimeProvider.System).GetUtcNow().ToUnixTimeMilliseconds();
     readonly object gate = new();
-    readonly Queue<string> order = new();
+    // A mac is kept until the press that made it is stale anyway (its time plus the window), so none still inside its window is forgotten.
+    readonly PriorityQueue<string, long> expiries = new();
     readonly HashSet<string> seen = [];
 
     /// <summary>Null when the press is the owner's; else the words it is refused with.</summary>
@@ -59,13 +60,15 @@ sealed class Verifier(byte[] key, TimeProvider? time = null)
         var right = Wire.Mac(key, press.Verb, press.Args, press.At);
         if (!CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(right), Encoding.ASCII.GetBytes(press.Mac ?? "")))
             return "refused: the press's mac is wrong";
-        if (Math.Abs(clock.GetUtcNow().ToUnixTimeMilliseconds() - press.At) > Window.TotalMilliseconds)
+        var now = clock.GetUtcNow().ToUnixTimeMilliseconds();
+        if (Math.Abs(now - press.At) > Window.TotalMilliseconds)
             return "refused: the press is stale (its time is more than two minutes from this host's clock)";
+        if (press.At < started) return "refused: the press is stamped before this host started (one captured earlier cannot be replayed)";
         lock (gate)
         {
+            while (expiries.TryPeek(out var old, out var until) && until < now) { expiries.Dequeue(); seen.Remove(old); }
             if (!seen.Add(right)) return "refused: a replay of a press already answered (its mac was seen)";
-            order.Enqueue(right);
-            if (order.Count > Remembered) seen.Remove(order.Dequeue());
+            expiries.Enqueue(right, press.At + (long)Window.TotalMilliseconds);
         }
         return null;
     }

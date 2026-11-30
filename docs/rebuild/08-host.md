@@ -36,8 +36,12 @@ the last 1,000 macs to refuse a replay. A verified press is the owner's channel 
 are one JSON line back, `{ ok, text }`. On the wire `at` is milliseconds since the epoch and `mac` is the lower-case hex of the
 HMAC over the UTF-8 of the JSON array `[verb, args, at]`; a refusal's words say `mac`, `stale` or `replay`. The pipe's
 name is `daoris-<user>-<first 12 hex of SHA-256 of the home's path>`. `DAORIS_HOST_LOOK_SECONDS` sets the look's period
-(15), and `DAORIS_HOST_FAULT=<stage>` makes that stage throw at each look (`delivery`, `lines`), so a test can prove a look
-that throws is survived.
+(15; a value that is not a positive number is ignored and said in `host.log`). Test knobs, honoured only with
+`DAORIS_HOST_TESTING=1` (else ignored and said): `DAORIS_HOST_FAULT=<stage>` makes that stage throw at each look
+(`delivery`, `lines`; `<stage>:hang` makes it never end) and `DAORIS_HOST_STAGE_SECONDS` sets the bound after which a stage is
+cancelled and logged (300). A press stamped before the host started is refused, and a mac is remembered until its press would be
+stale anyway. `owner.key` is trusted only at exactly 32 bytes (else remade and said), written through a temporary file whose
+access is set first, then moved into place. A write to `host.log` that fails is swallowed, counted and said on the error stream.
 
 | Verb | Does |
 |---|---|
