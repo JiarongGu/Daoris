@@ -36,7 +36,7 @@ public class QuestionTests
     static async Task<QuestionId> Held(Work work, Question question, string session = "reader-1")
     {
         var id = await work.AskAsync(question, Ct);
-        await work.BindHolderAsync(id, session, Ct);
+        await work.BindAsync(id, session);
         return id;
     }
 
@@ -52,7 +52,7 @@ public class QuestionTests
         Assert.Equal((RowState.Waiting, "reader"), (row.State, row.WaitsOn!.Words!.Args!["role"]));
         Assert.Empty(row.Acts);
 
-        await work.BindHolderAsync(id, "reader-1", Ct);
+        await work.BindAsync(id, "reader-1");
         await work.AnswerAsync(id, Outcome.Pass, "sound", Holder, Ct);
         var answered = await First(work, "builder-1");
         Assert.Equal((id, Outcome.Pass, "sound", "reader-1", "sonnet-4"), (answered.Id, answered.Outcome, answered.Words, answered.By, answered.Tier));
@@ -69,7 +69,7 @@ public class QuestionTests
         var id = await work.AskAsync(ToRole(place: "/ws//repo"), Ct);
 
         Assert.Equal("supervisor", (await TheRow(work, id)).WaitsOn!.Words!.Args!["role"]);
-        await work.BindHolderAsync(id, "reader-1", Ct);
+        await work.BindAsync(id, "reader-1");
         await work.AnswerAsync(id, Outcome.Refused, "no", Holder, Ct);
         Assert.Equal("reader-1", (await First(work, "builder-1")).By);
     }
@@ -159,7 +159,7 @@ public class QuestionTests
         var id = await work.AskAsync(ToRole() with { Makers = ["maker-7"] }, Ct);
 
         Assert.Equal("work.refused.unbound", await Refusal(() => work.AnswerAsync(id, Outcome.Pass, "x", Holder, Ct)));   // nobody was started yet
-        await work.BindHolderAsync(id, "reader-1", Ct);
+        await work.BindAsync(id, "reader-1");
         Assert.Equal("work.refused.unbound", await Refusal(() => work.AnswerAsync(id, Outcome.Pass, "x", new Channel(Door.SessionKey, "other", [], "t"), Ct)));
         Assert.Equal("work.refused.lineage", await Refusal(() => work.AnswerAsync(id, Outcome.Pass, "x", new Channel(Door.SessionKey, "reader-1"), Ct)));
         foreach (var channel in new[] { new Channel(Door.SessionKey, "builder-1", []), new Channel(Door.SessionKey, "maker-7", []), new Channel(Door.SessionKey, "reader-1", ["maker-7"]) })

@@ -23,7 +23,7 @@ public class PortTests
         Cast(s, "reader", "machine");
         var asked = answerers.HolderAsync(new RunId("r1"), "reader", "no answerer is ready", Ct);
         var id = new QuestionId(Id((await Rows.Of(work, "question", 1)).Values.Single()));
-        await work.BindHolderAsync(id, "reader-1", Ct);
+        await work.BindAsync(id, "reader-1");
         await work.AnswerAsync(id, Outcome.Red, "a gap in the tests", new Channel(Door.SessionKey, "reader-1", [], "t"), Ct);
 
         Assert.Equal(new HolderAnswer(Outcome.Red, "a gap in the tests"), await asked);
@@ -58,7 +58,7 @@ public class PortTests
         Assert.Equal("supervisor", row.WaitsOn!.Words!.Args!["role"]);
 
         var id = new QuestionId(Id(row));
-        await work.BindHolderAsync(id, "builder-7", Ct);   // even a builder session bound as the holder
+        await work.BindAsync(id, "builder-7");   // even a builder session bound as the holder
         var refused = await Assert.ThrowsAsync<WorkRefusedException>(() => work.AnswerAsync(id, Outcome.Pass, "fine", new Channel(Door.SessionKey, "builder-7", [], "t"), Ct));
         Assert.Equal("work.refused.own-work", refused.Reason.Key);
     }

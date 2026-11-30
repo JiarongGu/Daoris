@@ -9,7 +9,7 @@ using System.Text.Json.Nodes;
 // counted in `usage-reads`, and waits while `usage-hold` exists) and `load-only`
 // makes it offer session/load instead of session/resume, `reject-model` makes it refuse a model, `initialize.json` is what the
 // client sent to initialize, and a call opened by `stub:calling` stays open until `release` exists. A prompt holding `stub:<cue>`
-// makes it limit, sign out, refuse, crash, ask permission (`allowkeys`), say the words after `stub:say `, build (`stub:build <file> <text>`
+// makes it limit, sign out, refuse, crash, ask permission (`allowkeys`), say the words after `stub:say ` to the end of their line, build (`stub:build <file> <text>`
 // on a line: writes the file in its working directory and commits it on the current branch), start a
 // child (which holds a file open until it dies), go silent after speaking, hold a call open, answer only once `release` exists (`hold`), or wait for a cancel.
 Console.OutputEncoding = new UTF8Encoding(false);
@@ -157,7 +157,7 @@ static class Acp
         }
         if (text.Contains("stub:say "))
         {
-            Update("agent_message_chunk", text[(text.IndexOf("stub:say ", StringComparison.Ordinal) + "stub:say ".Length)..]);
+            Update("agent_message_chunk", text[(text.IndexOf("stub:say ", StringComparison.Ordinal) + "stub:say ".Length)..].Split('\n')[0].TrimEnd('\r'));
             return Stop("end_turn");
         }
         if (text.Contains("stub:silent"))

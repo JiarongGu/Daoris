@@ -240,8 +240,10 @@ public class HolderTests
         return null!;
     });
 
-    [Fact]
-    public async Task A_holders_run_is_ended_as_soon_as_its_question_is_answered_by_another()
+    [Theory]
+    [InlineData("answered")]
+    [InlineData("deadline")]
+    public async Task A_holders_run_is_ended_as_soon_as_its_question_is_answered_by_another_or_its_deadline_passes(string how)
     {
         using var rig = new Rig(Cast("reader", "machine", "claude"));
         var work = rig.Work();
@@ -250,22 +252,8 @@ public class HolderTests
 
         var id = await work.AskAsync(rig.Ask(), Ct);
         await UntilAsync(() => work.BoundSession(id) == "s-1", "the run started");
-        await work.AnswerAsync(id, Outcome.Pass, "the owner says so", new Channel(Door.OwnerKey, "owner"), Ct);
-
-        await ended.Task.WaitAsync(TimeSpan.FromSeconds(20));
-    }
-
-    [Fact]
-    public async Task A_holders_run_is_ended_when_its_questions_deadline_passes()
-    {
-        using var rig = new Rig(Cast("reader", "machine", "claude"));
-        var work = rig.Work();
-        var ended = new TaskCompletionSource();
-        await using var running = new Running(work, Holding(ended), rig.Clock);
-
-        var id = await work.AskAsync(rig.Ask(), Ct);
-        await UntilAsync(() => work.BoundSession(id) == "s-1", "the run started");
-        rig.Clock.Now += TimeSpan.FromHours(2);
+        if (how == "answered") await work.AnswerAsync(id, Outcome.Pass, "the owner says so", new Channel(Door.OwnerKey, "owner"), Ct);
+        else rig.Clock.Now += TimeSpan.FromHours(2);
 
         await ended.Task.WaitAsync(TimeSpan.FromSeconds(20));
     }

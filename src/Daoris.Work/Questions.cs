@@ -88,21 +88,31 @@ sealed class Questions
         return new QuestionId(id);
     }
 
-    /// <summary>Written when a holder session is started for a role's question: the one session that may answer it.</summary>
-    public async Task BindHolderAsync(QuestionId id, string session, CancellationToken ct)
+    /// <summary>The open question, still standing at the holder the caller started for: else it is answered, or has moved on and the caller's
+    /// attempt is stale.</summary>
+    QuestionState Standing(QuestionId id, Holder holder)
+    {
+        var q = States().FirstOrDefault(s => s.Id == id.Value) ?? throw WorkWords.Refuse($"no question {id.Value}", WorkWords.RefusedQuestion);
+        if (q.Answer is not null) throw WorkWords.Refuse($"{id.Value} is answered", WorkWords.RefusedAnswered);
+        if (q.Held != "role" || q.Holder != holder) throw WorkWords.Refuse($"{id.Value} no longer stands at this holder", WorkWords.RefusedMoved);
+        return q;
+    }
+
+    /// <summary>Written when a holder session is started for a role's question: the one session that may answer it. Refused when the question
+    /// no longer stands at that holder.</summary>
+    public async Task BindHolderAsync(QuestionId id, string session, Holder holder, CancellationToken ct)
     {
         using var _ = await locks.LockAsync("questions", Wait, ct);
-        var q = States().FirstOrDefault(s => s.Id == id.Value) ?? throw WorkWords.Refuse($"no question {id.Value}", WorkWords.RefusedQuestion);
-        if (q.Answer is not null || q.Held != "role") throw WorkWords.Refuse($"{id.Value} takes no holder", WorkWords.RefusedAnswered);
+        Standing(id, holder);
         log.Append(new QuestionFact("holder", id.Value, By: session));
     }
 
     /// <summary>The holder of a role's question could not answer (it could not start, ran out of time or was refused): the question goes to
-    /// the next up the line, or is the final exit when there is none. Why is kept in what was tried. An answered question stays as it is.</summary>
-    public async Task MoveUpAsync(QuestionId id, string why, CancellationToken ct)
+    /// the next up the line, or is the final exit when there is none. Why is kept in what was tried. Refused when the question was answered or no longer stands at the holder that failed.</summary>
+    public async Task MoveUpAsync(QuestionId id, Holder failed, string why, CancellationToken ct)
     {
         using var _ = await locks.LockAsync("questions", Wait, ct);
-        if (States().FirstOrDefault(s => s.Id == id.Value) is not { Answer: null, Held: "role", Holder: { } failed } q) return;
+        var q = Standing(id, failed);
         var (next, tried) = Cast().Above(failed, Casting.Normalize(q.Asked.Place));
         log.Append(new QuestionFact("moved", q.Id, Held: next is null ? "exit" : "role", Holder: next, Tried: [.. q.Tried, $"{failed.Role} at {failed.Place}: {why}", .. tried]));
         Notify();

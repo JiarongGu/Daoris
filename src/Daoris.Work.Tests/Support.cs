@@ -29,6 +29,13 @@ sealed class Scratch : IDisposable
     }
 }
 
+static class WorkExtensions
+{
+    /// <summary>Binds a session as the holder of an open question, at the holder it now stands at.</summary>
+    public static Task BindAsync(this Work work, QuestionId id, string session) =>
+        work.BindHolderAsync(id, session, work.Unanswered().Single(q => q.Id == id.Value).Holder!, CancellationToken.None);
+}
+
 static class Rows
 {
     /// <summary>The first <paramref name="count"/> rows of a source's snapshot, by id.</summary>

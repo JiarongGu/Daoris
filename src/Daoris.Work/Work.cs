@@ -46,10 +46,10 @@ public sealed class Work : IWork
     }
 
     /// <summary>Written when a holder is started for a role's question: only that session may answer it.</summary>
-    public Task BindHolderAsync(QuestionId id, string session, CancellationToken ct) => Changed(() => questions.BindHolderAsync(id, session, ct));
+    public Task BindHolderAsync(QuestionId id, string session, Holder holder, CancellationToken ct) => Changed(() => questions.BindHolderAsync(id, session, holder, ct));
 
     /// <summary>The holder could not answer: the question moves up its line, or is the final exit.</summary>
-    internal Task MoveUpAsync(QuestionId id, string why, CancellationToken ct) => Changed(() => questions.MoveUpAsync(id, why, ct));
+    internal Task MoveUpAsync(QuestionId id, Holder failed, string why, CancellationToken ct) => Changed(() => questions.MoveUpAsync(id, failed, why, ct));
 
     internal string? BoundSession(QuestionId id) => questions.BoundSession(id);
 

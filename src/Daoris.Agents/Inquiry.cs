@@ -31,13 +31,13 @@ public static class Inquiries
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return new InquiryAnswer(Outcome.TimedOut, "", null, "the agent did not start in time"); }
         catch (Exception e) when (e is ArgumentException or InvalidOperationException) { return new InquiryAnswer(Outcome.Refused, "", null, e.Message); }
 
-        var session = reading.Conversation.Length > 0 ? reading.Conversation : "inquiry-" + Guid.NewGuid().ToString("N")[..8];   // a run that failed to open has none
+        var session = reading.Conversation.Length > 0 ? reading.Conversation : null;   // a run that failed to open has none, and is given none
         var said = new StringBuilder();
         string? tier = null;
         Ended? end = null;
         try
         {
-            if (inquiry.Started is { } started) await started(session);
+            if (session is not null && inquiry.Started is { } started) await started(session);
             await foreach (var fact in reading.Facts.WithCancellation(deadline.Token))
             {
                 switch (fact)
