@@ -7,7 +7,9 @@ namespace Daoris.Delivery;
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "kind")]
 [JsonDerivedType(typeof(Taken), "taken")]
 [JsonDerivedType(typeof(Submitted), "submitted")]
+[JsonDerivedType(typeof(Asked), "asked")]
 [JsonDerivedType(typeof(Answered), "answered")]
+[JsonDerivedType(typeof(Red), "red")]
 [JsonDerivedType(typeof(Blocked), "blocked")]
 [JsonDerivedType(typeof(Landed), "landed")]
 [JsonDerivedType(typeof(Returned), "returned")]
@@ -16,8 +18,15 @@ public abstract record RunFact;
 
 /// <summary>The copy the run took; its path goes to the builder, never to a row.</summary>
 public sealed record Taken(string Repo, string Quest, string Branch, string Line, string CopyId, string CopyPath) : RunFact;
-public sealed record Submitted(Candidate Candidate) : RunFact;
-public sealed record Answered(string Requirement, Outcome Outcome, string? Findings) : RunFact;
+/// <summary>Paths are the files the candidate changes against the line (what the owner's condition reads).</summary>
+public sealed record Submitted(Candidate Candidate, IReadOnlyList<string>? Paths = null) : RunFact;
+/// <summary>A requirement put to an answerer (`gate:&lt;name&gt;`, `agent:&lt;id&gt;[:&lt;account&gt;]` or `holder`), to answer by Deadline.</summary>
+public sealed record Asked(string Requirement, string Answerer, DateTimeOffset? Deadline) : RunFact;
+/// <summary>The answer to the open ask. Key is what it was given for: the candidate's tree for a gate, its change for the reader and the owner.
+/// Tier is the model tier that ran, where a model read.</summary>
+public sealed record Answered(string Requirement, Outcome Outcome, string? Findings, string Key = "", string? Tier = null) : RunFact;
+/// <summary>The run goes back to Build: what the requirement found, for the builder.</summary>
+public sealed record Red(string Requirement, string Findings) : RunFact;
 /// <summary>Why code could not act at a step; written once per reason, so its time is when the wait began.</summary>
 public sealed record Blocked(Step Step, string On, string Why, IReadOnlyList<string> Paths) : RunFact;
 /// <summary>The first line commit seen with the candidate on the line; written once.</summary>
@@ -25,24 +34,41 @@ public sealed record Landed(string Witness) : RunFact;
 public sealed record Returned : RunFact;
 public sealed record Stopped(string Reason) : RunFact;
 
-/// <summary>A run as its facts leave it.</summary>
+/// <summary>An answer as the fold keeps it, with who gave it and when.</summary>
+internal sealed record Reply(string Requirement, string Answerer, Outcome Outcome, string? Findings, string Key, string? Tier, DateTimeOffset At);
+
+/// <summary>A run as its facts leave it. Kept holds each requirement's last pass across candidates (it counts only where its key still
+/// fits); History holds the answers given for the candidate now.</summary>
 internal sealed record RunState(
-    Taken Taken, DateTimeOffset TakenAt, Candidate? Candidate, DateTimeOffset CandidateAt, IReadOnlySet<string> Passed,
+    Taken Taken, DateTimeOffset TakenAt, Candidate? Candidate, DateTimeOffset CandidateAt, IReadOnlyList<string> Paths,
+    IReadOnlyDictionary<string, Reply> Kept, IReadOnlyList<Reply> History, Asked? Open, DateTimeOffset OpenAt, Red? Red, DateTimeOffset RedAt,
     Landed? Landed, DateTimeOffset LandedAt, bool Freed, DateTimeOffset FreedAt, Stopped? Stopped, DateTimeOffset StoppedAt,
     Blocked? Block, DateTimeOffset BlockedAt)
 {
+    /// <summary>What a requirement's answer is given for: the content for a check, the change for a reading and the owner's look.</summary>
+    public static string KeyOf(string requirement, Candidate candidate) => requirement is "reader" or "owner" ? candidate.Change : candidate.Tree;
+
+    public bool Passes(string requirement) =>
+        Candidate is not null && Kept.TryGetValue(requirement, out var reply) && reply.Key == KeyOf(requirement, Candidate);
+
     public static RunState Of(IEnumerable<(DateTimeOffset At, RunFact Fact)> facts)
     {
         RunState? state = null;
         foreach (var (at, fact) in facts)
         {
-            if (fact is Taken taken) { state = new RunState(taken, at, null, at, new HashSet<string>(), null, at, false, at, null, at, null, at); continue; }
+            if (fact is Taken taken)
+            {
+                state = new RunState(taken, at, null, at, [], new Dictionary<string, Reply>(), [], null, at, null, at, null, at, false, at, null, at, null, at);
+                continue;
+            }
             if (state is null) continue;
             if (fact is not Blocked) state = state with { Block = null };
             state = fact switch
             {
-                Submitted s => state with { Candidate = s.Candidate, CandidateAt = at, Passed = new HashSet<string>() },
-                Answered { Outcome: Outcome.Pass } a => state with { Passed = new HashSet<string>(state.Passed) { a.Requirement } },
+                Submitted s => state with { Candidate = s.Candidate, CandidateAt = at, Paths = s.Paths ?? [], History = [], Open = null, Red = null },
+                Asked a => state with { Open = a, OpenAt = at },
+                Answered a => Answer(state, a, at),
+                Red r => state with { Red = r, RedAt = at },
                 Blocked b => state with { Block = b, BlockedAt = at },
                 Landed l => state with { Landed = l, LandedAt = at },
                 Returned => state with { Freed = true, FreedAt = at },
@@ -51,5 +77,12 @@ internal sealed record RunState(
             };
         }
         return state ?? throw new InvalidOperationException("a run's log starts with the copy it took");
+    }
+
+    static RunState Answer(RunState state, Answered a, DateTimeOffset at)
+    {
+        var reply = new Reply(a.Requirement, state.Open?.Answerer ?? "", a.Outcome, a.Findings, a.Key, a.Tier, at);
+        var kept = a.Outcome == Outcome.Pass ? new Dictionary<string, Reply>(state.Kept) { [a.Requirement] = reply } : state.Kept;
+        return state with { History = [.. state.History, reply], Kept = kept, Open = null };
     }
 }

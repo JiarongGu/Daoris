@@ -1,5 +1,8 @@
 using System.Diagnostics;
+using Daoris.Agents;
+using Daoris.Agents.Tests;
 using Daoris.Copies;
+using Xunit;
 using Daoris.Kernel;
 using Daoris.Kernel.Rows;
 
@@ -85,20 +88,71 @@ sealed class Rig : IDisposable
     public readonly Repo Repo;
     public readonly Daoris.Copies.Copies Slots;
     public Delivery Delivery;
+    public readonly Accounts Accounts;
+    public readonly SpyAgents Spy;
+    public readonly FakeAnswerers Answerers = new();
+    /// <summary>The family of the run's builder; the reader must be of another.</summary>
+    public string? BuilderFamily = "stub";
+    public Func<AgentId, IReadOnlyList<AccountId>> AccountsOf = _ => [];
+    readonly AgentFleet fleet;
+    readonly int heavy;
+    readonly TimeSpan minute;
 
-    public Rig(string? declaration = null, int max = 3)
+    /// <summary>Files are committed with the declaration, on the line before the copies are taken.</summary>
+    public Rig(string? declaration = null, int max = 3, (string, string)[]? files = null, int heavy = 2, TimeSpan? minute = null)
     {
+        this.heavy = heavy;
+        this.minute = minute ?? TimeSpan.FromMinutes(1);
         Repo = new Repo(Scratch);
         if (declaration is not null) Repo.Commit("daoris.gates.json", declaration, "declare");
+        foreach (var (file, text) in files ?? []) Repo.Commit(file, text, "add " + file);
         Repo.Commit("a.txt", "one\n", "base");
         Slots = new Daoris.Copies.Copies(new CopiesOptions(_ => Repo.Folder, Scratch.Sub("root"), Scratch.Sub("copies-state")) { Max = max });
+        Accounts = new Accounts(new FileStore(Scratch.Sub("accounts")), Clock, TestAgents.All);
+        var stub = Path.Combine(AppContext.BaseDirectory, "Daoris.Agents.Stub" + (OperatingSystem.IsWindows() ? ".exe" : ""));
+        fleet = new AgentFleet(Accounts, new HeldProcesses(Scratch.Sub("agent-records"), Clock), Clock, new AgentFleetOptions
+        {
+            Programs = new Dictionary<string, string> { ["stub"] = stub, ["stub-quiet"] = stub },
+            Zone = TimeZoneInfo.Utc,
+            OpenTimeout = TimeSpan.FromSeconds(60),
+            ReadTimeout = TimeSpan.FromSeconds(60),
+            QuietPoll = TimeSpan.FromMilliseconds(20),
+        });
+        Spy = new SpyAgents(fleet);
         Delivery = Open();
     }
 
     public Leases Leases => new(new FileStore(Scratch.Sub("leases")), Clock);
 
     /// <summary>A delivery over the same folders: what a restart is.</summary>
-    public Delivery Open() => Delivery = new Delivery(new DeliveryOptions(Slots, _ => Repo.Folder, Scratch.Sub("state"), Leases, Clock));
+    public Delivery Open() => Delivery = new Delivery(new DeliveryOptions(Slots, _ => Repo.Folder, Scratch.Sub("state"), Leases, Clock)
+    {
+        Agents = Spy, Answerers = Answerers, HeavyPlaces = heavy, Minute = minute, BuilderFamily = _ => BuilderFamily, AccountsOf = agent => AccountsOf(agent),
+    });
+
+    /// <summary>An account of the stub agent, signed in; its home is where a test leaves the stub's switches.</summary>
+    public async Task<AccountId> SignIn(string name)
+    {
+        var id = Accounts.Add(new AgentId("stub"), name, Scratch.Sub("home-" + name));
+        Assert.True(await fleet.SignInAsync(id, Bound));
+        return id;
+    }
+
+    public string Home(string name) => Scratch.Sub("home-" + name);
+
+    public string RunFolder(RunId run) => Path.Combine(Scratch.Sub("state"), "runs", run.Value);
+
+    /// <summary>The run's facts as the log holds them now.</summary>
+    public FactLog<RunFact> Log(RunId run) => new(Path.Combine(Scratch.Sub("state"), "runs"), run.Value, Clock);
+
+    public List<RunFact> All(RunId run) => [.. Log(run).Read().Select(e => e.Fact)];
+
+    public string CopyPath(string branch)
+    {
+        var lines = Repo.Git("worktree", "list", "--porcelain").Split('\n');
+        var at = Array.FindIndex(lines, l => l.Trim() == $"branch refs/heads/{branch}");
+        return lines[..at].Last(l => l.StartsWith("worktree ", StringComparison.Ordinal))[9..].Trim();
+    }
 
     /// <summary>Starts a run on a branch and commits one file in its copy, as the builder would; returns the commit.</summary>
     public async Task<(RunId Run, string Commit)> Build(string branch, string file, string text)
@@ -108,13 +162,7 @@ sealed class Rig : IDisposable
     }
 
     /// <summary>One more commit in the copy that holds the branch.</summary>
-    public string Commit(string branch, string file, string text)
-    {
-        var lines = Repo.Git("worktree", "list", "--porcelain").Split('\n');
-        var at = Array.FindIndex(lines, l => l.Trim() == $"branch refs/heads/{branch}");
-        var path = lines[..at].Last(l => l.StartsWith("worktree ", StringComparison.Ordinal))[9..].Trim();
-        return Repo.CommitIn(path, file, text, "work on " + branch);
-    }
+    public string Commit(string branch, string file, string text) => Repo.CommitIn(CopyPath(branch), file, text, "work on " + branch);
 
     public async Task<List<RunFact>> Facts(RunId run, int count)
     {
@@ -137,8 +185,40 @@ sealed class Rig : IDisposable
 
     public void Dispose()
     {
+        fleet.Dispose();
         Slots.Dispose();
         Scratch.Dispose();
+    }
+}
+
+/// <summary>The real fleet over the stub, noting each start so a test can see what the reader was given.</summary>
+sealed class SpyAgents(IAgents inner) : IAgents
+{
+    public List<StartRequest> Started { get; } = [];
+    public IReadOnlyList<AgentInfo> Known => inner.Known;
+    public Task<Run> StartAsync(StartRequest request, CancellationToken ct) { Started.Add(request); return inner.StartAsync(request, ct); }
+    public Task<Used?> ReadUsageAsync(AccountId account, CancellationToken ct) => inner.ReadUsageAsync(account, ct);
+    public Task<bool?> SignInAsync(AccountId account, CancellationToken ct) => inner.SignInAsync(account, ct);
+}
+
+/// <summary>The work unit's part, scripted: what the role's holder answers (null: nobody) and whether the owner is asked.</summary>
+sealed class FakeAnswerers : IAnswerers
+{
+    public HolderAnswer? Answer { get; set; }
+    public bool Owner { get; set; }
+    public List<string> Asked { get; } = [];
+    public IReadOnlyList<string>? OwnerPaths { get; private set; }
+
+    public Task<HolderAnswer?> HolderAsync(RunId run, string requirement, string why, CancellationToken ct)
+    {
+        Asked.Add(requirement);
+        return Task.FromResult(Answer);
+    }
+
+    public bool NeedsOwner(RepoId repo, string line, IReadOnlyList<string> paths)
+    {
+        OwnerPaths = paths;
+        return Owner;
     }
 }
 

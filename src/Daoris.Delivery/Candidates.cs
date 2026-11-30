@@ -10,14 +10,12 @@ namespace Daoris.Delivery;
 /// change and one that was resolved by hand is not.</summary>
 static class Candidates
 {
-    public static Candidate Describe(string mainPath, string line, string commit)
+    public const string BriefFile = "AGENTS.md";
+
+    public static (Candidate Candidate, IReadOnlyList<string> Paths) Describe(string mainPath, string line, string commit)
     {
         using var repo = new Repository(mainPath);
-        var theirs = repo.Lookup<Commit>($"{commit}^{{commit}}") ?? throw new ArgumentException($"'{commit}' names no commit", nameof(commit));
-        var tip = repo.Lookup<Commit>($"{line}^{{commit}}") ?? throw new ArgumentException($"line '{line}' names no commit", nameof(line));
-        var common = repo.ObjectDatabase.FindMergeBase(tip, theirs);
-        var patch = repo.Diff.Compare<Patch>(common?.Tree, theirs.Tree, new CompareOptions { ContextLines = 0 });
-
+        var (theirs, patch) = Against(repo, line, commit, 0);
         var text = new StringBuilder();
         foreach (var entry in patch.OrderBy(e => e.Path, StringComparer.Ordinal))
         {
@@ -26,6 +24,31 @@ static class Candidates
             foreach (var row in entry.Patch.Split('\n').Where(l => l.Length > 0 && l[0] is '+' or '-' && !l.StartsWith("+++") && !l.StartsWith("---")))
                 text.Append(row[0]).Append(string.Concat(row.Skip(1).Where(c => !char.IsWhiteSpace(c)))).Append('\n');
         }
-        return new Candidate(theirs.Sha, theirs.Tree.Sha, Convert.ToHexStringLower(SHA1.HashData(Encoding.UTF8.GetBytes(text.ToString()))));
+        var change = Convert.ToHexStringLower(SHA1.HashData(Encoding.UTF8.GetBytes(text.ToString())));
+        return (new Candidate(theirs.Sha, theirs.Tree.Sha, change), [.. patch.Select(e => e.Path).Order(StringComparer.Ordinal)]);
+    }
+
+    /// <summary>The change as a reader sees it: the patch against where the commit left the line, cut at <paramref name="max"/> characters.</summary>
+    public static string Patch(string mainPath, string line, string commit, int max)
+    {
+        using var repo = new Repository(mainPath);
+        var text = Against(repo, line, commit, 3).Patch.Content;
+        return text.Length <= max ? text : text[..max] + $"\n[the change goes on for {text.Length - max} more characters]\n";
+    }
+
+    /// <summary>The repository's brief as the line holds it, not as the candidate would have it: a branch cannot rewrite what judges it.</summary>
+    public static string Brief(string mainPath, string line, int max)
+    {
+        using var repo = new Repository(mainPath);
+        var text = (repo.Lookup<Commit>($"{line}^{{commit}}")?[BriefFile]?.Target as Blob)?.GetContentText().Trim() ?? "";
+        return text.Length <= max ? text : text[..max];
+    }
+
+    static (Commit Theirs, Patch Patch) Against(Repository repo, string line, string commit, int context)
+    {
+        var theirs = repo.Lookup<Commit>($"{commit}^{{commit}}") ?? throw new ArgumentException($"'{commit}' names no commit", nameof(commit));
+        var tip = repo.Lookup<Commit>($"{line}^{{commit}}") ?? throw new ArgumentException($"line '{line}' names no commit", nameof(line));
+        var common = repo.ObjectDatabase.FindMergeBase(tip, theirs);
+        return (theirs, repo.Diff.Compare<Patch>(common?.Tree, theirs.Tree, new CompareOptions { ContextLines = context }));
     }
 }

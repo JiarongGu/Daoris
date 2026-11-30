@@ -1,0 +1,236 @@
+using Daoris.Agents;
+using Daoris.Copies;
+using Daoris.Kernel;
+using Daoris.Kernel.Rows;
+using Xunit;
+
+namespace Daoris.Delivery.Tests;
+
+[Trait("Category", "Process")]
+public class ProveTests
+{
+    static CancellationToken Bound => Rig.Bound;
+
+    // A gate that prints sixty lines and passes only where ok.txt is in the copy; one that never ends.
+    const string GateScript = "import fs from 'node:fs'; for (let i = 1; i <= 60; i++) console.log('line ' + i); "
+        + "if (fs.existsSync('ok.txt')) process.exit(0); console.log('broken: no ok.txt'); process.exit(1);";
+    static readonly (string, string)[] Files = [("gate.mjs", GateScript), ("hang.mjs", "setInterval(() => {}, 1000);"), ("ok.txt", "")];
+    static readonly (string, string)[] Bad = [("gate.mjs", GateScript)];
+
+    static string Gates(string name = "checks", string script = "gate.mjs", bool heavy = false) =>
+        $$"""{ "gates": [ { "name": "{{name}}", "run": "node {{script}}", "heavy": {{(heavy ? "true" : "false")}}, "minutes": 1 } ] }""";
+
+    static string Readers(string families = "\"stub\", \"stub-quiet\"") =>
+        $$"""{ "delivery": { "readers": { "families": [{{families}}], "minutes": 1 } } }""";
+
+    const string Both = """{ "gates": [ { "name": "checks", "run": "node gate.mjs", "minutes": 1 } ], "delivery": { "readers": { "families": ["stub"], "minutes": 1 } } }""";
+
+    static (string, string)[] Brief(string says) => [.. Files, ("AGENTS.md", "stub:say " + says)];
+
+    /// <summary>The machine's asks of a requirement (the role's holder is counted apart).</summary>
+    static IEnumerable<Asked> Asks(Rig rig, RunId run, string requirement) =>
+        rig.All(run).OfType<Asked>().Where(a => a.Requirement == requirement && a.Answerer != "holder");
+
+    static async Task<(RunId Run, string Commit)> Submitted(Rig rig, string file = "b.txt")
+    {
+        var (run, commit) = await rig.Build("work", file, "feature\n");
+        await rig.Delivery.SubmitAsync(run, commit, Bound);
+        return (run, commit);
+    }
+
+    [Fact]
+    public async Task A_red_gate_sends_the_run_to_build_with_the_last_forty_lines_and_a_fix_is_checked_again()
+    {
+        using var rig = new Rig(Gates(), files: Bad);
+        var (run, _) = await Submitted(rig);
+        await rig.Delivery.LookAsync(Bound);
+
+        var red = rig.All(run).OfType<Red>().Single();
+        var lines = red.Findings.Split('\n');
+        Assert.Equal(("checks", 40, "line 22", "broken: no ok.txt"), (red.Requirement, lines.Length, lines[0], lines[^1]));
+        Assert.Contains("line 1", File.ReadAllText(Directory.GetFiles(rig.RunFolder(run)).Single()));   // the whole output is kept
+        Assert.Equal((Step.Build, "builder"), (rig.Delivery.Judge(run).Step, rig.Delivery.Judge(run).On));
+        Assert.IsType<Red>((await rig.Facts(run, 5))[4]);   // what a Watch hands the builder
+
+        var fixedCommit = rig.Commit("work", "ok.txt", "");
+        await rig.Delivery.SubmitAsync(run, fixedCommit, Bound);
+        await rig.Delivery.LookAsync(Bound);
+        Assert.Equal(2, Asks(rig, run, "checks").Count());
+        Assert.Equal(Step.Done, rig.Delivery.Judge(run).Step);
+    }
+
+    [Fact]
+    public async Task A_heavy_gate_waits_for_a_place_and_a_gate_past_its_minutes_stops_the_run_for_want_of_another_answerer()
+    {
+        using var rig = new Rig(Gates(heavy: true), heavy: 1, files: Files);
+        var (run, _) = await Submitted(rig);
+        var leases = rig.Leases;
+        var other = await leases.TakeAsync("heavy", 1, "someone else", "tests", "other", Bound);
+        var looking = rig.Delivery.LookAsync(Bound);
+        while (leases.Of("heavy").Count < 2) await Task.Delay(50, Bound);
+        Assert.False(Directory.Exists(rig.RunFolder(run)) && Directory.GetFiles(rig.RunFolder(run)).Length > 0);   // not started without a place
+        await other.DisposeAsync();
+        await looking;
+        Assert.Equal(Step.Done, rig.Delivery.Judge(run).Step);
+
+        using var slow = new Rig(Gates(script: "hang.mjs"), max: 1, files: Files, minute: TimeSpan.FromMilliseconds(200));
+        var (stuck, _) = await Submitted(slow);
+        await slow.Delivery.LookAsync(Bound);
+        Assert.Equal(Outcome.TimedOut, slow.All(stuck).OfType<Answered>().First().Outcome);
+        Assert.Equal(["checks"], slow.Answerers.Asked);   // then the role's holder, who is nobody
+        Assert.Equal(Step.Stopped, slow.Delivery.Judge(stuck).Step);
+        await slow.Delivery.StartAsync(Rig.Id, "next", "next", Bound);   // the copy was returned
+    }
+
+    [Fact]
+    public async Task A_reader_of_another_family_reads_the_change_in_the_copy_with_every_ask_denied_and_its_pass_lands_the_run()
+    {
+        using var rig = new Rig(Readers(), files: Brief("PASS"));
+        await rig.SignIn("a");
+        var (run, commit) = await Submitted(rig);
+        await rig.Delivery.LookAsync(Bound);
+
+        var start = Assert.Single(rig.Spy.Started);
+        Assert.Equal(("stub-quiet", rig.All(run).OfType<Taken>().Single().CopyPath), (start.Agent.Value, start.WorkingDirectory));   // not the builder's family
+        Assert.Contains("+feature", start.Prompt);   // the change
+        Assert.EndsWith("stub:say PASS", start.Prompt);   // and the brief
+        Assert.Equal(VerdictKind.Deny, (await start.AskPermission(new PermissionAsk("Write", "b.txt"), Bound)).Kind);
+        Assert.Equal(Step.Done, rig.Delivery.Judge(run).Step);
+        Assert.Equal(Landing.Landed, (await rig.Slots.IsOnAsync(Rig.Id, commit, "main", Bound)).Answer);
+    }
+
+    [Fact]
+    public async Task A_readers_RED_returns_its_findings_and_the_requirement_row_says_who_read_and_which_tier()
+    {
+        using var rig = new Rig(Readers(), files: Brief("RED the loop never ends"));
+        await rig.SignIn("a");
+        var (run, _) = await Submitted(rig);
+        await rig.Delivery.LookAsync(Bound);
+
+        Assert.Equal("the loop never ends", rig.All(run).OfType<Red>().Single().Findings);
+        Assert.Equal(Step.Build, rig.Delivery.Judge(run).Step);
+        var rows = await rig.Rows(2);
+        var child = Assert.Single(rows, r => r.Kind == "requirement");
+        Assert.Equal([child.Id], rows.Single(r => r.Kind == "run").Children);
+        Assert.Equal((RowState.Failed, "agent:stub-quiet"), (child.State, child.Detail!.Words!.Args!["answerer"]));
+        Assert.NotNull(child.Evidence.Tier);
+    }
+
+    [Fact]
+    public async Task A_refusal_is_asked_of_another_family_then_of_the_roles_holder_and_then_the_run_stops_and_returns_its_copy()
+    {
+        using var rig = new Rig(Readers(), max: 1, files: Brief("stub:refuse"));
+        rig.BuilderFamily = "other";
+        await rig.SignIn("a");
+        var (run, _) = await Submitted(rig);
+        await rig.Delivery.LookAsync(Bound);
+
+        var facts = rig.All(run);
+        Assert.Equal(["agent:stub", "agent:stub-quiet", "holder"], facts.OfType<Asked>().Select(a => a.Answerer));
+        Assert.All(facts.OfType<Answered>(), a => Assert.Equal(Outcome.Refused, a.Outcome));
+        Assert.Equal(["reader"], rig.Answerers.Asked);
+        Assert.Equal(Step.Stopped, rig.Delivery.Judge(run).Step);
+        await rig.Delivery.StartAsync(Rig.Id, "next", "next", Bound);
+    }
+
+    [Fact]
+    public async Task A_reader_that_cannot_sign_in_is_asked_again_under_another_account_which_passes()
+    {
+        using var rig = new Rig(Readers(), files: Brief("PASS"));
+        rig.BuilderFamily = "stub-quiet";
+        var one = await rig.SignIn("a");
+        var two = await rig.SignIn("b");
+        File.WriteAllText(Path.Combine(rig.Home("a"), "signed-out"), "");
+        rig.AccountsOf = _ => [one, two];
+        var (run, _) = await Submitted(rig);
+        await rig.Delivery.LookAsync(Bound);
+
+        Assert.Equal([$"agent:stub:{one.Value}", $"agent:stub:{two.Value}"], rig.All(run).OfType<Asked>().Select(a => a.Answerer));
+        Assert.Equal(Step.Done, rig.Delivery.Judge(run).Step);
+    }
+
+    [Fact]
+    public async Task A_broken_answer_is_asked_again_after_one_four_and_sixteen_minutes_and_then_counts_as_refused()
+    {
+        using var rig = new Rig(Readers("\"stub\""), files: Brief("I think it is fine"));
+        rig.BuilderFamily = null;
+        await rig.SignIn("a");
+        var (run, _) = await Submitted(rig);
+        var asks = new List<int>();
+        foreach (var minutes in new[] { 0, 0, 1, 3, 4, 15, 16 })
+        {
+            rig.Clock.Now += TimeSpan.FromMinutes(minutes);
+            await rig.Delivery.LookAsync(Bound);
+            asks.Add(Asks(rig, run, "reader").Count());
+        }
+
+        Assert.Equal([1, 1, 2, 2, 3, 3, 4], asks);
+        Assert.Equal(Step.Stopped, rig.Delivery.Judge(run).Step);
+        Assert.Equal(["reader"], rig.Answerers.Asked);
+    }
+
+    [Fact]
+    public async Task A_restart_in_prove_closes_the_open_ask_as_broken_and_asks_again()
+    {
+        using var rig = new Rig(Gates(), files: Files);
+        var (run, _) = await Submitted(rig);
+        rig.Log(run).Append(new Asked("checks", "gate:checks", null));   // what the process that died had begun
+
+        var again = rig.Open();
+        await again.LookAsync(Bound);
+        Assert.Equal(Outcome.Broken, Assert.Single(rig.All(run).OfType<Answered>()).Outcome);
+        Assert.Single(Asks(rig, run, "checks"));   // not before the minute is out
+        rig.Clock.Now += TimeSpan.FromMinutes(1);
+        await again.LookAsync(Bound);
+        Assert.Equal(2, Asks(rig, run, "checks").Count());
+        Assert.Equal(Step.Done, again.Judge(run).Step);
+    }
+
+    [Theory]
+    [InlineData("same tree", 1, 1)]
+    [InlineData("replayed", 2, 1)]
+    [InlineData("changed", 2, 2)]
+    public async Task A_candidate_that_arrives_while_the_run_waits_to_land_is_proved_again_only_for_what_changed(string how, int checks, int readings)
+    {
+        using var rig = new Rig(Both, files: Brief("PASS"));
+        rig.BuilderFamily = null;
+        await rig.SignIn("a");
+        var (run, _) = await Submitted(rig);
+        var leases = rig.Leases;
+        var other = await leases.TakeAsync("land.r.main", 1, "someone else", "landing", "other", Bound);
+        var looking = rig.Delivery.LookAsync(Bound);
+        while (leases.Of("land.r.main").Count < 2) await Task.Delay(50, Bound);   // proved, and waiting for the line
+
+        var copy = rig.CopyPath("work");
+        switch (how)
+        {
+            case "same tree": Repo.GitIn(copy, "commit", "-q", "--allow-empty", "-m", "again"); break;
+            case "replayed": rig.Repo.Commit("c.txt", "later\n", "line moves on"); Repo.GitIn(copy, "rebase", "main"); break;
+            default: rig.Commit("work", "d.txt", "more\n"); break;
+        }
+        await rig.Delivery.SubmitAsync(run, Repo.GitIn(copy, "rev-parse", "HEAD").Trim(), Bound);
+        await other.DisposeAsync();
+        await looking;
+        Assert.False(File.Exists(Path.Combine(rig.Repo.Folder, "b.txt")));   // the wait did not land the candidate it had judged
+        await rig.Delivery.LookAsync(Bound);
+
+        Assert.Equal((checks, readings), (Asks(rig, run, "checks").Count(), Asks(rig, run, "reader").Count()));
+        Assert.Equal(Step.Done, rig.Delivery.Judge(run).Step);
+    }
+
+    [Fact]
+    public async Task A_landing_the_policy_makes_the_owners_waits_on_the_holder_of_that_role_and_gets_the_changed_paths()
+    {
+        using var rig = new Rig();
+        rig.Answerers.Owner = true;
+        var (run, _) = await Submitted(rig);
+        await rig.Delivery.LookAsync(Bound);
+        Assert.Equal((Step.Prove, "requirement:owner"), (rig.Delivery.Judge(run).Step, rig.Delivery.Judge(run).On));
+        Assert.Equal(RowState.NeedsYou, Assert.Single(await rig.Rows(2), r => r.Kind == "run").State);
+        Assert.Equal(["b.txt"], rig.Answerers.OwnerPaths);
+
+        rig.Answerers.Answer = new HolderAnswer(Outcome.Pass, null);
+        await rig.Delivery.LookAsync(Bound);
+        Assert.Equal(Step.Done, rig.Delivery.Judge(run).Step);
+    }
+}

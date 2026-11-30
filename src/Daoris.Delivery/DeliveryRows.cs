@@ -10,7 +10,7 @@ namespace Daoris.Delivery;
 /// A row is sent again, with a higher version, only when its content changed.</summary>
 internal sealed class DeliveryRows : IRowSource
 {
-    public const string RowKind = "run";
+    public const string RowKind = "run", RequirementKind = "requirement";
 
     readonly Func<IReadOnlyList<Row>> build;
     readonly Func<string, CancellationToken, Task> stop;
@@ -96,13 +96,16 @@ internal sealed class DeliveryRows : IRowSource
     static Answer Refuse(string key, params (string, string)[] args) => new(null, DeliveryWords.Say(key, args));
 
     /// <summary>The row of one run. Place is the run's place in the land queue, 0 when it holds none.</summary>
-    public static Row Describe(string id, RunState run, Waiting waiting, int place)
+    public static Row Describe(string id, RunState run, Waiting waiting, int place, IReadOnlyList<Row> requirements)
     {
         var state = waiting.Step switch
         {
             Step.Done => RowState.Done,
             Step.Stopped => RowState.Failed,
-            _ => waiting.On switch { "builder" or "code" => RowState.Working, "conflict" => RowState.NeedsYou, _ => RowState.Waiting },
+            _ => waiting.On switch
+            {
+                "builder" or "code" => RowState.Working, "conflict" or "requirement:owner" => RowState.NeedsYou, _ => RowState.Waiting,
+            },
         };
         var on = waiting.On;
         var block = run.Block;
@@ -120,6 +123,36 @@ internal sealed class DeliveryRows : IRowSource
         };
         IReadOnlyList<Act> acts = waiting.Step is Step.Done or Step.Stopped ? [] : [new Act("stop", DeliveryWords.Say(DeliveryWords.ActStop), true)];
         return new Row(id, RowKind, 0, Text.Written(run.Taken.Quest), Text.Written(run.Taken.Branch), state, waits, waiting.Since, waiting.Deadline,
-            acts, new Evidence("read", waiting.Since, null), []);
+            acts, new Evidence("read", waiting.Since, null), [.. requirements.Select(r => r.Id)]);
     }
+
+    /// <summary>One row per requirement (kind "requirement"): its outcome and what answered it, which gate ran or which agent read at which
+    /// tier, and when. A pass kept from an earlier candidate that still fits shows as it was given.</summary>
+    public static IReadOnlyList<Row> Requirements(string runId, RunState run, IReadOnlyList<string> requirements) =>
+    [
+        .. requirements.Select(name =>
+        {
+            var open = run.Open?.Requirement == name ? run.Open : null;
+            var reply = run.Passes(name) ? run.Kept[name] : run.History.LastOrDefault(h => h.Requirement == name);
+            var answerer = open?.Answerer ?? reply?.Answerer ?? "";
+            var state = open is not null ? RowState.Working : reply?.Outcome switch
+            {
+                Outcome.Pass => RowState.Done,
+                Outcome.Broken => run.Stopped is null ? RowState.Waiting : RowState.Failed,
+                null => RowState.Idle,
+                _ => RowState.Failed,
+            };
+            var how = answerer.StartsWith("gate:", StringComparison.Ordinal) ? "measured" : answerer.Length > 0 ? "said" : "read";
+            Text? detail = answerer.Length == 0 ? null : Text.Of(
+                answerer.StartsWith("gate:", StringComparison.Ordinal) ? DeliveryWords.EvidenceGate
+                : answerer == "holder" ? DeliveryWords.EvidenceHolder : DeliveryWords.EvidenceAgent,
+                new Dictionary<string, string> { ["answerer"] = answerer });
+            var title = name switch
+            {
+                "reader" => Text.Of(DeliveryWords.RequirementReader), "owner" => Text.Of(DeliveryWords.RequirementOwner), _ => Text.Written(name),
+            };
+            return new Row($"{runId}/{name}", RequirementKind, 0, title, detail, state, null, open is not null ? run.OpenAt : reply?.At, open?.Deadline, [],
+                new Evidence(how, reply?.At ?? run.CandidateAt, reply?.Tier), []);
+        }),
+    ];
 }

@@ -42,10 +42,15 @@ public class DeliveryTests
         await rig.Delivery.LookAsync(Bound);
         var first = rig.Delivery.Judge(run);
         rig.Clock.Now += TimeSpan.FromMinutes(5);
-        await rig.Delivery.LookAsync(Bound);
+        var leases = rig.Leases;
+        var other = await leases.TakeAsync("land.r.main", 1, "someone else", "landing", "other", Bound);
+        var looking = rig.Delivery.LookAsync(Bound);
+        while (leases.Of("land.r.main").Count < 2) await Task.Delay(50, Bound);   // a look that meets the lease held by another
+        await other.DisposeAsync();
+        await looking;
 
         Assert.Equal((Step.Land, "conflict"), (first.Step, first.On));
-        Assert.Equal(first, rig.Delivery.Judge(run));   // a look again does not restart the wait
+        Assert.Equal(first, rig.Delivery.Judge(run));   // neither look restarted the wait
         Assert.Equal(edit, rig.Repo.Git("rev-parse", "main").Trim());
         var row = Assert.Single(await rig.Rows(1));
         Assert.Equal(RowState.NeedsYou, row.State);
@@ -96,36 +101,6 @@ public class DeliveryTests
     }
 
     [Fact]
-    public async Task A_declared_requirement_keeps_the_run_from_landing()
-    {
-        using var rig = new Rig("""{ "gates": [ { "name": "checks", "run": "x" } ] }""");
-        var (run, commit) = await rig.Build("work", "b.txt", "feature\n");
-        await rig.Delivery.SubmitAsync(run, commit, Bound);
-        await rig.Delivery.LookAsync(Bound);
-        var waiting = rig.Delivery.Judge(run);
-        Assert.Equal((Step.Prove, "requirement:checks"), (waiting.Step, waiting.On));
-        Assert.Equal(Landing.NotLanded, (await rig.Slots.IsOnAsync(Rig.Id, commit, "main", Bound)).Answer);
-    }
-
-    [Fact]
-    public async Task A_declared_push_reaches_the_remote_when_the_run_lands()
-    {
-        var remote = new Scratch();
-        try
-        {
-            Repo.GitIn(remote.Path, "init", "-q", "--bare", "-b", "main");
-            using var rig = new Rig("""{ "delivery": { "push": true } }""");
-            rig.Repo.Git("remote", "add", "origin", remote.Path);
-            var (run, commit) = await rig.Build("work", "b.txt", "feature\n");
-            await rig.Delivery.SubmitAsync(run, commit, Bound);
-            await rig.Delivery.LookAsync(Bound);
-            Assert.Equal(Step.Done, rig.Delivery.Judge(run).Step);
-            Assert.Equal(rig.Repo.Git("rev-parse", "main").Trim(), Repo.GitIn(remote.Path, "rev-parse", "main").Trim());
-        }
-        finally { remote.Dispose(); }
-    }
-
-    [Fact]
     public async Task A_stopped_run_frees_its_copy_and_a_press_of_stop_does_the_same()
     {
         using var rig = new Rig(max: 1);
@@ -139,28 +114,6 @@ public class DeliveryTests
         Assert.Equal(RowState.Failed, answer.Row!.State);
         var refused = await rig.Delivery.Rows.PressAsync(new Press(second.Value, "stop", null), Bound);
         Assert.NotNull(refused.Refusal);   // a finished run offers no stop
-    }
-
-    [Fact]
-    public async Task A_submit_that_arrives_while_the_run_waits_for_the_lease_is_not_landed_by_that_wait()
-    {
-        using var rig = new Rig();
-        var (run, first) = await rig.Build("work", "one.txt", "1\n");
-        await rig.Delivery.SubmitAsync(run, first, Bound);
-        var leases = rig.Leases;
-        var other = await leases.TakeAsync("land.r.main", 1, "someone else", "landing", "other", Bound);
-        var looking = rig.Delivery.LookAsync(Bound);
-        while (leases.Of("land.r.main").Count < 2) await Task.Delay(50, Bound);
-        var second = rig.Commit("work", "two.txt", "2\n");
-        await rig.Delivery.SubmitAsync(run, second, Bound);
-        await other.DisposeAsync();
-        await looking;
-
-        Assert.Equal(Step.Land, rig.Delivery.Judge(run).Step);
-        Assert.False(File.Exists(Path.Combine(rig.Repo.Folder, "one.txt")));
-        await rig.Delivery.LookAsync(Bound);   // the candidate that is there now lands, whole
-        Assert.Equal(Step.Done, rig.Delivery.Judge(run).Step);
-        Assert.True(File.Exists(Path.Combine(rig.Repo.Folder, "two.txt")));
     }
 
     [Fact]
@@ -188,28 +141,9 @@ public class DeliveryTests
             rig.Repo.Git("remote", "set-url", "origin", remote.Path);
             await rig.Delivery.LookAsync(Bound);
             Assert.Equal(Step.Done, rig.Delivery.Judge(run).Step);
+            Assert.Equal(rig.Repo.Git("rev-parse", "main").Trim(), Repo.GitIn(remote.Path, "rev-parse", "main").Trim());
         }
         finally { remote.Dispose(); }
-    }
-
-    [Fact]
-    public async Task A_wait_keeps_its_time_when_a_look_meets_the_lease_held_by_another()
-    {
-        using var rig = new Rig();
-        var (run, commit) = await rig.Build("work", "a.txt", "theirs\n");
-        rig.Repo.Commit("a.txt", "ours\n", "line edit");
-        await rig.Delivery.SubmitAsync(run, commit, Bound);
-        await rig.Delivery.LookAsync(Bound);
-        var first = rig.Delivery.Judge(run);
-
-        rig.Clock.Now += TimeSpan.FromMinutes(5);
-        var leases = rig.Leases;
-        var other = await leases.TakeAsync("land.r.main", 1, "someone else", "landing", "other", Bound);
-        var looking = rig.Delivery.LookAsync(Bound);
-        while (leases.Of("land.r.main").Count < 2) await Task.Delay(50, Bound);
-        await other.DisposeAsync();
-        await looking;
-        Assert.Equal(first, rig.Delivery.Judge(run));
     }
 
     [Fact]
@@ -224,10 +158,16 @@ public class DeliveryTests
         Assert.Equal(new Waiting(Step.Build, "builder", t, null, "submit"), Judge([], At(0, taken)));
         Assert.Equal((Step.Land, "code", t.AddMinutes(1)), Tuple(Judge([], At(0, taken), At(1, new Submitted(candidate)))));
         Assert.Equal((Step.Prove, "requirement:checks", t.AddMinutes(1)), Tuple(Judge(["checks", "reader"], At(0, taken), At(1, new Submitted(candidate)))));
-        Assert.Equal((Step.Prove, "requirement:reader", t.AddMinutes(1)),
-            Tuple(Judge(["checks", "reader"], At(0, taken), At(1, new Submitted(candidate)), At(2, new Answered("checks", Outcome.Pass, null)))));
-        Assert.Equal((Step.Prove, "requirement:checks", t.AddMinutes(3)),   // a new candidate is proved again
-            Tuple(Judge(["checks"], At(0, taken), At(1, new Submitted(candidate)), At(2, new Answered("checks", Outcome.Pass, null)), At(3, new Submitted(candidate with { Commit = "def" })))));
+        var pass = new Answered("checks", Outcome.Pass, null, "tree");
+        Assert.Equal((Step.Prove, "requirement:reader", t.AddMinutes(2)), Tuple(Judge(["checks", "reader"], At(0, taken), At(1, new Submitted(candidate)), At(2, pass))));
+        var ask = new Asked("checks", "gate:checks", t.AddMinutes(16));
+        Assert.Equal(new Waiting(Step.Prove, "requirement:checks", t.AddMinutes(2), t.AddMinutes(16), "answer"), Judge(["checks"], At(0, taken), At(1, new Submitted(candidate)), At(2, ask)));
+        Assert.Equal(new Waiting(Step.Build, "builder", t.AddMinutes(3), null, "fix"),   // a red goes back to the builder
+            Judge(["checks"], At(0, taken), At(1, new Submitted(candidate)), At(2, ask), At(3, new Red("checks", "why"))));
+        var broken = new Answered("checks", Outcome.Broken, null, "tree");
+        Waiting Retry(int streak) => Judge(["checks"], [At(0, taken), At(1, new Submitted(candidate)), .. Enumerable.Range(0, streak).SelectMany(i => new[] { At(2 + 2 * i, ask), At(3 + 2 * i, broken) })]);
+        Assert.Equal([1, 4, 16], new[] { 1, 2, 3 }.Select(s => (Retry(s).Deadline!.Value - Retry(s).Since).TotalMinutes));   // asked again after these minutes
+        Assert.Null(Retry(4).Deadline);   // and then it counts as refused
         var blocked = new Blocked(Step.Land, "conflict", "clash", ["a.txt"]);
         Assert.Equal((Step.Land, "conflict", t.AddMinutes(2)), Tuple(Judge([], At(0, taken), At(1, new Submitted(candidate)), At(2, blocked))));
         Assert.Equal((Step.Return, "code", t.AddMinutes(3)), Tuple(Judge([], At(0, taken), At(1, new Submitted(candidate)), At(2, blocked), At(3, new Landed("w")))));
@@ -242,9 +182,6 @@ public class DeliveryTests
     {
         var none = Declaration.Parse(null);
         Assert.Equal(("main", false, null, 0, 0), (none.Line, none.Push, none.Readers, none.Owner.Count, none.Requirements.Count));
-        var other = Declaration.Parse("""{ "gates": [], "sensitive": {} }""");   // sections it does not own are left alone
-        Assert.Equal((none.Line, none.Push, none.Gates.Count, none.Readers), (other.Line, other.Push, other.Gates.Count, other.Readers));
-
         var full = Declaration.Parse("""
             { "gates": [ { "name": "checks", "run": "node tools/rebuild-checks.ts", "heavy": true, "minutes": 15 } ],
               "delivery": { "line": "release", "push": true, "readers": { "families": ["openai", "anthropic"], "minutes": 20 },

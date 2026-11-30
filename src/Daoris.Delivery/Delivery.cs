@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Threading.Channels;
+using Daoris.Agents;
 using Daoris.Copies;
 using Daoris.Kernel;
 using Daoris.Kernel.Rows;
@@ -7,16 +8,38 @@ using Daoris.Kernel.Rows;
 namespace Daoris.Delivery;
 
 /// <summary>Where runs keep their facts and how their repositories are found. Leases is the machine's queue (the land lease is one of its kinds).</summary>
-public sealed record DeliveryOptions(ICopies Copies, Func<RepoId, string> Locate, string State, Leases Leases, IClock? Clock = null);
+public sealed record DeliveryOptions(ICopies Copies, Func<RepoId, string> Locate, string State, Leases Leases, IClock? Clock = null)
+{
+    /// <summary>Starts the gates; null keeps one under State.</summary>
+    public HeldProcesses? Held { get; init; }
+    /// <summary>Starts readers; null leaves a declared reader with no answerer.</summary>
+    public IAgents? Agents { get; init; }
+    public IAnswerers Answerers { get; init; } = new NobodyAnswers();
+    /// <summary>How many gates marked heavy run at once on this machine.</summary>
+    public int HeavyPlaces { get; init; } = 2;
+    /// <summary>What one declared minute lasts when a deadline is enforced.</summary>
+    public TimeSpan Minute { get; init; } = TimeSpan.FromMinutes(1);
+    /// <summary>The family of the agent that builds a run's work, which its reader must not share; null when not known.</summary>
+    public Func<RunId, string?> BuilderFamily { get; init; } = _ => null;
+    public Func<AgentId, string> FamilyOf { get; init; } = Families.Of;
+    /// <summary>The accounts an agent may read under, in the order to try them; none listed means the fleet chooses.</summary>
+    public Func<AgentId, IReadOnlyList<AccountId>> AccountsOf { get; init; } = _ => [];
+}
+
+static class Families
+{
+    public static string Of(AgentId agent) => agent == AgentId.ClaudeCode ? "anthropic" : agent == AgentId.CodexAcp ? "openai" : agent.Value;
+}
 
 /// <summary>Runs, one fact log each (nothing else is stored). Code acts at a look: it lands a candidate whose requirements all pass,
 /// under the line's land lease, and returns the copy of a run that landed or stopped; where it cannot, it writes why.</summary>
-public sealed class Delivery : IDelivery
+public sealed partial class Delivery : IDelivery
 {
     static readonly TimeSpan Finished = TimeSpan.FromDays(1);
 
     readonly DeliveryOptions options;
     readonly IClock clock;
+    readonly HeldProcesses held;
     readonly string folder;
     readonly DeliveryRows rows;
     readonly object sync = new();
@@ -28,6 +51,7 @@ public sealed class Delivery : IDelivery
     {
         this.options = options;
         clock = options.Clock ?? new SystemClock();
+        held = options.Held ?? new HeldProcesses(Path.Combine(options.State, "processes"), clock);
         folder = Path.Combine(options.State, "runs");
         rows = new DeliveryRows(BuildRows, (id, ct) => StopAsync(new RunId(id), "stopped from the window", ct), clock);
     }
@@ -47,8 +71,8 @@ public sealed class Delivery : IDelivery
     {
         var state = Fold(run.Value);
         if (state.Stopped is not null || state.Landed is not null) throw new InvalidOperationException("the run has ended");
-        var candidate = await Task.Run(() => Candidates.Describe(options.Locate(new RepoId(state.Taken.Repo)), state.Taken.Line, commit), ct);
-        if (state.Candidate?.Commit != candidate.Commit) Append(run.Value, new Submitted(candidate));
+        var (candidate, paths) = await Task.Run(() => Candidates.Describe(options.Locate(new RepoId(state.Taken.Repo)), state.Taken.Line, commit), ct);
+        if (state.Candidate?.Commit != candidate.Commit) Append(run.Value, new Submitted(candidate, paths));
     }
 
     public async Task StopAsync(RunId run, string reason, CancellationToken ct)
@@ -90,8 +114,14 @@ public sealed class Delivery : IDelivery
         {
             var state = Fold(id);
             if (state.Freed) return;
-            if (state.Stopped is null && state.Landed is null && state.Candidate is not null && Judgement.Of(state, Requirements(state)).Step == Step.Land)
-                await LandAsync(id, state, ct);
+            if (state.Stopped is null && state.Landed is null && state.Candidate is not null)
+            {
+                step = Step.Prove;
+                await ProveAsync(id, ct);
+                state = Fold(id);
+                step = Step.Land;
+                if (state.Stopped is null && Judgement.Of(state, Requirements(state)).Step == Step.Land) await LandAsync(id, state, ct);
+            }
             state = Fold(id);
             if (state.Landed is null && state.Stopped is null) return;
             step = state.Stopped is null ? Step.Return : Step.Stopped;
@@ -190,7 +220,12 @@ public sealed class Delivery : IDelivery
         rows.Refresh();
     }
 
-    IReadOnlyList<string> Requirements(RunState run) => Declaration.At(options.Locate(new RepoId(run.Taken.Repo))).Requirements;
+    /// <summary>What a candidate must pass: the declared gates, the reader, and the owner's look where the risk policy makes this landing theirs.</summary>
+    IReadOnlyList<string> Requirements(RunState run)
+    {
+        var declared = Declaration.At(options.Locate(new RepoId(run.Taken.Repo))).Requirements;
+        return run.Candidate is not null && options.Answerers.NeedsOwner(new RepoId(run.Taken.Repo), run.Taken.Line, run.Paths) ? [.. declared, "owner"] : declared;
+    }
 
     IReadOnlyList<Row> BuildRows()
     {
@@ -202,7 +237,10 @@ public sealed class Delivery : IDelivery
             catch (InvalidOperationException) { continue; }   // a log with no copy taken is not a run
             if (run.Freed && clock.Now - run.FreedAt > Finished) continue;
             var place = options.Leases.Of(LandKind(run.Taken.Repo, run.Taken.Line)).FirstOrDefault(v => v.Holder == id)?.Place ?? 0;
-            built.Add(DeliveryRows.Describe(id, run, Judgement.Of(run, Requirements(run)), place));
+            var requirements = Requirements(run);
+            var children = DeliveryRows.Requirements(id, run, requirements);
+            built.Add(DeliveryRows.Describe(id, run, Judgement.Of(run, requirements), place, children));
+            built.AddRange(children);
         }
         return built;
     }

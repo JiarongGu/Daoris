@@ -10,5 +10,10 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Daoris.Delivery\Daoris.Delivery.csproj" />
+    <ProjectReference Include="..\Daoris.Agents.Stub\Daoris.Agents.Stub.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The stand-in agents are the Agents tests' own file, not a second copy. -->
+    <Compile Include="..\Daoris.Agents.Tests\TestAgents.cs" Link="TestAgents.cs" />
   </ItemGroup>
 </Project>

@@ -8,6 +8,8 @@ internal static class DeliveryWords
     public const string WaitsBuilder = "delivery.waits.builder", WaitsRequirement = "delivery.waits.requirement", WaitsCode = "delivery.waits.code",
         WaitsLease = "delivery.waits.lease", WaitsConflict = "delivery.waits.conflict", WaitsGit = "delivery.waits.git", WaitsFault = "delivery.waits.fault",
         WaitsPush = "delivery.waits.push";
+    public const string RequirementReader = "delivery.requirement.reader", RequirementOwner = "delivery.requirement.owner",
+        EvidenceGate = "delivery.evidence.gate", EvidenceAgent = "delivery.evidence.agent", EvidenceHolder = "delivery.evidence.holder";
     public const string ActStop = "delivery.act.stop";
     public const string RefusedVerb = "delivery.refused.verb", RefusedRow = "delivery.refused.row";
 

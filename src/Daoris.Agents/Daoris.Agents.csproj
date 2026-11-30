@@ -2,6 +2,7 @@
   <Import Project="..\Rebuild.props" />
   <ItemGroup>
     <InternalsVisibleTo Include="Daoris.Agents.Tests" />
+    <InternalsVisibleTo Include="Daoris.Delivery.Tests" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Words.json" />
