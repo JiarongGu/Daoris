@@ -33,7 +33,9 @@ public abstract record Closing
 /// the owner's key are the owner's.</summary>
 public enum Door { Window, OwnerKey, SessionKey }
 
-public sealed record Channel(Door Door, string Who)
+/// <summary>Lineage: the sessions the door proves this one descends from (continuations, helpers); an answer from the asker's lineage
+/// is the asker's own work.</summary>
+public sealed record Channel(Door Door, string Who, IReadOnlyList<string>? Lineage = null)
 {
     public bool IsOwner => Door is Door.Window or Door.OwnerKey;
 }
@@ -61,6 +63,13 @@ public interface IWork
     /// <summary>Only a proposal: nothing changes until the owner's channel accepts it.</summary>
     Task<Proposal> ProposeAsync(IReadOnlyList<RiskRow> rows, CancellationToken ct);
     Task AcceptAsync(string proposalId, string digest, Channel channel, CancellationToken ct);
-    /// <summary>Kinds `ask` and `quest`.</summary>
+    /// <summary>To a role's holder, up its line when vacant, or to the owner; the final exit when nobody can answer.</summary>
+    Task<QuestionId> AskAsync(Question question, CancellationToken ct);
+    /// <summary>The channel is proved by its door. The owner's questions take the owner's channel; an answer from the asker or its lineage
+    /// is refused as `own-work`.</summary>
+    Task AnswerAsync(QuestionId id, Daoris.Kernel.Outcome outcome, string words, Channel channel, CancellationToken ct);
+    /// <summary>Every answer to this asker's questions, those already given first, then each as it comes; ends with the token.</summary>
+    IAsyncEnumerable<QuestionAnswer> Answers(string asker, CancellationToken ct);
+    /// <summary>Kinds `ask`, `quest` and `question`.</summary>
     IReadOnlyList<IRowSource> Rows { get; }
 }

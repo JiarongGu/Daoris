@@ -6,7 +6,7 @@ namespace Daoris.Work;
 
 /// <summary>One kind of this unit's rows. Rows are built from the ledger's folds; a change reaches watchers when the unit calls
 /// <see cref="Refresh"/> after a write. Nothing is ever removed, and no row offers an act in this slice.</summary>
-sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build) : IRowSource
+sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Press, CancellationToken, Task<Words?>>? act = null) : IRowSource
 {
     readonly object gate = new();
     readonly List<Pipes.Channel<RowChange>> watchers = [];
@@ -32,11 +32,14 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build) : IRowSource
         finally { lock (gate) watchers.Remove(channel); }
     }
 
-    public Task<Answer> PressAsync(Press press, CancellationToken ct)
+    public async Task<Answer> PressAsync(Press press, CancellationToken ct)
     {
-        lock (gate) Refresh();
-        var key = known.ContainsKey(press.RowId) ? WorkWords.RefusedVerb : WorkWords.RefusedRow;
-        return Task.FromResult(new Answer(null, WorkWords.Say(key)));
+        Row? row;
+        lock (gate) { Refresh(); known.TryGetValue(press.RowId, out row); }
+        if (row is null) return new Answer(null, WorkWords.Say(WorkWords.RefusedRow));
+        if (act is null || row.Acts.All(a => a.Verb != press.Verb)) return new Answer(null, WorkWords.Say(WorkWords.RefusedVerb));
+        if (await act(row, press, ct) is { } refusal) return new Answer(null, refusal);
+        lock (gate) { Refresh(); return new Answer(known[press.RowId], null); }
     }
 
     public void Refresh()
@@ -59,6 +62,31 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build) : IRowSource
             var detail = Text.Of(WorkWords.AskProgress, new Dictionary<string, string> { ["done"] = closed.ToString(), ["total"] = mine.Count.ToString() });
             return new Row($"ask/{a.Id}", "ask", a.Version, Text.Written(a.Words), detail, state, null, null, null, [],
                 new Evidence("read", now, null), [.. mine.Select(q => $"quest/{q.Id}")]);
+        }).ToList();
+
+    static readonly IReadOnlyList<Kernel.Rows.Act> YesNo = [new Kernel.Rows.Act("yes", WorkWords.Say(WorkWords.ActYes), true), new Kernel.Rows.Act("no", WorkWords.Say(WorkWords.ActNo), true)];
+
+    /// <summary>One wait is one row: the holder's (Waiting), the owner's or the final exit's (NeedsYou, with yes and no), then Done or
+    /// Failed by how it ended.</summary>
+    public static IReadOnlyList<Row> QuestionRows(IReadOnlyList<QuestionState> questions, DateTimeOffset now) =>
+        questions.Select(q =>
+        {
+            var a = q.Asked;
+            static Dictionary<string, string> args(params (string, string)[] pairs) => pairs.ToDictionary(p => p.Item1, p => p.Item2);
+            Text detail = q.Answer is { } done
+                ? Text.Of(WorkWords.AnswerDetail, args(("outcome", done.Outcome.ToString()), ("by", done.By), ("words", done.Words)))
+                : q.Held == "exit"
+                    ? Text.Of(WorkWords.ExitDetail, args(("what", a.What), ("since", q.Since.ToString("u")), ("tried", string.Join("; ", q.Tried))))
+                    : Text.Of(WorkWords.QuestionDetail, args(("ifYes", a.IfYes), ("ifNo", a.IfNo), ("where", a.WhereToLook), ("how", a.HowKnown),
+                        ("asker", a.Asker), ("model", a.Model)));
+            var state = q.Answer is { } ended ? ended.Outcome is Kernel.Outcome.Pass or Kernel.Outcome.Refused ? RowState.Done : RowState.Failed
+                : q.Held == "role" ? RowState.Waiting : RowState.NeedsYou;
+            var open = q.Answer is null;
+            var waits = !open ? null : q.Held == "role"
+                ? Text.Of(WorkWords.WaitsHolder, args(("role", q.Holder!.Role)))
+                : Text.Of(WorkWords.WaitsOwner);
+            return new Row($"question/{q.Id}", "question", q.Version, Text.Written(a.What), detail, state, waits, q.Since, a.Deadline,
+                open && q.Held != "role" ? YesNo : [], new Evidence("said", q.Since, q.Answer?.Tier), []);
         }).ToList();
 
     public static IReadOnlyList<Row> QuestRows(IReadOnlyList<QuestState> quests, DateTimeOffset now) =>

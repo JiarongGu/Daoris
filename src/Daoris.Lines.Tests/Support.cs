@@ -66,6 +66,9 @@ sealed class FlakyWork(IWork inner) : IWork
     public Task<AskId> AskAsync(string words, IReadOnlyList<Requirement> requirements, CancellationToken ct) => inner.AskAsync(words, requirements, ct);
     public Task<QuestId> PublishAsync(AskId ask, RepoId repo, string title, string brief, CancellationToken ct) => inner.PublishAsync(ask, repo, title, brief, ct);
     public Task<bool> TakeAsync(QuestId quest, string taker, CancellationToken ct) => inner.TakeAsync(quest, taker, ct);
+    public Task<QuestionId> AskAsync(Question question, CancellationToken ct) => inner.AskAsync(question, ct);
+    public Task AnswerAsync(QuestionId id, Daoris.Kernel.Outcome outcome, string words, Daoris.Work.Channel channel, CancellationToken ct) => inner.AnswerAsync(id, outcome, words, channel, ct);
+    public IAsyncEnumerable<QuestionAnswer> Answers(string asker, CancellationToken ct) => inner.Answers(asker, ct);
     public Verdict Judge(Daoris.Work.Act act) => inner.Judge(act);
     public Task<Proposal> ProposeAsync(IReadOnlyList<RiskRow> rows, CancellationToken ct) => inner.ProposeAsync(rows, ct);
     public Task AcceptAsync(string proposalId, string digest, Daoris.Work.Channel channel, CancellationToken ct) => inner.AcceptAsync(proposalId, digest, channel, ct);

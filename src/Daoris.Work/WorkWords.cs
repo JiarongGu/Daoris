@@ -10,7 +10,11 @@ static class WorkWords
         RefusedTitle = "work.refused.title", RefusedState = "work.refused.state", RefusedClosed = "work.refused.closed",
         RefusedWord = "work.refused.word", RefusedReason = "work.refused.reason", RefusedChannel = "work.refused.channel",
         RefusedProposal = "work.refused.proposal", RefusedDigest = "work.refused.digest", RefusedStale = "work.refused.stale",
-        RefusedFixed = "work.refused.fixed", RefusedRow = "work.refused.row", RefusedVerb = "work.refused.verb";
+        RefusedFixed = "work.refused.fixed", RefusedRow = "work.refused.row", RefusedVerb = "work.refused.verb", RefusedField = "work.refused.field",
+        RefusedQuestion = "work.refused.question", RefusedAnswered = "work.refused.answered", RefusedOwnerOnly = "work.refused.owner-only",
+        RefusedOwnWork = "work.refused.own-work";
+    public const string WaitsHolder = "work.waits.holder", WaitsOwner = "work.waits.owner", ActYes = "work.act.yes", ActNo = "work.act.no",
+        QuestionDetail = "work.question.detail", ExitDetail = "work.exit.detail", AnswerDetail = "work.answer.detail";
 
     public static Words Say(string key, params (string Name, string Value)[] args) =>
         new(key, args.Length == 0 ? null : args.ToDictionary(a => a.Name, a => a.Value));

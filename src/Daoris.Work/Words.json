@@ -15,5 +15,17 @@
   "work.refused.stale": { "en": "The policy moved since this was proposed", "zh": "提议之后策略已变动" },
   "work.refused.fixed": { "en": "Changing the policy is always the owner's and cannot be set", "zh": "更改策略永远由所有者决定，不可配置" },
   "work.refused.row": { "en": "No such row", "zh": "没有这一行" },
-  "work.refused.verb": { "en": "This row offers no such action", "zh": "该行不提供此操作" }
+  "work.refused.verb": { "en": "This row offers no such action", "zh": "该行不提供此操作" },
+  "work.refused.field": { "en": "The question is missing: {field}", "zh": "问题缺少：{field}" },
+  "work.refused.question": { "en": "No such question", "zh": "没有这个问题" },
+  "work.refused.answered": { "en": "The question is already answered", "zh": "问题已经有了回答" },
+  "work.refused.owner-only": { "en": "Only the owner's own channel answers a question to the owner", "zh": "只有所有者本人的渠道才能回答发给所有者的问题" },
+  "work.refused.own-work": { "en": "The asker and its lineage cannot answer their own question", "zh": "提问者及其同源会话不能回答自己的问题" },
+  "work.waits.holder": { "en": "Waiting for the holder of {role}", "zh": "等待{role}的担当者回答" },
+  "work.waits.owner": { "en": "Waiting for your answer", "zh": "等待你的回答" },
+  "work.act.yes": { "en": "Yes", "zh": "同意" },
+  "work.act.no": { "en": "No", "zh": "不同意" },
+  "work.question.detail": { "en": "If yes: {ifYes}. If no: {ifNo}. Look at: {where}. Known by: {how}. Asked by {asker} on {model}.", "zh": "同意：{ifYes}。不同意：{ifNo}。查看：{where}。依据：{how}。提问者 {asker}，模型 {model}。" },
+  "work.exit.detail": { "en": "Nobody could answer: {what}. Tried since {since}: {tried}. It needs your one answer.", "zh": "无人能回答：{what}。自 {since} 起已尝试：{tried}。需要你给出唯一的回答。" },
+  "work.answer.detail": { "en": "{outcome} by {by}: {words}", "zh": "{by} 的结果为 {outcome}：{words}" }
 }

@@ -10,7 +10,8 @@ public sealed class Work : IWork
     readonly Ledger ledger;
     readonly Policy policy;
     readonly IClock clock;
-    readonly WorkRows asks, quests;
+    readonly Questions questions;
+    readonly WorkRows asks, quests, questionRows;
 
     public Work(WorkOptions options)
     {
@@ -19,9 +20,11 @@ public sealed class Work : IWork
         policy = new Policy(options.Home, clock);
         asks = new WorkRows("ask", () => WorkRows.AskRows(ledger.Asks(), ledger.Quests(), clock.Now));
         quests = new WorkRows("quest", () => WorkRows.QuestRows(ledger.Quests(), clock.Now));
+        questions = new Questions(options.Home, clock);
+        questionRows = new WorkRows("question", () => WorkRows.QuestionRows(questions.States(), clock.Now), PressQuestion);
     }
 
-    public IReadOnlyList<IRowSource> Rows => [asks, quests];
+    public IReadOnlyList<IRowSource> Rows => [asks, quests, questionRows];
 
     public Task<AskId> AskAsync(string words, IReadOnlyList<Requirement> requirements, CancellationToken ct) =>
         Changed(() => ledger.Ask(words, requirements));
@@ -33,6 +36,13 @@ public sealed class Work : IWork
 
     public Task CloseAsync(QuestId quest, Closing closing, CancellationToken ct) => Changed(() => ledger.CloseAsync(quest, closing, ct));
 
+    public Task<QuestionId> AskAsync(Question question, CancellationToken ct) => Changed(() => questions.AskAsync(question, ct));
+
+    public Task AnswerAsync(QuestionId id, Outcome outcome, string words, Channel channel, CancellationToken ct) =>
+        Changed(() => questions.AnswerAsync(id, outcome, words, channel, ct));
+
+    public IAsyncEnumerable<QuestionAnswer> Answers(string asker, CancellationToken ct) => questions.Answers(asker, ct);
+
     public Verdict Judge(Act act) => policy.Judge(act);
 
     public Task<Proposal> ProposeAsync(IReadOnlyList<RiskRow> rows, CancellationToken ct) => Task.FromResult(policy.Propose(rows));
@@ -40,11 +50,27 @@ public sealed class Work : IWork
     public Task AcceptAsync(string proposalId, string digest, Channel channel, CancellationToken ct) =>
         policy.AcceptAsync(proposalId, digest, channel, ct);
 
+    /// <summary>The owner's press on a question's row: the window's own pipe, yes as pass, no as refused.</summary>
+    async Task<Words?> PressQuestion(Row row, Press press, CancellationToken ct)
+    {
+        try
+        {
+            await AnswerAsync(new QuestionId(row.Id["question/".Length..]), press.Verb == "yes" ? Outcome.Pass : Outcome.Refused, press.Verb,
+                new Channel(Door.Window, "owner"), ct);
+            return null;
+        }
+        catch (WorkRefusedException e) { return e.Reason; }
+    }
+
+    /// <summary>The holder of a role at a place, else null: what Delivery and Lines ask before they put a question to one.</summary>
+    internal Holder? HolderOf(string role, string place) => questions.Casting.Walk(role, place).Holder;
+
     async Task<T> Changed<T>(Func<Task<T>> write)
     {
         var result = await write();
         asks.Refresh();
         quests.Refresh();
+        questionRows.Refresh();
         return result;
     }
 
