@@ -12,10 +12,11 @@ using Outcome = Daoris.Delivery.Outcome;
 namespace Daoris.Lines;
 
 /// <summary>One line: its fact log, its open part and the run it watches. Every decision runs under one gate, so a word, a turn's end and a
-/// red are answered one at a time; a fact is written before anyone is told what it records.</summary>
+/// red are answered one at a time; a fact is written before anyone is told what it records. A failure is a `Waits` with its reason, and the
+/// next look retries what it left undone.</summary>
 internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, FactLog<LineFact> log)
 {
-    const int LastCap = 4_000;
+    const int LastCap = 4_000, FindingsCap = 4_000, TurnBudget = 28_000;
     internal const string NudgeWords = "The run is waiting for a commit of your work on this branch. Commit what you have and end your turn.";
     internal const string AskedOfSupervisor = "The builder ended two turns in a row with no commit while the run waits for one.";
 
@@ -87,7 +88,10 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
                 {
                     case AgentSaid said: part.Last = said.Text; break;
                     case TierRan tier: Append(new PartTier(part.Id, tier.Ran)); break;
-                    case AgentTurnEnded when !part.Superseded: await Guarded(() => TurnEndedAsync(part)); break;
+                    case AgentTurnEnded when !part.Superseded:
+                        Append(new TurnEnded(part.Id, part.Last.Length <= LastCap ? part.Last : part.Last[..LastCap]));   // first, before anything can fail
+                        await Guarded(SettleAsync);
+                        break;
                     case Ended ended:
                         Append(new PartEnded(part.Id, ended.Kind.ToString()));
                         if (ended.Kind is not (EndKind.Done or EndKind.Cancelled) && !State.Over) Append(new Waits("ended:" + ended.Kind));
@@ -99,24 +103,23 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         finally { part.Ended.TrySetResult(); }
     }
 
-    /// <summary>Reads the copy's head: a commit beyond the last submitted is the builder's, and goes to Delivery. Then the decision.</summary>
-    async Task TurnEndedAsync(Part part)
+    /// <summary>Deals with the last turn's end: reads the copy's head (a commit beyond the last submitted is the builder's, and goes to
+    /// Delivery), then acts on the decision. Only then is the turn settled, so a failure anywhere leaves it to the next look.</summary>
+    async Task SettleAsync()
     {
         await gate.WaitAsync(Life);
         try
         {
             var state = State;
-            if (state.Over || part.Superseded) return;
+            if (state.Over || state.Unsettled is not { } turn) return;
             var head = await Options.Copies.HeadOfAsync(copy, Life);
-            var committed = head != (state.Submitted ?? state.Started.Base);
-            if (committed)
+            if (head != (state.Submitted ?? state.Started.Base))
             {
                 await Options.Delivery.SubmitAsync(run, head, Life);
                 Append(new Submitted(head));
             }
-            var waitsOnBuild = !committed && Options.Delivery.Judge(run).Step == Step.Build;
-            Append(new TurnEnded(part.Id, committed, waitsOnBuild, part.Last.Length <= LastCap ? part.Last : part.Last[..LastCap]));
             await ActAsync(Decider.Decide(State, Trigger.TurnEnded));
+            Append(new Settled(turn));
         }
         finally { gate.Release(); }
     }
@@ -149,44 +152,58 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         try
         {
             if (State.Over) return;
-            var text = Told();
-            await Guarded(() => OpenPartAsync("now", text, stopping.Run.Conversation, stopping.Run.Account, ct));
+            await Guarded(() => TellAsync(text => OpenPartAsync("now", text, stopping.Run.Conversation, stopping.Run.Account, ct)));
         }
         finally { gate.Release(); }
     }
 
-    /// <summary>Acts on a decision, the gate held. A word is settled (Delivered) before it is said, so it is never said twice.</summary>
+    /// <summary>Acts on a decision, the gate held.</summary>
     async Task ActAsync(Decision decision)
     {
         switch (decision)
         {
             case Decision.Nudge:
                 Append(new Said(State.Words.Count + 1, NudgeWords, Level.Ordinary, "lines", null));
-                await current!.Run.SayAsync(Told(), Life);
+                await TellAsync(text => current!.Run.SayAsync(text, Life));
                 break;
             case Decision.Resume:
-                await current!.Run.SayAsync(Told(), Life);
+                await TellAsync(text => current!.Run.SayAsync(text, Life));
                 break;
             case Decision.Ask ask:
-                var asked = await Options.Supervision.AskAsync(ask.Role, new LineId(id), AskedOfSupervisor, Life);
-                Append(new Waits(asked ? "supervisor" : "nobody"));
+                var supervised = await Options.Supervision.AskAsync(ask.Role, new LineId(id), AskedOfSupervisor, Life);
+                Append(new Asked(ask.Role, supervised));
                 break;
         }
     }
 
-    /// <summary>Settles every word still waiting and returns what the part is told. The owner's and Daoris's own words go as written; another's
-    /// is a claim, said as one.</summary>
-    string Told()
+    /// <summary>Says the held words that fit one turn. Each is marked `Sending` before, `Delivered` after saying succeeded; a throw puts them
+    /// back to held for the next turn's end.</summary>
+    async Task TellAsync(Func<string, Task> send)
     {
-        var pending = State.Pending;
-        foreach (var word in pending) Append(new Delivered(word.Id));
-        return string.Join("\n\n", pending.Select(w => w.By is LinesOptions.Owner or "lines" or "delivery" ? w.Words : $"{w.By} says: {w.Words}"));
+        var (text, words) = Brief.Told(State.Pending, TurnBudget, Spill("word"));
+        if (words.Count == 0) return;
+        foreach (var word in words) Append(new Sending(word));
+        try { await send(text); }
+        catch
+        {
+            foreach (var word in words) Append(new Unsent(word));
+            throw;
+        }
+        foreach (var word in words) Append(new Delivered(word));
     }
+
+    /// <summary>Writes a text too long for the line to a file in the line's folder and says where.</summary>
+    Func<string, string> Spill(string kind) => text =>
+    {
+        var path = Path.Combine(owner.Folder, $"{id}.{kind}-{Guid.NewGuid().ToString("N")[..8]}.txt");
+        File.WriteAllText(path, text);
+        return path;
+    };
 
     // ---- the run ----
 
-    /// <summary>Watches the run's facts for the line's life: a red's findings become an ordinary word, a landing closes the quest, a stop of the
-    /// run stops the line.</summary>
+    /// <summary>Watches the run's facts for the run's own life: a red's findings become an ordinary word, a landing is recorded and closes the
+    /// quest, a stop of the run stops the line. A failure in one fact's handling is a wait; nothing ends the loop but the run's end.</summary>
     public void Watch() => _ = Task.Run(async () =>
     {
         string? candidate = null, line = null;
@@ -196,56 +213,85 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
             await foreach (var fact in Options.Delivery.Watch(run, Life))
             {
                 seen++;
-                switch (fact)
+                try
                 {
-                    case Taken taken: line = taken.Line; break;
-                    case DeliverySubmitted submitted: candidate = submitted.Candidate.Commit; break;
-                    case Answered { Outcome: Outcome.Red } red:
-                        await Keep($"{red.Requirement} is red: {red.Findings}", Level.Ordinary, "delivery", $"answered:{seen}", Life);
-                        break;
-                    case Landed landed: await LandedAsync(landed.Witness, line!, candidate); break;
-                    case DeliveryStopped stopped when !State.Over: await StopAsync(stopped.Reason, Life); break;
-                    case Returned: return;
+                    switch (fact)
+                    {
+                        case Taken taken: line = taken.Line; break;
+                        case DeliverySubmitted submitted: candidate = submitted.Candidate.Commit; break;
+                        case Answered { Outcome: Outcome.Red } red:
+                            var findings = red.Findings ?? "";
+                            if (findings.Length > FindingsCap)
+                                findings = findings[..FindingsCap] + $"\n[The rest of the findings is in the file {Spill("red")(red.Findings!)}]";
+                            await Keep($"{red.Requirement} is red: {findings}", Level.Ordinary, "delivery", $"answered:{seen}", Life);
+                            break;
+                        case Landed landed:
+                            if (State.Landing is null) Append(new LandedOn(landed.Witness, line!, candidate ?? State.Submitted!));
+                            await LandedAsync();
+                            break;
+                        case DeliveryStopped stopped when !State.Over: await StopAsync(stopped.Reason, Life); break;
+                        case Returned: return;
+                    }
                 }
+                catch (Exception e) when (e is not OperationCanceledException) { Append(new Waits("fault:" + e.Message)); }
             }
         }
         catch (Exception e) when (e is not OperationCanceledException) { Append(new Waits("fault:" + e.Message)); }
     });
 
     /// <summary>Closes the quest on the landed tip, bound to it by Copies' proof; then lets the builder's part go.</summary>
-    async Task LandedAsync(string tip, string line, string? candidate)
+    async Task LandedAsync()
     {
         Part? part;
         await gate.WaitAsync(Life);
         try
         {
             var state = State;
-            if (state.Over) return;
-            var proof = await Options.Copies.IsOnAsync(new RepoId(state.Started.Repo), candidate ?? state.Submitted!, line, Life);
+            if (state.Tip is not null || state.Landing is not { } landing) return;
+            var proof = await Options.Copies.IsOnAsync(new RepoId(state.Started.Repo), landing.Candidate, landing.Line, Life);
             var quest = new QuestId(state.Started.Quest);
-            await Options.Work.CloseAsync(quest, new Closing.Done(new BoundWitness(quest, line, tip, proof.Answer)), Life);
-            Append(new Closed(tip));
+            await Options.Work.CloseAsync(quest, new Closing.Done(new BoundWitness(quest, landing.Line, landing.Tip, proof.Answer)), Life);
+            Append(new Closed(landing.Tip));
             part = current;
         }
-        catch (WorkRefusedException e) { Append(new Waits("fault:" + e.Message)); return; }
         finally { gate.Release(); }
         if (part is { Ended.Task.IsCompleted: false }) await part.Run.FinishAsync();
     }
 
+    /// <summary>Stops the part and the run (which returns its copy), then declines the quest with the reason.</summary>
     public async Task StopAsync(string reason, CancellationToken ct)
     {
         Part? part;
         await gate.WaitAsync(ct);
         try
         {
-            if (State.Over) return;
+            var state = State;
+            if (state.Stopped is not null || state.Tip is not null) return;
             Append(new Stopped(reason));
             part = current;
         }
         finally { gate.Release(); }
         if (part is { Ended.Task.IsCompleted: false }) await part.Run.CancelAsync();
-        await Options.Delivery.StopAsync(run, reason, ct);
+        await ReleaseAsync(ct);
     }
+
+    async Task ReleaseAsync(CancellationToken ct)
+    {
+        var state = State;
+        if (state.Stopped is not { } reason || state.Released) return;
+        await Options.Delivery.StopAsync(run, reason, ct);
+        await Options.Work.CloseAsync(new QuestId(state.Started.Quest), new Closing.Declined(string.IsNullOrWhiteSpace(reason) ? "stopped" : reason), ct);
+        Append(new Released());
+    }
+
+    /// <summary>The look: finishes what a failure left undone.</summary>
+    public Task LookAsync(CancellationToken ct) => Guarded(async () =>
+    {
+        var state = State;
+        if (state.Stopped is not null) await ReleaseAsync(ct);
+        else if (state.Landing is not null && state.Tip is null) await LandedAsync();
+        else if (state.Unsettled is not null) await SettleAsync();
+    });
 
     /// <summary>Lets go of the part still open, as the end of the process would.</summary>
     public void Release()
@@ -253,7 +299,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         if (current is { Ended.Task.IsCompleted: false } part) part.Run.CancelAsync().Wait(TimeSpan.FromSeconds(10));
     }
 
-    /// <summary>A failure the line cannot mend is a fact the owner sees as a wait, never an exception into a pump.</summary>
+    /// <summary>A failure the line cannot mend now is a fact the owner sees as a wait, never an exception into a pump.</summary>
     async Task Guarded(Func<Task> act)
     {
         try { await act(); }

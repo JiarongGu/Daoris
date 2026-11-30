@@ -14,7 +14,7 @@ public sealed class Lines : ILines, IDisposable
     internal readonly LinesOptions Options;
     internal readonly IClock Clock;
     internal readonly CancellationTokenSource Life = new();
-    readonly string folder;
+    internal readonly string Folder;
     readonly LineRows rows;
     readonly object sync = new();
     readonly Dictionary<string, Line> lines = [];
@@ -23,7 +23,7 @@ public sealed class Lines : ILines, IDisposable
     {
         Options = options;
         Clock = options.Clock ?? new SystemClock();
-        folder = Path.Combine(options.State, "lines");
+        Folder = Path.Combine(options.State, "lines");
         rows = new LineRows(() => [.. Open().Select(l => (l.Id, l.State))], (id, words, level, ct) => SayAsync(new LineId(id), words, level, LinesOptions.Owner, ct),
             (id, ct) => StopAsync(new LineId(id), "stopped from the window", ct), Clock);
     }
@@ -39,11 +39,11 @@ public sealed class Lines : ILines, IDisposable
         var run = await Options.Delivery.StartAsync(repo, quest.Value, quest.Value, ct);
         var taken = await TakenAsync(run, ct);
         var copy = new CopyLease(taken.CopyId, repo, quest.Value, taken.CopyPath);
-        var line = new Line(this, quest.Value, run, copy, new FactLog<LineFact>(folder, quest.Value, Clock));
+        var line = new Line(this, quest.Value, run, copy, new FactLog<LineFact>(Folder, quest.Value, Clock));
         lock (sync) lines[quest.Value] = line;
         line.Append(new Started(quest.Value, repo.Value, run.Value, quest.Value, title, brief, ask, await Options.Copies.HeadOfAsync(copy, ct),
             copy.Id, copy.Path, Options.Builder.Value));
-        await line.OpenFirstPartAsync(Path.Combine(folder, quest.Value + ".brief.md"), ct);
+        await line.OpenFirstPartAsync(Path.Combine(Folder, quest.Value + ".brief.md"), ct);
         line.Watch();
         return new LineId(quest.Value);
     }
@@ -55,10 +55,11 @@ public sealed class Lines : ILines, IDisposable
 
     public Task StopAsync(LineId line, string reason, CancellationToken ct) => Find(line).StopAsync(reason, ct);
 
-    public Task LookAsync(CancellationToken ct)
+    /// <summary>Retries what a failure left undone: a turn's end not dealt with, a landing not closed, a stop not finished.</summary>
+    public async Task LookAsync(CancellationToken ct)
     {
+        foreach (var line in Open()) await line.LookAsync(ct);
         rows.Refresh();
-        return Task.CompletedTask;
     }
 
     /// <summary>Ends the parts still open, as the end of the process would.</summary>

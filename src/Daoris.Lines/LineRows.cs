@@ -104,12 +104,13 @@ internal sealed class LineRows : IRowSource
         {
             { Tip: not null } => (RowState.Done, null),
             { Stopped: not null } => (RowState.Failed, null),
-            { Waits: "nobody" } => (RowState.NeedsYou, Text.Of(LinesWords.WaitsNobody)),
-            { Waits: "supervisor" } => (RowState.Waiting, Text.Of(LinesWords.WaitsSupervisor)),
             { Waits: { } w } when w.StartsWith("ended:", StringComparison.Ordinal) =>
                 (RowState.NeedsYou, Text.Of(LinesWords.WaitsEnded, new Dictionary<string, string> { ["kind"] = w["ended:".Length..] })),
             { Waits: { } w } => (RowState.NeedsYou, Text.Of(LinesWords.WaitsFault, new Dictionary<string, string> { ["why"] = w["fault:".Length..] })),
             { Running: true } => (RowState.Working, null),
+            { Uncertain.Count: > 0 } => (RowState.NeedsYou, Text.Of(LinesWords.WaitsUncertain, new Dictionary<string, string> { ["count"] = state.Uncertain.Count.ToString(CultureInfo.InvariantCulture) })),
+            { Asked: "nobody" } => (RowState.NeedsYou, Text.Of(LinesWords.WaitsNobody)),
+            { Asked: "supervisor" } => (RowState.Waiting, Text.Of(LinesWords.WaitsSupervisor)),
             _ => (RowState.Waiting, Text.Of(LinesWords.WaitsRun)),
         };
         IReadOnlyList<Act> acts = state.Over ? [] :

@@ -7,7 +7,7 @@ static class Brief
 {
     /// <summary>The first prompt must fit this many characters; past <see cref="FileAbove"/> the brief goes to a file the prompt names.</summary>
     public const int PromptLimit = 32_767, FileAbove = 30_000;
-    const int TurnCap = 4_000;
+    const int TurnCap = 4_000, TextCap = 8_000;
 
     /// <summary>A Han, kana or Hangul character weighs 3, any other 1, so a bound on weight bounds what a prompt costs in either script.</summary>
     public static int Weight(string text)
@@ -21,7 +21,7 @@ static class Brief
     public static string Standing(Started line, string? trailer)
     {
         var text = new StringBuilder();
-        text.Append($"You are the builder for the quest \"{line.Title}\". You work in your own copy of the repository, on the branch `{line.Branch}`. ");
+        text.Append($"You are the builder for the quest \"{Clip(line.Title, 200)}\". You work in your own copy of the repository, on the branch `{line.Branch}`. ");
         text.Append("Commit your work on this branch and end your turn when it is ready.");
         if (trailer is not null) text.Append($" End each commit message with this line: {trailer}");
         return text.ToString();
@@ -34,7 +34,7 @@ static class Brief
     {
         var fixedPart = new StringBuilder();
         fixedPart.Append("This brief is not your memory. It is what Daoris kept of this line, written without a model; trust the repository over it.\n\n");
-        fixedPart.Append($"The ask, as written:\n{line.Started.AskWords}\n\nThe quest's brief:\n{line.Started.Brief}\n");
+        fixedPart.Append($"The ask, as written:\n{Clip(line.Started.AskWords, TextCap)}\n\nThe quest's brief:\n{Clip(line.Started.Brief, TextCap)}\n");
         var red = line.Words.LastOrDefault(w => w.By == "delivery");
         var tail = new StringBuilder();
         if (red is not null) tail.Append($"\nThe last red's findings:\n{red.Words}\n");
@@ -55,6 +55,32 @@ static class Brief
         standing.Length + brief.Length + 2 <= FileAbove
             ? standing + "\n\n" + brief
             : standing + $"\n\nThe brief is too long to send; read it first, in the file {toFile(brief)}.";
+
+    /// <summary>What a part is told at one turn: the held words in order, each as written (another's is a claim, said as one), while they fit
+    /// <paramref name="budget"/> characters; the rest stay held for the next turn's end. A first word that alone passes it is cut and its
+    /// whole goes to the file <paramref name="spill"/> names. Returns the text and the words in it.</summary>
+    public static (string Text, IReadOnlyList<int> Words) Told(IReadOnlyList<WordView> pending, int budget, Func<string, string> spill)
+    {
+        var told = new List<string>();
+        var ids = new List<int>();
+        var used = 0;
+        foreach (var word in pending)
+        {
+            var text = word.By is LinesOptions.Owner or "lines" or "delivery" ? word.Words : $"{word.By} says: {word.Words}";
+            if (used + text.Length + 2 > budget)
+            {
+                if (ids.Count > 0) break;
+                text = text[..(budget / 2)] + $"\n[The rest of this word is in the file {spill(text)}]";
+            }
+            told.Add(text);
+            ids.Add(word.Id);
+            used += text.Length + 2;
+        }
+        return (string.Join("\n\n", told), ids);
+    }
+
+    /// <summary>The text cut to <paramref name="cap"/> characters, the cut said.</summary>
+    public static string Clip(string text, int cap) => text.Length <= cap ? text : text[..cap] + $" [cut: {text.Length - cap} characters left out]";
 
     static string Cut(int dropped) => dropped == 0 ? "" : $"\n[{dropped} earlier turn{(dropped == 1 ? " was" : "s were")} left out to fit the bound.]\n";
 

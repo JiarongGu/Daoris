@@ -47,7 +47,7 @@ public class LinesTests
         using var world = new World();
         var line = await world.Start("Add b", "stub:build b.txt feature");
         var run = world.RunOf(line);
-        await world.Until(line, f => f.OfType<TurnEnded>().Any(), "the first turn's end");
+        await world.Until(line, f => f.OfType<Settled>().Any(), "the first turn's end");
         var first = world.Facts(line).OfType<Submitted>().Single().Commit;
 
         world.Delivery.Inject(new Answered("checks", Outcome.Red, "b.txt is wrong.\nstub:build fix.txt fixed"));
@@ -69,14 +69,14 @@ public class LinesTests
     {
         using var world = new World();
         var line = await world.Start("Think", "Only think about it.");
-        await world.Until(line, f => f.OfType<Waits>().Any(), "the line's wait");
+        await world.Until(line, f => f.OfType<Asked>().Any(), "the line's wait");
 
         var facts = world.Facts(line);
         Assert.Equal(2, facts.OfType<TurnEnded>().Count());
         Assert.Equal(1, facts.OfType<Said>().Count(s => s.By == "lines"));
         Assert.Single(facts.OfType<Delivered>());
         Assert.Equal(("build", line), Assert.Single(world.Supervision.Asked));
-        Assert.Equal("nobody", facts.OfType<Waits>().Single().Why);
+        Assert.False(facts.OfType<Asked>().Single().Supervised);
         Assert.Equal("2", world.Turns(line));   // nothing went on silently after the ask
 
         var opening = facts.OfType<TurnEnded>().First().Last;   // the stub echoes the first prompt
@@ -85,6 +85,84 @@ public class LinesTests
         Assert.Contains(Line.NudgeWords, facts.OfType<TurnEnded>().Last().Last);
         var row = await World.RowWhere(world.Lines.Rows, r => r.Kind == "line" && r.State == RowState.NeedsYou);
         Assert.Equal("lines.waits.nobody", row.WaitsOn!.Words!.Key);
+    }
+
+    [Fact]
+    public async Task The_supervisor_is_asked_once_for_a_streak_of_commitless_turns()
+    {
+        using var world = new World();
+        var line = await world.Start("Think", "Only think about it.");
+        await world.Until(line, f => f.OfType<Asked>().Any(), "the line's wait");
+        await world.Lines.SayAsync(line, "think some more", Level.Ordinary, "owner", Bound);
+        await world.Until(line, f => f.OfType<TurnEnded>().Count() == 3, "a third commitless turn");
+        await world.Lines.LookAsync(Bound);
+
+        Assert.Single(world.Supervision.Asked);
+        var row = await World.RowWhere(world.Lines.Rows, r => r.Kind == "line");
+        Assert.Equal("lines.waits.nobody", row.WaitsOn!.Words!.Key);   // still said, though not asked again
+    }
+
+    [Fact]
+    public async Task A_turns_end_is_recorded_first_and_a_failed_submit_is_a_wait_retried_at_the_next_look()
+    {
+        using var world = new World();
+        world.Delivery.FailNextSubmit = true;
+        var line = await world.Start("Add b", "stub:build b.txt feature");
+        await world.Until(line, f => f.OfType<Waits>().Any(), "the failed submit's wait");
+
+        var facts = world.Facts(line);
+        Assert.Single(facts.OfType<TurnEnded>());
+        Assert.False(facts.OfType<Submitted>().Any());
+        Assert.NotEqual(RowState.Working, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "line")).State);   // the part is idle, the line says so
+        await world.Lines.LookAsync(Bound);
+        await world.Until(line, f => f.OfType<Submitted>().Any(), "the retried submit");
+        Assert.Single(world.Facts(line).OfType<TurnEnded>());   // retried, not re-ended
+    }
+
+    [Fact]
+    public async Task A_failure_closing_the_quest_is_a_wait_retried_at_the_next_look_and_the_run_is_watched_on()
+    {
+        using var world = new World();
+        world.Work.FailNextClose = true;
+        var quest = await world.Quest("Add b", "stub:build b.txt feature");
+        var line = await world.Lines.StartAsync(quest, World.Id, Bound);
+        await world.Until(line, f => f.OfType<Submitted>().Any(), "the commit submitted");
+        await world.Delivery.LookAsync(Bound);
+        await world.Until(line, f => f.OfType<Waits>().Any(), "the close's wait");
+        Assert.NotEqual(RowState.Done, (await World.RowWhere(world.WorkRows("quest"), r => r.Id == $"quest/{quest.Value}")).State);
+
+        await world.Lines.LookAsync(Bound);
+        await World.RowWhere(world.WorkRows("quest"), r => r.Id == $"quest/{quest.Value}" && r.State == RowState.Done);
+    }
+
+    [Fact]
+    public async Task A_stopped_line_stops_its_run_returns_its_copy_and_declines_its_quest_with_the_reason()
+    {
+        using var world = new World(max: 1);
+        var quest = await world.Quest("Never mind", "stub:wait");
+        var line = await world.Lines.StartAsync(quest, World.Id, Bound);
+        await world.Lines.StopAsync(line, "not wanted any more", Bound);
+
+        var declined = await World.RowWhere(world.WorkRows("quest"), r => r.Id == $"quest/{quest.Value}" && r.State == RowState.Off);
+        Assert.Equal("not wanted any more", declined.Detail!.Authored);
+        Assert.Equal(Step.Stopped, world.Delivery.Judge(world.RunOf(line)).Step);
+        await world.Copies.TakeAsync(new CopyRequest(World.Id, "next", "main", "test"), Bound);   // the copy was returned
+    }
+
+    [Fact]
+    public async Task A_reds_long_findings_are_capped_on_the_line_and_the_rest_is_in_a_file_the_word_names()
+    {
+        using var world = new World();
+        var line = await world.Start("Add b", "stub:build b.txt feature");
+        await world.Until(line, f => f.OfType<Settled>().Any(), "the first turn's end");
+        world.Delivery.Inject(new Answered("checks", Outcome.Red, new string('r', 10_000)));
+        await world.Until(line, f => f.OfType<Said>().Any(s => s.By == "delivery"), "the red kept");
+
+        var word = world.Facts(line).OfType<Said>().Single(s => s.By == "delivery").Words;
+        Assert.InRange(word.Length, 4_000, 4_500);
+        var file = Directory.GetFiles(Path.Combine(world.Scratch.Sub("lines-state"), "lines"), "*.txt").Single();
+        Assert.Contains(file, word);
+        Assert.True(File.ReadAllText(file).Length >= 10_000);
     }
 
     [Fact]
@@ -133,26 +211,66 @@ public class LinesTests
         var started = new Started("q", "r", "run", "q", "T", "B", "A", "base", "c", "p", "stub");
         LineState Of(params LineFact[] facts) => LineState.Of(facts.Select(f => (DateTimeOffset.UnixEpoch, f)).Prepend((DateTimeOffset.UnixEpoch, (LineFact)started)));
         var open = new PartOpened(1, "stub", "a", "conv", "start");
-        LineFact[] ended(bool waits) => [new TurnEnded(1, false, waits, "")];
+        LineFact[] ended() => [new TurnEnded(1, "")];
 
         Assert.IsType<Decision.Hold>(Decider.Decide(Of(open, new Closed("tip")), Trigger.TurnEnded));
         Assert.IsType<Decision.Hold>(Decider.Decide(Of(open, new Stopped("why")), Trigger.WordKept));
         Assert.IsType<Decision.Wait>(Decider.Decide(Of(open, new Said(1, "w", Level.Ordinary, "owner", null)), Trigger.WordKept));   // a turn runs
-        Assert.IsType<Decision.Resume>(Decider.Decide(Of([open, .. ended(false), new Said(1, "w", Level.Ordinary, "owner", null)]), Trigger.WordKept));
+        Assert.IsType<Decision.Resume>(Decider.Decide(Of([open, .. ended(), new Said(1, "w", Level.Ordinary, "owner", null)]), Trigger.WordKept));
         Assert.IsType<Decision.Interrupt>(Decider.Decide(Of(open, new Said(1, "w", Level.Now, "owner", null)), Trigger.WordKept));
-        Assert.IsType<Decision.Resume>(Decider.Decide(Of([open, new Said(1, "w", Level.Ordinary, "owner", null), .. ended(true)]), Trigger.TurnEnded));   // words go before a nudge
-        Assert.IsType<Decision.Wait>(Decider.Decide(Of([open, .. ended(false)]), Trigger.TurnEnded));
-        Assert.IsType<Decision.Nudge>(Decider.Decide(Of([open, .. ended(true)]), Trigger.TurnEnded));
-        Assert.Equal(new Decision.Ask("build"), Decider.Decide(Of([open, .. ended(true), .. ended(true)]), Trigger.TurnEnded));
-        Assert.IsType<Decision.Nudge>(Decider.Decide(Of([open, .. ended(true), new TurnEnded(1, true, false, ""), .. ended(true)]), Trigger.TurnEnded));   // a commit breaks the run
+        Assert.IsType<Decision.Resume>(Decider.Decide(Of([open, new Said(1, "w", Level.Ordinary, "owner", null), .. ended()]), Trigger.TurnEnded));   // words go before a nudge
+        Assert.IsType<Decision.Wait>(Decider.Decide(Of([open, .. ended(), new Submitted("c")]), Trigger.TurnEnded));   // a commit: the run no longer waits on the build
+        Assert.IsType<Decision.Nudge>(Decider.Decide(Of([open, .. ended()]), Trigger.TurnEnded));
+        Assert.Equal(new Decision.Ask("build"), Decider.Decide(Of([open, .. ended(), .. ended()]), Trigger.TurnEnded));
+        Assert.IsType<Decision.Wait>(Decider.Decide(Of([open, .. ended(), .. ended(), new Asked("build", false), .. ended()]), Trigger.TurnEnded));   // asked once for the streak
+    }
+
+    [Fact]
+    public void A_word_has_two_receipts_a_sending_without_delivered_is_uncertain_shown_and_never_said_again_unasked()
+    {
+        var started = new Started("q", "r", "run", "q", "T", "B", "A", "base", "c", "p", "stub");
+        LineState Of(params LineFact[] facts) => LineState.Of(facts.Select(f => (DateTimeOffset.UnixEpoch, f)).Prepend((DateTimeOffset.UnixEpoch, (LineFact)started)));
+        var open = new PartOpened(1, "stub", "a", "conv", "start");
+        var said = new Said(1, "w", Level.Ordinary, "owner", null);
+
+        var sent = Of(open, new TurnEnded(1, ""), said, new Sending(1));   // the process ended between Sending and Delivered
+        Assert.Empty(sent.Pending);
+        Assert.Single(sent.Uncertain);
+        Assert.IsNotType<Decision.Resume>(Decider.Decide(sent with { Running = false }, Trigger.TurnEnded));   // the uncertain word is not among what goes
+        var row = LineRows.Describe("q", sent with { Running = false }).First();
+        Assert.Equal((RowState.NeedsYou, "lines.waits.uncertain"), (row.State, row.WaitsOn!.Words!.Key));
+
+        Assert.Single(Of(open, said, new Sending(1), new Unsent(1)).Pending);   // saying it failed: held for the next turn's end
+        Assert.Empty(Of(open, said, new Sending(1), new Delivered(1)).Uncertain);
+    }
+
+    [Fact]
+    public void What_is_told_at_one_turn_and_in_a_first_prompt_never_passes_the_limit()
+    {
+        WordView Word(int id, int length) => new(id, new string('w', length), Level.Ordinary, "owner", null, Phase.Held);
+        var spilled = new List<string>();
+        var (text, told) = Brief.Told([Word(1, 20_000), Word(2, 20_000), Word(3, 10)], 28_000, whole => { spilled.Add(whole); return "word.txt"; });
+        Assert.Equal([1], told);   // the rest stay held for the next turn's end
+        Assert.True(text.Length < Brief.FileAbove);
+        var (alone, one) = Brief.Told([Word(1, 100_000)], 28_000, whole => { spilled.Add(whole); return "word.txt"; });
+        Assert.Equal([1], one);
+        Assert.True(alone.Length < Brief.FileAbove);
+        Assert.Contains("word.txt", alone);
+        Assert.Equal(100_000, Assert.Single(spilled).Length);
+
+        var started = new Started("q", "r", "run", "q", new string('t', 5_000), new string('b', 100_000), new string('a', 100_000), "base", "c", "p", "stub");
+        var state = LineState.Of([(DateTimeOffset.UnixEpoch, (LineFact)started)]);
+        var prompt = Brief.Prompt(Brief.Standing(started, null), Brief.Of(state, 40_000), _ => "brief.md");
+        Assert.True(prompt.Length < Brief.PromptLimit);
+        Assert.Contains("characters left out", Brief.Of(state, 40_000));
     }
 
     [Fact]
     public void A_brief_is_bounded_by_weight_cuts_the_oldest_turns_first_and_says_what_it_cut()
     {
         var started = new Started("q", "r", "run", "q", "T", "B", "the ask", "base", "c", "p", "stub");
-        var facts = new LineFact[] { new PartOpened(1, "stub", "a", "conv", "start"), new TurnEnded(1, true, false, "OLDEST " + new string('x', 200)), new TurnEnded(1, true, false, "MIDDLE " + new string('x', 200)),
-            new TurnEnded(1, true, false, "NEWEST " + new string('x', 200)) };
+        var facts = new LineFact[] { new PartOpened(1, "stub", "a", "conv", "start"), new TurnEnded(1, "OLDEST " + new string('x', 200)), new TurnEnded(1, "MIDDLE " + new string('x', 200)),
+            new TurnEnded(1, "NEWEST " + new string('x', 200)) };
         var state = LineState.Of(facts.Select(f => (DateTimeOffset.UnixEpoch, f)).Prepend((DateTimeOffset.UnixEpoch, (LineFact)started)));
 
         var whole = Brief.Of(state, 100_000);

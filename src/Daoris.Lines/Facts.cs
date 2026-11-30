@@ -2,19 +2,26 @@ using System.Text.Json.Serialization;
 
 namespace Daoris.Lines;
 
-/// <summary>One fact of a line's log; nothing else about a line is stored, its state is the fold of these. A word is kept (`Said`)
-/// before anyone is told it was said, and settled (`Delivered`) before it is told, so a crash between never sends it twice.</summary>
+/// <summary>One fact of a line's log; nothing else about a line is stored, its state is the fold of these. A word is kept (`Said`) before
+/// anyone is told it was said, marked `Sending` before it is said and `Delivered` once saying it succeeded: a `Sending` with neither
+/// `Delivered` nor `Unsent` after it is uncertain, and is never said again unasked.</summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "kind")]
 [JsonDerivedType(typeof(Started), "started")]
 [JsonDerivedType(typeof(PartOpened), "part-opened")]
 [JsonDerivedType(typeof(PartTier), "part-tier")]
 [JsonDerivedType(typeof(Said), "said")]
+[JsonDerivedType(typeof(Sending), "sending")]
 [JsonDerivedType(typeof(Delivered), "delivered")]
+[JsonDerivedType(typeof(Unsent), "unsent")]
 [JsonDerivedType(typeof(TurnEnded), "turn-ended")]
+[JsonDerivedType(typeof(Settled), "settled")]
 [JsonDerivedType(typeof(PartEnded), "part-ended")]
 [JsonDerivedType(typeof(Submitted), "submitted")]
+[JsonDerivedType(typeof(Asked), "asked")]
 [JsonDerivedType(typeof(Waits), "waits")]
 [JsonDerivedType(typeof(Stopped), "stopped")]
+[JsonDerivedType(typeof(Released), "released")]
+[JsonDerivedType(typeof(LandedOn), "landed-on")]
 [JsonDerivedType(typeof(Closed), "closed")]
 public abstract record LineFact;
 
@@ -27,28 +34,43 @@ public sealed record PartOpened(int Part, string Agent, string Account, string C
 public sealed record PartTier(int Part, string? Ran) : LineFact;
 /// <summary>Key names where a word came from (a red's answer), so a replay of that source adds it once.</summary>
 public sealed record Said(int Word, string Words, Level Level, string By, string? Key) : LineFact;
+public sealed record Sending(int Word) : LineFact;
 public sealed record Delivered(int Word) : LineFact;
-/// <summary>Last is the part's last message of the turn, bounded. WaitsOnBuild: no new commit while the run waits for one.</summary>
-public sealed record TurnEnded(int Part, bool Committed, bool WaitsOnBuild, string Last) : LineFact;
+/// <summary>Saying the word failed: it is held again, for the next turn's end.</summary>
+public sealed record Unsent(int Word) : LineFact;
+/// <summary>Written before anything else is done with the turn. Last is the part's last message of it, bounded.</summary>
+public sealed record TurnEnded(int Part, string Last) : LineFact;
+/// <summary>The turn's end was dealt with: the head read, a new commit submitted, the decision acted on.</summary>
+public sealed record Settled(int Part) : LineFact;
 public sealed record PartEnded(int Part, string How) : LineFact;
 public sealed record Submitted(string Commit) : LineFact;
-/// <summary>Why the line waits on someone: `nobody`, `supervisor`, `ended:&lt;kind&gt;` or `fault:&lt;why&gt;`. Cleared when a turn begins.</summary>
+/// <summary>The role's supervisor was asked about this streak of commitless turns (a new commit ends the streak); false when nobody supervises it.</summary>
+public sealed record Asked(string Role, bool Supervised) : LineFact;
+/// <summary>Why the line waits on someone: `ended:&lt;kind&gt;` or `fault:&lt;why&gt;`. Cleared when a turn begins.</summary>
 public sealed record Waits(string Why) : LineFact;
 public sealed record Stopped(string Reason) : LineFact;
+/// <summary>A stopped line's run is stopped, its copy returned and its quest declined.</summary>
+public sealed record Released : LineFact;
+/// <summary>The run landed the candidate on the line at this tip; the quest is not closed until Closed.</summary>
+public sealed record LandedOn(string Tip, string Line, string Candidate) : LineFact;
 /// <summary>The quest closed Done on this landed tip.</summary>
 public sealed record Closed(string Tip) : LineFact;
 
 internal sealed record PartView(int Id, string Agent, string Account, string Conversation, string Why, DateTimeOffset At, string? Tier, string? Ended, DateTimeOffset EndedAt);
-internal sealed record WordView(int Id, string Words, Level Level, string By, string? Key, bool Delivered);
+internal enum Phase { Held, Sending, Delivered }
+internal sealed record WordView(int Id, string Words, Level Level, string By, string? Key, Phase Phase);
 internal sealed record TurnView(int Part, string Last);
 
-/// <summary>A line as its facts leave it.</summary>
+/// <summary>A line as its facts leave it. Streak counts the turns that ended with no commit while nothing was ever submitted (the run waits on
+/// the build); a commit ends it, and so ends the ask made for it (`Asked`).</summary>
 internal sealed record LineState(
     Started Started, IReadOnlyList<PartView> Parts, IReadOnlyList<WordView> Words, IReadOnlyList<TurnView> Turns, bool Running,
-    string? Submitted, int Streak, string? Waits, string? Stopped, string? Tip, DateTimeOffset Since)
+    string? Submitted, int Streak, string? Asked, int? Unsettled, string? Waits, string? Stopped, bool Released, LandedOn? Landing, string? Tip,
+    DateTimeOffset Since)
 {
     public PartView? Open => Parts.LastOrDefault(p => p.Ended is null);
-    public IReadOnlyList<WordView> Pending => [.. Words.Where(w => !w.Delivered)];
+    public IReadOnlyList<WordView> Pending => [.. Words.Where(w => w.Phase == Phase.Held)];
+    public IReadOnlyList<WordView> Uncertain => [.. Words.Where(w => w.Phase == Phase.Sending)];
     public bool Over => Stopped is not null || Tip is not null;
 
     public static LineState Of(IEnumerable<(DateTimeOffset At, LineFact Fact)> facts)
@@ -56,7 +78,7 @@ internal sealed record LineState(
         LineState? state = null;
         foreach (var (at, fact) in facts)
         {
-            if (fact is Started started) { state = new LineState(started, [], [], [], false, null, 0, null, null, null, at); continue; }
+            if (fact is Started started) { state = new LineState(started, [], [], [], false, null, 0, null, null, null, null, false, null, null, at); continue; }
             if (state is null) continue;
             state = (fact switch
             {
@@ -65,21 +87,30 @@ internal sealed record LineState(
                     Parts = [.. state.Parts, new PartView(p.Part, p.Agent, p.Account, p.Conversation, p.Why, at, null, null, at)], Running = true, Waits = null,
                 },
                 PartTier t => state with { Parts = [.. state.Parts.Select(p => p.Id == t.Part ? p with { Tier = t.Ran } : p)] },
-                Said s => state with { Words = [.. state.Words, new WordView(s.Word, s.Words, s.Level, s.By, s.Key, false)] },
-                Delivered d => state with { Words = [.. state.Words.Select(w => w.Id == d.Word ? w with { Delivered = true } : w)], Running = true, Waits = null },
+                Said s => state with { Words = [.. state.Words, new WordView(s.Word, s.Words, s.Level, s.By, s.Key, Phase.Held)] },
+                Sending s => state with { Words = Mark(state, s.Word, Phase.Sending), Running = true, Waits = null },
+                Delivered d => state with { Words = Mark(state, d.Word, Phase.Delivered) },
+                Unsent u => state with { Words = Mark(state, u.Word, Phase.Held), Running = false },
                 TurnEnded t => state with
                 {
-                    Running = false, Turns = [.. state.Turns, new TurnView(t.Part, t.Last)],
-                    Streak = t.WaitsOnBuild && !t.Committed ? state.Streak + 1 : 0,
+                    Running = false, Turns = [.. state.Turns, new TurnView(t.Part, t.Last)], Unsettled = t.Part,
+                    Streak = state.Submitted is null ? state.Streak + 1 : state.Streak,
                 },
+                Settled => state with { Unsettled = null, Waits = null },
                 PartEnded e => state with { Running = false, Parts = [.. state.Parts.Select(p => p.Id == e.Part ? p with { Ended = e.How, EndedAt = at } : p)] },
-                Submitted s => state with { Submitted = s.Commit },
+                Submitted s => state with { Submitted = s.Commit, Streak = 0, Asked = null },
+                Asked a => state with { Asked = a.Supervised ? "supervisor" : "nobody" },
                 Waits w => state with { Waits = w.Why },
                 Stopped s => state with { Stopped = s.Reason, Running = false },
-                Closed c => state with { Tip = c.Tip },
+                Daoris.Lines.Released => state with { Released = true, Waits = null },
+                LandedOn l => state with { Landing = l },
+                Closed c => state with { Tip = c.Tip, Waits = null },
                 _ => state,
             }) with { Since = at };
         }
         return state ?? throw new InvalidOperationException("a line's log starts with the quest it took");
     }
+
+    static IReadOnlyList<WordView> Mark(LineState state, int word, Phase phase) =>
+        [.. state.Words.Select(w => w.Id == word ? w with { Phase = phase } : w)];
 }

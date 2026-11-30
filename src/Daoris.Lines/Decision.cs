@@ -35,7 +35,13 @@ static class Decider
             return pending.Any(w => w.Level == Level.Now) ? new Decision.Interrupt() : new Decision.Wait("turn");
         }
         if (line.Open is null) return new Decision.Hold("no part");
+        if (line.Running) return new Decision.Wait("turn");   // a word already started the next turn
         if (pending.Count > 0) return new Decision.Resume();
-        return line.Streak switch { 0 => new Decision.Wait("run"), 1 => new Decision.Nudge(), _ => new Decision.Ask(BuildRole) };
+        return line.Streak switch
+        {
+            0 => new Decision.Wait("run"),
+            1 => new Decision.Nudge(),
+            _ => line.Asked is null ? new Decision.Ask(BuildRole) : new Decision.Wait("asked"),
+        };
     }
 }

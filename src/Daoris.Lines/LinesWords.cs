@@ -7,7 +7,7 @@ namespace Daoris.Lines;
 internal static class LinesWords
 {
     public const string WaitsRun = "lines.waits.run", WaitsNobody = "lines.waits.nobody", WaitsSupervisor = "lines.waits.supervisor",
-        WaitsEnded = "lines.waits.ended", WaitsFault = "lines.waits.fault";
+        WaitsEnded = "lines.waits.ended", WaitsFault = "lines.waits.fault", WaitsUncertain = "lines.waits.uncertain";
     public const string PartRunning = "lines.part.running", PartEnded = "lines.part.ended";
     public const string ActSay = "lines.act.say", ActStop = "lines.act.stop";
     public const string RefusedVerb = "lines.refused.verb", RefusedRow = "lines.refused.row", RefusedWords = "lines.refused.words";

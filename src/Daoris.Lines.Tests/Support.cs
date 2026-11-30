@@ -46,11 +46,30 @@ sealed class WatchedDelivery(IDelivery inner) : IDelivery
     }
 
     public Task<RunId> StartAsync(RepoId repo, string quest, string branch, CancellationToken ct) => inner.StartAsync(repo, quest, branch, ct);
-    public Task SubmitAsync(RunId run, string commit, CancellationToken ct) => inner.SubmitAsync(run, commit, ct);
+    public bool FailNextSubmit;
+    public Task SubmitAsync(RunId run, string commit, CancellationToken ct) =>
+        FailNextSubmit ? Task.Run(() => { FailNextSubmit = false; throw new IOException("the submit failed once"); }) : inner.SubmitAsync(run, commit, ct);
     public Task StopAsync(RunId run, string reason, CancellationToken ct) => inner.StopAsync(run, reason, ct);
     public Waiting Judge(RunId run) => inner.Judge(run);
     public Task LookAsync(CancellationToken ct) => inner.LookAsync(ct);
     public IRowSource Rows => inner.Rows;
+}
+
+/// <summary>The real work, except that a close can be made to fail once.</summary>
+sealed class FlakyWork(IWork inner) : IWork
+{
+    public bool FailNextClose;
+
+    public Task CloseAsync(QuestId quest, Closing closing, CancellationToken ct) =>
+        FailNextClose ? Task.Run(() => { FailNextClose = false; throw new IOException("the close failed once"); }) : inner.CloseAsync(quest, closing, ct);
+
+    public Task<AskId> AskAsync(string words, IReadOnlyList<Requirement> requirements, CancellationToken ct) => inner.AskAsync(words, requirements, ct);
+    public Task<QuestId> PublishAsync(AskId ask, RepoId repo, string title, string brief, CancellationToken ct) => inner.PublishAsync(ask, repo, title, brief, ct);
+    public Task<bool> TakeAsync(QuestId quest, string taker, CancellationToken ct) => inner.TakeAsync(quest, taker, ct);
+    public Verdict Judge(Daoris.Work.Act act) => inner.Judge(act);
+    public Task<Proposal> ProposeAsync(IReadOnlyList<RiskRow> rows, CancellationToken ct) => inner.ProposeAsync(rows, ct);
+    public Task AcceptAsync(string proposalId, string digest, Daoris.Work.Channel channel, CancellationToken ct) => inner.AcceptAsync(proposalId, digest, channel, ct);
+    public IReadOnlyList<IRowSource> Rows => inner.Rows;
 }
 
 sealed class RecordingSupervision : ISupervision
@@ -76,7 +95,7 @@ sealed class World : IDisposable
     public readonly Repo Repo;
     public readonly Slots Copies;
     public readonly WatchedDelivery Delivery;
-    public readonly WorkUnit Work;
+    public readonly FlakyWork Work;
     public readonly AgentFleet Fleet;
     public readonly RecordingSupervision Supervision = new();
     public readonly Lines Lines;
@@ -89,7 +108,7 @@ sealed class World : IDisposable
         Copies = new Slots(new CopiesOptions(_ => Repo.Folder, Scratch.Sub("root"), Scratch.Sub("copies-state")) { Max = max });
         Delivery = new WatchedDelivery(new DeliveryUnit(new DeliveryOptions(Copies, _ => Repo.Folder, Scratch.Sub("runs"),
             new Leases(new FileStore(Scratch.Sub("leases")), Clock), Clock)));
-        Work = new WorkUnit(new WorkOptions(Scratch.Sub("work"), Clock));
+        Work = new FlakyWork(new WorkUnit(new WorkOptions(Scratch.Sub("work"), Clock)));
 
         var accounts = new Accounts(new FileStore(Scratch.Sub("accounts")), Clock, TestAgents.All);
         var stub = Path.Combine(AppContext.BaseDirectory, "Daoris.Agents.Stub" + (OperatingSystem.IsWindows() ? ".exe" : ""));
