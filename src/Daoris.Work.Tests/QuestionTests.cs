@@ -208,6 +208,24 @@ public class QuestionTests
     }
 
     [Fact]
+    public async Task An_answer_a_reader_crashed_on_comes_again_after_a_restart_and_one_it_finished_with_does_not()
+    {
+        using var s = new Scratch();
+        Cast(s, Row("reader", "machine"));
+        var work = s.Work();
+        var id = await Held(work, ToRole());
+        await work.AnswerAsync(id, Outcome.Pass, "x", Holder, Ct);
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        var crashed = work.Answers("builder-1", cts.Token).GetAsyncEnumerator(cts.Token);
+        Assert.True(await crashed.MoveNextAsync());   // received, and never took the next one: no dispose, as in a crash
+
+        Assert.Equal(id, (await First(s.Work(), "builder-1")).Id);   // redelivered; this reader finished with it (disposed)
+        using var late = new CancellationTokenSource(TimeSpan.FromMilliseconds(600));
+        await foreach (var _ in s.Work().Answers("builder-1", late.Token)) Assert.Fail("delivered again after it was handled");
+    }
+
+    [Fact]
     public async Task A_question_past_its_deadline_reaches_its_asker_as_timed_out()
     {
         using var s = new Scratch();

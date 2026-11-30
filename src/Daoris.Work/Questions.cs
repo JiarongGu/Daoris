@@ -113,25 +113,32 @@ sealed class Questions
         Notify();
     }
 
-    /// <summary>The asker's answers from its persisted cursor on, each once: a restarted reader never gets one twice. A question past
+    /// <summary>The asker's answers from its persisted cursor on, at least once: one handled (its reader came back for the next, or ended) is not given again after a restart. A question past
     /// its deadline is answered `TimedOut` here. Another process's answer is seen at the next look, within a moment.</summary>
     public async IAsyncEnumerable<QuestionAnswer> Answers(string asker, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
     {
         var cursorName = "cursor-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(asker)))[..16];
         var cursor = locks.Read<Cursor>(cursorName)?.At ?? 0;
-        while (!ct.IsCancellationRequested)
+        // At least once: an answer's place is kept only once its consumer has come back for the next (or disposed), never before it
+        // is yielded, so a crash while it is handled delivers it again.
+        try
         {
-            await Expire(asker, ct);
-            var signal = changed.Task;
-            foreach (var q in States().Where(q => q.Asked.Asker == asker && q.Answer is not null && q.Version > cursor).OrderBy(q => q.Version))
+            while (!ct.IsCancellationRequested)
             {
-                cursor = q.Version;
-                locks.Write(cursorName, new Cursor(cursor));
-                yield return q.Answer!;
+                await Expire(asker, ct);
+                var signal = changed.Task;
+                foreach (var q in States().Where(q => q.Asked.Asker == asker && q.Answer is not null && q.Version > cursor).OrderBy(q => q.Version))
+                {
+                    cursor = q.Version;
+                    yield return q.Answer!;
+
+                    locks.Write(cursorName, new Cursor(cursor));
+                }
+                try { await Task.WhenAny(signal, Task.Delay(250, ct)); }
+                catch (OperationCanceledException) { yield break; }
             }
-            try { await Task.WhenAny(signal, Task.Delay(250, ct)); }
-            catch (OperationCanceledException) { yield break; }
         }
+        finally { if (cursor > (locks.Read<Cursor>(cursorName)?.At ?? 0)) locks.Write(cursorName, new Cursor(cursor)); }   // disposed: its consumer is done
     }
 
     bool Late(QuestionState q) => q.Answer is null && q.Asked.Deadline > default(DateTimeOffset) && q.Asked.Deadline <= clock.Now;
