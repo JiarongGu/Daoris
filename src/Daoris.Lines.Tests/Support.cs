@@ -150,7 +150,7 @@ sealed class World : IDisposable
         var stub = Path.Combine(AppContext.BaseDirectory, "Daoris.Agents.Stub" + (OperatingSystem.IsWindows() ? ".exe" : ""));
         Fleet = new AgentFleet(Accounts, new HeldProcesses(Scratch.Sub("held"), Clock), Clock, new AgentFleetOptions
         {
-            Programs = new Dictionary<string, string> { ["stub"] = stub, ["stub-quiet"] = stub },
+            Toolchain = Harness.Pointing(Scratch.Sub("toolchain-home"), stub, "stub", "stub-quiet"),
             Zone = TimeZoneInfo.Utc,
             OpenTimeout = TimeSpan.FromSeconds(60),
         });

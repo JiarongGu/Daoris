@@ -30,7 +30,7 @@ sealed class Harness : IDisposable
         var stub = Path.Combine(AppContext.BaseDirectory, "Daoris.Agents.Stub" + (OperatingSystem.IsWindows() ? ".exe" : ""));
         Fleet = new AgentFleet(Accounts, held, Clock, new AgentFleetOptions
         {
-            Programs = new Dictionary<string, string> { ["stub"] = stub, ["stub-quiet"] = stub, ["stub-replay"] = stub },
+            Toolchain = Pointing(Dir.Sub("toolchain-home"), stub, "stub", "stub-quiet", "stub-replay"),
             Zone = TimeZoneInfo.Utc,
             EndpointOf = _ => new ApiEndpoint("https://api.test", "m", "sk-sekret-1"),
             ReadTimeout = readTimeout ?? Guard,
@@ -38,6 +38,13 @@ sealed class Harness : IDisposable
             QuietEnd = QuietEnd,
             QuietPoll = TimeSpan.FromMilliseconds(20),
         });
+    }
+
+    /// <summary>A toolchain whose record names the program as each of the kinds: how the tests point a kind at a program.</summary>
+    public static Toolchain Pointing(string home, string program, params string[] kinds)
+    {
+        new FileStore(home).Write("toolchain", kinds.ToDictionary(kind => kind, kind => new ToolEntry("stub", "stub", program)));
+        return new Toolchain(home);
     }
 
     /// <summary>How long the fake clock must move for a quiet turn to be taken as ended.</summary>

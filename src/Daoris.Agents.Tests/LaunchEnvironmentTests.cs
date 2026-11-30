@@ -69,12 +69,26 @@ public class LaunchEnvironmentTests : IDisposable
         var input = new LaunchInput(dir.Sub("home"), dir.Path, Inherited);
         Assert.Equal("claude", LaunchEnvironment.Prepare(claude, input, claude.Usage!.Command).Program);
 
-        var set = input with { ClaudeExecutable = "C:\\npm\\claude.exe", Program = "C:\\tools\\acp.js" };
+        var set = input with { Cli = "C:\\npm\\claude.exe", Program = "C:\\tools\\acp.js" };
         var usage = LaunchEnvironment.Prepare(claude, set, claude.Usage!.Command);
         Assert.Equal("C:\\npm\\claude.exe", usage.Program);
         Assert.Equal(dir.Sub("home"), usage.Environment["CLAUDE_CONFIG_DIR"]);
         Assert.False(usage.Environment.ContainsKey("DAORIS_HOST_TOKEN"));
         Assert.Equal("C:\\tools\\acp.js", LaunchEnvironment.Prepare(claude, set).Program);
+    }
+
+    [Fact]
+    public void Codex_s_usage_command_runs_the_cli_its_install_holds_in_place_of_a_bare_name_on_the_path()
+    {
+        var codex = AgentAdapter.For(AgentId.CodexAcp)!;
+        var input = new LaunchInput(dir.Sub("home"), dir.Path, Inherited);
+        Assert.Equal("codex", LaunchEnvironment.Prepare(codex, input, codex.Usage!.Command).Program);
+
+        var usage = LaunchEnvironment.Prepare(codex, input with { Cli = "C:\\install\\codex.js" }, codex.Usage!.Command);
+
+        Assert.Equal("C:\\install\\codex.js", usage.Program);
+        Assert.Equal(["app-server"], usage.Arguments);
+        Assert.False(usage.Environment.ContainsKey("CLAUDE_CODE_EXECUTABLE"));
     }
 
     // An npm install leaves, in its .bin folder, a shell script named for the program and a .cmd beside it: the script cannot be started on
@@ -87,7 +101,7 @@ public class LaunchEnvironmentTests : IDisposable
         Directory.CreateDirectory(dir.Sub("bin"));
         File.WriteAllText(program + ".exe", "");
         var claude = AgentAdapter.For(AgentId.ClaudeCode)!;
-        var input = new LaunchInput(dir.Sub("home"), dir.Path, Inherited, ClaudeExecutable: program);
+        var input = new LaunchInput(dir.Sub("home"), dir.Path, Inherited, Cli: program);
 
         var usage = LaunchEnvironment.Prepare(claude, input, claude.Usage!.Command).Program;
 

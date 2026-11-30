@@ -110,7 +110,7 @@ sealed class Rig : IDisposable
         var stub = Path.Combine(AppContext.BaseDirectory, "Daoris.Agents.Stub" + (OperatingSystem.IsWindows() ? ".exe" : ""));
         fleet = new AgentFleet(Accounts, new HeldProcesses(Scratch.Sub("agent-records"), Clock), Clock, new AgentFleetOptions
         {
-            Programs = new Dictionary<string, string> { ["stub"] = stub, ["stub-quiet"] = stub },
+            Toolchain = Harness.Pointing(Scratch.Sub("toolchain-home"), stub, "stub", "stub-quiet"),
             Zone = TimeZoneInfo.Utc,
             OpenTimeout = TimeSpan.FromSeconds(60), ReadTimeout = TimeSpan.FromSeconds(60), QuietPoll = TimeSpan.FromMilliseconds(20),
         });

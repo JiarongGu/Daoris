@@ -79,10 +79,31 @@ sealed class Home : IDisposable
     public Home()
     {
         Directory.CreateDirectory(Folder);
-        // Claude's adapter is started as the stand-in agent: a program the owner configures in place of an agent's own.
-        File.WriteAllText(System.IO.Path.Combine(Folder, "agents.json"),
-            JsonSerializer.Serialize(new { programs = new Dictionary<string, string> { ["claude-code"] = StubExe }, claudeExecutable = StubExe }));
+        // Claude's adapter is started as the stand-in agent: the toolchain's record names it as that kind's program.
+        File.WriteAllText(System.IO.Path.Combine(Folder, "toolchain.json"),
+            JsonSerializer.Serialize(new Dictionary<string, object> { ["claude-code"] = new { package = "stub", version = "stub", path = StubExe, cli = StubExe } }));
     }
+
+    public string Registry => scratch.Sub("registry");
+
+    /// <summary>One version of a package in the folder that stands for a registry: a one-file node program that answers `initialize`
+    /// (or, with `broken`, writes its reason and exits).</summary>
+    public void Publish(string package, string version, bool broken = false)
+    {
+        var folder = System.IO.Path.Combine(Registry, package.Replace('/', System.IO.Path.DirectorySeparatorChar), version);
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(System.IO.Path.Combine(folder, "package.json"),
+            JsonSerializer.Serialize(new { name = package, version, bin = new Dictionary<string, string> { ["agent"] = "index.js" } }));
+        File.WriteAllText(System.IO.Path.Combine(folder, "index.js"), broken
+            ? "process.stderr.write('boom: the adapter cannot start\\n'); process.exit(3);"
+            : "require('readline').createInterface({ input: process.stdin }).on('line', l => { const m = JSON.parse(l); if (m.method === 'initialize') "
+              + "process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: m.id, result: { protocolVersion: 1, agentCapabilities: {} } }) + '\\n'); });");
+    }
+
+    /// <summary>The environment that makes the host install from the folder standing for a registry, not from npm (a test knob).</summary>
+    public IDictionary<string, string> FromRegistry => new Dictionary<string, string> { ["DAORIS_HOST_TESTING"] = "1", ["DAORIS_HOST_REGISTRY"] = Registry };
+
+    public string Toolchain => File.ReadAllText(System.IO.Path.Combine(Folder, "toolchain.json"));
 
     public Repo NewRepo(string name = "r") => new(System.IO.Path.Combine(Work, name));
 
