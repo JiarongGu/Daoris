@@ -18,12 +18,17 @@ headless. Tests first by shape in each (the land tool enforces it).
 
 ## Slice 3, Lines: a builder's permission asks through Work's judge
 
-- Each permission ask becomes an act (`Act(kind, place, actor, paths)`): a tool that writes inside the line's copy is
-  `none` by the seed; a shell command naming `git push` is `remote.push`, a forced push or a reset of a shared branch is
-  `history.rewrite`, a path outside the copy is `reach.widen`, a delete outside the copy is `data.delete`; anything the
-  table cannot class is its own kind `unclassed` (the closed kinds list gains it), which the seed judges `role` with the
-  role `permissions`: a permission-reviewing agent answers it. The seed keeps only `history.rewrite`, `data.delete` and
-  `policy.change` as the owner's.
+- Each permission ask becomes an act (`Act(kind, place, actor, paths)`). The classifier is an allow-list, never a
+  deny-list of bad commands, which cannot be made complete. `none` is given only to a file tool's write or edit whose
+  real path (links and junctions followed) is inside the line's copy and not under any `.git`, to a read inside the copy,
+  and to a short list of read-only commands (`git status|diff|log|show` without `-c` or `--output`, `ls`, `dir`, `cat`,
+  `type`), each matched after tokenizing (quotes and `.exe` stripped, case ignored) and only when the command has no
+  separator, pipe, redirect or substitution. A command that shows a named kind keeps it when recognised: `git push` is
+  `remote.push`, a forced push or a reset of a shared branch `history.rewrite`, a path beyond the copy (glued redirects
+  and options included) `reach.widen`, a delete beyond it `data.delete`. Everything else is its own kind `unclassed` (the
+  closed kinds list gains it), which the seed judges `role` with the role `permissions`: a permission-reviewing agent
+  reads the command and answers. The seed keeps only `history.rewrite`, `data.delete` and `policy.change` as the owner's.
+- An allow-once verdict never chooses the agent's `allow_always` option; where only that is offered, the ask is rejected.
 - `none` → allowed once (an allowance for the run is the agent's by tool, so a later ask beyond the copy would pass
   unseen); `role` → a question to the role's holder (Work), the agent waiting on the answer within the ask's deadline;
   `owner` → a question to the owner, the line's row NeedsYou; a timeout denies with its reason. A role with no holder

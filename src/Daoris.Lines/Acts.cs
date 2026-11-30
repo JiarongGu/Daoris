@@ -1,101 +1,216 @@
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace Daoris.Lines;
 
-/// <summary>What a builder's permission ask comes to as an act of the closed kinds: `Kind` null is nothing the policy restricts (an act inside
-/// the line's copy that the table knows), else a kind Work's judge reads. Paths are the places the ask names, resolved against the copy.</summary>
+/// <summary>What a builder's permission ask comes to as an act of the closed kinds: `Kind` null is nothing the policy restricts, else a kind
+/// Work's judge reads. Paths are the places the ask names, resolved against the copy.</summary>
 internal sealed record Classed(string? Kind, IReadOnlyList<string> Paths);
 
-/// <summary>The act classifier: a small table from (tool, detail) to a kind. The strictest kind a command shows wins; what the table cannot
-/// class is `unclassed`, which the judge reads as the owner's.</summary>
+/// <summary>The act classifier, an allow-list. `none` (a null kind) is given only to a file tool's write or edit whose real path (links and
+/// junctions followed) stays inside the line's copy and outside any `.git`, to a read inside the copy, and to the few read-only commands named
+/// in <see cref="ReadOnlyVerbs"/> and <see cref="ReadOnlyGit"/>, matched after the command is tokenized (quotes stripped, `.exe` stripped,
+/// case ignored) and only when it has no separator, pipe, redirect, substitution or `git -c`. A command that shows a named kind (a push, a
+/// rewrite of history, a deletion, a reach beyond the copy) has that kind. Everything else is `unclassed`: the permissions holder reads it and
+/// decides. A command is never judged safe because it avoids a list of bad words.</summary>
 internal static partial class Acts
 {
     public const string Unclassed = "unclassed", Push = "remote.push", Rewrite = "history.rewrite", Widen = "reach.widen", Delete = "data.delete";
 
     static readonly string[] Strictest = [Rewrite, Delete, Push, Widen];
     static readonly HashSet<string> Shell = new(["bash", "shell", "powershell", "pwsh", "execute", "terminal", "cmd"], StringComparer.OrdinalIgnoreCase);
-    static readonly HashSet<string> Writes = new(["write", "edit", "multiedit", "notebookedit", "apply_patch", "applypatch", "create"], StringComparer.OrdinalIgnoreCase);
+    static readonly HashSet<string> Writes = new(["write", "edit", "multiedit", "notebookedit"], StringComparer.OrdinalIgnoreCase);
     static readonly HashSet<string> Deletes = new(["delete", "remove"], StringComparer.OrdinalIgnoreCase);
     static readonly HashSet<string> Reads = new(["read", "glob", "grep", "ls", "list", "notebookread"], StringComparer.OrdinalIgnoreCase);
     static readonly HashSet<string> DeleteVerbs = new(["rm", "rmdir", "del", "rd", "remove-item", "erase"], StringComparer.OrdinalIgnoreCase);
-    static readonly HashSet<string> Safe = new(
-    [
-        "git", "dotnet", "npm", "npx", "node", "pnpm", "yarn", "cargo", "go", "make", "ls", "dir", "cat", "type", "head", "tail", "grep", "rg", "find",
-        "echo", "pwd", "cd", "mkdir", "touch", "cp", "mv", "sed", "awk", "sort", "wc", "diff", "test", "true", "tsc", "cmake", "python", "python3",
-        .. DeleteVerbs,
-    ], StringComparer.OrdinalIgnoreCase);
+    /// <summary>The commands that only read; the whole of what a shell may do unreviewed.</summary>
+    static readonly HashSet<string> ReadOnlyVerbs = new(["ls", "dir", "cat", "type"], StringComparer.OrdinalIgnoreCase);
+    static readonly HashSet<string> ReadOnlyGit = new(["status", "diff", "log", "show"], StringComparer.Ordinal);
+    static readonly HashSet<string> GitOptionsWithAnArgument = new(["-c", "-C", "--git-dir", "--work-tree", "--namespace", "--exec-path"], StringComparer.Ordinal);
 
-    // `git` then its options (an option may take one word: `-C dir`), then the subcommand.
-    const string Git = @"\bgit\s+(?:-\S+\s+(?:[^-\s]\S*\s+)?)*";
-    [GeneratedRegex(Git + @"push\b")] private static partial Regex PushCommand();
-    [GeneratedRegex(@"(?:--force\b|--force-with-lease|(?<=\s)-f\b|(?<=\s)\+[^\s+])")] private static partial Regex Forced();
-    [GeneratedRegex(Git + @"(?:reset|filter-branch)\b")] private static partial Regex ResetCommand();
-    [GeneratedRegex(@"(?<![\w/.-])(?:main|master|trunk|develop|release[\w/.-]*|origin/\S+)(?![\w-])")] private static partial Regex Shared();
-    [GeneratedRegex(Git + @"clean\b")] private static partial Regex CleanCommand();
-    [GeneratedRegex(@"&&|\|\||[;|\n]")] private static partial Regex Segments();
+    [GeneratedRegex(@"^-[a-zA-Z]*f[a-zA-Z]*$")] private static partial Regex ShortWithForce();
+    [GeneratedRegex(@"(?:^|/)(?:main|master|trunk|develop)$|^release|^origin/|^refs/")] private static partial Regex SharedBranch();
+    [GeneratedRegex(@"^\d*(?:>>?|<)&?")] private static partial Regex RedirectPrefix();
+    [GeneratedRegex(@"^(?:--[\w-]+=|-[A-Za-z](?=[/\\~$%]|[A-Za-z]:))")] private static partial Regex OptionPrefix();
+    [GeneratedRegex(@"^/[A-Za-z?]$")] private static partial Regex Switch();
 
     public static Classed Classify(string tool, string detail, string copy)
     {
         var json = Parse(detail);
         if (tool.StartsWith("mcp__daoris__", StringComparison.OrdinalIgnoreCase) && tool["mcp__daoris__".Length..] is "ask" or "say") return new(null, []);
         if (Shell.Contains(tool)) return Command(json is null ? detail : Text(json, "command", "cmd") ?? detail, copy);
-        var paths = Named(json).Select(p => Resolve(p, copy)).ToList();
-        if (Writes.Contains(tool)) return paths.Count == 0 ? new(Unclassed, paths) : new(paths.All(p => Inside(p, copy)) ? null : Widen, paths);
-        if (Deletes.Contains(tool)) return paths.Count == 0 ? new(Unclassed, paths) : new(paths.All(p => Inside(p, copy)) ? null : Delete, paths);
-        if (Reads.Contains(tool)) return new(paths.All(p => Inside(p, copy)) ? null : Widen, paths);
+        var root = Real(copy);
+        var paths = Named(json).Select(p => Real(Path.GetFullPath(p, copy))).ToList();
+        if (paths.Count == 0) return Reads.Contains(tool) ? new(null, paths) : new(Unclassed, paths);
+        var inside = paths.All(p => Within(p, root));
+        if (Writes.Contains(tool)) return new(!inside ? Widen : paths.Any(UnderGit) ? Unclassed : null, paths);
+        if (Deletes.Contains(tool)) return new(!inside ? Delete : Unclassed, paths);
+        if (Reads.Contains(tool)) return new(inside ? null : Widen, paths);
         return new(Unclassed, paths);
     }
 
     static Classed Command(string command, string copy)
     {
+        var root = Real(copy);
         var kinds = new HashSet<string>();
         var paths = new List<string>();
-        if (PushCommand().IsMatch(command)) kinds.Add(Forced().IsMatch(command) ? Rewrite : Push);
-        if (ResetCommand().IsMatch(command) && Shared().IsMatch(command)) kinds.Add(Rewrite);
-        var known = true;
-        foreach (var segment in Segments().Split(command))
+        var (segments, compound) = Lex(command);
+        var readOnly = !compound && segments.Count == 1;
+        foreach (var words in segments)
         {
-            var words = segment.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries).Select(w => w.Trim('"', '\'')).ToList();
-            while (words.Count > 0 && words[0].Contains('=') && !words[0].StartsWith('-') && !words[0].Contains('/')) words.RemoveAt(0);   // VAR=x prefixes
             if (words.Count == 0) continue;
-            var verb = Path.GetFileName(words[0].Replace('\\', '/'));
-            known &= Safe.Contains(verb) || Safe.Contains(Path.GetFileNameWithoutExtension(verb));
-            var deleting = DeleteVerbs.Contains(verb) || verb == "git" && CleanCommand().IsMatch(segment);
-            foreach (var word in words.Skip(1).Where(PathLike))
+            var verb = Verb(words[0]);
+            var deleting = DeleteVerbs.Contains(verb);
+            var tail = words.Skip(1).ToList();
+            var reads = ReadOnlyVerbs.Contains(verb);
+            if (verb == "git")
             {
-                var path = Resolve(word, copy);
-                paths.Add(path);
-                if (!Inside(path, copy)) kinds.Add(deleting ? Delete : Widen);
+                var (sub, args, configured) = Git(tail);
+                switch (sub)
+                {
+                    case "push": kinds.Add(args.Any(Forced) ? Rewrite : Push); break;
+                    case "reset" or "filter-branch" when args.Any(a => SharedBranch().IsMatch(a)): kinds.Add(Rewrite); break;
+                    case "clean": deleting = true; break;
+                }
+                reads = !configured && ReadOnlyGit.Contains(sub ?? "") && !args.Any(a => a.StartsWith("--output", StringComparison.Ordinal));
             }
-            if (deleting && words.Skip(1).Any(w => w.StartsWith('~') || w.StartsWith('$') || w.StartsWith('%'))) kinds.Add(Delete);
+            readOnly &= reads;
+            foreach (var word in tail)
+            {
+                if (Switch().IsMatch(word)) continue;   // a Windows switch such as `dir /s`, not the place `/s`
+                var named = OptionPrefix().Replace(RedirectPrefix().Replace(word, ""), "");
+                if (!PathLike(named)) continue;
+                var path = Resolve(named, copy);
+                paths.Add(path);
+                if (!Within(path, root)) kinds.Add(deleting ? Delete : Widen);
+            }
         }
-        var kind = Strictest.FirstOrDefault(kinds.Contains) ?? (known ? null : Unclassed);
-        return new(kind, paths);
+        return new(Strictest.FirstOrDefault(kinds.Contains) ?? (readOnly ? null : Unclassed), paths);
+    }
+
+    /// <summary>`git`'s own options (`-c` and `-C` take a word), then its subcommand and the words after it; whether `-c` was used, since a
+    /// configuration can make any word run anything.</summary>
+    static (string? Sub, List<string> Args, bool Configured) Git(List<string> words)
+    {
+        var configured = false;
+        var i = 0;
+        for (; i < words.Count && words[i].StartsWith('-'); i++)
+        {
+            configured |= words[i].StartsWith("-c", StringComparison.Ordinal);
+            if (GitOptionsWithAnArgument.Contains(words[i])) i++;
+        }
+        return i < words.Count ? (words[i], words[(i + 1)..], configured) : (null, [], configured);
+    }
+
+    static bool Forced(string arg) =>
+        arg is "--mirror" or "--delete" or "-d" || arg.StartsWith("--force", StringComparison.Ordinal) || arg.Length > 1 && arg[0] == '+' || ShortWithForce().IsMatch(arg);
+
+    static string Verb(string word)
+    {
+        var name = word[(word.LastIndexOfAny(['/', '\\']) + 1)..].ToLowerInvariant();
+        return name.EndsWith(".exe", StringComparison.Ordinal) ? name[..^4] : name;
+    }
+
+    /// <summary>Splits a command into its segments of words as a shell reads them: quotes opened and closed inside a word are dropped, and a
+    /// separator, pipe, redirect, substitution, subshell or leading assignment makes the command compound (never read-only).</summary>
+    static (List<List<string>> Segments, bool Compound) Lex(string command)
+    {
+        var segments = new List<List<string>> { new() };
+        var word = new StringBuilder();
+        var inWord = false;
+        var compound = false;
+        char quote = '\0';
+        void EndWord()
+        {
+            if (!inWord) return;
+            var current = segments[^1];
+            if (current.Count == 0 && Regex.IsMatch(word.ToString(), @"^\w+=")) compound = true;   // an assignment before the verb
+            current.Add(word.ToString());
+            word.Clear();
+            inWord = false;
+        }
+        for (var i = 0; i < command.Length; i++)
+        {
+            var c = command[i];
+            if (quote != '\0')
+            {
+                if (c == quote) quote = '\0';
+                else
+                {
+                    word.Append(c);
+                    if (quote == '"' && (c == '`' || c == '$' && i + 1 < command.Length && command[i + 1] == '(')) compound = true;
+                }
+                continue;
+            }
+            switch (c)
+            {
+                case '\'' or '"': quote = c; inWord = true; break;
+                case ' ' or '\t' or '\r': EndWord(); break;
+                case ';' or '&' or '|' or '\n' or '(' or ')':
+                    EndWord();
+                    compound = true;
+                    if (segments[^1].Count > 0) segments.Add([]);
+                    break;
+                case '`': compound = true; word.Append(c); inWord = true; break;
+                case '$' when i + 1 < command.Length && command[i + 1] == '(': compound = true; word.Append("$("); i++; inWord = true; break;
+                case '<' or '>': compound = true; word.Append(c); inWord = true; break;
+                default: word.Append(c); inWord = true; break;
+            }
+        }
+        if (quote != '\0') compound = true;   // an unclosed quote: not read as anyone would
+        EndWord();
+        segments.RemoveAll(s => s.Count == 0);
+        return (segments, compound);
     }
 
     /// <summary>A word that names a place beyond a bare relative name: rooted, a drive, home or a variable, or one that climbs out with `..`.</summary>
     static bool PathLike(string word)
     {
-        if (word.StartsWith('-') || word.Contains("://")) return false;
+        if (word.Length == 0 || word is "\\" || word.StartsWith('-') || word.StartsWith("$(", StringComparison.Ordinal) || word.Contains("://")) return false;
         return word.StartsWith('/') || word.StartsWith('\\') || word.StartsWith('~') || word.StartsWith('$') || word.StartsWith('%')
             || word.Length > 1 && word[1] == ':' && char.IsLetter(word[0])
             || word.Split('/', '\\').Contains("..");
     }
 
+    static bool Beyond(string path) => path.StartsWith('~') || path.StartsWith('$') || path.StartsWith('%');
+
     static string Resolve(string path, string copy)
     {
-        if (path.StartsWith('~') || path.StartsWith('$') || path.StartsWith('%')) return path;   // home or a variable: beyond the copy
-        try { return Path.GetFullPath(path, copy); }
+        if (Beyond(path)) return path;   // home or a variable: beyond the copy
+        try { return Real(Path.GetFullPath(path, copy)); }
         catch (ArgumentException) { return path; }
     }
 
-    static bool Inside(string path, string copy)
+    static bool Within(string path, string root)
     {
-        if (path.StartsWith('~') || path.StartsWith('$') || path.StartsWith('%')) return false;
-        var root = Path.GetFullPath(copy).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        if (Beyond(path)) return false;
         var compare = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        root = root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         return path.Equals(root, compare) || path.StartsWith(root + Path.DirectorySeparatorChar, compare);
+    }
+
+    static bool UnderGit(string path) => path.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Contains(".git", StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The path as the file system has it: each part that is a link or junction is followed to where it leads, so a place in the copy
+    /// that leads out of it is outside.</summary>
+    static string Real(string full, int depth = 0)
+    {
+        var root = Path.GetPathRoot(full) ?? "";
+        var current = root;
+        foreach (var part in full[root.Length..].Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))
+        {
+            if (part.Length == 0) continue;
+            current = Path.Combine(current, part);
+            if (depth > 8) continue;
+            try
+            {
+                FileSystemInfo info = Directory.Exists(current) ? new DirectoryInfo(current) : new FileInfo(current);
+                if (info.LinkTarget is not null && info.ResolveLinkTarget(true)?.FullName is { } target) current = Real(target, depth + 1);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* not readable as a link: it stays as named */ }
+        }
+        return current;
     }
 
     static JsonElement? Parse(string detail)
