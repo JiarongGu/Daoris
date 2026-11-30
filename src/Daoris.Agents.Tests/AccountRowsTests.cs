@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Threading.Channels;
 using Daoris.Kernel;
 using Daoris.Kernel.Rows;
 using Xunit;
@@ -196,8 +197,9 @@ public class AccountRowsTests : IDisposable
     public async Task A_refresh_that_fails_is_logged_not_thrown_into_the_writer_and_the_timer_goes_on_to_the_next()
     {
         var id = Ready("a");
-        var faults = new TaskCompletionSource<Exception>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var timed = new AccountRows(accounts, agents, clock) { Poll = TimeSpan.FromMilliseconds(10), Log = e => faults.TrySetResult(e) };
+        var faults = Channel.CreateUnbounded<Exception>();
+        var ticks = Channel.CreateUnbounded<bool>();   // the test is the clock's beat
+        var timed = new AccountRows(accounts, agents, clock) { Ticks = ct => ticks.Reader.ReadAllAsync(ct), Log = e => faults.Writer.TryWrite(e) };
         await using var watch = timed.Watch(Guard()).GetAsyncEnumerator();
         await watch.MoveNextAsync();
 
@@ -205,13 +207,15 @@ public class AccountRowsTests : IDisposable
         broken["accounts"]!.AsArray().Add(new JsonObject { ["id"] = "bad", ["agent"] = "claude-code", ["on"] = true, ["signedIn"] = true });
         store.Write("accounts", broken);
         accounts.Switch(id, false);   // the writer's call returns though the rows cannot be read
-        await faults.Task.WaitAsync(Harness.Guard);
+        await faults.Reader.ReadAsync(Guard());   // the refresh the write set off said so
+        ticks.Writer.TryWrite(true);
+        await faults.Reader.ReadAsync(Guard());   // and the timer's refresh said so too, and went on
 
-        Keep(a => a["id"]!.GetValue<string>() != "bad");   // mended: the timer, still running, shows what the file now says
-        // A reader that meets the file mid-replace may show the row gone for a moment; it settles on what the file says.
-        while (await watch.MoveNextAsync())
-            if (watch.Current is Upserted { Row: { State: RowState.Off } } shown && shown.Row.Id == id.Value) return;
-        Assert.Fail("the timer stopped showing rows");
+        Keep(a => a["id"]!.GetValue<string>() != "bad");   // mended: the next beat shows what the file now says
+        ticks.Writer.TryWrite(true);
+        Assert.True(await watch.MoveNextAsync());
+        var shown = Assert.IsType<Upserted>(watch.Current).Row;
+        Assert.Equal((id.Value, RowState.Off), (shown.Id, shown.State));
     }
 
     [Fact]
