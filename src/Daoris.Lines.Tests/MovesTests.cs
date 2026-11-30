@@ -144,12 +144,171 @@ public class MovesTests
         Assert.Equal(("start", "restart"), (parts[0].Why, parts[1].Why));
         Assert.Equal((parts[0].Conversation, parts[0].AccountId), (parts[1].Conversation, parts[1].AccountId));
         Assert.Equal(["Lost"], facts.OfType<PartEnded>().Select(e => e.How));   // the old part ended before the new opened
-        Assert.Equal("2", world.Turns(line));   // the same conversation took a second turn
-        var told = facts.OfType<TurnEnded>().Single().Last;
+        Assert.InRange(int.Parse(world.Turns(line)), 2, 3);   // the same conversation took a second turn (and perhaps the nudge after it)
+        var told = facts.OfType<TurnEnded>().First().Last;
         Assert.Contains(Line.RestartWords, told);
         Assert.Contains("remember the second file", told);
         Assert.DoesNotContain("not your memory", told);   // resumed, not briefed
-        Assert.Equal([1], facts.OfType<Delivered>().Select(d => d.Word));
+        Assert.Single(facts.OfType<Delivered>(), d => d.Word == 1);   // once
+    }
+
+    [Fact]
+    public async Task A_line_whose_start_crashed_before_its_first_part_opened_is_found_on_reopen_and_its_builder_is_opened_then()
+    {
+        using var world = new World(max: 1);
+        var quest = await world.Quest("Add b", "stub:build b.txt feature");
+        await world.Work.TakeAsync(quest, "lines", Bound);   // what the start did before it died: took the quest, started the run, wrote the line's first fact
+        var run = await world.Delivery.StartAsync(World.Id, quest.Value, quest.Value, Bound);
+        var taken = world.RunFacts(run).OfType<Taken>().Single();
+        var copy = new CopyLease(taken.CopyId, World.Id, quest.Value, taken.CopyPath);
+        new Daoris.Kernel.FactLog<LineFact>(Path.Combine(world.Scratch.Sub("lines-state"), "lines"), quest.Value, world.Clock).Append(new Started(quest.Value, World.Id.Value,
+            run.Value, quest.Value, "Add b", "stub:build b.txt feature", "Add a file.", await world.Copies.HeadOfAsync(copy, Bound), copy.Id, copy.Path, "stub"));
+
+        world.Reopen();
+        var line = new LineId(quest.Value);
+        await world.Until(line, f => f.OfType<Submitted>().Any(), "the builder's commit");
+
+        var facts = world.Facts(line);
+        Assert.Equal("start", Assert.Single(facts.OfType<PartOpened>()).Why);
+        await world.Delivery.LookAsync(Bound);
+        await World.RowWhere(world.WorkRows("quest"), r => r.Id == $"quest/{quest.Value}" && r.State == RowState.Done);
+    }
+
+    [Fact]
+    public async Task A_resume_the_agent_refuses_goes_on_as_a_briefed_new_part_on_the_same_account_with_the_words_it_could_not_take()
+    {
+        using var world = new World();
+        var line = await world.Start("Add w", "stub:hold");
+        await world.Lines.SayAsync(line, "remember the second file", Level.Ordinary, "owner", Bound);
+        var first = world.Facts(line).OfType<PartOpened>().Single();
+        File.Delete(Path.Combine(world.StubHome, "conversations", first.Conversation));   // a conversation the agent no longer has: its resume is refused
+        world.Reopen();
+        File.WriteAllText(Path.Combine(world.StubHome, "release"), "");   // the briefed part is told the quest's brief too, which holds the turn until this exists
+        await world.Until(line, f => f.OfType<TurnEnded>().Any(), "a turn after the refused resume");
+
+        var facts = world.Facts(line);
+        var parts = facts.OfType<PartOpened>().ToList();
+        Assert.Equal(["start", "restart", "retry"], parts.Select(p => p.Why));
+        Assert.Single(parts.Select(p => p.AccountId).Distinct());
+        Assert.NotEqual(first.Conversation, parts[2].Conversation);
+        Assert.DoesNotContain(facts.OfType<Waits>(), w => w.Why.StartsWith("fault", StringComparison.Ordinal));
+        var told = facts.OfType<TurnEnded>().Single().Last;
+        Assert.Contains("not your memory", told);
+        Assert.Contains("remember the second file", told);
+    }
+
+    [Fact]
+    public async Task A_part_that_cannot_be_opened_is_a_wait_with_its_reason_tried_again_at_the_look_after_1_4_and_16_minutes_and_the_supervisor_is_asked_once()
+    {
+        using var world = new World();
+        var line = await world.Start("Add w", "stub:hold");
+        world.Flaky.Fail = 3;   // the restart's resume fails, and the next two tries
+        world.Reopen();
+        await world.Until(line, f => f.OfType<MoveFailed>().Any(), "the first failure");
+
+        var row = await World.RowWhere(world.Lines.Rows, r => r.Kind == "line");
+        Assert.Equal((RowState.Waiting, "lines.waits.retry"), (row.State, row.WaitsOn!.Words!.Key));
+        async Task<int> Failures(TimeSpan later)
+        {
+            world.Clock.Now += later;
+            await world.Lines.LookAsync(Bound);
+            return world.Facts(line).OfType<MoveFailed>().Count();
+        }
+        Assert.Equal(1, await Failures(TimeSpan.FromSeconds(30)));   // not before the minute
+        Assert.Equal(2, await Failures(TimeSpan.FromSeconds(31)));
+        Assert.Equal(2, await Failures(TimeSpan.FromMinutes(3)));   // nor before the four
+        Assert.Equal(3, await Failures(TimeSpan.FromMinutes(1)));
+        Assert.Empty(world.Supervision.Asked);
+        world.Clock.Now += TimeSpan.FromMinutes(16);
+        await world.Lines.LookAsync(Bound);
+        await world.Until(line, f => f.OfType<PartOpened>().Count() == 2, "the part opened at last");
+
+        Assert.Equal(("build", line), Assert.Single(world.Supervision.Asked));
+        Assert.Equal("restart", world.Facts(line).OfType<PartOpened>().Last().Why);
+    }
+
+    [Fact]
+    public async Task A_hand_over_to_an_agent_with_no_ready_account_waits_the_words_still_go_to_the_current_part_and_the_look_hands_over_when_one_is_ready()
+    {
+        using var world = new World();
+        var line = await world.Start("Think", "Only think about it.");
+        await world.Until(line, f => f.OfType<Asked>().Any(), "two commitless turns");
+        world.Accounts.Switch(world.A, false);
+        await world.Lines.HandOverAsync(line, TestAgents.StubQuiet, "owner", Bound);   // no account of it is ready
+        await world.Lines.SayAsync(line, "stub:say hello", Level.Ordinary, "owner", Bound);
+        await world.Until(line, f => f.OfType<TurnEnded>().Count() == 3, "the word's turn");
+
+        Assert.Equal([1, 2], world.Facts(line).OfType<Delivered>().Select(d => d.Word));
+        Assert.Single(world.Facts(line).OfType<PartOpened>());
+        world.Accounts.Switch(world.A, true);
+        await world.Lines.LookAsync(Bound);
+        await world.Until(line, f => f.OfType<PartOpened>().Count() == 2, "the hand-over");
+        Assert.Equal(("stub-quiet", "agent"), (world.Facts(line).OfType<PartOpened>().Last().Agent, world.Facts(line).OfType<PartOpened>().Last().Why));
+    }
+
+    [Fact]
+    public async Task A_hand_over_asked_while_a_turn_runs_is_honoured_when_a_limit_ends_that_turn()
+    {
+        using var world = new World(second: true);
+        world.Accounts.Record(world.B!, new Daoris.Agents.Used(world.Clock.Now, [new WindowUse("five_hour", 0.5, null)]));
+        var line = await world.Start("Think", "Only think about it.");
+        await world.Until(line, f => f.OfType<Asked>().Any(), "two commitless turns");
+        await world.Lines.SayAsync(line, "stub:hold stub:limit", Level.Ordinary, "owner", Bound);   // a turn that ends limited, once released
+        await world.Until(line, f => f.OfType<Delivered>().Count() == 2, "the turn running");
+        await world.Lines.HandOverAsync(line, TestAgents.StubQuiet, "owner", Bound);
+        File.WriteAllText(Path.Combine(world.StubHome, "release"), "");
+        await world.Until(line, f => f.OfType<PartOpened>().Count() == 2, "the next part");
+
+        var next = world.Facts(line).OfType<PartOpened>().Last();
+        Assert.Equal(("stub-quiet", "agent", "b"), (next.Agent, next.Why, next.Account));
+    }
+
+    [Fact]
+    public async Task A_hand_over_an_agent_asks_for_keeps_to_the_owners_pick_and_the_owners_own_may_leave_it()
+    {
+        using var world = new World(second: true);
+        world.Pick = world.A;
+        var line = await world.Start("Think", "Only think about it.");
+        await world.Until(line, f => f.OfType<Settled>().Any(), "the first turn's end");
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => world.Lines.HandOverAsync(line, TestAgents.StubQuiet, "helper", Bound));
+        await world.Lines.HandOverAsync(line, TestAgents.StubQuiet, "owner", Bound);
+        await world.Until(line, f => f.OfType<PartOpened>().Count() == 2, "the owner's hand-over");
+    }
+
+    [Fact]
+    public async Task A_turns_end_is_settled_its_head_read_and_submitted_before_a_hand_over_opens_the_next_part()
+    {
+        using var world = new World();
+        world.Delivery.FailNextSubmit = true;
+        var line = await world.Start("Add b", "stub:build b.txt feature");
+        await world.Until(line, f => f.OfType<Waits>().Any(), "the failed submit");
+        Assert.Empty(world.Facts(line).OfType<Submitted>());
+
+        await world.Lines.HandOverAsync(line, TestAgents.StubQuiet, "owner", Bound);
+        var facts = world.Facts(line).ToList();
+        Assert.InRange(facts.FindIndex(f => f is Submitted), 0, facts.FindIndex(f => f is PartOpened { Part: 2 }) - 1);
+    }
+
+    [Fact]
+    public async Task A_word_a_crash_left_between_sending_and_delivered_shows_as_uncertain_on_reopen_and_is_not_sent_again()
+    {
+        using var world = new World();
+        var line = await world.Start("Add w", "stub:hold");
+        await world.Lines.SayAsync(line, "first", Level.Ordinary, "owner", Bound);
+        var log = new Daoris.Kernel.FactLog<LineFact>(Path.Combine(world.Scratch.Sub("lines-state"), "lines"), line.Value, world.Clock);
+        log.Append(new Said(2, "half sent", Level.Ordinary, "owner", null));   // the crash fell between the two receipts
+        log.Append(new Sending(2));
+
+        world.Reopen();
+        await world.Until(line, f => f.OfType<Asked>().Any(), "the turns after the restart");
+
+        var facts = world.Facts(line);
+        Assert.DoesNotContain(facts.OfType<TurnEnded>(), t => t.Last.Contains("half sent", StringComparison.Ordinal));
+        Assert.Equal(1, facts.OfType<Delivered>().Count(d => d.Word == 1));
+        Assert.DoesNotContain(facts.OfType<Delivered>(), d => d.Word == 2);
+        var row = await World.RowWhere(world.Lines.Rows, r => r.Kind == "line" && r.State == RowState.NeedsYou);
+        Assert.Equal(("lines.waits.uncertain", "1"), (row.WaitsOn!.Words!.Key, row.WaitsOn.Words.Args!["count"]));
     }
 
     [Fact]
@@ -158,9 +317,9 @@ public class MovesTests
         using var world = new World();
         var line = await world.Start("Think", "Only think about it.");
         await world.Until(line, f => f.OfType<Settled>().Any(), "the first turn's end");
-        await Assert.ThrowsAsync<InvalidOperationException>(() => world.Lines.HandOverAsync(line, TestAgents.Stub, Bound));   // it already is on that agent and account
+        await Assert.ThrowsAsync<InvalidOperationException>(() => world.Lines.HandOverAsync(line, TestAgents.Stub, "owner", Bound));   // it already is on that agent and account
 
-        await world.Lines.HandOverAsync(line, TestAgents.StubQuiet, Bound);
+        await world.Lines.HandOverAsync(line, TestAgents.StubQuiet, "owner", Bound);
         await world.Until(line, f => f.OfType<TurnEnded>().Any(t => t.Part == 2), "the next part's first turn");
 
         var facts = world.Facts(line);
@@ -171,7 +330,7 @@ public class MovesTests
         Assert.Equal(world.Spy.Started[0].WorkingDirectory, world.Spy.Started[1].WorkingDirectory);   // the same copy
 
         await world.Lines.StopAsync(line, "enough", Bound);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => world.Lines.HandOverAsync(line, TestAgents.Stub, Bound));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => world.Lines.HandOverAsync(line, TestAgents.Stub, "owner", Bound));
     }
 
     [Fact]

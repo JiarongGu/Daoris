@@ -2,8 +2,8 @@ using Daoris.Agents;
 
 namespace Daoris.Lines;
 
-/// <summary>A word kept, a turn's end, or a part that cannot go on and needs a place (it hit a limit, or its process is gone).</summary>
-internal enum Trigger { WordKept, TurnEnded, Place }
+/// <summary>A word kept, a turn's end, a part that cannot go on and needs a place (it hit a limit, or its process is gone), or a look at a hand-over that waits.</summary>
+internal enum Trigger { WordKept, TurnEnded, Place, HandOver }
 
 /// <summary>An agent's accounts as the line read them once, to be judged: Decide never reads an account itself, and the account it picks is
 /// the account the line opens (one walk).</summary>
@@ -43,6 +43,12 @@ static class Decider
         if (line.Tip is not null) return new Decision.Hold("closed");
         if (line.Stopped is not null) return new Decision.Hold("stopped");
         if (trigger == Trigger.Place) return Place(line, reach!);
+        if (trigger == Trigger.HandOver)
+        {
+            if (line.Open is null || line.HandingTo is null) return new Decision.Hold("no hand-over");
+            if (line.Running) return new Decision.Wait("turn");
+            return HandOver(line, reach) is { } handing ? handing : new Decision.Wait("account");   // the look asks again
+        }
         var pending = line.Pending;
         if (trigger == Trigger.WordKept)
         {
@@ -53,8 +59,7 @@ static class Decider
         }
         if (line.Open is null) return new Decision.Hold("no part");
         if (line.Running) return new Decision.Wait("turn");   // a word already started the next turn
-        if (line.HandingTo is { } to)
-            return reach?.Named.FirstOrDefault(a => a.Ready) is { } named ? new Decision.Move(new AgentId(to), named.Id, "agent") : new Decision.Hold("no account");
+        if (HandOver(line, reach) is { } hand) return hand;
         if (pending.Count > 0) return new Decision.Resume();
         return line.Streak switch
         {
@@ -64,15 +69,21 @@ static class Decider
         };
     }
 
-    /// <summary>Where a part that cannot go on goes: its own account where it is ready again, another ready account of the same agent, the
+    /// <summary>A hand-over asked for goes ahead when an account of the named agent is ready; until then the line goes on as it was, words included.</summary>
+    static Decision.Move? HandOver(LineState line, Reach? reach) =>
+        line.HandingTo is { } to && reach?.Named.FirstOrDefault(a => a.Ready) is { } named ? new Decision.Move(new AgentId(to), named.Id, "agent") : null;
+
+    /// <summary>Where a part that cannot go on goes: the agent a hand-over names, where an account of it is ready; its own account where it is ready again, another ready account of the same agent, the
     /// role's next agent; else the earliest reset of any of them. A line the owner picked an account for has that account only.</summary>
     static Decision Place(LineState line, Reach reach)
     {
         var last = line.Parts.LastOrDefault();
         var agent = new AgentId(last?.Agent ?? line.Started.Agent);
         var why = last?.Ended == "Lost" ? "restart" : "limit";
-        IReadOnlyList<AccountReading> same = reach.Picked is { } pick ? [.. reach.Same.Where(a => a.Id == pick)] : reach.Same;
-        IReadOnlyList<Candidate> next = reach.Picked is null ? reach.Next : [];
+        var picked = reach.Picked is { } p && reach.Same.Any(a => a.Id == p) ? p : null;   // a pick of another agent's account does not bind this one
+        IReadOnlyList<AccountReading> same = picked is { } pick ? [.. reach.Same.Where(a => a.Id == pick)] : reach.Same;
+        IReadOnlyList<Candidate> next = picked is null ? reach.Next : [];
+        if (HandOver(line, reach) is { } hand) return hand;
         if (same.FirstOrDefault(a => a.Id == reach.Current && a.Ready) is { } own) return new Decision.Move(agent, own.Id, why);
         if (same.FirstOrDefault(a => a.Ready) is { } other) return new Decision.Move(agent, other.Id, why);
         foreach (var candidate in next)

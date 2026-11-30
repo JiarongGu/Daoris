@@ -75,6 +75,17 @@ sealed class FlakyWork(IWork inner) : IWork
     public IReadOnlyList<IRowSource> Rows => inner.Rows;
 }
 
+/// <summary>The agents a line starts parts with, where the next <see cref="Fail"/> starts can be made to throw.</summary>
+sealed class FlakyAgents(Func<IAgents> inner) : IAgents
+{
+    public int Fail;
+    public IReadOnlyList<AgentInfo> Known => inner().Known;
+    public Task<Daoris.Agents.Run> StartAsync(StartRequest request, CancellationToken ct) =>
+        Fail > 0 ? Task.FromException<Daoris.Agents.Run>(new IOException("the agent would not start", Fail--)) : inner().StartAsync(request, ct);
+    public Task<Used?> ReadUsageAsync(AccountId account, CancellationToken ct) => inner().ReadUsageAsync(account, ct);
+    public Task<bool?> SignInAsync(AccountId account, CancellationToken ct) => inner().SignInAsync(account, ct);
+}
+
 sealed class RecordingSupervision : ISupervision
 {
     public readonly List<(string Role, LineId Line)> Asked = [];
@@ -106,6 +117,7 @@ sealed class World : IDisposable
     public FlakyWork Work = null!;
     public AgentFleet Fleet = null!;
     public SpyAgents Spy = null!;
+    public readonly FlakyAgents Flaky;
     public Lines Lines = null!;
     /// <summary>The account the owner picked for every line, if any.</summary>
     public AccountId? Pick { get; set; }
@@ -115,6 +127,7 @@ sealed class World : IDisposable
     public World(int max = 2, string? declaration = null, (string, string)[]? files = null, bool second = false)
     {
         this.max = max;
+        Flaky = new FlakyAgents(() => Spy);
         Repo = new Repo(Scratch);
         if (declaration is not null) Repo.Commit("daoris.gates.json", declaration, "declare");
         foreach (var (file, text) in files ?? []) Repo.Commit(file, text, "add " + file);
@@ -143,7 +156,7 @@ sealed class World : IDisposable
         Delivery = new WatchedDelivery(new DeliveryUnit(new DeliveryOptions(Copies, _ => Repo.Folder, Scratch.Sub("runs"),
             new Leases(new FileStore(Scratch.Sub("leases")), Clock), Clock) { Agents = Spy, BuilderFamily = _ => "stub" }));
         Work = new FlakyWork(new WorkUnit(new WorkOptions(Scratch.Sub("work"), Clock)));
-        Lines = new Lines(new LinesOptions(Work, Delivery, Copies, Spy, Scratch.Sub("lines-state"), TestAgents.Stub)
+        Lines = new Lines(new LinesOptions(Work, Delivery, Copies, Flaky, Scratch.Sub("lines-state"), TestAgents.Stub)
         {
             Clock = Clock, Supervision = Supervision, Trailer = Trailer,
             AccountName = id => Accounts.List().Single(a => a.Id == id).Name,
@@ -151,11 +164,21 @@ sealed class World : IDisposable
         });
     }
 
-    /// <summary>The host ends and starts again over the same folders: every part's process is gone, no fact says so.</summary>
+    /// <summary>The host crashes and starts again over the same folders: nothing is released, the part processes are killed where they stand,
+    /// and the lines left behind write no more (their life is over), as a dead process writes nothing.</summary>
     public void Reopen()
     {
-        Lines.Dispose();
+        Lines.Life.Cancel();
+        foreach (var record in Directory.GetFiles(Scratch.Sub("held")))
+        {
+            try { System.Diagnostics.Process.GetProcessById(int.Parse(Path.GetFileNameWithoutExtension(record))).Kill(true); }
+            catch (Exception e) when (e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception or FormatException) { }
+        }
+        // The fleet that outlives the kill notes each death against its account, as a dead host would not: those strikes are not the crash's.
+        var until = DateTime.UtcNow.AddSeconds(5);
+        while (DateTime.UtcNow < until && !Accounts.List().Any(a => a.RetryAt is not null)) Thread.Sleep(20);
         Fleet.Dispose();
+        foreach (var account in Accounts.List()) Accounts.Switch(account.Id, true);
         Copies.Dispose();
         Open();
     }
@@ -186,7 +209,7 @@ sealed class World : IDisposable
         using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(40));
         while (!done(Facts(line)))
         {
-            if (stop.IsCancellationRequested) throw new TimeoutException("never saw: " + what);
+            if (stop.IsCancellationRequested) throw new TimeoutException("never saw: " + what + "; the facts: " + string.Join(", ", Facts(line).Select(f => f is Waits w ? "Waits(" + w.Why + ")" : f is MoveFailed m ? "MoveFailed(" + m.Why + ")" : f is PartEnded e ? "PartEnded(" + e.How + ")" : f.GetType().Name)));
             await Task.Delay(25);
         }
     }

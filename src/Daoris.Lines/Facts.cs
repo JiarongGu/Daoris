@@ -10,6 +10,7 @@ namespace Daoris.Lines;
 [JsonDerivedType(typeof(PartOpened), "part-opened")]
 [JsonDerivedType(typeof(PartTier), "part-tier")]
 [JsonDerivedType(typeof(Handing), "handing")]
+[JsonDerivedType(typeof(MoveFailed), "move-failed")]
 [JsonDerivedType(typeof(Said), "said")]
 [JsonDerivedType(typeof(Sending), "sending")]
 [JsonDerivedType(typeof(Delivered), "delivered")]
@@ -33,6 +34,8 @@ public sealed record Started(string Quest, string Repo, string Run, string Branc
 public sealed record PartOpened(int Part, string Agent, string Account, string AccountId, string Conversation, string Why) : LineFact;
 /// <summary>A hand-over to this agent is asked for and waits for the turn that runs to end; a part opening clears it.</summary>
 public sealed record Handing(string Agent) : LineFact;
+/// <summary>Opening the next part failed; the line waits to place it, and the look tries again after a backoff counted from this fact.</summary>
+public sealed record MoveFailed(string Why) : LineFact;
 /// <summary>The tier that actually ran, as the agent acknowledged it.</summary>
 public sealed record PartTier(int Part, string? Ran) : LineFact;
 /// <summary>Key names where a word came from (a red's answer), so a replay of that source adds it once.</summary>
@@ -69,6 +72,7 @@ internal sealed record TurnView(int Part, string Last);
 internal sealed record LineState(
     Started Started, IReadOnlyList<PartView> Parts, IReadOnlyList<WordView> Words, IReadOnlyList<TurnView> Turns, bool Running,
     string? Submitted, int Streak, string? Asked, int? Unsettled, string? Waits, string? HandingTo, string? Stopped, bool Released, LandedOn? Landing, string? Tip,
+    int Failures, string? FailedWhy, DateTimeOffset? FailedAt, bool PlaceAsked,
     DateTimeOffset Since)
 {
     public PartView? Open => Parts.LastOrDefault(p => p.Ended is null);
@@ -81,13 +85,14 @@ internal sealed record LineState(
         LineState? state = null;
         foreach (var (at, fact) in facts)
         {
-            if (fact is Started started) { state = new LineState(started, [], [], [], false, null, 0, null, null, null, null, null, false, null, null, at); continue; }
+            if (fact is Started started) { state = new LineState(started, [], [], [], false, null, 0, null, null, null, null, null, false, null, null, 0, null, null, false, at); continue; }
             if (state is null) continue;
             state = (fact switch
             {
                 PartOpened p => state with
                 {
-                    Parts = [.. state.Parts, new PartView(p.Part, p.Agent, p.Account, p.AccountId, p.Conversation, p.Why, at, null, null, at)], Running = true, Waits = null, HandingTo = null,
+                    Parts = [.. state.Parts, new PartView(p.Part, p.Agent, p.Account, p.AccountId, p.Conversation, p.Why, at, null, null, at)], Running = true, Waits = null, Failures = 0, FailedWhy = null, FailedAt = null, PlaceAsked = false,
+                    HandingTo = state.HandingTo == p.Agent ? null : state.HandingTo,
                 },
                 PartTier t => state with { Parts = [.. state.Parts.Select(p => p.Id == t.Part ? p with { Tier = t.Ran } : p)] },
                 Said s => state with { Words = [.. state.Words, new WordView(s.Word, s.Words, s.Level, s.By, s.Key, Phase.Held)] },
@@ -102,7 +107,9 @@ internal sealed record LineState(
                 Settled => state with { Unsettled = null, Waits = null },
                 PartEnded e => state with { Running = false, Parts = [.. state.Parts.Select(p => p.Id == e.Part ? p with { Ended = e.How, EndedAt = at } : p)] },
                 Submitted s => state with { Submitted = s.Commit, Streak = 0, Asked = null },
+                Asked { Role: "place" } => state with { PlaceAsked = true },
                 Asked a => state with { Asked = a.Supervised ? "supervisor" : "nobody" },
+                MoveFailed f => state with { Failures = state.Failures + 1, FailedWhy = f.Why, FailedAt = at },
                 Waits w => state with { Waits = w.Why },
                 Handing h => state with { HandingTo = h.Agent },
                 Stopped s => state with { Stopped = s.Reason, Running = false },

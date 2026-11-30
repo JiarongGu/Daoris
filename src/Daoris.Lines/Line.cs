@@ -29,11 +29,13 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         public Run Run = run;
         public string Name = name;
         public string Last = "";
-        public bool Superseded, Wrote;
+        public bool Superseded, Wrote, Resumed, TurnSeen;
+        public string Sent = "";
         public readonly TaskCompletionSource Ended = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
     readonly SemaphoreSlim gate = new(1, 1);
+    bool retaken;   // the copy is one this line took again after a restart, which Delivery does not know to return
     Part? current;
 
     LinesOptions Options => owner.Options;
@@ -45,20 +47,33 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
 
     public void Append(LineFact fact)
     {
+        if (Life.IsCancellationRequested) return;   // the host is ending: what a dead process cannot write is not written
         log.Append(fact);
         owner.Changed();
     }
 
     // ---- parts ----
 
-    public async Task OpenFirstPartAsync(CancellationToken ct)
+    /// <summary>Opens the builder of a line that has no part; a failure is a wait the look retries, and is told to the caller too.</summary>
+    public Task OpenFirstPartAsync(CancellationToken ct) => WithGate(() => OpenFirstHeldAsync(true), ct);
+
+    /// <summary>The same, the gate held; a line a look found part-less may have been given its part meanwhile.</summary>
+    async Task OpenFirstHeldAsync(bool rethrow)
     {
-        try { await OpenPartAsync("start", BriefedPrompt(State), null, Options.Accounts.PickedFor(new LineId(id)), ct); }
+        if (State.Parts.Count > 0) return;
+        try { await OpenPartAsync("start", BriefedPrompt(State), null, Options.Accounts.PickedFor(new LineId(id)), Life); }
         catch (Exception e) when (e is not OperationCanceledException)
         {
-            Append(new Waits("fault:" + e.Message));
-            throw;
+            Failed(e);
+            if (rethrow) throw;
         }
+    }
+
+    /// <summary>Opening a part failed: the line waits to be placed with the reason, and the look tries again after a backoff.</summary>
+    void Failed(Exception e)
+    {
+        Append(new MoveFailed(e.Message));
+        if (State.Waits != PlaceWait) Append(new Waits(PlaceWait));
     }
 
     /// <summary>What a part with no memory of the line is told first: the standing words and the brief, the brief in a file where it is long.</summary>
@@ -74,7 +89,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         agent ??= AgentOf(state);
         var started = await Options.Agents.StartAsync(new StartRequest(agent, account, copy.Path, prompt, null, null, resume, [],
             (_, _) => Task.FromResult(PermissionVerdict.AllowForRun)), ct);
-        var part = new Part(state.Parts.Count + 1, started, Options.AccountName(started.Account));
+        var part = new Part(state.Parts.Count + 1, started, Options.AccountName(started.Account)) { Resumed = resume is not null, Sent = resume is null ? "" : prompt };
         Append(new PartOpened(part.Id, agent.Value, part.Name, started.Account.Value, started.Conversation, why));
         current = part;
         _ = Task.Run(() => PumpAsync(part));
@@ -93,6 +108,8 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         try
         {
             await foreach (var fact in part.Run.Facts)
+            {
+                if (fact is AgentTurnEnded) part.TurnSeen = true;
                 switch (fact)
                 {
                     case AgentSaid said: part.Last = said.Text; break;
@@ -111,9 +128,15 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
                             Append(new Waits(PlaceWait));   // a limit is a turn's end: the part goes on elsewhere, or waits
                             await Guarded(PlaceAsync);
                         }
+                        else if (ended.Kind == EndKind.Fatal && part.Resumed && !part.TurnSeen && !part.Superseded && !HeldElsewhere(ended.Raw))
+                        {
+                            Append(new Waits(PlaceWait));   // the agent would not resume the conversation (lost, gone, not resumable): it goes on briefed
+                            await Guarded(() => RetryBriefedAsync(part));
+                        }
                         else if (ended.Kind is not (EndKind.Done or EndKind.Cancelled)) Append(new Waits("ended:" + ended.Kind));
                         break;
                 }
+            }
         }
         catch (Exception e) when (e is not OperationCanceledException) { Append(new Waits("fault:" + e.Message)); }
         finally { part.Ended.TrySetResult(); }
@@ -146,11 +169,12 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
 
     /// <summary>What a turn's end comes to; accounts are read only where a hand-over waits for it.</summary>
     Decision DecideEnd(LineState state) =>
-        Decider.Decide(state, Trigger.TurnEnded, state.HandingTo is { } to ? ReachOf(state, new AgentId(to)) : null);
+        Decider.Decide(state, Trigger.TurnEnded, state.HandingTo is null ? null : ReachOf(state));
 
     /// <summary>What accounts say now, read once for one decision: the part's own, its agent's, the role's other agents', and a named agent's.</summary>
     Reach ReachOf(LineState state, AgentId? named = null)
     {
+        named ??= state.HandingTo is { } to ? new AgentId(to) : null;   // a hand-over asked for is kept in view wherever the line is placed
         var accounts = Options.Accounts;
         var agent = AgentOf(state);
         var own = new AccountId(state.Parts.LastOrDefault()?.AccountId ?? "");
@@ -255,42 +279,108 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         else if (state.Waits != PlaceWait) Append(new Waits(PlaceWait));
     }
 
-    /// <summary>Opens the part a move says, the gate held. A part still running is ended first; the account the decision judged is the account
-    /// opened. Its own account, ready again, goes on in its own conversation told only why; anything else is briefed.</summary>
+    /// <summary>A conversation another client holds is the owner's to settle; any other refusal of a resume is a conversation that cannot be had.</summary>
+    static bool HeldElsewhere(string? raw) =>
+        raw is not null && new[] { "thread_active_writer", "active writer", "elsewhere", "in use" }.Any(w => raw.Contains(w, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>The conversation a part was resumed in is gone: the next part opens on the same account briefed, and is told what the lost
+    /// one was told (the held words it could not take).</summary>
+    Task RetryBriefedAsync(Part lost) => WithGate(async () =>
+    {
+        var state = State;
+        if (state.Over || state.Open is not null) return;
+        var told = lost.Sent;
+        if (told.StartsWith(RestartWords, StringComparison.Ordinal) || told.StartsWith(ResetWords, StringComparison.Ordinal))
+            told = told.Contains("\n\n", StringComparison.Ordinal) ? told[(told.IndexOf("\n\n", StringComparison.Ordinal) + 2)..] : "";   // Daoris's own opening words are not the line's
+        var prompt = BriefedPrompt(state) + (told.Length == 0 ? "" : "\n\nWhat the part before you was told and could not take:\n" + told);
+        try { await OpenPartAsync("retry", prompt, null, new AccountId(state.Parts.Last().AccountId), Life); }
+        catch (Exception e) when (e is not OperationCanceledException) { Failed(e); }
+    });
+
+    /// <summary>Opens the part a move says, the gate held. The turn's end is settled first (its head read and submitted), a part still running
+    /// is ended, then the new part opens: the account the decision judged is the account opened. Its own account, ready again, goes on in its
+    /// own conversation told only why; anything else is briefed. A part that cannot be opened is a wait the look retries.</summary>
     async Task MoveAsync(Decision.Move move)
     {
-        if (current is { Wrote: false } old)
+        if (State.Unsettled is { } turn)
         {
-            await old.Run.FinishAsync();   // the old part ends before the new one opens
-            WriteEnd(old, "Done");
+            await SubmitHeadAsync(State);
+            Append(new Settled(turn));
         }
-        var state = State;
-        var last = state.Parts.Last();
-        var goesOn = move.Account.Value == last.AccountId && move.Agent.Value == last.Agent && last.Conversation.Length > 0;
-        if (goesOn)
-            await TellAsync(text => OpenPartAsync(move.Why, text, last.Conversation, move.Account, Life, move.Agent), move.Why == "restart" ? RestartWords : ResetWords);
-        else
-            await OpenPartAsync(move.Why, BriefedPrompt(state), null, move.Account, Life, move.Agent);
+        try
+        {
+            if (current is { Wrote: false } old)
+            {
+                await old.Run.FinishAsync();   // the old part ends before the new one opens
+                WriteEnd(old, "Done");
+            }
+            var state = State;
+            var last = state.Parts.Last();
+            var goesOn = move.Account.Value == last.AccountId && move.Agent.Value == last.Agent && last.Conversation.Length > 0;
+            if (goesOn)
+                await TellAsync(text => OpenPartAsync(move.Why, text, last.Conversation, move.Account, Life, move.Agent), move.Why == "restart" ? RestartWords : ResetWords);
+            else
+                await OpenPartAsync(move.Why, BriefedPrompt(state), null, move.Account, Life, move.Agent);
+        }
+        catch (Exception e) when (e is not OperationCanceledException) { Failed(e); }
     }
 
-    /// <summary>The next part on the named agent, briefed, in the same copy. A turn that runs finishes first.</summary>
-    public Task HandOverAsync(AgentId agent, CancellationToken ct) => WithGate(async () =>
+    /// <summary>The next part on the named agent, briefed, in the same copy. A turn that runs finishes first; where no account of the agent is
+    /// ready the line waits, goes on meanwhile, and the look hands it over when one is. An agent's ask never leaves the account the owner
+    /// picked; the owner's own may.</summary>
+    public Task HandOverAsync(AgentId agent, string by, CancellationToken ct) => WithGate(async () =>
     {
         var state = State;
         if (state.Tip is not null) throw new InvalidOperationException("the quest is closed");
         if (state.Stopped is not null) throw new InvalidOperationException("the line is stopped");
         if (Options.Agents.Known.All(k => k.Id != agent)) throw new InvalidOperationException($"{agent.Value} is not an agent this machine knows");
-        if (ReachOf(state, agent).Named.All(a => !a.Ready))
-            throw new InvalidOperationException(agent == AgentOf(state) ? $"the line is on {agent.Value} and its account already" : $"no account of {agent.Value} is ready");
+        var reach = ReachOf(state, agent);
+        if (reach.Picked is { } pick && reach.Same.Any(a => a.Id == pick) && by != LinesOptions.Owner)
+            throw new InvalidOperationException("the owner picked this line's account; only the owner may hand it over");
+        if (reach.Named.Count == 0)
+            throw new InvalidOperationException(agent == AgentOf(state) ? $"the line is on {agent.Value} and its account already" : $"{agent.Value} has no account");
         Append(new Handing(agent.Value));
-        if (!state.Running && state.Open is not null) await ActAsync(DecideEnd(State));
+        if (state.Open is not null) await HandHeldAsync();
     }, ct);
 
-    /// <summary>After a restart: what the ended process left of its part is settled and ended (lost), and the line goes on where it can.</summary>
+    /// <summary>A hand-over that waits is asked again: it goes ahead when the part is idle and an account of the named agent is ready.</summary>
+    async Task HandHeldAsync()
+    {
+        var state = State;
+        if (state.HandingTo is null || state.Running) return;
+        await ActAsync(Decider.Decide(state, Trigger.HandOver, ReachOf(state)));
+    }
+
+    /// <summary>A host that ended took its copies' leases with it: Copies saved and freed the slot, and the branch keeps the commits. The line
+    /// takes a copy of the branch again, and returns it itself when it is over.</summary>
+    async Task EnsureCopyAsync()
+    {
+        try { await Options.Copies.HeadOfAsync(copy, Life); }
+        catch (CopyRefusedException e) when (e.Reason.Key == CopyRefusedException.NotHeld)
+        {
+            var started = State.Started;
+            copy = await Options.Copies.TakeAsync(new CopyRequest(new RepoId(started.Repo), started.Branch, started.Branch, started.Run), Life);
+            retaken = true;
+        }
+    }
+
+    async Task ReturnRetakenAsync()
+    {
+        if (!retaken) return;
+        retaken = false;
+        try { await Options.Copies.ReturnAsync(copy, CancellationToken.None); }
+        catch (CopyRefusedException) { }   // already returned
+    }
+
+    static TimeSpan Backoff(int failures) => TimeSpan.FromMinutes(failures <= 1 ? 1 : failures == 2 ? 4 : 16);
+
+    /// <summary>After a restart, or when a part could not be opened: what the ended process left of its part is settled and ended (lost), and
+    /// the line goes on where it can, once the backoff after its last failure is out. After the third failure the supervisor is asked, once.</summary>
     public Task RecoverAsync() => Guarded(() => WithGate(async () =>
     {
         var state = State;
         if (current is { Wrote: false }) return;   // a process of this host holds the part
+        if (!state.Over && state.Landing is null) await EnsureCopyAsync();
         if (state.Open is { } stale)
         {
             if (state.Unsettled is { } turn && state.Stopped is null) { await SubmitHeadAsync(state); Append(new Settled(turn)); }
@@ -298,7 +388,16 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
             state = State;
             if (!state.Over && state.Landing is null) Append(new Waits(PlaceWait));
         }
-        if (State is { Over: false, Landing: null, Waits: PlaceWait, Open: null }) await PlaceHeldAsync();
+        state = State;
+        if (state.Over || state.Landing is not null) return;
+        if (state.FailedAt is { } failed && owner.Clock.Now < failed + Backoff(state.Failures)) return;
+        if (state.Failures >= 3 && !state.PlaceAsked)
+        {
+            var supervised = await Options.Supervision.AskAsync(Decider.BuildRole, new LineId(id), $"The next part of the line could not be opened: {state.FailedWhy}", Life);
+            Append(new Asked("place", supervised));
+        }
+        if (state.Parts.Count == 0) await OpenFirstHeldAsync(false);
+        else if (state.Waits == PlaceWait && state.Open is null) await PlaceHeldAsync();
     }));
 
     async Task WithGate(Func<Task> act, CancellationToken? ct = null)
@@ -364,6 +463,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         }
         finally { gate.Release(); }
         if (part is { Ended.Task.IsCompleted: false }) await part.Run.FinishAsync();
+        await ReturnRetakenAsync();
     }
 
     /// <summary>Stops the part and the run (which returns its copy), then declines the quest with the reason.</summary>
@@ -390,6 +490,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         await Options.Delivery.StopAsync(run, reason, ct);
         await Options.Work.CloseAsync(new QuestId(state.Started.Quest), new Closing.Declined(string.IsNullOrWhiteSpace(reason) ? "stopped" : reason), ct);
         Append(new Released());
+        await ReturnRetakenAsync();
     }
 
     /// <summary>The look: finishes what a failure left undone.</summary>
@@ -399,8 +500,9 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         if (state.Stopped is not null) await ReleaseAsync(ct);
         else if (state.Landing is not null && state.Tip is null) await LandedAsync();
         else if (state.Over) return;
-        else if (state.Open is not null && current is null || state.Waits == PlaceWait) await RecoverAsync();   // a restart's part, or a wait for an account: ask again
+        else if (state.Parts.Count == 0 || state.Open is not null && current is null || state.Waits == PlaceWait) await RecoverAsync();   // a part not yet opened, a restart's part, or a wait for an account: ask again
         else if (state.Unsettled is not null) await SettleAsync();
+        else if (state.HandingTo is not null) await WithGate(HandHeldAsync);   // a hand-over that waits for an account
     });
 
     /// <summary>A line found on disk: its run is watched again and a part this host did not start is dealt with.</summary>

@@ -37,7 +37,7 @@ public interface ILines
 {
     Task<LineId> StartAsync(QuestId quest, RepoId repo, CancellationToken ct);   // takes the quest, starts its run, opens the builder
     Task SayAsync(LineId line, string words, Level level, string by, CancellationToken ct);
-    Task HandOverAsync(LineId line, AgentId agent, CancellationToken ct);       // the next part on another agent, briefed
+    Task HandOverAsync(LineId line, AgentId agent, string by, CancellationToken ct);   // the next part on another agent, briefed
     Task StopAsync(LineId line, string reason, CancellationToken ct);
     Task LookAsync(CancellationToken ct);
     IRowSource Rows { get; }                                                       // kind `line`, its parts as children
@@ -60,8 +60,20 @@ public interface ILines
 - **Limits and moves.** A part that ends limited (Agents' `Ended(Limit)`) gets the next part on another ready account of
   the same agent, briefed (carrying the conversation file across accounts is a later member of Agents); none ready → the
   role's next agent, briefed; none → wait for the earliest reset.
-- **Restart.** At start, each open line whose part's process is gone resumes that conversation on its own account with a
-  restart word when the account is ready, else opens a briefed part.
+- **Hand-over.** The next part on the named agent, briefed, the same copy; a turn that runs finishes first and its end is settled (head
+  read, commit submitted) before the part opens. Refused for the same agent and account, a closed quest, a stopped line, an agent with no
+  account. Where no account of the agent is ready the hand-over waits like a limit (computed earliest reset, woken by the look) and held
+  words go to the current part meanwhile; a hand-over asked while a limit ends the turn, or while the line waits to be placed, is honoured
+  when the next part opens. An account the owner picked is never left by a limit or a restart, nor by an agent's ask for a hand-over; the
+  owner's own hand-over (`by` is the owner) may leave it.
+- **Restart.** At start, each open line whose part's process is gone is read from its facts: the part ends as lost, the copy (its lease died
+  with the host: Copies saved and freed it) is taken again from the line's branch and returned by the line when it is over, and the
+  conversation resumes on its own account with a restart word when the account is ready, else a briefed part opens. A resume the agent
+  refuses (lost, gone, not resumable) goes on as a briefed part on the same account, told what the lost one was told; only a conversation
+  held elsewhere waits for the person. A line whose start died before its first part gets its builder then.
+- **Failures.** A part that cannot be opened (a move, a restart, a hand-over, the first part) is a `MoveFailed` fact and a wait with its
+  reason; the look tries again after 1, 4, then 16 minutes counted from the last failure, and after the third the `build` supervisor is asked
+  once. A failure never leaves the line without a next attempt.
 - **Rows.** Kind `line`: Title the quest; State Working (a turn runs), Waiting (on a turn's end, an account's reset, the
   run's next step, with its deadline), NeedsYou (a question of the owner's), Done, Failed; acts `say`, `hand-over`, `stop`
   (confirm). Children: one `part` row each (agent, tier ran, account by its name, started, ended with its kind). Words in

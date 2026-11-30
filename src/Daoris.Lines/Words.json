@@ -5,6 +5,7 @@
   "lines.waits.ended": { "en": "The builder ended: {kind}", "zh": "构建者已结束：{kind}" },
   "lines.waits.uncertain": { "en": "{count} word(s) may not have reached the builder; they are not sent again unless you say so", "zh": "有 {count} 条话可能没有传到构建者那里；除非你要求，不会再发" },
   "lines.waits.place": { "en": "Waiting for an account to be ready to go on with the work", "zh": "等待有账号可用以继续工作" },
+  "lines.waits.retry": { "en": "The next part could not be opened ({why}); trying again", "zh": "无法开启下一段会话（{why}）；稍后重试" },
   "lines.waits.fault": { "en": "Stopped by a fault: {why}", "zh": "因故障而停下：{why}" },
   "lines.part.running": { "en": "Tier {tier}, account {account}", "zh": "档位 {tier}，账号 {account}" },
   "lines.part.ended": { "en": "Tier {tier}, account {account}; ended: {kind}", "zh": "档位 {tier}，账号 {account}；已结束：{kind}" },

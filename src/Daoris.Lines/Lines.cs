@@ -25,7 +25,7 @@ public sealed class Lines : ILines, IDisposable
         Clock = options.Clock ?? new SystemClock();
         Folder = Path.Combine(options.State, "lines");
         rows = new LineRows(() => [.. Open().Select(l => (l.Id, l.State))], (id, words, level, ct) => SayAsync(new LineId(id), words, level, LinesOptions.Owner, ct),
-            (id, ct) => StopAsync(new LineId(id), "stopped from the window", ct), (id, agent, ct) => HandOverAsync(new LineId(id), new AgentId(agent), ct), Clock);
+            (id, ct) => StopAsync(new LineId(id), "stopped from the window", ct), (id, agent, ct) => HandOverAsync(new LineId(id), new AgentId(agent), LinesOptions.Owner, ct), Clock);
         Restore();
     }
 
@@ -57,18 +57,18 @@ public sealed class Lines : ILines, IDisposable
         var taken = await TakenAsync(run, ct);
         var copy = new CopyLease(taken.CopyId, repo, quest.Value, taken.CopyPath);
         var line = new Line(this, quest.Value, run, copy, new FactLog<LineFact>(Folder, quest.Value, Clock));
-        lock (sync) lines[quest.Value] = line;
         line.Append(new Started(quest.Value, repo.Value, run.Value, quest.Value, title, brief, ask, await Options.Copies.HeadOfAsync(copy, ct),
             copy.Id, copy.Path, Options.Builder.Value));
-        await line.OpenFirstPartAsync(ct);
+        lock (sync) lines[quest.Value] = line;   // found by a look only once its first fact is written
         line.Watch();
+        await line.OpenFirstPartAsync(ct);
         return new LineId(quest.Value);
     }
 
     public Task SayAsync(LineId line, string words, Level level, string by, CancellationToken ct) =>
         Find(line).SayAsync(words, by, by == LinesOptions.Owner ? level : Level.Ordinary, ct);
 
-    public Task HandOverAsync(LineId line, AgentId agent, CancellationToken ct) => Find(line).HandOverAsync(agent, ct);
+    public Task HandOverAsync(LineId line, AgentId agent, string by, CancellationToken ct) => Find(line).HandOverAsync(agent, by, ct);
 
     public Task StopAsync(LineId line, string reason, CancellationToken ct) => Find(line).StopAsync(reason, ct);
 

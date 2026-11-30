@@ -115,6 +115,7 @@ internal sealed class LineRows : IRowSource
             { Stopped: not null } => (RowState.Failed, null),
             { Waits: { } w } when w.StartsWith("ended:", StringComparison.Ordinal) =>
                 (RowState.NeedsYou, Text.Of(LinesWords.WaitsEnded, new Dictionary<string, string> { ["kind"] = w["ended:".Length..] })),
+            { Waits: Line.PlaceWait, Failures: > 0 } => (RowState.Waiting, Text.Of(LinesWords.WaitsRetry, new Dictionary<string, string> { ["why"] = state.FailedWhy ?? "" })),
             { Waits: Line.PlaceWait } => (RowState.Waiting, Text.Of(LinesWords.WaitsPlace)),
             { Waits: { } w } => (RowState.NeedsYou, Text.Of(LinesWords.WaitsFault, new Dictionary<string, string> { ["why"] = w["fault:".Length..] })),
             { Running: true } => (RowState.Working, null),

@@ -19,7 +19,7 @@ public interface ILines
     Task<LineId> StartAsync(QuestId quest, RepoId repo, CancellationToken ct);
     Task SayAsync(LineId line, string words, Level level, string by, CancellationToken ct);
     /// <summary>The next part on another agent, briefed.</summary>
-    Task HandOverAsync(LineId line, AgentId agent, CancellationToken ct);
+    Task HandOverAsync(LineId line, AgentId agent, string by, CancellationToken ct);
     Task StopAsync(LineId line, string reason, CancellationToken ct);
     Task LookAsync(CancellationToken ct);
     /// <summary>Kind `line`, its parts as children (rows of kind `part`).</summary>
