@@ -36,6 +36,15 @@ public class StubRunTests : IDisposable
     }
 
     [Fact]
+    public async Task An_allow_once_verdict_never_picks_an_always_option_and_is_denied_where_the_agent_offers_only_that()
+    {
+        await h.SignedIn(TestAgents.Stub, "a");
+        File.WriteAllText(Path.Combine(h.Home("a"), "always-only"), "");
+        var (_, facts) = await h.Start(h.Request("stub:allowkeys", ask: (_, _) => Task.FromResult(PermissionVerdict.AllowOnce)));
+        Assert.Equal("answers: no no no", One<Said>(await facts.ThroughTurn()).Text);   // the one option left to select is the reject
+    }
+
+    [Fact]
     public async Task A_start_says_names_its_tier_ends_its_turn_then_hands_on_the_usage_it_read_and_finishes_done()
     {
         var account = await h.SignedIn(TestAgents.Stub, "a");

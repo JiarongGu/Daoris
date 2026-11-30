@@ -264,7 +264,9 @@ static class Acp
                     ["_meta"] = new JsonObject { ["claudeCode"] = new JsonObject { ["toolName"] = name } },
                 },
                 ["options"] = new JsonArray(
-                    new JsonObject { ["optionId"] = "yes", ["name"] = "Allow", ["kind"] = "allow_once" },
+                    File.Exists(Path.Combine(home, "always-only"))   // an agent that offers no once option to allow
+                        ? new JsonObject { ["optionId"] = "always", ["name"] = "Always allow", ["kind"] = "allow_always" }
+                        : new JsonObject { ["optionId"] = "yes", ["name"] = "Allow", ["kind"] = "allow_once" },
                     new JsonObject { ["optionId"] = "no", ["name"] = "Reject", ["kind"] = "reject_once" }),
             },
         });
