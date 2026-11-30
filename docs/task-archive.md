@@ -3,6 +3,12 @@
 Completed work, with the date it closed and what shipped. `TASKS.md` holds only open items; this file is
 the per-task record. Entries preserve their original wording so the archive stays faithful.
 
+- **M1, the rebuilt product's first end-to-end run, headless (2026-12-01, delivery, lines, work; D379):** an ask becomes a
+  quest, a line starts a builder (the stub agent) on its run's copy, the builder commits, the line submits, Prove runs a
+  declared gate and a reader of another family in a clean copy of its own, the run lands on the line proved by content,
+  both copies return and the quest closes Done; a second run whose host is crashed in the middle of Prove lands once with
+  one witness (`src/Daoris.Lines.Tests/MovesTests.cs`). Delivery 1,029 / 718, Lines 1,228 / 916, Work 877 / 632 lines.
+
 - **The rebuild's unit 3 Copies, cut over (2026-12-01, copies, kernel; D379):** local git acts in-process through
   LibGit2Sharp and the git program only for the network; the proof of landing by ancestry, then an in-memory merge; slots
   as worktrees under one keeper per repository (a cross-process lock), reset in place, saves through an in-memory tree,

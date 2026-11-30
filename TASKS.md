@@ -18,9 +18,9 @@ sheet, never back here as a row.
 | 9 | Window | contract in 1, built in 4 | The row contract is fixed and in the kernel; the account rows are its first source | `09-rows.md` |
 | 3 | Copies | 2 | Cut over 2026-12-01: local git in-process (LibGit2Sharp), the git program for the network, the proof of landing, slots with save, restore, link-safe removal, one keeper per repository, the copy rows (1,140 / 521); Delivery's land acts come in wave 3 | `03-copies.md` |
 | 10 | Doctrine CLI and devkit | 2 | Cut over 2026-12-01: eight commands (analyze, init, sync, check, upstream, status, reconcile, doctor), the old product's commands, keys and layouts deleted (5,945 / 2,889, from 15,980 / 9,300); D117's agents layout and D364's family commands retired with them | |
-| 4 | Delivery | 3 | Not started; its design is the four-step pass of 2026-11-30 | |
-| 5 | Lines | 3 | Not started | |
-| 6 | Work and authority | 3 | Not started | |
+| 4 | Delivery | 3 | M1 landed 2026-12-01: Build, Prove (gates and a reader of another family, in Prove's own clean copy, five outcomes), Land (one at a time per line, proved by content, pushed after the proof), Return; the run rows (1,029 / 718). Open: a release route, a hosted pull request route | `04-delivery.md` |
+| 5 | Lines | 3 | M1 landed 2026-12-01: start, submit, reds, words with two receipts, limits and moves, hand-over, crash recovery, the weighted brief (1,228 / 916). Open: carrying a conversation file across accounts, parking an idle line | `05-lines.md` |
+| 6 | Work and authority | 3 | M1 landed 2026-12-01: asks, quests, the risk judge that never loosens, questions with five outcomes, casting, vacancy, the final exit, answers bound to who may give them (877 / 632). Open: a runner that starts a role's holder; the shared host (wave 5) | `06-work.md` |
 | 8 | Shell and install | 4 | Not started | |
 | 7 | Knowledge | 5 | Not started | |
 
