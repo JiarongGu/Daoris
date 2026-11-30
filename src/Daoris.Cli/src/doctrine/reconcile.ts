@@ -5,10 +5,10 @@ import { join } from 'node:path';
 import { canonDigest, readCanon, resolveCanonRoot, resolveSelection } from './canon.ts';
 import { lockedDigest, readLock, readManifest } from './config.ts';
 import { inspect } from './drift.ts';
-import { canonFileDigest, holds, keepStates } from './keep.ts';
+import { canonFileDigest, keepStates } from './keep.ts';
 import { refuseNewerLock } from './lockversion.ts';
 import { planChanges } from './materialize.ts';
-import { INSTRUCTION_LIMIT, lockLayout } from '../layout/layout.ts';
+import { INSTRUCTION_LIMIT, TARGET } from '../layout/layout.ts';
 import { DaorisError } from '../platform/errors.ts';
 
 /** One difference the brief asks a decision on. */
@@ -33,8 +33,8 @@ export interface ReconcileItem {
 export function reconcileItems(
   { root, manifest, lock, canon }: { root: string; manifest: Manifest; lock: Lock; canon: Canon },
 ): ReconcileItem[] {
-  const selection = resolveSelection(canon, manifest.packs, manifest.switchedOff ?? {});
-  const byTarget = new Map<string, CanonFile>(selection.files.map((file) => [file.target, file]));
+  const selected = resolveSelection(canon, manifest.packs);
+  const byTarget = new Map<string, CanonFile>(selected.map((file) => [file.target, file]));
   const textOf = (target: string) => {
     const file = byTarget.get(target);
     return file ? join(canon.root, file.source) : undefined;
@@ -67,8 +67,7 @@ export function reconcileItems(
     items.push(item(target, 'edited', "edited here: this repository's copy differs from what the tool last wrote."));
   }
 
-  const was = lockLayout(root, lock, manifest);
-  const keeps = keepStates(manifest, canon, selection.files, (file) => holds(root, manifest.harnessDescriptor, was.target, file));
+  const keeps = keepStates(root, manifest, canon, selected);
   for (const keep of keeps.kept) {
     if (keep.reopened) {
       items.push(item(keep.target, 'reopened', `kept here (${keep.reason}), and the canon's file moved since it was kept.`));
@@ -88,21 +87,12 @@ export function reconcileItems(
       + 'part, or move a long section to a document read on demand.', false));
   }
   if (report.overBudget) {
-    items.push(item(manifest.target, 'gap', `holds ${report.coreWords} words of always-loaded doctrine, over the `
+    items.push(item(TARGET, 'gap', `holds ${report.coreWords} words of always-loaded doctrine, over the `
       + `${manifest.coreBudget.words} that \`daoris.json\` allows: split detail to the on-demand tier, or raise the budget `
       + 'deliberately.', false));
   }
-  for (const path of report.roomsWithoutInstructions) {
-    items.push(item(path, 'gap', 'is a room `daoris.json` declares, with no instructions of its own: write them, or take '
-      + 'the room out.', false));
-  }
   for (const doc of report.documentsMissing) {
     items.push(item(doc.path, 'gap', `is declared in \`daoris.json\` as the ${doc.role}, and absent.`, false));
-  }
-  for (const doc of report.unlisted) items.push(item(doc.path, 'gap', `is this repository's own, and no index lists it: ${doc.move}.`, false));
-  for (const path of report.readAlone) {
-    items.push(item(path, 'gap', "is this repository's own skill, where one agent alone reads it: move it where every "
-      + 'agent reads it.', false));
   }
   return items;
 }

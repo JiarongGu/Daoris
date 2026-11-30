@@ -8,42 +8,19 @@ import {
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { systemGit } from '../src/Daoris.Cli/src/tools/gitforwindows.ts';
 
 /**
- * The system's git for a start with `env`, past Git for Windows' launcher where PATH finds it: the real
- * git and the launcher's variables over `env`, one process instead of two; elsewhere `git` and `env` unchanged.
- * Asked once per PATH and HOME a run starts git with, since a tool starts many.
- */
-const gitStarts = new Map();
-export function gitStart(env = process.env) {
-  const key = ['PATH', 'PATHEXT', 'HOME', 'HOMEDRIVE', 'HOMEPATH', 'USERPROFILE', 'MSYSTEM', 'PLINK_PROTOCOL']
-    .map((name) => env[Object.keys(env).find((each) => each.toUpperCase() === name) ?? name] ?? '\u0001').join('\0');
-  let start = gitStarts.get(key);
-  if (start === undefined) {
-    const { file, env: handed } = systemGit(env);
-    // Only what the launcher sets is kept: the rest of each start's environment is that start's own.
-    const set = file === 'git' ? null : Object.fromEntries(Object.entries(handed).filter(([name, value]) => env[name] !== value));
-    start = { file, set };
-    gitStarts.set(key, start);
-  }
-  return { file: start.file, env: start.set === null ? env : { ...env, ...start.set } };
-}
-
-/**
- * `spawnSync('git', args, options)`, through `gitStart` with `options.env` (the process's where none). Its window is hidden
+ * `spawnSync('git', args, options)`, with `options.env`. Its window is hidden
  * unless the caller says otherwise: a process with no console of its own, as the merge queue's detached runner is, gives each
  * console program it starts a new visible window, and the runner's git calls opened a window each on the owner's screen.
  */
 export function spawnGit(args, options = {}) {
-  const { file, env } = gitStart(options.env ?? process.env);
-  return spawnSync(file, args, { windowsHide: true, ...options, env });
+  return spawnSync('git', args, { windowsHide: true, ...options });
 }
 
-/** `execFileSync('git', args, options)`, through `gitStart` with `options.env` (the process's where none), its window hidden. */
+/** `execFileSync('git', args, options)`, with `options.env`, its window hidden. */
 export function execGit(args, options = {}) {
-  const { file, env } = gitStart(options.env ?? process.env);
-  return execFileSync(file, args, { windowsHide: true, ...options, env });
+  return execFileSync('git', args, { windowsHide: true, ...options });
 }
 
 /**

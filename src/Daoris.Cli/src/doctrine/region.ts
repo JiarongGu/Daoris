@@ -38,12 +38,6 @@ function isMarker(line: string, marker: string): boolean {
   return line.replace(/\r$/, '') === marker;
 }
 
-/** The region that holds the always-loaded tier, in the file every harness reads. */
-export const RULES = 'rules';
-
-/** The region an earlier sync wrote into `CLAUDE.md`, which every agent in use reads past. */
-export const IMPORT = 'import';
-
 export type Region =
   | { kind: 'absent' }
   | { kind: 'present'; open: number; close: number; body: string };
@@ -190,30 +184,4 @@ export function removeRegion(text: string, name: string): string | null {
 export function hasImport(text: string, target: string): boolean {
   const escaped = target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return new RegExp(`(^|[^\\w@])@${escaped}(?![\\w/\\\\-])(?!\\.\\w)`, 'm').test(text);
-}
-
-/** What retiring the import region from a pointer file does: nothing, delete the file, or leave it. */
-export type Retirement = 'none' | 'remove' | 'kept';
-
-/**
- * What to do with the import region an earlier `sync` wrote into `CLAUDE.md`: the file goes when the region is
- * all of it.
- *
- * @remarks
- * `CLAUDE.md` held `@AGENTS.md` because Claude Code read only that name. Every agent in use now reads
- * `AGENTS.md` itself, and Claude Code reads it only where no `CLAUDE.md` exists, so a file holding nothing
- * else is one file too many (`docs/2026-11-22-instruction-file-evidence.md`).
- *
- * 🔴 **A `CLAUDE.md` with text of its own keeps the region.** Claude Code reads that file and then not
- * `AGENTS.md`; taking the import out would leave the repository's agents with no brief, silently. The region
- * stays until the text moves to `AGENTS.md` and the file goes.
- *
- * This reads a shape the earlier build wrote, in a repository's own file that no purge reaches. It ends when no
- * repository this family keeps holds a `daoris:import` region (`grep` for the marker finds each).
- */
-export function retireImport(text: string): Retirement {
-  // The encoding mark is the file's, not a line's: left in, it hides the opening marker from the whole-line match.
-  const body = text.replace(/^﻿/, '');
-  if (findRegion(body, IMPORT).kind === 'absent') return 'none';
-  return removeRegion(body, IMPORT) === null ? 'remove' : 'kept';
 }

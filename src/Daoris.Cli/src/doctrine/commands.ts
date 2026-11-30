@@ -1,5 +1,4 @@
 import type { CommandArgs } from '../platform/types.ts';
-import type { Harness } from './records.ts';
 import type { ExitCode } from '../platform/errors.ts';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -10,119 +9,48 @@ import { planChanges } from './materialize.ts';
 import { notesBetween } from './notes.ts';
 import { newerLock } from './lockversion.ts';
 import { inspect } from './drift.ts';
-import { holds, keepStates } from './keep.ts';
-import { HARNESSES, DEFAULT_HARNESS, resolveHarness } from '../layout/harness.ts';
-import { formerDocuments, lockLayout } from '../layout/layout.ts';
+import { keepStates } from './keep.ts';
 import { describeLink, linkProblems } from '../layout/links.ts';
-import { candidateDocuments, sayCandidates } from '../layout/documents.ts';
+import { REGION, SKILL_ENTRY, TARGET } from '../layout/layout.ts';
 import { applyLineEndings, LINE_ENDINGS_RULE, planLineEndings } from './lineendings.ts';
-import { flagValue } from '../platform/args.ts';
 import { DaorisError } from '../platform/errors.ts';
 
-/**
- * Everything under the target dir that the lock does not claim is this repo's
- * own. Skills count: a repo's own skill is exactly as invisible to the tool as
- * its own rule, and just as much worth naming before a first sync.
- */
-function localDocs(root: string, target: string, harness: Harness = HARNESSES[DEFAULT_HARNESS]!): string[] {
+/** This repository's own knowledge and skills: everything under the target the lock does not claim. */
+function localDocs(root: string): string[] {
   const locked = lockIndex(readLock(root));
-  const found = [];
-
-  for (const tier of Object.values(harness.tiers)) {
-    // The always-loaded tier is a span in a file the repository owns, and a repository's OWN
-    // always-loaded text lives in that same file outside the region — which is its own prose, not a
-    // document this can enumerate.
-    if (!tier.dir) continue;
-    const dir = join(root, target, tier.dir);
-    if (tier.entryFile) {
-      const suffix = `/${tier.entryFile}`;
-      for (const file of listFiles(dir)) {
-        if (file.endsWith(suffix) && !locked.has(`${tier.dir}/${file}`)) found.push(`${tier.dir}/${file}`);
-      }
-    } else {
-      for (const file of listMarkdown(dir)) {
-        if (!locked.has(`${tier.dir}/${file}`)) found.push(`${tier.dir}/${file}`);
-      }
-    }
-  }
-  return found;
+  const knowledge = listMarkdown(join(root, TARGET, 'knowledge')).map((file) => `knowledge/${file}`);
+  const skills = listFiles(join(root, TARGET, 'skills')).filter((file) => file.endsWith(`/${SKILL_ENTRY}`)).map((file) => `skills/${file}`);
+  return [...knowledge, ...skills].filter((target) => !locked.has(target));
 }
 
 /**
- * Writes a core-only manifest and then REPORTS. It deliberately does not guess
- * which packs a repo wants: a wrong guess installs the wrong always-loaded
- * core, which is the one thing that is expensive on every future session.
+ * Writes a core-only manifest and then REPORTS. It does not guess which packs a repo wants: a wrong guess installs the wrong
+ * always-loaded core, the one thing that is expensive on every future session.
  */
-export function commandInit(
-  { root, argv = [], write, packageRoot }:
-    Pick<CommandArgs, 'root' | 'write' | 'packageRoot'> & { argv?: CommandArgs['argv'] },
-): ExitCode {
-  if (existsSync(join(root, MANIFEST_FILE))) {
-    throw new DaorisError(`${MANIFEST_FILE} already exists — edit it, or delete it to start over`);
-  }
-  // A new adopter may choose the agents layout. Resolved before anything is written, so an
-  // unknown name is a tool error naming what exists and leaves no manifest behind. The older layout
-  // stays the default: the family's newcomers write `.claude/knowledge/` after `init`, and the service
-  // reads `.claude` until it reads the lock's root.
-  const harness = resolveHarness(flagValue(argv, '--harness') ?? DEFAULT_HARNESS);
-  const older = harness.id === DEFAULT_HARNESS;
+export function commandInit({ root, write, packageRoot }: CommandArgs): ExitCode {
+  if (existsSync(join(root, MANIFEST_FILE))) throw new DaorisError(`${MANIFEST_FILE} already exists — edit it, or delete it to start over`);
   const canon = readCanon(resolveCanonRoot(packageRoot));
-  // Planned before anything is written and applied before the manifest: a run that fails between the two
-  // leaves the file a re-run keeps, rather than a manifest that refuses the re-run before it is written.
+  // Planned before anything is written and applied before the manifest: a failed run leaves a file a re-run keeps.
   const lineEndings = planLineEndings(root);
   applyLineEndings(root, lineEndings);
 
-  writeManifest(root, {
-    // The npm package the canon ships in, at the canon's version: provenance, and the
-    // command to re-run as `npx <source> sync`. A git ref cannot run: the repository's root
-    // package is a private workspace with no `bin`.
-    source: `daoris@${canon.version}`,
-    packs: [],
-    ...(older ? {} : { harness: harness.id }),
-    target: harness.defaultTarget,
-    // Declared, never found: a folder with an AGENTS.md of its own is named here.
-    ...(older ? {} : { rooms: [] }),
-    coreBudget: { words: DEFAULT_CORE_BUDGET_WORDS, fails: false },
-    // Scaffolded empty and deliberately so. Filling it in is how a repository registers what it is and
-    // what it can be asked for; a guess written by the tool would be worse than a blank someone
-    // notices, because nobody edits a field that already looks answered.
-    domain: { summary: '', owns: [], accepts: [] },
-  });
+  // `source` is the npm package the canon ships in, at the canon's version: provenance, and the command to re-run.
+  writeManifest(root, { source: `daoris@${canon.version}`, packs: [], coreBudget: { words: DEFAULT_CORE_BUDGET_WORDS, fails: false } });
 
   write(`daoris: wrote ${MANIFEST_FILE} (core only — add packs deliberately)`);
-  if (lineEndings.state === 'create') {
-    write(`daoris: wrote ${lineEndings.path} (${LINE_ENDINGS_RULE} — every checkout keeps the LF sync writes)`);
-  }
+  if (lineEndings.state === 'create') write(`daoris: wrote ${lineEndings.path} (${LINE_ENDINGS_RULE} — every checkout keeps the LF sync writes)`);
   write('');
-  write('  fill in `domain` — what this repo is, what it owns, what it accepts. It is how');
-  write('  siblings know what is worth asking of you.');
   write('  available packs:');
-  for (const pack of [...canon.packs.values()].filter((entry) => entry.name !== 'core')) {
-    write(`    ${pack.name.padEnd(20)} — ${pack.description}`);
-    // Said at the moment of choosing: a pack that would take a core row out is a different
-    // choice from one that only adds, and nothing it offers goes off until the manifest confirms it.
-    const switches = Object.keys(pack.switchesOff);
-    if (switches.length) {
-      write(`    ${''.padEnd(20)}   switches off core ${switches.join(', ')} — only once you confirm it`);
-    }
-  }
+  for (const pack of [...canon.packs.values()].filter((entry) => entry.name !== 'core')) write(`    ${pack.name.padEnd(20)} — ${pack.description}`);
 
-  const local = localDocs(root, harness.defaultTarget, harness);
+  const local = localDocs(root);
   if (local.length) {
     write('');
     write("  this repo's own docs (never synced, never touched):");
     for (const file of local) write(`    ${file}`);
   }
-  // Under the root the older layout uses, its index lists nothing: each is named with the
-  // move that brings it under the target, which is the repository's own act.
-  const former = formerDocuments({ root, harness, target: harness.defaultTarget });
-  if (former.length) {
-    write('');
-    write(`  this repo's own docs where the ${harness.id} layout's index will not list them:`);
-    for (const doc of former) write(`    ${doc.path} — ${doc.move}`);
-  }
   // Said now, because `sync` will refuse it: the choice of what replaces it is the repository's.
-  const links = linkProblems(root, { pairs: ['AGENTS.md', 'CLAUDE.md'] });
+  const links = linkProblems(root, { pairs: [REGION.file, 'CLAUDE.md'] });
   if (links.length) {
     write('');
     for (const problem of links) write(`  ${describeLink(problem)}`);
@@ -133,244 +61,114 @@ export function commandInit(
     write(`  ${lineEndings.path} is this repo's own, left as it is: it pins no line endings for every file, so a`);
     write(`  machine with core.autocrlf checks out CRLF where sync wrote LF. \`${LINE_ENDINGS_RULE}\` pins them.`);
   }
-  // Named and never written: declaring is the repository's act, done by its own session.
-  sayCandidates(candidateDocuments(root), write);
   write('');
   write('  then: daoris sync');
   return 0;
 }
 
-export function commandStatus(
-  { root, argv = [], write, packageRoot }:
-    Pick<CommandArgs, 'root' | 'write' | 'packageRoot'> & { argv?: CommandArgs['argv'] },
-): ExitCode {
-  // This machine's remotes are `daoris remote list`'s, the desktop's program's; a repository's status says the repository.
-  if (argv.includes('--machine')) {
-    throw new DaorisError('`status --machine` is no flag now: `daoris remote list` reads this machine\'s remotes; nothing was done.');
-  }
 
+export function commandStatus({ root, argv, write, packageRoot }: CommandArgs): ExitCode {
   const manifest = readManifest(root);
   const lock = readLock(root);
   const canonRoot = resolveCanonRoot(packageRoot);
-
-  // The facts are computed ONCE, then rendered as JSON or as text. Two paths that compute
-  // separately are two paths that can disagree about whether an update exists — the same reasoning
-  // that gave the service one QuestExchange for its two hosts.
-  const inspection = lock ? inspect({ root, manifest, lock }) : null;
-  // Where the files are is the lock's answer, so a pending move lists them where they stand.
-  const was = lockLayout(root, lock, manifest);
-  const local = localDocs(root, was.target, was.harness);
   const canonAvailable = existsSync(canonRoot);
-
-  let update: {
-    available: string;
-    locked: string;
-    /**
-     * `newer` when the lock's version is older, so its files are behind; `unknown` when the versions are equal and the
-     * canons differ, which no content comparison can order.
-     */
-    direction: 'newer' | 'unknown';
-    /** This daoris's canon and the one the lock is written from. */
-    digest: { carried: string; locked: string };
-    changed: string[];
-    added: string[];
-    retired: string[];
-    versionOnly: boolean;
-  } | null = null;
-  let notes: ReturnType<typeof notesBetween> = [];
-
-  // What is switched off, from the LOCK — what is actually true here — with each pack's reason when
-  // the canon can supply it; and what a selected pack offers that nobody confirmed. The owner-
-  // facing half of "never silent": `check` names the rows, and this says why.
+  const inspection = lock ? inspect({ root, manifest, lock }) : null;
+  const local = localDocs(root);
   const canon = canonAvailable ? readCanon(canonRoot) : null;
-  // A summary reports a defect rather than dying of it: an unknown pack or a confirmation no pack
-  // offers is `sync`'s refusal to make, and `status` is where a person goes to find out why.
-  let selection: ReturnType<typeof resolveSelection> | null = null;
+
+  // A summary reports a defect rather than dying of it: an unknown pack is `sync`'s refusal to make.
+  let selected: ReturnType<typeof resolveSelection> | null = null;
   let selectionProblem: string | null = null;
   if (canon) {
     try {
-      selection = resolveSelection(canon, manifest.packs, manifest.switchedOff ?? {});
+      selected = resolveSelection(canon, manifest.packs);
     } catch (error) {
       if (!(error instanceof DaorisError)) throw error;
       selectionProblem = error.message;
     }
   }
-  const switchedOff = (lock?.switchedOff ?? []).map(({ target, by }) => ({
-    target,
-    by,
-    because: canon?.packs.get(by)?.switchesOff[target] ?? null,
-  }));
-  const offers = selection?.offers ?? [];
+  // The keeps: a kept file is never an update or drift, so it is named here alone, and again once its canon file moves.
+  const keeps = canon && selected ? keepStates(root, manifest, canon, selected) : null;
+  const kept = keeps?.kept ?? Object.entries(manifest.kept ?? {}).map(([target, keep]) => ({ target, ...keep, now: null, reopened: false, absentCore: false }));
 
-  // The keeps: each with whether the canon's file moved since its judgement, where this daoris's canon can say.
-  // A kept file is never an update or drift below, so it is named here alone, and again once its canon file moves.
-  const keeps = canon && selection
-    ? keepStates(manifest, canon, selection.files, (file) => holds(root, manifest.harnessDescriptor, was.target, file))
-    : null;
-  const kept = keeps?.kept ?? Object.entries(manifest.kept ?? {})
-    .map(([target, keep]) => ({ target, ...keep, now: null, reopened: false, absentCore: false }));
-
-  // A lock a newer canon wrote is not an update: `sync` and `upstream` refuse it, so
-  // this says so and names the tool at the lock's version, rather than sending the person to `sync`.
+  // A lock a newer canon wrote is no update: `sync` and `upstream` refuse it, so this names the tool at the lock's version.
   const behind = canon && lock ? newerLock(lock, canon.version) : null;
 
-  // status may reach the canon; `check` deliberately may not, which is why
-  // "a newer canon exists" is reported here and never gates a build.
-  //
-  // The sync's own plan runs whatever the versions say: the stamp stays at 0.0.1 through every 0.0.x
-  // build, and gating on it hid every update from every adopter. Only the version orders two canons, so files are
-  // behind only under an older lock; an equal version over another canon is a difference whose side cannot be told,
-  // and sync is never offered for it, since from an older daoris it would write the older text back.
+  // The sync's own plan runs whatever the versions say: only the version orders two canons, so files are behind only under an
+  // older lock; an equal version over another canon is a difference whose side cannot be told, and sync is never offered for it.
+  let update: {
+    available: string; locked: string; direction: 'newer' | 'unknown'; digest: { carried: string; locked: string };
+    changed: string[]; added: string[]; retired: string[]; versionOnly: boolean;
+  } | null = null;
+  let notes: ReturnType<typeof notesBetween> = [];
   if (canon && lock && !selectionProblem && !behind) {
     const newer = canon.version !== lock.canonVersion;
     const carried = canonDigest(canon);
     const locked = lockedDigest(lock);
     if (newer || locked !== carried) {
-      // Naming what moved is the difference between a prompt to act and a
-      // prompt to investigate. All of it comes from the lock, so it stays offline.
       const changes = planChanges({ root, manifest, canon, lock });
       const moved = changes.changed.length > 0 || changes.added.length > 0 || changes.retired.length > 0;
       if (newer || moved) {
-        update = {
-          available: canon.version,
-          locked: lock.canonVersion,
-          direction: newer ? 'newer' : 'unknown',
-          digest: { carried, locked },
-          changed: changes.changed,
-          added: changes.added,
-          retired: changes.retired,
-          versionOnly: !moved,
-        };
+        update = { available: canon.version, locked: lock.canonVersion, direction: newer ? 'newer' : 'unknown', digest: { carried, locked }, ...changes, versionOnly: !moved };
       }
-      // Which files moved comes from the lock; whether it MATTERS is a sentence
-      // only the author of the change can write, so the canon carries it.
+      // Which files moved comes from the lock; whether it MATTERS is a sentence only the canon's author can write.
       if (newer) notes = notesBetween(canonRoot, lock.canonVersion, canon.version);
     }
   }
 
-  // For the agent operator: the same facts, in a shape it can act on rather than parse.
   if (argv.includes('--json')) {
     write(JSON.stringify({
-      harness: manifest.harnessDescriptor.name,
-      // The descriptor by its manifest name, its rooms, and how many mirror files it keeps.
-      layout: manifest.harnessDescriptor.id,
       source: manifest.source,
       packs: ['core', ...manifest.packs],
-      target: manifest.target,
-      rooms: manifest.rooms,
-      mirrors: lock?.mirrors?.length ?? 0,
       synced: lock !== null,
       canonVersion: lock?.canonVersion ?? null,
-      canonDigest: lock?.canonDigest ?? null,
       files: lock?.entries.length ?? 0,
-      coreWords: inspection?.coreWords ?? null,
       coreBudget: manifest.coreBudget,
-      drifted: inspection?.drifted ?? [],
-      missing: inspection?.missing ?? [],
-      stalePacks: inspection?.stalePacks ?? [],
       // Everything `check` fails on, so "why is check red?" is answered here too.
-      staleSwitches: inspection?.staleSwitches ?? [],
-      index: inspection?.index ?? null,
-      indexStale: inspection?.indexStale ?? false,
-      rosterStale: inspection?.rosterStale ?? false,
-      staleLayout: inspection?.staleLayout ?? null,
-      mirrorsDrifted: inspection?.mirrorsDrifted ?? [],
-      mirrorsMissing: inspection?.mirrorsMissing ?? [],
-      mirrorsBehind: inspection?.mirrorsBehind ?? [],
-      roomsWithoutInstructions: inspection?.roomsWithoutInstructions ?? [],
-      pointersRetired: inspection?.pointersRetired ?? [],
-      pointersHiding: inspection?.pointersHiding ?? [],
-      links: inspection?.links ?? [],
-      // The declared documents and their facts.
-      documents: manifest.documents,
-      documentsMissing: inspection?.documentsMissing ?? [],
-      documentLinks: inspection?.documentLinks ?? [],
-      documentsStale: inspection?.documentsStale ?? false,
-      switchedOff,
-      offers,
-      // Each keep with the canon file's digest it is judged against and the canon's now (null where unread), and the
-      // keeps the canon no longer ships here, which are dropped.
+      check: inspection,
       kept,
       keepsDropped: keeps?.dropped ?? [],
       selectionProblem,
-      // The one disclosure control in the manifest — "what is this repository sharing?" is
-      // exactly the question status exists to answer, and silence means local.
-      remote: manifest.remote ?? null,
       local,
       canonSourceAvailable: canonAvailable,
       update: update ? { ...update, notes } : null,
-      // A lock a newer canon wrote, which `sync` and `upstream` refuse, and the tool to run instead.
       newerLock: behind,
     }, null, 2));
     return 0;
   }
 
-  write(`  harness       ${manifest.harnessDescriptor.name}`);
   write(`  source        ${manifest.source}`);
   write(`  packs         ${['core', ...manifest.packs].join(', ')}`);
   write(`  canon         ${lock ? `${lock.canonVersion} (${lock.entries.length} files)` : 'never synced'}`);
-  if (manifest.rooms.length) write(`  rooms         ${manifest.rooms.join(', ')}`);
-  if (lock?.mirrors?.length) {
-    write(`  mirrors       ${lock.mirrors.length} in ${was.harness.mirror?.root ?? 'a mirror root'}`);
-  }
-  if (manifest.remote) {
-    write(`  remote        join${manifest.remote.knowledge ? ' + knowledge' : ''} (declared in daoris.json)`);
-  }
-
-
   if (inspection) {
     write(`  core budget   ${inspection.coreWords} / ${manifest.coreBudget.words} words`);
     if (inspection.drifted.length) write(`  drifted       ${inspection.drifted.join(', ')}`);
     if (inspection.missing.length) write(`  missing       ${inspection.missing.join(', ')}`);
     if (inspection.stalePacks.length) write(`  stale packs   ${inspection.stalePacks.join(', ')}`);
-    for (const stale of inspection.staleSwitches) write(`  stale         ${stale} — run 'daoris sync'`);
     if (inspection.indexStale) write(`  index         ${inspection.index} is out of date — run 'daoris sync'`);
-    if (inspection.rosterStale) {
-      write("  roster        the doctrine region's pointer or rooms are out of date — run 'daoris sync'");
-    }
-    if (inspection.staleLayout) write(`  layout        ${inspection.staleLayout} — run 'daoris sync'`);
-    const mirrorFacts = [...inspection.mirrorsDrifted.map((m) => m.path), ...inspection.mirrorsMissing, ...inspection.mirrorsBehind];
-    if (mirrorFacts.length) write(`  mirror        ${mirrorFacts.join(', ')} — 'daoris check' says which`);
-    const roomFacts = [...inspection.roomsWithoutInstructions, ...inspection.pointersRetired, ...inspection.pointersHiding];
-    if (roomFacts.length) write(`  room          ${roomFacts.join(', ')} — 'daoris check' says which`);
+    if (inspection.rosterStale) write("  roster        the doctrine region's places list is out of date — run 'daoris sync'");
     for (const problem of inspection.links) write(`  link          ${problem.path} — 'daoris check' says what it is`);
     for (const doc of inspection.documentsMissing) write(`  document      ${doc.path} (${doc.role}) — 'daoris check' says which`);
-    for (const link of inspection.documentLinks) write(`  link          ${link.declared} (${link.role}) — 'daoris check' says what it is`);
-    if (inspection.documentsStale) write("  where         the region's Where things are table is out of date — run 'daoris sync'");
   }
-
   if (selectionProblem) write(`  selection     ${selectionProblem}`);
-  for (const row of switchedOff) {
-    write(`  switched off  ${row.target} — by pack '${row.by}'${row.because ? `: ${row.because}` : ''}`);
-  }
-  for (const offer of offers) {
-    write(`  offered       ${offer.target} — pack '${offer.by}' would switch it off: ${offer.because}`);
-    write(`                it stays on until daoris.json confirms it: "switchedOff": { "${offer.target}": "${offer.by}" }`);
-  }
   for (const keep of kept) {
     write(`  kept          ${keep.target} — this repository's own text: ${keep.reason}`
       + (keep.reopened ? "; the canon's file moved since it was kept, and 'daoris reconcile' lists it" : '')
       + (keep.absentCore ? '; a core file with no text here, which sync refuses' : ''));
   }
-  for (const target of keeps?.dropped ?? []) {
-    write(`  kept          ${target} — the canon no longer ships it here, so the keep is dropped; take it out of daoris.json`);
-  }
-
+  for (const target of keeps?.dropped ?? []) write(`  kept          ${target} — the canon no longer ships it here, so the keep is dropped; take it out of daoris.json`);
   if (local.length) write(`  local         ${local.join(', ')}`);
 
   if (!canonAvailable) {
     write(`  canon source  unavailable at '${canonRoot}' (check still works)`);
   } else if (behind) {
-    write(`  newer lock    the lock is at canon ${behind.locked}, and this daoris carries ${behind.carried} — `
-      + `sync and upstream refuse; run ${behind.run}`);
+    write(`  newer lock    the lock is at canon ${behind.locked}, and this daoris carries ${behind.carried} — sync and upstream refuse; run ${behind.run}`);
   } else if (update?.direction === 'newer') {
     write(`  update        canon ${update.available} available; the lock is behind at ${update.locked} — run 'daoris sync'`);
     for (const target of update.changed) write(`                  changed  ${target}`);
     for (const target of update.added) write(`                  new      ${target}`);
     for (const target of update.retired) write(`                  retired  ${target}`);
-    if (update.versionOnly) {
-      write('                  (version only — no document changed)');
-    }
+    if (update.versionOnly) write('                  (version only — no document changed)');
   } else if (update) {
     // No side is named and sync is not offered: from the older of the two it would write the older text back.
     write(`  update        differs from this CLI's canon (newer or older cannot be told): both are canon ${update.available}`);

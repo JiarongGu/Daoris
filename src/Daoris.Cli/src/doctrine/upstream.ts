@@ -1,5 +1,5 @@
 import type { CommandArgs } from '../platform/types.ts';
-import type { Lock, LockEntry, Manifest, MirrorEntry } from './records.ts';
+import type { Lock, Manifest } from './records.ts';
 import type { ExitCode } from '../platform/errors.ts';
 import { existsSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
@@ -9,37 +9,19 @@ import { resolveCanonRoot } from './canon.ts';
 import { lockIndex, readLock, readManifest } from './config.ts';
 import { canonVersionAt, refuseNewerLock } from './lockversion.ts';
 import { spanBody } from './tierrender.ts';
-import { declared, lockLayout } from '../layout/layout.ts';
+import { declared, TARGET } from '../layout/layout.ts';
 import { DaorisError } from '../platform/errors.ts';
 
-/** One file's text going back to the canon: whose, and the repository's text without the tool's header. */
+/** A canonical file's edit, ready to go back: the canon file it belongs to, and the body this repository holds. */
 interface Promotion {
   target: string;
   source: string;
   body: string;
-  /** A rule held as a span: only its body goes, under the canon's own frontmatter. */
+  /** The body came out of the region, so it carries no frontmatter of its own. */
   span: boolean;
 }
 
-/**
- * The 衍 half: a refinement found in one repo flows back and evolves the canon.
- * A one-way push would be distribution; this is what keeps the canon from
- * ossifying, which is why it ships in v0.1 rather than later.
- *
- * It takes a canonical document's own path, a mirror's path, or an old path after a move,
- * which it answers with where the document went. It writes into the canon, which only the canon's own checkout does
- * (`commandUpstream`); anywhere else the same text becomes a request's words.
- */
-export function upstreamFile(
-  { root, manifest, lock, canonRoot, file }:
-  { root: string; manifest: Manifest; lock: Lock | null; canonRoot: string; file: string },
-): { target: string; source: string } {
-  const promotion = promotionOf({ root, manifest, lock, file });
-  writePromotion(canonRoot, promotion);
-  return { target: promotion.target, source: promotion.source };
-}
-
-/** Into the canon: a span's body under the canon's own frontmatter, a file's text whole. */
+/** Writes a promotion into the canon, keeping the canon file's own frontmatter where the body came out of the region. */
 function writePromotion(canonRoot: string, { source, body, span }: Promotion): void {
   if (!existsSync(canonRoot)) throw new DaorisError(`no canon at '${canonRoot}'`);
   const canonFile = canonPath(canonRoot, source);
@@ -47,32 +29,16 @@ function writePromotion(canonRoot: string, { source, body, span }: Promotion): v
     writeTextAtomic(canonFile, body);
     return;
   }
-  // The region carries PROSE; the frontmatter is stripped on the way in, so the canon's own is kept and only the body is
-  // replaced. That is the honest limit of promoting from a region, and it is stated rather than discovered: an
-  // improvement to `applies_when` or `enforces` is a canon edit, not something a repository can push from its
-  // instruction file.
   const held = existsSync(canonFile) ? readText(canonFile) : '';
   const end = frontmatterEnd(held);
-  const front = end === -1 ? '' : `${held.slice(0, end)}\n`;
-  writeTextAtomic(canonFile, `${front}${body}\n`);
+  writeTextAtomic(canonFile, `${end === -1 ? '' : `${held.slice(0, end)}\n`}${body}\n`);
 }
 
-/** What `file` promotes, refused as `upstreamFile` refuses it; reads only this repository. */
-function promotionOf(
-  { root, manifest, lock, file }: { root: string; manifest: Manifest; lock: Lock | null; file: string },
-): Promotion {
+/** The promotion of one file, named by its path under the target, its canonical target, or the target's own. */
+function promotionOf({ root, lock, file }: { root: string; lock: Lock | null; file: string }): Promotion {
   const locked = lockIndex(lock);
-  // Where the files are is the lock's answer: between a flip and the sync that moves them,
-  // the manifest's root holds nothing yet.
-  const { target: base } = lockLayout(root, lock, manifest);
   const path = declared(file);
-
-  const mirror = lock?.mirrors?.find((candidate) => candidate.path === path);
-  if (mirror) return mirrorPromotion({ root, locked, mirror, file, base });
-
-  const strip = (prefix: string) => (path.startsWith(`${prefix}/`) ? path.slice(prefix.length + 1) : null);
-  const normalized = strip(base) ?? strip(manifest.target) ?? path;
-  // A bare file name is a convenience for one canonical path; naming two is the person's to settle, never the lock's order.
+  const normalized = path.startsWith(`${TARGET}/`) ? path.slice(TARGET.length + 1) : path;
   const named = locked.has(normalized)
     ? [locked.get(normalized)!]
     : [...locked.values()].filter((candidate) => candidate.target.endsWith(`/${normalized}`));
@@ -81,152 +47,55 @@ function promotionOf(
       + 'give the path of the one to upstream');
   }
   const entry = named[0];
-
-  if (!entry) {
-    // An old path after a move: said where the document went, rather than called local — calling it
-    // local would send the person looking for an edit that is not lost.
-    const [head, ...rest] = path.split('/');
-    const moved = rest.length ? locked.get(rest.join('/')) : undefined;
-    if (moved && !moved.in && head !== base) {
-      throw new DaorisError(`'${file}' moved to ${base}/${moved.target} with the layout — upstream that path`);
-    }
-    throw new DaorisError(
-      `'${file}' is not canonical in this repo — it is local, so there is nothing to upstream`,
-    );
-  }
-  // Containment before anything is read for it: a source that leaves the canon names no canon file, to write or to propose.
+  if (!entry) throw new DaorisError(`'${file}' is not canonical in this repo — it is local, so there is nothing to upstream`);
   canonPath(resolve(sep, 'canon'), entry.source);
+
   if (entry.in) {
-    // A span: its body alone, which `writePromotion` puts under the canon's own frontmatter.
-    const body = spanBody(root, manifest.harnessDescriptor, entry);
+    const body = spanBody(root, entry);
     if (body === null) {
-      throw new DaorisError(
-        `'${file}' is canonical here but is not in the doctrine region of ${entry.in} —\n`
-        + "  run 'daoris sync' to put it back, then edit it there.",
-      );
+      throw new DaorisError(`'${file}' is canonical here but is not in the doctrine region of ${entry.in} —\n`
+        + "  run 'daoris sync' to put it back, then edit it there.");
     }
     return { target: entry.target, source: entry.source, body, span: true };
   }
-
-  const copy = join(root, base, entry.target);
+  const copy = join(root, TARGET, entry.target);
   if (!existsSync(copy)) {
-    throw new DaorisError(`${entry.target} is canonical here but absent from ${base}/ — run 'daoris sync' to put it back, then edit it there.`);
+    throw new DaorisError(`${entry.target} is canonical here but absent from ${TARGET}/ — run 'daoris sync' to put it back, then edit it there.`);
   }
   return { target: entry.target, source: entry.source, body: stripHeader(readText(copy)), span: false };
 }
 
-/**
- * The canon file a lock entry names — contained, for the write this direction makes: the lock
- * is generated, so it is the file nobody reads closely, and a merge-mangled or crafted `source` would
- * otherwise land anywhere.
- */
+/** A lock's `source` resolved inside the canon, or a refusal: a crafted entry must not reach a file outside it. */
 function canonPath(canonRoot: string, source: string): string {
   const base = resolve(canonRoot);
   const canonFile = resolve(base, source);
   if (!canonFile.startsWith(base + sep)) {
-    throw new DaorisError(
-      `'${source}' resolves outside the canon — refusing to write it.\n`
+    throw new DaorisError(`'${source}' resolves outside the canon — refusing to write it.\n`
       + '  a lock entry whose source escapes the canon means daoris.lock is corrupt or has been tampered with');
   }
   return canonFile;
 }
 
-/**
- * Promote an edit made in a mirror. The copy's header is stripped and the
- * rest goes to the canon; the next `sync` carries it to the source and back to the mirror as
- * *improved upstream, untouched here*.
- *
- * Refused for a mirror of the repository's own skill — there is nothing canonical to promote, and the
- * source is where the edit belongs — and for a mirror whose source is edited too: two edits are a merge
- * only a person can make.
- */
-function mirrorPromotion(
-  { root, locked, mirror, file, base }:
-  { root: string; locked: Map<string, LockEntry>; mirror: MirrorEntry; file: string; base: string },
-): Promotion {
-  const target = mirror.of.startsWith(`${base}/`) ? mirror.of.slice(base.length + 1) : mirror.of;
-  const entry = locked.get(target);
-  if (!entry || entry.in) {
-    throw new DaorisError(`'${file}' mirrors this repo's own skill — nothing canonical to promote; the source is `
-      + `${mirror.of}, and an edit belongs there`);
-  }
-  const source = join(root, mirror.of);
-  if (existsSync(source) && sha256(readText(source)) !== entry.sha256) {
-    throw new DaorisError(
-      `'${file}' and its source ${mirror.of} were both edited here — two edits are a merge only a person can `
-      + 'make. Keep the one you mean in the source, then upstream that path',
-      1);
-  }
-  return { target: entry.target, source: entry.source, body: stripHeader(readText(join(root, mirror.path))), span: false };
-}
-
-/**
- * Promote every canonical file that differs from what the lock recorded. A
- * working session usually improves several rules at once, and one command per
- * file is friction on exactly the direction that must stay easy.
- *
- * An edited mirror of a canonical skill counts, unless its source is edited too: that
- * one is `upstreamFile`'s refusal to make, one path at a time.
- */
-export function upstreamAll(
-  { root, manifest, lock, canonRoot }:
-  { root: string; manifest: Manifest; lock: Lock | null; canonRoot: string },
-): Array<{ target: string; source: string }> {
-  const promotions = promotionsAll({ root, manifest, lock });
-  for (const promotion of promotions) writePromotion(canonRoot, promotion);
-  return promotions.map(({ target, source }) => ({ target, source }));
-}
-
-/** Every edited canonical file's promotion, each refused as one alone would be, before any is written. */
-function promotionsAll(
-  { root, manifest, lock }: { root: string; manifest: Manifest; lock: Lock | null },
-): Promotion[] {
+/** Every canonical file whose text here differs from what the lock says was written. */
+function promotionsAll({ root, lock }: { root: string; lock: Lock | null }): Promotion[] {
   const promoted: Promotion[] = [];
-  const { target: base } = lockLayout(root, lock, manifest);
-  const locked = lockIndex(lock);
   for (const entry of lock?.entries ?? []) {
-    if (entry.in) {
-      const body = spanBody(root, manifest.harnessDescriptor, entry);
-      if (body === null || sha256(body) === entry.sha256) continue;
-      promoted.push(promotionOf({ root, manifest, lock, file: entry.target }));
-      continue;
-    }
-
-    const abs = join(root, base, entry.target);
-    if (!existsSync(abs)) continue;
-    if (sha256(readText(abs)) === entry.sha256) continue;
-    promoted.push(promotionOf({ root, manifest, lock, file: entry.target }));
-  }
-
-  for (const mirror of lock?.mirrors ?? []) {
-    const abs = join(root, mirror.path);
-    if (!existsSync(abs) || sha256(readText(abs)) === mirror.sha256) continue;
-    const target = mirror.of.startsWith(`${base}/`) ? mirror.of.slice(base.length + 1) : mirror.of;
-    const entry = locked.get(target);
-    if (!entry || entry.in || promoted.some((done) => done.target === entry.target)) continue;
-    promoted.push(promotionOf({ root, manifest, lock, file: mirror.path }));
+    const abs = join(root, TARGET, entry.target);
+    const text = entry.in ? spanBody(root, entry) : existsSync(abs) ? readText(abs) : null;
+    if (text !== null && sha256(text) !== entry.sha256) promoted.push(promotionOf({ root, lock, file: entry.target }));
   }
   return promoted;
 }
 
-/**
- * Whether this is the canon's own checkout: the canon this tool reads sits inside the repository. Only there does
- * `upstream` write; anywhere else the canon is an installed package's copy, or another repository's checkout. A package
- * installed in the repository's own `node_modules` is a copy too, and a write into it would be lost with the next install.
- */
-export function insideCanon(root: string, canonRoot: string): boolean {
+/** Whether the canon is inside this repository (the canon's own checkout) rather than an installed package. */
+function insideCanon(root: string, canonRoot: string): boolean {
   const rel = relative(resolve(root), resolve(canonRoot));
   const parts = rel.split(/[\\/]/);
   return rel !== '' && parts[0] !== '..' && !isAbsolute(rel) && !parts.includes('node_modules');
 }
 
-/**
- * The request's words, offline: a title and a body for the repository that keeps the shared doctrine, carrying this
- * repository's text of each file whole, for the person or the session to send. In the canon's words, as a quest is.
- */
-export function composeRequest(
-  { manifest, lock, promotions }: { manifest: Manifest; lock: Lock | null; promotions: readonly Promotion[] },
-): string {
+/** The request's words, for the repository that keeps the shared doctrine. */
+function composeRequest({ manifest, lock, promotions }: { manifest: Manifest; lock: Lock | null; promotions: readonly Promotion[] }): string {
   const title = promotions.length === 1
     ? `Take this repository's text of \`${promotions[0]!.source}\` into the shared doctrine`
     : `Take this repository's text of ${promotions.length} files into the shared doctrine`;
@@ -247,11 +116,13 @@ export function composeRequest(
   return `${lines.join('\n')}\n`;
 }
 
+/**
+ * `daoris upstream <file> | --all`. Outside the canon's own checkout it prints the request's words and writes nothing; inside
+ * that checkout it writes the edit into `canon/`.
+ */
 export function commandUpstream({ root, argv, write, packageRoot }: CommandArgs): ExitCode {
   const canonRoot = resolveCanonRoot(packageRoot);
   const lock = readLock(root);
-  // A lock a newer canon wrote holds text this canon never had. A canon with no version
-  // to read is left to the refusals below, which name it.
   const carried = canonVersionAt(canonRoot);
   if (carried !== null) refuseNewerLock(lock, carried, ['upstream', ...argv]);
 
@@ -259,16 +130,14 @@ export function commandUpstream({ root, argv, write, packageRoot }: CommandArgs)
   const file = argv.find((arg) => !arg.startsWith('--'));
   if (!all && !file) throw new DaorisError('usage: daoris upstream <file> | daoris upstream --all');
   const manifest = readManifest(root);
-  const promotions = all ? promotionsAll({ root, manifest, lock }) : [promotionOf({ root, manifest, lock, file: file! })];
+  const promotions = all ? promotionsAll({ root, lock }) : [promotionOf({ root, lock, file: file! })];
   if (!promotions.length) {
     write('daoris: nothing to upstream — no canonical file differs from the lock');
     return 0;
   }
 
-  // Outside the canon's own checkout nothing is written across: the edit travels as a request, and its words are
-  // composed here, offline, for whoever sends it.
   if (!insideCanon(root, canonRoot)) {
-    write(`daoris: nothing was written; the request below is for the repository that keeps the shared doctrine `
+    write('daoris: nothing was written; the request below is for the repository that keeps the shared doctrine '
       + `(${lock?.source ?? manifest.source}) — publish it there, or hand it to its owner`);
     write('');
     write(composeRequest({ manifest, lock, promotions }).trimEnd());
@@ -276,11 +145,6 @@ export function commandUpstream({ root, argv, write, packageRoot }: CommandArgs)
   }
 
   for (const promotion of promotions) writePromotion(canonRoot, promotion);
-  if (!all) {
-    write(`daoris: ${promotions[0]!.target} -> canon ${promotions[0]!.source}`);
-    write("daoris: review and commit it in the canon repo, then 'daoris sync' here");
-    return 0;
-  }
   for (const result of promotions) write(`  ${result.target} -> canon ${result.source}`);
   write(`daoris: promoted ${promotions.length} file(s)`);
   write("daoris: review and commit them in the canon repo, then 'daoris sync' here");

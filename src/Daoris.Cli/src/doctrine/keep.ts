@@ -1,45 +1,32 @@
-import type { Canon, CanonFile, Harness, KeepState, Manifest } from './records.ts';
+// Keeps: a file this repository holds its own text of, recorded in the manifest with its reason and the canon file's digest it
+// was judged against, so a later change to that canon file brings the decision back.
+
+import type { Canon, CanonFile, KeepState, Manifest } from './records.ts';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { compareOrdinal, digestBytes, readText } from '../platform/fsx.ts';
 import { findRegion } from './region.ts';
 import { tierRuleBody } from './tierrender.ts';
+import { REGION, TARGET } from '../layout/layout.ts';
 
-/** The region a target lives in, for an always-loaded tier that is a span rather than a folder; null for a file. */
-export function regionFor(harness: Harness, target: string): { file: string; name: string } | null {
-  for (const tier of Object.values(harness.tiers)) {
-    if (tier.region && tier.dir === undefined && target.startsWith(`${tier.region.name}/`)) return tier.region;
-  }
-  return null;
-}
-
-/** Whether this repository holds a canonical file: its body in the region, or a file at its target under `at`. */
-export function holds(root: string, harness: Harness, at: string, file: CanonFile): boolean {
-  const region = regionFor(harness, file.target);
-  if (!region) return existsSync(join(root, at, file.target));
-  const abs = join(root, region.file);
-  const held = existsSync(abs) ? findRegion(readText(abs), region.name) : null;
+/** Whether this repository holds text for a canon file: its rule in the region, or its file under the target. */
+export function holds(root: string, file: CanonFile): boolean {
+  if (!file.target.startsWith(`${REGION.name}/`)) return existsSync(join(root, TARGET, file.target));
+  const abs = join(root, REGION.file);
+  const held = existsSync(abs) ? findRegion(readText(abs), REGION.name) : null;
   return held?.kind === 'present' && tierRuleBody(held.body, `${file.pack}/${file.source}`) !== null;
 }
 
-/**
- * The digest a keep records: the canon's file as it ships, hashed as `canonDigest` hashes each file, so any change
- * to that one file, its frontmatter included, reopens the keep and nothing else does.
- */
 export function canonFileDigest(canon: Pick<Canon, 'root'>, file: Pick<CanonFile, 'source'>): string {
   return digestBytes(readFileSync(join(canon.root, file.source)));
 }
 
 /**
- * Each of the manifest's keeps against what the canon selects here. A keep the selection no longer ships is dropped: the
- * canon retired the file or a switch took it out, so there is no canon text left to keep one's own against, and the ordinary rows
- * apply to the file as to any other.
- *
- * @param present Whether this repository holds the file: a span's body in its region, or a file at its target.
+ * Each keep against the canon as selected: whether its canon file moved since the judgement, and whether a core file is kept
+ * with no text here. A keep for a file the canon no longer ships is `dropped`.
  */
 export function keepStates(
-  manifest: Pick<Manifest, 'kept'>, canon: Pick<Canon, 'root'>, selected: readonly CanonFile[],
-  present: (file: CanonFile) => boolean,
+  root: string, manifest: Pick<Manifest, 'kept'>, canon: Pick<Canon, 'root'>, selected: readonly CanonFile[],
 ): { kept: KeepState[]; dropped: string[] } {
   const byTarget = new Map(selected.map((file) => [file.target, file]));
   const kept: KeepState[] = [];
@@ -51,11 +38,7 @@ export function keepStates(
       continue;
     }
     const now = canonFileDigest(canon, file);
-    kept.push({
-      target, reason: keep.reason, canon: keep.canon, now,
-      reopened: now !== keep.canon,
-      absentCore: file.pack === 'core' && !present(file),
-    });
+    kept.push({ target, reason: keep.reason, canon: keep.canon, now, reopened: now !== keep.canon, absentCore: file.pack === 'core' && !holds(root, file) });
   }
   return { kept, dropped };
 }

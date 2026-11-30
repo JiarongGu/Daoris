@@ -121,12 +121,14 @@
     },
     {
       "id": "cli",
-      "enforced": false,
       "paths": [
         "src/Daoris.Cli/",
-        "src/Daoris.Devkit/"
+        "src/Daoris.Devkit/Daoris.Devkit.Core/",
+        "src/Daoris.Devkit/Daoris.Devkit.Cli/"
       ],
-      "tests": [],
+      "tests": [
+        "src/Daoris.Devkit/Daoris.Devkit.Tests/"
+      ],
       "ceiling": {
         "production": 8000,
         "tests": 8000
