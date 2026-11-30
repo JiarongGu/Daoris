@@ -35,8 +35,12 @@ static class LineMerge
         if (repo.Info.IsBare || repo.Head.CanonicalName != branch.CanonicalName) repo.Refs.UpdateTarget(repo.Refs[branch.CanonicalName], result.Id);
         else
         {
-            if (repo.RetrieveStatus(new StatusOptions { IncludeUntracked = true, RecurseUntrackedDirs = true }).Any(e => e.State is not (FileStatus.Unaltered or FileStatus.Ignored)))
-                throw CopyWords.Refuse("the line's own checkout has uncommitted work", CopyWords.RefusedCheckout);
+            // The reset below rewrites the files: it must find nothing of anyone's in its way, ignored files included.
+            if (repo.Info.CurrentOperation != CurrentOperation.None
+                || repo.RetrieveStatus(new StatusOptions { IncludeUntracked = true, RecurseUntrackedDirs = true }).Any(e => e.State is not (FileStatus.Unaltered or FileStatus.Ignored))
+                || repo.Diff.Compare<TreeChanges>(tip.Tree, result.Tree).Where(c => c.Status is ChangeKind.Added or ChangeKind.Renamed or ChangeKind.Copied)
+                    .Any(c => File.Exists(Path.Combine(repo.Info.WorkingDirectory, c.Path)) && repo.Ignore.IsPathIgnored(c.Path)))
+                throw CopyWords.Refuse("the line's own checkout has uncommitted work, an open operation or an ignored file in the way", CopyWords.RefusedCheckout);
             repo.Reset(ResetMode.Hard, result);   // moves the line and the files together
         }
         return result.Sha;

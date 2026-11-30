@@ -69,6 +69,31 @@ public class MergeToLineTests
     }
 
     [Fact]
+    public async Task An_operation_open_in_the_checkout_or_an_ignored_file_in_the_merges_way_refuses_and_nothing_is_lost()
+    {
+        using var scratch = new Scratch();
+        var repo = new Repo(scratch);
+        repo.Commit(".gitignore", "b.txt\n", "ignore");
+        var start = repo.Commit("a.txt", "one\n", "base");
+        repo.Git("switch", "-q", "-c", "feature");
+        File.WriteAllText(Path.Combine(repo.Folder, "b.txt"), "feature\n");
+        repo.Git("add", "-f", "b.txt");
+        repo.Git("commit", "-q", "-m", "feature work");
+        var feature = repo.Git("rev-parse", "HEAD").Trim();
+        repo.Git("switch", "-q", "main");
+        var copies = Open(scratch, repo);
+
+        File.WriteAllText(Path.Combine(repo.Folder, "b.txt"), "mine\n");   // ignored, and the merge would write it
+        await Assert.ThrowsAsync<CopyRefusedException>(() => copies.MergeToLineAsync(Id, feature, "main", Bound));
+        Assert.Equal("mine\n", File.ReadAllText(Path.Combine(repo.Folder, "b.txt")));
+        File.Delete(Path.Combine(repo.Folder, "b.txt"));
+
+        File.WriteAllText(Path.Combine(repo.Folder, ".git", "MERGE_HEAD"), feature + "\n");   // a merge is open, with nothing yet changed
+        await Assert.ThrowsAsync<CopyRefusedException>(() => copies.MergeToLineAsync(Id, feature, "main", Bound));
+        Assert.Equal(start, repo.Git("rev-parse", "main").Trim());
+    }
+
+    [Fact]
     public async Task A_push_sends_the_line_to_the_remote_and_a_remote_that_will_not_take_it_is_refused()
     {
         using var scratch = new Scratch();
