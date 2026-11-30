@@ -3,6 +3,12 @@
 Completed work, with the date it closed and what shipped. `TASKS.md` holds only open items; this file is
 the per-task record. Entries preserve their original wording so the archive stays faithful.
 
+- **The rebuild's unit 3 Copies, cut over (2026-12-01, copies, kernel; D379):** local git acts in-process through
+  LibGit2Sharp and the git program only for the network; the proof of landing by ancestry, then an in-memory merge; slots
+  as worktrees under one keeper per repository (a cross-process lock), reset in place, saves through an in-memory tree,
+  hash-proved restores, link-safe removal, strangers left alone, a retaken branch's commits pinned; the copy rows. 1,140
+  production and 521 test lines (ceilings 9,000 / 7,000); the kernel's fact log and lease queue with it (742 / 517).
+
 - **The rebuild's pilot, unit 2 Agents, cut over (2026-12-01, agents, kernel; D379):** the agent contract, adapters' failure tables, the account record and its judge, the ACP door, the stub agent, runs, usage reads, resume and the first row source (`AccountRows`, with the row types in the kernel) landed in 1,550 production and 1,618 test lines (ceilings 7,000 / 5,000); the kernel holds 493 / 385. The old Agents tree, its tests, fixtures and area document were deleted: 792 files, 125,390 lines. The repository fell from 1,614,573 to 1,396,654 lines (`tools/units.json`, cut-over `agents`).
 
 - **The backlog retired for the rebuild (2026-11-30, records; D379):** the 318 rows open before the rebuild and the parked

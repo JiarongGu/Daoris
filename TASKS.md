@@ -14,9 +14,9 @@ sheet, never back here as a row.
 |---|---|---|---|---|
 | 11 | Tools | 0 | The kit landed (land, the check set, the census); the old tools, gates and CI are deleted | `00-loop-kit.md` |
 | 2 | Agents | 1, the pilot | Cut over 2026-12-01: contract, tables, accounts, the ACP door, the stub, runs, usage, resume and the account rows landed (1,550 production / 1,618 test lines against 7,000 / 5,000); the old Agents tree and its tests are deleted | `02-agents.md` |
-| 1 | Kernel | 1 and 2 | Slices 1 and 3 landed (store, held processes, clock; the row types); the fact log and the queue in wave 2 | `02-agents.md`, `09-rows.md` |
+| 1 | Kernel | 1 and 2 | Store, held processes, clock, the row types, the fact log and the lease queue landed (742 / 517); what is left comes as units need it | `02-agents.md`, `09-rows.md`, `03-copies.md` |
 | 9 | Window | contract in 1, built in 4 | The row contract is fixed and in the kernel; the account rows are its first source | `09-rows.md` |
-| 3 | Copies | 2 | Not started | |
+| 3 | Copies | 2 | Cut over 2026-12-01: local git in-process (LibGit2Sharp), the git program for the network, the proof of landing, slots with save, restore, link-safe removal, one keeper per repository, the copy rows (1,140 / 521); Delivery's land acts come in wave 3 | `03-copies.md` |
 | 10 | Doctrine CLI and devkit | 2 | Not started (mostly a test prune) | |
 | 4 | Delivery | 3 | Not started; its design is the four-step pass of 2026-11-30 | |
 | 5 | Lines | 3 | Not started | |
