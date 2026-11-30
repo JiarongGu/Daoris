@@ -2,8 +2,8 @@ using System.Diagnostics;
 using System.Text;
 using System.Text.Json.Nodes;
 
-// A stand-in agent for tests. `acp` speaks the agent side of the Agent Client Protocol; `usage` answers the way an
-// agent's usage read does; `idle` is a child that outlives a turn. Its state lives in DAORIS_STUB_HOME:
+// A stand-in agent for tests. `acp` (the default, as an account of Claude launched in its place has no argument) speaks the agent side of the Agent Client Protocol; `usage` answers the way an
+// agent's usage read does; `idle` is a child that outlives a turn. Its state lives in DAORIS_STUB_HOME (else CLAUDE_CONFIG_DIR):
 // conversations/<id> counts turns, `signed-out` makes session/new refuse for want of authentication until `authenticate` runs (it
 // records the method it was given in `authenticated`; it refuses with the auth code while `login-refused` exists and with another while `login-crashed` does; `stub:internal` refuses a prompt with the auth code and other words; `stub:leak` writes its key and a URL with userinfo to its error stream and dies), `usage.json` is what a usage read prints (each read is
 // counted in `usage-reads`, and waits while `usage-hold` exists) and `load-only`
@@ -14,10 +14,10 @@ using System.Text.Json.Nodes;
 // child (which holds a file open until it dies), go silent after speaking, hold a call open, answer only once `release` exists (`hold`), or wait for a cancel.
 Console.OutputEncoding = new UTF8Encoding(false);
 Console.InputEncoding = new UTF8Encoding(false);
-var home = Environment.GetEnvironmentVariable("DAORIS_STUB_HOME") ?? Directory.GetCurrentDirectory();
+var home = Environment.GetEnvironmentVariable("DAORIS_STUB_HOME") ?? Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR") ?? Directory.GetCurrentDirectory();
 Directory.CreateDirectory(Path.Combine(home, "conversations"));
 
-switch (args.FirstOrDefault())
+switch (args.FirstOrDefault() ?? "acp")
 {
     case "acp": return Acp.Run(home);
     case "usage":

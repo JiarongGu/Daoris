@@ -1,0 +1,213 @@
+using System.Diagnostics;
+using System.IO.Pipes;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace Daoris.Host.Tests;
+
+/// <summary>A folder under the worktree's ignored `_fixtures/`, never OS temp.</summary>
+sealed class Scratch : IDisposable
+{
+    public string Path { get; }
+
+    public Scratch()
+    {
+        var root = AppContext.BaseDirectory;
+        while (!File.Exists(System.IO.Path.Combine(root, "Daoris.Rebuild.slnx"))) root = System.IO.Path.GetDirectoryName(root)!;
+        Path = System.IO.Path.Combine(root, "_fixtures", "host-tests", Guid.NewGuid().ToString("N")[..10]);
+        Directory.CreateDirectory(Path);
+    }
+
+    public string Sub(string name) => System.IO.Path.Combine(Path, name);
+
+    public void Dispose()
+    {
+        try { Directory.Delete(Path, true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+}
+
+/// <summary>A scratch repository on `main`, made with the plain git command line (the tests' fixture maker).</summary>
+sealed class Repo
+{
+    public string Folder { get; }
+
+    public Repo(string folder)
+    {
+        Folder = folder;
+        Directory.CreateDirectory(Folder);
+        Git("init", "-q", "-b", "main");
+        Git("config", "user.name", "t");
+        Git("config", "user.email", "t@example.invalid");
+        Git("config", "commit.gpgsign", "false");
+        Git("config", "core.autocrlf", "false");
+        File.WriteAllText(System.IO.Path.Combine(Folder, "a.txt"), "one\n");
+        Git("add", "-A");
+        Git("commit", "-q", "-m", "base");
+    }
+
+    public string Git(params string[] args)
+    {
+        var info = new ProcessStartInfo("git") { WorkingDirectory = Folder, RedirectStandardOutput = true, RedirectStandardError = true };
+        foreach (var name in info.Environment.Keys.Where(k => k.StartsWith("GIT_", StringComparison.OrdinalIgnoreCase)).ToList()) info.Environment.Remove(name);
+        foreach (var a in args) info.ArgumentList.Add(a);
+        using var process = Process.Start(info)!;
+        var error = process.StandardError.ReadToEndAsync();
+        var output = process.StandardOutput.ReadToEnd();
+        if (!process.WaitForExit(30_000)) { process.Kill(true); throw new TimeoutException($"git {string.Join(' ', args)}"); }
+        if (process.ExitCode != 0) throw new InvalidOperationException($"git {string.Join(' ', args)}: {error.Result}");
+        return output;
+    }
+}
+
+/// <summary>What a finished client or refused host said.</summary>
+sealed record Ran(int Exit, string Out, string Error);
+
+/// <summary>A home under scratch, the host executable started over it (`daoris-host serve`), and the client mode of the same executable.
+/// Disposing ends every host this started, process tree and all.</summary>
+sealed class Home : IDisposable
+{
+    public static readonly string Exe = System.IO.Path.Combine(AppContext.BaseDirectory, "daoris-host" + (OperatingSystem.IsWindows() ? ".exe" : ""));
+    public static readonly string StubExe = System.IO.Path.Combine(AppContext.BaseDirectory, "Daoris.Agents.Stub" + (OperatingSystem.IsWindows() ? ".exe" : ""));
+
+    readonly Scratch scratch = new();
+    readonly List<Process> started = [];
+    public string Folder => scratch.Sub("home");
+    string Work => scratch.Sub("work");
+
+    public Home()
+    {
+        Directory.CreateDirectory(Folder);
+        // Claude's adapter is started as the stand-in agent: a program the owner configures in place of an agent's own.
+        File.WriteAllText(System.IO.Path.Combine(Folder, "agents.json"),
+            JsonSerializer.Serialize(new { programs = new Dictionary<string, string> { ["claude-code"] = StubExe }, claudeExecutable = StubExe }));
+    }
+
+    public Repo NewRepo(string name = "r") => new(System.IO.Path.Combine(Work, name));
+
+    Process Launch(IEnumerable<string> args, IDictionary<string, string>? env)
+    {
+        var info = new ProcessStartInfo(Exe) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
+        foreach (var a in args) info.ArgumentList.Add(a);
+        info.Environment["DAORIS_HOME"] = Folder;
+        info.Environment["DAORIS_HOST_LOOK_SECONDS"] = "0.5";   // the looks' pace; the real one is 15 seconds
+        foreach (var (k, v) in env ?? new Dictionary<string, string>()) info.Environment[k] = v;
+        return Process.Start(info)!;
+    }
+
+    /// <summary>`daoris-host serve` over this home, once it says it is serving.</summary>
+    public async Task<Server> ServeAsync(IDictionary<string, string>? env = null)
+    {
+        var process = Launch(["serve"], env);
+        lock (started) started.Add(process);
+        var server = new Server(process);
+        var until = DateTime.UtcNow.AddSeconds(60);
+        while (!server.Output.Contains("serving") && !process.HasExited && DateTime.UtcNow < until) await Task.Delay(50);
+        if (!server.Output.Contains("serving")) throw new TimeoutException("the host never served: " + server.Output + server.Error);
+        return server;
+    }
+
+    /// <summary>A command of the client mode, or a second `serve`, to its end; one that does not end in a minute is killed and fails.</summary>
+    public async Task<Ran> RunAsync(params string[] args)
+    {
+        using var process = Launch(args, null);
+        var output = process.StandardOutput.ReadToEndAsync();
+        var error = process.StandardError.ReadToEndAsync();
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        try { await process.WaitForExitAsync(stop.Token); }
+        catch (OperationCanceledException) { process.Kill(true); throw new TimeoutException("daoris-host " + string.Join(' ', args) + " did not end"); }
+        return new Ran(process.ExitCode, await output, await error);
+    }
+
+    /// <summary>A client command that must succeed.</summary>
+    public async Task<string> OkAsync(params string[] args)
+    {
+        var ran = await RunAsync(args);
+        if (ran.Exit != 0) throw new InvalidOperationException($"daoris-host {string.Join(' ', args)} exited {ran.Exit}: {ran.Out}{ran.Error}");
+        return ran.Out;
+    }
+
+    public byte[] Key => File.ReadAllBytes(System.IO.Path.Combine(Folder, "owner.key"));
+
+    /// <summary>What `host.lock` says of its holder: `{ pid, pipe }`. It is readable while held.</summary>
+    public JsonObject Lock()
+    {
+        using var stream = new FileStream(System.IO.Path.Combine(Folder, "host.lock"), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        return JsonNode.Parse(new StreamReader(stream).ReadToEnd())!.AsObject();
+    }
+
+    /// <summary>The press as the wire has it: one JSON line `{ verb, args, at, mac }` whose mac is the lower-case hex HMAC-SHA256, under
+    /// the owner's key, of the JSON array [verb, args, at], at being milliseconds since the epoch. The answer is one JSON line back,
+    /// `{ ok, text }`.</summary>
+    public async Task<JsonObject> PressAsync(string verb, string[] args, long at, string? mac = null)
+    {
+        mac ??= Mac(Key, verb, args, at);
+        await using var client = new NamedPipeClientStream(".", Lock()["pipe"]!.GetValue<string>(), PipeDirection.InOut, PipeOptions.Asynchronous);
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        await client.ConnectAsync(stop.Token);
+        var line = JsonSerializer.Serialize(new { verb, args, at, mac });
+        await client.WriteAsync(Encoding.UTF8.GetBytes(line + "\n"), stop.Token);
+        await client.FlushAsync(stop.Token);
+        var answer = await new StreamReader(client, Encoding.UTF8).ReadLineAsync(stop.Token);
+        return JsonNode.Parse(answer ?? throw new InvalidOperationException("the host closed with no answer"))!.AsObject();
+    }
+
+    public static string Mac(byte[] key, string verb, string[] args, long at) =>
+        Convert.ToHexStringLower(HMACSHA256.HashData(key, Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new object[] { verb, args, at }))));
+
+    public static long Now => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
+    /// <summary>Waits for a client command's output to satisfy the test; a wait that never ends fails with the last output.</summary>
+    public async Task<string> UntilAsync(string what, Func<string, bool> done, params string[] args)
+    {
+        var until = DateTime.UtcNow.AddSeconds(90);
+        var last = "";
+        while (DateTime.UtcNow < until)
+        {
+            var ran = await RunAsync(args);
+            last = ran.Out + ran.Error;
+            if (ran.Exit == 0 && done(ran.Out)) return ran.Out;
+            await Task.Delay(300);
+        }
+        throw new TimeoutException("never saw: " + what + "; the last answer: " + last);
+    }
+
+    public void Dispose()
+    {
+        lock (started)
+            foreach (var p in started)
+            {
+                try { if (!p.HasExited) { p.Kill(true); p.WaitForExit(10_000); } } catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+                p.Dispose();
+            }
+        scratch.Dispose();
+    }
+}
+
+/// <summary>A host this test started: what it has said, and its end.</summary>
+sealed class Server
+{
+    readonly StringBuilder output = new(), error = new();
+    public Process Process { get; }
+
+    public Server(Process process)
+    {
+        Process = process;
+        process.OutputDataReceived += (_, e) => { if (e.Data is not null) lock (output) output.AppendLine(e.Data); };
+        process.ErrorDataReceived += (_, e) => { if (e.Data is not null) lock (error) error.AppendLine(e.Data); };
+        process.BeginOutputReadLine();
+        process.BeginErrorReadLine();
+    }
+
+    public string Output { get { lock (output) return output.ToString(); } }
+    public string Error { get { lock (error) return error.ToString(); } }
+    public int Pid => Process.Id;
+
+    /// <summary>Killed where it stands, as a crash would: nothing released, no word said.</summary>
+    public void Crash()
+    {
+        Process.Kill(true);
+        Process.WaitForExit(10_000);
+    }
+}
