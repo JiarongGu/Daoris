@@ -264,4 +264,30 @@ public class StubRunTests : IDisposable
 
         Assert.Equal(["Said", "TierRan", "TurnEnded", "Used", "Said", "TierRan", "TurnEnded", "Said", "TierRan", "TurnEnded", "Used"], Names(read));
     }
+
+    [Fact]
+    public async Task A_build_cue_writes_the_named_file_and_commits_it_on_the_current_branch_then_ends_its_turn()
+    {
+        await h.SignedIn(TestAgents.Stub, "a");
+        foreach (var args in new string[][] { ["init", "-q", "-b", "work"], ["config", "user.name", "t"], ["config", "user.email", "t@example.invalid"] })
+            Git(h.Dir.Path, args);
+        var (_, facts) = await h.Start(h.Request("make it\nstub:build out.txt hello there\nthanks"));
+        var turn = await facts.ThroughTurn();
+
+        Assert.IsType<TurnEnded>(turn[^1]);
+        Assert.Equal("hello there", Git(h.Dir.Path, "show", "HEAD:out.txt").Trim());
+        Assert.Equal("work", Git(h.Dir.Path, "rev-parse", "--abbrev-ref", "HEAD").Trim());
+        Assert.Equal("1", Git(h.Dir.Path, "rev-list", "--count", "HEAD").Trim());
+    }
+
+    static string Git(string folder, params string[] args)
+    {
+        var info = new System.Diagnostics.ProcessStartInfo("git") { WorkingDirectory = folder, RedirectStandardOutput = true, RedirectStandardError = true };
+        foreach (var a in args) info.ArgumentList.Add(a);
+        using var process = System.Diagnostics.Process.Start(info)!;
+        var error = process.StandardError.ReadToEndAsync();
+        var output = process.StandardOutput.ReadToEnd();
+        if (!process.WaitForExit(30_000)) { process.Kill(true); throw new TimeoutException($"git {string.Join(' ', args)}"); }
+        return process.ExitCode == 0 ? output : throw new InvalidOperationException($"git {string.Join(' ', args)}: {error.Result}");
+    }
 }

@@ -9,7 +9,8 @@ using System.Text.Json.Nodes;
 // counted in `usage-reads`, and waits while `usage-hold` exists) and `load-only`
 // makes it offer session/load instead of session/resume, `reject-model` makes it refuse a model, `initialize.json` is what the
 // client sent to initialize, and a call opened by `stub:calling` stays open until `release` exists. A prompt holding `stub:<cue>`
-// makes it limit, sign out, refuse, crash, ask permission (`allowkeys`), say the words after `stub:say `, start a
+// makes it limit, sign out, refuse, crash, ask permission (`allowkeys`), say the words after `stub:say `, build (`stub:build <file> <text>`
+// on a line: writes the file in its working directory and commits it on the current branch), start a
 // child (which holds a file open until it dies), go silent after speaking, hold a call open, answer only once `release` exists (`hold`), or wait for a cancel.
 Console.OutputEncoding = new UTF8Encoding(false);
 Console.InputEncoding = new UTF8Encoding(false);
@@ -142,6 +143,18 @@ static class Acp
             Update("agent_message_chunk", both[^1]);
             return Stop("end_turn");
         }
+        if (text.Contains("stub:build "))
+        {
+            // `stub:build <file> <text>` on a line of its own: writes the file in the working directory and commits it on the current branch.
+            var cue = text[(text.IndexOf("stub:build ", StringComparison.Ordinal) + "stub:build ".Length)..].Split('\n')[0].TrimEnd('\r');
+            var cut = cue.IndexOf(' ');
+            var name = cut < 0 ? cue : cue[..cut];
+            File.WriteAllText(Path.GetFullPath(name), cut < 0 ? "" : cue[(cut + 1)..]);
+            Git("add", "-A");
+            Git("-c", "user.name=stub", "-c", "user.email=stub@example.invalid", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "stub builds " + name);
+            Update("agent_message_chunk", "built " + name);
+            return Stop("end_turn");
+        }
         if (text.Contains("stub:say "))
         {
             Update("agent_message_chunk", text[(text.IndexOf("stub:say ", StringComparison.Ordinal) + "stub:say ".Length)..]);
@@ -180,6 +193,17 @@ static class Acp
         }
         Update("agent_message_chunk", $"answer {turns}: {text}");
         return Stop("end_turn");
+    }
+
+    static void Git(params string[] arguments)
+    {
+        var info = new ProcessStartInfo("git") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+        foreach (var a in arguments) info.ArgumentList.Add(a);
+        using var process = Process.Start(info)!;
+        var error = process.StandardError.ReadToEndAsync();
+        process.StandardOutput.ReadToEnd();
+        if (!process.WaitForExit(30_000)) { process.Kill(true); throw new Refusal(-32000, "git timed out"); }
+        if (process.ExitCode != 0) throw new Refusal(-32000, $"git {arguments[^1]} failed: {error.Result}");
     }
 
     static JsonNode WaitForCancel()
