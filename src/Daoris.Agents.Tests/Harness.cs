@@ -12,7 +12,7 @@ sealed class RealFactAttribute : FactAttribute
     }
 }
 
-/// <summary>A fleet over the stub agent (and a scripted stand-in for the native door), with accounts in a scratch folder.</summary>
+/// <summary>A fleet over the stub agent, with accounts in a scratch folder.</summary>
 sealed class Harness : IDisposable
 {
     public static readonly TimeSpan Guard = TimeSpan.FromSeconds(60);
@@ -23,18 +23,17 @@ sealed class Harness : IDisposable
     public readonly AgentFleet Fleet;
     readonly List<Run> runs = [];
 
-    public Harness(Dictionary<string, string>? programs = null, TimeSpan? readTimeout = null, string? claudeExecutable = null)
+    public Harness(TimeSpan? readTimeout = null)
     {
         Accounts = new Accounts(new FileStore(Dir.Sub("store")), Clock, TestAgents.All);
         var held = new HeldProcesses(Dir.Sub("records"), Clock);
         var stub = Path.Combine(AppContext.BaseDirectory, "Daoris.Agents.Stub" + (OperatingSystem.IsWindows() ? ".exe" : ""));
         Fleet = new AgentFleet(Accounts, held, Clock, new AgentFleetOptions
         {
-            Programs = new Dictionary<string, string>(programs ?? []) { ["stub"] = stub, ["stub-quiet"] = stub },
+            Programs = new Dictionary<string, string> { ["stub"] = stub, ["stub-quiet"] = stub },
             Zone = TimeZoneInfo.Utc,
             ReadTimeout = readTimeout ?? Guard,
             OpenTimeout = Guard,
-            ClaudeExecutable = claudeExecutable,
             QuietEnd = QuietEnd,
             QuietPoll = TimeSpan.FromMilliseconds(20),
         });
@@ -48,8 +47,7 @@ sealed class Harness : IDisposable
     public async Task<AccountId> SignedIn(AgentId agent, string name)
     {
         var id = Accounts.Add(agent, name, Home(name));
-        if (agent == TestAgents.Stub || agent == TestAgents.StubQuiet) Assert.True(await Fleet.CheckSignInAsync(id, CancellationToken.None));
-        else Accounts.CheckSignIn(id, "{\"loggedIn\": true}");
+        Assert.True(await Fleet.SignInAsync(id, CancellationToken.None));
         return id;
     }
 

@@ -30,24 +30,18 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
 
     public async Task<string> OpenAsync(string prompt, CancellationToken ct)
     {
-        try
+        if (Launch() is { } unstarted)
         {
-            process = s.Held.Start(s.Spec(), s.Owner);
-        }
-        catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception or InvalidOperationException)
-        {
-            s.Core.Fail(s.Fatal(e.Message));
+            s.Core.Fail(s.Fatal(unstarted.Message));
             return conversation;
         }
-        stderr = new Stderr(process);
-        _ = Task.Run(ReadLoop);
         try
         {
             await Open(ct);
         }
         catch (Exception e) when (e is AgentWords or IOException)
         {
-            await Failed(s.Read(await Words(e)));
+            await Failed(await Reading(e));
             return conversation;
         }
         s.Core.BeginTurn();
@@ -57,6 +51,44 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
 
     public void Say(string words) => Turn(words);
 
+    /// <summary>Asks the agent whether it takes a session: initialize, then session/new. Refused for want of authentication, the agent's own
+    /// `authenticate` runs with the first method it offered (the owner completes it where it opens), and a session is asked for again.
+    /// True when taken, false when still refused for authentication, null when the agent could not be asked. Nothing reaches the run's core.</summary>
+    public async Task<bool?> SignInAsync(CancellationToken ct)
+    {
+        if (Launch() is not null) return null;
+        try
+        {
+            var init = await Request("initialize", Hello(), ct);
+            if (await Takes(ct)) return true;
+            if (Str((init?["authMethods"] as JsonArray)?.OfType<JsonObject>().FirstOrDefault()?["id"]) is not { } method) return false;
+            try { await Request("authenticate", new JsonObject { ["methodId"] = method }, ct); }
+            catch (AgentWords e) when (!e.FromExit) { return false; }
+            return await Takes(ct);
+        }
+        catch (Exception e) when (e is AgentWords or IOException) { return null; }
+        finally { await ReapAsync(); }
+    }
+
+    async Task<bool> Takes(CancellationToken ct)
+    {
+        try { await Request("session/new", Cwd(), ct); return true; }
+        catch (AgentWords e) when (e.AuthRequired) { return false; }
+    }
+
+    Exception? Launch()
+    {
+        try { process = s.Held.Start(s.Spec(), s.Owner); }
+        catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception or InvalidOperationException) { return e; }
+        stderr = new Stderr(process);
+        _ = Task.Run(ReadLoop);
+        return null;
+    }
+
+    JsonObject Cwd() => new() { ["cwd"] = s.WorkingDirectory, ["mcpServers"] = new JsonArray() };
+
+    static JsonObject Hello() => new() { ["protocolVersion"] = 1, ["clientCapabilities"] = new JsonObject { ["sessionFailure"] = true } };
+
     public async Task ReapAsync()
     {
         if (process is not null) await process.EndTreeAsync();
@@ -64,13 +96,9 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
 
     async Task Open(CancellationToken ct)
     {
-        var init = await Request("initialize", new JsonObject
-        {
-            ["protocolVersion"] = 1,
-            ["clientCapabilities"] = new JsonObject { ["sessionFailure"] = true },
-        }, ct);
+        var init = await Request("initialize", Hello(), ct);
         var capabilities = init?["agentCapabilities"];
-        var cwd = new JsonObject { ["cwd"] = s.WorkingDirectory, ["mcpServers"] = new JsonArray() };
+        var cwd = Cwd();
         if (s.Resume is null)
             conversation = Str((await Request("session/new", cwd, ct))?["sessionId"]) ?? throw new AgentWords("session/new named no conversation");
         else
@@ -121,7 +149,7 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
             }
             catch (Exception e) when (e is AgentWords or IOException)
             {
-                if (Settle(id)) await Failed(s.Read(await Words(e)));
+                if (Settle(id)) await Failed(await Reading(e));
             }
         });
         if (s.Adapter.QuietEndsTurn) _ = Task.Run(() => Watch(id));
@@ -183,6 +211,10 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
         s.Core.Fail(failure);
     }
 
+    // Refused for want of authentication is a sign-out whatever the words; anything else is read from them.
+    async Task<Failure> Reading(Exception e) =>
+        e is AgentWords { AuthRequired: true } ? new Failure(EndKind.Access, null, null, e.Message) : s.Read(await Words(e));
+
     // The words an agent that died or refused left: its error, else what it wrote to its error stream.
     async Task<string> Words(Exception e)
     {
@@ -217,7 +249,7 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
             if (Str(message["method"]) is { } method) Incoming(method, message);
             else if (message["id"] is JsonValue id && id.TryGetValue<long>(out var key) && pending.TryRemove(key, out var reply))
             {
-                if (message["error"] is JsonObject error) reply.TrySetException(new AgentWords(Str(error["message"]) ?? "the agent answered with an error"));
+                if (message["error"] is JsonObject error) reply.TrySetException(new AgentWords(Str(error["message"]) ?? "the agent answered with an error", code: (long?)Number(error["code"])));
                 else reply.TrySetResult(message["result"]);
             }
         }
@@ -295,8 +327,10 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
         catch (IOException) { }
     }
 
-    sealed class AgentWords(string words, bool fromExit = false) : Exception(words)
+    sealed class AgentWords(string words, bool fromExit = false, long? code = null) : Exception(words)
     {
         public bool FromExit { get; } = fromExit;
+        /// <summary>The protocol's own code for a session refused until the owner signs in.</summary>
+        public bool AuthRequired { get; } = code == -32000;
     }
 }

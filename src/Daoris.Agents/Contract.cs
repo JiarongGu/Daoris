@@ -4,7 +4,7 @@ public sealed record AgentId(string Value)
 {
     public static readonly AgentId ClaudeCode = new("claude-code");
     public static readonly AgentId CodexAcp = new("codex-acp");
-    public static readonly AgentId Dsh = new("dsh");
+    public static readonly AgentId OpenAiCompatible = new("openai-compatible");
 }
 
 public sealed record AccountId(string Value);
@@ -26,6 +26,12 @@ public sealed record StartRequest(AgentId Agent, AccountId? Account, string Work
     string? Model, string? Effort, string? ResumeConversation, IReadOnlyList<Connector> Connectors,
     Func<PermissionAsk, CancellationToken, Task<PermissionVerdict>> AskPermission);
 
+/// <summary>An OpenAI-compatible API an account is held by. The key is sealed: it is handed only in its own variable and never printed.</summary>
+public sealed record ApiEndpoint(string BaseUrl, string Model, string Key)
+{
+    public override string ToString() => $"ApiEndpoint({BaseUrl}, {Model})";
+}
+
 public sealed record AgentInfo(AgentId Id, IReadOnlyList<string> Models);
 
 public interface IAgents
@@ -33,7 +39,10 @@ public interface IAgents
     IReadOnlyList<AgentInfo> Known { get; }
     Task<Run> StartAsync(StartRequest request, CancellationToken ct);
     Task<Used?> ReadUsageAsync(AccountId account, CancellationToken ct);
-    Task<bool?> CheckSignInAsync(AccountId account, CancellationToken ct);
+    /// <summary>Signs the account in through the agent's own ACP door: true when the agent takes a session (signed in), false when it still
+    /// refuses one for want of authentication, null when it could not be asked. A refusal makes the agent's `authenticate` run with the method it
+    /// offers, which may open the owner's browser; the owner completes it there.</summary>
+    Task<bool?> SignInAsync(AccountId account, CancellationToken ct);
 }
 
 public enum EndKind { Done, Limit, Access, Transient, Fatal, Cancelled }
@@ -44,6 +53,7 @@ public sealed record TierRan(DateTimeOffset At, string? Asked, string? Acknowled
 public sealed record Used(DateTimeOffset At, IReadOnlyList<WindowUse> Windows) : RunFact(At);
 public sealed record Limited(DateTimeOffset At, string? Family, DateTimeOffset? ResetsAt, string Raw) : RunFact(At);
 public sealed record SignedOut(DateTimeOffset At, string Raw) : RunFact(At);
+public sealed record SignedIn(DateTimeOffset At) : RunFact(At);
 public sealed record TurnEnded(DateTimeOffset At) : RunFact(At);
 public sealed record Ended(DateTimeOffset At, EndKind Kind, string? Raw) : RunFact(At);
 public sealed record WindowUse(string Window, double UsedShare, DateTimeOffset? ResetsAt);

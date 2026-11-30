@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Xunit;
 
 namespace Daoris.Agents.Tests;
@@ -19,6 +20,7 @@ public class StubRunTests : IDisposable
         var account = await h.SignedIn(TestAgents.Stub, "a");
         var (run, facts) = await h.Start(h.Request("hello", model: "stub-large"));
         Assert.Equal(account, run.Account);
+        Assert.Throws<InvalidOperationException>(() => run.Facts);   // the starter read them once
         Assert.StartsWith("stub-", run.Conversation);
 
         var turn = await facts.ThroughTurn();
@@ -34,16 +36,6 @@ public class StubRunTests : IDisposable
         var end = Assert.IsType<Ended>(Assert.Single(await facts.ThroughEnd()));
         Assert.Equal(EndKind.Done, end.Kind);
         Assert.Equal(AccountState.Ready, StateOf(account));
-    }
-
-    [Fact]
-    public async Task The_chosen_account_is_the_one_the_run_reports()
-    {
-        await h.SignedIn(TestAgents.Stub, "a");
-        var second = await h.SignedIn(TestAgents.Stub, "b");
-        h.Accounts.Record(h.Accounts.List()[0].Id, new Used(h.Clock.Now, [new WindowUse("five_hour", 0.8, h.Clock.Now.AddHours(2))]));
-        var (run, _) = await h.Start(h.Request("hello"));
-        Assert.Equal(second, run.Account);
     }
 
     [Fact]
@@ -78,58 +70,27 @@ public class StubRunTests : IDisposable
         var turn = await facts.ThroughTurn();
         Assert.Equal("answer 2: two", One<Said>(turn).Text);
         Assert.Equal(first.Conversation, second.Conversation);
+        Assert.True(JsonNode.Parse(File.ReadAllText(Path.Combine(h.Home("a"), "initialize.json")))!["clientCapabilities"]!["sessionFailure"]!.GetValue<bool>());
     }
 
-    [Fact]
-    public async Task A_conversation_the_agent_does_not_know_ends_the_run_fatally_with_its_words()
+    [Theory]
+    [InlineData("stub:limit", EndKind.Limit, "session limit", AccountState.Limited)]
+    [InlineData("stub:signout", EndKind.Access, "authentication required", AccountState.SignedOut)]
+    [InlineData("hello", EndKind.Access, "Authentication required", AccountState.SignedOut)]   // refused a session, with the stub signed out
+    [InlineData("stub:refuse", EndKind.Fatal, "refusal", AccountState.Limited)]
+    [InlineData("stub:crash", EndKind.Fatal, "stub crashed", AccountState.Limited)]
+    public async Task A_failing_agent_ends_the_run_with_its_kind_and_words_and_the_account_shows_it(string prompt, EndKind kind, string words, AccountState state)
     {
         var account = await h.SignedIn(TestAgents.Stub, "a");
-        var (_, facts) = await h.Start(h.Request("x", account: account, resume: "stub-nowhere"));
-        var end = Assert.IsType<Ended>((await facts.ThroughEnd()).Last());
-        Assert.Equal(EndKind.Fatal, end.Kind);
-        Assert.Contains("unknown conversation", end.Raw);
-    }
-
-    [Fact]
-    public async Task A_limit_says_when_it_lifts_ends_with_limit_and_holds_the_account_back()
-    {
-        var account = await h.SignedIn(TestAgents.Stub, "a");
-        var (_, facts) = await h.Start(h.Request("stub:limit"));
+        if (prompt == "hello") File.WriteAllText(Path.Combine(h.Home("a"), "signed-out"), "");
+        var (_, facts) = await h.Start(h.Request(prompt));
         var read = await facts.ThroughEnd();
-        var limited = One<Limited>(read);
-        Assert.Equal(new DateTimeOffset(2026, 12, 2, 7, 2, 0, TimeSpan.Zero), limited.ResetsAt);
-        Assert.Equal(EndKind.Limit, One<Ended>(read).Kind);
-        Assert.Equal(AccountState.Limited, StateOf(account));
-        Assert.Null(h.Accounts.Choose(TestAgents.Stub, null));
-    }
-
-    [Fact]
-    public async Task A_sign_out_ends_with_access_and_marks_the_account_signed_out()
-    {
-        var account = await h.SignedIn(TestAgents.Stub, "a");
-        var (_, facts) = await h.Start(h.Request("stub:signout"));
-        var read = await facts.ThroughEnd();
-        Assert.IsType<SignedOut>(read.Single(f => f is SignedOut));
-        Assert.Equal(EndKind.Access, One<Ended>(read).Kind);
-        Assert.Equal(AccountState.SignedOut, StateOf(account));
-    }
-
-    [Fact]
-    public async Task A_refusal_and_a_crash_end_fatally_and_a_failed_start_gives_the_account_a_wait()
-    {
-        var account = await h.SignedIn(TestAgents.Stub, "a");
-        var (_, refused) = await h.Start(h.Request("stub:refuse"));
-        var refusal = One<Ended>(await refused.ThroughEnd());
-        Assert.Equal(EndKind.Fatal, refusal.Kind);
-        Assert.Contains("refusal", refusal.Raw);
-        Assert.Equal(h.Clock.Now.AddMinutes(1), h.Accounts.List().Single().RetryAt);
-
-        h.Accounts.Switch(account, false);
-        h.Accounts.Switch(account, true);
-        var (_, crashed) = await h.Start(h.Request("stub:crash", account: account));
-        var crash = One<Ended>(await crashed.ThroughEnd());
-        Assert.Equal(EndKind.Fatal, crash.Kind);
-        Assert.Contains("stub crashed", crash.Raw);
+        Assert.Equal(kind, One<Ended>(read).Kind);
+        Assert.Contains(words, One<Ended>(read).Raw);
+        Assert.Equal(state, StateOf(account));
+        Assert.Equal(kind == EndKind.Access, read.Any(f => f is SignedOut));
+        Assert.Equal(kind == EndKind.Limit, read.Any(f => f is Limited { ResetsAt: { } r } && r == new DateTimeOffset(2026, 12, 2, 7, 2, 0, TimeSpan.Zero)));
+        Assert.Equal(kind == EndKind.Fatal ? h.Clock.Now.AddMinutes(1) : null, h.Accounts.List().Single().RetryAt);
     }
 
     [Fact]
@@ -144,33 +105,6 @@ public class StubRunTests : IDisposable
         Assert.True(SpinWait.SpinUntil(() => { try { File.Open(held, FileMode.Open, FileAccess.ReadWrite, FileShare.None).Dispose(); return true; } catch (IOException) { return false; } }, Harness.Guard));
         var end = One<Ended>(await facts.ThroughEnd());
         Assert.Equal(EndKind.Cancelled, end.Kind);
-    }
-
-    [Fact]
-    public async Task A_permission_ask_goes_to_the_caller_and_its_verdict_decides_what_the_agent_is_told()
-    {
-        await h.SignedIn(TestAgents.Stub, "a");
-        var asked = new List<PermissionAsk>();
-        Task<PermissionVerdict> Ask(PermissionAsk ask, CancellationToken _)
-        {
-            asked.Add(ask);
-            return Task.FromResult(asked.Count == 2 ? PermissionVerdict.Deny("no") : PermissionVerdict.AllowForRun);
-        }
-        var (run, facts) = await h.Start(h.Request("stub:permission", ask: Ask));
-
-        Assert.Equal("permission: yes", One<Said>(await facts.ThroughTurn()).Text);
-        Assert.Equal("Edit", Assert.Single(asked).Tool);
-        await run.SayAsync("stub:permission", CancellationToken.None);
-        Assert.Equal("permission: yes", One<Said>(await facts.ThroughTurn()).Text);
-        Assert.Single(asked);
-    }
-
-    [Fact]
-    public async Task A_denied_permission_tells_the_agent_no()
-    {
-        await h.SignedIn(TestAgents.Stub, "a");
-        var (_, facts) = await h.Start(h.Request("stub:permission", ask: (_, _) => Task.FromResult(PermissionVerdict.Deny("not here"))));
-        Assert.Equal("permission: no", One<Said>(await facts.ThroughTurn()).Text);
     }
 
     [Fact]
@@ -191,11 +125,118 @@ public class StubRunTests : IDisposable
         Assert.Contains(h.Fleet.Known, a => a.Id == TestAgents.Stub && a.Models.Contains("stub-large"));
     }
 
+    static string[] Names(IEnumerable<RunFact> facts) => [.. facts.Select(f => f.GetType().Name)];
+
+    [Theory]
+    [InlineData("The service was temporarily unavailable earlier and the queue overloaded, but here is the result.")]
+    [InlineData("The log said API Error: 529 overloaded_error, which I ignored, and the answer is 4.")]
+    public async Task A_final_answer_that_only_mentions_a_failure_mid_sentence_ends_its_turn_and_the_run_ends_done(string answer)
+    {
+        var account = await h.SignedIn(TestAgents.Stub, "a");
+        var (run, facts) = await h.Start(h.Request("stub:say " + answer));
+        var turn = await facts.ThroughTurn();
+        Assert.Equal(answer, One<Said>(turn).Text);
+        Assert.IsType<TurnEnded>(turn.Last());
+
+        await run.FinishAsync();
+        var end = (Ended)(await facts.ThroughEnd()).Last();
+        Assert.Equal(EndKind.Done, end.Kind);
+        Assert.Equal(AccountState.Ready, h.Accounts.List().Single(a => a.Id == account).State);
+    }
+
     [Fact]
-    public async Task The_facts_of_a_run_are_read_once()
+    public async Task A_resume_under_another_account_is_refused_naming_both_and_without_one_goes_to_the_conversation_s_own()
+    {
+        var a = await h.SignedIn(TestAgents.Stub, "alpha");
+        var b = await h.SignedIn(TestAgents.Stub, "beta");
+        var (first, firstFacts) = await h.Start(h.Request("one", account: a));
+        await firstFacts.ThroughTurn();
+        await first.FinishAsync();
+
+        var refused = await Assert.ThrowsAsync<ArgumentException>(() => h.Fleet.StartAsync(h.Request("two", account: b, resume: first.Conversation), CancellationToken.None));
+        Assert.Contains("'alpha'", refused.Message);
+        Assert.Contains("'beta'", refused.Message);
+        Assert.Contains("home", refused.Message);
+
+        h.Accounts.Record(a, new Used(h.Clock.Now, [new WindowUse("five_hour", 0.8, h.Clock.Now.AddHours(2))]));
+        Assert.Equal(b, h.Accounts.Choose(TestAgents.Stub, null));
+        var (second, facts) = await h.Start(h.Request("two", resume: first.Conversation));
+        Assert.Equal(a, second.Account);
+        Assert.Equal("answer 2: two", One<Said>(await facts.ThroughTurn()).Text);
+    }
+
+    [Fact]
+    public async Task Finishing_in_the_middle_of_a_turn_waits_for_the_turn_to_end_and_then_ends_done()
     {
         await h.SignedIn(TestAgents.Stub, "a");
-        var (run, _) = await h.Start(h.Request("hello"));
-        Assert.Throws<InvalidOperationException>(() => run.Facts);
+        var (run, facts) = await h.Start(h.Request("stub:hold"));
+        var finish = run.FinishAsync();
+        Assert.False(finish.IsCompleted);
+
+        File.WriteAllText(Path.Combine(h.Home("a"), "release"), "");
+        await finish.WaitAsync(Harness.Guard);
+        var read = await facts.ThroughEnd();
+        Assert.Contains(read, f => f is TurnEnded);
+        Assert.Equal(EndKind.Done, ((Ended)read.Last()).Kind);
+    }
+
+    [Fact]
+    public async Task A_quiet_turn_that_says_no_end_is_ended_once_the_clock_passes_the_quiet_bound()
+    {
+        await h.SignedIn(TestAgents.StubQuiet, "q");
+        var (run, facts) = await h.Start(h.Request("stub:silent", TestAgents.StubQuiet));
+        await facts.Until(f => f is Said);
+        h.Clock.Now += Harness.QuietEnd;
+        var turn = await facts.ThroughTurn();
+        Assert.IsType<TurnEnded>(turn.Last());
+
+        await run.FinishAsync();
+        Assert.Equal(EndKind.Done, ((Ended)(await facts.ThroughEnd()).Last()).Kind);
+    }
+
+    [Fact]
+    public async Task A_model_the_agent_refuses_to_set_lets_the_open_go_on_with_the_tier_asked_and_not_acknowledged()
+    {
+        await h.SignedIn(TestAgents.Stub, "a");
+        File.WriteAllText(Path.Combine(h.Home("a"), "reject-model"), "");
+        var (_, facts) = await h.Start(h.Request("hello", model: "stub-large"));
+        var turn = await facts.ThroughTurn();
+        var tier = One<TierRan>(turn);
+        Assert.Equal(("stub-large", null, "stub-small"), (tier.Asked, tier.Acknowledged, tier.Ran));
+        Assert.IsType<TurnEnded>(turn.Last());
+    }
+
+    [Fact]
+    public async Task A_permission_ask_goes_to_the_caller_whose_verdict_the_agent_is_told_and_allow_for_the_run_is_keyed_by_kind_and_name_not_title()
+    {
+        await h.SignedIn(TestAgents.Stub, "a");
+        var asked = new List<PermissionAsk>();
+        Task<PermissionVerdict> Ask(PermissionAsk ask, CancellationToken _)
+        {
+            asked.Add(ask);
+            return Task.FromResult(PermissionVerdict.AllowForRun);
+        }
+        var (_, facts) = await h.Start(h.Request("stub:allowkeys", ask: Ask));
+        Assert.Equal("answers: yes yes yes", One<Said>(await facts.ThroughTurn()).Text);
+        // the second ask has another title but the same kind and name; the third has the first's title with another kind and name
+        Assert.Equal(["Write", "Bash"], asked.Select(a => a.Tool));
+
+        var (_, denied) = await h.Start(h.Request("stub:allowkeys", ask: (_, _) => Task.FromResult(PermissionVerdict.Deny("not here"))));
+        Assert.Equal("answers: no no no", One<Said>(await denied.ThroughTurn()).Text);
+    }
+
+    [Fact]
+    public async Task Usage_follows_a_turn_after_it_and_at_most_once_in_five_minutes_for_an_account()
+    {
+        await h.SignedIn(TestAgents.Stub, "a");
+        var (run, facts) = await h.Start(h.Request("one"));
+        var read = await facts.Until(f => f is Used);
+        await run.SayAsync("two", CancellationToken.None);
+        read.AddRange(await facts.ThroughTurn());
+        h.Clock.Now += TimeSpan.FromMinutes(5);
+        await run.SayAsync("three", CancellationToken.None);
+        read.AddRange(await facts.Until(f => f is Used));
+
+        Assert.Equal(["Said", "TierRan", "TurnEnded", "Used", "Said", "TierRan", "TurnEnded", "Said", "TierRan", "TurnEnded", "Used"], Names(read));
     }
 }

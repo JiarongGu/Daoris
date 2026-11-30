@@ -14,11 +14,11 @@ internal sealed record Failure(EndKind Kind, string? Family, DateTimeOffset? Res
     };
 }
 
-/// <summary>One per agent: how it is launched, what its failure words mean and how its sign-in status reads. Each table holds only
+/// <summary>One per agent: how it is launched and what its failure words mean. Each table holds only
 /// sentences recorded from that agent.</summary>
 internal abstract class AgentAdapter
 {
-    static readonly AgentAdapter[] All = [new ClaudeAdapter(), new CodexAdapter(), new DshAdapter()];
+    static readonly AgentAdapter[] All = [new ClaudeAdapter(), new CodexAdapter(), new OpenAiAdapter()];
 
     /// <summary>The agents Daoris ships. A fleet and its accounts may be given more (the tests register their stand-in).</summary>
     public static IReadOnlyList<AgentAdapter> Shipped => All;
@@ -26,7 +26,6 @@ internal abstract class AgentAdapter
 
     public abstract AgentId Id { get; }
     public virtual IReadOnlyList<string> Models => [];
-    public virtual Command? Status => null;
     public virtual UsageProbe? Usage => null;
     /// <summary>True for an agent whose turn can say no end: quiet with no call open ends the turn (CODEXWAKE1).</summary>
     public virtual bool QuietEndsTurn => false;
@@ -42,8 +41,6 @@ internal abstract class AgentAdapter
     public abstract Failure Read(string message, DateTimeOffset now, TimeZoneInfo zone);
     /// <summary>The beginnings of the recorded limit and sign-out sentences, as patterns.</summary>
     protected abstract IReadOnlyList<string> Openings { get; }
-    /// <summary>True signed in, false signed out, null when the output says neither.</summary>
-    public abstract bool? ReadSignIn(string statusOutput);
 
     /// <summary>Reads the last message of a turn that ended normally: only the limit and sign-out tables apply, and only to a message
     /// that begins with a recorded form. Anything else, transient or fatal words included, is the agent's answer, not a failure.</summary>
@@ -65,8 +62,8 @@ internal sealed record Command(string Program, IReadOnlyList<string> Arguments);
 /// <summary>A usage read that spends no model turn: what to start, what to send it, and what a line of its output means.</summary>
 internal sealed record UsageProbe(Command Command, IReadOnlyList<string> Input, Func<string, DateTimeOffset, IReadOnlyList<WindowUse>?> Read);
 
-/// <summary>Claude, run as its ACP adapter. Its status and its usage read are Claude's own CLI (the `claude` program, or the
-/// configured executable); the usage read is the only use of Claude's native pipe.</summary>
+/// <summary>Claude, run as its ACP adapter. Its usage read is Claude's own CLI (the `claude` program, or the configured
+/// executable), the only use of Claude's native pipe.</summary>
 internal sealed class ClaudeAdapter : AgentAdapter
 {
     public const string Cli = "claude";
@@ -80,7 +77,6 @@ internal sealed class ClaudeAdapter : AgentAdapter
     public override string? HomeVariable => "CLAUDE_CONFIG_DIR";
     public override string Program => "claude-code-acp";
     public override IReadOnlyList<string> Arguments => [];
-    public override Command Status => new(Cli, ["auth", "status"]);
     protected override IReadOnlyList<string> Openings => ["you(?:'|’)ve hit your ", "authentication required"];
 
     public override UsageProbe Usage => new(
@@ -114,9 +110,6 @@ internal sealed class ClaudeAdapter : AgentAdapter
             return new(EndKind.Transient, null, null, message);
         return new(EndKind.Fatal, null, null, message);
     }
-
-    public override bool? ReadSignIn(string statusOutput) =>
-        Regex.Match(statusOutput, "\"loggedIn\"\\s*:\\s*(true|false)") is { Success: true } m ? m.Groups[1].Value == "true" : null;
 }
 
 internal sealed class CodexAdapter : AgentAdapter
@@ -129,7 +122,6 @@ internal sealed class CodexAdapter : AgentAdapter
     public override string? HomeVariable => "CODEX_HOME";
     public override string Program => "codex-acp";
     public override bool QuietEndsTurn => true;
-    public override Command Status => new("codex", ["login", "status"]);
     protected override IReadOnlyList<string> Openings =>
         ["you(?:'|’)ve hit your usage limit", "you hit your spend cap set by the owner of your workspace", "not logged in"];
 
@@ -153,32 +145,33 @@ internal sealed class CodexAdapter : AgentAdapter
         return new(EndKind.Fatal, null, null, message);
     }
 
-    public override bool? ReadSignIn(string statusOutput) =>
-        Matches("not logged in", statusOutput) ? false : Matches("logged in using", statusOutput) ? true : null;
 }
 
-/// <summary>dsh is held by an API key alone: with none it reads signed out.</summary>
-internal sealed class DshAdapter : AgentAdapter
+/// <summary>Any OpenAI-compatible API, held by a base URL, a model and a key: an ACP harness program is given the three, each in its own
+/// variable, the key only there. DeepSeek is the first configuration of this kind. With no key the harness says so.</summary>
+internal sealed class OpenAiAdapter : AgentAdapter
 {
-    public override AgentId Id => AgentId.Dsh;
-    public override string AccountKey => "dsh";
+    public const string BaseUrlVariable = "DAORIS_API_BASE_URL", ModelVariable = "DAORIS_API_MODEL", KeyVariable = "DAORIS_API_KEY";
+
+    public override AgentId Id => AgentId.OpenAiCompatible;
+    public override string AccountKey => "openai-compatible";
     public override string? HomeVariable => null;
-    public override string Program => "dsh";
-    public override IReadOnlyList<string> Arguments => ["acp"];
+    public override string Program => "openai-acp";
+    public override IReadOnlyList<string> Arguments => [];
     protected override IReadOnlyList<string> Openings => ["no key"];
 
     public override IReadOnlyDictionary<string, string> Needs(LaunchInput input) =>
-        input.ApiKey is { } key ? new Dictionary<string, string> { [LaunchEnvironment.DshKey] = key } : new Dictionary<string, string>();
+        input.Endpoint is { } e
+            ? new Dictionary<string, string> { [BaseUrlVariable] = e.BaseUrl, [ModelVariable] = e.Model, [KeyVariable] = e.Key }
+            : new Dictionary<string, string>();
 
     public override Failure Read(string message, DateTimeOffset now, TimeZoneInfo zone)
     {
         if (Matches(@"\bno key\b", message)) return new(EndKind.Access, null, null, message);
-        // Not recorded: only "no key" is a sentence recorded from dsh. The two rows below guess at the status codes a provider
-        // returns, until a recorded message replaces each.
+        // Not recorded: no sentence of this kind is recorded yet. Each row below is a guess ("no key" first, then the status codes a
+        // provider returns), until a recorded message replaces it.
         if (Matches(@"\b429\b|rate limit", message)) return Limit(message, null, null, now, zone);
         if (Matches(@"overloaded|\b50[23]\b|timed? ?out|ECONNRESET", message)) return new(EndKind.Transient, null, null, message);
         return new(EndKind.Fatal, null, null, message);
     }
-
-    public override bool? ReadSignIn(string statusOutput) => Matches(@"\bno key\b", statusOutput) ? false : null;
 }

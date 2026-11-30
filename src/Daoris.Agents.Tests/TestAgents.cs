@@ -2,7 +2,7 @@ using System.Text.Json.Nodes;
 
 namespace Daoris.Agents.Tests;
 
-/// <summary>The stand-in agents the tests register beside the shipped ones: the stub, which speaks Claude's words and status over the
+/// <summary>The stand-in agents the tests register beside the shipped ones: the stub, which speaks Claude's words over the
 /// protocol door, and a variant of it whose turn can say no end, as Codex's can.</summary>
 static class TestAgents
 {
@@ -31,9 +31,7 @@ sealed class StubAdapter(AgentId id, bool quiet) : AgentAdapter
     public override IReadOnlyList<string> Arguments => ["acp"];
     public override bool QuietEndsTurn => quiet;
     public override IReadOnlyDictionary<string, string> Needs(LaunchInput input) => new Dictionary<string, string>();
-    public override Command Status => new(Program, ["status"]);
     public override UsageProbe Usage => new(new Command(Program, ["usage"]), [], TestAgents.ReadStubUsage);
     protected override IReadOnlyList<string> Openings => ["you(?:'|’)ve hit your ", "authentication required"];
     public override Failure Read(string message, DateTimeOffset now, TimeZoneInfo zone) => words.Read(message, now, zone);
-    public override bool? ReadSignIn(string statusOutput) => words.ReadSignIn(statusOutput);
 }

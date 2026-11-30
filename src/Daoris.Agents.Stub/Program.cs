@@ -2,13 +2,14 @@ using System.Diagnostics;
 using System.Text;
 using System.Text.Json.Nodes;
 
-// A stand-in agent for tests. `acp` speaks the agent side of the Agent Client Protocol; `status` and `usage` answer the way an
-// agent's sign-in check and usage read do; `idle` is a child that outlives a turn. Its state lives in DAORIS_STUB_HOME:
-// conversations/<id> counts turns, `signed-out` makes status say so, `usage.json` is what a usage read prints (each read is
+// A stand-in agent for tests. `acp` speaks the agent side of the Agent Client Protocol; `usage` answers the way an
+// agent's usage read does; `idle` is a child that outlives a turn. Its state lives in DAORIS_STUB_HOME:
+// conversations/<id> counts turns, `signed-out` makes session/new refuse for want of authentication until `authenticate` runs (it
+// records the method it was given in `authenticated`, and refuses while `login-refused` exists), `usage.json` is what a usage read prints (each read is
 // counted in `usage-reads`, and waits while `usage-hold` exists) and `load-only`
 // makes it offer session/load instead of session/resume, `reject-model` makes it refuse a model, `initialize.json` is what the
 // client sent to initialize, and a call opened by `stub:calling` stays open until `release` exists. A prompt holding `stub:<cue>`
-// makes it limit, sign out, refuse, crash, ask permission (`permission`, `allowkeys`), say the words after `stub:say `, start a
+// makes it limit, sign out, refuse, crash, ask permission (`allowkeys`), say the words after `stub:say `, start a
 // child (which holds a file open until it dies), go silent after speaking, hold a call open, answer only once `release` exists (`hold`), or wait for a cancel.
 Console.OutputEncoding = new UTF8Encoding(false);
 Console.InputEncoding = new UTF8Encoding(false);
@@ -18,9 +19,6 @@ Directory.CreateDirectory(Path.Combine(home, "conversations"));
 switch (args.FirstOrDefault())
 {
     case "acp": return Acp.Run(home);
-    case "status":
-        Console.WriteLine(File.Exists(Path.Combine(home, "signed-out")) ? "{\"loggedIn\": false}" : "{\"loggedIn\": true}");
-        return 0;
     case "usage":
         File.AppendAllText(Path.Combine(home, "usage-reads"), "read\n");
         while (File.Exists(Path.Combine(home, "usage-hold"))) Thread.Sleep(20);
@@ -31,7 +29,7 @@ switch (args.FirstOrDefault())
         using (new FileStream(args[1], FileMode.Create, FileAccess.ReadWrite, FileShare.None)) Thread.Sleep(Timeout.Infinite);
         return 0;
     default:
-        Console.Error.WriteLine("usage: stub acp|status|usage|idle");
+        Console.Error.WriteLine("usage: stub acp|usage|idle");
         return 2;
 }
 
@@ -74,13 +72,20 @@ static class Acp
                 return new JsonObject
                 {
                     ["protocolVersion"] = 1,
+                    ["authMethods"] = new JsonArray(new JsonObject { ["id"] = "stub-login", ["name"] = "Stub login" }),
                     ["agentCapabilities"] = new JsonObject
                     {
                         ["loadSession"] = true,
                         ["sessionCapabilities"] = resume ? new JsonObject { ["resume"] = new JsonObject() } : new JsonObject(),
                     },
                 };
+            case "authenticate":
+                if (File.Exists(Path.Combine(home, "login-refused"))) throw new Refusal(-32603, "login not completed");
+                File.WriteAllText(Path.Combine(home, "authenticated"), p["methodId"]!.GetValue<string>());
+                File.Delete(Path.Combine(home, "signed-out"));
+                return new JsonObject();
             case "session/new":
+                if (File.Exists(Path.Combine(home, "signed-out"))) throw new Refusal(-32000, "Authentication required");
                 conversation = "stub-" + Guid.NewGuid().ToString("N")[..8];
                 File.WriteAllText(Turns(conversation), "0");
                 return new JsonObject { ["sessionId"] = conversation };
@@ -114,12 +119,6 @@ static class Acp
         if (text.Contains("stub:signout")) throw new Refusal(-32000, "authentication required");
         if (text.Contains("stub:refuse")) return Stop("refusal");
         if (text.Contains("stub:limit")) { Update("agent_message_chunk", "You've hit your session limit · resets 7am (UTC)"); return Stop("end_turn"); }
-        if (text.Contains("stub:permission"))
-        {
-            var answer = Ask("Edit", "edit", "Edit", "write a file");
-            Update("agent_message_chunk", "permission: " + answer);
-            return Stop("end_turn");
-        }
         if (text.Contains("stub:allowkeys"))
         {
             // The same name under another title, then the same title under another kind and name.

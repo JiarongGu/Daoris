@@ -7,9 +7,19 @@ namespace Daoris.Kernel.Rows;
 /// <summary>A catalogue key and its arguments.</summary>
 public sealed record Words(string Key, IReadOnlyDictionary<string, string>? Args = null);
 
-/// <summary>Exactly one is set: chrome is translated (Words), authored content passes as written.</summary>
-public sealed record Text(Words? Words, string? Authored)
+/// <summary>Exactly one is set, checked at construction: chrome is translated (Words), authored content passes as written.</summary>
+public sealed record Text
 {
+    public Text(Words? words, string? authored)
+    {
+        if ((words is null) == (authored is null)) throw new ArgumentException("a text holds exactly one of its words and its authored content");
+        Words = words;
+        Authored = authored;
+    }
+
+    public Words? Words { get; }
+    public string? Authored { get; }
+
     public static Text Of(string key, IReadOnlyDictionary<string, string>? args = null) => new(new Words(key, args), null);
     public static Text Written(string authored) => new(null, authored);
 }
@@ -30,12 +40,24 @@ public sealed record Row(
 
 public abstract record RowChange;
 public sealed record Upserted(Row Row) : RowChange;
-public sealed record Removed(string Id) : RowChange;
+/// <summary>Its version is above every version the row had, so a row that comes back is newer than its removal.</summary>
+public sealed record Removed(string Id, long Version) : RowChange;
 
 public sealed record Press(string RowId, string Verb, JsonElement? Payload);
 
-/// <summary>Exactly one is set: the new row, or the refusal's words.</summary>
-public sealed record Answer(Row? Row, Words? Refusal);
+/// <summary>Exactly one is set, checked at construction: the new row, or the refusal's words.</summary>
+public sealed record Answer
+{
+    public Answer(Row? row, Words? refusal)
+    {
+        if ((row is null) == (refusal is null)) throw new ArgumentException("an answer holds exactly one of a row and a refusal");
+        Row = row;
+        Refusal = refusal;
+    }
+
+    public Row? Row { get; }
+    public Words? Refusal { get; }
+}
 
 public interface IRowSource
 {

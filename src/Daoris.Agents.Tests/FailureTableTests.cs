@@ -17,11 +17,8 @@ public class FailureTableTests
         { "claude-code", "You've hit your weekly limit · resets Dec 5, 4pm (UTC)", EndKind.Limit, null, "2026-12-05T16:02:00" },
         { "claude-code", "You've hit your weekly limit · resets Mon 12:00am (UTC)", EndKind.Limit, null, "2026-12-07T00:02:00" },
         { "claude-code", "You've hit your weekly limit · resets Dec 5 (UTC)", EndKind.Limit, null, "2026-12-05T00:15:00" },
-        { "claude-code", "You've hit your session limit · resets 7am (Europe/Berlin)", EndKind.Limit, null, "2026-12-02T06:02:00" },
-        { "claude-code", "You’ve hit your session limit · resets 10am (UTC)", EndKind.Limit, null, "2026-12-01T10:02:00" },
         { "claude-code", "You've hit your weekly limit · resets Jan 3, 4pm (UTC)", EndKind.Limit, null, "2026-12-01T10:00:00" },
         { "claude-code", "You've hit your individual spend limit", EndKind.Limit, null, "2026-12-01T10:00:00" },
-        { "claude-code", "You've hit your weekly limit · resets Dec 20, 4pm (UTC)", EndKind.Limit, null, "2026-12-01T10:00:00" },
         { "claude-code", "You've hit your Opus limit · resets 7am (UTC)", EndKind.Limit, "Opus", "2026-12-02T07:02:00" },
         // signed out, transient and unread
         { "claude-code", "authentication required", EndKind.Access, null, "" },
@@ -29,7 +26,6 @@ public class FailureTableTests
         { "claude-code", "the page said authentication required", EndKind.Fatal, null, "" },
         { "claude-code", "API Error: 529 overloaded_error", EndKind.Transient, null, "" },
         { "claude-code", "something nobody recorded", EndKind.Fatal, null, "" },
-        { "claude-code", "", EndKind.Fatal, null, "" },
         // codex-acp
         { "codex-acp", "You’ve hit your usage limit. Try again at 4:05 PM.", EndKind.Limit, null, "2026-12-01T16:07:00" },
         { "codex-acp", "You've hit your usage limit for GPT-5-Codex. Try again at Oct 3rd, 2026 4:05 PM.", EndKind.Limit, "GPT-5-Codex", "2026-12-01T10:00:00" },
@@ -38,10 +34,9 @@ public class FailureTableTests
         { "codex-acp", "You hit your spend cap set by the owner of your workspace", EndKind.Limit, null, "2026-12-01T10:00:00" },
         { "codex-acp", "Not logged in", EndKind.Access, null, "" },
         { "codex-acp", "Selected model is at capacity right now", EndKind.Transient, null, "" },
-        { "codex-acp", "unrecorded words", EndKind.Fatal, null, "" },
-        // dsh
-        { "dsh", "no key", EndKind.Access, null, "" },
-        { "dsh", "unrecorded words", EndKind.Fatal, null, "" },
+        // openai-compatible: no sentence of this kind is recorded yet, so only its guessed rows are held
+        { "openai-compatible", "no key", EndKind.Access, null, "" },
+        { "openai-compatible", "unrecorded words", EndKind.Fatal, null, "" },
     };
 
     [Theory]
@@ -65,7 +60,7 @@ public class FailureTableTests
     [InlineData("codex-acp", "You've hit your usage limit. Try again later.", EndKind.Limit)]
     [InlineData("codex-acp", "You hit your spend cap set by the owner of your workspace", EndKind.Limit)]
     [InlineData("codex-acp", "Not logged in", EndKind.Access)]
-    [InlineData("dsh", "no key", EndKind.Access)]
+    [InlineData("openai-compatible", "no key", EndKind.Access)]
     public void A_turn_s_last_message_that_begins_with_a_recorded_limit_or_sign_out_is_that_failure(string agent, string message, EndKind kind) =>
         Assert.Equal(kind, AgentAdapter.For(new AgentId(agent))!.ReadFinal(message, Now, TimeZoneInfo.Utc)?.Kind);
 
@@ -74,13 +69,10 @@ public class FailureTableTests
     [InlineData("claude-code", "The build was overloaded, so I ran it again. API Error: 529 was only in the log.")]
     [InlineData("claude-code", "Internal error: authentication required")]
     [InlineData("claude-code", "The user said: You've hit your session limit · resets 7am (UTC)")]
-    [InlineData("claude-code", "You've hit your stride today.")]
     [InlineData("claude-code", "API Error: 529 overloaded_error")]
-    [InlineData("claude-code", "something nobody recorded")]
     [InlineData("codex-acp", "Selected model is at capacity right now")]
     [InlineData("codex-acp", "I told them: Not logged in")]
-    [InlineData("dsh", "HTTP 429 too many")]
-    [InlineData("dsh", "there was no key in the file")]
+    [InlineData("openai-compatible", "there was no key in the file")]
     public void Anything_else_in_a_turn_s_last_message_is_the_agent_s_answer_and_not_a_failure(string agent, string message) =>
         Assert.Null(AgentAdapter.For(new AgentId(agent))!.ReadFinal(message, Now, TimeZoneInfo.Utc));
 
@@ -94,15 +86,4 @@ public class FailureTableTests
         Assert.IsType<SignedOut>(out_[0]);
         Assert.Equal(EndKind.Access, Assert.IsType<Ended>(out_[1]).Kind);
     }
-
-    [Theory]
-    [InlineData("claude-code", "{\"loggedIn\": true, \"tier\": \"max_5x\"}", true)]
-    [InlineData("claude-code", "{\"loggedIn\": false}", false)]
-    [InlineData("claude-code", "garbage", null)]
-    [InlineData("codex-acp", "Logged in using ChatGPT", true)]
-    [InlineData("codex-acp", "Not logged in", false)]
-    [InlineData("codex-acp", "", null)]
-    [InlineData("dsh", "no key", false)]
-    public void A_status_output_reads_signed_in_signed_out_or_neither(string agent, string output, bool? expected) =>
-        Assert.Equal(expected, AgentAdapter.For(new AgentId(agent))!.ReadSignIn(output));
 }

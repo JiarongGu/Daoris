@@ -3,13 +3,12 @@ using Daoris.Kernel;
 namespace Daoris.Agents;
 
 internal sealed record LaunchInput(string Home, string WorkingDirectory, IReadOnlyDictionary<string, string> Inherited,
-    string? ClaudeExecutable = null, string? ApiKey = null, string? Program = null);
+    string? ClaudeExecutable = null, ApiEndpoint? Endpoint = null, string? Program = null);
 
 /// <summary>The one place a launch is worked out: what a started agent inherits, what it is given, where it is created. A session
 /// never inherits another agent's credentials or home, a pay-per-use key, or the host's own variables.</summary>
 internal static class LaunchEnvironment
 {
-    public const string DshKey = "DSH_API_KEY";
     public const string HostTokenPrefix = "DAORIS_";
 
     static readonly string[] Dropped =
@@ -17,7 +16,7 @@ internal static class LaunchEnvironment
         // every agent's home and sign-in credential
         "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_OAUTH_TOKEN", "CODEX_HOME",
         // pay-per-use keys, by name
-        "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "OPENAI_API_KEY", "CODEX_API_KEY", DshKey, "DEEPSEEK_API_KEY",
+        "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "OPENAI_API_KEY", "CODEX_API_KEY", "DEEPSEEK_API_KEY",
         // what a parent session chose for itself
         "ANTHROPIC_MODEL", "CLAUDE_CODE_EFFORT_LEVEL", "CLAUDE_CODE_EXECUTABLE", "DISABLE_UPDATES", "DISABLE_AUTOUPDATER", "ENABLE_TOOL_SEARCH",
     ];
@@ -42,7 +41,7 @@ internal static class LaunchEnvironment
             ClearInherited: true, Stdin: null);
     }
 
-    /// <summary>The same environment for one of the agent's other commands (its status, its usage read). Claude's own CLI is the
+    /// <summary>The same environment for one of the agent's other commands (its usage read). Claude's own CLI is the
     /// configured executable where one is set.</summary>
     public static ProcessSpec Prepare(AgentAdapter adapter, LaunchInput input, Command command) =>
         Prepare(adapter, input) with

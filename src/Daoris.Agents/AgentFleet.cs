@@ -1,6 +1,5 @@
 using System.Collections;
 using System.ComponentModel;
-using System.Text;
 using Daoris.Kernel;
 
 namespace Daoris.Agents;
@@ -12,9 +11,12 @@ public sealed record AgentFleetOptions
     /// <summary>The variables a launch may inherit; null is this process's own.</summary>
     public IReadOnlyDictionary<string, string>? Inherited { get; init; }
     public string? ClaudeExecutable { get; init; }
-    public Func<AccountId, string?> KeyOf { get; init; } = _ => null;
+    /// <summary>The API an account of the OpenAI-compatible kind is held by; null when none is configured.</summary>
+    public Func<AccountId, ApiEndpoint?> EndpointOf { get; init; } = _ => null;
     public TimeSpan OpenTimeout { get; init; } = TimeSpan.FromMinutes(2);
     public TimeSpan ReadTimeout { get; init; } = TimeSpan.FromSeconds(30);
+    /// <summary>How long a sign-in may take, the owner's part in a browser included.</summary>
+    public TimeSpan SignInTimeout { get; init; } = TimeSpan.FromMinutes(10);
     /// <summary>How long a turn of an agent that says no end may be quiet, with no call open, before it is taken as ended.</summary>
     public TimeSpan QuietEnd { get; init; } = TimeSpan.FromSeconds(60);
     /// <summary>How often that quiet is looked for.</summary>
@@ -117,21 +119,21 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
         return ReadUsageAsync(account, ct);
     }
 
-    public async Task<bool?> CheckSignInAsync(AccountId account, CancellationToken ct)
+    public async Task<bool?> SignInAsync(AccountId account, CancellationToken ct)
     {
         var fact = accounts.Fact(account);
         var adapter = accounts.AdapterOf(fact);
-        string output;
-        if (adapter.Status is { } status)
-        {
-            using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            limit.CancelAfter(o.ReadTimeout);
-            try { output = await Collect(held.Start(LaunchEnvironment.Prepare(adapter, Input(adapter, fact, fact.Folder), status), Owner(adapter, account)), limit.Token); }
-            catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return null; }
-        }
-        else output = o.KeyOf(account) is null ? "no key" : "";
-        accounts.CheckSignIn(account, output);
-        return adapter.ReadSignIn(output);
+        var door = new AcpDoor(new DoorStart(held, new RunCore(accounts, account, clock, _ => Task.FromResult<Used?>(null)), adapter, o.Zone,
+            () => LaunchEnvironment.Prepare(adapter, Input(adapter, fact, fact.Folder)), Owner(adapter, account), fact.Folder, null, null, null,
+            (_, _) => Task.FromResult(PermissionVerdict.Deny("a sign-in asks for nothing")), o.QuietEnd, o.QuietPoll));
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(o.SignInTimeout);
+        bool? signedIn;
+        try { signedIn = await door.SignInAsync(limit.Token); }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { signedIn = null; }
+        finally { await door.ReapAsync(); }
+        if (signedIn is { } known) accounts.Record(account, known ? new SignedIn(clock.Now) : new SignedOut(clock.Now, "the agent asked for authentication"));
+        return signedIn;
     }
 
     IDoor Door(AgentAdapter adapter, StartRequest request, AccountFact fact, RunCore core) =>
@@ -140,7 +142,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
             o.QuietEnd, o.QuietPoll));
 
     LaunchInput Input(AgentAdapter adapter, AccountFact fact, string cwd) =>
-        new(fact.Folder, cwd, o.Inherited ?? Current(), o.ClaudeExecutable, o.KeyOf(new AccountId(fact.Id)), o.Programs.GetValueOrDefault(adapter.Id.Value));
+        new(fact.Folder, cwd, o.Inherited ?? Current(), o.ClaudeExecutable, o.EndpointOf(new AccountId(fact.Id)), o.Programs.GetValueOrDefault(adapter.Id.Value));
 
     string NameOf(AccountId id) => accounts.List().FirstOrDefault(a => a.Id == id)?.Name ?? id.Value;
 
@@ -184,21 +186,6 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
         await foreach (var line in process.Lines.WithCancellation(ct))
             if (probe.Read(line, clock.Now) is { } windows) return windows;
         return null;
-    }
-
-    static async Task<string> Collect(HeldProcess process, CancellationToken ct)
-    {
-        var output = new StringBuilder();
-        async Task Drain(IAsyncEnumerable<string> lines)
-        {
-            await foreach (var line in lines.WithCancellation(ct)) lock (output) output.AppendLine(line);
-        }
-        await using (process)
-        {
-            await Task.WhenAll(Drain(process.Lines), Drain(process.ErrorLines));
-            await process.Exited.WaitAsync(ct);
-        }
-        return output.ToString();
     }
 
     static string Owner(AgentAdapter adapter, AccountId account) => $"agent:{adapter.Id.Value}:{account.Value}";

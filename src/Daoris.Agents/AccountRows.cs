@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
 using System.Threading.Channels;
@@ -34,6 +35,8 @@ public sealed class AccountRows : IRowSource
     readonly object gate = new();
     readonly List<Channel<RowChange>> watchers = [];
     readonly Dictionary<string, (string Content, Row Row)> known = [];
+    // The highest version each id has had, a removal's included, so a row that comes back is newer than anything the page saw.
+    readonly Dictionary<string, long> high = [];
     readonly long start;
 
     public AccountRows(Accounts accounts, IAgents agents, IClock clock)
@@ -42,13 +45,16 @@ public sealed class AccountRows : IRowSource
         this.agents = agents;
         this.clock = clock;
         start = clock.Now.ToUnixTimeMilliseconds();
-        accounts.Changed += Refresh;
+        accounts.Changed += () => _ = Task.Run(RefreshSafe);   // never inside the writer's call
     }
 
     public string Kind => RowKind;
 
     /// <summary>How often a lapsed limit is looked for while someone watches; the clock changes a row with no write.</summary>
     internal TimeSpan Poll { get; init; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>Where a refresh that failed is said; the next refresh and the timer go on.</summary>
+    internal Action<Exception> Log { get; init; } = e => Trace.TraceError(e.ToString());
 
     public async IAsyncEnumerable<RowChange> Watch([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
     {
@@ -79,38 +85,59 @@ public sealed class AccountRows : IRowSource
         try
         {
             using var timer = new PeriodicTimer(Poll);
-            while (await timer.WaitForNextTickAsync(ct)) Refresh();
+            while (await timer.WaitForNextTickAsync(ct)) RefreshSafe();
         }
         catch (OperationCanceledException) { }
     }
 
     public async Task<Answer> PressAsync(Press press, CancellationToken ct)
     {
-        Row? row;
-        lock (gate)
+        var id = new AccountId(press.RowId);
+        try
         {
-            Refresh();
-            row = known.GetValueOrDefault(press.RowId).Row;
-        }
-        if (row is null) return Refuse(AccountWords.RefusedRow, ("id", press.RowId));
-        if (row.Acts.All(a => a.Verb != press.Verb)) return Refuse(AccountWords.RefusedVerb, ("verb", press.Verb));
-
-        var id = new AccountId(row.Id);
-        switch (press.Verb)
-        {
-            case "switch-on": accounts.Switch(id, true); break;
-            case "switch-off": accounts.Switch(id, false); break;
-            case "allow-extra": accounts.AllowExtra(id, true); break;
-            case "forbid-extra": accounts.AllowExtra(id, false); break;
-            case "read-usage":
+            if (press.Verb == "read-usage")
+            {
+                if (Check(press) is { } no) return no;
                 if (await agents.ReadUsageAsync(id, ct) is null) return Refuse(AccountWords.RefusedUnread);
-                break;
+            }
+            else
+                lock (gate)   // offered and done under one hold, so no refresh slips between
+                {
+                    if (Check(press) is { } no) return no;
+                    switch (press.Verb)
+                    {
+                        case "switch-on": accounts.Switch(id, true); break;
+                        case "switch-off": accounts.Switch(id, false); break;
+                        case "allow-extra": accounts.AllowExtra(id, true); break;
+                        case "forbid-extra": accounts.AllowExtra(id, false); break;
+                    }
+                }
         }
+        catch (KeyNotFoundException) { return Gone(press); }
         lock (gate)
         {
             Refresh();
-            return new Answer(known[row.Id].Row, null);
+            return known.TryGetValue(press.RowId, out var now) ? new Answer(now.Row, null) : Gone(press);
         }
+    }
+
+    // A refusal when the row is not shown now or does not offer the verb now; null when it does.
+    Answer? Check(Press press)
+    {
+        lock (gate)
+        {
+            Refresh();
+            if (!known.TryGetValue(press.RowId, out var row)) return Gone(press);
+            return row.Row.Acts.Any(a => a.Verb == press.Verb) ? null : Refuse(AccountWords.RefusedVerb, ("verb", press.Verb));
+        }
+    }
+
+    static Answer Gone(Press press) => Refuse(AccountWords.RefusedRow, ("id", press.RowId));
+
+    void RefreshSafe()
+    {
+        try { Refresh(); }
+        catch (Exception e) { Log(e); }
     }
 
     /// <summary>Reads the accounts again and sends each row that differs from the one last sent, with a higher version.</summary>
@@ -122,20 +149,18 @@ public sealed class AccountRows : IRowSource
             foreach (var fresh in current)
             {
                 var content = JsonSerializer.Serialize(fresh);
-                var row = fresh;
-                if (known.TryGetValue(row.Id, out var last))
-                {
-                    if (last.Content == content) continue;
-                    row = row with { Version = last.Row.Version + 1 };
-                }
-                else row = row with { Version = start };   // a first sight starts at the clock, so a restart never falls below the page's last
+                if (known.TryGetValue(fresh.Id, out var last) && last.Content == content) continue;
+                // A first sight starts at the clock, so a restart never falls below the page's last.
+                var version = high.TryGetValue(fresh.Id, out var seen) ? seen + 1 : start;
+                high[fresh.Id] = version;
+                var row = fresh with { Version = version };
                 known[row.Id] = (content, row);
                 Send(new Upserted(row));
             }
             foreach (var gone in known.Keys.Except(current.Select(r => r.Id)).ToList())
             {
                 known.Remove(gone);
-                Send(new Removed(gone));
+                Send(new Removed(gone, ++high[gone]));
             }
         }
     }
@@ -179,6 +204,6 @@ public sealed class AccountRows : IRowSource
         return new Row(a.Id.Value, RowKind, 0, Text.Written(a.Name), new Text(detail, null), state,
             waits is null ? null : Text.Of(waits), waiting ? newest?.ObservedAt : null,
             a.State == AccountState.Limited ? a.LimitedUntil : null, acts,
-            newest is null ? new Evidence("guessed", default, null) : new Evidence(newest.Source == "readout" ? "read" : "said", newest.ObservedAt, null), []);
+            newest is null ? new Evidence("guessed", a.Added, null) : new Evidence(newest.Source == "readout" ? "read" : "said", newest.ObservedAt, null), []);
     }
 }

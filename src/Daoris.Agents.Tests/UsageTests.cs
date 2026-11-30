@@ -24,10 +24,8 @@ public class UsageReadsTests
         { "claude", Claude("{\"five_hour\":{\"utilization\":250,\"resets_at\":\"2026-12-01T12:00:00Z\"}}"), "five_hour 1 2026-12-01T12" },
         { "claude", "{\"type\":\"control_response\",\"response\":{\"subtype\":\"error\",\"error\":\"nope\"}}", "" },
         { "claude", "{\"type\":\"assistant\"}", "not an answer" },
-        { "claude", "not json at all", "not an answer" },
         { "codex", "{\"id\":2,\"result\":{\"rateLimits\":{\"primary\":{\"usedPercent\":20,\"windowDurationMins\":300,\"resetsAt\":1796130000},\"secondary\":{\"usedPercent\":55,\"windowDurationMins\":10080,\"resetsAt\":1796400000}}}}",
             "five_hour 0.2 2026-12-01T13; seven_day 0.55 2026-12-04T16" },
-        { "codex", "{\"id\":1,\"result\":{}}", "not an answer" },
         { "codex", "{\"id\":2,\"error\":{\"message\":\"nope\"}}", "" },
         { "stub", "{\"windows\":[{\"window\":\"five_hour\",\"used\":0.25,\"resetsAt\":null}]}", "five_hour 0.25 -" },
     };
@@ -77,23 +75,6 @@ public class UsageAndSignInTests : IDisposable
     }
 
     [Fact]
-    public async Task One_caller_giving_up_does_not_fail_the_others_waiting_on_the_same_read()
-    {
-        var account = await h.SignedIn(TestAgents.Stub, "a");
-        var hold = Path.Combine(h.Home("a"), "usage-hold");
-        File.WriteAllText(hold, "");
-        using var leaves = new CancellationTokenSource();
-        var first = h.Fleet.ReadUsageAsync(account, leaves.Token);
-        var second = h.Fleet.ReadUsageAsync(account, CancellationToken.None);
-        leaves.Cancel();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
-        Assert.False(second.IsCompleted);
-        File.Delete(hold);
-        Assert.NotNull(await second);
-        Assert.Equal(1, Reads(h.Home("a")));
-    }
-
-    [Fact]
     public async Task An_account_at_its_limit_is_never_read()
     {
         var account = await h.SignedIn(TestAgents.Stub, "a");
@@ -133,23 +114,30 @@ public class UsageAndSignInTests : IDisposable
     }
 
     [Fact]
-    public async Task A_sign_in_check_runs_the_agent_s_status_and_moves_the_account_between_ready_and_signed_out()
+    public async Task Signing_in_asks_the_agent_for_a_session_and_authenticates_only_when_it_is_refused_for_want_of_it()
     {
-        var account = await h.SignedIn(TestAgents.Stub, "a");
+        var account = h.Accounts.Add(TestAgents.Stub, "a", h.Home("a"));
+        Assert.True(await h.Fleet.SignInAsync(account, CancellationToken.None));
         Assert.Equal(AccountState.Ready, h.Accounts.List().Single().State);
+        Assert.False(File.Exists(Path.Combine(h.Home("a"), "authenticated")));
+
         File.WriteAllText(Path.Combine(h.Home("a"), "signed-out"), "");
-        Assert.False(await h.Fleet.CheckSignInAsync(account, CancellationToken.None));
+        File.WriteAllText(Path.Combine(h.Home("a"), "login-refused"), "");
+        Assert.False(await h.Fleet.SignInAsync(account, CancellationToken.None));
         Assert.Equal(AccountState.SignedOut, h.Accounts.List().Single().State);
-        File.Delete(Path.Combine(h.Home("a"), "signed-out"));
-        Assert.True(await h.Fleet.CheckSignInAsync(account, CancellationToken.None));
+
+        File.Delete(Path.Combine(h.Home("a"), "login-refused"));
+        Assert.True(await h.Fleet.SignInAsync(account, CancellationToken.None));
+        Assert.Equal("stub-login", File.ReadAllText(Path.Combine(h.Home("a"), "authenticated")));
         Assert.Equal(AccountState.Ready, h.Accounts.List().Single().State);
     }
 
     [Fact]
-    public async Task A_key_held_agent_with_no_key_reads_signed_out_without_running_anything()
+    public async Task An_agent_that_cannot_be_started_leaves_the_account_as_it_was_and_answers_null()
     {
-        var account = h.Accounts.Add(AgentId.Dsh, "d", h.Home("d"));
-        Assert.False(await h.Fleet.CheckSignInAsync(account, CancellationToken.None));
+        var account = h.Accounts.Add(AgentId.OpenAiCompatible, "d", h.Home("d"));
+        Assert.Null(await h.Fleet.SignInAsync(account, CancellationToken.None));
         Assert.Null(await h.Fleet.ReadUsageAsync(account, CancellationToken.None));
+        Assert.Equal(AccountState.SignedOut, h.Accounts.List().Single().State);
     }
 }

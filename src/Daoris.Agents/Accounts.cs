@@ -2,7 +2,7 @@ using Daoris.Kernel;
 
 namespace Daoris.Agents;
 
-public sealed record AccountView(AccountId Id, AgentId Agent, string Name, bool On, bool AllowExtra, AccountState State,
+public sealed record AccountView(AccountId Id, AgentId Agent, string Name, DateTimeOffset Added, bool On, bool AllowExtra, AccountState State,
     DateTimeOffset? RetryAt, string? Note, IReadOnlyList<WindowFact> Windows, double Used, DateTimeOffset? LimitedUntil);
 
 internal sealed record AccountsFile(IReadOnlyList<AccountFact> Accounts);
@@ -53,7 +53,7 @@ public sealed class Accounts
     {
         var adapter = Adapter(agent) ?? throw new ArgumentException($"unknown agent '{agent.Value}'; known: {Names()}", nameof(agent));
         var id = $"acct-{Guid.NewGuid().ToString("N")[..8]}";
-        Change(list => list.Add(new AccountFact(id, adapter.AccountKey, name, folder, On: true, SignedIn: false, AllowExtra: false,
+        Change(list => list.Add(new AccountFact(id, adapter.AccountKey, name, folder, clock.Now, On: true, SignedIn: false, AllowExtra: false,
             FailCount: 0, RetryAt: null, Note: null, Windows: [])));
         return new AccountId(id);
     }
@@ -61,7 +61,7 @@ public sealed class Accounts
     public IReadOnlyList<AccountView> List()
     {
         var now = clock.Now;
-        return Load().Select(a => new AccountView(new AccountId(a.Id), new AgentId(a.Agent), a.Name, a.On, a.AllowExtra,
+        return Load().Select(a => new AccountView(new AccountId(a.Id), new AgentId(a.Agent), a.Name, a.Added, a.On, a.AllowExtra,
             AccountJudge.State(a, now), a.RetryAt, a.Note, a.Windows, AccountJudge.UsedShare(a, now), AccountJudge.LimitedUntil(a, now))).ToList();
     }
 
@@ -79,10 +79,6 @@ public sealed class Accounts
 
     public void AllowExtra(AccountId account, bool allowed) => Update(account, a => a with { AllowExtra = allowed });
 
-    /// <summary>Reads the output of the agent's sign-in status command; output that says neither changes nothing.</summary>
-    public void CheckSignIn(AccountId account, string statusOutput) => Update(account, a =>
-        AdapterOf(a).ReadSignIn(statusOutput) is { } signedIn ? a with { SignedIn = signedIn } : a);
-
     public void Record(AccountId account, RunFact fact) => Update(account, a => Apply(a, fact));
 
     static AccountFact Apply(AccountFact a, RunFact fact) => fact switch
@@ -94,6 +90,7 @@ public sealed class Accounts
                 l.ResetsAt ?? ResetClause.LiftsAt(null, l.At), l.At, "message")),
         },
         SignedOut s => a with { SignedIn = false, Note = s.Raw },
+        SignedIn => a with { SignedIn = true, Note = null },
         Used u => a with { Windows = u.Windows.Aggregate(a.Windows, (windows, w) => With(windows, new WindowFact(w.Window, w.UsedShare, w.ResetsAt, u.At, "readout"))) },
         Ended { Kind: EndKind.Done } => a with { SignedIn = true, FailCount = 0, RetryAt = null },
         Ended { Kind: EndKind.Access } e => a with { SignedIn = false, Note = e.Raw },
@@ -111,7 +108,14 @@ public sealed class Accounts
 
     string Names() => string.Join(", ", Adapters.Select(a => a.Id.Value));
 
-    List<AccountFact> Load() => [.. store.Read<AccountsFile>(FileName)?.Accounts ?? []];
+    // A read meets no write half done: a reader that met the file mid-replace would see no accounts at all.
+    List<AccountFact> Load()
+    {
+        using var _ = store.Lock(FileName, LockWait);
+        return Read();
+    }
+
+    List<AccountFact> Read() => [.. store.Read<AccountsFile>(FileName)?.Accounts ?? []];
 
     void Update(AccountId account, Func<AccountFact, AccountFact> change) =>
         Change(list =>
@@ -125,7 +129,7 @@ public sealed class Accounts
     {
         using (store.Lock(FileName, LockWait))
         {
-            var list = Load();
+            var list = Read();
             change(list);
             store.Write(FileName, new AccountsFile(list));
         }

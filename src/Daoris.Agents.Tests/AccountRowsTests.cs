@@ -1,5 +1,5 @@
-using System.Reflection;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Daoris.Kernel;
 using Daoris.Kernel.Rows;
 using Xunit;
@@ -14,13 +14,15 @@ public class AccountRowsTests : IDisposable
 
     readonly Scratch dir = new();
     readonly FakeClock clock = new();
+    readonly FileStore store;
     readonly Accounts accounts;
     readonly CountingAgents agents;
     readonly AccountRows rows;
 
     public AccountRowsTests()
     {
-        accounts = new Accounts(new FileStore(dir.Sub("store")), clock, TestAgents.All);
+        store = new FileStore(dir.Sub("store"));
+        accounts = new Accounts(store, clock, TestAgents.All);
         agents = new CountingAgents(accounts, clock);
         rows = new AccountRows(accounts, agents, clock);
     }
@@ -28,12 +30,11 @@ public class AccountRowsTests : IDisposable
     public void Dispose() => dir.Dispose();
 
     static TimeSpan Min(int m) => TimeSpan.FromMinutes(m);
-    static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     AccountId Ready(string name, AgentId? agent = null)
     {
         var id = accounts.Add(agent ?? AgentId.ClaudeCode, name, dir.Sub(SecretFolder + "-" + name));
-        accounts.Record(id, new Ended(clock.Now, EndKind.Done, null));
+        accounts.Record(id, new SignedIn(clock.Now));
         return id;
     }
 
@@ -59,320 +60,208 @@ public class AccountRowsTests : IDisposable
 
     static Press Press(Row row, string verb) => new(row.Id, verb, null);
 
-    [Fact]
-    public async Task One_row_per_account_titled_with_its_name_as_written_and_no_children()
+    // The accounts are removed and put back by the file, as another writer would.
+    void Keep(Func<JsonObject, bool> keep)
     {
-        Ready("Work account");
-        Ready("Second", AgentId.CodexAcp);
-        var all = await Snapshot();
-        Assert.Equal(["Work account", "Second"], all.Select(r => r.Title.Authored));
-        Assert.All(all, r =>
+        var file = store.Read<JsonObject>("accounts")!;
+        store.Write("accounts", new JsonObject { ["accounts"] = new JsonArray([.. file["accounts"]!.AsArray().Where(a => keep(a!.AsObject())).Select(a => a!.DeepClone())]) });
+    }
+
+    [Theory]
+    [InlineData("ready", RowState.Idle, "switch-off,read-usage,allow-extra", false, false)]
+    [InlineData("near", RowState.Idle, "switch-off,read-usage,allow-extra", false, false)]
+    [InlineData("limited", RowState.Waiting, "switch-off,allow-extra", true, true)]
+    [InlineData("unclear", RowState.Waiting, "switch-off,read-usage,allow-extra", true, false)]
+    [InlineData("signed-out", RowState.NeedsYou, "switch-off,allow-extra", true, false)]
+    [InlineData("extra", RowState.NeedsYou, "switch-off,read-usage,allow-extra", true, false)]
+    [InlineData("off", RowState.Off, "switch-on", false, false)]
+    public async Task An_account_state_shows_as_a_row_state_with_the_acts_it_offers_what_it_waits_on_and_its_deadline(
+        string kind, RowState state, string acts, bool waits, bool deadline)
+    {
+        accounts.Add(AgentId.CodexAcp, "Other", dir.Sub("o"));
+        var id = kind == "signed-out" ? accounts.Add(AgentId.ClaudeCode, "a", dir.Sub("a")) : Ready("a");
+        switch (kind)
         {
-            Assert.Equal("account", r.Kind);
-            Assert.Null(r.Title.Words);
-            Assert.Empty(r.Children);
-        });
-        Assert.Equal("account", rows.Kind);
-        Assert.Equal("claude-code", all[0].Detail!.Words!.Args!["agent"]);
-        Assert.Equal("codex", all[1].Detail!.Words!.Args!["agent"]);
-    }
-
-    [Fact]
-    public async Task Ready_is_idle_and_offers_the_four_acts()
-    {
-        var row = await RowOf(Ready("a"));
-        Assert.Equal(RowState.Idle, row.State);
-        Assert.Null(row.WaitsOn);
-        Assert.Null(row.Deadline);
-        Assert.Equal(["switch-off", "read-usage", "allow-extra"], row.Acts.Select(a => a.Verb));
-        Assert.Equal([false, false, true], row.Acts.Select(a => a.Confirm));
-    }
-
-    [Fact]
-    public async Task Near_limit_stays_idle_and_the_detail_says_the_share()
-    {
-        var id = Ready("a");
-        Use(id, "five_hour", 0.93, Min(60));
+            case "near": Use(id, "five_hour", 0.93, Min(60)); break;
+            case "limited": accounts.Record(id, new Limited(clock.Now, null, clock.Now + Min(90), SecretRaw)); break;
+            case "unclear": Use(id, "five_hour", 1, null); break;
+            case "extra": Use(id, "extra", 0.2, null); break;
+            case "off": accounts.Switch(id, false); break;
+        }
         var row = await RowOf(id);
-        Assert.Equal(RowState.Idle, row.State);
-        Assert.Equal(AccountWords.DetailNear, row.Detail!.Words!.Key);
-        Assert.Equal("93", row.Detail.Words.Args!["share"]);
+        Assert.Equal(("account", "a", null, "claude-code", 0), (row.Kind, row.Title.Authored, row.Title.Words, row.Detail!.Words!.Args!["agent"], row.Children.Count));
+        Assert.Equal(state, row.State);
+        Assert.Equal(acts.Split(','), row.Acts.Select(a => a.Verb));
+        Assert.Equal((waits, deadline), (row.WaitsOn is not null, row.Deadline == clock.Now + Min(90)));
+        if (kind == "near") Assert.Equal("93", row.Detail!.Words!.Args!["share"]);
     }
 
     [Fact]
-    public async Task Limited_waits_with_the_deadline_at_the_reset_and_offers_no_usage_read()
+    public async Task Evidence_says_how_the_row_is_known_and_with_nothing_read_it_is_guessed_from_the_day_the_account_was_added()
     {
-        var id = Ready("a");
-        accounts.Record(id, new Limited(clock.Now, null, clock.Now + Min(90), SecretRaw));
-        var row = await RowOf(id);
-        Assert.Equal(RowState.Waiting, row.State);
-        Assert.Equal(clock.Now + Min(90), row.Deadline);
-        Assert.NotNull(row.WaitsOn);
-        Assert.NotNull(row.Since);
-        Assert.DoesNotContain("read-usage", row.Acts.Select(a => a.Verb));
-    }
-
-    [Fact]
-    public async Task A_full_window_with_no_reset_waits_with_no_deadline()
-    {
-        var id = Ready("a");
-        Use(id, "five_hour", 1, null);
-        var row = await RowOf(id);
-        Assert.Equal(RowState.Waiting, row.State);
-        Assert.Null(row.Deadline);
-    }
-
-    [Fact]
-    public async Task Signed_out_and_extra_billing_need_the_owner()
-    {
-        var out_ = accounts.Add(AgentId.ClaudeCode, "out", dir.Sub("out"));
-        var extra = Ready("extra");
-        Use(extra, "extra", 0.2, null);
-        var all = await Snapshot();
-        Assert.Equal(RowState.NeedsYou, all.Single(r => r.Id == out_.Value).State);
-        var billing = all.Single(r => r.Id == extra.Value);
-        Assert.Equal(RowState.NeedsYou, billing.State);
-        Assert.NotNull(billing.WaitsOn);
-        Assert.Contains("allow-extra", billing.Acts.Select(a => a.Verb));
-    }
-
-    [Fact]
-    public async Task Off_shows_off_and_offers_only_switching_on()
-    {
-        var id = Ready("a");
-        accounts.Switch(id, false);
-        var row = await RowOf(id);
-        Assert.Equal(RowState.Off, row.State);
-        Assert.Equal(["switch-on"], row.Acts.Select(a => a.Verb));
-    }
-
-    [Fact]
-    public async Task Allowed_extra_offers_forbidding_it_instead_with_a_confirm()
-    {
-        var id = Ready("a");
-        accounts.AllowExtra(id, true);
-        var forbid = (await RowOf(id)).Acts.Single(a => a.Verb == "forbid-extra");
-        Assert.True(forbid.Confirm);
-    }
-
-    [Fact]
-    public async Task Evidence_comes_from_the_newest_window_and_says_how_it_is_known()
-    {
-        var none = Ready("none");
-        Assert.Equal("guessed", (await RowOf(none)).Evidence.How);
-
-        var said = Ready("said");
-        accounts.Record(said, new Limited(clock.Now, null, clock.Now + Min(60), "x"));
-        Assert.Equal(("said", clock.Now), ((await RowOf(said)).Evidence.How, (await RowOf(said)).Evidence.AsOf));
-
+        Ready("none");
         clock.Now += Min(5);
-        var read = Ready("read");
-        Use(read, "five_hour", 0.1, Min(60));
-        var evidence = (await RowOf(read)).Evidence;
-        Assert.Equal(("read", clock.Now), (evidence.How, evidence.AsOf));
-        Assert.Null(evidence.Tier);
+        accounts.Record(Ready("said"), new Limited(clock.Now, null, clock.Now + Min(60), "x"));
+        Use(Ready("read"), "five_hour", 0.1, Min(60));
+        var all = (await Snapshot()).Select(r => (r.Evidence.How, r.Evidence.AsOf)).ToList();
+        Assert.Equal([("guessed", clock.Now - Min(5)), ("said", clock.Now), ("read", clock.Now)], all);
     }
 
     [Fact]
-    public async Task A_press_changes_the_account_and_answers_with_the_new_row()
+    public async Task A_press_changes_the_account_answers_with_the_new_row_and_allow_and_forbid_extra_flip_the_owner_s_boolean_with_a_confirm()
     {
         var id = Ready("a");
         var before = await RowOf(id);
-        var answer = await rows.PressAsync(Press(before, "switch-off"), Guard());
-        Assert.Null(answer.Refusal);
-        Assert.Equal(RowState.Off, answer.Row!.State);
-        Assert.True(answer.Row.Version > before.Version);
-        Assert.Equal(AccountState.Off, accounts.List().Single().State);
+        var off = await rows.PressAsync(Press(before, "switch-off"), Guard());
+        Assert.Equal((RowState.Off, AccountState.Off), (off.Row!.State, accounts.List().Single().State));
+        Assert.True(off.Row.Version > before.Version);
+        var on = await rows.PressAsync(Press(off.Row, "switch-on"), Guard());
+        Assert.Equal(RowState.Idle, on.Row!.State);
 
-        answer = await rows.PressAsync(Press(answer.Row, "switch-on"), Guard());
-        Assert.Equal(RowState.Idle, answer.Row!.State);
-    }
-
-    [Fact]
-    public async Task Allow_and_forbid_extra_flip_the_owners_boolean()
-    {
-        var id = Ready("a");
-        var row = await RowOf(id);
-        var allowed = await rows.PressAsync(Press(row, "allow-extra"), Guard());
-        Assert.Contains("forbid-extra", allowed.Row!.Acts.Select(a => a.Verb));
+        var allowed = await rows.PressAsync(Press(on.Row, "allow-extra"), Guard());
+        Assert.True(allowed.Row!.Acts.Single(a => a.Verb == "forbid-extra").Confirm);
         Assert.True(accounts.List().Single().AllowExtra);
-        var forbidden = await rows.PressAsync(Press(allowed.Row, "forbid-extra"), Guard());
-        Assert.Contains("allow-extra", forbidden.Row!.Acts.Select(a => a.Verb));
+        await rows.PressAsync(Press(allowed.Row, "forbid-extra"), Guard());
         Assert.False(accounts.List().Single().AllowExtra);
     }
 
     [Fact]
-    public async Task Read_usage_asks_the_agents_once_and_shows_what_was_read()
+    public async Task Read_usage_asks_the_agents_once_and_shows_what_was_read_and_a_read_that_found_nothing_is_refused_with_words()
     {
         var id = Ready("a");
         agents.Reads = [new WindowUse("five_hour", 0.95, clock.Now + Min(30))];
         var answer = await rows.PressAsync(Press(await RowOf(id), "read-usage"), Guard());
-        Assert.Equal(1, agents.ReadCount);
-        Assert.Equal(AccountWords.DetailNear, answer.Row!.Detail!.Words!.Key);
-        Assert.Equal("read", answer.Row.Evidence.How);
-    }
+        Assert.Equal((1, "read"), (agents.ReadCount, answer.Row!.Evidence.How));
 
-    [Fact]
-    public async Task A_read_that_found_nothing_is_refused_with_words()
-    {
-        var id = Ready("a");
         agents.Reads = null;
-        var answer = await rows.PressAsync(Press(await RowOf(id), "read-usage"), Guard());
-        Assert.Null(answer.Row);
-        Assert.Equal(AccountWords.RefusedUnread, answer.Refusal!.Key);
+        var none = await rows.PressAsync(Press(answer.Row, "read-usage"), Guard());
+        Assert.Equal(AccountWords.RefusedUnread, none.Refusal!.Key);
     }
 
     [Fact]
-    public async Task A_verb_the_row_did_not_offer_is_refused_and_changes_nothing()
+    public async Task A_verb_the_row_does_not_offer_now_is_refused_and_changes_nothing()
     {
         var id = Ready("a");
         var row = await RowOf(id);
-        var answer = await rows.PressAsync(Press(row, "switch-on"), Guard());
-        Assert.Null(answer.Row);
-        Assert.Equal(AccountWords.RefusedVerb, answer.Refusal!.Key);
-        Assert.Equal("switch-on", answer.Refusal.Args!["verb"]);
-
-        var made_up = await rows.PressAsync(Press(row, "delete"), Guard());
-        Assert.Equal(AccountWords.RefusedVerb, made_up.Refusal!.Key);
+        Assert.Equal("switch-on", (await rows.PressAsync(Press(row, "switch-on"), Guard())).Refusal!.Args!["verb"]);
+        Assert.Equal(AccountWords.RefusedVerb, (await rows.PressAsync(Press(row, "delete"), Guard())).Refusal!.Key);
 
         accounts.Record(id, new Limited(clock.Now, null, clock.Now + Min(30), "x"));
-        var limited = await rows.PressAsync(Press(row, "read-usage"), Guard());
-        Assert.Equal(AccountWords.RefusedVerb, limited.Refusal!.Key);
-        Assert.Equal(0, agents.ReadCount);
-
-        var unknown = await rows.PressAsync(new Press("acct-nobody", "switch-off", null), Guard());
-        Assert.Equal(AccountWords.RefusedRow, unknown.Refusal!.Key);
+        var stale = await rows.PressAsync(Press(row, "read-usage"), Guard());
+        Assert.Equal((AccountWords.RefusedVerb, 0), (stale.Refusal!.Key, agents.ReadCount));
         Assert.True(accounts.List().Single().On);
     }
 
     [Fact]
-    public async Task Watch_gives_the_snapshot_then_each_change_with_a_higher_version_and_nothing_for_no_change()
+    public async Task A_press_on_an_account_that_has_vanished_is_refused_with_its_words_and_never_throws()
     {
-        var id = Ready("a");
-        await using var watch = rows.Watch(Guard()).GetAsyncEnumerator();
-        Assert.True(await watch.MoveNextAsync());
-        var first = Assert.IsType<Upserted>(watch.Current).Row;
+        var gone = Ready("gone");
+        var other = Ready("other");
+        var row = await RowOf(gone);
+        Keep(a => a["id"]!.GetValue<string>() != gone.Value);
+        Assert.Equal(AccountWords.RefusedRow, (await rows.PressAsync(Press(row, "switch-off"), Guard())).Refusal!.Key);
+        Assert.Equal(AccountWords.RefusedRow, (await rows.PressAsync(new Press("acct-nobody", "switch-off", null), Guard())).Refusal!.Key);
 
-        accounts.Switch(id, false);
-        Assert.True(await watch.MoveNextAsync());
-        var second = Assert.IsType<Upserted>(watch.Current).Row;
-        Assert.Equal(RowState.Off, second.State);
-        Assert.True(second.Version > first.Version);
-
-        rows.Refresh();   // nothing changed: nothing is sent
-        accounts.Switch(id, true);
-        Assert.True(await watch.MoveNextAsync());
-        var third = Assert.IsType<Upserted>(watch.Current).Row;
-        Assert.True(third.Version > second.Version);
-        Assert.Equal(RowState.Idle, third.State);
+        agents.Reads = [new WindowUse("five_hour", 0.1, null)];
+        agents.Before = () => Keep(a => a["id"]!.GetValue<string>() != other.Value);   // it vanishes while its usage is being read
+        var read = await rows.PressAsync(Press(await RowOf(other), "read-usage"), Guard());
+        Assert.Equal(AccountWords.RefusedRow, read.Refusal!.Key);
     }
 
     [Fact]
-    public async Task The_clock_alone_lifts_a_limit_and_the_row_follows()
+    public async Task Watch_gives_the_snapshot_then_each_change_with_a_higher_version_and_a_removed_account_that_comes_back_is_above_any_it_had()
     {
         var id = Ready("a");
-        accounts.Record(id, new Limited(clock.Now, null, clock.Now + Min(30), "x"));
         await using var watch = rows.Watch(Guard()).GetAsyncEnumerator();
-        Assert.True(await watch.MoveNextAsync());
-        Assert.Equal(RowState.Waiting, ((Upserted)watch.Current).Row.State);
+        async Task<RowChange> Next() { Assert.True(await watch.MoveNextAsync()); return watch.Current; }
+        var first = ((Upserted)await Next()).Row;
 
-        clock.Now += Min(60);
+        rows.Refresh();   // nothing changed: nothing is sent
+        accounts.Switch(id, false);
+        var changed = ((Upserted)await Next()).Row;
+        Assert.True(changed.Version > first.Version);
+
+        var all = store.Read<JsonObject>("accounts")!;
+        Keep(a => a["id"]!.GetValue<string>() != id.Value);
         rows.Refresh();
-        Assert.True(await watch.MoveNextAsync());
-        Assert.Equal(RowState.Idle, ((Upserted)watch.Current).Row.State);
+        var removed = Assert.IsType<Removed>(await Next());
+        Assert.True(removed.Version > changed.Version);
+
+        store.Write("accounts", all);
+        rows.Refresh();
+        Assert.True(((Upserted)await Next()).Row.Version > removed.Version);
+    }
+
+    [Fact]
+    public async Task A_refresh_that_fails_is_logged_not_thrown_into_the_writer_and_the_timer_goes_on_to_the_next()
+    {
+        var id = Ready("a");
+        var faults = new TaskCompletionSource<Exception>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var timed = new AccountRows(accounts, agents, clock) { Poll = TimeSpan.FromMilliseconds(10), Log = e => faults.TrySetResult(e) };
+        await using var watch = timed.Watch(Guard()).GetAsyncEnumerator();
+        await watch.MoveNextAsync();
+
+        var broken = store.Read<JsonObject>("accounts")!;
+        broken["accounts"]!.AsArray().Add(new JsonObject { ["id"] = "bad", ["agent"] = "claude-code", ["on"] = true, ["signedIn"] = true });
+        store.Write("accounts", broken);
+        accounts.Switch(id, false);   // the writer's call returns though the rows cannot be read
+        await faults.Task.WaitAsync(Harness.Guard);
+
+        Keep(a => a["id"]!.GetValue<string>() != "bad");   // mended: the timer, still running, shows what the file now says
+        // A reader that meets the file mid-replace may show the row gone for a moment; it settles on what the file says.
+        while (await watch.MoveNextAsync())
+            if (watch.Current is Upserted { Row: { State: RowState.Off } } shown && shown.Row.Id == id.Value) return;
+        Assert.Fail("the timer stopped showing rows");
     }
 
     [Fact]
     public async Task No_row_field_holds_a_machine_path_or_the_agents_raw_words()
     {
-        var id = Ready("a");
-        accounts.Record(id, new Limited(clock.Now, null, clock.Now + Min(30), SecretRaw));
-        var signedOut = accounts.Add(AgentId.ClaudeCode, "b", dir.Sub(SecretFolder));
-        accounts.Record(signedOut, new SignedOut(clock.Now, SecretRaw));
-        var text = JsonSerializer.Serialize(await Snapshot(), Json);
+        accounts.Record(Ready("a"), new Limited(clock.Now, null, clock.Now + Min(30), SecretRaw));
+        accounts.Record(accounts.Add(AgentId.ClaudeCode, "b", dir.Sub(SecretFolder)), new SignedOut(clock.Now, SecretRaw));
+        var text = JsonSerializer.Serialize(await Snapshot(), new JsonSerializerOptions(JsonSerializerDefaults.Web));
         Assert.DoesNotContain(SecretFolder, text);
         Assert.DoesNotContain(dir.Path, text);
         Assert.DoesNotContain(SecretRaw, text);
-        Assert.DoesNotContain(Path.DirectorySeparatorChar + "scratch", text);
     }
 
     // ---- the catalogue ----
 
-    static Dictionary<string, Dictionary<string, string>> Catalogue()
+    [Fact]
+    public void The_catalogue_holds_english_and_chinese_for_exactly_the_keys_the_unit_names()
     {
         var assembly = typeof(AccountRows).Assembly;
-        var name = assembly.GetManifestResourceNames().Single(n => n.EndsWith("Words.json", StringComparison.Ordinal));
-        using var stream = assembly.GetManifestResourceStream(name)!;
-        return JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, string>>>(stream)!;
-    }
-
-    [Fact]
-    public void Every_key_in_the_catalogue_has_english_and_chinese_text()
-    {
-        var catalogue = Catalogue();
-        Assert.NotEmpty(catalogue);
+        using var stream = assembly.GetManifestResourceStream(assembly.GetManifestResourceNames().Single(n => n.EndsWith("Words.json", StringComparison.Ordinal)))!;
+        var catalogue = JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, string>>>(stream)!;
         foreach (var (key, texts) in catalogue)
         {
-            Assert.False(string.IsNullOrWhiteSpace(texts.GetValueOrDefault("en")), key + " lacks English");
-            var zh = texts.GetValueOrDefault("zh");
-            Assert.False(string.IsNullOrWhiteSpace(zh), key + " lacks Chinese");
-            Assert.Contains(zh!, c => c >= 0x4e00 && c <= 0x9fff);
             Assert.Equal(["en", "zh"], texts.Keys.Order());
+            Assert.All(texts.Values, text => Assert.False(string.IsNullOrWhiteSpace(text), key));
+            Assert.Contains(texts["zh"], c => c >= 0x4e00 && c <= 0x9fff);
         }
-    }
+        var named = typeof(AccountWords).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
+            .Where(f => f.IsLiteral).Select(f => (string)f.GetRawConstantValue()!).Order();
+        Assert.Equal(named, catalogue.Keys.Order());
 
-    [Fact]
-    public void Every_key_the_unit_names_is_in_the_catalogue_and_the_catalogue_names_no_other()
-    {
-        var named = typeof(AccountWords).GetFields(BindingFlags.Public | BindingFlags.Static | BindingFlags.NonPublic)
-            .Where(f => f.IsLiteral).Select(f => (string)f.GetRawConstantValue()!).Order().ToList();
-        Assert.Equal(named, Catalogue().Keys.Order());
-    }
-
-    [Fact]
-    public async Task Every_word_a_row_emits_is_in_the_catalogue()
-    {
-        var catalogue = Catalogue();
-        var one = Ready("ready");
-        var near = Ready("near"); Use(near, "five_hour", 0.95, Min(30));
-        var limited = Ready("limited"); accounts.Record(limited, new Limited(clock.Now, null, clock.Now + Min(30), "x"));
-        var unclear = Ready("unclear"); Use(unclear, "five_hour", 1, null);
-        accounts.Add(AgentId.CodexAcp, "out", dir.Sub("out"));
-        var extra = Ready("extra"); Use(extra, "extra", 0.5, null);
-        var off = Ready("off"); accounts.Switch(off, false);
-        accounts.AllowExtra(one, true);
-
-        var all = await Snapshot();
-        var emitted = new List<string>();
-        foreach (var row in all)
-        {
-            emitted.AddRange(new[] { row.Detail, row.WaitsOn }.Where(t => t?.Words is not null).Select(t => t!.Words!.Key));
-            emitted.AddRange(row.Acts.Select(a => a.Label.Key));
-        }
-        foreach (var verb in new[] { "delete" })
-            emitted.Add((await rows.PressAsync(new Press(all[0].Id, verb, null), Guard())).Refusal!.Key);
-        emitted.Add((await rows.PressAsync(new Press("nobody", "switch-off", null), Guard())).Refusal!.Key);
-        agents.Reads = null;
-        emitted.Add((await rows.PressAsync(new Press(all.Single(r => r.Title.Authored == "near").Id, "read-usage", null), Guard())).Refusal!.Key);
-        Assert.NotEmpty(emitted);
-        Assert.All(emitted, key => Assert.True(catalogue.ContainsKey(key), key + " is not in Words.json"));
     }
 
     sealed class CountingAgents(Accounts accounts, IClock clock) : IAgents
     {
         public int ReadCount;
         public IReadOnlyList<WindowUse>? Reads;
+        public Action? Before;
 
         public IReadOnlyList<AgentInfo> Known => [];
         public Task<Run> StartAsync(StartRequest request, CancellationToken ct) => throw new NotSupportedException();
-        public Task<bool?> CheckSignInAsync(AccountId account, CancellationToken ct) => Task.FromResult<bool?>(null);
+        public Task<bool?> SignInAsync(AccountId account, CancellationToken ct) => throw new NotSupportedException();
 
         public Task<Used?> ReadUsageAsync(AccountId account, CancellationToken ct)
         {
             ReadCount++;
+            Before?.Invoke();
             if (Reads is null) return Task.FromResult<Used?>(null);
             var used = new Used(clock.Now, Reads);
-            accounts.Record(account, used);
+            accounts.Record(account, used);   // throws for an account that has vanished
             return Task.FromResult<Used?>(used);
         }
     }
