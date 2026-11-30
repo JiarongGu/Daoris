@@ -27,7 +27,8 @@ public sealed class FileStore
         {
             try
             {
-                using var stream = File.OpenRead(path);
+                // Open for sharing, so a writer's replace is never refused by a reader half way through the old file.
+                using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
                 if (JsonSerializer.Deserialize<T>(stream, Options) is { } value) return value;
             }
             catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { }

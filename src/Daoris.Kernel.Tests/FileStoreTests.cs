@@ -42,6 +42,40 @@ public class FileStoreTests
         Assert.Equal(doc, store.Read<Doc>("doc"));
     }
 
+    // Reads the document, and says when it is half way through the file and waits there until released.
+    [System.Text.Json.Serialization.JsonConverter(typeof(Held))]
+    sealed record Slow(string Name);
+
+    sealed class Held : System.Text.Json.Serialization.JsonConverter<Slow>
+    {
+        public static readonly ManualResetEventSlim Reading = new(false), Release = new(false);
+
+        public override Slow Read(ref System.Text.Json.Utf8JsonReader reader, Type type, System.Text.Json.JsonSerializerOptions options)
+        {
+            Reading.Set();
+            Release.Wait();
+            reader.Skip();
+            return new Slow("read");
+        }
+
+        public override void Write(System.Text.Json.Utf8JsonWriter writer, Slow value, System.Text.Json.JsonSerializerOptions options) => writer.WriteStringValue(value.Name);
+    }
+
+    [Fact]
+    public async Task A_write_replaces_the_document_while_another_reader_has_it_open()
+    {
+        using var dir = new Scratch();
+        var store = new FileStore(dir.Path);
+        store.Write("doc", new Slow("old"));
+        var reader = Task.Run(() => store.Read<Slow>("doc"));
+        Held.Reading.Wait(TimeSpan.FromSeconds(30));   // the reader holds the file now
+        try { store.Write("doc", new Slow("new")); }
+        finally { Held.Release.Set(); }
+        await reader;
+        Assert.Equal("read", store.Read<Slow>("doc")!.Name);
+        Assert.Equal("\"new\"", File.ReadAllText(Path.Combine(dir.Path, "doc.json")).Trim());
+    }
+
     [Fact]
     public void A_torn_file_reads_the_spare_which_is_the_previous_write()
     {
