@@ -84,6 +84,31 @@ public class InquiryTests : IDisposable
     }
 
     [Fact]
+    public async Task A_run_that_reports_no_conversation_is_told_to_nobody_and_has_no_session_of_its_own_making()
+    {
+        var facts = System.Threading.Channels.Channel.CreateUnbounded<RunFact>();
+        facts.Writer.TryWrite(new Said(h.Clock.Now, "YES fine"));
+        facts.Writer.TryWrite(new Ended(h.Clock.Now, EndKind.Done, null));
+        facts.Writer.Complete();
+        var told = new List<string>();
+        var agents = new OneRun(new Run(new AccountId("a"), "", facts.Reader, (_, _) => Task.CompletedTask, () => Task.CompletedTask, () => Task.CompletedTask));
+
+        var answer = await Inquiries.AskAsync(agents, new Inquiry(TestAgents.Stub, null, h.Dir.Path, "x", Harness.Guard, Started: s => { told.Add(s); return Task.CompletedTask; }), CancellationToken.None);
+
+        Assert.Empty(told);
+        Assert.Null(answer.Session);
+    }
+
+    sealed class OneRun(Run run) : IAgents
+    {
+        public IReadOnlyList<AgentInfo> Known => [];
+        public Task<Run> StartAsync(StartRequest request, CancellationToken ct) => Task.FromResult(run);
+        public Task<InquiryAnswer> InquireAsync(Inquiry inquiry, CancellationToken ct) => throw new NotSupportedException();
+        public Task<bool?> SignInAsync(AccountId account, CancellationToken ct) => throw new NotSupportedException();
+        public Task<Used?> ReadUsageAsync(AccountId account, CancellationToken ct) => throw new NotSupportedException();
+    }
+
+    [Fact]
     public async Task An_agent_kind_nobody_knows_is_refused_naming_it_and_no_session_is_told()
     {
         var told = new List<string>();
