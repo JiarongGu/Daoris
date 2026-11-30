@@ -1,0 +1,19 @@
+{
+  "work.ask.progress": { "en": "{done} of {total} quests closed", "zh": "{total} 项任务中已结束 {done} 项" },
+  "work.waits.taker": { "en": "Waiting for someone to take it", "zh": "等待有人接手" },
+  "work.refused.empty": { "en": "It needs words", "zh": "内容不能为空" },
+  "work.refused.ask": { "en": "No such ask", "zh": "没有这个请求" },
+  "work.refused.quest": { "en": "No such quest", "zh": "没有这个任务" },
+  "work.refused.title": { "en": "A quest with this title already exists", "zh": "已有同名任务" },
+  "work.refused.state": { "en": "The quest is not in a state that allows this", "zh": "任务当前状态不允许此操作" },
+  "work.refused.closed": { "en": "The quest is closed and stays closed", "zh": "任务已结束，不能再变" },
+  "work.refused.word": { "en": "Only a landed witness closes a quest as done; a word does not", "zh": "只有已合入的凭证才能把任务标为完成，口头说明不算" },
+  "work.refused.reason": { "en": "A decline needs a reason", "zh": "拒绝必须给出理由" },
+  "work.refused.channel": { "en": "Only the owner's own channel changes the policy", "zh": "只有所有者本人的渠道才能更改策略" },
+  "work.refused.proposal": { "en": "No such proposal", "zh": "没有这个提议" },
+  "work.refused.digest": { "en": "The digest does not match the proposal", "zh": "摘要与提议不符" },
+  "work.refused.stale": { "en": "The policy moved since this was proposed", "zh": "提议之后策略已变动" },
+  "work.refused.fixed": { "en": "Changing the policy is always the owner's and cannot be set", "zh": "更改策略永远由所有者决定，不可配置" },
+  "work.refused.row": { "en": "No such row", "zh": "没有这一行" },
+  "work.refused.verb": { "en": "This row offers no such action", "zh": "该行不提供此操作" }
+}

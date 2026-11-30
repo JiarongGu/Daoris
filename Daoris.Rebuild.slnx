@@ -9,5 +9,7 @@
     <Project Path="src/Daoris.Agents.Tests/Daoris.Agents.Tests.csproj" />
     <Project Path="src/Daoris.Delivery/Daoris.Delivery.csproj" />
     <Project Path="src/Daoris.Delivery.Tests/Daoris.Delivery.Tests.csproj" />
+    <Project Path="src/Daoris.Work/Daoris.Work.csproj" />
+    <Project Path="src/Daoris.Work.Tests/Daoris.Work.Tests.csproj" />
   </Folder>
 </Solution>

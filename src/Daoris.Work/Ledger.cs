@@ -1,0 +1,113 @@
+using Daoris.Kernel;
+
+namespace Daoris.Work;
+
+public enum Phase { Open, Taken, Done, Declined }
+
+sealed record AskFact(string Type, string Ask, string Words, IReadOnlyList<Requirement> Requirements);
+sealed record QuestFact(string Type, string Quest, string? Ask = null, string? Repo = null, string? Title = null, string? Brief = null,
+    string? Who = null, string? Witness = null, string? Reason = null);
+
+sealed record AskState(string Id, string Words, IReadOnlyList<Requirement> Requirements, long Version);
+sealed record QuestState(string Id, string Ask, string Repo, string Title, string Brief, Phase Phase, string? Taker, string? Witness,
+    string? Reason, long Version, DateTimeOffset Since);
+
+/// <summary>Asks and quests as two fact logs; every state is a fold. A write is read, judged and appended under the log's lock, so
+/// two takers (of any process) meet one answer.</summary>
+sealed class Ledger
+{
+    static readonly TimeSpan Wait = TimeSpan.FromSeconds(30);
+
+    readonly FileStore locks;
+    readonly FactLog<AskFact> asks;
+    readonly FactLog<QuestFact> quests;
+
+    public Ledger(string home, IClock clock)
+    {
+        locks = new FileStore(home);
+        asks = new FactLog<AskFact>(home, "asks", clock);
+        quests = new FactLog<QuestFact>(home, "quests", clock);
+    }
+
+    public IReadOnlyList<QuestState> Quests() => Fold(quests.Read());
+
+    public IReadOnlyList<AskState> Asks()
+    {
+        // An ask's version rises with its own fact and every fact of its quests.
+        var askOf = Quests().ToDictionary(q => q.Id, q => q.Ask);
+        var moves = quests.Read().GroupBy(e => askOf[e.Fact.Quest]).ToDictionary(g => g.Key, g => g.Count());
+        return asks.Read().Select(e => new AskState(e.Fact.Ask, e.Fact.Words, e.Fact.Requirements, e.Seq + moves.GetValueOrDefault(e.Fact.Ask))).ToList();
+    }
+
+    public AskId Ask(string words, IReadOnlyList<Requirement> requirements)
+    {
+        if (string.IsNullOrWhiteSpace(words)) throw WorkWords.Refuse("an ask has no words", WorkWords.RefusedEmpty);
+        var id = "a-" + Guid.NewGuid().ToString("N")[..8];
+        asks.Append(new AskFact("asked", id, words, requirements));
+        return new AskId(id);
+    }
+
+    public async Task<QuestId> PublishAsync(AskId ask, string repo, string title, string brief, CancellationToken ct)
+    {
+        using var _ = await locks.LockAsync("quests", Wait, ct);
+        if (asks.Read().All(e => e.Fact.Ask != ask.Value)) throw WorkWords.Refuse($"no ask {ask.Value}", WorkWords.RefusedAsk);
+        if (string.IsNullOrWhiteSpace(title)) throw WorkWords.Refuse("a quest has a title", WorkWords.RefusedEmpty);
+        if (Quests().Any(q => string.Equals(q.Title.Trim(), title.Trim(), StringComparison.OrdinalIgnoreCase)))
+            throw WorkWords.Refuse($"'{title.Trim()}' is already a quest", WorkWords.RefusedTitle);
+        var id = "q-" + Guid.NewGuid().ToString("N")[..8];
+        quests.Append(new QuestFact("published", id, ask.Value, repo, title.Trim(), brief));
+        return new QuestId(id);
+    }
+
+    public async Task<bool> TakeAsync(QuestId quest, string taker, CancellationToken ct)
+    {
+        using var _ = await locks.LockAsync("quests", Wait, ct);
+        if (Find(quest).Phase != Phase.Open) return false;
+        quests.Append(new QuestFact("taken", quest.Value, Who: taker));
+        return true;
+    }
+
+    public async Task CloseAsync(QuestId quest, Closing closing, CancellationToken ct)
+    {
+        using var _ = await locks.LockAsync("quests", Wait, ct);
+        var phase = Find(quest).Phase;
+        if (phase is Phase.Done or Phase.Declined) throw WorkWords.Refuse($"{quest.Value} is closed", WorkWords.RefusedClosed);
+        switch (closing)
+        {
+            case Closing.Done done:
+                if (phase != Phase.Taken) throw WorkWords.Refuse($"{quest.Value} is not taken", WorkWords.RefusedState);
+                if (done.Witness.Answer != Copies.Landing.Landed) throw WorkWords.Refuse("only a landed witness closes a quest as done", WorkWords.RefusedWord);
+                quests.Append(new QuestFact("done", quest.Value, Witness: done.Witness.LineTip));
+                break;
+            case Closing.Declined declined:
+                if (string.IsNullOrWhiteSpace(declined.Reason)) throw WorkWords.Refuse("a decline gives a reason", WorkWords.RefusedReason);
+                quests.Append(new QuestFact("declined", quest.Value, Reason: declined.Reason));
+                break;
+            default: throw WorkWords.Refuse("not a close", WorkWords.RefusedWord);
+        }
+    }
+
+    QuestState Find(QuestId quest) =>
+        Quests().FirstOrDefault(q => q.Id == quest.Value) ?? throw WorkWords.Refuse($"no quest {quest.Value}", WorkWords.RefusedQuest);
+
+    /// <summary>Open, then Taken only from Open, then a close from Open or Taken only; a fact out of that order changes nothing.</summary>
+    static List<QuestState> Fold(IReadOnlyList<(long Seq, DateTimeOffset At, QuestFact Fact)> facts)
+    {
+        var states = new List<QuestState>();
+        foreach (var (seq, at, f) in facts)
+        {
+            var i = states.FindIndex(q => q.Id == f.Quest);
+            if (f.Type == "published" && i < 0)
+                states.Add(new QuestState(f.Quest, f.Ask!, f.Repo!, f.Title!, f.Brief ?? "", Phase.Open, null, null, null, seq, at));
+            else if (i >= 0 && states[i] is var q)
+                states[i] = (f.Type, q.Phase) switch
+                {
+                    ("taken", Phase.Open) => q with { Phase = Phase.Taken, Taker = f.Who, Version = seq, Since = at },
+                    ("done", Phase.Taken) => q with { Phase = Phase.Done, Witness = f.Witness, Version = seq, Since = at },
+                    ("declined", Phase.Open or Phase.Taken) => q with { Phase = Phase.Declined, Reason = f.Reason, Version = seq, Since = at },
+                    _ => q,
+                };
+        }
+        return states;
+    }
+}
