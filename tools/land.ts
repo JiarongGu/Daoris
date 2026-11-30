@@ -1,10 +1,20 @@
 // Lands one branch on main in the main checkout. See docs/rebuild/00-loop-kit.md.
 import { spawnSync } from "node:child_process";
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { census, format } from "./size-census.ts";
 
-export type Options = { main: string; dryRun?: boolean; push?: boolean; checks?: string[] };
+export type Options = { main: string; dryRun?: boolean; push?: boolean; checks?: string[]; waiveTestsFirst?: string };
+
+// Which files are a unit's production, from the main checkout's tools/units.json; none declared → no check.
+function productionOf(main: string): ((file: string) => boolean) | null {
+  const path = join(main, "tools", "units.json");
+  if (!existsSync(path)) return null;
+  const units: { paths: string[]; tests: string[] }[] = JSON.parse(readFileSync(path, "utf8")).units ?? [];
+  const testFile = /\.test\.(ts|tsx|mjs)$/;
+  return (file) => units.some((u) => u.paths.some((p) => file.startsWith(p)))
+    && !units.some((u) => u.tests.some((t) => file.startsWith(t))) && !testFile.test(file);
+}
 
 export function land(branch: string, o: Options): { ok: boolean; message: string } {
   const main = resolve(o.main);
@@ -53,6 +63,18 @@ export function land(branch: string, o: Options): { ok: boolean; message: string
       return refuse(`commit ${sha.slice(0, 10)} (${subject}) has no Co-Authored-By line`);
   }
 
+  // Tests first, by shape: a slice that changes production opens with a commit that touches none.
+  const production = productionOf(main);
+  if (production) {
+    const order = commits.map((line) => line.split("\t")[0]).reverse();
+    const filesOf = (sha: string) => git(tree, "diff-tree", "--no-commit-id", "--name-only", "-r", "--root", sha).out.split(/\r?\n/).filter(Boolean);
+    const touches = order.some((sha) => filesOf(sha).some(production));
+    const firstProduction = order.length > 0 ? filesOf(order[0]).filter(production) : [];
+    if (touches && firstProduction.length > 0 && !o.waiveTestsFirst)
+      return refuse(`tests first: the branch's first commit touches production files (${firstProduction.join(", ")}); commit the tests alone first, or land with --waive-tests-first "<why>"`);
+    if (touches && firstProduction.length > 0) appendFileSync(logFile, `tests first waived: ${o.waiveTestsFirst}\n`);
+  }
+
   const checks = o.checks ?? [process.execPath, join(import.meta.dirname, "rebuild-checks.ts")];
   const verdicts = join(main, "local", "land", "verdicts.jsonl");
   // The private-name scan reads the untracked pattern list; a worktree made by anything but worktree-setup lacks it.
@@ -76,10 +98,12 @@ export function land(branch: string, o: Options): { ok: boolean; message: string
 
 if (import.meta.main) {
   const args = process.argv.slice(2);
-  const branch = args.find((a) => !a.startsWith("--"));
-  if (!branch) { console.log("usage: node tools/land.ts <branch> [--dry-run] [--push]"); process.exit(2); }
+  const w = args.indexOf("--waive-tests-first");
+  const waive = w >= 0 ? args[w + 1] : undefined;
+  const branch = args.find((a, i) => !a.startsWith("--") && !(w >= 0 && i === w + 1));
+  if (!branch) { console.log("usage: node tools/land.ts <branch> [--dry-run] [--push] [--waive-tests-first \"<why>\"]"); process.exit(2); }
   const root = spawnSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8", timeout: 30_000 }).stdout.trim();
-  const r = land(branch, { main: root || process.cwd(), dryRun: args.includes("--dry-run"), push: args.includes("--push") });
+  const r = land(branch, { main: root || process.cwd(), dryRun: args.includes("--dry-run"), push: args.includes("--push"), waiveTestsFirst: waive });
   console.log(r.message);
   process.exit(r.ok ? 0 : 1);
 }

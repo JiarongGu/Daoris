@@ -9,8 +9,8 @@
         "src/Daoris.Kernel.Tests/"
       ],
       "ceiling": {
-        "production": 8000,
-        "tests": 6000
+        "production": 2000,
+        "tests": 1400
       }
     },
     {
@@ -22,8 +22,8 @@
         "src/Daoris.Agents.Tests/"
       ],
       "ceiling": {
-        "production": 7000,
-        "tests": 5000
+        "production": 3500,
+        "tests": 2800
       }
     },
     {
@@ -35,8 +35,8 @@
         "src/Daoris.Copies.Tests/"
       ],
       "ceiling": {
-        "production": 9000,
-        "tests": 7000
+        "production": 2500,
+        "tests": 1750
       }
     },
     {
@@ -48,8 +48,8 @@
         "src/Daoris.Delivery.Tests/"
       ],
       "ceiling": {
-        "production": 12000,
-        "tests": 9000
+        "production": 3000,
+        "tests": 2100
       }
     },
     {
@@ -61,8 +61,8 @@
         "src/Daoris.Lines.Tests/"
       ],
       "ceiling": {
-        "production": 10000,
-        "tests": 8000
+        "production": 3000,
+        "tests": 2100
       }
     },
     {
@@ -74,8 +74,34 @@
         "src/Daoris.Work.Tests/"
       ],
       "ceiling": {
-        "production": 12000,
-        "tests": 9000
+        "production": 2500,
+        "tests": 1750
+      }
+    },
+    {
+      "id": "exchange",
+      "paths": [
+        "src/Daoris.Exchange/"
+      ],
+      "tests": [
+        "src/Daoris.Exchange.Tests/"
+      ],
+      "ceiling": {
+        "production": 2500,
+        "tests": 1750
+      }
+    },
+    {
+      "id": "host",
+      "paths": [
+        "src/Daoris.Host/"
+      ],
+      "tests": [
+        "src/Daoris.Host.Tests/"
+      ],
+      "ceiling": {
+        "production": 1500,
+        "tests": 1000
       }
     },
     {
@@ -87,8 +113,8 @@
         "src/Daoris.Knowledge.Tests/"
       ],
       "ceiling": {
-        "production": 7000,
-        "tests": 5000
+        "production": 3000,
+        "tests": 2100
       }
     },
     {
@@ -100,23 +126,34 @@
         "src/Daoris.Shell.Tests/"
       ],
       "ceiling": {
-        "production": 8000,
-        "tests": 5000
+        "production": 4000,
+        "tests": 2500
       }
     },
     {
       "id": "views",
       "paths": [
-        "src/Daoris.Views/",
+        "src/Daoris.Views/"
+      ],
+      "tests": [
+        "src/Daoris.Views.Tests/"
+      ],
+      "ceiling": {
+        "production": 2000,
+        "tests": 1400
+      }
+    },
+    {
+      "id": "page",
+      "paths": [
         "src/Daoris.Page/"
       ],
       "tests": [
-        "src/Daoris.Views.Tests/",
         "src/Daoris.Page.Tests/"
       ],
       "ceiling": {
-        "production": 36000,
-        "tests": 12000
+        "production": 12000,
+        "tests": 4000
       }
     },
     {
@@ -130,8 +167,8 @@
         "src/Daoris.Devkit/Daoris.Devkit.Tests/"
       ],
       "ceiling": {
-        "production": 8000,
-        "tests": 8000
+        "production": 6500,
+        "tests": 3500
       }
     },
     {
@@ -144,8 +181,8 @@
       ],
       "tests": [],
       "ceiling": {
-        "production": 4000,
-        "tests": 2000
+        "production": 1500,
+        "tests": 800
       }
     }
   ],

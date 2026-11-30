@@ -41,6 +41,40 @@ function scratch() {
   return { main, tree };
 }
 
+// A unit declared in the main checkout's tools/units.json, so the land tool knows production from tests.
+function declareUnit(main: string) {
+  mkdirSync(join(main, "tools"), { recursive: true });
+  writeFileSync(join(main, "tools", "units.json"),
+    JSON.stringify({ units: [{ id: "u", paths: ["src/U/"], tests: ["src/U.Tests/"], ceiling: { production: 100, tests: 100 } }], cutOvers: [] }));
+  git(main, "add", "-A");
+  git(main, "commit", "-m", "units" + trailer);
+}
+
+function commitAt(dir: string, path: string, text: string, message: string) {
+  mkdirSync(join(dir, path, ".."), { recursive: true });
+  commit(dir, path, text, message);
+}
+
+test("a slice whose first commit touches production is refused: its tests come first", () => {
+  const { main, tree } = scratch();
+  declareUnit(main);
+  commitAt(tree, "src/U/a.cs", "code\n", "feat: code" + trailer);
+  commitAt(tree, "src/U.Tests/t.cs", "test\n", "test: t" + trailer);
+  const r = land("rw/x", { main, checks: ok });
+  assert.equal(r.ok, false);
+  assert.match(r.message, /tests first/);
+  assert.match(r.message, /src\/U\/a\.cs/);
+});
+
+test("a slice whose first commit holds its tests alone lands", () => {
+  const { main, tree } = scratch();
+  declareUnit(main);
+  commitAt(tree, "src/U.Tests/t.cs", "test\n", "test: t" + trailer);
+  commitAt(tree, "src/U/a.cs", "code\n", "feat: code" + trailer);
+  const r = land("rw/x", { main, checks: ok });
+  assert.equal(r.ok, true, r.message);
+});
+
 test("a dirty main checkout refuses", () => {
   const { main } = scratch();
   writeFileSync(join(main, "a.txt"), "dirty\n");
