@@ -2,10 +2,11 @@ using System.Reflection;
 using System.Text.Json;
 using Daoris.Copies;
 using Daoris.Delivery;
+using Daoris.Kernel;
 using Daoris.Kernel.Rows;
 using Daoris.Work;
 using Xunit;
-using Outcome = Daoris.Delivery.Outcome;
+
 
 namespace Daoris.Lines.Tests;
 
