@@ -30,7 +30,8 @@ sealed class StubAdapter(AgentId id, bool quiet) : AgentAdapter
     public override string Program => "daoris-stub-agent";
     public override IReadOnlyList<string> Arguments => ["acp"];
     public override bool QuietEndsTurn => quiet;
-    public override IReadOnlyDictionary<string, string> Needs(LaunchInput input) => new Dictionary<string, string>();
+    public override IReadOnlyDictionary<string, string> Needs(LaunchInput input) =>
+        input.Endpoint is { } e ? new Dictionary<string, string> { [OpenAiAdapter.KeyVariable] = e.Key } : new Dictionary<string, string>();
     public override UsageProbe Usage => new(new Command(Program, ["usage"]), [], TestAgents.ReadStubUsage);
     protected override IReadOnlyList<string> Openings => ["you(?:'|’)ve hit your ", "authentication required"];
     public override Failure Read(string message, DateTimeOffset now, TimeZoneInfo zone) => words.Read(message, now, zone);

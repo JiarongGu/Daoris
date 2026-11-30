@@ -5,7 +5,7 @@ using System.Text.Json.Nodes;
 // A stand-in agent for tests. `acp` speaks the agent side of the Agent Client Protocol; `usage` answers the way an
 // agent's usage read does; `idle` is a child that outlives a turn. Its state lives in DAORIS_STUB_HOME:
 // conversations/<id> counts turns, `signed-out` makes session/new refuse for want of authentication until `authenticate` runs (it
-// records the method it was given in `authenticated`, and refuses while `login-refused` exists), `usage.json` is what a usage read prints (each read is
+// records the method it was given in `authenticated`; it refuses with the auth code while `login-refused` exists and with another while `login-crashed` does; `stub:internal` refuses a prompt with the auth code and other words; `stub:leak` writes its key and a URL with userinfo to its error stream and dies), `usage.json` is what a usage read prints (each read is
 // counted in `usage-reads`, and waits while `usage-hold` exists) and `load-only`
 // makes it offer session/load instead of session/resume, `reject-model` makes it refuse a model, `initialize.json` is what the
 // client sent to initialize, and a call opened by `stub:calling` stays open until `release` exists. A prompt holding `stub:<cue>`
@@ -80,7 +80,8 @@ static class Acp
                     },
                 };
             case "authenticate":
-                if (File.Exists(Path.Combine(home, "login-refused"))) throw new Refusal(-32603, "login not completed");
+                if (File.Exists(Path.Combine(home, "login-refused"))) throw new Refusal(-32000, "login not completed");
+                if (File.Exists(Path.Combine(home, "login-crashed"))) throw new Refusal(-32603, "browser flow cancelled");
                 File.WriteAllText(Path.Combine(home, "authenticated"), p["methodId"]!.GetValue<string>());
                 File.Delete(Path.Combine(home, "signed-out"));
                 return new JsonObject();
@@ -116,6 +117,8 @@ static class Acp
         File.WriteAllText(Turns(conversation), turns.ToString());
         if (text.Contains("stub:hold")) while (!File.Exists(Path.Combine(home, "release"))) Thread.Sleep(10);
         if (text.Contains("stub:crash")) { Console.Error.WriteLine("stub crashed"); throw new Exit(3); }
+        if (text.Contains("stub:internal")) throw new Refusal(-32000, "internal error");
+        if (text.Contains("stub:leak")) { Console.Error.WriteLine($"key {Environment.GetEnvironmentVariable("DAORIS_API_KEY")} at https://user:hunter2@host.example/v1"); throw new Exit(3); }
         if (text.Contains("stub:signout")) throw new Refusal(-32000, "authentication required");
         if (text.Contains("stub:refuse")) return Stop("refusal");
         if (text.Contains("stub:limit")) { Update("agent_message_chunk", "You've hit your session limit · resets 7am (UTC)"); return Stop("end_turn"); }

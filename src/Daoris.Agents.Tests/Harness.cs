@@ -32,6 +32,7 @@ sealed class Harness : IDisposable
         {
             Programs = new Dictionary<string, string> { ["stub"] = stub, ["stub-quiet"] = stub },
             Zone = TimeZoneInfo.Utc,
+            EndpointOf = _ => new ApiEndpoint("https://api.test", "m", "sk-sekret-1"),
             ReadTimeout = readTimeout ?? Guard,
             OpenTimeout = Guard,
             QuietEnd = QuietEnd,

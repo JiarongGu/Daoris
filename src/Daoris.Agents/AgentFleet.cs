@@ -130,8 +130,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
         limit.CancelAfter(o.SignInTimeout);
         bool? signedIn;
         try { signedIn = await door.SignInAsync(limit.Token); }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { signedIn = null; }
-        finally { await door.ReapAsync(); }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { signedIn = null; }   // the door reaps its own process
         if (signedIn is { } known) accounts.Record(account, known ? new SignedIn(clock.Now) : new SignedOut(clock.Now, "the agent asked for authentication"));
         return signedIn;
     }
@@ -139,7 +138,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
     IDoor Door(AgentAdapter adapter, StartRequest request, AccountFact fact, RunCore core) =>
         new AcpDoor(new DoorStart(held, core, adapter, o.Zone, () => LaunchEnvironment.Prepare(adapter, Input(adapter, fact, request.WorkingDirectory)),
             Owner(adapter, new AccountId(fact.Id)), request.WorkingDirectory, request.Model, request.Effort, request.ResumeConversation, request.AskPermission,
-            o.QuietEnd, o.QuietPoll));
+            o.QuietEnd, o.QuietPoll, o.EndpointOf(new AccountId(fact.Id))?.Key));
 
     LaunchInput Input(AgentAdapter adapter, AccountFact fact, string cwd) =>
         new(fact.Folder, cwd, o.Inherited ?? Current(), o.ClaudeExecutable, o.EndpointOf(new AccountId(fact.Id)), o.Programs.GetValueOrDefault(adapter.Id.Value));

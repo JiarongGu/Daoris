@@ -63,7 +63,7 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
             if (await Takes(ct)) return true;
             if (Str((init?["authMethods"] as JsonArray)?.OfType<JsonObject>().FirstOrDefault()?["id"]) is not { } method) return false;
             try { await Request("authenticate", new JsonObject { ["methodId"] = method }, ct); }
-            catch (AgentWords e) when (!e.FromExit) { return false; }
+            catch (AgentWords e) when (e.AuthRequired) { return false; }   // any other failure of the login leaves it unknown
             return await Takes(ct);
         }
         catch (Exception e) when (e is AgentWords or IOException) { return null; }
@@ -213,7 +213,7 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
 
     // Refused for want of authentication is a sign-out whatever the words; anything else is read from them.
     async Task<Failure> Reading(Exception e) =>
-        e is AgentWords { AuthRequired: true } ? new Failure(EndKind.Access, null, null, e.Message) : s.Read(await Words(e));
+        e is AgentWords { AuthRequired: true } ? new Failure(EndKind.Access, null, null, s.Clean(e.Message)) : s.Read(await Words(e));
 
     // The words an agent that died or refused left: its error, else what it wrote to its error stream.
     async Task<string> Words(Exception e)
@@ -231,6 +231,11 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
         {
             Send(new JsonObject { ["id"] = id, ["method"] = method, ["params"] = parameters });
             return await reply.Task.WaitAsync(ct);
+        }
+        catch (AgentWords e) when (method is not ("session/new" or "authenticate"))
+        {
+            e.Code = null;   // the auth code means a sign-out only where the protocol says so, never mid-turn
+            throw;
         }
         finally { pending.TryRemove(id, out _); }
     }
@@ -331,6 +336,7 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
     {
         public bool FromExit { get; } = fromExit;
         /// <summary>The protocol's own code for a session refused until the owner signs in.</summary>
-        public bool AuthRequired { get; } = code == -32000;
+        public long? Code { get; set; } = code;
+        public bool AuthRequired => Code == -32000;
     }
 }
