@@ -5,7 +5,7 @@ rules; `docs/rebuild/` holds one design note per slice. This board holds each un
 line in `docs/task-archive.md`.
 
 The 318 rows open before the rebuild, and the rows parked in `docs/backlog-parked.md`, were retired together at
-`f9ceb68f54:TASKS.md`: each repaired a module a unit replaces. A fact one of them still holds goes into that unit's harvest
+`f9ceb68f54:TASKS.md` (in the pre-rebuild archive bundle; the history now starts after it): each repaired a module a unit replaces. A fact one of them still holds goes into that unit's harvest
 sheet, never back here as a row.
 
 ## The units

@@ -13,14 +13,15 @@ their later amendments.
 
 ## Where it stands (2026-12-01)
 
-- The product is about 1.64 million lines: 789 thousand production, 848 thousand tests. The size is the defect. Old design
-  stands beside new; about 380 production files say they copy a rule kept elsewhere, held equal by parity tests; the
-  driver's landing and the merge tool write every landing job twice (LANDONE1); tests pin all of it. Retiring the old
-  design in waves inside the running product removed about three thousand lines in a day while twenty runs waited on
-  checks the size itself makes slow.
-- The product is rebuilt unit by unit from each unit's purpose, the window with it, and each cut-over deletes the old
-  modules and every test of them (D379). The rebuild does not run through the product's own delivery: the steward builds
-  with subagents in worktrees and lands through a small land tool.
+- On 2026-11-30 the product was about 1.64 million lines (789 thousand production, 848 thousand tests), and the size was
+  the defect: old design beside new, about 380 production files copying a rule kept elsewhere, two landing engines, and
+  tests pinning all of it. It is rebuilt unit by unit from each unit's purpose, the window with it (D379), outside the
+  product's own delivery: the steward builds with subagents in worktrees and lands through a small land tool.
+- The pilot (Agents) is cut over at about one new line for thirty old. The whole old product then left the repository for
+  a reference area outside it; the repository holds about 31 thousand lines (`node tools/size-census.ts`).
+- The history was truncated on 2026-12-01: the root is the first tree that holds no old code, and the 21,000-odd commits,
+  branches and tags before it are kept in an archive bundle outside the repository. A commit named in a record from before
+  the root (such as `f9ceb68f54`) is read from that bundle.
 - The old install (0.0.53, 724cf62) is closed and serves no workspace. The new one starts clean at M2: a fresh home,
   workspaces set up again, accounts signed in again, no old record carried over.
 
@@ -55,7 +56,7 @@ The total ceiling is about 125 thousand production and 75 thousand test lines.
 | 2. Ground | 3, the rest of 1 (fact log, queue); 10 beside them | A copy is taken, changed, proved on a line and returned |
 | 3. Spine | 4, then 5; 6 beside 4 | M1: headless, one ask becomes a quest, a stub agent builds, checks and a reader pass, it lands, the copy returns, the run survives a restart |
 | 4. Face | 8; 9's shell, Home, session panel and decision card | M2: the installed app is the new one |
-| 5. Rest | 7; 9's remaining places; 11 finished; the history is truncated at the first commit whose tree holds no old code (`git replace --graft`, made permanent by `git filter-repo`), the 21,000-odd commits before it kept as an archive bundle outside the repository (a rewrite of the published history, the owner's yes at the time) | Every unit is cut over and main has one root |
+| 5. Rest | 7; 9's remaining places; 11 finished | Every unit is cut over |
 
 The pilot is Agents: a clear boundary (a start request in, a run of facts out), the account design already drawn, a stub
 provider that keeps its tests cheap, every later unit needs it, and it tests the worst case honestly, since provider words
