@@ -1,0 +1,263 @@
+{
+  "version": 1,
+  "canonVersion": "0.0.1",
+  "canonDigest": "c45d4a5894cbb7963b2c4a13512c2d7b035585a15073ca4e073fa86dd986adf6",
+  "source": "daoris@0.0.1",
+  "entries": [
+    {
+      "pack": "core",
+      "source": "core/knowledge/autonomous-development.md",
+      "target": "knowledge/autonomous-development.md",
+      "canonVersion": "0.0.1",
+      "sha256": "43b9b8ca558aba8b4f96f3f21f21939a6c86526bd78ecea5734d6cac8be79b1b"
+    },
+    {
+      "pack": "core",
+      "source": "core/knowledge/claims-need-checks.md",
+      "target": "knowledge/claims-need-checks.md",
+      "canonVersion": "0.0.1",
+      "sha256": "4d55c770bbd091a74b32f9ce7e0891c6fdfb35a85517bded2f2f939a9f6f3feb"
+    },
+    {
+      "pack": "core",
+      "source": "core/knowledge/current-knowledge.md",
+      "target": "knowledge/current-knowledge.md",
+      "canonVersion": "0.0.1",
+      "sha256": "c8b5142035d984da13317a90588efdab72a7406605d628198aba9ed8906e5dfe"
+    },
+    {
+      "pack": "core",
+      "source": "core/knowledge/development-documents.md",
+      "target": "knowledge/development-documents.md",
+      "canonVersion": "0.0.1",
+      "sha256": "e6e3b57843bb70dbdfd7ee4c9ed5ea7d0ba65723e3ea83995fd05ce2c2ed6fa6"
+    },
+    {
+      "pack": "core",
+      "source": "core/knowledge/evidence-routine.md",
+      "target": "knowledge/evidence-routine.md",
+      "canonVersion": "0.0.1",
+      "sha256": "39001f96b22fefbbcc4fddd16c594b08208e5c852c4b276c89eeb5b7fb6893ad"
+    },
+    {
+      "pack": "core",
+      "source": "core/knowledge/file-tools.md",
+      "target": "knowledge/file-tools.md",
+      "canonVersion": "0.0.1",
+      "sha256": "da3297cb727ef04962f8c51bbce6f40769bd158dc08b63c7dd303191c79a0fb7"
+    },
+    {
+      "pack": "core",
+      "source": "core/knowledge/fresh-design-pass.md",
+      "target": "knowledge/fresh-design-pass.md",
+      "canonVersion": "0.0.1",
+      "sha256": "21a5f1e4abe1a594790dfe693f0ac221f552b7a3d5965d8c66ce8778f3a003c7"
+    },
+    {
+      "pack": "core",
+      "source": "core/knowledge/leak-repair.md",
+      "target": "knowledge/leak-repair.md",
+      "canonVersion": "0.0.1",
+      "sha256": "8491ef75f861c7fb8b7102aee6daad293339de94ddfcdccb6b23a015cfad731d"
+    },
+    {
+      "pack": "core",
+      "source": "core/knowledge/model-decoupling.md",
+      "target": "knowledge/model-decoupling.md",
+      "canonVersion": "0.0.1",
+      "sha256": "c06fb90c762c0864bc964c9a374b37f0e5676b42cc53bce76d769ccf4c46ab5b"
+    },
+    {
+      "pack": "core",
+      "source": "core/knowledge/no-global-memory.md",
+      "target": "knowledge/no-global-memory.md",
+      "canonVersion": "0.0.1",
+      "sha256": "172e841f72c07bda60cf5459bd7fb94e449e3b66cd1d4e3e97d40e392da0977e"
+    },
+    {
+      "pack": "core",
+      "source": "core/knowledge/no-tmp-for-repo-files.md",
+      "target": "knowledge/no-tmp-for-repo-files.md",
+      "canonVersion": "0.0.1",
+      "sha256": "2677e652c2e9a33b30352212600e09efd28a945b66aac22157c32fd9f23cc790"
+    },
+    {
+      "pack": "core",
+      "source": "core/knowledge/persist-working-state.md",
+      "target": "knowledge/persist-working-state.md",
+      "canonVersion": "0.0.1",
+      "sha256": "6e870c0a1cb98ea619c4c7a4b045074c20330f5862e4bcbdf3ddf7a23d7cf2be"
+    },
+    {
+      "pack": "core",
+      "source": "core/knowledge/reaching-in.md",
+      "target": "knowledge/reaching-in.md",
+      "canonVersion": "0.0.1",
+      "sha256": "6ff8fea4ebf4c4388d1358ab48d0106c1fbbfddb3177bc87426fc34e289aeb9e"
+    },
+    {
+      "pack": "core",
+      "source": "core/knowledge/rooms-and-classes.md",
+      "target": "knowledge/rooms-and-classes.md",
+      "canonVersion": "0.0.1",
+      "sha256": "a218cbe9b4aa1d8302507d2038774b83532cb9ec16b41a4be125cc877ab0f691"
+    },
+    {
+      "pack": "core",
+      "source": "core/knowledge/scope-mode.md",
+      "target": "knowledge/scope-mode.md",
+      "canonVersion": "0.0.1",
+      "sha256": "e95a58907911827c154dc55fdefd4eb5e57f10c1748782c34c75f0b05d947366"
+    },
+    {
+      "pack": "core",
+      "source": "core/knowledge/skills-workflow.md",
+      "target": "knowledge/skills-workflow.md",
+      "canonVersion": "0.0.1",
+      "sha256": "33ceca5e33f30474298a5131721d8b275f18d8bc321d8a9b64944ca0f78ca018"
+    },
+    {
+      "pack": "core",
+      "source": "core/knowledge/subagent-worktrees.md",
+      "target": "knowledge/subagent-worktrees.md",
+      "canonVersion": "0.0.1",
+      "sha256": "042e94bf3445e11490c691b7e1d5abb13f6373ef0bcb635234bf521ce5d9811d"
+    },
+    {
+      "pack": "core",
+      "source": "core/knowledge/task-lifecycle.md",
+      "target": "knowledge/task-lifecycle.md",
+      "canonVersion": "0.0.1",
+      "sha256": "845e9dc6bcf5d7ca0183ed05fc27b2618b09e8613f2d7cc8c15d55ac26e406eb"
+    },
+    {
+      "pack": "core",
+      "source": "core/knowledge/test-worth.md",
+      "target": "knowledge/test-worth.md",
+      "canonVersion": "0.0.1",
+      "sha256": "e5b444a7c1e67f74192f8801359800a844c993444faf09a30d562eed3b3d943e"
+    },
+    {
+      "pack": "localized-ui",
+      "source": "packs/localized-ui/knowledge/translation-parity.md",
+      "target": "knowledge/translation-parity.md",
+      "canonVersion": "0.0.1",
+      "sha256": "21ed9f6e92790b7179655142e7bb83258241976d178ba0ea1fa5425ec72a3f66"
+    },
+    {
+      "pack": "core",
+      "source": "core/rules/every-session.md",
+      "target": "rules/every-session.md",
+      "canonVersion": "0.0.1",
+      "sha256": "f91cd7b1aeeb08ebe51ef0ddb61f3212789b837189edaca3d0d0a9113acb84a4",
+      "in": "AGENTS.md"
+    },
+    {
+      "pack": "core",
+      "source": "core/rules/how-a-change-goes.md",
+      "target": "rules/how-a-change-goes.md",
+      "canonVersion": "0.0.1",
+      "sha256": "63d7963478c99c6ce5a2a6214699f2f0dbf96182e90ee97f3dadabe15856fe83",
+      "in": "AGENTS.md"
+    },
+    {
+      "pack": "core",
+      "source": "core/skills/caveman/SKILL.md",
+      "target": "skills/caveman/SKILL.md",
+      "canonVersion": "0.0.1",
+      "sha256": "d8123c81c244044e35f4205f4350a045c4c2bad79e282bc9cdd8a922ddbb10fe"
+    },
+    {
+      "pack": "core",
+      "source": "core/skills/change/SKILL.md",
+      "target": "skills/change/SKILL.md",
+      "canonVersion": "0.0.1",
+      "sha256": "f99a14bbd50e9aeae7b74c9e2641147f11b7e2aa207a74e021fc817838e8ea7b"
+    },
+    {
+      "pack": "co-working",
+      "source": "packs/co-working/skills/co-working/SKILL.md",
+      "target": "skills/co-working/SKILL.md",
+      "canonVersion": "0.0.1",
+      "sha256": "46856268dfbab600d39d910f901575033cf588e401d20cf3a304011d41a332bd"
+    },
+    {
+      "pack": "core",
+      "source": "core/skills/set-up-documents/SKILL.md",
+      "target": "skills/set-up-documents/SKILL.md",
+      "canonVersion": "0.0.1",
+      "sha256": "aa0a398ef1c06451592d9df71ed75cfe2c3cc34f72951e3652d856d2cda61727"
+    },
+    {
+      "pack": "core",
+      "source": "core/skills/set-up-documents/templates/archive-entry.md",
+      "target": "skills/set-up-documents/templates/archive-entry.md",
+      "canonVersion": "0.0.1",
+      "sha256": "83316064d524f191a65307273be8d1a62703c481208693f69b1ec8b601214ae4"
+    },
+    {
+      "pack": "core",
+      "source": "core/skills/set-up-documents/templates/area.md",
+      "target": "skills/set-up-documents/templates/area.md",
+      "canonVersion": "0.0.1",
+      "sha256": "1e31d59aebaefcbe0c3a4f5846bd765d04f80eb50c0ce2ed2f2d18c68db774bc"
+    },
+    {
+      "pack": "core",
+      "source": "core/skills/set-up-documents/templates/backlog-row.md",
+      "target": "skills/set-up-documents/templates/backlog-row.md",
+      "canonVersion": "0.0.1",
+      "sha256": "3e1cf9f6dc60f7c973132897af806b459f1ee9af512b041a0df3d19d1aeff1ba"
+    },
+    {
+      "pack": "core",
+      "source": "core/skills/set-up-documents/templates/brief.md",
+      "target": "skills/set-up-documents/templates/brief.md",
+      "canonVersion": "0.0.1",
+      "sha256": "3334d688c77a65c7aa36e5d9eda9c1904d36d50119d8b1c390f9531cacbca89f"
+    },
+    {
+      "pack": "core",
+      "source": "core/skills/set-up-documents/templates/decision.md",
+      "target": "skills/set-up-documents/templates/decision.md",
+      "canonVersion": "0.0.1",
+      "sha256": "d34542fb10728aad93994d390a042f66800423a36527e5a397b145ebb3851616"
+    },
+    {
+      "pack": "core",
+      "source": "core/skills/set-up-documents/templates/fix-entry.md",
+      "target": "skills/set-up-documents/templates/fix-entry.md",
+      "canonVersion": "0.0.1",
+      "sha256": "53e260221f8282d91c91f2a51d74a476a44bd7d5baebc91fd662382973884c52"
+    },
+    {
+      "pack": "core",
+      "source": "core/skills/set-up-documents/templates/index.md",
+      "target": "skills/set-up-documents/templates/index.md",
+      "canonVersion": "0.0.1",
+      "sha256": "fafe1e12851e311874cedae9d02dc0c529026d389e58e66992e78ce666778cd7"
+    },
+    {
+      "pack": "core",
+      "source": "core/skills/set-up-documents/templates/knowledge.md",
+      "target": "skills/set-up-documents/templates/knowledge.md",
+      "canonVersion": "0.0.1",
+      "sha256": "430af3aa5b5ce3597741c766fce2cb2bd47c21a31523c4327b829897314cd573"
+    },
+    {
+      "pack": "core",
+      "source": "core/skills/set-up-documents/templates/room.md",
+      "target": "skills/set-up-documents/templates/room.md",
+      "canonVersion": "0.0.1",
+      "sha256": "6492904238afeeec1f504bdff1df944892629e6b4829f80d126960296d236308"
+    },
+    {
+      "pack": "core",
+      "source": "core/skills/set-up-documents/templates/router.md",
+      "target": "skills/set-up-documents/templates/router.md",
+      "canonVersion": "0.0.1",
+      "sha256": "573dd259c4ec6345c5759674ffd652f8495189e4d10e6c85a81a400b1a4191f0"
+    }
+  ],
+  "index": ".claude/INDEX.md"
+}

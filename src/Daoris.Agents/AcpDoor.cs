@@ -1,0 +1,302 @@
+using System.Collections.Concurrent;
+using System.Text.Json.Nodes;
+using Daoris.Kernel;
+using static Daoris.Agents.Json;
+
+namespace Daoris.Agents;
+
+/// <summary>The protocol door: JSON-RPC lines over the agent's input and output (the Agent Client Protocol). It opens or resumes a
+/// conversation, sets model and effort before the first prompt, and reads a turn's stop reason and last message as the run's facts.
+/// A failure is read from an error reply or a process exit; the last message of a turn that ended normally is read only for a limit or
+/// a sign-out that begins it.</summary>
+internal sealed class AcpDoor(DoorStart s) : IDoor
+{
+    readonly ConcurrentDictionary<long, TaskCompletionSource<JsonNode?>> pending = new();
+    readonly HashSet<string> allowedForRun = [];
+    readonly object write = new();
+    readonly object turn = new();
+    readonly System.Text.StringBuilder lastMessage = new();
+    readonly HashSet<string> openCalls = [];
+    HeldProcess? process;
+    Stderr? stderr;
+    long next;
+    string conversation = s.Resume ?? "";
+    string? acknowledged;
+    volatile bool replaying;
+    // Under `turn`: which turn runs, whether it has been settled, what has been heard of it.
+    int turnId, asking;
+    bool settled, heard;
+    DateTimeOffset lastHeard;
+
+    public async Task<string> OpenAsync(string prompt, CancellationToken ct)
+    {
+        try
+        {
+            process = s.Held.Start(s.Spec(), s.Owner);
+        }
+        catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            s.Core.Fail(s.Fatal(e.Message));
+            return conversation;
+        }
+        stderr = new Stderr(process);
+        _ = Task.Run(ReadLoop);
+        try
+        {
+            await Open(ct);
+        }
+        catch (Exception e) when (e is AgentWords or IOException)
+        {
+            await Failed(s.Read(await Words(e)));
+            return conversation;
+        }
+        s.Core.BeginTurn();
+        Turn(prompt);
+        return conversation;
+    }
+
+    public void Say(string words) => Turn(words);
+
+    public async Task ReapAsync()
+    {
+        if (process is not null) await process.EndTreeAsync();
+    }
+
+    async Task Open(CancellationToken ct)
+    {
+        var init = await Request("initialize", new JsonObject
+        {
+            ["protocolVersion"] = 1,
+            ["clientCapabilities"] = new JsonObject { ["sessionFailure"] = true },
+        }, ct);
+        var capabilities = init?["agentCapabilities"];
+        var cwd = new JsonObject { ["cwd"] = s.WorkingDirectory, ["mcpServers"] = new JsonArray() };
+        if (s.Resume is null)
+            conversation = Str((await Request("session/new", cwd, ct))?["sessionId"]) ?? throw new AgentWords("session/new named no conversation");
+        else
+        {
+            var resume = capabilities?["sessionCapabilities"]?["resume"] is not null;
+            var load = capabilities?["loadSession"] is JsonValue flag && flag.TryGetValue<bool>(out var offered) && offered;
+            if (!resume && !load) throw new AgentWords("the agent can neither resume nor load a conversation");
+            cwd["sessionId"] = s.Resume;
+            replaying = !resume;
+            await Request(resume ? "session/resume" : "session/load", cwd, ct);
+            replaying = false;
+        }
+        foreach (var (id, value) in new[] { ("model", s.Model), ("effort", s.Effort) })
+        {
+            if (value is null) continue;
+            try
+            {
+                var set = await Request("session/set_config_option", new JsonObject { ["sessionId"] = conversation, ["configId"] = id, ["value"] = value }, ct);
+                if (id == "model")
+                    acknowledged = (set?["configOptions"] as JsonArray)?.OfType<JsonObject>().FirstOrDefault(o => Str(o["id"]) == "model") is { } option
+                        ? Str(option["currentValue"]) : value;
+            }
+            catch (AgentWords e) when (!e.FromExit) { /* refused: the run goes on, and the tier is asked but not acknowledged */ }
+        }
+    }
+
+    void Turn(string words)
+    {
+        int id;
+        lock (turn)
+        {
+            id = ++turnId;
+            settled = heard = false;
+            lastHeard = s.Core.Now;
+            openCalls.Clear();
+            lastMessage.Clear();
+        }
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                var result = await Request("session/prompt", new JsonObject
+                {
+                    ["sessionId"] = conversation,
+                    ["prompt"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = words }),
+                }, CancellationToken.None);
+                if (Settle(id)) await Stopped(Str(result?["stopReason"]) ?? "", Str(result?["_meta"]?["model"]));
+            }
+            catch (Exception e) when (e is AgentWords or IOException)
+            {
+                if (Settle(id)) await Failed(s.Read(await Words(e)));
+            }
+        });
+        if (s.Adapter.QuietEndsTurn) _ = Task.Run(() => Watch(id));
+    }
+
+    // Whichever of a turn's endings comes first settles it; a later one (a prompt answered after the quiet bound) is not heard.
+    bool Settle(int id)
+    {
+        lock (turn)
+        {
+            if (id != turnId || settled) return false;
+            return settled = true;
+        }
+    }
+
+    // A turn that says no end (CODEXWAKE1): quiet, with something heard and no call or ask open, past the bound, is a turn that ended.
+    async Task Watch(int id)
+    {
+        while (!s.Core.Ended)
+        {
+            await Task.Delay(s.QuietPoll);
+            bool quiet;
+            lock (turn)
+            {
+                if (id != turnId || settled) return;
+                quiet = heard && openCalls.Count == 0 && asking == 0 && s.Core.Now - lastHeard >= s.QuietEnd;
+            }
+            if (quiet && Settle(id))
+            {
+                await Stopped("end_turn", null);
+                return;
+            }
+        }
+    }
+
+    async Task Stopped(string reason, string? ran)
+    {
+        string last;
+        lock (turn) last = lastMessage.ToString().Trim();
+        switch (reason)
+        {
+            case "end_turn":
+                if (last.Length > 0 && s.ReadFinal(last) is { } failure) { await Failed(failure); return; }
+                s.Core.Tier(s.Model, acknowledged, ran);
+                s.Core.TurnEnded();
+                return;
+            case "cancelled":
+                await Failed(s.Fatal("the agent cancelled the turn"));
+                return;
+            default:
+                await Failed(s.Fatal($"the turn stopped with '{reason}'"));
+                return;
+        }
+    }
+
+    async Task Failed(Failure failure)
+    {
+        await ReapAsync();
+        s.Core.Fail(failure);
+    }
+
+    // The words an agent that died or refused left: its error, else what it wrote to its error stream.
+    async Task<string> Words(Exception e)
+    {
+        if (e is AgentWords { FromExit: true } && stderr is not null && await stderr.TailAsync() is { Length: > 0 } tail) return tail;
+        return e.Message;
+    }
+
+    async Task<JsonNode?> Request(string method, JsonObject parameters, CancellationToken ct)
+    {
+        var id = Interlocked.Increment(ref next);
+        var reply = new TaskCompletionSource<JsonNode?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        pending[id] = reply;
+        try
+        {
+            Send(new JsonObject { ["id"] = id, ["method"] = method, ["params"] = parameters });
+            return await reply.Task.WaitAsync(ct);
+        }
+        finally { pending.TryRemove(id, out _); }
+    }
+
+    void Send(JsonObject message)
+    {
+        message["jsonrpc"] = "2.0";
+        lock (write) process!.Input.WriteLine(message.ToJsonString());
+    }
+
+    async Task ReadLoop()
+    {
+        await foreach (var line in process!.Lines)
+        {
+            if (Parse(line) is not { } message) continue;
+            if (Str(message["method"]) is { } method) Incoming(method, message);
+            else if (message["id"] is JsonValue id && id.TryGetValue<long>(out var key) && pending.TryRemove(key, out var reply))
+            {
+                if (message["error"] is JsonObject error) reply.TrySetException(new AgentWords(Str(error["message"]) ?? "the agent answered with an error"));
+                else reply.TrySetResult(message["result"]);
+            }
+        }
+        var code = await process.Exited;
+        foreach (var reply in pending.Values) reply.TrySetException(new AgentWords($"the agent exited with code {code}", fromExit: true));
+    }
+
+    void Incoming(string method, JsonObject message)
+    {
+        var p = message["params"] as JsonObject;
+        switch (method)
+        {
+            case "session/update" when (!replaying && p?["update"] is JsonObject update):
+                Update(update);
+                break;
+            case "session/request_permission":
+                _ = Task.Run(() => Answer(message["id"]!.DeepClone(), p));
+                break;
+            default:
+                if (message["id"] is { } id) Send(new JsonObject { ["id"] = id.DeepClone(), ["error"] = new JsonObject { ["code"] = -32601, ["message"] = "not supported" } });
+                break;
+        }
+    }
+
+    void Update(JsonObject update)
+    {
+        var kind = Str(update["sessionUpdate"]);
+        string? text = null;
+        lock (turn)
+        {
+            heard = true;
+            lastHeard = s.Core.Now;
+            if (kind is "tool_call" or "tool_call_update")
+            {
+                lastMessage.Clear();
+                var call = Str(update["toolCallId"]) ?? "";
+                if (Str(update["status"]) is "completed" or "failed") openCalls.Remove(call); else openCalls.Add(call);
+            }
+            else if (kind == "agent_message_chunk" && Str(update["content"]?["text"]) is { } chunk)
+            {
+                lastMessage.Append(chunk);
+                text = chunk;
+            }
+        }
+        if (text is not null) s.Core.Said(text);
+    }
+
+    async Task Answer(JsonNode id, JsonObject? p)
+    {
+        var call = p?["toolCall"] as JsonObject;
+        var tool = Str(call?["_meta"]?["claudeCode"]?["toolName"]) ?? Str(call?["name"]) ?? Str(call?["title"]) ?? "a tool";
+        var key = $"{Str(call?["kind"])}:{tool}";
+        var options = (p?["options"] as JsonArray)?.OfType<JsonObject>().ToList() ?? [];
+        PermissionVerdict? verdict = null;
+        lock (allowedForRun) if (allowedForRun.Contains(key)) verdict = PermissionVerdict.AllowOnce;
+        if (verdict is null)
+        {
+            lock (turn) { asking++; lastHeard = s.Core.Now; heard = true; }
+            try { verdict = await s.Ask(new PermissionAsk(tool, call?["rawInput"]?.ToJsonString() ?? ""), CancellationToken.None); }
+            catch (Exception) { verdict = PermissionVerdict.Deny("the ask failed"); }
+            finally { lock (turn) { asking--; lastHeard = s.Core.Now; } }
+        }
+        if (verdict.Kind == VerdictKind.AllowForRun) lock (allowedForRun) allowedForRun.Add(key);
+        var wanted = verdict.Kind == VerdictKind.Deny ? new[] { "reject_once", "reject_always" } : ["allow_once", "allow_always"];
+        var option = wanted.Select(kind => options.FirstOrDefault(o => Str(o["kind"]) == kind)).FirstOrDefault(o => o is not null);
+        var outcome = option is null ? new JsonObject { ["outcome"] = "cancelled" }
+            : new JsonObject { ["outcome"] = "selected", ["optionId"] = Str(option["optionId"]) };
+        try { Send(new JsonObject { ["id"] = id, ["result"] = new JsonObject { ["outcome"] = outcome } }); }
+        catch (IOException) { }
+    }
+
+    public void Interrupt()
+    {
+        try { Send(new JsonObject { ["method"] = "session/cancel", ["params"] = new JsonObject { ["sessionId"] = conversation } }); }
+        catch (IOException) { }
+    }
+
+    sealed class AgentWords(string words, bool fromExit = false) : Exception(words)
+    {
+        public bool FromExit { get; } = fromExit;
+    }
+}

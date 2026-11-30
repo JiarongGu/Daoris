@@ -1,0 +1,198 @@
+# Wave 1, the pilot: unit 2 (Agents) with the kernel's first slice
+
+Purpose: run another maker's agent as a process under one of the owner's accounts, tell what it says and what happens
+to it as facts, and say which tier ran. Ceiling: Agents 7,000 production / 5,000 test lines; the kernel slice counts
+toward the kernel's 8,000 / 6,000. Builders read this note and its harvest sheet, `02-agents-harvest.md`; they never
+read the old code under `src/Daoris.Desktop`.
+
+## Projects
+
+- `src/Daoris.Kernel/` and `src/Daoris.Kernel.Tests/`: this slice's store, processes and clock.
+- `src/Daoris.Agents/` and `src/Daoris.Agents.Tests/`; `src/Daoris.Agents.Stub/`, a small console agent speaking ACP
+  that the tests (and later M1) drive; it counts as Agents test lines.
+- `Daoris.Rebuild.slnx` at the root holds them. `net10.0`, nullable on, warnings as errors, no package beyond the SDK
+  and the test framework the old tests use (xunit).
+- A unit's public types are its contract; everything else is `internal`. Agents references Kernel only.
+
+## Kernel, slice 1
+
+```csharp
+public interface IClock { DateTimeOffset Now { get; } }
+
+public sealed class FileStore            // one JSON document per file, written whole
+{
+    public FileStore(string root);
+    public T? Read<T>(string name);                       // the file, else its spare, else null
+    public void Write<T>(string name, T value);           // temp + flush + rename; the previous file kept as the spare
+    public IDisposable Lock(string name, TimeSpan wait);  // an exclusive lock file; throws naming the holder past `wait`
+}
+
+public sealed record ProcessSpec(string Program, IReadOnlyList<string> Arguments, string WorkingDirectory,
+    IReadOnlyDictionary<string, string?> Environment, bool ClearInherited, string? Stdin);
+
+public sealed class HeldProcesses
+{
+    public HeldProcesses(string recordsFolder, IClock clock);
+    public HeldProcess Start(ProcessSpec spec, string owner);   // records pid, start time, owner beside it
+    public int EndStrays(TimeSpan olderThan);                    // ends recorded processes whose owner is gone; never one without a record
+}
+public sealed class HeldProcess : IAsyncDisposable
+{
+    public int Id { get; }
+    public StreamWriter Input { get; }                     // UTF-8, no BOM
+    public IAsyncEnumerable<string> Lines { get; }         // stdout lines, UTF-8
+    public IAsyncEnumerable<string> ErrorLines { get; }
+    public Task<int> Exited { get; }
+    public Task EndTreeAsync();                            // the whole tree (a Windows job object), then the record goes
+}
+```
+
+Facts from the harvest it must hold: no console window; streams UTF-8 explicitly; an npm-installed program starts as
+node plus its script, never the `.cmd` shim, and a bare name resolves only to an `.exe` on PATH; a failure between start
+and wait still reaps the tree; one record per process.
+
+## Agents: the contract
+
+```csharp
+public sealed record AgentId(string Value);              // claude-code (Claude's ACP adapter), codex-acp, dsh; the tests add a stub
+public sealed record AccountId(string Value);
+
+public sealed record StartRequest(AgentId Agent, AccountId? Account, string WorkingDirectory, string Prompt,
+    string? Model, string? Effort, string? ResumeConversation, IReadOnlyList<Connector> Connectors,
+    Func<PermissionAsk, CancellationToken, Task<PermissionVerdict>> AskPermission);
+
+public enum VerdictKind { AllowOnce, AllowForRun, Deny }
+public sealed record PermissionVerdict(VerdictKind Kind, string? Reason = null);   // who answers, and whether it waits on the owner, is the caller's
+
+public interface IAgents
+{
+    IReadOnlyList<AgentInfo> Known { get; }               // what exists, with the models each offers (empty: not known to Daoris)
+    Task<Run> StartAsync(StartRequest request, CancellationToken ct);  // refuses an unknown agent, a model not offered, an account of another agent or one off, naming what exists;
+                                                           // refuses a resume under an account other than the conversation's, naming both (a conversation lives in its account's home)
+    Task<Used?> ReadUsageAsync(AccountId account, CancellationToken ct);  // no model turn; one per account at a time, timed out, never at its limit; null when nothing was read
+    Task<bool?> CheckSignInAsync(AccountId account, CancellationToken ct); // the agent's own status command; records the answer
+}
+
+public sealed class Run
+{
+    public AccountId Account { get; }                      // the account the start chose or was given
+    public string Conversation { get; }                    // for resume, valid in this account's home only
+    public IAsyncEnumerable<RunFact> Facts { get; }        // recorded into Accounts before it is handed on; read once, by the starter
+    public Task SayAsync(string words, CancellationToken ct);  // the next turn; throws once ended or while a turn runs
+    public Task CancelAsync();                             // reaps the tree; ends Cancelled
+    public Task FinishAsync();                             // after the last turn (in the middle of one, waits for its end); ends Done
+}
+
+public abstract record RunFact(DateTimeOffset At);
+public sealed record Said(DateTimeOffset At, string Text) : RunFact(At);
+public sealed record TierRan(DateTimeOffset At, string? Asked, string? Acknowledged, string? Ran) : RunFact(At);
+public sealed record Used(DateTimeOffset At, IReadOnlyList<WindowUse> Windows) : RunFact(At);
+public sealed record Limited(DateTimeOffset At, string? Family, DateTimeOffset? ResetsAt, string Raw) : RunFact(At);
+public sealed record SignedOut(DateTimeOffset At, string Raw) : RunFact(At);
+public sealed record TurnEnded(DateTimeOffset At) : RunFact(At);
+public sealed record Ended(DateTimeOffset At, EndKind Kind, string? Raw) : RunFact(At);  // Done, Limit, Access, Transient, Fatal, Cancelled
+public sealed record WindowUse(string Window, double UsedShare, DateTimeOffset? ResetsAt);
+```
+
+Where a line goes next (moves, hand-over, retries in the same conversation) is unit 5's; whether a permission is granted
+is unit 6's (the request's `AskPermission`). This unit reports facts and never decides either.
+
+## Agents: inside
+
+- **One door.** Every run goes through one ACP client (initialize with `clientCapabilities`, `sessionFailure`
+  negotiated; session/new or resume or load with replay discarded; set_config_option for model and effort before the first
+  prompt; prompt; cancel). `claude-code` runs as Claude's ACP adapter (`claude-code-acp`), whose permission asks the door
+  answers through `StartRequest.AskPermission`. Claude's native pipe (`claude -p`, stream-json) is kept only for the usage
+  read (`get_usage`); it has no run path. Each agent is a configuration of the door plus its adapter.
+- **Adapters, one per agent** (claude-code, codex, dsh; the tests register a stub): its launch (program, arguments, home
+  variable, the variables it needs), its failure table (limit, access, transient, fatal by recorded words; unread is
+  fatal), its sign-in check, its usage read. Each table is tested on recorded messages from the harvest sheet. The
+  shipped list holds only the shipped agents; a fleet and its accounts take extra ones through an internal constructor.
+- **Reading a failure.** Transient and fatal words are read from error replies and process exits only. On a turn that
+  ends normally, only the limit and sign-out tables are applied to the turn's last message, and only when the message
+  begins with the recorded form (anchored); any other prose, "temporarily unavailable" or "overloaded" mid-sentence
+  included, is the agent's answer and the turn ends Done. dsh's rows other than "no key" are not recorded and are marked
+  so by a comment in its table.
+- **A quiet turn.** For Codex, whose turn can say no end, a turn that has been heard from and is quiet with no tool call
+  and no permission ask open for the quiet bound (measured on the injected clock, looked for every poll interval) is
+  ended as a normal end (CODEXWAKE1).
+- **Resume.** The fleet keeps which account each conversation was started under (a `conversations` file beside the
+  accounts) and refuses a resume under another account; a resume with no account goes to the conversation's own.
+  Carrying a conversation across accounts is unit 5's, added later as a new member.
+- **Launch environment**, in order: inherited variables cleared; every other agent's credential and home dropped; API
+  key variables dropped by name (a session never bills pay-per-use), `DAORIS_HOST_TOKEN` stripped; the account's home
+  variable; the pin and update switches; `ENABLE_TOOL_SEARCH=false`; the configured Claude executable
+  (`CLAUDE_CODE_EXECUTABLE`, and the program of Claude's status and usage commands). Homes are created before the start.
+- **Accounts**, the fresh design: one `accounts.json` of latest facts through `FileStore` (per account: agent, name,
+  folder, on, signedIn, failCount, retryAt, note; per window: used share, resetsAt, observedAt, source). No history.
+  State is derived, never stored, first match wins: Off, Signed out, Extra billing, Limited, Unclear, Near limit, Ready.
+  Five events change facts: switch, limit message, readout, start result, clock. Off is one flag and tears nothing down;
+  on clears failCount and retryAt and is choosable at once. "Extra usage allowed" is a per-account owner boolean,
+  default off. Choice is a pure function: most headroom among accounts on, signed in and unblocked, a tie within five
+  points broken by the weekly window that lapses first; one try per account per backoff step, then a stored wait.
+- **Usage reads** pull one per account at a time, with a timeout, only for accounts in use or asked about, with backoff
+  on failure; a failed read keeps the old value with its age; unknown is not full. Claude by `get_usage` over
+  stream-json (`--system-prompt-snapshot off`), Codex by the app-server's rate-limits read. A read never runs on a look,
+  and never on an account at its limit. The read many callers wait on runs under the fleet's own token and each caller
+  waits with its own, so one caller's cancel never fails another's.
+- **Limits** push: a recorded limit message makes the window full until its reset (reset plus two minutes; fifteen
+  minutes of grace for a date-only reset; nothing past eight days; else sixty minutes). A model family's limit holds
+  that family only.
+
+```csharp
+public sealed class Accounts                              // over FileStore, the clock and the adapters
+{
+    public IReadOnlyList<AccountView> List();               // facts plus the derived state; a view never carries the account's folder (a machine path)
+    public AccountId? Choose(AgentId agent, string? family);
+    public void Switch(AccountId account, bool on);
+    public void AllowExtra(AccountId account, bool allowed);
+    public Task ReadUsageAsync(AccountId account, CancellationToken ct);
+    public void Record(AccountId account, RunFact fact);     // limit, signed out, start result
+}
+```
+
+## Behaviours to prove (tests first, through the contract)
+
+1. Each adapter's failure table, on the harvest's recorded messages: limit with each reset form, spend cap, signed out,
+   transient, unread is fatal.
+2. State derivation and choice, as tables, including the tie rule, off, extra billing and a stored wait.
+3. The launch environment for each agent: what is dropped, what is set, the program resolved from an npm install.
+4. Against the stub: a start says, ends its turn and ends Done; a resume continues the conversation (under its own
+   account only); a limit, a sign-out and a crash each end with their kind, and a final answer that only mentions a
+   failure ends Done; a quiet turn ends on the fake clock; a cancel reaps the tree; the tier asked, acknowledged and ran
+   is reported.
+5. The store: a write is whole or absent; a torn file reads its spare; a held lock names its holder.
+6. One real start, run by hand at the cut-over (a test marked `Real`, skipped otherwise): claude-code under the
+   machine's own sign-in answers "ok" through its ACP adapter and ends Done.
+
+## Slices
+
+1. Kernel slice 1; the Agents contract; adapters' tables; accounts state and choice; the launch environment. Pure or
+   file-level, no agent process.
+2. The doors, the stub, runs, usage reads, resume; the real smoke.
+
+Slice 2 as built (`AgentFleet : IAgents`, `AcpDoor`, `Daoris.Agents.Stub`):
+
+- A run ends when its agent fails (the failure's facts, then `Ended`), when the caller cancels (`Cancelled`) or finishes
+  (`FinishAsync`, `Done`); a clean turn is `TurnEnded` and the run waits for `SayAsync`. `TurnEnded` is emitted first;
+  the account's usage is then read off the turn path, at most once per five minutes per account, and its `Used` fact comes
+  after (dropped if the run has closed by then; the read is recorded into the account either way).
+- The last message of a turn with no tool step after it is read as above (anchored, limit and sign-out only). The ran
+  model comes from `_meta.model` in the prompt result (only the stub sends it; a real ACP agent shows `Ran` null until its
+  field is recorded). Config ids `model` and `effort` are unrecorded; if the agent rejects `set_config_option` the open
+  goes on, and `TierRan` reports what was asked with `Acknowledged` null. `AllowForRun` is keyed by the tool's kind and
+  name (`_meta.claudeCode.toolName`, else `name`, else the title), never the title alone.
+- Not recorded, so guessed and tested against a scripted stand-in only: the shape of Claude's `get_usage` answer (windows
+  as objects with `utilization` in percent and `resets_at`), Codex's `account/rateLimits/read` answer, dsh's non-"no key"
+  words, the shape of the `sessionFailure` capability (a boolean under `clientCapabilities`), the quiet bound (sixty
+  seconds, polled every two). Models of claude-code, codex and dsh are not listed (empty means any); the stub offers two.
+- The stub is not in the shipped adapter list: the tests register it (with a variant whose turn can say no end).
+- The job object is attached right after the process starts: `Process.Start` cannot start suspended, so a child made in
+  that gap is outside the job and is found by the tree kill instead.
+- No mode exists on `StartRequest`, so "unmapped modes" has nothing to refuse yet.
+
+## Cut-over (after slice 2, on the owner-agreed rebuild rule D379)
+
+Deleted in one change: `src/Daoris.Desktop/Daoris.Desktop.Driver/Agents/` and the account parts of `Settings/`, their
+tests in every project, their fixtures, `docs/areas/agents-and-harnesses.md`, and every open backlog row that repairs
+them. From this change the old tree no longer builds and is not checked. The census records the cut-over.

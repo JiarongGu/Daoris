@@ -1,0 +1,55 @@
+# Private, machine-specific, or otherwise never-tracked material.
+# `local/` holds absolute paths and private sibling names — it must never enter history.
+local/
+
+node_modules/
+
+# Scratch: fixtures, probes, dumps. Never OS temp (see the doctrine's no-tmp rule).
+_fixtures/
+
+# Agents' git worktrees — each is a checkout of its own branch, merged back by commit, never tracked.
+.claude/worktrees/
+
+# Published binaries.
+publish/
+
+*.log
+.DS_Store
+
+# The CLI's compiled output. The source is `src/*.ts`; consumers get this, because their Node
+# may be 22 and will not strip types on its own.
+src/Daoris.Cli/dist/
+
+# The canon is staged into the CLI package at pack time; the tracked copy is canon/ at the root.
+src/Daoris.Cli/canon/
+src/Daoris.Cli/LICENSE
+src/Daoris.Cli/README.md
+src/Daoris.Cli/CHANGELOG.md
+
+# .NET build output.
+#
+# NOT a blanket `bin/`: `src/Daoris.Cli/bin` is the CLI's published entry point — the file npm's
+# `bin` field points at — and a global rule would untrack the one thing the package cannot ship
+# without. Every .NET tree is listed instead, and adding a new one means adding a line here.
+#
+# The previous version listed the trees that existed when it was written, so the devkit's 397 build
+# artefacts were staged the first time it was built. Scoping by `src/*/` rather than by name would
+# be tidier and would also catch `src/Daoris.Cli/bin`, which is exactly the file it must not catch.
+# The desktop tree hit the same trap on its first build (2026-09-19): its obj/ was committed —
+# carrying machine paths, which is a sensitive-info leak — and amended out while still unpushed.
+# A new .NET tree's FIRST commit is where this bites; add the pair before `git add`.
+src/Daoris.Devkit/**/bin/
+src/Daoris.Devkit/**/obj/
+
+
+# Test runs' own output: a blame collector's sequence files and the like (the durations are kept under _fixtures/test-timing).
+TestResults/
+
+# Git's own scratch while it merges a file (left behind when a merge is stopped mid-way), never a change.
+.merge_file_*
+
+# The rebuilt units (Daoris.Rebuild.slnx).
+src/Daoris.Kernel*/bin/
+src/Daoris.Kernel*/obj/
+src/Daoris.Agents*/bin/
+src/Daoris.Agents*/obj/

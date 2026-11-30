@@ -1,0 +1,48 @@
+<Project>
+
+  <!--
+    A development build's output holds only what this machine runs. Measured on a session tree, its bin folders were 61 % of the
+    tree: runtimes of other platforms, the same assemblies copied into each of about fifteen projects, satellite languages nobody reads.
+    On Windows, outside a release or a CI run:
+
+    - a package's native and managed assets are copied only for this machine's own runtime identifier (`runtimes/win-x64/...`, the
+      portable `win` and `any` ones), never linux, osx, arm, ios, android or browser;
+    - a package's satellite resources are the English ones (the product's words are its own catalogues, never a package's resources);
+    - what is copied into a project's output is hard-linked where the target is on the same volume as its source, and copied where it
+      is not (the "IfPossible" of each setting), so a library built once is one file however many projects take it.
+
+    Left as the SDK does it: the release and the stage (`-p:DaorisStamp=true`, which `tools/desktop-publish.mjs` passes) and any CI run
+    (`CI=true`, which GitHub sets) take every asset; `-p:DaorisFullBin=true` takes them on a machine that wants them. The browser engine
+    is laid out only by `Daoris.Desktop.App`, the one project that references it (`tools/lean-bin.test.mjs` holds that).
+    The measure is `node tools/bin-bytes.mjs`, which counts a linked file once.
+  -->
+  <PropertyGroup>
+    <DaorisLeanBin Condition="'$(DaorisLeanBin)' == '' and '$(OS)' == 'Windows_NT' and '$(DaorisStamp)' != 'true' and '$(DaorisFullBin)' != 'true' and '$(CI)' != 'true'">true</DaorisLeanBin>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(DaorisLeanBin)' == 'true'">
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <CreateHardLinksForCopyLocalIfPossible>true</CreateHardLinksForCopyLocalIfPossible>
+    <CreateHardLinksForCopyFilesToOutputDirectoryIfPossible>true</CreateHardLinksForCopyFilesToOutputDirectoryIfPossible>
+    <CreateHardLinksForCopyAdditionalFilesIfPossible>true</CreateHardLinksForCopyAdditionalFilesIfPossible>
+    <CreateHardLinksForPublishFilesIfPossible>true</CreateHardLinksForPublishFilesIfPossible>
+  </PropertyGroup>
+
+  <!-- The runtime assets of a package that a project without a runtime identifier lays under `runtimes/<rid>/`: this machine's and the
+       portable ones stay. A project with an identifier (the application) has them laid flat and none matches. -->
+  <Target Name="DaorisLeanRuntimeAssets" AfterTargets="ResolvePackageAssets" Condition="'$(DaorisLeanBin)' == 'true'">
+    <PropertyGroup>
+      <_DaorisOwnRid>$(NETCoreSdkRuntimeIdentifier)</_DaorisOwnRid>
+    </PropertyGroup>
+    <ItemGroup>
+      <_DaorisForeignRuntime Include="@(RuntimeTargetsCopyLocalItems)"
+                             Condition="$([System.String]::Copy('%(RuntimeTargetsCopyLocalItems.DestinationSubDirectory)').Replace('\','/').StartsWith('runtimes/'))
+                                        and !$([System.String]::Copy('%(RuntimeTargetsCopyLocalItems.DestinationSubDirectory)').Replace('\','/').StartsWith('runtimes/$(_DaorisOwnRid)/'))
+                                        and !$([System.String]::Copy('%(RuntimeTargetsCopyLocalItems.DestinationSubDirectory)').Replace('\','/').StartsWith('runtimes/win/'))
+                                        and !$([System.String]::Copy('%(RuntimeTargetsCopyLocalItems.DestinationSubDirectory)').Replace('\','/').StartsWith('runtimes/any/'))" />
+      <RuntimeTargetsCopyLocalItems Remove="@(_DaorisForeignRuntime)" />
+      <_DaorisForeignRuntime Remove="@(_DaorisForeignRuntime)" />
+    </ItemGroup>
+  </Target>
+
+</Project>

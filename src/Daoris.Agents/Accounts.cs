@@ -1,0 +1,137 @@
+using Daoris.Kernel;
+
+namespace Daoris.Agents;
+
+public sealed record AccountView(AccountId Id, AgentId Agent, string Name, bool On, bool AllowExtra, AccountState State,
+    DateTimeOffset? RetryAt, string? Note, IReadOnlyList<WindowFact> Windows, double Used, DateTimeOffset? LimitedUntil);
+
+internal sealed record AccountsFile(IReadOnlyList<AccountFact> Accounts);
+
+/// <summary>The owner's accounts, as latest facts in one file. Nothing is kept as history and no state is stored: the state of an
+/// account is read from its facts at the time asked. Five things change facts: a switch, a limit message, a readout, a start's
+/// result and the clock.</summary>
+public sealed class Accounts
+{
+    const string FileName = "accounts", ConversationsFileName = "conversations";
+
+    readonly FileStore store;
+    readonly IClock clock;
+
+    public Accounts(FileStore store, IClock clock) : this(store, clock, AgentAdapter.Shipped) { }
+
+    internal Accounts(FileStore store, IClock clock, IReadOnlyList<AgentAdapter> adapters)
+    {
+        this.store = store;
+        this.clock = clock;
+        Adapters = adapters;
+    }
+
+    /// <summary>The agents these accounts serve: the shipped ones, and any a test registers.</summary>
+    internal IReadOnlyList<AgentAdapter> Adapters { get; }
+
+    internal AgentAdapter? Adapter(AgentId id) => Adapters.FirstOrDefault(a => a.Id == id);
+
+    internal AgentAdapter AdapterOf(AccountFact fact) => Adapters.First(a => a.AccountKey == fact.Agent);
+
+    /// <summary>The account a conversation was started under, where it lives in that account's home; null for one never seen.</summary>
+    internal AccountId? OwnerOf(string conversation) =>
+        store.Read<Dictionary<string, string>>(ConversationsFileName)?.GetValueOrDefault(conversation) is { } id ? new AccountId(id) : null;
+
+    internal void Remember(string conversation, AccountId account)
+    {
+        using var _ = store.Lock(ConversationsFileName, LockWait);
+        var known = store.Read<Dictionary<string, string>>(ConversationsFileName) ?? [];
+        known[conversation] = account.Value;
+        store.Write(ConversationsFileName, known);
+    }
+
+    static readonly TimeSpan LockWait = TimeSpan.FromSeconds(10);
+    static readonly TimeSpan[] Backoff = new[] { 1, 2, 4, 8, 16 }.Select(m => TimeSpan.FromMinutes(m)).ToArray();
+
+    /// <summary>Adds an account of an agent in a folder it owns. It is on and not yet known to be signed in.</summary>
+    public AccountId Add(AgentId agent, string name, string folder)
+    {
+        var adapter = Adapter(agent) ?? throw new ArgumentException($"unknown agent '{agent.Value}'; known: {Names()}", nameof(agent));
+        var id = $"acct-{Guid.NewGuid().ToString("N")[..8]}";
+        Change(list => list.Add(new AccountFact(id, adapter.AccountKey, name, folder, On: true, SignedIn: false, AllowExtra: false,
+            FailCount: 0, RetryAt: null, Note: null, Windows: [])));
+        return new AccountId(id);
+    }
+
+    public IReadOnlyList<AccountView> List()
+    {
+        var now = clock.Now;
+        return Load().Select(a => new AccountView(new AccountId(a.Id), new AgentId(a.Agent), a.Name, a.On, a.AllowExtra,
+            AccountJudge.State(a, now), a.RetryAt, a.Note, a.Windows, AccountJudge.UsedShare(a, now), AccountJudge.LimitedUntil(a, now))).ToList();
+    }
+
+    internal AccountFact Fact(AccountId account) =>
+        Load().FirstOrDefault(a => a.Id == account.Value) ?? throw new KeyNotFoundException($"no account '{account.Value}'");
+
+    public AccountId? Choose(AgentId agent, string? family)
+    {
+        var adapter = Adapter(agent) ?? throw new ArgumentException($"unknown agent '{agent.Value}'; known: {Names()}", nameof(agent));
+        return AccountJudge.Choose(Load(), adapter.AccountKey, family, clock.Now) is { } chosen ? new AccountId(chosen.Id) : null;
+    }
+
+    /// <summary>Off tears nothing down. On clears the stored wait and failures, so the account is choosable at once.</summary>
+    public void Switch(AccountId account, bool on) => Update(account, a => on ? a with { On = true, FailCount = 0, RetryAt = null } : a with { On = false });
+
+    public void AllowExtra(AccountId account, bool allowed) => Update(account, a => a with { AllowExtra = allowed });
+
+    /// <summary>Reads the output of the agent's sign-in status command; output that says neither changes nothing.</summary>
+    public void CheckSignIn(AccountId account, string statusOutput) => Update(account, a =>
+        AdapterOf(a).ReadSignIn(statusOutput) is { } signedIn ? a with { SignedIn = signedIn } : a);
+
+    public void Record(AccountId account, RunFact fact) => Update(account, a => Apply(a, fact));
+
+    static AccountFact Apply(AccountFact a, RunFact fact) => fact switch
+    {
+        Limited l => a with
+        {
+            Note = l.Raw,
+            Windows = With(a.Windows, new WindowFact(l.Family is null ? AccountJudge.LimitWindow : AccountJudge.FamilyPrefix + l.Family, 1,
+                l.ResetsAt ?? ResetClause.LiftsAt(null, l.At), l.At, "message")),
+        },
+        SignedOut s => a with { SignedIn = false, Note = s.Raw },
+        Used u => a with { Windows = u.Windows.Aggregate(a.Windows, (windows, w) => With(windows, new WindowFact(w.Window, w.UsedShare, w.ResetsAt, u.At, "readout"))) },
+        Ended { Kind: EndKind.Done } => a with { SignedIn = true, FailCount = 0, RetryAt = null },
+        Ended { Kind: EndKind.Access } e => a with { SignedIn = false, Note = e.Raw },
+        Ended { Kind: EndKind.Transient or EndKind.Fatal } e => a with
+        {
+            FailCount = a.FailCount + 1,
+            RetryAt = e.At + Backoff[Math.Min(a.FailCount, Backoff.Length - 1)],
+            Note = e.Raw,
+        },
+        _ => a,
+    };
+
+    static IReadOnlyList<WindowFact> With(IReadOnlyList<WindowFact> windows, WindowFact window) =>
+        [.. windows.Where(w => w.Window != window.Window), window];
+
+    string Names() => string.Join(", ", Adapters.Select(a => a.Id.Value));
+
+    List<AccountFact> Load() => [.. store.Read<AccountsFile>(FileName)?.Accounts ?? []];
+
+    void Update(AccountId account, Func<AccountFact, AccountFact> change) =>
+        Change(list =>
+        {
+            var at = list.FindIndex(a => a.Id == account.Value);
+            if (at < 0) throw new KeyNotFoundException($"no account '{account.Value}'");
+            list[at] = change(list[at]);
+        });
+
+    void Change(Action<List<AccountFact>> change)
+    {
+        using (store.Lock(FileName, LockWait))
+        {
+            var list = Load();
+            change(list);
+            store.Write(FileName, new AccountsFile(list));
+        }
+        Changed?.Invoke();
+    }
+
+    /// <summary>Raised after every write, for the rows that show these accounts.</summary>
+    internal event Action? Changed;
+}

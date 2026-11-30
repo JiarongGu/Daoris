@@ -1,0 +1,22 @@
+{
+  "source": "daoris@0.0.1",
+  "packs": ["family"],
+  "target": ".claude",
+  "coreBudget": {
+    "words": 4500,
+    "fails": false
+  },
+  "domain": {
+    "summary": "The example game: the content half of the example family — world design, gameplay, and everything a player touches; built on the example engine.",
+    "owns": [
+      "the game — world design, gameplay, content"
+    ],
+    "accepts": [
+      "a playtest finding, with the reproduction",
+      "a content request, with its design intent"
+    ],
+    "uses": [
+      "engine"
+    ]
+  }
+}

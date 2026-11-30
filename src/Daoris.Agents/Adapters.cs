@@ -1,0 +1,184 @@
+using System.Text.RegularExpressions;
+
+namespace Daoris.Agents;
+
+/// <summary>What an adapter makes of a failure message. Unread words are Fatal. For Limit, ResetsAt is when the limit is believed to
+/// lift, already worked out from the message's reset clause.</summary>
+internal sealed record Failure(EndKind Kind, string? Family, DateTimeOffset? ResetsAt, string Raw)
+{
+    public IReadOnlyList<RunFact> ToFacts(DateTimeOffset at) => Kind switch
+    {
+        EndKind.Limit => [new Limited(at, Family, ResetsAt, Raw), new Ended(at, Kind, Raw)],
+        EndKind.Access => [new SignedOut(at, Raw), new Ended(at, Kind, Raw)],
+        _ => [new Ended(at, Kind, Raw)],
+    };
+}
+
+/// <summary>One per agent: how it is launched, what its failure words mean and how its sign-in status reads. Each table holds only
+/// sentences recorded from that agent.</summary>
+internal abstract class AgentAdapter
+{
+    static readonly AgentAdapter[] All = [new ClaudeAdapter(), new CodexAdapter(), new DshAdapter()];
+
+    /// <summary>The agents Daoris ships. A fleet and its accounts may be given more (the tests register their stand-in).</summary>
+    public static IReadOnlyList<AgentAdapter> Shipped => All;
+    public static AgentAdapter? For(AgentId id) => All.FirstOrDefault(a => a.Id == id);
+
+    public abstract AgentId Id { get; }
+    public virtual IReadOnlyList<string> Models => [];
+    public virtual Command? Status => null;
+    public virtual UsageProbe? Usage => null;
+    /// <summary>True for an agent whose turn can say no end: quiet with no call open ends the turn (CODEXWAKE1).</summary>
+    public virtual bool QuietEndsTurn => false;
+    /// <summary>The accounts this agent runs under.</summary>
+    public abstract string AccountKey { get; }
+    public abstract string? HomeVariable { get; }
+    public abstract string Program { get; }
+    public abstract IReadOnlyList<string> Arguments { get; }
+    /// <summary>Variables this agent needs beyond the account's home.</summary>
+    public abstract IReadOnlyDictionary<string, string> Needs(LaunchInput input);
+
+    /// <summary>Reads the words of an error reply or a process exit: every table applies, and unread words are Fatal.</summary>
+    public abstract Failure Read(string message, DateTimeOffset now, TimeZoneInfo zone);
+    /// <summary>The beginnings of the recorded limit and sign-out sentences, as patterns.</summary>
+    protected abstract IReadOnlyList<string> Openings { get; }
+    /// <summary>True signed in, false signed out, null when the output says neither.</summary>
+    public abstract bool? ReadSignIn(string statusOutput);
+
+    /// <summary>Reads the last message of a turn that ended normally: only the limit and sign-out tables apply, and only to a message
+    /// that begins with a recorded form. Anything else, transient or fatal words included, is the agent's answer, not a failure.</summary>
+    public Failure? ReadFinal(string message, DateTimeOffset now, TimeZoneInfo zone)
+    {
+        var text = message.Trim();
+        if (!Openings.Any(opening => Regex.IsMatch(text, "^(?:" + opening + ")", RegexOptions.IgnoreCase))) return null;
+        return Read(text, now, zone) is { Kind: EndKind.Limit or EndKind.Access } failure ? failure : null;
+    }
+
+    protected static Failure Limit(string raw, string? family, string? clause, DateTimeOffset now, TimeZoneInfo zone) =>
+        new(EndKind.Limit, family, ResetClause.LiftsAt(clause is null ? null : ResetClause.Parse(clause, now, zone), now), raw);
+
+    protected static bool Matches(string pattern, string text) => Regex.IsMatch(text, pattern, RegexOptions.IgnoreCase);
+}
+
+internal sealed record Command(string Program, IReadOnlyList<string> Arguments);
+
+/// <summary>A usage read that spends no model turn: what to start, what to send it, and what a line of its output means.</summary>
+internal sealed record UsageProbe(Command Command, IReadOnlyList<string> Input, Func<string, DateTimeOffset, IReadOnlyList<WindowUse>?> Read);
+
+/// <summary>Claude, run as its ACP adapter. Its status and its usage read are Claude's own CLI (the `claude` program, or the
+/// configured executable); the usage read is the only use of Claude's native pipe.</summary>
+internal sealed class ClaudeAdapter : AgentAdapter
+{
+    public const string Cli = "claude";
+
+    static readonly Regex Hit = new(@"you(?:'|’)ve hit your (?<what>session|weekly|individual spend|[\w.\- ]+?) limit(?:.*?resets (?<clause>.+?))?\s*$",
+        RegexOptions.IgnoreCase | RegexOptions.Singleline);
+    static readonly string[] NotFamilies = ["session", "weekly", "individual spend"];
+
+    public override AgentId Id => AgentId.ClaudeCode;
+    public override string AccountKey => AgentId.ClaudeCode.Value;
+    public override string? HomeVariable => "CLAUDE_CONFIG_DIR";
+    public override string Program => "claude-code-acp";
+    public override IReadOnlyList<string> Arguments => [];
+    public override Command Status => new(Cli, ["auth", "status"]);
+    protected override IReadOnlyList<string> Openings => ["you(?:'|’)ve hit your ", "authentication required"];
+
+    public override UsageProbe Usage => new(
+        new Command(Cli, ["--system-prompt-snapshot", "off", "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose"]),
+        ["{\"type\":\"control_request\",\"request_id\":\"daoris-usage\",\"request\":{\"subtype\":\"get_usage\"}}"],
+        UsageReads.Claude);
+
+    public override IReadOnlyDictionary<string, string> Needs(LaunchInput input)
+    {
+        var needs = new Dictionary<string, string>
+        {
+            ["DISABLE_UPDATES"] = "1",
+            ["DISABLE_AUTOUPDATER"] = "1",
+            ["ENABLE_TOOL_SEARCH"] = "false",
+        };
+        if (input.ClaudeExecutable is { } cli) needs["CLAUDE_CODE_EXECUTABLE"] = cli;
+        return needs;
+    }
+
+    public override Failure Read(string message, DateTimeOffset now, TimeZoneInfo zone)
+    {
+        if (Hit.Match(message) is { Success: true } hit)
+        {
+            var what = hit.Groups["what"].Value;
+            var family = NotFamilies.Contains(what, StringComparer.OrdinalIgnoreCase) ? null : what;
+            var clause = hit.Groups["clause"].Success ? hit.Groups["clause"].Value : null;
+            return Limit(message, family, clause, now, zone);
+        }
+        if (Matches(@"(^|: )authentication required", message)) return new(EndKind.Access, null, null, message);
+        if (Matches(@"overloaded|API Error: 5\d\d|ECONNRESET|ETIMEDOUT|socket hang up|temporarily unavailable", message))
+            return new(EndKind.Transient, null, null, message);
+        return new(EndKind.Fatal, null, null, message);
+    }
+
+    public override bool? ReadSignIn(string statusOutput) =>
+        Regex.Match(statusOutput, "\"loggedIn\"\\s*:\\s*(true|false)") is { Success: true } m ? m.Groups[1].Value == "true" : null;
+}
+
+internal sealed class CodexAdapter : AgentAdapter
+{
+    static readonly Regex Hit = new(@"you(?:'|’)ve hit your usage limit(?: for (?<family>[^.]+?))?\.(?:\s*try again at (?<clause>.+?)\.?|\s*try again later\.?)?\s*$",
+        RegexOptions.IgnoreCase | RegexOptions.Singleline);
+
+    public override AgentId Id => AgentId.CodexAcp;
+    public override string AccountKey => "codex";
+    public override string? HomeVariable => "CODEX_HOME";
+    public override string Program => "codex-acp";
+    public override bool QuietEndsTurn => true;
+    public override Command Status => new("codex", ["login", "status"]);
+    protected override IReadOnlyList<string> Openings =>
+        ["you(?:'|’)ve hit your usage limit", "you hit your spend cap set by the owner of your workspace", "not logged in"];
+
+    public override UsageProbe Usage => new(new Command("codex", ["app-server"]),
+    [
+        "{\"id\":1,\"method\":\"initialize\",\"params\":{\"clientInfo\":{\"name\":\"daoris\",\"version\":\"0\"}}}",
+        "{\"method\":\"initialized\"}",
+        "{\"id\":2,\"method\":\"account/rateLimits/read\"}",
+    ], UsageReads.Codex);
+    public override IReadOnlyList<string> Arguments => [];
+    public override IReadOnlyDictionary<string, string> Needs(LaunchInput input) => new Dictionary<string, string>();
+
+    public override Failure Read(string message, DateTimeOffset now, TimeZoneInfo zone)
+    {
+        if (Hit.Match(message) is { Success: true } hit)
+            return Limit(message, hit.Groups["family"].Success ? hit.Groups["family"].Value : null,
+                hit.Groups["clause"].Success ? hit.Groups["clause"].Value : null, now, zone);
+        if (Matches(@"you hit your spend cap set by the owner of your workspace", message)) return Limit(message, null, null, now, zone);
+        if (Matches(@"not logged in", message)) return new(EndKind.Access, null, null, message);
+        if (Matches(@"at capacity|overloaded|ECONNRESET|stream disconnected", message)) return new(EndKind.Transient, null, null, message);
+        return new(EndKind.Fatal, null, null, message);
+    }
+
+    public override bool? ReadSignIn(string statusOutput) =>
+        Matches("not logged in", statusOutput) ? false : Matches("logged in using", statusOutput) ? true : null;
+}
+
+/// <summary>dsh is held by an API key alone: with none it reads signed out.</summary>
+internal sealed class DshAdapter : AgentAdapter
+{
+    public override AgentId Id => AgentId.Dsh;
+    public override string AccountKey => "dsh";
+    public override string? HomeVariable => null;
+    public override string Program => "dsh";
+    public override IReadOnlyList<string> Arguments => ["acp"];
+    protected override IReadOnlyList<string> Openings => ["no key"];
+
+    public override IReadOnlyDictionary<string, string> Needs(LaunchInput input) =>
+        input.ApiKey is { } key ? new Dictionary<string, string> { [LaunchEnvironment.DshKey] = key } : new Dictionary<string, string>();
+
+    public override Failure Read(string message, DateTimeOffset now, TimeZoneInfo zone)
+    {
+        if (Matches(@"\bno key\b", message)) return new(EndKind.Access, null, null, message);
+        // Not recorded: only "no key" is a sentence recorded from dsh. The two rows below guess at the status codes a provider
+        // returns, until a recorded message replaces each.
+        if (Matches(@"\b429\b|rate limit", message)) return Limit(message, null, null, now, zone);
+        if (Matches(@"overloaded|\b50[23]\b|timed? ?out|ECONNRESET", message)) return new(EndKind.Transient, null, null, message);
+        return new(EndKind.Fatal, null, null, message);
+    }
+
+    public override bool? ReadSignIn(string statusOutput) => Matches(@"\bno key\b", statusOutput) ? false : null;
+}

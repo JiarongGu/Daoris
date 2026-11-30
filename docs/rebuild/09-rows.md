@@ -1,0 +1,60 @@
+# The window's row contract (fixed in wave 1)
+
+The window shows, translates and sends presses; it judges nothing (`ROADMAP.md`, "The window"). Every unit that has
+something to show ships a row source at its cut-over; the views service (unit 9) merges the sources into one stream; the
+page draws rows. This note fixes the shape every source and the page share. The types live in `Daoris.Kernel`
+(namespace `Daoris.Kernel.Rows`), since they carry no domain word; the page's TypeScript types are generated from them at
+build, so no parity test exists.
+
+## Types
+
+```csharp
+public sealed record Words(string Key, IReadOnlyDictionary<string, string>? Args = null);   // a catalogue key and its arguments
+public sealed record Text(Words? Words, string? Authored);   // exactly one: chrome is translated, authored content passes as written
+
+public enum RowState { Idle, Working, Waiting, NeedsYou, Done, Failed, Off }
+
+public sealed record Act(string Verb, Words Label, bool Confirm);   // a press the row offers; the page shows only these
+public sealed record Evidence(string How, DateTimeOffset AsOf, string? Tier);   // How: read, said, measured, guessed
+
+public sealed record Row(
+    string Id, string Kind, long Version,
+    Text Title, Text? Detail,
+    RowState State, Text? WaitsOn, DateTimeOffset? Since, DateTimeOffset? Deadline,
+    IReadOnlyList<Act> Acts, Evidence Evidence, IReadOnlyList<string> Children);
+
+public abstract record RowChange;
+public sealed record Upserted(Row Row) : RowChange;
+public sealed record Removed(string Id) : RowChange;
+
+public sealed record Press(string RowId, string Verb, JsonElement? Payload);
+public sealed record Answer(Row? Row, Words? Refusal);   // exactly one
+
+public interface IRowSource
+{
+    string Kind { get; }
+    IAsyncEnumerable<RowChange> Watch(CancellationToken ct);   // a snapshot as Upserted rows, then changes
+    Task<Answer> PressAsync(Press press, CancellationToken ct);
+}
+```
+
+## Rules
+
+- **Judged before it leaves.** `State`, `WaitsOn`, `Since` and `Deadline` are computed by the source from its facts; the
+  page never groups, sorts by rule, counts, or derives a word from another field. Order is the order `Children` gives,
+  or the source's order for top-level rows of a kind.
+- **Versions only rise.** The page replaces a row when a higher version arrives and ignores a lower one.
+- **Acts are the only buttons.** A press names a verb the row offered; anything else is refused with its words.
+- **No machine path, credential or account secret in any field.** A shared host may relay rows; a row is safe to show
+  anyone the owner shows the window to.
+- **Evidence is honest.** `How` says whether the value was read from the agent, said by it, measured here or guessed;
+  `AsOf` is when; `Tier` is the model tier that ran, where a model ran.
+- **Words are keys.** Every `Words.Key` exists in the English and Chinese catalogues (`src/Daoris.Page/locales/`, made in
+  wave 4; until then each unit keeps its keys in `<unit>/Words.json` and the census checks both languages).
+
+## The first source: accounts (the pilot's cut-over)
+
+Kind `account`; one row per account. Title: the account's name (authored). Detail: the agent and the plan word.
+State: Ready → Idle; Near limit → Idle with `Detail` saying the share; Limited → Waiting with `Deadline` = reset; Signed out → NeedsYou; Off → Off; Extra billing → NeedsYou; Unclear → Waiting with no
+deadline. Acts: `switch-on` / `switch-off`, `read-usage`, `allow-extra` / `forbid-extra` (confirm). Children: none.
+Evidence: the newest window's `observedAt` and its source.

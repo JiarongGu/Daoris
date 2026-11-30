@@ -1,0 +1,5 @@
+# The areas
+
+The old areas, written for the product before the rebuild, are in the reference area (`local/reference/`, with its `INDEX.md`),
+read-only. Each rebuilt unit writes its area document here at its cut-over. Today the units' design notes in `docs/rebuild/`
+are the current truth.

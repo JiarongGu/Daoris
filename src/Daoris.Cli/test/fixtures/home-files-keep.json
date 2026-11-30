@@ -1,0 +1,741 @@
+{
+  "about": "KEEPALL1, KEEPALL1b, KEEPALL1c and KEEPALL1e (D173's KEEPALL1, KEEPALL1b, KEEPALL1c and KEEPALL1e notes; FIX-LOG 2026-10-17): every home file a door edits keeps what its writer does not own, as driver.json's writers do (driver-config-keeps.json). Read row for row by the CLI's homefileskeep.test.ts and the driver's HomeFilesKeepTests, and browser/settings.json's rows by the modules' BrowserSettingsTests, whose writer that is; a remotes.json row's `reads` is the map every reader reads from what was written (or left), workspace → url and key, held by those two and by the service's RemoteConfigKeepTests, the third reader. `files` holds each file as it stands before the read, in the writer's layout, its lines joined by LF with one final LF, with keys neither twin knows at each level and numbers JavaScript cannot hold or would write shorter. A row names its `file` and one door's `edit` (`op` and its fields); `changes` turn that file into what both twins write, each `from` found exactly once (its lines joined by LF) and replaced by `to`. A row's `start` is made to the file before the read; `between` is another writer's change, made after this writer read the file and before it writes, which the write keeps (only for a writer whose read and write are two calls); a row whose file `crlf` is true has its lines joined by CRLF, and so is what both write; a row `refused` writes nothing, its refusal naming what it says, the file left as `start` or `between` made it (and `changes` say so). A row `only` names the one twin with a writer for its file (`plugin-approvals.json` is the driver's alone, KEEPALL1d; `tools.json` too since PUSH1f2c handed `daoris tool` to the driver's program, `permissions.json` since PUSH1f2d handed `daoris agent rules`, `keys.json` since PUSH1f2e5 handed `daoris agent key`, and `plugins.json` since PUSH1f2f handed `daoris plugin`), and the other skips it.",
+  "files": {
+    "tools.json": [
+      "{",
+      "  \"later\": {",
+      "    \"kept\": true,",
+      "    \"big\": 9007199254740993",
+      "  },",
+      "  \"tools\": {",
+      "    \"git\": {",
+      "      \"use\": \"file\",",
+      "      \"file\": \"C:/Tools/Git/git.exe\",",
+      "      \"since\": 9007199254740993,",
+      "      \"weight\": 2.50",
+      "    },",
+      "    \"node\": {",
+      "      \"use\": \"system\"",
+      "    }",
+      "  },",
+      "  \"locations\": [",
+      "    \"https://mirror.example/tools\"",
+      "  ],",
+      "  \"ratio\": 1.50",
+      "}"
+    ],
+    "browser/settings.json": [
+      "{",
+      "  \"later\": {",
+      "    \"kept\": true,",
+      "    \"big\": 9007199254740993",
+      "  },",
+      "  \"extensions\": \"offer\",",
+      "  \"browser\": \"daoris\",",
+      "  \"ratio\": 1.50",
+      "}"
+    ],
+    "plugins.json": [
+      "{",
+      "  \"later\": {",
+      "    \"kept\": true,",
+      "    \"big\": 9007199254740993",
+      "  },",
+      "  \"disabled\": [",
+      "    \"acme.agent\",",
+      "    \"acme.tools\"",
+      "  ],",
+      "  \"ratio\": 1.50",
+      "}"
+    ],
+    "permissions.json": [
+      "{",
+      "  \"later\": {",
+      "    \"kept\": true",
+      "  },",
+      "  \"machine\": {",
+      "    \"allow\": [",
+      "      \"Bash(npm test:*)\"",
+      "    ],",
+      "    \"note\": \"hand-written\",",
+      "    \"deny\": [",
+      "      \"Bash(rm:*)\"",
+      "    ]",
+      "  },",
+      "  \"workspaces\": {",
+      "    \"work\": {",
+      "      \"allow\": [",
+      "        \"Read\"",
+      "      ],",
+      "      \"since\": 9007199254740993",
+      "    }",
+      "  },",
+      "  \"repositories\": {",
+      "    \"engine\": {",
+      "      \"ask\": [",
+      "        \"Bash(git rebase:*)\"",
+      "      ]",
+      "    }",
+      "  },",
+      "  \"defaultsOff\": [",
+      "    \"commit\"",
+      "  ],",
+      "  \"ratio\": 1.50",
+      "}"
+    ],
+    "keys.json": [
+      "{",
+      "  \"claude-code\": {",
+      "    \"account-1\": \"dpapi1:one\",",
+      "    \"note\": 7,",
+      "    \"account-2\": \"dpapi1:two\"",
+      "  },",
+      "  \"later\": {",
+      "    \"kept\": true",
+      "  },",
+      "  \"codex\": {",
+      "    \"account-1\": \"dpapi1:three\"",
+      "  },",
+      "  \"ratio\": 1.50",
+      "}"
+    ],
+    "plugin-approvals.json": [
+      "{",
+      "  \"later\": {",
+      "    \"kept\": true,",
+      "    \"big\": 9007199254740993",
+      "  },",
+      "  \"help\": [",
+      "    {",
+      "      \"plugin\": \"acme.tickets\",",
+      "      \"server\": \"tickets\",",
+      "      \"allow\": [",
+      "        \"search\"",
+      "      ],",
+      "      \"note\": \"hand-written\",",
+      "      \"writes\": []",
+      "    },",
+      "    {",
+      "      \"plugin\": \"acme.docs\",",
+      "      \"server\": \"docs\",",
+      "      \"allow\": [",
+      "        \"read\"",
+      "      ],",
+      "      \"writes\": [],",
+      "      \"since\": 1.50",
+      "    }",
+      "  ],",
+      "  \"ratio\": 1.50",
+      "}"
+    ],
+    "harnesses.json": [
+      "{",
+      "  \"later\": {",
+      "    \"kept\": true,",
+      "    \"big\": 9007199254740993",
+      "  },",
+      "  \"defaults\": {",
+      "    \"claude-code\": \"account-1\",",
+      "    \"note\": 7",
+      "  },",
+      "  \"workspaces\": {",
+      "    \"work\": {",
+      "      \"claude-code\": \"account-2\",",
+      "      \"since\": 9007199254740993",
+      "    }",
+      "  },",
+      "  \"versions\": {",
+      "    \"claude-code\": \"2.1.0\"",
+      "  },",
+      "  \"workspaceVersions\": {},",
+      "  \"rotation\": {",
+      "    \"claude-code\": [",
+      "      \"account-1\",",
+      "      \"account-2\"",
+      "    ]",
+      "  },",
+      "  \"rotationUse\": {",
+      "    \"claude-code\": {",
+      "      \"use\": \"order\",",
+      "      \"switch\": \"off\",",
+      "      \"spread\": {",
+      "        \"weekly\": true",
+      "      }",
+      "    }",
+      "  },",
+      "  \"ratio\": 1.50",
+      "}"
+    ],
+    "remotes.json": [
+      "{",
+      "  \"later\": {",
+      "    \"kept\": true,",
+      "    \"big\": 9007199254740993",
+      "  },",
+      "  \"aurora\": {",
+      "    \"url\": \"https://aurora.example.com\",",
+      "    \"note\": \"hand-written\",",
+      "    \"key\": \"dk_aurora_key_0001\"",
+      "  },",
+      "  \"Tools\": {",
+      "    \"url\": \"https://tools.example.com\",",
+      "    \"key\": \"dk_tools_key_0002\",",
+      "    \"since\": 1.50",
+      "  },",
+      "  \"half\": {",
+      "    \"url\": \"https://half.example.com\"",
+      "  },",
+      "  \"ratio\": 1.50",
+      "}"
+    ]
+  },
+  "rows": [
+    {
+      "name": "approvals: a server approved again changes its row where it stands, the row's own unknown key and the file's kept as written",
+      "file": "plugin-approvals.json",
+      "only": "driver",
+      "edit": { "op": "approval-approve", "plugin": "acme.tickets", "server": "tickets", "allow": ["search", "get_issue"], "writes": ["create_issue"] },
+      "changes": [
+        { "from": ["        \"search\"", "      ],", "      \"note\": \"hand-written\",", "      \"writes\": []"], "to": ["        \"search\",", "        \"get_issue\"", "      ],", "      \"note\": \"hand-written\",", "      \"writes\": [", "        \"create_issue\"", "      ]"] }
+      ]
+    },
+    {
+      "name": "approvals: a server approved for the first time goes last, every other row as written",
+      "file": "plugin-approvals.json",
+      "only": "driver",
+      "edit": { "op": "approval-approve", "plugin": "acme.wiki", "server": "wiki", "allow": ["page"], "writes": [] },
+      "changes": [
+        { "from": ["      \"since\": 1.50", "    }"], "to": ["      \"since\": 1.50", "    },", "    {", "      \"plugin\": \"acme.wiki\",", "      \"server\": \"wiki\",", "      \"allow\": [", "        \"page\"", "      ],", "      \"writes\": []", "    }"] }
+      ]
+    },
+    {
+      "name": "approvals: an approval withdrawn takes its row alone, another row's unknown key and the file's kept",
+      "file": "plugin-approvals.json",
+      "only": "driver",
+      "edit": { "op": "approval-withdraw", "plugin": "acme.docs", "server": "docs" },
+      "changes": [
+        { "from": ["    },", "    {", "      \"plugin\": \"acme.docs\",", "      \"server\": \"docs\",", "      \"allow\": [", "        \"read\"", "      ],", "      \"writes\": [],", "      \"since\": 1.50", "    }"], "to": ["    }"] }
+      ]
+    },
+    {
+      "name": "approvals: an approval never made withdrawn writes the same bytes",
+      "file": "plugin-approvals.json",
+      "only": "driver",
+      "edit": { "op": "approval-withdraw", "plugin": "acme.none", "server": "none" },
+      "changes": []
+    },
+    {
+      "name": "approvals: a file in CRLF stays in CRLF",
+      "file": "plugin-approvals.json",
+      "only": "driver",
+      "crlf": true,
+      "edit": { "op": "approval-withdraw", "plugin": "acme.docs", "server": "docs" },
+      "changes": [
+        { "from": ["    },", "    {", "      \"plugin\": \"acme.docs\",", "      \"server\": \"docs\",", "      \"allow\": [", "        \"read\"", "      ],", "      \"writes\": [],", "      \"since\": 1.50", "    }"], "to": ["    }"] }
+      ]
+    },
+    {
+      "name": "approvals: a key written twice in a row refuses the edit, naming it",
+      "file": "plugin-approvals.json",
+      "only": "driver",
+      "start": [
+        { "from": ["      \"note\": \"hand-written\","], "to": ["      \"note\": \"hand-written\",", "      \"note\": \"again\","] }
+      ],
+      "edit": { "op": "approval-withdraw", "plugin": "acme.docs", "server": "docs" },
+      "refused": "the key `note` twice",
+      "changes": [
+        { "from": ["      \"note\": \"hand-written\","], "to": ["      \"note\": \"hand-written\",", "      \"note\": \"again\","] }
+      ]
+    },
+    {
+      "name": "harnesses: read and written with no edit, the same bytes",
+      "file": "harnesses.json",
+      "only": "driver",
+      "edit": { "op": "none" },
+      "changes": []
+    },
+    {
+      "name": "harnesses: a default set changes that key alone, the section's own unknown key and the file's kept as written",
+      "file": "harnesses.json",
+      "only": "driver",
+      "edit": { "op": "harness-default", "agent": "codex", "account": "account-3" },
+      "changes": [
+        { "from": ["    \"claude-code\": \"account-1\","], "to": ["    \"claude-code\": \"account-1\",", "    \"codex\": \"account-3\","] }
+      ]
+    },
+    {
+      "name": "harnesses: a workspace's default set keeps the workspace's own unknown key",
+      "file": "harnesses.json",
+      "only": "driver",
+      "edit": { "op": "harness-default", "agent": "codex", "account": "account-4", "workspace": "work" },
+      "changes": [
+        { "from": ["      \"claude-code\": \"account-2\","], "to": ["      \"claude-code\": \"account-2\",", "      \"codex\": \"account-4\","] }
+      ]
+    },
+    {
+      "name": "harnesses: a setting changed changes that setting alone, the entry's unknown setting kept where it is",
+      "file": "harnesses.json",
+      "only": "driver",
+      "edit": { "op": "harness-use", "agent": "claude-code", "use": "goal" },
+      "changes": [
+        { "from": ["      \"use\": \"order\","], "to": ["      \"use\": \"goal\","] }
+      ]
+    },
+    {
+      "name": "harnesses: a pin set goes after the one before it",
+      "file": "harnesses.json",
+      "only": "driver",
+      "edit": { "op": "harness-pin", "agent": "codex", "version": "0.50.0" },
+      "changes": [
+        { "from": ["    \"claude-code\": \"2.1.0\""], "to": ["    \"claude-code\": \"2.1.0\",", "    \"codex\": \"0.50.0\""] }
+      ]
+    },
+    {
+      "name": "harnesses: an order set goes after the one before it",
+      "file": "harnesses.json",
+      "only": "driver",
+      "edit": { "op": "harness-order", "agent": "codex", "order": ["account-1"] },
+      "changes": [
+        { "from": ["      \"account-2\"", "    ]"], "to": ["      \"account-2\"", "    ],", "    \"codex\": [", "      \"account-1\"", "    ]"] }
+      ]
+    },
+    {
+      "name": "harnesses: a file in CRLF stays in CRLF",
+      "file": "harnesses.json",
+      "only": "driver",
+      "crlf": true,
+      "edit": { "op": "harness-default", "agent": "codex", "account": "account-3" },
+      "changes": [
+        { "from": ["    \"claude-code\": \"account-1\","], "to": ["    \"claude-code\": \"account-1\",", "    \"codex\": \"account-3\","] }
+      ]
+    },
+    {
+      "name": "harnesses: another writer's change between the read and the write stays",
+      "file": "harnesses.json",
+      "only": "driver",
+      "between": [
+        { "from": ["    \"kept\": true,"], "to": ["    \"kept\": false,"] }
+      ],
+      "edit": { "op": "harness-default", "agent": "codex", "account": "account-3" },
+      "changes": [
+        { "from": ["    \"kept\": true,"], "to": ["    \"kept\": false,"] },
+        { "from": ["    \"claude-code\": \"account-1\","], "to": ["    \"claude-code\": \"account-1\",", "    \"codex\": \"account-3\","] }
+      ]
+    },
+    {
+      "name": "harnesses: the workspaces another writer made a string since refuse a workspace's edit, naming them",
+      "file": "harnesses.json",
+      "only": "driver",
+      "between": [
+        { "from": ["  \"workspaces\": {", "    \"work\": {", "      \"claude-code\": \"account-2\",", "      \"since\": 9007199254740993", "    }", "  },"], "to": ["  \"workspaces\": \"none\","] }
+      ],
+      "edit": { "op": "harness-default", "agent": "codex", "account": "account-4", "workspace": "work" },
+      "refused": "`workspaces` is no longer an object",
+      "changes": [
+        { "from": ["  \"workspaces\": {", "    \"work\": {", "      \"claude-code\": \"account-2\",", "      \"since\": 9007199254740993", "    }", "  },"], "to": ["  \"workspaces\": \"none\","] }
+      ]
+    },
+    {
+      "name": "harnesses: a key written twice in one object refuses the edit, naming it",
+      "file": "harnesses.json",
+      "only": "driver",
+      "start": [
+        { "from": ["    \"note\": 7"], "to": ["    \"note\": 7,", "    \"note\": 8"] }
+      ],
+      "edit": { "op": "harness-default", "agent": "codex", "account": "account-3" },
+      "refused": "holds the key `note` twice",
+      "changes": [
+        { "from": ["    \"note\": 7"], "to": ["    \"note\": 7,", "    \"note\": 8"] }
+      ]
+    },
+    {
+      "name": "keys: an account's key replaced changes that key alone, an agent's own unknown key and the file's kept as written",
+      "file": "keys.json",
+      "only": "driver",
+      "edit": { "op": "key-replace", "agent": "claude-code", "account": "account-1", "key": "dpapi1:new" },
+      "changes": [
+        { "from": ["    \"account-1\": \"dpapi1:one\","], "to": ["    \"account-1\": \"dpapi1:new\","] }
+      ]
+    },
+    {
+      "name": "keys: a file in CRLF stays in CRLF",
+      "file": "keys.json",
+      "only": "driver",
+      "crlf": true,
+      "edit": { "op": "key-replace", "agent": "claude-code", "account": "account-2", "key": "dpapi1:new" },
+      "changes": [
+        { "from": ["    \"account-2\": \"dpapi1:two\""], "to": ["    \"account-2\": \"dpapi1:new\""] }
+      ]
+    },
+    {
+      "name": "keys: a key added over a file that does not read is refused, every key in it kept",
+      "file": "keys.json",
+      "only": "driver",
+      "start": [
+        { "from": ["  \"ratio\": 1.50"], "to": ["  \"ratio\": 1.50,"] }
+      ],
+      "edit": { "op": "key-add", "agent": "claude-code", "key": "dpapi1:four" },
+      "refused": "Fix it, or delete it to start from nothing",
+      "changes": [
+        { "from": ["  \"ratio\": 1.50"], "to": ["  \"ratio\": 1.50,"] }
+      ]
+    },
+    {
+      "name": "plugins: an edit that changes nothing writes the same bytes",
+      "file": "plugins.json",
+      "only": "driver",
+      "edit": { "op": "plugin-enable", "id": "acme.none" },
+      "changes": []
+    },
+    {
+      "name": "plugins: a plugin disabled joins the list, every key the writer does not own kept as written",
+      "file": "plugins.json",
+      "only": "driver",
+      "edit": { "op": "plugin-disable", "id": "acme.new" },
+      "changes": [
+        { "from": ["    \"acme.agent\","], "to": ["    \"acme.agent\",", "    \"acme.new\","] }
+      ]
+    },
+    {
+      "name": "plugins: a plugin enabled leaves the list, every key the writer does not own kept as written",
+      "file": "plugins.json",
+      "only": "driver",
+      "edit": { "op": "plugin-enable", "id": "acme.agent" },
+      "changes": [
+        { "from": ["    \"acme.agent\",", "    \"acme.tools\""], "to": ["    \"acme.tools\""] }
+      ]
+    },
+    {
+      "name": "plugins: a file in CRLF stays in CRLF",
+      "file": "plugins.json",
+      "only": "driver",
+      "crlf": true,
+      "edit": { "op": "plugin-disable", "id": "acme.new" },
+      "changes": [
+        { "from": ["    \"acme.agent\","], "to": ["    \"acme.agent\",", "    \"acme.new\","] }
+      ]
+    },
+    {
+      "name": "plugins: a key written twice in one object refuses the edit, naming it",
+      "file": "plugins.json",
+      "only": "driver",
+      "start": [
+        { "from": ["  \"ratio\": 1.50"], "to": ["  \"ratio\": 1.50,", "  \"ratio\": 2"] }
+      ],
+      "edit": { "op": "plugin-disable", "id": "acme.new" },
+      "refused": "the key `ratio` twice",
+      "changes": [
+        { "from": ["  \"ratio\": 1.50"], "to": ["  \"ratio\": 1.50,", "  \"ratio\": 2"] }
+      ]
+    },
+    {
+      "name": "permissions: read and written with no edit, the same bytes",
+      "file": "permissions.json",
+      "only": "driver",
+      "edit": { "op": "none" },
+      "changes": []
+    },
+    {
+      "name": "permissions: a machine rule added keeps the machine's own key and the rest as written",
+      "file": "permissions.json",
+      "only": "driver",
+      "edit": { "op": "permission-add", "scope": "machine", "list": "allow", "rule": "Bash(npm run build:*)" },
+      "changes": [
+        { "from": ["      \"Bash(npm test:*)\""], "to": ["      \"Bash(npm test:*)\",", "      \"Bash(npm run build:*)\""] }
+      ]
+    },
+    {
+      "name": "permissions: a workspace rule added goes after the list before it, the workspace's own key kept",
+      "file": "permissions.json",
+      "only": "driver",
+      "edit": { "op": "permission-add", "scope": "workspace", "name": "work", "list": "deny", "rule": "Bash(curl:*)" },
+      "changes": [
+        { "from": ["        \"Read\"", "      ],"], "to": ["        \"Read\"", "      ],", "      \"deny\": [", "        \"Bash(curl:*)\"", "      ],"] }
+      ]
+    },
+    {
+      "name": "permissions: a repository's last rule removed takes the repository, and the emptied map",
+      "file": "permissions.json",
+      "only": "driver",
+      "edit": { "op": "permission-remove", "scope": "repository", "name": "engine", "rule": "Bash(git rebase:*)" },
+      "changes": [
+        { "from": ["  \"repositories\": {", "    \"engine\": {", "      \"ask\": [", "        \"Bash(git rebase:*)\"", "      ]", "    }", "  },"], "to": [] }
+      ]
+    },
+    {
+      "name": "permissions: a default switched back on leaves the list, the rest as written",
+      "file": "permissions.json",
+      "only": "driver",
+      "edit": { "op": "permission-default", "id": "commit", "on": true },
+      "changes": [
+        { "from": ["  \"defaultsOff\": [", "    \"commit\"", "  ],"], "to": [] }
+      ]
+    },
+    {
+      "name": "permissions: a file in CRLF stays in CRLF",
+      "file": "permissions.json",
+      "only": "driver",
+      "crlf": true,
+      "edit": { "op": "permission-add", "scope": "machine", "list": "allow", "rule": "Bash(npm run build:*)" },
+      "changes": [
+        { "from": ["      \"Bash(npm test:*)\""], "to": ["      \"Bash(npm test:*)\",", "      \"Bash(npm run build:*)\""] }
+      ]
+    },
+    {
+      "name": "permissions: another writer's change between the read and the write stays",
+      "file": "permissions.json",
+      "only": "driver",
+      "between": [
+        { "from": ["    \"note\": \"hand-written\","], "to": ["    \"note\": \"changed since\","] }
+      ],
+      "edit": { "op": "permission-add", "scope": "machine", "list": "allow", "rule": "Bash(npm run build:*)" },
+      "changes": [
+        { "from": ["    \"note\": \"hand-written\","], "to": ["    \"note\": \"changed since\","] },
+        { "from": ["      \"Bash(npm test:*)\""], "to": ["      \"Bash(npm test:*)\",", "      \"Bash(npm run build:*)\""] }
+      ]
+    },
+    {
+      "name": "permissions: a scope another writer made a string since refuses the edit, naming it",
+      "file": "permissions.json",
+      "only": "driver",
+      "between": [
+        { "from": ["  \"workspaces\": {", "    \"work\": {", "      \"allow\": [", "        \"Read\"", "      ],", "      \"since\": 9007199254740993", "    }", "  },"], "to": ["  \"workspaces\": \"none\","] }
+      ],
+      "edit": { "op": "permission-add", "scope": "workspace", "name": "work", "list": "deny", "rule": "Bash(curl:*)" },
+      "refused": "`workspaces` is no longer an object",
+      "changes": [
+        { "from": ["  \"workspaces\": {", "    \"work\": {", "      \"allow\": [", "        \"Read\"", "      ],", "      \"since\": 9007199254740993", "    }", "  },"], "to": ["  \"workspaces\": \"none\","] }
+      ]
+    },
+    {
+      "name": "remotes: a workspace never wired removed writes the same bytes",
+      "file": "remotes.json",
+      "edit": { "op": "remote-remove", "workspace": "nowhere" },
+      "changes": [],
+      "reads": {
+        "aurora": { "url": "https://aurora.example.com", "key": "dk_aurora_key_0001" },
+        "Tools": { "url": "https://tools.example.com", "key": "dk_tools_key_0002" }
+      }
+    },
+    {
+      "name": "remotes: a workspace wired again changes its address and key where they stand, the entry's own unknown key and the file's kept as written",
+      "file": "remotes.json",
+      "edit": { "op": "remote-set", "workspace": "aurora", "url": "https://aurora-2.example.com", "key": "dk_aurora_key_0003" },
+      "changes": [
+        { "from": ["    \"url\": \"https://aurora.example.com\","], "to": ["    \"url\": \"https://aurora-2.example.com\","] },
+        { "from": ["    \"key\": \"dk_aurora_key_0001\""], "to": ["    \"key\": \"dk_aurora_key_0003\""] }
+      ],
+      "reads": {
+        "aurora": { "url": "https://aurora-2.example.com", "key": "dk_aurora_key_0003" },
+        "Tools": { "url": "https://tools.example.com", "key": "dk_tools_key_0002" }
+      }
+    },
+    {
+      "name": "remotes: a workspace wired again in another case is changed under the file's spelling, its number as written",
+      "file": "remotes.json",
+      "edit": { "op": "remote-set", "workspace": "tools", "url": "https://tools-2.example.com", "key": "dk_tools_key_0002" },
+      "changes": [
+        { "from": ["    \"url\": \"https://tools.example.com\","], "to": ["    \"url\": \"https://tools-2.example.com\","] }
+      ],
+      "reads": {
+        "aurora": { "url": "https://aurora.example.com", "key": "dk_aurora_key_0001" },
+        "Tools": { "url": "https://tools-2.example.com", "key": "dk_tools_key_0002" }
+      }
+    },
+    {
+      "name": "remotes: a workspace wired for the first time goes last, every other entry as written",
+      "file": "remotes.json",
+      "edit": { "op": "remote-set", "workspace": "beta", "url": "https://beta.example.com", "key": "dk_beta_key_0004" },
+      "changes": [
+        { "from": ["  \"ratio\": 1.50"], "to": ["  \"ratio\": 1.50,", "  \"beta\": {", "    \"url\": \"https://beta.example.com\",", "    \"key\": \"dk_beta_key_0004\"", "  }"] }
+      ],
+      "reads": {
+        "aurora": { "url": "https://aurora.example.com", "key": "dk_aurora_key_0001" },
+        "Tools": { "url": "https://tools.example.com", "key": "dk_tools_key_0002" },
+        "beta": { "url": "https://beta.example.com", "key": "dk_beta_key_0004" }
+      }
+    },
+    {
+      "name": "remotes: an entry missing half its pair is completed where it stands",
+      "file": "remotes.json",
+      "edit": { "op": "remote-set", "workspace": "half", "url": "https://half.example.com", "key": "dk_half_key_0005" },
+      "changes": [
+        { "from": ["    \"url\": \"https://half.example.com\""], "to": ["    \"url\": \"https://half.example.com\",", "    \"key\": \"dk_half_key_0005\""] }
+      ],
+      "reads": {
+        "aurora": { "url": "https://aurora.example.com", "key": "dk_aurora_key_0001" },
+        "Tools": { "url": "https://tools.example.com", "key": "dk_tools_key_0002" },
+        "half": { "url": "https://half.example.com", "key": "dk_half_key_0005" }
+      }
+    },
+    {
+      "name": "remotes: a workspace removed takes its entry whole, the half entry and the file's keys kept",
+      "file": "remotes.json",
+      "edit": { "op": "remote-remove", "workspace": "aurora" },
+      "changes": [
+        { "from": ["  \"aurora\": {", "    \"url\": \"https://aurora.example.com\",", "    \"note\": \"hand-written\",", "    \"key\": \"dk_aurora_key_0001\"", "  },"], "to": [] }
+      ],
+      "reads": {
+        "Tools": { "url": "https://tools.example.com", "key": "dk_tools_key_0002" }
+      }
+    },
+    {
+      "name": "remotes: a file in CRLF stays in CRLF",
+      "file": "remotes.json",
+      "crlf": true,
+      "edit": { "op": "remote-remove", "workspace": "tools" },
+      "changes": [
+        { "from": ["  \"Tools\": {", "    \"url\": \"https://tools.example.com\",", "    \"key\": \"dk_tools_key_0002\",", "    \"since\": 1.50", "  },"], "to": [] }
+      ],
+      "reads": {
+        "aurora": { "url": "https://aurora.example.com", "key": "dk_aurora_key_0001" }
+      }
+    },
+    {
+      "name": "remotes: another writer's change between the read and the write stays",
+      "file": "remotes.json",
+      "between": [
+        { "from": ["    \"kept\": true,"], "to": ["    \"kept\": false,"] }
+      ],
+      "edit": { "op": "remote-set", "workspace": "beta", "url": "https://beta.example.com", "key": "dk_beta_key_0004" },
+      "changes": [
+        { "from": ["    \"kept\": true,"], "to": ["    \"kept\": false,"] },
+        { "from": ["  \"ratio\": 1.50"], "to": ["  \"ratio\": 1.50,", "  \"beta\": {", "    \"url\": \"https://beta.example.com\",", "    \"key\": \"dk_beta_key_0004\"", "  }"] }
+      ],
+      "reads": {
+        "aurora": { "url": "https://aurora.example.com", "key": "dk_aurora_key_0001" },
+        "Tools": { "url": "https://tools.example.com", "key": "dk_tools_key_0002" },
+        "beta": { "url": "https://beta.example.com", "key": "dk_beta_key_0004" }
+      }
+    },
+    {
+      "name": "remotes: a workspace wired over a file that does not read is refused, every entry in it kept",
+      "file": "remotes.json",
+      "start": [
+        { "from": ["  \"ratio\": 1.50"], "to": ["  \"ratio\": 1.50,"] }
+      ],
+      "edit": { "op": "remote-set", "workspace": "beta", "url": "https://beta.example.com", "key": "dk_beta_key_0004" },
+      "refused": "Fix it, or delete it to start from nothing",
+      "changes": [
+        { "from": ["  \"ratio\": 1.50"], "to": ["  \"ratio\": 1.50,"] }
+      ],
+      "reads": {}
+    },
+    {
+      "name": "remotes: a key written twice in an entry refuses the edit, naming it",
+      "file": "remotes.json",
+      "start": [
+        { "from": ["    \"note\": \"hand-written\","], "to": ["    \"note\": \"hand-written\",", "    \"note\": \"again\","] }
+      ],
+      "edit": { "op": "remote-set", "workspace": "beta", "url": "https://beta.example.com", "key": "dk_beta_key_0004" },
+      "refused": "the key `note` twice",
+      "changes": [
+        { "from": ["    \"note\": \"hand-written\","], "to": ["    \"note\": \"hand-written\",", "    \"note\": \"again\","] }
+      ],
+      "reads": {
+        "aurora": { "url": "https://aurora.example.com", "key": "dk_aurora_key_0001" },
+        "Tools": { "url": "https://tools.example.com", "key": "dk_tools_key_0002" }
+      }
+    },
+    {
+      "name": "tools: a way set as it already is writes the same bytes",
+      "file": "tools.json",
+      "only": "driver",
+      "edit": { "op": "tool-system", "id": "node" },
+      "changes": []
+    },
+    {
+      "name": "tools: a way set changes its entry alone, the entry's own unknown keys and the file's kept as written",
+      "file": "tools.json",
+      "only": "driver",
+      "edit": { "op": "tool-system", "id": "git" },
+      "changes": [
+        { "from": ["      \"use\": \"file\",", "      \"file\": \"C:/Tools/Git/git.exe\","], "to": ["      \"use\": \"system\","] }
+      ]
+    },
+    {
+      "name": "tools: a location added goes last, every number kept as written",
+      "file": "tools.json",
+      "only": "driver",
+      "edit": { "op": "location-add", "address": "https://cache.example/tools" },
+      "changes": [
+        { "from": ["    \"https://mirror.example/tools\""], "to": ["    \"https://mirror.example/tools\",", "    \"https://cache.example/tools\""] }
+      ]
+    },
+    {
+      "name": "tools: the last location removed leaves the list empty, every number kept as written",
+      "file": "tools.json",
+      "only": "driver",
+      "edit": { "op": "location-remove", "address": "https://mirror.example/tools" },
+      "changes": [
+        { "from": ["  \"locations\": [", "    \"https://mirror.example/tools\"", "  ],"], "to": ["  \"locations\": [],"] }
+      ]
+    },
+    {
+      "name": "tools: a file in CRLF stays in CRLF",
+      "file": "tools.json",
+      "only": "driver",
+      "crlf": true,
+      "edit": { "op": "tool-system", "id": "git" },
+      "changes": [
+        { "from": ["      \"use\": \"file\",", "      \"file\": \"C:/Tools/Git/git.exe\","], "to": ["      \"use\": \"system\","] }
+      ]
+    },
+    {
+      "name": "tools: a key written twice in one object refuses the edit, naming it",
+      "file": "tools.json",
+      "only": "driver",
+      "start": [
+        { "from": ["  \"ratio\": 1.50"], "to": ["  \"ratio\": 1.50,", "  \"ratio\": 2"] }
+      ],
+      "edit": { "op": "tool-system", "id": "git" },
+      "refused": "the key `ratio` twice",
+      "changes": [
+        { "from": ["  \"ratio\": 1.50"], "to": ["  \"ratio\": 1.50,", "  \"ratio\": 2"] }
+      ]
+    },
+    {
+      "name": "browser: a setting set as it already is writes the same bytes",
+      "file": "browser/settings.json",
+      "edit": { "op": "browser-extensions", "value": "offer" },
+      "changes": []
+    },
+    {
+      "name": "browser: the browser chosen changes that key alone, every other key and number kept as written",
+      "file": "browser/settings.json",
+      "edit": { "op": "browser-use", "value": "edge" },
+      "changes": [
+        { "from": ["  \"browser\": \"daoris\","], "to": ["  \"browser\": \"edge\","] }
+      ]
+    },
+    {
+      "name": "browser: a setting the file does not hold goes last",
+      "file": "browser/settings.json",
+      "edit": { "op": "browser-links", "value": "daoris" },
+      "changes": [
+        { "from": ["  \"ratio\": 1.50"], "to": ["  \"ratio\": 1.50,", "  \"links\": \"daoris\""] }
+      ]
+    },
+    {
+      "name": "browser: a file in CRLF stays in CRLF",
+      "file": "browser/settings.json",
+      "crlf": true,
+      "edit": { "op": "browser-use", "value": "edge" },
+      "changes": [
+        { "from": ["  \"browser\": \"daoris\","], "to": ["  \"browser\": \"edge\","] }
+      ]
+    },
+    {
+      "name": "browser: a key written twice in one object refuses the edit, naming it",
+      "file": "browser/settings.json",
+      "start": [
+        { "from": ["  \"ratio\": 1.50"], "to": ["  \"ratio\": 1.50,", "  \"ratio\": 2"] }
+      ],
+      "edit": { "op": "browser-use", "value": "edge" },
+      "refused": "the key `ratio` twice",
+      "changes": [
+        { "from": ["  \"ratio\": 1.50"], "to": ["  \"ratio\": 1.50,", "  \"ratio\": 2"] }
+      ]
+    }
+  ]
+}

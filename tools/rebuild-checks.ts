@@ -1,0 +1,59 @@
+// The check set for one landing. See docs/rebuild/00-loop-kit.md.
+import { spawnSync } from "node:child_process";
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+
+const kitDir = import.meta.dirname;
+const slnx = "Daoris.Rebuild.slnx";
+const hasTests = (dir: string) => /\.Tests\b/.test(readFileSync(join(dir, slnx), "utf8"));
+
+type Step = { name: string; cmd: string[]; when?: () => boolean; passes?: (out: string) => boolean };
+
+export function steps(dir: string): Step[] {
+  const sln = existsSync(join(dir, slnx));
+  return [
+    { name: "build", cmd: ["dotnet", "build", slnx, "-warnaserror"], when: () => sln },
+    { name: "test", cmd: ["dotnet", "test", slnx, "--no-build"], when: () => sln && hasTests(dir) },
+    { name: "census", cmd: [process.execPath, join(kitDir, "size-census.ts")] },
+    {
+      name: "private-names",
+      cmd: ["dotnet", "run", "--project", "src/Daoris.Devkit/Daoris.Devkit.Cli", "--", "verify", "--universal-only"],
+      passes: (out) => /\bok\s+sensitive\b[^\n]*nothing found/i.test(out),
+    },
+    { name: "kit-tests", cmd: [process.execPath, "--test", "tools/rebuild/"] },
+  ];
+}
+
+export function check(dir: string, stepTimeoutMs = 300_000): { ok: boolean; red?: string; wall: number; ran: string[] } {
+  const started = Date.now();
+  const ran: string[] = [];
+  for (const step of steps(dir)) {
+    if (step.when && !step.when()) continue;
+    const t = Date.now();
+    const r = spawnSync(step.cmd[0], step.cmd.slice(1), { cwd: dir, encoding: "utf8", timeout: stepTimeoutMs });
+    const out = (r.stdout ?? "") + (r.stderr ?? "");
+    const green = r.status === 0 && (step.passes?.(out) ?? true);
+    console.log(`${green ? "ok  " : "RED "} ${step.name} ${((Date.now() - t) / 1000).toFixed(1)}s`);
+    ran.push(step.name);
+    if (!green) {
+      console.log(out.split("\n").slice(-40).join("\n"));
+      return { ok: false, red: step.name, wall: Date.now() - started, ran };
+    }
+  }
+  return { ok: true, wall: Date.now() - started, ran };
+}
+
+if (import.meta.main) {
+  const args = process.argv.slice(2);
+  const d = args.indexOf("--dir");
+  const dir = resolve(d >= 0 ? args[d + 1] : ".");
+  const result = check(dir);
+  const head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: dir, encoding: "utf8", timeout: 30_000 }).stdout.trim();
+  const v = args.indexOf("--verdicts");
+  const verdicts = v >= 0 ? resolve(args[v + 1]) : join(dir, "local", "land", "verdicts.jsonl");
+  mkdirSync(dirname(verdicts), { recursive: true });
+  appendFileSync(verdicts,
+    JSON.stringify({ commit: head, steps: result.ran, wallMs: result.wall, verdict: result.ok ? "green" : `red:${result.red}` }) + "\n");
+  console.log(result.ok ? `green in ${(result.wall / 1000).toFixed(1)}s` : `red at ${result.red}`);
+  process.exit(result.ok ? 0 : 1);
+}

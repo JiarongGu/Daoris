@@ -1,0 +1,99 @@
+# The example family — how projects run through Daoris
+
+Two miniature projects — [`engine/`](engine/README.md) and [`game/`](game/README.md) — showing the
+whole multi-project arrangement in the smallest form that is still real: each is a complete adopter,
+and `npm run rehearse:family` drives everything below through the **real artefacts** (the packaged
+CLI's own bin, the real HTTP host, the real `connect`). This is the setup story for the next real
+family — a game and its subsystems with Daoris as their centralized router — written as working code
+rather than as instructions.
+
+## How a project joins
+
+Five steps, executed by the project's own agent; the person says "join" at the start and reviews the
+diff at the end (`autonomous-development`, D37):
+
+1. **`daoris init`** — writes the manifest, names the available packs and everything the project
+   already owns.
+2. **Fill in `domain`** — one line of what the project *is*, the areas it **owns**, the kinds of quest
+   it **accepts**. This is what an ask is matched against: the registry answers "whose problem is
+   this", which no search can (D34).
+3. **`daoris sync`** — materializes the canon: always-loaded rules, on-demand knowledge, skills, the
+   generated index, the lock. The project's own documents are untouched, and its own knowledge and skills are listed `(local)`.
+4. **`daoris check`** — the offline gate: drift, staleness, index freshness, the always-loaded budget.
+   Wire it into the project's own verification.
+5. **`daoris repository connect`** *(a management command, never run by a gate)* — registers the project with
+   a knowledge service, carrying its declaration and, to a local one, its root. The registry is an
+   explicit list (WSP2): a project nobody connected or imported is not a member, on one machine or
+   many, and a registered one is addressable (D70). The manifest's `remote` declaration travels with
+   the registration (D47): `join` opts the project into a team deployment, `knowledge` — a second,
+   separate declaration, valid only beside `join` — feeds its indexed content too, and silence means local.
+
+An agent session reaches the shared index and the quests by registering the MCP server in the
+project's own `.mcp.json` (the knowledge service that serves it belongs to the old product, in the reference area).
+
+## How work routes
+
+Projects here are never developed across (D32). When `game` needs something from `engine`, it
+publishes a **quest** — what is needed and why, with the evidence, never the prescribed change — and
+the engine's own agent pulls it, then answers: **take**, **done**, or **decline with a reason**. The
+quest lives in the service's store; nothing is written into anyone's tree. A repository nobody registered
+cannot be addressed; one registered and not adopted can, and only a protocol-door session answers
+it, because that door hands the session its connector (D70).
+
+## How knowledge crosses
+
+Each project's rules, knowledge, decisions and task outcomes are indexed per repository. What `game`
+learned about world streaming is answerable from `engine` — or from Knowledge → Search —
+without opening `game` at all. Convergence detection then finds where two projects learned the same
+lesson independently, which is how doctrine gets promoted rather than duplicated.
+
+## How the family is pinned
+
+[`daoris.family.json`](daoris.family.json) sits in the folder the two checkouts share, as a workspace keeps it beside its
+members and never inside one: it puts `engine` in the lower layer and `game` above it, so `game` may use `engine` and never
+the other way (D364). `game` says it uses `engine` in its `daoris.json`; once `engine` lands a commit, `game` pins that one
+full commit in its own `daoris.family.lock`, and `daoris family check`, run from `game`, judges the graph and the pin with
+no service. No lock is tracked here: these examples are folders of this repository, not repositories with lines of their
+own, so the rehearsal makes `engine` one and writes the pin.
+
+`game`'s build reads `engine` at that pin, never the `engine` folder beside it: its one gate in
+[`daoris.gates.json`](game/daoris.gates.json) declares `daoris family materialize` as its `regenerate`, which writes `engine`'s
+files at the pinned commit into `game/pinned/engine` (ignored), and its `run`, [`build.mjs`](game/build.mjs), fails where that
+`engine`'s [`interface.json`](engine/interface.json) lacks a call `game` makes.
+
+## How it is proven
+
+`daoris check` and `daoris family check`, run in each example, hold the whole story:
+
+- both examples hold **current, clean doctrine** — a canon change that forgot to re-sync them fails
+  here, which is the same discipline this repository applies to its own `.claude/`;
+- the **family's pins hold** (D364): `game` pinned to a landed `engine` commit checks green, and a
+  planted cycle and a planted branch pin are each refused; `game`'s gate passes at an `engine` pin behind
+  `engine`'s line where the line's head, which drops a call `game` makes, fails it;
+- the HTTP host comes up over a scratch store rooted at `examples/`;
+- both projects register, through the real `daoris repository connect`;
+- a quest goes `game → engine`; one to a stranger is **refused naming who is addressable**; declining
+  without a reason is refused; the quest is taken and finished;
+- a quest **addresses a lane**: `engine` declares two in its `daoris.lanes.json`, which `connect` sends
+  as words; `engine:core` publishes, `engine:nope` is refused naming both, and `engine` may ask its own
+  lane but never itself whole (D115);
+- `game`'s own knowledge answers a search made from outside it;
+- a third project is **born mid-run** (D44) — init, declare, sync, check, connect — and answers its
+  first quest on day one;
+- the **driver drives** (D46): a quest becomes a stub session becomes a commit becomes done, a dirty
+  tree holds the start, and the person's stop is honoured — no model in the gate;
+- work is **reviewed where it runs** before it lands (D154): the newcomer declares where its work is
+  shown, from a terminal; a stub chain's set-up step says what it showed through its connector; the
+  landing waits for the person's `daoris quest review … reviewed`, their *not yet* reaches the
+  stub's next turn, a later commit holds it again, and a repository set to none lands at once;
+- the **remote crosses** (D47): a shared host with minted keys, two simulated machines, a quest
+  crossing them to done, a raced take standing down, and the remote's store scanned to hold nothing
+  machine-local;
+- the host is killed and restarted, and **nothing is lost**;
+- the rest of the driver's surface runs beside these in the same transcript: two workspaces on one machine, the registry managed from a
+  terminal, a deployment per workspace, a conversation as a session, the toolchain, the tree as the unit of exclusion, a session
+  held over the protocol door, a repository set up by its own session, and a brainstorm from a terminal.
+
+The examples are tracked in full — manifests, locks, synced doctrine — so they are readable as
+examples, not only runnable as fixtures (D39). The cost is stated in the same decision: a canon change
+syncs the examples in the same commit, and the rehearsal enforces it.

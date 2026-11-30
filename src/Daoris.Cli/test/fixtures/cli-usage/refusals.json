@@ -1,0 +1,9 @@
+[
+  {"argv":["check"],"code":2,"out":["daoris: no daoris.json in '<cwd>' — run 'daoris init' first"]},
+  {"argv":["sync"],"code":2,"out":["daoris: no daoris.json in '<cwd>' — run 'daoris init' first"]},
+  {"argv":["index"],"code":2,"out":["daoris: no daoris.json in '<cwd>' — run 'daoris init' first"]},
+  {"argv":["status"],"code":2,"out":["daoris: no daoris.json in '<cwd>' — run 'daoris init' first"]},
+  {"argv":["status","--machine"],"code":2,"out":["daoris: `status --machine` is no flag now: `daoris remote list` reads this machine's remotes; nothing was done."]},
+  {"argv":["doctor"],"code":2,"out":["daoris: no daoris.json in '<cwd>' — run 'daoris init' first"]},
+  {"argv":["upstream"],"code":2,"out":["daoris: usage: daoris upstream <file> | daoris upstream --all"]}
+]

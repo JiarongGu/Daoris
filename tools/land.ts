@@ -1,0 +1,84 @@
+// Lands one branch on main in the main checkout. See docs/rebuild/00-loop-kit.md.
+import { spawnSync } from "node:child_process";
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { census, format } from "./size-census.ts";
+
+export type Options = { main: string; dryRun?: boolean; push?: boolean; checks?: string[] };
+
+export function land(branch: string, o: Options): { ok: boolean; message: string } {
+  const main = resolve(o.main);
+  mkdirSync(join(main, "local", "land"), { recursive: true });
+  const logFile = join(main, "local", "land", `${branch.replaceAll("/", "-")}.log`);
+  const run = (cmd: string[], cwd: string, timeout = 120_000) => {
+    const r = spawnSync(cmd[0], cmd.slice(1), { cwd, encoding: "utf8", timeout });
+    const out = ((r.stdout ?? "") + (r.stderr ?? "")).trim();
+    appendFileSync(logFile, `$ ${cmd.join(" ")}\n${out}\n`);
+    return { ok: r.status === 0, out };
+  };
+  const git = (cwd: string, ...args: string[]) => run(["git", ...args], cwd);
+  const refuse = (message: string) => ({ ok: false, message });
+
+  if (git(main, "rev-parse", "--abbrev-ref", "HEAD").out !== "main") return refuse("the main checkout is not on main");
+  if (git(main, "status", "--porcelain").out !== "") return refuse("the main checkout has uncommitted changes");
+
+  const listing = git(main, "worktree", "list", "--porcelain").out.split(/\r?\n\r?\n/);
+  const block = listing.find((b) => b.split(/\r?\n/).includes(`branch refs/heads/${branch}`));
+  const tree = block?.match(/^worktree (.+)$/m)?.[1];
+  if (!tree) return refuse(`branch ${branch} has no worktree`);
+  if (git(tree, "status", "--porcelain").out !== "") return refuse(`the worktree ${tree} has uncommitted changes; the checks would judge files main never gets`);
+
+  const lock = join(main, "local", "land", "lock");
+  try { writeFileSync(lock, `${process.pid} ${branch}\n`, { flag: "wx" }); } catch { return refuse(`another land holds ${lock}`); }
+  try { return landLocked(); } finally { rmSync(lock, { force: true }); }
+
+  function landLocked() {
+  if (o.push) {
+    if (!git(main, "fetch", "origin", "main").ok) return refuse(`could not fetch origin; see ${logFile}`);
+    if (!git(main, "merge-base", "--is-ancestor", "origin/main", "main").ok) return refuse("origin/main has commits main lacks; bring main up to date first");
+  }
+
+  const holdsMain = git(tree, "merge-base", "--is-ancestor", "main", "HEAD").ok;
+  if (!holdsMain && !git(tree, "rebase", "main").ok) {
+    const files = git(tree, "diff", "--name-only", "--diff-filter=U").out.split(/\r?\n/).filter(Boolean);
+    git(tree, "rebase", "--abort");
+    return refuse(`rebase onto main conflicts in: ${files.join(", ")}`);
+  }
+
+  const commits = git(tree, "log", "main..HEAD", "--format=%H%x09%s").out.split(/\r?\n/).filter(Boolean);
+  for (const line of commits) {
+    const [sha, subject] = line.split("\t");
+    if (!/^Co-Authored-By:/im.test(git(tree, "log", "-1", "--format=%B", sha).out))
+      return refuse(`commit ${sha.slice(0, 10)} (${subject}) has no Co-Authored-By line`);
+  }
+
+  const checks = o.checks ?? [process.execPath, join(import.meta.dirname, "rebuild-checks.ts")];
+  const verdicts = join(main, "local", "land", "verdicts.jsonl");
+  // The private-name scan reads the untracked pattern list; a worktree made by anything but worktree-setup lacks it.
+  const patterns = join("local", "sensitive-patterns.txt");
+  if (existsSync(join(main, patterns)) && !existsSync(join(tree, patterns))) {
+    mkdirSync(join(tree, "local"), { recursive: true });
+    copyFileSync(join(main, patterns), join(tree, patterns));
+  }
+  if (!run([...checks, "--dir", tree, "--verdicts", verdicts], main, 900_000).ok) return refuse(`checks are red; see ${logFile}`);
+  if (o.dryRun) return { ok: true, message: "dry run: checks green, nothing landed" };
+
+  const before = git(main, "rev-parse", "HEAD").out;
+  if (!git(main, "merge", "--ff-only", branch).ok) return refuse(`main would not fast-forward; see ${logFile}`);
+  if (o.push && !git(main, "push", "origin", "main").ok) return refuse(`landed locally, push failed; see ${logFile}`);
+  const range = git(main, "log", "--oneline", `${before}..HEAD`).out;
+  let rows = "(no census)";
+  try { const c = census(main); rows = format(c.rows, c.total); } catch { /* a checkout without units.json */ }
+  return { ok: true, message: `landed:\n${range}\n${rows}` };
+  }
+}
+
+if (import.meta.main) {
+  const args = process.argv.slice(2);
+  const branch = args.find((a) => !a.startsWith("--"));
+  if (!branch) { console.log("usage: node tools/land.ts <branch> [--dry-run] [--push]"); process.exit(2); }
+  const root = spawnSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8", timeout: 30_000 }).stdout.trim();
+  const r = land(branch, { main: root || process.cwd(), dryRun: args.includes("--dry-run"), push: args.includes("--push") });
+  console.log(r.message);
+  process.exit(r.ok ? 0 : 1);
+}

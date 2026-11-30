@@ -1,0 +1,224 @@
+using System.Diagnostics;
+using System.Text;
+using System.Text.Json.Nodes;
+
+// A stand-in agent for tests. `acp` speaks the agent side of the Agent Client Protocol; `status` and `usage` answer the way an
+// agent's sign-in check and usage read do; `idle` is a child that outlives a turn. Its state lives in DAORIS_STUB_HOME:
+// conversations/<id> counts turns, `signed-out` makes status say so, `usage.json` is what a usage read prints (each read is
+// counted in `usage-reads`, and waits while `usage-hold` exists) and `load-only`
+// makes it offer session/load instead of session/resume, `reject-model` makes it refuse a model, `initialize.json` is what the
+// client sent to initialize, and a call opened by `stub:calling` stays open until `release` exists. A prompt holding `stub:<cue>`
+// makes it limit, sign out, refuse, crash, ask permission (`permission`, `allowkeys`), say the words after `stub:say `, start a
+// child (which holds a file open until it dies), go silent after speaking, hold a call open, answer only once `release` exists (`hold`), or wait for a cancel.
+Console.OutputEncoding = new UTF8Encoding(false);
+Console.InputEncoding = new UTF8Encoding(false);
+var home = Environment.GetEnvironmentVariable("DAORIS_STUB_HOME") ?? Directory.GetCurrentDirectory();
+Directory.CreateDirectory(Path.Combine(home, "conversations"));
+
+switch (args.FirstOrDefault())
+{
+    case "acp": return Acp.Run(home);
+    case "status":
+        Console.WriteLine(File.Exists(Path.Combine(home, "signed-out")) ? "{\"loggedIn\": false}" : "{\"loggedIn\": true}");
+        return 0;
+    case "usage":
+        File.AppendAllText(Path.Combine(home, "usage-reads"), "read\n");
+        while (File.Exists(Path.Combine(home, "usage-hold"))) Thread.Sleep(20);
+        var file = Path.Combine(home, "usage.json");
+        Console.WriteLine(File.Exists(file) ? File.ReadAllText(file).ReplaceLineEndings("") : "{\"windows\":[{\"window\":\"five_hour\",\"used\":0.25,\"resetsAt\":null}]}");
+        return 0;
+    case "idle":
+        using (new FileStream(args[1], FileMode.Create, FileAccess.ReadWrite, FileShare.None)) Thread.Sleep(Timeout.Infinite);
+        return 0;
+    default:
+        Console.Error.WriteLine("usage: stub acp|status|usage|idle");
+        return 2;
+}
+
+static class Acp
+{
+    static readonly string[] Models = ["stub-small", "stub-large"];
+    static string home = "";
+    static string model = Models[0];
+    static string conversation = "";
+
+    public static int Run(string homeFolder)
+    {
+        home = homeFolder;
+        while (Console.In.ReadLine() is { } line)
+        {
+            if (JsonNode.Parse(line) is not JsonObject message || message["method"]?.GetValue<string>() is not { } method) continue;
+            var id = message["id"];
+            var p = message["params"] as JsonObject ?? new JsonObject();
+            try
+            {
+                var result = Handle(method, p);
+                if (id is not null && result is not null) Send(new JsonObject { ["id"] = id.DeepClone(), ["result"] = result });
+            }
+            catch (Refusal r)
+            {
+                if (id is not null) Send(new JsonObject { ["id"] = id.DeepClone(), ["error"] = new JsonObject { ["code"] = r.Code, ["message"] = r.Message } });
+            }
+            catch (Exit e) { return e.Code; }
+        }
+        return 0;
+    }
+
+    static JsonNode? Handle(string method, JsonObject p)
+    {
+        switch (method)
+        {
+            case "initialize":
+                File.WriteAllText(Path.Combine(home, "initialize.json"), p.ToJsonString());
+                var resume = !File.Exists(Path.Combine(home, "load-only"));
+                return new JsonObject
+                {
+                    ["protocolVersion"] = 1,
+                    ["agentCapabilities"] = new JsonObject
+                    {
+                        ["loadSession"] = true,
+                        ["sessionCapabilities"] = resume ? new JsonObject { ["resume"] = new JsonObject() } : new JsonObject(),
+                    },
+                };
+            case "session/new":
+                conversation = "stub-" + Guid.NewGuid().ToString("N")[..8];
+                File.WriteAllText(Turns(conversation), "0");
+                return new JsonObject { ["sessionId"] = conversation };
+            case "session/resume":
+            case "session/load":
+                conversation = p["sessionId"]!.GetValue<string>();
+                if (!File.Exists(Turns(conversation))) throw new Refusal(-32002, "unknown conversation " + conversation);
+                if (method == "session/load") Update("agent_message_chunk", "replayed from before");
+                return new JsonObject();
+            case "session/set_config_option":
+                var value = p["value"]!.GetValue<string>();
+                if (p["configId"]!.GetValue<string>() == "model")
+                {
+                    if (!Models.Contains(value) || File.Exists(Path.Combine(home, "reject-model"))) throw new Refusal(-32602, "model not offered: " + value);
+                    model = value;
+                }
+                return new JsonObject { ["configOptions"] = new JsonArray(new JsonObject { ["id"] = p["configId"]!.DeepClone(), ["currentValue"] = value }) };
+            case "session/prompt":
+                return Prompt(p["prompt"]![0]!["text"]!.GetValue<string>());
+            default:
+                return null;
+        }
+    }
+
+    static JsonNode Prompt(string text)
+    {
+        var turns = int.Parse(File.ReadAllText(Turns(conversation))) + 1;
+        File.WriteAllText(Turns(conversation), turns.ToString());
+        if (text.Contains("stub:hold")) while (!File.Exists(Path.Combine(home, "release"))) Thread.Sleep(10);
+        if (text.Contains("stub:crash")) { Console.Error.WriteLine("stub crashed"); throw new Exit(3); }
+        if (text.Contains("stub:signout")) throw new Refusal(-32000, "authentication required");
+        if (text.Contains("stub:refuse")) return Stop("refusal");
+        if (text.Contains("stub:limit")) { Update("agent_message_chunk", "You've hit your session limit · resets 7am (UTC)"); return Stop("end_turn"); }
+        if (text.Contains("stub:permission"))
+        {
+            var answer = Ask("Edit", "edit", "Edit", "write a file");
+            Update("agent_message_chunk", "permission: " + answer);
+            return Stop("end_turn");
+        }
+        if (text.Contains("stub:allowkeys"))
+        {
+            // The same name under another title, then the same title under another kind and name.
+            var answers = new[] { Ask("Edit a.txt", "edit", "Write", ""), Ask("Edit b.txt", "edit", "Write", ""), Ask("Edit b.txt", "execute", "Bash", "") };
+            Update("agent_message_chunk", "answers: " + string.Join(" ", answers));
+            return Stop("end_turn");
+        }
+        if (text.Contains("stub:say "))
+        {
+            Update("agent_message_chunk", text[(text.IndexOf("stub:say ", StringComparison.Ordinal) + "stub:say ".Length)..]);
+            return Stop("end_turn");
+        }
+        if (text.Contains("stub:silent"))
+        {
+            // A turn that says no end: it speaks, and then neither answers nor asks anything.
+            Update("agent_message_chunk", "working");
+            return WaitForCancel();
+        }
+        if (text.Contains("stub:calling"))
+        {
+            // A call stays open until `release` exists; the turn is silent meanwhile and after.
+            Send(new JsonObject { ["method"] = "session/update", ["params"] = new JsonObject
+                { ["sessionId"] = conversation, ["update"] = new JsonObject { ["sessionUpdate"] = "tool_call", ["toolCallId"] = "c1", ["status"] = "in_progress" } } });
+            Update("agent_message_chunk", "calling");
+            while (!File.Exists(Path.Combine(home, "release"))) Thread.Sleep(10);
+            Send(new JsonObject { ["method"] = "session/update", ["params"] = new JsonObject
+                { ["sessionId"] = conversation, ["update"] = new JsonObject { ["sessionUpdate"] = "tool_call_update", ["toolCallId"] = "c1", ["status"] = "completed" } } });
+            Update("agent_message_chunk", "call done");
+            return WaitForCancel();
+        }
+        if (text.Contains("stub:spawn"))
+        {
+            var held = Path.Combine(home, "child-lock");
+            using var child = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, ["idle", held]) { UseShellExecute = false, CreateNoWindow = true })!;
+            while (!File.Exists(held)) Thread.Sleep(10);
+            Update("agent_message_chunk", "child holds " + held);
+            return WaitForCancel();
+        }
+        if (text.Contains("stub:wait"))
+        {
+            Update("agent_message_chunk", "waiting");
+            return WaitForCancel();
+        }
+        Update("agent_message_chunk", $"answer {turns}: {text}");
+        return Stop("end_turn");
+    }
+
+    static JsonNode WaitForCancel()
+    {
+        while (Console.In.ReadLine() is { } line)
+            if (JsonNode.Parse(line)?["method"]?.GetValue<string>() == "session/cancel") return Stop("cancelled");
+        throw new Exit(0);
+    }
+
+    static string Ask(string title, string kind, string name, string detail)
+    {
+        Send(new JsonObject
+        {
+            ["id"] = 9000,
+            ["method"] = "session/request_permission",
+            ["params"] = new JsonObject
+            {
+                ["sessionId"] = conversation,
+                ["toolCall"] = new JsonObject
+                {
+                    ["title"] = title, ["kind"] = kind, ["rawInput"] = detail,
+                    ["_meta"] = new JsonObject { ["claudeCode"] = new JsonObject { ["toolName"] = name } },
+                },
+                ["options"] = new JsonArray(
+                    new JsonObject { ["optionId"] = "yes", ["name"] = "Allow", ["kind"] = "allow_once" },
+                    new JsonObject { ["optionId"] = "no", ["name"] = "Reject", ["kind"] = "reject_once" }),
+            },
+        });
+        while (Console.In.ReadLine() is { } line)
+            if (JsonNode.Parse(line) is JsonObject m && m["id"]?.GetValue<int>() == 9000)
+                return m["result"]?["outcome"]?["optionId"]?.GetValue<string>() ?? "cancelled";
+        throw new Exit(0);
+    }
+
+    static JsonNode Stop(string reason) => new JsonObject { ["stopReason"] = reason, ["_meta"] = new JsonObject { ["model"] = model } };
+
+    static void Update(string kind, string text) => Send(new JsonObject
+    {
+        ["method"] = "session/update",
+        ["params"] = new JsonObject
+        {
+            ["sessionId"] = conversation,
+            ["update"] = new JsonObject { ["sessionUpdate"] = kind, ["content"] = new JsonObject { ["type"] = "text", ["text"] = text } },
+        },
+    });
+
+    static void Send(JsonObject message)
+    {
+        message["jsonrpc"] = "2.0";
+        Console.WriteLine(message.ToJsonString());
+    }
+
+    static string Turns(string id) => Path.Combine(home, "conversations", id);
+
+    sealed class Refusal(int code, string message) : Exception(message) { public int Code { get; } = code; }
+    sealed class Exit(int code) : Exception { public int Code { get; } = code; }
+}

@@ -1,0 +1,210 @@
+using System.Collections;
+using System.ComponentModel;
+using System.Text;
+using Daoris.Kernel;
+
+namespace Daoris.Agents;
+
+public sealed record AgentFleetOptions
+{
+    /// <summary>A program to start in place of an agent's own, by agent id.</summary>
+    public IReadOnlyDictionary<string, string> Programs { get; init; } = new Dictionary<string, string>();
+    /// <summary>The variables a launch may inherit; null is this process's own.</summary>
+    public IReadOnlyDictionary<string, string>? Inherited { get; init; }
+    public string? ClaudeExecutable { get; init; }
+    public Func<AccountId, string?> KeyOf { get; init; } = _ => null;
+    public TimeSpan OpenTimeout { get; init; } = TimeSpan.FromMinutes(2);
+    public TimeSpan ReadTimeout { get; init; } = TimeSpan.FromSeconds(30);
+    /// <summary>How long a turn of an agent that says no end may be quiet, with no call open, before it is taken as ended.</summary>
+    public TimeSpan QuietEnd { get; init; } = TimeSpan.FromSeconds(60);
+    /// <summary>How often that quiet is looked for.</summary>
+    public TimeSpan QuietPoll { get; init; } = TimeSpan.FromSeconds(2);
+    public TimeZoneInfo Zone { get; init; } = TimeZoneInfo.Local;
+}
+
+/// <summary>The agents over the protocol door. It decides nothing about where a line goes next or whether a permission is granted.</summary>
+public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clock, AgentFleetOptions? options = null) : IAgents, IDisposable
+{
+    static readonly TimeSpan[] Backoff = new[] { 1, 2, 4, 8, 16 }.Select(m => TimeSpan.FromMinutes(m)).ToArray();
+    static readonly TimeSpan AfterTurnEvery = TimeSpan.FromMinutes(5);
+
+    readonly AgentFleetOptions o = options ?? new();
+    readonly object gate = new();
+    // The fleet's own token: a read many callers wait on is not one caller's to cancel.
+    readonly CancellationTokenSource life = new();
+    readonly Dictionary<string, Task<Used?>> reading = [];
+    readonly Dictionary<string, (int Fails, DateTimeOffset Until)> failures = [];
+    readonly Dictionary<string, DateTimeOffset> afterTurn = [];
+
+    public IReadOnlyList<AgentInfo> Known => [.. accounts.Adapters.Select(a => new AgentInfo(a.Id, a.Models))];
+
+    public void Dispose() => life.Cancel();
+
+    public async Task<Run> StartAsync(StartRequest request, CancellationToken ct)
+    {
+        var adapter = accounts.Adapter(request.Agent) ?? throw new ArgumentException($"unknown agent '{request.Agent.Value}'; known: {Names()}", nameof(request));
+        if (request.Model is { } model && adapter.Models.Count > 0 && !adapter.Models.Contains(model, StringComparer.OrdinalIgnoreCase))
+            throw new ArgumentException($"{request.Agent.Value} does not offer model '{model}'; it offers: {string.Join(", ", adapter.Models)}", nameof(request));
+        var lives = request.ResumeConversation is { } resume ? accounts.OwnerOf(resume) : null;
+        var account = request.Account ?? lives ?? accounts.Choose(request.Agent, request.Model)
+            ?? throw new InvalidOperationException($"no account of {request.Agent.Value} is ready to start");
+        if (lives is not null && lives != account)
+            throw new ArgumentException($"conversation '{request.ResumeConversation}' lives in the home of account '{NameOf(lives)}', not '{NameOf(account)}'; "
+                + "a conversation lives in its account's home and is resumed under that account only", nameof(request));
+        var fact = accounts.Fact(account);
+        if (fact.Agent != adapter.AccountKey) throw new ArgumentException($"account '{fact.Name}' belongs to {fact.Agent}, not {request.Agent.Value}", nameof(request));
+        if (!fact.On) throw new InvalidOperationException($"account '{fact.Name}' is switched off");
+
+        var core = new RunCore(accounts, account, clock, token => ReadAfterTurn(account, token));
+        var door = Door(adapter, request, fact, core);
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(o.OpenTimeout);
+        string conversation;
+        try { conversation = await door.OpenAsync(request.Prompt, limit.Token); }
+        catch (OperationCanceledException)
+        {
+            await door.ReapAsync();
+            if (ct.IsCancellationRequested) throw;
+            core.Fail(new Failure(EndKind.Fatal, null, null, "the agent did not answer in time"));
+            conversation = request.ResumeConversation ?? "";
+        }
+        if (conversation.Length > 0) accounts.Remember(conversation, account);
+        return new Run(account, conversation, core.Reader,
+            (words, token) =>
+            {
+                token.ThrowIfCancellationRequested();
+                core.BeginTurn();
+                door.Say(words);
+                return Task.CompletedTask;
+            },
+            async () =>
+            {
+                core.Close();
+                door.Interrupt();
+                await door.ReapAsync();
+                core.End(EndKind.Cancelled, null);
+            },
+            async () =>
+            {
+                await core.Settled;
+                core.Close();
+                await door.ReapAsync();
+                core.End(EndKind.Done, null);
+            });
+    }
+
+    /// <summary>Each caller waits with its own token; the read itself runs under the fleet's, so a caller that gives up does not fail the rest.</summary>
+    public Task<Used?> ReadUsageAsync(AccountId account, CancellationToken ct)
+    {
+        Task<Used?> shared;
+        lock (gate)
+        {
+            if (!reading.TryGetValue(account.Value, out shared!) || shared.IsCompleted)
+                reading[account.Value] = shared = Task.Run(() => ReadOnce(account));
+        }
+        return shared.WaitAsync(ct);
+    }
+
+    // The read that follows a turn: at most one in five minutes for an account, whoever asks.
+    Task<Used?> ReadAfterTurn(AccountId account, CancellationToken ct)
+    {
+        lock (gate)
+        {
+            var now = clock.Now;
+            if (afterTurn.TryGetValue(account.Value, out var last) && now - last < AfterTurnEvery) return Task.FromResult<Used?>(null);
+            afterTurn[account.Value] = now;
+        }
+        return ReadUsageAsync(account, ct);
+    }
+
+    public async Task<bool?> CheckSignInAsync(AccountId account, CancellationToken ct)
+    {
+        var fact = accounts.Fact(account);
+        var adapter = accounts.AdapterOf(fact);
+        string output;
+        if (adapter.Status is { } status)
+        {
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            limit.CancelAfter(o.ReadTimeout);
+            try { output = await Collect(held.Start(LaunchEnvironment.Prepare(adapter, Input(adapter, fact, fact.Folder), status), Owner(adapter, account)), limit.Token); }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return null; }
+        }
+        else output = o.KeyOf(account) is null ? "no key" : "";
+        accounts.CheckSignIn(account, output);
+        return adapter.ReadSignIn(output);
+    }
+
+    IDoor Door(AgentAdapter adapter, StartRequest request, AccountFact fact, RunCore core) =>
+        new AcpDoor(new DoorStart(held, core, adapter, o.Zone, () => LaunchEnvironment.Prepare(adapter, Input(adapter, fact, request.WorkingDirectory)),
+            Owner(adapter, new AccountId(fact.Id)), request.WorkingDirectory, request.Model, request.Effort, request.ResumeConversation, request.AskPermission,
+            o.QuietEnd, o.QuietPoll));
+
+    LaunchInput Input(AgentAdapter adapter, AccountFact fact, string cwd) =>
+        new(fact.Folder, cwd, o.Inherited ?? Current(), o.ClaudeExecutable, o.KeyOf(new AccountId(fact.Id)), o.Programs.GetValueOrDefault(adapter.Id.Value));
+
+    string NameOf(AccountId id) => accounts.List().FirstOrDefault(a => a.Id == id)?.Name ?? id.Value;
+
+    async Task<Used?> ReadOnce(AccountId account)
+    {
+        var ct = life.Token;
+        var fact = accounts.Fact(account);
+        var now = clock.Now;
+        if (accounts.AdapterOf(fact) is not { Usage: { } probe } adapter) return null;
+        if (AccountJudge.State(fact, now) == AccountState.Limited) return null;
+        lock (gate) if (failures.TryGetValue(account.Value, out var failed) && now < failed.Until) return null;
+
+        IReadOnlyList<WindowUse>? windows = null;
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(o.ReadTimeout);
+        try { windows = await Probe(adapter, fact, probe, limit.Token); }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { }
+        catch (Exception e) when (e is IOException or Win32Exception or FileNotFoundException) { }
+
+        lock (gate)
+        {
+            if (windows is not { Count: > 0 })
+            {
+                var fails = failures.GetValueOrDefault(account.Value).Fails;
+                failures[account.Value] = (fails + 1, now + Backoff[Math.Min(fails, Backoff.Length - 1)]);
+                return null;
+            }
+            failures.Remove(account.Value);
+        }
+        var used = new Used(now, windows);
+        accounts.Record(account, used);
+        return used;
+    }
+
+    async Task<IReadOnlyList<WindowUse>?> Probe(AgentAdapter adapter, AccountFact fact, UsageProbe probe, CancellationToken ct)
+    {
+        await using var process = held.Start(LaunchEnvironment.Prepare(adapter, Input(adapter, fact, fact.Folder), probe.Command),
+            Owner(adapter, new AccountId(fact.Id)));
+        _ = new Stderr(process);
+        foreach (var line in probe.Input) process.Input.WriteLine(line);
+        await foreach (var line in process.Lines.WithCancellation(ct))
+            if (probe.Read(line, clock.Now) is { } windows) return windows;
+        return null;
+    }
+
+    static async Task<string> Collect(HeldProcess process, CancellationToken ct)
+    {
+        var output = new StringBuilder();
+        async Task Drain(IAsyncEnumerable<string> lines)
+        {
+            await foreach (var line in lines.WithCancellation(ct)) lock (output) output.AppendLine(line);
+        }
+        await using (process)
+        {
+            await Task.WhenAll(Drain(process.Lines), Drain(process.ErrorLines));
+            await process.Exited.WaitAsync(ct);
+        }
+        return output.ToString();
+    }
+
+    static string Owner(AgentAdapter adapter, AccountId account) => $"agent:{adapter.Id.Value}:{account.Value}";
+
+    string Names() => string.Join(", ", accounts.Adapters.Select(a => a.Id.Value));
+
+    static Dictionary<string, string> Current() => Environment.GetEnvironmentVariables().Cast<DictionaryEntry>()
+        .ToDictionary(e => (string)e.Key, e => e.Value as string ?? "", StringComparer.OrdinalIgnoreCase);
+}

@@ -1,0 +1,98 @@
+{
+  "source": "daoris@0.0.1",
+  "packs": [
+    "co-working",
+    "localized-ui"
+  ],
+  "target": ".claude",
+  "coreBudget": {
+    "words": 780,
+    "fails": true
+  },
+  "documents": {
+    "brief": {
+      "words": 1300,
+      "bytes": 8600,
+      "fails": true
+    },
+    "router": {
+      "path": "docs/README.md",
+      "words": 2500
+    },
+    "areas": {
+      "path": "docs/areas",
+      "words": 4500
+    },
+    "decisions": "docs/decisions",
+    "backlog": {
+      "path": "TASKS.md",
+      "words": 6600
+    },
+    "archive": "docs/task-archive.md",
+    "fixes": "docs/FIX-LOG.md",
+    "changelog": "CHANGELOG.md",
+    "gates": "daoris.gates.json",
+    "present": {
+      "homes": [
+        "README.md",
+        "AGENTS.md",
+        "docs/README.md",
+        "docs/guide/README.md",
+        "src/Daoris.Devkit/README.md",
+        ".claude/knowledge/"
+      ],
+      "bases": {
+        "*": [
+          "src/Daoris.Cli/src",
+          "src/Daoris.Kernel",
+          "src/Daoris.Agents"
+        ]
+      },
+      "runtime": [
+        ".daoris/",
+        "local/",
+        "_fixtures/",
+        ".git/",
+        "bin/",
+        "obj/",
+        "node_modules/",
+        "dist/",
+        "wwwroot/"
+      ],
+      "allow": {
+        "Host.CreateDefaultBuilder": ".NET's generic host, the framework's own name",
+        "PhysicalFilesWatcher.OnRenamed": ".NET's file watcher, the framework's own name",
+        "reloadOnChange": ".NET's configuration option, named for the trap it sets",
+        "Source.ReloadOnChange": ".NET's configuration option, named for the trap it sets",
+        "FileConfigurationProvider": ".NET's configuration provider, the framework's own name",
+        "SQLitePCLRaw.bundle_e_sqlite3": "the NuGet package the twin pins, a name outside this code",
+        "InlineData": "xUnit's attribute, the framework's own name",
+        "ChromiumChildBrowser": "the desktop kit's browser type, outside this repository",
+        "SendKeys": "Windows Forms' input call, the framework's own name",
+        "Input.dispatchMouseEvent": "a Chrome DevTools Protocol method",
+        "tools/call": "the MCP protocol's method name, no path",
+        ".claude/rules/": "names the former layout as the reason things moved",
+        "GET /api/changes": "the route is ChangeStream.Route, a constant the routes index does not extract",
+        "GET /api/changes?since=&wait=&journal=": "the route is ChangeStream.Route, a constant the routes index does not extract"
+      }
+    }
+  },
+  "domain": {
+    "summary": "Development workflow management across domain-owning repositories: a desktop that drives agent sessions, a connector that distributes engineering doctrine, and a local-first service for knowledge, quests and shared records.",
+    "owns": [
+      "the canon — core rules, knowledge and skills, and the packs",
+      "the doctrine CLI: sync, check, upstream, analyze, doctor",
+      "the knowledge service: indexing, search, convergence detection, the registry",
+      "quests — how one repository asks another for work",
+      "the local driver, session lifecycle, review and workflow gates",
+      "the desktop and shared React platform",
+      "the shared dev toolkit and its universal gates"
+    ],
+    "accepts": [
+      "a rule or knowledge document that two or more repositories derived independently",
+      "a pack proposal, with the repositories that agree on it",
+      "a correction to canonical doctrine, with the evidence that it is wrong",
+      "a gap in the CLI, service, devkit, driver or platform, with the case that exposes it"
+    ]
+  }
+}

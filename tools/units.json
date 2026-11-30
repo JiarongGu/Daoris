@@ -1,0 +1,162 @@
+{
+  "units": [
+    {
+      "id": "kernel",
+      "paths": [
+        "src/Daoris.Kernel/"
+      ],
+      "tests": [
+        "src/Daoris.Kernel.Tests/"
+      ],
+      "ceiling": {
+        "production": 8000,
+        "tests": 6000
+      }
+    },
+    {
+      "id": "agents",
+      "paths": [
+        "src/Daoris.Agents/"
+      ],
+      "tests": [
+        "src/Daoris.Agents.Tests/"
+      ],
+      "ceiling": {
+        "production": 7000,
+        "tests": 5000
+      }
+    },
+    {
+      "id": "copies",
+      "paths": [
+        "src/Daoris.Copies/"
+      ],
+      "tests": [
+        "src/Daoris.Copies.Tests/"
+      ],
+      "ceiling": {
+        "production": 9000,
+        "tests": 7000
+      }
+    },
+    {
+      "id": "delivery",
+      "paths": [
+        "src/Daoris.Delivery/"
+      ],
+      "tests": [
+        "src/Daoris.Delivery.Tests/"
+      ],
+      "ceiling": {
+        "production": 12000,
+        "tests": 9000
+      }
+    },
+    {
+      "id": "lines",
+      "paths": [
+        "src/Daoris.Lines/"
+      ],
+      "tests": [
+        "src/Daoris.Lines.Tests/"
+      ],
+      "ceiling": {
+        "production": 10000,
+        "tests": 8000
+      }
+    },
+    {
+      "id": "work",
+      "paths": [
+        "src/Daoris.Work/"
+      ],
+      "tests": [
+        "src/Daoris.Work.Tests/"
+      ],
+      "ceiling": {
+        "production": 12000,
+        "tests": 9000
+      }
+    },
+    {
+      "id": "knowledge",
+      "paths": [
+        "src/Daoris.Knowledge/"
+      ],
+      "tests": [
+        "src/Daoris.Knowledge.Tests/"
+      ],
+      "ceiling": {
+        "production": 7000,
+        "tests": 5000
+      }
+    },
+    {
+      "id": "shell",
+      "paths": [
+        "src/Daoris.Shell/"
+      ],
+      "tests": [
+        "src/Daoris.Shell.Tests/"
+      ],
+      "ceiling": {
+        "production": 8000,
+        "tests": 5000
+      }
+    },
+    {
+      "id": "views",
+      "paths": [
+        "src/Daoris.Views/",
+        "src/Daoris.Page/"
+      ],
+      "tests": [
+        "src/Daoris.Views.Tests/",
+        "src/Daoris.Page.Tests/"
+      ],
+      "ceiling": {
+        "production": 36000,
+        "tests": 12000
+      }
+    },
+    {
+      "id": "cli",
+      "enforced": false,
+      "paths": [
+        "src/Daoris.Cli/",
+        "src/Daoris.Devkit/"
+      ],
+      "tests": [],
+      "ceiling": {
+        "production": 8000,
+        "tests": 8000
+      }
+    },
+    {
+      "id": "tools",
+      "paths": [
+        "tools/land.ts",
+        "tools/rebuild-checks.ts",
+        "tools/size-census.ts",
+        "tools/rebuild/"
+      ],
+      "tests": [],
+      "ceiling": {
+        "production": 4000,
+        "tests": 2000
+      }
+    }
+  ],
+  "cutOvers": [
+    {
+      "unit": "baseline",
+      "at": "184be7b30c",
+      "total": 1614573
+    },
+    {
+      "unit": "agents",
+      "at": "834d566ed4",
+      "total": 1396654
+    }
+  ]
+}

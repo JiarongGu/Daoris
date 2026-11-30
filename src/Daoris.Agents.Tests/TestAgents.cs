@@ -1,0 +1,39 @@
+using System.Text.Json.Nodes;
+
+namespace Daoris.Agents.Tests;
+
+/// <summary>The stand-in agents the tests register beside the shipped ones: the stub, which speaks Claude's words and status over the
+/// protocol door, and a variant of it whose turn can say no end, as Codex's can.</summary>
+static class TestAgents
+{
+    public static readonly AgentId Stub = new("stub");
+    public static readonly AgentId StubQuiet = new("stub-quiet");
+
+    public static IReadOnlyList<AgentAdapter> All { get; } = [.. AgentAdapter.Shipped, new StubAdapter(Stub, quiet: false), new StubAdapter(StubQuiet, quiet: true)];
+
+    /// <summary>What the stub's usage read prints: windows as {window, used, resetsAt}.</summary>
+    public static IReadOnlyList<WindowUse>? ReadStubUsage(string line, DateTimeOffset now)
+    {
+        if (Json.Parse(line)?["windows"] is not JsonArray list) return null;
+        return [.. list.OfType<JsonObject>().Select(w => new WindowUse(w["window"]!.GetValue<string>(), Json.Number(w["used"]) ?? 0, Json.Time(w["resetsAt"])))];
+    }
+}
+
+sealed class StubAdapter(AgentId id, bool quiet) : AgentAdapter
+{
+    readonly ClaudeAdapter words = new();
+
+    public override AgentId Id { get; } = id;
+    public override IReadOnlyList<string> Models => ["stub-small", "stub-large"];
+    public override string AccountKey => "stub";
+    public override string? HomeVariable => "DAORIS_STUB_HOME";
+    public override string Program => "daoris-stub-agent";
+    public override IReadOnlyList<string> Arguments => ["acp"];
+    public override bool QuietEndsTurn => quiet;
+    public override IReadOnlyDictionary<string, string> Needs(LaunchInput input) => new Dictionary<string, string>();
+    public override Command Status => new(Program, ["status"]);
+    public override UsageProbe Usage => new(new Command(Program, ["usage"]), [], TestAgents.ReadStubUsage);
+    protected override IReadOnlyList<string> Openings => ["you(?:'|’)ve hit your ", "authentication required"];
+    public override Failure Read(string message, DateTimeOffset now, TimeZoneInfo zone) => words.Read(message, now, zone);
+    public override bool? ReadSignIn(string statusOutput) => words.ReadSignIn(statusOutput);
+}
