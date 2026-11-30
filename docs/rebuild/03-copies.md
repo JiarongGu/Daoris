@@ -54,11 +54,13 @@ git.
 
 ## Inside
 
-- **One git runner.** Starts the real `git` (Git for Windows' launcher bypassed only when its layout is unmistakable),
-  no shell, no window, UTF-8, a timeout and a tree kill on every call, `-c core.longpaths=true` on every command line,
-  `--no-optional-locks` on every read of a tree an agent writes in, and every repository-locating `GIT_*` variable
-  dropped. A machine-wide lease kind `git` (four places) bounds concurrency; one writer per repository at a time.
-  Plain git only, no library.
+- **Git in-process, the git program only for the network** (the owner's direction). Local acts (refs, ancestry, trees,
+  commits, worktrees and their locks, switching, saving through a private index, the merge proof) use the LibGit2Sharp
+  library in-process: no process per act, and no hooks run. The library is checked against each repository first and
+  refuses what it cannot handle (a non-SHA-1 object format, replace refs, unusual config) with the reason; no library
+  exception leaves the contract. The `git` program runs only for fetch, push and pull, which need credential helpers and
+  remote protocols: no shell, no window, UTF-8, a timeout and a tree kill on every call, `-c core.longpaths=true`, and
+  every repository-locating `GIT_*` variable dropped. One writer per repository at a time.
 - **Slots.** Worktrees of the one repository at fixed paths `<copies root>/<repo>/k-<n>`, never moved. One keeper per
   repository takes, resets, saves, returns and removes. A slot is made only when a take waits and the repository is under
   its declared `max`, its byte budget and the machine's disk floor; otherwise the take waits, first asked first served,
@@ -72,8 +74,9 @@ git.
 - **Removal is link-safe.** A slot is deleted by the keeper's own walk: reparse points are unlinked first and never
   followed, then files, then `git worktree prune`. `git worktree remove` is never called (it follows junctions on Windows
   and deletes their targets). Nothing unsaved is ever removed.
-- **Proof by content.** Ancestry first; then `git merge-tree --write-tree <line> <candidate>`: landed if the result is the
-  line's own tree, not landed if it differs, unknown with the conflict paths on a conflict. A failed read is unknown.
+- **Proof by content.** Ancestry first; then the library's in-memory merge of the candidate into the line
+  (`MergeCommits`): landed if the result is the line's own tree, not landed if it differs, unknown with the conflict paths
+  on a conflict. A failed read is unknown.
   Unknown never counts as landed anywhere.
 - **Crash safety.** Every keeper act appends its intent and its end to the repository's fact log; at start the keeper
   folds the log, reads `git worktree list` and the slot folders, and reconciles: a half-made slot is removed, a slot
