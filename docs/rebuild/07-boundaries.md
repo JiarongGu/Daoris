@@ -1,0 +1,41 @@
+# Wave 4a, slice 0: two boundaries corrected before anything builds on them
+
+The whole-product pass at M1 (`m1-pass.md`) found two boundaries that would cost more later. Both are refactors: no
+behaviour changes, every existing test keeps passing, and the units end smaller or equal.
+
+## 1. Work stands on the kernel alone
+
+Work references Delivery (for `IAnswerers`) and Copies (for `RepoId`, `Proof`). Authority must not depend on the units it
+authorises.
+
+- Shared identities and ports move into `src/Daoris.Kernel` (namespace `Daoris.Kernel`, beside `Outcome` and the rows):
+  `RepoId`; the landed witness Work's close takes (a quest id, the line, its tip and the answer, as Work's `BoundWitness`
+  is today); Delivery's `IAnswerers` port (a role's holder, whether a landing needs the owner); Lines' supervisor port.
+- Copies, Delivery, Lines and Work use the kernel's types; Work's project references only the kernel; the composition
+  (tests' `Support` today, the Host next) wires Work's implementations into Delivery and Lines.
+- A project reference census: `tools/rebuild-checks.ts` gains a step that reads each new project's references and fails
+  on any not in this table: Kernel → nothing; Agents → Kernel; Copies → Kernel; Work → Kernel; Delivery → Kernel, Agents,
+  Copies; Lines → Kernel, Agents, Copies, Delivery, Work; Host → any unit. A test project may also reference what its
+  unit references and the stub agent.
+
+## 2. One way to ask an agent a question
+
+Delivery's reader (`DeliveryReader`) starts an agent read-only with a deadline and reads a verdict from its last message;
+the role-holder runner (next slice) would do the same. One mechanism, in Agents:
+
+```csharp
+public sealed record Inquiry(AgentId Agent, AccountId? Account, string WorkingDirectory, string Prompt, TimeSpan Deadline);
+public sealed record InquiryAnswer(Outcome Outcome, string LastMessage, string? Tier, string Raw);
+Task<InquiryAnswer> IAgents.InquireAsync(Inquiry inquiry, CancellationToken ct);   // a Read-mode run; Pass when it ended Done
+```
+
+`InquireAsync` starts in `RunMode.Read`, denies every permission ask, ends the run at the deadline (`TimedOut`), maps a
+limit, sign-out or refusal to `Refused`, a crash to `Broken`, and returns the last message as said. It never interprets
+the words: Delivery reads `PASS` / `RED` from `LastMessage`; the holder runner reads its own form. Delivery's reader
+becomes a thin caller; its tests move to Agents where they test the mechanism, and stay in Delivery where they test the
+verdict.
+
+## Proof
+
+All existing tests pass unchanged in what they assert; the reference census passes and fails on a planted reference
+(Work → Delivery) in its own test; Delivery's production shrinks by what moved.
