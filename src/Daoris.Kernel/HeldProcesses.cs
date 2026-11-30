@@ -97,7 +97,7 @@ public sealed class HeldProcesses
             self.Id, new DateTimeOffset(self.StartTime), clock.Now, spec.Program));
     }
 
-    static bool IsRunning(int pid, DateTimeOffset start)
+    internal static bool IsRunning(int pid, DateTimeOffset start)
     {
         using var process = Find(pid, start);
         return process is not null;
