@@ -109,7 +109,7 @@ internal sealed class CopyRows : IRowSource
             var title = Text.Written($"{keeper.Name} k-{s.N}");
             var evidence = new Evidence("read", s.Since, null);
             if (s.Refused is not null)
-                yield return new Row(id, RowKind, 0, title, new Text(s.Refused, null), RowState.NeedsYou, Text.Of(CopyWords.WaitsYou), s.Since, null, [], evidence, []);
+                yield return new Row(id, RowKind, 0, title, new Text(s.Refused, null), RowState.NeedsYou, s.Refused.Key == CopyWords.Stranger ? null : Text.Of(CopyWords.WaitsYou), s.Since, null, [], evidence, []);
             else if (s.Held)
                 yield return new Row(id, RowKind, 0, title, Text.Written(s.Branch ?? ""), RowState.Working, null, s.Since, null, [], evidence, []);
             else

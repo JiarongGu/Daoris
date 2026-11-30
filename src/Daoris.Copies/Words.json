@@ -18,5 +18,7 @@
   "copies.refused.save": { "en": "That save does not exist", "zh": "该存档不存在" },
   "copies.refused.restore": { "en": "The restored files did not match the save, so none were kept", "zh": "恢复出的文件与存档不一致，已全部放弃" },
   "copies.refused.git": { "en": "Git would not do that", "zh": "Git 拒绝了这项操作" },
+  "copies.stranger": { "en": "A folder here that is not one of this repository's copies; it is left as found", "zh": "这里有一个不属于该仓库副本的文件夹，保持原样不动" },
+  "copies.refused.keeper": { "en": "Another process (id {holder}) is already keeping this repository's copies", "zh": "另一个进程（编号 {holder}）正在管理该仓库的副本" },
   "copies.refused.name": { "en": "{name} is not usable as a repository name", "zh": "{name} 不能用作仓库名" }
 }

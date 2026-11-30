@@ -8,6 +8,7 @@ namespace Daoris.Copies;
 /// library cannot be trusted with is refused first; a library fault leaves as a refusal, never as its own exception.</summary>
 static class SlotGit
 {
+    public const string LockReason = "daoris lease";
     const string SaveRefs = "refs/daoris/saves/";
     const string BranchLine = "branch: ";
     static readonly CheckoutOptions Force = new() { CheckoutModifiers = CheckoutModifiers.Force };
@@ -50,14 +51,26 @@ static class SlotGit
     });
 
     /// <summary>`switch -C branch base` in place: files that differ are rewritten, ignored files stay.</summary>
-    public static void Switch(string slotPath, string branch, string baseSpec) => Guard(() =>
+    public static string? Switch(string slotPath, string branch, string baseSpec, DateTimeOffset now) => Guard(() =>
     {
         using var slot = new Repository(slotPath);
         var tip = Resolve(slot, baseSpec);
+        // Commits an existing branch holds that the base does not reach are pinned (a save with no file changes) before it is remade.
+        var pinned = slot.Branches[branch]?.Tip is { } old && slot.ObjectDatabase.FindMergeBase(old, tip)?.Sha != old.Sha
+            ? WriteSave(slot, old.Tree, old, branch, now) : null;
         Commands.Checkout(slot, tip, Force);
         Commands.Checkout(slot, slot.Branches.Add(branch, tip, true));
-        return 0;
+        return pinned;
     });
+
+    static string WriteSave(Repository repo, Tree tree, Commit parent, string branch, DateTimeOffset now)
+    {
+        var signature = new Signature("Daoris", "daoris@daoris.invalid", now);
+        var commit = repo.ObjectDatabase.CreateCommit(signature, signature, $"daoris save\n\n{BranchLine}{branch}\n", tree, [parent], false);
+        var id = Guid.NewGuid().ToString("N");
+        repo.Refs.Add(SaveRefs + id, commit.Id);
+        return id;
+    }
 
     public static void Lock(string mainPath, string name, string reason) => Guard(() =>
     {
@@ -69,7 +82,7 @@ static class SlotGit
     public static void Unlock(string mainPath, string name) => Guard(() =>
     {
         using var main = OpenMain(mainPath);
-        if (main.Worktrees[name] is { IsLocked: true } worktree) worktree.Unlock();
+        if (main.Worktrees[name] is { IsLocked: true } worktree && worktree.LockReason == LockReason) worktree.Unlock();   // only our own lock
         return 0;
     });
 
@@ -87,12 +100,32 @@ static class SlotGit
     {
         using var main = OpenMain(mainPath);
         var entry = Path.Combine(main.Info.Path, "worktrees", name);
-        if (!Directory.Exists(slotPath) && Directory.Exists(entry)) SlotFiles.Remove(entry);
+        if (!Directory.Exists(slotPath) && Directory.Exists(entry) && PointsAt(entry, slotPath) && !LockedByOther(entry)) SlotFiles.Remove(entry);
         return 0;
     });
 
-    /// <summary>Whether the folder opens as a repository or worktree.</summary>
-    public static bool IsRepository(string path) => Repository.IsValid(path);
+    /// <summary>A folder is a slot of this repository only if its `.git` file points into this repository's `worktrees/` and that
+    /// entry's `gitdir` points back at the folder.</summary>
+    public static bool IsOurs(string mainPath, string slotPath) => Guard(() =>
+    {
+        var dotGit = Path.Combine(slotPath, ".git");
+        if (!File.Exists(dotGit) || !File.ReadAllText(dotGit).Trim().StartsWith("gitdir:", StringComparison.Ordinal)) return false;
+        var entry = Path.GetFullPath(File.ReadAllText(dotGit).Trim()[7..].Trim(), slotPath).TrimEnd('\\', '/');
+        using var main = OpenMain(mainPath);
+        return SamePath(Path.GetDirectoryName(entry)!, Path.Combine(main.Info.Path, "worktrees")) && PointsAt(entry, slotPath);
+    });
+
+    static bool PointsAt(string entry, string slotPath)
+    {
+        var back = Path.Combine(entry, "gitdir");
+        return File.Exists(back) && SamePath(Path.GetFullPath(File.ReadAllText(back).Trim(), entry), Path.Combine(slotPath, ".git"));
+    }
+
+    static bool LockedByOther(string entry) =>
+        File.Exists(Path.Combine(entry, "locked")) && File.ReadAllText(Path.Combine(entry, "locked")).Trim() != LockReason;
+
+    static bool SamePath(string a, string b) =>
+        string.Equals(Path.GetFullPath(a).TrimEnd('\\', '/'), Path.GetFullPath(b).TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Pins the head under a save ref and commits every tracked change and every untracked file not ignored, through a tree
     /// built apart from the slot's own index (which, with the files, stays untouched). Returns the save's id, or null when nothing is
@@ -121,12 +154,7 @@ static class SlotGit
             tree.Add(path, slot.ObjectDatabase.CreateBlob(stream), mode);
         }
         var branch = slot.Info.IsHeadDetached ? "saved" : slot.Head.FriendlyName;
-        var signature = new Signature("Daoris", "daoris@daoris.invalid", now);
-        var commit = slot.ObjectDatabase.CreateCommit(signature, signature, $"daoris save\n\n{BranchLine}{branch}\n",
-            slot.ObjectDatabase.CreateTree(tree), [head], false);
-        var id = Guid.NewGuid().ToString("N");
-        slot.Refs.Add(SaveRefs + id, commit.Id);
-        return id;
+        return WriteSave(slot, slot.ObjectDatabase.CreateTree(tree), head, branch, now);
     });
 
     /// <summary>The slot back to its head with nothing of the last holder left: tracked changes discarded, untracked files removed

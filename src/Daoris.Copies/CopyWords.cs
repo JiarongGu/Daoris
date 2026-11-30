@@ -12,7 +12,9 @@ internal static class CopyWords
     public const string RefusedVerb = "copies.refused.verb", RefusedRow = "copies.refused.row", RefusedHeld = "copies.refused.held",
         RefusedOperation = "copies.refused.open-operation", RefusedNested = "copies.refused.nested", RefusedLink = "copies.refused.link",
         RefusedRepository = "copies.refused.repository", RefusedRef = "copies.refused.ref", RefusedSave = "copies.refused.save",
-        RefusedRestore = "copies.refused.restore", RefusedGit = "copies.refused.git", RefusedName = "copies.refused.name";
+        RefusedRestore = "copies.refused.restore", RefusedGit = "copies.refused.git", RefusedName = "copies.refused.name",
+        RefusedKeeper = "copies.refused.keeper";
+    public const string Stranger = "copies.stranger";
 
     public static Words Say(string key, params (string Name, string Value)[] args) =>
         new(key, args.Length == 0 ? null : args.ToDictionary(a => a.Name, a => a.Value));

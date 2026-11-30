@@ -11,8 +11,10 @@ internal sealed record WaitView(long Id, string Branch, Words Reason, int Place,
 /// queue is its own: a take that finds a waiter ahead of it waits behind, first asked first served; a restart ends every wait, and
 /// each caller asks again. Every act writes its intent and its end to the repository's fact log, and the first use after a start
 /// reconciles the slots with the log and the disk.</summary>
-internal sealed class Keeper
+internal sealed class Keeper : IDisposable
 {
+    const string Stranger = "stranger";
+
     static readonly TimeSpan Recheck = TimeSpan.FromSeconds(30);
 
     sealed class Slot(int n, DateTimeOffset since)
@@ -44,6 +46,7 @@ internal sealed class Keeper
     readonly SortedDictionary<int, Slot> slots = [];
     readonly List<Waiter> queue = [];
     bool started;
+    FileStream? keeping;   // the repository-wide OS lock, held for the keeper's life
     long waiterIds;
 
     public Keeper(RepoId repo, CopiesOptions options, IClock clock)
@@ -191,18 +194,19 @@ internal sealed class Keeper
             slot = Make(request.Base);
         }
         var lease = $"k-{slot.N}:{Guid.NewGuid():N}";
+        string? pinned = null;
         log.Append(new SlotFact("take", slot.N, SlotFact.Intent, lease, request.Holder, request.Branch));
         try
         {
-            SlotGit.Switch(PathOf(slot.N), request.Branch, request.Base);
-            SlotGit.Lock(main, NameOf(slot.N), "daoris lease");
+            pinned = SlotGit.Switch(PathOf(slot.N), request.Branch, request.Base, clock.Now);
+            SlotGit.Lock(main, NameOf(slot.N), SlotGit.LockReason);
         }
         catch
         {
             log.Append(new SlotFact("take", slot.N, SlotFact.End));   // the slot stays free
             throw;
         }
-        log.Append(new SlotFact("take", slot.N, SlotFact.End, lease, request.Holder, request.Branch));
+        log.Append(new SlotFact("take", slot.N, SlotFact.End, lease, request.Holder, request.Branch, pinned));   // pinned: what the branch held
         lock (sync) { slot.Lease = lease; slot.Branch = request.Branch; slot.Since = clock.Now; slot.Refused = null; }
         return new CopyLease(lease, repo, request.Branch, PathOf(slot.N));
     }
@@ -210,7 +214,7 @@ internal sealed class Keeper
     /// <summary>Why no slot may be made now, or null when one may: the repository's maximum, its byte budget, then the drive's floor.</summary>
     Words? Block()
     {
-        if (slots.Count >= options.Max) return CopyWords.Say(CopyWords.WaitsMax, ("max", options.Max.ToString()));
+        if (slots.Values.Count(s => s.Lease != Stranger) >= options.Max) return CopyWords.Say(CopyWords.WaitsMax, ("max", options.Max.ToString()));
         if (SlotFiles.Bytes(folder) >= options.ByteBudget) return CopyWords.Say(CopyWords.WaitsBudget);
         long free;
         try { free = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(options.Root))!).AvailableFreeSpace; }
@@ -276,11 +280,38 @@ internal sealed class Keeper
         lock (sync) foreach (var w in queue) w.Signal.TrySetResult();
     }
 
+    /// <summary>One keeper per repository across processes: an exclusive lock file under the copies root, held open until disposed.
+    /// Another holder refuses the start, naming its process.</summary>
+    void Keep()
+    {
+        if (keeping is not null) return;
+        Directory.CreateDirectory(options.Root);
+        var path = Path.Combine(options.Root, repo.Value + ".keeper");
+        try { keeping = new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Read); }
+        catch (IOException)
+        {
+            string holder;
+            try
+            {
+                using var reader = new StreamReader(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
+                holder = reader.ReadToEnd().Trim();
+            }
+            catch (IOException) { holder = "?"; }
+            throw CopyWords.Refuse($"another process ({holder}) is keeping the copies of {repo.Value}", CopyWords.RefusedKeeper, ("holder", holder));
+        }
+        keeping.SetLength(0);
+        keeping.Write(System.Text.Encoding.ASCII.GetBytes(Environment.ProcessId.ToString()));
+        keeping.Flush();
+    }
+
+    public void Dispose() => keeping?.Dispose();
+
     /// <summary>The first use after a start: the log's fold, the slot folders and the registered worktrees agree again. A half-made or
     /// half-removed slot is removed; one whose holder is gone, and a folder nothing logged, is saved then freed or removed; a slot
     /// whose save is refused stays, with the reason, for the owner.</summary>
     void Start()
     {
+        Keep();
         if (started) return;
         var folded = SlotFold.Of(log.Read().Select(e => e.Fact));
         var onDisk = Directory.Exists(folder)
@@ -289,9 +320,14 @@ internal sealed class Keeper
         foreach (var n in folded.Keys.Union(onDisk).Order().ToList())
         {
             var known = folded.TryGetValue(n, out var state);
+            if (Directory.Exists(PathOf(n)) && (new DirectoryInfo(PathOf(n)).Attributes.HasFlag(FileAttributes.ReparsePoint) || (!known && !SlotGit.IsOurs(main, PathOf(n)))))
+            {
+                // Not ours to open or clean: a link, or a folder this repository did not make. Left as found, shown, its number skipped.
+                lock (sync) slots[n] = new Slot(n, clock.Now) { Lease = Stranger, Refused = CopyWords.Say(CopyWords.Stranger) };
+                continue;
+            }
             if (!Directory.Exists(PathOf(n)) || (known && state is SlotState.Making or SlotState.Removing)) { Discard(n); continue; }
             if (known && state == SlotState.Free) { lock (sync) slots[n] = new Slot(n, clock.Now); continue; }
-            if (!SlotGit.IsRepository(PathOf(n)) && !known) continue;   // not ours to touch: left as found, its number skipped
             var held = new Slot(n, clock.Now) { Lease = "restart" };
             try
             {

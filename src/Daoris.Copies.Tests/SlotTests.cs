@@ -29,13 +29,23 @@ public class SlotTests
         public string State => Scratch.Sub("state");
 
         /// <summary>A new instance over the same folders: what a restart is.</summary>
-        public Copies Open(int max = 2, long budget = long.MaxValue, long floor = 0) =>
-            new(new CopiesOptions(_ => Repo.Folder, Root, State) { Max = max, ByteBudget = budget, DiskFloor = floor });
+        Copies? open;
+
+        /// <summary>A new instance over the same folders: what a restart is. The one before lets go of its lock, as a dead process does.</summary>
+        public Copies Open(int max = 2, long budget = long.MaxValue, long floor = 0, bool keepPrevious = false)
+        {
+            if (!keepPrevious) open?.Dispose();
+            return open = new(new CopiesOptions(_ => Repo.Folder, Root, State) { Max = max, ByteBudget = budget, DiskFloor = floor });
+        }
 
         public List<string> Worktrees() => Repo.Git("worktree", "list", "--porcelain").Split('\n')
             .Where(l => l.StartsWith("worktree ")).Select(l => Path.GetFullPath(l[9..].Trim())).ToList();
 
-        public void Dispose() => Scratch.Dispose();
+        public void Dispose()
+        {
+            open?.Dispose();
+            Scratch.Dispose();
+        }
     }
 
     static CancellationToken Guard() => new CancellationTokenSource(TimeSpan.FromSeconds(120)).Token;
@@ -229,6 +239,71 @@ public class SlotTests
         var again = await Take(rig.Open(), "work-b");
         Assert.Equal([Path.GetFullPath(rig.Repo.Folder), Path.GetFullPath(again.Path)], rig.Worktrees());
         Assert.Equal("one\n", File.ReadAllText(In(again, "a.txt")));
+    }
+
+    [Fact]
+    public async Task A_second_keeper_on_the_same_root_refuses_while_the_first_lives()
+    {
+        using var rig = new Rig();
+        var first = rig.Open();
+        await Take(first, "work-a");
+        var second = rig.Open(keepPrevious: true);
+        var refused = await Assert.ThrowsAsync<CopyRefusedException>(() => Take(second, "work-b"));
+        Assert.Equal(CopyWords.RefusedKeeper, refused.Reason.Key);
+        first.Dispose();
+        Assert.Equal("work-b", Branch((await Take(second, "work-b")).Path));
+    }
+
+    [Fact]
+    public async Task A_start_leaves_a_plain_repository_and_a_junction_named_like_a_slot_untouched_and_shows_them()
+    {
+        using var rig = new Rig();
+        var outside = rig.Scratch.Sub("outside");
+        Directory.CreateDirectory(outside);
+        File.WriteAllText(Path.Combine(outside, "keep.txt"), "kept");
+        var plain = Path.Combine(rig.Root, "r", "k-8");
+        Directory.CreateDirectory(plain);
+        Repo.GitIn(plain, true, "init", "-q");
+        File.WriteAllText(Path.Combine(plain, "mine.txt"), "mine");
+        Junction(Path.Combine(rig.Root, "r", "k-9"), outside);
+
+        var rows = await Until(rig.Open(), r => r.Count == 2);
+        Assert.All(rows, r => Assert.Equal((RowState.NeedsYou, CopyWords.Stranger), (r.State, r.Detail!.Words!.Key)));
+        Assert.Equal("mine", File.ReadAllText(Path.Combine(plain, "mine.txt")));
+        Assert.Equal("kept", File.ReadAllText(Path.Combine(outside, "keep.txt")));
+        Assert.True(Directory.Exists(Path.Combine(plain, ".git")));
+        Directory.Delete(Path.Combine(rig.Root, "r", "k-9"));
+    }
+
+    [Fact]
+    public async Task A_slots_removal_leaves_another_worktrees_registration_of_the_same_name_standing()
+    {
+        using var rig = new Rig();
+        var elsewhere = rig.Scratch.Sub("elsewhere");
+        Repo.GitIn(rig.Repo.Folder, true, "worktree", "add", "--detach", Path.Combine(elsewhere, "k-1"));
+        var entry = Path.Combine(rig.Repo.Folder, ".git", "worktrees", "k-1", "gitdir");
+        var kept = File.ReadAllText(entry);
+        // the slot cannot be made over that name; the cleanup of the failed make must not take the other's entry
+        await Assert.ThrowsAsync<CopyRefusedException>(() => Take(rig.Open(), "work-a"));
+        Assert.Equal(kept, File.ReadAllText(entry));
+        Assert.Contains(Path.GetFullPath(Path.Combine(elsewhere, "k-1")), rig.Worktrees());
+    }
+
+    [Fact]
+    public async Task Taking_an_existing_branch_name_keeps_the_commits_the_branch_held()
+    {
+        using var rig = new Rig();
+        var copies = rig.Open();
+        var a = await Take(copies, "work-a");
+        File.WriteAllText(In(a, "c.txt"), "work\n");
+        Repo.GitIn(a.Path, true, "add", "-A");
+        Repo.GitIn(a.Path, true, "commit", "-q", "-m", "work");
+        var work = Sha(a.Path);
+        await copies.ReturnAsync(a, Guard());
+
+        var again = await Take(copies, "work-a");
+        Assert.NotEqual(work, Sha(again.Path));
+        Assert.NotEmpty(rig.Repo.Git("for-each-ref", "--contains", work, "--format=%(refname)", "refs/daoris/saves").Trim());
     }
 
     [Fact]

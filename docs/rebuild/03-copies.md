@@ -91,7 +91,18 @@ every 30 seconds, as the drive may have freed. Creation is `CopiesOptions` (`Loc
   Unknown never counts as landed anywhere.
 - **Crash safety.** Every keeper act appends its intent and its end to the repository's fact log; at start the keeper
   folds the log, reads `git worktree list` and the slot folders, and reconciles: a half-made slot is removed, a slot
-  whose holder is gone is saved then freed, an unknown folder is saved then removed.
+  whose holder is gone is saved then freed, an unknown folder is saved then removed. Only a folder this repository made is
+  ever opened: its `.git` file points into this repository's `worktrees/` and that entry's `gitdir` points back at it, and it
+  is not a link; any other `k-<n>` is a stranger, left as found and shown as a NeedsYou row. A registration is forgotten
+  only when its `gitdir` names the slot being removed and no one else holds its lock.
+- **One keeper across processes.** A keeper holds an exclusive lock file `<repo>.keeper` under the copies root, open for its
+  life (its process id inside); a second keeper on the same root refuses with that holder named. `Copies` is disposable and
+  lets go of the locks, as a dead process does.
+- **A branch name taken again** never loses commits: when the existing branch holds commits the base does not reach, its tip
+  is pinned under `refs/daoris/saves/<id>` (a save with no file changes, named in the take's end fact) before the branch is
+  remade.
+- **Accepted as designed.** File modes come from the head (Windows has no executable bit to keep); empty folders are not
+  saved; ignored files stay with the slot between holders.
 - **Rows.** Kind `copy`, one per slot: Idle (free), Working (leased, Detail the branch), Waiting (a take queued: its
   reason and place), NeedsYou (a save refused, with why); acts `remove` on a free slot (confirm). Words in
   `src/Daoris.Copies/Words.json`, English and Chinese.
