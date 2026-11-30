@@ -1,5 +1,3 @@
-using Daoris.Copies;
-using Daoris.Delivery;
 using Daoris.Kernel;
 
 namespace Daoris.Work;
@@ -38,10 +36,9 @@ public sealed class Answerers(Work work, Places? places = null, IClock? clock = 
         work.Judge(new Act("line.land", where.Of(repo), $"line:{line}", paths)).Class == Class.Owner;
 }
 
-/// <summary>Lines' supervisor port, answered by this unit: the question goes to the supervisor the build role reports to. Lines' own
-/// interface cannot be implemented here (Lines builds on Work); the composition adapts it with one line. MakersOf names the sessions
-/// that built the line, who never answer for it.</summary>
-public sealed class SupervisorQuestions(Work work, Func<string, string>? placeOf = null, IClock? clock = null, Func<string, IReadOnlyList<string>>? makersOf = null)
+/// <summary>The kernel's supervisor port, answered by this unit: the question goes to the supervisor the build role reports to. MakersOf
+/// names the sessions that built the line, who never answer for it.</summary>
+public sealed class SupervisorQuestions(Work work, Func<string, string>? placeOf = null, IClock? clock = null, Func<string, IReadOnlyList<string>>? makersOf = null) : ISupervision
 {
     readonly IClock time = clock ?? new SystemClock();
 

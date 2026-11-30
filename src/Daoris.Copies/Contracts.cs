@@ -25,12 +25,10 @@ public sealed class CopyRefusedException(Words reason, string message) : Excepti
     public Words Reason { get; } = reason;
 }
 
-public sealed record RepoId(string Value);
 public sealed record CopyRequest(RepoId Repo, string Branch, string Base, string Holder);
 /// <summary>Path goes to the agent, never to a row.</summary>
 public sealed record CopyLease(string Id, RepoId Repo, string Branch, string Path);
 public sealed record SaveId(string Value);
-public enum Landing { Landed, NotLanded, Unknown }
 public sealed record Proof(Landing Answer, string How, string LineTip, IReadOnlyList<string> ConflictPaths);
 
 public interface ICopies

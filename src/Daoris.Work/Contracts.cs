@@ -1,4 +1,3 @@
-using Daoris.Copies;
 using Daoris.Kernel;
 using Daoris.Kernel.Rows;
 
@@ -8,7 +7,6 @@ namespace Daoris.Work;
 public sealed record WorkOptions(string Home, IClock? Clock = null);
 
 public sealed record AskId(string Value);
-public sealed record QuestId(string Value);
 /// <summary>The owner's words and what a done must show.</summary>
 public sealed record Requirement(string Words, string? Shows);
 /// <summary>An act: its kind (from the door it uses), its place ("machine", "machine/workspace", "machine/workspace/repository")
@@ -16,10 +14,6 @@ public sealed record Requirement(string Words, string? Shows);
 public sealed record Act(string Kind, string Place, string Actor, IReadOnlyList<string> Paths);
 public enum Class { None, Role, Owner }
 public sealed record Verdict(Class Class, string? Role, string Rule, string Reason);
-
-/// <summary>Code's proof that a quest's work is on a line: the quest it is for, the line, its tip and the answer. Defined here until
-/// Delivery's witness lands on main.</summary>
-public sealed record BoundWitness(QuestId Quest, string Line, string Tip, Landing Answer);
 
 /// <summary>A close: Done only on code's proof (a landed witness bound to the quest), Declined only with a reason. An agent's word
 /// is neither.</summary>

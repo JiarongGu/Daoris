@@ -5,7 +5,6 @@ using Daoris.Kernel.Rows;
 
 namespace Daoris.Delivery;
 
-public sealed record RunId(string Value);
 /// <summary>Change is the patch id of the candidate against the line: what it adds, whatever line it was built on.</summary>
 public sealed record Candidate(string Commit, string Tree, string Change);
 

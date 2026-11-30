@@ -233,7 +233,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
                 await TellAsync(text => current!.Run.SayAsync(text, Life));
                 break;
             case Decision.Ask ask:
-                var supervised = await Options.Supervision.AskAsync(ask.Role, new LineId(id), AskedOfSupervisor, Life);
+                var supervised = await Options.Supervision.AskAsync(ask.Role, id,AskedOfSupervisor, Life);
                 Append(new Asked(ask.Role, supervised));
                 break;
         }
@@ -393,7 +393,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         if (state.FailedAt is { } failed && owner.Clock.Now < failed + Backoff(state.Failures)) return;
         if (state.Failures >= 3 && !state.PlaceAsked)
         {
-            var supervised = await Options.Supervision.AskAsync(Decider.BuildRole, new LineId(id), $"The next part of the line could not be opened: {state.FailedWhy}", Life);
+            var supervised = await Options.Supervision.AskAsync(Decider.BuildRole, id,$"The next part of the line could not be opened: {state.FailedWhy}", Life);
             Append(new Asked("place", supervised));
         }
         if (state.Parts.Count == 0) await OpenFirstHeldAsync(false);

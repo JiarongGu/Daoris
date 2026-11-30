@@ -26,16 +26,10 @@ public interface ILines
     IRowSource Rows { get; }
 }
 
-/// <summary>Who answers for a role when a line asks. True when someone was asked; false when nobody supervises it.</summary>
-public interface ISupervision
-{
-    Task<bool> AskAsync(string role, LineId line, string question, CancellationToken ct);
-}
-
 /// <summary>The default: no role has a supervisor, so a line that must ask waits and says so.</summary>
 public sealed class NobodySupervises : ISupervision
 {
-    public Task<bool> AskAsync(string role, LineId line, string question, CancellationToken ct) => Task.FromResult(false);
+    public Task<bool> AskAsync(string role, string line, string question, CancellationToken ct) => Task.FromResult(false);
 }
 
 /// <summary>An account of an agent as a line sees it now: whether a part can open on it, and where it is not ready, when it is believed to

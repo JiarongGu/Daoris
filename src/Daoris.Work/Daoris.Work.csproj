@@ -8,7 +8,5 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Daoris.Kernel\Daoris.Kernel.csproj" />
-    <ProjectReference Include="..\Daoris.Copies\Daoris.Copies.csproj" />
-    <ProjectReference Include="..\Daoris.Delivery\Daoris.Delivery.csproj" />
   </ItemGroup>
 </Project>

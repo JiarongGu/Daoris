@@ -90,9 +90,9 @@ sealed class RecordingSupervision : ISupervision
 {
     public readonly List<(string Role, LineId Line)> Asked = [];
 
-    public Task<bool> AskAsync(string role, LineId line, string question, CancellationToken ct)
+    public Task<bool> AskAsync(string role, string line, string question, CancellationToken ct)
     {
-        lock (Asked) Asked.Add((role, line));
+        lock (Asked) Asked.Add((role, new LineId(line)));
         return Task.FromResult(false);
     }
 }
