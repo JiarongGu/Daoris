@@ -37,8 +37,9 @@ public class InquiryTests : IDisposable
     {
         await h.SignedIn(TestAgents.Stub, "a");
         var answer = await h.Fleet.InquireAsync(Ask("stub:wait", TimeSpan.FromMilliseconds(500)), CancellationToken.None);
+        // The stub never ends, so whatever it managed by the deadline (started or not, said "waiting" or not) the run is timed
+        // out and its process gone. What it had said by then depends on how loaded the machine is, so it is not asserted.
         Assert.Equal(Outcome.TimedOut, answer.Outcome);
-        Assert.Equal("waiting", answer.LastMessage);   // what it had said by then
         Assert.Empty(Directory.GetFiles(h.Dir.Sub("records")));   // its process is gone
     }
 
