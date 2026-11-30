@@ -1,0 +1,60 @@
+# Wave 4a, slice 1: the Host
+
+Purpose: one process that composes the units over one home, runs their looks, recovers what a crash left, and answers
+the owner's presses over a local pipe, proved by the owner's key. It has no window: the shell (wave 4b) hosts it, and
+until then the owner's door is a command line. Ceiling 1,500 / 1,000 lines. There is no old code to read; the harvests of
+units 2, 5 and 6 hold what matters about recovery and the owner's channel.
+
+## Projects
+
+`src/Daoris.Host` (an executable, `daoris-host`) and `src/Daoris.Host.Tests`. Host references every unit; nothing
+references Host.
+
+## The home
+
+`DAORIS_HOME`, else `%LOCALAPPDATA%\Daoris`. A clean start (D379): nothing is read from the old install's home. Inside:
+`host.lock` (one host per home, held for its life, naming the holder), `owner.key` (32 random bytes made at first start,
+its file's access limited to the current Windows user), each unit's folder (`agents/`, `copies/`, `work/`, `delivery/`,
+`lines/`), `repositories.json` (each registered repository: a name and its path), `risk.json` and `casting.json` (Work's).
+
+## Serving
+
+`daoris-host serve`: takes `host.lock` (refuses naming the holder if held), composes Agents, Copies, Work, Delivery and
+Lines over the home with Work's implementations of the kernel's ports, recovers (Copies reconciles its slots, Lines
+reopens its lines, Delivery's look resumes its runs), runs one look every 15 seconds and after every fact a press writes
+(Delivery's then Lines'), and listens on a named pipe `daoris-<user>-<home hash>` whose access is limited to the
+current user. A look never overlaps itself; a look that throws is logged with its stage and the next look runs.
+
+## Presses
+
+A press over the pipe is one JSON line: `{ verb, args, at, mac }`, where `mac` is an HMAC-SHA256 of the rest under
+`owner.key`; the host refuses a press whose mac is wrong or whose `at` is more than two minutes from its clock, and keeps
+the last 1,000 macs to refuse a replay. A verified press is the owner's channel (Work's `Channel` for the owner). Answers
+are one JSON line back.
+
+| Verb | Does |
+|---|---|
+| `repo add <name> <path>` | registers a repository (its git root; refuses a path that is not one) |
+| `account add <agent> <name>` / `account sign-in <account>` | Agents' accounts; sign-in runs the agent's ACP authentication (the owner completes it in the browser it opens) |
+| `ask <repo> "<words>"` | Work's ask, published as one quest in that repository, and a line started on it |
+| `answer <question> yes|no "<words>"` | Work's answer on the owner's channel |
+| `say <line> "<words>"` / `stop <line> "<why>"` / `hand-over <line> <agent>` | Lines' |
+| `rows [kind]` | every row source's current rows, printed as text (id, kind, state, waits on, since, deadline, title), children indented |
+| `policy propose|accept …` | Work's policy change on the owner's channel |
+
+`daoris-host <verb> …` run while a host serves is the client: it reads `owner.key` (it can, being the owner), signs and
+sends the press, prints the answer, exits 0 on success and 1 on a refusal with its words.
+
+## Behaviours to prove (tests first, through the executable's entry and the pipe, with the stub agent)
+
+1. A second host on the same home refuses, naming the first.
+2. A press with a wrong mac, a stale `at` or a replayed mac is refused; the client's press is accepted.
+3. `repo add`, `ask` and `rows` take M1's path end to end through the host: the quest lands and `rows` shows it Done.
+4. A host killed in the middle of a run and served again recovers the run and the line, and the run lands once.
+5. A look that throws is logged and the next look runs.
+
+## Slices
+
+1. The home, the lock, composition, recovery, the look timer, the pipe and the presses: behaviours 1 to 5.
+2. Later, with the shell: the views service in place of `rows`' direct read; the update swap (a running host handing
+   over to the next build).
