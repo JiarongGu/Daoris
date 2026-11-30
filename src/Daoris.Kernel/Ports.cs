@@ -22,7 +22,7 @@ public interface ISupervision
 
 /// <summary>What a role is cast to as a start needs it: the agent kind, the account rule (`any` or an account), the model and effort the
 /// cast row asks for.</summary>
-public sealed record Casted(string Agent, string Account, string? Model, string? Effort, string Access = "full");
+public sealed record Casted(string Agent, string Account, string? Model, string? Effort, string Access = "restricted");
 
 /// <summary>Where a repository sits and who a role is cast to there (the narrowest row that covers the place). Work implements it; the
 /// composition wires it into Lines and Delivery.</summary>

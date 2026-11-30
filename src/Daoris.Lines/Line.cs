@@ -95,12 +95,12 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         var state = State;
         agent ??= AgentOf(state);
         // The model and effort are the cast row's for the build role, where the row is for the agent that opens (a model names one agent's own).
-        // The access is the role's whatever the agent: `full` (the default) is the harness's no-ask mode, `restricted` its approval mode, whose asks go to the judge.
+        // The access is the role's whatever the agent: `restricted` (the default) is the harness's approval mode, whose asks go to the judge; `full` its no-ask mode.
         var cast = Options.Casting.Of(Decider.BuildRole, new RepoId(state.Started.Repo));
         var tier = cast is not null && cast.Agent == agent.Value ? cast : null;
         var started = await Options.Agents.StartAsync(new StartRequest(agent, account, copy.Path, prompt, tier?.Model, tier?.Effort, resume,
             Options.ConnectorFor is { } connect ? [connect(id)] : [], (ask, _) => Asks.PermitAsync(ask, Life),
-            cast?.Access == "restricted" ? RunMode.Build : RunMode.Full), ct);
+            cast?.Access == "full" ? RunMode.Full : RunMode.Build), ct);
         var part = new Part(state.Parts.Count + 1, started, Options.AccountName(started.Account)) { Resumed = resume is not null, Sent = resume is null ? "" : prompt };
         Append(new PartOpened(part.Id, agent.Value, part.Name, started.Account.Value, started.Conversation, why));
         current = part;

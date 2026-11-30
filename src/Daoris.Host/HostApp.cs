@@ -71,9 +71,10 @@ static class HostApp
         var ticking = looks.RunAsync(life.Token);
         var listening = ListenAsync(home.Pipe, verifier, verbs, log, life.Token);
         var agents = AgentDoor.ListenAsync(AgentDoor.PipeOf(home), units.Lines, log, life.Token);
+        var holding = units.Holders.RunAsync(life.Token).ContinueWith(t => { if (t.IsFaulted) log.Write($"holders: {t.Exception!.GetBaseException()}"); }, TaskScheduler.Default);
         Console.Out.WriteLine($"daoris-host serving pid={Environment.ProcessId} pipe={home.Pipe}");
         Console.Out.Flush();
-        await Task.WhenAll(ticking, listening, agents);
+        await Task.WhenAll(ticking, listening, agents, holding);
         return 0;
     }
 

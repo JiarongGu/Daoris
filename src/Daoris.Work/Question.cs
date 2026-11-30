@@ -50,5 +50,5 @@ public sealed record Question
 public sealed record QuestionAnswer(QuestionId Id, Outcome Outcome, string Words, string By, string Tier);
 
 /// <summary>Who a role is cast to: its agent kind and account rule (`any` or an account), the model and effort it asks for when the row
-/// names them and its access (`full`: the agent's no-ask mode; `restricted`: its approval mode, whose asks the judge answers), at the place the cast row names.</summary>
-public sealed record Holder(string Role, string Place, string Agent, string Account, string? Model = null, string? Effort = null, string Access = "full");
+/// names them and its access (`restricted` (the default): the agent's approval mode, whose asks the judge answers; `full`: its no-ask mode), at the place the cast row names.</summary>
+public sealed record Holder(string Role, string Place, string Agent, string Account, string? Model = null, string? Effort = null, string Access = "restricted");

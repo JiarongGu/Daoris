@@ -25,7 +25,7 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
         var verdict = Options.Work.Judge(new Act(classed.Kind, place, $"line:{line}", classed.Paths));
         if (verdict.Class == Class.None) return PermissionVerdict.AllowOnce;
         var detail = ask.Detail.Length > DetailCap ? ask.Detail[..DetailCap] + "..." : ask.Detail;
-        var words = $"Line {line}'s builder asks to use {ask.Tool}: {detail}";
+        var words = $"Line {line}'s builder asks to use {ask.Tool}. Answer YES to allow it or NO to refuse it.\n{detail}";
         var (outcome, said) = await PutAsync(verdict.Class == Class.Role ? verdict.Role : null, classed.Kind, place, words, ct);
         return outcome switch
         {
@@ -44,7 +44,7 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
         return outcome switch
         {
             Outcome.Pass => "YES: " + said,
-            Outcome.Refused => "NO: " + said,
+            Outcome.Red or Outcome.Refused => "NO: " + said,   // a holder says NO as a red; the owner as a refusal
             Outcome.TimedOut => "no answer came by the deadline: " + said,
             _ => "the question could not be answered: " + said,
         };

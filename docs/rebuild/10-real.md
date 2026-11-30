@@ -13,7 +13,7 @@ headless. Tests first by shape in each (the land tool enforces it).
   test from the recording (with private names, paths and keys cut): `authMethods`, the auth-required code, the model and
   effort config ids, a usage read's answer, the tier an ACP agent reports, the words of a refusal. A guessed word that the
   recording contradicts is fixed.
-- Casting gives a role's agent its model and effort (`casting.json`: role → agent, account rule, model, effort); Lines and
+- Casting gives a role's agent its model, effort and access (`casting.json`: role → agent, account rule, model, effort, access); Lines and
   Delivery pass them in `StartRequest`; `TierRan` says what was asked, acknowledged and ran.
 
 ## Slice 3, Lines: a builder's permission asks through Work's judge
@@ -21,11 +21,24 @@ headless. Tests first by shape in each (the land tool enforces it).
 - Each permission ask becomes an act (`Act(kind, place, actor, paths)`): a tool that writes inside the line's copy is
   `none` by the seed; a shell command naming `git push` is `remote.push`, a forced push or a reset of a shared branch is
   `history.rewrite`, a path outside the copy is `reach.widen`, a delete outside the copy is `data.delete`; anything the
-  table cannot class is its own kind `unclassed`, which the judge reads as `owner` (the closed kinds list gains it).
-- `none` → AllowForRun; `role` → a question to the role's holder (Work), the agent waiting on the answer within the
-  ask's deadline; `owner` → a question to the owner, the line's row NeedsYou; a timeout denies with its reason.
-- A connector gives the builder two tools over the Host's pipe: `ask` (a question to a role, the answer returned) and
-  `say` (a word to its line's supervisor). Nothing else: no tool lets an agent close, approve or land.
+  table cannot class is its own kind `unclassed` (the closed kinds list gains it), which the seed judges `role` with the
+  role `permissions`: a permission-reviewing agent answers it. The seed keeps only `history.rewrite`, `data.delete` and
+  `policy.change` as the owner's.
+- `none` → allowed once (an allowance for the run is the agent's by tool, so a later ask beyond the copy would pass
+  unseen); `role` → a question to the role's holder (Work), the agent waiting on the answer within the ask's deadline;
+  `owner` → a question to the owner, the line's row NeedsYou; a timeout denies with its reason. A role with no holder
+  walks up to the final exit.
+- Access is cast per role (`access` in `casting.json`): `restricted` (the default) starts the builder in its harness's
+  own approval mode, whose asks go through the judge as above; `full` starts it in the harness's no-ask mode (Claude's
+  bypass, Codex's full-access sandbox), where no ask arises and nothing is judged. A harness with no mode for the asked
+  access refuses the start with its reason. Readers and holders stay read-only.
+- A home with no `casting.json` casts the machine's Claude (through ACP) as the `permissions` holder, so a fresh home
+  is usable and nothing waits on the owner unless the policy makes it theirs. The Host runs the holders.
+- A connector gives the builder two tools: `ask` (a question to a role, the answer returned) and `say` (a word to its
+  line's supervisor). It is a stdio MCP server (`daoris-host connect <home> <line>`) handed to the agent at its start; its
+  calls go over a second pipe of the Host, the agents' door, which shares no verb, code or channel with the owner's: an
+  answer, a policy or any owner's press sent there is refused as not the owner's. No tool lets an agent close, approve or
+  land.
 
 ## Slice 4, Work: the role-holder runner
 

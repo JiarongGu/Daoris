@@ -24,6 +24,8 @@ sealed class Units : IDisposable
     public readonly WorkUnit Work;
     public readonly DeliveryUnit Delivery;
     public readonly LinesUnit Lines;
+    /// <summary>Runs the role holders Work's casting names (a read-only inquiry each), so a question to a role is answered by its agent.</summary>
+    public readonly HolderRunner Holders;
     public readonly IReadOnlyList<IRowSource> Sources;
 
     public Units(Home home)
@@ -52,6 +54,8 @@ sealed class Units : IDisposable
             Accounts = new FleetAccounts(Accounts),
             AccountName = id => Accounts.List().FirstOrDefault(a => a.Id == id)?.Name ?? id.Value,
         });
+        Holders = new HolderRunner(Work, new AgentInquirer(Fleet), clock, new HolderOptions(place =>
+            home.Repositories().TryGetValue(place.Split('/').Last(), out var path) ? path : Directory.CreateDirectory(home.Sub("holders")).FullName));   // a holder reads the repository its place names, else a folder of its own
         Sources = [new AccountRows(Accounts, Fleet, clock), Copies.Rows, .. Work.Rows, Delivery.Rows, Lines.Rows];
     }
 

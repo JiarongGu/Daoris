@@ -151,13 +151,28 @@ public class QuestionTests
     }
 
     [Fact]
-    public async Task An_act_nothing_could_class_is_the_owners_by_its_own_kind_and_a_question_to_the_owner_may_name_it()
+    public async Task An_act_nothing_could_class_is_the_permissions_roles_by_its_own_kind_never_the_owners()
     {
         using var s = new Scratch();
         var work = s.Work();
         var verdict = work.Judge(new Act("unclassed", "machine/ws/repo", "line:l1", []));
-        Assert.Equal((Class.Owner, "machine unclassed"), (verdict.Class, verdict.Rule));   // a kind the table knows, not an unknown one
-        await work.AskAsync(ToOwner(act: "unclassed"), Ct);
+        Assert.Equal((Class.Role, "permissions", "machine unclassed"), (verdict.Class, verdict.Role, verdict.Rule));   // a kind the table knows, not an unknown one
+        Assert.Equal("work.refused.not-owners", await Refusal(() => work.AskAsync(ToOwner(act: "unclassed"), Ct)));   // no question to the owner may name it
+    }
+
+    [Fact]
+    public async Task A_permissions_question_goes_to_the_default_holder_in_a_fresh_home_and_walks_up_to_the_final_exit_where_none_is_cast()
+    {
+        using var fresh = new Scratch();
+        var work = fresh.Work();
+        var held = await work.AskAsync(ToRole("permissions"), Ct);
+        Assert.Equal(RowState.Waiting, (await TheRow(work, held)).State);   // the machine's Claude holds it: nothing waits on the owner
+
+        using var bare = new Scratch();
+        Cast(bare, Row("reader", "machine"));
+        var other = bare.Work();
+        var exit = await other.AskAsync(ToRole("permissions"), Ct);
+        Assert.Equal(RowState.NeedsYou, (await TheRow(other, exit)).State);   // no holder and no supervisor: the exit
     }
 
     [Fact]

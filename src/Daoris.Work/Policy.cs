@@ -25,12 +25,12 @@ sealed class Policy
         "data.delete", "unclassed", PolicyChange,
     };
 
-    /// <summary>`unclassed` is what a builder's ask is when Lines' table cannot class it: the owner's, until a row says otherwise.</summary>
+    /// <summary>`unclassed` is what a builder's ask is when Lines' table cannot class it: the `permissions` role's, a permission-reviewing agent, until a row says otherwise. Only history, deletion and the policy itself are the owner's.</summary>
     static readonly IReadOnlyList<RiskRow> Seed =
     [
         new("history.rewrite", "machine", "owner", null),
         new("data.delete", "machine", "owner", null),
-        new("unclassed", "machine", "owner", null),
+        new("unclassed", "machine", "role", "permissions"),
     ];
 
     readonly string folder;

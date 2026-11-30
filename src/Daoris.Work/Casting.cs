@@ -49,10 +49,13 @@ sealed record CastTable(IReadOnlyList<Holder> Rows, bool Readable)
     }
 }
 
-/// <summary>The cast: a small table in the home (`casting.json`: role, place, agent kind, account rule, and a model, an effort and an access (`full`, the default, or `restricted`) when asked),
+/// <summary>The cast: a small table in the home (`casting.json`: role, place, agent kind, account rule, and a model, an effort and an access (`restricted`, the default, or `full`) when asked),
 /// read afresh by each caller.</summary>
 sealed class Casting(string home)
 {
+    /// <summary>What a home with no `casting.json` casts: the machine's Claude (through ACP) answers `permissions`, so a fresh home is usable and nothing waits on the owner unless the policy makes it theirs.</summary>
+    static readonly Holder Fresh = new("permissions", "machine", "claude-code", "any");
+
     static readonly JsonSerializerOptions Strict = new(JsonSerializerDefaults.Web) { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow };
 
     /// <summary>A place as machine/workspace/repository: blanks and doubled slashes dropped, the machine first.</summary>
@@ -66,13 +69,13 @@ sealed class Casting(string home)
     public CastTable Read()
     {
         var path = Path.Combine(home, "casting.json");
-        if (!File.Exists(path)) return new([], true);
+        if (!File.Exists(path)) return new([Fresh], true);
         try
         {
             var rows = JsonSerializer.Deserialize<CastFile>(File.ReadAllText(path), Strict)?.Roles ?? [];
             if (rows.Any(r => r is not { Role.Length: > 0, Place.Length: > 0, Agent.Length: > 0, Account.Length: > 0 } || r.Role.Trim().Length == 0 || r.Access is not (null or "full" or "restricted")))
                 return new([], false);
-            return new([.. rows.Select(r => new Holder(r.Role!, Normalize(r.Place), r.Agent!, r.Account!, r.Model, r.Effort, r.Access ?? "full"))], true);
+            return new([.. rows.Select(r => new Holder(r.Role!, Normalize(r.Place), r.Agent!, r.Account!, r.Model, r.Effort, r.Access ?? "restricted"))], true);
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return new([], false); }
     }

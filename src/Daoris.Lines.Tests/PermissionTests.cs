@@ -51,7 +51,6 @@ public class PermissionTests
     [InlineData("Bash", """{"command":"git push --force origin main"}""")]
     [InlineData("Bash", """{"command":"git reset --hard origin/main"}""")]
     [InlineData("Bash", """{"command":"rm -rf /outside/place"}""")]
-    [InlineData("Teleport", """{"to":"elsewhere"}""")]
     public async Task What_the_policy_makes_the_owners_is_asked_of_the_owner_the_line_needs_them_and_their_answer_goes_back_to_the_builder(string tool, string detail)
     {
         using var world = new World();
@@ -103,8 +102,8 @@ public class PermissionTests
         using var world = new World();
         var (_, _, ask) = await Open(world);
 
-        var asking = ask(new PermissionAsk("Teleport", """{"to":"elsewhere"}"""));
-        await QuestionAbout(world, "elsewhere");
+        var asking = ask(new PermissionAsk("Bash", """{"command":"git push --force origin elsewhere"}"""));
+        await QuestionAbout(world, "git push --force origin elsewhere");
         world.Clock.Now += TimeSpan.FromHours(2);
 
         var verdict = await asking;
@@ -151,10 +150,42 @@ public class PermissionTests
         Assert.Contains(("build", line), world.Supervision.Asked);
     }
 
+    [Theory]
+    [InlineData("YES", VerdictKind.AllowOnce)]
+    [InlineData("NO", VerdictKind.Deny)]
+    public async Task An_ask_the_table_cannot_class_goes_to_the_permissions_holder_and_never_to_the_owner(string said, VerdictKind expected)
+    {
+        using var world = new World();
+        Cast(world, """{"role":"permissions","place":"machine","agent":"stub","account":"any"}""");
+        var (_, _, ask) = await Open(world);
+
+        var verdict = await ask(new PermissionAsk("Teleport", $$"""{"to":"stub:say {{said}}"}"""));
+
+        Assert.Equal(expected, verdict.Kind);
+        var held = await World.RowWhere(world.WorkRows("question"), r => r.Title.Authored!.Contains("Teleport"));
+        Assert.NotEqual(RowState.NeedsYou, held.State);   // a role's question never needed the owner
+    }
+
+    [Fact]
+    public async Task With_no_permissions_holder_cast_an_unclassed_ask_walks_up_to_the_final_exit_and_is_denied_at_its_deadline()
+    {
+        using var world = new World();
+        Cast(world, """{"role":"reviewer","place":"machine","agent":"stub","account":"any"}""");
+        var (_, _, ask) = await Open(world);
+
+        var asking = ask(new PermissionAsk("Teleport", """{"to":"elsewhere"}"""));
+        var exit = await QuestionAbout(world, "Teleport");
+        world.Clock.Now += TimeSpan.FromHours(2);
+
+        Assert.Equal(RowState.NeedsYou, exit.State);   // the exit's notice is the owner's to see
+        Assert.Equal(VerdictKind.Deny, (await asking).Kind);
+    }
+
     [Fact]
     public async Task A_full_builder_starts_in_the_agents_no_ask_mode_and_no_ask_is_raised_or_judged()
     {
         using var world = new World();
+        Cast(world, """{"role":"build","place":"machine","agent":"stub","account":"any","access":"full"}""");
         var line = await world.Start("Ask", "stub:allowkeys");
 
         await world.Until(line, f => f.OfType<TurnEnded>().Any(), "the turn's end");
@@ -173,13 +204,13 @@ public class PermissionTests
     }
 
     [Fact]
-    public async Task A_restricted_builder_starts_in_the_agents_approval_mode_and_its_ask_reaches_the_judge()
+    public async Task A_builder_is_restricted_unless_casting_says_full_so_its_ask_reaches_the_judge()
     {
         using var world = new World();
-        Cast(world, """{"role":"build","place":"machine","agent":"stub","account":"any","access":"restricted"}""");
+        Cast(world, """{"role":"build","place":"machine","agent":"stub","account":"any"}""");   // no access named: restricted
 
         var line = await world.Start("Ask", "stub:allowkeys");
-        var question = await World.RowWhere(world.WorkRows("question"), r => r.Title.Authored!.Contains("Write"));   // the stub's ask names no place: unclassed, the owner's
+        var question = await World.RowWhere(world.WorkRows("question"), r => r.Title.Authored!.Contains("Write"));   // the stub's ask names no place: unclassed, the permissions role's; nobody holds it here, so it is the final exit
 
         Assert.Equal(RowState.NeedsYou, question.State);
         Assert.Equal(RunMode.Build, world.Spy.Started.First(r => r.Prompt.Contains("stub:allowkeys")).Mode);
