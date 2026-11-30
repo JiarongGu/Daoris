@@ -11,12 +11,15 @@ public sealed class Copies : ICopies, IDisposable
     readonly object sync = new();
     readonly Dictionary<string, Keeper> keepers = [];
     readonly CopyRows rows;
+    readonly Lazy<GitRunner> runner;
 
     /// <summary>Repositories this machine kept slots or a log for before are known at once; each is reconciled at its first use.</summary>
     public Copies(CopiesOptions options)
     {
         this.options = options;
         clock = options.Clock ?? new SystemClock();
+        runner = new Lazy<GitRunner>(() => new GitRunner(new HeldProcesses(Path.Combine(options.State, ".network", "held"), clock),
+            new Leases(new FileStore(Path.Combine(options.State, ".network", "leases")), clock), TimeSpan.FromMinutes(2)));
         rows = new CopyRows(StartAllAsync, Keepers, clock);
         foreach (var folder in new[] { options.Root, options.State }.Where(Directory.Exists).SelectMany(Directory.GetDirectories))
             if (Valid(Path.GetFileName(folder))) For(new RepoId(Path.GetFileName(folder)));
@@ -32,6 +35,26 @@ public sealed class Copies : ICopies, IDisposable
 
     public Task<Proof> IsOnAsync(RepoId repo, string candidate, string line, CancellationToken ct) =>
         Task.Run(() => LandingProof.Read(options.Locate(repo), candidate, line), ct);
+
+    public Task<string> MergeToLineAsync(RepoId repo, string candidate, string line, CancellationToken ct) =>
+        Task.Run(() => LineMerge.Merge(Located(repo), candidate, line, clock.Now), ct);
+
+    /// <summary>The network git, which the unit starts only here: the refspec names the branch in full, so a line is never read as an option.</summary>
+    public async Task PushAsync(RepoId repo, string line, CancellationToken ct)
+    {
+        var folder = Located(repo);
+        if (line.Length == 0 || line.StartsWith('-')) throw CopyWords.Refuse($"'{line}' is not a branch name", CopyWords.RefusedRef, ("name", line));
+        GitResult result;
+        try
+        {
+            result = await runner.Value.RunAsync(folder, ["push", "origin", $"refs/heads/{line}:refs/heads/{line}"], GitUse.Write, $"push {line}", ct);
+        }
+        catch (FileNotFoundException e) { throw CopyWords.Refuse(e.Message, CopyWords.RefusedGit); }
+        if (result.ExitCode != 0) throw CopyWords.Refuse($"git push failed: {(result.TimedOut ? "timed out" : result.Error.Trim())}", CopyWords.RefusedGit);
+    }
+
+    string Located(RepoId repo) =>
+        Valid(repo.Value) ? options.Locate(repo) : throw CopyWords.Refuse($"'{repo.Value}' is not usable as a repository name", CopyWords.RefusedName, ("name", repo.Value));
 
     public Task<CopyLease> TakeAsync(CopyRequest request, CancellationToken ct) => For(request.Repo).TakeAsync(request, ct);
 

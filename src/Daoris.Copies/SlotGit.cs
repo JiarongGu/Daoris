@@ -23,7 +23,7 @@ static class SlotGit
         }
     }
 
-    static Repository OpenMain(string path)
+    internal static Repository OpenMain(string path)
     {
         var repo = new Repository(path);
         if (LandingProof.Refusal(repo) is { } why)
@@ -34,7 +34,7 @@ static class SlotGit
         return repo;
     }
 
-    static Commit Resolve(Repository repo, string spec) =>
+    internal static Commit Resolve(Repository repo, string spec) =>
         repo.Lookup<Commit>($"{spec}^{{commit}}") ?? throw CopyWords.Refuse($"'{spec}' names no commit", CopyWords.RefusedRef, ("name", spec));
 
     /// <summary>A worktree of the repository at a fixed path, detached at the base.</summary>

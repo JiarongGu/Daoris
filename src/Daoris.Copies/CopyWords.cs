@@ -9,11 +9,12 @@ internal static class CopyWords
     public const string WaitsMax = "copies.waits.max", WaitsBudget = "copies.waits.budget", WaitsDisk = "copies.waits.disk",
         WaitsAhead = "copies.waits.ahead", WaitsYou = "copies.waits.you";
     public const string ActRemove = "copies.act.remove";
-    public const string RefusedVerb = "copies.refused.verb", RefusedRow = "copies.refused.row", RefusedHeld = "copies.refused.held",
+    public const string RefusedVerb = "copies.refused.verb", RefusedRow = "copies.refused.row", RefusedHeld = CopyRefusedException.NotHeld,
         RefusedOperation = "copies.refused.open-operation", RefusedNested = "copies.refused.nested", RefusedLink = "copies.refused.link",
         RefusedRepository = "copies.refused.repository", RefusedRef = "copies.refused.ref", RefusedSave = "copies.refused.save",
         RefusedRestore = "copies.refused.restore", RefusedGit = "copies.refused.git", RefusedName = "copies.refused.name",
-        RefusedKeeper = "copies.refused.keeper";
+        RefusedKeeper = "copies.refused.keeper", RefusedConflict = "copies.refused.conflict", RefusedCheckout = "copies.refused.checkout",
+        RefusedLineHeld = "copies.refused.line-held";
     public const string Stranger = "copies.stranger";
 
     public static Words Say(string key, params (string Name, string Value)[] args) =>
