@@ -125,6 +125,32 @@ public class PermissionTests
         await world.Until(line, f => f.OfType<PartTier>().Any(t => t.Ran == "stub-large"), "the tier that ran");
     }
 
+    [Theory]
+    [InlineData("YES", "YES: ")]
+    [InlineData("NO", "NO: ")]
+    public async Task The_builders_ask_reaches_the_roles_holder_through_Work_and_its_answer_comes_back_as_words(string said, string expected)
+    {
+        using var world = new World();
+        Cast(world, """{"role":"reviewer","place":"machine","agent":"stub","account":"any"}""");
+        var (line, _, _) = await Open(world);
+
+        var answer = await world.Lines.AskAsync(line, "reviewer", $"is it sound? stub:say {said} fine", World.Bound).WaitAsync(TimeSpan.FromSeconds(60));
+
+        Assert.StartsWith(expected, answer);
+        Assert.Contains("fine", answer);
+    }
+
+    [Fact]
+    public async Task The_builders_say_reaches_the_lines_supervisor()
+    {
+        using var world = new World();
+        var (line, _, _) = await Open(world);
+
+        await world.Lines.SayToSupervisorAsync(line, "I am stuck", World.Bound);
+
+        Assert.Contains(("build", line), world.Supervision.Asked);
+    }
+
     [Fact]
     public async Task A_full_builder_starts_in_the_agents_no_ask_mode_and_no_ask_is_raised_or_judged()
     {

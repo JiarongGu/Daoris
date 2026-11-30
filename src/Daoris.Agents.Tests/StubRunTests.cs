@@ -22,6 +22,20 @@ public class StubRunTests : IDisposable
     }
 
     [Fact]
+    public async Task A_connector_is_handed_to_the_agent_as_a_stdio_server_and_a_full_start_sets_the_no_ask_mode()
+    {
+        await h.SignedIn(TestAgents.Stub, "a");
+        var request = h.Request("hello") with { Connectors = [new Connector("daoris", "tool.exe", ["connect", "home", "line-1"])], Mode = RunMode.Full };
+        var (run, facts) = await h.Start(request);
+        await facts.ThroughTurn();
+
+        var handed = JsonNode.Parse(File.ReadAllText(Directory.GetFiles(h.Dir.Path, "mcp-servers", SearchOption.AllDirectories).Single()))!.AsArray();
+        Assert.Equal(("daoris", "tool.exe", "connect|home|line-1"), (handed[0]!["name"]!.GetValue<string>(), handed[0]!["command"]!.GetValue<string>(),
+            string.Join('|', handed[0]!["args"]!.AsArray().Select(a => a!.GetValue<string>()))));
+        Assert.Equal("bypassPermissions", File.ReadAllText(Directory.GetFiles(h.Dir.Path, "mode", SearchOption.AllDirectories).Single()));
+    }
+
+    [Fact]
     public async Task A_start_says_names_its_tier_ends_its_turn_then_hands_on_the_usage_it_read_and_finishes_done()
     {
         var account = await h.SignedIn(TestAgents.Stub, "a");

@@ -89,7 +89,13 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
         return null;
     }
 
-    JsonObject Cwd() => new() { ["cwd"] = s.WorkingDirectory, ["mcpServers"] = new JsonArray() };
+    /// <summary>The session's place and the stdio servers the agent may call (a connector each: its name, program and arguments).</summary>
+    JsonObject Cwd() => new()
+    {
+        ["cwd"] = s.WorkingDirectory,
+        ["mcpServers"] = new JsonArray([.. (s.Connectors ?? []).Select(c => (JsonNode)new JsonObject
+            { ["name"] = c.Name, ["command"] = c.Program, ["args"] = new JsonArray([.. c.Arguments.Select(a => (JsonNode)JsonValue.Create(a)!)]), ["env"] = new JsonArray() })]),
+    };
 
     static JsonObject Hello() => new() { ["protocolVersion"] = 1, ["clientCapabilities"] = new JsonObject { ["sessionFailure"] = true } };
 

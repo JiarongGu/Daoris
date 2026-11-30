@@ -122,6 +122,7 @@ static class Acp
                 return new JsonObject();
             case "session/new":
                 if (File.Exists(Path.Combine(home, "signed-out"))) throw new Refusal(-32000, "Authentication required");
+                File.WriteAllText(Path.Combine(home, "mcp-servers"), p["mcpServers"]?.ToJsonString() ?? "null");   // what the client handed the agent to call
                 conversation = "stub-" + Guid.NewGuid().ToString("N")[..8];
                 CountTurns(conversation, 0);
                 return new JsonObject { ["sessionId"] = conversation, ["configOptions"] = ConfigOptions() };

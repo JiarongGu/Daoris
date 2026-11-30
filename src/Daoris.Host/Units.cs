@@ -40,12 +40,15 @@ sealed class Units : IDisposable
             Agents = Fleet,
             Held = new HeldProcesses(home.Sub("delivery/held"), clock),
             Answerers = new Answerers(Work, clock: clock),
+            Casting = new Casts(Work),
             BuilderFamily = _ => "anthropic",
         });
         Lines = new LinesUnit(new LinesOptions(Work, Delivery, Copies, Fleet, home.Sub("lines"), Builder)
         {
             Clock = clock,
             Supervision = new SupervisorQuestions(Work, clock: clock),
+            Casting = new Casts(Work),
+            ConnectorFor = line => new Connector(McpServer.Name, Environment.ProcessPath!, ["connect", home.Folder, line]),
             Accounts = new FleetAccounts(Accounts),
             AccountName = id => Accounts.List().FirstOrDefault(a => a.Id == id)?.Name ?? id.Value,
         });
