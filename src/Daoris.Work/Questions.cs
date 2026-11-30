@@ -50,6 +50,8 @@ sealed class Questions
                 states[i] = states[i] with { Answer = new QuestionAnswer(new QuestionId(f.Id), f.Outcome!.Value, f.Words!, f.By!, f.Tier!), Version = seq };
             else if (f.Type == "holder" && i >= 0 && states[i].Answer is null)
                 states[i] = states[i] with { Session = f.By, Version = seq };
+            else if (f.Type == "moved" && i >= 0 && states[i].Answer is null)
+                states[i] = states[i] with { Held = f.Held!, Holder = f.Holder, Tried = f.Tried ?? [], Session = null, Version = seq };
         }
         return states;
     }
@@ -94,6 +96,23 @@ sealed class Questions
         if (q.Answer is not null || q.Held != "role") throw WorkWords.Refuse($"{id.Value} takes no holder", WorkWords.RefusedAnswered);
         log.Append(new QuestionFact("holder", id.Value, By: session));
     }
+
+    /// <summary>The holder of a role's question could not answer (it could not start, ran out of time or was refused): the question goes to
+    /// the next up the line, or is the final exit when there is none. Why is kept in what was tried. An answered question stays as it is.</summary>
+    public async Task MoveUpAsync(QuestionId id, string why, CancellationToken ct)
+    {
+        using var _ = await locks.LockAsync("questions", Wait, ct);
+        if (States().FirstOrDefault(s => s.Id == id.Value) is not { Answer: null, Held: "role", Holder: { } failed } q) return;
+        var (next, tried) = Cast().Above(failed, Casting.Normalize(q.Asked.Place));
+        log.Append(new QuestionFact("moved", q.Id, Held: next is null ? "exit" : "role", Holder: next, Tried: [.. q.Tried, $"{failed.Role} at {failed.Place}: {why}", .. tried]));
+        Notify();
+    }
+
+    /// <summary>The session started for a question, if any: the one that may answer it.</summary>
+    public string? BoundSession(QuestionId id) => States().FirstOrDefault(s => s.Id == id.Value)?.Session;
+
+    /// <summary>Completes when a question next changes in this process.</summary>
+    public Task Changes => changed.Task;
 
     public async Task AnswerAsync(QuestionId id, Outcome outcome, string words, Channel channel, CancellationToken ct)
     {

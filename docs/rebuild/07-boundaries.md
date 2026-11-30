@@ -24,8 +24,10 @@ Delivery's reader (`DeliveryReader`) starts an agent read-only with a deadline a
 the role-holder runner (next slice) would do the same. One mechanism, in Agents:
 
 ```csharp
-public sealed record Inquiry(AgentId Agent, AccountId? Account, string WorkingDirectory, string Prompt, TimeSpan Deadline);
-public sealed record InquiryAnswer(Outcome Outcome, string LastMessage, string? Tier, string Raw);
+public sealed record Inquiry(AgentId Agent, AccountId? Account, string WorkingDirectory, string Prompt, TimeSpan Deadline,
+    string? Model = null, string? Effort = null, Func<string, Task>? Started = null);   // Started: told the run's session as it exists
+public sealed record InquiryAnswer(Outcome Outcome, string LastMessage, string? Tier, string Raw, string? Session = null);
+// Work's side is the kernel port IInquirer (InquiryAsk -> InquiryReply, the same shape in kernel words), implemented by Agents' AgentInquirer.
 Task<InquiryAnswer> IAgents.InquireAsync(Inquiry inquiry, CancellationToken ct);   // a Read-mode run; Pass when it ended Done
 ```
 

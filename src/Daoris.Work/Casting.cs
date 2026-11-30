@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace Daoris.Work;
 
-sealed record CastRow(string? Role, string? Place, string? Agent, string? Account);
+sealed record CastRow(string? Role, string? Place, string? Agent, string? Account, string? Model = null, string? Effort = null);
 sealed record CastFile(IReadOnlyList<CastRow>? Roles);
 
 /// <summary>What one reading of the cast says. A table with any row missing a field or carrying an unknown one is unreadable as a
@@ -14,6 +14,22 @@ sealed record CastTable(IReadOnlyList<Holder> Rows, bool Readable)
     public Holder? Find(string role, string place) =>
         Rows.Where(r => r.Role == role && (place == r.Place || place.StartsWith(r.Place + "/", StringComparison.Ordinal)))
             .OrderByDescending(r => r.Place.Split('/').Length).FirstOrDefault();
+
+    /// <summary>Who answers after the holder failed: the supervisor at the question's place and each level above it, or, when the failed holder
+    /// was a supervisor, the levels above its own; null at the end of the line. What was tried goes with the miss.</summary>
+    public (Holder? Holder, IReadOnlyList<string> Tried) Above(Holder failed, string place)
+    {
+        var tried = new List<string>();
+        var level = failed.Role == "supervisor" ? failed.Place : place;
+        if (failed.Role == "supervisor" && !level.Contains('/')) return (null, tried);
+        if (failed.Role == "supervisor") level = level[..level.LastIndexOf('/')];
+        for (; ; level = level[..level.LastIndexOf('/')])
+        {
+            if (Rows.FirstOrDefault(r => r.Role == "supervisor" && r.Place == level) is { } row) return (row, tried);
+            tried.Add($"supervisor at {level}: nobody is cast");
+            if (!level.Contains('/')) return (null, tried);
+        }
+    }
 
     /// <summary>The holder of the question's role, else the supervisor of its repository, its workspace, then the machine; what was
     /// tried, and why each could not, goes with a miss. A normalized place always ends at the machine.</summary>
@@ -33,7 +49,8 @@ sealed record CastTable(IReadOnlyList<Holder> Rows, bool Readable)
     }
 }
 
-/// <summary>The cast: a small table in the home (`casting.json`: role, place, agent kind, account rule), read afresh by each caller.</summary>
+/// <summary>The cast: a small table in the home (`casting.json`: role, place, agent kind, account rule, and a model and effort when asked),
+/// read afresh by each caller.</summary>
 sealed class Casting(string home)
 {
     static readonly JsonSerializerOptions Strict = new(JsonSerializerDefaults.Web) { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow };
@@ -55,7 +72,7 @@ sealed class Casting(string home)
             var rows = JsonSerializer.Deserialize<CastFile>(File.ReadAllText(path), Strict)?.Roles ?? [];
             if (rows.Any(r => r is not { Role.Length: > 0, Place.Length: > 0, Agent.Length: > 0, Account.Length: > 0 } || r.Role.Trim().Length == 0))
                 return new([], false);
-            return new([.. rows.Select(r => new Holder(r.Role!, Normalize(r.Place), r.Agent!, r.Account!))], true);
+            return new([.. rows.Select(r => new Holder(r.Role!, Normalize(r.Place), r.Agent!, r.Account!, r.Model, r.Effort))], true);
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return new([], false); }
     }

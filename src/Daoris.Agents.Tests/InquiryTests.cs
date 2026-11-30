@@ -71,6 +71,32 @@ public class InquiryTests : IDisposable
     }
 
     [Fact]
+    public async Task The_session_is_told_as_soon_as_the_run_exists_and_comes_back_with_the_answer_and_the_named_model_is_the_tier_that_ran()
+    {
+        await h.SignedIn(TestAgents.Stub, "a");
+        var told = new List<string>();
+        var answer = await new AgentInquirer(h.Fleet).InquireAsync(new InquiryAsk("stub", null, "stub-large", null, h.Dir.Path, "stub:say YES fine", Harness.Guard),
+            session => { told.Add(session); return Task.CompletedTask; }, CancellationToken.None);
+
+        Assert.Equal((Outcome.Pass, "YES fine", "stub-large"), (answer.Outcome, answer.LastMessage, answer.Tier));
+        Assert.Equal([answer.Session!], told);
+        Assert.True(File.Exists(Path.Combine(h.Home("a"), "conversations", answer.Session!)));
+    }
+
+    [Fact]
+    public async Task An_agent_kind_nobody_knows_is_refused_naming_it_and_no_session_is_told()
+    {
+        var told = new List<string>();
+        var answer = await new AgentInquirer(h.Fleet).InquireAsync(new InquiryAsk("no-such-agent", null, null, null, h.Dir.Path, "x", Harness.Guard),
+            session => { told.Add(session); return Task.CompletedTask; }, CancellationToken.None);
+
+        Assert.Equal(Outcome.Refused, answer.Outcome);
+        Assert.Contains("no-such-agent", answer.Raw);
+        Assert.Empty(told);
+        Assert.Null(answer.Session);
+    }
+
+    [Fact]
     public async Task The_run_starts_in_the_agents_read_mode()
     {
         await h.SignedIn(TestAgents.Stub, "a");

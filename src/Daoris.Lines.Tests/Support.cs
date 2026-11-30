@@ -123,6 +123,7 @@ sealed class World : IDisposable
     /// <summary>The account the owner picked for every line, if any.</summary>
     public AccountId? Pick { get; set; }
     readonly int max;
+    CancellationTokenSource holders = null!;
 
     /// <summary>A repository with the declaration and files given (committed before the base); a second account of the stub when asked.</summary>
     public World(int max = 2, string? declaration = null, (string, string)[]? files = null, bool second = false)
@@ -158,6 +159,9 @@ sealed class World : IDisposable
         var work = new WorkUnit(new WorkOptions(Scratch.Sub("work"), Clock));
         Delivery = new WatchedDelivery(new DeliveryUnit(new DeliveryOptions(Copies, _ => Repo.Folder, Scratch.Sub("runs"),
             new Leases(new FileStore(Scratch.Sub("leases")), Clock), Clock) { Agents = Spy, BuilderFamily = _ => "stub", Answerers = new Daoris.Work.Answerers(work, clock: Clock) }));
+        // Work's role holders are run by Agents' inquirer over the same fleet: the composition wires the port.
+        holders = new CancellationTokenSource();
+        _ = new HolderRunner(work, new AgentInquirer(Spy), Clock, new HolderOptions(_ => Repo.Folder)).RunAsync(holders.Token).ContinueWith(_ => { }, TaskScheduler.Default);
         Work = new FlakyWork(work);
         Lines = new Lines(new LinesOptions(Work, Delivery, Copies, Flaky, Scratch.Sub("lines-state"), TestAgents.Stub)
         {
@@ -172,6 +176,7 @@ sealed class World : IDisposable
     public void Reopen()
     {
         Lines.Life.Cancel();
+        holders.Cancel();
         foreach (var record in Directory.GetFiles(Scratch.Sub("held")))
         {
             try { System.Diagnostics.Process.GetProcessById(int.Parse(Path.GetFileNameWithoutExtension(record))).Kill(true); }
@@ -234,6 +239,7 @@ sealed class World : IDisposable
 
     public void Dispose()
     {
+        holders.Cancel();
         Lines.Dispose();
         Fleet.Dispose();
         Copies.Dispose();

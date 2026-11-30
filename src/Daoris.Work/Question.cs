@@ -49,5 +49,6 @@ public sealed record Question
 /// <summary>How a question ended; Tier is what the answering session reported (`owner` for the owner).</summary>
 public sealed record QuestionAnswer(QuestionId Id, Outcome Outcome, string Words, string By, string Tier);
 
-/// <summary>Who a role is cast to: its agent kind and account rule, at the place the cast row names.</summary>
-public sealed record Holder(string Role, string Place, string Agent, string Account);
+/// <summary>Who a role is cast to: its agent kind and account rule (`any` or an account), the model and effort it asks for when the row
+/// names them, at the place the cast row names.</summary>
+public sealed record Holder(string Role, string Place, string Agent, string Account, string? Model = null, string? Effort = null);
