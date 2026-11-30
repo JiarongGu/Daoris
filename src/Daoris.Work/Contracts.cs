@@ -34,8 +34,8 @@ public abstract record Closing
 public enum Door { Window, OwnerKey, SessionKey }
 
 /// <summary>Lineage: the sessions the door proves this one descends from (continuations, helpers); an answer from the asker's lineage
-/// is the asker's own work.</summary>
-public sealed record Channel(Door Door, string Who, IReadOnlyList<string>? Lineage = null)
+/// is the asker's own work; none means the door proved none. Tier is what the answering session reports it ran on.</summary>
+public sealed record Channel(Door Door, string Who, IReadOnlyList<string>? Lineage = null, string? Tier = null)
 {
     public bool IsOwner => Door is Door.Window or Door.OwnerKey;
 }

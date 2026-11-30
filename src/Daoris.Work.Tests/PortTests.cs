@@ -12,6 +12,8 @@ public class PortTests
     static void Cast(Scratch s, string role, string place) =>
         File.WriteAllText(Path.Combine(s.Path, "casting.json"), $$"""{"roles":[{"role":"{{role}}","place":"{{place}}","agent":"claude","account":"any"}]}""");
 
+    static string Id(Daoris.Kernel.Rows.Row row) => row.Id["question/".Length..];
+
     [Fact]
     public async Task Deliverys_requirement_reaches_the_holder_of_its_role_and_nobody_holding_it_is_null()
     {
@@ -22,8 +24,9 @@ public class PortTests
 
         Cast(s, "reader", "machine");
         var asked = answerers.HolderAsync(new RunId("r1"), "reader", "no answerer is ready", Ct);
-        var row = (await Rows.Of(work, "question", 1)).Values.Single();
-        await work.AnswerAsync(new QuestionId(row.Id["question/".Length..]), Outcome.Red, "a gap in the tests", new Channel(Door.SessionKey, "reader-1"), Ct);
+        var id = new QuestionId(Id((await Rows.Of(work, "question", 1)).Values.Single()));
+        await work.BindHolderAsync(id, "reader-1", Ct);
+        await work.AnswerAsync(id, Outcome.Red, "a gap in the tests", new Channel(Door.SessionKey, "reader-1", [], "t"), Ct);
 
         Assert.Equal(new HolderAnswer(Outcome.Red, "a gap in the tests"), await asked);
     }
@@ -44,16 +47,21 @@ public class PortTests
     }
 
     [Fact]
-    public async Task A_line_asks_the_supervisor_only_when_someone_holds_it()
+    public async Task A_line_asks_the_supervisor_only_when_someone_holds_it_and_its_builder_never_answers_for_it()
     {
         using var s = new Scratch();
         var work = s.Work();
-        var supervision = new SupervisorQuestions(work, clock: new FakeClock());
+        var supervision = new SupervisorQuestions(work, clock: new FakeClock(), makersOf: _ => ["builder-7"]);
         Assert.False(await supervision.AskAsync("build", "l1", "two turns, no commit", Ct));
 
         Cast(s, "supervisor", "machine");
         Assert.True(await supervision.AskAsync("build", "l1", "two turns, no commit", Ct));
         var row = (await Rows.Of(work, "question", 1)).Values.Single();
         Assert.Equal("supervisor", row.WaitsOn!.Words!.Args!["role"]);
+
+        var id = new QuestionId(Id(row));
+        await work.BindHolderAsync(id, "builder-7", Ct);   // even a builder session bound as the holder
+        var refused = await Assert.ThrowsAsync<WorkRefusedException>(() => work.AnswerAsync(id, Outcome.Pass, "fine", new Channel(Door.SessionKey, "builder-7", [], "t"), Ct));
+        Assert.Equal("work.refused.own-work", refused.Reason.Key);
     }
 }

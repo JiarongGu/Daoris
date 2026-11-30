@@ -4,9 +4,9 @@ namespace Daoris.Work;
 
 public sealed record QuestionId(string Value);
 
-/// <summary>A question to a role's holder or to the owner. Subject is the place it is about ("machine/workspace/repository"; the
-/// machine when empty), where its role is cast. One to the owner is refused at construction unless it says what it is, what yes does,
-/// what no does, where to look, how it is known, who asked and on which model.</summary>
+///<summary>A question to a role's holder or to the owner. Subject is what it is about (a run, a line); with its asker, role and place it
+/// is the question's identity. One to the owner is refused at construction unless it says what it is, what yes does, what no does,
+/// where to look, how it is known, who asked and on which model, and is asked only for an act the policy classes owner.</summary>
 public sealed record Question
 {
     public Question(string Asker, string Model, string? Role, bool ToOwner, string What, string IfYes, string IfNo, string WhereToLook,
@@ -28,6 +28,12 @@ public sealed record Question
     public string HowKnown { get; init; }
     public DateTimeOffset Deadline { get; init; }
     public string Subject { get; init; }
+    /// <summary>Where it is about, as machine/workspace/repository (the machine when null): where its role is cast.</summary>
+    public string? Place { get; init; }
+    /// <summary>The act kind the policy classes `owner` that makes this the owner's; a question to the owner names one.</summary>
+    public string? ActKind { get; init; }
+    /// <summary>The sessions that made the work asked about; neither they nor their lineage answer.</summary>
+    public IReadOnlyList<string>? Makers { get; init; }
 
     /// <summary>Also run when a question is asked, so a copy made with `with` is held to the same words.</summary>
     internal void Check()
@@ -40,7 +46,7 @@ public sealed record Question
     }
 }
 
-/// <summary>How a question ended; Tier is the holder's agent kind, or `owner` when the owner answered.</summary>
+/// <summary>How a question ended; Tier is what the answering session reported (`owner` for the owner).</summary>
 public sealed record QuestionAnswer(QuestionId Id, Outcome Outcome, string Words, string By, string Tier);
 
 /// <summary>Who a role is cast to: its agent kind and account rule, at the place the cast row names.</summary>

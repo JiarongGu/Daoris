@@ -1,51 +1,62 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Daoris.Work;
 
-sealed record CastRow(string Role, string? Place, string Agent, string? Account);
+sealed record CastRow(string? Role, string? Place, string? Agent, string? Account);
 sealed record CastFile(IReadOnlyList<CastRow>? Roles);
 
-/// <summary>The cast: a small table in the home (`casting.json`: role, place, agent kind, account rule), read on each call. A role no
-/// row fills is vacant. An unreadable table fills nothing, so every question reaches the final exit and says why.</summary>
-sealed class Casting(string home)
+/// <summary>What one reading of the cast says. A table with any row missing a field or carrying an unknown one is unreadable as a
+/// whole: it fills nothing, every role is vacant, and the walk says why.</summary>
+sealed record CastTable(IReadOnlyList<Holder> Rows, bool Readable)
 {
-    /// <summary>The holder of a role at a place: the narrowest row that covers the place, or the places above it.</summary>
+    /// <summary>The holder of a role at a place: the narrowest row that covers the place.</summary>
     public Holder? Find(string role, string place) =>
-        Load().Rows.Where(r => r.Role == role && Covers(r.Place, place)).OrderByDescending(r => Depth(r.Place ?? "machine")).Select(Hold).FirstOrDefault();
+        Rows.Where(r => r.Role == role && (place == r.Place || place.StartsWith(r.Place + "/", StringComparison.Ordinal)))
+            .OrderByDescending(r => r.Place.Split('/').Length).FirstOrDefault();
 
     /// <summary>The holder of the question's role, else the supervisor of its repository, its workspace, then the machine; what was
-    /// tried, and why each could not, goes with a miss.</summary>
+    /// tried, and why each could not, goes with a miss. A normalized place always ends at the machine.</summary>
     public (Holder? Holder, IReadOnlyList<string> Tried) Walk(string role, string place)
     {
-        var (rows, readable) = Load();
         var tried = new List<string>();
-        var why = readable ? "nobody is cast" : "the casting table cannot be read";
+        var why = Readable ? "nobody is cast" : "the casting table cannot be read";
         if (Find(role, place) is { } direct) return (direct, tried);
         tried.Add($"{role} at {place}: {why}");
         if (role == "supervisor") return (null, tried);
         for (var level = place; ; level = level[..level.LastIndexOf('/')])
         {
-            if (rows.FirstOrDefault(r => r.Role == "supervisor" && (r.Place ?? "machine") == level) is { } row) return (Hold(row), tried);
+            if (Rows.FirstOrDefault(r => r.Role == "supervisor" && r.Place == level) is { } row) return (row, tried);
             tried.Add($"supervisor at {level}: {why}");
             if (!level.Contains('/')) return (null, tried);
         }
     }
+}
 
-    (IReadOnlyList<CastRow> Rows, bool Readable) Load()
+/// <summary>The cast: a small table in the home (`casting.json`: role, place, agent kind, account rule), read afresh by each caller.</summary>
+sealed class Casting(string home)
+{
+    static readonly JsonSerializerOptions Strict = new(JsonSerializerDefaults.Web) { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow };
+
+    /// <summary>A place as machine/workspace/repository: blanks and doubled slashes dropped, the machine first.</summary>
+    public static string Normalize(string? place)
     {
-        var path = Path.Combine(home, "casting.json");
-        if (!File.Exists(path)) return ([], true);
-        try
-        {
-            var file = JsonSerializer.Deserialize<CastFile>(File.ReadAllText(path), new JsonSerializerOptions(JsonSerializerDefaults.Web));
-            return ((file?.Roles ?? []).Where(r => r is { Role.Length: > 0, Agent.Length: > 0 }).ToList(), true);
-        }
-        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return ([], false); }
+        var parts = (place ?? "").Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+        if (parts.Count == 0 || parts[0] != "machine") parts.Insert(0, "machine");
+        return string.Join('/', parts);
     }
 
-    static Holder Hold(CastRow row) => new(row.Role, row.Place ?? "machine", row.Agent, row.Account ?? "any");
-
-    static bool Covers(string? row, string place) => (row ?? "machine") is var r && (place == r || place.StartsWith(r + "/", StringComparison.Ordinal));
-
-    static int Depth(string place) => place.Split('/').Length;
+    public CastTable Read()
+    {
+        var path = Path.Combine(home, "casting.json");
+        if (!File.Exists(path)) return new([], true);
+        try
+        {
+            var rows = JsonSerializer.Deserialize<CastFile>(File.ReadAllText(path), Strict)?.Roles ?? [];
+            if (rows.Any(r => r is not { Role.Length: > 0, Place.Length: > 0, Agent.Length: > 0, Account.Length: > 0 } || r.Role.Trim().Length == 0))
+                return new([], false);
+            return new([.. rows.Select(r => new Holder(r.Role!, Normalize(r.Place), r.Agent!, r.Account!))], true);
+        }
+        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return new([], false); }
+    }
 }
