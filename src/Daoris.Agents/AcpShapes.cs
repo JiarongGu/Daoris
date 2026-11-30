@@ -3,8 +3,8 @@ using static Daoris.Agents.Json;
 
 namespace Daoris.Agents;
 
-/// <summary>Where the Agent Client Protocol's answers keep what the door reads, as recorded from the two adapters (claude-agent-acp 0.109.1,
-/// codex-acp 2.9.0; docs/rebuild/02-agents-harvest.md): the sign-in, the config ids and the model that ran.</summary>
+/// <summary>Where the Agent Client Protocol's answers keep what the door reads, as recorded from the two adapters (claude-agent-acp 0.109.1 and 0.113.0,
+/// codex-acp 2.9.0 and 2.12.1; docs/rebuild/02-agents-harvest.md): the sign-in, the config ids and the model that ran.</summary>
 internal static class AcpShapes
 {
     public const string ModelCategory = "model", EffortCategory = "thought_level";
@@ -17,8 +17,9 @@ internal static class AcpShapes
     /// <summary>True when the agent says it can report its own sign-in (`agentCapabilities.auth.status`).</summary>
     public static bool OffersAuthStatus(JsonNode? initialized) => initialized?["agentCapabilities"]?["auth"]?["status"] is not null;
 
-    /// <summary>`auth/status` answers `{state: "authenticated" | "unauthenticated", accounts?}`.</summary>
-    public static bool IsAuthenticated(JsonNode? status) => Str(status?["state"]) == "authenticated";
+    /// <summary>`auth/status` answers `{state: "authenticated" | "unauthenticated" | "unknown", accounts?}`: true or false for the first two, null for
+    /// anything else. Codex 2.12.1 says "unknown" for the first moments after `initialize` and then the account's own state.</summary>
+    public static bool? Authenticated(JsonNode? status) => Str(status?["state"]) switch { "authenticated" => true, "unauthenticated" => false, _ => null };
 
     /// <summary>The config id of the option a session offered for a category (`model`, `thought_level`), or null where it offered none.</summary>
     public static string? ConfigId(JsonNode? opened, string category) =>

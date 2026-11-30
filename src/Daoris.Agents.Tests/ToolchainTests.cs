@@ -200,6 +200,24 @@ public class ToolchainTests : IDisposable
         Assert.Null(AgentAdapter.For(Claude)!.FindCli(dir.Sub("empty")));
     }
 
+    // Found on the machine: npm's own .cmd shim names its script through a variable, which no shim reader knows, so npm is found by where it
+    // lies beside node: the program is npm's own script, started as node plus that script.
+    [Theory]
+    [InlineData("node_modules/npm/bin/npm-cli.js")]
+    [InlineData("../lib/node_modules/npm/bin/npm-cli.js")]
+    public void Npm_is_found_as_its_own_script_beside_the_node_that_runs_it_and_a_folder_without_one_gives_the_bare_name(string script)
+    {
+        var bin = Path.Combine(dir.Sub("install"), "bin");
+        Directory.CreateDirectory(bin);
+        File.WriteAllText(Path.Combine(bin, OperatingSystem.IsWindows() ? "npm.cmd" : "npm"), "");
+        var found = Path.GetFullPath(Path.Combine(bin, script));
+        Directory.CreateDirectory(Path.GetDirectoryName(found)!);
+        File.WriteAllText(found, "");
+
+        Assert.Equal(found, NpmInstaller.Locate([dir.Sub("empty"), bin]));
+        Assert.Equal("npm", NpmInstaller.Locate([dir.Sub("empty")]));
+    }
+
     [Fact]
     public async Task A_packaged_kind_with_no_record_ends_its_start_fatal_naming_the_update_that_installs_it()
     {

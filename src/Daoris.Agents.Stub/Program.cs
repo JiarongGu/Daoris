@@ -78,14 +78,20 @@ static class Acp
         return 0;
     }
 
-    // `replay.json` maps a method (a config option's as `session/set_config_option:<id>`) to `{"result": ...}` or `{"error": {code, message}}`.
+    // `replay.json` maps a method (a config option's as `session/set_config_option:<id>`) to `{"result": ...}` or `{"error": {code, message}}`, or `{"sequence": [...]}` of those, one for each ask in turn.
     static JsonObject? Replayed(string method, JsonObject p)
     {
         var file = Path.Combine(home, "replay.json");
         if (!File.Exists(file) || JsonNode.Parse(File.ReadAllText(file)) is not JsonObject replay) return null;
         var key = method == "session/set_config_option" ? method + ":" + p["configId"]?.GetValue<string>() : method;
-        return replay[key] as JsonObject;
+        if (replay[key] is not JsonObject answer) return null;
+        // {"sequence": [answer, ...]} answers successive asks of the method in turn, the last again and again.
+        if (answer["sequence"] is not JsonArray sequence) return answer;
+        var asked = Asked[key] = Asked.GetValueOrDefault(key) + 1;
+        return sequence[Math.Min(asked, sequence.Count) - 1] as JsonObject;
     }
+
+    static readonly Dictionary<string, int> Asked = [];
 
     static JsonArray ConfigOptions() => new(
         Option("model", "model", model, Models),

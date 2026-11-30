@@ -71,8 +71,18 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
         finally { await ReapAsync(); }
     }
 
-    async Task<bool> SignedIn(JsonNode? init, CancellationToken ct) =>
-        AcpShapes.OffersAuthStatus(init) ? AcpShapes.IsAuthenticated(await Request("auth/status", new JsonObject(), ct)) : await Takes(ct);
+    // An agent that cannot say yet ("unknown") is asked again until it does, for at most the status wait; past it the agent could not be asked.
+    async Task<bool> SignedIn(JsonNode? init, CancellationToken ct)
+    {
+        if (!AcpShapes.OffersAuthStatus(init)) return await Takes(ct);
+        var waited = System.Diagnostics.Stopwatch.StartNew();
+        while (true)
+        {
+            if (AcpShapes.Authenticated(await Request("auth/status", new JsonObject(), ct)) is { } known) return known;
+            if (waited.Elapsed >= s.StatusWait) throw new AgentWords("the agent kept answering auth/status with unknown");
+            await Task.Delay(100, ct);
+        }
+    }
 
     async Task<bool> Takes(CancellationToken ct)
     {

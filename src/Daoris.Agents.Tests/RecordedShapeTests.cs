@@ -53,6 +53,43 @@ public class RecordedShapeTests : IDisposable
         Assert.Equal(AccountState.Ready, h.Accounts.List().Single().State);
     }
 
+    // Codex 2.12.1 answers `auth/status` with {state: "unknown"} for the first moments after `initialize`, then the account's own state:
+    // asked again, never read as signed out (which would run `authenticate`, and so the owner's browser, for an account that is signed in).
+    static JsonObject Then(params JsonObject[] answers) => new() { ["sequence"] = new JsonArray(answers.Select(a => (JsonNode)a).ToArray()) };
+
+    [Theory]
+    [MemberData(nameof(Recording.Each), MemberType = typeof(Recording))]
+    public async Task A_status_of_unknown_is_asked_again_until_the_agent_says_and_it_never_runs_the_login_for_a_signed_in_account(string adapter)
+    {
+        var r = Recording.Load(adapter);
+        if (r.Root["signedIn"]?["authStatusAtOnce"] is null) return;   // an adapter that always says at once has no such answer
+        var account = h.Accounts.Add(TestAgents.StubReplay, "a", h.Home("a"));
+
+        Replay(h.Home("a"), SignedState(r, "signedIn").With("auth/status", Then(Ok(r.At("signedIn.authStatusAtOnce")), Ok(r.At("signedIn.authStatus")))));
+        Assert.True(await h.Fleet.SignInAsync(account, CancellationToken.None));
+        Assert.False(File.Exists(Path.Combine(h.Home("a"), "authenticated")));
+
+        Replay(h.Home("a"), SignedState(r, "signedOut").With("auth/status", Then(Ok(r.At("signedOut.authStatusAtOnce")), Ok(r.At("signedOut.authStatus")))));
+        Assert.False(await h.Fleet.SignInAsync(account, CancellationToken.None));
+        Assert.Equal(AccountState.SignedOut, h.Accounts.List().Single().State);
+    }
+
+    [Theory]
+    [MemberData(nameof(Recording.Each), MemberType = typeof(Recording))]
+    public async Task A_status_that_stays_unknown_leaves_the_account_as_it_was_and_the_sign_in_unanswered(string adapter)
+    {
+        var r = Recording.Load(adapter);
+        if (r.Root["signedIn"]?["authStatusAtOnce"] is null) return;
+        var account = h.Accounts.Add(TestAgents.StubReplay, "a", h.Home("a"));
+        Replay(h.Home("a"), SignedState(r, "signedIn"));
+        Assert.True(await h.Fleet.SignInAsync(account, CancellationToken.None));
+        Replay(h.Home("a"), SignedState(r, "signedIn").With("auth/status", Ok(r.At("signedIn.authStatusAtOnce"))));
+
+        Assert.Null(await h.Fleet.SignInAsync(account, CancellationToken.None));
+        Assert.False(File.Exists(Path.Combine(h.Home("a"), "authenticated")));
+        Assert.Equal(AccountState.Ready, h.Accounts.List().Single().State);
+    }
+
     [Theory]
     [MemberData(nameof(Recording.Each), MemberType = typeof(Recording))]
     public async Task A_refused_session_authenticates_with_the_first_method_that_is_not_an_api_key(string adapter)

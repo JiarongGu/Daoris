@@ -35,6 +35,7 @@ sealed class Harness : IDisposable
             EndpointOf = _ => new ApiEndpoint("https://api.test", "m", "sk-sekret-1"),
             ReadTimeout = readTimeout ?? Guard,
             OpenTimeout = Guard,
+            StatusWait = TimeSpan.FromSeconds(1),
             QuietEnd = QuietEnd,
             QuietPoll = TimeSpan.FromMilliseconds(20),
         });

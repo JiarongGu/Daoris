@@ -116,7 +116,9 @@ is unit 6's (the request's `AskPermission`). This unit reports facts and never d
   only there). `AgentFleetOptions.EndpointOf` says an account's endpoint. DeepSeek is the first configuration of the third
   kind; its words are all unrecorded and marked so.
 - **Sign-in is read through ACP.** `initialize` says whether the agent offers `auth/status` (`agentCapabilities.auth.status`);
-  both adapters do, and `{state: "authenticated" | "unauthenticated"}` is the answer, because Claude's adapter takes a
+  both adapters do, and `{state: "authenticated" | "unauthenticated"}` is the answer (Codex 2.12.1 says `"unknown"` for its first
+  moments after `initialize`: the door asks again every 100 ms, for the status wait (10 s), and past it the agent could not be asked, null,
+  and no `authenticate` runs), because Claude's adapter takes a
   session while signed out and refuses only at the prompt (-32000, "Authentication required"). An agent with no
   `auth/status` is asked for a session instead, refused as needing authentication (-32000, Codex's `session/new`). Signed
   out, `authenticate` runs with the first `authMethods` entry that is not an API key (Codex lists `api-key` first, then
@@ -222,7 +224,7 @@ Slice 2 as built (`AgentFleet : IAgents`, `AcpDoor`, `Daoris.Agents.Stub`):
   name (`_meta.claudeCode.toolName`, else `name`, else the title), never the title alone.
 - A program the toolchain records starts as it is named: a `.js` as node plus the script, an extensionless path as the `.cmd` (an npm
   shim, resolved to node plus its script) or the `.exe` beside it on Windows.
-- Recorded (claude-agent-acp 0.109.1, codex-acp 2.9.0, 2026-12-01; the harvest sheet): `authMethods`, the auth-required
+- Recorded (claude-agent-acp 0.109.1 and codex-acp 2.12.1, 2026-12-01; re-read on claude-agent-acp 0.113.0, unchanged; the harvest sheet): `authMethods`, the auth-required
   error, the config ids, Claude's `get_usage` answer (the windows are under `rate_limits`) and Codex's
   `account/rateLimits/read` answer, the tier a turn reports. Not recorded, so guessed and tested against a scripted
   stand-in only: every word of the OpenAI-compatible kind, the shape of the `sessionFailure` capability (a boolean under

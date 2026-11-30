@@ -15,6 +15,8 @@ public sealed record AgentFleetOptions
     public TimeSpan ReadTimeout { get; init; } = TimeSpan.FromSeconds(30);
     /// <summary>How long a sign-in may take, the owner's part in a browser included.</summary>
     public TimeSpan SignInTimeout { get; init; } = TimeSpan.FromMinutes(10);
+    /// <summary>How long an agent whose `auth/status` says "unknown" is asked again before it is taken as not able to say.</summary>
+    public TimeSpan StatusWait { get; init; } = TimeSpan.FromSeconds(10);
     /// <summary>How long a turn of an agent that says no end may be quiet, with no call open, before it is taken as ended.</summary>
     public TimeSpan QuietEnd { get; init; } = TimeSpan.FromSeconds(60);
     /// <summary>How often that quiet is looked for.</summary>
@@ -129,7 +131,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
         var adapter = accounts.AdapterOf(fact);
         var door = new AcpDoor(new DoorStart(held, new RunCore(accounts, account, clock, _ => Task.FromResult<Used?>(null)), adapter, o.Zone,
             () => LaunchEnvironment.Prepare(adapter, Input(adapter, fact, fact.Folder)), Owner(adapter, account), fact.Folder, null, null, null,
-            (_, _) => Task.FromResult(PermissionVerdict.Deny("a sign-in asks for nothing")), o.QuietEnd, o.QuietPoll));
+            (_, _) => Task.FromResult(PermissionVerdict.Deny("a sign-in asks for nothing")), o.QuietEnd, o.QuietPoll, StatusWait: o.StatusWait));
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(o.SignInTimeout);
         bool? signedIn;
@@ -142,7 +144,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
     IDoor Door(AgentAdapter adapter, StartRequest request, AccountFact fact, RunCore core) =>
         new AcpDoor(new DoorStart(held, core, adapter, o.Zone, () => LaunchEnvironment.Prepare(adapter, Input(adapter, fact, request.WorkingDirectory)),
             Owner(adapter, new AccountId(fact.Id)), request.WorkingDirectory, request.Model, request.Effort, request.ResumeConversation, request.AskPermission,
-            o.QuietEnd, o.QuietPoll, o.EndpointOf(new AccountId(fact.Id))?.Key, request.Mode switch { RunMode.Read => adapter.ReadModeId, RunMode.Full => adapter.FullModeId, _ => null }, request.Connectors));
+            o.QuietEnd, o.QuietPoll, o.EndpointOf(new AccountId(fact.Id))?.Key, request.Mode switch { RunMode.Read => adapter.ReadModeId, RunMode.Full => adapter.FullModeId, _ => null }, request.Connectors, o.StatusWait));
 
     LaunchInput Input(AgentAdapter adapter, AccountFact fact, string cwd) =>
         new(fact.Folder, cwd, o.Inherited ?? LaunchEnvironment.Own(), o.Toolchain?.Cli(adapter.Id), o.EndpointOf(new AccountId(fact.Id)), ProgramOf(adapter));

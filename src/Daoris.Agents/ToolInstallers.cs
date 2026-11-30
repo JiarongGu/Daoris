@@ -56,11 +56,24 @@ public sealed class NpmInstaller(HeldProcesses held, Action<string> log, TimeSpa
         return NpmLayout.Program(folder, package);
     }
 
+    /// <summary>npm as a program: its own script where one lies beside the npm launcher of a folder on the path (the layout of Windows installers
+    /// and nvm-windows, or `../lib` of a prefix), else the bare name. The launcher's own shim is never read: its shape differs by npm version.</summary>
+    internal static string Locate(IEnumerable<string> pathFolders)
+    {
+        foreach (var folder in pathFolders.Select(f => f.Trim('"')).Where(f => f.Length > 0))
+        {
+            if (!File.Exists(Path.Combine(folder, "npm.cmd")) && !File.Exists(Path.Combine(folder, "npm"))) continue;
+            foreach (var script in new[] { Path.Combine(folder, "node_modules", "npm", "bin", "npm-cli.js"), Path.Combine(folder, "..", "lib", "node_modules", "npm", "bin", "npm-cli.js") })
+                if (File.Exists(script)) return Path.GetFullPath(script);
+        }
+        return "npm";
+    }
+
     static string Tail(string words) => words.Trim() is { Length: > 0 } text ? (text.Length > 600 ? text[^600..] : text) : "no words";
 
     async Task<(int Exit, string Out, string Error)> RunAsync(string[] arguments, string cwd, TimeSpan bound, CancellationToken ct)
     {
-        var spec = new ProcessSpec("npm", arguments, cwd, new Dictionary<string, string?> { ["NPM_CONFIG_UPDATE_NOTIFIER"] = "false" }, false, null);
+        var spec = new ProcessSpec(Locate((Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator)), arguments, cwd, new Dictionary<string, string?> { ["NPM_CONFIG_UPDATE_NOTIFIER"] = "false" }, false, null);
         HeldProcess process;
         try { process = held.Start(spec, "toolchain:npm"); }
         catch (Exception e) when (e is IOException or Win32Exception or InvalidOperationException)
