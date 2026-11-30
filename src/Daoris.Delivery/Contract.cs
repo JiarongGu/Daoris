@@ -1,0 +1,37 @@
+using System.Text.Json.Serialization;
+using Daoris.Copies;
+using Daoris.Kernel.Rows;
+
+namespace Daoris.Delivery;
+
+public sealed record RunId(string Value);
+/// <summary>Change is the patch id of the candidate against the line: what it adds, whatever line it was built on.</summary>
+public sealed record Candidate(string Commit, string Tree, string Change);
+
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum Step { Build, Prove, Land, Return, Done, Stopped }
+
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum Outcome { Pass, Red, Refused, TimedOut, Broken }
+
+/// <summary>What a run waits on, since when and until when. On is a code: `builder`, `requirement:&lt;name&gt;`, `code`, `lease`,
+/// `conflict`, `git` or `fault`.</summary>
+public sealed record Waiting(Step Step, string On, DateTimeOffset Since, DateTimeOffset? Deadline, string? NextAct);
+
+public interface IDelivery
+{
+    /// <summary>Takes a copy (waiting in Copies' queue) on the declared line, then opens the run.</summary>
+    Task<RunId> StartAsync(RepoId repo, string quest, string branch, CancellationToken ct);
+    /// <summary>The builder's commit: the only way a candidate arrives.</summary>
+    Task SubmitAsync(RunId run, string commit, CancellationToken ct);
+    /// <summary>Ends the run and has its copy saved and freed.</summary>
+    Task StopAsync(RunId run, string reason, CancellationToken ct);
+    /// <summary>Pure over the run's facts and the repository's declaration.</summary>
+    Waiting Judge(RunId run);
+    /// <summary>The run's facts so far, then each new one, until cancelled.</summary>
+    IAsyncEnumerable<RunFact> Watch(RunId run, CancellationToken ct);
+    /// <summary>Acts at each open run where code is the waited party, or appends why it could not.</summary>
+    Task LookAsync(CancellationToken ct);
+    /// <summary>Kind `run` (09-rows.md).</summary>
+    IRowSource Rows { get; }
+}

@@ -1,0 +1,15 @@
+using Daoris.Kernel.Rows;
+
+namespace Daoris.Delivery;
+
+/// <summary>Every catalogue key this unit emits; Words.json holds each in English and Chinese.</summary>
+internal static class DeliveryWords
+{
+    public const string WaitsBuilder = "delivery.waits.builder", WaitsRequirement = "delivery.waits.requirement", WaitsCode = "delivery.waits.code",
+        WaitsLease = "delivery.waits.lease", WaitsConflict = "delivery.waits.conflict", WaitsGit = "delivery.waits.git", WaitsFault = "delivery.waits.fault";
+    public const string ActStop = "delivery.act.stop";
+    public const string RefusedVerb = "delivery.refused.verb", RefusedRow = "delivery.refused.row";
+
+    public static Words Say(string key, params (string Name, string Value)[] args) =>
+        new(key, args.Length == 0 ? null : args.ToDictionary(a => a.Name, a => a.Value));
+}

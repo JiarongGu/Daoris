@@ -7,5 +7,7 @@
     <Project Path="src/Daoris.Agents/Daoris.Agents.csproj" />
     <Project Path="src/Daoris.Agents.Stub/Daoris.Agents.Stub.csproj" />
     <Project Path="src/Daoris.Agents.Tests/Daoris.Agents.Tests.csproj" />
+    <Project Path="src/Daoris.Delivery/Daoris.Delivery.csproj" />
+    <Project Path="src/Daoris.Delivery.Tests/Daoris.Delivery.Tests.csproj" />
   </Folder>
 </Solution>
