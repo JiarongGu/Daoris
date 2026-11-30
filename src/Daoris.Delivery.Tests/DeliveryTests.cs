@@ -141,6 +141,77 @@ public class DeliveryTests
     }
 
     [Fact]
+    public async Task A_submit_that_arrives_while_the_run_waits_for_the_lease_is_not_landed_by_that_wait()
+    {
+        using var rig = new Rig();
+        var (run, first) = await rig.Build("work", "one.txt", "1\n");
+        await rig.Delivery.SubmitAsync(run, first, Bound);
+        var leases = rig.Leases;
+        var other = await leases.TakeAsync("land.r.main", 1, "someone else", "landing", "other", Bound);
+        var looking = rig.Delivery.LookAsync(Bound);
+        while (leases.Of("land.r.main").Count < 2) await Task.Delay(50, Bound);
+        var second = rig.Commit("work", "two.txt", "2\n");
+        await rig.Delivery.SubmitAsync(run, second, Bound);
+        await other.DisposeAsync();
+        await looking;
+
+        Assert.Equal(Step.Land, rig.Delivery.Judge(run).Step);
+        Assert.False(File.Exists(Path.Combine(rig.Repo.Folder, "one.txt")));
+        await rig.Delivery.LookAsync(Bound);   // the candidate that is there now lands, whole
+        Assert.Equal(Step.Done, rig.Delivery.Judge(run).Step);
+        Assert.True(File.Exists(Path.Combine(rig.Repo.Folder, "two.txt")));
+    }
+
+    [Fact]
+    public async Task A_push_follows_the_proof_and_one_that_fails_is_a_wait_on_the_push_not_a_landing()
+    {
+        var remote = new Scratch();
+        try
+        {
+            Repo.GitIn(remote.Path, "init", "-q", "--bare", "-b", "main");
+            using var rig = new Rig("""{ "delivery": { "push": true } }""");
+            rig.Repo.Git("remote", "add", "origin", remote.Path);
+            var clash = await rig.Build("clash", "a.txt", "theirs\n");
+            rig.Repo.Commit("a.txt", "ours\n", "line edit");
+            await rig.Delivery.SubmitAsync(clash.Run, clash.Commit, Bound);
+            await rig.Delivery.LookAsync(Bound);
+            Assert.Equal("", Repo.GitIn(remote.Path, "branch", "--list").Trim());   // no proof, no push
+
+            var (run, commit) = await rig.Build("work", "b.txt", "feature\n");
+            rig.Repo.Git("remote", "set-url", "origin", rig.Scratch.Sub("nowhere.git"));
+            await rig.Delivery.SubmitAsync(run, commit, Bound);
+            await rig.Delivery.LookAsync(Bound);
+            Assert.Equal((Step.Land, "push"), (rig.Delivery.Judge(run).Step, rig.Delivery.Judge(run).On));
+            Assert.Contains("delivery.waits.push", (await rig.Rows(2)).Select(r => r.WaitsOn?.Words?.Key));
+
+            rig.Repo.Git("remote", "set-url", "origin", remote.Path);
+            await rig.Delivery.LookAsync(Bound);
+            Assert.Equal(Step.Done, rig.Delivery.Judge(run).Step);
+        }
+        finally { remote.Dispose(); }
+    }
+
+    [Fact]
+    public async Task A_wait_keeps_its_time_when_a_look_meets_the_lease_held_by_another()
+    {
+        using var rig = new Rig();
+        var (run, commit) = await rig.Build("work", "a.txt", "theirs\n");
+        rig.Repo.Commit("a.txt", "ours\n", "line edit");
+        await rig.Delivery.SubmitAsync(run, commit, Bound);
+        await rig.Delivery.LookAsync(Bound);
+        var first = rig.Delivery.Judge(run);
+
+        rig.Clock.Now += TimeSpan.FromMinutes(5);
+        var leases = rig.Leases;
+        var other = await leases.TakeAsync("land.r.main", 1, "someone else", "landing", "other", Bound);
+        var looking = rig.Delivery.LookAsync(Bound);
+        while (leases.Of("land.r.main").Count < 2) await Task.Delay(50, Bound);
+        await other.DisposeAsync();
+        await looking;
+        Assert.Equal(first, rig.Delivery.Judge(run));
+    }
+
+    [Fact]
     public void The_judge_reads_the_facts_by_table()
     {
         var t = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);

@@ -104,10 +104,16 @@ sealed class Rig : IDisposable
     public async Task<(RunId Run, string Commit)> Build(string branch, string file, string text)
     {
         var run = await Delivery.StartAsync(Id, "quest " + branch, branch, Bound);
-        var slot = Repo.Git("worktree", "list", "--porcelain").Split('\n')
-            .Select((l, i) => (l, i)).Where(x => x.l.Trim() == $"branch refs/heads/{branch}").Select(x => x.i).Single();
-        var path = Repo.Git("worktree", "list", "--porcelain").Split('\n')[..slot].Last(l => l.StartsWith("worktree ", StringComparison.Ordinal))[9..].Trim();
-        return (run, Repo.CommitIn(path, file, text, "work on " + branch));
+        return (run, Commit(branch, file, text));
+    }
+
+    /// <summary>One more commit in the copy that holds the branch.</summary>
+    public string Commit(string branch, string file, string text)
+    {
+        var lines = Repo.Git("worktree", "list", "--porcelain").Split('\n');
+        var at = Array.FindIndex(lines, l => l.Trim() == $"branch refs/heads/{branch}");
+        var path = lines[..at].Last(l => l.StartsWith("worktree ", StringComparison.Ordinal))[9..].Trim();
+        return Repo.CommitIn(path, file, text, "work on " + branch);
     }
 
     public async Task<List<RunFact>> Facts(RunId run, int count)

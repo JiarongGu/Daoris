@@ -6,6 +6,7 @@
   "delivery.waits.conflict": { "en": "The change conflicts with the line in {paths}; it needs your decision", "zh": "该改动与主线在 {paths} 处冲突，需要你来决定" },
   "delivery.waits.git": { "en": "Git would not finish: {why}", "zh": "Git 未能完成：{why}" },
   "delivery.waits.fault": { "en": "Stopped by a fault: {why}", "zh": "因故障而停下：{why}" },
+  "delivery.waits.push": { "en": "Landed on the line but not yet pushed: {why}", "zh": "已并入主线，但推送未完成：{why}" },
   "delivery.act.stop": { "en": "Stop this run", "zh": "停止这次交付" },
   "delivery.refused.verb": { "en": "This row does not offer {verb}", "zh": "该行不提供“{verb}”操作" },
   "delivery.refused.row": { "en": "No run is shown as {id}", "zh": "没有名为 {id} 的交付" }
