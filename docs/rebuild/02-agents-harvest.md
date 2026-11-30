@@ -6,7 +6,7 @@ Paths: A = docs/areas/agents-and-harnesses.md (rule no.), P = src/Daoris.Desktop
 - A door's account key is its harness's accountOf, else its provider id, one level: claude-code-acp runs as claude-code's accounts, codex-acp as codex's. One sign-in flow, one folder. A:4,28
 - Every ACP agent is a configuration of one protocol door (initialize, session/new or resume or load, set_config_option, prompt, cancel). Acp.cs:415, AcpOpening.cs:36-99
 - Plugin harnesses: protocol door only, own identity, home and program, no rules, never replace a built name. A:2
-- dsh is held by an API key alone: none reads signed out ("no key"); a key never read is checked once by a cheap read. A:26
+- Superseded by the OpenAI-compatible kind (02-agents.md): dsh is held by an API key alone: none reads signed out ("no key"); a key never read is checked once by a cheap read. A:26
 - Codex states no rule language: it holds none of the owner's denies; asking mode is workspace-write, full is agent-full-access. P/Codex/CodexProvider.cs:40, A:19
 - Claude driven mode: auto (else acceptEdits) on ACP, acceptEdits on pipe; Codex "agent"; Codex read-only asks for every read and nothing answers on Windows. A:21
 - A harness with no mapped mode refuses the start, never runs a narrower mode under the label. A:22
@@ -35,8 +35,8 @@ Paths: A = docs/areas/agents-and-harnesses.md (rule no.), P = src/Daoris.Desktop
 - Codex limit markers: "You've hit your usage limit" (typographic apostrophe; optional "for <model>"), "Try again at 4:05 PM" or "Oct 3rd, 2026 4:05 PM", or "Try again later" (no reset). P/Codex/CodexLimits.cs:27-49
 - Codex spend cap: "You hit your spend cap set by the owner of your workspace" with no reset; learn the wait from the ledger. P/Codex/CodexLimits.cs:31, A:37
 - Claude signed out on ACP: "authentication required" at failure start or after ": ". P/ClaudeCode/ClaudeSignIn.cs
-- Status words: Claude `auth status` JSON `"loggedIn": true|false`; Codex `login status` prints "Logged in using ChatGPT" or "Not logged in" and exits 0 for both, so match text. P/ClaudeCode/ClaudeCodeProvider.cs:15, P/Codex/CodexAccounts.cs:12,50
-- A sign-in refused at the server can still read "loggedIn" from the local store: treat a refusal as the reading for an hour. A:30
+- Superseded (sign-in is read through ACP, `initialize` `authMethods` and a refused `session/new`; no status command runs): Status words: Claude `auth status` JSON `"loggedIn": true|false`; Codex `login status` prints "Logged in using ChatGPT" or "Not logged in" and exits 0 for both, so match text. P/ClaudeCode/ClaudeCodeProvider.cs:15, P/Codex/CodexAccounts.cs:12,50
+- Superseded with the status commands: A sign-in refused at the server can still read "loggedIn" from the local store: treat a refusal as the reading for an hour. A:30
 - Bound limit cool-off: reset plus 2 min; 15 min grace for a date-only reset; nothing believed past 8 days; else 60 min. A:37
 - A model family's limit cools that family only; family words come from what the agent offers. A:37
 - Transient failure retries 1, 2, 4, 8, 16 min in the same conversation, never a strike or walk. A:39

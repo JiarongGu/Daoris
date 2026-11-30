@@ -54,7 +54,7 @@ and wait still reaps the tree; one record per process.
 ## Agents: the contract
 
 ```csharp
-public sealed record AgentId(string Value);              // claude-code (Claude's ACP adapter), codex-acp, dsh; the tests add a stub
+public sealed record AgentId(string Value);              // claude-code (Claude's ACP adapter), codex-acp, openai-compatible; the tests add a stub
 public sealed record AccountId(string Value);
 
 public sealed record StartRequest(AgentId Agent, AccountId? Account, string WorkingDirectory, string Prompt,
@@ -70,7 +70,8 @@ public interface IAgents
     Task<Run> StartAsync(StartRequest request, CancellationToken ct);  // refuses an unknown agent, a model not offered, an account of another agent or one off, naming what exists;
                                                            // refuses a resume under an account other than the conversation's, naming both (a conversation lives in its account's home)
     Task<Used?> ReadUsageAsync(AccountId account, CancellationToken ct);  // no model turn; one per account at a time, timed out, never at its limit; null when nothing was read
-    Task<bool?> CheckSignInAsync(AccountId account, CancellationToken ct); // the agent's own status command; records the answer
+    Task<bool?> SignInAsync(AccountId account, CancellationToken ct);      // through ACP: a session the agent takes is signed in; refused for want of authentication, it runs `authenticate`
+                                                           // with the method `initialize` offered (the owner completes it in their browser), then asks again; records SignedIn or SignedOut; null: could not be asked
 }
 
 public sealed class Run
@@ -89,6 +90,7 @@ public sealed record TierRan(DateTimeOffset At, string? Asked, string? Acknowled
 public sealed record Used(DateTimeOffset At, IReadOnlyList<WindowUse> Windows) : RunFact(At);
 public sealed record Limited(DateTimeOffset At, string? Family, DateTimeOffset? ResetsAt, string Raw) : RunFact(At);
 public sealed record SignedOut(DateTimeOffset At, string Raw) : RunFact(At);
+public sealed record SignedIn(DateTimeOffset At) : RunFact(At);                          // recorded by SignInAsync only; a run never says it
 public sealed record TurnEnded(DateTimeOffset At) : RunFact(At);
 public sealed record Ended(DateTimeOffset At, EndKind Kind, string? Raw) : RunFact(At);  // Done, Limit, Access, Transient, Fatal, Cancelled
 public sealed record WindowUse(string Window, double UsedShare, DateTimeOffset? ResetsAt);
@@ -104,14 +106,22 @@ is unit 6's (the request's `AskPermission`). This unit reports facts and never d
   prompt; prompt; cancel). `claude-code` runs as Claude's ACP adapter (`claude-code-acp`), whose permission asks the door
   answers through `StartRequest.AskPermission`. Claude's native pipe (`claude -p`, stream-json) is kept only for the usage
   read (`get_usage`); it has no run path. Each agent is a configuration of the door plus its adapter.
-- **Adapters, one per agent** (claude-code, codex, dsh; the tests register a stub): its launch (program, arguments, home
+- **Three kinds of agent, no more** (anything else is a plugin, later): Claude through `claude-code-acp`; Codex through
+  `codex-acp`; and an OpenAI-compatible API, an ACP harness program (`openai-acp`) configured by a base URL, a model and an
+  API key, each handed in its own variable (`DAORIS_API_BASE_URL`, `DAORIS_API_MODEL`, `DAORIS_API_KEY`; the key sealed and
+  only there). `AgentFleetOptions.EndpointOf` says an account's endpoint. DeepSeek is the first configuration of the third
+  kind; its words are all unrecorded and marked so.
+- **Sign-in is read through ACP.** `initialize` returns `authMethods`; a `session/new` refused as needing authentication
+  (protocol code -32000) means signed out: a `SignedOut` fact and the account's state, in a run and in `SignInAsync`. No
+  agent status command runs (`auth status`, `login status` are gone).
+- **Adapters, one per agent** (the three kinds; the tests register a stub): its launch (program, arguments, home
   variable, the variables it needs), its failure table (limit, access, transient, fatal by recorded words; unread is
-  fatal), its sign-in check, its usage read. Each table is tested on recorded messages from the harvest sheet. The
-  shipped list holds only the shipped agents; a fleet and its accounts take extra ones through an internal constructor.
+  fatal), its usage read. Each table is tested on recorded messages from the harvest sheet. The
+  shipped list holds only the three kinds; a fleet and its accounts take extra ones through an internal constructor.
 - **Reading a failure.** Transient and fatal words are read from error replies and process exits only. On a turn that
   ends normally, only the limit and sign-out tables are applied to the turn's last message, and only when the message
   begins with the recorded form (anchored); any other prose, "temporarily unavailable" or "overloaded" mid-sentence
-  included, is the agent's answer and the turn ends Done. dsh's rows other than "no key" are not recorded and are marked
+  included, is the agent's answer and the turn ends Done. the OpenAI-compatible kind's rows are not recorded and are marked
   so by a comment in its table.
 - **A quiet turn.** For Codex, whose turn can say no end, a turn that has been heard from and is quiet with no tool call
   and no permission ask open for the quiet bound (measured on the injected clock, looked for every poll interval) is
@@ -120,10 +130,10 @@ is unit 6's (the request's `AskPermission`). This unit reports facts and never d
   accounts) and refuses a resume under another account; a resume with no account goes to the conversation's own.
   Carrying a conversation across accounts is unit 5's, added later as a new member.
 - **Launch environment**, in order: inherited variables cleared; every other agent's credential and home dropped; API
-  key variables dropped by name (a session never bills pay-per-use), `DAORIS_HOST_TOKEN` stripped; the account's home
+  key variables dropped by name (a session never bills pay-per-use), every `DAORIS_` variable stripped; the account's home
   variable; the pin and update switches; `ENABLE_TOOL_SEARCH=false`; the configured Claude executable
-  (`CLAUDE_CODE_EXECUTABLE`, and the program of Claude's status and usage commands). Homes are created before the start.
-- **Accounts**, the fresh design: one `accounts.json` of latest facts through `FileStore` (per account: agent, name,
+  (`CLAUDE_CODE_EXECUTABLE`, and the program of Claude's usage command); for the third kind its endpoint variables. Homes are created before the start.
+- **Accounts**, the fresh design: one `accounts.json` of latest facts through `FileStore` (per account: agent, name, added,
   folder, on, signedIn, failCount, retryAt, note; per window: used share, resetsAt, observedAt, source). No history.
   State is derived, never stored, first match wins: Off, Signed out, Extra billing, Limited, Unclear, Near limit, Ready.
   Five events change facts: switch, limit message, readout, start result, clock. Off is one flag and tears nothing down;
@@ -183,9 +193,9 @@ Slice 2 as built (`AgentFleet : IAgents`, `AcpDoor`, `Daoris.Agents.Stub`):
   goes on, and `TierRan` reports what was asked with `Acknowledged` null. `AllowForRun` is keyed by the tool's kind and
   name (`_meta.claudeCode.toolName`, else `name`, else the title), never the title alone.
 - Not recorded, so guessed and tested against a scripted stand-in only: the shape of Claude's `get_usage` answer (windows
-  as objects with `utilization` in percent and `resets_at`), Codex's `account/rateLimits/read` answer, dsh's non-"no key"
-  words, the shape of the `sessionFailure` capability (a boolean under `clientCapabilities`), the quiet bound (sixty
-  seconds, polled every two). Models of claude-code, codex and dsh are not listed (empty means any); the stub offers two.
+  as objects with `utilization` in percent and `resets_at`), Codex's `account/rateLimits/read` answer, every word of the
+  OpenAI-compatible kind, the shape of an `authMethods` entry (the first one's `id` is used), the shape of the `sessionFailure` capability (a boolean under `clientCapabilities`), the quiet bound (sixty
+  seconds, polled every two). Models of the three kinds are not listed (empty means any); the stub offers two.
 - The stub is not in the shipped adapter list: the tests register it (with a variant whose turn can say no end).
 - The job object is attached right after the process starts: `Process.Start` cannot start suspended, so a child made in
   that gap is outside the job and is found by the tree kill instead.
