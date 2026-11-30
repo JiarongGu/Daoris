@@ -5,8 +5,8 @@ headless. Tests first by shape in each (the land tool enforces it).
 
 ## Slice 2, Agents: a real build, and the shapes recorded
 
-- The `Real` tests become a set, run only with `DAORIS_REAL_AGENTS=1` and the program paths given by environment
-  (`DAORIS_CLAUDE_ACP`, `DAORIS_CODEX_ACP`), under the machine's own sign-in (no account home): Claude through ACP builds
+- The `Real` tests become a set, run only with `DAORIS_REAL_AGENTS=1` and the toolchain of the home `DAORIS_HOME` names
+  (what `agent update` installed there), under the machine's own sign-in (no account home): Claude through ACP builds
   on a scratch repository (writes a named file, commits, ends its turn); Codex through ACP reads it read-only and answers
   `PASS` as its last message. Each stays small: a one-line task, one turn.
 - Every shape the notes mark unrecorded is recorded from those runs into `02-agents-harvest.md` and turned into a table

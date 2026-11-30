@@ -11,7 +11,7 @@ static class HostApp
     {
         if (args.Length == 0)
         {
-            await Console.Error.WriteLineAsync("usage: daoris-host serve | <verb> [args] (repo add, account add|sign-in, ask, answer, say, stop, hand-over, rows, policy propose|accept)");
+            await Console.Error.WriteLineAsync("usage: daoris-host serve | <verb> [args] (repo add, account add|sign-in, agent update|rollback, ask, answer, say, stop, hand-over, rows, policy propose|accept)");
             return 2;
         }
         try
@@ -59,7 +59,7 @@ static class HostApp
         Console.CancelKeyPress += (_, e) => { e.Cancel = true; life.Cancel(); };
         AppDomain.CurrentDomain.ProcessExit += (_, _) => life.Cancel();
 
-        using var units = new Units(home);   // opening the units is the recovery
+        using var units = new Units(home, log.Write);   // opening the units is the recovery
         var looks = new Looks(
         [
             ("delivery", Knobs.Faulty("delivery", units.Delivery.LookAsync, log.Write)),

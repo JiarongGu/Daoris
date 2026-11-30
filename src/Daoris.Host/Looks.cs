@@ -27,6 +27,15 @@ static class Knobs
     public static TimeSpan Bound(Action<string> log) =>
         Testing ? Seconds("DAORIS_HOST_STAGE_SECONDS", DefaultBound, log) : DefaultBound;
 
+    /// <summary>A test knob: `DAORIS_HOST_REGISTRY=<folder>` makes the agents' packages come from that folder, not from npm.</summary>
+    public static string? Registry(Action<string> log)
+    {
+        if (Get("DAORIS_HOST_REGISTRY") is not { } folder) return null;
+        if (Testing) return folder;
+        log("DAORIS_HOST_REGISTRY is ignored: it is a test knob and needs DAORIS_HOST_TESTING=1");
+        return null;
+    }
+
     /// <summary>A test knob: `DAORIS_HOST_FAULT=<stage>` makes that stage throw at each look, `<stage>:hang` makes it never end.</summary>
     public static Func<CancellationToken, Task> Faulty(string stage, Func<CancellationToken, Task> look, Action<string> log)
     {

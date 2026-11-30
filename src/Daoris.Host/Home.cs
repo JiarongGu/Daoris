@@ -8,7 +8,7 @@ namespace Daoris.Host;
 /// <summary>What the host says when it will not act; the words reach the one who pressed.</summary>
 sealed class Refusal(string message) : Exception(message);
 
-/// <summary>The home: where it is, its one holder, the owner's key, the registered repositories and the agents' programs.</summary>
+/// <summary>The home: where it is, its one holder, the owner's key, the registered repositories.</summary>
 sealed class Home
 {
     readonly object gate = new();
@@ -106,15 +106,5 @@ sealed class Home
             File.WriteAllText(temp, JsonSerializer.Serialize(all));
             File.Move(temp, Sub("repositories.json"), true);
         }
-    }
-
-    // ---- agents.json: what the owner configures of the agents' programs (optional) ----
-
-    public (IReadOnlyDictionary<string, string> Programs, string? ClaudeExecutable) AgentPrograms()
-    {
-        if (!File.Exists(Sub("agents.json"))) return (new Dictionary<string, string>(), null);
-        var json = JsonNode.Parse(File.ReadAllText(Sub("agents.json")))?.AsObject();
-        var programs = json?["programs"]?.AsObject().ToDictionary(p => p.Key, p => p.Value!.GetValue<string>()) ?? [];
-        return (programs, json?["claudeExecutable"]?.GetValue<string>());
     }
 }

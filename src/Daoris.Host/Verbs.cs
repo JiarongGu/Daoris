@@ -24,6 +24,8 @@ sealed class Verbs(Home home, Units units, Action look)
                 ("repo", ["add", var name, var path]) => AddRepository(name, path),
                 ("account", ["add", var agent, var name]) => AddAccount(agent, name),
                 ("account", ["sign-in", var account]) => await SignInAsync(account, ct),
+                ("agent", ["update", .. var rest]) => await UpdateAgentsAsync(rest, ct),
+                ("agent", ["rollback", .. var rest]) when rest.Length <= 1 => RollBackAgents(rest),
                 ("ask", [var repo, var words]) => await AskAsync(repo, words, ct),
                 ("answer", [var question, var yesNo, var words]) => await AnswerAsync(question, yesNo, words, ct),
                 ("say", [var line, var words]) => await Done(units.Lines.SayAsync(new LineId(line), words, Level.Ordinary, LinesOptions.Owner, ct), "said"),
@@ -31,7 +33,7 @@ sealed class Verbs(Home home, Units units, Action look)
                 ("hand-over", [var line, var agent]) => await Done(units.Lines.HandOverAsync(new LineId(line), new AgentId(agent), LinesOptions.Owner, ct), "handed over"),
                 ("policy", ["propose", .. var rows]) when rows.Length > 0 => await ProposeAsync(rows, ct),
                 ("policy", ["accept", var id, var digest]) => await Done(units.Work.AcceptAsync(id, digest, Owner, ct), "accepted"),
-                _ => throw new Refusal($"not a verb of the host: {verb} {string.Join(' ', args)}; the verbs are repo add, account add|sign-in, ask, answer, say, stop, hand-over, rows, policy propose|accept"),
+                _ => throw new Refusal($"not a verb of the host: {verb} {string.Join(' ', args)}; the verbs are repo add, account add|sign-in, agent update|rollback, ask, answer, say, stop, hand-over, rows, policy propose|accept"),
             };
             if (verb != "rows") look();
             return text;
@@ -72,6 +74,30 @@ sealed class Verbs(Home home, Units units, Action look)
             false => throw new Refusal($"{found.Name} is signed out: the agent asked for authentication and it was not completed"),
             null => throw new Refusal($"{found.Name}: the sign-in did not finish in time"),
         };
+    }
+
+    /// <summary>`agent update [kind] [--version v]`. A new version of an agent is the act `agent.version`, judged by Work: the owner's press
+    /// answers a verdict of none or owner; one that names a role waits for that role, so the press is refused saying so.</summary>
+    async Task<string> UpdateAgentsAsync(string[] rest, CancellationToken ct)
+    {
+        var version = rest is [.., "--version", var named] ? named : null;
+        var kinds = (version is null ? rest : rest[..^2]).ToArray();
+        if (kinds.Length > 1 || kinds.Any(k => k.StartsWith("--")) || version is null && rest.Contains("--version"))
+            throw new Refusal("agent update [kind] [--version <version>]");
+        Judge(kinds.FirstOrDefault() ?? "agents");
+        return await units.Updater.UpdateAsync(kinds.Length == 1 ? new AgentId(kinds[0]) : null, version, ct);
+    }
+
+    string RollBackAgents(string[] rest)
+    {
+        Judge(rest.FirstOrDefault() ?? "agents");
+        return units.Updater.Rollback(rest.Length == 1 ? new AgentId(rest[0]) : null);
+    }
+
+    void Judge(string place)
+    {
+        var verdict = units.Work.Judge(new Act("agent.version", $"machine/{place}", LinesOptions.Owner, []));
+        if (verdict.Class == Class.Role) throw new Refusal($"a new agent version waits for {verdict.Role} to answer first ({verdict.Rule}: {verdict.Reason})");
     }
 
     async Task<string> AskAsync(string repo, string words, CancellationToken ct)

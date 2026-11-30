@@ -19,6 +19,7 @@ sealed class Units : IDisposable
     public static readonly AgentId Builder = AgentId.ClaudeCode;
 
     public readonly Accounts Accounts;
+    public readonly ToolchainUpdater Updater;
     public readonly AgentFleet Fleet;
     public readonly Slots Copies;
     public readonly WorkUnit Work;
@@ -28,12 +29,14 @@ sealed class Units : IDisposable
     public readonly HolderRunner Holders;
     public readonly IReadOnlyList<IRowSource> Sources;
 
-    public Units(Home home)
+    public Units(Home home, Action<string> log)
     {
         var clock = new SystemClock();
-        var (programs, claude) = home.AgentPrograms();
+        var toolchain = new Toolchain(home.Folder);
+        var tools = new HeldProcesses(home.Sub("agents/toolchain-held"), clock);
+        Updater = new ToolchainUpdater(toolchain, Knobs.Registry(log) is { } registry ? new FolderRegistry(registry) : new NpmInstaller(tools, log), tools, clock);
         Accounts = new Accounts(new FileStore(home.Sub("agents/accounts")), clock);
-        Fleet = new AgentFleet(Accounts, new HeldProcesses(home.Sub("agents/held"), clock), clock, new AgentFleetOptions { Programs = programs, ClaudeExecutable = claude });
+        Fleet = new AgentFleet(Accounts, new HeldProcesses(home.Sub("agents/held"), clock), clock, new AgentFleetOptions { Toolchain = toolchain });
         Func<RepoId, string> locate = repo => home.Repositories().TryGetValue(repo.Value, out var path) ? path : throw new ArgumentException($"no repository named {repo.Value}");
         Copies = new Slots(new CopiesOptions(locate, home.Sub("copies/slots"), home.Sub("copies/state"), clock));
         Work = new WorkUnit(new WorkOptions(home.Sub("work"), clock));

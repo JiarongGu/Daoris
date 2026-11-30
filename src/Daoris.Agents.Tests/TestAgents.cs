@@ -13,6 +13,13 @@ static class TestAgents
 
     public static IReadOnlyList<AgentAdapter> All { get; } = [.. AgentAdapter.Shipped, new StubAdapter(Stub, quiet: false), new StubAdapter(StubQuiet, quiet: true), new StubAdapter(StubReplay, quiet: false, models: false)];
 
+    /// <summary>A toolchain whose record names the program as each of the kinds: how the tests point a kind at a program.</summary>
+    public static Toolchain Pointing(string home, string program, params string[] kinds)
+    {
+        new Daoris.Kernel.FileStore(home).Write("toolchain", kinds.ToDictionary(kind => kind, kind => new ToolEntry("stub", "stub", program)));
+        return new Toolchain(home);
+    }
+
     /// <summary>What the stub's usage read prints: windows as {window, used, resetsAt}.</summary>
     public static IReadOnlyList<WindowUse>? ReadStubUsage(string line, DateTimeOffset now)
     {

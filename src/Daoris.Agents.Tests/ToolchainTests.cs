@@ -153,14 +153,14 @@ public class ToolchainTests : IDisposable
     }
 
     [Fact]
-    public void A_rollback_with_no_previous_version_says_so_and_a_kind_nobody_ships_is_refused_naming_those_that_exist()
+    public async Task A_rollback_with_no_previous_version_says_so_and_a_kind_nobody_ships_is_refused_naming_those_that_exist()
     {
         var none = Assert.Throws<InvalidOperationException>(() => Updater().Rollback(Claude));
         Assert.Contains("claude-code", none.Message);
 
-        var unknown = Assert.ThrowsAsync<ArgumentException>(() => Updater().UpdateAsync(new AgentId("nobody"), null, CancellationToken.None));
-        Assert.Contains("claude-code", unknown.Result.Message);
-        Assert.Contains("codex-acp", unknown.Result.Message);
+        var unknown = await Assert.ThrowsAsync<ArgumentException>(() => Updater().UpdateAsync(new AgentId("nobody"), null, CancellationToken.None));
+        Assert.Contains("claude-code", unknown.Message);
+        Assert.Contains("codex-acp", unknown.Message);
     }
 
     [Fact]
@@ -204,9 +204,9 @@ public class ToolchainTests : IDisposable
     public async Task A_packaged_kind_with_no_record_ends_its_start_fatal_naming_the_update_that_installs_it()
     {
         using var h = new Harness();
-        h.Accounts.Add(Claude, "a", h.Home("a"));
+        var account = h.Accounts.Add(Claude, "a", h.Home("a"));
 
-        var (_, facts) = await h.Start(h.Request("hello", agent: Claude));
+        var (_, facts) = await h.Start(h.Request("hello", agent: Claude, account: account));
         var ended = (Ended)(await facts.ThroughEnd()).Last();
 
         Assert.Equal(EndKind.Fatal, ended.Kind);

@@ -37,6 +37,12 @@ internal abstract class AgentAdapter
     public abstract string AccountKey { get; }
     public abstract string? HomeVariable { get; }
     public abstract string Program { get; }
+    /// <summary>The npm package that is this agent's adapter, which Daoris installs and updates itself; null for an agent that has none.</summary>
+    public virtual string? Package => null;
+    /// <summary>The name of the agent's own command line program (its usage read starts it); null when it has none.</summary>
+    public virtual string? CliName => null;
+    /// <summary>The agent's own command line program inside an install of its package, or null where the install holds none.</summary>
+    public virtual string? FindCli(string install) => null;
     public abstract IReadOnlyList<string> Arguments { get; }
     /// <summary>Variables this agent needs beyond the account's home.</summary>
     public abstract IReadOnlyDictionary<string, string> Needs(LaunchInput input);
@@ -80,6 +86,14 @@ internal sealed class ClaudeAdapter : AgentAdapter
     public override string AccountKey => AgentId.ClaudeCode.Value;
     public override string? HomeVariable => "CLAUDE_CONFIG_DIR";
     public override string Program => "claude-code-acp";
+    public override string Package => "@agentclientprotocol/claude-agent-acp";
+    public override string CliName => Cli;
+    // The adapter's SDK brings Claude's own program as an optional package named for the platform.
+    public override string? FindCli(string install) =>
+        Directory.Exists(Path.Combine(install, "node_modules", "@anthropic-ai"))
+            ? Directory.GetDirectories(Path.Combine(install, "node_modules", "@anthropic-ai"), "claude-agent-sdk-*")
+                .SelectMany(folder => new[] { "claude.exe", "claude" }.Select(file => Path.Combine(folder, file))).FirstOrDefault(File.Exists)
+            : null;
     public override string? ReadModeId => "plan";
     public override string? FullModeId => "bypassPermissions";
     public override IReadOnlyList<string> Arguments => [];
@@ -98,7 +112,7 @@ internal sealed class ClaudeAdapter : AgentAdapter
             ["DISABLE_AUTOUPDATER"] = "1",
             ["ENABLE_TOOL_SEARCH"] = "false",
         };
-        if (input.ClaudeExecutable is { } cli) needs["CLAUDE_CODE_EXECUTABLE"] = cli;
+        if (input.Cli is { } cli) needs["CLAUDE_CODE_EXECUTABLE"] = cli;
         return needs;
     }
 
@@ -127,6 +141,11 @@ internal sealed class CodexAdapter : AgentAdapter
     public override string AccountKey => "codex";
     public override string? HomeVariable => "CODEX_HOME";
     public override string Program => "codex-acp";
+    public override string Package => "@agentclientprotocol/codex-acp";
+    public override string CliName => "codex";
+    // The adapter depends on the Codex CLI package, which installs beside it.
+    public override string? FindCli(string install) =>
+        new[] { Path.Combine(install, "node_modules", "@openai", "codex", "bin", "codex.js") }.FirstOrDefault(File.Exists);
     public override string? ReadModeId => "read-only";
     public override string? FullModeId => "full-access";
     public override bool QuietEndsTurn => true;

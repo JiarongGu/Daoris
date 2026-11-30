@@ -1,4 +1,3 @@
-using System.Collections;
 using System.ComponentModel;
 using Daoris.Kernel;
 
@@ -6,11 +5,10 @@ namespace Daoris.Agents;
 
 public sealed record AgentFleetOptions
 {
-    /// <summary>A program to start in place of an agent's own, by agent id.</summary>
-    public IReadOnlyDictionary<string, string> Programs { get; init; } = new Dictionary<string, string>();
+    /// <summary>Where each kind's program is installed, read at every launch; null holds none (a kind that ships as a package then cannot start).</summary>
+    public Toolchain? Toolchain { get; init; }
     /// <summary>The variables a launch may inherit; null is this process's own.</summary>
     public IReadOnlyDictionary<string, string>? Inherited { get; init; }
-    public string? ClaudeExecutable { get; init; }
     /// <summary>The API an account of the OpenAI-compatible kind is held by; null when none is configured.</summary>
     public Func<AccountId, ApiEndpoint?> EndpointOf { get; init; } = _ => null;
     public TimeSpan OpenTimeout { get; init; } = TimeSpan.FromMinutes(2);
@@ -147,7 +145,11 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
             o.QuietEnd, o.QuietPoll, o.EndpointOf(new AccountId(fact.Id))?.Key, request.Mode switch { RunMode.Read => adapter.ReadModeId, RunMode.Full => adapter.FullModeId, _ => null }, request.Connectors));
 
     LaunchInput Input(AgentAdapter adapter, AccountFact fact, string cwd) =>
-        new(fact.Folder, cwd, o.Inherited ?? Current(), o.ClaudeExecutable, o.EndpointOf(new AccountId(fact.Id)), o.Programs.GetValueOrDefault(adapter.Id.Value));
+        new(fact.Folder, cwd, o.Inherited ?? LaunchEnvironment.Own(), o.Toolchain?.Cli(adapter.Id), o.EndpointOf(new AccountId(fact.Id)), ProgramOf(adapter));
+
+    // A kind that ships as a package runs the install the record names, and without one there is nothing to start.
+    string? ProgramOf(AgentAdapter adapter) => o.Toolchain?.Program(adapter.Id) ?? (adapter.Package is null ? null
+        : throw new InvalidOperationException($"{adapter.Id.Value} has no installed adapter: run `agent update {adapter.Id.Value}`"));
 
     string NameOf(AccountId id) => accounts.List().FirstOrDefault(a => a.Id == id)?.Name ?? id.Value;
 
@@ -165,7 +167,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
         limit.CancelAfter(o.ReadTimeout);
         try { windows = await Probe(adapter, fact, probe, limit.Token); }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { }
-        catch (Exception e) when (e is IOException or Win32Exception or FileNotFoundException) { }
+        catch (Exception e) when (e is IOException or Win32Exception or InvalidOperationException) { }
 
         lock (gate)
         {
@@ -196,7 +198,4 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
     static string Owner(AgentAdapter adapter, AccountId account) => $"agent:{adapter.Id.Value}:{account.Value}";
 
     string Names() => string.Join(", ", accounts.Adapters.Select(a => a.Id.Value));
-
-    static Dictionary<string, string> Current() => Environment.GetEnvironmentVariables().Cast<DictionaryEntry>()
-        .ToDictionary(e => (string)e.Key, e => e.Value as string ?? "", StringComparer.OrdinalIgnoreCase);
 }

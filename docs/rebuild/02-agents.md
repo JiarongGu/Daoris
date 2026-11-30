@@ -139,8 +139,8 @@ is unit 6's (the request's `AskPermission`). This unit reports facts and never d
   Carrying a conversation across accounts is unit 5's, added later as a new member.
 - **Launch environment**, in order: inherited variables cleared; every other agent's credential and home dropped; API
   key variables dropped by name (a session never bills pay-per-use), every `DAORIS_` variable stripped; the account's home
-  variable; the pin and update switches; `ENABLE_TOOL_SEARCH=false`; the configured Claude executable
-  (`CLAUDE_CODE_EXECUTABLE`, and the program of Claude's usage command); for the third kind its endpoint variables. Homes are created before the start.
+  variable; the pin and update switches; `ENABLE_TOOL_SEARCH=false`; the agent's own program from its install
+  (Claude: `CLAUDE_CODE_EXECUTABLE` and the program of its usage command; Codex: the program of its usage command); for the third kind its endpoint variables. Homes are created before the start.
 - **Accounts**, the fresh design: one `accounts.json` of latest facts through `FileStore` (per account: agent, name, added,
   folder, on, signedIn, failCount, retryAt, note; per window: used share, resetsAt, observedAt, source). No history.
   State is derived, never stored, first match wins: Off, Signed out, Extra billing, Limited, Unclear, Near limit, Ready.
@@ -180,11 +180,25 @@ public sealed class Accounts                              // over FileStore, the
    failure ends Done; a quiet turn ends on the fake clock; a cancel reaps the tree; the tier asked, acknowledged and ran
    is reported.
 5. The store: a write is whole or absent; a torn file reads its spare; a held lock names its holder.
-6. The real set (tests marked `Real`, skipped unless `DAORIS_REAL_AGENTS=1`; programs from `DAORIS_CLAUDE_ACP`,
-   `DAORIS_CODEX_ACP`, `DAORIS_CLAUDE_EXECUTABLE`; the machine's own sign-in): Claude through its ACP adapter builds on a
+6. The real set (tests marked `Real`, skipped unless `DAORIS_REAL_AGENTS=1`; programs from the toolchain of the home
+   `DAORIS_HOME` names; the machine's own sign-in): Claude through its ACP adapter builds on a
    scratch repository, commits and ends its turn with its tier reported; Codex through its adapter reads read-only and
    answers `PASS` last; Claude's usage read answers its windows. Each recorded shape is also a table test from
    `Recordings/` (played back through the stub), never from a sentence a test author wrote.
+
+## The toolchain (the agents' programs, updated by Daoris itself)
+
+- `toolchain.json` in the home records per kind `{ package, version, path, cli, previous }`; `Toolchain` reads it at every launch (a switch is
+  seen by a running host's next start) and `AgentFleetOptions.Toolchain` is how a fleet finds each kind's program. A kind that ships as a
+  package (`AgentAdapter.Package`: Claude's and Codex's adapters) with no record cannot start and says `agent update <kind>`; the
+  OpenAI-compatible kind has no package. `cli` is the agent's own program found in the same install (`FindCli`: Claude's platform package
+  of its SDK, Codex's CLI package, which the adapter depends on).
+- `ToolchainUpdater` over an `IToolInstaller` (`NpmInstaller`: `npm view <package> version` and `npm install --prefix <folder>
+  <package>@<version> --ignore-scripts`, no shell, each bound by a timeout, every line to the host log; `FolderRegistry`, the tests' folder
+  standing for a registry) installs into `<home>/toolchain/<kind>/<version>/`, starts the program for an ACP `initialize` handshake alone
+  (no session, no model turn), and only after it answers switches the record, keeping the version it replaces as `previous` and removing
+  every older one. A failed install or handshake removes what it installed, leaves the record as it was and says why. `Rollback` swaps
+  `previous` and current, so a second one undoes the first.
 
 ## Slices
 
@@ -206,8 +220,8 @@ Slice 2 as built (`AgentFleet : IAgents`, `AcpDoor`, `Daoris.Agents.Stub`):
   acknowledged, as does one that rejects `set_config_option` (-32602), and the open goes on. `Acknowledged` is the
   option's `currentValue` in the answer. `AllowForRun` is keyed by the tool's kind and
   name (`_meta.claudeCode.toolName`, else `name`, else the title), never the title alone.
-- A program configured by its path without an extension starts as the `.cmd` (an npm install's shim, resolved to node plus
-  its script) or the `.exe` beside it on Windows.
+- A program the toolchain records starts as it is named: a `.js` as node plus the script, an extensionless path as the `.cmd` (an npm
+  shim, resolved to node plus its script) or the `.exe` beside it on Windows.
 - Recorded (claude-agent-acp 0.109.1, codex-acp 2.9.0, 2026-12-01; the harvest sheet): `authMethods`, the auth-required
   error, the config ids, Claude's `get_usage` answer (the windows are under `rate_limits`) and Codex's
   `account/rateLimits/read` answer, the tier a turn reports. Not recorded, so guessed and tested against a scripted

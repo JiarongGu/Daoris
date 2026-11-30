@@ -1,9 +1,10 @@
+using System.Collections;
 using Daoris.Kernel;
 
 namespace Daoris.Agents;
 
 internal sealed record LaunchInput(string Home, string WorkingDirectory, IReadOnlyDictionary<string, string> Inherited,
-    string? ClaudeExecutable = null, ApiEndpoint? Endpoint = null, string? Program = null);
+    string? Cli = null, ApiEndpoint? Endpoint = null, string? Program = null);
 
 /// <summary>The one place a launch is worked out: what a started agent inherits, what it is given, where it is created. A session
 /// never inherits another agent's credentials or home, a pay-per-use key, or the host's own variables.</summary>
@@ -49,13 +50,17 @@ internal static class LaunchEnvironment
         return new[] { ".cmd", ".exe" }.Select(extension => program + extension).FirstOrDefault(File.Exists) ?? program;
     }
 
-    /// <summary>The same environment for one of the agent's other commands (its usage read). Claude's own CLI is the
-    /// configured executable where one is set.</summary>
+    /// <summary>The variables this process itself holds: what a launch may inherit.</summary>
+    public static Dictionary<string, string> Own() => Environment.GetEnvironmentVariables().Cast<DictionaryEntry>()
+        .ToDictionary(e => (string)e.Key, e => e.Value as string ?? "", StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The same environment for one of the agent's other commands (its usage read). The agent's own CLI is the one its install
+    /// holds where there is one.</summary>
     public static ProcessSpec Prepare(AgentAdapter adapter, LaunchInput input, Command command) =>
         Prepare(adapter, input) with
         {
             Program = command.Program == adapter.Program ? Started(input.Program ?? command.Program)
-                : command.Program == ClaudeAdapter.Cli && input.ClaudeExecutable is { } cli ? Started(cli) : command.Program,
+                : adapter.CliName is { } name && command.Program == name && input.Cli is { } cli ? Started(cli) : command.Program,
             Arguments = command.Arguments,
         };
 }

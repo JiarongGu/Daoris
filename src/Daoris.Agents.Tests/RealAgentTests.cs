@@ -7,8 +7,7 @@ using Xunit.Abstractions;
 namespace Daoris.Agents.Tests;
 
 /// <summary>The real programs, under the machine's own sign-in. Skipped unless DAORIS_REAL_AGENTS=1; the programs come from
-/// DAORIS_CLAUDE_ACP, DAORIS_CODEX_ACP and DAORIS_CLAUDE_EXECUTABLE (an npm shim names its adapter, never a path written here). Each run
-/// is one turn on a one-line task, in a scratch repository, with its own bound.</summary>
+/// the toolchain of the home DAORIS_HOME names (what `agent update` installed there; a path is never written here). Each run is one turn on a one-line task, in a scratch repository, with its own bound.</summary>
 [Trait("Category", "Real")]
 public class RealAgentTests(ITestOutputHelper output) : IDisposable
 {
@@ -20,6 +19,8 @@ public class RealAgentTests(ITestOutputHelper output) : IDisposable
 
     static string Required(string variable) =>
         Environment.GetEnvironmentVariable(variable) is { Length: > 0 } value ? value : throw new InvalidOperationException($"set {variable} to run the real set");
+
+    static Toolchain Installed() => new(Required("DAORIS_HOME"));
 
     static string MachineHome(string folder) => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), folder);
 
@@ -49,15 +50,14 @@ public class RealAgentTests(ITestOutputHelper output) : IDisposable
     }
 
     /// <summary>Runs one turn of a real agent and returns what it said (each message apart), its facts and how it ended.</summary>
-    async Task<(List<RunFact> Facts, string Last)> OneTurn(AgentId agent, string program, string home, string? claudeExecutable, string repo, string prompt,
+    async Task<(List<RunFact> Facts, string Last)> OneTurn(AgentId agent, string home, string repo, string prompt,
         RunMode mode, PermissionVerdict verdict)
     {
         var clock = new SystemClock();
         var accounts = new Accounts(new FileStore(dir.Sub("store")), clock);
         using var fleet = new AgentFleet(accounts, new HeldProcesses(dir.Sub("records"), clock), clock, new AgentFleetOptions
         {
-            Programs = new Dictionary<string, string> { [agent.Value] = program },
-            ClaudeExecutable = claudeExecutable,
+            Toolchain = Installed(),
             OpenTimeout = Bound,
         });
         var account = accounts.Add(agent, "machine", home);
@@ -89,7 +89,7 @@ public class RealAgentTests(ITestOutputHelper output) : IDisposable
     public async Task Claude_builds_on_a_scratch_repository_commits_ends_its_turn_and_reports_its_tier()
     {
         var repo = Repository("A scratch repository.\n");
-        var (facts, _) = await OneTurn(AgentId.ClaudeCode, Required("DAORIS_CLAUDE_ACP"), MachineHome(".claude"), Required("DAORIS_CLAUDE_EXECUTABLE"), repo,
+        var (facts, _) = await OneTurn(AgentId.ClaudeCode, MachineHome(".claude"), repo,
             "Create a file named hello.txt containing the word hello, commit it with git, then end your turn.", RunMode.Build, PermissionVerdict.AllowForRun);
 
         Assert.Equal(EndKind.Done, facts.OfType<Ended>().Single().Kind);
@@ -104,7 +104,7 @@ public class RealAgentTests(ITestOutputHelper output) : IDisposable
     public async Task Codex_reads_a_scratch_repository_read_only_and_answers_PASS_as_its_last_message()
     {
         var repo = Repository("The word to answer with is PASS.\n");
-        var (facts, last) = await OneTurn(AgentId.CodexAcp, Required("DAORIS_CODEX_ACP"), MachineHome(".codex"), null, repo,
+        var (facts, last) = await OneTurn(AgentId.CodexAcp, MachineHome(".codex"), repo,
             "Read README.md and answer with the word it names and nothing else. Change nothing.", RunMode.Read, PermissionVerdict.AllowOnce);
 
         Assert.Equal(EndKind.Done, facts.OfType<Ended>().Single().Kind);
@@ -120,8 +120,7 @@ public class RealAgentTests(ITestOutputHelper output) : IDisposable
         var accounts = new Accounts(new FileStore(dir.Sub("store")), clock);
         using var fleet = new AgentFleet(accounts, new HeldProcesses(dir.Sub("records"), clock), clock, new AgentFleetOptions
         {
-            Programs = new Dictionary<string, string> { [AgentId.ClaudeCode.Value] = Required("DAORIS_CLAUDE_ACP") },
-            ClaudeExecutable = Required("DAORIS_CLAUDE_EXECUTABLE"),
+            Toolchain = Installed(),
         });
         var account = accounts.Add(AgentId.ClaudeCode, "machine", MachineHome(".claude"));
 

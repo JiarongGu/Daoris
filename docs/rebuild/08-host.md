@@ -16,8 +16,8 @@ references Host.
 `host.lock` (one host per home, held for its life, naming the holder), `owner.key` (32 random bytes made at first start,
 its file's access limited to the current Windows user), each unit's folder (`agents/`, `copies/`, `work/`, `delivery/`,
 `lines/`), `repositories.json` (each registered repository: a name and its path), `risk.json` and `casting.json` (Work's), `host.log`
-(a line for each look that threw, `look <stage>: <words>`) and an optional `agents.json` (`{ programs, claudeExecutable }`:
-the programs the owner has started in place of an agent's own, which is how the tests run the stub as Claude's adapter).
+(a line for each look that threw, `look <stage>: <words>`, and each line npm printed) and `toolchain.json` with `toolchain/` (the agents'
+programs and their installs, Agents'; the tests point a kind at the stub by writing the record).
 `host.lock` holds `{ pid, pipe, since }` and stays readable to others while held.
 
 ## Serving
@@ -39,7 +39,7 @@ name is `daoris-<user>-<first 12 hex of SHA-256 of the home's path>`. `DAORIS_HO
 (15; a value that is not a positive number is ignored and said in `host.log`). Test knobs, honoured only with
 `DAORIS_HOST_TESTING=1` (else ignored and said): `DAORIS_HOST_FAULT=<stage>` makes that stage throw at each look
 (`delivery`, `lines`; `<stage>:hang` makes it never end) and `DAORIS_HOST_STAGE_SECONDS` sets the bound after which a stage is
-cancelled and logged (300). A press stamped before the host started is refused, and a mac is remembered until its press would be
+cancelled and logged (300), and `DAORIS_HOST_REGISTRY=<folder>` makes `agent update` install from a folder standing for a registry, not from npm. A press stamped before the host started is refused, and a mac is remembered until its press would be
 stale anyway. `owner.key` is trusted only at exactly 32 bytes (else remade and said), written through a temporary file whose
 access is set first, then moved into place. A write to `host.log` that fails is swallowed, counted and said on the error stream.
 
@@ -47,6 +47,7 @@ access is set first, then moved into place. A write to `host.log` that fails is 
 |---|---|
 | `repo add <name> <path>` | registers a repository (its git root; refuses a path that is not one) |
 | `account add <agent> <name>` / `account sign-in <account>` | Agents' accounts; sign-in runs the agent's ACP authentication (the owner completes it in the browser it opens) |
+| `agent update [kind] [--version v]` / `agent rollback [kind]` | installs the latest (or the named) version of an agent's adapter and switches to it after a handshake, or goes back to the previous one; the act `agent.version` is judged by Work (seed: none), and a verdict naming a role refuses the press saying so |
 | `ask <repo> "<words>"` | Work's ask, published as one quest in that repository, and a line started on it |
 | `answer <question> yes|no "<words>"` | Work's answer on the owner's channel |
 | `say <line> "<words>"` / `stop <line> "<why>"` / `hand-over <line> <agent>` | Lines' |

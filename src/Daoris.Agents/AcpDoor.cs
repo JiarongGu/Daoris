@@ -353,6 +353,7 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
 
     public void Interrupt()
     {
+        if (process is null) return;   // an agent that never started has nothing to cancel
         try { Send(new JsonObject { ["method"] = "session/cancel", ["params"] = new JsonObject { ["sessionId"] = conversation } }); }
         catch (IOException) { }
     }
