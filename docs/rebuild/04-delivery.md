@@ -1,0 +1,121 @@
+# Wave 3: unit 4 (Delivery)
+
+Purpose: take one piece of work from taken to on the line, Build, Prove, Land, Return, with the owner asked only what the
+risk policy makes theirs, and say at every moment what the run waits on, since when, and until when. Ceiling: 12,000 /
+9,000 lines; tests at most 0.7 of production. Builders read this note and `04-delivery-pass.md` (the design pass, a record
+of reasons); there is no old code to read.
+
+Settled (the pass's questions, answered 2026-11-30): a reading carries over a clean replay whose change is identical
+(same patch id), a resolved replay is read again; a run may land with files nobody committed, told once and saved at
+Return; a release is a route with its own proof, later; whether the owner is asked is a condition code evaluates; a later
+revert is new work, never an un-landing.
+
+## The steps
+
+| Step | Waits on | Ends with |
+|---|---|---|
+| Build | the builder (unit 5 runs it) | `Submitted(candidate)`: a commit on the run's branch |
+| Prove | each requirement: the declared checks, a reader of another family, the owner where the policy says | every requirement `pass` for this candidate |
+| Land | code | `Landed(witness)`: Copies' proof says the candidate is on the line |
+| Return | code | `Returned(save)`: the copy saved and freed |
+
+A red, a refusal or a timeout in Prove sends the run back to Build or to the next party; nothing else is a step.
+
+## The contract
+
+```csharp
+public sealed record RunId(string Value);
+public sealed record Candidate(string Commit, string Tree, string Change);   // Change: the patch id against the line
+public enum Step { Build, Prove, Land, Return, Done, Stopped }
+public enum Outcome { Pass, Red, Refused, TimedOut, Broken }
+public sealed record Waiting(Step Step, string On, DateTimeOffset Since, DateTimeOffset? Deadline, string? NextAct);
+
+public interface IDelivery
+{
+    Task<RunId> StartAsync(RepoId repo, string quest, string branch, CancellationToken ct);   // takes a copy
+    Task SubmitAsync(RunId run, string commit, CancellationToken ct);                           // the builder's commit
+    Task StopAsync(RunId run, string reason, CancellationToken ct);                             // saves and returns
+    Waiting Judge(RunId run);                                                                    // pure over the run's facts
+    IAsyncEnumerable<RunFact> Watch(RunId run, CancellationToken ct);                           // for unit 5: a red's findings
+    Task LookAsync(CancellationToken ct);                                                       // acts where code is waited on
+    IRowSource Rows { get; }                                                                     // kind `run`
+}
+```
+
+`LookAsync` is called by the host on a timer and after each fact; at each open run where code is the waited party it
+acts, or appends why it could not. Nothing waits silently.
+
+## Facts and the judge
+
+Each run has a fact log (the kernel's `FactLog`): `Taken(copy)`, `Submitted(candidate)`, `Asked(requirement, answerer,
+deadline)`, `Answered(requirement, outcome, findings)`, `LeftoversTold(paths)`, `Landed(witness)`, `Returned(save)`,
+`Stopped(reason)`. The judge is one pure function of the facts, the repository's declaration and the clock; nothing about
+a run is stored except its facts. `Since` comes from the fact that began the wait and never resets at a look.
+
+## Requirements
+
+The repository's `daoris.gates.json` declares them; a variant is configuration, never a new step.
+
+```json
+{
+  "gates": [ { "name": "checks", "run": "node tools/rebuild-checks.ts", "heavy": true, "minutes": 15 } ],
+  "delivery": {
+    "line": "main", "push": true,
+    "readers": { "families": ["openai", "anthropic"], "minutes": 20 },
+    "owner": [ { "paths": ["canon/**"], "why": "the doctrine every repository receives" } ]
+  }
+}
+```
+
+- **Checks**: each gate runs as a process in the run's copy (the kernel's held processes), a heavy gate under the
+  machine lease kind `heavy`, each with its deadline. A verdict is keyed by the candidate's tree and the gate's name, so a
+  candidate with the same tree reuses it. A red's findings are the last lines of its output, kept in the run's folder.
+- **The reader**: an agent of another family than the builder's (Agents), started in the copy with a read-only answer to
+  every permission ask, given the change against the line and the repository's brief; its last message begins `PASS` or
+  `RED` and the rest are findings. A reading is keyed by the candidate's change: a clean replay keeps it.
+- **The owner**: a requirement only when a declared condition matches the change (paths today); it is asked through
+  unit 6. With no condition, the owner is never asked.
+
+Five outcomes, each with its next party: `Pass` → the next requirement; `Red` → Build, with the findings (unit 5 tells the
+builder); `Refused` and `TimedOut` → the same requirement asked once of another answerer (another account or agent of the
+allowed families), then of the role's holder (unit 6), then the run stops and returns its copy; `Broken` → asked again
+after 1, 4 and 16 minutes, then as `Refused`. After a restart, an ask with no live answerer is closed as `Broken`.
+
+## Land and Return
+
+Landing on a line is one at a time: a lease kind `land:<repo>:<line>` with one place. Code merges the candidate into the
+line through Copies (new members: `MergeToLineAsync` makes a merge commit, or fast-forwards when the line is an ancestor;
+`PushAsync` runs the network git when the declaration says `push`), then asks Copies' proof. `Landed` is written once,
+with the first line commit seen (a sticky witness). A proof of `Unknown` is never landed: the run waits on the owner
+through unit 6 with the conflict paths. Return asks Copies to save and free the copy; files nobody committed were told
+once at Prove and are kept by the save.
+
+## Rows
+
+Kind `run`, one per open run and one per run finished in the last day: Title the quest (authored); State Working
+(Build, Prove, Land, Return under way), Waiting (a requirement's answer or a lease, with its place), NeedsYou (an owner
+requirement), Done, Failed (stopped); `WaitsOn`, `Since`, `Deadline` from the judge; acts `stop` (confirm). Children: one
+row per requirement (kind `requirement`), each with its outcome and evidence (which agent and tier read it, which gate
+ran, and when). Words in `src/Daoris.Delivery/Words.json`.
+
+## Behaviours to prove (tests first, through the contract, with the stub agent and scratch repositories)
+
+1. A submitted candidate with no requirements lands, is proved on the line and returns its copy; the run's row ends Done.
+2. A red gate sends the run to Build with the gate's findings; a new submit runs the gates again; a candidate with the
+   same tree reuses the verdict.
+3. A reader's `RED` returns findings; a refusal is asked of another answerer once, then of the role's holder, then stops.
+4. A clean replay on a moved line keeps the reading; a changed patch is read again.
+5. A conflict on landing waits on the owner with the paths and never lands.
+6. A restart in Prove closes the open ask as broken and asks again; a restart in Land ends with one landing and one
+   witness.
+7. Two runs on one line land one at a time; each waiting row shows its place.
+
+## Slices
+
+1. The fact log per run, the judge, the rows, the declaration's reading, Land and Return with Copies' two new members
+   (`MergeToLineAsync`, `PushAsync`), with `SubmitAsync` as the only way a candidate arrives: behaviours 1, 5, 6 (land), 7.
+2. Prove: the gates, the reader through Agents, the owner through unit 6, the five outcomes and their next parties:
+   behaviours 2, 3, 4, 6 (prove).
+
+M1 needs units 5 and 6 beside it: unit 6 turns an ask into a quest and answers who holds a role; unit 5 starts the
+builder on the run's copy, submits its commit, and carries a red's findings back to it.
