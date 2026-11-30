@@ -1,5 +1,6 @@
 // Counts the lines of each unit's code against its ceiling. See docs/rebuild/00-loop-kit.md.
-import { readdirSync, readFileSync, writeFileSync, existsSync, statSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 
 // enforced: false marks a unit whose old code still stands; its ceiling binds from its cut-over.
@@ -10,38 +11,39 @@ export type Row = { id: string; production: number; tests: number; over: boolean
 
 const codeFile = /\.(cs|ts|tsx|mjs)$/;
 const testFile = /\.test\.(ts|tsx|mjs)$/;
-const skipped = new Set(["node_modules", "bin", "obj", "dist", ".git"]);
 
-function* files(dir: string): Generator<string> {
-  if (!existsSync(dir)) return;
-  if (statSync(dir).isFile()) { if (codeFile.test(dir)) yield dir; return; }
-  for (const e of readdirSync(dir, { withFileTypes: true })) {
-    if (skipped.has(e.name)) continue;
-    const p = join(dir, e.name);
-    if (e.isDirectory()) yield* files(p);
-    else if (codeFile.test(e.name)) yield p;
-  }
+// Only files git tracks count: untracked files and build output never do.
+function tracked(root: string): string[] {
+  const r = spawnSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8", timeout: 60000, maxBuffer: 256 * 1024 * 1024 });
+  if (r.status !== 0) throw new Error(`git ls-files failed in ${root}: ${r.stderr}`);
+  return r.stdout.split("\0").filter((f) => codeFile.test(f) && existsSync(join(root, f)));
 }
+
+const under = (file: string, dir: string) => {
+  const d = dir.replaceAll("\\", "/");
+  return d.endsWith("/") ? file.startsWith(d) : file === d || file.startsWith(d + "/");
+};
 
 function lines(file: string): number {
   const text = readFileSync(file, "utf8");
   return text.length === 0 ? 0 : text.split("\n").length - (text.endsWith("\n") ? 1 : 0);
 }
 
-const sum = (dirs: string[], root: string, keep: (f: string) => boolean = () => true) =>
-  dirs.reduce((n, d) => { for (const f of files(join(root, d))) if (keep(f)) n += lines(f); return n; }, 0);
+const sum = (list: string[], dirs: string[], root: string, keep: (f: string) => boolean = () => true) =>
+  list.reduce((n, f) => (dirs.some((d) => under(f, d)) && keep(f) ? n + lines(join(root, f)) : n), 0);
 
 export function loadConfig(root: string): Config {
   return JSON.parse(readFileSync(join(root, "tools", "units.json"), "utf8"));
 }
 
 export function census(root: string, config: Config = loadConfig(root)) {
+  const list = tracked(root);
   const rows: Row[] = config.units.map((unit) => {
-    const production = sum(unit.paths, root, (f) => !testFile.test(f));
-    const tests = sum(unit.paths, root, (f) => testFile.test(f)) + sum(unit.tests, root);
+    const production = sum(list, unit.paths, root, (f) => !testFile.test(f));
+    const tests = sum(list, unit.paths, root, (f) => testFile.test(f)) + sum(list, unit.tests, root);
     return { id: unit.id, production, tests, unit, over: unit.enforced !== false && (production > unit.ceiling.production || tests > unit.ceiling.tests) };
   });
-  return { rows, total: sum(["src", "tools"], root) };
+  return { rows, total: sum(list, ["src", "tools"], root) };
 }
 
 export function format(rows: Row[], total: number): string {
