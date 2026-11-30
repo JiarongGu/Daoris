@@ -15,6 +15,7 @@ export function steps(dir: string): Step[] {
     { name: "build", cmd: ["dotnet", "build", slnx, "-warnaserror"], when: () => sln },
     { name: "test", cmd: ["dotnet", "test", slnx, "--no-build"], when: () => sln && hasTests(dir) },
     { name: "census", cmd: [process.execPath, join(kitDir, "size-census.ts")] },
+    { name: "references", cmd: [process.execPath, join(kitDir, "references-census.ts")] },
     {
       name: "private-names",
       cmd: ["dotnet", "run", "--project", "src/Daoris.Devkit/Daoris.Devkit.Cli", "--", "verify", "--universal-only"],
