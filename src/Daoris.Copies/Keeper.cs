@@ -1,0 +1,312 @@
+using Daoris.Kernel;
+using Daoris.Kernel.Rows;
+
+namespace Daoris.Copies;
+
+/// <summary>What a row shows of a slot or of a take waiting for one.</summary>
+internal sealed record SlotView(int N, string? Branch, bool Held, DateTimeOffset Since, Words? Refused);
+internal sealed record WaitView(long Id, string Branch, Words Reason, int Place, DateTimeOffset Since);
+
+/// <summary>The one keeper of a repository's slots: it takes, resets, saves, returns and removes, one act at a time (the gate). Its
+/// queue is its own: a take that finds a waiter ahead of it waits behind, first asked first served; a restart ends every wait, and
+/// each caller asks again. Every act writes its intent and its end to the repository's fact log, and the first use after a start
+/// reconciles the slots with the log and the disk.</summary>
+internal sealed class Keeper
+{
+    static readonly TimeSpan Recheck = TimeSpan.FromSeconds(30);
+
+    sealed class Slot(int n, DateTimeOffset since)
+    {
+        public int N = n;
+        public string? Lease;
+        public string? Branch;
+        public DateTimeOffset Since = since;
+        public Words? Refused;
+    }
+
+    sealed class Waiter(long id, CopyRequest request, DateTimeOffset since)
+    {
+        public long Id = id;
+        public CopyRequest Request = request;
+        public DateTimeOffset Since = since;
+        public Words Reason = CopyWords.Say(CopyWords.WaitsAhead);
+        public TaskCompletionSource Signal = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
+
+    readonly RepoId repo;
+    readonly CopiesOptions options;
+    readonly IClock clock;
+    readonly string main;
+    readonly string folder;
+    readonly FactLog<SlotFact> log;
+    readonly SemaphoreSlim gate = new(1, 1);
+    readonly object sync = new();
+    readonly SortedDictionary<int, Slot> slots = [];
+    readonly List<Waiter> queue = [];
+    bool started;
+    long waiterIds;
+
+    public Keeper(RepoId repo, CopiesOptions options, IClock clock)
+    {
+        this.repo = repo;
+        this.options = options;
+        this.clock = clock;
+        main = options.Locate(repo);
+        folder = Path.Combine(options.Root, repo.Value);
+        log = new FactLog<SlotFact>(Path.Combine(options.State, repo.Value), "slots", clock);
+    }
+
+    public string Name => repo.Value;
+    public event Action? Changed;
+
+    string PathOf(int n) => Path.Combine(folder, $"k-{n}");
+    static string NameOf(int n) => $"k-{n}";
+
+    public (IReadOnlyList<SlotView> Slots, IReadOnlyList<WaitView> Waits) View()
+    {
+        lock (sync)
+            return ([.. slots.Values.Select(s => new SlotView(s.N, s.Branch, s.Lease is not null, s.Since, s.Refused))],
+                [.. queue.Select((w, i) => new WaitView(w.Id, w.Request.Branch, w.Reason, i + 1, w.Since))]);
+    }
+
+    public Task StartAsync(CancellationToken ct) => Locked(() => 0, ct);
+
+    // ---- the acts ----
+
+    public async Task<CopyLease> TakeAsync(CopyRequest request, CancellationToken ct)
+    {
+        Waiter? me = null;
+        try
+        {
+            while (true)
+            {
+                Task signal;
+                await gate.WaitAsync(ct);
+                try
+                {
+                    Words? blocked = null;
+                    var turn = false;
+                    lock (sync) turn = queue.Count == 0 || queue[0] == me;
+                    if (turn)
+                    {
+                        var lease = await Task.Run(() => { Start(); return TryTake(request, out blocked); }, CancellationToken.None);
+                        if (lease is not null)
+                        {
+                            lock (sync) { if (me is not null) queue.Remove(me); }
+                            WakeAll();
+                            return lease;
+                        }
+                    }
+                    lock (sync)
+                    {
+                        if (me is null) { me = new Waiter(++waiterIds, request, clock.Now); queue.Add(me); }
+                        me.Reason = blocked ?? CopyWords.Say(CopyWords.WaitsAhead);
+                        me.Signal = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                        signal = me.Signal.Task;
+                    }
+                }
+                finally { gate.Release(); }
+                Changed?.Invoke();
+                try { await signal.WaitAsync(Recheck, ct); } catch (TimeoutException) { }
+            }
+        }
+        catch
+        {
+            if (me is not null) { lock (sync) queue.Remove(me); WakeAll(); }
+            throw;
+        }
+        finally { Changed?.Invoke(); }
+    }
+
+    public Task<SaveId> SaveAsync(CopyLease copy, CancellationToken ct) => Locked(() =>
+    {
+        var slot = Held(copy);
+        try
+        {
+            var id = Save(slot, always: true)!;
+            lock (sync) slot.Refused = null;
+            return new SaveId($"{repo.Value}/{id}");
+        }
+        catch (CopyRefusedException e) { Refuse(slot, e); throw; }
+    }, ct);
+
+    public async Task ReturnAsync(CopyLease copy, CancellationToken ct)
+    {
+        await Locked(() =>
+        {
+            var slot = Held(copy);
+            log.Append(new SlotFact("free", slot.N, SlotFact.Intent));
+            try { Settle(slot); }
+            catch (CopyRefusedException e) { Refuse(slot, e); throw; }
+            log.Append(new SlotFact("free", slot.N, SlotFact.End));
+            lock (sync) { slot.Lease = null; slot.Branch = null; slot.Refused = null; slot.Since = clock.Now; }
+            return 0;
+        }, ct);
+        WakeAll();
+    }
+
+    public async Task<CopyLease> RestoreAsync(string saveId, string holder, CancellationToken ct)
+    {
+        var (branch, head) = await Locked(() => SlotGit.ReadSave(main, saveId), ct);
+        var lease = await TakeAsync(new CopyRequest(repo, branch, head, holder), ct);
+        try { await Task.Run(() => SlotGit.Restore(lease.Path, main, saveId), CancellationToken.None); }
+        catch (CopyRefusedException)
+        {
+            await ReturnAsync(lease, CancellationToken.None);   // what was written is saved, never lost, and the slot freed
+            throw;
+        }
+        return lease;
+    }
+
+    /// <summary>Removes a free slot (the row's act). What it held was saved when it was freed.</summary>
+    public async Task RemoveAsync(int n, CancellationToken ct)
+    {
+        await Locked(() =>
+        {
+            lock (sync) { if (!slots.TryGetValue(n, out var slot) || slot.Lease is not null) throw CopyWords.Refuse("only a free copy can be removed", CopyWords.RefusedHeld); }
+            Discard(n);
+            return 0;
+        }, ct);
+        WakeAll();
+    }
+
+    // ---- inside, all under the gate ----
+
+    async Task<T> Locked<T>(Func<T> act, CancellationToken ct)
+    {
+        await gate.WaitAsync(ct);
+        try { return await Task.Run(() => { Start(); return act(); }, CancellationToken.None); }
+        finally { gate.Release(); Changed?.Invoke(); }
+    }
+
+    CopyLease? TryTake(CopyRequest request, out Words? blocked)
+    {
+        blocked = null;
+        Slot? slot;
+        lock (sync) slot = slots.Values.FirstOrDefault(s => s.Lease is null);
+        if (slot is null)
+        {
+            blocked = Block();
+            if (blocked is not null) return null;
+            slot = Make(request.Base);
+        }
+        var lease = $"k-{slot.N}:{Guid.NewGuid():N}";
+        log.Append(new SlotFact("take", slot.N, SlotFact.Intent, lease, request.Holder, request.Branch));
+        try
+        {
+            SlotGit.Switch(PathOf(slot.N), request.Branch, request.Base);
+            SlotGit.Lock(main, NameOf(slot.N), "daoris lease");
+        }
+        catch
+        {
+            log.Append(new SlotFact("take", slot.N, SlotFact.End));   // the slot stays free
+            throw;
+        }
+        log.Append(new SlotFact("take", slot.N, SlotFact.End, lease, request.Holder, request.Branch));
+        lock (sync) { slot.Lease = lease; slot.Branch = request.Branch; slot.Since = clock.Now; slot.Refused = null; }
+        return new CopyLease(lease, repo, request.Branch, PathOf(slot.N));
+    }
+
+    /// <summary>Why no slot may be made now, or null when one may: the repository's maximum, its byte budget, then the drive's floor.</summary>
+    Words? Block()
+    {
+        if (slots.Count >= options.Max) return CopyWords.Say(CopyWords.WaitsMax, ("max", options.Max.ToString()));
+        if (SlotFiles.Bytes(folder) >= options.ByteBudget) return CopyWords.Say(CopyWords.WaitsBudget);
+        long free;
+        try { free = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(options.Root))!).AvailableFreeSpace; }
+        catch (Exception e) when (e is ArgumentException or IOException) { free = long.MaxValue; }
+        return free <= options.DiskFloor ? CopyWords.Say(CopyWords.WaitsDisk) : null;
+    }
+
+    Slot Make(string baseSpec)
+    {
+        var n = 1;
+        while (slots.ContainsKey(n) || Directory.Exists(PathOf(n))) n++;
+        log.Append(new SlotFact("make", n, SlotFact.Intent));
+        try { SlotGit.Make(main, NameOf(n), PathOf(n), baseSpec); }
+        catch { Discard(n); throw; }
+        log.Append(new SlotFact("make", n, SlotFact.End));
+        var slot = new Slot(n, clock.Now);
+        lock (sync) slots[n] = slot;
+        return slot;
+    }
+
+    Slot Held(CopyLease copy)
+    {
+        lock (sync)
+        {
+            if (slots.Values.FirstOrDefault(s => s.Lease == copy.Id) is { } slot) return slot;
+        }
+        throw CopyWords.Refuse("that copy is not held by this lease", CopyWords.RefusedHeld);
+    }
+
+    void Refuse(Slot slot, CopyRefusedException e)
+    {
+        lock (sync) slot.Refused = e.Reason;
+    }
+
+    /// <summary>Saves what is unsaved (logged), cleans the slot and unlocks it: a slot a holder leaves is ready for the next.</summary>
+    void Settle(Slot slot)
+    {
+        Save(slot, always: false);
+        SlotGit.Clean(PathOf(slot.N));
+        SlotGit.Unlock(main, NameOf(slot.N));
+    }
+
+    string? Save(Slot slot, bool always)
+    {
+        log.Append(new SlotFact("save", slot.N, SlotFact.Intent));
+        var id = SlotGit.Save(PathOf(slot.N), always, clock.Now);
+        log.Append(new SlotFact("save", slot.N, SlotFact.End, Save: id));
+        return id;
+    }
+
+    /// <summary>Deletes a slot by the keeper's own walk (links unlinked, never followed), then forgets its worktree. Never git's remove.</summary>
+    void Discard(int n)
+    {
+        log.Append(new SlotFact("remove", n, SlotFact.Intent));
+        SlotFiles.Remove(PathOf(n));
+        SlotGit.Prune(main, NameOf(n), PathOf(n));
+        log.Append(new SlotFact("remove", n, SlotFact.End));
+        lock (sync) slots.Remove(n);
+    }
+
+    void WakeAll()
+    {
+        lock (sync) foreach (var w in queue) w.Signal.TrySetResult();
+    }
+
+    /// <summary>The first use after a start: the log's fold, the slot folders and the registered worktrees agree again. A half-made or
+    /// half-removed slot is removed; one whose holder is gone, and a folder nothing logged, is saved then freed or removed; a slot
+    /// whose save is refused stays, with the reason, for the owner.</summary>
+    void Start()
+    {
+        if (started) return;
+        var folded = SlotFold.Of(log.Read().Select(e => e.Fact));
+        var onDisk = Directory.Exists(folder)
+            ? Directory.GetDirectories(folder, "k-*").Select(d => Path.GetFileName(d)[2..]).Where(s => int.TryParse(s, out _)).Select(int.Parse)
+            : [];
+        foreach (var n in folded.Keys.Union(onDisk).Order().ToList())
+        {
+            var known = folded.TryGetValue(n, out var state);
+            if (!Directory.Exists(PathOf(n)) || (known && state is SlotState.Making or SlotState.Removing)) { Discard(n); continue; }
+            if (known && state == SlotState.Free) { lock (sync) slots[n] = new Slot(n, clock.Now); continue; }
+            if (!SlotGit.IsRepository(PathOf(n)) && !known) continue;   // not ours to touch: left as found, its number skipped
+            var held = new Slot(n, clock.Now) { Lease = "restart" };
+            try
+            {
+                Settle(held);
+                if (known) { log.Append(new SlotFact("free", n, SlotFact.End)); held.Lease = null; lock (sync) slots[n] = held; }
+                else Discard(n);
+            }
+            catch (CopyRefusedException e)
+            {
+                held.Refused = e.Reason;
+                lock (sync) slots[n] = held;
+            }
+        }
+        foreach (var name in SlotGit.Registered(main).Where(r => r.StartsWith("k-") && int.TryParse(r[2..], out var n) && !Directory.Exists(PathOf(n))))
+            SlotGit.Prune(main, name, PathOf(int.Parse(name[2..])));
+        started = true;
+    }
+}

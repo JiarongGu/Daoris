@@ -64,16 +64,27 @@ git.
 - **Slots.** Worktrees of the one repository at fixed paths `<copies root>/<repo>/k-<n>`, never moved. One keeper per
   repository takes, resets, saves, returns and removes. A slot is made only when a take waits and the repository is under
   its declared `max`, its byte budget and the machine's disk floor; otherwise the take waits, first asked first served,
-  with its reason. A leased slot is `git worktree lock`ed and unlocked when returned.
-- **Reset in place.** A free slot is switched with `git switch -C <branch> <base>`, hooks held off; ignored files (built
-  dependencies) stay, so git rewrites only differing files.
-- **Save.** The head pinned under `refs/daoris/saves/<id>`, and every tracked change and untracked file not ignored
-  committed through a private index (the tree's own index and files untouched). Refused, with the reason, while a merge,
-  rebase, cherry-pick, revert or bisect is open, or for nested repositories and links. Restore makes the branch at the
-  saved head and writes the saved files; the index is not restored, the files are, proved by hash.
+  with its reason. A leased slot is locked (as `git worktree lock` does) and unlocked when returned. The queue is the keeper's own, in
+memory, not the kernel's leases: the limit is not a fixed count of places but a judgement (maximum, bytes, floor) made again at
+each wake, and a wait lives only as long as its caller's task, so a restart ends every wait and each caller asks again. The head
+of the queue shows the limit it waits on, the others "ahead" and their place; a head that cannot be served for a limit rechecks
+every 30 seconds, as the drive may have freed. Creation is `CopiesOptions` (`Locate`, `Root`, `State`, `Max`, `ByteBudget`,
+`DiskFloor`); a repository name is a plain name, so a path never comes from a caller.
+- **Reset in place.** A free slot is detached at `<base>` by a forced checkout and the branch is made there (`switch -C`), through
+  the library, so no hook can run; ignored files (built dependencies) stay and only differing files are rewritten. A slot is freed
+  clean: after its save the tracked changes are discarded, untracked files removed (ignored stay) and the head detached, so a free
+  slot never carries a holder's files and its branch name can be made in another slot.
+- **Save.** `refs/daoris/saves/<id>` names a commit, made with no hook, whose parent is the head (so the ref pins the head) and
+  whose tree is the head's with every tracked change and untracked file not ignored written into it. The tree is built apart in
+  memory (`TreeDefinition`), which is the private index: the slot's own index and files are untouched. The commit's message names
+  the branch; a `SaveId` is `<repo>/<id>`. Refused, with the reason, while a merge,
+  rebase, cherry-pick, revert or bisect is open, or for nested repositories and links. Restore takes a slot at the saved
+  head on the saved branch, writes the saved files, and proves the head and every changed file by blob hash; a mismatch is a
+  refusal and the slot is returned (saved, so nothing is lost).
 - **Removal is link-safe.** A slot is deleted by the keeper's own walk: reparse points are unlinked first and never
-  followed, then files, then `git worktree prune`. `git worktree remove` is never called (it follows junctions on Windows
-  and deletes their targets). Nothing unsaved is ever removed.
+  followed, then files, then the worktree's registration is forgotten (what `git worktree prune` does: the library's own prune leaves it standing, so the
+  keeper deletes the registry folder, only once the slot's folder is gone). `git worktree remove` is never called (it follows
+  junctions on Windows and deletes their targets). Nothing unsaved is ever removed.
 - **Proof by content.** Ancestry first; then the library's in-memory merge of the candidate into the line
   (`MergeCommits`): landed if the result is the line's own tree, not landed if it differs, unknown with the conflict paths
   on a conflict. A failed read is unknown.
@@ -101,6 +112,8 @@ git.
 ## Slices
 
 1. Kernel slice 2 (fact log, leases); the git runner; the proof. 
-2. Slots: take, reset, save, return, restore, link-safe removal, the queue, the limits, reconciling, the rows.
+2. Slots: take, reset, save, return, restore, link-safe removal, the queue, the limits, reconciling, the rows. Built: the
+   keeper (`Keeper.cs`), its library acts (`SlotGit.cs`), its file walks (`SlotFiles.cs`), the facts and their fold
+   (`SlotFacts.cs`) and the rows (`CopyRows.cs`, `Words.json`).
 
 The cut-over records the census and the unit's row; there is no old code left in the repository to delete.

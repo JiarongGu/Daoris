@@ -1,6 +1,26 @@
+using Daoris.Kernel;
 using Daoris.Kernel.Rows;
 
 namespace Daoris.Copies;
+
+/// <summary>Where copies live and what bounds them. A repository is located by the caller; slots go under Root, one folder per
+/// repository; each repository's fact log goes under State.</summary>
+public sealed record CopiesOptions(Func<RepoId, string> Locate, string Root, string State, IClock? Clock = null)
+{
+    /// <summary>Most slots one repository may hold.</summary>
+    public int Max { get; init; } = 3;
+    /// <summary>Most bytes one repository's slots may hold before a new slot is made.</summary>
+    public long ByteBudget { get; init; } = long.MaxValue;
+    /// <summary>Free bytes the machine's drive must keep: no slot is made at or below it.</summary>
+    public long DiskFloor { get; init; }
+}
+
+/// <summary>What the contract says when it will not act: the reason as words for the row and as English for the caller. No
+/// library exception leaves the unit; each becomes this.</summary>
+public sealed class CopyRefusedException(Words reason, string message) : Exception(message)
+{
+    public Words Reason { get; } = reason;
+}
 
 public sealed record RepoId(string Value);
 public sealed record CopyRequest(RepoId Repo, string Branch, string Base, string Holder);

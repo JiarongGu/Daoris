@@ -7,7 +7,7 @@ public class LandingProofTests
     static readonly RepoId Id = new("r");
 
     static Task<Proof> Ask(Repo repo, string candidate, string line = "main") =>
-        new Copies(_ => repo.Folder).IsOnAsync(Id, candidate, line, new CancellationTokenSource(TimeSpan.FromSeconds(60)).Token);
+        new Copies(new CopiesOptions(_ => repo.Folder, "unused-root", "unused-state")).IsOnAsync(Id, candidate, line, new CancellationTokenSource(TimeSpan.FromSeconds(60)).Token);
 
     // main: base, then a feature branch with one commit adding b.txt
     static (Repo Repo, string Base, string Feature) Fork(Scratch scratch)

@@ -1,0 +1,249 @@
+using System.Diagnostics;
+using System.Reflection;
+using System.Security.Cryptography;
+using System.Text.Json;
+using Daoris.Kernel;
+using Daoris.Kernel.Rows;
+using Xunit;
+
+namespace Daoris.Copies.Tests;
+
+public class SlotTests
+{
+    static readonly RepoId Id = new("r");
+
+    /// <summary>A scratch repository (the line `main`, `dep` ignored) with the slots' root and fact-log folder beside it.</summary>
+    sealed class Rig : IDisposable
+    {
+        public readonly Scratch Scratch = new();
+        public readonly Repo Repo;
+
+        public Rig()
+        {
+            Repo = new Repo(Scratch);
+            Repo.Commit(".gitignore", "dep\n", "ignore");
+            Repo.Commit("a.txt", "one\n", "base");
+        }
+
+        public string Root => Scratch.Sub("copies");
+        public string State => Scratch.Sub("state");
+
+        /// <summary>A new instance over the same folders: what a restart is.</summary>
+        public Copies Open(int max = 2, long budget = long.MaxValue, long floor = 0) =>
+            new(new CopiesOptions(_ => Repo.Folder, Root, State) { Max = max, ByteBudget = budget, DiskFloor = floor });
+
+        public List<string> Worktrees() => Repo.Git("worktree", "list", "--porcelain").Split('\n')
+            .Where(l => l.StartsWith("worktree ")).Select(l => Path.GetFullPath(l[9..].Trim())).ToList();
+
+        public void Dispose() => Scratch.Dispose();
+    }
+
+    static CancellationToken Guard() => new CancellationTokenSource(TimeSpan.FromSeconds(120)).Token;
+    static CopyRequest Req(string branch) => new(Id, branch, "main", "test");
+    static Task<CopyLease> Take(Copies c, string branch) => c.TakeAsync(Req(branch), Guard());
+    static string Sha(string folder) => Repo.GitIn(folder, true, "rev-parse", "HEAD").Trim();
+    static string Branch(string folder) => Repo.GitIn(folder, true, "rev-parse", "--abbrev-ref", "HEAD").Trim();
+    static string In(CopyLease lease, params string[] parts) => Path.Combine([lease.Path, .. parts]);
+    static string Hash(string file) => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(file)));
+
+    static void Junction(string link, string target)
+    {
+        var info = new ProcessStartInfo("cmd") { RedirectStandardOutput = true, CreateNoWindow = true };
+        foreach (var a in new[] { "/c", "mklink", "/J", link, target }) info.ArgumentList.Add(a);
+        using var process = Process.Start(info)!;
+        process.StandardOutput.ReadToEnd();
+        Assert.True(process.WaitForExit(30_000) && process.ExitCode == 0, "mklink /J failed");
+    }
+
+    /// <summary>Reads the rows until the set satisfies <paramref name="done"/>; a snapshot arrives first, so state set before is seen.</summary>
+    static async Task<List<Row>> Until(Copies copies, Func<IReadOnlyCollection<Row>, bool> done)
+    {
+        var rows = new Dictionary<string, Row>();
+        await foreach (var change in copies.Rows.Watch(Guard()))
+        {
+            if (change is Upserted u) rows[u.Row.Id] = u.Row; else if (change is Removed r) rows.Remove(r.Id);
+            if (done(rows.Values)) return [.. rows.Values.OrderBy(r => r.Id)];
+        }
+        throw new InvalidOperationException("the rows never matched");
+    }
+
+    [Fact]
+    public async Task Take_makes_a_slot_reuses_a_free_one_in_place_and_queues_first_come_first_served()
+    {
+        using var rig = new Rig();
+        var copies = rig.Open(max: 1);
+        var line = rig.Repo.Git("rev-parse", "main").Trim();
+
+        var a = await Take(copies, "work-a");
+        Assert.Equal(("work-a", line), (Branch(a.Path), Sha(a.Path)));
+        Directory.CreateDirectory(In(a, "dep"));
+        File.WriteAllText(In(a, "dep", "built.txt"), "built");
+        await copies.ReturnAsync(a, Guard());
+
+        var b = await Take(copies, "work-b");
+        Assert.Equal(a.Path, b.Path);
+        Assert.Equal("work-b", Branch(b.Path));
+        Assert.True(File.Exists(In(b, "dep", "built.txt")), "ignored files stay through a reset");
+
+        var c = Take(copies, "work-c");
+        var d = Take(copies, "work-d");
+        var waiting = (await Until(copies, rows => rows.Count(r => r.State == RowState.Waiting) == 2)).Where(r => r.State == RowState.Waiting).ToList();
+        var byPlace = waiting.ToDictionary(r => r.Detail!.Words!.Args!["place"]);
+        Assert.Contains("work-c", byPlace["1"].Title.Authored);
+        Assert.Contains("work-d", byPlace["2"].Title.Authored);
+        Assert.Equal(CopyWords.WaitsMax, byPlace["1"].WaitsOn!.Words!.Key);
+        Assert.Equal(CopyWords.WaitsAhead, byPlace["2"].WaitsOn!.Words!.Key);
+
+        Assert.False(c.IsCompleted);
+        await copies.ReturnAsync(b, Guard());
+        var lc = await c;
+        Assert.Equal(a.Path, lc.Path);
+        await Until(copies, rows => rows.Count(r => r.State == RowState.Waiting) == 1);
+        Assert.False(d.IsCompleted);
+        await copies.ReturnAsync(lc, Guard());
+        Assert.Equal("work-d", Branch((await d).Path));
+    }
+
+    [Theory]
+    [InlineData(CopyWords.WaitsBudget)]
+    [InlineData(CopyWords.WaitsDisk)]
+    public async Task A_take_over_the_byte_budget_or_under_the_disk_floor_waits_with_that_reason(string key)
+    {
+        using var rig = new Rig();
+        var copies = key == CopyWords.WaitsBudget ? rig.Open(max: 5, budget: 1) : rig.Open(floor: long.MaxValue);
+        if (key == CopyWords.WaitsBudget) await Take(copies, "first");   // the first slot is made under any budget
+        using var cts = new CancellationTokenSource();
+        var blocked = copies.TakeAsync(Req("next"), cts.Token);
+        var rows = await Until(copies, r => r.Any(x => x.State == RowState.Waiting));
+        Assert.Equal(key, rows.Single(r => r.State == RowState.Waiting).WaitsOn!.Words!.Key);
+        cts.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => blocked);
+    }
+
+    [Fact]
+    public async Task Return_saves_what_is_unsaved_and_restore_writes_the_same_files_at_the_same_head()
+    {
+        using var rig = new Rig();
+        var copies = rig.Open();
+        var a = await Take(copies, "work-a");
+        File.WriteAllText(In(a, "c.txt"), "committed in the slot\n");
+        Repo.GitIn(a.Path, true, "add", "-A");
+        Repo.GitIn(a.Path, true, "commit", "-q", "-m", "work");
+        var head = Sha(a.Path);
+        File.WriteAllText(In(a, "a.txt"), "edited\n");
+        Directory.CreateDirectory(In(a, "new"));
+        File.WriteAllText(In(a, "new", "u.txt"), "untracked\n");
+        Directory.CreateDirectory(In(a, "dep"));
+        File.WriteAllText(In(a, "dep", "ignored.txt"), "ignored\n");
+        var before = new[] { "a.txt", Path.Combine("new", "u.txt"), "c.txt" }.Select(f => Hash(In(a, f))).ToList();
+
+        var save = await copies.SaveAsync(a, Guard());
+        await copies.ReturnAsync(a, Guard());
+        Assert.Equal(2, rig.Repo.Git("for-each-ref", "--format=%(refname)", "refs/daoris/saves").Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);
+        Assert.Equal("", Repo.GitIn(a.Path, true, "status", "--porcelain").Trim());
+
+        var restored = await copies.RestoreAsync(save, "test", Guard());
+        Assert.Equal(("work-a", head), (restored.Branch, Sha(restored.Path)));
+        Assert.Equal(before, new[] { "a.txt", Path.Combine("new", "u.txt"), "c.txt" }.Select(f => Hash(In(restored, f))).ToList());
+    }
+
+    [Fact]
+    public async Task A_save_refuses_an_open_merge_a_rebase_and_a_link_with_its_reason()
+    {
+        using var rig = new Rig();
+        rig.Repo.Git("switch", "-q", "-c", "other");
+        rig.Repo.Commit("a.txt", "theirs\n", "theirs");
+        rig.Repo.Git("switch", "-q", "main");
+        rig.Repo.Commit("a.txt", "ours\n", "ours");
+        var copies = rig.Open();
+        var a = await Take(copies, "work-a");
+
+        Repo.GitIn(a.Path, false, "merge", "other");
+        var merge = await Assert.ThrowsAsync<CopyRefusedException>(() => copies.SaveAsync(a, Guard()));
+        Assert.Equal((CopyWords.RefusedOperation, "merge"), (merge.Reason.Key, merge.Reason.Args!["operation"]));
+        var needs = (await Until(copies, rows => rows.Any(r => r.State == RowState.NeedsYou))).Single();
+        Assert.Equal(CopyWords.RefusedOperation, needs.Detail!.Words!.Key);
+        Repo.GitIn(a.Path, true, "merge", "--abort");
+
+        File.WriteAllText(In(a, "a.txt"), "mine\n");
+        Repo.GitIn(a.Path, true, "commit", "-q", "-am", "mine");
+        Repo.GitIn(a.Path, false, "rebase", "other");
+        var rebase = await Assert.ThrowsAsync<CopyRefusedException>(() => copies.ReturnAsync(a, Guard()));
+        Assert.Equal("rebase", rebase.Reason.Args!["operation"]);
+        Repo.GitIn(a.Path, true, "rebase", "--abort");
+
+        var link = In(a, "shared");
+        Junction(link, rig.Scratch.Sub("outside"));
+        var refused = await Assert.ThrowsAsync<CopyRefusedException>(() => copies.SaveAsync(a, Guard()));
+        Assert.Equal((CopyWords.RefusedLink, "shared"), (refused.Reason.Key, refused.Reason.Args!["path"]));
+        Directory.Delete(link);
+        await copies.ReturnAsync(a, Guard());
+    }
+
+    [Fact]
+    public async Task Removing_a_slot_never_deletes_what_a_link_inside_it_points_to()
+    {
+        using var rig = new Rig();
+        var outside = rig.Scratch.Sub("outside");
+        Directory.CreateDirectory(outside);
+        File.WriteAllText(Path.Combine(outside, "keep.txt"), "kept");
+        var copies = rig.Open();
+        var a = await Take(copies, "work-a");
+        Junction(In(a, "dep"), outside);
+        await copies.ReturnAsync(a, Guard());
+
+        var slot = (await Until(copies, rows => rows.Any(r => r.State == RowState.Idle))).Single();
+        Assert.Equal(CopyWords.RefusedVerb, (await copies.Rows.PressAsync(new Press(slot.Id, "delete", null), Guard())).Refusal!.Key);
+        var answer = await copies.Rows.PressAsync(new Press(slot.Id, "remove", null), Guard());
+        Assert.NotNull(answer.Row);
+        Assert.False(Directory.Exists(a.Path));
+        Assert.Equal("kept", File.ReadAllText(Path.Combine(outside, "keep.txt")));
+        Assert.DoesNotContain(Path.GetFullPath(a.Path), rig.Worktrees());
+    }
+
+    [Fact]
+    public async Task A_restart_in_the_middle_of_a_take_a_save_and_a_removal_leaves_consistent_slots()
+    {
+        using var rig = new Rig();
+        var log = new FactLog<SlotFact>(Path.Combine(rig.State, "r"), "slots", new SystemClock());
+        var folder = Path.Combine(rig.Root, "r", "k-1");
+
+        // a take cut off after the slot was begun and half made
+        log.Append(new SlotFact("make", 1, SlotFact.Intent));
+        Repo.GitIn(rig.Repo.Folder, true, "worktree", "add", "--detach", folder);
+        var one = await Take(rig.Open(), "work-a");
+        Assert.Equal([Path.GetFullPath(rig.Repo.Folder), Path.GetFullPath(one.Path)], rig.Worktrees());
+
+        // a restart while the slot is leased and holds unsaved work: saved, then freed and unlocked
+        File.WriteAllText(In(one, "dirty.txt"), "keep me");
+        var restarted = rig.Open();
+        var idle = await Until(restarted, rows => rows.Any(r => r.State == RowState.Idle));
+        Assert.Single(idle);
+        var save = rig.Repo.Git("for-each-ref", "--format=%(refname)", "refs/daoris/saves").Trim();
+        Assert.Equal("keep me", rig.Repo.Git("show", save + ":dirty.txt"));
+        Assert.DoesNotContain("locked", rig.Repo.Git("worktree", "list", "--porcelain"));
+
+        // a removal cut off after it began and took a file: finished, with the worktree registration
+        log.Append(new SlotFact("remove", 1, SlotFact.Intent));
+        File.Delete(In(one, "a.txt"));
+        var again = await Take(rig.Open(), "work-b");
+        Assert.Equal([Path.GetFullPath(rig.Repo.Folder), Path.GetFullPath(again.Path)], rig.Worktrees());
+        Assert.Equal("one\n", File.ReadAllText(In(again, "a.txt")));
+    }
+
+    [Fact]
+    public void Every_word_the_unit_names_is_in_the_catalogue_in_both_languages_and_no_other()
+    {
+        var assembly = typeof(Copies).Assembly;
+        using var stream = assembly.GetManifestResourceStream(assembly.GetManifestResourceNames().Single(n => n.EndsWith("Words.json", StringComparison.Ordinal)))!;
+        var catalogue = JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, string>>>(stream)!;
+        var named = typeof(CopyWords).GetFields(BindingFlags.Public | BindingFlags.Static).Select(f => (string)f.GetRawConstantValue()!).Order().ToList();
+        Assert.Equal(named, catalogue.Keys.Order());
+        foreach (var (key, texts) in catalogue)
+        {
+            Assert.Equal(["en", "zh"], texts.Keys.Order());
+            Assert.Contains(texts["zh"], c => c >= 0x4e00 && c <= 0x9fff);
+            Assert.False(string.IsNullOrWhiteSpace(texts["en"]), key);
+        }
+    }
+}

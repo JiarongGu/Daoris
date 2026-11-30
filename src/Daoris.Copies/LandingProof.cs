@@ -39,7 +39,7 @@ static class LandingProof
     }
 
     /// <summary>What the library cannot read faithfully: another object format, replaced objects, grafts, extensions it does not know.</summary>
-    static string? Refusal(Repository repo)
+    internal static string? Refusal(Repository repo)
     {
         if (repo.Config.Get<string>("extensions.objectformat")?.Value is { } format && format != "sha1")
             return $"object format {format} is not supported";

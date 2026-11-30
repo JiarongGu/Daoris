@@ -41,6 +41,7 @@ sealed class Repo
         Git("config", "user.name", "t");
         Git("config", "user.email", "t@example.invalid");
         Git("config", "commit.gpgsign", "false");
+        Git("config", "core.autocrlf", "false");
     }
 
     public string Commit(string file, string text, string message)
@@ -51,9 +52,12 @@ sealed class Repo
         return Git("rev-parse", "HEAD").Trim();
     }
 
-    public string Git(params string[] args)
+    public string Git(params string[] args) => GitIn(Folder, true, args);
+
+    /// <summary>Runs git in any folder (a slot, say); with <paramref name="mustSucceed"/> false a refusal such as a merge conflict is not an error.</summary>
+    public static string GitIn(string folder, bool mustSucceed, params string[] args)
     {
-        var info = new ProcessStartInfo("git") { WorkingDirectory = Folder, RedirectStandardOutput = true, RedirectStandardError = true };
+        var info = new ProcessStartInfo("git") { WorkingDirectory = folder, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var name in info.Environment.Keys.Where(k => k.StartsWith("GIT_", StringComparison.OrdinalIgnoreCase)).ToList())
             info.Environment.Remove(name);
         foreach (var a in args) info.ArgumentList.Add(a);
@@ -61,7 +65,7 @@ sealed class Repo
         var error = process.StandardError.ReadToEndAsync();
         var output = process.StandardOutput.ReadToEnd();
         if (!process.WaitForExit(30_000)) { process.Kill(true); throw new TimeoutException($"git {string.Join(' ', args)}"); }
-        if (process.ExitCode != 0) throw new InvalidOperationException($"git {string.Join(' ', args)}: {error.Result}");
+        if (mustSucceed && process.ExitCode != 0) throw new InvalidOperationException($"git {string.Join(' ', args)}: {error.Result}");
         return output;
     }
 }
