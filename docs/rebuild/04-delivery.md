@@ -61,8 +61,7 @@ The repository's `daoris.gates.json` declares them; a variant is configuration, 
   "gates": [ { "name": "checks", "run": "node tools/rebuild-checks.ts", "heavy": true, "minutes": 15 } ],
   "delivery": {
     "line": "main", "push": true,
-    "readers": { "families": ["openai", "anthropic"], "minutes": 20 },
-    "owner": [ { "paths": ["canon/**"], "why": "the doctrine every repository receives" } ]
+    "readers": { "families": ["openai", "anthropic"], "minutes": 20 }
   }
 }
 ```
@@ -73,8 +72,9 @@ The repository's `daoris.gates.json` declares them; a variant is configuration, 
 - **The reader**: an agent of another family than the builder's (Agents), started in the copy with a read-only answer to
   every permission ask, given the change against the line and the repository's brief; its last message begins `PASS` or
   `RED` and the rest are findings. A reading is keyed by the candidate's change: a clean replay keeps it.
-- **The owner**: a requirement only when a declared condition matches the change (paths today); it is asked through
-  unit 6. With no condition, the owner is never asked.
+- **The owner**: a requirement only when unit 6's judge classes the landing (`line.land` at the repository's place, with
+  the change's paths) as `owner`; it is asked through unit 6. The condition lives in the home's risk record, never in this
+  tracked file, so a branch cannot loosen it. With nothing configured, the owner is never asked.
 
 Five outcomes, each with its next party: `Pass` → the next requirement; `Red` → Build, with the findings (unit 5 tells the
 builder); `Refused` and `TimedOut` → the same requirement asked once of another answerer (another account or agent of the

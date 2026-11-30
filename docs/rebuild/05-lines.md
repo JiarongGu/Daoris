@@ -1,0 +1,84 @@
+# Wave 3: unit 5 (Lines)
+
+Purpose: carry one quest's work across agent sessions (parts): start the builder on the run's copy, hand it what it must
+know, submit its commit, bring a red's findings back to it, keep every word until a turn takes it, move it at a limit,
+hand it to another agent, and pick it up after a restart. Ceiling: 10,000 / 8,000 lines; tests at most 0.7 of production.
+Builders read this note and `05-lines-harvest.md`.
+
+## What stays from the old rules (the harvest has the sources)
+
+- A line is one quest's work; each part is one agent conversation, resumed only by the id kept from the wire; a part left
+  is never resumed again, going back opens a new part. The old part ends before the new one opens.
+- One pure decision answers every trigger (a word kept, a turn's end, a limit, a red, a restart, a hand-over): resume,
+  new part, wait (until when, why) or hold (why). It never walks accounts itself: it reads Agents' choice as handed. A walk
+  happens once: the account judged is the account opened.
+- Moves only at a turn's end, never mid-turn; an account the owner picked is never moved off; a limit waits for the
+  earliest ready account, computed, never stored; transient failures retry in the same conversation (1, 2, 4, 8, 16
+  minutes) with no move.
+- A word is kept on the line before anyone is told it was said, and delivered once: at the next turn's end (ordinary) or
+  by stopping the turn first (now, the owner only). A red's findings and any agent's answer are ordinary. Nothing an
+  agent says starts, reopens or extends a line by itself; an answer may take a line on at most twice in a row.
+- A new part is told a brief: a pure function of the line's facts, no model, opening by saying it is not the agent's
+  memory: the ask as written and its requirements, the quest's brief, each earlier part's last message, the last red's
+  findings, the copy's uncommitted paths and commits, and what was left out. Bound by weight (a Han, kana or Hangul
+  character weighs 3), oldest turns cut first, the cut said. Never handed: thoughts, tool output (but the last red's,
+  bounded), a model's summary, an account's name. The first prompt fits 32,767 characters; past 30,000 the brief goes to a
+  file the prompt names.
+- The look never reads a tree, asks a check, makes a model call or probes an account; decisions that must outlive a look
+  live in the line's facts.
+
+## The contract
+
+```csharp
+public sealed record LineId(string Value);            // the quest's id
+public enum Level { Ordinary, Now }
+
+public interface ILines
+{
+    Task<LineId> StartAsync(QuestId quest, RepoId repo, CancellationToken ct);   // takes the quest, starts its run, opens the builder
+    Task SayAsync(LineId line, string words, Level level, string by, CancellationToken ct);
+    Task HandOverAsync(LineId line, AgentId agent, CancellationToken ct);       // the next part on another agent, briefed
+    Task StopAsync(LineId line, string reason, CancellationToken ct);
+    Task LookAsync(CancellationToken ct);
+    IRowSource Rows { get; }                                                       // kind `line`, its parts as children
+}
+```
+
+## Inside
+
+- **Facts.** A fact log per line (the kernel's): `PartOpened(agent, account, conversation, why)`, `Said(words, level, by)`,
+  `Delivered(said)`, `TurnEnded(part)`, `PartEnded(part, kind)`, `Submitted(commit)`, `Moved(why)`, `Stopped(reason)`.
+- **Start.** Work's `TakeAsync`; Delivery's `StartAsync` (its copy); the builder from the `build` role's casting (Work)
+  and Agents' account choice; the first prompt is the standing words (the quest, its requirements, the copy's branch,
+  "commit your work on this branch and end your turn when it is ready", the maker's `Co-Authored-By` line) and the brief.
+- **Submit.** At each turn's end the line reads the copy's head (Copies gains `HeadOfAsync(copy)`); a commit beyond the
+  last submitted is submitted to Delivery. A turn that ends with no new commit while the run waits on Build gets one
+  ordinary word saying the run waits for a commit; after two such turns in a row the line asks the `build` role's
+  supervisor through Work, never waiting silently.
+- **Reds.** The line reads its run's facts (Delivery's `Watch`); a red's findings become an ordinary word; an idle part
+  is resumed with them at once.
+- **Limits and moves.** A part that ends limited (Agents' `Ended(Limit)`) gets the next part on another ready account of
+  the same agent, briefed (carrying the conversation file across accounts is a later member of Agents); none ready → the
+  role's next agent, briefed; none → wait for the earliest reset.
+- **Restart.** At start, each open line whose part's process is gone resumes that conversation on its own account with a
+  restart word when the account is ready, else opens a briefed part.
+- **Rows.** Kind `line`: Title the quest; State Working (a turn runs), Waiting (on a turn's end, an account's reset, the
+  run's next step, with its deadline), NeedsYou (a question of the owner's), Done, Failed; acts `say`, `hand-over`, `stop`
+  (confirm). Children: one `part` row each (agent, tier ran, account by its name, started, ended with its kind). Words in
+  `src/Daoris.Lines/Words.json`.
+
+## Behaviours to prove (with the stub agent, scratch repositories, and Work, Delivery and Copies wired)
+
+1. M1's spine: an ask, published as a quest, started as a line: the stub builds and commits, the line submits it, the
+   run proves, lands and returns, the quest closes Done.
+2. A red's findings reach the builder at its turn's end; its fix is submitted as a new candidate.
+3. A turn with no commit gets one word; two in a row ask the supervisor role; nothing waits silently.
+4. A limit at a turn's end opens a briefed part on another account of the same agent; the brief holds the ask, the last
+   message and the red, and fits its bound.
+5. A word said while a turn runs waits for its end and is delivered once; a `now` word stops the turn first.
+6. A restart in the middle of a turn resumes the same conversation with a restart word.
+
+## Slices
+
+1. The facts, the decision, start, submit, reds, words, the rows: behaviours 1, 2, 3, 5 (M1 is behaviour 1).
+2. Limits, moves, hand-over, restart, the brief's bound: behaviours 4 and 6.

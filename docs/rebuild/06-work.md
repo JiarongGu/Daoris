@@ -1,0 +1,91 @@
+# Wave 3: unit 6 (Work and authority)
+
+Purpose: keep what the owner asked and what it became, decide by one policy whether an act needs a yes and whose, ask
+every question with five outcomes and a named next party, and ask the owner only what the policy makes theirs. Ceiling:
+12,000 / 9,000 lines; tests at most 0.7 of production. Builders read this note and `06-work-harvest.md`.
+
+## What stays from the settled rules (D354, D356, D32, D336; the harvest has the sources)
+
+- **One judge for every yes.** An act (its kind, from the door it uses, never from anyone's words), at a place (machine,
+  workspace, repository; the narrowest row wins) is classed `none` (passes, recorded), `role` (a role answers, never the
+  act's author or anyone in its lineage) or `owner`. Nothing configured means nothing restricted. The seed: every kind
+  `none`, except `history.rewrite` and `data.delete` (owner) and `policy.change` (owner, and fixed). An unreadable record
+  classes every act `owner` and says so once; an unknown class reads `owner`. The record lives in the home, never in a
+  repository: a branch cannot loosen it.
+- **The policy changes only by the owner's own act**: a window press or a command under the owner's key, naming the
+  proposal and its digest. An agent's word, a relayed quote or a file saying "approved" never changes it.
+- **The owner holds no role.** A role is a kind of answering (reader, intake, supervisor); its holder is an agent
+  configuration. A role nobody holds is vacant and passes the question up its line (repository, then workspace, then
+  machine supervisor). A question nobody could answer reaches the owner once, as the final exit: one notice with the
+  whole story (what, who held it and how long, why each could not, the one answer needed), told once, kept by the home.
+- **An agent's word never closes work.** A quest is Done only on code's proof (Delivery's landed witness), Declined only
+  with a reason. Open → Taken (an atomic take) → Done | Declined; nothing leaves a close; one title is one quest.
+- **A question to the owner carries** what it is in the asker's words, what yes does, what no does, where to look, how it
+  is known, who asked on which model; construction refuses one without them. One wait is one row, counted once.
+
+## The contract
+
+```csharp
+public sealed record AskId(string Value);
+public sealed record QuestId(string Value);
+public sealed record QuestionId(string Value);
+public sealed record Requirement(string Words, string? Shows);            // the owner's words and what a done must show
+public sealed record Act(string Kind, string Place, string Actor, IReadOnlyList<string> Paths);
+public enum Class { None, Role, Owner }
+public sealed record Verdict(Class Class, string? Role, string Rule, string Reason);
+
+public sealed record Question(string Asker, string Model, string? Role, bool ToOwner, string What, string IfYes,
+    string IfNo, string WhereToLook, string HowKnown, DateTimeOffset Deadline, string Subject);   // all required when ToOwner
+public sealed record Answered(QuestionId Id, Outcome Outcome, string Words, string By, string Tier);
+
+public interface IWork
+{
+    Task<AskId> AskAsync(string words, IReadOnlyList<Requirement> requirements, CancellationToken ct);  // the owner's words, verbatim
+    Task<QuestId> PublishAsync(AskId ask, RepoId repo, string title, string brief, CancellationToken ct);
+    Task<bool> TakeAsync(QuestId quest, string taker, CancellationToken ct);
+    Task CloseAsync(QuestId quest, Closing closing, CancellationToken ct);     // Done(witness) | Declined(reason)
+    Verdict Judge(Act act);                                                      // pure, no model
+    Task<QuestionId> AskAsync(Question question, CancellationToken ct);          // to a role's holder, or the owner
+    Task AnswerAsync(QuestionId id, Outcome outcome, string words, Channel channel, CancellationToken ct);
+    IAsyncEnumerable<Answered> Answers(string asker, CancellationToken ct);
+    IRowSource Rows { get; }                                                     // kinds `ask`, `quest`, `question`
+}
+```
+
+`Outcome` is Delivery's five (pass, red, refused, timed out, broken). A `Channel` is proved by the door it came through
+(the window's pipe or the owner's key for the owner; a session key for an agent), never by the words; an answer by the
+question's author or its lineage is refused as `own-work`.
+
+## Inside
+
+- Asks, quests and questions are fact logs (the kernel's); every state is a fold. A take is a compare-and-set under the
+  quest's lock.
+- The risk record is one file in the home (`risk.json`): rows of kind, place, class, role; the judge reads it on every
+  call (no cache that outlives a change) and records `risk.judged` with the rule and revision for each verdict it gives a
+  hold.
+- A question to a role goes to its holder: Delivery's reader requirement and an intake agent both ask through here; the
+  holder is resolved from the workspace's casting (a small declared table: role → agent kind and account rule), vacant
+  when none, then up the line, then the final exit.
+- The owner answers through `AnswerAsync` with the owner's channel; for M1 that is a command under the owner's key
+  (the shell's window comes in wave 4).
+- Rows: `ask` (the owner's words, its quests as children), `quest` (state, its run's row as a child), `question` (Waiting
+  on its role's holder, or NeedsYou when the owner's, with its deadline and the acts `yes` / `no`). Words in
+  `src/Daoris.Work/Words.json`.
+
+## Behaviours to prove
+
+1. An ask keeps the owner's words; publishing it makes a quest; two takers race and one wins; a close by an agent's word
+   is refused, a close with a landed witness is Done.
+2. The judge: the seed, the narrowest place winning, an unreadable record giving `owner`, a policy change refused unless
+   it came through the owner's channel with the proposal's digest.
+3. A question to a role reaches its holder; a vacant role passes up; nobody → one final-exit notice, never repeated after
+   a restart.
+4. An owner question missing a field is refused at construction; one answered by its own asker's lineage is refused.
+5. Each of the five outcomes reaches the asker through `Answers`.
+
+## Slices
+
+1. Asks, quests, the judge, the risk record, rows: behaviours 1 and 2.
+2. Questions, casting, vacancy, the final exit, answering by channel: behaviours 3, 4, 5.
+3. Later (wave 5): the shared host that exchanges quests, records and disclosed knowledge between machines; it serves no
+   window and answers no machine path.
