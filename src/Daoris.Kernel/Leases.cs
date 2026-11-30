@@ -4,13 +4,16 @@ namespace Daoris.Kernel;
 public sealed record LeaseView(string Holder, string Reason, DateTimeOffset Since, int Place);
 
 /// <summary>The machine queue: places of a kind, first asked first served. Held leases and waits are files, so a restart keeps
-/// each wait's place; a lease whose holder process is gone is freed at the next take.</summary>
+/// each wait's place; a lease whose holder process is gone is freed at the next take. A wait whose process is gone stays for
+/// <see cref="Grace"/> so its caller, back after a restart with the same token, takes its place again; after that it is swept.</summary>
 public sealed class Leases
 {
-    static readonly TimeSpan Poll = TimeSpan.FromMilliseconds(25);
+    public static readonly TimeSpan Grace = TimeSpan.FromMinutes(15);
+
+    static readonly TimeSpan Poll = TimeSpan.FromMilliseconds(250);
     static readonly TimeSpan LockWait = TimeSpan.FromSeconds(30);
 
-    internal sealed record Entry(string Id, string Holder, string Reason, DateTimeOffset Since, int Pid, DateTimeOffset PidStart, bool Held);
+    internal sealed record Entry(string Id, string Holder, string Reason, DateTimeOffset Since, int Pid, DateTimeOffset PidStart, bool Held, string Token);
     internal sealed record Queue(List<Entry> Entries);
 
     readonly FileStore store;
@@ -22,7 +25,8 @@ public sealed class Leases
         this.clock = clock;
     }
 
-    public async Task<Lease> TakeAsync(string kind, int places, string holder, string reason, CancellationToken ct)
+    /// <param name="token">Names the caller across restarts: a wait left by a dead process is taken back only by its own token.</param>
+    public async Task<Lease> TakeAsync(string kind, int places, string holder, string reason, string token, CancellationToken ct)
     {
         using var self = System.Diagnostics.Process.GetCurrentProcess();
         var selfStart = new DateTimeOffset(self.StartTime);
@@ -32,34 +36,36 @@ public sealed class Leases
             while (true)
             {
                 ct.ThrowIfCancellationRequested();
-                using (store.Lock(Name(kind), LockWait))
+                using (await store.LockAsync(Name(kind), LockWait, ct))
                 {
                     var queue = Load(kind);
-                    queue.Entries.RemoveAll(e => e.Held && !Alive(e));
+                    var dirty = false;
                     if (id.Length == 0)
                     {
-                        // A wait left by a restarted process of the same holder keeps its place.
-                        var adopted = queue.Entries.FindIndex(e => !e.Held && e.Holder == holder && e.Reason == reason && !Alive(e));
+                        var adopted = queue.Entries.FindIndex(e => !e.Held && e.Token == token && !Alive(e));
                         id = adopted >= 0 ? queue.Entries[adopted].Id : Guid.NewGuid().ToString("N");
-                        var entry = new Entry(id, holder, reason, adopted >= 0 ? queue.Entries[adopted].Since : clock.Now, self.Id, selfStart, false);
+                        var entry = new Entry(id, holder, reason, adopted >= 0 ? queue.Entries[adopted].Since : clock.Now, self.Id, selfStart, false, token);
                         if (adopted >= 0) queue.Entries[adopted] = entry; else queue.Entries.Add(entry);
+                        dirty = true;
                     }
+                    dirty |= queue.Entries.RemoveAll(e => !Alive(e) && (e.Held || clock.Now - e.Since > Grace)) > 0;
                     var first = queue.Entries.FirstOrDefault(e => !e.Held && Alive(e));
-                    var index = queue.Entries.FindIndex(e => e.Id == id);
                     if (first?.Id == id && queue.Entries.Count(e => e.Held) < places)
                     {
+                        var index = queue.Entries.FindIndex(e => e.Id == id);
                         queue.Entries[index] = queue.Entries[index] with { Held = true };
                         store.Write(Name(kind), queue);
                         return new Lease(this, kind, holder, id);
                     }
-                    store.Write(Name(kind), queue);
+                    if (dirty) store.Write(Name(kind), queue);
                 }
                 await Task.Delay(Poll, ct);
             }
         }
         catch
         {
-            if (id.Length > 0) Release(kind, id);
+            // The cleanup must not replace the cancellation (or fault) that ended the wait.
+            if (id.Length > 0) { try { await ReleaseAsync(kind, id); } catch (Exception) { } }
             throw;
         }
     }
@@ -73,9 +79,9 @@ public sealed class Leases
         return held.Concat(waiting).ToList();
     }
 
-    internal void Release(string kind, string id)
+    internal async Task ReleaseAsync(string kind, string id)
     {
-        using var _ = store.Lock(Name(kind), LockWait);
+        using var _ = await store.LockAsync(Name(kind), LockWait, CancellationToken.None);
         var queue = Load(kind);
         if (queue.Entries.RemoveAll(e => e.Id == id) > 0) store.Write(Name(kind), queue);
     }
@@ -104,9 +110,8 @@ public sealed class Lease : IAsyncDisposable
     public string Kind { get; }
     public string Holder { get; }
 
-    public ValueTask DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
-        if (Interlocked.Exchange(ref released, 1) == 0) owner.Release(Kind, id);
-        return ValueTask.CompletedTask;
+        if (Interlocked.Exchange(ref released, 1) == 0) await owner.ReleaseAsync(Kind, id);
     }
 }

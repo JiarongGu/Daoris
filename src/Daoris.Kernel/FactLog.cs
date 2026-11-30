@@ -3,61 +3,81 @@ using System.Text.Json;
 
 namespace Daoris.Kernel;
 
-/// <summary>One append-only JSON-lines file per stream. A state is always a fold of the facts, never stored.</summary>
+/// <summary>One append-only JSON-lines file per stream. A state is always a fold of the facts, never stored. Writers of any
+/// process serialise on a lock file beside the stream; the sequence is read from the file at each append, never cached.</summary>
 public sealed class FactLog<T>
 {
-    sealed record Line(long Seq, DateTimeOffset At, T Fact);
-
+    static readonly TimeSpan LockWait = TimeSpan.FromSeconds(30);
     static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
 
+    sealed record Line(long Seq, DateTimeOffset At, T Fact);
+
     readonly string path;
+    readonly string lockName;
+    readonly FileStore locks;
     readonly IClock clock;
-    readonly object gate = new();
-    long last = -1;
+    IReadOnlyList<long> unreadable = [];
 
     public FactLog(string folder, string stream, IClock clock)
     {
         if (stream.Length == 0 || Path.GetFileName(stream) != stream) throw new ArgumentException($"'{stream}' is not a plain name", nameof(stream));
-        Directory.CreateDirectory(folder);
+        locks = new FileStore(folder);
         path = Path.Combine(folder, stream + ".jsonl");
+        lockName = stream + "-log";
         this.clock = clock;
     }
+
+    /// <summary>The 1-based line numbers, at the last read, of complete lines that are not a fact (a torn append is one). They stay
+    /// in the file; nothing is dropped silently.</summary>
+    public IReadOnlyList<long> Unreadable => unreadable;
 
     /// <summary>Written and flushed to disk before it returns; returns the fact's sequence, which starts at 1.</summary>
     public long Append(T fact)
     {
-        lock (gate)
+        using var _ = locks.Lock(lockName, LockWait);
+        using var stream = new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete);
+        if (stream.Length > 0)
         {
-            if (last < 0) last = ReadAll().Select(l => l.Seq).DefaultIfEmpty(0).Max();
-            var line = new Line(last + 1, clock.Now, fact);
-            var bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(line, Options) + "\n");
-            using var stream = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite);
-            stream.Write(bytes);
-            stream.Flush(true);
-            return last = line.Seq;
+            // A crash mid-append leaves a last line with no newline; end it so the next fact starts on its own line.
+            stream.Seek(-1, SeekOrigin.End);
+            if (stream.ReadByte() != '\n') { stream.WriteByte((byte)'\n'); stream.Flush(); }
         }
+        var seq = Scan().Select(l => l.Seq).DefaultIfEmpty(0).Max() + 1;
+        var bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new Line(seq, clock.Now, fact), Options) + "\n");
+        stream.Seek(0, SeekOrigin.End);
+        stream.Write(bytes);
+        stream.Flush(true);
+        return seq;
     }
 
-    public IReadOnlyList<(long Seq, DateTimeOffset At, T Fact)> Read(long after = 0)
-    {
-        lock (gate) return ReadAll().Where(l => l.Seq > after).Select(l => (l.Seq, l.At, l.Fact)).ToList();
-    }
+    public IReadOnlyList<(long Seq, DateTimeOffset At, T Fact)> Read(long after = 0) =>
+        Scan().Where(l => l.Seq > after).Select(l => (l.Seq, l.At, l.Fact)).ToList();
 
     public TState Fold<TState>(TState seed, Func<TState, T, TState> step) =>
         Read().Aggregate(seed, (state, entry) => step(state, entry.Fact));
 
-    /// <summary>A line torn by a crash (the last one) is skipped; it was never acknowledged.</summary>
-    IEnumerable<Line> ReadAll()
+    /// <summary>Complete lines only: a last line with no newline is an append not yet finished and is not read.</summary>
+    List<Line> Scan()
     {
-        if (!File.Exists(path)) yield break;
-        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        using var reader = new StreamReader(stream, Encoding.UTF8);
-        while (reader.ReadLine() is { } text)
+        var facts = new List<Line>();
+        var bad = new List<long>();
+        if (File.Exists(path))
         {
-            Line? line;
-            try { line = JsonSerializer.Deserialize<Line>(text, Options); }
-            catch (JsonException) { continue; }
-            if (line is not null) yield return line;
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var reader = new StreamReader(stream, Encoding.UTF8);
+            var text = reader.ReadToEnd();
+            var lines = text.Split('\n');
+            for (var i = 0; i < lines.Length - 1; i++)
+            {
+                try
+                {
+                    if (JsonSerializer.Deserialize<Line>(lines[i], Options) is { } line) facts.Add(line);
+                    else bad.Add(i + 1);
+                }
+                catch (JsonException) { bad.Add(i + 1); }
+            }
         }
+        unreadable = bad;
+        return facts;
     }
 }

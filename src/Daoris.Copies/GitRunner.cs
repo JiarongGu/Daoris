@@ -39,8 +39,8 @@ sealed class GitRunner
 
     public async Task<GitResult> RunAsync(string folder, IReadOnlyList<string> arguments, GitUse use, string reason, CancellationToken ct)
     {
-        await using var writer = use == GitUse.Write ? await leases.TakeAsync(WriterKind(folder), 1, Holder, reason, ct) : null;
-        await using var place = await leases.TakeAsync(Kind, Places, Holder, reason, ct);
+        await using var writer = use == GitUse.Write ? await leases.TakeAsync(WriterKind(folder), 1, Holder, reason, Guid.NewGuid().ToString("N"), ct) : null;
+        await using var place = await leases.TakeAsync(Kind, Places, Holder, reason, Guid.NewGuid().ToString("N"), ct);
 
         List<string> line = ["-c", "core.longpaths=true"];
         if (use == GitUse.AgentTreeRead) line.Add("--no-optional-locks");

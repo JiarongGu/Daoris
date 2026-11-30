@@ -67,23 +67,50 @@ public sealed class FileStore
 
     public IDisposable Lock(string name, TimeSpan wait)
     {
-        var path = PathOf(name, ".lock");
         var clock = Stopwatch.StartNew();
         while (true)
         {
+            if (Attempt(name, out var holder) is { } held) return held;
+            if (clock.Elapsed >= wait) throw Timeout(name, holder);
+            Thread.Sleep(10);
+        }
+    }
+
+    /// <summary>The same lock, waiting without holding a thread.</summary>
+    public async Task<IDisposable> LockAsync(string name, TimeSpan wait, CancellationToken ct)
+    {
+        var clock = Stopwatch.StartNew();
+        while (true)
+        {
+            if (Attempt(name, out var holder) is { } held) return held;
+            if (clock.Elapsed >= wait) throw Timeout(name, holder);
+            await Task.Delay(10, ct);
+        }
+    }
+
+    static TimeoutException Timeout(string name, int? holder) =>
+        new($"'{name}' is locked by process {holder?.ToString() ?? "unknown"}");
+
+    /// <summary>Takes the lock file if free; a file left by a dead process is removed and taken at once.</summary>
+    IDisposable? Attempt(string name, out int? holder)
+    {
+        var path = PathOf(name, ".lock");
+        while (true)
+        {
+            holder = null;
             try
             {
                 var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
                 using (var writer = new StreamWriter(stream, leaveOpen: true)) writer.Write($"pid:{Environment.ProcessId}");
                 return new Held(stream, path);
             }
-            catch (IOException) when (File.Exists(path))
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                var holder = HolderOf(path);
+                // Gone again by now (its holder just released) or a delete still pending: another try decides.
+                if (!File.Exists(path)) { if (e is IOException) continue; return null; }
+                holder = HolderOf(path);
                 if (holder is { } pid && !Alive(pid)) { TryDelete(path); continue; }
-                if (clock.Elapsed >= wait)
-                    throw new TimeoutException($"'{name}' is locked by process {holder?.ToString() ?? "unknown"}");
-                Thread.Sleep(10);
+                return null;
             }
         }
     }
@@ -103,7 +130,7 @@ public sealed class FileStore
             var text = reader.ReadToEnd();
             return text.StartsWith("pid:") && int.TryParse(text.AsSpan(4), out var pid) ? pid : null;
         }
-        catch (IOException) { return null; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
     }
 
     static bool Alive(int pid)
