@@ -8,8 +8,10 @@ static class TestAgents
 {
     public static readonly AgentId Stub = new("stub");
     public static readonly AgentId StubQuiet = new("stub-quiet");
+    /// <summary>The stub with no model list (any is asked of it), which plays back what a recording says.</summary>
+    public static readonly AgentId StubReplay = new("stub-replay");
 
-    public static IReadOnlyList<AgentAdapter> All { get; } = [.. AgentAdapter.Shipped, new StubAdapter(Stub, quiet: false), new StubAdapter(StubQuiet, quiet: true)];
+    public static IReadOnlyList<AgentAdapter> All { get; } = [.. AgentAdapter.Shipped, new StubAdapter(Stub, quiet: false), new StubAdapter(StubQuiet, quiet: true), new StubAdapter(StubReplay, quiet: false, models: false)];
 
     /// <summary>What the stub's usage read prints: windows as {window, used, resetsAt}.</summary>
     public static IReadOnlyList<WindowUse>? ReadStubUsage(string line, DateTimeOffset now)
@@ -19,12 +21,12 @@ static class TestAgents
     }
 }
 
-sealed class StubAdapter(AgentId id, bool quiet) : AgentAdapter
+sealed class StubAdapter(AgentId id, bool quiet, bool models = true) : AgentAdapter
 {
     readonly ClaudeAdapter words = new();
 
     public override AgentId Id { get; } = id;
-    public override IReadOnlyList<string> Models => ["stub-small", "stub-large"];
+    public override IReadOnlyList<string> Models => models ? ["stub-small", "stub-large"] : [];
     public override string AccountKey => "stub";
     public override string? HomeVariable => "DAORIS_STUB_HOME";
     public override string Program => "daoris-stub-agent";

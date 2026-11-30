@@ -51,24 +51,28 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
 
     public void Say(string words) => Turn(words);
 
-    /// <summary>Asks the agent whether it takes a session: initialize, then session/new. Refused for want of authentication, the agent's own
-    /// `authenticate` runs with the first method it offered (the owner completes it where it opens), and a session is asked for again.
-    /// True when taken, false when still refused for authentication, null when the agent could not be asked. Nothing reaches the run's core.</summary>
+    /// <summary>Asks whether the agent is signed in: initialize, then the agent's own `auth/status` where it offers one (Claude's adapter takes a
+    /// session while signed out, so a session says nothing), else whether it takes a session. Signed out, the agent's own `authenticate` runs with
+    /// the first method it offered that is not an API key (the owner completes it where it opens), and the question is asked again. True when signed
+    /// in, false when still not, null when the agent could not be asked. Nothing reaches the run's core.</summary>
     public async Task<bool?> SignInAsync(CancellationToken ct)
     {
         if (Launch() is not null) return null;
         try
         {
             var init = await Request("initialize", Hello(), ct);
-            if (await Takes(ct)) return true;
-            if (Str((init?["authMethods"] as JsonArray)?.OfType<JsonObject>().FirstOrDefault()?["id"]) is not { } method) return false;
+            if (await SignedIn(init, ct)) return true;
+            if (AcpShapes.OwnerMethod(init) is not { } method) return false;
             try { await Request("authenticate", new JsonObject { ["methodId"] = method }, ct); }
             catch (AgentWords e) when (e.AuthRequired) { return false; }   // any other failure of the login leaves it unknown
-            return await Takes(ct);
+            return await SignedIn(init, ct);
         }
         catch (Exception e) when (e is AgentWords or IOException) { return null; }
         finally { await ReapAsync(); }
     }
+
+    async Task<bool> SignedIn(JsonNode? init, CancellationToken ct) =>
+        AcpShapes.OffersAuthStatus(init) ? AcpShapes.IsAuthenticated(await Request("auth/status", new JsonObject(), ct)) : await Takes(ct);
 
     async Task<bool> Takes(CancellationToken ct)
     {
@@ -99,8 +103,12 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
         var init = await Request("initialize", Hello(), ct);
         var capabilities = init?["agentCapabilities"];
         var cwd = Cwd();
+        JsonNode? opened;
         if (s.Resume is null)
-            conversation = Str((await Request("session/new", cwd, ct))?["sessionId"]) ?? throw new AgentWords("session/new named no conversation");
+        {
+            opened = await Request("session/new", cwd, ct);
+            conversation = Str(opened?["sessionId"]) ?? throw new AgentWords("session/new named no conversation");
+        }
         else
         {
             var resume = capabilities?["sessionCapabilities"]?["resume"] is not null;
@@ -108,20 +116,19 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
             if (!resume && !load) throw new AgentWords("the agent can neither resume nor load a conversation");
             cwd["sessionId"] = s.Resume;
             replaying = !resume;
-            await Request(resume ? "session/resume" : "session/load", cwd, ct);
+            opened = await Request(resume ? "session/resume" : "session/load", cwd, ct);
             replaying = false;
         }
         if (s.ModeId is { } mode)   // not asked of a refusal: a reader that is not read-only must not start
             await Request("session/set_mode", new JsonObject { ["sessionId"] = conversation, ["modeId"] = mode }, ct);
-        foreach (var (id, value) in new[] { ("model", s.Model), ("effort", s.Effort) })
+        foreach (var (category, value) in new[] { (AcpShapes.ModelCategory, s.Model), (AcpShapes.EffortCategory, s.Effort) })
         {
-            if (value is null) continue;
+            // The ids are the agent's own, named by the options its session offered (Claude: model, effort; Codex: model, reasoning_effort).
+            if (value is null || AcpShapes.ConfigId(opened, category) is not { } id) continue;
             try
             {
                 var set = await Request("session/set_config_option", new JsonObject { ["sessionId"] = conversation, ["configId"] = id, ["value"] = value }, ct);
-                if (id == "model")
-                    acknowledged = (set?["configOptions"] as JsonArray)?.OfType<JsonObject>().FirstOrDefault(o => Str(o["id"]) == "model") is { } option
-                        ? Str(option["currentValue"]) : value;
+                if (category == AcpShapes.ModelCategory) acknowledged = AcpShapes.CurrentValue(set, id);
             }
             catch (AgentWords e) when (!e.FromExit) { /* refused: the run goes on, and the tier is asked but not acknowledged */ }
         }
@@ -147,7 +154,7 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
                     ["sessionId"] = conversation,
                     ["prompt"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = words }),
                 }, CancellationToken.None);
-                if (Settle(id)) await Stopped(Str(result?["stopReason"]) ?? "", Str(result?["_meta"]?["model"]));
+                if (Settle(id)) await Stopped(Str(result?["stopReason"]) ?? "", AcpShapes.ModelThatRan(result));
             }
             catch (Exception e) when (e is AgentWords or IOException)
             {

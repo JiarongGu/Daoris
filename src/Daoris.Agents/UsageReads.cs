@@ -13,7 +13,8 @@ internal static class UsageReads
     public static IReadOnlyList<WindowUse>? Claude(string line, DateTimeOffset now)
     {
         if (Parse(line) is not { } message || message["type"]?.GetValue<string>() != "control_response") return null;
-        if (message["response"]?["response"] is not JsonObject body) return [];
+        // The windows are `response.response.rate_limits` (recorded 2026-12-01); the rest of the answer is behaviours and costs.
+        if (message["response"]?["response"]?["rate_limits"] is not JsonObject body) return [];
         var windows = new List<WindowUse>();
         foreach (var (name, value) in body)
         {

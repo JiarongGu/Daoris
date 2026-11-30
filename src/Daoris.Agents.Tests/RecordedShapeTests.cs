@@ -21,7 +21,11 @@ public class RecordedShapeTests : IDisposable
         return node["error"] is { } error ? Refused(error) : Ok(node["result"] ?? node);
     }
 
-    void Replay(string home, JsonObject replay) => File.WriteAllText(Path.Combine(home, "replay.json"), replay.ToJsonString());
+    void Replay(string home, JsonObject replay)
+    {
+        Directory.CreateDirectory(home);
+        File.WriteAllText(Path.Combine(home, "replay.json"), replay.ToJsonString());
+    }
 
     JsonObject SignedState(Recording r, string state) => new()
     {
@@ -38,7 +42,7 @@ public class RecordedShapeTests : IDisposable
     public async Task Sign_in_reads_the_agent_s_own_auth_status_so_a_session_the_agent_takes_while_signed_out_is_still_signed_out(string adapter)
     {
         var r = Recording.Load(adapter);
-        var account = h.Accounts.Add(TestAgents.Stub, "a", h.Home("a"));
+        var account = h.Accounts.Add(TestAgents.StubReplay, "a", h.Home("a"));
 
         Replay(h.Home("a"), SignedState(r, "signedOut"));
         Assert.False(await h.Fleet.SignInAsync(account, CancellationToken.None));
@@ -56,7 +60,7 @@ public class RecordedShapeTests : IDisposable
         var r = Recording.Load(adapter);
         var method = r.FirstOwnerMethod();
         if (method is null) return;   // an agent that offers no method (Claude) is signed in by its own login, read from auth/status alone
-        var account = h.Accounts.Add(TestAgents.Stub, "a", h.Home("a"));
+        var account = h.Accounts.Add(TestAgents.StubReplay, "a", h.Home("a"));
         Replay(h.Home("a"), SignedState(r, "signedOut"));
 
         await h.Fleet.SignInAsync(account, CancellationToken.None);
@@ -76,7 +80,7 @@ public class RecordedShapeTests : IDisposable
             .With("session/set_config_option:" + modelId, Ok(r.At("setModel.result")))
             .With("session/set_config_option:" + effortId, Ok(r.At("setEffort.result"))));
 
-        var (run, facts) = await h.Start(h.Request("hello", model: model, account: account) with { Effort = effort });
+        var (run, facts) = await h.Start(h.Request("hello", TestAgents.StubReplay, model: model, account: account) with { Effort = effort });
         var turn = await facts.ThroughTurn();
 
         var sets = Requests(h.Home("a")).Where(m => m["method"]!.GetValue<string>() == "session/set_config_option").Select(m => m["params"]!).ToList();
@@ -95,7 +99,7 @@ public class RecordedShapeTests : IDisposable
         Replay(h.Home("a"), SignedState(r, "signedIn")
             .With("session/set_config_option:" + r.ConfigId("model"), Refused(r.At("badModel.error"))));
 
-        var (run, facts) = await h.Start(h.Request("hello", model: "no-such-model", account: account));
+        var (run, facts) = await h.Start(h.Request("hello", TestAgents.StubReplay, model: "no-such-model", account: account));
         var turn = await facts.ThroughTurn();
 
         var tier = turn.OfType<TierRan>().Single();
@@ -112,7 +116,7 @@ public class RecordedShapeTests : IDisposable
         var account = await SignedIn(r);
         Replay(h.Home("a"), SignedState(r, "signedIn").With("session/prompt", Ok(r.At("prompt.result"))));
 
-        var (run, facts) = await h.Start(h.Request("hello", account: account));
+        var (run, facts) = await h.Start(h.Request("hello", TestAgents.StubReplay, account: account));
         var turn = await facts.ThroughTurn();
 
         Assert.Equal(r.Text("prompt.ran"), turn.OfType<TierRan>().Single().Ran);
@@ -128,7 +132,7 @@ public class RecordedShapeTests : IDisposable
         var account = await SignedIn(r);
         Replay(h.Home("a"), SignedState(r, "signedIn").With("session/prompt", Refused(r.At("signedOut.promptError"))));
 
-        var (_, facts) = await h.Start(h.Request("hello", account: account));
+        var (_, facts) = await h.Start(h.Request("hello", TestAgents.StubReplay, account: account));
         var through = await facts.ThroughEnd();
 
         Assert.Single(through.OfType<SignedOut>());
@@ -163,7 +167,7 @@ public class RecordedShapeTests : IDisposable
 
     async Task<AccountId> SignedIn(Recording r)
     {
-        var account = h.Accounts.Add(TestAgents.Stub, "a", h.Home("a"));
+        var account = h.Accounts.Add(TestAgents.StubReplay, "a", h.Home("a"));
         Replay(h.Home("a"), SignedState(r, "signedIn"));
         Assert.True(await h.Fleet.SignInAsync(account, CancellationToken.None));
         return account;

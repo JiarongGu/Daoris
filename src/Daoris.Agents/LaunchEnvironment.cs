@@ -37,8 +37,16 @@ internal static class LaunchEnvironment
         if (adapter.HomeVariable is { } home) environment[home] = input.Home;
         foreach (var (name, value) in adapter.Needs(input)) environment[name] = value;
 
-        return new ProcessSpec(input.Program ?? adapter.Program, adapter.Arguments, input.WorkingDirectory, environment,
+        return new ProcessSpec(Started(input.Program ?? adapter.Program), adapter.Arguments, input.WorkingDirectory, environment,
             ClearInherited: true, Stdin: null);
+    }
+
+    // A program named by its path without an extension is the file Windows can start beside it: an npm install leaves in its .bin folder a
+    // shell script named for the program and a .cmd (which resolves to node plus the program's own script); an installer's own program is an .exe.
+    static string Started(string program)
+    {
+        if (!OperatingSystem.IsWindows() || Path.GetExtension(program).Length > 0 || !Path.IsPathRooted(program)) return program;
+        return new[] { ".cmd", ".exe" }.Select(extension => program + extension).FirstOrDefault(File.Exists) ?? program;
     }
 
     /// <summary>The same environment for one of the agent's other commands (its usage read). Claude's own CLI is the
@@ -46,8 +54,8 @@ internal static class LaunchEnvironment
     public static ProcessSpec Prepare(AgentAdapter adapter, LaunchInput input, Command command) =>
         Prepare(adapter, input) with
         {
-            Program = command.Program == adapter.Program ? input.Program ?? command.Program
-                : command.Program == ClaudeAdapter.Cli && input.ClaudeExecutable is { } cli ? cli : command.Program,
+            Program = command.Program == adapter.Program ? Started(input.Program ?? command.Program)
+                : command.Program == ClaudeAdapter.Cli && input.ClaudeExecutable is { } cli ? Started(cli) : command.Program,
             Arguments = command.Arguments,
         };
 }

@@ -49,8 +49,22 @@ static class Acp
             if (JsonNode.Parse(line) is not JsonObject message || message["method"]?.GetValue<string>() is not { } method) continue;
             var id = message["id"];
             var p = message["params"] as JsonObject ?? new JsonObject();
+            File.AppendAllText(Path.Combine(home, "requests.jsonl"), message.ToJsonString() + "\n");
             try
             {
+                if (Replayed(method, p) is { } replayed)
+                {
+                    // What a real adapter was recorded to answer: a result (a new conversation's id is kept), or an error, sent as it was.
+                    if (id is null) continue;
+                    if (replayed["error"] is JsonNode error) throw new Refusal(error["code"]!.GetValue<int>(), error["message"]!.GetValue<string>());
+                    if (method == "session/new")
+                    {
+                        conversation = replayed["result"]?["sessionId"]?.GetValue<string>() ?? conversation;
+                        CountTurns(conversation, 0);
+                    }
+                    Send(new JsonObject { ["id"] = id.DeepClone(), ["result"] = replayed["result"]?.DeepClone() ?? new JsonObject() });
+                    continue;
+                }
                 var result = Handle(method, p);
                 if (id is not null && result is not null) Send(new JsonObject { ["id"] = id.DeepClone(), ["result"] = result });
             }
@@ -62,6 +76,25 @@ static class Acp
         }
         return 0;
     }
+
+    // `replay.json` maps a method (a config option's as `session/set_config_option:<id>`) to `{"result": ...}` or `{"error": {code, message}}`.
+    static JsonObject? Replayed(string method, JsonObject p)
+    {
+        var file = Path.Combine(home, "replay.json");
+        if (!File.Exists(file) || JsonNode.Parse(File.ReadAllText(file)) is not JsonObject replay) return null;
+        var key = method == "session/set_config_option" ? method + ":" + p["configId"]?.GetValue<string>() : method;
+        return replay[key] as JsonObject;
+    }
+
+    static JsonArray ConfigOptions() => new(
+        Option("model", "model", model, Models),
+        Option("effort", "thought_level", "default", ["default", "low", "medium", "high"]));
+
+    static JsonObject Option(string id, string category, string current, string[] values) => new()
+    {
+        ["id"] = id, ["category"] = category, ["type"] = "select", ["currentValue"] = current,
+        ["options"] = new JsonArray(values.Select(v => (JsonNode)new JsonObject { ["value"] = v, ["name"] = v }).ToArray()),
+    };
 
     static JsonNode? Handle(string method, JsonObject p)
     {
@@ -90,13 +123,13 @@ static class Acp
                 if (File.Exists(Path.Combine(home, "signed-out"))) throw new Refusal(-32000, "Authentication required");
                 conversation = "stub-" + Guid.NewGuid().ToString("N")[..8];
                 CountTurns(conversation, 0);
-                return new JsonObject { ["sessionId"] = conversation };
+                return new JsonObject { ["sessionId"] = conversation, ["configOptions"] = ConfigOptions() };
             case "session/resume":
             case "session/load":
                 conversation = p["sessionId"]!.GetValue<string>();
                 if (!File.Exists(Turns(conversation))) throw new Refusal(-32002, "unknown conversation " + conversation);
                 if (method == "session/load") Update("agent_message_chunk", "replayed from before");
-                return new JsonObject();
+                return new JsonObject { ["configOptions"] = ConfigOptions() };
             case "session/set_mode":
                 File.WriteAllText(Path.Combine(home, "mode"), p["modeId"]!.GetValue<string>());
                 return new JsonObject();
@@ -238,7 +271,13 @@ static class Acp
         throw new Exit(0);
     }
 
-    static JsonNode Stop(string reason) => new JsonObject { ["stopReason"] = reason, ["_meta"] = new JsonObject { ["model"] = model } };
+    // The model that ran is named where the real adapters name it: `_meta.quota.model_usage[]`.
+    static JsonNode Stop(string reason) => new JsonObject
+    {
+        ["stopReason"] = reason,
+        ["_meta"] = new JsonObject { ["quota"] = new JsonObject { ["model_usage"] = new JsonArray(
+            new JsonObject { ["model"] = model, ["token_count"] = new JsonObject { ["totalTokens"] = 10 } }) } },
+    };
 
     static void Update(string kind, string text) => Send(new JsonObject
     {

@@ -30,7 +30,7 @@ sealed class Harness : IDisposable
         var stub = Path.Combine(AppContext.BaseDirectory, "Daoris.Agents.Stub" + (OperatingSystem.IsWindows() ? ".exe" : ""));
         Fleet = new AgentFleet(Accounts, held, Clock, new AgentFleetOptions
         {
-            Programs = new Dictionary<string, string> { ["stub"] = stub, ["stub-quiet"] = stub },
+            Programs = new Dictionary<string, string> { ["stub"] = stub, ["stub-quiet"] = stub, ["stub-replay"] = stub },
             Zone = TimeZoneInfo.Utc,
             EndpointOf = _ => new ApiEndpoint("https://api.test", "m", "sk-sekret-1"),
             ReadTimeout = readTimeout ?? Guard,

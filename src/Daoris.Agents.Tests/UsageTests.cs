@@ -8,7 +8,7 @@ public class UsageReadsTests
     static DateTimeOffset At(int day, int hour) => new(2026, 12, day, hour, 0, 0, TimeSpan.Zero);
 
     static string Claude(string windows) =>
-        "{\"type\":\"control_response\",\"response\":{\"subtype\":\"success\",\"request_id\":\"x\",\"response\":" + windows + "}}";
+        "{\"type\":\"control_response\",\"response\":{\"subtype\":\"success\",\"request_id\":\"x\",\"response\":{\"rate_limits\":" + windows + "}}}";
 
     public static TheoryData<string, string, string> Rows => new()
     {

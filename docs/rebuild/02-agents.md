@@ -115,9 +115,13 @@ is unit 6's (the request's `AskPermission`). This unit reports facts and never d
   API key, each handed in its own variable (`DAORIS_API_BASE_URL`, `DAORIS_API_MODEL`, `DAORIS_API_KEY`; the key sealed and
   only there). `AgentFleetOptions.EndpointOf` says an account's endpoint. DeepSeek is the first configuration of the third
   kind; its words are all unrecorded and marked so.
-- **Sign-in is read through ACP.** `initialize` returns `authMethods`; a `session/new` refused as needing authentication
-  (protocol code -32000) means signed out: a `SignedOut` fact and the account's state, in a run and in `SignInAsync`. No
-  agent status command runs (`auth status`, `login status` are gone).
+- **Sign-in is read through ACP.** `initialize` says whether the agent offers `auth/status` (`agentCapabilities.auth.status`);
+  both adapters do, and `{state: "authenticated" | "unauthenticated"}` is the answer, because Claude's adapter takes a
+  session while signed out and refuses only at the prompt (-32000, "Authentication required"). An agent with no
+  `auth/status` is asked for a session instead, refused as needing authentication (-32000, Codex's `session/new`). Signed
+  out, `authenticate` runs with the first `authMethods` entry that is not an API key (Codex lists `api-key` first, then
+  `chat-gpt`; Claude lists none, its login is its own). A `SignedOut` fact and the account's state follow, in a run and in
+  `SignInAsync`. No agent status command runs (`auth status`, `login status` are gone).
 - **Adapters, one per agent** (the three kinds; the tests register a stub): its launch (program, arguments, home
   variable, the variables it needs), its failure table (limit, access, transient, fatal by recorded words; unread is
   fatal), its usage read. Each table is tested on recorded messages from the harvest sheet. The
@@ -176,8 +180,11 @@ public sealed class Accounts                              // over FileStore, the
    failure ends Done; a quiet turn ends on the fake clock; a cancel reaps the tree; the tier asked, acknowledged and ran
    is reported.
 5. The store: a write is whole or absent; a torn file reads its spare; a held lock names its holder.
-6. One real start, run by hand at the cut-over (a test marked `Real`, skipped otherwise): claude-code under the
-   machine's own sign-in answers "ok" through its ACP adapter and ends Done.
+6. The real set (tests marked `Real`, skipped unless `DAORIS_REAL_AGENTS=1`; programs from `DAORIS_CLAUDE_ACP`,
+   `DAORIS_CODEX_ACP`, `DAORIS_CLAUDE_EXECUTABLE`; the machine's own sign-in): Claude through its ACP adapter builds on a
+   scratch repository, commits and ends its turn with its tier reported; Codex through its adapter reads read-only and
+   answers `PASS` last; Claude's usage read answers its windows. Each recorded shape is also a table test from
+   `Recordings/` (played back through the stub), never from a sentence a test author wrote.
 
 ## Slices
 
@@ -192,15 +199,23 @@ Slice 2 as built (`AgentFleet : IAgents`, `AcpDoor`, `Daoris.Agents.Stub`):
   the account's usage is then read off the turn path, at most once per five minutes per account, and its `Used` fact comes
   after (dropped if the run has closed by then; the read is recorded into the account either way).
 - The last message of a turn with no tool step after it is read as above (anchored, limit and sign-out only). The ran
-  model comes from `_meta.model` in the prompt result (only the stub sends it; a real ACP agent shows `Ran` null until its
-  field is recorded). Config ids `model` and `effort` are unrecorded; if the agent rejects `set_config_option` the open
-  goes on, and `TierRan` reports what was asked with `Acknowledged` null. `AllowForRun` is keyed by the tool's kind and
+  model comes from the prompt result's `_meta.quota.model_usage[]`: the entry that used the most tokens (a side call to a
+  small model may come beside it); both adapters and the stub send it. The config ids are the ones the session's
+  `configOptions` name by category (`model`, `thought_level`): Claude `model` and `effort`, Codex `model` and
+  `reasoning_effort` (a session open, new or resumed, returns them); an agent that offers none leaves the tier asked and not
+  acknowledged, as does one that rejects `set_config_option` (-32602), and the open goes on. `Acknowledged` is the
+  option's `currentValue` in the answer. `AllowForRun` is keyed by the tool's kind and
   name (`_meta.claudeCode.toolName`, else `name`, else the title), never the title alone.
-- Not recorded, so guessed and tested against a scripted stand-in only: the shape of Claude's `get_usage` answer (windows
-  as objects with `utilization` in percent and `resets_at`), Codex's `account/rateLimits/read` answer, every word of the
-  OpenAI-compatible kind, the shape of an `authMethods` entry (the first one's `id` is used), the shape of the `sessionFailure` capability (a boolean under `clientCapabilities`), the quiet bound (sixty
-  seconds, polled every two). Models of the three kinds are not listed (empty means any); the stub offers two.
-- The stub is not in the shipped adapter list: the tests register it (with a variant whose turn can say no end).
+- A program configured by its path without an extension starts as the `.cmd` (an npm install's shim, resolved to node plus
+  its script) or the `.exe` beside it on Windows.
+- Recorded (claude-agent-acp 0.109.1, codex-acp 2.9.0, 2026-12-01; the harvest sheet): `authMethods`, the auth-required
+  error, the config ids, Claude's `get_usage` answer (the windows are under `rate_limits`) and Codex's
+  `account/rateLimits/read` answer, the tier a turn reports. Not recorded, so guessed and tested against a scripted
+  stand-in only: every word of the OpenAI-compatible kind, the shape of the `sessionFailure` capability (a boolean under
+  `clientCapabilities`; the adapters ignore it), the words of a refusal on a turn, the quiet bound (sixty seconds, polled every
+  two). Models of the three kinds are not listed (empty means any); the stub offers two.
+- The stub is not in the shipped adapter list: the tests register it (with a variant whose turn can say no end and one that
+  offers no model list and plays back a recording from `replay.json`).
 - The job object is attached right after the process starts: `Process.Start` cannot start suspended, so a child made in
   that gap is outside the job and is found by the tree kill instead.
 - `StartRequest.Mode` is Build or Read; a Read start of an agent with no read-only mode is refused with its reason. A run also hands on

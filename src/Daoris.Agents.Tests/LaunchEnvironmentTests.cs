@@ -79,6 +79,21 @@ public class LaunchEnvironmentTests : IDisposable
 
     // An npm install leaves, in its .bin folder, a shell script named for the program and a .cmd beside it: the script cannot be started on
     // Windows, the .cmd is what resolves to node and the program's own script.
+    // Claude's program is configured as the path its own installer names (no extension); the file on Windows is that name with .exe.
+    [Fact]
+    public void A_configured_program_named_without_its_extension_is_started_as_the_exe_beside_it_where_there_is_one()
+    {
+        var program = Path.Combine(dir.Sub("bin"), "claude");
+        Directory.CreateDirectory(dir.Sub("bin"));
+        File.WriteAllText(program + ".exe", "");
+        var claude = AgentAdapter.For(AgentId.ClaudeCode)!;
+        var input = new LaunchInput(dir.Sub("home"), dir.Path, Inherited, ClaudeExecutable: program);
+
+        var usage = LaunchEnvironment.Prepare(claude, input, claude.Usage!.Command).Program;
+
+        Assert.Equal(OperatingSystem.IsWindows() ? program + ".exe" : program, usage);
+    }
+
     [Fact]
     public void An_npm_program_named_without_its_extension_is_started_as_the_cmd_shim_beside_it_where_there_is_one()
     {
