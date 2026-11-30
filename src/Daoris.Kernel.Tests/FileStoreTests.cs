@@ -19,6 +19,19 @@ public class FileStoreTests
         Assert.Null(new FileStore(dir.Path).Read<Doc>("none"));
     }
 
+    // A ':' names an alternate data stream on NTFS, and the lock on such a name never let go; every name is a plain file name.
+    [Theory]
+    [InlineData("land:repo:main")]
+    [InlineData("a*b")]
+    [InlineData("a?b")]
+    public void A_name_that_is_not_a_plain_file_name_is_refused(string name)
+    {
+        using var dir = new Scratch();
+        var store = new FileStore(dir.Path);
+        Assert.Throws<ArgumentException>(() => store.Lock(name, TimeSpan.FromSeconds(1)));
+        Assert.Throws<ArgumentException>(() => store.Write(name, new Doc("x", 1, DateTimeOffset.UnixEpoch)));
+    }
+
     [Fact]
     public void A_written_document_reads_back_whole()
     {

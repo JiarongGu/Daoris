@@ -117,7 +117,9 @@ public sealed class FileStore
 
     string PathOf(string name, string extension = ".json")
     {
-        if (name.Length == 0 || Path.GetFileName(name) != name) throw new ArgumentException($"'{name}' is not a plain name", nameof(name));
+        // A ':' would name an NTFS alternate data stream, whose lock never let go; every name is a plain file name.
+        if (name.Length == 0 || Path.GetFileName(name) != name || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+            throw new ArgumentException($"'{name}' is not a plain name", nameof(name));
         return Path.Combine(root, name + extension);
     }
 
