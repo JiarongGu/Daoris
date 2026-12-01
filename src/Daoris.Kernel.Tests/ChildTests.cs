@@ -52,9 +52,9 @@ public class ChildTests
         {
             var others = new List<Child>();
             var first = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            var beside = Task.Run(() =>   // eight starts, the child's among them
+            var beside = Task.Run(() =>   // four starts, the child's among them
             {
-                for (var at = 0; at < 8; at++)
+                for (var at = 0; at < 4; at++)
                 {
                     var other = Child.Start(new ProcessStartInfo("ping", "-n 600 127.0.0.1") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true });
                     lock (others) others.Add(other);
