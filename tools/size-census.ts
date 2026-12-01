@@ -6,7 +6,7 @@ import { join } from "node:path";
 // enforced: false marks a unit whose old code still stands; its ceiling binds from its cut-over.
 export type Unit = { id: string; enforced?: boolean; paths: string[]; tests: string[]; ceiling: { production: number; tests: number } };
 export type CutOver = { unit: string; at: string; total: number };
-export type Config = { units: Unit[]; cutOvers: CutOver[] };
+export type Config = { units: Unit[]; cutOvers: CutOver[]; sleeps?: number };
 export type Row = { id: string; production: number; tests: number; over: boolean; unit: Unit };
 
 const codeFile = /\.(cs|ts|tsx|mjs)$/;

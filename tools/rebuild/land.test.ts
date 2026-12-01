@@ -142,6 +142,6 @@ test("red checks refuse, green checks fast-forward main", () => {
 test("the check set skips the dotnet build and test steps while the solution is absent", () => {
   const { main } = scratch();
   const names = steps(main).filter((s) => !s.when || s.when()).map((s) => s.name);
-  assert.deepEqual(names, ["census", "references", "private-names", "kit-tests"]);
+  assert.deepEqual(names, ["census", "references", "sleeps", "private-names", "kit-tests"]);
   assert.equal(typeof check, "function");
 });
