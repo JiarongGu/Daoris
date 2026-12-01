@@ -74,13 +74,9 @@ sealed class Verbs(Home home, Units units, Action look)
     async Task<string> SignInAsync(string account, CancellationToken ct)
     {
         var found = units.Accounts.List().FirstOrDefault(a => a.Name == account || a.Id.Value == account) ?? throw new Refusal($"no account {account}");
-        // The agent's own authentication; where it needs the owner it opens a browser, and the owner completes it there.
-        return await units.Fleet.SignInAsync(found.Id, ct) switch
-        {
-            true => $"{found.Name} is signed in",
-            false => throw new Refusal($"{found.Name} is signed out: the agent asked for authentication and it was not completed"),
-            null => throw new Refusal($"{found.Name}: the sign-in did not finish in time"),
-        };
+        var verdict = await units.AccountRows.SignInAsync(found.Id, ct);   // Agents judges it and words it, as it does for the window's press
+        var said = RowsText.Say(verdict.Words);
+        return verdict.SignedIn ? said : throw new Refusal(said);
     }
 
     /// <summary>`agent update [kind] [--version v]`. A new version of an agent is the act `agent.version`, judged by Work: the owner's press

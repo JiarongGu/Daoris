@@ -50,5 +50,8 @@ static class RowsText
     static string Time(DateTimeOffset? at) => at is { } t ? t.ToString("O") : "";
 
     /// <summary>Authored content as written; chrome as its key and arguments (the catalogues are the window's).</summary>
-    static string Say(Text text) => (text.Authored ?? text.Words!.Key + (text.Words.Args is { Count: > 0 } a ? " " + string.Join(' ', a.Select(p => $"{p.Key}={p.Value}")) : "")).ReplaceLineEndings(" ");
+    static string Say(Text text) => (text.Authored ?? Say(text.Words!)).ReplaceLineEndings(" ");
+
+    /// <summary>Chrome as its key and arguments, as the rows print it.</summary>
+    public static string Say(Words words) => words.Key + (words.Args is { Count: > 0 } a ? " " + string.Join(' ', a.Select(p => $"{p.Key}={p.Value}")) : "");
 }

@@ -21,6 +21,8 @@ sealed class Units : IDisposable
     public readonly Accounts Accounts;
     public readonly ToolchainUpdater Updater;
     public readonly AgentFleet Fleet;
+    /// <summary>The accounts as rows; it also judges and words an account's sign-in, the verb's and the press's alike.</summary>
+    public readonly AccountRows AccountRows;
     public readonly Slots Copies;
     public readonly WorkUnit Work;
     public readonly DeliveryUnit Delivery;
@@ -61,7 +63,8 @@ sealed class Units : IDisposable
         });
         Holders = new HolderRunner(Work, new AgentInquirer(Fleet), clock, new HolderOptions(place =>
             home.Repositories().TryGetValue(place.Split('/').Last(), out var path) ? path : Directory.CreateDirectory(home.Sub("holders")).FullName));   // a holder reads the repository its place names, else a folder of its own
-        Sources = [new AccountRows(Accounts, Fleet, clock), Copies.Rows, .. Work.Rows, Delivery.Rows, Lines.Rows];
+        AccountRows = new AccountRows(Accounts, Fleet, clock);
+        Sources = [AccountRows, Copies.Rows, .. Work.Rows, Delivery.Rows, Lines.Rows];
     }
 
     /// <summary>Ends the lines' parts as the end of the process would, and lets go of what the units hold.</summary>

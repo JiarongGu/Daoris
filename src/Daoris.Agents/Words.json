@@ -19,5 +19,8 @@
   "agents.account.refused.row": { "en": "No account \"{id}\" is shown", "zh": "没有找到账号“{id}”" },
   "agents.account.refused.unread": { "en": "The agent gave no usage to read", "zh": "没有读到该账号的用量" },
   "agents.account.act.sign-in": { "en": "Sign in", "zh": "登录" },
-  "agents.account.refused.sign-in": { "en": "The account is not signed in: the agent still asks for authentication, or did not answer in time", "zh": "账号尚未登录：智能体仍要求认证，或没有及时响应" }
+  "agents.account.refused.sign-in": { "en": "{account} is signed out: the agent asked for authentication and it was not completed", "zh": "{account}尚未登录：智能体要求认证，而认证没有完成" },
+  "agents.account.refused.sign-in-late": { "en": "{account}: the sign-in did not finish in time", "zh": "{account}：登录没有及时完成" },
+  "agents.account.refused.sign-in-busy": { "en": "{account} is already being signed in", "zh": "{account}正在登录" },
+  "agents.account.done.sign-in": { "en": "{account} is signed in", "zh": "{account}已登录" }
 }

@@ -151,14 +151,14 @@ public class AccountRowsTests : IDisposable
 
         var first = rows.PressAsync(Press(row, "sign-in"), Guard());
         var second = await rows.PressAsync(Press(row, "sign-in"), Guard());
-        Assert.Equal("agents.account.refused.sign-in-busy", second.Refusal!.Key);
+        Assert.Equal(AccountWords.RefusedSignInBusy, second.Refusal!.Key);
         release.SetResult(true);
         Assert.Null((await first).Refusal);
         Assert.Equal(1, asked);
 
         agents.SignIn = () => Task.FromResult<bool?>(null);
         accounts.Record(id, new SignedOut(clock.Now, "x"));
-        Assert.Equal("agents.account.refused.sign-in-late", (await rows.PressAsync(Press(await RowOf(id), "sign-in"), Guard())).Refusal!.Key);
+        Assert.Equal(AccountWords.RefusedSignInLate, (await rows.PressAsync(Press(await RowOf(id), "sign-in"), Guard())).Refusal!.Key);
     }
 
     [Fact]

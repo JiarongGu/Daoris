@@ -20,9 +20,13 @@ internal static class AccountWords
         ActReadUsage = "agents.account.act.read-usage", ActAllowExtra = "agents.account.act.allow-extra",
         ActForbidExtra = "agents.account.act.forbid-extra";
     public const string RefusedVerb = "agents.account.refused.verb", RefusedRow = "agents.account.refused.row",
-        RefusedUnread = "agents.account.refused.unread", RefusedSignIn = "agents.account.refused.sign-in";
+        RefusedUnread = "agents.account.refused.unread", RefusedSignIn = "agents.account.refused.sign-in",
+        RefusedSignInLate = "agents.account.refused.sign-in-late", RefusedSignInBusy = "agents.account.refused.sign-in-busy", DoneSignIn = "agents.account.done.sign-in";
     public const string ActSignIn = "agents.account.act.sign-in";
 }
+
+/// <summary>What a sign-in came to: signed in or not, said in catalogue words.</summary>
+public sealed record SignInVerdict(bool SignedIn, Words Words);
 
 /// <summary>The accounts as rows (kind "account"), one per account. State, wait and deadline are judged here from the account's
 /// facts; a press names a verb the row offered or is refused. Nothing the account's folder or the agent's raw words hold is shown.</summary>
@@ -38,6 +42,7 @@ public sealed class AccountRows : IRowSource
     readonly Dictionary<string, (string Content, Row Row)> known = [];
     // The highest version each id has had, a removal's included, so a row that comes back is newer than anything the page saw.
     readonly Dictionary<string, long> high = [];
+    readonly HashSet<string> signingIn = [];
     readonly long start;
 
     public AccountRows(Accounts accounts, IAgents agents, IClock clock)
@@ -113,7 +118,8 @@ public sealed class AccountRows : IRowSource
             {
                 // The agent's own authentication, the one the host's `account sign-in` runs; where it needs the owner it opens a browser.
                 if (Check(press) is { } no) return no;
-                if (await agents.SignInAsync(id, ct) is not true) return Refuse(AccountWords.RefusedSignIn);
+                var verdict = await SignInAsync(id, ct);
+                if (!verdict.SignedIn) return new Answer(null, verdict.Words);
             }
             else
                 lock (gate)   // offered and done under one hold, so no refresh slips between
@@ -145,6 +151,27 @@ public sealed class AccountRows : IRowSource
             if (!known.TryGetValue(press.RowId, out var row)) return Gone(press);
             return row.Row.Acts.Any(a => a.Verb == press.Verb) ? null : Refuse(AccountWords.RefusedVerb, ("verb", press.Verb));
         }
+    }
+
+    /// <summary>The one sign-in of an account, for the press and for the host's verb: the agent's own authentication (where it needs the owner it opens a
+    /// browser, and the owner completes it there), judged here with its words. A second one for an account while one is in flight is refused.
+    /// An account that is not known throws <see cref="KeyNotFoundException"/>.</summary>
+    public async Task<SignInVerdict> SignInAsync(AccountId id, CancellationToken ct)
+    {
+        var name = accounts.List().FirstOrDefault(a => a.Id == id)?.Name ?? throw new KeyNotFoundException(id.Value);
+        var who = ("account", name);
+        lock (gate)
+            if (!signingIn.Add(id.Value)) return new(false, Say(AccountWords.RefusedSignInBusy, who));
+        try
+        {
+            return await agents.SignInAsync(id, ct) switch
+            {
+                true => new(true, Say(AccountWords.DoneSignIn, who)),
+                false => new(false, Say(AccountWords.RefusedSignIn, who)),
+                null => new(false, Say(AccountWords.RefusedSignInLate, who)),
+            };
+        }
+        finally { lock (gate) signingIn.Remove(id.Value); }
     }
 
     static Answer Gone(Press press) => Refuse(AccountWords.RefusedRow, ("id", press.RowId));
