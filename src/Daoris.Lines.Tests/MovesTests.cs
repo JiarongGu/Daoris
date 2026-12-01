@@ -44,6 +44,7 @@ public class MovesTests
 
         await world.Until(line, f => f.OfType<Submitted>().Any(), "the builder's commit submitted");
         await world.Delivery.LookAsync(Bound);
+        await world.Until(line, f => f.OfType<Closed>().Any(), "the line closed");   // the line writes it after the quest's close
         await World.RowWhere(world.WorkRows("quest"), r => r.Id == $"quest/{quest.Value}" && r.State == RowState.Done);
 
         var answers = world.RunFacts(run).OfType<Answered>().Select(a => (a.Requirement, a.Outcome)).ToList();
@@ -84,6 +85,7 @@ public class MovesTests
             await world.Delivery.LookAsync(Bound);   // what was asked is closed as broken; it is asked again after the minute
             world.Clock.Now += TimeSpan.FromMinutes(1);
             await world.Delivery.LookAsync(Bound);
+            await world.Until(line, f => f.OfType<Closed>().Any(), "the line closed");   // the line writes it after the quest's close
             await World.RowWhere(world.WorkRows("quest"), r => r.Id == $"quest/{quest.Value}" && r.State == RowState.Done);
 
             var answers = world.RunFacts(run).OfType<Answered>().Select(a => (a.Requirement, a.Outcome)).ToList();

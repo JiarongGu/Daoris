@@ -40,6 +40,7 @@ public class RouteTests
         await rig.Delivery.SubmitAsync(run, commit, Rig.Bound);
         await rig.UntilFact(run, f => f is Blocked { On: "route" } b && b.Why.StartsWith("asked", StringComparison.Ordinal));   // performed; no answer yet
 
+        rig.Delivery.Dispose();   // the host dies first: one that still ran would hear the end below and ask too
         rig.Bus!.End(routes.Asked[0].Request, Outcome.Broken, "the plugin's process ended with the host before it answered", Actor.Anonymous);   // as the next start ends it
         rig.Open();
         await rig.Delivery.LookAsync(Rig.Bound);
