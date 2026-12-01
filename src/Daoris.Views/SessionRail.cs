@@ -90,6 +90,21 @@ static class SessionRail
         var earlier = before == 0 ? null : new Row($"rail/calls/earlier/{line}", "earlier", 1, Count("views.rail.calls.earlier", ("count", before)), null, RowState.Idle, null, null, null, [],
             new Evidence("measured", mine.Count == 0 ? DateTimeOffset.UnixEpoch : mine.Max(At), null), [], Shape.Fact, line);
 
+        // What each part's agent reports (Lines states the figures and words them; a card says *not reported* where its newest part has not reported): the context,
+        // the servers Daoris gave with one line for the agent's own, the tokens, and the windows of the accounts the line ran on (Agents' rows under each account).
+        var asOf = new Evidence("measured", mine.Count == 0 ? DateTimeOffset.UnixEpoch : mine.Max(At), null);
+        var context = Kind("context").OrderBy(At).ThenBy(r => r.Id, StringComparer.Ordinal).ToList();
+        var servers = Kind("server").OrderBy(At).ThenBy(r => r.Id, StringComparer.Ordinal).ToList();
+        var own = new Row($"rail/mcp/own/{line}", "fact", 1, Text.Of("views.rail.mcp.own"), null, RowState.Idle, null, null, null, [], asOf, [], Shape.Fact, line);
+        var usage = Kind("usage").OrderBy(At).ThenBy(r => r.Id, StringComparer.Ordinal).ToList();
+        var accounts = Kind("fact").Where(r => r.Class == "account").OrderBy(At).ThenBy(r => r.Id, StringComparer.Ordinal)
+            .Select(f => rows.FirstOrDefault(r => r.Id == f.Children.FirstOrDefault())).OfType<Row>().ToList();
+        IEnumerable<Row> Windows(Row account) => account.Children.Select(c => rows.FirstOrDefault(r => r.Id == c)).OfType<Row>().Where(r => r.Kind == "window");
+        var spent = usage.Sum(u => (long)Figure(u, "input") + Figure(u, "cached") + Figure(u, "output"));
+        var fullest = accounts.Count == 0 ? null : Windows(accounts[^1]).MaxBy(w => Figure(w, "share"));
+        var ring = fullest is null ? null : new Row($"ring/{line}", "ring", 1, Count("views.ring", ("share", Figure(fullest, "share"))), fullest.Title, fullest.State, null, null, fullest.Deadline, [],
+            fullest.Evidence, ["rail/usage"], Shape.Line, line, Figures: new Dictionary<string, int> { ["share"] = Figure(fullest, "share") });
+
         var sections = new[]
         {
             new Section("rail/environment", "views.rail.environment", Ids(environment).ToList(), Draw: Shape.Fact),
@@ -97,6 +112,10 @@ static class SessionRail
             new Section("rail/progress", "views.rail.card.progress", Ids(requirements).ToList(), run is null ? null : Count("views.rail.progress", ("done", done), ("total", requirements.Count)), Draw: Shape.Requirement),
             new Section("rail/changes", "views.rail.card.changes", changes, copy ? Count("views.rail.changes", ("added", added), ("removed", removed)) : Text.Of("views.rail.not-reported"), Draw: Shape.Fact),
             new Section("rail/calls", "views.rail.card.calls", [.. earlier is null ? [] : new[] { earlier.Id }, .. Ids(shown)], Count("views.rail.calls.open", ("count", calls.Count(c => c.State == RowState.Waiting)))),
+            new Section("rail/context", "views.rail.card.context", Ids(context).ToList(), context.LastOrDefault() is { Figures: { } f } && f.TryGetValue("share", out var share) ? Count("views.rail.context", ("share", share)) : Text.Of("views.rail.not-reported"), Draw: Shape.Fact),
+            new Section("rail/mcp", "views.rail.card.mcp", [.. Ids(servers), .. partRows.Count == 0 ? [] : new[] { own.Id }], partRows.Count == 0 ? Text.Of("views.rail.not-reported") : Count("views.rail.mcp", ("count", servers.Count)), Draw: Shape.Fact),
+            new Section("rail/usage", "views.rail.card.usage", [.. Ids(usage), .. Ids(accounts.SelectMany(Windows))], usage.Any(u => u.Figures is not null)
+                ? Text.Of("views.rail.tokens", new Dictionary<string, string> { ["total"] = spent.ToString(CultureInfo.InvariantCulture) }) : Text.Of("views.rail.not-reported"), Draw: Shape.Fact),
         };
 
         // The chip: one piece for each card that has something to say, so the bar can word a card's figure where the rail is closed.
@@ -108,6 +127,6 @@ static class SessionRail
         if (working > 0) Piece("agents", Count("views.rail.chip.agents", ("count", working)));
         var chip = new Row(chipId, "chip", 1, Text.Of("views.rail.chip"), null, working > 0 ? RowState.Working : RowState.Idle, null, null, null, [],
             new Evidence("measured", mine.Count == 0 ? DateTimeOffset.UnixEpoch : mine.Max(At), null), [.. Ids(pieces)], Shape.Line, line);
-        return (new Region(Places.Beside, sections, [chip.Id]), [.. (checks is null ? [] : new[] { checks }), .. (earlier is null ? [] : new[] { earlier }), chip, .. pieces]);
+        return (new Region(Places.Beside, sections, [chip.Id]), [.. (checks is null ? [] : new[] { checks }), .. (earlier is null ? [] : new[] { earlier }), chip, .. pieces, own, .. (ring is null ? [] : new[] { ring })]);
     }
 }

@@ -4,7 +4,8 @@ using static Daoris.Agents.Json;
 namespace Daoris.Agents;
 
 /// <summary>Where the Agent Client Protocol's answers keep what the door reads, as recorded from the two adapters (claude-agent-acp 0.109.1 and 0.113.0,
-/// codex-acp 2.9.0 and 2.12.1; docs/rebuild/02-agents-harvest.md): the sign-in, the config ids and the model that ran.</summary>
+/// codex-acp 2.9.0 and 2.12.1; docs/rebuild/02-agents-harvest.md): the sign-in, the config ids, the model that ran, and what a turn reports as it runs (its context,
+/// its tool calls, Claude's live windows and the result's tokens).</summary>
 internal static class AcpShapes
 {
     public const string ModelCategory = "model", EffortCategory = "thought_level";
@@ -28,6 +29,45 @@ internal static class AcpShapes
     /// <summary>What a `session/set_config_option` answer says the option is now (`configOptions[]` with the id and its `currentValue`).</summary>
     public static string? CurrentValue(JsonNode? answered, string id) =>
         (answered?["configOptions"] as JsonArray)?.OfType<JsonObject>().FirstOrDefault(o => Str(o["id"]) == id) is { } option ? Str(option["currentValue"]) : null;
+
+    /// <summary>A `usage_update`'s context now (`used` of `size`, both adapters), or null for any other update.</summary>
+    public static (long Used, long Size)? Context(JsonObject update) =>
+        Str(update["sessionUpdate"]) == "usage_update" && Number(update["used"]) is { } used && Number(update["size"]) is { } size ? ((long)used, (long)size) : null;
+
+    /// <summary>The account's windows Claude's `usage_update` carries after a model call (`_meta["_claude/rateLimit"].unifiedWindows`: `utilization` a
+    /// fraction, `resetsAt` unix seconds), or null where it carries none (Codex never does).</summary>
+    public static IReadOnlyList<WindowUse>? LiveWindows(JsonObject update) =>
+        update["_meta"]?["_claude/rateLimit"]?["unifiedWindows"] is JsonObject windows
+            ? [.. windows.Where(w => Number(w.Value?["utilization"]) is not null).Select(w => new WindowUse(w.Key, Math.Clamp(Number(w.Value!["utilization"])!.Value, 0, 1),
+                Number(w.Value["resetsAt"]) is { } at ? DateTimeOffset.FromUnixTimeSeconds((long)at) : null))]
+            : null;
+
+    /// <summary>A turn's tokens from its prompt result: `usage` for the turn (Claude's leaves its side calls out) and `_meta.quota.model_usage` by model,
+    /// whose cache-write key differs (Claude `cachedWriteTokens`, Codex `cacheWriteInputTokens`); null where the result holds no usage.</summary>
+    public static (Tokens Turn, IReadOnlyDictionary<string, Tokens> ByModel)? TurnUsage(JsonNode? prompted)
+    {
+        if (prompted?["usage"] is not JsonObject usage) return null;
+        static long N(JsonNode? node) => (long)(Number(node) ?? 0);
+        var byModel = (prompted["_meta"]?["quota"]?["model_usage"] as JsonArray)?.OfType<JsonObject>().Where(m => Str(m["model"]) is not null)
+            .GroupBy(m => Str(m["model"])!).ToDictionary(g => g.Key, g => g.Select(m => m["token_count"]).Aggregate(new Tokens(0, 0, 0), (sum, c) =>
+                sum.Plus(new Tokens(N(c?["inputTokens"]) + N(c?["cachedWriteTokens"] ?? c?["cacheWriteInputTokens"]), N(c?["cachedInputTokens"]), N(c?["outputTokens"])))));
+        return (new Tokens(N(usage["inputTokens"]) + N(usage["cachedWriteTokens"]), N(usage["cachedReadTokens"]), N(usage["outputTokens"])), byModel ?? []);
+    }
+
+    /// <summary>A `tool_call` or `tool_call_update` with a status: its id, state, and for a call through an MCP server its server and tool (Claude names it
+    /// `mcp__&lt;server&gt;__&lt;tool&gt;`, Codex in `rawInput {server, tool}` with `_meta.is_mcp_tool_call`). An update with no status (Claude's `_meta`-only one) is null.</summary>
+    public static (string Id, CallState State, string? Server, string? Tool)? Call(JsonObject update)
+    {
+        if (Str(update["sessionUpdate"]) is not ("tool_call" or "tool_call_update") || Str(update["toolCallId"]) is not { } id) return null;
+        var state = Str(update["status"]) switch { "pending" or "in_progress" => CallState.Open, "completed" => CallState.Done, "failed" => CallState.Failed, _ => (CallState?)null };
+        if (state is null) return null;
+        var name = Str(update["name"]) ?? Str(update["_meta"]?["claudeCode"]?["toolName"]);
+        if (name is { } n && n.StartsWith("mcp__", StringComparison.Ordinal) && n[5..].IndexOf("__", StringComparison.Ordinal) is var cut and > 0)
+            return (id, state.Value, n[5..(5 + cut)], n[(7 + cut)..]);
+        if (update["_meta"]?["is_mcp_tool_call"] is JsonValue flag && flag.TryGetValue<bool>(out var mcp) && mcp && Str(update["rawInput"]?["server"]) is { } server)
+            return (id, state.Value, server, Str(update["rawInput"]?["tool"]));
+        return (id, state.Value, null, null);
+    }
 
     /// <summary>The model a prompt's answer says ran: of `_meta.quota.model_usage[]` the one that used the most tokens (a side call to a small
     /// model may come beside it), or null where the answer holds none.</summary>

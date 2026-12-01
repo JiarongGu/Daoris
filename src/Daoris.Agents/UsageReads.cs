@@ -41,6 +41,13 @@ internal static class UsageReads
         return windows;
     }
 
+    /// <summary>The plan Claude's `get_usage` answer names (`response.response.subscription_type`), or null for any other line.</summary>
+    public static string? ClaudePlan(string line) =>
+        Parse(line) is { } message && Str(message["type"]) == "control_response" ? Str(message["response"]?["response"]?["subscription_type"]) : null;
+
+    /// <summary>The plan Codex's `account/rateLimits/read` answer names (`result.rateLimits.planType`), or null for any other line.</summary>
+    public static string? CodexPlan(string line) => Parse(line) is { } message && Number(message["id"]) == 2 ? Str(message["result"]?["rateLimits"]?["planType"]) : null;
+
     static void Add(List<WindowUse> windows, string name, double share, DateTimeOffset? resets, TimeSpan length, DateTimeOffset now)
     {
         if (resets is null && share > 0) return;

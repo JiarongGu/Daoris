@@ -14,6 +14,12 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
     readonly object turn = new();
     readonly System.Text.StringBuilder lastMessage = new();
     readonly HashSet<string> openCalls = [];
+    // Under `turn`: the server and tool each MCP call was first named with (Codex names them only when the call opens), the context and the live
+    // windows last handed on (an adapter repeats them), and whether the agent has reached Daoris's own server.
+    readonly Dictionary<string, (string Server, string? Tool)> named = [];
+    (long, long)? context;
+    IReadOnlyList<WindowUse>? windows;
+    int reached;
     HeldProcess? process;
     LinePeer? peer;
     Stderr? stderr;
@@ -125,6 +131,7 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
         var init = await Request("initialize", Hello(), ct);
         var capabilities = init?["agentCapabilities"];
         var cwd = Cwd();
+        foreach (var server in (cwd["mcpServers"] as JsonArray ?? []).Select(g => Str(g?["name"])).OfType<string>()) s.Core.Report(new ServerGiven(s.Core.Now, server, false));
         JsonNode? opened;
         if (s.Resume is null)
         {
@@ -176,7 +183,7 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
                     ["sessionId"] = conversation,
                     ["prompt"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = words }),
                 }, CancellationToken.None);
-                if (Settle(id)) await Stopped(Str(result?["stopReason"]) ?? "", AcpShapes.ModelThatRan(result));
+                if (Settle(id)) await Stopped(Str(result?["stopReason"]) ?? "", result);
             }
             catch (Exception e) when (e is PeerError or IOException)
             {
@@ -216,7 +223,8 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
         }
     }
 
-    async Task Stopped(string reason, string? ran)
+    // The prompt's result, where the turn had one (a quiet end has none), says the model that ran and the turn's tokens.
+    async Task Stopped(string reason, JsonNode? result)
     {
         string last;
         lock (turn) last = lastMessage.ToString().Trim();
@@ -224,7 +232,8 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
         {
             case "end_turn":
                 if (last.Length > 0 && s.ReadFinal(last) is { } failure) { await Failed(failure); return; }
-                s.Core.Tier(s.Model, acknowledged, ran);
+                if (AcpShapes.TurnUsage(result) is { } used) s.Core.Report(new TurnTokens(s.Core.Now, used.Turn, used.ByModel));
+                s.Core.Tier(s.Model, acknowledged, AcpShapes.ModelThatRan(result));
                 s.Core.TurnEnded();
                 return;
             case "cancelled":
@@ -290,6 +299,7 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
     async Task Serve(JsonNode id, JsonObject? p)
     {
         var tools = s.Tools ?? [];
+        if (Str(p?["serverId"]) == ToolServer && Interlocked.Exchange(ref reached, 1) == 0) s.Core.Report(new ServerGiven(s.Core.Now, ToolServer, true));
         var arguments = p?["params"]?["arguments"] as JsonObject;
         var tool = Str(p?["method"]) == "tools/call" ? tools.FirstOrDefault(t => t.Name == Str(p?["params"]?["name"])) : null;
         var outcome = (Str(p?["serverId"]), Str(p?["method"])) switch
@@ -339,6 +349,8 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
         var kind = Str(update["sessionUpdate"]);
         string? text = null;
         var broke = false;
+        RunFact? reported = null;
+        Used? live = null;
         lock (turn)
         {
             heard = true;
@@ -349,15 +361,29 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
                 lastMessage.Clear();
                 var call = Str(update["toolCallId"]) ?? "";
                 if (Str(update["status"]) is "completed" or "failed") openCalls.Remove(call); else openCalls.Add(call);
+                if (AcpShapes.Call(update) is { } c)
+                {
+                    if (c.Server is { } server) named[c.Id] = (server, c.Tool);
+                    var (by, tool) = named.TryGetValue(c.Id, out var n) ? n : default;
+                    reported = new ToolCalled(s.Core.Now, c.Id, by, tool, c.State);
+                }
             }
             else if (kind == "agent_message_chunk" && Str(update["content"]?["text"]) is { } chunk)
             {
                 lastMessage.Append(chunk);
                 text = chunk;
             }
+            else if (AcpShapes.Context(update) is { } now)
+            {
+                if (context != now) reported = new ContextNow(s.Core.Now, now.Used, now.Size);
+                context = now;
+                if (AcpShapes.LiveWindows(update) is { Count: > 0 } read && (windows is null || !windows.SequenceEqual(read))) live = new Used(s.Core.Now, windows = read);
+            }
         }
         if (broke) s.Core.MessageEnded();
         if (text is not null) s.Core.Said(text);
+        if (reported is not null) s.Core.Report(reported);
+        if (live is not null) s.Core.Report(live, record: true);   // the account's own windows, as the agent reads them on each model call
     }
 
     async Task Answer(JsonNode id, JsonObject? p)

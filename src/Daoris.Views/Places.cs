@@ -234,7 +234,7 @@ public static class Places
                     new Section("section/session", "views.session.header", Own($"line/{line}")),
                     new Section("section/story", "views.session.story", members,
                         earlier == 0 ? null : Text.Of("views.session.earlier", new Dictionary<string, string> { ["count"] = earlier.ToString(System.Globalization.CultureInfo.InvariantCulture) })),
-                ], [], pinned:
+                ], [.. rail.Extra.Where(r => r.Kind == "ring").Select(r => r.Id)], pinned:   // the ring under the composer: the fullest window of the account the line runs on
                 [
                     new Section("section/waits", "views.session.waits", Ids(waits), State: waits.Count > 0 ? RowState.NeedsYou : RowState.Idle, Draw: Shape.Card),
                     new Section("section/queued", "views.session.queued", Ids(queued)),

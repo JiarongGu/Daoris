@@ -1,3 +1,4 @@
+using Daoris.Agents;
 using System.Text.Json.Serialization;
 
 namespace Daoris.Lines;
@@ -64,8 +65,8 @@ public sealed record Hastened(int Word) : LineFact;
 public sealed record Finishing(int Word, string By) : LineFact;
 /// <summary>The owner (By, their actor) stopped the part's turn: the part ends, nothing is told, and the line waits for their next word. The turn counts toward no streak.</summary>
 public sealed record TurnStopped(int Part, string By) : LineFact;
-/// <summary>Written before anything else is done with the turn. Last is the part's last message of it, bounded.</summary>
-public sealed record TurnEnded(int Part, string Last) : LineFact;
+/// <summary>Written before anything else is done with the turn. Last is the part's last message of it, bounded; Used the turn's tokens as its agent reported them, and by model.</summary>
+public sealed record TurnEnded(int Part, string Last, Tokens? Used = null, IReadOnlyDictionary<string, Tokens>? ByModel = null) : LineFact;
 /// <summary>The turn's end was dealt with: the head read, a new commit submitted, the decision acted on.</summary>
 public sealed record Settled(int Part) : LineFact;
 /// <summary>Words is what the agent said of a provider failure that passes, bounded: the next try is told it.</summary>
@@ -97,7 +98,16 @@ public sealed record Closed(string Tip) : LineFact;
 public sealed record OwnerAsked(string Question) : LineFact;
 public sealed record OwnerAnswered(string Question) : LineFact;
 
-internal sealed record PartView(int Id, string Agent, string Account, string AccountId, string Conversation, string Why, DateTimeOffset At, string? Tier, string? Ended, DateTimeOffset EndedAt, string? Actor = null, string? EndedWords = null, string? Access = null);
+internal sealed record PartView(int Id, string Agent, string Account, string AccountId, string Conversation, string Why, DateTimeOffset At, string? Tier, string? Ended, DateTimeOffset EndedAt, string? Actor = null, string? EndedWords = null, string? Access = null,
+    Tokens? Tokens = null, IReadOnlyDictionary<string, Tokens>? ByModel = null)
+{
+    /// <summary>The part with a turn's tokens added: Daoris sums its turns, since no agent reports a session total.</summary>
+    public PartView Spent(Tokens turn, IReadOnlyDictionary<string, Tokens>? byModel) => this with
+    {
+        Tokens = Tokens?.Plus(turn) ?? turn,
+        ByModel = (byModel ?? new Dictionary<string, Tokens>()).Aggregate(ByModel ?? new Dictionary<string, Tokens>(), (sum, m) => new Dictionary<string, Tokens>(sum) { [m.Key] = sum.TryGetValue(m.Key, out var had) ? had.Plus(m.Value) : m.Value }),
+    };
+}
 internal enum Phase { Held, Sending, Delivered, Withdrawn }
 internal sealed record WordView(int Id, string Words, Level Level, string By, string? Key, Phase Phase);
 internal sealed record TurnView(int Part, string Last);
@@ -185,6 +195,7 @@ internal sealed record LineState(
                 Closed c => state with { Tip = c.Tip, Waits = null },
                 _ => state,
             }) with { Since = at };
+            if (fact is TurnEnded { Used: { } used } spent) state = state with { Parts = [.. state.Parts.Select(p => p.Id == spent.Part ? p.Spent(used, spent.ByModel) : p)] };   // a stopped turn's tokens were spent too
             if (fact is PartOpened or Settled or Daoris.Lines.Submitted or Delivered or Closed or Daoris.Lines.Released) state = state with { Faults = 0 };   // the line moved on: a fault counts afresh
             if (state.Stand != stood) state = state with { StateSince = at };
         }

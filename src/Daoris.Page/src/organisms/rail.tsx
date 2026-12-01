@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { counted, show, ui } from "../core/translate.ts";
 import { close, overlay } from "../core/overlay.ts";
-import { toggleRail, useSheetOpen } from "../core/rail.ts";
+import { openRailCard, toggleRail, useSheetOpen } from "../core/rail.ts";
 import { useRow } from "../core/views.tsx";
 import { Box } from "../atoms/box.tsx";
 import { Button } from "../atoms/button.tsx";
 import { Icon } from "../atoms/icon.tsx";
+import { Meter } from "../atoms/meter.tsx";
+import { Time } from "../atoms/time.tsx";
 import { Heading, Text } from "../atoms/text.tsx";
 import { Card } from "../molecules/card.tsx";
 import { EvidenceLine } from "../molecules/evidence-line.tsx";
@@ -14,13 +16,13 @@ import { StateMark } from "../molecules/state-mark.tsx";
 import { RowView } from "./row-view.tsx";
 import "./rail.css";
 
-/// A row of a card with the press that opens its detail over the cards. A fact has no more to say than its line, so it has no press.
+/// A row of a card with the press that opens its detail over the cards. A fact has no more to say than its line, so it has no press, unless it names rows under it (a context's parts, a usage's models).
 function Item({ id, open }: { id: string; open: (id: string) => void }) {
   const row = useRow(id);
   return (
     <Box className="rail-item">
       <RowView id={id} />
-      {row && row.shape !== "Fact" ? <Button size="square" variant="ghost" data-opener={id} onClick={() => open(id)} title={ui("rail.detail")} aria-label={ui("rail.detail")}><Icon name="chevron" /></Button> : null}
+      {row && (row.shape !== "Fact" || row.children.length > 0) ? <Button size="square" variant="ghost" data-opener={id} onClick={() => open(id)} title={ui("rail.detail")} aria-label={ui("rail.detail")}><Icon name="chevron" /></Button> : null}
     </Box>
   );
 }
@@ -112,6 +114,28 @@ function Chip({ id }: { id: string }) {
       {chip.children.map((piece) => <Piece key={piece} id={piece} />)}
     </Button>
   );
+}
+
+/// Under the composer: the fullest window of the account the line runs on, as a ring with its share and reset, its sentence the core's; a press opens the card it names (Usage).
+function Ring({ id }: { id: string }) {
+  const ring = useRow(id);
+  if (!ring || ring.kind !== "ring") return null;
+  const words = show(ring.title);
+  return (
+    <Box className="usage-ring">
+      <Button size="sm" variant="ghost" onClick={() => openRailCard(ring.children[0] ?? "")} title={words} aria-label={words}>
+        <Meter ring share={ring.figures?.share ?? 0} label={words} />
+        <Text tone="soft">{words}</Text>
+      </Button>
+      {ring.deadline ? <Text tone="faint">{ui("meter.resets")} <Time iso={ring.deadline} brief /></Text> : null}
+    </Box>
+  );
+}
+
+/// The rows the core stands under the composer that are a ring (none where no account the line ran on has a window read).
+export function UsageRing() {
+  const region = useRow("region/composer");
+  return <>{(region?.children ?? []).map((id) => <Ring key={id} id={id} />)}</>;
 }
 
 /// Below 80rem the bar wears one chip, worded by the core from the rail's own rows (*3 of 5 · +120 -30 · 2 at work*); a press opens the rail over the pane.

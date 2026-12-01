@@ -90,7 +90,7 @@ public class AccountRowsTests : IDisposable
             case "off": accounts.Switch(id, false); break;
         }
         var row = await RowOf(id);
-        Assert.Equal(("account", "a", null, "claude-code", 0), (row.Kind, row.Title.Authored, row.Title.Words, row.Detail!.Words!.Args!["agent"], row.Children.Count));
+        Assert.Equal(("account", "a", null, "claude-code", 0), (row.Kind, row.Title.Authored, row.Title.Words, row.Detail!.Words!.Args!["agent"], row.Children.Count(c => c.Contains("/phase/", StringComparison.Ordinal))));
         Assert.Equal(state, row.State);
         Assert.Equal(acts.Split(','), row.Acts.Select(a => a.Verb));
         Assert.Equal((waits, deadline), (row.WaitsOn is not null, row.Deadline == clock.Now + Min(90)));
@@ -104,7 +104,7 @@ public class AccountRowsTests : IDisposable
         clock.Now += Min(5);
         accounts.Record(Ready("said"), new Limited(clock.Now, null, clock.Now + Min(60), "x"));
         Use(Ready("read"), "five_hour", 0.1, Min(60));
-        var all = (await Snapshot()).Select(r => (r.Evidence.How, r.Evidence.AsOf)).ToList();
+        var all = (await Snapshot()).Where(r => r.Kind == AccountRows.RowKind).Select(r => (r.Evidence.How, r.Evidence.AsOf)).ToList();
         Assert.Equal([("guessed", clock.Now - Min(5)), ("said", clock.Now), ("read", clock.Now)], all);
     }
 

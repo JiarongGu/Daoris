@@ -82,7 +82,11 @@ internal abstract class AgentAdapter
 internal sealed record Command(string Program, IReadOnlyList<string> Arguments);
 
 /// <summary>A usage read that spends no model turn: what to start, what to send it, and what a line of its output means.</summary>
-internal sealed record UsageProbe(Command Command, IReadOnlyList<string> Input, Func<string, DateTimeOffset, IReadOnlyList<WindowUse>?> Read);
+internal sealed record UsageProbe(Command Command, IReadOnlyList<string> Input, Func<string, DateTimeOffset, IReadOnlyList<WindowUse>?> Read)
+{
+    /// <summary>The plan the answer line names, or null: the label the account card shows, never read from a sign-in notice (it carries the email).</summary>
+    public Func<string, string?> Plan { get; init; } = _ => null;
+}
 
 /// <summary>Claude, run as its ACP adapter. Its usage read is Claude's own CLI (the `claude` program, or the configured
 /// executable), the only use of Claude's native pipe.</summary>
@@ -116,7 +120,7 @@ internal sealed class ClaudeAdapter(string profile) : AgentAdapter
     public override UsageProbe Usage => new(
         new Command(Cli, ["--system-prompt-snapshot", "off", "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose"]),
         ["{\"type\":\"control_request\",\"request_id\":\"daoris-usage\",\"request\":{\"subtype\":\"get_usage\"}}"],
-        UsageReads.Claude);
+        UsageReads.Claude) { Plan = UsageReads.ClaudePlan };
 
     public override IReadOnlyDictionary<string, string> Needs(LaunchInput input)
     {
@@ -172,7 +176,7 @@ internal sealed class CodexAdapter(string profile) : AgentAdapter
         "{\"id\":1,\"method\":\"initialize\",\"params\":{\"clientInfo\":{\"name\":\"daoris\",\"version\":\"0\"}}}",
         "{\"method\":\"initialized\"}",
         "{\"id\":2,\"method\":\"account/rateLimits/read\"}",
-    ], UsageReads.Codex);
+    ], UsageReads.Codex) { Plan = UsageReads.CodexPlan };
     public override IReadOnlyList<string> Arguments => [];
     public override IReadOnlyDictionary<string, string> Needs(LaunchInput input) => new Dictionary<string, string>();
 

@@ -47,7 +47,7 @@ public class RailFactsTests
         Assert.Equal("lines.part.idle", after["part/q/1"].WaitsOn!.Words!.Key);
         Assert.Equal((RowState.Done, "lines.server.answered", 1), (after["server/q/1/daoris"].State, after["server/q/1/daoris"].Detail!.Words!.Key, after["server/q/1/daoris"].Figures!["calls"]));
         Assert.Equal(new Dictionary<string, int> { ["input"] = 20, ["cached"] = 40, ["output"] = 6 }, after["usage/q/1"].Figures);
-        Assert.Equal((["usage/q/1/m"], 40), (after["usage/q/1"].Children, after["usage/q/1/m"].Figures!["cached"]));
+        Assert.Equal(("usage/q/1/m", 40), (Assert.Single(after["usage/q/1"].Children), after["usage/q/1/m"].Figures!["cached"]));
         Assert.Equal(["a-id"], after["fact/q/account/a-id"].Children);   // the account the part ran on, whose windows the usage card shows
 
         var none = Rows(Of(open), new PartFigures());

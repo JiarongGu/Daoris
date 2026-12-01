@@ -2,3 +2,5 @@
 .account-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .account-head .heading { font-size: var(--text-body); min-width: 0; overflow-wrap: anywhere; }
 .account-card .phase-list { padding: var(--space-2) 0; border-top: 1px solid var(--line-subtle); }
+.account-read:empty { display: none; }
+.account-card .phase-list:not(:has(.phase)) { display: none; }

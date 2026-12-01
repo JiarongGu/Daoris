@@ -8,6 +8,7 @@
   "state.failed": "Failed",
   "state.off": "Off",
   "state.until": "until",
+  "meter.resets": "resets",
   "evidence.read": "read",
   "evidence.said": "said",
   "evidence.measured": "measured",

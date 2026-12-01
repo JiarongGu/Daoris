@@ -3,7 +3,7 @@ using Daoris.Kernel;
 namespace Daoris.Agents;
 
 public sealed record AccountView(AccountId Id, AgentId Agent, string Name, DateTimeOffset Added, bool On, bool AllowExtra, AccountState State,
-    DateTimeOffset? RetryAt, string? Note, IReadOnlyList<WindowFact> Windows, double Used, DateTimeOffset? LimitedUntil);
+    DateTimeOffset? RetryAt, string? Note, IReadOnlyList<WindowFact> Windows, double Used, DateTimeOffset? LimitedUntil, string? Plan = null);
 
 internal sealed record AccountsFile(IReadOnlyList<AccountFact> Accounts);
 
@@ -70,7 +70,7 @@ public sealed class Accounts
     {
         var now = clock.Now;
         return Load().Select(a => new AccountView(new AccountId(a.Id), new AgentId(a.Agent), a.Name, a.Added, a.On, a.AllowExtra,
-            AccountJudge.State(a, now), a.RetryAt, a.Note, a.Windows, AccountJudge.UsedShare(a, now), AccountJudge.LimitedUntil(a, now))).ToList();
+            AccountJudge.State(a, now), a.RetryAt, a.Note, a.Windows, AccountJudge.UsedShare(a, now), AccountJudge.LimitedUntil(a, now), a.Plan)).ToList();
     }
 
     /// <summary>The accounts an agent runs under, in the order they were added, each as judged now.</summary>
@@ -106,7 +106,7 @@ public sealed class Accounts
         },
         SignedOut s => a with { SignedIn = false, Note = s.Raw },
         SignedIn => a with { SignedIn = true, Note = null },
-        Used u => a with { Windows = u.Windows.Aggregate(a.Windows, (windows, w) => With(windows, new WindowFact(w.Window, w.UsedShare, w.ResetsAt, u.At, "readout"))) },
+        Used u => a with { Plan = u.Plan ?? a.Plan, Windows = u.Windows.Aggregate(a.Windows, (windows, w) => With(windows, new WindowFact(w.Window, w.UsedShare, w.ResetsAt, u.At, "readout"))) },
         Ended { Kind: EndKind.Done } => a with { SignedIn = true, FailCount = 0, RetryAt = null },
         Ended { Kind: EndKind.Access } e => a with { SignedIn = false, Note = e.Raw },
         Ended { Kind: EndKind.Transient or EndKind.Fatal } e => a with

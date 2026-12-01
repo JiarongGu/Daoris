@@ -40,6 +40,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         public string Last = "";
         public bool Superseded, Wrote, Resumed, TurnSeen;
         public string Sent = "";
+        public TurnTokens? Turn;
         public readonly TaskCompletionSource Ended = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
@@ -66,6 +67,23 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
 
     /// <summary>The asks the policy allowed this line's builder since this host began, counted by kind.</summary>
     internal IReadOnlyList<(string Kind, int Count, DateTimeOffset Last)> Allowed => asking?.Allowed ?? [];
+
+    readonly System.Collections.Concurrent.ConcurrentDictionary<int, PartFigures> figures = new();
+
+    /// <summary>What each part's agent has reported and Daoris sent it, by part (in memory: a restart forgets it until the agent reports again).</summary>
+    internal IReadOnlyDictionary<int, PartFigures> Figures => new Dictionary<int, PartFigures>(figures);
+
+    void Figure(Part part, Func<PartFigures, PartFigures> change)
+    {
+        figures.AddOrUpdate(part.Id, _ => change(new PartFigures()), (_, was) => change(was));
+        owner.Changed();
+    }
+
+    Task SayToAsync(Part part, string text)
+    {
+        Figure(part, f => f with { Words = f.Words + PartFigures.Estimate(text) });
+        return part.Run.SayAsync(text, Life);
+    }
 
     LinesOptions Options => owner.Options;
     CancellationToken Life => owner.Life.Token;
@@ -126,10 +144,12 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         // A builder is an actor of its own; a part that goes on from an earlier one (a resume, a part after a restart, a hand-over) is of that part's family, the first of a line a fresh one.
         var previous = state.Parts.LastOrDefault()?.Actor is { } before ? Options.Actors.Get(before) : null;
         var actor = Options.Actors.Mint(ActorKind.Agent, previous, previous is not null, new ActorScope(Decider.BuildRole, id, state.Started.Repo, agent.Value));
+        var tools = ToolsOf(actor);
         var started = await Options.Agents.StartAsync(new StartRequest(agent, account, copy.Path, prompt, tier?.Model, tier?.Effort, resume,
-            ToolsOf(actor), (ask, _) => Asks.PermitAsync(ask, actor, Life),
+            tools, (ask, _) => Asks.PermitAsync(ask, actor, Life),
             cast?.Access == "full" ? RunMode.Full : RunMode.Build), ct);
         var part = new Part(state.Parts.Count + 1, started, Options.AccountName(started.Account)) { Resumed = resume is not null, Sent = resume is null ? "" : prompt, Actor = actor };
+        Figure(part, _ => new PartFigures { Brief = PartFigures.Estimate(prompt), Tools = tools.Sum(t => PartFigures.Estimate(t.Name + t.Description + string.Concat(t.Fields))) });
         Append(new PartOpened(part.Id, agent.Value, part.Name, started.Account.Value, started.Conversation, why, actor.Id, cast?.Access == "full" ? "full" : "restricted"));
         current = part;
         _ = Task.Run(() => PumpAsync(part));
@@ -157,8 +177,11 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
                 {
                     case AgentSaid said: part.Last = said.Text; break;
                     case TierRan tier: Append(new PartTier(part.Id, tier.Ran)); break;
+                    case TurnTokens tokens: part.Turn = tokens; break;
+                    case ContextNow or ToolCalled or ServerGiven: Figure(part, f => f.Take(fact)); break;
                     case AgentTurnEnded when !part.Superseded:
-                        Append(new TurnEnded(part.Id, part.Last.Length <= LastCap ? part.Last : part.Last[..LastCap]));   // first, before anything can fail
+                        Append(new TurnEnded(part.Id, part.Last.Length <= LastCap ? part.Last : part.Last[..LastCap], part.Turn?.Turn, part.Turn?.ByModel));   // first, before anything can fail
+                        part.Turn = null;
                         await Guarded(SettleAsync);
                         break;
                     case Ended ended:
@@ -335,10 +358,10 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
                 break;
             case Decision.Nudge:
                 Append(new Said(State.Words.Count + 1, NudgeWords, Level.Ordinary, "lines", null));
-                await TellAsync(text => current!.Run.SayAsync(text, Life));
+                await TellAsync(text => SayToAsync(current!, text));
                 break;
             case Decision.Resume:
-                await TellAsync(text => current!.Run.SayAsync(text, Life));
+                await TellAsync(text => SayToAsync(current!, text));
                 break;
             case Decision.Ask ask:
                 var supervised = await Options.Supervision.AskAsync(ask.Role, id, AskedOfSupervisor, Life);

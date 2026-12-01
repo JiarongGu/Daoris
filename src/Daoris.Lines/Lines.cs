@@ -28,7 +28,7 @@ public sealed class Lines : ILines, IDisposable
         Options = options;
         Clock = options.Clock ?? new SystemClock();
         Folder = Path.Combine(options.State, "lines");
-        rows = new LineRows(() => [.. Open().Select(l => { var facts = l.Timed(); return (l.Id, LineState.Of(facts), facts, l.Allowed); })], new Deeds(this), Clock, options.Actors.Describe);
+        rows = new LineRows(() => [.. Open().Select(l => { var facts = l.Timed(); return (l.Id, LineState.Of(facts), facts, l.Allowed, l.Figures); })], new Deeds(this), Clock, options.Actors.Describe);
         self = options.Bus is null ? null : options.Actors.Mint(ActorKind.Job, null, false, new ActorScope("lines"));
         Restore();
         // A line's timer wakes it: what it does then runs on its own (opening a part may take a minute). A timer for a line this home does not hold parks its subject.

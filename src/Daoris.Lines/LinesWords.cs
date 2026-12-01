@@ -11,7 +11,10 @@ internal static class LinesWords
         WaitsLimitUnknown = "lines.waits.limit-unknown", WaitsStopped = "lines.waits.stopped";
     public const string CallTool = "lines.call.tool", CallPermission = "lines.call.permission", CallPermissionBare = "lines.call.permission-bare", CallAnswered = "lines.call.answered", CallAnsweredBare = "lines.call.answered.bare",
         CallTold = "lines.call.told", CallUnsupervised = "lines.call.unsupervised", CallAllowed = "lines.call.allowed", VerdictRole = "lines.verdict.role", VerdictOwner = "lines.verdict.owner";
-    public const string FactRepo = "lines.fact.repo", FactAccess = "lines.fact.access", FactLanded = "lines.fact.landed", AccessFull = "lines.access.full", AccessBuild = "lines.access.build";
+    public const string FactRepo = "lines.fact.repo", FactAccess = "lines.fact.access", FactLanded = "lines.fact.landed", FactAccount = "lines.fact.account", AccessFull = "lines.access.full", AccessBuild = "lines.access.build";
+    public const string PartTool = "lines.part.tool", NotReported = "lines.not-reported", ContextShare = "lines.context.share", Tokens = "lines.tokens", SentBrief = "lines.sent.brief", SentTools = "lines.sent.tools",
+        SentWords = "lines.sent.words", SentEstimate = "lines.sent.estimate", SentOwn = "lines.sent.own", ServerGiven = "lines.server.given", ServerConnected = "lines.server.connected",
+        ServerAnswered = "lines.server.answered", ServerFailed = "lines.server.failed";
     public const string PartRunning = "lines.part.running", PartEnded = "lines.part.ended", PartThinking = "lines.part.thinking", PartIdle = "lines.part.idle", PartPermission = "lines.part.permission", PartLimited = "lines.part.limited",
         PartLimitedUnknown = "lines.part.limited-unknown", PartSilent = "lines.part.silent", WordQueued = "lines.word.queued", WordNextWord = "lines.word.next-word", WordHeld = "lines.word.held";
     public const string ActSay = "lines.act.say", FormWords = "lines.form.words", ActStop = "lines.act.stop", ActHandOver = "lines.act.hand-over", ActSayNow = "lines.act.say-now", ActFinish = "lines.act.finish", ActStopTurn = "lines.act.stop-turn", ActGoOn = "lines.act.go-on", ActSendNow = "lines.act.send-now", ActRemove = "lines.act.remove", ActEdit = "lines.act.edit";

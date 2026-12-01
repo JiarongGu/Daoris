@@ -1,0 +1,8 @@
+.meter { display: inline-flex; flex: 1 1 100%; block-size: var(--size-meter); border-radius: var(--radius-pill); background: var(--line-subtle); overflow: hidden; }
+.meter-fill { display: block; background: var(--accent); }
+.meter[data-full] .meter-fill { background: var(--fail); }
+.meter-ring { flex: none; inline-size: var(--size-ring); block-size: var(--size-ring); transform: rotate(-90deg); }
+.meter-ring circle { fill: none; stroke-width: 4; }
+.meter-ring .meter-track { stroke: var(--line-subtle); }
+.meter-ring .meter-fill { stroke: var(--accent); stroke-linecap: round; }
+.meter-ring[data-full] .meter-fill { stroke: var(--fail); }

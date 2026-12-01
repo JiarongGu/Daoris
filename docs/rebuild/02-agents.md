@@ -247,9 +247,9 @@ Slice 2 as built (`AgentFleet : IAgents`, `AcpDoor`, `Daoris.Agents.Stub`):
   name (`_meta.claudeCode.toolName`, else `name`, else the title), never the title alone.
 - A program the toolchain records starts as it is named: a `.js` as node plus the script, an extensionless path as the `.cmd` (an npm
   shim, resolved to node plus its script) or the `.exe` beside it on Windows.
-- Recorded (claude-agent-acp 0.109.1 and codex-acp 2.12.1, 2026-12-01; re-read on claude-agent-acp 0.113.0, unchanged; the harvest sheet): `authMethods`, the auth-required
+- Recorded (claude-agent-acp 0.109.1 and codex-acp 2.12.1, 2026-12-01; re-read on claude-agent-acp 0.113.0, unchanged, so its file is now `claude-acp-0.113.0.json`; the harvest sheet): `authMethods`, the auth-required
   error, the config ids, Claude's `get_usage` answer (the windows are under `rate_limits`) and Codex's
-  `account/rateLimits/read` answer, the tier a turn reports. Not recorded, so guessed and tested against a scripted
+  `account/rateLimits/read` answer and the plan each names, the tier a turn reports, and (2026-12-02, under `turns`) what a turn reports as it runs: `usage_update` (the context; Claude's live windows), `tool_call` (MCP calls by server and tool) and the result's tokens. Not recorded, so guessed and tested against a scripted
   stand-in only: every word of the OpenAI-compatible kind, the shape of the `sessionFailure` capability (a boolean under
   `clientCapabilities`; the adapters ignore it), the words of a refusal on a turn, the quiet bound (sixty seconds, polled every
   two). Models of the three kinds are not listed (empty means any); the stub offers two.

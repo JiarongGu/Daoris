@@ -2,6 +2,7 @@ import type { Row } from "../gen/contract.ts";
 import { useRow } from "../core/views.tsx";
 import { Box } from "../atoms/box.tsx";
 import { Composer } from "./composer.tsx";
+import { UsageRing } from "./rail.tsx";
 import { RowView } from "./row-view.tsx";
 import "./dock.css";
 
@@ -15,6 +16,7 @@ export function Dock({ line }: { line: Row }) {
       {(waits?.children ?? []).map((id) => <RowView key={id} id={id} />)}
       {(queued?.children ?? []).map((id) => <RowView key={id} id={id} />)}
       {line.form ? <Composer id={line.id} /> : null}
+      <UsageRing />
     </Box>
   );
 }

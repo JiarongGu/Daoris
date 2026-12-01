@@ -10,7 +10,7 @@ import "./phase-list.css";
 /// drawn faint by its state, never by a rule here.
 function Step({ id }: { id: string }) {
   const row = useRow(id);
-  if (!row) return null;
+  if (!row || row.shape !== "Phase") return null;   // a row named beside the steps (an account's plan and windows) is drawn by its card
   return (
     <Box as="li" className="phase" data-state={row.state}>
       <StateMark state={row.state} quiet />

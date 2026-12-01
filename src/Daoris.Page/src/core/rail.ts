@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { toggle, useOverlay } from "./overlay.ts";
+import { overlay, toggle, useOverlay } from "./overlay.ts";
 
 const key = "daoris.rail";
 const listeners = new Set<() => void>();
@@ -50,6 +50,13 @@ export function useSideOpen(): boolean {
   const kept = useSideShown();
   const drawer = useDrawerOpen();
   return wide ? kept : drawer;
+}
+
+/// The ring's press: the rail on show (kept so from 80rem; below it the sheet opens) with the card it names brought into view.
+export function openRailCard(id: string): void {
+  if (wide()) { if (!shown()) { localStorage.setItem(key, "shown"); emit(); } }
+  else if (overlay()?.kind !== "sheet") toggle({ kind: "sheet" });
+  requestAnimationFrame(() => document.querySelector<HTMLElement>(`.rail [data-row="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "start" }));
 }
 
 /// Whether the rail is on show at this width: the owner's choice from 80rem, below it whether the sheet is open.

@@ -162,7 +162,7 @@ public class RailCardsTests
         var layout = Places.Of("session/q1", rows, Noon, Places.Tail);
 
         var context = Card(rows, "rail/context");
-        Assert.Equal((["context/q1/1", "context/q1/2"], "views.rail.not-reported"), (context.Members, context.Detail!.Words!.Key));   // the newest part has not reported yet
+        Assert.Equal(("context/q1/1 context/q1/2", "views.rail.not-reported"), (string.Join(' ', context.Members), context.Detail!.Words!.Key));   // the newest part has not reported yet
         var mcp = Card(rows, "rail/mcp");
         Assert.Equal(["server/q1/1/daoris", "rail/mcp/own/q1"], mcp.Members);   // and one line for the servers the agents bring of their own
         Assert.Equal("views.rail.mcp.own", layout.Extra.Single(r => r.Id == "rail/mcp/own/q1").Title.Words!.Key);
@@ -171,7 +171,7 @@ public class RailCardsTests
         Assert.Equal(("views.rail.tokens", "39"), (usage.Detail!.Words!.Key, Arg(usage.Detail, "total")));
         // The ring under the composer: the newest part's account (b), its fullest window, opening the usage card.
         var ring = layout.Extra.Single(r => r.Id == "ring/q1");
-        Assert.Equal((60, Noon.AddHours(90), ["rail/usage"]), (ring.Figures!["share"], ring.Deadline, ring.Children));
+        Assert.Equal((60, Noon.AddHours(90), "rail/usage"), (ring.Figures!["share"], ring.Deadline, Assert.Single(ring.Children)));
         Assert.Contains("ring/q1", layout.Regions.Single(r => r.Id == "region/composer").Own);
     }
 }
