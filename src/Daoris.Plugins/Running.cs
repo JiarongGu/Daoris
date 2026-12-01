@@ -222,7 +222,7 @@ public sealed partial class Plugins
         {
             bool idle;
             lock (gate) idle = t.IsCompletedSuccessfully && r.Rest == rest && r.Open.Count == 0;
-            if (idle) Stop(r.Id, "idle");
+            if (idle) Stop(r, "idle");   // this process, never one started after it
         }, TaskScheduler.Default);
     }
 
@@ -246,7 +246,11 @@ public sealed partial class Plugins
     {
         Running? r;
         lock (gate) r = running.GetValueOrDefault(id);
-        if (r is null) return;
+        if (r is not null) Stop(r, why);
+    }
+
+    void Stop(Running r, string why)
+    {
         Break(r, why);
         r.Done.Wait(TimeSpan.FromSeconds(30));
     }
@@ -262,6 +266,7 @@ public sealed partial class Plugins
         lock (gate)
         {
             if (running.GetValueOrDefault(r.Id) == r) running.Remove(r.Id);
+            r.Rest.Cancel();
             open = [.. r.Open];
             r.Open.Clear();
         }

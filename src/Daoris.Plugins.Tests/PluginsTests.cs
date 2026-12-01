@@ -267,6 +267,26 @@ public class PluginsTests
     }
 
     [Fact]
+    public async Task The_idle_end_set_for_a_process_that_ended_never_stops_the_one_started_after_it()
+    {
+        await using var rig = new Rig();
+        rig.On(Rig.Manifest("once"));
+        await using var rows = rig.Plugins.Rows.Watch(Rig.Bound).GetAsyncEnumerator();
+        Assert.True(await rows.MoveNextAsync());
+        var first = await rig.Land();   // it rests, its idle end set five minutes on, and exits
+        do Assert.True(await rows.MoveNextAsync());
+        while (((Upserted)rows.Current).Row.State != RowState.Idle);
+
+        rig.Clock.Now += TimeSpan.FromMinutes(4);
+        var second = await rig.Land();
+        rig.Clock.Now += TimeSpan.FromMinutes(2);   // past the first's idle end, before the second's
+        var third = await rig.Land();
+
+        Assert.NotEqual(first.By, second.By);
+        Assert.Equal(second.By, third.By);   // the second process answered again
+    }
+
+    [Fact]
     public async Task A_start_ends_broken_what_a_host_before_it_left_open_to_a_plugin_and_the_ask_again_is_answered()
     {
         await using var rig = new Rig();

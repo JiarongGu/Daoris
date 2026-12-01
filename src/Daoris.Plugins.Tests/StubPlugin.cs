@@ -24,6 +24,10 @@ static class StubPlugin
             switch (mode)
             {
                 case "crash": return 3;
+                case "once" when !File.Exists(Path.Combine(data, "once.txt")):   // its first process answers once, then exits; the next answers on
+                    File.WriteAllText(Path.Combine(data, "once.txt"), "answered");
+                    Send("answer", new JsonObject { ["request"] = request, ["outcome"] = "Pass", ["words"] = "once" });
+                    return 0;
                 case "silent": continue;
                 case "endless": Console.Out.Write(new string('x', 2 << 20)); continue;
                 case "flood": for (var i = 0; i < 2000; i++) Send("emit", new JsonObject { ["kind"] = "flood@1", ["subject"] = $"s{i}" }); continue;
