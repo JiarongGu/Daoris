@@ -16,6 +16,25 @@ successful ACP response). Record, with the real set (claude-agent-acp and codex-
 client answers an MCP error. Scrub the recording as 10-real does. If either adapter does not serve an `acp` server to its
 model, stop and say so in the hand-back: the fallback is decided then, one way for both, never one per adapter.
 
+### Recorded (claude-agent-acp 0.113.0, codex-acp 2.12.1, scrubbed; both serve an `acp` server to their model)
+
+- `initialize` answers `agentCapabilities.mcpCapabilities`: Claude `{http:true, sse:true, acp:true}`, Codex `{acp:true, http:true, sse:false}`.
+- `session/new` takes `mcpServers: [{ type: "acp", name, serverId }]`. The agent then sends, as an ACP request, `mcp/message`
+  with flat params `{ serverId, requestId, method, params, sessionId?, toolCallId? }` (Claude names the session and the tool call
+  on a `tools/call`; Codex puts its call id in `params._meta`). The inner `params._meta` carries the protocol version `2026-07-28`,
+  the client info and capabilities. Neither adapter sends `initialize`: the first request is `server/discover`, then `tools/list`,
+  then `tools/call` with `params: { name, arguments, _meta }`. The client's ACP response carries the inner outcome directly,
+  `{ result }` or `{ error: { code, message } }`; an inner error rides a successful ACP response.
+- What each demands of the answer to `server/discover`: Claude accepts `{ supportedVersions, capabilities, serverInfo }`. Codex fails
+  the server's start ("expect initialized result") for that, and for an `InitializeResult` shape (a `protocolVersion`) in any
+  version; it takes `{ supportedVersions: ["2026-07-28"], resultType: "complete", ttlMs: 0, cacheScope: "private", capabilities: { tools: {} }, serverInfo: { name, version } }`
+  (no `protocolVersion`). One answer serves both. `tools/list` is `{ tools: [{ name, description, inputSchema }] }`, `tools/call`
+  is `{ content: [{ type: "text", text }], isError: false }`.
+- A tool's result reaches the model in both (Claude: `tool_call_update` `completed` with the text; Codex: `rawOutput.result.content`).
+  An inner MCP error: Claude shows the message as the failed call's output, Codex as `Mcp error: -32000: <message>`; both turns end
+  normally and the model repeats the error. No `session/request_permission` arrived for the tool in either run (Codex's own
+  auto-review approved it); permission asks stay as they are.
+
 ## Kernel: Actors
 
 - `ActorId` (opaque, minted, never reused); `ActorKind` `Owner | Agent | Job | Anonymous`; an `Actor` record: id, kind,
