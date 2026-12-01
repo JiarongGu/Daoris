@@ -63,3 +63,5 @@ src/Daoris.Lines*/bin/
 src/Daoris.Lines*/obj/
 src/Daoris.Host*/bin/
 src/Daoris.Host*/obj/
+src/Daoris.Doctrine*/bin/
+src/Daoris.Doctrine*/obj/
