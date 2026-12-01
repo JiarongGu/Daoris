@@ -39,47 +39,46 @@ public class ChildTests
         lock (unhandled) Assert.Empty(unhandled);
     }
 
-    // A program this product starts at the same moment must not inherit this child's pipe ends: it would hold the output open long after the child ended.
+    // A program this product starts at the same moment must not inherit this child's pipe ends: it would hold the output open as long as it ran. The
+    // programs started beside the child run until the round ends them, so one holding the child's output keeps the read open to the guard: the test
+    // asserts that the read ends, never how soon, and a loaded machine only makes it slower.
     [Fact]
     public async Task A_program_started_meanwhile_does_not_hold_the_childs_output_open()
     {
         if (!OperatingSystem.IsWindows()) return;
-        using var stop = new CancellationTokenSource();
-        var others = new List<Child>();
-        var hammer = Task.Run(async () =>
+        // At most forty rounds, and past the fifth only while ten seconds have not passed: a loaded machine runs fewer, and never overruns the test host's hang watch.
+        var clock = Stopwatch.StartNew();
+        for (var round = 0; round < 40 && (round < 5 || clock.Elapsed < TimeSpan.FromSeconds(10)); round++)
         {
-            // At most 24 alive at once: enough starts to meet the child's, few enough to spare the machine.
-            var alive = new Queue<Child>();
-            while (!stop.IsCancellationRequested)
+            var others = new List<Child>();
+            var first = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var beside = Task.Run(() =>   // eight starts, the child's among them
             {
-                if (alive.Count == 24) await alive.Dequeue().Exited;
-                var other = Child.Start(new ProcessStartInfo("ping", "-n 4 127.0.0.1") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true });
-                alive.Enqueue(other);
-                lock (others) others.Add(other);
-            }
-        });
-        try
-        {
-            // At most forty rounds, and past the fifth only while ten seconds have not passed: a loaded machine runs fewer, and never overruns the test host's hang watch.
-            var clock = System.Diagnostics.Stopwatch.StartNew();
-            for (var round = 0; round < 40 && (round < 5 || clock.Elapsed < TimeSpan.FromSeconds(10)); round++)
+                for (var at = 0; at < 8; at++)
+                {
+                    var other = Child.Start(new ProcessStartInfo("ping", "-n 600 127.0.0.1") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true });
+                    lock (others) others.Add(other);
+                    first.TrySetResult();
+                }
+            });
+            try
             {
+                await first.Task.WaitAsync(Guard);
                 using var job = JobObject.Create()!;
                 var info = new ProcessStartInfo(Environment.GetEnvironmentVariable("ComSpec") ?? "cmd.exe") { UseShellExecute = false };
                 info.ArgumentList.Add("/c");
                 info.ArgumentList.Add("exit 0");
                 var child = Child.StartIn(job, info);
                 child.Resume();
-                using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(2));
-                await child.Output.ReadToEndAsync(limit.Token);
+                using var bound = new CancellationTokenSource(Guard);
+                await child.Output.ReadToEndAsync(bound.Token);   // every program started beside it still runs
                 child.Dispose();
             }
-        }
-        finally
-        {
-            stop.Cancel();
-            await hammer;
-            lock (others) foreach (var other in others) { other.Kill(); other.Dispose(); }
+            finally
+            {
+                await beside;
+                lock (others) foreach (var other in others) { other.Kill(); other.Dispose(); }
+            }
         }
     }
 }
