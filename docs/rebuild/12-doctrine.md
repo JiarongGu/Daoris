@@ -8,7 +8,7 @@ copies. Ceiling 1,500 / 800 lines (from 6,500 / 3,500); the canon's content is c
 ## Projects
 
 `src/Daoris.Doctrine` (a console executable `daoris`, C#, built framework-dependent on the .NET 10 runtime; no package it fetches, no service) and
-`src/Daoris.Doctrine.Tests`. The canon is embedded in the executable as resources from `canon/`. No project references its code; the host carries that build (the `daoris` launcher, `daoris.dll` and its runtime files) in `doctrine/` beside itself, where a repository's set-up runs it (`16-setup.md`).
+`src/Daoris.Doctrine.Tests`. The canon is embedded in the executable as resources from `canon/`. No project references its code; the host's build step builds it by an MSBuild call (not a project reference, so nothing of it lands in the root of the host or of the desktop, whose `Daoris.exe` its `daoris.exe` would be on a file system that ignores case) and carries that build (the `daoris` launcher, `daoris.dll`, `daoris.deps.json` and `daoris.runtimeconfig.json`) in `doctrine/` beside itself and whatever runs it, where a repository's set-up runs it (`16-setup.md`).
 
 ## The canon (`canon/`)
 

@@ -18,14 +18,18 @@
     <ProjectReference Include="..\Daoris.Lines\Daoris.Lines.csproj" />
     <ProjectReference Include="..\Daoris.Views\Daoris.Views.csproj" />
   </ItemGroup>
-  <!-- The doctrine command ships with Daoris: built first, and laid in `doctrine/` beside whatever runs the host (the desktop, the tests), where a set-up runs
-       `daoris apply`. Nothing here references its code. -->
-  <ItemGroup>
-    <ProjectReference Include="..\Daoris.Doctrine\Daoris.Doctrine.csproj" ReferenceOutputAssembly="false" />
-  </ItemGroup>
+  <!-- The doctrine command ships with Daoris: built by this step, never referenced, so nothing of it lands in the root of the host or of what runs it (its
+       `daoris.exe` is the desktop's `Daoris.exe` on a file system that ignores case), and laid in `doctrine/` beside whatever runs the host (the desktop, the
+       tests), where a set-up runs `daoris apply`. Nothing here references its code. -->
   <Target Name="CarryDoctrine" AfterTargets="ResolveProjectReferences">
+    <MSBuild Projects="..\Daoris.Doctrine\Daoris.Doctrine.csproj" Targets="Build" RemoveProperties="TargetFramework;RuntimeIdentifier;SelfContained" BuildInParallel="$(BuildInParallel)">
+      <Output TaskParameter="TargetOutputs" ItemName="DoctrineBuilt" />
+    </MSBuild>
+    <PropertyGroup>
+      <DoctrineOut>@(DoctrineBuilt->'%(RootDir)%(Directory)')</DoctrineOut>
+    </PropertyGroup>
     <ItemGroup>
-      <DoctrineFiles Include="..\Daoris.Doctrine\bin\$(Configuration)\net10.0\daoris.*" />
+      <DoctrineFiles Include="$(DoctrineOut)daoris.*" />
       <Content Include="@(DoctrineFiles)" Link="doctrine\%(DoctrineFiles.Filename)%(DoctrineFiles.Extension)" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
   </Target>
