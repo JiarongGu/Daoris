@@ -64,7 +64,7 @@ Declared in `daoris.json`; look here before searching.
 - When you have written into another repository, are about to, or are repairing one you already touched: `.claude/skills/reaching-in/SKILL.md`
 - When you set a repository up for agents, or repair its brief, area documents and records: `.claude/skills/set-up-documents/SKILL.md`
 - When you brief or dispatch another agent, or find a worktree a subagent made left behind: `.claude/skills/subagents/SKILL.md`
-- When you write, change, cut or quarantine a test, write the test of a fix, or review a change whose tests grew faster than its code: `.claude/skills/test-worth/SKILL.md`
+- When you write, change, cut or quarantine a test, write the test of a fix, review a change whose tests grew faster than its code, or find a test that passes alone and fails beside others: `.claude/skills/test-worth/SKILL.md`
 - When you change `canon/` (the rules, or an entry the doctrine command installs into every repository): `docs/entries/canon-authoring.md`
 - When you change what a store keeps (a table's columns, a file's keys, a stored name or value), or are tempted to keep a reader, a migration or a guard for a record an earlier build wrote: `docs/entries/compatible-builds.md`
 <!-- daoris:end -->
