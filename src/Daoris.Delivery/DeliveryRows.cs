@@ -174,7 +174,9 @@ internal sealed class DeliveryRows : IRowSource
     public static Row? Route(string runId, RunState run, Func<string, RequestState?> request) =>
         run.Routing is { Request: { } id } routed && request(id) is { } asked
             ? new Row($"{runId}/route/{id}", "call", 0, Text.Of(DeliveryWords.CallRoute, new Dictionary<string, string> { ["route"] = routed.Route, ["ask"] = routed.Ask }),
-                asked.End is { } end ? new Text(new Words(DeliveryWords.CallEnded, new Dictionary<string, string> { ["words"] = end.Words }, new Dictionary<string, Words> { ["outcome"] = end.Outcome.Worded() }), null) : null,
+                asked.End is { } end ? new Text(end.Outcome is Outcome.Broken or Outcome.TimedOut   // ended by no plugin: the outcome alone, never the English of the job that ended it
+                    ? new Words(DeliveryWords.CallEndedBare, null, new Dictionary<string, Words> { ["outcome"] = end.Outcome.Worded() })
+                    : new Words(DeliveryWords.CallEnded, new Dictionary<string, string> { ["words"] = end.Words }, new Dictionary<string, Words> { ["outcome"] = end.Outcome.Worded() }), null) : null,
                 asked.End?.Outcome switch { null => RowState.Waiting, Outcome.Pass => RowState.Done, Outcome.Red or Outcome.Refused => RowState.Off, _ => RowState.Failed },
                 null, asked.Opened, asked.Asked.Deadline, [], new Evidence("read", asked.End?.At ?? asked.Opened, null), [], Shape.Line, run.Taken.Quest, Class: "route")
             : null;

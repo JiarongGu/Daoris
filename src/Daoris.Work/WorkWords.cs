@@ -16,9 +16,9 @@ static class WorkWords
         RefusedOwnWork = "work.refused.own-work", RefusedUnbound = "work.refused.unbound", RefusedActor = "work.refused.actor",
         RefusedNotOwners = "work.refused.not-owners", RefusedMoved = "work.refused.moved", RefusedVersion = "work.refused.version";
     public const string HolderOn = "work.holder.on";
-    public const string WaitsRequest = "work.waits.request", RequestTitle = "work.request", RequestEnded = "work.request.ended", TalkAsk = "work.talk.ask", TalkAsking = "work.talk.asking",
+    public const string WaitsRequest = "work.waits.request", RequestTitle = "work.request", RequestEnded = "work.request.ended", RequestEndedBare = "work.request.ended.bare", TalkAsk = "work.talk.ask", TalkAsking = "work.talk.asking",
         WaitsOwner = "work.waits.owner", ActYes = "work.act.yes", ActNo = "work.act.no",
-        WaitsVacant = "work.waits.vacant", VacantDetail = "work.vacant.detail", QuestionDetail = "work.question.detail", ExitDetail = "work.exit.detail", AnswerDetail = "work.answer.detail",
+        WaitsVacant = "work.waits.vacant", VacantDetail = "work.vacant.detail", QuestionDetail = "work.question.detail", ExitDetail = "work.exit.detail", AnswerDetail = "work.answer.detail", AnswerDetailBare = "work.answer.detail.bare",
         WithdrawnDetail = "work.withdrawn.detail", PromptTitle = "work.prompt";
 
     public static Words Say(string key, params (string Name, string Value)[] args) =>

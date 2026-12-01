@@ -38,8 +38,8 @@ public sealed class Work : IWork, IDisposable
         self = actors.Mint(ActorKind.Job, null, false, new ActorScope("work"));   // what this unit writes on its own: a deadline's answer, a move up
         Bus = options.Bus;
         questions = new Questions(options.Home, clock, actors, Bus, self);
-        questionRows = new WorkRows("question", () => WorkRows.QuestionRows(questions.States(), clock.Now, actors.Describe, id => actors.Get(id ?? "") is { Kind: ActorKind.Agent, Line: not null }), PressQuestion);
-        requests = new WorkRows("request", () => WorkRows.RequestRows(questions.States(), Bus.Request, actors.Describe, Next));
+        questionRows = new WorkRows("question", () => WorkRows.QuestionRows(questions.States(), clock.Now, actors.Describe, Own, id => actors.Get(id ?? "") is { Kind: ActorKind.Agent, Line: not null }), PressQuestion);
+        requests = new WorkRows("request", () => WorkRows.RequestRows(questions.States(), Bus.Request, actors.Describe, Own, Next));
         holders = new WorkRows("holder", () => WorkRows.HolderRows(questions.States(), clock.Now));
         settings = new SettingRows(policy, questions.Casting, clock);
         policy.Changed += settings.Refresh;   // a verb of the policy, the console's or the window's, shows at once
@@ -68,6 +68,9 @@ public sealed class Work : IWork, IDisposable
     public Bus Bus { get; }
 
     public IReadOnlyList<IRowSource> Rows => [asks, quests, needs, questionRows, holders, requests, settings.Source];
+
+    /// <summary>Whether an actor's words are its own to show: an agent's or a plugin's, not the owner's press or a unit's job.</summary>
+    bool Own(string? id) => actors.Get(id ?? "")?.Kind is ActorKind.Agent or ActorKind.Plugin;
 
     /// <summary>Who a holder's question goes to next: the holder above it up its line as the casting reads now; none where the owner is (its exit).</summary>
     Words? Next(QuestionState q) => q.Holder is { } h && questions.Casting.Read().Above(h, Casting.Normalize(q.Asked.Place)).Holder is { } up

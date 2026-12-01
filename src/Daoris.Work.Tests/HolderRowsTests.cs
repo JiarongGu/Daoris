@@ -42,13 +42,14 @@ public class HolderRowsTests
             ["rq-2"] = new("rq-2", new Request("role:reviewer@m", t.AddMinutes(45), "q1"), "work", null, t.AddMinutes(30)),
         };
         Words Who(string? id) => new("actor." + id);
+        bool Own(string? id) => id is "holder" or "builder";   // the agents; the bus is a job
 
-        var card = WorkRows.QuestionRows([q], t, Who, _ => false).Single();
+        var card = WorkRows.QuestionRows([q], t, Who, Own, _ => false).Single();
         var answered = q with { Answer = new QuestionAnswer(new QuestionId("q1"), Outcome.Pass, "yes", "holder", "stub-large") };
-        var talk = WorkRows.QuestionRows([answered], t, Who, id => id == "builder").Single(r => r.Kind == "question");
-        var exit = WorkRows.QuestionRows([q with { Held = "exit" }], t, Who, _ => true).Single(r => r.Kind == "question");
-        var rows = WorkRows.RequestRows([q], requests.GetValueOrDefault, Who, _ => null).OrderBy(r => r.Id, StringComparer.Ordinal).ToList();
-        var kept = WorkRows.RequestRows([q, q with { Id = "q2", Request = null, Requests = [.. earlier.Keys] }], requests.GetValueOrDefault, Who, _ => null);
+        var talk = WorkRows.QuestionRows([answered], t, Who, Own, id => id == "builder").Single(r => r.Kind == "question");
+        var exit = WorkRows.QuestionRows([q with { Held = "exit" }], t, Who, Own, _ => true).Single(r => r.Kind == "question");
+        var rows = WorkRows.RequestRows([q], requests.GetValueOrDefault, Who, Own, _ => null).OrderBy(r => r.Id, StringComparer.Ordinal).ToList();
+        var kept = WorkRows.RequestRows([q, q with { Id = "q2", Request = null, Requests = [.. earlier.Keys] }], requests.GetValueOrDefault, Who, Own, _ => null);
 
         Assert.Null(card.WaitsOn);   // the wait at a holder is its open request's to say, and the requests stand under the question
         Assert.Equal(["request/rq-1", "request/rq-2"], card.Children);
@@ -56,7 +57,7 @@ public class HolderRowsTests
         Assert.Equal(("work.waits.request", "actor.holder", "actor.owner", t.AddMinutes(45)), (open.WaitsOn!.Words!.Key, open.WaitsOn.Words.Parts!["who"].Key, open.WaitsOn.Words.Parts["next"].Key, open.Deadline));
         Assert.Equal([("request/rq-1", RowState.Failed, t), ("request/rq-2", RowState.Waiting, t.AddMinutes(30))], rows.Select(r => (r.Id, r.State, r.Since!.Value)));
         Assert.All(rows, r => Assert.Equal(("request", "line-1"), (r.Kind, r.Subject)));
-        Assert.Equal(("actor.bus", "outcome.timedout", null), (rows[0].Detail!.Words!.Parts!["by"].Key, rows[0].Detail!.Words!.Parts!["outcome"].Key, rows[0].Deadline));   // an outcome is the catalogue's word; an ended request waits on nothing
+        Assert.Equal(("work.request.ended.bare", "actor.bus", "outcome.timedout", null), (rows[0].Detail!.Words!.Key, rows[0].Detail!.Words!.Parts!["by"].Key, rows[0].Detail!.Words!.Parts!["outcome"].Key, rows[0].Deadline));   // the outcome is the catalogue's word, a job's own English is not shown, and an ended request waits on nothing
         Assert.Equal(["request/m4", "request/m5", "request/m6", "request/m7", "request/rq-1", "request/rq-2"], kept.Select(r => r.Id).Order());   // the line's open requests and its five newest ended
         Assert.Equal((Shape.Fold, "work.talk.ask", "actor.builder", "outcome.pass", "stub-large"), (talk.Shape, talk.Title.Words!.Key, talk.Title.Words.Parts!["asker"].Key, talk.Title.Words.Parts["outcome"].Key, talk.Evidence.Tier));
         Assert.Equal((Shape.Card, RowState.NeedsYou), (exit.Shape, exit.State));   // an agent's ask nobody could answer is the owner's decision card

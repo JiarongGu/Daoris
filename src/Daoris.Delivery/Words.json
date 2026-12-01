@@ -8,6 +8,7 @@
   "delivery.waits.git": { "en": "Git would not finish: {why}", "zh": "Git 未能完成：{why}" },
   "delivery.call.route": { "en": "Route {route}: {ask}", "zh": "路由 {route}：{ask}" },
   "delivery.call.ended": { "en": "Ended: {outcome}. {words}", "zh": "结果：{outcome}。{words}" },
+  "delivery.call.ended.bare": { "en": "Ended: {outcome}", "zh": "结果：{outcome}" },
   "delivery.waits.fault": { "en": "Stopped by a fault: {why}", "zh": "因故障而停下：{why}" },
   "delivery.waits.route": { "en": "Landing through its route: {why}", "zh": "正经由路由并入：{why}" },
   "delivery.waits.push": { "en": "Landed on the line but not yet pushed: {why}", "zh": "已并入主线，但推送未完成：{why}" },

@@ -59,6 +59,21 @@ public class RouteTests
     }
 }
 
+public class RouteRowTests
+{
+    [Fact]
+    public void A_route_call_that_ended_broken_says_its_outcome_alone_and_never_the_English_of_the_job_that_ended_it()
+    {
+        var t = DateTimeOffset.UnixEpoch;
+        var run = RunState.Of([(t, new Taken("r", "q1", "work", "main", "c", "p")), (t, new Submitted(new Candidate("c0ffee", "tree", "change"))), (t, new Routed("stub/land", "c0ffee", "perform", "rq"))]);
+        var ended = new RequestState("rq", new Request("plugin:stub", t.AddMinutes(5), "run-1"), "delivery", new RequestEnd(Outcome.Broken, "the plugin's process ended", "job", null, t), t);
+
+        var row = DeliveryRows.Route("run-1", run, _ => ended)!;
+
+        Assert.Equal(("delivery.call.ended.bare", "outcome.broken", RowState.Failed), (row.Detail!.Words!.Key, row.Detail.Words.Parts!["outcome"].Key, row.State));
+    }
+}
+
 /// <summary>A route whose plugin answers at once that it opened the pull request, as the request's end on the bus.</summary>
 sealed class AnsweringRoutes(Bus bus) : IRoutes
 {

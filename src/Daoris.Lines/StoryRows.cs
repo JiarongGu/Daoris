@@ -63,7 +63,8 @@ internal static class StoryRows
                 : new Text(new Words(call.Asked.Length == 0 ? LinesWords.CallPermissionBare : LinesWords.CallPermission, new Dictionary<string, string> { ["paths"] = FirstLine(call.Asked) },
                     new Dictionary<string, Words> { ["kind"] = kind, ["verdict"] = verdict.StartsWith("role:", StringComparison.Ordinal) ? new Words(LinesWords.VerdictRole, new Dictionary<string, string> { ["role"] = verdict[5..] }) : new Words(LinesWords.VerdictOwner) }), null);
             var detail = call.Tool == "say" && call.Verdict is null ? Say(call.Outcome is null ? LinesWords.CallUnsupervised : LinesWords.CallTold)
-                : call.Outcome is { } o ? new Text(new Words(LinesWords.CallAnswered, new Dictionary<string, string> { ["words"] = FirstLine(call.Words ?? "") }, new Dictionary<string, Words> { ["outcome"] = o.Worded(), ["by"] = who(call.By) }), null) : null;
+                : call.Outcome is { } o ? new Text(new Words(call.Words is null ? LinesWords.CallAnsweredBare : LinesWords.CallAnswered, call.Words is { } w ? new Dictionary<string, string> { ["words"] = FirstLine(w) } : null,
+                    new Dictionary<string, Words> { ["outcome"] = o.Worded(), ["by"] = who(call.By) }), null) : null;   // words only where they were the answerer's own
             var state = call.Outcome switch { Outcome.Pass => RowState.Done, null => RowState.Off, Outcome.Red or Outcome.Refused when call.Verdict is null => RowState.Done, _ => RowState.Failed };   // a NO to an ask is its answer; to a permission, a denial
             return new Row($"call/{line}/{c.n.ToString("D6", CultureInfo.InvariantCulture)}", "call", 0, title, detail, state, null, c.At, null, [], new Evidence("said", c.At, call.Tier),
                 [.. (call.Requests ?? []).Select(r => $"request/{r}")], Shape.Line, line, Class: call.Verdict is null ? "tool" : "permission");

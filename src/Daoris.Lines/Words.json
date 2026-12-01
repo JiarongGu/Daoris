@@ -84,6 +84,7 @@
   "lines.call.permission": { "en": "{kind} ({paths}): {verdict}", "zh": "请求许可：{kind}（{paths}），{verdict}" },
   "lines.call.permission-bare": { "en": "{kind}: {verdict}", "zh": "请求许可：{kind}，{verdict}" },
   "lines.call.answered": { "en": "{by} answered: {outcome}. {words}", "zh": "{by}的答复：{outcome}。{words}" },
+  "lines.call.answered.bare": { "en": "{by} answered: {outcome}", "zh": "{by}的答复：{outcome}" },
   "lines.call.told": { "en": "Told the line's supervisor", "zh": "已告知该线的主管" },
   "lines.call.unsupervised": { "en": "Nobody supervises the build role, so nobody was told", "zh": "无人主管构建角色，未告知任何人" },
   "lines.call.allowed": { "en": "{kind} ×{count}: the policy allows it", "zh": "{kind} ×{count}：策略允许" },

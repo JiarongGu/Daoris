@@ -65,9 +65,10 @@ public class PermissionTests
         var denied = await asking;
         Assert.Equal(VerdictKind.Deny, denied.Kind);
         Assert.Contains("not this one", denied.Reason);
-        var call = System.Text.Json.JsonSerializer.Serialize(await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Class == "permission"));
-        Assert.DoesNotContain(detail[12..^2], call);   // its kind and its places, never the raw arguments nor a machine path
-        Assert.DoesNotContain(@"\\outside", call);
+        var call = await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Class == "permission");
+        Assert.Equal(("lines.call.answered.bare", "outcome.refused"), (call.Detail!.Words!.Key, call.Detail.Words.Parts!["outcome"].Key));   // the owner's press is said by its outcome alone
+        Assert.DoesNotContain(detail[12..^2], System.Text.Json.JsonSerializer.Serialize(call));   // its kind and its places, never the raw arguments nor a machine path
+        Assert.DoesNotContain(@"\\outside", System.Text.Json.JsonSerializer.Serialize(call));
     }
 
     [Fact]
@@ -163,7 +164,8 @@ public class PermissionTests
         Assert.Contains("fine", answer);
         var call = await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Class == "tool");   // the tool served, with its answer, on the rail's Calls card
         Assert.Equal(("lines.call.tool", "ask", "actor.holder"), (call.Title.Words!.Key, call.Title.Words.Args!["tool"], call.Detail!.Words!.Parts!["by"].Key));
-        Assert.Equal(said == "YES" ? "outcome.pass" : "outcome.red", call.Detail.Words.Parts["outcome"].Key);
+        Assert.Equal((said == "YES" ? "outcome.pass" : "outcome.red", "lines.call.answered"), (call.Detail.Words.Parts["outcome"].Key, call.Detail.Words.Key));
+        Assert.Contains("fine", call.Detail.Words.Args!["words"]);   // the holder's own words
         Assert.StartsWith("request/", Assert.Single(call.Children));
     }
 

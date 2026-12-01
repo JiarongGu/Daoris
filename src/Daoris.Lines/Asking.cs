@@ -41,7 +41,7 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
         var detail = ask.Detail.Length > DetailCap ? ask.Detail[..DetailCap] + "..." : ask.Detail;
         var words = $"Line {line}'s builder asks to use {ask.Tool}. Answer YES to allow it or NO to refuse it.\n{detail}";
         var answered = await PutAsync(verdict.Class == Class.Role ? verdict.Role : null, classed.Kind, place, words, asker, ct);
-        append(new Called(classed.Kind, Acts.Shown(classed.Paths, copy()), answered.Outcome, answered.Words, verdict.Class == Class.Role ? $"role:{verdict.Role}" : "owner",
+        append(new Called(classed.Kind, Acts.Shown(classed.Paths, copy()), answered.Outcome, Own(answered), verdict.Class == Class.Role ? $"role:{verdict.Role}" : "owner",
             answered.By, answered.Tier, answered.Requests));
         return answered.Outcome switch
         {
@@ -57,7 +57,7 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
         if (string.IsNullOrWhiteSpace(role) || string.IsNullOrWhiteSpace(words)) throw new ArgumentException("an ask names its role and its words");
         var place = Options.Casting.PlaceOf(new RepoId(state().Started.Repo));
         var answered = await PutAsync(role, null, place, $"Line {line}'s builder asks: {words}", asker, ct);
-        append(new Called("ask", words, answered.Outcome, answered.Words, By: answered.By, Tier: answered.Tier, Requests: answered.Requests));
+        append(new Called("ask", words, answered.Outcome, Own(answered), By: answered.By, Tier: answered.Tier, Requests: answered.Requests));
         return answered.Outcome switch   // what the builder reads; the row says the outcome in the reader's language
         {
             Outcome.Pass => "YES: " + answered.Words,
@@ -66,6 +66,9 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
             _ => "the question could not be answered: " + answered.Words,
         };
     }
+
+    /// <summary>The answer's words where they are its answerer's own (an agent's or a plugin's); the owner's press and a unit's job are said by the outcome alone.</summary>
+    string? Own(QuestionAnswer answered) => Options.Actors.Get(answered.By)?.Kind is ActorKind.Agent or ActorKind.Plugin ? answered.Words : null;
 
     /// <summary>Puts a question to the role's holder (or the owner when no role), waits for its answer and takes it. It is asked as the part whose connection
     /// it came over; the actors of the line's parts made the work asked about, so none of their families answers it.</summary>

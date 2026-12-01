@@ -272,7 +272,7 @@ the copy (never their raw arguments), with the verdict and who settled them (Lin
 allows, which write no fact and are one counted row a kind (*Pushing to a remote ×37*, kept in memory); the requests no call holds (Work's, a run's questions joined by
 the run's line); and the run's last route call with its outcome (Delivery's). It holds the newest fifty and a row that says how many came before them; a line publishes
 its newest fifty calls and its row counts the rest (`Figures`). Outcomes, verdicts and what a call was told are catalogue words (`outcome.*` in the Kernel's), never
-English built in C#. Panels wait for the bus's slice 4. A plugin's `rows` entries are served: switched on, each entry is asked `rows.read@1` and its
+English built in C#; the words an answer ended with show only where an agent or a plugin said them (the owner's press and a unit's job are said by the outcome). Panels wait for the bus's slice 4. A plugin's `rows` entries are served: switched on, each entry is asked `rows.read@1` and its
 answer's `rows` stand as rows of kind `plugin-row` in the Studio's *From plugins* section and never in the palette, each under the id it named
 (`plugin-row/<plugin>/<entry>/<id>`), in the order the entry gave (a `plugin-entry` row's children), their words as written, the detail saying from which plugin and
 the evidence when they were asked. A plugin draws a row as a `Line`, an `Item` or a `Well` and sets only Idle, Working, Done or Failed: what waits on the owner, and the
