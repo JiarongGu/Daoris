@@ -232,6 +232,7 @@ public class ViewsTests
         var composer = Row(await page.OpenShowingAsync("studio", "composer/account"), "composer/account")!;
         Assert.Equal("add", (string?)composer["form"]!["send"]!["verb"]);
         Assert.Equal(["add-machine"], composer["acts"]!.AsArray().Select(a => (string?)a!["verb"]));
+        Assert.Equal("host.composer.account.hint", (string?)composer["detail"]!["words"]!["key"]);   // signing back in is done on the card
         Assert.Contains("choice/agent/claude-code", composer["children"]!.AsArray().Select(c => (string?)c));
 
         var own = await page.PressAsync("composer/account", "add", new { agent = "choice/agent/claude-code", name = "own" });

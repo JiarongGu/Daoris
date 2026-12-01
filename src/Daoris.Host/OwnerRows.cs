@@ -87,10 +87,10 @@ sealed class OwnerRows(Home home, Units units, Verbs verbs, Daoris.Kernel.IClock
                 new Row($"choice/agent/{a.Id.Value}", "choice", 0, Text.Written(a.Id.Value), null, RowState.Idle, null, null, null, [], Seen("read"), [])).ToList();
             // What each composer takes: the act that sends, the field the words fill, and the one of its children to pick (named by the payload key it fills).
             // The account composer's other act sends the same words into the machine's own sign-in instead of a home of Daoris's own.
-            Row Composer(string id, string verb, IReadOnlyList<Row> children, string field, int lines, string? pick = null, bool folder = false, IReadOnlyList<Act>? acts = null) =>
-                new($"composer/{id}", ComposerKind, 0, Text.Of($"host.composer.{id}"), null, RowState.Idle, null, null, null, acts ?? [], Seen("measured"), [.. children.Select(c => c.Id)], Shape.Form,
+            Row Composer(string id, string verb, IReadOnlyList<Row> children, string field, int lines, string? pick = null, bool folder = false, IReadOnlyList<Act>? acts = null, string? hint = null) =>
+                new($"composer/{id}", ComposerKind, 0, Text.Of($"host.composer.{id}"), hint is null ? null : Text.Of(hint), RowState.Idle, null, null, null, acts ?? [], Seen("measured"), [.. children.Select(c => c.Id)], Shape.Form,
                     Form: new FormSpec(new Act(verb, new Words($"host.act.{id}"), false), field, new Words($"host.form.{field}"), lines, pick, pick is null ? null : new Words($"host.form.pick.{pick}"), folder ? "path" : null));
-            foreach (var fresh in new[] { Composer("ask", "ask", repositories, "words", 3, "repo"), Composer("repository", "add", [], "name", 1, folder: true), Composer("account", "add", agents, "name", 1, "agent", acts: [new Act("add-machine", new Words("host.act.account-machine"), false)]) }.Concat(repositories).Concat(agents))
+            foreach (var fresh in new[] { Composer("ask", "ask", repositories, "words", 3, "repo"), Composer("repository", "add", [], "name", 1, folder: true), Composer("account", "add", agents, "name", 1, "agent", acts: [new Act("add-machine", new Words("host.act.account-machine"), false)], hint: "host.composer.account.hint") }.Concat(repositories).Concat(agents))
             {
                 var content = JsonSerializer.Serialize(fresh);
                 if (known.TryGetValue(fresh.Id, out var last) && last.Content == content) continue;

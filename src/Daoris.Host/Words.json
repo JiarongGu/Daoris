@@ -6,6 +6,7 @@
   "host.form.name": { "en": "Name", "zh": "名称" },
   "host.form.pick.repo": { "en": "Repository", "zh": "仓库" },
   "host.form.pick.agent": { "en": "Agent", "zh": "智能体" },
+  "host.composer.account.hint": { "en": "Signing back in? Use Sign in on its card.", "zh": "要重新登录？请使用账号卡片上的“登录”。" },
   "host.act.ask": { "en": "Send the ask", "zh": "发送请求" },
   "host.act.repository": { "en": "Add the repository", "zh": "添加仓库" },
   "host.act.account": { "en": "Add with a sign-in of its own", "zh": "添加，使用它自己的登录" },
