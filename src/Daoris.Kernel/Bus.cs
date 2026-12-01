@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace Daoris.Kernel;
 
 /// <summary>What a fact says of itself on the bus: its kind with its version (`name@version`), the subject it is about, the minted actor that
-/// produced it, the facts that caused it (`unit/stream/seq`) and its correlation (the first cause's, else the fact's own id).</summary>
+/// produced it, the facts that caused it (`unit/stream/seq`) and its correlation (the first cause's correlation, else the fact's own id).</summary>
 public sealed record Envelope(string Kind, string Subject, string Actor,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Causes = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Correlation = null)
@@ -37,7 +37,7 @@ public sealed partial class Bus
     readonly Actor self;
     readonly Action<string> log;
     readonly object gate = new();
-    readonly HashSet<(string Unit, string Stream, long Seq)> journaled = [];
+    readonly Dictionary<string, string> journaled = [];   // each fact journaled (`unit/stream/seq`), and its correlation
     readonly HashSet<(string Kind, string Subject)> told = [];   // each kind (by name) journaled about each subject: what a wait may name
     readonly List<Route> routes = [];
 
@@ -53,7 +53,7 @@ public sealed partial class Bus
         locks = new FileStore(folder);
         foreach (var p in Journal())
         {
-            journaled.Add((p.Unit, p.Stream, p.Seq));
+            journaled[$"{p.Unit}/{p.Stream}/{p.Seq}"] = p.Correlation;
             told.Add((Name(p.Kind), p.Subject));
         }
         due = new FactLog<DueFact>(folder, "due", clock);
@@ -70,12 +70,16 @@ public sealed partial class Bus
     /// <summary>Journals the log's facts from now on, and first each one it holds that the journal lacks: the repair at start.</summary>
     public void Attach<T>(string unit, FactLog<T> log) => log.Journal((seq, envelope) => Record(unit, log.Stream, seq, envelope));
 
+    /// <summary>One pointer per fact; its correlation is carried from its first cause's pointer (the cause's id where none was journaled).</summary>
     void Record(string unit, string stream, long seq, Envelope e)
     {
         lock (gate)
         {
-            if (!journaled.Add((unit, stream, seq))) return;
-            var p = new Pointer(0, unit, stream, seq, e.Kind, e.Subject, e.Actor, e.Correlation ?? e.Causes?.FirstOrDefault() ?? $"{unit}/{stream}/{seq}");
+            var id = $"{unit}/{stream}/{seq}";
+            if (journaled.ContainsKey(id)) return;
+            var correlation = e.Correlation ?? (e.Causes is [var cause, ..] ? journaled.GetValueOrDefault(cause, cause) : id);
+            journaled[id] = correlation;
+            var p = new Pointer(0, unit, stream, seq, e.Kind, e.Subject, e.Actor, correlation);
             p = p with { N = journal.Append(p) };
             told.Add((Name(p.Kind), p.Subject));
             foreach (var route in routes) if (route.Reads(p)) route.Enqueue(p);

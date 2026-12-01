@@ -246,6 +246,24 @@ public class QuestionTests
     }
 
     [Fact]
+    public async Task A_questions_facts_and_the_bus_items_opened_for_it_carry_one_correlation_its_asked_facts_own()
+    {
+        using var s = new Scratch();
+        Cast(s, Row("reader", "machine/ws"), Row("supervisor", "machine"));
+        var work = s.Work();
+        var id = await work.AskAsync(ToRole(), Ct);
+        await work.MoveUpAsync(id, work.Unanswered().Single().Holder!, "the reader could not start", Ct);   // a second request, to the supervisor
+        await work.BindAsync(id);
+        await work.AnswerAsync(id, Outcome.Pass, "sound", work.Holder(), Ct);
+        await work.TakeAnswerAsync(id, work.Asker(), Ct);
+
+        var thread = work.Bus.Journal().Where(p => p.Subject == id.Value).ToList();
+        var asked = thread.Single(p => p.Kind == "question.asked@1");
+        Assert.Equal(2, thread.Count(p => p.Kind == "request.opened@1"));
+        Assert.All(thread, p => Assert.Equal($"{asked.Unit}/{asked.Stream}/{asked.Seq}", p.Correlation));
+    }
+
+    [Fact]
     public async Task A_question_past_its_deadline_reaches_its_waiting_asker_as_timed_out_by_its_timer()
     {
         using var s = new Scratch();

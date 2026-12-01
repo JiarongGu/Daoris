@@ -47,10 +47,11 @@ public sealed partial class Bus
     long folded;
     TaskCompletionSource changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    public string Open(Request request, Actor asker)
+    /// <summary>Opens a request, citing the facts that caused it (`unit/stream/seq`), whose correlation it carries.</summary>
+    public string Open(Request request, Actor asker, IReadOnlyList<string>? causes = null)
     {
         var id = "rq-" + Guid.NewGuid().ToString("N")[..12];
-        due.Append(new DueFact("opened", id, request.Answerer, request.Deadline, request.Subject, By: asker.Id), new Envelope("request.opened@1", request.Subject, asker.Id));
+        due.Append(new DueFact("opened", id, request.Answerer, request.Deadline, request.Subject, By: asker.Id), new Envelope("request.opened@1", request.Subject, asker.Id, causes));
         return id;
     }
 
@@ -68,11 +69,12 @@ public sealed partial class Bus
 
     public RequestState? Request(string id) => RequestOf(id)?.State;
 
-    /// <summary>A timer of <paramref name="kind"/> (`name@version`): at its time a fact of that kind about the subject is written.</summary>
-    public string Set(string kind, string subject, DateTimeOffset at, Actor by)
+    /// <summary>A timer of <paramref name="kind"/> (`name@version`): at its time a fact of that kind about the subject is written. It cites the facts
+    /// that caused it, whose correlation it carries.</summary>
+    public string Set(string kind, string subject, DateTimeOffset at, Actor by, IReadOnlyList<string>? causes = null)
     {
         var id = "tm-" + Guid.NewGuid().ToString("N")[..12];
-        due.Append(new DueFact("set", id, Due: at, Subject: subject, Kind: new Envelope(kind, subject, by.Id).Kind), new Envelope("timer.set@1", subject, by.Id));
+        due.Append(new DueFact("set", id, Due: at, Subject: subject, Kind: new Envelope(kind, subject, by.Id).Kind), new Envelope("timer.set@1", subject, by.Id, causes));
         return id;
     }
 

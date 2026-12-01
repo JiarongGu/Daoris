@@ -24,7 +24,7 @@ public sealed partial class HolderRunner(Work work, IInquirer inquirer, IClock c
     /// <summary>Until the token ends; the inquiries still running are ended with it, and answer nothing.</summary>
     public async Task RunAsync(CancellationToken ct)
     {
-        using (work.Bus.Subscribe(new Subscriber("holders", ["question.asked", "question.moved", "question.answered", "request.ended"], (told, _) =>
+        using (work.Bus.Subscribe(new Subscriber("holders", ["question.opened", "question.moved", "question.answered", "request.ended"], (told, _) =>
         {
             Judge(told.Subject, ct);
             return Task.CompletedTask;

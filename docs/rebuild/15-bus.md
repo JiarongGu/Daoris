@@ -9,7 +9,9 @@ steward's scratch. Budget about 2,000 production lines across the Kernel, a new 
 ## The bus (Kernel)
 
 - **Envelope.** A fact appended to a unit's `FactLog` carries `kind` (`name@version`), `subject`, `actor`, `causes` and
-  `correlation` (the first cause's id). The unit's log stays the truth.
+  `correlation` (the first cause's correlation, read from its pointer; a fact with no cause is its own). The unit's log stays the
+  truth. A question's facts each cite the one before (or the bus fact that caused them), and the requests and timers opened for it
+  cite the fact that put it there, so a question is one correlation: its `asked` fact's.
 - **Journal.** `bus/journal.jsonl`, one pointer per fact (`n, unit, stream, seq, kind, subject, actor, correlation`), ids and
   codes only, written after the fact by the host holding the lock and repaired at start from the logs. One order, one cursor.
 - **Router.** A subscriber is a name, a set of kinds and a durable cursor; delivery in memory, serial per subject, parallel
