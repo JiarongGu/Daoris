@@ -9,7 +9,7 @@ using System.Text.Json.Nodes;
 // counted in `usage-reads`, and waits while `usage-hold` exists) and `load-only`
 // makes it offer session/load instead of session/resume, `reject-model` makes it refuse a model, `initialize.json` is what the
 // client sent to initialize, and a call opened by `stub:calling` stays open until `release` exists. A prompt holding `stub:<cue>`
-// makes it limit, sign out, answer as overloaded (`overloaded`), refuse, crash, ask permission (`allowkeys`), say the words after `stub:say ` to the end of their line, build (`stub:build <file> <text>`
+// makes it limit, sign out, answer as overloaded (`overloaded`), refuse, crash, ask permission (`allowkeys`, or `stub:ask <tool> <raw input>` on each line), say the words after `stub:say ` to the end of their line, build (`stub:build <file> <text>`
 // on a line: writes the file in its working directory and commits it on the current branch), start a
 // child (which holds a file open until it dies), go silent after speaking, hold a call open, answer only once `release` exists (`hold`), or wait for a cancel.
 Console.OutputEncoding = new UTF8Encoding(false);
@@ -213,6 +213,14 @@ static class Acp
             Update("agent_message_chunk", "answers: " + string.Join(" ", answers));
             return Stop("end_turn");
         }
+        if (text.Contains("stub:ask "))
+        {
+            // `stub:ask <tool> <raw input>` on each line it stands on: one permission ask for each, in order, with that tool and raw input; it says what each came to.
+            var answers = text.Split('\n').Where(l => l.Contains("stub:ask ")).Select(l => l[(l.IndexOf("stub:ask ", StringComparison.Ordinal) + "stub:ask ".Length)..].TrimEnd('\r'))
+                .Select(cue => Ask(cue, "execute", cue[..Math.Max(0, cue.IndexOf(' '))], JsonNode.Parse(cue[(cue.IndexOf(' ') + 1)..]))).ToList();
+            Update("agent_message_chunk", "asked: " + string.Join(" ", answers));
+            return Stop("end_turn");
+        }
         if (text.Contains("stub:twice "))
         {
             // Two messages with a finished call between them: the words after the cue, split at the first `|`.
@@ -322,7 +330,7 @@ static class Acp
         throw new Exit(0);
     }
 
-    static string Ask(string title, string kind, string name, string detail)
+    static string Ask(string title, string kind, string name, JsonNode? detail)
     {
         if (accessMode is "bypassPermissions") return "auto";   // the harness's no-ask mode: no ask arises, everything is pre-approved
         Send(new JsonObject
