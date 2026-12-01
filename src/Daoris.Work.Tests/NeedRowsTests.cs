@@ -15,7 +15,7 @@ public class NeedRowsTests
     [Fact]
     public void A_requirement_is_met_when_every_quest_landed_and_each_quest_stands_under_it_as_a_proof_with_how_and_when_it_is_known()
     {
-        var open = WorkRows.NeedRows([Ask], [Quest("q1", "api", Phase.Done, "abcdef0123"), Quest("q2", "docs", Phase.Open)], T);
+        var open = WorkRows.NeedRows([Ask], [Quest("q1", "api", Phase.Done, "main@abcdef0123"), Quest("q2", "docs", Phase.Open)], T);
         var first = Assert.Single(open, r => r.Id == "need/a1/0");
         Assert.Equal((RowState.Working, "the file opens", "proof/a1/0/q1,proof/a1/0/q2"), (first.State, first.Detail!.Authored, string.Join(",", first.Children)));
         var landed = Assert.Single(open, r => r.Id == "proof/a1/0/q1");
@@ -23,8 +23,8 @@ public class NeedRowsTests
         var waiting = open.Single(r => r.Id == "proof/a1/1/q2");
         Assert.Equal(("read", RowState.Waiting), (waiting.Evidence.How, waiting.State));
 
-        Assert.All(WorkRows.NeedRows([Ask], [Quest("q1", "api", Phase.Done, "abcdef0123"), Quest("q2", "docs", Phase.Done, "1234567890")], T).Where(r => r.Kind == "need"), r => Assert.Equal(RowState.Done, r.State));
-        Assert.All(WorkRows.NeedRows([Ask], [Quest("q1", "api", Phase.Done, "abcdef0123"), Quest("q2", "docs", Phase.Declined)], T).Where(r => r.Kind == "need"), r => Assert.Equal(RowState.Failed, r.State));
+        Assert.All(WorkRows.NeedRows([Ask], [Quest("q1", "api", Phase.Done, "main@abcdef0123"), Quest("q2", "docs", Phase.Done, "main@1234567890")], T).Where(r => r.Kind == "need"), r => Assert.Equal(RowState.Done, r.State));
+        Assert.All(WorkRows.NeedRows([Ask], [Quest("q1", "api", Phase.Done, "main@abcdef0123"), Quest("q2", "docs", Phase.Declined)], T).Where(r => r.Kind == "need"), r => Assert.Equal(RowState.Failed, r.State));
     }
 
     [Fact]

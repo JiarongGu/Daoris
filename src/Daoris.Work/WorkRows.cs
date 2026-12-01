@@ -115,6 +115,14 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
             return prompt is null ? new[] { card } : new[] { card, new Row(prompt, "prompt", q.Version, Text.Of(WorkWords.PromptTitle), Text.Written(q.Prompt!), RowState.Idle, null, q.Since, null, [], new Evidence("said", q.Since, null), [], Shape.Well, a.Subject) };
         }).ToList();
 
+    /// <summary>The short commit of a witness, which the ledger keeps as `line@tip`.</summary>
+    static string Tip(string? witness)
+    {
+        var all = witness ?? "";
+        var tip = all[(all.LastIndexOf('@') + 1)..];
+        return tip[..Math.Min(7, tip.Length)];
+    }
+
     static RowState StateOf(Phase phase) => phase switch { Phase.Open => RowState.Waiting, Phase.Taken => RowState.Working, Phase.Done => RowState.Done, _ => RowState.Off };
 
     /// <summary>Each requirement of an ask (kind "need", about the ask) with, under it, a proof row for each quest of the ask (about the quest, its Class the repository): landed
@@ -128,7 +136,7 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
             return a.Requirements.SelectMany((r, i) =>
             {
                 var proofs = mine.Select(q => new Row($"proof/{a.Id}/{i}/{q.Id}", "proof", q.Version, Text.Written(q.Title),
-                    q.Phase == Phase.Declined ? Text.Written(q.Reason!) : q.Phase == Phase.Done ? Text.Of(WorkWords.ProofLanded, new Dictionary<string, string> { ["commit"] = (q.Witness ?? "")[..Math.Min(7, (q.Witness ?? "").Length)] }) : Text.Of(WorkWords.ProofOpen),
+                    q.Phase == Phase.Declined ? Text.Written(q.Reason!) : q.Phase == Phase.Done ? Text.Of(WorkWords.ProofLanded, new Dictionary<string, string> { ["commit"] = Tip(q.Witness) }) : Text.Of(WorkWords.ProofOpen),
                     StateOf(q.Phase), null, q.Since, null, [], new Evidence(q.Phase == Phase.Done ? "measured" : "read", q.Since, null), [], Shape.Line, q.Id, Class: q.Repo)).ToList();
                 var need = new Row($"need/{a.Id}/{i}", "need", a.Version, Text.Written(r.Words), r.Shows is null ? null : Text.Written(r.Shows), state, null, null, null, [], known, [.. proofs.Select(p => p.Id)], Shape.Need, a.Id);
                 return proofs.Prepend(need);
