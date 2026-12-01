@@ -105,19 +105,6 @@
       }
     },
     {
-      "id": "knowledge",
-      "paths": [
-        "src/Daoris.Knowledge/"
-      ],
-      "tests": [
-        "src/Daoris.Knowledge.Tests/"
-      ],
-      "ceiling": {
-        "production": 3000,
-        "tests": 2100
-      }
-    },
-    {
       "id": "desktop",
       "paths": [
         "src/Daoris.Desktop/"
