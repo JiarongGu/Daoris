@@ -18,8 +18,6 @@
   "status.label": "Status",
   "side.label": "Conversations",
   "side.new": "New ask",
-  "side.empty": "No conversations yet. Ask for something below.",
-  "home.empty": "Nothing here",
   "home.connecting": "Connecting to Daoris",
   "page.refused": "Refused: {words}",
   "page.unreachable": "the window could not reach Daoris",

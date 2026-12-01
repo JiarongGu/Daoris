@@ -20,6 +20,11 @@ export function show(text: Text): string {
   return text.authored ?? (text.words ? say(text.words) : "");
 }
 
+/// The count a section states about itself: an argument the core put in its words, which the page only draws.
+export function counted(text: Text): string {
+  return text.words?.args?.count ?? "";
+}
+
 export function number(value: number): string {
   return new Intl.NumberFormat(lang).format(value);
 }
