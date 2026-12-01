@@ -124,7 +124,7 @@ is unit 6's (the request's `AskPermission`). This unit reports facts and never d
   out, `authenticate` runs with the first `authMethods` entry that is not an API key (Codex lists `api-key` first, then
   `chat-gpt`; Claude lists none, its login is its own). A `SignedOut` fact and the account's state follow, in a run and in
   `SignInAsync`. No agent status command runs (`auth status`, `login status` are gone). The OpenAI-compatible kind has no agent to
-  ask first: its key is checked by `GET {base}/models` (200 accepted, 401 and 403 refused, anything else no reading), a refused one
+  ask first: its key is checked by `GET {base}/models` (200 accepted, 401 refused, anything else no reading: 403 and a redirect, which is never followed, so the key goes to the endpoint alone), a refused one
   recorded as `SignedOut` without the key in its words and returned false before any process starts.
 - **The stored sign-in is guarded** (CREDRACE1, SIGNOUTRACE1, SIGNOUTSHARED1, SIGNOUTSEEN1). Claude's refresh token is single-use, so
   sessions started together on one account each refresh it and the refused ones empty the file (`.credentials.json`, a silent

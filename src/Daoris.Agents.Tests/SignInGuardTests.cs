@@ -78,6 +78,29 @@ public class SignInGuardTests : IDisposable
     }
 
     [Fact]
+    public async Task A_forbidden_answer_is_no_reading_of_the_key()
+    {
+        using var api = new FakeApi(HttpStatusCode.Forbidden);
+        using var keyed = new Harness(endpointOf: _ => new ApiEndpoint(api.Url, "m", "sk-any"));
+        var account = keyed.Accounts.Add(AgentId.OpenAiCompatible, "k", keyed.Home("k"));
+
+        Assert.Null(await keyed.Fleet.SignInAsync(account, CancellationToken.None));
+        Assert.Null(keyed.Accounts.List().Single().Note);
+    }
+
+    [Fact]
+    public async Task A_redirect_is_no_reading_and_the_key_is_never_sent_to_its_target()
+    {
+        using var target = new FakeApi(HttpStatusCode.OK);
+        using var api = new FakeApi(HttpStatusCode.Redirect, target.Url + "/models");
+        using var keyed = new Harness(endpointOf: _ => new ApiEndpoint(api.Url, "m", "sk-redirected"));
+        var account = keyed.Accounts.Add(AgentId.OpenAiCompatible, "k", keyed.Home("k"));
+
+        Assert.Null(await keyed.Fleet.SignInAsync(account, CancellationToken.None));
+        Assert.Empty(target.Seen);
+    }
+
+    [Fact]
     public async Task A_key_the_endpoint_could_not_judge_is_no_refusal()
     {
         using var api = new FakeApi(HttpStatusCode.InternalServerError);
@@ -96,7 +119,7 @@ sealed class FakeApi : IDisposable
     public List<string> Seen { get; } = [];
     public string Url { get; }
 
-    public FakeApi(HttpStatusCode status)
+    public FakeApi(HttpStatusCode status, string? location = null)
     {
         var probe = new TcpListener(IPAddress.Loopback, 0);
         probe.Start();
@@ -114,6 +137,7 @@ sealed class FakeApi : IDisposable
                     var context = await listener.GetContextAsync();
                     lock (Seen) Seen.Add($"{context.Request.HttpMethod} {context.Request.Url!.AbsolutePath} {context.Request.Headers["Authorization"]}");
                     context.Response.StatusCode = (int)status;
+                    if (location is not null) context.Response.RedirectLocation = location;
                     context.Response.Close();
                 }
                 catch (Exception e) when (e is HttpListenerException or ObjectDisposedException) { return; }
