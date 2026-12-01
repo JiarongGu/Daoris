@@ -23,8 +23,7 @@ public abstract record Closing
     public sealed record Declined(string Reason) : Closing;
 }
 
-/// <summary>The door a command came through. The caller constructs it from the door, never from words; only the owner's pipe (limited to the
-/// current Windows user) and the window are the owner's.</summary>
+/// <summary>The door a command came through. The caller constructs it from the door, never from words; only the owner's pipe and the window are the owner's.</summary>
 public enum Door { Window, SessionKey }
 
 /// <summary>Lineage: the sessions the door proves this one descends from (continuations, helpers); an answer from the asker's lineage

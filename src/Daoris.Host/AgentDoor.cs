@@ -5,7 +5,7 @@ using Daoris.Lines;
 
 namespace Daoris.Host;
 
-/// <summary>The agents' own door: a second pipe, limited to the current user like the owner's, that takes `ask` and `say` for a line and
+/// <summary>The agents' own door: a second pipe beside the owner's that takes `ask` and `say` for a line and
 /// nothing else. It shares no verb, no code path and no channel with the owner's door: what comes through it is the agent's, so an answer, a
 /// policy or any other press sent here is refused as not the owner's, and no verb of it closes, approves or lands.</summary>
 static class AgentDoor
@@ -37,7 +37,7 @@ static class AgentDoor
             while (!ct.IsCancellationRequested)
             {
                 var server = new NamedPipeServerStream(name, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte,
-                    PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+                    PipeOptions.Asynchronous);
                 await server.WaitForConnectionAsync(ct);
                 _ = Task.Run(() => AnswerAsync(server, lines, log, ct), CancellationToken.None);
             }
@@ -74,7 +74,7 @@ static class AgentDoor
     /// <summary>One press to the host serving the home, over the agents' pipe; its reply.</summary>
     public static async Task<Reply> SendAsync(Home home, string verb, string[] args, CancellationToken ct)
     {
-        await using var client = new NamedPipeClientStream(".", PipeOf(home), PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        await using var client = new NamedPipeClientStream(".", PipeOf(home), PipeDirection.InOut, PipeOptions.Asynchronous);
         using var connect = CancellationTokenSource.CreateLinkedTokenSource(ct);
         connect.CancelAfter(TimeSpan.FromSeconds(10));
         try { await client.ConnectAsync(connect.Token); }

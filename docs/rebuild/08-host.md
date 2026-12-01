@@ -1,7 +1,7 @@
 # Wave 4a, slice 1: the Host
 
 Purpose: one process that composes the units over one home, runs their looks, recovers what a crash left, and answers
-the owner's presses over a local pipe, proved by the owner's key. It has no window: the shell (wave 4b) hosts it, and
+the owner's presses over a local pipe, a press's proof being the pipe it came through. It has no window: the shell (wave 4b) hosts it, and
 until then the owner's door is a command line. Ceiling 1,500 / 1,000 lines. There is no old code to read; the harvests of
 units 2, 5 and 6 hold what matters about recovery and the owner's channel.
 
@@ -24,12 +24,12 @@ programs and their installs, Agents'; the tests point a kind at the stub by writ
 `daoris-host serve`: takes `host.lock` (refuses naming the holder if held), composes Agents, Copies, Work, Delivery and
 Lines over the home with Work's implementations of the kernel's ports, recovers (Copies reconciles its slots, Lines
 reopens its lines, Delivery's look resumes its runs), runs one look every 15 seconds and after every fact a press writes
-(Delivery's then Lines'), and listens on a named pipe `daoris-<user>-<home hash>` whose access is limited to the
-current user. A look never overlaps itself; a look that throws is logged with its stage and the next look runs.
+(Delivery's then Lines'), and listens on a named pipe `daoris-<user>-<home hash>` (the user's name only keeps two homes' names apart;
+it limits nothing). A look never overlaps itself; a look that throws is logged with its stage and the next look runs.
 
 ## Presses
 
-A press over the owner's pipe is one JSON line: `{ verb, args }`. The pipe is limited to the current Windows user (`CurrentUserOnly`), and that is the owner's door: a press through its verbs is the owner's channel (Work's `Channel` for the owner). Agents run under the owner's own Windows user, so a key file or a signature would protect nothing the pipe does not (the owner decided, 2026-12-01); the agents' door is a separate pipe (`<pipe>-agents`) whose presses are never the owner's. Answers
+A press over the owner's pipe is one JSON line: `{ verb, args }`. That pipe is the owner's door: a press through its verbs is the owner's channel (Work's `Channel` for the owner). Nothing in it rests on the operating system's accounts or settings (the owner decided, 2026-12-01): no key, no signature, no per-user limit on the pipe, since agents run under the owner's own account and would pass any of them; the agents' door is a separate pipe (`<pipe>-agents`) whose presses are never the owner's. Answers
 are one JSON line back, `{ ok, text }`. The pipe's
 name is `daoris-<user>-<first 12 hex of SHA-256 of the home's path>`. `DAORIS_HOST_LOOK_SECONDS` sets the look's period
 (15; a value that is not a positive number is ignored and said in `host.log`). Test knobs, honoured only with

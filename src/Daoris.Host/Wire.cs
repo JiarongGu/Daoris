@@ -18,7 +18,7 @@ static class Wire
     public static async Task<Reply> SendAsync(Home home, string verb, string[] args, CancellationToken ct)
     {
         var press = new Press(verb, args);
-        await using var client = new NamedPipeClientStream(".", home.Pipe, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        await using var client = new NamedPipeClientStream(".", home.Pipe, PipeDirection.InOut, PipeOptions.Asynchronous);
         using var connect = CancellationTokenSource.CreateLinkedTokenSource(ct);
         connect.CancelAfter(TimeSpan.FromSeconds(10));
         try { await client.ConnectAsync(connect.Token); }

@@ -12,7 +12,7 @@ every question with five outcomes and a named next party, and ask the owner only
   `none`, except `history.rewrite` and `data.delete` (owner) and `policy.change` (owner, and fixed). An unreadable record
   classes every act `owner` and says so once; an unknown class reads `owner`. The record lives in the home, never in a
   repository: a branch cannot loosen it.
-- **The policy changes only by the owner's own act**: a window press or a command under the owner's key, naming the
+- **The policy changes only by the owner's own act**: a window press or a press through the Host's owner pipe, naming the
   proposal and its digest. An agent's word, a relayed quote or a file saying "approved" never changes it.
 - **The owner holds no role.** A role is a kind of answering (reader, intake, supervisor); its holder is an agent
   configuration. A role nobody holds is vacant and passes the question up its line (repository, then workspace, then
@@ -53,7 +53,7 @@ public interface IWork
 ```
 
 `Outcome` is Delivery's five (pass, red, refused, timed out, broken). A `Channel` is proved by the door it came through
-(the window's pipe or the owner's key for the owner; a session key for an agent), never by the words; an answer by the
+(the window or the Host's owner pipe for the owner; the agents' door for an agent), never by the words; an answer by the
 question's author or its lineage is refused as `own-work`.
 
 ## Inside
@@ -66,7 +66,7 @@ question's author or its lineage is refused as `own-work`.
 - A question to a role goes to its holder: Delivery's reader requirement and an intake agent both ask through here; the
   holder is resolved from the workspace's casting (a small declared table: role → agent kind and account rule), vacant
   when none, then up the line, then the final exit.
-- The owner answers through `AnswerAsync` with the owner's channel; for M1 that is a command under the owner's key
+- The owner answers through `AnswerAsync` with the owner's channel; for M1 that is a press through the Host's owner pipe
   (the shell's window comes in wave 4).
 - Rows: `ask` (the owner's words, its quests as children), `quest` (state, its run's row as a child), `question` (Waiting
   on its role's holder, or NeedsYou when the owner's, with its deadline and the acts `yes` / `no`). Words in

@@ -76,7 +76,7 @@ static class HostApp
         return 0;
     }
 
-    /// <summary>The owner's pipe, limited to the current Windows user, so a press through it is the owner's: each press one line in, one line out.</summary>
+    /// <summary>The owner's pipe: a press through it is the owner's, by the door alone; each press one line in, one line out.</summary>
     static async Task ListenAsync(string name, Verbs verbs, HostLog log, CancellationToken ct)
     {
         try
@@ -84,7 +84,7 @@ static class HostApp
             while (!ct.IsCancellationRequested)
             {
                 var server = new NamedPipeServerStream(name, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte,
-                    PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+                    PipeOptions.Asynchronous);
                 await server.WaitForConnectionAsync(ct);
                 _ = Task.Run(() => AnswerAsync(server, verbs, log, ct), CancellationToken.None);
             }
