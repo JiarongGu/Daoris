@@ -93,6 +93,23 @@ public class PortTests
     }
 
     [Fact]
+    public async Task A_lines_ask_after_the_supervisor_answered_its_last_is_a_new_question_since_a_line_reads_no_answer()
+    {
+        using var s = new Scratch();
+        Cast(s, "supervisor", "machine");
+        var work = s.Work();
+        var supervision = new SupervisorQuestions(work, clock: new FakeClock());
+        await supervision.AskAsync("build", "l1", "two turns, no commit", Ct);
+        var first = new QuestionId(Id((await Rows.Of(work, "question", 1)).Values.Single()));
+        await work.BindAsync(first);
+        await work.AnswerAsync(first, Outcome.Pass, "noted", work.Holder(), Ct);
+
+        await supervision.AskAsync("build", "l1", "the provider kept failing", Ct);
+
+        Assert.Equal(2, work.Bus.Journal().Count(p => p.Kind == "question.asked@1"));
+    }
+
+    [Fact]
     public async Task A_line_asks_the_supervisor_only_when_someone_holds_it_and_its_builder_never_answers_for_it()
     {
         using var s = new Scratch();

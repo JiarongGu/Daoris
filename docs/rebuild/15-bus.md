@@ -55,8 +55,7 @@ ask's correlation, drawn as story rows.
    kill between a fact and its journal line is repaired; delivery is serial per subject and parallel across, and a fact whose
    handler had not returned comes again after a restart; a kill before a due time keeps it; an unanswered request ends
    `TimedOut` and moves up the chain (a holder's turn: the casting's `turnMinutes`, 30 unless it says, never past the question's
-   deadline); a wait with
-   neither a request nor a timer is refused; an answer given while nobody waits is never lost: asking again with the same
+   deadline); a wait with neither a request nor a timer is refused; an answer given while nobody waits is never lost: asking again with the same
    asker, role, place and subject returns the same question, answered or not, until its asker writes `question.taken` (the
    receipt) once it has acted on the answer, so a look cancelled mid-wait or a restart reads the answer it missed (Delivery's,
    Intake's and Lines' asks take what they read; a supervision ask reads none, so the next one takes the last unread); a
