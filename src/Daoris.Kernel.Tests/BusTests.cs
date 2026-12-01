@@ -239,6 +239,7 @@ public class BusTests
         var bus = rig.Bus();
         using var life = new CancellationTokenSource(Bound);
         var running = bus.RunAsync(life.Token);
+        var opened = rig.Clock.Now;
         var id = bus.Open(new Request("role:reader", rig.Clock.Now.AddMinutes(10), "q-1"), rig.Agent());
         var waited = bus.WaitAsync(new Wait(Request: id), life.Token);
 
@@ -246,7 +247,7 @@ public class BusTests
         await waited.WaitAsync(Bound);
 
         var end = bus.Request(id)!.End!;
-        Assert.Equal((Outcome.TimedOut, rig.Job.Id), (end.Outcome, end.By));
+        Assert.Equal((Outcome.TimedOut, rig.Job.Id, opened, rig.Clock.Now), (end.Outcome, end.By, bus.Request(id)!.Opened, end.At));   // when it was asked and when it ended, which the window shows
         Assert.False(bus.End(id, Outcome.Pass, "too late", rig.Agent()));
         life.Cancel();
         await running.WaitAsync(Bound);

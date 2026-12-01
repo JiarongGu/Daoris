@@ -122,4 +122,19 @@ public class RailCardsTests
         Assert.Equal(["1/2", "120/30", "1"], pieces.Select(p => string.Join('/', p.Args!.Values)));
         Assert.Equal(RowState.Working, chip.State);
     }
+
+    [Fact]
+    public void The_calls_card_holds_the_tools_served_the_permission_asks_the_route_calls_and_the_requests_of_this_line_oldest_first_and_counts_those_open()
+    {
+        var rows = new[]
+        {
+            Line(), R("call/q1/2", "call", 2, RowState.Done, @class: "permission"), R("request/rq-1", "request", 1, RowState.Waiting),
+            R("call/q1/1", "call", 3, RowState.Done, @class: "tool"), R("call/q2/1", "call", 0, subject: "q2"), R("run-1/route/1", "call", 4, RowState.Failed, @class: "route"),
+        };
+
+        var card = Card(rows, "rail/calls");
+
+        Assert.Equal(["request/rq-1", "call/q1/2", "call/q1/1", "run-1/route/1"], card.Members);
+        Assert.Equal(("views.rail.calls.open", "1"), (card.Detail!.Words!.Key, Arg(card.Detail, "count")));
+    }
 }

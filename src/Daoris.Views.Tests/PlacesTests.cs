@@ -83,6 +83,8 @@ public class PlacesTests
         Assert.Equal(["composer/account"], accounts.Lead);
         Assert.Equal(["acct-a", "acct-b"], accounts.Members);
         Assert.Equal(["composer/repository"], Region(studio, "region/main").Sections.Single(s => s.Id == "section/repositories").Lead);
+        var served = Places.Of("studio", [.. Studio, Of("plugin-row/stub/status/a", "plugin-row", RowState.Idle), Of("plugin-row/stub/status/b", "plugin-row", RowState.Working)], Noon, Places.Tail);
+        Assert.Equal(["plugin-row/stub/status/a", "plugin-row/stub/status/b"], Region(served, "region/main").Sections.Single(s => s.Id == "section/plugin-rows").Members);   // a plugin's rows, in the order it gave
     }
 
     [Fact]

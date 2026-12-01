@@ -93,6 +93,11 @@ public class PermissionTests
         var verdict = await ask(new PermissionAsk("Bash", $$"""{"command":"git push origin work stub:say {{said}}"}"""));
 
         Assert.Equal(expected, verdict.Kind);
+        // The rail's Calls card: the ask with the judge's verdict (the role it gave the ask to) and who settled it, the holder's own actor.
+        var call = await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Class == "permission");
+        var words = call.Title.Words!;
+        Assert.Equal(("lines.call.permission", "Bash", "lines.verdict.role", "reviewer", "actor.holder"), (words.Key, words.Args!["tool"], words.Parts!["verdict"].Key, words.Parts["verdict"].Args!["role"], words.Parts["by"].Key));
+        Assert.Equal(expected == VerdictKind.AllowOnce ? RowState.Done : RowState.Failed, call.State);
     }
 
     [Fact]
@@ -138,6 +143,9 @@ public class PermissionTests
 
         Assert.StartsWith(expected, answer);
         Assert.Contains("fine", answer);
+        var call = await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Class == "tool");   // the tool served, with its answer, on the rail's Calls card
+        Assert.Equal(("lines.call.tool", "ask", "actor.holder"), (call.Title.Words!.Key, call.Title.Words.Args!["tool"], call.Title.Words.Parts!["by"].Key));
+        Assert.StartsWith(expected, call.Title.Words.Args["answer"]);
     }
 
     [Fact]

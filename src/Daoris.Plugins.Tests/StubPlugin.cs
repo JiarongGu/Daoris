@@ -21,6 +21,11 @@ static class StubPlugin
             var p = frame["params"]!;
             var request = (string?)p["request"];
             var subject = (string?)p["subject"] ?? "";
+            if ((string?)p["kind"] is "rows.read@1" or "rows.press@1")
+            {
+                Rows(p, data, request);
+                continue;
+            }
             switch (mode)
             {
                 case "crash": return 3;
@@ -45,6 +50,17 @@ static class StubPlugin
             else Send("answer", new JsonObject { ["request"] = request, ["outcome"] = "Pass", ["words"] = $"opened stub request 1 for {(string?)p["body"]?["branch"]} under {(string?)p["key"]}" });
         }
         return 0;
+    }
+
+    /// <summary>Its rows (`rows.read@1`): a status line with one act and a well; a press (`rows.press@1`) is kept in its data folder with the actor it came as.</summary>
+    static void Rows(JsonNode p, string data, string? request)
+    {
+        var pressed = Path.Combine(data, "pressed.txt");
+        if ((string?)p["kind"] == "rows.press@1") File.WriteAllText(pressed, $"{(string?)p["body"]?["verb"]} by {(string?)p["actor"]}");
+        var status = File.Exists(pressed) ? File.ReadAllText(pressed) : "ready";
+        Send("answer", new JsonObject { ["request"] = request, ["outcome"] = "Pass", ["words"] = "rows", ["rows"] = new JsonArray(
+            new JsonObject { ["title"] = $"Stub status: {status}", ["state"] = "Idle", ["acts"] = new JsonArray(new JsonObject { ["verb"] = "refresh", ["label"] = "Refresh now" }) },
+            new JsonObject { ["title"] = "stub log line 1\nstub log line 2", ["shape"] = "Well" }) });
     }
 
     static void Send(string method, JsonObject parameters) =>

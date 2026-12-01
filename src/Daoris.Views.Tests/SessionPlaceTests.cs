@@ -44,4 +44,17 @@ public class SessionPlaceTests
         Assert.Equal(["run-1", "story/q1/000001", "story/q1/000002"], story.Members);
         Assert.Equal("1", story.Detail!.Words!.Args!["count"]);
     }
+
+    [Fact]
+    public void A_request_that_ended_and_an_agents_ask_folded_with_its_answer_stand_in_the_story_where_they_happened_and_an_open_request_does_not()
+    {
+        var rows = new[]
+        {
+            Of("story/q1/000000", "story", "began", 1), Of("request/rq-1", "request", "timed out", 2, "q1") with { State = RowState.Failed },
+            Of("request/rq-2", "request", "open", 3, "q1") with { State = RowState.Waiting }, Of("question/n-1", "question", "asked", 4, "q1") with { Shape = Shape.Fold },
+            Of("request/rq-9", "request", "another line", 2, "q2") with { State = RowState.Failed },
+        };
+
+        Assert.Equal(["story/q1/000000", "request/rq-1", "question/n-1"], Story(Places.Of("session/q1", rows, Noon, Places.Tail)).Members);
+    }
 }

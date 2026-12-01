@@ -109,6 +109,23 @@ public class PluginsTests
     }
 
     [Fact]
+    public async Task A_plugins_rows_are_served_as_written_with_whose_they_are_and_when_asked_and_a_press_returns_to_it_as_a_request_of_the_owners()
+    {
+        await using var rig = new Rig();
+        rig.On(Rig.Manifest("ok", extra: """, "rows": [ { "name": "status" } ]"""));
+
+        var row = await rig.Served(r => r.Id == "plugin-row/stub/status/000");
+        Assert.Equal(("Stub status: ready", "plugins.row.whose", "actor.plugin", Shape.Line), (row.Title.Authored, row.Detail!.Words!.Key, row.Detail.Words.Parts!["plugin"].Key, row.Shape));
+        Assert.Equal((rig.Clock.Now, "refresh", "Refresh now"), (row.Evidence.AsOf, row.Acts.Single().Verb, row.Acts.Single().Label.Args!["label"]));   // its words as written
+        Assert.Equal(Shape.Well, (await rig.Served(r => r.Id == "plugin-row/stub/status/001")).Shape);
+
+        Assert.NotNull((await rig.Plugins.Served.PressAsync(new Press(row.Id, "delete", null, row.Version, rig.Owner), Rig.Bound)).Refusal);   // a verb the row never offered
+        Assert.Null((await rig.Plugins.Served.PressAsync(new Press(row.Id, "refresh", null, row.Version, rig.Owner), Rig.Bound)).Refusal);
+        await rig.Served(r => r.Title.Authored == $"Stub status: refresh by {rig.Owner.Id}");   // it heard the press as the owner's, and its rows were asked again
+        Assert.Contains(rig.Bus.Journal(), p => p.Kind == "request.opened@1" && p.Subject == "plugin/stub" && p.Actor == rig.Owner.Id);
+    }
+
+    [Fact]
     public async Task A_plugins_crash_ends_its_open_requests_broken()
     {
         await using var rig = new Rig();
@@ -410,6 +427,14 @@ sealed class Rig : IAsyncDisposable
         await foreach (var change in Plugins.Rows.Watch(Bound))
             if (change is Upserted { Row: var row } && row.Id == "plugin/" + id) return row;
         throw new InvalidOperationException($"no row for {id}");
+    }
+
+    /// <summary>The first row the plugins serve that matches, as a watch begun now reads it.</summary>
+    public async Task<Row> Served(Func<Row, bool> match)
+    {
+        await foreach (var change in Plugins.Served.Watch(Bound))
+            if (change is Upserted { Row: var row } && match(row)) return row;
+        throw new InvalidOperationException("no such row");
     }
 
     public async ValueTask DisposeAsync()
