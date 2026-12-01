@@ -26,8 +26,9 @@ public sealed record Text
 
 public enum RowState { Idle, Working, Waiting, NeedsYou, Done, Failed, Off }
 
-/// <summary>A press the row offers; the page shows only these.</summary>
-public sealed record Act(string Verb, Words Label, bool Confirm);
+/// <summary>A press the row offers; the page shows only these. `Needs` marks an act that cannot be taken without the owner's words in its payload (a hand-over names
+/// the agent, an account added from a composer names it and the account), which a press that carries none, the palette's, is refused.</summary>
+public sealed record Act(string Verb, Words Label, bool Confirm, bool Needs = false);
 
 /// <summary>How is one of read, said, measured, guessed. Tier is the model tier that ran, where a model ran.</summary>
 public sealed record Evidence(string How, DateTimeOffset AsOf, string? Tier);

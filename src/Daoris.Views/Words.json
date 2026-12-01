@@ -30,6 +30,7 @@
   "views.studio.accounts": { "en": "Accounts", "zh": "账号" },
   "views.studio.repositories": { "en": "Repositories", "zh": "仓库" },
   "views.palette.ask": { "en": "Ask the front desk: “{query}”", "zh": "问前台：“{query}”" },
+  "views.palette.nothing": { "en": "Nothing matches “{query}”", "zh": "没有匹配“{query}”的内容" },
   "views.palette.settings": { "en": "Settings", "zh": "设置" },
   "views.setting.theme": { "en": "Theme", "zh": "主题" },
   "views.setting.language": { "en": "Language", "zh": "语言" },

@@ -34,7 +34,7 @@ public class ViewServiceTests
 
     static async Task<ViewService> Started(Clock clock, params Row[] rows)
     {
-        var service = new ViewService([new Unit(rows)], Scratch(), clock, () => { }, _ => { });
+        var service = new ViewService([new Unit(rows)], Scratch(), clock, () => { }, _ => { }, Lexicon.Of([typeof(ViewService).Assembly]));
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         while (true)
         {

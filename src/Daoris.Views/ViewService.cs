@@ -11,6 +11,7 @@ public sealed class ViewService : IDisposable
     readonly IReadOnlyList<IRowSource> sources;
     readonly FactLog<string> seen;
     readonly IClock clock;
+    readonly Lexicon words;
     readonly Action afterPress;
     internal readonly Action<string> log;
     readonly CancellationTokenSource life = new();
@@ -18,11 +19,12 @@ public sealed class ViewService : IDisposable
     readonly Dictionary<string, Row> known = [];
     readonly Dictionary<string, (string Signature, long Version)> made = [];
     DateTimeOffset left;   // the seen mark, kept here: the log is read once, when the service starts, and MarkLeft moves it
-    IReadOnlyDictionary<string, Press> routes = new Dictionary<string, Press>();   // where a press on each row of the palette last opened goes
+    readonly Dictionary<string, IReadOnlyDictionary<string, Press>> routes = [];   // for each palette shown: where a press on each of its rows goes
     TaskCompletionSource pulse = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    public ViewService(IReadOnlyList<IRowSource> sources, string folder, IClock clock, Action afterPress, Action<string> log)
+    public ViewService(IReadOnlyList<IRowSource> sources, string folder, IClock clock, Action afterPress, Action<string> log, Lexicon words)
     {
+        this.words = words;
         this.sources = sources;
         this.clock = clock;
         this.afterPress = afterPress;
@@ -62,6 +64,12 @@ public sealed class ViewService : IDisposable
     /// <summary>Completes when some unit's rows next change.</summary>
     internal Task Changed() { lock (gate) return pulse.Task; }
 
+    /// <summary>The palette `place` closed: a press on one of its rows goes nowhere any more.</summary>
+    internal void Shut(string place) { lock (gate) routes.Remove(place); }
+
+    /// <summary>Whether a palette shown lists `row`, a row whose press goes to another row.</summary>
+    internal bool Routed(string row) { lock (gate) return routes.Values.Any(r => r.ContainsKey(row)); }
+
     /// <summary>The place as rows by id: a root, its sections, the rows chosen for them and what those name as children. A row Views makes
     /// takes a version that rises whenever what it holds changes.</summary>
     internal Dictionary<string, Row> Compose(string place, DateTimeOffset since, int tail, string query = "", string lang = "en")
@@ -70,10 +78,12 @@ public sealed class ViewService : IDisposable
         {
             if (Palette.Is(place))   // the palette: the commands the query finds, and where a press on each goes
             {
-                var found = Palette.Find(known.Values, since, query, lang, place == Palette.Side, clock.Now);
-                routes = found.Routes;
+                var found = Palette.Find(known.Values, since, query, lang, place == Palette.Side, clock.Now, words);
+                routes[place] = found.Routes;
                 var commands = found.Rows.ToDictionary(r => r.Id);
-                commands[place] = new Row(place, "place", 1, Text.Of("views.region"), null, RowState.Idle, null, null, null, [], new Evidence("measured", clock.Now, null), [.. found.Rows.Select(r => r.Id)], Shape.Region);
+                // A query that finds nothing is said by the root's detail, so the page decides nothing from an empty list.
+                var nothing = found.Rows.Count == 0 && query.Trim().Length > 0 ? Text.Of("views.palette.nothing", new Dictionary<string, string> { ["query"] = query.Trim() }) : null;
+                commands[place] = new Row(place, "place", 1, Text.Of("views.region"), nothing, RowState.Idle, null, null, null, [], new Evidence("measured", clock.Now, null), [.. found.Rows.Select(r => r.Id)], Shape.Region);
                 return commands;
             }
             var layout = Places.Of(place, known.Values, since, tail);
@@ -146,9 +156,10 @@ public sealed class ViewService : IDisposable
     {
         if (by.Kind != ActorKind.Owner) return new Answer(null, new Words("views.refused.channel"));
         lock (gate)   // a press on a palette row is the press of the row's act that it names
-            if (routes.TryGetValue(press.RowId, out var target))
+            if (routes.Values.Select(r => r.GetValueOrDefault(press.RowId)).FirstOrDefault(t => t is not null) is { } target)
             {
                 if (press.Verb != target.Verb) return new Answer(null, new Words("views.refused.acts"));
+                if (target.RowId != HomePlace.Finished && (!known.TryGetValue(target.RowId, out var listed) || !listed.Acts.Any(a => a.Verb == target.Verb && Palette.Takes(a)))) return new Answer(null, new Words("views.refused.acts"));   // the row no longer offers it
                 press = target with { Payload = press.Payload };
             }
         if (press is { RowId: HomePlace.Finished, Verb: HomePlace.CaughtUpVerb })   // the one press Views answers itself: the seen mark moves to now

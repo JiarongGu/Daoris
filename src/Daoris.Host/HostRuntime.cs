@@ -37,7 +37,7 @@ public sealed class HostRuntime : IAsyncDisposable
             ticking = looks.RunAsync(life.Token);
             listening = ListenAsync(home.Pipe, verbs, log, life.Token);
             owner = new OwnerRows(home, units, verbs, new SystemClock());
-            views = new ViewService([.. units.Sources, owner], home.Sub("views"), new SystemClock(), () => _ = looks.Once(life.Token), log.Write);
+            views = new ViewService([.. units.Sources, owner], home.Sub("views"), new SystemClock(), () => _ = looks.Once(life.Token), log.Write, Catalogues());
             holding = units.Holders.RunAsync(life.Token).ContinueWith(t => { if (t.IsFaulted) log.Write($"holders: {t.Exception!.GetBaseException()}"); }, TaskScheduler.Default);
             Seat = new Seat(views, units.Actors.Owner);
         }
@@ -49,6 +49,10 @@ public sealed class HostRuntime : IAsyncDisposable
             throw;
         }
     }
+
+    /// <summary>The words of every unit this host is made of, read once for the views to match what the owner types.</summary>
+    static Lexicon Catalogues() =>
+        Lexicon.Of(typeof(HostRuntime).Assembly.GetReferencedAssemblies().Where(a => a.Name!.StartsWith("Daoris.", StringComparison.Ordinal)).Select(System.Reflection.Assembly.Load).Prepend(typeof(HostRuntime).Assembly));
 
     internal Home Home { get; }
 

@@ -11,6 +11,9 @@ namespace Daoris.Views;
 /// The palette (`palette`, and `palette/side` for the sidebar's own search) is not a place the window shows: its snapshot holds the command rows `Query` finds, in the reader's `Lang`, and the place open stays open.</summary>
 public sealed record OpenRequest(string Place, int? Tail = null, string? Query = null, string? Lang = null);
 
+/// <summary>Request `SHUT`: the palette `Place` named is closed, so a press on one of the rows it listed is refused from here on.</summary>
+public sealed record ShutRequest(string Place);
+
 /// <summary>Request `PRESS`: a press on a row's act, with the version shown.</summary>
 public sealed record PressRequest(string Row, string Verb, JsonElement? Payload, long? Version);
 
@@ -34,7 +37,7 @@ public static class Messages
     };
 
     /// <summary>What the page may send and what it may receive: the type generator's whole input, beside the kernel's rows.</summary>
-    public static readonly IReadOnlyList<Type> ToHost = [typeof(OpenRequest), typeof(PressRequest)];
+    public static readonly IReadOnlyList<Type> ToHost = [typeof(OpenRequest), typeof(ShutRequest), typeof(PressRequest)];
     public static readonly IReadOnlyList<Type> FromHost = [typeof(SnapshotMsg), typeof(ChangeMsg), typeof(PressReply)];
     public static readonly IReadOnlyList<Type> Parts = [typeof(Words), typeof(Text), typeof(Act), typeof(Evidence), typeof(FormSpec), typeof(Row), typeof(Gone)];
     public static readonly IReadOnlyList<Type> Enums = [typeof(RowState), typeof(Shape)];
