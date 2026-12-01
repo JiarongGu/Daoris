@@ -133,8 +133,12 @@ sealed class Rig : IDisposable
     readonly AgentFleet fleet;
     readonly int heavy;
     readonly TimeSpan minute;
+    /// <summary>The bus whose timers wake the runs, its waiter running, where the rig was made with one; none otherwise (a run is acted on when looked at).</summary>
+    public readonly Bus? Bus;
+    readonly Actor? self;
+    readonly CancellationTokenSource running = new();
 
-    public Rig(string? declaration = null, int max = 3, (string, string)[]? files = null, int heavy = 2, TimeSpan? minute = null)
+    public Rig(string? declaration = null, int max = 3, (string, string)[]? files = null, int heavy = 2, TimeSpan? minute = null, bool bus = false)
     {
         this.heavy = heavy;
         this.minute = minute ?? TimeSpan.FromMinutes(1);
@@ -149,6 +153,13 @@ sealed class Rig : IDisposable
             OpenTimeout = TimeSpan.FromSeconds(60), ReadTimeout = TimeSpan.FromSeconds(60), QuietPoll = TimeSpan.FromMilliseconds(20),
         });
         Spy = new SpyAgents(fleet);
+        if (bus)
+        {
+            var actors = new Actors(Scratch.Sub("actors"), Clock);
+            Bus = new Bus(Scratch.Sub("bus"), Clock, actors.Mint(ActorKind.Job, null, false, new ActorScope("bus")));
+            self = actors.Mint(ActorKind.Job, null, false, new ActorScope("delivery"));
+            _ = Bus.RunAsync(running.Token).ContinueWith(_ => { }, TaskScheduler.Default);
+        }
         Delivery = Open();
     }
 
@@ -160,14 +171,23 @@ sealed class Rig : IDisposable
 
     public Leases Leases => new(new FileStore(Scratch.Sub("leases")), Clock);
 
-    /// <summary>A delivery over the same folders: what a restart is.</summary>
+    /// <summary>A delivery over the same folders: what a restart is. With a bus, the one before hears no timer more, as a process that ended.</summary>
     public Delivery Open()
     {
+        if (Bus is not null) Delivery?.Dispose();
         Answerers.Facts = id => All(new RunId(id));
         return Delivery = new Delivery(new DeliveryOptions(Wrap(Slots), _ => Repo.Folder, Scratch.Sub("state"), Leases, Clock)
         {
             Agents = Spy, Answerers = Answerers, Casting = Casting, HeavyPlaces = heavy, Minute = minute, BuilderFamily = _ => BuilderFamily, AccountsOf = agent => AccountsOf(agent),
+            Bus = Bus, Self = self,
         });
+    }
+
+    /// <summary>The timers set to wake the run that have neither fired nor been cancelled, as the bus's journal tells them.</summary>
+    public int Pending(RunId run)
+    {
+        var told = Bus!.Journal().Where(p => p.Subject == run.Value).ToList();
+        return told.Count(p => p.Kind == "timer.set@1") - told.Count(p => p.Kind is "delivery.wake@1" or "timer.cancelled@1");
     }
 
     public async Task<AccountId> SignIn(string name)
@@ -231,6 +251,8 @@ sealed class Rig : IDisposable
 
     public void Dispose()
     {
+        running.Cancel();
+        if (Bus is not null) Delivery.Dispose();
         fleet.Dispose();
         Slots.Dispose();
         Scratch.Dispose();

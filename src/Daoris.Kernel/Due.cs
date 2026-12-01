@@ -41,7 +41,7 @@ public sealed partial class Bus
 
     readonly FactLog<DueFact> due;
     readonly FileStore locks;
-    readonly object dueGate = new();
+    readonly object dueGate = new(), wakeGate = new();
     readonly Dictionary<string, Held> requests = [];
     readonly Dictionary<string, Timer> timers = [];
     long folded;
@@ -80,6 +80,29 @@ public sealed partial class Bus
 
     /// <summary>A timer no longer wanted: it never fires, and a wait on it ends.</summary>
     public bool Cancel(string timer, Actor by) => Close(timer, "cancelled", by);
+
+    /// <summary>The subject's one wake of <paramref name="kind"/>: a pending one due at or before <paramref name="at"/> stands (it wakes the subject
+    /// sooner, and what the subject then finds due it asks for again); any later one is cancelled and one is set for the time. It reads the timers the
+    /// bus holds, so a restart finds the one the process before it set and a subject never gathers a chain of them. The timer that stands.</summary>
+    public string Wake(string kind, string subject, DateTimeOffset at, Actor by)
+    {
+        kind = new Envelope(kind, subject, by.Id).Kind;
+        lock (wakeGate)
+        {
+            var pending = Waiting(kind, subject);
+            var stands = pending.FirstOrDefault(t => t.Due <= at);
+            foreach (var later in pending.Where(t => t != stands)) Cancel(later.Id, by);
+            return stands?.Id ?? Set(kind, subject, at, by);
+        }
+    }
+
+    /// <summary>When the subject's pending timers of <paramref name="kind"/> are due, earliest first.</summary>
+    public IReadOnlyList<DateTimeOffset> Pending(string kind, string subject) => [.. Waiting(kind, subject).Select(t => t.Due)];
+
+    List<Timer> Waiting(string kind, string subject)
+    {
+        lock (dueGate) return [.. timers.Values.Where(t => !t.Over && t.Kind == kind && t.Subject == subject).OrderBy(t => t.Due)];
+    }
 
     bool Close(string timer, string how, Actor by)
     {

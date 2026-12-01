@@ -22,7 +22,6 @@ public sealed class Lines : ILines, IDisposable
     const string DueKind = "line.due@1";
     readonly Actor? self;
     readonly IDisposable? woken;
-    readonly HashSet<(string, DateTimeOffset)> due = [];
 
     public Lines(LinesOptions options)
     {
@@ -42,12 +41,11 @@ public sealed class Lines : ILines, IDisposable
 
     internal void Wake(Line line) => _ = line.LookAsync(Life.Token);
 
-    /// <summary>The line is looked at again at the time, on the bus's timer (kept across a restart); none without a bus.</summary>
+    /// <summary>The line is looked at again at the time, on the bus's timer (kept across a restart): the line's one, which a sooner one already set
+    /// stands for; none without a bus.</summary>
     internal void Due(string line, DateTimeOffset at)
     {
-        if (Options.Bus is not { } bus || self is null) return;
-        lock (sync) if (!due.Add((line, at))) return;
-        bus.Set(DueKind, line, at, self);
+        if (Options.Bus is { } bus && self is not null) bus.Wake(DueKind, line, at, self);
     }
 
     /// <summary>The lines this home already holds: each is read from its facts, watches its run again, and where its part's process is gone

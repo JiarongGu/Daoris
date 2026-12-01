@@ -65,9 +65,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
     readonly Dictionary<string, Acting> acting = [];   // the runs an act is carrying out now
     readonly Dictionary<string, Task<HolderAnswer>> answers = [];   // each holder's question waited on, by its id
     readonly HashSet<string> taken = [];   // the questions this process wrote the receipt of
-    readonly Dictionary<string, int> rechecks = [];   // the looks again in a row at a run's block, and whether one is due
-    readonly HashSet<string> rechecking = [];
-    readonly HashSet<(string, DateTimeOffset)> due = [];
+    readonly Dictionary<string, int> rechecks = [];   // the looks again in a row at a run's block
     readonly Dictionary<string, List<Channel<(long Seq, RunFact Fact)>>> watchers = [];
     readonly CancellationTokenSource life = new();
     readonly IDisposable? woken;
@@ -81,7 +79,6 @@ public sealed partial class Delivery : IDelivery, IDisposable
         rows = new DeliveryRows(BuildRows, (id, ct) => StopAsync(new RunId(id), "stopped from the window", ct), clock);
         woken = options.Bus?.Subscribe(new Subscriber("delivery", [WakeKind[..WakeKind.IndexOf('@')]], (told, _) =>
         {
-            lock (sync) rechecking.Remove(told.Subject);
             Wake(told.Subject);   // the act runs on its own: a gate may take a quarter of an hour, past any handler's bound
             return Task.CompletedTask;
         }));
@@ -221,12 +218,10 @@ public sealed partial class Delivery : IDelivery, IDisposable
 
     // ---- what wakes a run ----
 
-    /// <summary>A wake of the run at a time, on the bus's timer; none without a bus.</summary>
+    /// <summary>A wake of the run at a time, on the bus's timer: the run's one, which a sooner one already set stands for; none without a bus.</summary>
     void Due(string id, DateTimeOffset at)
     {
-        if (options.Bus is not { } bus || options.Self is not { } self) return;
-        lock (sync) if (!due.Add((id, at))) return;
-        bus.Set(WakeKind, id, at, self);
+        if (options.Bus is { } bus && options.Self is { } self) bus.Wake(WakeKind, id, at, self);
     }
 
     /// <summary>A block code may get past later (a fault, git, a push, a role nobody holds) is looked at again after 1, 4 and 16 minutes, then every 16;
@@ -234,11 +229,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
     void Recheck(string id)
     {
         int n;
-        lock (sync)
-        {
-            if (!rechecking.Add(id)) return;
-            n = rechecks[id] = rechecks.GetValueOrDefault(id) + 1;
-        }
+        lock (sync) n = rechecks[id] = rechecks.GetValueOrDefault(id) + 1;
         Due(id, clock.Now + Rechecks[Math.Min(n, Rechecks.Length) - 1]);
     }
 

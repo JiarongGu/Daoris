@@ -436,7 +436,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
             await TransientHeldAsync();   // a yes writes the next round's first try
             return;
         }
-        if (state.RetryAt is { } due && due > owner.Clock.Now) owner.Due(id, due);   // kept across a restart: the bus holds the timer, and this one is its twin
+        if (state.RetryAt is { } due && due > owner.Clock.Now) owner.Due(id, due);   // the bus kept the timer across a restart: this finds it
         if (state.RetryAt is { } at ? at > owner.Clock.Now : state.Pending.Count == 0) return;
         if (state.HandingTo is not null) { await PlaceHeldAsync(); return; }   // a hand-over asked for during the wait goes first, as anywhere the line is placed
         try

@@ -163,6 +163,24 @@ public class BusTests
     }
 
     [Fact]
+    public void A_subjects_wake_is_one_timer_the_sooner_standing_and_a_restart_finds_it_and_ends_a_chain_an_earlier_build_left()
+    {
+        using var rig = new Rig();
+        var bus = rig.Bus();
+        var now = rig.Clock.Now;
+        bus.Set("line.due@1", "l1", now.AddMinutes(9), rig.Job);   // a chain an earlier build left
+        bus.Set("line.due@1", "l1", now.AddMinutes(7), rig.Job);
+
+        bus.Wake("line.due@1", "l1", now.AddMinutes(5), rig.Job);   // sooner: it replaces both
+        bus.Wake("line.due@1", "l1", now.AddMinutes(8), rig.Job);   // later: the sooner one stands
+        bus.Wake("line.due@1", "l2", now.AddMinutes(8), rig.Job);   // another subject's is its own
+        rig.Bus().Wake("line.due@1", "l1", now.AddMinutes(6), rig.Job);   // a restart finds the one there is
+
+        Assert.Equal([now.AddMinutes(5)], rig.Bus().Pending("line.due@1", "l1"));
+        Assert.Equal([now.AddMinutes(8)], rig.Bus().Pending("line.due@1", "l2"));
+    }
+
+    [Fact]
     public async Task A_due_item_that_cannot_be_acted_on_is_logged_and_the_waiter_goes_on_to_fire_the_next()
     {
         using var rig = new Rig();
