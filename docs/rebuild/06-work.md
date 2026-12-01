@@ -22,10 +22,13 @@ every question with five outcomes and a named next party, and ask the owner only
   it says), counted from when it became vacant and kept in the question's facts and as a timer on the bus, so a restart keeps the count. Only then it reaches the owner once, as the final exit: one notice with the
   whole story (what, who held it and how long, why each could not, the one answer needed), told once, kept by the home.
 - **An ask becomes quests without the owner's dispatch.** Where the casting holds an `intake` role, `Intake` puts the ask to it as a
-  role question through the holder runner: the agent reads the ask, splits it and names the registered repository of each piece (its
-  last message: `YES` and one JSON array of repo, title, brief); Work publishes a quest for each, carrying the ask's requirements.
-  Where none is held, or the intake settles nothing (`NO`, no answer, no registered repository named), the ask is one quest for the
-  repository the owner named. The `ask` verb and the window's ask press take this one path.
+  role question keyed by the ask, through the holder runner, and the press returns at once: the agent reads the ask, splits it and names
+  the registered repository of each piece (its last message: `YES` and one JSON array of repo, title, brief); the question's answered
+  fact publishes a quest for each, carrying the ask's requirements, and the composition starts their lines outside the bus's handler, for the host's life; then the answer is taken by the actor that asked
+  (the routing it reads is the question's own field, never the words its holder is told). An
+  ask that became quests publishes none again, so an answer heard twice starts only what the first left. Where none is held, or the
+  intake settles nothing (`NO`, no answer by its deadline, no registered repository named), the ask is one quest for the repository the
+  owner named. The `ask` verb and the window's ask press take this one path.
 - **An agent's word never closes work.** A quest is Done only on code's proof (Delivery's landed witness), Declined only
   with a reason. Open → Taken (an atomic take) → Done | Declined; nothing leaves a close; one title is one quest.
 - **A question to the owner carries** what it is in the asker's words, what yes does, what no does, where to look, how it
@@ -78,7 +81,9 @@ its inquiry as its own family and must be the one bound to the question.
   `question.answered` fact or its deadline timer, whichever comes first. Asking again with the same
   asker, role, place and subject returns the same question while it waits, and once answered until the asker writes `question.taken`
   by its own actor (the receipt), once it has acted on the answer; so an asker whose wait was cancelled, or that restarted, reads the
-  answer it missed by asking again, and its next ask after the receipt is a new question.
+  answer it missed by asking again, and its next ask after the receipt is a new question. Taken before it is answered (what it asked about has
+  changed), the question is withdrawn: the request it stands at ends, its deadline is cancelled, nobody may answer it, and a wait on it reads
+  a refusal.
 - The risk record is one file in the home (`risk.json`): rows of kind, place, class, role; the judge reads it on every
   call (no cache that outlives a change) and records `risk.judged` with the rule and revision for each verdict it gives a
   hold.

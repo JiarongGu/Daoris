@@ -21,7 +21,6 @@ public interface ILines
     /// <summary>The next part on another agent, briefed.</summary>
     Task HandOverAsync(LineId line, AgentId agent, string by, CancellationToken ct);
     Task StopAsync(LineId line, string reason, CancellationToken ct);
-    Task LookAsync(CancellationToken ct);
     /// <summary>Kind `line`, its parts as children (rows of kind `part`).</summary>
     IRowSource Rows { get; }
 }
@@ -37,7 +36,9 @@ public sealed class LineRefusedException(string reason, string message, IReadOnl
 /// <summary>The default: no role has a supervisor, so a line that must ask waits and says so.</summary>
 public sealed class NobodySupervises : ISupervision
 {
-    public Task<bool> AskAsync(string role, string line, string question, CancellationToken ct) => Task.FromResult(false);
+    public Task<string?> AskAsync(string role, string line, string question, CancellationToken ct, string? about = null) => Task.FromResult<string?>(null);
+    public Task<HolderAnswer> AnsweredAsync(string question, CancellationToken ct) => throw new InvalidOperationException("nobody was asked");
+    public Task TakeAsync(string line, string question, CancellationToken ct) => Task.CompletedTask;
 }
 
 /// <summary>An account of an agent as a line sees it now: whether a part can open on it, and where it is not ready, when it is believed to
@@ -45,11 +46,13 @@ public sealed class NobodySupervises : ISupervision
 public sealed record AccountReading(AccountId Id, bool Ready, DateTimeOffset? ReadyAt);
 
 /// <summary>What a line reads of accounts when a part must go somewhere: the accounts of an agent in the order to try them, and the one the
-/// owner picked for a line, if any (a line is never moved off it).</summary>
+/// owner picked for a line, if any (a line is never moved off it). Changed is raised after each change of an account: a line that waits for one is
+/// looked at again then, never on a period.</summary>
 public interface ILineAccounts
 {
     IReadOnlyList<AccountReading> Of(AgentId agent);
     AccountId? PickedFor(LineId line);
+    event Action? Changed;
 }
 
 /// <summary>The default: no account is known, so a part that must go elsewhere holds with its reason.</summary>
@@ -57,6 +60,7 @@ public sealed class NoAccounts : ILineAccounts
 {
     public IReadOnlyList<AccountReading> Of(AgentId agent) => [];
     public AccountId? PickedFor(LineId line) => null;
+    public event Action? Changed { add { } remove { } }
 }
 
 /// <summary>Agents' accounts as lines read them; the owner's picks are given by <paramref name="picked"/>.</summary>
@@ -66,6 +70,12 @@ public sealed class FleetAccounts(Accounts accounts, Func<LineId, AccountId?>? p
         [.. accounts.Of(agent).Select(a => new AccountReading(a.Id, a.State is AccountState.Ready or AccountState.NearLimit, a.State == AccountState.Limited ? a.LimitedUntil : null))];
 
     public AccountId? PickedFor(LineId line) => picked?.Invoke(line);
+
+    public event Action? Changed
+    {
+        add => accounts.Changed += value;
+        remove => accounts.Changed -= value;
+    }
 }
 
 /// <summary>What the lines work with. State is where each line keeps its fact log; Builder is the agent the `build` role casts.</summary>
@@ -89,4 +99,7 @@ public sealed record LinesOptions(IWork Work, IDelivery Delivery, ICopies Copies
     public TimeSpan AskWithin { get; init; } = TimeSpan.FromMinutes(10);
     /// <summary>What a brief may weigh (a Han, kana or Hangul character weighs 3).</summary>
     public int BriefBound { get; init; } = 40_000;
+    /// <summary>The bus whose timers wake a line when what it waits for is due (a retry, an account's reset, a try after a failed open or a fault); with
+    /// none, nothing is due at a time: a line is looked at at its start and on the words, facts and account changes that come to it.</summary>
+    public Bus? Bus { get; init; }
 }

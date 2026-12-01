@@ -16,7 +16,8 @@ static class WorkWords
         RefusedNotOwners = "work.refused.not-owners", RefusedMoved = "work.refused.moved", RefusedVersion = "work.refused.version";
     public const string HolderOn = "work.holder.on";
     public const string WaitsHolder = "work.waits.holder", WaitsOwner = "work.waits.owner", ActYes = "work.act.yes", ActNo = "work.act.no",
-        WaitsVacant = "work.waits.vacant", VacantDetail = "work.vacant.detail", QuestionDetail = "work.question.detail", ExitDetail = "work.exit.detail", AnswerDetail = "work.answer.detail";
+        WaitsVacant = "work.waits.vacant", VacantDetail = "work.vacant.detail", QuestionDetail = "work.question.detail", ExitDetail = "work.exit.detail", AnswerDetail = "work.answer.detail",
+        WithdrawnDetail = "work.withdrawn.detail";
 
     public static Words Say(string key, params (string Name, string Value)[] args) =>
         new(key, args.Length == 0 ? null : args.ToDictionary(a => a.Name, a => a.Value));

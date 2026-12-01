@@ -100,7 +100,7 @@ public class PaletteTests
     /// <summary>A service over the unit whose palette has been asked until it lists `offered`.</summary>
     static async Task<ViewService> Serving(Questions unit, Clock clock, string offered, CancellationToken ct)
     {
-        var service = new ViewService([unit], Path.Combine(Root(), "_fixtures", "views-palette", Guid.NewGuid().ToString("N")[..8]), clock, () => { }, _ => { }, Words);
+        var service = new ViewService([unit], Path.Combine(Root(), "_fixtures", "views-palette", Guid.NewGuid().ToString("N")[..8]), clock, _ => { }, Words);
         while (true)
         {
             var next = service.Changed();

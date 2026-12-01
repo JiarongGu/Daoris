@@ -14,6 +14,7 @@ namespace Daoris.Delivery;
 [JsonDerivedType(typeof(Landed), "landed")]
 [JsonDerivedType(typeof(Returned), "returned")]
 [JsonDerivedType(typeof(Stopped), "stopped")]
+[JsonDerivedType(typeof(Deciding), "deciding")]
 public abstract record RunFact;
 
 /// <summary>The copy the run took; its path goes to the builder, never to a row.</summary>
@@ -21,19 +22,24 @@ public sealed record Taken(string Repo, string Quest, string Branch, string Line
 /// <summary>Paths are the files the candidate changes against the line (what the owner's condition reads).</summary>
 public sealed record Submitted(Candidate Candidate, IReadOnlyList<string>? Paths = null) : RunFact;
 /// <summary>Asked, Answered and Red are for one candidate, named by its Commit: a fact for another is ignored.
-/// A requirement put to an answerer (`gate:&lt;name&gt;`, `agent:&lt;id&gt;[:&lt;account&gt;]` or `holder`), to answer by Deadline.</summary>
-public sealed record Asked(string Requirement, string Answerer, DateTimeOffset? Deadline, string Commit = "") : RunFact;
+/// A requirement put to an answerer (`gate:&lt;name&gt;`, `agent:&lt;id&gt;[:&lt;account&gt;]` or `holder`), to answer by Deadline; a holder's is the work
+/// unit's Question, which the run waits on.</summary>
+public sealed record Asked(string Requirement, string Answerer, DateTimeOffset? Deadline, string Commit = "", string? Question = null) : RunFact;
 /// <summary>The answer to the open ask. Key is what it was given for: the candidate's tree for a gate, its change for the reader and the owner.
-/// Tier is the model tier that ran, where a model read.</summary>
-public sealed record Answered(string Requirement, Outcome Outcome, string? Findings, string Key = "", string? Tier = null, string Commit = "") : RunFact;
-/// <summary>The run goes back to Build: what the requirement found, for the builder.</summary>
-public sealed record Red(string Requirement, string Findings, string Commit = "") : RunFact;
+/// Tier is the model tier that ran, where a model read. Question names the holder's question it records, written before that question is taken.</summary>
+public sealed record Answered(string Requirement, Outcome Outcome, string? Findings, string Key = "", string? Tier = null, string Commit = "", string? Question = null) : RunFact;
+/// <summary>The run goes back to Build: what the requirement found, for the builder; Question, where a decision's yes sent it.</summary>
+public sealed record Red(string Requirement, string Findings, string Commit = "", string? Question = null) : RunFact;
 /// <summary>Why code could not act at a step; written once per reason, so its time is when the wait began.</summary>
 public sealed record Blocked(Step Step, string On, string Why, IReadOnlyList<string> Paths) : RunFact;
 /// <summary>The first line commit seen with the candidate on the line; written once.</summary>
 public sealed record Landed(string Witness) : RunFact;
 public sealed record Returned : RunFact;
-public sealed record Stopped(string Reason) : RunFact;
+/// <summary>Question, where a decision's no stopped it.</summary>
+public sealed record Stopped(string Reason, string? Question = null) : RunFact;
+/// <summary>A landing conflict the rebases did not settle, put to a role (the line's supervisor, else the owner) as the work unit's Question: the run
+/// waits on its answer, with the conflict it was asked about.</summary>
+public sealed record Deciding(string Role, string Question, string Commit, string Line, string Tip, IReadOnlyList<string> Paths) : RunFact;
 
 /// <summary>An answer as the fold keeps it, with who gave it and when.</summary>
 internal sealed record Reply(string Requirement, string Answerer, Outcome Outcome, string? Findings, string Key, string? Tier, DateTimeOffset At);
@@ -44,17 +50,24 @@ internal sealed record RunState(
     Taken Taken, DateTimeOffset TakenAt, Candidate? Candidate, DateTimeOffset CandidateAt, IReadOnlyList<string> Paths,
     IReadOnlyDictionary<string, Reply> Kept, IReadOnlyList<Reply> History, Asked? Open, DateTimeOffset OpenAt, Red? Red, DateTimeOffset RedAt,
     Landed? Landed, DateTimeOffset LandedAt, bool Freed, DateTimeOffset FreedAt, Stopped? Stopped, DateTimeOffset StoppedAt,
-    Blocked? Block, DateTimeOffset BlockedAt, int Conflicts = 0, bool Conflicted = false, int Attempts = 0, DateTimeOffset? FirstSubmittedAt = null)
+    Blocked? Block, DateTimeOffset BlockedAt, int Conflicts = 0, bool Conflicted = false, int Attempts = 0, DateTimeOffset? FirstSubmittedAt = null,
+    Deciding? Deciding = null, IReadOnlyList<string>? Asks = null)
 {
     // Attempts counts the candidates submitted (the run's card says which one it is on) and FirstSubmittedAt is when the first came: where the run's card stands in the line's story.
     // Conflicts is the landing conflicts in a row: each attempt (a submitted candidate) that ended in a conflict adds one, an attempt that
-    // ended any other way starts the count again. Conflicted says whether the candidate now judged has conflicted.
+    // ended any other way starts the count again. Conflicted says whether the candidate now judged has conflicted. Deciding is the conflict's open
+    // question; Asks every holder question the run asked, in order.
 
     /// <summary>What a requirement's answer is given for: the content for a check, the change for a reading and the owner's look.</summary>
     public static string KeyOf(string requirement, Candidate candidate) => requirement is "reader" or "owner" ? candidate.Change : candidate.Tree;
 
     public bool Passes(string requirement) =>
         Candidate is not null && Kept.TryGetValue(requirement, out var reply) && reply.Key == KeyOf(requirement, Candidate);
+
+    /// <summary>The holder questions the run waits on no more: one a fact recorded the answer of, one a new candidate superseded, every one once the
+    /// run has ended. The run takes each (its receipt), which withdraws one still unanswered, so none is left open.</summary>
+    public IEnumerable<string> Owed =>
+        (Asks ?? []).Where(q => Stopped is not null || Landed is not null || q != Open?.Question && q != Deciding?.Question);
 
     public static RunState Of(IEnumerable<(DateTimeOffset At, RunFact Fact)> facts)
     {
@@ -67,17 +80,20 @@ internal sealed record RunState(
                 continue;
             }
             if (state is null) continue;
-            if (fact is not Blocked) state = state with { Block = null };
+            if (fact is not (Blocked or Daoris.Delivery.Deciding)) state = state with { Block = null };
+            if (((fact as Asked)?.Question ?? (fact as Daoris.Delivery.Deciding)?.Question) is { } asked && !(state.Asks ?? []).Contains(asked))
+                state = state with { Asks = [.. state.Asks ?? [], asked] };
             state = fact switch
             {
-                Submitted s => state with { Attempts = state.Attempts + 1, FirstSubmittedAt = state.FirstSubmittedAt ?? at, Candidate = s.Candidate, CandidateAt = at, Paths = s.Paths ?? [], History = [], Open = null, Red = null, Conflicts = state.Conflicted ? state.Conflicts : 0, Conflicted = false },
+                Submitted s => state with { Attempts = state.Attempts + 1, FirstSubmittedAt = state.FirstSubmittedAt ?? at, Candidate = s.Candidate, CandidateAt = at, Paths = s.Paths ?? [], History = [], Open = null, Red = null, Conflicts = state.Conflicted ? state.Conflicts : 0, Conflicted = false, Deciding = null },
+                Daoris.Delivery.Deciding d when d.Commit == state.Candidate?.Commit => state with { Deciding = d },
                 Asked a when a.Commit == state.Candidate?.Commit => state with { Open = a, OpenAt = at },
                 Answered a => Answer(state, a, at),
-                Red r when r.Commit == state.Candidate?.Commit => state with { Red = r, RedAt = at, Conflicts = r.Requirement == "conflict" ? state.Conflicts + 1 : state.Conflicts, Conflicted = r.Requirement == "conflict" },
+                Red r when r.Commit == state.Candidate?.Commit => state with { Red = r, RedAt = at, Conflicts = r.Requirement == "conflict" ? state.Conflicts + 1 : state.Conflicts, Conflicted = r.Requirement == "conflict", Deciding = null },
                 Blocked b => state with { Block = b, BlockedAt = at },
                 Landed l => state with { Landed = l, LandedAt = at },
                 Returned => state with { Freed = true, FreedAt = at },
-                Stopped s => state with { Stopped = s, StoppedAt = at },
+                Stopped s => state with { Stopped = s, StoppedAt = at, Deciding = null },
                 _ => state,
             };
         }

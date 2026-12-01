@@ -94,7 +94,7 @@ public sealed class Work : IWork, IDisposable
     internal string? BoundSession(QuestionId id) => questions.BoundSession(id);
 
     /// <summary>The questions a holder is yet to answer.</summary>
-    internal IReadOnlyList<QuestionState> Unanswered() => [.. questions.States().Where(q => q.Answer is null && q.Held == "role" && q.Holder is not null)];
+    internal IReadOnlyList<QuestionState> Unanswered() => [.. questions.States().Where(q => q is { Answer: null, Taken: false, Held: "role", Holder: not null })];
 
     /// <summary>Looks again for a holder of each vacant role: the holder runner calls it at its start, and each read of the casting a touch of the
     /// file brought.</summary>
@@ -148,7 +148,21 @@ public sealed class Work : IWork, IDisposable
 
     public Task<QuestionAnswer> AnsweredAsync(QuestionId id, CancellationToken ct) => questions.AnsweredAsync(id, ct);
 
-    public Task<bool> TakeAnswerAsync(QuestionId id, Actor asker, CancellationToken ct) => questions.TakeAsync(id, asker, ct);
+    /// <summary>A question's answer as the kernel's ports give it.</summary>
+    internal async Task<HolderAnswer> HolderAnswerAsync(string question, CancellationToken ct)
+    {
+        var answered = await AnsweredAsync(new QuestionId(question), ct);
+        return new HolderAnswer(answered.Outcome, answered.Words);
+    }
+
+    /// <summary>A question as its facts leave it, else null.</summary>
+    internal QuestionState? QuestionOf(string id) => questions.States().FirstOrDefault(q => q.Id == id);
+
+    /// <summary>An ask's words and requirements, and the quests it became so far.</summary>
+    internal (AskState? Ask, IReadOnlyList<QuestState> Quests) AskOf(AskId ask) =>
+        (ledger.Asks().FirstOrDefault(a => a.Id == ask.Value), [.. ledger.Quests().Where(q => q.Ask == ask.Value)]);
+
+    public Task<bool> TakeAnswerAsync(QuestionId id, Actor asker, CancellationToken ct) => Changed(() => questions.TakeAsync(id, asker, ct));
 
     /// <summary>A role at a place as a set-up reads it.</summary>
     internal CastSeat Seat(string role, string place) => questions.Casting.Seat(role, place);
@@ -184,6 +198,10 @@ public sealed class Work : IWork, IDisposable
 
     /// <summary>The titles of every quest published: what a new title may not repeat.</summary>
     internal IReadOnlyList<string> QuestTitles() => [.. ledger.Quests().Select(q => q.Title)];
+
+    /// <summary>The quests <paramref name="taker"/> holds (taken and not closed), each with the repository it works in.</summary>
+    public IReadOnlyList<(QuestId Quest, RepoId Repo)> Held(string taker) =>
+        [.. ledger.Quests().Where(q => q.Phase == Phase.Taken && q.Taker == taker).Select(q => (new QuestId(q.Id), new RepoId(q.Repo)))];
 
     async Task<T> Changed<T>(Func<Task<T>> write)
     {

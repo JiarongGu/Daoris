@@ -7,7 +7,7 @@ using Daoris.Views;
 
 namespace Daoris.Host;
 
-/// <summary>The host over one home, as one composition: the units, the looks, the command line's anonymous pipe, the role holders and the views.
+/// <summary>The host over one home, as one composition: the units, the bus, the command line's anonymous pipe, the role holders and the views.
 /// `daoris-host serve` and the desktop both start it, so there is one code path. Starting takes the home's lock (a refusal names its holder) and
 /// opens the units, which is the recovery; disposing stops everything and lets go.</summary>
 public sealed class HostRuntime : IAsyncDisposable
@@ -18,34 +18,30 @@ public sealed class HostRuntime : IAsyncDisposable
     readonly ViewService views;
     readonly Verbs verbs;
     readonly Desk desk;
-    readonly Task ticking, listening, holding;
+    readonly Task starting, listening, holding;
     int stopping;
 
-    HostRuntime(Home home, TimeSpan? period, string? profile, Action<string>? openFolder)
+    HostRuntime(Home home, string? profile, Action<string>? openFolder)
     {
         Home = home;
         held = home.TakeLock();
         try
         {
             var log = new HostLog(home.Sub("host.log"));
-            units = new Units(home, log.Write, profile, openFolder);   // opening the units is the recovery
-            var looks = new Looks(
-            [
-                ("delivery", Knobs.Faulty("delivery", units.Delivery.LookAsync, log.Write)),
-                ("lines", Knobs.Faulty("lines", units.Lines.LookAsync, log.Write)),
-            ], period ?? Knobs.Period(log.Write), Knobs.Bound(log.Write), log.Write);
+            units = new Units(home, log.Write, life.Token, profile, openFolder);   // opening the units is the recovery: each line is looked at once
             OwnerRows? owner = null;
             Desk? front = null;
             var setup = new SetupRows(home, units, new SystemClock(), log.Write);
-            verbs = new Verbs(home, units, () => { _ = looks.Once(life.Token); owner?.Refresh(); _ = setup.RefreshAsync(life.Token); front?.Refresh(); });
+            verbs = new Verbs(home, units, () => { owner?.Refresh(); _ = setup.RefreshAsync(life.Token); front?.Refresh(); });
             // Each long-running task says its own fault the moment it ends with one, not when the host stops.
             Task Said(string name, Task task) =>
                 task.ContinueWith(t => { if (t.IsFaulted) log.Write($"{name}: {t.Exception!.GetBaseException()}"); }, TaskScheduler.Default);
-            ticking = Said("looks", looks.RunAsync(life.Token));
+            // Each open run is judged once at the start; from then on a fact, a holder's answer or a bus timer wakes a run or a line, never a period.
+            starting = Said("delivery", units.Delivery.LookAsync(life.Token));
             listening = Said("pipe", ListenAsync(home.Pipe, verbs, log, life.Token));
             owner = new OwnerRows(home, units, verbs, new SystemClock(), openFolder);
             desk = front = DeskTools.Open(home, units, verbs, setup, new SystemClock());
-            views = new ViewService([.. units.Sources, owner, setup, desk], home.Sub("views"), new SystemClock(), () => { _ = looks.Once(life.Token); desk.Refresh(); }, log.Write, Catalogues());
+            views = new ViewService([.. units.Sources, owner, setup, desk], home.Sub("views"), new SystemClock(), log.Write, Catalogues());
             holding = Task.WhenAll(Said("bus", units.Bus.RunAsync(life.Token)), Said("holders", units.Holders.RunAsync(life.Token)));
             Seat = new Seat(views, units.Actors.Owner);
         }
@@ -70,8 +66,8 @@ public sealed class HostRuntime : IAsyncDisposable
     /// <summary>The name of the command line's pipe.</summary>
     public string Pipe => Home.Pipe;
 
-    /// <summary>Starts the host over `folder` (`DAORIS_HOME`, else the machine's default when null). `period` is the looks' pace where a caller sets it, else the knob's or the default; `profile` is where the agents' own sign-ins of this machine are kept (the user's profile folder when null).</summary>
-    public static HostRuntime Start(string? folder = null, TimeSpan? period = null, string? profile = null, Action<string>? openFolder = null) => new(folder is null ? Home.Open() : new Home(folder), period, profile, openFolder);
+    /// <summary>Starts the host over `folder` (`DAORIS_HOME`, else the machine's default when null). `profile` is where the agents' own sign-ins of this machine are kept (the user's profile folder when null); `openFolder` opens a folder for the owner where the desktop gives one.</summary>
+    public static HostRuntime Start(string? folder = null, string? profile = null, Action<string>? openFolder = null) => new(folder is null ? Home.Open() : new Home(folder), profile, openFolder);
 
     /// <summary>A press as `by` (a verb and its words); what it came to, or the refusal's words as an exception.</summary>
     public Task<string> PressAsync(string[] words, Actor by, CancellationToken ct) =>
@@ -82,7 +78,7 @@ public sealed class HostRuntime : IAsyncDisposable
     {
         if (Interlocked.Exchange(ref stopping, 1) != 0) return;
         life.Cancel();
-        try { await Task.WhenAll(ticking, listening, holding); }
+        try { await Task.WhenAll(starting, listening, holding); }
         catch { }   // a task that faulted has said so in the log; what it held is still let go below
         finally
         {

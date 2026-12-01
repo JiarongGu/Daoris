@@ -62,7 +62,7 @@ gets about twice its measure; a unit with open slices its measure plus those sli
 production lines a slice), times one and a half; test ceilings sit at 0.7 of production (Agents 0.8, since the stub counts
 there). The ratio is a signal, not a cut: a unit past it gets its tests read for any that repeat a table's row, test wording
 or a private member, and keeps every test that holds a distinct behaviour.
-Three units split: the headless **Host** (composition, the looks, the pipe, the owner's commands) comes out of Shell and
+Three units split: the headless **Host** (composition, the bus, the pipe, the owner's commands) comes out of Shell and
 comes first; **Views** (.NET) and **Page** (TypeScript) are counted apart; the shared host leaves Work as **Exchange**, a
 network process with its own trust rule.
 

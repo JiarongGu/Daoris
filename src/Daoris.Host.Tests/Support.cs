@@ -111,7 +111,6 @@ sealed class Home : IDisposable
         var info = new ProcessStartInfo(Exe) { RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = args.FirstOrDefault() == "serve", UseShellExecute = false, CreateNoWindow = true };
         foreach (var a in args) info.ArgumentList.Add(a);
         info.Environment["DAORIS_HOME"] = Folder;
-        info.Environment["DAORIS_HOST_LOOK_SECONDS"] = "0.5";   // the looks' pace; the real one is 15 seconds
         foreach (var (k, v) in env ?? new Dictionary<string, string>()) info.Environment[k] = v;
         return Process.Start(info)!;
     }

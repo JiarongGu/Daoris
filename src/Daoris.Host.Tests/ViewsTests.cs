@@ -26,7 +26,7 @@ public class ViewsTests
         public Page(Home home)
         {
             Home = home;
-            Runtime = HostRuntime.Start(home.Folder, TimeSpan.FromSeconds(0.5), Profile(home), Opened.Add);
+            Runtime = HostRuntime.Start(home.Folder, Profile(home), Opened.Add);
             var bus = new EventBus();
             subscription = bus.SubscribeToModule(ViewsModule.Name, message =>
             {

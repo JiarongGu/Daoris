@@ -95,8 +95,7 @@ public class LinesTests
         var line = await world.Start("Think", "Only think about it.");
         await world.Until(line, f => f.OfType<Asked>().Any(), "the line's wait");
         await world.Lines.SayAsync(line, "think some more", Level.Ordinary, "owner", Bound);
-        await world.Until(line, f => f.OfType<TurnEnded>().Count() == 3, "a third commitless turn");
-        await world.Lines.LookAsync(Bound);
+        await world.Until(line, f => f.OfType<Settled>().Count() == 3, "a third commitless turn, dealt with");
 
         Assert.Single(world.Supervision.Asked);
         var row = await World.RowWhere(world.Lines.Rows, r => r.Kind == "line");
@@ -104,7 +103,7 @@ public class LinesTests
     }
 
     [Fact]
-    public async Task A_turns_end_is_recorded_first_and_a_failed_submit_is_a_wait_retried_at_the_next_look()
+    public async Task A_turns_end_is_recorded_first_and_a_failed_submit_is_a_wait_its_timer_retries_a_minute_later()
     {
         using var world = new World();
         world.Delivery.FailNextSubmit = true;
@@ -115,13 +114,13 @@ public class LinesTests
         Assert.Single(facts.OfType<TurnEnded>());
         Assert.False(facts.OfType<Submitted>().Any());
         Assert.NotEqual(RowState.Working, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "line")).State);   // the part is idle, the line says so
-        await world.Lines.LookAsync(Bound);
+        world.Clock.Now += TimeSpan.FromSeconds(61);   // only the clock moves: the fault's timer retries it, no look is asked for
         await world.Until(line, f => f.OfType<Submitted>().Any(), "the retried submit");
         Assert.Single(world.Facts(line).OfType<TurnEnded>());   // retried, not re-ended
     }
 
     [Fact]
-    public async Task A_failure_closing_the_quest_is_a_wait_retried_at_the_next_look_and_the_run_is_watched_on()
+    public async Task A_failure_closing_the_quest_is_a_wait_its_timer_retries_a_minute_later_and_the_run_is_watched_on()
     {
         using var world = new World();
         world.Work.FailNextClose = true;
@@ -132,8 +131,23 @@ public class LinesTests
         await world.Until(line, f => f.OfType<Waits>().Any(), "the close's wait");
         Assert.NotEqual(RowState.Done, (await World.RowWhere(world.WorkRows("quest"), r => r.Id == $"quest/{quest.Value}")).State);
 
-        await world.Lines.LookAsync(Bound);
+        world.Clock.Now += TimeSpan.FromSeconds(61);   // only the clock moves: the fault's timer closes the quest, no look is asked for
         await World.RowWhere(world.WorkRows("quest"), r => r.Id == $"quest/{quest.Value}" && r.State == RowState.Done);
+    }
+
+    [Fact]
+    public async Task A_start_heard_again_is_the_line_there_is_and_a_quest_this_unit_took_whose_line_never_began_starts_now()
+    {
+        using var world = new World();
+        var quest = await world.Quest("Add b", "stub:build b.txt feature");
+        Assert.True(await world.Work.TakeAsync(quest, "lines", Bound));   // a host that ended between its take and its line
+
+        var line = await world.Lines.StartAsync(quest, World.Id, Bound);
+        Assert.Equal(line, await world.Lines.StartAsync(quest, World.Id, Bound));   // heard again: nothing more starts
+        await world.Until(line, f => f.OfType<Submitted>().Any(), "the builder's commit");
+
+        Assert.Single(world.Facts(line).OfType<Started>());
+        Assert.Single(Directory.GetFiles(Path.Combine(world.Scratch.Sub("runs"), "runs"), "*.jsonl"));   // one run
     }
 
     [Fact]

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Daoris.Kernel;
 using Xunit;
 
 namespace Daoris.Host.Tests;
@@ -61,13 +62,13 @@ public class HostTests
     public async Task A_stopped_runtime_refuses_a_press_with_words_and_has_let_the_home_go()
     {
         using var home = new Home();
-        var runtime = HostRuntime.Start(home.Folder, TimeSpan.FromSeconds(0.5));
+        var runtime = HostRuntime.Start(home.Folder);
         await runtime.DisposeAsync();
 
         var refused = await Assert.ThrowsAnyAsync<Exception>(() => runtime.PressAsync(["rows"], runtime.Seat.Owner, CancellationToken.None));
 
         Assert.Contains("stopping", refused.Message);
-        await using var again = HostRuntime.Start(home.Folder, TimeSpan.FromSeconds(0.5));   // the lock was released
+        await using var again = HostRuntime.Start(home.Folder);   // the lock was released
     }
 
     [Fact]
@@ -143,7 +144,7 @@ public class HostTests
         // The stand-in agent answers the intake with the plan it is told to say: YES, then a quest for each repository.
         await home.OkAsync("ask", "r", """both repositories need a note stub:say YES [{"repo":"r","title":"Note in r","brief":"add the note to r"},{"repo":"s","title":"Note in s","brief":"add the note to s"}]""");
 
-        var quests = await home.OkAsync("rows", "quest");
+        var quests = await home.UntilAsync("both quests published", t => Regex.Matches(t, @"(?m)^quest/[^\t]+\tquest\t").Count == 2, "rows", "quest");   // the press returned at once: the answer publishes them
         Assert.Equal(2, Regex.Matches(quests, @"(?m)^quest/[^\t]+\tquest\t").Count);
         Assert.Contains("Note in r", quests);
         Assert.Contains("Note in s", quests);
@@ -157,13 +158,8 @@ public class HostTests
         var host = await home.ServeAsync();
         await SetUp(home, repo);
         await home.OkAsync("ask", "r", "Add b.txt\nstub:hold\nstub:build b.txt feature");   // the builder holds until `release` exists
+        await home.UntilAsync("the builder's turn", rows => Regex.IsMatch(rows, @"^\s*line/\S+\tline\tWorking\t", RegexOptions.Multiline), "rows");   // the ask returns before its line starts
         var agents = Path.Combine(home.Folder, "agents");
-        var until = DateTime.UtcNow.AddSeconds(60);
-        while (!Directory.Exists(agents) || !Directory.GetFiles(agents, "*", SearchOption.AllDirectories).Any(f => Path.GetDirectoryName(f)!.EndsWith("conversations")))
-        {
-            Assert.True(DateTime.UtcNow < until, "the builder's turn never began");
-            await Task.Delay(100);
-        }
 
         host.Crash();
         foreach (var folder in Directory.GetDirectories(agents, "conversations", SearchOption.AllDirectories))
@@ -187,77 +183,32 @@ public class HostTests
     }
 
     [Fact]
-    public async Task A_look_that_throws_is_logged_by_its_stage_and_the_next_look_runs()
+    public async Task A_fact_its_subscriber_cannot_take_is_one_stalled_row_and_the_host_serves_on()
     {
         using var home = new Home();
-        await home.ServeAsync(new Dictionary<string, string> { ["DAORIS_HOST_FAULT"] = "lines", ["DAORIS_HOST_TESTING"] = "1" });   // Lines' look throws, every time
+        var clock = new SystemClock();   // a timer an earlier host left, due now, for a line this home does not hold
+        var actors = new Actors(Path.Combine(home.Folder, "actors"), clock);
+        var job = actors.Mint(ActorKind.Job, null, false, new ActorScope("bus"));
+        new Bus(Path.Combine(home.Folder, "bus"), clock, job).Set("line.due@1", "gone", clock.Now, job);
+        await home.ServeAsync();
 
-        var log = Path.Combine(home.Folder, "host.log");
-        var until = DateTime.UtcNow.AddSeconds(30);
-        var text = "";
-        while (Regex.Matches(text, @"look lines: ").Count < 2 && DateTime.UtcNow < until)
-        {
-            await Task.Delay(100);
-            if (!File.Exists(log)) continue;
-            using var stream = new FileStream(log, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            text = new StreamReader(stream).ReadToEnd();
-        }
-
-        Assert.True(Regex.Matches(text, @"look lines: ").Count >= 2, "the look that threw was not followed by another");
-        Assert.DoesNotContain("look delivery: ", text);   // the stage before it was not blamed
-        Assert.Equal(0, (await home.RunAsync("rows")).Exit);   // and the host still answers
-    }
-
-    static Dictionary<string, string> Testing(params (string, string)[] more) =>
-        new(more.Select(m => KeyValuePair.Create(m.Item1, m.Item2))) { ["DAORIS_HOST_TESTING"] = "1" };
-
-    static int Count(string text, string pattern) => Regex.Matches(text, pattern).Count;
-
-    [Theory]
-    [InlineData("abc")]
-    [InlineData("0")]
-    [InlineData("-3")]
-    public async Task A_bad_look_period_is_ignored_with_a_log_line_and_the_host_serves(string period)
-    {
-        using var home = new Home();
-        await home.ServeAsync(new Dictionary<string, string> { ["DAORIS_HOST_LOOK_SECONDS"] = period });
-
-        await home.LogUntilAsync("the ignored period", t => t.Contains("DAORIS_HOST_LOOK_SECONDS"));
-        Assert.Equal(0, (await home.RunAsync("rows")).Exit);
+        await home.LogUntilAsync("the subject parked", t => t.Contains("parked gone"));
+        var rows = await home.RunAsync("rows", "stalled");
+        Assert.Equal(0, rows.Exit);
+        Assert.Contains("stalled/lines/gone", rows.Out);
     }
 
     [Fact]
-    public async Task The_fault_knob_is_honoured_only_when_testing_is_also_said()
-    {
-        using var home = new Home();
-        await home.ServeAsync(new Dictionary<string, string> { ["DAORIS_HOST_FAULT"] = "lines", ["DAORIS_HOST_TESTING"] = "0" });
-
-        await home.LogUntilAsync("the ignored fault", t => t.Contains("DAORIS_HOST_FAULT"));
-        await Task.Delay(2_000);   // several looks at this pace
-        Assert.DoesNotContain("look lines: ", home.LogText());
-    }
-
-    [Fact]
-    public async Task A_log_that_cannot_be_written_never_stops_the_looks_and_each_failed_write_is_counted()
+    public async Task A_log_that_cannot_be_written_never_stops_the_host_and_each_failed_write_is_counted()
     {
         using var home = new Home();
         Directory.CreateDirectory(Path.Combine(home.Folder, "host.log"));   // nothing can be written there
-        var host = await home.ServeAsync(Testing(("DAORIS_HOST_FAULT", "delivery")));
+        var host = await home.ServeAsync(new Dictionary<string, string> { ["DAORIS_HOST_REGISTRY"] = "elsewhere" });   // ignored, and said: a line to write
 
         var until = DateTime.UtcNow.AddSeconds(30);
-        while (Count(host.Error, "log write failed") < 2 && DateTime.UtcNow < until) await Task.Delay(100);
+        while (!host.Error.Contains("log write failed") && DateTime.UtcNow < until) await Task.Delay(100);
 
-        Assert.True(Count(host.Error, "log write failed") >= 2, "the host's error stream: " + host.Error);
+        Assert.Contains("log write failed", host.Error);
         Assert.Equal(0, (await home.RunAsync("rows")).Exit);
-    }
-
-    [Fact]
-    public async Task A_stage_that_runs_past_its_bound_is_cancelled_and_logged_and_the_next_looks_still_run()
-    {
-        using var home = new Home();
-        await home.ServeAsync(Testing(("DAORIS_HOST_FAULT", "lines:hang"), ("DAORIS_HOST_STAGE_SECONDS", "1")));
-
-        await home.LogUntilAsync("two stages cancelled", t => Count(t, @"look lines: .*timed out") >= 2);
-        Assert.DoesNotContain("look delivery: ", home.LogText());
     }
 }

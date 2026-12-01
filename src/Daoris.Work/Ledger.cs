@@ -62,7 +62,9 @@ sealed class Ledger
     public async Task<bool> TakeAsync(QuestId quest, string taker, CancellationToken ct)
     {
         using var _ = await locks.LockAsync("quests", Wait, ct);
-        if (Find(quest).Phase != Phase.Open) return false;
+        var found = Find(quest);
+        if (found.Phase == Phase.Taken && found.Taker == taker) return true;   // the taker holds it: a start heard again goes on with it
+        if (found.Phase != Phase.Open) return false;
         quests.Append(new QuestFact("taken", quest.Value, Who: taker));
         return true;
     }

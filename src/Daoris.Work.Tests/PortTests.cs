@@ -13,17 +13,18 @@ public class PortTests
     static string Id(Daoris.Kernel.Rows.Row row) => row.Id["question/".Length..];
 
     [Fact]
-    public async Task Deliverys_requirement_reaches_the_holder_of_its_role_and_nobody_holding_it_is_null()
+    public async Task Deliverys_requirement_reaches_the_holder_of_its_role_and_one_nobody_holds_waits_vacant_for_its_exit()
     {
         using var s = new Scratch();
         var work = s.Work();
         var answerers = new Answerers(work, clock: new FakeClock());
         Cast(s, "permissions", "machine");   // a casting that names no reader (a fresh home casts one)
-        Assert.Null(await answerers.HolderAsync(new RunId("r1"), "reader", "no answerer is ready", Ct));
+        var vacant = await answerers.AskAsync(new RunId("r1"), "c0", "reader", "no answerer is ready", Ct);   // asked all the same: the vacancy carries it
+        Assert.Equal("work.waits.vacant", (await Rows.Of(work, "question", 1))[$"question/{vacant}"].WaitsOn!.Words!.Key);
 
         Cast(s, "reader", "machine");
-        var asked = answerers.HolderAsync(new RunId("r1"), "reader", "no answerer is ready", Ct);
-        var id = new QuestionId(Id((await Rows.Of(work, "question", 1)).Values.Single()));
+        var id = new QuestionId((await answerers.AskAsync(new RunId("r1"), "c1", "reader", "no answerer is ready", Ct))!);
+        var asked = answerers.AnsweredAsync(id.Value, Ct);
         await work.BindAsync(id);
         await work.AnswerAsync(id, Outcome.Red, "a gap in the tests", work.Holder(), Ct);
 
@@ -31,31 +32,21 @@ public class PortTests
     }
 
     [Fact]
-    public async Task An_answer_given_after_deliverys_wait_was_cancelled_is_read_by_its_next_ask_and_once_taken_the_next_ask_is_a_new_question()
+    public async Task An_answer_given_while_nobody_waited_is_read_by_the_next_ask_of_the_same_question_and_once_taken_the_next_ask_is_a_new_question()
     {
         using var s = new Scratch();
         Cast(s, "reader", "machine");
         var work = s.Work();
         var answerers = new Answerers(work, clock: new FakeClock());
-        using (var look = new CancellationTokenSource())
-        {
-            var asking = answerers.HolderAsync(new RunId("r1"), "reader", "no answerer is ready", look.Token);
-            var id = new QuestionId(Id((await Rows.Of(work, "question", 1)).Values.Single()));
-            look.Cancel();   // the look's stage bound ends the wait
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => asking);
-            await work.BindAsync(id);
-            await work.AnswerAsync(id, Outcome.Red, "a gap in the tests", work.Holder(), Ct);   // nobody awaits it
-        }
+        var first = (await answerers.AskAsync(new RunId("r1"), "c1", "reader", "no answerer is ready", Ct))!;
+        await work.BindAsync(new QuestionId(first));
+        await work.AnswerAsync(new QuestionId(first), Outcome.Red, "a gap in the tests", work.Holder(), Ct);   // nobody awaits it
 
-        var again = await answerers.HolderAsync(new RunId("r1"), "reader", "no answerer is ready", Ct).WaitAsync(TimeSpan.FromSeconds(20));
-        Assert.Equal(new HolderAnswer(Outcome.Red, "a gap in the tests"), again);
-        Assert.Single(work.Bus.Journal(), p => p.Kind == "question.asked@1");
-
-        using var next = new CancellationTokenSource(TimeSpan.FromSeconds(20));
-        var asked = answerers.HolderAsync(new RunId("r1"), "reader", "asked again after the fix", next.Token);   // the answer was taken: a new question
-        await Rows.Of(work, "question", 2);
-        next.Cancel();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => asked);
+        Assert.Equal(first, await answerers.AskAsync(new RunId("r1"), "c1", "reader", "no answerer is ready", Ct));
+        Assert.NotEqual(first, await answerers.AskAsync(new RunId("r1"), "c2", "reader", "no answerer is ready", Ct));   // the next candidate's is its own
+        Assert.Equal(new HolderAnswer(Outcome.Red, "a gap in the tests"), await answerers.AnsweredAsync(first, Ct));
+        await answerers.TakeAsync(new RunId("r1"), first, Ct);
+        Assert.NotEqual(first, await answerers.AskAsync(new RunId("r1"), "c1", "reader", "asked again after the fix", Ct));   // the answer was taken: a new question
     }
 
     [Fact]
@@ -64,17 +55,13 @@ public class PortTests
         using var s = new Scratch();
         Cast(s, "reader", "machine");
         var work = s.Work();
-        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-        var asking = new Answerers(work, clock: new FakeClock()).HolderAsync(new RunId("r1"), "reader", "no answerer is ready", stop.Token);
-        await Rows.Of(work, "question", 1);
+        await new Answerers(work, clock: new FakeClock()).AskAsync(new RunId("r1"), "c1", "reader", "no answerer is ready", Ct);
 
         var asker = work.Actors.Get(work.Bus.Journal().Single(p => p.Kind == "question.asked@1").Actor)!;
         Assert.Equal((ActorKind.Job, "delivery", "r1"), (asker.Kind, asker.Role, asker.Line));
         var question = new Question("delivery:r2", "none", "reader", false, "Sound?", "", "", "", "", DateTimeOffset.UtcNow.AddHours(1), "r2");
         var refused = await Assert.ThrowsAsync<WorkRefusedException>(() => work.AskAsync(question, asker with { Id = "actor-forged" }, Ct));
         Assert.Equal("work.refused.actor", refused.Reason.Key);
-        stop.Cancel();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => asking);
     }
 
     [Fact]
@@ -118,8 +105,8 @@ public class PortTests
         var quest = await work.PublishAsync(await work.AskAsync("add a note", [], Ct), new RepoId("r"), "the note", "add it", Ct);
         var supervision = new SupervisorQuestions(work, new Places(OfRepo: r => $"machine/{r.Value}"), new FakeClock());
 
-        Assert.True(await supervision.AskAsync("build", quest.Value, "two turns, no commit", Ct));
-        Assert.False(await supervision.AskAsync("build", "no-such-line", "two turns, no commit", Ct));   // a line of no quest here stands at the machine
+        Assert.NotNull(await supervision.AskAsync("build", quest.Value, "two turns, no commit", Ct));
+        Assert.Null(await supervision.AskAsync("build", "no-such-line", "two turns, no commit", Ct));   // a line of no quest here stands at the machine
     }
 
     [Fact]
@@ -129,10 +116,10 @@ public class PortTests
         var work = s.Work();
         var builder = work.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("build"));
         var supervision = new SupervisorQuestions(work, clock: new FakeClock(), makersOf: _ => [builder.Id]);
-        Assert.False(await supervision.AskAsync("build", "l1", "two turns, no commit", Ct));
+        Assert.Null(await supervision.AskAsync("build", "l1", "two turns, no commit", Ct));
 
         Cast(s, "supervisor", "machine");
-        Assert.True(await supervision.AskAsync("build", "l1", "two turns, no commit", Ct));
+        Assert.NotNull(await supervision.AskAsync("build", "l1", "two turns, no commit", Ct));
         var row = (await Rows.Of(work, "question", 1)).Values.Single();
         Assert.Equal("supervisor", row.WaitsOn!.Words!.Args!["role"]);
 

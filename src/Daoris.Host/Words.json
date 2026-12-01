@@ -13,6 +13,8 @@
   "host.act.account-machine": { "en": "Add with this machine's sign-in", "zh": "添加，使用本机的登录" },
   "host.act.open-folder": { "en": "Open folder", "zh": "打开文件夹" },
   "host.refused": { "en": "{why}", "zh": "{why}" },
+  "host.refused.stalled": { "en": "A stalled subject is tried again on its own", "zh": "停滞的事项会自行重试" },
+  "host.waits.stalled": { "en": "Stalled at {subscriber}: tried again on its own", "zh": "在 {subscriber} 处停滞：会自行重试" },
   "host.refused.row": { "en": "No such composer", "zh": "没有这个表单" },
   "host.refused.key": { "en": "This agent is signed in by a key, which the window cannot take yet", "zh": "该智能体使用密钥登录，窗口暂时无法接收密钥" },
   "host.refused.verb": { "en": "This composer does not offer that act", "zh": "该表单不提供此操作" },

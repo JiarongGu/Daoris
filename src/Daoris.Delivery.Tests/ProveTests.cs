@@ -70,7 +70,7 @@ public class ProveTests
     }
 
     [Fact]
-    public async Task A_heavy_gate_waits_for_a_place_and_a_gate_past_its_minutes_stops_the_run_for_want_of_another_answerer()
+    public async Task A_heavy_gate_waits_for_a_place_and_a_gate_past_its_minutes_goes_to_the_roles_holder_whose_refusal_stops_the_run()
     {
         using var rig = new Rig(Gates(heavy: true), heavy: 1, files: Files);
         var (run, _) = await Submitted(rig);
@@ -88,7 +88,9 @@ public class ProveTests
         var (stuck, _) = await Submitted(slow);
         await slow.Delivery.LookAsync(Bound);
         Assert.Equal(Outcome.TimedOut, slow.All(stuck).OfType<Answered>().First().Outcome);
-        Assert.Equal(["checks"], slow.Answerers.Asked);   // then the role's holder, who is nobody
+        Assert.Equal(["checks"], slow.Answerers.Asked);   // then the role's holder, for want of another answerer
+        slow.Answerers.Give("checks", new HolderAnswer(Outcome.Refused, "nobody can pass it"));
+        await slow.UntilFact(stuck, f => f is Returned);
         Assert.Equal(Step.Stopped, slow.Delivery.Judge(stuck).Step);
         await Free(slow);
     }
@@ -170,31 +172,35 @@ public class ProveTests
     }
 
     [Fact]
-    public async Task A_restart_during_a_holder_ask_asks_the_holder_again()
+    public async Task A_restart_during_a_holder_ask_reads_the_answer_its_question_got_meanwhile_and_asks_nothing_again()
     {
         using var rig = new Rig(Gates(), files: Files);
-        rig.Answerers.Answer = new HolderAnswer(Outcome.Pass, null);
         var (run, commit) = await Submitted(rig);
-        rig.Log(run).Append(new Asked("checks", "holder", null, commit));
+        rig.Log(run).Append(new Asked("checks", "holder", null, commit, FakeAnswerers.Id("checks", commit)));
+        rig.Answerers.Give("checks", new HolderAnswer(Outcome.Pass, null), commit);   // answered while no host waited
 
         var again = rig.Open();
         await again.LookAsync(Bound);
-        Assert.Equal(["checks"], rig.Answerers.Asked);
+        Assert.Empty(rig.Answerers.Asked);
+        Assert.Equal(FakeAnswerers.Id("checks", commit), Assert.Single(rig.Answerers.Taken).Question);
         Assert.DoesNotContain(rig.All(run).OfType<Answered>(), a => a.Outcome == Outcome.Broken);
         Assert.Equal(Step.Done, again.Judge(run).Step);
     }
 
     [Fact]
-    public async Task A_refusal_is_asked_of_another_family_then_of_the_roles_holder_and_then_the_run_stops_and_returns_its_copy()
+    public async Task A_refusal_is_asked_of_another_family_then_of_the_roles_holder_whose_refusal_stops_the_run_and_returns_its_copy()
     {
         using var rig = new Rig(Readers(), max: 2, files: Brief("stub:refuse"));
         rig.BuilderFamily = "other";
         await rig.SignIn("a");
         var (run, _) = await Submitted(rig);
         await rig.Delivery.LookAsync(Bound);
+        Assert.Equal(["agent:stub", "agent:stub-quiet", "holder"], rig.All(run).OfType<Asked>().Select(a => a.Answerer));
+        Assert.Equal((Step.Prove, "requirement:reader"), (rig.Delivery.Judge(run).Step, rig.Delivery.Judge(run).On));   // its question waits, vacant where nobody holds the role
 
+        rig.Answerers.Give("reader", new HolderAnswer(Outcome.Refused, "not mine to pass"));   // the answer wakes the run
+        await rig.UntilFact(run, f => f is Returned);
         var facts = rig.All(run);
-        Assert.Equal(["agent:stub", "agent:stub-quiet", "holder"], facts.OfType<Asked>().Select(a => a.Answerer));
         Assert.All(facts.OfType<Answered>(), a => Assert.Equal(Outcome.Refused, a.Outcome));
         Assert.Equal(["reader"], rig.Answerers.Asked);
         Assert.Equal(Step.Stopped, rig.Delivery.Judge(run).Step);
@@ -218,22 +224,22 @@ public class ProveTests
     }
 
     [Fact]
-    public async Task A_broken_answer_is_asked_again_after_one_four_and_sixteen_minutes_and_then_counts_as_refused()
+    public async Task A_broken_answer_is_asked_again_by_the_runs_timer_after_one_four_and_sixteen_minutes_and_then_counts_as_refused()
     {
-        using var rig = new Rig(Readers("\"stub\""), files: Brief("I think it is fine"));
+        using var rig = new Rig(Readers("\"stub\""), files: Brief("I think it is fine"), bus: true);
         rig.BuilderFamily = null;
         await rig.SignIn("a");
-        var (run, _) = await Submitted(rig);
-        var asks = new List<int>();
-        foreach (var minutes in new[] { 0, 0, 1, 3, 4, 15, 16 })
+        var (run, _) = await Submitted(rig);   // only the bus wakes the run: no look is asked for, only the clock moves
+        foreach (var (minutes, broken) in new[] { (1, 1), (4, 2), (16, 3) })
         {
+            await rig.UntilFact(run, f => f is Answered { Outcome: Outcome.Broken }, broken);
+            await rig.UntilDue(run, rig.Clock.Now + TimeSpan.FromMinutes(minutes));   // not before
             rig.Clock.Now += TimeSpan.FromMinutes(minutes);
-            await rig.Delivery.LookAsync(Bound);
-            asks.Add(Asks(rig, run, "reader").Count());
         }
+        await rig.UntilFact(run, f => f is Asked { Answerer: "holder" });   // the fourth counts as refused: the role's holder is asked
 
-        Assert.Equal([1, 1, 2, 2, 3, 3, 4], asks);
-        Assert.Equal(Step.Stopped, rig.Delivery.Judge(run).Step);
+        Assert.Equal(4, Asks(rig, run, "reader").Count());
+        Assert.Equal(4, rig.All(run).OfType<Answered>().Count(a => a.Outcome == Outcome.Broken));
         Assert.Equal(["reader"], rig.Answerers.Asked);
     }
 
@@ -287,18 +293,50 @@ public class ProveTests
     }
 
     [Fact]
-    public async Task A_landing_the_policy_makes_the_owners_waits_on_the_holder_of_that_role_and_gets_the_changed_paths()
+    public async Task A_landing_the_policy_makes_the_owners_waits_on_its_question_as_a_fact_the_look_returning_at_once_and_the_answer_moving_the_run_on()
     {
         using var rig = new Rig();
         rig.Answerers.Owner = true;
         var (run, _) = await Submitted(rig);
-        await rig.Delivery.LookAsync(Bound);
+        await rig.Delivery.LookAsync(Bound).WaitAsync(TimeSpan.FromSeconds(30));   // no look awaits a holder
         Assert.Equal((Step.Prove, "requirement:owner"), (rig.Delivery.Judge(run).Step, rig.Delivery.Judge(run).On));
         Assert.Equal(RowState.NeedsYou, Assert.Single(await rig.Rows(2), r => r.Kind == "run").State);
         Assert.Equal(["b.txt"], rig.Answerers.OwnerPaths);
 
-        rig.Answerers.Answer = new HolderAnswer(Outcome.Pass, null);
+        rig.Answerers.Give("owner", new HolderAnswer(Outcome.Pass, null));   // its answer wakes the run: no look is asked for
+        await rig.UntilFact(run, f => f is Returned);
+        Assert.Equal(Step.Done, rig.Delivery.Judge(run).Step);
+    }
+
+    [Fact]
+    public async Task A_yes_to_the_question_about_one_candidate_never_passes_the_next_whose_question_is_its_own()
+    {
+        using var rig = new Rig();
+        rig.Answerers.Owner = true;
+        var (run, first) = await Submitted(rig);
+        await rig.Delivery.LookAsync(Bound);   // the owner is asked about the first candidate
+        await rig.Delivery.SubmitAsync(run, rig.Commit("work", "c.txt", "more\n"), Bound);
+        await rig.Delivery.LookAsync(Bound);   // and about the second, while the first's is open
+
+        rig.Answerers.Give("owner", new HolderAnswer(Outcome.Pass, "the first is fine"), first);   // a yes to the first
         await rig.Delivery.LookAsync(Bound);
+
+        Assert.Equal((Step.Prove, "requirement:owner"), (rig.Delivery.Judge(run).Step, rig.Delivery.Judge(run).On));
+        Assert.DoesNotContain(rig.All(run), f => f is Answered { Requirement: "owner" });
+    }
+
+    [Fact]
+    public async Task A_holders_answer_is_recorded_in_the_runs_own_fact_before_its_receipt_so_a_kill_between_them_loses_nothing()
+    {
+        using var rig = new Rig();
+        rig.Answerers.Owner = true;
+        rig.Answerers.Answer = new HolderAnswer(Outcome.Pass, "fine");
+        var (run, commit) = await Submitted(rig);
+        await rig.Delivery.LookAsync(Bound);
+
+        var (question, facts) = Assert.Single(rig.Answerers.Taken);
+        Assert.Equal(FakeAnswerers.Id("owner", commit), question);
+        Assert.Contains(facts, f => f is Answered { Requirement: "owner", Outcome: Outcome.Pass });   // written before the receipt
         Assert.Equal(Step.Done, rig.Delivery.Judge(run).Step);
     }
 }

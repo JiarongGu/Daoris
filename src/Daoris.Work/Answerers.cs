@@ -12,27 +12,29 @@ public sealed record Places(Func<RunId, string>? OfRun = null, Func<RepoId, stri
     public IReadOnlyList<string> Makers(RunId run) => MakersOfRun?.Invoke(run) ?? [];
 }
 
-/// <summary>Delivery's port, answered by this unit: the holder of the role that answers a requirement (through the cast and up the
-/// line), and whether the risk policy makes a landing the owner's. A run's questions are asked as the run's own actor, a job scoped to Delivery
-/// and the run, minted once per run in this process.</summary>
+/// <summary>Delivery's port, answered by this unit: a question to the holder of the role that answers a requirement (through the cast and up the
+/// line; vacant where nobody holds it, until its exit reaches the owner), its answer read from the question's facts, the run's receipt, and whether the risk policy makes a landing the owner's. A run's questions
+/// are asked as the run's own actor, a job scoped to Delivery and the run, minted once per run in this process, each about one candidate (its subject is
+/// `run/commit`), so an answer about one candidate is never read for the next.</summary>
 public sealed class Answerers(Work work, Places? places = null, IClock? clock = null, TimeSpan? patience = null) : IAnswerers
 {
     readonly Places where = places ?? new();
     readonly IClock time = clock ?? new SystemClock();
     readonly ConcurrentDictionary<string, Actor> runs = new();
 
-    public async Task<HolderAnswer?> HolderAsync(RunId run, string requirement, string why, CancellationToken ct, string ifYes = "", string ifNo = "")
+    Actor Asker(RunId run) => runs.GetOrAdd(run.Value, r => work.Actors.Mint(ActorKind.Job, null, false, new ActorScope("delivery", r)));
+
+    public async Task<string?> AskAsync(RunId run, string commit, string role, string why, CancellationToken ct, string ifYes = "", string ifNo = "")
     {
-        var place = where.Of(run);
-        if (work.HolderOf(requirement, place) is null) return null;
-        var asker = runs.GetOrAdd(run.Value, r => work.Actors.Mint(ActorKind.Job, null, false, new ActorScope("delivery", r)));
-        var question = new Question($"delivery:{run.Value}", "none", requirement, false, $"{requirement}: {why}", ifYes, ifNo, "", "", time.Now + (patience ?? TimeSpan.FromDays(1)), run.Value)
+        var place = where.Of(run);   // asked whoever holds the role: one nobody holds waits vacant, and its exit reaches the owner
+        var question = new Question($"delivery:{run.Value}", "none", role, false, $"{role}: {why}", ifYes, ifNo, "", "", time.Now + (patience ?? TimeSpan.FromDays(1)), $"{run.Value}/{commit}")
         { Place = place, Makers = where.Makers(run) };
-        var id = await work.AskAsync(question, asker, ct);   // the one asked before, if a cancelled wait left its answer untaken
-        var answered = await work.AnsweredAsync(id, ct);
-        await work.TakeAnswerAsync(id, asker, ct);
-        return new HolderAnswer(answered.Outcome, answered.Words);
+        return (await work.AskAsync(question, Asker(run), ct)).Value;   // the one asked before while its answer is untaken
     }
+
+    public Task<HolderAnswer> AnsweredAsync(string question, CancellationToken ct) => work.HolderAnswerAsync(question, ct);
+
+    public async Task TakeAsync(RunId run, string question, CancellationToken ct) => await work.TakeAnswerAsync(new QuestionId(question), Asker(run), ct);
 
     public bool NeedsOwner(RepoId repo, string line, IReadOnlyList<string> paths) =>
         work.Judge(new Act("line.land", where.Of(repo), $"line:{line}", paths)).Class == Class.Owner;
@@ -63,16 +65,23 @@ public sealed class SupervisorQuestions(Work work, Places? places = null, IClock
     readonly IClock time = clock ?? new SystemClock();
     readonly ConcurrentDictionary<string, Actor> lines = new();
 
-    /// <summary>True when a supervisor was asked; false when nobody supervises the role. A line reads no answer to these: one an earlier ask got is
-    /// taken unread, and this one is asked anew.</summary>
-    public async Task<bool> AskAsync(string role, string line, string question, CancellationToken ct)
+    Actor Asker(string line) => lines.GetOrAdd(line, l => work.Actors.Mint(ActorKind.Job, null, false, new ActorScope("lines", l)));
+
+    /// <summary>The question's id; null when nobody supervises the role. An ask about nothing in particular reads no answer: one an earlier ask got is
+    /// taken unread, and this one is asked anew. One `about` something is its own question, the same one until the line takes its answer.</summary>
+    public async Task<string?> AskAsync(string role, string line, string question, CancellationToken ct, string? about = null)
     {
         var place = work.RepoOf(line) is { } repo ? where.Of(new RepoId(repo)) : "machine";
-        if (work.HolderOf("supervisor", place) is null) return false;
-        var asker = lines.GetOrAdd(line, l => work.Actors.Mint(ActorKind.Job, null, false, new ActorScope("lines", l)));
-        var asked = new Question($"line:{line}", "none", "supervisor", false, $"{role}: {question}", "", "", "", "", time.Now + TimeSpan.FromDays(1), line)
+        if (work.HolderOf("supervisor", place) is null) return null;
+        var asker = Asker(line);
+        var asked = new Question($"line:{line}", "none", "supervisor", false, $"{role}: {question}", "", "", "", "", time.Now + TimeSpan.FromDays(1), about is null ? line : $"{line}/{about}")
         { Place = place, Makers = makersOf?.Invoke(line) ?? [] };
-        if (await work.TakeAnswerAsync(await work.AskAsync(asked, asker, ct), asker, ct)) await work.AskAsync(asked, asker, ct);
-        return true;
+        var id = await work.AskAsync(asked, asker, ct);
+        if (about is null && work.QuestionOf(id.Value) is { Answer: not null } && await work.TakeAnswerAsync(id, asker, ct)) id = await work.AskAsync(asked, asker, ct);
+        return id.Value;
     }
+
+    public Task<HolderAnswer> AnsweredAsync(string question, CancellationToken ct) => work.HolderAnswerAsync(question, ct);
+
+    public async Task TakeAsync(string line, string question, CancellationToken ct) => await work.TakeAnswerAsync(new QuestionId(question), Asker(line), ct);
 }

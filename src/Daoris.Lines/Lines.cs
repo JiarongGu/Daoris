@@ -18,6 +18,10 @@ public sealed class Lines : ILines, IDisposable
     readonly LineRows rows;
     readonly object sync = new();
     readonly Dictionary<string, Line> lines = [];
+    /// <summary>The bus timer that wakes a line, its subject the line.</summary>
+    const string DueKind = "line.due@1";
+    readonly Actor? self;
+    readonly IDisposable? woken;
 
     public Lines(LinesOptions options)
     {
@@ -25,7 +29,31 @@ public sealed class Lines : ILines, IDisposable
         Clock = options.Clock ?? new SystemClock();
         Folder = Path.Combine(options.State, "lines");
         rows = new LineRows(() => [.. Open().Select(l => { var facts = l.Timed(); return (l.Id, LineState.Of(facts), facts); })], new Deeds(this), Clock);
+        self = options.Bus is null ? null : options.Actors.Mint(ActorKind.Job, null, false, new ActorScope("lines"));
         Restore();
+        // A line's timer wakes it: what it does then runs on its own (opening a part may take a minute). A timer for a line this home does not hold parks its subject.
+        woken = options.Bus?.Subscribe(new Subscriber("lines", [DueKind[..DueKind.IndexOf('@')]], (told, _) =>
+        {
+            Wake(Find(new LineId(told.Subject)));
+            return Task.CompletedTask;
+        }));
+        options.Accounts.Changed += AccountsChanged;
+    }
+
+    /// <summary>An account changed: each line that waits to be placed, or to be handed over, is looked at again (outside the writer's call).</summary>
+    void AccountsChanged() => _ = Task.Run(() =>
+    {
+        foreach (var line in Open())
+            if (line.State is { Over: false } state && (state.Waits == Line.PlaceWait || state.HandingTo is not null)) Wake(line);
+    });
+
+    internal void Wake(Line line) => _ = line.LookAsync(Life.Token);
+
+    /// <summary>The line is looked at again at the time, on the bus's timer (kept across a restart): the line's one, which a sooner one already set
+    /// stands for; none without a bus.</summary>
+    internal void Due(string line, DateTimeOffset at)
+    {
+        if (Options.Bus is { } bus && self is not null) bus.Wake(DueKind, line, at, self);
     }
 
     /// <summary>The lines this home already holds: each is read from its facts, watches its run again, and where its part's process is gone
@@ -75,10 +103,34 @@ public sealed class Lines : ILines, IDisposable
 
     internal void Changed() => rows.Refresh();
 
-    public async Task<LineId> StartAsync(QuestId quest, RepoId repo, CancellationToken ct)
+    /// <summary>Who a line takes its quest as: a quest Work says this taker holds with no line here is one whose start was cut short.</summary>
+    public const string Taker = "lines";
+
+    readonly Dictionary<string, Task<LineId>> starting = [];
+
+    /// <summary>A quest whose line this home holds, or is starting, is that line: a start heard again starts nothing more. One this unit took whose line
+    /// never began (a host that ended between) is started now.</summary>
+    public Task<LineId> StartAsync(QuestId quest, RepoId repo, CancellationToken ct)
+    {
+        lock (sync)
+        {
+            if (lines.ContainsKey(quest.Value)) return Task.FromResult(new LineId(quest.Value));
+            if (!starting.TryGetValue(quest.Value, out var begun)) starting[quest.Value] = begun = BeginAsync(quest, repo, Life.Token);   // for the unit's life: a caller's token ends its own wait
+            return begun.WaitAsync(ct);
+        }
+    }
+
+    async Task<LineId> BeginAsync(QuestId quest, RepoId repo, CancellationToken ct)
+    {
+        await Task.Yield();   // the caller has put this start in its place before it can end
+        try { return await StartNewAsync(quest, repo, ct); }
+        finally { lock (sync) starting.Remove(quest.Value); }
+    }
+
+    async Task<LineId> StartNewAsync(QuestId quest, RepoId repo, CancellationToken ct)
     {
         var (title, brief, ask) = await ReadQuestAsync(quest, ct);
-        if (!await Options.Work.TakeAsync(quest, "lines", ct)) throw new InvalidOperationException($"{quest.Value} is already taken");
+        if (!await Options.Work.TakeAsync(quest, Taker, ct)) throw new InvalidOperationException($"{quest.Value} is already taken");
         var run = await Options.Delivery.StartAsync(repo, quest.Value, quest.Value, ct);
         var taken = await TakenAsync(run, ct);
         var copy = new CopyLease(taken.CopyId, repo, quest.Value, taken.CopyPath);
@@ -98,17 +150,11 @@ public sealed class Lines : ILines, IDisposable
 
     public Task StopAsync(LineId line, string reason, CancellationToken ct) => Find(line).StopAsync(reason, ct);
 
-
-    /// <summary>Retries what a failure left undone: a turn's end not dealt with, a landing not closed, a stop not finished.</summary>
-    public async Task LookAsync(CancellationToken ct)
-    {
-        foreach (var line in Open()) await line.LookAsync(ct);
-        rows.Refresh();
-    }
-
     /// <summary>Ends the parts still open, as the end of the process would.</summary>
     public void Dispose()
     {
+        Options.Accounts.Changed -= AccountsChanged;
+        woken?.Dispose();
         Life.Cancel();
         foreach (var line in Open()) line.Release();
     }

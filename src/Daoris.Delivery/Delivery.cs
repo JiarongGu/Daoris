@@ -26,6 +26,10 @@ public sealed record DeliveryOptions(ICopies Copies, Func<RepoId, string> Locate
     public Func<AgentId, string> FamilyOf { get; init; } = Families.Of;
     /// <summary>The accounts an agent may read under, in the order to try them; none listed means the fleet chooses.</summary>
     public Func<AgentId, IReadOnlyList<AccountId>> AccountsOf { get; init; } = _ => [];
+    /// <summary>The bus whose timers wake a run (a candidate submitted, a broken answer's retry, a block looked at again), and the minted actor that
+    /// sets them; with none, a run is acted on only when asked (`LookAsync`) or when a holder's answer comes.</summary>
+    public Bus? Bus { get; init; }
+    public Actor? Self { get; init; }
 }
 
 static class Families
@@ -33,11 +37,22 @@ static class Families
     public static string Of(AgentId agent) => agent == AgentId.ClaudeCode ? "anthropic" : agent == AgentId.CodexAcp ? "openai" : agent.Value;
 }
 
-/// <summary>Runs, one fact log each (nothing else is stored). Code acts at a look: it lands a candidate whose requirements all pass,
-/// under the line's land lease, and returns the copy of a run that landed or stopped; where it cannot, it writes why.</summary>
-public sealed partial class Delivery : IDelivery
+/// <summary>Runs, one fact log each (nothing else is stored). Code acts on a run when something wakes it: a candidate submitted, a holder's answer,
+/// a timer on the bus (a broken answer's retry, a block looked at again), a stop, or the start's one look at each open run. It lands a candidate
+/// whose requirements all pass, under the line's land lease, and returns the copy of a run that landed or stopped; where it cannot, it writes why.
+/// One act per run at a time; a wake while it acts acts once more after it.</summary>
+public sealed partial class Delivery : IDelivery, IDisposable
 {
     static readonly TimeSpan Finished = TimeSpan.FromDays(1);
+    /// <summary>The bus timer that wakes a run, its subject the run.</summary>
+    const string WakeKind = "delivery.wake@1";
+    static readonly TimeSpan[] Rechecks = [TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(4), TimeSpan.FromMinutes(16)];
+
+    sealed class Acting
+    {
+        public bool Again;
+        public Task Loop = Task.CompletedTask;
+    }
 
     readonly DeliveryOptions options;
     readonly IClock clock;
@@ -47,8 +62,13 @@ public sealed partial class Delivery : IDelivery
     readonly object sync = new();
     readonly Dictionary<string, FactLog<RunFact>> logs = [];
     readonly Dictionary<string, CancellationTokenSource> stops = [];   // what ends the gate or reader a look is running for a run
-    readonly HashSet<string> acting = [];   // runs a look is carrying out now: a second look leaves them be
+    readonly Dictionary<string, Acting> acting = [];   // the runs an act is carrying out now
+    readonly Dictionary<string, Task<HolderAnswer>> answers = [];   // each holder's question waited on, by its id
+    readonly HashSet<string> taken = [];   // the questions this process wrote the receipt of
+    readonly Dictionary<string, int> rechecks = [];   // the looks again in a row at a run's block
     readonly Dictionary<string, List<Channel<(long Seq, RunFact Fact)>>> watchers = [];
+    readonly CancellationTokenSource life = new();
+    readonly IDisposable? woken;
 
     public Delivery(DeliveryOptions options)
     {
@@ -57,6 +77,18 @@ public sealed partial class Delivery : IDelivery
         held = options.Held ?? new HeldProcesses(Path.Combine(options.State, "processes"), clock);
         folder = Path.Combine(options.State, "runs");
         rows = new DeliveryRows(BuildRows, (id, ct) => StopAsync(new RunId(id), "stopped from the window", ct), clock);
+        woken = options.Bus?.Subscribe(new Subscriber("delivery", [WakeKind[..WakeKind.IndexOf('@')]], (told, _) =>
+        {
+            Wake(told.Subject);   // the act runs on its own: a gate may take a quarter of an hour, past any handler's bound
+            return Task.CompletedTask;
+        }));
+    }
+
+    /// <summary>Ends the subscription, and every wait on a holder's answer.</summary>
+    public void Dispose()
+    {
+        life.Cancel();
+        woken?.Dispose();
     }
 
     public IRowSource Rows => rows;
@@ -75,7 +107,10 @@ public sealed partial class Delivery : IDelivery
         var state = Fold(run.Value);
         if (state.Stopped is not null || state.Landed is not null) throw new InvalidOperationException("the run has ended");
         var (candidate, paths) = await Task.Run(() => Candidates.Describe(options.Locate(new RepoId(state.Taken.Repo)), state.Taken.Line, commit), ct);
-        if (state.Candidate?.Commit != candidate.Commit) Append(run.Value, new Submitted(candidate, paths));
+        if (state.Candidate?.Commit == candidate.Commit) return;
+        Append(run.Value, new Submitted(candidate, paths));
+        lock (sync) rechecks.Remove(run.Value);
+        Due(run.Value, clock.Now);   // the candidate wakes its run
     }
 
     public async Task StopAsync(RunId run, string reason, CancellationToken ct)
@@ -83,12 +118,7 @@ public sealed partial class Delivery : IDelivery
         var state = Fold(run.Value);
         if (state.Stopped is null && state.Landed is null) Append(run.Value, new Stopped(reason));
         lock (sync) { if (stops.TryGetValue(run.Value, out var running)) running.Cancel(); }   // ends the gate's process tree, or the reader
-        while (true)   // a look in flight returns the copies itself, once what it runs has ended
-        {
-            lock (sync) { if (!acting.Contains(run.Value)) break; }
-            await Task.Delay(20, ct);
-        }
-        await ActAsync(run.Value, ct);
+        await ActAsync(run.Value, ct);   // an act in flight acts once more when what it runs has ended, and returns the copies
     }
 
     public Waiting Judge(RunId run) => Judgement.Of(Fold(run.Value), Requirements(Fold(run.Value)));
@@ -107,6 +137,7 @@ public sealed partial class Delivery : IDelivery
         finally { lock (sync) watchers[run.Value].Remove(channel); }
     }
 
+    /// <summary>Acts once at each run: what the start does, so each open run is judged once; a wake does it for one run.</summary>
     public async Task LookAsync(CancellationToken ct)
     {
         await Task.WhenAll(RunIds().Select(id => ActAsync(id, ct)));
@@ -115,14 +146,49 @@ public sealed partial class Delivery : IDelivery
 
     // ---- acts ----
 
-    async Task ActAsync(string id, CancellationToken ct)
+    /// <summary>A wake of one run: its act runs on its own, or once more after the one in flight.</summary>
+    void Wake(string id) => _ = ActAsync(id, life.Token).ContinueWith(t => _ = t.Exception, TaskContinuationOptions.NotOnRanToCompletion);
+
+    /// <summary>The run's act, or the one in flight, which then acts once more: it ends when nothing woke the run while it acted. It acts for the unit's
+    /// life whoever woke it: the caller's token ends only the caller's wait for it.</summary>
+    Task ActAsync(string id, CancellationToken ct)
     {
-        lock (sync) { if (!acting.Add(id)) return; }
+        lock (sync)
+        {
+            if (acting.TryGetValue(id, out var now))
+            {
+                now.Again = true;
+                return now.Loop.WaitAsync(ct);
+            }
+            var act = acting[id] = new Acting();
+            act.Loop = Task.Run(async () =>
+            {
+                try
+                {
+                    while (true)
+                    {
+                        await ActOnceAsync(id, life.Token);
+                        lock (sync)
+                        {
+                            if (!act.Again || life.IsCancellationRequested) { acting.Remove(id); return; }
+                            act.Again = false;
+                        }
+                    }
+                }
+                catch { lock (sync) acting.Remove(id); throw; }
+            }, CancellationToken.None);
+            return act.Loop.WaitAsync(ct);
+        }
+    }
+
+    async Task ActOnceAsync(string id, CancellationToken ct)
+    {
         var step = Step.Land;
         try
         {
             var state = Fold(id);
             if (state.Freed) return;
+            foreach (var owed in state.Owed.Where(q => !Taken(q))) await TakeAsync(id, owed);   // superseded, or a kill came between the run's fact and the receipt
             if (state.Stopped is null && state.Landed is null && state.Candidate is not null)
             {
                 step = Step.Prove;
@@ -144,14 +210,64 @@ public sealed partial class Delivery : IDelivery
             step = state.Stopped is null ? Step.Return : Step.Stopped;
             await ReturnAsync(id, state, ct);
         }
-        catch (Exception e) when (e is not OperationCanceledException)
+        catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)   // a cancellation not of the unit's end is a fault too
         {
             Block(id, new Blocked(step, e is CopyRefusedException ? "git" : "fault", e.Message, []));
         }
-        finally
+        finally { rows.Refresh(); }
+    }
+
+    // ---- what wakes a run ----
+
+    /// <summary>A wake of the run at a time, on the bus's timer: the run's one, which a sooner one already set stands for; none without a bus.</summary>
+    void Due(string id, DateTimeOffset at)
+    {
+        if (options.Bus is { } bus && options.Self is { } self) bus.Wake(WakeKind, id, at, self);
+    }
+
+    /// <summary>A block code may get past later (a fault, git, a push) is looked at again after 1, 4 and 16 minutes, then every 16;
+    /// a new candidate starts the count again.</summary>
+    void Recheck(string id)
+    {
+        int n;
+        lock (sync) n = rechecks[id] = rechecks.GetValueOrDefault(id) + 1;
+        Due(id, clock.Now + Rechecks[Math.Min(n, Rechecks.Length) - 1]);
+    }
+
+    /// <summary>The answer to a holder's question, waited on once per question; where it is still to come, its coming wakes the run.</summary>
+    Task<HolderAnswer> Answer(string id, string question)
+    {
+        lock (sync)
         {
-            lock (sync) acting.Remove(id);
-            rows.Refresh();
+            if (answers.TryGetValue(question, out var known)) return known;
+            var waiting = answers[question] = options.Answerers.AnsweredAsync(question, life.Token);
+            if (!waiting.IsCompleted) _ = waiting.ContinueWith(_ => Wake(id), TaskScheduler.Default);
+            return waiting;
+        }
+    }
+
+    /// <summary>The answer, or null while it is to come; one that could not be read is Broken.</summary>
+    async Task<HolderAnswer?> HeardAsync(string id, string question)
+    {
+        var answer = Answer(id, question);
+        if (!answer.IsCompleted) return null;
+        try { return await answer; }
+        catch (Exception e) when (!life.IsCancellationRequested) { return new HolderAnswer(Outcome.Broken, e.Message); }
+    }
+
+    bool Taken(string question)
+    {
+        lock (sync) return taken.Contains(question);
+    }
+
+    /// <summary>The receipt, written once the run's own fact has recorded what it did with the answer.</summary>
+    async Task TakeAsync(string id, string question)
+    {
+        await options.Answerers.TakeAsync(new RunId(id), question, life.Token);
+        lock (sync)
+        {
+            answers.Remove(question);
+            taken.Add(question);
         }
     }
 
@@ -172,6 +288,7 @@ public sealed partial class Delivery : IDelivery
     /// <summary>Writes why code could not act, once per reason: the wait began at the first.</summary>
     void Block(string id, Blocked why)
     {
+        if (why.On is not ("lease" or "conflict")) Recheck(id);   // a lease is waited for in the act; a conflict is decided
         if (Fold(id).Block is { } now && now.Step == why.Step && now.On == why.On && now.Why == why.Why && now.Paths.SequenceEqual(why.Paths)) return;
         Append(id, why);
     }

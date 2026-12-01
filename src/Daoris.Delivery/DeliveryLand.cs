@@ -10,7 +10,7 @@ public sealed partial class Delivery
     /// <summary>How many times a run's landing conflict is sent back to its builder before the owner is the party.</summary>
     const int RebaseTries = 2;
 
-    /// <summary>How many times the line may move under one landing, each time proved again, before the run waits for the next look.</summary>
+    /// <summary>How many times the line may move under one landing, each time proved again, before it is a block its recheck looks at again.</summary>
     const int MovedTries = 5;
 
     /// <summary>The key a gate's pass on a merge result is kept under, apart from its pass on the candidate: a pass on one never stands for the other.</summary>
@@ -24,6 +24,11 @@ public sealed partial class Delivery
 
     async Task LandAsync(string id, RunState run, CancellationToken ct)
     {
+        if (run.Deciding is { } open)   // the decision is asked: its answer wakes the run
+        {
+            await DecidedAsync(id, open);
+            return;
+        }
         var conflict = await LandOnLineAsync(id, run, ct);
         if (conflict is not null) await DecideAsync(id, conflict, ct);   // after the lease is let go: the answer may take a day
     }
@@ -88,7 +93,7 @@ public sealed partial class Delivery
     bool Standing(string id, string asked) => Fold(id) is { Stopped: null } now && now.Candidate?.Commit == asked;
 
     /// <summary>Whether the candidate may land: the gates passed on its own tree, and where the line moved so that the merge makes another tree,
-    /// they pass on that tree too, in a copy of its own. A red there sends the run back to Build; a gate that gives no answer waits for the next look.
+    /// they pass on that tree too, in a copy of its own. A red there sends the run back to Build; a gate that gives no answer is a block its recheck looks at again.
     /// Returns the merge result proved, whose line tip is the one it must land on, or the conflict;
     /// neither where nothing may land now.</summary>
     async Task<Merged> ProvedAsMergedAsync(string id, RunState run, Declaration declaration, CancellationToken ct)
@@ -141,24 +146,42 @@ public sealed partial class Delivery
 
     static string Short(string sha) => sha[..Math.Min(8, sha.Length)];
 
-    /// <summary>The way out once the rebases are spent: the line's supervisor is asked first, through the work unit's question with its
-    /// deadline, and the owner only where nobody supervises (the final exit); where nobody can be asked the run waits as `conflict`
-    /// and is asked again at the next look. Yes sends the builder back for one more rebase; anything else stops the run with the answer.</summary>
+    /// <summary>The way out once the rebases are spent: the line's supervisor is asked, through the work unit's question with its deadline; where
+    /// nobody supervises, the question waits vacant and its exit reaches the owner. The run waits on the question as a fact (`Deciding`); where no
+    /// work unit answers, the run stops with the conflict.</summary>
     async Task DecideAsync(string id, Conflict conflict, CancellationToken ct)
     {
         var why = $"the change to '{conflict.Line}' still conflicts with it in {Files(conflict.Paths)} after {RebaseTries} rebases in a row (the line is at {Short(conflict.Tip)})";
         const string ifYes = "the builder is sent back to rebase onto the line once more and submit again";
         const string ifNo = "the run stops with this conflict as its reason, and its copy is saved and freed";
-        foreach (var role in new[] { "supervisor", "owner" })
+        const string role = "supervisor";
+        if (await options.Answerers.AskAsync(new RunId(id), conflict.Candidate, role, why, ct, ifYes, ifNo) is not { } question)
         {
-            var answer = await options.Answerers.HolderAsync(new RunId(id), role, why, ct, ifYes, ifNo);
-            if (answer is null) continue;
-            if (!Standing(id, conflict.Candidate)) return;   // the run moved on while the answer was awaited
-            var said = string.IsNullOrWhiteSpace(answer.Findings) ? "" : $": {answer.Findings}";
-            if (answer.Outcome == Outcome.Pass)
-                Append(id, new Red("conflict", $"The change conflicts with '{conflict.Line}' in {Files(conflict.Paths)}, and the {role} allowed one more rebase{said}. The line is at {Short(conflict.Tip)} now: rebase your work onto it, resolve these files and submit again.", conflict.Candidate));
-            else Append(id, new Stopped($"the change conflicts with '{conflict.Line}' in {string.Join(", ", conflict.Paths)}, and the {role} said no{said}"));
+            Append(id, new Stopped($"{why}; no work unit answers who decides"));
             return;
         }
+        if (!Standing(id, conflict.Candidate))   // the run moved on while it was asked: the question is about what no longer is
+        {
+            await TakeAsync(id, question);
+            return;
+        }
+        var deciding = new Deciding(role, question, conflict.Candidate, conflict.Line, conflict.Tip, conflict.Paths);
+        Append(id, deciding);
+        await DecidedAsync(id, deciding);
+    }
+
+    /// <summary>The decision's answer, once it has one, recorded in the run's own fact (naming the question) before the question is taken: yes sends
+    /// the builder back for one more rebase; anything else stops the run with the answer.</summary>
+    async Task DecidedAsync(string id, Deciding asked)
+    {
+        if (await HeardAsync(id, asked.Question) is not { } answer) return;
+        if (Standing(id, asked.Commit))
+        {
+            var said = string.IsNullOrWhiteSpace(answer.Findings) ? "" : $": {answer.Findings}";
+            if (answer.Outcome == Outcome.Pass)
+                Append(id, new Red("conflict", $"The change conflicts with '{asked.Line}' in {Files(asked.Paths)}, and the {asked.Role} allowed one more rebase{said}. The line is at {Short(asked.Tip)} now: rebase your work onto it, resolve these files and submit again.", asked.Commit, asked.Question));
+            else Append(id, new Stopped($"the change conflicts with '{asked.Line}' in {string.Join(", ", asked.Paths)}, and the {asked.Role} said no{said}", asked.Question));
+        }
+        await TakeAsync(id, asked.Question);
     }
 }

@@ -17,9 +17,11 @@ using WorkUnit = Daoris.Work.Work;
 namespace Daoris.Lines.Tests;
 
 /// <summary>A delivery that also lets a test say what a check answered, as the proof being built beside this unit will: every other call is
-/// the real one's.</summary>
-sealed class WatchedDelivery(IDelivery inner) : IDelivery
+/// the real one's. Disposing it is the host's end, which ends the acts it carries.</summary>
+sealed class WatchedDelivery(IDelivery inner) : IDelivery, IDisposable
 {
+    public void Dispose() => (inner as IDisposable)?.Dispose();
+
     readonly List<Channel<RunFact>> subscribers = [];
 
     public void Inject(RunFact fact)
@@ -88,17 +90,51 @@ sealed class FlakyAgents(Func<IAgents> inner) : IAgents
     public Task<InquiryAnswer> InquireAsync(Inquiry inquiry, CancellationToken ct) => Inquiries.AskAsync(this, inquiry, ct);
 }
 
+/// <summary>The build role's supervisor, scripted: nobody unless Held; a held supervisor's answer is what the test gives (Answer). As Work does, an ask
+/// about something returns the question asked before about it until the line takes that one; Took holds what the line took.</summary>
 sealed class RecordingSupervision : ISupervision
 {
     readonly List<(string Role, LineId Line)> asked = [];
+    readonly List<TaskCompletionSource<HolderAnswer>> open = [];
+    readonly Dictionary<string, string> about = [];
+    readonly HashSet<string> took = [];
+
+    public bool Held { get; set; }
 
     /// <summary>What was asked so far, copied under the lock the asks are written under: a part's task may be asking as a test reads.</summary>
     public IReadOnlyList<(string Role, LineId Line)> Asked { get { lock (asked) return [.. asked]; } }
 
-    public Task<bool> AskAsync(string role, string line, string question, CancellationToken ct)
+    public IReadOnlyCollection<string> Took { get { lock (asked) return [.. took]; } }
+
+    public Task<string?> AskAsync(string role, string line, string question, CancellationToken ct, string? about = null)
     {
-        lock (asked) asked.Add((role, new LineId(line)));
-        return Task.FromResult(false);
+        lock (asked)
+        {
+            asked.Add((role, new LineId(line)));
+            if (!Held) return Task.FromResult<string?>(null);
+            if (about is not null && this.about.TryGetValue($"{line}/{about}", out var same) && !took.Contains(same)) return Task.FromResult<string?>(same);
+            open.Add(new(TaskCreationOptions.RunContinuationsAsynchronously));
+            var id = "q" + (open.Count - 1);
+            if (about is not null) this.about[$"{line}/{about}"] = id;
+            return Task.FromResult<string?>(id);
+        }
+    }
+
+    public Task<HolderAnswer> AnsweredAsync(string question, CancellationToken ct)
+    {
+        lock (asked) return open[int.Parse(question[1..], System.Globalization.CultureInfo.InvariantCulture)].Task.WaitAsync(ct);
+    }
+
+    public Task TakeAsync(string line, string question, CancellationToken ct)
+    {
+        lock (asked) took.Add(question);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>The supervisor answers the last question asked.</summary>
+    public void Answer(Outcome outcome, string words)
+    {
+        lock (asked) open.LastOrDefault()?.TrySetResult(new HolderAnswer(outcome, words));
     }
 }
 
@@ -170,7 +206,7 @@ sealed class World : IDisposable
         Work = new FlakyWork(work);
         Lines = new Lines(new LinesOptions(Work, Delivery, Copies, Flaky, Scratch.Sub("lines-state"), TestAgents.Stub, work.Actors)
         {
-            Clock = Clock, Supervision = Supervision, Trailer = Trailer,
+            Clock = Clock, Supervision = Supervision, Trailer = Trailer, Bus = work.Bus,
             AccountName = id => Accounts.List().Single(a => a.Id == id).Name,
             Accounts = new FleetAccounts(Accounts, _ => Pick),
             Casting = new Daoris.Work.Casts(work),
@@ -181,6 +217,7 @@ sealed class World : IDisposable
     /// and the lines left behind write no more (their life is over), as a dead process writes nothing.</summary>
     public void Reopen()
     {
+        Delivery.Dispose();
         Lines.Life.Cancel();
         holders.Cancel();
         foreach (var record in Directory.GetFiles(Scratch.Sub("held")))
@@ -242,6 +279,10 @@ sealed class World : IDisposable
             await Task.Delay(25);
         }
     }
+
+    /// <summary>Until the line's one timer on the bus is due at <paramref name="at"/>: what a "not before" asks, read where it is kept.</summary>
+    public Task UntilDue(LineId line, DateTimeOffset at) =>
+        Until(line, _ => Lines.Options.Bus!.Pending("line.due@1", line.Value) is [var due] && due == at, $"the line's timer due at {at:u}");
 
     /// <summary>The first row of a kind that satisfies the test, from the snapshot or a later change.</summary>
     public static async Task<Row> RowWhere(IRowSource source, Func<Row, bool> match)

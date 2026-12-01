@@ -24,8 +24,9 @@ Builders read this note and `05-lines-harvest.md`.
   character weighs 3), oldest turns cut first, the cut said. Never handed: thoughts, tool output (but the last red's,
   bounded), a model's summary, an account's name. The first prompt fits 32,767 characters; past 30,000 the brief goes to a
   file the prompt names.
-- The look never reads a tree, asks a check, makes a model call or probes an account; decisions that must outlive a look
-  live in the line's facts.
+- A line's look (at the start, and each time its timer on the bus wakes it, D387) never reads a tree, asks a check, makes a model call or
+  probes an account; decisions that must outlive a look live in the line's facts, and what is due at a time is a bus timer, kept across a
+  restart.
 
 ## The contract
 
@@ -39,7 +40,6 @@ public interface ILines
     Task SayAsync(LineId line, string words, Level level, string by, CancellationToken ct);
     Task HandOverAsync(LineId line, AgentId agent, string by, CancellationToken ct);   // the next part on another agent, briefed
     Task StopAsync(LineId line, string reason, CancellationToken ct);
-    Task LookAsync(CancellationToken ct);
     IRowSource Rows { get; }                                                       // kind `line`, its parts as children, and kind `fact` rows about it
 }
 ```
@@ -52,9 +52,11 @@ public interface ILines
   the owner's acts, each recorded with their actor: `Finishing(word, by)` (Daoris's words to wrap up, held for the end of a turn, which it never starts) and
   `TurnStopped(part, by)` (the part's turn is cancelled and nothing is told: the line waits for the owner's next word, which goes on in the same conversation; a
   word of anyone else is held, and the stopped turn counts toward no streak). Daoris's words to an agent are never kept as the owner's.
-- **Start.** Work's `TakeAsync`; Delivery's `StartAsync` (its copy); the builder from the `build` role's casting (Work)
+- **Start.** Work's `TakeAsync` (as `lines`; taking again what it holds is told so); Delivery's `StartAsync` (its copy); the builder from the `build` role's casting (Work)
   and Agents' account choice; the first prompt is the standing words (the quest, its requirements, the copy's branch,
-  "commit your work on this branch and end your turn when it is ready", the maker's `Co-Authored-By` line) and the brief.
+  "commit your work on this branch and end your turn when it is ready", the maker's `Co-Authored-By` line) and the brief. A start heard again
+  is the line there is (or the start in flight), and one whose quest this unit took but whose line never began goes on; a start runs for the
+  unit's life, the caller's token ending only its own wait.
 - **Submit.** At each turn's end the line reads the copy's head (Copies gains `HeadOfAsync(copy)`); a commit beyond the
   last submitted is submitted to Delivery. A turn that ends with no new commit while the run waits on Build gets one
   ordinary word saying the run waits for a commit; after two such turns in a row the line asks the `build` role's
@@ -63,10 +65,10 @@ public interface ILines
   is resumed with them at once.
 - **Limits and moves.** A part that ends limited (Agents' `Ended(Limit)`) gets the next part on another ready account of
   the same agent, briefed (carrying the conversation file across accounts is a later member of Agents); none ready → the
-  role's next agent, briefed; none → wait for the earliest reset.
+  role's next agent, briefed; none → wait for the earliest reset (its timer), or for an account to change (Agents tells the lines of each change).
 - **Hand-over.** The next part on the named agent, briefed, the same copy; a turn that runs finishes first and its end is settled (head
   read, commit submitted) before the part opens. Refused for the same agent and account, a closed quest, a stopped line, an agent with no
-  account. Where no account of the agent is ready the hand-over waits like a limit (computed earliest reset, woken by the look) and held
+  account. Where no account of the agent is ready the hand-over waits like a limit (woken by its timer at the computed earliest reset, or by any change of an account) and held
   words go to the current part meanwhile; a hand-over asked while a limit ends the turn, or while the line waits to be placed, is honoured
   when the next part opens, which is at once where an account of the named agent is ready (the owner's *Go on now with…* is such a hand-over), and a line whose
   turn the owner stopped is handed over at once. An account the owner picked is never left by a limit or a restart, nor by an agent's ask for a hand-over; the
@@ -77,13 +79,18 @@ public interface ILines
   refuses (lost, gone, not resumable) goes on as a briefed part on the same account, told what the lost one was told; only a conversation
   held elsewhere waits for the person. A line whose start died before its first part gets its builder then.
 - **Failures.** A part that cannot be opened (a move, a restart, a hand-over, the first part) is a `MoveFailed` fact and a wait with its
-  reason; the look tries again after 1, 4, then 16 minutes counted from the last failure, and after the third the `build` supervisor is asked
-  once. A failure never leaves the line without a next attempt.
+  reason; its timer tries again after 1, 4, then 16 minutes counted from the last failure, and after the third the `build` supervisor is asked
+  once. Any other failure (a turn's end that could not be settled, a submit, a quest's close, a stopped line's release) is a fault: a wait with
+  its reason whose timer looks at the line again 1, 4 and 16 minutes after the fault's own fact, then every 16 (the count starts again once the
+  line moves on), and the look does again what was left undone. A failure never leaves the line without a next attempt.
 - **Transient failures.** A part that ends `Transient` writes `Retrying(try, at)` (1, 2, 4, 8, 16 minutes after the end, the count reset by
-  a turn that ends) and the line waits, Waiting with the time; the look at or after `at` opens the next part in the same conversation, on
+  a turn that ends) and the line waits, Waiting with the time; its timer at `at` opens the next part in the same conversation, on
   its account, told that the request failed and every held word with it (a word said meanwhile is held, so none is lost). Only after the five
-  tries are spent does the line wait on the `build` supervisor, asked once; where nobody supervises, the owner sees it (NeedsYou), the
-  final exit. A word said after that tries once more.
+  tries are spent does the line wait on the `build` supervisor, asked once, whose answer wakes the line and is recorded (`Decided`) before the
+  line takes it: a yes is another round of five tries; a no, or no answer by its deadline, and where nobody supervises, the owner sees it
+  (NeedsYou), the final exit. A word said after that tries once more, at once. The question is the episode's own (about the part that spent
+  the tries): a turn that ends well, or the line's end, takes it, which withdraws it where it is unanswered, so a late answer never reaches the
+  next episode.
 - **Rows.** Kind `line`: Title the quest; State Working (a turn runs), Waiting (on a turn's end, an account's reset, the
   run's next step, the instant in its Deadline), NeedsYou (a question of the owner's, a turn they stopped), Done, Failed; Since the moment it came to stand
   where it stands (a word or a tier does not move it). Acts `hand-over`, `finish` (until one is held), `stop-turn` (while a turn runs), `stop` (confirm) and,

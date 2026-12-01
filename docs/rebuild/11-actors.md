@@ -79,6 +79,6 @@ work and host fell from 6,480 to about 6,450 with it.
 ## Not in this slice
 
 The window seat (M2). The product's own work as `Job` actors whose acts carry them (a look, a recovery, a landing recorded by the job
-that did it): today the looks act as the host. A living process re-attached across a restart, richer scope rules, a check of
+that did it): today a run's and a line's acts write their facts with no actor; only the timers that wake them carry the unit's job. A living process re-attached across a restart, richer scope rules, a check of
 `mcpCapabilities.acp` before an agent without it is added, and approvals bound to an exact revision for every question (Delivery's
 witness already does it for landing).

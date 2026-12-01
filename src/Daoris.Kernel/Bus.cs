@@ -70,6 +70,9 @@ public sealed partial class Bus
     /// <summary>The journal after <paramref name="after"/>, in its one order.</summary>
     public IReadOnlyList<Pointer> Journal(long after = 0) => [.. journal.Read(after).Select(l => l.Fact with { N = l.Seq })];
 
+    /// <summary>Told each time a subject is parked, or tried again: whoever shows the stalled reads <see cref="Parked"/> anew.</summary>
+    public event Action? ParkedChanged;
+
     /// <summary>Every subject a subscriber is parked at now: one row each, for whoever shows the stalled.</summary>
     public IReadOnlyList<ParkedSubject> Parked
     {
@@ -159,6 +162,7 @@ public sealed partial class Bus
         {
             if (!parked.Remove(subject, out var park) || stop.IsCancellationRequested) return;
             foreach (var p in park.Held.Prepend(park.At)) Chain(p);
+            _ = Task.Run(() => bus.ParkedChanged?.Invoke());   // told outside the gate it is called under
         }
 
         async Task DeliverAsync(Pointer p)
@@ -212,6 +216,7 @@ public sealed partial class Bus
             try { bus.Set(RetryKind, p.Subject, bus.clock.Now + TimeSpan.FromMinutes(times == 1 ? 1 : 5), bus.self); }
             catch (Exception e) { retry = $" (its retry could not be set, so the next start retries it: {e.Message})"; }
             bus.log($"bus: {subscriber.Name} parked {p.Subject} at {p.N} ({p.Kind}){retry}: {why}");
+            bus.ParkedChanged?.Invoke();
         }
 
         public void Dispose()

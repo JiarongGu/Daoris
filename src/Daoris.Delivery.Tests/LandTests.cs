@@ -99,7 +99,7 @@ public class LandTests
     }
 
     [Fact]
-    public async Task A_conflict_still_there_after_the_rebases_waits_on_the_owner_with_the_paths_and_never_lands()
+    public async Task A_conflict_still_there_after_the_rebases_waits_on_the_supervisors_question_with_the_paths_and_never_lands()
     {
         using var rig = new Rig();
         var (run, commit) = await rig.Build("work", "a.txt", "theirs\n");
@@ -115,7 +115,8 @@ public class LandTests
         Assert.Equal((Step.Land, "conflict"), (waiting.Step, waiting.On));
         Assert.Equal(edit, rig.Repo.Git("rev-parse", "main").Trim());
         Assert.Equal("a.txt", rig.All(run).OfType<Blocked>().Last().Paths.Single());
-        Assert.Equal(["supervisor", "owner"], rig.Answerers.Asked);   // the line's supervisor first, the owner as the final exit; neither held, so it waits
+        Assert.Equal(["supervisor"], rig.Answerers.Asked);   // the line's supervisor: where nobody supervises, its question waits vacant until its exit reaches the owner
+        Assert.IsType<Deciding>(rig.All(run).Last());
     }
 
     /// <summary>A run whose first two submits conflicted and a third that does too: the tries are spent and the decision is asked.</summary>
@@ -126,18 +127,20 @@ public class LandTests
         for (var i = 0; i < 3; i++)
         {
             await rig.Delivery.SubmitAsync(run, i == 0 ? commit : rig.Commit("work", "a.txt", "theirs " + i + "\n"), Bound);
-            await rig.Delivery.LookAsync(Bound);
+            await rig.Delivery.LookAsync(Bound).WaitAsync(TimeSpan.FromSeconds(60));   // no look awaits the decision
         }
         return (run, edit);
     }
 
     [Fact]
-    public async Task The_supervisor_is_asked_after_the_rebases_with_what_yes_and_no_do_and_a_yes_gives_another_try()
+    public async Task The_supervisor_is_asked_after_the_rebases_with_what_yes_and_no_do_and_its_yes_given_later_wakes_the_run_for_another_try()
     {
         using var rig = new Rig();
-        rig.Answerers.Roles["supervisor"] = new HolderAnswer(Outcome.Pass, "one more");
         var (run, _) = await SpentRebases(rig);
+        Assert.Equal((Step.Land, "conflict"), (rig.Delivery.Judge(run).Step, rig.Delivery.Judge(run).On));
 
+        rig.Answerers.Give("supervisor", new HolderAnswer(Outcome.Pass, "one more"));   // the answer wakes the run: no look is asked for
+        await rig.UntilFact(run, f => f is Red { Requirement: "conflict" }, 3);
         Assert.Equal(["supervisor"], rig.Answerers.Asked);
         var (why, ifYes, ifNo) = Assert.Single(rig.Answerers.Words);
         Assert.Contains("a.txt", why);

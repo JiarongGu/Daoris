@@ -58,6 +58,8 @@ static class DeskTools
             new("propose_cast", "Propose who holds a role (builder, reader or supervisor) at a repository: an agent, with any of its accounts.", ["repository", "role", "agent"],
                 f => Setting(Repository(f), $"cast/{f["role"]}", $"{f["agent"]}/any", Say("host.desk.cast", ("repository", f["repository"]), ("role", f["role"]), ("agent", f["agent"])))),
         ];
-        return new Desk(units.Accounts, units.Fleet, clock, new DeskOptions(home.Sub("desk"), units.Actors.Owner, tools, Read, Cast));
+        var front = new Desk(units.Accounts, units.Fleet, clock, new DeskOptions(home.Sub("desk"), units.Actors.Owner, tools, Read, Cast));
+        setup.Pressed += () => _ = Task.Run(front.Refresh);   // an Apply moves what Get started reads; never inside the set-up's press
+        return front;
     }
 }

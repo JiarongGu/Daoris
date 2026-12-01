@@ -29,6 +29,7 @@ public class IntakeTests
 
         await new Intake(work, clock).AskAsync("add a note", Requirements, new RepoId("r"),
             new Dictionary<string, string> { ["s"] = "/repos/second", ["r"] = "/repos/first" }, Ct);
+        await Rows.Of(work, "quest", 1);   // the intake's answer published its piece
 
         var prompt = Assert.Single(inquirer.Asked).Prompt;
         Assert.Contains("r: /repos/first\ns: /repos/second", prompt);
@@ -47,12 +48,69 @@ public class IntakeTests
         var earlier = await work.AskAsync("earlier", Requirements, Ct);
         await work.PublishAsync(earlier, new RepoId("r"), "add the note", "an open quest of the same title", Ct);
 
-        var routed = await new Intake(work, clock).AskAsync("add a note", Requirements, new RepoId("r"),
+        await new Intake(work, clock).AskAsync("add a note", Requirements, new RepoId("r"),
             new Dictionary<string, string> { ["r"] = "/repos/first", ["s"] = "/repos/second" }, Ct);
 
-        Assert.Equal(3, routed.Count);
         var titles = (await Rows.Of(work, "quest", 4)).Values.Select(r => r.Title.Authored!.Trim().ToLowerInvariant()).ToList();
         Assert.Equal(4, titles.Distinct().Count());
         Assert.Contains("fresh", titles);
+    }
+    [Fact]
+    public async Task An_ask_returns_at_once_its_intakes_answer_publishes_the_pieces_once_and_one_left_unanswered_falls_back_to_its_repository_at_the_deadline()
+    {
+        using var s = Cast();
+        var clock = new FakeClock();
+        var work = s.Work(clock);
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        var timers = work.Bus.RunAsync(stop.Token);   // no holder runs: only the test answers
+        var registered = new Dictionary<string, string> { ["r"] = "/repos/first", ["s"] = "/repos/second" };
+
+        Assert.Empty(await new Intake(work, clock).AskAsync("add a note", Requirements, new RepoId("r"), registered, Ct).WaitAsync(TimeSpan.FromSeconds(20)));
+        var asked = work.Bus.Journal().Single(p => p.Kind == "question.asked@1").Subject;
+        await work.AnswerAsync(new QuestionId(asked), Outcome.Pass, Pieces(("s", "Note in s")), work.Actors.Owner, Ct);
+        Assert.Equal("Note in s", Assert.Single(await Rows.Of(work, "quest", 1)).Value.Title.Authored);
+
+        Assert.Empty(await new Intake(work, clock).AskAsync("fix the docs", Requirements, new RepoId("r"), registered, Ct).WaitAsync(TimeSpan.FromSeconds(20)));
+        clock.Now += TimeSpan.FromMinutes(31);   // nobody answers it by its deadline
+        var quests = await Rows.Of(work, "quest", 2);
+        Assert.Contains(quests.Values, q => q.Title.Authored == "fix the docs");
+        var taken = Assert.Single(work.Bus.Journal(), p => p.Kind == "question.taken@1" && p.Subject == asked);   // the answer was taken once, after the pieces were published
+        Assert.Equal(work.Bus.Journal().Single(p => p.Kind == "question.asked@1" && p.Subject == asked).Actor, taken.Actor);   // by the asker's own actor
+        stop.Cancel();
+        await timers;
+    }
+
+    [Fact]
+    public async Task An_answer_heard_again_before_its_receipt_publishes_nothing_more_and_hands_on_the_quests_the_first_hearing_published()
+    {
+        using var s = Cast();
+        var clock = new FakeClock();
+        var work = s.Work(clock);
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        var timers = work.Bus.RunAsync(stop.Token);
+        var handed = new List<QuestId>();
+        var heard = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var intake = new Intake(work, clock, (routed, _) =>
+        {
+            lock (handed) handed.AddRange(routed.Select(r => r.Quest));
+            if (handed.Count == 1) throw new IOException("the first hearing ends before its receipt");   // as a host killed there would
+            heard.TrySetResult();
+            return Task.CompletedTask;
+        });
+        await intake.AskAsync("add a note", Requirements, new RepoId("r"), new Dictionary<string, string> { ["r"] = "/repos/first" }, Ct);
+        var asked = work.Bus.Journal().Single(p => p.Kind == "question.asked@1").Subject;
+        var parked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        work.Bus.ParkedChanged += () => { if (work.Bus.Parked.Any(p => p.Subject == asked)) parked.TrySetResult(); };
+        await work.AnswerAsync(new QuestionId(asked), Outcome.Pass, Pieces(("r", "Note in r")), work.Actors.Owner, Ct);
+        await parked.Task.WaitAsync(stop.Token);   // its retry is set from the clock as it stands
+
+        clock.Now += TimeSpan.FromMinutes(2);   // the bus delivers the parked answer again
+        await heard.Task.WaitAsync(stop.Token);
+
+        Assert.Single(work.QuestTitles());
+        Assert.Equal(2, handed.Count);
+        Assert.Single(handed.Distinct());
+        stop.Cancel();
+        await timers;
     }
 }

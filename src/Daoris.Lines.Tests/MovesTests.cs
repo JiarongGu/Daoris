@@ -73,11 +73,10 @@ public class MovesTests
             var run = world.RunOf(line);
             await world.Until(line, f => f.OfType<Submitted>().Any(), "the builder's commit submitted");
 
-            using var ending = new CancellationTokenSource();
-            var looking = world.Delivery.LookAsync(ending.Token);
+            var looking = world.Delivery.LookAsync(Bound);
             using var wait = new CancellationTokenSource(TimeSpan.FromSeconds(60));
             while (!File.Exists(scratchMarker)) await Task.Delay(25, wait.Token);   // the gate is running in Prove's copy
-            ending.Cancel();
+            world.Delivery.Dispose();   // the host ends: the act it carried ends with it
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => looking);
             world.Reopen();
 
@@ -202,7 +201,7 @@ public class MovesTests
     }
 
     [Fact]
-    public async Task A_part_that_cannot_be_opened_is_a_wait_with_its_reason_tried_again_at_the_look_after_1_4_and_16_minutes_and_the_supervisor_is_asked_once()
+    public async Task A_part_that_cannot_be_opened_is_a_wait_with_its_reason_tried_again_by_its_timer_after_1_4_and_16_minutes_and_the_supervisor_is_asked_once()
     {
         using var world = new World();
         var line = await world.Start("Add w", "stub:hold");
@@ -212,19 +211,17 @@ public class MovesTests
 
         var row = await World.RowWhere(world.Lines.Rows, r => r.Kind == "line");
         Assert.Equal((RowState.Waiting, "lines.waits.retry"), (row.State, row.WaitsOn!.Words!.Key));
-        async Task<int> Failures(TimeSpan later)
+        async Task Failures(TimeSpan backoff, int count)   // only the clock moves: the bus's timer tries again, no look is asked for
         {
-            world.Clock.Now += later;
-            await world.Lines.LookAsync(Bound);
-            return world.Facts(line).OfType<MoveFailed>().Count();
+            await world.UntilDue(line, world.Clock.Now + backoff);   // counted from the last failure, not before
+            world.Clock.Now += backoff;
+            await world.Until(line, f => f.OfType<MoveFailed>().Count() == count, $"{count} failures");
         }
-        Assert.Equal(1, await Failures(TimeSpan.FromSeconds(30)));   // not before the minute
-        Assert.Equal(2, await Failures(TimeSpan.FromSeconds(31)));
-        Assert.Equal(2, await Failures(TimeSpan.FromMinutes(3)));   // nor before the four
-        Assert.Equal(3, await Failures(TimeSpan.FromMinutes(1)));
+        await Failures(TimeSpan.FromMinutes(1), 2);
+        await Failures(TimeSpan.FromMinutes(4), 3);
         Assert.Empty(world.Supervision.Asked);
+        await world.UntilDue(line, world.Clock.Now + TimeSpan.FromMinutes(16));
         world.Clock.Now += TimeSpan.FromMinutes(16);
-        await world.Lines.LookAsync(Bound);
         await world.Until(line, f => f.OfType<PartOpened>().Count() == 2, "the part opened at last");
 
         Assert.Equal(("build", line), Assert.Single(world.Supervision.Asked));
@@ -232,7 +229,23 @@ public class MovesTests
     }
 
     [Fact]
-    public async Task A_hand_over_to_an_agent_with_no_ready_account_waits_the_words_still_go_to_the_current_part_and_the_look_hands_over_when_one_is_ready()
+    public async Task A_line_at_its_limit_with_no_ready_account_parks_until_the_reset_and_its_timer_goes_on_in_the_conversation_then()
+    {
+        using var world = new World();
+        var line = await world.Start("Think", "stub:limit");   // the first turn ends at the only account's limit
+        await world.Until(line, f => f.OfType<Waits>().Any(w => w.Why == Line.PlaceWait), "the wait for a place");
+        var reset = world.Accounts.Of(TestAgents.Stub).Single().LimitedUntil!.Value;
+
+        await world.UntilDue(line, reset);   // nothing sooner: no recheck polls the accounts
+        world.Clock.Now = reset;
+        await world.Until(line, f => f.OfType<PartOpened>().Count() == 2, "the part at the reset");
+
+        var parts = world.Facts(line).OfType<PartOpened>().ToList();
+        Assert.Equal(("limit", parts[0].Conversation), (parts[1].Why, parts[1].Conversation));
+    }
+
+    [Fact]
+    public async Task A_hand_over_to_an_agent_with_no_ready_account_waits_the_words_still_go_to_the_current_part_and_an_account_that_becomes_ready_hands_it_over()
     {
         using var world = new World();
         var line = await world.Start("Think", "Only think about it.");
@@ -244,8 +257,7 @@ public class MovesTests
 
         Assert.Equal([1, 2], world.Facts(line).OfType<Delivered>().Select(d => d.Word));
         Assert.Single(world.Facts(line).OfType<PartOpened>());
-        world.Accounts.Switch(world.A, true);
-        await world.Lines.LookAsync(Bound);
+        world.Accounts.Switch(world.A, true);   // the change wakes the line: neither the clock nor a look moves
         await world.Until(line, f => f.OfType<PartOpened>().Count() == 2, "the hand-over");
         Assert.Equal(("stub-quiet", "agent"), (world.Facts(line).OfType<PartOpened>().Last().Agent, world.Facts(line).OfType<PartOpened>().Last().Why));
     }

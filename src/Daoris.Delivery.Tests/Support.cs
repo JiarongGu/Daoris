@@ -133,8 +133,12 @@ sealed class Rig : IDisposable
     readonly AgentFleet fleet;
     readonly int heavy;
     readonly TimeSpan minute;
+    /// <summary>The bus whose timers wake the runs, its waiter running, where the rig was made with one; none otherwise (a run is acted on when looked at).</summary>
+    public readonly Bus? Bus;
+    readonly Actor? self;
+    readonly CancellationTokenSource running = new();
 
-    public Rig(string? declaration = null, int max = 3, (string, string)[]? files = null, int heavy = 2, TimeSpan? minute = null)
+    public Rig(string? declaration = null, int max = 3, (string, string)[]? files = null, int heavy = 2, TimeSpan? minute = null, bool bus = false)
     {
         this.heavy = heavy;
         this.minute = minute ?? TimeSpan.FromMinutes(1);
@@ -149,6 +153,13 @@ sealed class Rig : IDisposable
             OpenTimeout = TimeSpan.FromSeconds(60), ReadTimeout = TimeSpan.FromSeconds(60), QuietPoll = TimeSpan.FromMilliseconds(20),
         });
         Spy = new SpyAgents(fleet);
+        if (bus)
+        {
+            var actors = new Actors(Scratch.Sub("actors"), Clock);
+            Bus = new Bus(Scratch.Sub("bus"), Clock, actors.Mint(ActorKind.Job, null, false, new ActorScope("bus")));
+            self = actors.Mint(ActorKind.Job, null, false, new ActorScope("delivery"));
+            _ = Bus.RunAsync(running.Token).ContinueWith(_ => { }, TaskScheduler.Default);
+        }
         Delivery = Open();
     }
 
@@ -160,11 +171,37 @@ sealed class Rig : IDisposable
 
     public Leases Leases => new(new FileStore(Scratch.Sub("leases")), Clock);
 
-    /// <summary>A delivery over the same folders: what a restart is.</summary>
-    public Delivery Open() => Delivery = new Delivery(new DeliveryOptions(Wrap(Slots), _ => Repo.Folder, Scratch.Sub("state"), Leases, Clock)
+    /// <summary>A delivery over the same folders: what a restart is. With a bus, the one before hears no timer more, as a process that ended.</summary>
+    public Delivery Open()
     {
-        Agents = Spy, Answerers = Answerers, Casting = Casting, HeavyPlaces = heavy, Minute = minute, BuilderFamily = _ => BuilderFamily, AccountsOf = agent => AccountsOf(agent),
-    });
+        if (Bus is not null) Delivery?.Dispose();
+        Answerers.Facts = id => All(new RunId(id));
+        return Delivery = new Delivery(new DeliveryOptions(Wrap(Slots), _ => Repo.Folder, Scratch.Sub("state"), Leases, Clock)
+        {
+            Agents = Spy, Answerers = Answerers, Casting = Casting, HeavyPlaces = heavy, Minute = minute, BuilderFamily = _ => BuilderFamily, AccountsOf = agent => AccountsOf(agent),
+            Bus = Bus, Self = self,
+        });
+    }
+
+    /// <summary>Until the run's one wake on the bus is due at <paramref name="at"/>: what a "not before" asks, read again as the bus tells of each timer set.</summary>
+    public async Task UntilDue(RunId run, DateTimeOffset at)
+    {
+        using var set = new SemaphoreSlim(0);
+        using var told = Bus!.Subscribe(new Subscriber("due-" + Guid.NewGuid().ToString("N")[..8], ["timer.set"], (p, _) =>
+        {
+            if (p.Subject == run.Value) set.Release();
+            return Task.CompletedTask;
+        }));
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(40));
+        while (Bus.Pending("delivery.wake@1", run.Value) is not [var due] || due != at) await set.WaitAsync(stop.Token);
+    }
+
+    /// <summary>The timers set to wake the run that have neither fired nor been cancelled, as the bus's journal tells them.</summary>
+    public int Pending(RunId run)
+    {
+        var told = Bus!.Journal().Where(p => p.Subject == run.Value).ToList();
+        return told.Count(p => p.Kind == "timer.set@1") - told.Count(p => p.Kind is "delivery.wake@1" or "timer.cancelled@1");
+    }
 
     public async Task<AccountId> SignIn(string name)
     {
@@ -180,6 +217,14 @@ sealed class Rig : IDisposable
     public FactLog<RunFact> Log(RunId run) => new(Path.Combine(Scratch.Sub("state"), "runs"), run.Value, Clock);
 
     public List<RunFact> All(RunId run) => [.. Log(run).Read().Select(e => e.Fact)];
+
+    /// <summary>Until the run's facts hold <paramref name="count"/> that match, read from its own log as it grows: no look is asked for and nothing sleeps.</summary>
+    public async Task UntilFact(RunId run, Func<RunFact, bool> match, int count = 1)
+    {
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(40));
+        var seen = 0;
+        await foreach (var fact in Delivery.Watch(run, stop.Token)) if (match(fact) && ++seen == count) return;
+    }
 
     public string CopyPath(string branch)
     {
@@ -219,6 +264,8 @@ sealed class Rig : IDisposable
 
     public void Dispose()
     {
+        running.Cancel();
+        if (Bus is not null) Delivery.Dispose();
         fleet.Dispose();
         Slots.Dispose();
         Scratch.Dispose();
@@ -263,22 +310,62 @@ sealed class CastOnce(string role, Casted row) : ICasting
     public Casted? Of(string asked, RepoId repo) => asked == role ? row : null;
 }
 
-/// <summary>The work unit's part, scripted: what the role's holder answers (null: nobody) and whether the owner is asked.</summary>
+/// <summary>The work unit's part, scripted: what the role's holder answers at once (null: only when the test gives it, as a role nobody holds
+/// waits vacant), and whether the owner is asked. A question is about one candidate, as Work's are. Taken holds each receipt with the run's facts as they stood when
+/// it was written; one taken before its answer is withdrawn, which a wait on it reads as refused.</summary>
 sealed class FakeAnswerers : IAnswerers
 {
+    readonly Dictionary<string, TaskCompletionSource<HolderAnswer>> open = [];
+    readonly Dictionary<string, string> last = [];   // each role's question asked last
+
     public HolderAnswer? Answer { get; set; }
-    /// <summary>What a role answers where it is not the default: null is nobody holding it.</summary>
+    /// <summary>What a role answers at once where it is not the default.</summary>
     public Dictionary<string, HolderAnswer?> Roles { get; } = [];
     public bool Owner { get; set; }
     public List<string> Asked { get; } = [];
     public List<(string Why, string IfYes, string IfNo)> Words { get; } = [];
     public IReadOnlyList<string>? OwnerPaths { get; private set; }
+    public Func<string, IReadOnlyList<RunFact>> Facts { get; set; } = _ => [];
+    public List<(string Question, IReadOnlyList<RunFact> Facts)> Taken { get; } = [];
 
-    public Task<HolderAnswer?> HolderAsync(RunId run, string requirement, string why, CancellationToken ct, string ifYes = "", string ifNo = "")
+    /// <summary>The id of the question asked of a role about a candidate.</summary>
+    public static string Id(string role, string commit) => $"q-{role}-{commit[..Math.Min(8, commit.Length)]}";
+
+    /// <summary>The question, the same one until its receipt is written.</summary>
+    TaskCompletionSource<HolderAnswer> Question(string id)
     {
-        Asked.Add(requirement);
+        lock (open) return open.TryGetValue(id, out var q) ? q : open[id] = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
+
+    public Task<string?> AskAsync(RunId run, string commit, string role, string why, CancellationToken ct, string ifYes = "", string ifNo = "")
+    {
+        Asked.Add(role);
         Words.Add((why, ifYes, ifNo));
-        return Task.FromResult(Roles.TryGetValue(requirement, out var role) ? role : Answer);
+        var answer = Roles.TryGetValue(role, out var held) ? held : Answer;
+        var id = Id(role, commit);
+        lock (open) last[role] = id;
+        if (answer is not null) Question(id).TrySetResult(answer);
+        return Task.FromResult<string?>(id);
+    }
+
+    public Task<HolderAnswer> AnsweredAsync(string question, CancellationToken ct) => Question(question).Task.WaitAsync(ct);
+
+    public Task TakeAsync(RunId run, string question, CancellationToken ct)
+    {
+        lock (open)
+        {
+            if (open.Remove(question, out var q)) q.TrySetResult(new HolderAnswer(Outcome.Refused, "withdrawn by its asker"));
+            Taken.Add((question, Facts(run.Value)));
+        }
+        return Task.CompletedTask;
+    }
+
+    /// <summary>The answer of a role, given now, to its question about the candidate named, else to the one it was asked last.</summary>
+    public void Give(string role, HolderAnswer answer, string? commit = null)
+    {
+        string id;
+        lock (open) id = commit is null ? last[role] : Id(role, commit);
+        Question(id).TrySetResult(answer);
     }
 
     public bool NeedsOwner(RepoId repo, string line, IReadOnlyList<string> paths)
