@@ -12,7 +12,6 @@ namespace Daoris.Lines.Tests;
 [Trait("Category", "Process")]
 public class PermissionTests
 {
-    static readonly Daoris.Work.Channel Owner = new(Door.Owner, "owner");
 
     /// <summary>A line whose builder is quiet, and the callback its builder's start was given.</summary>
     static async Task<(LineId Line, string Copy, Func<PermissionAsk, Task<PermissionVerdict>> Ask)> Open(World world)
@@ -29,7 +28,7 @@ public class PermissionTests
     static async Task Propose(World world, params RiskRow[] rows)
     {
         var proposal = await world.Work.ProposeAsync(rows, World.Bound);
-        await world.Work.AcceptAsync(proposal.Id, proposal.Digest, Owner, World.Bound);
+        await world.Work.AcceptAsync(proposal.Id, proposal.Digest, world.Actors.Owner, World.Bound);
     }
 
     static void Cast(World world, string rows) => File.WriteAllText(Path.Combine(world.Scratch.Sub("work"), "casting.json"), "{\"roles\":[" + rows + "]}");
@@ -62,7 +61,7 @@ public class PermissionTests
         await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.State == RowState.NeedsYou);
         Assert.False(asking.IsCompleted);
 
-        await world.Work.AnswerAsync(new QuestionId(question.Id["question/".Length..]), Outcome.Refused, "not this one", Owner, World.Bound);
+        await world.Work.AnswerAsync(new QuestionId(question.Id["question/".Length..]), Outcome.Refused, "not this one", world.Actors.Owner, World.Bound);
         var denied = await asking;
         Assert.Equal(VerdictKind.Deny, denied.Kind);
         Assert.Contains("not this one", denied.Reason);
@@ -76,7 +75,7 @@ public class PermissionTests
 
         var asking = ask(new PermissionAsk("Bash", """{"command":"git push --force origin main"}"""));
         var question = await QuestionAbout(world, "git push --force");
-        await world.Work.AnswerAsync(new QuestionId(question.Id["question/".Length..]), Outcome.Pass, "go on", Owner, World.Bound);
+        await world.Work.AnswerAsync(new QuestionId(question.Id["question/".Length..]), Outcome.Pass, "go on", world.Actors.Owner, World.Bound);
 
         Assert.Equal(VerdictKind.AllowOnce, (await asking).Kind);
     }
@@ -139,6 +138,22 @@ public class PermissionTests
 
         Assert.StartsWith(expected, answer);
         Assert.Contains("fine", answer);
+    }
+
+    [Fact]
+    public async Task A_part_is_minted_as_a_builder_actor_of_its_line_and_ends_with_it()
+    {
+        using var world = new World();
+        var (line, _, _) = await Open(world);
+
+        var opened = world.Facts(line).OfType<PartOpened>().Single();
+        var builder = world.Actors.Get(opened.Actor!)!;
+        Assert.Equal((ActorKind.Agent, "build", line.Value), (builder.Kind, builder.Role, builder.Line));
+        Assert.Null(builder.Ended);   // the part runs on
+        Assert.False(world.Actors.SameFamily(builder, world.Actors.Owner));
+        await world.Lines.StopAsync(line, "done", World.Bound);
+        await world.Until(line, f => f.OfType<PartEnded>().Any(), "the part ended");
+        Assert.NotNull(world.Actors.Get(opened.Actor!)!.Ended);
     }
 
     [Fact]

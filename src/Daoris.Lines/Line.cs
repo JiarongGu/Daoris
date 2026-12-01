@@ -25,6 +25,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
 
     sealed class Part(int id, Run run, string name)
     {
+        public Actor? Actor;
         public int Id = id;
         public Run Run = run;
         public string Name = name;
@@ -103,11 +104,14 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         // The access is the role's whatever the agent: `restricted` (the default) is the harness's approval mode, whose asks go to the judge; `full` its no-ask mode.
         var cast = Options.Casting.Of(Decider.BuildRole, new RepoId(state.Started.Repo));
         var tier = cast is not null && cast.Agent == agent.Value ? cast : null;
+        // A builder is an actor of its own; a part that goes on from an earlier one (a resume, a part after a restart, a hand-over) is of that part's family, the first of a line a fresh one.
+        var previous = state.Parts.LastOrDefault()?.Actor is { } before ? Options.Actors.Get(before) : null;
+        var actor = Options.Actors.Mint(ActorKind.Agent, previous, previous is not null, new ActorScope(Decider.BuildRole, id, state.Started.Repo));
         var started = await Options.Agents.StartAsync(new StartRequest(agent, account, copy.Path, prompt, tier?.Model, tier?.Effort, resume,
             Tools, (ask, _) => Asks.PermitAsync(ask, Life),
             cast?.Access == "full" ? RunMode.Full : RunMode.Build), ct);
-        var part = new Part(state.Parts.Count + 1, started, Options.AccountName(started.Account)) { Resumed = resume is not null, Sent = resume is null ? "" : prompt };
-        Append(new PartOpened(part.Id, agent.Value, part.Name, started.Account.Value, started.Conversation, why));
+        var part = new Part(state.Parts.Count + 1, started, Options.AccountName(started.Account)) { Resumed = resume is not null, Sent = resume is null ? "" : prompt, Actor = actor };
+        Append(new PartOpened(part.Id, agent.Value, part.Name, started.Account.Value, started.Conversation, why, actor.Id));
         current = part;
         _ = Task.Run(() => PumpAsync(part));
     }
@@ -116,6 +120,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
     void WriteEnd(Part part, string how)
     {
         lock (part) { if (part.Wrote) return; part.Wrote = true; }
+        if (part.Actor is { } actor) Options.Actors.End(actor, how);
         Append(new PartEnded(part.Id, how));
     }
 

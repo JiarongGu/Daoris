@@ -61,7 +61,7 @@ public sealed class FleetAccounts(Accounts accounts, Func<LineId, AccountId?>? p
 }
 
 /// <summary>What the lines work with. State is where each line keeps its fact log; Builder is the agent the `build` role casts.</summary>
-public sealed record LinesOptions(IWork Work, IDelivery Delivery, ICopies Copies, IAgents Agents, string State, AgentId Builder)
+public sealed record LinesOptions(IWork Work, IDelivery Delivery, ICopies Copies, IAgents Agents, string State, AgentId Builder, IActors Actors)
 {
     /// <summary>The owner's name on a word; only that name's `now` stops a turn.</summary>
     public const string Owner = "owner";

@@ -59,7 +59,7 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
         var agent = s.Parts.LastOrDefault()?.Agent ?? s.Started.Agent;
         var question = new Question(asker, agent, role, role is null, words, "the builder goes on with it", "the builder is refused and goes on without it",
             $"line/{line}", "the builder asked through its agent's permission door", owner.Clock.Now + Options.AskWithin, line)
-        { Place = place, ActKind = actKind, Makers = [.. s.Parts.Select(p => p.Conversation).Where(c => c.Length > 0)] };
+        { Place = place, ActKind = actKind, AskerActor = s.Parts.LastOrDefault()?.Actor, Makers = [.. s.Parts.Select(p => p.Actor).OfType<string>()] };
         var id = await Options.Work.AskAsync(question, ct);
         if (role is null) append(new OwnerAsked(id.Value));
         try

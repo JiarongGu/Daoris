@@ -67,11 +67,11 @@ sealed class FlakyWork(IWork inner) : IWork
     public Task<QuestId> PublishAsync(AskId ask, RepoId repo, string title, string brief, CancellationToken ct) => inner.PublishAsync(ask, repo, title, brief, ct);
     public Task<bool> TakeAsync(QuestId quest, string taker, CancellationToken ct) => inner.TakeAsync(quest, taker, ct);
     public Task<QuestionId> AskAsync(Question question, CancellationToken ct) => inner.AskAsync(question, ct);
-    public Task AnswerAsync(QuestionId id, Daoris.Kernel.Outcome outcome, string words, Daoris.Work.Channel channel, CancellationToken ct) => inner.AnswerAsync(id, outcome, words, channel, ct);
+    public Task AnswerAsync(QuestionId id, Daoris.Kernel.Outcome outcome, string words, Actor by, CancellationToken ct, string? tier = null) => inner.AnswerAsync(id, outcome, words, by, ct, tier);
     public IAsyncEnumerable<QuestionAnswer> Answers(string asker, CancellationToken ct) => inner.Answers(asker, ct);
     public Verdict Judge(Daoris.Work.Act act) => inner.Judge(act);
     public Task<Proposal> ProposeAsync(IReadOnlyList<RiskRow> rows, CancellationToken ct) => inner.ProposeAsync(rows, ct);
-    public Task AcceptAsync(string proposalId, string digest, Daoris.Work.Channel channel, CancellationToken ct) => inner.AcceptAsync(proposalId, digest, channel, ct);
+    public Task AcceptAsync(string proposalId, string digest, Actor by, CancellationToken ct) => inner.AcceptAsync(proposalId, digest, by, ct);
     public IReadOnlyList<IRowSource> Rows => inner.Rows;
 }
 
@@ -122,6 +122,7 @@ sealed class World : IDisposable
     public FlakyWork Work = null!;
     public AgentFleet Fleet = null!;
     public SpyAgents Spy = null!;
+    public IActors Actors = null!;
     public readonly FlakyAgents Flaky;
     public Lines Lines = null!;
     /// <summary>The account the owner picked for every line, if any.</summary>
@@ -163,8 +164,9 @@ sealed class World : IDisposable
         // Work's role holders are run by Agents' inquirer over the same fleet: the composition wires the port.
         holders = new CancellationTokenSource();
         _ = new HolderRunner(work, new AgentInquirer(Spy), Clock, new HolderOptions(_ => Repo.Folder)).RunAsync(holders.Token).ContinueWith(_ => { }, TaskScheduler.Default);
+        Actors = work.Actors;
         Work = new FlakyWork(work);
-        Lines = new Lines(new LinesOptions(Work, Delivery, Copies, Flaky, Scratch.Sub("lines-state"), TestAgents.Stub)
+        Lines = new Lines(new LinesOptions(Work, Delivery, Copies, Flaky, Scratch.Sub("lines-state"), TestAgents.Stub, work.Actors)
         {
             Clock = Clock, Supervision = Supervision, Trailer = Trailer,
             AccountName = id => Accounts.List().Single(a => a.Id == id).Name,

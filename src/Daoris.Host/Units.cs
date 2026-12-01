@@ -27,6 +27,8 @@ sealed class Units : IDisposable
     public readonly LinesUnit Lines;
     /// <summary>Runs the role holders Work's casting names (a read-only inquiry each), so a question to a role is answered by its agent.</summary>
     public readonly HolderRunner Holders;
+    /// <summary>Every actor of this home: the one place identities are minted.</summary>
+    public readonly Actors Actors;
     public readonly IReadOnlyList<IRowSource> Sources;
 
     public Units(Home home, Action<string> log)
@@ -39,7 +41,8 @@ sealed class Units : IDisposable
         Fleet = new AgentFleet(Accounts, tools, clock, new AgentFleetOptions { Toolchain = toolchain });
         Func<RepoId, string> locate = repo => home.Repositories().TryGetValue(repo.Value, out var path) ? path : throw new ArgumentException($"no repository named {repo.Value}");
         Copies = new Slots(new CopiesOptions(locate, home.Sub("copies/slots"), home.Sub("copies/state"), clock));
-        Work = new WorkUnit(new WorkOptions(home.Sub("work"), clock));
+        Actors = new Actors(home.Sub("actors"), clock);   // a new epoch: the actors of the one before are ended as interrupted
+        Work = new WorkUnit(new WorkOptions(home.Sub("work"), clock, Actors));
         Delivery = new DeliveryUnit(new DeliveryOptions(Copies, locate, home.Sub("delivery/runs"), new Leases(new FileStore(home.Sub("delivery/leases")), clock), clock)
         {
             Agents = Fleet,
@@ -48,7 +51,7 @@ sealed class Units : IDisposable
             Casting = new Casts(Work),
             BuilderFamily = _ => "anthropic",
         });
-        Lines = new LinesUnit(new LinesOptions(Work, Delivery, Copies, Fleet, home.Sub("lines"), Builder)
+        Lines = new LinesUnit(new LinesOptions(Work, Delivery, Copies, Fleet, home.Sub("lines"), Builder, Actors)
         {
             Clock = clock,
             Supervision = new SupervisorQuestions(Work, clock: clock),
