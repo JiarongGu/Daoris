@@ -126,7 +126,7 @@ sealed class Questions
         var q = Standing(id, failed);
         var table = Cast();
         var (next, tried) = table.Above(failed, Casting.Normalize(q.Asked.Place));
-        log.Append(new QuestionFact("moved", q.Id, Held: next is null ? "vacant" : "role", Holder: next, Tried: [.. q.Tried, $"{failed.Role} at {failed.Place}: {why}", .. tried], Until: next is null ? Deadline(table) : null));
+        log.Append(new QuestionFact("moved", q.Id, Held: next is null ? "vacant" : "role", Holder: next, Tried: [.. q.Tried, $"{failed.Role} at {failed.Place}: {why}", .. tried], Until: next is null ? q.VacantUntil ?? Deadline(table) : q.VacantUntil));
         Notify();
     }
 
@@ -149,8 +149,8 @@ sealed class Questions
         foreach (var q in Fold().Where(q => q.Answer is null && q.Held == "vacant" && q.VacantUntil > clock.Now))
         {
             var (holder, tried) = table.Walk(q.Asked.Role!, Casting.Normalize(q.Asked.Place));
-            if (holder is null) continue;
-            log.Append(new QuestionFact("moved", q.Id, Held: "role", Holder: holder, Tried: tried));
+            if (holder is null || q.Tried.Any(t => t.StartsWith($"{holder.Role} at {holder.Place}:", StringComparison.Ordinal))) continue;   // a holder that failed is not the one it moves to
+            log.Append(new QuestionFact("moved", q.Id, Held: "role", Holder: holder, Tried: q.Tried, Until: q.VacantUntil));   // the first vacancy keeps its deadline
             changed = true;
         }
         if (changed) Notify();

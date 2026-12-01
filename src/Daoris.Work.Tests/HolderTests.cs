@@ -189,6 +189,30 @@ public class HolderTests
     }
 
     [Fact]
+    public async Task A_holder_that_failed_is_not_asked_again_while_the_question_is_vacant_and_the_first_vacancys_deadline_is_the_exit()
+    {
+        using var rig = new Rig(Cast("reader", "machine", "claude"));
+        File.WriteAllText(System.IO.Path.Combine(rig.Scratch.Path, "casting.json"), "{\"vacancyHours\":2,\"roles\":[" + Cast("reader", "machine", "claude") + "]}");
+        var work = rig.Work();
+        var inquirer = new ScriptedInquirer((_, _, _) => Task.FromResult(new InquiryReply(Outcome.Refused, "", null, "no account is ready", null)));
+        await using var running = new Running(work, inquirer, rig.Clock);
+
+        var asked = rig.Clock.Now;
+        var id = await work.AskAsync(rig.Ask() with { Deadline = asked.AddDays(10) }, Ct);
+        await UntilAsync(() => inquirer.Asked.Count > 0, "the holder's failed try");
+        await Task.Delay(200);   // the runner looks again and again; the holder that failed is not the one it moves the question to
+        rig.Clock.Now = asked.AddMinutes(119);
+        await Task.Delay(200);
+        Assert.Equal(RowState.Waiting, (await TheRow(work, id)).State);
+        rig.Clock.Now = asked.AddMinutes(121);
+
+        var row = await TheRow(work, id);
+        for (var i = 0; i < 300 && row.State != RowState.NeedsYou; i++) { await Task.Delay(10); row = await TheRow(work, id); }
+        Assert.Equal((RowState.NeedsYou, "work.exit.detail"), (row.State, row.Detail!.Words!.Key));
+        Assert.Single(inquirer.Asked);
+    }
+
+    [Fact]
     public async Task An_answer_from_any_session_but_the_bound_one_is_still_refused_while_the_inquiry_runs()
     {
         using var rig = new Rig(Cast("reader", "machine", "claude"));
