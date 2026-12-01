@@ -43,8 +43,8 @@ built by Vite; React and `@shenora/react` (pinned to the published version) are 
 - `gen/` (ignored, built): the row contract's types generated from the .NET records, and the catalogue keys as a union.
 - `tokens.css`: the earlier window's palette, type scale, space, radius and motion as custom properties (D386); light and dark by `prefers-color-scheme`, or by `data-theme`; the only file that holds a value (`check-css.ts`, with the twins and the contrast table as tests). `base.css` holds the reset and the base rules; one stylesheet sits beside each component.
 - `atoms/`: the only components that render raw elements: box, text, icon (an in-house sprite), button, field, chip (chip, pill, count), rule, disclosure, time.
-- `molecules/`: state mark (colour + glyph + word), meta and evidence lines (how known, as of when, the tier), act button (a held press fills the button for a second, for an act marked irreversible), note, prose, fold, said head, side item, place button, pick, bar, toast, label with count.
-- `organisms/`: one row renderer by `Shape` (the kernel's row contract says how a row is drawn), the decision card, the run card, the transcript, the composer (one box with picks), the side list, the activity and status bars, toasts, a keyed list.
+- `molecules/`: state mark (colour + glyph + word), meta and evidence lines (how known, as of when, the tier), act button (a held press fills the button for a second, for an act marked irreversible), note, prose, fold, said head, side item, place button, pick, bar, toast, label with count, phase list (the steps a row names as children, each with its mark, words and time; faint while to come).
+- `organisms/`: one row renderer by `Shape` (the kernel's row contract says how a row is drawn), the decision card, the run card, the account card (state, limit and reset as the row words them, the sign-in's phases, acts), the transcript, the composer (one box with picks, and any other act the row offers sent with the same words), the side list, the activity and status bars, toasts, a keyed list.
 - `templates/`: `shell` (activity bar, side panel, pane, status bar) and `reading` (bar, one scrolling column that follows the foot, the docked composer).
 - `places/`: Home first; each place composes organisms and a template, nothing else.
 - `core/`: the row store fed by the snapshot and the changes (`views.tsx` is the one place the page speaks to the module), the router, translate.
@@ -101,6 +101,16 @@ Behaviours proved (tests first, `src/Daoris.Host.Tests/ViewsTests.cs` and `check
 3. An ask pressed for a repository starts a quest and a line that Home lists, and the line's panel holds its parts and story.
 4. A press from the anonymous pipe, or on a row outside the open place, is refused.
 5. A page file that judges fails the layer check.
+
+## Slice 5: the Studio and the account flow
+
+The Studio lists the accounts (each a card: the name the owner gave it, its state mark, what the agent is and what it waits on, "until" a time where it is limited, how it is known with the model tier where the row names one, and its acts) and the repositories (a line each). An account is added in one box in about three steps: pick the agent (a chip), name it, and press where it signs in: *Add with a sign-in of its own* (a home of Daoris's own) or *Add with this machine's sign-in*. The new account is signed out and waits on the owner (amber, never drawn as a fault); *Sign in* runs the agent's own authentication, and its card shows the steps live (Starting, Waiting on your browser, Checking who signed in) as a phase list Agents sends as rows; signed in, the steps leave and the card reads ready. A failed sign-in keeps its steps with the failed one marked and the refusal's words, until the next try. An account is switched off and on by its row's act (Agents' choice never picks an account that is off), which is how the owner keeps Daoris off an account they use themselves. Not yet: the sign-in's link and device code, the account's plan and size (the evidence names where each agent says it, but Agents' usage read does not carry it, so no row field), rename, and the accounts grouped per agent (each card names its agent).
+
+Behaviours proved (tests first, `AccountRowsTests`, `UsageAndSignInTests`, `ViewsTests`):
+1. A sign-in in flight shows phase rows under the account that advance as the agent goes and leave when it is signed in.
+2. A sign-in that did not come to pass leaves the phase it stopped at failed with the sentence, and the next attempt starts again.
+3. The fleet reports Starting alone where the agent is signed in, and Browser then Checking where it asked for authentication (the stub holds `authenticate` while `login-hold` exists, test-only).
+4. The account composer adds into a home of Daoris's own or the machine's, and the Studio draws each as an account.
 
 Then, one slice each: the launcher and the swap (versioned builds, a current pointer, a drain and the recovery path); Settings. `Daoris.Web` stays in the
 reference area; nothing of it is read.

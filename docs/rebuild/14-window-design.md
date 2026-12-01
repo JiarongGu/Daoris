@@ -144,7 +144,7 @@ One CSS file beside each component, in tokens only. A layer imports only the lay
 | `place-button` (icon, tip, count) | rest, hover, current | new; replaces `Nav` |
 | `pick` (chips that choose one of a row's children; a combobox past six) | rest, open, picked, none to pick | replaces `Choice` in `composer` |
 | `setting-row` (label, hint, control), `segmented`, `check`, `select` | rest, focus, disabled | new |
-| `phase-list` (done with its time, now with time running, waits on you, failed with its sentence, to come) | — | new |
+| `phase-list` (done with its time, now with time running, waits on you, failed with its sentence, to come) | — | built (slice 5) |
 | `middle-path` (a path cut in its middle) | — | new |
 | `toast` | ok, error | new |
 
@@ -157,7 +157,7 @@ One CSS file beside each component, in tokens only. A layer imports only the lay
 | `transcript` (said-owner, said-agent, tool fold, step rule, read mark) | empty, live, ended | new; replaces the story's `row-line`s |
 | `run-card` (a delivery run: head, one line per requirement, findings under it) | running, passed, failed, waits on you, older attempt folded | new |
 | `composer` (words, picks, send; a folder press for a repository) | empty, typing, sending, refused, nothing to pick, queued words | replaces `composer` and its `forms` table: the row's children say what to pick |
-| `account-card` (state, limits, acts) and `sign-in` (the three steps, the phases, link and code, the tool's own output) | signed out, signing in (each phase), ready, at a limit, off, failed | new; replaces the account `row-line` |
+| `account-card` (state, limits, acts) and `sign-in` (the three steps, the phases, link and code, the tool's own output) | signed out, signing in (each phase), ready, at a limit, off, failed | built (slice 5) as `account-card`, whose phase list is the sign-in's steps; the three steps of adding are the account composer (agent, name, which home), and the link and code wait |
 | `side-list` (sections of side-items) | empty, loading | new |
 | `palette` | closed, open, no match | new |
 | `status-bar`, `activity-bar` | — | new; replace the rail in `frame` |

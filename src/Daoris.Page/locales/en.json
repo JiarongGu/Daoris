@@ -32,5 +32,7 @@
   "toast.dismiss": "Dismiss",
   "composer.sent": "Sent: {act}",
   "composer.choose-folder": "Choose folder…",
-  "composer.nothing-to-pick": "Nothing to pick yet; add one first"
+  "composer.nothing-to-pick": "Nothing to pick yet; add one first",
+  "account.until": "until {time}",
+  "account.signing-in": "Signing in {name}"
 }

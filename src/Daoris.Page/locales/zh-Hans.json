@@ -32,5 +32,7 @@
   "toast.dismiss": "忽略",
   "composer.sent": "已发送：{act}",
   "composer.choose-folder": "选择文件夹…",
-  "composer.nothing-to-pick": "还没有可选项，请先添加"
+  "composer.nothing-to-pick": "还没有可选项，请先添加",
+  "account.until": "至 {time}",
+  "account.signing-in": "正在登录 {name}"
 }

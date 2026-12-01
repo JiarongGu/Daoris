@@ -10,11 +10,12 @@ import { Text } from "../atoms/text.tsx";
 import { ActButton } from "../molecules/act-button.tsx";
 import { Note } from "../molecules/note.tsx";
 import { Pick } from "../molecules/pick.tsx";
+import { RowActs } from "../molecules/row-acts.tsx";
 import "./composer.css";
 
 /// One box that takes the owner's words, laid out as the row's form says: the field its words fill (with its label and how many lines it grows to), a row under it
 /// with the one of the row's children to pick (named by the payload key it fills) as chips, a folder press where the row takes a folder, and the form's act as the
-/// send press. The row's unit judges every press; this only lays out where the owner's words are written. Enter sends and Shift+Enter breaks a line; a key pressed
+/// send press, and any other act the row offers beside it (the account form's second home) sent with the same words. The row's unit judges every press; this only lays out where the owner's words are written. Enter sends and Shift+Enter breaks a line; a key pressed
 /// while a composition (an input method's) is open never sends. A refusal is said under the box and the words stay; accepted, the box clears.
 export function Composer({ id }: { id: string }) {
   const row = useRow(id);
@@ -49,7 +50,10 @@ export function Composer({ id }: { id: string }) {
             {values[folder] ? <Text tone="faint">{values[folder]}</Text> : null}
           </>
         ) : null}
-        <Box className="composer-send"><ActButton act={form.send} primary press={send} /></Box>
+        <Box className="composer-send">
+          <RowActs row={row} press={press} primary={false} payload={() => values} done={(_, act) => { setValues({}); setRefusal(""); toast("ok", ui("composer.sent", { act: say(act.label) })); }} />
+          <ActButton act={form.send} primary press={send} />
+        </Box>
       </Box>
       <Note tone="fail">{refusal}</Note>
     </Box>
