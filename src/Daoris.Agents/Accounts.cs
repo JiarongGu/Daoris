@@ -49,6 +49,9 @@ public sealed class Accounts
     static readonly TimeSpan[] Backoff = new[] { 1, 2, 4, 8, 16 }.Select(m => TimeSpan.FromMinutes(m)).ToArray();
 
     /// <summary>Adds an account of an agent in a folder it owns. It is on and not yet known to be signed in.</summary>
+    /// <summary>Where the agent keeps the machine's own sign-in, for an account that uses it; null for a kind signed in by a key.</summary>
+    public string? MachineHomeOf(AgentId agent) => Adapter(agent)?.MachineHome;
+
     public AccountId Add(AgentId agent, string name, string folder)
     {
         var adapter = Adapter(agent) ?? throw new ArgumentException($"unknown agent '{agent.Value}'; known: {Names()}", nameof(agent));

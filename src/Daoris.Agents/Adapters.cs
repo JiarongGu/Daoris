@@ -36,6 +36,8 @@ internal abstract class AgentAdapter
     /// <summary>The accounts this agent runs under.</summary>
     public abstract string AccountKey { get; }
     public abstract string? HomeVariable { get; }
+    /// <summary>The folder the agent keeps its own sign-in in on this machine when no account home is named; none for a kind signed in by a key.</summary>
+    public virtual string? MachineHome => null;
     public abstract string Program { get; }
     /// <summary>The npm package that is this agent's adapter, which Daoris installs and updates itself; null for an agent that has none.</summary>
     public virtual string? Package => null;
@@ -85,6 +87,7 @@ internal sealed class ClaudeAdapter : AgentAdapter
     public override AgentId Id => AgentId.ClaudeCode;
     public override string AccountKey => AgentId.ClaudeCode.Value;
     public override string? HomeVariable => "CLAUDE_CONFIG_DIR";
+    public override string? MachineHome => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude");
     public override string Program => "claude-code-acp";
     public override string Package => "@agentclientprotocol/claude-agent-acp";
     public override string CliName => Cli;
@@ -140,6 +143,7 @@ internal sealed class CodexAdapter : AgentAdapter
     public override AgentId Id => AgentId.CodexAcp;
     public override string AccountKey => "codex";
     public override string? HomeVariable => "CODEX_HOME";
+    public override string? MachineHome => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".codex");
     public override string Program => "codex-acp";
     public override string Package => "@agentclientprotocol/codex-acp";
     public override string CliName => "codex";

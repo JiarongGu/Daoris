@@ -24,7 +24,8 @@ sealed class Verbs(Home home, Units units, Action look)
             {
                 ("rows", _) => await RowsText.OfAsync(units.Sources, args.FirstOrDefault(), ct),
                 ("repo", ["add", var name, var path]) => AddRepository(name, path),
-                ("account", ["add", var agent, var name]) => AddAccount(agent, name),
+                ("account", ["add", var agent, var name]) => AddAccount(agent, name, false),
+                ("account", ["add", var agent, var name, "--machine"]) => AddAccount(agent, name, true),
                 ("account", ["sign-in", var account]) => await SignInAsync(account, ct),
                 ("agent", ["update", .. var rest]) => await UpdateAgentsAsync(rest, by, ct),
                 ("agent", ["rollback", .. var rest]) when rest.Length <= 1 => await RollBackAgentsAsync(rest, by, ct),
@@ -59,11 +60,15 @@ sealed class Verbs(Home home, Units units, Action look)
         return $"repository {name} at {root}";
     }
 
-    string AddAccount(string agent, string name)
+    /// <summary>An account of its own home under this home, signed in by `account sign-in`; with `--machine`, one that uses the agent's own sign-in on this
+    /// machine (its own folder), already signed in where the agent is.</summary>
+    string AddAccount(string agent, string name, bool machine)
     {
         if (!Name.IsMatch(name)) throw new Refusal($"'{name}' is not an account name (lower-case letters, digits, '.', '_' and '-')");
         if (units.Accounts.List().Any(a => a.Name == name)) throw new Refusal($"an account named {name} exists");
-        return units.Accounts.Add(new AgentId(agent), name, home.Sub($"agents/homes/{name}")).Value;
+        var folder = !machine ? home.Sub($"agents/homes/{name}")
+            : units.Accounts.MachineHomeOf(new AgentId(agent)) ?? throw new Refusal($"{agent} has no sign-in of the machine's own: add it without --machine and give it its key");
+        return units.Accounts.Add(new AgentId(agent), name, folder).Value;
     }
 
     async Task<string> SignInAsync(string account, CancellationToken ct)

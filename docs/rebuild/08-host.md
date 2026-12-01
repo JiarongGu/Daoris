@@ -41,7 +41,7 @@ A write to `host.log` that fails is swallowed, counted and said on the error str
 | Verb | Does |
 |---|---|
 | `repo add <name> <path>` | registers a repository (its git root; refuses a path that is not one) |
-| `account add <agent> <name>` / `account sign-in <account>` | Agents' accounts; sign-in runs the agent's ACP authentication (the owner completes it in the browser it opens) |
+| `account add <agent> <name> [--machine]` / `account sign-in <account>` | Agents' accounts: one of its own home under this home, whose sign-in runs the agent's ACP authentication (the owner completes it in the browser it opens), or with `--machine` one that uses the agent's own sign-in on this machine (its own folder; refused for a kind signed in by a key) |
 | `agent update [kind] [--version v]` / `agent rollback [kind]` | installs the latest (or the named) version of an agent's adapter and switches to it after a handshake, or goes back to the previous one; the seat's only; the act `agent.version` is judged by Work (seed: none), and a verdict naming a role refuses the press saying so |
 | `ask <repo> "<words>"` | Work's ask, published as one quest in that repository, and a line started on it |
 | `answer <question> yes|no "<words>"` | Work's answer as the owner's actor (the seat's) |
