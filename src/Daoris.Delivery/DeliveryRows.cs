@@ -130,6 +130,9 @@ internal sealed class DeliveryRows : IRowSource
             acts, new Evidence("read", waiting.Since, null), [.. requirements.Select(r => r.Id)], Shape.Run, run.Taken.Quest);
     }
 
+    /// <summary>The ask open for a requirement, only while the run is open: a stopped, landed or freed run has no one at work, whatever its last ask was.</summary>
+    static Asked? OpenFor(RunState run, string name) => run.Stopped is null && run.Landed is null && !run.Freed && run.Open?.Requirement == name ? run.Open : null;
+
     static readonly IReadOnlyList<Act> Stops = [new Act("stop", DeliveryWords.Say(DeliveryWords.ActStop), true)];
 
     /// <summary>What works for the run, as actors the rail lists with the others: the process of the gate that runs now (kind "process", with the run's stop) and the
@@ -139,7 +142,7 @@ internal sealed class DeliveryRows : IRowSource
         var rows = new List<Row>();
         foreach (var name in requirements)
         {
-            var open = run.Open?.Requirement == name ? run.Open : null;
+            var open = OpenFor(run, name);
             if (open is not null && open.Answerer.StartsWith("gate:", StringComparison.Ordinal))
             {
                 rows.Add(new Row($"{runId}/{name}/process", "process", 0, Text.Written(name), Text.Of(DeliveryWords.ProcessRunning), RowState.Working, null, run.OpenAt, open.Deadline, Stops,
@@ -165,7 +168,7 @@ internal sealed class DeliveryRows : IRowSource
     [
         .. requirements.Select(name =>
         {
-            var open = run.Open?.Requirement == name ? run.Open : null;
+            var open = OpenFor(run, name);
             var reply = run.Passes(name) ? run.Kept[name] : run.History.LastOrDefault(h => h.Requirement == name);
             var answerer = open?.Answerer ?? reply?.Answerer ?? "";
             var state = open is not null ? RowState.Working : reply?.Outcome switch

@@ -33,6 +33,21 @@ public class RailRowsTests
     }
 
     [Fact]
+    public void A_stopped_run_has_no_gate_process_at_work_and_no_stop_on_its_open_requirement()
+    {
+        var t = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
+        var taken = new Taken("r", "quest", "work", "main", "c1", "p");
+        var stopped = RunState.Of([(t, taken), (t.AddMinutes(1), new Submitted(new Candidate("abc", "tree", "change"))), (t.AddMinutes(2), new Asked("checks", "gate:checks", null, "abc")),
+            (t.AddMinutes(3), new Stopped("the owner stopped it"))]);
+
+        var requirements = DeliveryRows.Requirements("run-1", stopped, ["checks"]);
+        var actors = DeliveryRows.Actors("run-1", stopped, ["checks"]);
+
+        Assert.Empty(actors);
+        Assert.DoesNotContain(requirements, r => r.Offers("stop") || r.State == RowState.Working);
+    }
+
+    [Fact]
     public async Task A_red_gates_output_stands_as_a_well_under_its_requirement_for_the_rail_to_open()
     {
         using var rig = new Rig("""{ "gates": [ { "name": "checks", "run": "node gate.mjs", "minutes": 1 } ] }""", max: 2,

@@ -204,20 +204,26 @@ public sealed partial class Delivery : IDelivery
         return run.Candidate is not null && options.Answerers.NeedsOwner(new RepoId(run.Taken.Repo), run.Taken.Line, run.Paths) ? [.. declared, "owner"] : declared;
     }
 
+    const int TailBytes = 16 * 1024;
+
     /// <summary>What a gate gave, the end of the output kept in the run's folder, as a text that scrolls inside its own box; none for a requirement no gate answered.</summary>
     Row? GateOutput(string run, Row requirement, string quest)
     {
         var name = requirement.Id[(run.Length + 1)..];
         var keep = Path.Combine(folder, run);
         if (!Directory.Exists(keep) || new DirectoryInfo(keep).EnumerateFiles($"{Uri.EscapeDataString(name)}.*.log").OrderByDescending(f => f.LastWriteTimeUtc).FirstOrDefault() is not { } log) return null;
-        var tail = new Queue<string>();
+        string[] tail;
         using (var stream = new FileStream(log.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-        using (var reader = new StreamReader(stream))
-            while (reader.ReadLine() is { } line)
-            {
-                tail.Enqueue(line);
-                if (tail.Count > FindingLines) tail.Dequeue();
-            }
+        {
+            // Only the end of the log is read: a gate that wrote a great deal costs one block, not its whole output, on every refresh.
+            var from = Math.Max(0, stream.Length - TailBytes);
+            stream.Seek(from, SeekOrigin.Begin);
+            using var reader = new StreamReader(stream);
+            var text = reader.ReadToEnd().Split('\n').Select(l => l.TrimEnd('\r')).ToList();
+            if (from > 0 && text.Count > 0) text.RemoveAt(0);   // the first is likely cut mid-line
+            while (text.Count > 0 && text[^1].Length == 0) text.RemoveAt(text.Count - 1);
+            tail = [.. text.TakeLast(FindingLines)];
+        }
         return new Row($"{requirement.Id}/output", "output", 0, Text.Written(string.Join('\n', tail)), null, RowState.Idle, null, null, null, [], new Evidence("read", log.LastWriteTimeUtc, null), [], Shape.Well, quest);
     }
 
