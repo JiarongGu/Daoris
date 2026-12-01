@@ -267,7 +267,7 @@ the line, oldest first, and counts those open: the tools served to the builder (
 with the judge's verdict (the policy allows it, or puts it to a role's holder or the owner) and who settled them (Lines' `call` rows), the requests (Work's, a run's
 questions joined by the run's line), and the run's last route call with its outcome (Delivery's). A request that ended stands in the story where it was asked. An
 agent's ask to a role is agents' talk: one folded line (the asker, who answered, the outcome, the tier that ran) that opens to what was put to the holder and the
-answer, never a decision card. Panels wait for the bus's slice 4. A plugin's `rows` entries are served: switched on, each entry is asked `rows.read@1` and its
+answer; it is the owner's decision card only once nobody could answer it (its exit). Panels wait for the bus's slice 4. A plugin's `rows` entries are served: switched on, each entry is asked `rows.read@1` and its
 answer's `rows` (title, state, shape of `Line`, `Item`, `Fact` or `Well`, acts with a verb and a label) stand as rows of kind `plugin-row` in the Studio's
 *From plugins* section, their words as written, the detail saying whose they are and the evidence when they were asked; a press on an act returns to the plugin as a
 `rows.press@1` request asked as the presser (the owner, from the seat), and its rows are asked again once it ends. No new shape was needed.

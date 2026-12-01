@@ -89,7 +89,7 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
     /// <summary>One wait is one row: the holder's (Waiting), the owner's or the final exit's (NeedsYou, with yes and no), then Done or
     /// Failed by how it ended. A holder's wait names its request as the bus holds it: who answers, until its deadline, and who is next up the chain
     /// (<paramref name="next"/>, else the owner). An agent's ask to a role (<paramref name="talk"/> says its asker is a line's agent) is agents' talk: one
-    /// folded line, the asker, who answered and the outcome, opening to what was put to the holder and the answer.</summary>
+    /// folded line, the asker, who answered and the outcome, opening to what was put to the holder and the answer; one nobody could answer is the owner's card.</summary>
     public static IReadOnlyList<Row> QuestionRows(IReadOnlyList<QuestionState> questions, DateTimeOffset now, Func<string?, Words> who,
         Func<string, RequestState?> request, Func<QuestionState, Words?> next, Func<string?, bool> talk) =>
         questions.SelectMany(q =>
@@ -116,7 +116,7 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
                 : Text.Of(WorkWords.WaitsOwner);
             // What Daoris put to the holder is folded aside, a row of its own that the card opens on a press; the card says what was asked and what came back.
             var prompt = q.Prompt is null ? null : $"prompt/{q.Id}";
-            var talking = a is { Role: not null, ToOwner: false, ActKind: null } && talk(a.AskerActor);
+            var talking = a is { Role: not null, ToOwner: false, ActKind: null } && q.Held != "exit" && talk(a.AskerActor);   // at its exit it is the owner's decision card
             var said = talking && q.Answer is { } told ? new Row($"answer/{q.Id}", "answer", q.Version, Text.Written(told.Words), detail, state, null, q.Since, null, [], new Evidence("said", q.Since, told.Tier), [], Shape.Line, a.Subject) : null;
             var title = !talking ? Text.Written(a.What) : new Text(new Words(q.Answer is null ? WorkWords.TalkAsking : WorkWords.TalkAsk, q.Answer is { } o ? args(("outcome", o.Outcome.ToString())) : null,
                 new Dictionary<string, Words> { ["asker"] = who(a.AskerActor), ["holder"] = q.Answer is { } by ? who(by.By) : holder }), null);
