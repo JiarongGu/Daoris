@@ -21,7 +21,6 @@ public interface ILines
     /// <summary>The next part on another agent, briefed.</summary>
     Task HandOverAsync(LineId line, AgentId agent, string by, CancellationToken ct);
     Task StopAsync(LineId line, string reason, CancellationToken ct);
-    Task LookAsync(CancellationToken ct);
     /// <summary>Kind `line`, its parts as children (rows of kind `part`).</summary>
     IRowSource Rows { get; }
 }
@@ -100,7 +99,7 @@ public sealed record LinesOptions(IWork Work, IDelivery Delivery, ICopies Copies
     public TimeSpan AskWithin { get; init; } = TimeSpan.FromMinutes(10);
     /// <summary>What a brief may weigh (a Han, kana or Hangul character weighs 3).</summary>
     public int BriefBound { get; init; } = 40_000;
-    /// <summary>The bus whose timers wake a line when what it waits for is due (a retry, an account's reset, a try after a failed open); with none, a line
-    /// is looked at only when asked (`LookAsync`).</summary>
+    /// <summary>The bus whose timers wake a line when what it waits for is due (a retry, an account's reset, a try after a failed open or a fault); with
+    /// none, nothing is due at a time: a line is looked at at its start and on the words, facts and account changes that come to it.</summary>
     public Bus? Bus { get; init; }
 }

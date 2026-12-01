@@ -135,8 +135,7 @@ public class SessionPressTests
         var line = await world.Start("Wait", "stub:wait");   // the turn runs until it is cancelled
         var row = $"line/{line.Value}";
 
-        Assert.Null((await world.Lines.Rows.PressAsync(Of(row, "stop-turn"), Bound)).Refusal);
-        await world.Lines.LookAsync(Bound);
+        Assert.Null((await world.Lines.Rows.PressAsync(Of(row, "stop-turn"), Bound)).Refusal);   // the part has ended when the press returns
         Assert.Null((await world.Lines.Rows.PressAsync(Of(row, "finish"), Bound)).Refusal);   // a line with no turn running: nothing starts
 
         var facts = world.Facts(line);

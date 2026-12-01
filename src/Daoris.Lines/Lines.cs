@@ -150,15 +150,6 @@ public sealed class Lines : ILines, IDisposable
 
     public Task StopAsync(LineId line, string reason, CancellationToken ct) => Find(line).StopAsync(reason, ct);
 
-
-    /// <summary>Looks at each line once, as a line's timer does for one: what a failure left undone (a turn's end not dealt with, a landing not
-    /// closed, a stop not finished) and what is due.</summary>
-    public async Task LookAsync(CancellationToken ct)
-    {
-        foreach (var line in Open()) await line.LookAsync(ct);
-        rows.Refresh();
-    }
-
     /// <summary>Ends the parts still open, as the end of the process would.</summary>
     public void Dispose()
     {

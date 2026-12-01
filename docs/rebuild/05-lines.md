@@ -40,7 +40,6 @@ public interface ILines
     Task SayAsync(LineId line, string words, Level level, string by, CancellationToken ct);
     Task HandOverAsync(LineId line, AgentId agent, string by, CancellationToken ct);   // the next part on another agent, briefed
     Task StopAsync(LineId line, string reason, CancellationToken ct);
-    Task LookAsync(CancellationToken ct);
     IRowSource Rows { get; }                                                       // kind `line`, its parts as children
 }
 ```

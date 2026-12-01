@@ -12,7 +12,6 @@ public sealed class ViewService : IDisposable
     readonly FactLog<string> seen;
     readonly IClock clock;
     readonly Lexicon words;
-    readonly Action afterPress;
     internal readonly Action<string> log;
     readonly CancellationTokenSource life = new();
     readonly object gate = new();
@@ -23,12 +22,11 @@ public sealed class ViewService : IDisposable
     readonly Dictionary<string, IReadOnlyDictionary<string, Press>> routes = [];   // for each palette shown: where a press on each of its rows goes
     TaskCompletionSource pulse = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    public ViewService(IReadOnlyList<IRowSource> sources, string folder, IClock clock, Action afterPress, Action<string> log, Lexicon words)
+    public ViewService(IReadOnlyList<IRowSource> sources, string folder, IClock clock, Action<string> log, Lexicon words)
     {
         this.words = words;
         this.sources = sources;
         this.clock = clock;
-        this.afterPress = afterPress;
         this.log = log;
         Directory.CreateDirectory(folder);
         seen = new FactLog<string>(folder, "seen", clock);
@@ -180,9 +178,7 @@ public sealed class ViewService : IDisposable
         IRowSource? source;
         lock (gate) publishers.TryGetValue(press.RowId, out source);
         if (source is null) return new Answer(null, new Words("views.refused.row"));
-        var answer = await source.PressAsync(press, ct);
-        afterPress();
-        return answer;
+        return await source.PressAsync(press, ct);
     }
 
     /// <summary>The moment the owner's window last closed (the minimum when it never has): what "finished since you left" reads.</summary>

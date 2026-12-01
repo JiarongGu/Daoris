@@ -34,7 +34,7 @@ public class ViewServiceTests
 
     static async Task<ViewService> Started(Clock clock, params Row[] rows)
     {
-        var service = new ViewService([new Unit(rows)], Scratch(), clock, () => { }, _ => { }, Lexicon.Of([typeof(ViewService).Assembly]));
+        var service = new ViewService([new Unit(rows)], Scratch(), clock, _ => { }, Lexicon.Of([typeof(ViewService).Assembly]));
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         while (true)
         {
@@ -100,7 +100,7 @@ public class ViewServiceTests
         var word = Line("word/a/1", RowState.Waiting, 1) with { Kind = "word", Subject = "a" };
         var unit = new Queue("line", Line("line/a", RowState.Working, 0), word);
         var other = new Queue("word");   // a unit named for the row's kind that never published it
-        using var service = new ViewService([other, unit], Scratch(), clock, () => { }, _ => { }, Lexicon.Of([typeof(ViewService).Assembly]));
+        using var service = new ViewService([other, unit], Scratch(), clock, _ => { }, Lexicon.Of([typeof(ViewService).Assembly]));
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         while (true)
         {

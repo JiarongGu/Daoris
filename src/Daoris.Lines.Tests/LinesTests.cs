@@ -95,8 +95,7 @@ public class LinesTests
         var line = await world.Start("Think", "Only think about it.");
         await world.Until(line, f => f.OfType<Asked>().Any(), "the line's wait");
         await world.Lines.SayAsync(line, "think some more", Level.Ordinary, "owner", Bound);
-        await world.Until(line, f => f.OfType<TurnEnded>().Count() == 3, "a third commitless turn");
-        await world.Lines.LookAsync(Bound);
+        await world.Until(line, f => f.OfType<Settled>().Count() == 3, "a third commitless turn, dealt with");
 
         Assert.Single(world.Supervision.Asked);
         var row = await World.RowWhere(world.Lines.Rows, r => r.Kind == "line");
