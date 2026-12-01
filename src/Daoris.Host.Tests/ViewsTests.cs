@@ -216,7 +216,7 @@ public class ViewsTests
         await page.OpenShowingAsync("company", "composer/account");
         var from = page.Changes.Count;
 
-        var added = await page.PressAsync("composer/account", "add", new { agent = "claude-code", name = "m" });
+        var added = await page.PressAsync("composer/account", "add", new { agent = "choice/agent/claude-code", name = "m" });
         Assert.True(added["refusal"] is null, added.ToJsonString());
         var account = (await page.ChangeAsync("the account", c => c["upsert"]!.AsArray().Any(r => Is(r, "account") && (string?)r!["title"]!["authored"] == "m"), from))["upsert"]!.AsArray()
             .First(r => Is(r, "account"))!;
@@ -240,7 +240,7 @@ public class ViewsTests
         await page.ChangeAsync("the repository among the composer's choices", c => c["upsert"]!.AsArray().Any(r => (string?)r!["id"] == "composer/ask" && r["children"]!.AsArray().Any(k => (string?)k == "repository/r")));
         var from = page.Changes.Count;
 
-        var reply = await page.PressAsync("composer/ask", "ask", new { repo = "r", words = "Add b.txt\nstub:build b.txt feature" });
+        var reply = await page.PressAsync("composer/ask", "ask", new { repo = "repository/r", words = "Add b.txt\nstub:build b.txt feature" });
 
         Assert.True(reply["refusal"] is null, reply.ToJsonString());
         var sessions = await page.OpenAsync("sessions");   // the line may be in the snapshot, or arrive as a change to the open place
