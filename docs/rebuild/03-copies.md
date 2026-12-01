@@ -74,7 +74,7 @@ every 30 seconds, as the drive may have freed. Creation is `CopiesOptions` (`Loc
   the library, so no hook can run; ignored files (built dependencies) stay and only differing files are rewritten. A slot is freed
   clean: after its save the tracked changes are discarded, untracked files removed (ignored stay) and the head detached, so a free
   slot never carries a holder's files and its branch name can be made in another slot.
-- **What a copy carries.** At each take, the files the repository declares under `copies.carry` in `daoris.gates.json` (at the
+- **What a copy carries.** At each take, the files the repository declares under `copies.carry` in `daoris.json` (at the
   main checkout's head) are copied from the main checkout into the slot: files git does not keep that the checks need, such as a
   private-name list. Only a path inside the repository that git ignores is carried, so a carried file is never a change to save or
   land; one the main checkout lacks is skipped. The land tool and the worktree setup carry the same list by the same rule (`tools/worktree-setup.mjs`), and a carried file stays in a free slot until the next take writes it again.

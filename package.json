@@ -2,11 +2,8 @@
   "name": "daoris-workspace",
   "version": "0.0.0",
   "private": true,
-  "description": "Workspace root. The publishable CLI is src/Daoris.Cli; nothing here is published.",
+  "description": "Workspace root. The doctrine command is src/Daoris.Doctrine (C#); nothing here is published.",
   "type": "module",
-  "workspaces": [
-    "src/Daoris.Cli"
-  ],
   "engines": {
     "node": ">=26"
   },

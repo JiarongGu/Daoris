@@ -1,8 +1,6 @@
 {
-  "source": "daoris@0.0.1",
-  "packs": ["family"],
-  "coreBudget": {
-    "words": 4500,
-    "fails": false
-  }
+  "paths": { "decisions": "docs/decisions", "backlog": "TASKS.md" },
+  "brief": { "path": "AGENTS.md", "words": 900 },
+  "names": { "list": "local/sensitive-patterns.txt" },
+  "entries": "docs/entries"
 }

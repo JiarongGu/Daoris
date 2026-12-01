@@ -16,31 +16,8 @@ publish/
 *.log
 .DS_Store
 
-# The CLI's compiled output. The source is `src/*.ts`; consumers get this, because their Node
-# may be 22 and will not strip types on its own.
-src/Daoris.Cli/dist/
-
-# The canon is staged into the CLI package at pack time; the tracked copy is canon/ at the root.
-src/Daoris.Cli/canon/
-src/Daoris.Cli/LICENSE
-src/Daoris.Cli/README.md
-src/Daoris.Cli/CHANGELOG.md
-
-# .NET build output.
-#
-# NOT a blanket `bin/`: `src/Daoris.Cli/bin` is the CLI's published entry point — the file npm's
-# `bin` field points at — and a global rule would untrack the one thing the package cannot ship
-# without. Every .NET tree is listed instead, and adding a new one means adding a line here.
-#
-# The previous version listed the trees that existed when it was written, so the devkit's 397 build
-# artefacts were staged the first time it was built. Scoping by `src/*/` rather than by name would
-# be tidier and would also catch `src/Daoris.Cli/bin`, which is exactly the file it must not catch.
-# The desktop tree hit the same trap on its first build (2026-09-19): its obj/ was committed —
-# carrying machine paths, which is a sensitive-info leak — and amended out while still unpushed.
-# A new .NET tree's FIRST commit is where this bites; add the pair before `git add`.
-src/Daoris.Devkit/**/bin/
-src/Daoris.Devkit/**/obj/
-
+# .NET build output: every tree is listed, never a blanket `bin/`. A new .NET tree adds its pair here before its first `git add`:
+# an obj/ committed once carried machine paths into history.
 
 # Test runs' own output: a blame collector's sequence files and the like (the durations are kept under _fixtures/test-timing).
 TestResults/

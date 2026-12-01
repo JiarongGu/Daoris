@@ -120,14 +120,18 @@ public sealed class DoctrineTests
         var canon = CanonIn(scratch, "canon", ("alpha", "you split a task", "Steps."));
         var head = "# Mine\r\n\r\n\ttabbed  text with trailing spaces   \r\n";
         var tail = "\n\n## After\r\nlast line without a newline";
-        File.WriteAllBytes(scratch.At("AGENTS.md"), Encoding.UTF8.GetBytes(head + "<!-- daoris:begin -->\nstale\n<!-- daoris:end -->" + tail));
+        File.WriteAllBytes(scratch.At("AGENTS.md"), Encoding.UTF8.GetBytes(head));
+        Assert.Equal(0, Run(scratch, canon, "apply").Code);   // the first run creates the markers after the authored text
+        var applied = scratch.Read("AGENTS.md");
+        Assert.StartsWith(head, applied);
+        File.WriteAllBytes(scratch.At("AGENTS.md"), Encoding.UTF8.GetBytes(applied + tail));
         scratch.Write("daoris.json", """{ "drop": [2] }""");
 
         Assert.Equal(0, Run(scratch, canon, "apply").Code);
 
         var text = Encoding.UTF8.GetString(File.ReadAllBytes(scratch.At("AGENTS.md")));
-        Assert.StartsWith(head + "<!-- daoris:begin -->", text);
-        Assert.EndsWith("<!-- daoris:end -->" + tail, text);
+        Assert.StartsWith(head + "\n<!-- daoris:begin -->", text);
+        Assert.EndsWith("<!-- daoris:end -->\n" + tail, text);
         Assert.Contains("First rule.", text);
         Assert.Contains("Third rule.", text);
         Assert.DoesNotContain("Second rule", text);

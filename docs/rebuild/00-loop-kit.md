@@ -45,8 +45,7 @@ minutes:
 1. `dotnet build Daoris.Rebuild.slnx -warnaserror` when the solution exists;
 2. `dotnet test Daoris.Rebuild.slnx --no-build` when it holds a test project;
 3. `node tools/size-census.ts`, `node tools/references-census.ts` and `node tools/sleeps-census.ts`;
-4. the private-name scan: `dotnet run --project src/Daoris.Devkit/Daoris.Devkit.Cli -- verify --universal-only`
-   (its `sensitive` line must say nothing found);
+4. the private-name scan: `daoris check names`, the doctrine executable from the solution's build (D381); it passes only when it says so;
 5. `node --test tools/rebuild/` (the kit's own tests).
 
 It takes `--dir <checkout>` (default the current one) and writes a one-line verdict to

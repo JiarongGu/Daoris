@@ -157,18 +157,16 @@
       }
     },
     {
-      "id": "cli",
+      "id": "doctrine",
       "paths": [
-        "src/Daoris.Cli/",
-        "src/Daoris.Devkit/Daoris.Devkit.Core/",
-        "src/Daoris.Devkit/Daoris.Devkit.Cli/"
+        "src/Daoris.Doctrine/"
       ],
       "tests": [
-        "src/Daoris.Devkit/Daoris.Devkit.Tests/"
+        "src/Daoris.Doctrine.Tests/"
       ],
       "ceiling": {
-        "production": 6500,
-        "tests": 3500
+        "production": 1500,
+        "tests": 800
       }
     },
     {

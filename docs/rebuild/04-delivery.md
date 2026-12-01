@@ -54,7 +54,7 @@ a run is stored except its facts. `Since` comes from the fact that began the wai
 
 ## Requirements
 
-The repository's `daoris.gates.json` declares them; a variant is configuration, never a new step.
+The repository's `daoris.json` declares them; a variant is configuration, never a new step.
 
 ```json
 {

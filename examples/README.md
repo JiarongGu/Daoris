@@ -1,23 +1,12 @@
 # The example repositories
 
-Two miniature projects, [`engine/`](engine/README.md) and [`game/`](game/README.md), each a complete adopter of the
-doctrine and tracked in full (manifest, lock, synced doctrine), so they read as examples and run as fixtures. Both take
-the `family` pack, for a product of several repositories; `game` builds on `engine`.
+Two miniature projects, [`engine/`](engine/README.md) and [`game/`](game/README.md), each a declaration and an authored
+brief. They are test inputs: `src/Daoris.Doctrine.Tests` copies each into a scratch repository, runs `daoris apply`, and
+requires `daoris check` (managed parts, links, budget) to pass. No stock output is kept beside them.
 
-## How a project joins
+## How a repository joins
 
-Four steps, run by the project's own agent; the person says "join" at the start and reviews the diff at the end:
-
-1. `daoris init` writes the manifest, names the available packs and what the project already owns.
-2. `daoris sync` materializes the canon: the always-loaded rules into `AGENTS.md`, knowledge and skills under `.claude/`,
-   the generated index and the lock. The project's own documents are untouched and listed `(local)`.
-3. `daoris check` is the offline gate: drift, staleness, index freshness, the always-loaded budget. Wire it into the
-   project's own verification.
-4. `daoris reconcile` decides each later difference from the canon: adopt it, keep the local text with a reason, or
-   propose it upstream.
-
-## How it is proven
-
-`node src/Daoris.Cli/bin/daoris.mjs check`, run in each example, holds both to current, clean doctrine: a canon change that
-forgot to re-sync them fails there, as it does for this repository's own `.claude/`. The examples sync in the same commit
-as the canon change.
+1. Write `daoris.json` (its paths, the rules it drops, the brief's budget, its own entries folder) and the brief, with
+   the markers `<!-- daoris:begin -->` and `<!-- daoris:end -->` where the block goes, or none: apply appends them.
+2. Run `daoris apply`: the block, the entries under `.claude/skills/` and `daoris.lock` are written. Commit them.
+3. Put `daoris check` in the repository's gates.

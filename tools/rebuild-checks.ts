@@ -18,10 +18,12 @@ export function steps(dir: string): Step[] {
     { name: "references", cmd: [process.execPath, join(kitDir, "references-census.ts")] },
     { name: "sleeps", cmd: [process.execPath, join(kitDir, "sleeps-census.ts")] },
     { name: "decisions", cmd: [process.execPath, join(kitDir, "decision-status.ts"), "--check"] },
+    // The doctrine executable the solution's build made: managed parts, private names, links, the brief's budget (D381).
     {
-      name: "private-names",
-      cmd: ["dotnet", "run", "--project", "src/Daoris.Devkit/Daoris.Devkit.Cli", "--", "verify", "--universal-only"],
-      passes: (out) => /\bok\s+sensitive\b[^\n]*nothing found/i.test(out),
+      name: "doctrine",
+      cmd: ["dotnet", join("src", "Daoris.Doctrine", "bin", "Debug", "net10.0", "daoris.dll"), "check"],
+      when: () => sln,
+      passes: (out) => /^passed names:/m.test(out),
     },
     { name: "kit-tests", cmd: [process.execPath, "--test", "tools/rebuild/"] },
   ];
