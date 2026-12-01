@@ -61,6 +61,7 @@ public sealed class DeskTests : IDisposable
         Assert.Equal(["confirm", "decline"], card.Acts.Select(a => a.Verb));
         var heard = await Seen(r => r.Shape == Shape.SaidAgent && r.Title.Authored!.Contains("tools [propose_repository]"));
         Assert.Contains("proposed", heard.Title.Authored);   // the agent hears that it only proposed
+        Assert.NotNull((await Seen(r => r.Id == heard.Id && r.Evidence.Tier is not null)).Evidence.Tier);   // and its turn says which tier ran, once the agent reports it
         Assert.Empty(registered);
         Assert.Empty(performers);
     }

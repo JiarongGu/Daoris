@@ -73,12 +73,10 @@ public sealed class Desk : IRowSource, IDisposable
 
     enum Standing { Open, Working, Done, Declined, Stale }
 
-    sealed class Pending(DeskProposal proposal, string target, string call, DateTimeOffset at, string? tier)
+    sealed class Pending(DeskProposal proposal, string target, string call)
     {
-        public DeskProposal Proposal = proposal;
-        public string Target = target, Call = call;
-        public DateTimeOffset At = at;
-        public string? Tier = tier;
+        public readonly DeskProposal Proposal = proposal;
+        public readonly string Target = target, Call = call;
         public Standing State;
     }
 
@@ -98,6 +96,7 @@ public sealed class Desk : IRowSource, IDisposable
     DeskSeat? seat;
     string? conversation, tier;
     bool turning;
+    int turnStart;
 
     public Desk(Accounts accounts, IAgents agents, IClock clock, DeskOptions options)
     {
@@ -170,6 +169,7 @@ public sealed class Desk : IRowSource, IDisposable
         var who = seat ?? Choose();
         if (who is null) return Refuse(DeskWords.RefusedNone);   // the first account is the Studio form's: no agent can propose it
         turning = true;
+        turnStart = story.Count;
         story.Add(Said(Shape.SaidOwner, Text.Written(words), null, "owner"));
         var told = string.Join('\n', heard.Select(h => $"Since your last turn: your proposal {h}."));
         heard.Clear();
@@ -197,7 +197,17 @@ public sealed class Desk : IRowSource, IDisposable
                 {
                     switch (fact)
                     {
-                        case TierRan t: lock (gate) tier = t.Ran ?? t.Acknowledged ?? t.Asked ?? tier; break;
+                        case TierRan t:
+                            lock (gate)
+                            {
+                                // An agent reports the tier as its turn ends: what this turn said and proposed is stamped with it.
+                                tier = t.Ran ?? t.Acknowledged ?? t.Asked ?? tier;
+                                for (var i = turnStart; i < story.Count; i++)
+                                    if (story[i].Shape is Shape.SaidAgent or Shape.Card)
+                                        story[i] = story[i] with { Evidence = story[i].Evidence with { Tier = tier }, Detail = story[i].Detail is { Words: { Key: DeskWords.WhoUntold } w } ? Text.Of(DeskWords.Who, w.Args) : story[i].Detail };
+                                Publish();
+                            }
+                            break;
                         case Said s:
                             message.Append(s.Text);
                             lock (gate)
@@ -235,7 +245,7 @@ public sealed class Desk : IRowSource, IDisposable
             lock (gate)
             {
                 var id = $"desk/{story.Count + 1:D4}";
-                proposals[id] = new Pending(proposal, proposal.Target(), $"{tool.Name} {JsonSerializer.Serialize(fields)}", clock.Now, tier);
+                proposals[id] = new Pending(proposal, proposal.Target(), $"{tool.Name} {JsonSerializer.Serialize(fields)}");
                 story.Add(new Row(id, RowKind, 0, proposal.Title, null, RowState.NeedsYou, null, clock.Now, null, [], new Evidence("said", clock.Now, tier), [], Shape.Card));
                 Publish();
             }
