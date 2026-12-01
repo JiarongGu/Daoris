@@ -30,9 +30,6 @@ sheet, never back here as a row.
 - **STOPTITLE1** (work, lines): a quest whose line the owner stopped stays `Off` and its title still blocks a new ask with the
   same words ("one title is one quest" holds for open quests only); stopping a line closes its quest with the stop's reason.
   Found at M1.5.
-- **PLACEFLAKE1** (lines, tests): `MovesTests.A_part_that_cannot_be_opened_...` timed out once in a landing run (2026-12-01, 40 s): after the
-  reopen the facts stopped at `PartEnded(Lost), Waits(place)` with no `MoveFailed`, so the start after the restart was never
-  tried (or never returned). Find what the recovered line waits on there before calling it load.
 - **READERWORDS1** (delivery): the reader is not told which gates already passed, so a reader that cannot run them in its
   read-only copy answers with no verdict word (Broken, asked again after a minute). Its prompt names the gates and their
   outcomes and says not to run them. Found at M1.5.

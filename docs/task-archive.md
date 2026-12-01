@@ -5,6 +5,11 @@ the per-task record. Entries preserve their original wording so the archive stay
 
 Rows finished before the rebuild (D379) are in the reference area's copy of this file (`local/reference/docs/task-archive.md`).
 
+- **PLACEFLAKE1, a Lines restart test that timed out under the whole solution's load (2026-12-01, lines tests):** the test host's
+  restart copied the old host's account files without the lock their writer holds, so a copy that met `accounts.json` in the middle
+  of its replace missed it, the restarted host had no account and the recovered line never tried a start. It reads them under that
+  lock now: 9 of 480 stressed runs failed before, none after. Two Agents tests also failed under an eightfold overload; not read yet.
+
 - **M1.5, a real ask on this repository lands through the product, headless (2026-12-01, host, copies, delivery; D379, D380):**
   typed at the Host's seat on a clone: Claude through ACP built (one turn, 16 s), the checks passed in a clean copy carrying
   the private-name list (70 s), Codex `gpt-6.2-sol` read it RED for a commit message without a scope, the builder fixed it in
