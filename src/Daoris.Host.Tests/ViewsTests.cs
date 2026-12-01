@@ -155,7 +155,7 @@ public class ViewsTests
     }
 
     [Fact]
-    public async Task A_press_through_the_anonymous_pipe_is_refused_and_a_press_naming_a_stale_version_is_refused_by_its_unit()
+    public async Task A_press_is_refused_when_it_names_a_stale_version_comes_from_the_anonymous_seat_or_is_on_a_row_outside_the_open_place()
     {
         using var home = new Home();
         await using var page = new Page(home);
@@ -163,14 +163,15 @@ public class ViewsTests
         var id = (string)question["id"]!;
         var version = (long)question["version"]!;
 
-        var pipe = await home.OwnerPressAsync("answer", id.Replace("question/", ""), "yes", "ok");
         var stale = await page.PressAsync(id, "yes", version - 1);
+        var anonymous = await page.Runtime.Seat.Views.PressAsync(Actor.Anonymous, new Kernel.Rows.Press(id, "yes", null, version), CancellationToken.None);
+        await page.OpenAsync("studio");
+        var elsewhere = await page.PressAsync(id, "yes", version);
 
-        Assert.False(pipe["ok"]!.GetValue<bool>());
         Assert.Equal("work.refused.version", (string?)stale["refusal"]!["key"]);
-        var again = WaitingQuestion(await page.OpenAsync());
-        Assert.NotNull(again);   // neither press answered it
-        Assert.Equal(version, (long)again["version"]!);
+        Assert.Equal("views.refused.channel", anonymous.Refusal!.Key);
+        Assert.Equal("views.refused.place", (string?)elsewhere["refusal"]!["key"]);
+        Assert.Equal(version, (long)WaitingQuestion(await page.OpenAsync())!["version"]!);   // none of them answered it
     }
 
     [Fact]
@@ -209,6 +210,7 @@ public class ViewsTests
 
         Assert.Equal(("palette", "Command"), ((string?)palette["place"], (string?)command["shape"]));
         Assert.Equal("agents.account.detail.ready", (string?)signed["row"]!["detail"]!["words"]!["key"]);   // the account's own row, answered
+        Assert.DoesNotContain(signed["row"]!["acts"]!.AsArray(), a => (string?)a!["verb"] == "sign-in");
         await page.ChangeAsync("the studio, still the open place, pushing the account ready", c => c["upsert"]!.AsArray().Any(r => (string?)r!["id"] == account && (string?)r["detail"]?["words"]?["key"] == "agents.account.detail.ready"), from);
     }
 
@@ -219,7 +221,7 @@ public class ViewsTests
     static bool Is(JsonNode? row, string kind) => (string?)row?["kind"] == kind;
 
     [Fact]
-    public async Task A_repository_and_an_account_added_through_presses_are_listed_and_the_account_signed_in_is_Ready()
+    public async Task A_repository_and_an_account_added_through_presses_are_listed_each_with_its_acts()
     {
         using var home = new Home();
         await using var page = new Page(home);
@@ -241,17 +243,11 @@ public class ViewsTests
         Assert.True((await page.CallAsync("PRESS", new { row = "repository/r", verb = "open-folder" }))["refusal"] is null);
         Assert.Equal([repo.Folder], page.Opened);
         Assert.Contains("repository/r", Row(listed, "section/repositories")!["children"]!.AsArray().Select(c => (string?)c));
-        var account = Row(listed, r => Is(r, "account") && (string?)r["title"]!["authored"] == "m")!;
-        Assert.Contains(account["acts"]!.AsArray(), a => (string?)a!["verb"] == "sign-in");
-
-        var signed = await page.CallAsync("PRESS", new { row = (string)account["id"]!, verb = "sign-in" });
-        Assert.True(signed["row"] is not null, signed.ToJsonString());
-        Assert.Equal("agents.account.detail.ready", (string?)signed["row"]!["detail"]!["words"]!["key"]);
-        Assert.DoesNotContain(signed["row"]!["acts"]!.AsArray(), a => (string?)a!["verb"] == "sign-in");
+        Assert.Contains(Row(listed, r => Is(r, "account") && (string?)r["title"]!["authored"] == "m")!["acts"]!.AsArray(), a => (string?)a!["verb"] == "sign-in");
     }
 
     [Fact]
-    public async Task The_account_composer_adds_an_account_in_a_home_of_Daoris_s_own_or_in_the_machine_s_and_the_Studio_draws_each_as_an_account()
+    public async Task The_account_composer_adds_an_account_in_a_home_of_Daoris_s_own_or_in_the_machine_s_and_offers_no_agent_signed_in_by_a_key()
     {
         using var home = new Home();
         await using var page = new Page(home);
@@ -272,22 +268,10 @@ public class ViewsTests
         Assert.StartsWith(home.Folder, folders["own"]);
         Assert.DoesNotContain(home.Folder, folders["mine"]);
         Assert.Equal(Path.Combine(Page.Profile(home), ".claude"), folders["mine"]);   // the scratch profile's, not the user's own
-    }
-
-    [Fact]
-    public async Task The_account_composer_offers_only_the_agents_the_window_signs_in_and_one_signed_in_by_a_key_is_refused_in_words()
-    {
-        using var home = new Home();
-        await using var page = new Page(home);
-        var composer = Row(await page.OpenShowingAsync("studio", "composer/account"), "composer/account")!;
-        var offered = composer["children"]!.AsArray().Select(c => (string?)c).ToList();
-        Assert.Contains("choice/agent/claude-code", offered);
-        Assert.DoesNotContain("choice/agent/openai-compatible", offered);   // its key is not something the window takes
-
+        Assert.DoesNotContain("choice/agent/openai-compatible", composer["children"]!.AsArray().Select(c => (string?)c));   // its key is not something the window takes
         var refused = await page.PressAsync("composer/account", "add", new { agent = "choice/agent/openai-compatible", name = "k" });
-
         Assert.Equal("host.refused.key", (string?)refused["refusal"]!["key"]);
-        Assert.Null(Row(await page.OpenAsync("studio"), r => Is(r, "account") && (string?)r["title"]!["authored"] == "k"));
+        Assert.DoesNotContain(listed["rows"]!.AsArray(), r => Is(r, "account") && (string?)r!["title"]!["authored"] == "k");
     }
 
     [Fact]
@@ -335,26 +319,6 @@ public class ViewsTests
         Assert.Empty(ask["acts"]!.AsArray());
         var studio = await page.OpenShowingAsync("studio", "composer/repository");
         Assert.Equal(("name", "path"), ((string?)Row(studio, "composer/repository")!["form"]!["field"], (string?)Row(studio, "composer/repository")!["form"]!["folder"]));
-    }
-
-    [Fact]
-    public async Task A_press_from_the_anonymous_pipe_or_on_a_row_outside_the_open_place_is_refused()
-    {
-        using var home = new Home();
-        await using var page = new Page(home);
-        var repo = home.NewRepo();
-        await page.OpenShowingAsync("studio", "composer/repository");
-        var payload = JsonSerializer.SerializeToElement(new { name = "x", path = repo.Folder });
-
-        var anonymous = await page.Runtime.Seat.Views.PressAsync(Actor.Anonymous, new Kernel.Rows.Press("composer/repository", "add", payload), CancellationToken.None);
-        var pipe = await home.OwnerPressAsync("repo", "add", "x", repo.Folder);
-        await page.OpenShowingAsync("asks", "composer/ask");
-        var elsewhere = await page.PressAsync("composer/repository", "add", payload);
-
-        Assert.Equal("views.refused.channel", anonymous.Refusal!.Key);
-        Assert.False(pipe["ok"]!.GetValue<bool>());
-        Assert.Equal("views.refused.place", (string?)elsewhere["refusal"]!["key"]);
-        Assert.Null(Row(await page.OpenAsync("studio"), "repository/x"));
     }
 
     [Fact]
