@@ -46,6 +46,7 @@ public sealed partial record Manifest(string Id, string Version, int Wire, IRead
             if (part.Name is not ("id" or "version" or "wire" or "command" or "name" or "description") && !Sections.Contains(part.Name))
                 throw Refuse($"{File} has a part this build does not read: '{part.Name}'");
         var id = Text(root, "id") is { } named && Named().IsMatch(named) ? named : throw Refuse("its id is missing, or not lower-case letters, digits and '-'");
+        if (id is "held" or "emitted") throw Refuse($"its id '{id}' is reserved: the plugins unit keeps a folder of that name beside the plugins'");
         var version = Text(root, "version") ?? throw Refuse("its version is missing");
         var wire = root.TryGetProperty("wire", out var w) && w.ValueKind == JsonValueKind.Number && w.TryGetInt32(out var n) ? n : throw Refuse("its wire is missing or not an integer");
         if (wire != SpokenWire) throw Refuse($"it speaks wire {wire}; this build speaks wire {SpokenWire}");

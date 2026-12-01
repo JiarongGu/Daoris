@@ -4,7 +4,7 @@ using Daoris.Kernel.Rows;
 namespace Daoris.Plugins;
 
 /// <summary>Where a home keeps its plugins, the bus and actors they act through, and how long one that speaks stays started with nothing to do.</summary>
-public sealed record PluginOptions(string Folder, Bus Bus, IActors Actors, HeldProcesses Held, IClock Clock)
+public sealed record PluginOptions(string Folder, Bus Bus, IActors Actors, IClock Clock)
 {
     public TimeSpan Idle { get; init; } = TimeSpan.FromMinutes(5);
     /// <summary>Told what a plugin did that was refused or could not be acted on, and what it wrote to its error stream.</summary>
@@ -27,7 +27,7 @@ public sealed record PluginUpdate(bool Applied, string Version, string Digest, I
 /// <summary>A home's plugins (D387, `docs/rebuild/15-bus.md`): each a folder copied to `&lt;id&gt;/app` from the source it was added from (recorded), with a
 /// data folder of its own (`&lt;id&gt;/data`) an update never touches. Only the owner adds one, switches it and accepts a changed surface; it is added off,
 /// its surface granted by the digest the owner saw. The facts are `plugins.jsonl`; a state is their fold. A plugin that speaks is started when due and
-/// ended when idle (`Running.cs`).</summary>
+/// ended when idle (`Running.cs`); its process's record is kept in `held`, and what it emits in `emitted`, the unit's own folders beside the plugins'.</summary>
 public sealed partial class Plugins : IRoutes, IAsyncDisposable
 {
     sealed record PluginFact(string Type, string Id, string By, string? Source = null, string? Version = null, string? Digest = null, bool? On = null);
@@ -38,10 +38,14 @@ public sealed partial class Plugins : IRoutes, IAsyncDisposable
     readonly object gate = new();
     readonly PluginRows rows;
 
+    /// <summary>The records of the plugins' processes while they live.</summary>
+    internal HeldProcesses Held { get; }
+
     public Plugins(PluginOptions options)
     {
         this.options = options;
         Directory.CreateDirectory(options.Folder);
+        Held = new HeldProcesses(Path.Combine(options.Folder, "held"), options.Clock);
         facts = new FactLog<PluginFact>(options.Folder, "plugins", options.Clock);
         self = options.Actors.Mint(ActorKind.Job, null, false, new ActorScope("plugins"));
         rows = new PluginRows(this, options.Clock);
@@ -125,20 +129,37 @@ public sealed partial class Plugins : IRoutes, IAsyncDisposable
         Attach(plugin.Id);
     }
 
-    /// <summary>The app folder becomes the source's files; the data folder is not touched.</summary>
+    /// <summary>The app folder becomes the source's files: copied whole beside it first (`app.new`), then swapped in, so a copy that fails leaves the one
+    /// installed as it was (refused, with why). The data folder is not touched.</summary>
     void Install(string source, string id)
     {
         var app = AppOf(id);
-        if (Directory.Exists(app)) Directory.Delete(app, true);
-        Copy(source, app);
+        var (next, old) = (app + ".new", app + ".old");
+        try
+        {
+            foreach (var stale in new[] { next, old }) if (Directory.Exists(stale)) Directory.Delete(stale, true);
+            Copy(source, next);
+            if (Directory.Exists(app)) Directory.Move(app, old);
+            Directory.Move(next, app);
+            if (Directory.Exists(old)) Directory.Delete(old, true);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            throw Manifest.Refuse($"{id}'s folder could not be copied, and what was installed stands: {e.Message}");
+        }
         DataOf(id);
     }
 
+    /// <summary>Files and folders, never a link or a junction: one could lead outside the plugin's folder, or back into it without end.</summary>
     static void Copy(string from, string to)
     {
         Directory.CreateDirectory(to);
-        foreach (var file in Directory.GetFiles(from)) File.Copy(file, Path.Combine(to, Path.GetFileName(file)));
-        foreach (var folder in Directory.GetDirectories(from)) Copy(folder, Path.Combine(to, Path.GetFileName(folder)));
+        foreach (var entry in new DirectoryInfo(from).EnumerateFileSystemInfos())
+        {
+            if (entry.Attributes.HasFlag(FileAttributes.ReparsePoint)) continue;
+            if (entry is DirectoryInfo folder) Copy(folder.FullName, Path.Combine(to, folder.Name));
+            else File.Copy(entry.FullName, Path.Combine(to, entry.Name));
+        }
     }
 
     /// <summary>The manifest installed now: what the plugin declares, and its digest.</summary>

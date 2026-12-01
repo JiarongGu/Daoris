@@ -126,7 +126,7 @@ public sealed partial class Plugins
         var spec = new ProcessSpec(manifest.Program(app), [.. manifest.Command.Skip(1).Select(Fill)], data, environment, true, null) { MaxLine = MaxLine };
         var actor = options.Actors.Mint(ActorKind.Plugin, self, false, new ActorScope(Answerer + id));
         HeldProcess process;
-        try { process = options.Held.Start(spec, Answerer + id); }
+        try { process = Held.Start(spec, Answerer + id); }
         catch
         {
             options.Actors.End(actor, "did not start");

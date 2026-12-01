@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using Daoris.Kernel;
 using Daoris.Kernel.Rows;
@@ -15,6 +16,7 @@ public class PluginsTests
     [InlineData("section", "panels")]
     [InlineData("speechless", "command")]
     [InlineData("outside", "outside its app folder")]
+    [InlineData("reserved", "reserved")]
     public async Task A_manifest_that_does_not_read_is_refused_and_nothing_runs(string fault, string reason)
     {
         await using var rig = new Rig();
@@ -24,6 +26,7 @@ public class PluginsTests
             "wire" => Rig.Manifest("ok").Replace("\"wire\": 1", "\"wire\": 9"),
             "section" => Rig.Manifest("ok", extra: """, "panels": [ { "name": "board" } ]"""),
             "outside" => """{ "id": "stub", "version": "1.0.0", "wire": 1, "command": [ "${data}/run.exe" ], "routes": [ { "name": "land" } ] }""",
+            "reserved" => Rig.Manifest("ok").Replace("\"id\": \"stub\"", "\"id\": \"held\""),   // the unit's own folder beside the plugins'
             _ => """{ "id": "stub", "version": "1.0.0", "wire": 1, "routes": [ { "name": "land" } ] }""",
         };
         var refused = Assert.Throws<PluginRefusedException>(() => rig.Plugins.Add(rig.Source(manifest), rig.Owner));
@@ -154,6 +157,25 @@ public class PluginsTests
     }
 
     [Fact]
+    public async Task An_install_follows_no_link_and_keeps_the_installed_app_until_the_new_copy_is_whole()
+    {
+        await using var rig = new Rig();
+        var outside = Directory.CreateDirectory(rig.Sub("outside")).FullName;
+        File.WriteAllText(Path.Combine(outside, "secret.txt"), "not the plugin's");
+        var source = rig.On(Rig.Manifest("ok"));
+        using (var link = Process.Start(new ProcessStartInfo("cmd.exe", ["/c", "mklink", "/J", Path.Combine(source, "linked"), outside]) { CreateNoWindow = true, RedirectStandardOutput = true })!)
+            Assert.True(link.WaitForExit(30_000) && link.ExitCode == 0);
+
+        Assert.True(rig.Plugins.Update("stub", rig.Owner).Applied);
+        Assert.False(Directory.Exists(rig.Sub("plugins/stub/app/linked")));   // a junction could lead anywhere, or loop
+
+        File.WriteAllText(Path.Combine(source, "a.txt"), "held open");
+        using (new FileStream(Path.Combine(source, "a.txt"), FileMode.Open, FileAccess.Read, FileShare.None))
+            Assert.Throws<PluginRefusedException>(() => rig.Plugins.Update("stub", rig.Owner));
+        Assert.Equal(Outcome.Pass, (await rig.Land()).Outcome);   // the copy that failed left the one installed
+    }
+
+    [Fact]
     public async Task A_start_while_its_row_is_read_neither_hangs_nor_shows_the_plugin_idle()
     {
         await using var rig = new Rig();
@@ -277,7 +299,6 @@ sealed class Rig : IAsyncDisposable
     public readonly HoldingClock Reads;
     public readonly Actors Actors;
     public readonly Bus Bus;
-    public readonly HeldProcesses Held;
     public readonly Actor Agent;
     public readonly List<string> Logged = [];
     public Plugins Plugins;
@@ -291,7 +312,6 @@ sealed class Rig : IAsyncDisposable
         Actors = new Actors(Sub("actors"), Clock);
         Bus = new Bus(Sub("bus"), Clock, Actors.Mint(ActorKind.Job, null, false, new ActorScope("bus")));
         _ = Bus.RunAsync(running.Token).ContinueWith(_ => { }, TaskScheduler.Default);
-        Held = new HeldProcesses(Sub("plugins/held"), Reads);
         this.shape = shape ?? (o => o);
         Plugins = Open();
         Agent = Actors.Mint(ActorKind.Agent, null, false, new ActorScope("build"));
@@ -299,7 +319,7 @@ sealed class Rig : IAsyncDisposable
         Bus.Attach("unit", publicFacts);
     }
 
-    Plugins Open() => new(shape(new PluginOptions(Sub("plugins"), Bus, Actors, Held, Reads) { Log = words => { lock (Logged) Logged.Add(words); } }));
+    Plugins Open() => new(shape(new PluginOptions(Sub("plugins"), Bus, Actors, Reads) { Log = words => { lock (Logged) Logged.Add(words); } }));
 
     /// <summary>The unit opened again over the same folders, as a start of the host opens it.</summary>
     public async Task Restart()
@@ -309,6 +329,8 @@ sealed class Rig : IAsyncDisposable
     }
 
     public Actor Owner => Actors.Owner;
+
+    public HeldProcesses Held => Plugins.Held;
 
     public string Sub(string name) => Path.Combine(root, name);
 

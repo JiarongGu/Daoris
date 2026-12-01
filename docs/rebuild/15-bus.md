@@ -34,7 +34,8 @@ steward's scratch. Budget about 2,000 production lines across the Kernel, a new 
 
 ## Plugins (`Daoris.Plugins`, referencing the Kernel only)
 
-A folder with `plugin.json`: `id` (lower-case letters, digits and `-`), `version`, `wire` (an integer; this build speaks 1), the
+A folder with `plugin.json`: `id` (lower-case letters, digits and `-`; never `held` or `emitted`, the unit's own folders beside the
+plugins', its processes' records and what they emit), `version`, `wire` (an integer; this build speaks 1), the
 `command` that starts it where it speaks, and its sections (`agents`, `servers`, `tools`, `routes`, `subscribes`, `rows`), all read
 before anything runs: a part it does not know, a wire it does not speak, an entry with no plain name, a section its own process
 serves (`tools`, `routes`, `subscribes`, `rows`) with no command, or a command whose program lies outside its own folder is refused
@@ -42,7 +43,8 @@ with its reason, and nothing is installed. Its surface is the command and each e
 names the surface's digest.
 
 - **Install and grants.** `plugin add <folder>` is the seat's, and the unit refuses any actor but the owner whatever the channel: the
-  folder is copied to the home's `plugins/<id>/app`, its source recorded, the surface it declares granted, and it starts off; the
+  folder is copied to the home's `plugins/<id>/app` (whole beside it first, then swapped in, so a copy that fails leaves what was
+  installed; a link or junction in it is never followed), its source recorded, the surface it declares granted, and it starts off; the
   seat shows what it declares (the command, each section's entries with their declarations) and the digest. `plugin on <id> <digest>`
   switches it on with the digest the owner was shown (`plugin on <id>` shows it again), its row's act with the row the owner read (the
   row names what it declares, and a press carries its version); `plugin off <id>` (or the row's act) switches it off; all the owner's
@@ -143,7 +145,8 @@ ask's correlation, drawn as story rows.
    frame the Host cannot act on is passed over; a request timed out lets its idle end come; a start ends `Broken` what an earlier host
    left open, and the ask again is answered; a host that died between a perform and its answer asks the key's state and never performs
    twice; the seat shows what a plugin declares and switches it on only with the digest shown, its row only as it was read; a relative
-   command starts the program of its app folder, never one it wrote into its data. Then the pull-request route for real: the two plugins leave the old work wire (`apiVersion`, `hooks`
+   command starts the program of its app folder, never one it wrote into its data; an install follows no link and keeps the installed
+   app until the new copy is whole; the unit's own folder names are no plugin's id. Then the pull-request route for real: the two plugins leave the old work wire (`apiVersion`, `hooks`
    on `work/perform` and `work/state`, `steps`) for wire 1 (`wire`, `command`, `routes`; `route.perform@1` opens or finds the pull
    request from the pushed branch, keyed by `<run>/<commit>`); their token comes from their own sign-in kept in their data folder,
    not `DAORIS_HOST_TOKEN`; a `route.state@1` request at the run's recheck (merged with its commit, or abandoned) is the hint before
