@@ -151,11 +151,12 @@ public class ProveTests
         using var rig = new Rig(Gates(script: "hang.mjs"), max: 2, files: Files);
         var (run, _) = await Submitted(rig);
         var looking = rig.Delivery.LookAsync(Bound);
-        var pid = "";
-        while (pid.Length == 0)   // the gate writes its process id in the copy Prove took
+        string? pid = null;
+        while (pid is null || !File.Exists(pid) || new FileInfo(pid).Length == 0)   // the gate writes its process id in the copy Prove took
         {
-            try { pid = Path.Combine(rig.CopyPath($"prove/{run.Value}"), "pid.txt"); } catch (ArgumentOutOfRangeException) { }
-            if (pid.Length > 0 && (!File.Exists(pid) || new FileInfo(pid).Length == 0)) pid = "";
+            // The copy's place is asked of git until it is known, then only its file is looked at: a git start for each look cost most of the
+            // wait on a machine held by other runs.
+            if (pid is null) try { pid = Path.Combine(rig.CopyPath($"prove/{run.Value}"), "pid.txt"); } catch (ArgumentOutOfRangeException) { }
             await Task.Delay(50, Bound);
         }
         var process = System.Diagnostics.Process.GetProcessById(int.Parse(File.ReadAllText(pid)));
