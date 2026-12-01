@@ -191,37 +191,27 @@ public class ViewsTests
     static bool Is(JsonNode? row, string kind) => (string?)row?["kind"] == kind;
 
     [Fact]
-    public async Task A_repository_added_through_a_press_is_listed()
+    public async Task A_repository_and_an_account_added_through_presses_are_listed_and_the_account_signed_in_is_Ready()
     {
         using var home = new Home();
         await using var page = new Page(home);
         var repo = home.NewRepo();
         await page.OpenShowingAsync("company", "composer/repository");
-        var from = page.Changes.Count;
-
-        var reply = await page.PressAsync("composer/repository", "add", new { name = "r", path = repo.Folder });
-
-        Assert.True(reply["refusal"] is null, reply.ToJsonString());
-        await page.ChangeAsync("the repository", c => c["upsert"]!.AsArray().Any(r => (string?)r!["id"] == "repository/r"), from);
-        var listed = await page.OpenAsync("company");
-        Assert.Equal("r", (string?)Row(listed, "repository/r")!["title"]!["authored"]);
-        Assert.Contains("repository/r", Row(listed, "section/repositories")!["children"]!.AsArray().Select(c => (string?)c));
-    }
-
-    [Fact]
-    public async Task An_account_added_with_the_machines_sign_in_and_signed_in_is_Ready()
-    {
-        using var home = new Home();
-        await using var page = new Page(home);
         await page.OpenShowingAsync("company", "composer/account");
         var from = page.Changes.Count;
 
+        var reply = await page.PressAsync("composer/repository", "add", new { name = "r", path = repo.Folder });
         var added = await page.PressAsync("composer/account", "add", new { agent = "choice/agent/claude-code", name = "m" });
-        Assert.True(added["refusal"] is null, added.ToJsonString());
-        var account = (await page.ChangeAsync("the account", c => c["upsert"]!.AsArray().Any(r => Is(r, "account") && (string?)r!["title"]!["authored"] == "m"), from))["upsert"]!.AsArray()
-            .First(r => Is(r, "account"))!;
 
+        Assert.True(reply["refusal"] is null && added["refusal"] is null, reply.ToJsonString() + added.ToJsonString());
+        await page.ChangeAsync("the repository", c => c["upsert"]!.AsArray().Any(r => (string?)r!["id"] == "repository/r"), from);
+        await page.ChangeAsync("the account", c => c["upsert"]!.AsArray().Any(r => Is(r, "account") && (string?)r!["title"]!["authored"] == "m"), from);
+        var listed = await page.OpenAsync("company");
+        Assert.Equal("r", (string?)Row(listed, "repository/r")!["title"]!["authored"]);
+        Assert.Contains("repository/r", Row(listed, "section/repositories")!["children"]!.AsArray().Select(c => (string?)c));
+        var account = Row(listed, r => Is(r, "account") && (string?)r["title"]!["authored"] == "m")!;
         Assert.Contains(account["acts"]!.AsArray(), a => (string?)a!["verb"] == "sign-in");
+
         var signed = await page.CallAsync("PRESS", new { row = (string)account["id"]!, verb = "sign-in" });
         Assert.True(signed["row"] is not null, signed.ToJsonString());
         Assert.Equal("agents.account.detail.ready", (string?)signed["row"]!["detail"]!["words"]!["key"]);
