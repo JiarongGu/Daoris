@@ -1,0 +1,1 @@
+.kbd { display: inline-block; padding: 0 var(--space-1); border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--sunken); color: var(--ink-soft); font-family: var(--font-mono); font-size: var(--text-caption); line-height: var(--leading-caption); white-space: nowrap; }

@@ -31,6 +31,14 @@
   "composer.sent": "Sent: {act}",
   "composer.choose-folder": "Choose folder…",
   "composer.nothing-to-pick": "Nothing to pick yet; add one first",
+  "palette.label": "Search everything",
+  "palette.placeholder": "Search places, conversations, acts and settings",
+  "palette.hint": "↑ ↓ to move, Enter to choose, Esc to close",
+  "side.search": "Search conversations",
+  "keys.title": "Keyboard shortcuts",
+  "keys.palette": "Search everything",
+  "keys.keys": "Keyboard shortcuts",
+  "keys.close": "Close what floats",
   "account.until": "until {time}",
   "account.signing-in": "Signing in {name}"
 }

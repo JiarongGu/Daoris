@@ -1,9 +1,13 @@
+import { show as open } from "../core/overlay.ts";
 import { counted, show, ui } from "../core/translate.ts";
+import { comboOf } from "../core/keys.ts";
+import { useBindings } from "../core/use-keys.ts";
 import { addressOf } from "../core/router.ts";
 import { useRow } from "../core/views.tsx";
 import { Box } from "../atoms/box.tsx";
-import { Link } from "../atoms/button.tsx";
+import { Button, Link } from "../atoms/button.tsx";
 import { Icon } from "../atoms/icon.tsx";
+import { Kbd } from "../atoms/kbd.tsx";
 import { Text } from "../atoms/text.tsx";
 import { LabelCount } from "../molecules/label-count.tsx";
 import { SideItem } from "../molecules/side-item.tsx";
@@ -34,12 +38,14 @@ function Group({ id, place }: { id: string; place: string }) {
 /// stands, the Studio's sections as links); the page decides nothing about what is empty.
 export function SideList({ region, place }: { region: string; place: string }) {
   const side = useRow(region);
+  const table = useBindings();
   return (
     <Box as="aside" className="side-list" label={ui("side.label")}>
       <Box className="side-head">
         <Box className="wordmark"><Text tone="strong">Daoris</Text><Text tone="faint">道衍</Text></Box>
         <Link href={addressOf("home")} className="side-new" label={ui("side.new")}><Icon name="plus" /></Link>
       </Box>
+      <Box className="side-search"><Button variant="search" onClick={() => open({ kind: "palette", side: true })}><Icon name="search" /><Text>{ui("side.search")}</Text><Kbd>{comboOf(table, "palette") ?? ""}</Kbd></Button></Box>
       <Box className="side-groups">
         {(side?.children ?? []).map((id) => <Group key={id} id={id} place={place} />)}
       </Box>

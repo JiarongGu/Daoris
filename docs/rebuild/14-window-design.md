@@ -62,8 +62,9 @@ way per job; React and `@shenora/react` are the only runtime dependencies; every
 - **Status bar** (24px): rows of kind `status` from the core, drawn as items: host state, waits on you, moving, accounts in a
   sentence, the language, the version. An item with an act is a press; the page computes none of the numbers.
 - **Palette** (Ctrl+K, also the sidebar's field): a box over a scrim, 640px. The core answers `OPEN { place: "palette", query }`
-  with rows of kind `command` (places, sessions, acts, settings, and *Ask the front desk: "…"* last); arrows move, Enter presses
-  the row's first act. The page ranks and matches nothing.
+  with rows of kind `command` (places, sessions, the acts a row offers that one press takes, settings, and *Ask the front desk: "…"* last, once words are typed and the front desk exists); arrows
+  move, Enter opens the row's place or presses its first act. Views ranks and matches (a subsequence, a word's start first) in the reader's language; the page ranks
+  and matches nothing. The sidebar's field opens it filtered to the side's own conversations.
 - **Narrow**: under 64rem the sidebar is a drawer over the pane (a menu press in the bar, Esc closes) and the parts leave the
   bar; under 45rem the activity bar becomes the bottom tabs, the status bar goes (its count is the Home tab's), the rail
   is a full sheet, the decision card's answers stack, and the side gutter is 16px. No horizontal scroll at any width.
@@ -140,11 +141,11 @@ One CSS file beside each component, in tokens only. A layer imports only the lay
 | Component | States | Now |
 |---|---|---|
 | `box`, `text` (heading, paragraph, text; tones ink, soft, faint, mono), `time` | — | reused |
-| `button` (primary, default, ghost, danger; sizes control, control-sm, icon) | rest, hover, pressed, focus, disabled, sending, holding | replaces `button` (keeps `Link`; `Nav` moves into `place-button`) |
+| `button` (primary, default, ghost, danger, search; sizes control, control-sm, icon) | rest, hover, pressed, focus, disabled, sending, holding | replaces `button` (keeps `Link`; `Nav` moves into `place-button`); the search variant, the side panel's field that opens the palette, built (slice 6) |
 | `icon` (an in-house sprite of about 24 glyphs and the 7 state shapes) | — | replaces `icon` |
-| `field` (one line, many lines growing to 8, search) | rest, focus, disabled, invalid | extends `field` |
+| `field` (one line, many lines growing to 8, search) | rest, focus, disabled, invalid | extends `field`; the search form, a combobox over the list it controls that takes the focus on arriving, built (slice 6) |
 | `chip`, `pill` (tones neutral, accent, you, ok, fail), `count` | — | replaces `badge` |
-| `kbd`, `rule` (plain, labelled, dashed), `scrim` | — | new |
+| `kbd`, `rule` (plain, labelled, dashed), `scrim` | — | new; `kbd` and `scrim` built (slice 6) |
 
 **Molecules**
 | Component | States | Now |
@@ -178,7 +179,7 @@ One CSS file beside each component, in tokens only. A layer imports only the lay
 | `composer` (words, picks, send; a folder press for a repository) | empty, typing, sending, refused, nothing to pick, queued words | replaces `composer` and its `forms` table: the row's children say what to pick |
 | `account-card` (state, limits, acts) and `sign-in` (the three steps, the phases, link and code, the tool's own output) | signed out, signing in (each phase), ready, at a limit, off, failed | built (slice 5) as `account-card`, whose phase list is the sign-in's steps; the three steps of adding are the account composer (agent, name, which home), and the link and code wait |
 | `side-list` (sections of side-items) | empty, loading | new |
-| `palette` | closed, open, no match | new |
+| `palette` and `shortcuts`, each in a `dialog` (the floating box over a scrim) | closed, open, no match | built (slice 6) |
 | `status-bar`, `activity-bar` | — | new; replace the rail in `frame` |
 | `rail` (cards as sections, a detail over them with a back press, the chip) | closed, open, sheet, chip; a card empty, loading, not reported | new; absorbs the inspector |
 | `toasts` | — | new |
@@ -187,7 +188,7 @@ One CSS file beside each component, in tokens only. A layer imports only the lay
 (bar, scrolling column, docked composer), `board` (bar and sections, for Studio, a repository's set-up, Settings and Asks: the `reading` template with no composer docked).
 **Places**: `home`, `session` (also the front desk), `asks`, `studio`, `settings`; each composes one template and organisms.
 **Core**: `store`, `views`, `translate`, `dialogs` reused; `router` reads the places from `place/shell` and adds `#desk`, `#ask/`,
-`#settings`; new `keys` (shortcuts) and `theme` (applies the theme row).
+`#settings`; `keys` (the bindings, with `overlay` and `use-keys`) built (slice 6); new `theme` (applies the theme row).
 
 **What the core must send that it does not yet** (requests to Views and the units, same repository):
 1. `Row.Shape` (line, card, said-owner, said-agent, fold, rule, run, requirement, form, command, status, setting, phase, activity): how a
@@ -277,7 +278,7 @@ component's CSS in tokens. Nothing is imported from the reference area, and noth
   the system dialog; no: nothing changes) and *Sign in a Codex account?* (yes: the tool's own sign-in starts and your browser
   opens; no: nothing changes). One press each. The sign-in's phases then run in the card as a `phase-list`; done, a story row
   says *Signed in as …* and the account is Ready in the Studio. Declining is a press too, and the assistant hears it.
-- **Keys.** Ctrl+K palette; Ctrl+N new ask; Ctrl+1…4 the places; Ctrl+B the sidebar; Esc closes what floats; Tab order follows
+- **Keys.** Ctrl+K palette; Ctrl+/ the shortcuts sheet; Ctrl+1…3 the places; Esc closes what floats (Ctrl+N new ask and Ctrl+B the sidebar come with the slices that need them); Tab order follows
   reading order; every press has a focus ring.
 
 ## 7. Slices

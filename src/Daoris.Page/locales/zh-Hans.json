@@ -31,6 +31,14 @@
   "composer.sent": "已发送：{act}",
   "composer.choose-folder": "选择文件夹…",
   "composer.nothing-to-pick": "还没有可选项，请先添加",
+  "palette.label": "搜索一切",
+  "palette.placeholder": "搜索页面、会话、操作和设置",
+  "palette.hint": "↑ ↓ 移动，Enter 选择，Esc 关闭",
+  "side.search": "搜索会话",
+  "keys.title": "键盘快捷键",
+  "keys.palette": "搜索一切",
+  "keys.keys": "键盘快捷键",
+  "keys.close": "关闭浮层",
   "account.until": "至 {time}",
   "account.signing-in": "正在登录 {name}"
 }
