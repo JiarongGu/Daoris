@@ -99,11 +99,11 @@ What the owner settled for plugins:
 ## Agents' talk (Work, Lines, Agents)
 
 `ask { role, words }` is a request to a role; `say { words }` is a word. Roles that answer: `helper` (read-only, once),
-`reader` (reviews), `panel` (a brainstorm: holders of different makers answer the same words on their own as a list of idea,
-reason, effort, risk and reversible; a synthesiser dedupes, ranks and marks the hard to reverse unverified; one round). A builder
-may also publish a linked quest for another repository (`quest { repository, title, brief }`, judged as `quest.publish`).
-Holders get no tools. An answer counts from another family, and another maker where casting says so. A thread is the read of an
-ask's correlation, drawn as story rows.
+`reader` (reviews), `panel` (a brainstorm: a holder of each agent kind cast to the panel answers the same words on its own as a
+list of idea, reason, effort, risk and reversible; the supervisor's holder synthesises, ranks and marks the hard to reverse
+unverified; one round). A builder may also publish a linked quest for another repository (`quest { repository, title, brief }`,
+judged as `quest.publish`). Holders get no tools. An answer counts from another family. A thread is the read of an ask's
+correlation, drawn as story rows.
 
 ## Slices
 
@@ -154,4 +154,24 @@ ask's correlation, drawn as story rows.
    request from the pushed branch, keyed by `<run>/<commit>`); their token comes from their own sign-in kept in their data folder,
    not `DAORIS_HOST_TOKEN`; a `route.state@1` request at the run's recheck (merged with its commit, or abandoned) is the hint before
    Copies' proof; the declaration's `push` reaches the remote the plugin reads; each is renamed `daoris-<host>`.
-4. **The panel and the linked quest** (a plugin's rows in the Studio are built: window slice 14).
+4. **The panel and the linked quest** (a plugin's rows in the Studio are built: window slice 14). The builder's `ask` with role `panel`
+   puts its words to every `panel` row cast at the line's place, one holder an agent kind (of one kind's rows the narrowest), as one
+   question each standing at that row alone: a holder that cannot start, is refused or times out answers its question with why and never
+   moves it up its line. One round has one deadline (the casting's turn, never past the asker's). A holder answers `YES` and one JSON
+   list of at most 8 `{idea, reason, effort, risk, reversible}`; a list that does not read is its question's `Broken` answer with the
+   reason, never guessed at. The holders that answered nothing usable are left out and counted ("2 of 3 answered", each reason said). The
+   proposals, numbered P1..Pn across the lists in turn and named by no maker, go to the supervisor role's holder with the rules (every
+   id once in a group or left out with a reason, ranked, the hard to reverse marked unverified); its words are the builder's answer, and
+   an id it never names is said after them. With nobody holding the supervisor, or its answer not a yes, the builder reads the numbered
+   list marked "not synthesised"; with nothing listed no synthesis is asked; with no panel cast the builder reads "no panel is cast here"
+   at once and nothing is asked. The round is one call on the rail's Calls card, every question's request under it. The builder's `quest
+   {repository, title, brief}` names a repository the home knows and not the line's own; it is judged `quest.publish` (the seed classes
+   it to the `supervisor` role: agents review agents, and a home's policy may make it the owner's), its actor the builder; a yes, or a
+   pass, publishes it under the line's own ask, and the composition's start port starts its line. A piece the intake routes to a
+   repository the owner did not name is the same act, its actor the holder that routed it (who never answers for it): its party's yes
+   publishes it, and the named repository's pieces publish at once. Left by slice 2 and closed here: a run's id is its quest's, so a
+   start heard again is the run there is; the owner's requirement is a question to the owner at once (`line.land`, the whole card),
+   asked at the place of the run's repository; a line's state is folded once a change, not on every look. Rejected: the old answer-file
+   box with its undo, assumptions, sources and confidence (the answer is the holder's last message, as every holder's); a supervisor
+   standing in for an empty panel (the brainstorm would be one maker's); a per-row maker flag (no case needs it yet); asking the panel
+   again for a list that does not read (a holder runs once; its reason is shown).
