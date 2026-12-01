@@ -36,4 +36,42 @@ public class ChildTests
         finally { AppDomain.CurrentDomain.UnhandledException -= Seen; }
         lock (unhandled) Assert.Empty(unhandled);
     }
+
+    // A program this product starts at the same moment must not inherit this child's pipe ends: it would hold the output open long after the child ended.
+    [Fact]
+    public async Task A_program_started_meanwhile_does_not_hold_the_childs_output_open()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        using var stop = new CancellationTokenSource();
+        var others = new List<Child>();
+        var hammer = Task.Run(() =>
+        {
+            while (!stop.IsCancellationRequested)
+            {
+                var other = Child.Start(new ProcessStartInfo("ping", "-n 4 127.0.0.1") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true });
+                lock (others) others.Add(other);
+            }
+        });
+        try
+        {
+            for (var round = 0; round < 40; round++)
+            {
+                using var job = JobObject.Create()!;
+                var info = new ProcessStartInfo(Environment.GetEnvironmentVariable("ComSpec") ?? "cmd.exe") { UseShellExecute = false };
+                info.ArgumentList.Add("/c");
+                info.ArgumentList.Add("exit 0");
+                var child = Child.StartIn(job, info);
+                child.Resume();
+                using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+                await child.Output.ReadToEndAsync(limit.Token);
+                child.Dispose();
+            }
+        }
+        finally
+        {
+            stop.Cancel();
+            await hammer;
+            lock (others) foreach (var other in others) { other.Kill(); other.Dispose(); }
+        }
+    }
 }

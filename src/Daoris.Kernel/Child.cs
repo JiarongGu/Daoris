@@ -14,6 +14,10 @@ sealed class Child
 {
     static readonly UTF8Encoding Utf8 = new(false);
 
+    // Starts are serialized so no start of this product runs while another's pipe ends are inheritable (a process that inherited one holds the
+    // output open past the child's end). A program started outside this class still has the few microseconds of CreateProcessW to race.
+    static readonly object Starting = new();
+
     readonly Process? plain;
     readonly SafeProcessHandle? handle;
     IntPtr thread;
@@ -45,7 +49,8 @@ sealed class Child
     /// <summary>Starts the program as the platform does: its streams are the process's own.</summary>
     public static Child Start(ProcessStartInfo info)
     {
-        var process = Process.Start(info) ?? throw new InvalidOperationException($"'{info.FileName}' did not start");
+        Process process;
+        lock (Starting) process = Process.Start(info) ?? throw new InvalidOperationException($"'{info.FileName}' did not start");
         return new Child(process.Id, new DateTimeOffset(process.StartTime), process.StandardInput.BaseStream, process.StandardOutput.BaseStream,
             process.StandardError.BaseStream, process, null, IntPtr.Zero);
     }
@@ -55,9 +60,10 @@ sealed class Child
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     public static Child StartIn(JobObject job, ProcessStartInfo info)
     {
-        var stdin = new AnonymousPipeServerStream(PipeDirection.Out, HandleInheritability.Inheritable);
-        var stdout = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.Inheritable);
-        var stderr = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.Inheritable);
+        // The client ends are made inheritable only inside the lock, from just before CreateProcessW until their local copies are closed right after it.
+        var stdin = new AnonymousPipeServerStream(PipeDirection.Out, HandleInheritability.None);
+        var stdout = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.None);
+        var stderr = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.None);
         IntPtr handles = IntPtr.Zero, attributes = IntPtr.Zero, environment = IntPtr.Zero;
         try
         {
@@ -76,10 +82,25 @@ sealed class Child
             startup.StartupInfo.Flags = UseStdHandles;
             (startup.StartupInfo.StdInput, startup.StartupInfo.StdOutput, startup.StartupInfo.StdError) = (inherited[0], inherited[1], inherited[2]);
             environment = Marshal.StringToHGlobalUni(Block(info));
-            if (!CreateProcessW(null, new StringBuilder(CommandLine(info)), IntPtr.Zero, IntPtr.Zero, true,
-                    Suspended | UnicodeEnvironment | NoWindow | ExtendedStartupInfoPresent, environment,
-                    string.IsNullOrEmpty(info.WorkingDirectory) ? null : info.WorkingDirectory, ref startup, out var made))
-                throw new Win32Exception();
+            ProcessInformation made;
+            lock (Starting)
+            {
+                try
+                {
+                    foreach (var end in inherited)
+                        if (!SetHandleInformation(end, InheritFlag, InheritFlag)) throw new Win32Exception();
+                    if (!CreateProcessW(null, new StringBuilder(CommandLine(info)), IntPtr.Zero, IntPtr.Zero, true,
+                            Suspended | UnicodeEnvironment | NoWindow | ExtendedStartupInfoPresent, environment,
+                            string.IsNullOrEmpty(info.WorkingDirectory) ? null : info.WorkingDirectory, ref startup, out made))
+                        throw new Win32Exception();
+                }
+                finally
+                {
+                    stdin.DisposeLocalCopyOfClientHandle();
+                    stdout.DisposeLocalCopyOfClientHandle();
+                    stderr.DisposeLocalCopyOfClientHandle();
+                }
+            }
 
             var process = new SafeProcessHandle(made.Process, true);
             if (!job.Add(process))
@@ -90,9 +111,6 @@ sealed class Child
                 process.Dispose();
                 throw new InvalidOperationException($"'{info.FileName}' could not be held in its job ({new Win32Exception(error).Message}), so it was not run");
             }
-            stdin.DisposeLocalCopyOfClientHandle();
-            stdout.DisposeLocalCopyOfClientHandle();
-            stderr.DisposeLocalCopyOfClientHandle();
             var started = GetProcessTimes(process, out var creation, out _, out _, out _) ? DateTime.FromFileTimeUtc(creation) : DateTime.UtcNow;
             return new Child(made.ProcessId, new DateTimeOffset(started), stdin, stdout, stderr, null, process, made.Thread);
         }
@@ -236,6 +254,12 @@ sealed class Child
     [return: MarshalAs(UnmanagedType.Bool)]
     static extern bool CreateProcessW(string? application, StringBuilder commandLine, IntPtr processAttributes, IntPtr threadAttributes,
         [MarshalAs(UnmanagedType.Bool)] bool inheritHandles, uint flags, IntPtr environment, string? directory, ref StartupInfoEx startup, out ProcessInformation information);
+
+    const uint InheritFlag = 1;
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    static extern bool SetHandleInformation(IntPtr handle, uint mask, uint flags);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     static extern uint ResumeThread(IntPtr thread);
