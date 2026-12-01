@@ -4,7 +4,7 @@
  *
  *   node tools/worktree-setup.mjs [--plan] [--build]
  *
- * - **Dependencies.** The root `node_modules` is installed with `npm ci` where it is missing. A `node_modules` that is a link
+ * - **Dependencies.** The root `node_modules` and the page's (`src/Daoris.Page`) are installed with `npm ci` where missing. A `node_modules` that is a link
  *   is refused: git and an install follow a link and empty what it names.
  * - **Carried files.** The files the repository declares under `copies.carry` in `daoris.json` (the private-names list) are
  *   copied from the main checkout as files, by the rule the product's copies keep: inside the repository, through no link, ignored and
@@ -28,6 +28,7 @@ export function setupCommands(tree, { build = false } = {}) {
   }
   const commands = [];
   if (!existsSync(modules)) commands.push({ label: 'install', command: 'npm ci --no-audit --no-fund' });
+  if (!existsSync(join(tree, 'src', 'Daoris.Page', 'node_modules'))) commands.push({ label: 'install the page', command: 'npm ci --no-audit --no-fund --prefix src/Daoris.Page' });
   commands.push({ label: 'restore', command: 'dotnet restore Daoris.Rebuild.slnx' });
   if (build) commands.push({ label: 'build', command: 'dotnet build Daoris.Rebuild.slnx -nodeReuse:false' });
   return commands;

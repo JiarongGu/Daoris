@@ -9,6 +9,8 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <IsPackable>false</IsPackable>
     <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+    <!-- The one pin of the Shenora packages (D383): the published ones, never a local build. -->
+    <ShenoraVersion>0.25.0</ShenoraVersion>
   </PropertyGroup>
   <!-- A test project runs at most three tests at once (xunit's default is one per core). A test here starts git and stub processes, and a
        machine that holds eight such runs, as a landing's load does, turned a test of ten seconds into minutes and past the kill bound. -->

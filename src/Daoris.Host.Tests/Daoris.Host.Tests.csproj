@@ -12,9 +12,8 @@
   <ItemGroup>
     <!-- The stand-in agent is started in place of Claude's adapter by the host process under test. -->
     <ProjectReference Include="..\Daoris.Agents.Stub\Daoris.Agents.Stub.csproj" />
-    <!-- The stand-in shell: the host starts it as the window's shell, and the test is its page. -->
-    <ProjectReference Include="..\Daoris.Shell.Stub\Daoris.Shell.Stub.csproj" />
-    <!-- The executable under test: its build lands beside the tests, as the stand-in agent's does. -->
+    <!-- The executable under test: its build lands beside the tests, as the stand-in agent's does. The window's module is exercised in process, over the host's own runtime. -->
     <ProjectReference Include="..\Daoris.Host\Daoris.Host.csproj" />
+    <ProjectReference Include="..\Daoris.Views\Daoris.Views.csproj" />
   </ItemGroup>
 </Project>

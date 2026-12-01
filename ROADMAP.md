@@ -77,14 +77,14 @@ network process with its own trust rule.
 | Exchange | 0 | 2,500 / 1,750 |
 | Knowledge | 0 | 3,000 / 2,100 |
 | Host | 0 | 1,500 / 1,000 |
-| Shell and install | 0 | 1,500 / 1,000 (D382) |
+| Desktop (a Shenora app) | 85 | 1,500 / 1,000 (D383) |
 | Views | 0 | 2,000 / 1,400 |
 | Page | 0 | 8,000 / 3,000 (D382) |
 | Doctrine (rebuilt in C#, D381) | 5,945 | 1,500 / 800 |
 | Tools | 221 | 1,500 / 800 |
 
-The total ceiling is about 36,500 production and 23,800 test lines since D381 and D382 cut the doctrine, the shell and the page;
-Shell and Page are recomputed after their first slice. The order of what is left follows the old sizes: the window (about
+The total ceiling is about 36,500 production and 23,800 test lines since D381 and D382 cut the doctrine, the window and the page;
+Desktop and Page are recomputed after their first slice. The order of what is left follows the old sizes: the window (about
 182,000 lines before) and the doctrine first, then Shell, Knowledge and Exchange. C# drives; TypeScript only draws the window.
 Two boundaries are corrected before the next slices build on them: Work stands on the kernel alone (the ports it
 implements move into the kernel, as `Outcome` did), and asking an agent a question is one mechanism (a read-mode run with
@@ -99,7 +99,7 @@ a deadline and a verdict from its last message) that Delivery's reader and the r
 | 2. Ground | 3, the rest of 1 (fact log, queue); 10 beside them | A copy is taken, changed, proved on a line and returned |
 | 3. Spine | 4, then 5; 6 beside 4 | M1: headless, one ask becomes a quest, a stub agent builds, checks and a reader pass, it lands, the copy returns, the run survives a restart |
 | 4a. Real, headless | Host slice 1 (one process composing the units, the look timer, recovery at start, a store lock); the owner's commands on the CLI door as presses over the pipe (set up a repository, add and sign in an account, ask, answer, list rows); Agents: a real build on a scratch repository and the recorded shapes, model and effort from casting; Lines: a builder's permission asks through Work's judge, a connector so a builder can ask; Work: the role-holder runner over the one read-run mechanism; then a hardening slice sized by what the first real runs break | M1.5: a real ask on this repository lands through the product, headless; the owner sees it run before any page is drawn |
-| 4b. Face | Views; Shell slice 1 (the window process, home, publish and swap); the page: Home with the decision card, the session panel, Company's accounts with sign-in, the ask composer for one repository; setting a repository up; the brief and area documents rewritten for the new tree | M2: on a real repository the owner signs an account in, asks in their own words, a real agent builds, a reader of another family reads, the gates run, it lands, and the owner saw and answered everything through the window |
+| 4b. Face | Views; Desktop slice 1 (the Shenora app, home, publish and swap); the page: Home with the decision card, the session panel, Company's accounts with sign-in, the ask composer for one repository; setting a repository up; the brief and area documents rewritten for the new tree | M2: on a real repository the owner signs an account in, asks in their own words, a real agent builds, a reader of another family reads, the gates run, it lands, and the owner saw and answered everything through the window |
 | 5. Rest | Knowledge; the remaining places; Delivery's pull request and release routes; Lines' conversation carry and parking; Exchange; CANONPRUNE1; tools finished | Every unit is cut over |
 
 The pilot is Agents: a clear boundary (a start request in, a run of facts out), the account design already drawn, a stub

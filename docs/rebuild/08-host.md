@@ -1,7 +1,7 @@
 # Wave 4a, slice 1: the Host
 
 Purpose: one process that composes the units over one home, runs their looks, recovers what a crash left, and answers
-presses from the owner's seat (the window's shell, its child) and, anonymously, over a local pipe. It has no window of its own: it starts the shell. Ceiling 1,500 / 1,000 lines. There is no old code to read; the harvests of
+presses from the owner's seat and, anonymously, over a local pipe. It has no window of its own: `Daoris.Desktop`, a Shenora app (D383), runs its composition (`HostRuntime`) in process and shows the page, and `daoris-host serve` is the same composition headless. Ceiling 1,500 / 1,000 lines. There is no old code to read; the harvests of
 units 2, 5 and 6 hold what matters about recovery and the owner's channel. `11-actors.md` holds who acts.
 
 ## Projects
@@ -28,7 +28,7 @@ it limits nothing). A look never overlaps itself; a look that throws is logged w
 
 ## Presses
 
-Who pressed is the channel a press came through, never a word in it (D380). The **seat** is the window: `serve` starts the shell as its child with two anonymous pipes as the shell's standard input and output, and a press on them is the owner's actor (`13-window.md`; the tests' stand-in shell takes its place only with `DAORIS_HOST_TESTING=1` and `DAORIS_HOST_SHELL=<program>`). A typed press arrives there as `verb { n, words }` (the verb and its words, as the command line takes them) and is answered by `reply { n, ok, text }`; closing the window leaves the seat empty and the work goes on. The **pipe** carries `daoris-host <verb>` from any other process as one JSON line `{ verb, args }` and is anonymous: it reads `rows`, and every other verb is refused saying it is the seat's, so no agent's shell changes the agents it runs under. Nothing in it rests on the operating system's accounts or settings (the owner decided, 2026-12-01): no key, no signature, no per-user limit on the pipe, since agents run under the owner's own account and would pass any of them; an agent has no pipe, its tools ride its own ACP connection (`10-real.md`). Answers on either are one JSON line, `{ ok, text }`. A start opens a new epoch of the actors' record (`actors/`), which ends the previous one's live actors as interrupted. The pipe's
+Who pressed is the channel a press came through, never a word in it (D380). The **seat** is the window's own page: Views is an IPC module of the desktop app, only the page the app loaded reaches it, and a press through it is the owner's actor (`13-window.md`). The headless `serve` has no window; its seat is the console that runs it (D384): each line on its standard input is one press in the command line's words (`answer q1 yes "fine"`), answered by one line `{ ok, text }`, the owner's because the host opened that channel to its own console and to nobody else; where nothing is attached the seat is empty. Closing the window leaves the seat empty and the work goes on. The **pipe** carries `daoris-host <verb>` from any other process as one JSON line `{ verb, args }` and is anonymous: it reads `rows`, and every other verb is refused saying it is the seat's, so no agent's shell changes the agents it runs under. Nothing in it rests on the operating system's accounts or settings (the owner decided, 2026-12-01): no key, no signature, no per-user limit on the pipe, since agents run under the owner's own account and would pass any of them; an agent has no pipe, its tools ride its own ACP connection (`10-real.md`). Answers on either are one JSON line, `{ ok, text }`. A start opens a new epoch of the actors' record (`actors/`), which ends the previous one's live actors as interrupted. The pipe's
 name is `daoris-<user>-<first 12 hex of SHA-256 of the home's path>`. `DAORIS_HOST_LOOK_SECONDS` sets the look's period
 (15; a value that is not a positive number is ignored and said in `host.log`). Test knobs, honoured only with
 `DAORIS_HOST_TESTING=1` (else ignored and said): `DAORIS_HOST_FAULT=<stage>` makes that stage throw at each look
@@ -60,5 +60,5 @@ A write to `host.log` that fails is swallowed, counted and said on the error str
 ## Slices
 
 1. The home, the lock, composition, recovery, the look timer, the pipe and the presses: behaviours 1 to 5.
-2. Later, with the shell: the views service in place of `rows`' direct read; the update swap (a running host handing
+2. Later, with the desktop: the views service in place of `rows`' direct read; the update swap (a running host handing
    over to the next build).

@@ -2,33 +2,33 @@
 
 Purpose: the owner sees and answers everything the product puts to them, in one window that judges nothing. C# drives: every
 state, wait, deadline and allowed act comes from the rows; the page only draws them and sends presses. Three units:
-**Views** (`src/Daoris.Views`, .NET; 2,000 / 1,400), **Desktop** (`src/Daoris.Desktop`, the Shenora app; 600 of the shell
-unit's 1,500 / 1,000), **Page** (`src/Daoris.Page`, React and TypeScript; 8,000 / 3,000). The places: Home, Asks, Sessions,
+**Views** (`src/Daoris.Views`, .NET; 2,000 / 1,400), **Desktop** (`src/Daoris.Desktop`, the Shenora app; 1,500 / 1,000, its
+entry and wiring about 600), **Page** (`src/Daoris.Page`, React and TypeScript; 8,000 / 3,000). The places: Home, Asks, Sessions,
 Company, Settings (`09-window-pass.md` holds their screens).
 
 ## The desktop and the seat
 
 `Daoris.Desktop` is a Shenora app (`Shenora.Windows`: WinForms and WebView2; the published packages, the version pinned in
 `Directory.Packages.props`) that composes the Host's units in process (the same composition `daoris-host serve` uses, one
-code path) and loads the page from its embedded resources. Views is a Shenora IPC module: `open { place, params }` answers the
+code path) and serves the page the build laid beside the app (`page/`). Views is a Shenora IPC module: `open { place, params }` answers the
 place's snapshot, a pushed event carries each change, `press { row, verb, payload, version }` answers the new row or a refusal.
 Only the page the app loaded reaches the module, so a press through it is the owner's (D380); there is no console seat and no
-child shell. `daoris-host serve` stays headless for tests: Views' module is exercised in process there. Shenora's launcher
-and self-update install and update the desktop.
+child shell. `daoris-host serve` is the same composition (`HostRuntime`) headless, its seat the console that runs it (D384); Views' module is
+exercised in process over that runtime in the tests. Shenora's launcher and self-update install and update the desktop (not yet wired).
 
 ## Views
 
 A place is a root row whose children are unit rows, chosen and ordered by a pure function over the rows the units publish;
-Views computes no state, wait, deadline or act. Messages: page → `open { place, params }`, `press { n, row, verb, payload,
-version }`; Host → `snapshot { place, seq, rows }` (flat, by id, each naming its children), `change { seq, upsert, remove }`
-(whole rows), `answer { n, row }` or `refusal { n, words }`. A gap in `seq` is answered by a new snapshot. A press gets its
+Views computes no state, wait, deadline or act. The module is `VIEWS`: request `OPEN { place }` answers `snapshot { place, seq, rows }` (flat, by id, each naming its children), request
+`PRESS { row, verb, payload, version }` answers `{ row }` or `{ refusal }` (the words), and the pushed event `CHANGE { seq, upsert, remove }`
+carries whole rows. A gap in `seq` is answered by another `OPEN`, which is always a fresh snapshot. A press gets its
 actor from the channel and goes to the unit that owns the row's kind; the unit refuses a stale version where it matters.
 Views' own state is the owner's seen mark (facts), which "finished since you left" reads.
 
 ## The page: atomic layers
 
-React and TypeScript through `@shenora/react` (its query and event hooks carry the snapshot, the changes and the presses),
-bundled into the app's embedded resources; React is the one runtime dependency. `src/Daoris.Page/src/`:
+React and TypeScript through `@shenora/react` (its bridge carries the snapshot request and the presses, its event hook the changes),
+built by Vite; React and `@shenora/react` (pinned to the published version) are the page's runtime dependencies. `src/Daoris.Page/src/`:
 
 - `gen/` (ignored, built): the row contract's types generated from the .NET records, and the catalogue keys as a union.
 - `tokens.css`: colour, space, type, radius as custom properties; light and dark by `prefers-color-scheme`.
@@ -38,32 +38,33 @@ bundled into the app's embedded resources; React is the one runtime dependency. 
 - `organisms/`: one row renderer by kind, the decision card (one anatomy for every owner item), a keyed list.
 - `templates/`: the rail and the list and detail panes.
 - `places/`: Home first; each place composes organisms and a template, nothing else.
-- `core/`: the row store fed by the snapshot and the changes, translate.
+- `core/`: the row store fed by the snapshot and the changes (`views.tsx` is the one place the page speaks to the module), the router, translate.
 
 A layer imports only the layers below it; `core` imports none of them. The layer check (`check-layers.ts`, run by
-`tools/rebuild-checks.ts`) fails an upward import and a raw element outside `atoms`. Catalogues `en.json` and `zh-Hans.json`;
+`tools/rebuild-checks.ts`) fails an upward import and a raw element (JSX or a DOM call) outside `atoms`. Catalogues `en.json` and `zh-Hans.json`;
 authored text is never translated; `Intl` formats numbers and dates.
 
 ## Slice 1: Home and the decision card, through the window
 
-The Host starts the shell; Views serves Home (Waiting on you: NeedsYou rows; Moving now: Working and Waiting; Finished since
-you left: Done and Failed newer than the seen mark); the page draws it with the decision card; pressing yes or no on a
-question answers it as the owner. Built: the shell, the channel, Views for Home, the type generator, the page's core and the
-atoms, molecules and organisms Home needs, both catalogues for their keys, the layer check, the console seat removed.
+The desktop starts the host's runtime and registers Views as its IPC module; Views serves Home (Waiting on you: NeedsYou rows; Moving now:
+Working and Waiting; Finished since you left: Done and Failed newer than the seen mark); the page draws it with the decision card; pressing
+yes or no on a question answers it as the owner.
 
-As built: the shell's build runs the type generator (`gen/contract.ts`, `gen/catalogue.ts`: each language a record of every key, the units'
-`Words.json` and the page's `locales/` merged), then `tsc`, and lays the page beside the shell; the Host's build lays the shell in `shell/`.
-Home is a root row `place/home` whose children are the three section rows; `Press` carries the version shown and a unit refuses a row that moved
-(`work.refused.version`). The page's `open` is answered by a snapshot each time, which is also how a gap is answered. A typed press (a verb and
-its words) is a message of its own, `verb { n, words }` answered by `reply { n, ok, text }`, the door the Asks composer will use. An act marked
-irreversible takes a held press. Not yet: typed arguments in the catalogues (all are text), the narrow layout, the other four places.
+The desktop's build runs the type generator (`gen/contract.ts`, `gen/catalogue.ts`: each language a record of every key, the units' `Words.json`
+and the page's `locales/` merged), then the page's type check and its Vite build (a contract that moved, or a key one language lacks, fails the
+build here), and lays the page beside the app in `page/`. Home is a root row `place/home` whose children are the three section rows; `Press`
+carries the version shown and a unit refuses a row that moved (`work.refused.version`). `OPEN` is answered by a snapshot each time, which is also
+how a gap is answered; a change that arrives before the snapshot it follows is kept and applied after it. An act marked irreversible takes a held
+press. The Shenora packages are the published ones (`ShenoraVersion` in `src/Rebuild.props`, `@shenora/react` in the page's `package.json`).
+Not yet: the typed press for the Asks composer, typed arguments in the catalogues (all are text), the narrow layout, the other four places,
+Shenora's launcher and update.
 
-Behaviours to prove (tests first, in .NET through the executable and the stand-in shell):
-1. The Host starts the shell; `open Home` gets a snapshot holding a question that needs the owner.
-2. A press of yes on it answers the question as the owner; the change that follows shows it answered.
+Behaviours proved (tests first, in .NET: Views' module in process over the host's runtime, no window; `src/Daoris.Host.Tests/ViewsTests.cs`):
+1. Opening Home answers a snapshot holding a question that needs the owner.
+2. A press of yes on it answers the question as the owner; the change event that follows shows it answered.
 3. The same press through the anonymous pipe is refused; a press naming a stale version is refused by its unit.
-4. A gap in the sequence is answered by a fresh snapshot.
-5. The layer check fails an upward import and an element made outside the atoms.
+4. A change after a gap is answered by a fresh snapshot.
+5. The layer check fails an upward import and a raw element outside the atoms (`src/Daoris.Page/check-layers.test.ts`).
 
 Then, one slice each: Sessions (a line's header, steps, its story tail-paged); Asks (the composer for one repository);
 Company (accounts with sign-in, the install row); the launcher and the swap (versioned builds, a current pointer, a drain and

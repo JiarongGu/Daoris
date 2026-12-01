@@ -118,12 +118,12 @@
       }
     },
     {
-      "id": "shell",
+      "id": "desktop",
       "paths": [
-        "src/Daoris.Shell/"
+        "src/Daoris.Desktop/"
       ],
       "tests": [
-        "src/Daoris.Shell.Tests/"
+        "src/Daoris.Desktop.Tests/"
       ],
       "ceiling": {
         "production": 1500,

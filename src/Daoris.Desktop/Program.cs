@@ -1,0 +1,71 @@
+using Daoris.Desktop;
+using Daoris.Host;
+using Daoris.Views;
+using Microsoft.Extensions.DependencyInjection;
+using Shenora;
+using Shenora.Core.Ipc;
+using Shenora.Core.Shell;
+using Shenora.Core.WebView;
+using Shenora.Windows;
+
+/// <summary>The owner's desktop: a Shenora app that runs the host's composition in process and shows the page. `gen-types <src folder>` writes the page's
+/// contract (the build runs it) and ends.</summary>
+static class Program
+{
+    [STAThread]
+    static int Main(string[] args)
+    {
+        if (args is ["gen-types", var src])
+        {
+            TypeGenerator.Write(src);
+            return 0;
+        }
+        HostRuntime? host = null;   // started after Shenora's single-instance gate: a second launch never takes the home
+        var builder = ShenoraApplication.CreateBuilder(new ShenoraApplicationOptions { Args = args, ApplicationName = "Daoris" });
+        // Off the window's thread both ways: the runtime's tasks must not run their continuations on a thread that waits for them.
+        builder.OnStarting(_ => host = Task.Run(() => HostRuntime.Start()).GetAwaiter().GetResult());
+        builder.OnStopping(_ =>
+        {
+            host?.Seat.Views.MarkLeft();   // the owner's seen mark: what ends from here on is "finished since you left"
+            if (host is not null) Task.Run(() => host.DisposeAsync().AsTask()).GetAwaiter().GetResult();
+        });
+        builder.Services.AddSingleton(_ => host!.Seat);
+        builder.Services.AddIpcModule<ViewsModule>();
+        builder.Services.AddSingleton(sp => new WebViewEnvironmentOptions { UserDataFolder = sp.GetRequiredService<ShenoraPaths>().DataArea("webview2") });
+        builder.Services.AddSingleton(sp => new WebViewHostOptions
+        {
+            Environment = sp.GetRequiredService<WebViewEnvironmentOptions>(),
+            Pipeline = sp.GetRequiredService<WebViewPipeline>(),
+            DevUrl = "http://localhost:3920",   // the page's dev server (vite.config.ts), used only in development
+            VirtualHost = "daoris.page",
+            // The page the build laid beside the app (`page/`): a window shows nothing else.
+            ResourceProvider = new EmbeddedResourceProvider(new EmbeddedResourceProviderOptions
+            {
+                Assembly = typeof(Program).Assembly,
+                ResourcePrefix = "Daoris.Desktop.page",
+                FileFallbackDirectory = Path.Combine(AppContext.BaseDirectory, "page"),
+                PreferFiles = true,
+            }),
+        });
+        builder.Services.AddSingleton<MainForm>();
+        builder.UseWindows(new WindowsHostOptions
+        {
+            MainForm = sp => sp.GetRequiredService<MainForm>(),
+            WindowState = new WindowStateHostOptions
+            {
+                Store = sp => new JsonFileWindowStateStore(Path.Combine(sp.GetRequiredService<ShenoraPaths>().DataArea("config"), "window-state.json")),
+            },
+        });
+        try
+        {
+            using var app = builder.Build();
+            app.Run();
+            return 0;
+        }
+        catch (Exception e)
+        {
+            MessageBox.Show(e.Message, "Daoris", MessageBoxButtons.OK, MessageBoxIcon.Error);   // a home held by another host says who holds it
+            return 1;
+        }
+    }
+}

@@ -42,9 +42,9 @@ src/Daoris.Host*/bin/
 src/Daoris.Host*/obj/
 src/Daoris.Views*/bin/
 src/Daoris.Views*/obj/
-src/Daoris.Shell*/bin/
-src/Daoris.Shell*/obj/
-# The page: built output and the contract and catalogues the shell's type generator writes.
+src/Daoris.Desktop*/bin/
+src/Daoris.Desktop*/obj/
+# The page: built output and the contract and catalogues the desktop's type generator writes.
 src/Daoris.Page/dist/
 src/Daoris.Page/src/gen/
 src/Daoris.Doctrine*/bin/

@@ -1,0 +1,105 @@
+using System.Text.Json;
+using Daoris.Kernel;
+using Daoris.Kernel.Rows;
+using Shenora;
+using Shenora.Core.Events;
+using Shenora.Core.Ipc;
+
+namespace Daoris.Views;
+
+/// <summary>The owner's seat: the views and the owner's actor. Only the page the desktop loaded reaches the module made from it, so a press through it is
+/// the owner's (D380); the host's pipe is anonymous and never holds one.</summary>
+public sealed record Seat(ViewService Views, Actor Owner);
+
+/// <summary>Views as a Shenora IPC module. `OPEN { place }` answers the place's snapshot, `PRESS { row, verb, payload, version }` answers the row as it now
+/// stands or the refusal's words, and each change of the place is pushed as the event `CHANGE`. It judges nothing: the rows are the units'.</summary>
+public sealed class ViewsModule : ModuleBase, IDisposable
+{
+    public const string Name = "VIEWS", ChangeEvent = "CHANGE";
+
+    readonly Seat seat;
+    readonly IEventBus bus;
+    readonly DateTimeOffset since;
+    readonly SemaphoreSlim writing = new(1, 1);
+    readonly Dictionary<string, long> sent = [];
+    readonly CancellationTokenSource stop = new();
+    string? place;
+    long seq;
+
+    public ViewsModule(Seat seat, IEventBus bus) : base(events: bus)
+    {
+        this.seat = seat;
+        this.bus = bus;
+        since = seat.Views.Since;
+        _ = PushAsync(stop.Token);
+    }
+
+    public override string ModuleName => Name;
+
+    protected override async Task<object?> RouteMessageAsync(IpcRequest request, IModuleContext context, CancellationToken ct)
+    {
+        switch (request.Type)
+        {
+            case "OPEN":
+                return await SnapshotAsync(PayloadHelper.GetRequiredValue<string>(request.Payload, "place"), ct);
+            case "PRESS":
+                var press = request.Payload?.Deserialize<PressRequest>(Messages.Json) ?? throw new ShenoraException("VIEWS_BAD_PRESS");
+                var answer = await seat.Views.PressAsync(seat.Owner, new Press(press.Row, press.Verb, press.Payload, press.Version), ct);
+                return Element(new PressReply(answer.Row, answer.Refusal));
+            default:
+                throw UnknownType(request);
+        }
+    }
+
+    /// <summary>Serialised as the contract says, so the wire's names and enums are the page's types and not the framework's defaults.</summary>
+    static JsonElement Element<T>(T value) => JsonSerializer.SerializeToElement(value, Messages.Json);
+
+    async Task<JsonElement> SnapshotAsync(string name, CancellationToken ct)
+    {
+        if (name != "home") throw new ShenoraException("VIEWS_NO_PLACE", "place", name);
+        await writing.WaitAsync(ct);
+        try
+        {
+            var rows = seat.Views.Compose(name, since);
+            place = name;
+            sent.Clear();
+            foreach (var row in rows.Values) sent[row.Id] = row.Version;
+            return Element(new SnapshotMsg(name, ++seq, [.. rows.Values]));
+        }
+        finally { writing.Release(); }
+    }
+
+    /// <summary>Each time a unit's rows change, what differs from what was sent is pushed as one change.</summary>
+    async Task PushAsync(CancellationToken ct)
+    {
+        try
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                var next = seat.Views.Changed();   // taken before the rows are read, so a change during the read is not missed
+                await writing.WaitAsync(ct);
+                try
+                {
+                    if (place is not null)
+                    {
+                        var rows = seat.Views.Compose(place, since);
+                        var upsert = rows.Values.Where(r => !sent.TryGetValue(r.Id, out var v) || v < r.Version).ToList();
+                        var remove = sent.Where(s => !rows.ContainsKey(s.Key)).Select(s => new Gone(s.Key, s.Value + 1)).ToList();
+                        if (upsert.Count > 0 || remove.Count > 0)
+                        {
+                            foreach (var row in upsert) sent[row.Id] = row.Version;
+                            foreach (var gone in remove) sent.Remove(gone.Id);
+                            await bus.EmitAsync(Name, ChangeEvent, Element(new ChangeMsg(++seq, upsert, remove)));
+                        }
+                    }
+                }
+                finally { writing.Release(); }
+                await next.WaitAsync(ct);
+            }
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    /// <summary>Ends the push loop. It does not wait for it: the window's thread disposes the module, and the loop's continuations may be waiting for that thread.</summary>
+    public void Dispose() => stop.Cancel();
+}

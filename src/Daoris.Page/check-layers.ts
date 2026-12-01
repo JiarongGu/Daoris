@@ -1,4 +1,4 @@
-// The page's layer check: a layer imports only the layers below it, `core` imports no layer, and only the atoms make DOM elements.
+// The page's layer check: a layer imports only the layers below it, `core` imports no layer, and only the atoms make elements (JSX or a DOM call).
 // `node src/Daoris.Page/check-layers.ts` prints each violation and exits 1; tools/rebuild-checks.ts runs it.
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
@@ -7,11 +7,13 @@ import { dirname, join, relative, resolve } from "node:path";
 const ladder = ["atoms", "molecules", "organisms", "templates", "places"];
 const shared = ["core", "gen"];
 const making = /\b(createElement|createElementNS|createDocumentFragment|innerHTML|outerHTML|insertAdjacentHTML|DOMParser)\b/g;
+// A lowercase JSX tag: `<div`, not a generic (`useState<string>`) or a comparison.
+const jsx = /(?<![\w$)\]])<([a-z][\w-]*)(?=[\s>/])/g;
 const importing = /(?:\bfrom\s*|\bimport\s*\(?\s*)["']([^"']+)["']/g;
 
 function files(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true, recursive: true })
-    .filter((e) => e.isFile() && e.name.endsWith(".ts"))
+    .filter((e) => e.isFile() && /\.tsx?$/.test(e.name))
     .map((e) => join(e.parentPath, e.name));
 }
 
@@ -24,7 +26,7 @@ export function violations(src: string): string[] {
     const layer = layerOf(src, file);
     const text = readFileSync(file, "utf8");
     if (layer !== "atoms" && layer !== "gen") {
-      for (const api of new Set([...text.matchAll(making)].map((m) => m[1]))) found.push(`${name} makes elements with ${api}: only the atoms do`);
+      for (const api of new Set([...text.matchAll(making), ...text.matchAll(jsx)].map((m) => m[1]))) found.push(`${name} makes the element ${api}: only the atoms do`);
     }
     for (const m of text.matchAll(importing)) {
       if (!m[1].startsWith(".")) continue;

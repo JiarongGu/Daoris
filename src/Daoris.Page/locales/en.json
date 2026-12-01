@@ -18,5 +18,6 @@
   "rail.label": "Places",
   "home.empty": "Nothing here",
   "home.connecting": "Connecting to Daoris",
-  "page.refused": "Refused: {words}"
+  "page.refused": "Refused: {words}",
+  "page.unreachable": "the window could not reach Daoris"
 }

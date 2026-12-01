@@ -1,4 +1,4 @@
-// The layer check fails an upward import and an element made outside the atoms, and passes the page as it stands.
+// The layer check fails an upward import and a raw element (JSX or a DOM call) outside the atoms, and passes the page as it stands.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -19,32 +19,45 @@ function page(files: Record<string, string>): string {
 
 test("an upward import is a violation naming both files", () => {
   const root = page({
-    "atoms/text.ts": `import { stateMark } from "../molecules/state-mark.ts";\nexport const t = 1;\n`,
-    "molecules/state-mark.ts": `import { text } from "../atoms/text.ts";\nexport const stateMark = 1;\n`,
+    "atoms/text.tsx": `import { StateMark } from "../molecules/state-mark.tsx";
+export const T = () => 1;
+`,
+    "molecules/state-mark.tsx": `import { Text } from "../atoms/text.tsx";
+export const StateMark = 1;
+`,
   });
   const found = violations(root);
   assert.equal(found.length, 1);
-  assert.match(found[0], /atoms\/text\.ts.*molecules\/state-mark\.ts/);
+  assert.match(found[0], /atoms\/text\.tsx.*molecules\/state-mark\.tsx/);
 });
 
 test("core imports no layer, and a layer may import core", () => {
   const root = page({
-    "core/store.ts": `import { text } from "../atoms/text.ts";\n`,
-    "atoms/text.ts": `import { rows } from "../core/store.ts";\n`,
+    "core/store.ts": `import { Text } from "../atoms/text.tsx";
+`,
+    "atoms/text.tsx": `import { rows } from "../core/store.ts";
+`,
   });
   const found = violations(root);
   assert.equal(found.length, 1);
   assert.match(found[0], /core\/store\.ts/);
 });
 
-test("an element made outside the atoms is a violation, inside them it is not", () => {
+test("a raw element outside the atoms is a violation, inside them it is not, and a generic is not an element", () => {
   const root = page({
-    "atoms/dom.ts": `export const h = () => document.createElement("div");\n`,
-    "molecules/bad.ts": `export const x = () => { const e = document.createElement("p"); e.innerHTML = "<b>x</b>"; return e; };\n`,
+    "atoms/text.tsx": `export const Text = ({ words }: { words: string }) => <span>{words}</span>;
+`,
+    "molecules/bad.tsx": `export const Bad = () => <div className="x">no</div>;
+`,
+    "molecules/dom.ts": `export const x = () => document.createElement("p");
+`,
+    "molecules/fine.tsx": `import { useState } from "react";
+export const Fine = () => { const [a] = useState<string>(""); const m = new Map<string, number>(); return <Text words={a} />; };
+`,
   });
   const found = violations(root);
   assert.equal(found.length, 2);
-  assert.ok(found.every((f) => f.includes("molecules/bad.ts")));
+  assert.ok(found.some((f) => f.includes("molecules/bad.tsx")) && found.some((f) => f.includes("molecules/dom.ts")));
 });
 
 test("the page as it stands has none", () => {

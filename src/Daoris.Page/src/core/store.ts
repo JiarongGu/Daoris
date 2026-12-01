@@ -22,8 +22,9 @@ export class Store {
     for (const id of before) this.tell(id);
   }
 
-  /// A change; false when `seq` does not follow the last one, which the caller answers by asking for the place again.
+  /// A change; false when `seq` skips one, which the caller answers by asking for the place again. One the snapshot already holds is ignored.
   change(seq: number, upsert: Row[], remove: { id: string; version: number }[]): boolean {
+    if (seq <= this.seq) return true;
     if (seq !== this.seq + 1) return false;
     this.seq = seq;
     for (const row of upsert) {
