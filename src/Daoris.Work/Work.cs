@@ -77,6 +77,7 @@ public sealed class Work : IWork
     /// <summary>The owner's press on a question's row: the window's own pipe, yes as pass, no as refused.</summary>
     async Task<Words?> PressQuestion(Row row, Press press, CancellationToken ct)
     {
+        if (press.Verb is not ("yes" or "no")) return WorkWords.Say(WorkWords.RefusedVerb);   // never read as a "no"
         try
         {
             await AnswerAsync(new QuestionId(row.Id["question/".Length..]), press.Verb == "yes" ? Outcome.Pass : Outcome.Refused, press.Verb,
