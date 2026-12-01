@@ -180,12 +180,16 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(o.ReadTimeout);
         var before = renewal || adapter.CredentialFile is not { } file ? null : StoredSignIn.Held(fact.Folder, file);
+        var held = renewal || before is not null;   // a renewal runs only on a sign-in that holds tokens (the guard saw them expiring)
+        PutResult? restored = null;
         try { windows = await Probe(adapter, fact, probe, limit.Token); }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { }
         catch (Exception e) when (e is IOException or Win32Exception or InvalidOperationException) { }
-        finally { SignInGuard.Restore(adapter, fact, before); }
-        if (adapter.CredentialFile is { } emptied && StoredSignIn.Read(fact.Folder, emptied) is { Cleared: true })
-            accounts.Record(account, new SignedOut(clock.Now, "the stored sign-in is empty"));
+        finally { restored = SignInGuard.Restore(adapter, fact, before); }
+        // A file that holds no stored sign-in is a sign-out only where tokens were held before the read.
+        if (held && adapter.CredentialFile is { } emptied && StoredSignIn.Read(fact.Folder, emptied) is { Cleared: true })
+            accounts.Record(account, new SignedOut(clock.Now, restored == PutResult.Refused
+                ? "the stored sign-in is empty, and its file is a link, so it was not put back" : "the stored sign-in is empty"));
 
         lock (gate)
         {

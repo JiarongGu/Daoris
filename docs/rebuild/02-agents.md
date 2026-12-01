@@ -132,8 +132,13 @@ is unit 6's (the request's `AskPermission`). This unit reports facts and never d
   cleared. A start on an account whose access token expires within ten minutes waits its turn under that account's lock and renews it
   once, by the usage question (a renewal's refresh is its own); where that did not renew it, starts on the account go one at a time,
   `RefreshStagger` (10 s) apart, for as long as it is still expiring. A usage read never runs on such an account, and where a read left
-  the file cleared the bytes seen just before it are put back (only then, never over a sign-in made meanwhile), else the account is
-  recorded signed out. Only Claude names a credential file (`AgentAdapter.CredentialFile`).
+  the file cleared the bytes seen just before it (parsed and kept from one read) are put back through a copy in the file's folder,
+  renamed over it only after the file is read again and still reads cleared, never over a sign-in made meanwhile and never over a
+  credential file that is a link (the account is then recorded signed out, saying so). A copy a killed put left is removed at the next
+  read's start. A file that holds no stored sign-in is a sign-out only where tokens were held before the read (then the account is
+  recorded signed out). Only Claude names a credential file (`AgentAdapter.CredentialFile`). **The limit:** the guard's lock covers this
+  product's starts only, not the owner's own Claude Code, which may still renew the token meanwhile; and a renewal's own refresh has no
+  restore, so a refresh the agent is refused there leaves the file cleared and the account signed out.
 - **Adapters, one per agent** (the three kinds; the tests register a stub): its launch (program, arguments, home
   variable, the variables it needs), its failure table (limit, access, transient, fatal by recorded words; unread is
   fatal), its usage read. Each table is tested on recorded messages from the harvest sheet. The
