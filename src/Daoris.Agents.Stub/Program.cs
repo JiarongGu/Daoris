@@ -349,11 +349,11 @@ static class Acp
         throw new Exit(0);
     }
 
-    // The model that ran is named where the real adapters name it: `_meta.quota.model_usage[]`.
+    // The model that ran is named where the real adapters name it: `_meta.quota.model_usage[]`; while `no-usage` exists the turn names none.
     static JsonNode Stop(string reason) => new JsonObject
     {
         ["stopReason"] = reason,
-        ["_meta"] = new JsonObject { ["quota"] = new JsonObject { ["model_usage"] = new JsonArray(
+        ["_meta"] = File.Exists(Path.Combine(home, "no-usage")) ? null : new JsonObject { ["quota"] = new JsonObject { ["model_usage"] = new JsonArray(
             new JsonObject { ["model"] = model, ["token_count"] = new JsonObject { ["totalTokens"] = 10 } }) } },
     };
 

@@ -178,7 +178,7 @@ public sealed class ViewService : IDisposable
         IRowSource? source;
         lock (gate) publishers.TryGetValue(press.RowId, out source);
         if (source is null) return new Answer(null, new Words("views.refused.row"));
-        return await source.PressAsync(press, ct);
+        return await source.PressAsync(press with { By = by }, ct);   // the unit hears who pressed from the seat, never from the press
     }
 
     /// <summary>The moment the owner's window last closed (the minimum when it never has): what "finished since you left" reads.</summary>

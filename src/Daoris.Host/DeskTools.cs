@@ -35,9 +35,9 @@ static class DeskTools
             if (setup.Shown(id) is not { } shown) throw new ArgumentException($"{repo} has no set-up setting {key}");
             var picked = shown.Form?.Pick is not null ? $"{id}/{value}" : value;
             if (shown.Form?.Pick is not null && !shown.Children.Contains(picked)) throw new ArgumentException($"{value} is not one of {key}'s choices: {string.Join(", ", shown.Children.Select(c => c[(id.Length + 1)..]))}");
-            return new DeskProposal(title, Say("host.desk.setting.yes"), $"repository/{repo}", Now, async (_, ct) =>
+            return new DeskProposal(title, Say("host.desk.setting.yes"), $"repository/{repo}", Now, async (by, ct) =>
             {
-                var answer = await setup.PressAsync(new Daoris.Kernel.Rows.Press(id, "set", JsonSerializer.SerializeToElement(new { value = picked })), ct);
+                var answer = await setup.PressAsync(new Daoris.Kernel.Rows.Press(id, "set", JsonSerializer.SerializeToElement(new { value = picked }), By: by), ct);
                 if (answer.Refusal is { } refused) throw new Refusal(RowsText.Say(refused));
             });
         }
@@ -58,7 +58,7 @@ static class DeskTools
             new("propose_cast", "Propose who holds a role (builder, reader or supervisor) at a repository: an agent, with any of its accounts.", ["repository", "role", "agent"],
                 f => Setting(Repository(f), $"cast/{f["role"]}", $"{f["agent"]}/any", Say("host.desk.cast", ("repository", f["repository"]), ("role", f["role"]), ("agent", f["agent"])))),
         ];
-        var front = new Desk(units.Accounts, units.Fleet, clock, new DeskOptions(home.Sub("desk"), units.Actors.Owner, tools, Read, Cast));
+        var front = new Desk(units.Accounts, units.Fleet, clock, new DeskOptions(home.Sub("desk"), units.Actors, tools, Read, Cast));
         setup.Pressed += () => _ = Task.Run(front.Refresh);   // an Apply moves what Get started reads; never inside the set-up's press
         return front;
     }

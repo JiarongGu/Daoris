@@ -133,27 +133,37 @@ Not yet: Ctrl+N and Ctrl+B, typed arguments in the catalogues.
 
 The front desk (`#desk`, a place of Home's, pinned first in Home's and the Studio's side with a count of its proposals that wait on the owner) is the owner's
 conversation with one agent that may only propose. It is Agents' `Desk` (a row source of kind `desk`): the agent is the one the casting's `desk` role holds at the
-machine, else the first agent with a ready account; it runs in its approval mode with every permission ask denied, in a folder of its own, and reads the machine
-through its brief alone (the accounts, the repositories, what is not set up or cast, whether anything was asked; no folder named). Each turn is story rows: the
-owner's words, and the agent's with the agent and the tier that ran (or *its tier not reported*). Its served tools (the Host's `DeskTools`: `propose_repository`,
-`propose_account`, `propose_sign_in`, `propose_setting`, `propose_cast`) perform nothing: a call publishes a proposal row drawn as the decision card (what it is,
-what yes and no do, where to look, *Yes* and *No*), and the agent hears that it only proposed. *Yes* reads the proposal's target again (a repository or account of that
-name, the account's state, the set-up setting's value) and, where it moved, refuses and says the proposal is stale; else it runs the very verb or set-up press the window
-uses (`repo add`, `account add`, `account sign-in`, the setting's `set`, a role's cast as its set-up setting) as the owner, judged where it always is, and the card
-settles to what came of it. A setting goes into the repository's set-up draft; Apply stays the owner's held press on the plan. The agent hears each answer with the
-owner's next words. With no agent ready the desk takes no words and says the Studio's form comes first: the first account is never the desk's.
+machine, else the first agent with a ready account. It runs in its agent's default mode, in a folder of its own, where the agent's own review decides what it reads
+and writes (Codex's sandbox reads the machine and writes that folder alone; Claude's is its own), and every permission ask that reaches the desk is denied; its brief
+names no folder (the accounts, the repositories, what is not set up or cast, whether anything was asked). It is not the read-only mode: there Codex makes the client
+the reviewer of each served tool's call, which the desk would deny, so its tools would stop working (read in `codex-acp` 2.12.1, not run; Claude's plan mode is
+decided inside its own program and was not measured). The conversation is an `Agent` actor of its own (role `desk`, started by the owner's words, a family of its own),
+minted when it begins, and each proposal keeps the actor whose run made the call. Each turn is story rows: the owner's words, and the agent's with the agent and the
+tier that ran, which only the tier the agent reports as having run sets (else *its tier not reported*; a new turn starts with none). Its served tools (the Host's
+`DeskTools`: `propose_repository`, `propose_account`, `propose_sign_in`, `propose_setting`, `propose_cast`) perform nothing: a call publishes a proposal row drawn as
+the decision card (what it is, what yes and no do, where to look, the agent that proposed it on the tier that ran, *Yes* and *No*), and the agent hears that it only
+proposed. A press reaches the desk with the actor of the channel it came through (`Press.By`, which Views sets from the seat), and only the owner's is answered.
+*Yes* reads the proposal's target again (a repository or account of that name, the account's state, the set-up setting's value) and, where it moved, refuses and says
+the proposal is stale; else it runs the very verb or set-up press the window uses (`repo add`, `account add`, `account sign-in`, the setting's `set`, a role's cast as
+its set-up setting) as that actor, judged where it always is, and the card settles to what came of it (Done for an answer, Off when stale), the host's log recording who
+proposed it and which owner answered. A yes that is refused puts the card back, and so does one cut short; a setting goes into the repository's set-up draft, and Apply
+stays the owner's held press on the plan. The agent hears each answer, refusal and interruption with the owner's next words. With no agent ready the desk takes no
+words and says the Studio's form comes first: the first account is never the desk's.
 
 *Get started* is the desk's judgement too, the floor that needs no model: `start/1` to `start/5` (an account signed in; a repository; each repository set up, holding
 its `daoris.json` or `daoris.lock`; each repository's builder cast, not by a fresh home's default; something asked), each done, next (it needs the owner) or to come,
-with when it is done and the screen that does it (the Studio, a repository's set-up, Home). Home stands it first while a step is to do; the empty desk offers the steps
+as of the reading that found it, with when it is done and the screen that does it (the Studio, a repository's set-up, Home); a press, a set-up's press and an account
+that changes read them again. Home stands it first while a step is to do; the empty desk offers the steps
 left as its starters. The conversation lives in the process.
 
 Behaviours proved (tests first, `DeskTests` over the stub agent, `PlacesTests`, `PaletteTests`):
-1. A proposal is a card that waits on the owner and performs nothing until yes.
-2. Yes performs it once, as the owner, and settles the card.
+1. A proposal is a card that waits on the owner, names the agent and the tier that ran, opens its folder by an act, and performs nothing until yes.
+2. Yes performs it once, as the actor the press came with (a press no channel stood behind is refused), settles the card, and records who proposed and who answered.
 3. A proposal whose target moved refuses yes and says it is stale.
-4. *Get started* advances as the machine's facts change, and with no agent the desk points at the form.
-5. Home stands *Get started* first while a step is to do, the empty desk offers the steps left, and the palette's last row presses the desk with the words.
+4. A refused yes puts the card back, a no settles it, and the agent hears both; a new turn carries no tier but the one the agent reports as having run.
+5. A yes cut short puts the card back, and the agent hears it was interrupted.
+6. *Get started* advances as the machine's facts change, each step as of its reading, and with no agent the desk points at the form.
+7. Home stands *Get started* first while a step is to do, the empty desk offers the steps left, and the palette's last row presses the desk with the words.
 
 Not yet: the desk in the rail of the Studio and Settings (Settings is slice 9), *Set up with the front desk* on *Get started*, a desk kept across a restart, a
 sign-in's phases inside its proposal's card, the focus chip.

@@ -119,11 +119,12 @@ public class PaletteTests
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         using var service = await Serving(unit, clock, "command/act/question/1/no", deadline.Token);
 
-        var answer = await service.PressAsync(Owner(clock), new Press("command/act/question/1/no", "no", null), CancellationToken.None);
-        var other = await service.PressAsync(Owner(clock), new Press("command/act/question/1/no", "erase", null), CancellationToken.None);
+        var owner = Owner(clock);
+        var answer = await service.PressAsync(owner, new Press("command/act/question/1/no", "no", null), CancellationToken.None);
+        var other = await service.PressAsync(owner, new Press("command/act/question/1/no", "erase", null), CancellationToken.None);
 
         Assert.Equal("question/1", answer.Row!.Id);
-        Assert.Equal([new Press("question/1", "no", null, 1)], unit.Pressed);
+        Assert.Equal([new Press("question/1", "no", null, 1, owner)], unit.Pressed);   // the unit hears who pressed from the seat
         Assert.Equal("views.refused.act", other.Refusal!.Key);
     }
 
@@ -147,7 +148,7 @@ public class PaletteTests
 
         Assert.Equal("views.refused.act", gone.Refusal!.Key);
         Assert.Equal("question/1", still.Row!.Id);
-        Assert.Equal([new Press("question/1", "yes", null, 1)], unit.Pressed);
+        Assert.Equal([new Press("question/1", "yes", null, 1, owner)], unit.Pressed);
         Assert.Equal("views.refused.row", closed.Refusal!.Key);
         Assert.False(service.Routed("command/act/question/1/yes"));
     }
