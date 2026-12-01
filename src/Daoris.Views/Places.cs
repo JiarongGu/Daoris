@@ -10,8 +10,8 @@ public sealed record Section(string Id, string Title, IReadOnlyList<string> Memb
 public sealed record Region(string Id, IReadOnlyList<Section> Sections, IReadOnlyList<string> Own);
 
 /// <summary>A place: its root row, its regions, what the shell around every place says (what waits on the owner, what moves, how many accounts there are) and, for the
-/// conversations it lists, the place each opens.</summary>
-public sealed record Layout(string Root, string Title, IReadOnlyList<Region> Regions, int Waiting, int Moving, int Accounts, IReadOnlyDictionary<string, string> Opens, string? Greeting = null);
+/// conversations it lists, the place each opens and the activity it belongs to (a line's transcript belongs to Home, whose side lists the conversations).</summary>
+public sealed record Layout(string Root, string Title, IReadOnlyList<Region> Regions, int Waiting, int Moving, int Accounts, IReadOnlyDictionary<string, string> Opens, string Belongs, string? Greeting = null);
 
 /// <summary>The places as pure functions over the rows the units judged: which rows stand in which region and section, in what order. Nothing here computes a
 /// state, a wait, a deadline or an act; it chooses, orders and counts by the fields the rows already carry. The places are `home`, `session/&lt;line&gt;` (one
@@ -68,7 +68,7 @@ public static class Places
         var side = SideOf(chosen);
         Layout Place(string name, string title, IReadOnlyList<Section> main, IReadOnlyList<string> composer, string? greeting = null) =>
             new($"place/{name}", title, [side, new Region(Main, main, []), new Region(Composer, [], composer)],
-                chosen.Waiting.Count, chosen.Moving.Count, OfKind(rows, "account").Count(), chosen.Opens, greeting);
+                chosen.Waiting.Count, chosen.Moving.Count, OfKind(rows, "account").Count(), chosen.Opens, name.StartsWith(SessionPrefix, StringComparison.Ordinal) ? "home" : name, greeting);
         switch (place)
         {
             case "home":

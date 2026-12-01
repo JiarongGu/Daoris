@@ -75,12 +75,12 @@ public sealed class ViewService : IDisposable
                 rows[id] = row;
                 foreach (var child in row.Children) Take(child);
             }
-            Row Make(string id, Text title, IReadOnlyList<string> children, string kind, Shape shape = Shape.Region, Text? detail = null, RowState state = RowState.Idle, IReadOnlyList<Act>? acts = null, string? opens = null)
+            Row Make(string id, Text title, IReadOnlyList<string> children, string kind, Shape shape = Shape.Region, Text? detail = null, RowState state = RowState.Idle, IReadOnlyList<Act>? acts = null, string? opens = null, string? subject = null)
             {
-                var signature = System.Text.Json.JsonSerializer.Serialize(new object?[] { children, title, detail, state, acts, opens });   // everything the row holds: a changed count raises its version
+                var signature = System.Text.Json.JsonSerializer.Serialize(new object?[] { children, title, detail, state, acts, opens, subject });   // everything the row holds: a changed count raises its version
                 var version = made.TryGetValue(id, out var last) ? last.Signature == signature ? last.Version : last.Version + 1 : 1;
                 made[id] = (signature, version);
-                return new Row(id, kind, version, title, detail, state, null, null, null, acts ?? [], new Evidence("measured", clock.Now, null), children, shape, null, opens);
+                return new Row(id, kind, version, title, detail, state, null, null, null, acts ?? [], new Evidence("measured", clock.Now, null), children, shape, subject, opens);
             }
             var regions = new List<string>();
             foreach (var region in layout.Regions)
@@ -104,7 +104,7 @@ public sealed class ViewService : IDisposable
                 rows[region.Id] = Make(region.Id, Text.Of(title), children, "region");
                 regions.Add(region.Id);
             }
-            rows[layout.Root] = Make(layout.Root, Text.Of(layout.Title), regions, "place");
+            rows[layout.Root] = Make(layout.Root, Text.Of(layout.Title), regions, "place", subject: layout.Belongs);   // the activity the place belongs to: a line's transcript belongs to Home
             rows["place/shell"] = Make("place/shell", Text.Of("views.region"), Shell(layout), "shell");
             return rows;
 

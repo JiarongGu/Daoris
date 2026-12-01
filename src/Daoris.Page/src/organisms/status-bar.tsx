@@ -8,7 +8,7 @@ import "./status-bar.css";
 function Item({ id }: { id: string }) {
   const row = useRow(id);
   if (!row || row.shape !== "Status") return null;
-  return <Box className="status-item" data-state={row.state}><StateMark state={row.state} quiet /><Text>{show(row.title)}</Text></Box>;
+  return <Box className="status-item"><StateMark state={row.state} quiet><Text>{show(row.title)}</Text></StateMark></Box>;
 }
 
 /// The status bar: the rows of the core's shell that are status items, drawn as they are said (what waits on the owner, what moves, the accounts). The page computes

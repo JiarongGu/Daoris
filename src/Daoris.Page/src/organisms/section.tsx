@@ -7,8 +7,8 @@ import { RowActs } from "../molecules/row-acts.tsx";
 import { RowList } from "./row-list.tsx";
 import "./section.css";
 
-/// A section the core chose: its title with how many stand under it, the acts it offers (Home's *Caught up*), and its rows in its order. Under a title that says
-/// what waits on the owner the count is theirs, in amber.
+/// A section the core chose: its title with how many stand under it (in amber where the core says it waits on the owner), the acts it offers (Home's *Caught up*),
+/// and its rows in its order.
 export function Section({ id }: { id: string }) {
   const row = useRow(id);
   const press = usePress();
@@ -16,7 +16,7 @@ export function Section({ id }: { id: string }) {
   return (
     <Box as="section" className="section" data={id}>
       <Box className="section-head">
-        <LabelCount label={show(row.title)} count={row.children.length} you={id === "section/waiting"} />
+        <LabelCount label={show(row.title)} count={row.children.length} state={row.state} />
         <RowActs row={row} press={press} primary={false} />
       </Box>
       {row.children.length > 0 ? <RowList parentId={id} /> : <Text tone="faint">{ui("home.empty")}</Text>}

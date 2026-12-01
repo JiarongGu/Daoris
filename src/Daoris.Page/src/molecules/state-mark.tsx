@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { Key, RowState } from "../gen/contract.ts";
 import { ui } from "../core/translate.ts";
 import { Box } from "../atoms/box.tsx";
@@ -16,8 +17,8 @@ const marks: Record<RowState, { glyph: Glyph; tone: string; word: Key }> = {
 };
 
 /// A state is a colour, a glyph and a word together, so none of them has to be seen to be known. `quiet` hides the word where something beside it names the
-/// state already (it stays for assistive tools).
-export function StateMark({ state, quiet = false }: { state: RowState; quiet?: boolean }) {
+/// state already (it stays for assistive tools). What follows as `children` is drawn in the mark's own tone.
+export function StateMark({ state, quiet = false, children }: { state: RowState; quiet?: boolean; children?: ReactNode }) {
   const mark = marks[state];
-  return <Box className={`state-mark ${mark.tone}${quiet ? " quiet" : ""}`}><Icon name={mark.glyph} /><Text>{ui(mark.word)}</Text></Box>;
+  return <Box className={`state-mark ${mark.tone}${quiet ? " quiet" : ""}`}><Icon name={mark.glyph} /><Text>{ui(mark.word)}</Text>{children}</Box>;
 }

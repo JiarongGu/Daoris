@@ -1,6 +1,7 @@
 import { getBridge, useShenoraEvent } from "@shenora/react";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { ChangeMsg, OpenRequest, PressReply, PressRequest, Row, SnapshotMsg } from "../gen/contract.ts";
+import { go } from "./router.ts";
 import { Store } from "./store.ts";
 
 const module = "VIEWS";
@@ -21,7 +22,9 @@ export function ViewsProvider({ place, children }: { place: string; children: Re
 
   const open = useCallback(async () => {
     const mine = ++asking.current;
-    const snapshot = await getBridge().invoke<SnapshotMsg, OpenRequest>(module, "OPEN", { payload: { place, tail } });
+    let snapshot: SnapshotMsg;
+    try { snapshot = await getBridge().invoke<SnapshotMsg, OpenRequest>(module, "OPEN", { payload: { place, tail } }); }
+    catch { if (mine === asking.current && place !== "home") go("home"); return; }   // a place the core does not know: Home
     if (mine !== asking.current) return;
     store.snapshot(snapshot.place, snapshot.seq, snapshot.rows);
     const waiting = early.current.splice(0).sort((a, b) => a.seq - b.seq);
