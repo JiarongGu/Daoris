@@ -25,7 +25,7 @@ sealed class Verbs(Home home, Units units, Action look)
                 ("account", ["add", var agent, var name]) => AddAccount(agent, name),
                 ("account", ["sign-in", var account]) => await SignInAsync(account, ct),
                 ("agent", ["update", .. var rest]) => await UpdateAgentsAsync(rest, ct),
-                ("agent", ["rollback", .. var rest]) when rest.Length <= 1 => RollBackAgents(rest),
+                ("agent", ["rollback", .. var rest]) when rest.Length <= 1 => await RollBackAgentsAsync(rest, ct),
                 ("ask", [var repo, var words]) => await AskAsync(repo, words, ct),
                 ("answer", [var question, var yesNo, var words]) => await AnswerAsync(question, yesNo, words, ct),
                 ("say", [var line, var words]) => await Done(units.Lines.SayAsync(new LineId(line), words, Level.Ordinary, LinesOptions.Owner, ct), "said"),
@@ -88,10 +88,10 @@ sealed class Verbs(Home home, Units units, Action look)
         return await units.Updater.UpdateAsync(kinds.Length == 1 ? new AgentId(kinds[0]) : null, version, ct);
     }
 
-    string RollBackAgents(string[] rest)
+    async Task<string> RollBackAgentsAsync(string[] rest, CancellationToken ct)
     {
         Judge(rest.FirstOrDefault() ?? "agents");
-        return units.Updater.Rollback(rest.Length == 1 ? new AgentId(rest[0]) : null);
+        return await units.Updater.RollbackAsync(rest.Length == 1 ? new AgentId(rest[0]) : null, ct);
     }
 
     void Judge(string place)

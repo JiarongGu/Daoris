@@ -33,9 +33,9 @@ public sealed class ToolchainUpdater(Toolchain toolchain, IToolInstaller install
         return string.Join("\n", said);
     }
 
-    /// <summary>Puts a kind back on the version it kept (every kind that has one when none is named). The version it leaves is kept in turn,
-    /// so a second rollback undoes the first.</summary>
-    public string Rollback(AgentId? kind)
+    /// <summary>Puts a kind back on the version it kept (every kind that has one when none is named). The previous version shakes hands first, and a
+    /// refusal changes nothing. The version it leaves is kept in turn, so a second rollback undoes the first.</summary>
+    public async Task<string> RollbackAsync(AgentId? kind, CancellationToken ct)
     {
         var kinds = kind is null ? [.. toolchain.All().Where(e => e.Value.Previous is not null).Select(e => new AgentId(e.Key))] : new List<AgentId> { kind };
         if (kinds.Count == 0) throw new InvalidOperationException("no kind of agent has a previous version kept to roll back to");
@@ -44,8 +44,12 @@ public sealed class ToolchainUpdater(Toolchain toolchain, IToolInstaller install
         {
             var current = toolchain.Entry(each);
             if (current?.Previous is not { } previous) throw new InvalidOperationException($"{each.Value} has no previous version kept to roll back to");
+            Check(previous.Version);
             if (!File.Exists(toolchain.Full(previous.Path)))
                 throw new InvalidOperationException($"{each.Value} {previous.Version} is no longer installed, so it cannot be rolled back to");
+            var adapter = Adapter(each);
+            if (await ShakeHandsAsync(adapter, previous, Path.Combine(toolchain.Folder, each.Value, previous.Version), ct) is { } why)
+                throw new InvalidOperationException($"{each.Value} {previous.Version} did not pass the handshake, so the record is unchanged: {why}");
             toolchain.Set(each, previous with { Previous = current with { Previous = null } });
             said.Add($"{each.Value} rolled back from {current.Version} to {previous.Version}");
         }
@@ -62,16 +66,17 @@ public sealed class ToolchainUpdater(Toolchain toolchain, IToolInstaller install
         var began = clock.Now;
         try { version ??= await installer.LatestAsync(package, ct); }
         catch (InvalidOperationException e) { throw new InvalidOperationException($"{kind}: the latest version of {package} could not be found: {e.Message}"); }
+        Check(version);
         var current = toolchain.Entry(adapter.Id);
         if (current is { } same && same.Package == package && same.Version == version) return $"{kind} is already at {version}";
 
-        var folder = Path.Combine(toolchain.Folder, kind, version);
+        var folder = Inside(kind, version);
         ToolEntry entry;
         var fresh = !(current?.Previous is { } kept && kept.Version == version && kept.Package == package);
         if (!fresh) entry = current!.Previous! with { Previous = null };   // still installed
         else
         {
-            if (Directory.Exists(folder)) Delete(folder);   // what an earlier try left
+            if (Directory.Exists(folder)) Delete(kind, folder);   // what an earlier try left
             try
             {
                 var program = await installer.InstallAsync(package, version, folder, ct);
@@ -80,14 +85,14 @@ public sealed class ToolchainUpdater(Toolchain toolchain, IToolInstaller install
             }
             catch (InvalidOperationException e)
             {
-                Delete(folder);
+                Delete(kind, folder);
                 throw new InvalidOperationException($"{kind} {version} was not installed: {e.Message}");
             }
         }
 
         if (await ShakeHandsAsync(adapter, entry, folder, ct) is { } why)
         {
-            if (fresh) Delete(folder);
+            if (fresh) Delete(kind, folder);
             throw new InvalidOperationException($"{kind} {version} was installed but did not pass the handshake, so the record is unchanged: {why}");
         }
 
@@ -133,17 +138,48 @@ public sealed class ToolchainUpdater(Toolchain toolchain, IToolInstaller install
 
     static string Said(string words) => words.Length == 0 ? "" : ": " + words;
 
-    // Everything under the kind that is not the new version or the one it replaces.
+    // A version is a folder name and an npm argument: a plain semver, never a path or a range, whether the owner named it or the registry did.
+    static readonly System.Text.RegularExpressions.Regex Semver = new(@"^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?\z", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    static void Check(string version)
+    {
+        if (!Semver.IsMatch(version)) throw new InvalidOperationException($"'{version}' is not a version: a version is a plain semver such as 1.2.3 (never a path, a range or a tag)");
+    }
+
+    // The folder of one version of a kind, which must resolve inside `toolchain/<kind>/` once its path is made absolute.
+    string Inside(string kind, string version)
+    {
+        var root = Path.GetFullPath(Path.Combine(toolchain.Folder, kind)) + Path.DirectorySeparatorChar;
+        var folder = Path.GetFullPath(Path.Combine(root, version));
+        if (!folder.StartsWith(root, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal) || folder.Length == root.Length)
+            throw new InvalidOperationException($"version '{version}' does not lie inside the toolchain folder of {kind}");
+        return folder;
+    }
+
+    // Everything under the kind that is not the new version, the one it replaces, or one a running agent was started from (the process
+    // records name the programs; it goes at the first update after that agent ends).
     void Prune(string kind, IEnumerable<string?> keep)
     {
         var kept = keep.OfType<string>().ToHashSet(StringComparer.Ordinal);
         var kindFolder = Path.Combine(toolchain.Folder, kind);
-        foreach (var old in Directory.GetDirectories(kindFolder).Where(d => !kept.Contains(Path.GetFileName(d)))) Delete(old);
+        var live = held.LivePrograms().Select(p => Path.GetFullPath(p, toolchain.Folder)).ToList();
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        foreach (var old in Directory.GetDirectories(kindFolder).Where(d => !kept.Contains(Path.GetFileName(d))))
+        {
+            var prefix = Path.GetFullPath(old) + Path.DirectorySeparatorChar;
+            if (live.Any(p => p.StartsWith(prefix, comparison))) continue;
+            Delete(kind, old);
+        }
     }
 
-    static void Delete(string folder)
+    // Every delete of the updater checks first that the folder lies inside `toolchain/<kind>/`, below it.
+    void Delete(string kind, string folder)
     {
-        try { Directory.Delete(folder, true); }
+        var root = Path.GetFullPath(Path.Combine(toolchain.Folder, kind)) + Path.DirectorySeparatorChar;
+        var full = Path.GetFullPath(folder);
+        if (!full.StartsWith(root, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal) || full.Length == root.Length)
+            throw new InvalidOperationException($"'{folder}' is not inside the toolchain folder of {kind}, so nothing was deleted");
+        try { Directory.Delete(full, true); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* a file still in use is left; the next update removes it */ }
     }
 }

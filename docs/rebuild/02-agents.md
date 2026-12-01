@@ -199,8 +199,11 @@ public sealed class Accounts                              // over FileStore, the
   <package>@<version> --ignore-scripts`, no shell, each bound by a timeout, every line to the host log; `FolderRegistry`, the tests' folder
   standing for a registry) installs into `<home>/toolchain/<kind>/<version>/`, starts the program for an ACP `initialize` handshake alone
   (no session, no model turn), and only after it answers switches the record, keeping the version it replaces as `previous` and removing
-  every older one. A failed install or handshake removes what it installed, leaves the record as it was and says why. `Rollback` swaps
-  `previous` and current, so a second one undoes the first.
+  every older one except a version a running agent was started from (the process records name the programs; it goes at the first update
+  after that agent ends). A version is a plain semver, from `--version` or from `npm view` alike, and its folder must resolve inside
+  `toolchain/<kind>/`; every delete of the updater checks the same first, and an update that fails the check refuses and deletes nothing. A
+  failed install or handshake removes what it installed, leaves the record as it was and says why. `RollbackAsync` shakes hands with the
+  previous version first (a refusal changes nothing), then swaps `previous` and current, so a second one undoes the first.
 
 ## Slices
 

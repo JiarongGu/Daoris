@@ -31,7 +31,10 @@ public sealed class Toolchain(string home)
     internal string Kept(string path)
     {
         var relative = System.IO.Path.GetRelativePath(home, path);
-        return relative.StartsWith("..", StringComparison.Ordinal) || System.IO.Path.IsPathRooted(relative) ? path : relative.Replace('\\', '/');
+        // Outside is a real parent step or another root; a name that merely begins with dots ("..odd") is inside.
+        var outside = relative == ".." || relative.StartsWith("../", StringComparison.Ordinal) || relative.StartsWith("..\\", StringComparison.Ordinal)
+            || System.IO.Path.IsPathRooted(relative);
+        return outside ? path : relative.Replace('\\', '/');
     }
 
     internal void Set(AgentId kind, ToolEntry entry)

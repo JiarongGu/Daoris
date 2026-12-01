@@ -90,6 +90,11 @@ public sealed class HeldProcesses
         return ended;
     }
 
+    /// <summary>The program each recorded process was started with, for the processes that still run (a record whose pid is another process, or
+    /// none, is not one).</summary>
+    public IReadOnlyList<string> LivePrograms() =>
+        [.. records.Names().Select(name => records.Read<ProcessRecord>(name)).OfType<ProcessRecord>().Where(r => IsRunning(r.Pid, r.ProcessStart)).Select(r => r.Program)];
+
     void Record(Process process, ProcessSpec spec, string owner)
     {
         using var self = Process.GetCurrentProcess();
