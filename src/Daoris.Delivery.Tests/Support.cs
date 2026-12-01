@@ -63,7 +63,7 @@ sealed class Repo
                         templateScratches.Add(made);
                     }
                     var repo = new Repo(made);
-                    if (declaration is not null) repo.Commit("daoris.gates.json", declaration, "declare");
+                    if (declaration is not null) repo.Commit("daoris.json", declaration, "declare");
                     foreach (var (file, text) in files ?? []) repo.Commit(file, text, "add " + file);
                     repo.Commit("a.txt", "one\n", "base");
                     return repo.Folder;

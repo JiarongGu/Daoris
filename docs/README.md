@@ -12,9 +12,8 @@ relative to this file.
 |`../ROADMAP.md`|The rebuild: units, ceilings, order, milestones, risks
 |`../TASKS.md`|Open work: the units' board and the open rows
 |`../README.md`|Landing page
-|`guide/README.md`|The doctrine CLI: commands, manifest, layers
-|`../examples/README.md`|Adoption examples (`engine`, `game`)
-|`../src/Daoris.Devkit/README.md`|The gates the CLI and the kit run
+|`areas/doctrine.md`|The doctrine command: `daoris apply` and `daoris check`
+|`../examples/README.md`|Two example repositories adopted by the same command in a test
 
 ## The rebuild's design notes (`rebuild/`)
 

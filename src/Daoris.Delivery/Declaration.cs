@@ -7,11 +7,11 @@ public sealed record Gate(string Name, string Run, bool Heavy, int? Minutes);
 public sealed record Readers(IReadOnlyList<string> Families, int? Minutes);
 public sealed record OwnerCondition(IReadOnlyList<string> Paths, string? Why);
 
-/// <summary>What a repository's `daoris.gates.json` says of its delivery. Where `delivery` is absent: the line `main`, no push, no
+/// <summary>What a repository's `daoris.json` says of its delivery. Where `delivery` is absent: the line `main`, no push, no
 /// readers and no condition that asks the owner.</summary>
 public sealed record Declaration(string Line, bool Push, IReadOnlyList<Gate> Gates, Readers? Readers, IReadOnlyList<OwnerCondition> Owner)
 {
-    public const string File = "daoris.gates.json";
+    public const string File = "daoris.json";
 
     static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
 

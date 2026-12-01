@@ -81,6 +81,14 @@ export function land(branch: string, o: Options): { ok: boolean; message: string
   // The files git does not keep that the checks need (the private-name scan's list), as the repository declares them for every copy.
   appendFileSync(logFile, copyCarried(main, tree) + "\n");
   if (!run([...checks, "--dir", tree, "--verdicts", verdicts], main, 900_000).ok) return refuse(`checks are red; see ${logFile}`);
+  // A leak in a commit message needs a history rewrite: the branch's messages go through the private-name scan as well.
+  const doctrine = join(tree, "src", "Daoris.Doctrine", "bin", "Debug", "net10.0", "daoris.dll");
+  if (!o.checks && existsSync(doctrine)) {
+    const messages = join(tree, "local", "land-messages.txt");
+    mkdirSync(join(tree, "local"), { recursive: true });
+    writeFileSync(messages, git(tree, "log", "--format=%B", "main..HEAD").out);
+    if (!run(["dotnet", doctrine, "check", "names", "--message", messages], tree, 120_000).ok) return refuse(`a commit message names something private; see ${logFile}`);
+  }
   if (o.dryRun) return { ok: true, message: "dry run: checks green, nothing landed" };
 
   const before = git(main, "rev-parse", "HEAD").out;

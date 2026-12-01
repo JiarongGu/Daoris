@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\Rebuild.props" />
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>daoris</AssemblyName>
+    <RootNamespace>Daoris.Doctrine</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The canon travels inside the executable: no service, no folder beside it. -->
+    <EmbeddedResource Include="..\..\canon\rules.md" LogicalName="rules.md" />
+    <EmbeddedResource Include="..\..\canon\entries\*.md" LogicalName="entries/%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

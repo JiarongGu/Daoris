@@ -15,5 +15,5 @@ Reviewed **2026-12-01**.
 | Another family | Codex (`gpt-6.2-sol`) | A second maker in a brainstorm, an optional second opinion; its spend is capped low, so it never carries a slice |
 
 A foundational design is written by two makers of different families from the purpose alone, then compared with the code
-(`.claude/knowledge/fresh-design-pass.md`). A slice lands after two reviews, a wide and a close one, by different makers where
+(`.claude/skills/fresh-design-pass/SKILL.md`). A slice lands after two reviews, a wide and a close one, by different makers where
 two are ready.

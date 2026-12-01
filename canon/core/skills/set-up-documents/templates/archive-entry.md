@@ -1,1 +1,0 @@
-- **<ID>** (<date finished>): <the outcome in a line: what changed, and where its detail lives (the commit, the decision, the area document)>.

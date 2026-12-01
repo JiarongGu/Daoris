@@ -6,7 +6,7 @@
  *
  * - **Dependencies.** The root `node_modules` is installed with `npm ci` where it is missing. A `node_modules` that is a link
  *   is refused: git and an install follow a link and empty what it names.
- * - **Carried files.** The files the repository declares under `copies.carry` in `daoris.gates.json` (the private-names list) are
+ * - **Carried files.** The files the repository declares under `copies.carry` in `daoris.json` (the private-names list) are
  *   copied from the main checkout as files, by the rule the product's copies keep: inside the repository, through no link, ignored and
  *   untracked in the tree.
  * - **Restore.** `dotnet restore Daoris.Rebuild.slnx`; `--build` also builds it.
@@ -45,9 +45,9 @@ export function homeOf(tree) {
   return realpathSync(dirname(common.stdout.trim()));
 }
 
-/** The files every copy carries though git does not keep them: `copies.carry` in the main checkout's `daoris.gates.json`. */
+/** The files every copy carries though git does not keep them: `copies.carry` in the main checkout's `daoris.json`. */
 export function carriedFiles(home) {
-  const path = join(home, 'daoris.gates.json');
+  const path = join(home, 'daoris.json');
   if (!existsSync(path)) return [];
   let carry;
   try { carry = JSON.parse(readFileSync(path, 'utf8')).copies?.carry; } catch { return []; }

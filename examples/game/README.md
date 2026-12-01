@@ -1,12 +1,6 @@
 # examples/game
 
-The content half of the example pair, built on `engine`: a complete miniature adopter, readable as an example and checked
-as a fixture.
+The content half of the example pair, built on the engine: a declaration, an authored brief and one local entry. Nothing
+generated is checked in: the doctrine test adopts it with `daoris apply`.
 
-What to look at:
-
-- `daoris.json`: the manifest, with the `family` pack on top of the core.
-- `.claude/knowledge/world-streaming.md`: a local knowledge document, this repository's own, listed `(local)` in the
-  generated index.
-
-See [`../README.md`](../README.md).
+See `examples/README.md` in the Daoris repository.

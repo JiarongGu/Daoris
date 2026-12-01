@@ -37,14 +37,14 @@ static class SlotGit
     internal static Commit Resolve(Repository repo, string spec) =>
         repo.Lookup<Commit>($"{spec}^{{commit}}") ?? throw CopyWords.Refuse($"'{spec}' names no commit", CopyWords.RefusedRef, ("name", spec));
 
-    /// <summary>The files git does not keep that the repository says every copy needs (`copies.carry` in `daoris.gates.json` at the main
+    /// <summary>The files git does not keep that the repository says every copy needs (`copies.carry` in `daoris.json` at the main
     /// checkout's head; a check's private list, say), copied from the main checkout. A path is carried only inside the repository, through no
     /// link on either side, where the slot's own rules ignore it and the slot tracks nothing at it, so a carried file is never a change to save
     /// or land. One the main checkout lacks, or that cannot be read or written, is skipped: a check that needs it says so itself.</summary>
     public static void Carry(string mainPath, string slotPath) => Guard(() =>
     {
         using var main = OpenMain(mainPath);
-        var declared = (main.Head.Tip?["daoris.gates.json"]?.Target as Blob)?.GetContentText();
+        var declared = (main.Head.Tip?["daoris.json"]?.Target as Blob)?.GetContentText();
         if (declared is null) return 0;
         List<string> paths;
         try { paths = [.. (System.Text.Json.Nodes.JsonNode.Parse(declared)?["copies"]?["carry"]?.AsArray() ?? []).Select(n => n?.GetValue<string>()).OfType<string>()]; }

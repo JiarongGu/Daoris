@@ -19,5 +19,7 @@
     <Project Path="src/Daoris.Shell.Stub/Daoris.Shell.Stub.csproj" />
     <Project Path="src/Daoris.Host/Daoris.Host.csproj" />
     <Project Path="src/Daoris.Host.Tests/Daoris.Host.Tests.csproj" />
+    <Project Path="src/Daoris.Doctrine/Daoris.Doctrine.csproj" />
+    <Project Path="src/Daoris.Doctrine.Tests/Daoris.Doctrine.Tests.csproj" />
   </Folder>
 </Solution>

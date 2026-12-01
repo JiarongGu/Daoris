@@ -81,7 +81,7 @@ public class SlotTests
     public async Task A_copy_carries_the_untracked_files_the_repository_declares_from_its_main_checkout_and_nothing_else()
     {
         using var rig = new Rig();
-        rig.Repo.Commit("daoris.gates.json", """{ "copies": { "carry": ["dep/patterns.txt", "a.txt", "../outside.txt", "dep/absent.txt"] } }""", "declare");
+        rig.Repo.Commit("daoris.json", """{ "copies": { "carry": ["dep/patterns.txt", "a.txt", "../outside.txt", "dep/absent.txt"] } }""", "declare");
         Directory.CreateDirectory(Path.Combine(rig.Repo.Folder, "dep"));
         File.WriteAllText(Path.Combine(rig.Repo.Folder, "dep", "patterns.txt"), "private");
         File.WriteAllText(Path.Combine(rig.Repo.Folder, "a.txt"), "edited in main, not committed");
@@ -107,7 +107,7 @@ public class SlotTests
         Directory.CreateDirectory(Path.Combine(rig.Repo.Folder, "dep"));
         File.WriteAllText(Path.Combine(rig.Repo.Folder, "dep", "kept.txt"), "tracked");
         rig.Repo.Git("add", "-f", "dep/kept.txt");   // tracked though the ignore rules match it
-        rig.Repo.Commit("daoris.gates.json", """{ "copies": { "carry": ["dep/link/secret.txt", "dep/kept.txt"] } }""", "declare");
+        rig.Repo.Commit("daoris.json", """{ "copies": { "carry": ["dep/link/secret.txt", "dep/kept.txt"] } }""", "declare");
         Junction(Path.Combine(rig.Repo.Folder, "dep", "link"), outside);
         File.WriteAllText(Path.Combine(rig.Repo.Folder, "dep", "kept.txt"), "edited in main");
         var copies = rig.Open();

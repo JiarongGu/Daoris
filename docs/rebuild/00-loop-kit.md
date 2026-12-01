@@ -45,8 +45,7 @@ minutes:
 1. `dotnet build Daoris.Rebuild.slnx -warnaserror` when the solution exists;
 2. `dotnet test Daoris.Rebuild.slnx --no-build` when it holds a test project;
 3. `node tools/size-census.ts`, `node tools/references-census.ts` and `node tools/sleeps-census.ts`;
-4. the private-name scan: `dotnet run --project src/Daoris.Devkit/Daoris.Devkit.Cli -- verify --universal-only`
-   (its `sensitive` line must say nothing found);
+4. the private-name scan: `daoris check names`, the doctrine executable from the solution's build (D381); it passes only when it says so;
 5. `node --test tools/rebuild/` (the kit's own tests).
 
 It takes `--dir <checkout>` (default the current one) and writes a one-line verdict to
@@ -74,5 +73,5 @@ conflict) on a scratch repository made under `_fixtures/`. No test waits on time
 
 ## Out of this slice
 
-Deleting the merge tool, the old gates and `daoris.gates.json`, and rewriting the brief's *This repository* section,
-land after Daoris's in-flight work on this repository is wound down, through this kit.
+Deleting the merge tool and the old gates, and rewriting the brief's *This repository* section, landed after Daoris's
+in-flight work on this repository was wound down; `daoris.gates.json` folded into `daoris.json` with the doctrine (D381).
