@@ -48,7 +48,7 @@ public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationT
     static readonly Regex Branch = new(@"^[A-Za-z0-9._/][A-Za-z0-9._/-]*$"), Family = new("^[a-z0-9-]+$");
     static readonly JsonSerializerOptions Indented = new() { WriteIndented = true, NewLine = "\n", Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
-    static Words Say(string key, params (string Name, string Value)[] args) => new(key, args.Length == 0 ? null : args.ToDictionary(a => a.Name, a => a.Value));
+    static Words Say(string key, params (string Name, string Value)[] args) => DeliveryWords.Say(key, args);
 
     public async Task<SetupPlan> PlanAsync(RepoId repo, string main, IReadOnlyDictionary<string, string?> draft, CancellationToken ct)
     {
@@ -60,7 +60,7 @@ public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationT
             read = before is null ? [] : JsonNode.Parse(before) as JsonObject ?? throw new JsonException("it is not one object");
             Declaration.Parse(before);
         }
-        catch (JsonException e) { stops.Add(Say("delivery.setup.stop.unparsed", ("why", e.Message))); read = null; }
+        catch (JsonException e) { stops.Add(Say(DeliveryWords.SetupUnparsed, ("why", e.Message))); read = null; }
         var declared = Read(read);
         if (File.Exists(Path.Combine(main, "daoris.lock"))) declared["doctrine"] = "yes";
 
@@ -74,7 +74,7 @@ public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationT
         }).ToList();
         string Of(string key) => choices.First(c => c.Key == key).Value;
         foreach (var bad in choices.Where(c => c.Source == Source.Chosen && !WellFormed(c.Key, c.Value)))
-            stops.Add(Say("delivery.setup.stop.value", ("key", bad.Key), ("value", bad.Value)));
+            stops.Add(Say(DeliveryWords.SetupValue, ("key", bad.Key), ("value", bad.Value)));
 
         var files = new List<PlannedFile>();
         if (read is not null && Written(read, declared, choices, draft) is { } after) files.Add(new(Declaration.File, before, after));
@@ -82,17 +82,17 @@ public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationT
         try
         {
             using var git = new Repository(main);
-            if (git.Branches[Of("line")] is not { IsRemote: false }) stops.Add(Say("delivery.setup.stop.no-line", ("line", Of("line"))));
-            else if (git.Head.FriendlyName != Of("line")) stops.Add(Say("delivery.setup.stop.off-line", ("line", Of("line")), ("branch", git.Head.FriendlyName)));
+            if (git.Branches[Of("line")] is not { IsRemote: false }) stops.Add(Say(DeliveryWords.SetupNoLine, ("line", Of("line"))));
+            else if (git.Head.FriendlyName != Of("line")) stops.Add(Say(DeliveryWords.SetupOffLine, ("line", Of("line")), ("branch", git.Head.FriendlyName)));
             var dirty = Changed(git);
-            if (dirty.Count > 0) stops.Add(Say("delivery.setup.stop.dirty", ("files", string.Join(", ", dirty.Order(StringComparer.Ordinal).Take(5)) + (dirty.Count > 5 ? ", …" : ""))));
+            if (dirty.Count > 0) stops.Add(Say(DeliveryWords.SetupDirty, ("files", string.Join(", ", dirty.Order(StringComparer.Ordinal).Take(5)) + (dirty.Count > 5 ? ", …" : ""))));
             head = git.Head.Tip?.Sha;
         }
-        catch (RepositoryNotFoundException) { stops.Add(Say("delivery.setup.stop.not-git", ("path", main))); }
+        catch (RepositoryNotFoundException) { stops.Add(Say(DeliveryWords.SetupNotGit, ("path", main))); }
         if (Of("doctrine") == "yes" && head is not null)
         {
             var said = await doctrine.PlanAsync(main, ct);
-            if (!said.Ok) stops.Add(Say("delivery.setup.stop.doctrine", ("said", said.Said)));
+            if (!said.Ok) stops.Add(Say(DeliveryWords.SetupDoctrine, ("said", said.Said)));
             else files.AddRange(said.Files.Where(f => f != Declaration.File).Select(f => new PlannedFile(f, null, null)));
         }
         return new SetupPlan(Of("line"), Of("push") == "yes", Of("doctrine") == "yes", choices, files, stops, head);
@@ -106,7 +106,7 @@ public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationT
         var steps = new List<SetupStep>();
         List<SetupStep> Stop(string name, Words why) => [.. steps, new SetupStep(name, StepOutcome.Refused, why), .. Steps.SkipWhile(s => s != name).Skip(1).Select(s => new SetupStep(s, StepOutcome.Skipped))];
         if (plan.Stops.Count > 0) return Stop("check", plan.Stops[0]);
-        if (plan.Head != shown.Head || !plan.Files.SequenceEqual(shown.Files)) return Stop("check", Say("delivery.setup.moved"));
+        if (plan.Head != shown.Head || !plan.Files.SequenceEqual(shown.Files)) return Stop("check", Say(DeliveryWords.SetupMoved));
         steps.Add(new("check", StepOutcome.Done));
 
         var declaration = plan.Files.FirstOrDefault(f => f.Path == Declaration.File);
@@ -118,7 +118,7 @@ public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationT
             if (!said.Ok)
             {
                 using (var git = new Repository(main)) Restore(git, Changed(git));
-                return Stop("doctrine", Say("delivery.setup.refused.doctrine", ("said", said.Said)));
+                return Stop("doctrine", Say(DeliveryWords.SetupRefusedDoctrine, ("said", said.Said)));
             }
             steps.Add(new("doctrine", StepOutcome.Done));
         }
@@ -132,7 +132,7 @@ public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationT
             if (!changed.SetEquals(planned))
             {
                 Restore(git, changed);
-                return Stop("commit", Say("delivery.setup.refused.unplanned", ("files", string.Join(", ", changed.Except(planned).Concat(planned.Except(changed)).Order(StringComparer.Ordinal)))));
+                return Stop("commit", Say(DeliveryWords.SetupUnplanned, ("files", string.Join(", ", changed.Except(planned).Concat(planned.Except(changed)).Order(StringComparer.Ordinal)))));
             }
             Commands.Stage(git, planned);
             var by = git.Config.BuildSignature(DateTimeOffset.Now) ?? new Signature("Daoris", "daoris@localhost", DateTimeOffset.Now);
@@ -145,7 +145,7 @@ public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationT
             await push(repo, plan.Line, ct);
             return [.. steps, new SetupStep("push", StepOutcome.Done)];
         }
-        catch (Exception e) when (e is not OperationCanceledException) { return [.. steps, new SetupStep("push", StepOutcome.Refused, Say("delivery.setup.refused.push", ("why", e.Message)))]; }
+        catch (Exception e) when (e is not OperationCanceledException) { return [.. steps, new SetupStep("push", StepOutcome.Refused, Say(DeliveryWords.SetupRefusedPush, ("why", e.Message)))]; }
     }
 
     /// <summary>What the checkout holds that its tip does not, as paths relative with `/`; what git ignores is not counted.</summary>
