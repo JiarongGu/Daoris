@@ -10,6 +10,7 @@ const table = bindingsFor(["home", "asks", "studio"]);
 test("Ctrl+K is the palette, Ctrl and a digit is that place of the shell's list, and an extra modifier is neither", () => {
   assert.equal(binding(press("k", { ctrlKey: true }), table)?.id, "palette");
   assert.equal(binding(press("k", { metaKey: true }), table)?.id, "palette");
+  assert.equal(binding(press("b", { ctrlKey: true }), table)?.id, "side");   // the strip's sidebar toggle
   assert.deepEqual(binding(press("2", { ctrlKey: true }), table), { id: "command/place/asks", combo: "Ctrl+2", go: "asks" });
   assert.equal(binding(press("k", { ctrlKey: true, shiftKey: true }), table), null);
   assert.equal(binding(press("k"), table), null);

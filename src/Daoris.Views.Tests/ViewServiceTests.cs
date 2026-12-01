@@ -71,14 +71,33 @@ public class ViewServiceTests
 
         var rows = service.Compose("home", service.Since, 50);
 
-        var home = rows["activity/home"];
-        Assert.Equal((Shape.Activity, "home", "views.activity.count", "1"), (home.Shape, home.Opens, home.Detail!.Words!.Key, home.Detail.Words.Args!["count"]));
-        Assert.Null(rows["activity/asks"].Detail);
+        var waits = rows["strip/waiting"];   // the title strip's count is the one count in the window: Home's activity and the status bar no longer wear it
+        Assert.Equal((Shape.Status, RowState.NeedsYou, "home", "1", "1"), (waits.Shape, waits.State, waits.Opens, waits.Title.Words!.Args!["count"], waits.Detail!.Words!.Args!["count"]));
+        Assert.Equal((Shape.Activity, "home"), (rows["activity/home"].Shape, rows["activity/home"].Opens));
+        Assert.Null(rows["activity/home"].Detail);
+        Assert.DoesNotContain("status/waiting", rows["place/shell"].Children);
         Assert.Equal(RowState.NeedsYou, rows["section/waiting"].State);
         Assert.Equal((Shape.Card, "session/a"), (rows["line/a"].Shape, rows["line/a"].Opens));   // Home draws what waits on the owner as a decision card
         Assert.Equal(Shape.Line, rows["line/b"].Shape);
         Assert.Equal(Shape.Line, service.Compose("session/a", service.Since, 50)["line/a"].Shape);   // and the line's own place draws the line as it is
         Assert.Equal(("home", "home", "asks"), (rows["place/home"].Subject, service.Compose("session/a", service.Since, 50)["place/session/a"].Subject, service.Compose("asks", service.Since, 50)["place/asks"].Subject));   // a place says which activity it belongs to
+    }
+
+    [Fact]
+    public async Task The_title_strip_says_where_the_owner_is_and_offers_the_rail_toggle_only_where_the_place_has_a_rail()
+    {
+        var clock = new Clock(Noon);
+        using var service = await Started(clock, Line("line/a", RowState.Working, 1));
+
+        var home = service.Compose("home", service.Since, 50);
+        var session = service.Compose("session/a", service.Since, 50);
+
+        Assert.Contains("shell/strip", home["place/shell"].Children);
+        Assert.Equal(["strip/title", "strip/waiting", "strip/side"], home["shell/strip"].Children);   // Home has no rail, so the strip offers no rail toggle
+        Assert.Equal(["strip/title", "strip/waiting", "strip/side", "strip/rail"], session["shell/strip"].Children);
+        Assert.Equal("views.place.home", home["strip/title"].Title.Words!.Key);
+        Assert.Equal("line/a", session["strip/title"].Title.Authored);   // a session's strip says the line's own title, as written
+        Assert.Equal((RowState.Idle, "views.strip.nothing", null), (home["strip/waiting"].State, home["strip/waiting"].Title.Words!.Key, home["strip/waiting"].Detail));
     }
 
     sealed class Queue(string kind, params Row[] rows) : IRowSource
