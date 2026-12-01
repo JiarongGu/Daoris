@@ -36,13 +36,11 @@ steward's scratch. Budget about 2,000 production lines across the Kernel, a new 
 
 A folder with `plugin.json`: `id` (lower-case letters, digits and `-`; never `held` or `emitted`, the unit's own folders beside the
 plugins', its processes' records and what they emit), `version`, `wire` (an integer; this build speaks 1), the
-`command` that starts it where it speaks, and its sections (`agents`, `servers`, `tools`, `routes`, `subscribes`, `rows`, and
-`credentials`: the hosts whose git credential of the machine it reads, by name alone, D388), all read before anything runs: a part it
-does not know, a wire it does not speak, an entry with no plain name, a credential that is not a host's name alone (no scheme, user,
-port or path), a section its own process serves (`tools`, `routes`, `subscribes`, `rows`) with no command, or a command whose program
-lies outside its own folder is refused with its reason, and nothing is installed. Its surface is the command and each entry with its
-declaration (`routes/land`, `credentials/github.com`); a grant names the surface's digest, and its row's switch says in words what a
-credential grants ("reads the machine's git credential for github.com").
+`command` that starts it where it speaks, and its sections (`agents`, `servers`, `tools`, `routes`, `subscribes`, `rows`), all read
+before anything runs: a part it does not know, a wire it does not speak, an entry with no plain name, a section its own process
+serves (`tools`, `routes`, `subscribes`, `rows`) with no command, or a command whose program lies outside its own folder is refused
+with its reason, and nothing is installed. Its surface is the command and each entry with its declaration (`routes/land`); a grant
+names the surface's digest.
 
 - **Install and grants.** `plugin add <folder>` is the seat's, and the unit refuses any actor but the owner whatever the channel: the
   folder is copied to the home's `plugins/<id>/app` (whole beside it first, then swapped in, so a copy that fails leaves what was
@@ -65,9 +63,7 @@ credential grants ("reads the machine's git credential for github.com").
   them, ends what it had open `Broken`, and a start ends `Broken` what a host before it left open to a plugin. Its environment is
   made, never inherited: what starts a program (`SystemRoot`, `PATH`, `PATHEXT`, `ComSpec`), `TEMP` and `TMP` inside its data
   folder, and its own names (`DAORIS_PLUGIN_ID`, `DAORIS_PLUGIN_DATA`, `DAORIS_PLUGIN_WIRE`), so no key, token or home of the Host's
-  reaches it. A plugin granted a credential gains only what `git credential fill` finds its helper by: the user's profile
-  (`USERPROFILE`, `HOMEDRIVE`, `HOMEPATH`, `APPDATA`, `LOCALAPPDATA`, `HOME` where set); it asks git for the token each time it needs
-  one and keeps no copy, and the Host never reads or passes a token. The program its command starts is a file of its app folder (a relative path is resolved there, never in its data
+  reaches it. The program its command starts is a file of its app folder (a relative path is resolved there, never in its data
   folder or the Host's) or a path the manifest declares absolute, which the owner saw in its surface; `${plugin}` and `${data}` in its
   command are its app and data folders, and a program in its data folder is refused, so nothing it wrote there runs as it.
 - **A bounded wire.** Frames to a plugin wait in a queue of its own (256) that one writer drains, each write within 30 seconds; a line
@@ -95,9 +91,9 @@ credential grants ("reads the machine's git credential for github.com").
 
 What the owner settled for plugins:
 
-- A plugin signs in with the machine's git credential for a host its manifest names, by the owner's grant, never copied (D388): it
-  asks `git credential fill` each time and keeps nothing; on a refusal it says the credential for that host was refused. A pasted
-  token for a host with no git credential may come later, as its own slice.
+- A plugin's sign-in comes from Daoris's secret store (slice S, D388): the owner enters a secret in the window through a masked
+  field, and it is handed only to a plugin whose manifest's `secrets` asks for it and which the owner granted, never to an agent;
+  a plugin keeps no copy of its own, and a secret refused by its host is said on that plugin's row.
 - Daoris holds no knowledge of any particular plugin: everything a plugin offers is contributed through its manifest, and a missing
   capability extends the plugin framework, never a special case in the core.
 - Daoris's own plugins are named `daoris-<name>` (`daoris-azure-devops`: the whole host integration, not only pull requests).
@@ -158,21 +154,23 @@ correlation, drawn as story rows.
    left open, and the ask again is answered; a host that died between a perform and its answer asks the key's state and never performs
    twice; the seat shows what a plugin declares and switches it on only with the digest shown, its row only as it was read; a relative
    command starts the program of its app folder, never one it wrote into its data; an install follows no link and keeps the installed
-   app until the new copy is whole; the unit's own folder names are no plugin's id. Then the pull-request route for real, in three
+   app until the new copy is whole; the unit's own folder names are no plugin's id. Then the pull-request route for real, in four
    slices (D388):
-   - **P1, the core's side** (Delivery, Copies, Kernel, Plugins). Proofs: a run whose perform passed and whose line does not hold the
+   - **P1, the core's side** (Delivery, Copies, Kernel). Proofs: a run whose perform passed and whose line does not hold the
      candidate asks `route.state@1` under the same key at each recheck, and open, merged (a hint: only Copies' proof lands it), broken
      and timed out all leave it waiting; an abandoned state (refused) ends the wait in the supervisor's decision, whose yes sends the
      builder back and whose no stops the run with the route's words, and the route is not asked again; the call carries the push
      remote's address with its user-info left out, and Copies refuses, saying why, a repository with none or one that is a path on this
-     machine; a manifest's `credentials` name hosts alone, a credential granted gives the plugin's process only the user's profile
-     git finds its helper by, one not granted keeps the minimal environment, and the row's switch names the credential in words; the
-     stub answers a state apart from a perform (`open`, `merged`, `abandoned`).
+     machine; the stub answers a state apart from a perform (`open`, `merged`, `abandoned`).
+   - **S, secrets**: a desktop-local store of Daoris's own behind a Kernel port; the owner enters a secret in the window through a
+     masked field and its row says only that it is set; a plugin's manifest asks for one by `secrets` (part of the digest, so the
+     owner's switch names it), and the Host hands it to that plugin's process alone, never to an agent, which a sweep of a known secret
+     through a run proves; a secret its host refused is said on the plugin's row.
    - **P2, `plugins/daoris-github`**: TypeScript run by the toolchain's Node, no build step and no packages; wire 1, perform (find or
-     open the pull request from the pushed branch, keyed by `<run>/<commit>`) and state under the key; the git credential for its host,
-     `unauthorized` when it is refused; tests with `node --test` against a fake GitHub in the test itself, run by the checks. The old
-     work wire (`apiVersion`, `hooks` on `work/perform` and `work/state`, `steps`), its pasted token and `DAORIS_HOST_TOKEN` end.
-   - **P3, `plugins/daoris-azure-devops`**: its pull-request core alone (find or open by key, state, a refused credential) against a
+     open the pull request from the pushed branch, keyed by `<run>/<commit>`) and state under the key; its token from S, a refused
+     one said; tests with `node --test` against a fake GitHub in the test itself, run by the checks. The old work wire (`apiVersion`,
+     `hooks` on `work/perform` and `work/state`, `steps`), its token file and `DAORIS_HOST_TOKEN` end.
+   - **P3, `plugins/daoris-azure-devops`**: its pull-request core alone (find or open by key, state, a refused token) against a
      fake server; release stages, auto-complete and the browser stand-in are not in it.
 4. **The panel and the linked quest** (a plugin's rows in the Studio are built: window slice 14). The builder's `ask` with role `panel`
    puts its words to every `panel` row cast at the line's place, one holder an agent kind (of one kind's rows the narrowest), as one

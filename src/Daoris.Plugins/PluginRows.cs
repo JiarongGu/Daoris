@@ -69,10 +69,7 @@ sealed class PluginRows(Plugins plugins, IClock clock) : IRowSource
                     now[id] = was;
                     continue;
                 }
-                var (declares, hosts) = Declares(p.Id);
-                var said = new Dictionary<string, string> { ["version"] = p.Version, ["declares"] = declares };
-                if (hosts.Length > 0) said["hosts"] = hosts;
-                var detail = Text.Of(hosts.Length > 0 ? "plugins.version.credentials" : "plugins.version", said);
+                var detail = Text.Of("plugins.version", new Dictionary<string, string> { ["version"] = p.Version, ["declares"] = Declares(p.Id) });
                 var row = new Row(id, Kind, ++version, Text.Written(p.Id), detail, state, null, null, null,
                     [new Act(act, new Words("plugins.act." + act), act == "off")], new Evidence("read", read, null), [], Subject: p.Id);
                 now[id] = (shows, row);
@@ -83,16 +80,11 @@ sealed class PluginRows(Plugins plugins, IClock clock) : IRowSource
         }
     }
 
-    /// <summary>What the plugin declares, as its row names it: the entries of its surface (`routes/land`), which switching it on grants, and apart from them
-    /// the hosts whose git credential of the machine it reads, so the switch says so in words.</summary>
-    (string Declares, string Hosts) Declares(string id)
+    /// <summary>What the plugin declares, as its row names it: the entries of its surface (`routes/land`), which switching it on grants.</summary>
+    string Declares(string id)
     {
-        try
-        {
-            var installed = plugins.Installed(id);
-            return (string.Join(", ", installed.Surface.Keys.Order(StringComparer.Ordinal)), string.Join(", ", installed.Of("credentials")));
-        }
-        catch (PluginRefusedException e) { return (e.Message, ""); }
+        try { return string.Join(", ", plugins.Installed(id).Surface.Keys.Order(StringComparer.Ordinal)); }
+        catch (PluginRefusedException e) { return e.Message; }
     }
 
     void Send(RowChange change)

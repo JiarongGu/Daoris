@@ -17,7 +17,6 @@ public class PluginsTests
     [InlineData("speechless", "command")]
     [InlineData("outside", "outside its app folder")]
     [InlineData("reserved", "reserved")]
-    [InlineData("credential", "not a host name")]
     public async Task A_manifest_that_does_not_read_is_refused_and_nothing_runs(string fault, string reason)
     {
         await using var rig = new Rig();
@@ -28,7 +27,6 @@ public class PluginsTests
             "section" => Rig.Manifest("ok", extra: """, "panels": [ { "name": "board" } ]"""),
             "outside" => """{ "id": "stub", "version": "1.0.0", "wire": 1, "command": [ "${data}/run.exe" ], "routes": [ { "name": "land" } ] }""",
             "reserved" => Rig.Manifest("ok").Replace("\"id\": \"stub\"", "\"id\": \"held\""),   // the unit's own folder beside the plugins'
-            "credential" => Rig.Manifest("ok", extra: """, "credentials": [ "github.com:443" ]"""),   // a host's name alone, never a port or a user
             _ => """{ "id": "stub", "version": "1.0.0", "wire": 1, "routes": [ { "name": "land" } ] }""",
         };
         var refused = Assert.Throws<PluginRefusedException>(() => rig.Plugins.Add(rig.Source(manifest), rig.Owner));
@@ -262,27 +260,22 @@ public class PluginsTests
         Assert.Equal(RowState.Working, ((Upserted)rows.Current).Row.State);   // its first change since the start
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task A_plugin_inherits_nothing_of_the_hosts_environment_but_what_starts_a_program_its_own_names_and_for_a_granted_credential_its_profile(bool credential)
+    [Fact]
+    public async Task A_plugin_inherits_nothing_of_the_hosts_environment_but_what_starts_a_program_and_its_own_names()
     {
         Environment.SetEnvironmentVariable("DAORIS_PLUGINS_TEST_SECRET", "a key of the host's");
-        var profile = OperatingSystem.IsWindows() ? "USERPROFILE" : "HOME";
         await using var rig = new Rig();
-        rig.On(Rig.Manifest("env", extra: credential ? """, "credentials": [ "github.com" ]""" : ""));
+        rig.On(Rig.Manifest("env"));
 
         var said = (await rig.Land()).Words.Split('\n');
 
         var data = rig.Plugins.DataOf("stub");
         Assert.DoesNotContain(said, v => v.StartsWith("DAORIS_PLUGINS_TEST_SECRET=", StringComparison.OrdinalIgnoreCase));
-        Assert.Equal(credential, said.Contains($"{profile}={Environment.GetEnvironmentVariable(profile)}"));   // what `git credential fill` finds its helper by, only where granted
+        Assert.DoesNotContain(said, v => v.StartsWith("USERPROFILE=", StringComparison.OrdinalIgnoreCase));
         Assert.Contains("DAORIS_PLUGIN_ID=stub", said);
         Assert.Contains($"DAORIS_PLUGIN_DATA={data}", said);
         Assert.Contains("DAORIS_PLUGIN_WIRE=1", said);
         Assert.Contains(said, v => v.StartsWith($"TEMP={data}{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase));
-        var named = (await rig.Row("stub")).Detail!.Words!;   // the switch the owner pressed names the credential it granted
-        Assert.Equal(credential ? ("plugins.version.credentials", "github.com") : ("plugins.version", null), (named.Key, named.Args!.GetValueOrDefault("hosts")));
     }
 
     [Theory]

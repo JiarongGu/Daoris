@@ -9,26 +9,21 @@ namespace Daoris.Plugins;
 public sealed class PluginRefusedException(string message) : InvalidOperationException(message);
 
 /// <summary>A plugin's `plugin.json` (D64, D387), read whole before anything runs: its id, its version, the wire it speaks, the command that starts it where
-/// it speaks, and its sections (`agents`, `servers`, `tools`, `routes`, `subscribes`, `rows`, and `credentials`: the hosts whose git credential of the
-/// machine it reads, D388). Surface is what the owner grants: the command and each section's entries (`routes/land`, `credentials/github.com`), each with its
-/// declaration; a grant names the surface's digest, so a changed surface needs a new grant and a new version alone does not. Daoris knows no plugin by name:
-/// what one offers is what its manifest declares.</summary>
+/// it speaks, and its sections (`agents`, `servers`, `tools`, `routes`, `subscribes`, `rows`). Surface is what the owner grants: the command and each section's
+/// entries (`routes/land`), each with its declaration; a grant names the surface's digest, so a changed surface needs a new grant and a new version alone
+/// does not. Daoris knows no plugin by name: what one offers is what its manifest declares.</summary>
 public sealed partial record Manifest(string Id, string Version, int Wire, IReadOnlyList<string> Command, IReadOnlyDictionary<string, string> Surface)
 {
     public const string File = "plugin.json";
     /// <summary>The one wire this build speaks: `deliver` to the plugin, `answer` and `emit` from it, JSON-RPC notifications on its stdio.</summary>
     public const int SpokenWire = 1;
 
-    static readonly string[] Sections = ["agents", "servers", "tools", "routes", "subscribes", "rows", "credentials"];
+    static readonly string[] Sections = ["agents", "servers", "tools", "routes", "subscribes", "rows"];
     /// <summary>The sections a plugin serves through its own process, so a manifest that declares one names the command that starts it.</summary>
     static readonly string[] Spoken = ["tools", "routes", "subscribes", "rows"];
 
     [GeneratedRegex("^[a-z0-9][a-z0-9-]*$")]
     private static partial Regex Named();
-
-    /// <summary>A host's name alone, in lower case: no scheme, user, port or path.</summary>
-    [GeneratedRegex(@"^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$")]
-    private static partial Regex Host();
 
     public string Digest => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(
         string.Join('\n', Surface.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => $"{p.Key} {p.Value}")))));
@@ -70,9 +65,8 @@ public sealed partial record Manifest(string Id, string Version, int Wire, IRead
             if (entries.ValueKind != JsonValueKind.Array) throw Refuse($"its '{section}' is not a list");
             foreach (var entry in entries.EnumerateArray())
             {
-                var name = section is "subscribes" or "credentials" ? (entry.ValueKind == JsonValueKind.String ? entry.GetString() : null) : Text(entry, "name");
+                var name = section == "subscribes" ? (entry.ValueKind == JsonValueKind.String ? entry.GetString() : null) : Text(entry, "name");
                 if (string.IsNullOrEmpty(name) || name.Contains('/') || name.Contains('@')) throw Refuse($"an entry of its '{section}' has no plain name");
-                if (section == "credentials" && !Host().IsMatch(name)) throw Refuse($"its credential '{name}' is not a host name alone, as github.com");
                 if (!surface.TryAdd($"{section}/{name}", JsonSerializer.Serialize(entry))) throw Refuse($"its '{section}' names {name} twice");
             }
         }
