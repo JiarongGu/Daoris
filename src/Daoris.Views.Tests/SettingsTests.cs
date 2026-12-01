@@ -1,0 +1,74 @@
+using System.Text.Json;
+using Daoris.Kernel;
+using Daoris.Kernel.Rows;
+using Xunit;
+
+namespace Daoris.Views.Tests;
+
+/// <summary>The owner's window preferences Views keeps (theme, language) and the Settings place that shows every unit's settings, list and page.</summary>
+public class SettingsTests
+{
+    static readonly DateTimeOffset Noon = new(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
+
+    sealed class Clock : IClock { public DateTimeOffset Now => Noon; }
+
+    static string Scratch()
+    {
+        var root = AppContext.BaseDirectory;
+        while (!File.Exists(Path.Combine(root, "daoris.json"))) root = Path.GetDirectoryName(root) ?? throw new InvalidOperationException("no repository root above the tests");
+        return Path.Combine(root, "_fixtures", "views-settings", Guid.NewGuid().ToString("N")[..8]);
+    }
+
+    static JsonElement Said(string value) => JsonSerializer.SerializeToElement(new Dictionary<string, string> { ["value"] = value });
+
+    static async Task<Row> Shown(IRowSource source, string id)
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        await foreach (var change in source.Watch(deadline.Token))
+            if (change is Upserted u && u.Row.Id == id) return u.Row;
+        throw new InvalidOperationException($"no row {id}");
+    }
+
+    [Fact]
+    public async Task The_theme_chosen_applies_at_once_and_is_kept_by_the_next_start()
+    {
+        var folder = Scratch();
+        var first = new Preferences(folder, new Clock());
+        var theme = await Shown(first, "preference/theme");
+        Assert.Equal(("system", "preference/theme/system"), (theme.Class, theme.Form!.Initial));
+
+        var answer = await first.PressAsync(new Press(theme.Id, "set", Said("preference/theme/dark"), theme.Version), CancellationToken.None);
+
+        Assert.Equal(("dark", "preference/theme/dark"), (answer.Row!.Class, answer.Row.Form!.Initial));
+        Assert.Equal("dark", (await Shown(new Preferences(folder, new Clock()), "preference/theme")).Class);   // a new start reads what was kept
+        Assert.Equal("host.refused.payload", (await first.PressAsync(new Press(theme.Id, "set", Said("preference/theme/purple"), null), CancellationToken.None)).Refusal!.Key);
+    }
+
+    [Fact]
+    public async Task The_language_switched_is_in_every_snapshot_and_the_settings_list_and_page_show_it()
+    {
+        using var service = new ViewService([], Scratch(), new Clock(), _ => { }, Lexicon.Of([typeof(ViewService).Assembly]));
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        Dictionary<string, Row> rows;
+        while (true)
+        {
+            var next = service.Changed();
+            rows = service.Compose("settings/language", service.Since, 50);
+            if (rows.ContainsKey("preference/language")) break;
+            await next.WaitAsync(deadline.Token);
+        }
+        var owner = new Actor("owner", ActorKind.Owner, null, "owner", null, null, null, "e");
+        Assert.Equal("system", rows["preference/language"].Class);
+
+        var answer = await service.PressAsync(owner, new Press("preference/language", "set", Said("preference/language/zh-Hans"), rows["preference/language"].Version), CancellationToken.None);
+
+        Assert.Equal("zh-Hans", answer.Row!.Class);
+        var again = service.Compose("settings/language", service.Since, 50);
+        Assert.Equal("zh-Hans", again["preference/language"].Class);
+        Assert.Contains("preference/language", again["shell/preferences"].Children);   // every place carries them, so the page switches before it draws
+        Assert.Contains("preference/language", again["region/main"].Children.SelectMany(c => again[c].Children));
+        Assert.Contains("activity/settings", again["place/shell"].Children);
+        Assert.Equal(["settings", "settings/language", "settings/risk", "settings/machine"], again["region/side"].Children.Select(c => again[c].Opens));   // the list; the page is the one open
+        Assert.True(Places.Exists("settings/risk") && !Places.Exists("settings/nothing"));
+    }
+}
