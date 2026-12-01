@@ -1,0 +1,5 @@
+.bar { display: flex; align-items: center; gap: var(--space-3); min-height: 3rem; padding: var(--space-2) var(--space-4) var(--space-2) var(--space-5); border-bottom: 1px solid var(--line); background: var(--raised); }
+.bar-title { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.bar-title .heading { font-size: var(--text-body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bar-title .text { font-size: var(--text-caption); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bar .parts { flex: none; max-width: 40%; }

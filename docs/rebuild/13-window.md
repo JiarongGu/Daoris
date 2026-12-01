@@ -35,12 +35,11 @@ React and TypeScript through `@shenora/react` (its bridge carries the snapshot r
 built by Vite; React and `@shenora/react` (pinned to the published version) are the page's runtime dependencies. `src/Daoris.Page/src/`:
 
 - `gen/` (ignored, built): the row contract's types generated from the .NET records, and the catalogue keys as a union.
-- `tokens.css`: colour, space, type, radius as custom properties; light and dark by `prefers-color-scheme`.
-- `atoms/`: the only components that render raw elements: text, icon, button, badge, time, field.
-- `molecules/`: state mark (colour + glyph + word), evidence line (how known, as of when, the tier), act button (held press
-  for an act marked irreversible), label with count.
-- `organisms/`: one row renderer by kind, the decision card (one anatomy for every owner item), a keyed list.
-- `templates/`: the rail and the list and detail panes.
+- `tokens.css`: the earlier window's palette, type scale, space, radius and motion as custom properties (D386); light and dark by `prefers-color-scheme`, or by `data-theme`; the only file that holds a value (`check-css.ts`, with the twins and the contrast table as tests). `base.css` holds the reset and the base rules; one stylesheet sits beside each component.
+- `atoms/`: the only components that render raw elements: box, text, icon (an in-house sprite), button, field, chip (chip, pill, count), rule, disclosure, time.
+- `molecules/`: state mark (colour + glyph + word), meta and evidence lines (how known, as of when, the tier), act button (a held press fills the button for a second, for an act marked irreversible), note, prose, fold, said head, side item, place button, pick, bar, toast, label with count.
+- `organisms/`: one row renderer by `Shape` (the kernel's row contract says how a row is drawn), the decision card, the run card, the transcript, the composer (one box with picks), the side list, the activity and status bars, toasts, a keyed list.
+- `templates/`: `shell` (activity bar, side panel, pane, status bar) and `reading` (bar, one scrolling column that follows the foot, the docked composer).
 - `places/`: Home first; each place composes organisms and a template, nothing else.
 - `core/`: the row store fed by the snapshot and the changes (`views.tsx` is the one place the page speaks to the module), the router, translate.
 
@@ -76,7 +75,7 @@ one repository, watches the line it starts, and answers on Home. Views' places a
 newest first, each with its parts under it), `session/<line>` (one line's panel: the line row with its parts, a section holding the line's delivery run with its requirements (the checks and the reader, each with its state, findings and the tier that ran; Delivery titles a run with its quest, a line's id is its quest's), and a section holding its story in time order;
 `OPEN` carries `tail`, the number of newest entries, and the section's note says how many earlier ones are not shown), `asks` (the composer and the asks, each with
 its quests) and `studio` (the accounts and the repositories, each led by the composer that adds one). A line's story is rows of kind `story` that Lines
-publishes, one for each fact the owner reads, at the fact's time; a saying or a last message of more than 2,000 characters is cut with an ellipsis in its row, and the fact keeps the whole. The rail lists Home, Sessions, Asks and Studio; a press acts only on a row the place the
+publishes, one for each fact the owner reads, at the fact's time; a saying or a last message of more than 2,000 characters is cut with an ellipsis in its row, and the fact keeps the whole. The activity bar lists Home, Asks and Studio (Sessions is not a place: the side panel of every place lists the conversations, and a line's transcript is `session/<line>`, which holds its delivery run as one card among its story in time order); every place is a root row whose children are region rows (`region/side`, `region/main`, `region/composer`) beside `place/shell`, which carries the activities and the status items; a row carries a `Shape` its source sets, which the page draws by; a press acts only on a row the place the
 module has open shows (`views.refused.place` otherwise), and only the seat's owner presses at all.
 
 The three composers are rows of kind `composer` (`composer/ask`, `composer/repository`, `composer/account`) published by the Host (`OwnerRows`), with the

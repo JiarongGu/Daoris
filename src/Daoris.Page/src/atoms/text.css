@@ -1,0 +1,13 @@
+.text.soft, .paragraph.soft { color: var(--ink-soft); }
+.text.faint, .paragraph.faint, .time { color: var(--ink-faint); }
+.text.strong { font-weight: var(--weight-strong); }
+.text.title { font-weight: var(--weight-strong); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.text.mono { font-family: var(--font-mono); font-size: var(--text-caption); line-height: var(--leading-caption); }
+.text.small { font-size: var(--text-caption); line-height: var(--leading-caption); }
+.paragraph { margin: 0; }
+.paragraph.lines { white-space: pre-wrap; overflow-wrap: anywhere; }
+.heading { margin: 0; font-weight: var(--weight-strong); }
+.heading.level-1 { font-size: var(--text-display); line-height: var(--leading-display); }
+.heading.level-2, .heading.level-3 { font-size: var(--text-heading); line-height: var(--leading-heading); text-wrap: balance; }
+.code { padding: 1px 5px; border-radius: var(--radius-control); background: var(--sunken); font-family: var(--font-mono); font-size: inherit; overflow-wrap: anywhere; }
+.code-block { margin: 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-card); background: var(--sunken); overflow-x: auto; font-family: var(--font-mono); font-size: var(--text-small); line-height: var(--leading-body); }

@@ -1,55 +1,121 @@
-/* Colour, space, type and radius, once: light and dark by the system's own setting. Every other rule reads these. */
+/* The window's tokens, ported from the earlier window's `tokens.css`: roles and values, with the contrast table that came with them
+   (`check-css.test.ts` holds it). Components name ROLES, never a value; only this file holds one (`check-css.ts`).
+   Near-neutral greys with a faint cool lean, so the only warm things in the window are amber and red. One blue accent for what can be
+   pressed, the focus ring and what moves; amber (`you`) for what waits on the owner and nothing else; a crimson red (`fail`) for a failure
+   alone; green (`ok`) for an outcome, never a large fill. There is no neutral state colour: waiting, idle, off and ended are told by their
+   mark's shape in `ink-soft` or `ink-faint`.
+   The palette stands in four blocks, in this order: light, dark by the system, and the two a person may choose (`data-theme` on the root,
+   more specific than the media query, so it wins wherever the system stands). Each chosen block copies its twin; the test holds them equal. */
 :root {
   color-scheme: light dark;
-  --surface: #fafaf9;
-  --raised: #ffffff;
-  --border: #dcdad6;
-  --text: #1c1b19;
-  --muted: #5f5c57;
-  --accent: #1f5fd1;
-  --accent-text: #ffffff;
-  --idle: #5f5c57;
-  --working: #1f5fd1;
-  --waiting: #8a5a00;
-  --needs: #b3261e;
-  --done: #1d6b3a;
-  --failed: #b3261e;
-  --off: #6e6b66;
-
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-6: 24px;
-  --radius: 8px;
-  --font: system-ui, "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif;
-  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
-  --size-body: 14px;
-  --size-small: 12px;
-  --size-title: 16px;
-  --size-head: 20px;
-  --motion: 150ms;
+  /* Surfaces: the chrome bars (sunken), the sidebar (page), the reading pane and cards (raised), what floats, a row under the pointer. */
+  --page: #f6f7f8; --raised: #ffffff; --sunken: #eeeff1; --overlay: #ffffff; --hover: #e9eaed; --scrim: rgb(15 17 20 / 0.4);
+  /* Lines: a row's separator, a card's edge, a control's edge (3:1). */
+  --line-subtle: #e4e5e8; --line: #d1d3d8; --line-strong: #7b7f88;
+  /* Ink: text, secondary, metadata (each 4.5:1), and a disabled control's label alone. */
+  --ink: #17191c; --ink-soft: #4d5158; --ink-faint: #62666e; --ink-disabled: #8e929a;
+  /* The accent, its ink for links and words that act, the label on it, a selected row's field. */
+  --accent: #2f5bd3; --accent-ink: #2346a8; --on-accent: #ffffff; --accent-soft: #e1eafc;
+  /* The owner's alone: the ◆ mark, the waits count, a decision card's edge and field. */
+  --you: #b27400; --you-ink: #875000; --you-soft: #fff3d6; --on-you: #0e1014;
+  /* A failure; an outcome. */
+  --fail: #cf2d3f; --fail-ink: #a81d2f; --fail-soft: #fdebed; --on-fail: #ffffff;
+  --ok: #1f8050; --ok-ink: #19683f; --ok-soft: #e5f4ec;
+  /* Shadows only on what floats over the window. */
+  --shadow-popover: 0 4px 16px rgb(15 17 20 / 0.12); --shadow-sheet: 0 12px 48px rgb(15 17 20 / 0.22);
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
-    --surface: #161514;
-    --raised: #1f1e1c;
-    --border: #3a3835;
-    --text: #ecebe8;
-    --muted: #a9a59f;
-    --accent: #7aa7ff;
-    --accent-text: #0d1b36;
-    --idle: #a9a59f;
-    --working: #7aa7ff;
-    --waiting: #e0b24f;
-    --needs: #ff8a80;
-    --done: #6fd196;
-    --failed: #ff8a80;
-    --off: #8d8982;
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --page: #111316; --raised: #191b1f; --sunken: #0b0c0e; --overlay: #212429; --hover: #292c32; --scrim: rgb(0 0 0 / 0.55);
+    --line-subtle: #282b30; --line: #383b42; --line-strong: #787c86;
+    --ink: #eaecef; --ink-soft: #b1b5bd; --ink-faint: #959aa3; --ink-disabled: #6d717a;
+    --accent: #5f86f2; --accent-ink: #93aef8; --on-accent: #0e1014; --accent-soft: #1c2a4d;
+    --you: #f0b03a; --you-ink: #f6c567; --you-soft: #36280b; --on-you: #0e1014;
+    --fail: #f05c6c; --fail-ink: #ff9aa3; --fail-soft: #3b161c; --on-fail: #0e1014;
+    --ok: #49b279; --ok-ink: #7ad3a0; --ok-soft: #11301f;
+    --shadow-popover: 0 4px 16px rgb(0 0 0 / 0.45); --shadow-sheet: 0 12px 48px rgb(0 0 0 / 0.6);
   }
 }
 
+:root[data-theme="light"] {
+  color-scheme: light;
+  --page: #f6f7f8; --raised: #ffffff; --sunken: #eeeff1; --overlay: #ffffff; --hover: #e9eaed; --scrim: rgb(15 17 20 / 0.4);
+  --line-subtle: #e4e5e8; --line: #d1d3d8; --line-strong: #7b7f88;
+  --ink: #17191c; --ink-soft: #4d5158; --ink-faint: #62666e; --ink-disabled: #8e929a;
+  --accent: #2f5bd3; --accent-ink: #2346a8; --on-accent: #ffffff; --accent-soft: #e1eafc;
+  --you: #b27400; --you-ink: #875000; --you-soft: #fff3d6; --on-you: #0e1014;
+  --fail: #cf2d3f; --fail-ink: #a81d2f; --fail-soft: #fdebed; --on-fail: #ffffff;
+  --ok: #1f8050; --ok-ink: #19683f; --ok-soft: #e5f4ec;
+  --shadow-popover: 0 4px 16px rgb(15 17 20 / 0.12); --shadow-sheet: 0 12px 48px rgb(15 17 20 / 0.22);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #111316; --raised: #191b1f; --sunken: #0b0c0e; --overlay: #212429; --hover: #292c32; --scrim: rgb(0 0 0 / 0.55);
+  --line-subtle: #282b30; --line: #383b42; --line-strong: #787c86;
+  --ink: #eaecef; --ink-soft: #b1b5bd; --ink-faint: #959aa3; --ink-disabled: #6d717a;
+  --accent: #5f86f2; --accent-ink: #93aef8; --on-accent: #0e1014; --accent-soft: #1c2a4d;
+  --you: #f0b03a; --you-ink: #f6c567; --you-soft: #36280b; --on-you: #0e1014;
+  --fail: #f05c6c; --fail-ink: #ff9aa3; --fail-soft: #3b161c; --on-fail: #0e1014;
+  --ok: #49b279; --ok-ink: #7ad3a0; --ok-soft: #11301f;
+  --shadow-popover: 0 4px 16px rgb(0 0 0 / 0.45); --shadow-sheet: 0 12px 48px rgb(0 0 0 / 0.6);
+}
+
+/* What no theme changes: faces, the scale, space, shape, motion, layers. */
+:root {
+  /* One type scale for Latin and Han. Each step's line height is a variable that Chinese resets, taller, and the face follows the words'
+     language: the window's words the window's, authored content its own (it carries its own `lang`). The Latin face leads, so Latin words
+     and numerals in a Chinese line keep it; under Chinese the punctuation alias leads it, so curly quotes, the ellipsis, the middle dot and
+     the em dash are set full width by the Han face. */
+  --font-ui: "Segoe UI Variable Text", "Segoe UI", system-ui, "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif;
+  --font-mono: "Cascadia Mono", Consolas, "Sarasa Mono SC", "Microsoft YaHei UI", ui-monospace, monospace;
+  --text-caption: 0.75rem;
+  --text-small: 0.8125rem;
+  --text-body: 0.875rem;
+  --text-read: 0.9375rem;
+  --text-heading: 1rem;
+  --text-display: 1.25rem;
+  --leading-caption: 1rem;
+  --leading-small: 1.125rem;
+  --leading-body: 1.25rem;
+  --leading-read: 1.7;
+  --leading-heading: 1.375rem;
+  --leading-display: 1.75rem;
+  --weight-strong: 600;
+
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px; --space-7: 48px; --space-8: 64px;
+  --size-control: 2rem; --size-control-sm: 1.75rem; --size-row: 2rem; --size-row-2: 2.75rem; --size-statusbar: 1.5rem; --size-activity: 3rem;
+  --size-side: 18.75rem; --size-inspector: 25rem; --size-palette: 40rem; --size-column: 46rem; --size-measure: 72ch; --size-icon: 1rem;
+
+  --radius-control: 6px; --radius-card: 8px; --radius-overlay: 12px; --radius-pill: 999px;
+
+  --duration-quick: 120ms; --duration-move: 180ms; --duration-sheet: 240ms; --duration-hold: 1000ms;
+  --ease-enter: cubic-bezier(0, 0, 0.2, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  /* A mark at rest is still: it pulses three times as it arrives, then settles; the word beside it says the rest. */
+  --pulse: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) 3;
+
+  --z-sticky: 1; --z-sheet: 10; --z-palette: 20; --z-popover: 30; --z-toast: 40; --z-tooltip: 50;
+}
+
+:lang(zh) {
+  --font-ui: "Daoris Han Punct", "Segoe UI Variable Text", "Segoe UI", system-ui, "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif;
+  --leading-caption: 1.125rem;
+  --leading-small: 1.25rem;
+  --leading-body: 1.375rem;
+  --leading-heading: 1.5rem;
+  --leading-display: 1.875rem;
+  --leading-read: 1.8;
+  line-break: strict;
+  text-autospace: normal;
+}
+
+@font-face { font-family: "Daoris Han Punct"; src: local("Microsoft YaHei UI"), local("Microsoft YaHei"), local("PingFang SC"), local("Noto Sans SC"); font-weight: 400; unicode-range: U+2018-201D, U+2026, U+00B7, U+2014; }
+@font-face { font-family: "Daoris Han Punct"; src: local("Microsoft YaHei UI Bold"), local("Microsoft YaHei Bold"), local("PingFang SC Semibold"), local("Noto Sans SC Bold"); font-weight: 600; unicode-range: U+2018-201D, U+2026, U+00B7, U+2014; }
+
+/* Reduced motion: every duration 0. */
 @media (prefers-reduced-motion: reduce) {
-  :root { --motion: 0ms; }
+  :root { --duration-quick: 0ms; --duration-move: 0ms; --duration-sheet: 0ms; --pulse: none; }
 }
