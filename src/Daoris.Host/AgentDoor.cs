@@ -5,9 +5,6 @@ using Daoris.Lines;
 
 namespace Daoris.Host;
 
-/// <summary>An agent's press: one JSON line, no proof of the owner, because it is not the owner's.</summary>
-sealed record AgentPress(string Verb, string[] Args);
-
 /// <summary>The agents' own door: a second pipe, limited to the current user like the owner's, that takes `ask` and `say` for a line and
 /// nothing else. It shares no verb, no code path and no channel with the owner's door: what comes through it is the agent's, so an answer, a
 /// policy or any other press sent here is refused as not the owner's, and no verb of it closes, approves or lands.</summary>
@@ -19,7 +16,7 @@ static class AgentDoor
     public static string PipeOf(Home home) => home.Pipe + "-agents";
 
     /// <summary>What the door does with one press; the words it is refused with are the reply's.</summary>
-    public static async Task<Reply> RunAsync(ILines lines, AgentPress? press, CancellationToken ct)
+    public static async Task<Reply> RunAsync(ILines lines, Press? press, CancellationToken ct)
     {
         try
         {
@@ -57,7 +54,7 @@ static class AgentDoor
             using var read = CancellationTokenSource.CreateLinkedTokenSource(ct);
             read.CancelAfter(TimeSpan.FromSeconds(10));
             var line = await new StreamReader(pipe, Encoding.UTF8, false, 4096, true).ReadLineAsync(read.Token);
-            var press = line is null ? null : JsonSerializer.Deserialize<AgentPress>(line, Wire.Json);
+            var press = line is null ? null : JsonSerializer.Deserialize<Press>(line, Wire.Json);
             reply = await RunAsync(lines, press, ct);
         }
         catch (Exception e) when (e is JsonException or OperationCanceledException or IOException) { reply = new(false, "refused: the press could not be read: " + e.Message); }
@@ -82,7 +79,7 @@ static class AgentDoor
         connect.CancelAfter(TimeSpan.FromSeconds(10));
         try { await client.ConnectAsync(connect.Token); }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return new(false, "no host is serving this home"); }
-        await client.WriteAsync(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new AgentPress(verb, args), Wire.Json) + "\n"), ct);
+        await client.WriteAsync(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new Press(verb, args), Wire.Json) + "\n"), ct);
         await client.FlushAsync(ct);
         var line = await new StreamReader(client, Encoding.UTF8).ReadLineAsync(ct);
         return line is null ? new(false, "the host closed without answering") : JsonSerializer.Deserialize<Reply>(line, Wire.Json)!;

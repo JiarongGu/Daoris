@@ -212,7 +212,7 @@ public class QuestionTests
         var work = s.Work();
         var id = await work.AskAsync(ToOwner(), Ct);
         Assert.Equal("work.refused.owner-only", await Refusal(() => work.AnswerAsync(id, Outcome.Pass, "no", Holder, Ct)));
-        await work.AnswerAsync(id, Outcome.Refused, "no", new Channel(Door.OwnerKey, "owner"), Ct);
+        await work.AnswerAsync(id, Outcome.Refused, "no", new Channel(Door.Window, "owner"), Ct);
         Assert.Equal(Outcome.Refused, (await First(work, "intake-1")).Outcome);
     }
 

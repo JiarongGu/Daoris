@@ -54,7 +54,6 @@ static class HostApp
     {
         using var held = home.TakeLock();
         var log = new HostLog(home.Sub("host.log"));
-        var key = home.EnsureKey(log.Write);
         using var life = new CancellationTokenSource();
         Console.CancelKeyPress += (_, e) => { e.Cancel = true; life.Cancel(); };
         AppDomain.CurrentDomain.ProcessExit += (_, _) => life.Cancel();
@@ -66,10 +65,9 @@ static class HostApp
             ("lines", Knobs.Faulty("lines", units.Lines.LookAsync, log.Write)),
         ], Knobs.Period(log.Write), Knobs.Bound(log.Write), log.Write);
         var verbs = new Verbs(home, units, () => _ = looks.Once(life.Token));
-        var verifier = new Verifier(key);
 
         var ticking = looks.RunAsync(life.Token);
-        var listening = ListenAsync(home.Pipe, verifier, verbs, log, life.Token);
+        var listening = ListenAsync(home.Pipe, verbs, log, life.Token);
         var agents = AgentDoor.ListenAsync(AgentDoor.PipeOf(home), units.Lines, log, life.Token);
         var holding = units.Holders.RunAsync(life.Token).ContinueWith(t => { if (t.IsFaulted) log.Write($"holders: {t.Exception!.GetBaseException()}"); }, TaskScheduler.Default);
         Console.Out.WriteLine($"daoris-host serving pid={Environment.ProcessId} pipe={home.Pipe}");
@@ -78,8 +76,8 @@ static class HostApp
         return 0;
     }
 
-    /// <summary>The pipe, limited to the current user: each press one line in, one line out.</summary>
-    static async Task ListenAsync(string name, Verifier verifier, Verbs verbs, HostLog log, CancellationToken ct)
+    /// <summary>The owner's pipe, limited to the current Windows user, so a press through it is the owner's: each press one line in, one line out.</summary>
+    static async Task ListenAsync(string name, Verbs verbs, HostLog log, CancellationToken ct)
     {
         try
         {
@@ -88,13 +86,13 @@ static class HostApp
                 var server = new NamedPipeServerStream(name, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte,
                     PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
                 await server.WaitForConnectionAsync(ct);
-                _ = Task.Run(() => AnswerAsync(server, verifier, verbs, log, ct), CancellationToken.None);
+                _ = Task.Run(() => AnswerAsync(server, verbs, log, ct), CancellationToken.None);
             }
         }
         catch (OperationCanceledException) { }
     }
 
-    static async Task AnswerAsync(NamedPipeServerStream pipe, Verifier verifier, Verbs verbs, HostLog log, CancellationToken ct)
+    static async Task AnswerAsync(NamedPipeServerStream pipe, Verbs verbs, HostLog log, CancellationToken ct)
     {
         await using var _ = pipe;
         Reply reply;
@@ -103,9 +101,8 @@ static class HostApp
             using var read = CancellationTokenSource.CreateLinkedTokenSource(ct);
             read.CancelAfter(TimeSpan.FromSeconds(10));
             var line = await new StreamReader(pipe, Encoding.UTF8, false, 4096, true).ReadLineAsync(read.Token);
-            var press = line is null ? null : JsonSerializer.Deserialize<PressLine>(line, Wire.Json);
+            var press = line is null ? null : JsonSerializer.Deserialize<Press>(line, Wire.Json);
             if (press is null || press.Args is null || press.Verb is null) reply = new(false, "refused: not a press");
-            else if (verifier.Check(press) is { } refused) reply = new(false, refused);
             else reply = new(true, await verbs.RunAsync(press.Verb, press.Args, ct));
         }
         catch (Refusal e) { reply = new(false, e.Message); }

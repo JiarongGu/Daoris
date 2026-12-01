@@ -12,7 +12,7 @@ namespace Daoris.Lines.Tests;
 [Trait("Category", "Process")]
 public class PermissionTests
 {
-    static readonly Daoris.Work.Channel Owner = new(Door.OwnerKey, "owner");
+    static readonly Daoris.Work.Channel Owner = new(Door.Window, "owner");
 
     /// <summary>A line whose builder is quiet, and the callback its builder's start was given.</summary>
     static async Task<(LineId Line, string Copy, Func<PermissionAsk, Task<PermissionVerdict>> Ask)> Open(World world)

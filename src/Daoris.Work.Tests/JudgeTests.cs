@@ -5,7 +5,7 @@ namespace Daoris.Work.Tests;
 public class JudgeTests
 {
     static readonly CancellationToken Ct = CancellationToken.None;
-    static readonly Channel Owner = new(Door.OwnerKey, "owner");
+    static readonly Channel Owner = new(Door.Window, "owner");
 
     static Class Judged(Work work, string kind, string place = "machine/ws/repo") => work.Judge(new Act(kind, place, "agent-1", [])).Class;
 

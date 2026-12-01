@@ -38,7 +38,7 @@ public class PortTests
         Assert.False(answerers.NeedsOwner(new RepoId("alpha"), "main", ["a.cs"]));
 
         var proposal = await work.ProposeAsync([new("line.land", "machine/ws/alpha", "owner", null)], Ct);
-        await work.AcceptAsync(proposal.Id, proposal.Digest, new Channel(Door.OwnerKey, "owner"), Ct);
+        await work.AcceptAsync(proposal.Id, proposal.Digest, new Channel(Door.Window, "owner"), Ct);
 
         Assert.True(answerers.NeedsOwner(new RepoId("alpha"), "main", ["a.cs"]));
         Assert.False(answerers.NeedsOwner(new RepoId("beta"), "main", ["a.cs"]));

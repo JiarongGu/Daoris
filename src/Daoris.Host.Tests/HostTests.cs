@@ -32,57 +32,6 @@ public class HostTests
     }
 
     [Fact]
-    public async Task The_key_is_made_at_the_first_start_and_its_file_is_the_current_users_alone()
-    {
-        using var home = new Home();
-        await home.ServeAsync();
-
-        Assert.Equal(32, home.Key.Length);
-        if (OperatingSystem.IsWindows()) AssertOnlyMine(Path.Combine(home.Folder, "owner.key"));
-    }
-
-    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
-    static void AssertOnlyMine(string file)
-    {
-        var security = new FileInfo(file).GetAccessControl();
-        var me = System.Security.Principal.WindowsIdentity.GetCurrent().User!;
-        var rules = security.GetAccessRules(true, true, typeof(System.Security.Principal.SecurityIdentifier)).Cast<System.Security.AccessControl.FileSystemAccessRule>().ToList();
-        Assert.True(security.AreAccessRulesProtected);
-        Assert.All(rules, r => Assert.Equal(me, r.IdentityReference));
-    }
-
-    [Fact]
-    public async Task A_press_with_a_wrong_mac_a_stale_time_or_a_replayed_mac_is_refused_and_the_clients_press_is_accepted()
-    {
-        using var home = new Home();
-        await home.ServeAsync();
-
-        var wrong = await home.PressAsync("rows", [], Home.Now, mac: new string('0', 64));
-        Assert.False(wrong["ok"]!.GetValue<bool>());
-        Assert.Contains("mac", wrong["text"]!.GetValue<string>());
-
-        var stale = await home.PressAsync("rows", [], Home.Now - 3 * 60_000);   // a right mac, three minutes old
-        Assert.False(stale["ok"]!.GetValue<bool>());
-        Assert.Contains("stale", stale["text"]!.GetValue<string>());
-        var ahead = await home.PressAsync("rows", [], Home.Now + 3 * 60_000);
-        Assert.False(ahead["ok"]!.GetValue<bool>());
-
-        var at = Home.Now;
-        var first = await home.PressAsync("rows", [], at);
-        Assert.True(first["ok"]!.GetValue<bool>());
-        var replay = await home.PressAsync("rows", [], at);   // the same press again
-        Assert.False(replay["ok"]!.GetValue<bool>());
-        Assert.Contains("replay", replay["text"]!.GetValue<string>());
-
-        var client = await home.RunAsync("rows");
-        Assert.Equal(0, client.Exit);
-
-        var refused = await home.RunAsync("repo", "add", "x", home.Folder);   // not a git root: the client prints the words and exits 1
-        Assert.Equal(1, refused.Exit);
-        Assert.NotEmpty(refused.Error + refused.Out);
-    }
-
-    [Fact]
     public async Task A_press_with_no_mac_on_the_owners_pipe_is_accepted_as_the_owners_and_an_owner_press_on_the_agents_door_is_refused()
     {
         using var home = new Home();
@@ -97,6 +46,11 @@ public class HostTests
             Assert.False(agents["ok"]!.GetValue<bool>());
             Assert.Contains("not the owner", agents["text"]!.GetValue<string>());
         }
+
+        Assert.Equal(0, (await home.RunAsync("rows")).Exit);
+        var refused = await home.RunAsync("repo", "add", "x", home.Folder);   // not a git root: the client prints the words and exits 1
+        Assert.Equal(1, refused.Exit);
+        Assert.NotEmpty(refused.Error + refused.Out);
     }
 
     [Fact]
@@ -174,48 +128,6 @@ public class HostTests
         new(more.Select(m => KeyValuePair.Create(m.Item1, m.Item2))) { ["DAORIS_HOST_TESTING"] = "1" };
 
     static int Count(string text, string pattern) => Regex.Matches(text, pattern).Count;
-
-    [Fact]
-    public async Task A_key_that_is_not_exactly_32_bytes_is_regenerated_and_said_and_no_temporary_file_stays()
-    {
-        using var home = new Home();
-        File.WriteAllBytes(Path.Combine(home.Folder, "owner.key"), [1, 2, 3, 4, 5]);   // a short key a crash left
-        await home.ServeAsync();
-
-        Assert.Equal(32, home.Key.Length);
-        Assert.Contains("owner.key", home.LogText());
-        Assert.Empty(Directory.GetFiles(home.Folder, "owner.key.*.tmp"));
-        Assert.Equal(0, (await home.RunAsync("rows")).Exit);   // and the client signs with the new key
-    }
-
-    [Fact]
-    public async Task A_press_stamped_before_the_hosts_start_is_refused_even_with_a_right_mac()
-    {
-        using var home = new Home();
-        await home.ServeAsync();
-        var since = DateTimeOffset.Parse(home.Lock()["since"]!.GetValue<string>()).ToUnixTimeMilliseconds();
-
-        var captured = await home.PressAsync("rows", [], since - 5_000);   // inside the two minutes, but before this host began
-
-        Assert.False(captured["ok"]!.GetValue<bool>());
-        Assert.Contains("before", captured["text"]!.GetValue<string>());
-    }
-
-    [Fact]
-    public async Task A_mac_still_inside_its_window_is_never_forgotten_however_many_presses_follow()
-    {
-        using var home = new Home();
-        await home.ServeAsync();
-        var first = Home.Now + 1;
-        Assert.True((await home.PressAsync("rows", [], first))["ok"]!.GetValue<bool>());
-        // Verified presses of a verb the host does not know (cheap to answer): each leaves its mac among those remembered.
-        for (var i = 2; i <= 1_100; i++) await home.PressAsync("nothing", [], Home.Now + i);
-
-        var replay = await home.PressAsync("rows", [], first);
-
-        Assert.False(replay["ok"]!.GetValue<bool>());
-        Assert.Contains("replay", replay["text"]!.GetValue<string>());
-    }
 
     [Theory]
     [InlineData("abc")]

@@ -8,7 +8,7 @@ namespace Daoris.Host;
 /// <summary>What the host says when it will not act; the words reach the one who pressed.</summary>
 sealed class Refusal(string message) : Exception(message);
 
-/// <summary>The home: where it is, its one holder, the owner's key, the registered repositories.</summary>
+/// <summary>The home: where it is, its one holder, the registered repositories.</summary>
 sealed class Home
 {
     readonly object gate = new();
@@ -25,7 +25,6 @@ sealed class Home
 
     public string Folder { get; }
     public string Sub(string name) => Path.Combine(Folder, name);
-    string KeyFile => Sub("owner.key");
 
     /// <summary>The pipe's name: the user and a hash of the home, so each user's each home has its own.</summary>
     public string Pipe
@@ -65,29 +64,6 @@ sealed class Home
         }
         catch (Exception e) when (e is IOException or JsonException) { return "its holder is not readable"; }
     }
-
-    /// <summary>The owner's key: 32 random bytes made at the first start, its file limited to the current user from its creation.</summary>
-    public byte[] EnsureKey(Action<string> log)
-    {
-        const int Length = 32;
-        foreach (var left in Directory.GetFiles(Folder, "owner.key.*.tmp")) File.Delete(left);   // a start that crashed part-way
-        if (File.Exists(KeyFile))
-        {
-            var found = File.ReadAllBytes(KeyFile);
-            if (found.Length == Length) return found;
-            log($"owner.key held {found.Length} bytes, not {Length}; a new key was made");
-        }
-        // Written where it cannot be read by others (the file's access is set as it is created), then moved into place: a crash leaves the old
-        // key or the new one, never a short or empty one.
-        var key = RandomNumberGenerator.GetBytes(Length);
-        var temp = Sub($"owner.key.{Guid.NewGuid():N}.tmp");
-        using (var stream = Limited.Create(temp)) stream.Write(key);
-        File.Move(temp, KeyFile, true);
-        return key;
-    }
-
-    /// <summary>What a client signs with; it can read it, being the owner.</summary>
-    public byte[] ReadKey() => File.Exists(KeyFile) ? File.ReadAllBytes(KeyFile) : throw new Refusal("no host has served this home yet (there is no owner.key)");
 
     // ---- repositories.json: name -> path ----
 

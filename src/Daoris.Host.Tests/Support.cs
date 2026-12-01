@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.IO.Pipes;
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -149,8 +148,6 @@ sealed class Home : IDisposable
         return ran.Out;
     }
 
-    public byte[] Key => File.ReadAllBytes(System.IO.Path.Combine(Folder, "owner.key"));
-
     /// <summary>What `host.log` holds now ("" before it exists); it is read while the host may be writing.</summary>
     public string LogText()
     {
@@ -178,22 +175,6 @@ sealed class Home : IDisposable
         return JsonNode.Parse(new StreamReader(stream).ReadToEnd())!.AsObject();
     }
 
-    /// <summary>The press as the wire has it: one JSON line `{ verb, args, at, mac }` whose mac is the lower-case hex HMAC-SHA256, under
-    /// the owner's key, of the JSON array [verb, args, at], at being milliseconds since the epoch. The answer is one JSON line back,
-    /// `{ ok, text }`.</summary>
-    public async Task<JsonObject> PressAsync(string verb, string[] args, long at, string? mac = null)
-    {
-        mac ??= Mac(Key, verb, args, at);
-        await using var client = new NamedPipeClientStream(".", Lock()["pipe"]!.GetValue<string>(), PipeDirection.InOut, PipeOptions.Asynchronous);
-        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-        await client.ConnectAsync(stop.Token);
-        var line = JsonSerializer.Serialize(new { verb, args, at, mac });
-        await client.WriteAsync(Encoding.UTF8.GetBytes(line + "\n"), stop.Token);
-        await client.FlushAsync(stop.Token);
-        var answer = await new StreamReader(client, Encoding.UTF8).ReadLineAsync(stop.Token);
-        return JsonNode.Parse(answer ?? throw new InvalidOperationException("the host closed with no answer"))!.AsObject();
-    }
-
     /// <summary>One JSON line to a pipe of the host, its one-line answer.</summary>
     public async Task<JsonObject> LineAsync(string pipe, object press)
     {
@@ -211,11 +192,6 @@ sealed class Home : IDisposable
 
     /// <summary>The same press on the agents' pipe.</summary>
     public Task<JsonObject> AgentPressAsync(string verb, params string[] args) => LineAsync(Lock()["pipe"]!.GetValue<string>() + "-agents", new { verb, args });
-
-    public static string Mac(byte[] key, string verb, string[] args, long at) =>
-        Convert.ToHexStringLower(HMACSHA256.HashData(key, Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new object[] { verb, args, at }))));
-
-    public static long Now => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
     /// <summary>Waits for a client command's output to satisfy the test; a wait that never ends fails with the last output.</summary>
     public async Task<string> UntilAsync(string what, Func<string, bool> done, params string[] args)

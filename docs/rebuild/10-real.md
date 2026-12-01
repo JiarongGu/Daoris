@@ -37,7 +37,8 @@ headless. Tests first by shape in each (the land tool enforces it).
   own approval mode, whose asks go through the judge as above; `full` starts it in the harness's no-ask mode (Claude's
   bypass, Codex's full-access sandbox), where no ask arises and nothing is judged. A harness with no mode for the asked
   access refuses the start with its reason. Readers and holders stay read-only.
-- A home with no `casting.json` casts the machine's Claude (through ACP) as the `permissions` holder, so a fresh home
+- A home with no `casting.json` casts the machine's Claude (through ACP) as the `permissions` holder and the machine's Codex,
+  on model `gpt-6.2-sol`, as the `reader`, so a fresh home
   is usable and nothing waits on the owner unless the policy makes it theirs. The Host runs the holders.
 - A connector gives the builder two tools: `ask` (a question to a role, the answer returned) and `say` (a word to its
   line's supervisor). It is a stdio MCP server (`daoris-host connect <home> <line>`) handed to the agent at its start; its

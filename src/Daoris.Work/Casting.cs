@@ -53,8 +53,13 @@ sealed record CastTable(IReadOnlyList<Holder> Rows, bool Readable)
 /// read afresh by each caller.</summary>
 sealed class Casting(string home)
 {
-    /// <summary>What a home with no `casting.json` casts: the machine's Claude (through ACP) answers `permissions`, so a fresh home is usable and nothing waits on the owner unless the policy makes it theirs.</summary>
-    static readonly Holder Fresh = new("permissions", "machine", "claude-code", "any");
+    /// <summary>What a home with no `casting.json` casts: the machine's Claude (through ACP) answers `permissions`, so a fresh home is usable and nothing waits on the owner unless the policy makes it theirs;
+    /// the machine's Codex, on the model the owner named for it, is the other family's `reader`. A model is a record in `casting.json` the owner changes; this is only the fresh-home default.</summary>
+    static readonly Holder[] Fresh =
+    [
+        new("permissions", "machine", "claude-code", "any"),
+        new("reader", "machine", "codex-acp", "any", Model: "gpt-6.2-sol"),
+    ];
 
     static readonly JsonSerializerOptions Strict = new(JsonSerializerDefaults.Web) { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow };
 
@@ -69,7 +74,7 @@ sealed class Casting(string home)
     public CastTable Read()
     {
         var path = Path.Combine(home, "casting.json");
-        if (!File.Exists(path)) return new([Fresh], true);
+        if (!File.Exists(path)) return new(Fresh, true);
         try
         {
             var rows = JsonSerializer.Deserialize<CastFile>(File.ReadAllText(path), Strict)?.Roles ?? [];

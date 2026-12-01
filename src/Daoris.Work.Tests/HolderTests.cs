@@ -252,7 +252,7 @@ public class HolderTests
 
         var id = await work.AskAsync(rig.Ask(), Ct);
         await UntilAsync(() => work.BoundSession(id) == "s-1", "the run started");
-        if (how == "answered") await work.AnswerAsync(id, Outcome.Pass, "the owner says so", new Channel(Door.OwnerKey, "owner"), Ct);
+        if (how == "answered") await work.AnswerAsync(id, Outcome.Pass, "the owner says so", new Channel(Door.Window, "owner"), Ct);
         else rig.Clock.Now += TimeSpan.FromHours(2);
 
         await ended.Task.WaitAsync(TimeSpan.FromSeconds(20));

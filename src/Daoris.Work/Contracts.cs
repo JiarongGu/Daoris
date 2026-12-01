@@ -23,15 +23,15 @@ public abstract record Closing
     public sealed record Declined(string Reason) : Closing;
 }
 
-/// <summary>The door a command came through. The caller constructs it from the door, never from words; only the window's pipe and
-/// the owner's key are the owner's.</summary>
-public enum Door { Window, OwnerKey, SessionKey }
+/// <summary>The door a command came through. The caller constructs it from the door, never from words; only the owner's pipe (limited to the
+/// current Windows user) and the window are the owner's.</summary>
+public enum Door { Window, SessionKey }
 
 /// <summary>Lineage: the sessions the door proves this one descends from (continuations, helpers); an answer from the asker's lineage
 /// is the asker's own work; none means the door proved none. Tier is what the answering session reports it ran on.</summary>
 public sealed record Channel(Door Door, string Who, IReadOnlyList<string>? Lineage = null, string? Tier = null)
 {
-    public bool IsOwner => Door is Door.Window or Door.OwnerKey;
+    public bool IsOwner => Door is Door.Window;
 }
 
 /// <summary>One row of the risk record. A class outside none, role and owner reads owner.</summary>
