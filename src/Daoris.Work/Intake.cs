@@ -20,11 +20,12 @@ public sealed class Intake(Work work, IClock? clock = null, TimeSpan? patience =
 
     readonly IClock time = clock ?? new SystemClock();
 
-    public async Task<IReadOnlyList<Routed>> AskAsync(string words, IReadOnlyList<Requirement> requirements, RepoId named, IReadOnlyCollection<string> registered, CancellationToken ct)
+    public async Task<IReadOnlyList<Routed>> AskAsync(string words, IReadOnlyList<Requirement> requirements, RepoId named, IReadOnlyDictionary<string, string> registered, CancellationToken ct)
     {
         var ask = await work.AskAsync(words, requirements, ct);
         var pieces = work.HolderOf(Role, "machine") is { Role: Role } ? await PlanAsync(ask, words, registered, ct) : [];
         if (pieces.Count == 0) pieces = [new Piece(named.Value, Titled(words), words)];
+        pieces = Unique(pieces);
         var routed = new List<Routed>();
         foreach (var piece in pieces)
         {
@@ -36,11 +37,11 @@ public sealed class Intake(Work work, IClock? clock = null, TimeSpan? patience =
     }
 
     /// <summary>The intake's pieces for registered repositories; none when it settled nothing.</summary>
-    async Task<IReadOnlyList<Piece>> PlanAsync(AskId ask, string words, IReadOnlyCollection<string> registered, CancellationToken ct)
+    async Task<IReadOnlyList<Piece>> PlanAsync(AskId ask, string words, IReadOnlyDictionary<string, string> registered, CancellationToken ct)
     {
         var asker = $"intake:{ask.Value}";
         var question = new Question(asker, "none", Role, false, words, "", "", "", "", time.Now + (patience ?? TimeSpan.FromMinutes(30)), ask.Value)
-        { Detail = "registered repositories: " + string.Join(", ", registered.Order(StringComparer.Ordinal)) };
+        { Detail = "registered repositories (name: path):\n" + string.Join("\n", registered.OrderBy(r => r.Key, StringComparer.Ordinal).Select(r => $"{r.Key}: {r.Value}")) };
         var id = await work.AskAsync(question, ct);
         await foreach (var answered in work.Answers(asker, ct))
             if (answered.Id == id) return answered.Outcome == Outcome.Pass ? Read(answered.Words, registered) : [];
@@ -49,7 +50,7 @@ public sealed class Intake(Work work, IClock? clock = null, TimeSpan? patience =
     }
 
     /// <summary>The array in the intake's words, its pieces for registered repositories with a title; pieces for any other are dropped.</summary>
-    static IReadOnlyList<Piece> Read(string words, IReadOnlyCollection<string> registered)
+    static IReadOnlyList<Piece> Read(string words, IReadOnlyDictionary<string, string> registered)
     {
         var from = words.IndexOf('[');
         var to = words.LastIndexOf(']');
@@ -57,9 +58,26 @@ public sealed class Intake(Work work, IClock? clock = null, TimeSpan? patience =
         try
         {
             var pieces = JsonSerializer.Deserialize<List<Piece>>(words[from..(to + 1)], new JsonSerializerOptions(JsonSerializerDefaults.Web)) ?? [];
-            return [.. pieces.Where(p => p.Repo is { } r && registered.Contains(r) && !string.IsNullOrWhiteSpace(p.Title)).Select(p => p with { Brief = string.IsNullOrWhiteSpace(p.Brief) ? p.Title : p.Brief })];
+            return [.. pieces.Where(p => p.Repo is { } r && registered.ContainsKey(r) && !string.IsNullOrWhiteSpace(p.Title)).Select(p => p with { Brief = string.IsNullOrWhiteSpace(p.Brief) ? p.Title : p.Brief })];
         }
         catch (JsonException) { return []; }
+    }
+
+    /// <summary>Every piece's title checked before any is published, against the quests there are and against the pieces before it; a title that would
+    /// be refused as a repeat takes its repository's name, then a number, so no piece is left published without a line.</summary>
+    IReadOnlyList<Piece> Unique(IReadOnlyList<Piece> pieces)
+    {
+        var taken = work.QuestTitles().Select(t => t.Trim().ToLowerInvariant()).ToHashSet();
+        var unique = new List<Piece>();
+        foreach (var piece in pieces)
+        {
+            var title = piece.Title!.Trim();
+            if (taken.Contains(title.ToLowerInvariant())) title = $"{title} ({piece.Repo})";
+            for (var n = 2; taken.Contains(title.ToLowerInvariant()); n++) title = $"{piece.Title.Trim()} ({piece.Repo} {n})";
+            taken.Add(title.ToLowerInvariant());
+            unique.Add(piece with { Title = title });
+        }
+        return unique;
     }
 
     static string Titled(string words)

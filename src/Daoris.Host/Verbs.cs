@@ -112,7 +112,7 @@ sealed class Verbs(Home home, Units units, Action look)
     {
         if (!home.Repositories().ContainsKey(repo)) throw new Refusal($"no repository named {repo}");
         // The one path of an ask: the intake role splits and routes it where one is cast, else it is one quest for the repository named.
-        var routed = await units.Intake.AskAsync(words, [new Requirement(words, null)], new RepoId(repo), home.Repositories().Keys.ToList(), ct);
+        var routed = await units.Intake.AskAsync(words, [new Requirement(words, null)], new RepoId(repo), home.Repositories(), ct);
         var started = new List<string>();
         foreach (var (where, quest) in routed)
         {

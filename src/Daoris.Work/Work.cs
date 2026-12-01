@@ -96,6 +96,9 @@ public sealed class Work : IWork
     /// <summary>The holder of a role at a place, else null: what Delivery and Lines ask before they put a question to one.</summary>
     internal Holder? HolderOf(string role, string place) => questions.Walk(role, place).Holder;
 
+    /// <summary>The titles of every quest published: what a new title may not repeat.</summary>
+    internal IReadOnlyList<string> QuestTitles() => [.. ledger.Quests().Select(q => q.Title)];
+
     async Task<T> Changed<T>(Func<Task<T>> write)
     {
         var result = await write();
