@@ -1,4 +1,5 @@
-import { Component, type ReactNode } from "react";
+import { Component, type ErrorInfo, type ReactNode } from "react";
+import { reportFault } from "../core/host.ts";
 import { stoppedMessage } from "../core/silence.ts";
 import { ui } from "../core/translate.ts";
 import { Box } from "../atoms/box.tsx";
@@ -15,6 +16,11 @@ export class Boundary extends Component<{ children: ReactNode }, { stopped: stri
 
   static getDerivedStateFromError(fault: unknown): { stopped: string } {
     return { stopped: stoppedMessage(fault) };
+  }
+
+  /// The fault and the component stack go to the host's log, so an agent can read what stopped the page.
+  override componentDidCatch(fault: unknown, info: ErrorInfo): void {
+    reportFault(fault instanceof Error ? fault.stack ?? fault.message : stoppedMessage(fault), info.componentStack ?? "");
   }
 
   override render(): ReactNode {

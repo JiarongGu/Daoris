@@ -1,3 +1,4 @@
+using Daoris.Views;
 using Shenora.Core.Events;
 using Shenora.Core.Ipc;
 using Shenora.Core.Shell;
@@ -18,6 +19,7 @@ sealed class MainForm : OptimizedForm
     readonly WebView2Control view = new() { Dock = DockStyle.Fill };
     readonly WebViewIpcBridge bridge;
     readonly WebViewHost host;
+    readonly ViewService views;
     readonly WebViewHostOptions options;
     bool placed;   // the page has said where its caption room is; the window's own estimate stops
 
@@ -28,10 +30,11 @@ sealed class MainForm : OptimizedForm
     /// <summary>Whether the system's apps are dark, for the first paint; the page says its own theme as soon as it is drawn.</summary>
     static bool SystemDark() => Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) is 0;
 
-    public MainForm(WebViewHostOptions options, IMessageDispatcher dispatcher, IEventBus events)
+    public MainForm(WebViewHostOptions options, IMessageDispatcher dispatcher, IEventBus events, Seat seat)
         : base(new OptimizedFormOptions { FramelessChrome = true, NativeCaptionButtons = true, BackColor = Palette(SystemDark()).Ground, DwmBorderColor = Palette(SystemDark()).Edge, ImmersiveDarkMode = SystemDark() })
     {
         this.options = options;
+        views = seat.Views;
         Text = "Daoris";
         WndProcHook = KeepKeyboard;
         Width = 1180;
@@ -59,6 +62,12 @@ sealed class MainForm : OptimizedForm
         Resize += (_, _) => Estimate();
         Load += async (_, _) => { Estimate(); await StartAsync(); };
     }
+
+    /// <summary>Whether the window is in front is the desktop's to know: Views is told when the window is activated or deactivated, and judges
+    /// from it whether a wait is noticed outside the window.</summary>
+    protected override void OnActivated(EventArgs e) { base.OnActivated(e); views.Front(WindowState != FormWindowState.Minimized); }
+
+    protected override void OnDeactivate(EventArgs e) { base.OnDeactivate(e); views.Front(false); }
 
     /// <summary>Interim, remove once Shenora's `OptimizedForm` handles it: a lone Alt (or F10) reaches the frameless window as `SC_KEYMENU` and would put the
     /// keyboard into the system menu, which the strip does not draw, so every key goes to it until two Escs. Answered here with nothing, as Chromium's frame does;

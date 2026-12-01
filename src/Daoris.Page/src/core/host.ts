@@ -1,12 +1,13 @@
 import { getBridge, useShenoraEvent } from "@shenora/react";
 import { useEffect, useState } from "react";
-import type { AnnounceMsg, GotoMsg, LookRequest, Wait } from "../gen/contract.ts";
+import type { FaultRequest, GotoMsg } from "../gen/contract.ts";
 import { go } from "./router.ts";
 import { Silence } from "./silence.ts";
 import { short } from "./translate.ts";
 
 /// The page's one line to the host, whose requests and events all pass here, so the page can tell a host that has stopped answering (`silence.ts`) and say so.
 export const module = "VIEWS";
+/// 15 s is three missed 5-second beats, inside the bridge's 30-second timeout, so a host that stopped is said before any one request times out.
 const silence = new Silence(15_000);
 const beat = 5_000;   // how often the page asks the host the one cheap question, so a host that stopped is noticed while the owner is idle
 let asked = 0;
@@ -18,7 +19,8 @@ export function ask<Data, Payload>(type: string, payload: Payload): Promise<Data
   return Promise.resolve().then(() => getBridge().invoke<Data, Payload>(module, type, { payload })).then(
     (data) => { silence.answered(id, Date.now()); return data; },
     (fault: unknown) => {
-      if ((fault as { code?: unknown } | null)?.code !== "TIMEOUT") silence.answered(id, Date.now());
+      if ((fault as { code?: unknown } | null)?.code === "TIMEOUT") silence.gaveUp(id);   // the bridge gave up: the request no longer waits
+      else silence.answered(id, Date.now());
       throw fault;
     },
   );
@@ -47,27 +49,23 @@ export function useHost(): Said {
   return said;
 }
 
-/// Tells the host whether the window is in front (as its focus and visibility say) when that moves and every few seconds, which is also how the page learns the host has
-/// stopped answering. The host judges what that means: whether a wait is noticed outside the window, and whether it is shown.
+/// The page's heartbeat: the one cheap question every few seconds, which is how the page learns the host has stopped answering. Whether the window is in front is the desktop's to
+/// know and tell the host; the page says nothing of it.
 export function useLook(): void {
   useEffect(() => {
-    const look = () => { void ask<unknown, LookRequest>("LOOK", { front: document.hasFocus() && document.visibilityState === "visible" }).catch(() => undefined); };
+    const look = () => { void ask<unknown, Record<string, never>>("LOOK", {}).catch(() => undefined); };
     look();
     const timer = setInterval(look, beat);
-    for (const name of ["focus", "blur"]) addEventListener(name, look);
-    document.addEventListener("visibilitychange", look);
-    return () => {
-      clearInterval(timer);
-      for (const name of ["focus", "blur"]) removeEventListener(name, look);
-      document.removeEventListener("visibilitychange", look);
-    };
+    return () => clearInterval(timer);
   }, []);
 }
 
-/// The waits on the owner not yet shown, as the host tells them whenever the list changes; and a click on a notice outside the window, which the host passes on as a place to open.
-export function useAnnounced(): Wait[] {
-  const [waits, setWaits] = useState<Wait[]>([]);
-  useShenoraEvent<AnnounceMsg>(module, "ANNOUNCE", (told) => { heard(); setWaits(told.waits); });
+/// A click on a notice outside the window, which the host passes on as a place to open.
+export function useGoto(): void {
   useShenoraEvent<GotoMsg>(module, "GOTO", (told) => { heard(); go(told.place); });
-  return waits;
+}
+
+/// The page stopped: what it says goes to the host's log, where an agent can read it. Nothing waits on it and a host that does not answer changes nothing.
+export function reportFault(message: string, stack: string): void {
+  void ask<unknown, FaultRequest>("FAULT", { message, stack }).catch(() => undefined);
 }

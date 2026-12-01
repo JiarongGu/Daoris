@@ -43,8 +43,8 @@ public class AnnounceTests
 
     static Row Line() => new("line/x", "line", 1, Text.Written("Fix the export feed"), null, RowState.Working, null, Noon, null, [], Known, [], Shape.Line, "x");
 
-    static Row Question(string id, long version = 1, RowState state = RowState.NeedsYou) =>
-        new($"question/{id}", "question", version, Text.Written("May I merge the feed fix?"), null, state, null, Noon, null, [], Known, [], Shape.Card, "x");
+    static Row Question(string id, long version = 1, RowState state = RowState.NeedsYou, DateTimeOffset? since = null) =>
+        new($"question/{id}", "question", version, Text.Written("May I merge the feed fix?"), null, state, null, since ?? Noon, null, [], Known, [], Shape.Card, "x");
 
     static string Scratch()
     {
@@ -64,15 +64,23 @@ public class AnnounceTests
         }
     }
 
-    static (ViewService Service, Live Unit, Outside Outside) Started(bool front)
+    /// <summary>A service over a folder, which a restart reuses; `front` is what the desktop has said (none yet when null).</summary>
+    static (ViewService Service, Live Unit, Outside Outside) Started(bool? front, string? folder = null)
     {
         var unit = new Live();
         var outside = new Outside();
-        var service = new ViewService([unit], Scratch(), new Clock(), _ => { }, Lexicon.Of([typeof(ViewService).Assembly])) { Outside = outside };
-        service.Front(front);
+        var service = new ViewService([unit], folder ?? Scratch(), new Clock(), _ => { }, Lexicon.Of([typeof(ViewService).Assembly])) { Outside = outside };
+        if (front is { } said) service.Front(said);
         service.Viewing("studio");   // not Home, where every wait is shown
         unit.Put(Line());
         return (service, unit, outside);
+    }
+
+    /// <summary>What the page draws as toasts: the rows `shell/announced` lists in the shell, and the place each opens.</summary>
+    static string[] Toasts(ViewService service)
+    {
+        var rows = service.Compose("studio", service.Since, 50);
+        return [.. rows["shell/announced"].Children.Select(id => $"{id} -> {rows[id].Opens}")];
     }
 
     [Fact]
@@ -114,10 +122,13 @@ public class AnnounceTests
         unit.Put(Question("q1", version: 2));
         await Until(service, rows => rows["question/q1"].Version == 2);
         service.Announce();
-        Assert.Single(outside.Notices);   // the same wait, seen again
+        service.Front(true);   // the window comes forward on Studio, which does not show the wait
+        service.Announce();
+        Assert.Single(outside.Notices);   // the same wait, seen again and the window coming forward: nothing more
 
         unit.Put(Question("q1", version: 3, RowState.Done));
         await Until(service, rows => rows["question/q1"].State == RowState.Done);
+        service.Front(false);
         service.Announce();
         Assert.Equal(0, outside.Counts[^1].Count);   // ended: the taskbar's count falls
         unit.Put(Question("q1", version: 4));
@@ -127,7 +138,7 @@ public class AnnounceTests
     }
 
     [Fact]
-    public async Task With_the_window_in_front_no_notice_is_raised_and_the_toast_stays_until_the_wait_is_shown()
+    public async Task With_the_window_in_front_no_notice_is_raised_and_the_toast_stays_until_the_wait_is_shown_and_then_never_comes_back()
     {
         var (service, unit, outside) = Started(front: true);
         using var _ = service;
@@ -139,15 +150,38 @@ public class AnnounceTests
         Assert.Empty(outside.Notices);
         Assert.Equal(["question/q1"], said.Waits.Select(w => w.Row));   // the toast: on a place that does not show the wait
         Assert.Equal("views.announce.waits", said.Waits[0].Text.Words!.Key);
+        Assert.Equal(["announce/question/q1 -> session/x"], Toasts(service));   // the page's toast is this row
         service.Viewing("session/x");   // the wait's own place shows it
         Assert.Empty(service.Announce().Waits);
-        Assert.Equal(0, outside.Counts[^1].Count);
+        Assert.Empty(Toasts(service));
+        service.Viewing("studio");
+        Assert.Empty(service.Announce().Waits);   // shown once: never a toast again
+        Assert.Equal((1, "1 waiting on you"), outside.Counts[^1]);   // the taskbar says the strip's one count: a shown wait is still waiting
     }
 
     [Fact]
-    public async Task Through_the_module_a_wait_while_the_window_is_behind_is_noticed_and_told_to_the_page_and_a_click_on_the_notice_opens_it()
+    public async Task A_wait_shown_on_Home_is_not_counted_again_when_the_owner_leaves_Home_or_the_window_goes_behind()
     {
         var (service, unit, outside) = Started(front: true);
+        using var _ = service;
+        service.Viewing("home");
+        unit.Put(Question("q1"));
+        await Until(service, rows => rows.ContainsKey("question/q1"));
+        Assert.Empty(service.Announce().Waits);
+
+        service.Viewing("studio");
+        Assert.Empty(service.Announce().Waits);   // left Home: nothing comes back as a toast
+        service.Front(false);
+        service.Announce();
+        service.Front(true);
+        Assert.Empty(service.Announce().Waits);
+        Assert.Empty(outside.Notices);   // and the window going behind noticed nothing it had shown
+    }
+
+    [Fact]
+    public async Task A_wait_while_the_window_is_behind_is_a_row_the_page_hears_by_the_rows_own_changes_and_a_remount_keeps_it_and_a_click_on_the_notice_opens_it()
+    {
+        var (service, unit, outside) = Started(front: false);
         using var _ = service;
         var told = new List<(string Type, JsonElement Payload)>();
         var arrived = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -172,32 +206,82 @@ public class AnnounceTests
                 await next.WaitAsync(deadline.Token);
             }
         }
+        bool Upserts(JsonElement change, string id) => change.GetProperty("upsert").EnumerateArray().Any(r => r.GetProperty("id").GetString() == id);
+        async Task<string[]> Remounted()   // what a page that draws again asks for: the place whole
+        {
+            var open = await module.HandleMessageAsync(new IpcRequest { Id = "o", Module = ViewsModule.Name, Type = "OPEN", Payload = JsonSerializer.SerializeToElement(new { place = "studio" }) });
+            Assert.True(open.Success);
+            var rows = ((JsonElement)open.Data!).GetProperty("rows").EnumerateArray().ToDictionary(r => r.GetProperty("id").GetString()!);
+            return [.. rows["shell/announced"].GetProperty("children").EnumerateArray().Select(c => c.GetString()!)];
+        }
+        Assert.Empty(await Remounted());
 
-        var look = await module.HandleMessageAsync(new IpcRequest { Id = "1", Module = ViewsModule.Name, Type = "LOOK", Payload = JsonSerializer.SerializeToElement(new { front = false }) });
-        Assert.True(look.Success);
         unit.Put(Question("q1"));
-
         await outside.Raised.Task.WaitAsync(TimeSpan.FromSeconds(30));
         var notice = Assert.Single(outside.Notices);
-        var waits = await Told("ANNOUNCE", p => p.GetProperty("waits").GetArrayLength() == 1);
-        Assert.Equal(notice.Opens, waits.GetProperty("waits")[0].GetProperty("opens").GetString());
+        var change = await Told("CHANGE", p => Upserts(p, "announce/question/q1"));
+        Assert.Contains(change.GetProperty("upsert").EnumerateArray(), r => r.GetProperty("id").GetString() == "announce/question/q1" && r.GetProperty("opens").GetString() == notice.Opens);
+        Assert.Equal(["announce/question/q1"], await Remounted());   // a remount on a theme or language change keeps the wait
+
+        unit.Put(Question("q1", version: 2, RowState.Done));   // the wait is swapped for another
+        unit.Put(Question("q2"));
+        await Told("CHANGE", p => Upserts(p, "announce/question/q2"));
+        Assert.Equal(["announce/question/q2"], await Remounted());
+
         service.Go(notice.Opens);   // the desktop's answer to a click on the notice
         Assert.Equal(notice.Opens, (await Told("GOTO", _ => true)).GetProperty("place").GetString());
     }
 
     [Fact]
-    public async Task A_wait_noticed_behind_the_window_stays_unshown_until_the_window_comes_in_front_on_a_place_that_shows_it()
+    public async Task After_a_restart_a_wait_the_owner_had_seen_raises_no_notice_nothing_is_noticed_before_the_window_is_known_and_a_newer_wait_is_then_noticed()
     {
-        var (service, unit, outside) = Started(front: false);
+        var folder = Scratch();
+        var (first, unit1, _) = Started(front: false, folder);
+        unit1.Put(Question("q1"));
+        await Until(first, rows => rows.ContainsKey("question/q1"));
+        first.MarkLeft();   // the window closed with q1 standing: the seen mark
+        first.Dispose();
+
+        var (service, unit, outside) = Started(front: null, folder);
         using var _ = service;
         unit.Put(Question("q1"));
-        await Until(service, rows => rows.ContainsKey("question/q1"));
-        service.Announce();
+        unit.Put(Question("q2", since: Noon.AddMinutes(1)));   // arrived after the window closed
+        await Until(service, rows => rows.ContainsKey("question/q1") && rows.ContainsKey("question/q2"));
 
-        service.Front(true);   // in front, but on Studio, which does not show it
-        Assert.Single(service.Announce().Waits);
-        service.Viewing("home");   // Home draws every wait the owner has
-        Assert.Empty(service.Announce().Waits);
-        Assert.Single(outside.Notices);   // coming forward raised nothing more
+        service.Announce();
+        Assert.Empty(outside.Notices);   // whether the window is in front is not known yet
+
+        service.Front(false);
+        service.Announce();
+        service.Announce();
+        Assert.Single(outside.Notices);   // q2 alone: q1 was seen before the restart
+    }
+
+    [Fact]
+    public async Task A_fault_the_page_catches_is_written_to_the_hosts_log_for_an_agent_to_read()
+    {
+        var log = new List<string>();
+        using var service = new ViewService([new Live()], Scratch(), new Clock(), log.Add, Lexicon.Of([typeof(ViewService).Assembly]));
+        using var module = new ViewsModule(new Seat(service, new Actor("owner", ActorKind.Owner, null, "owner", null, null, null, "e")), new EventBus());
+
+        var answer = await module.HandleMessageAsync(new IpcRequest { Id = "1", Module = ViewsModule.Name, Type = "FAULT", Payload = JsonSerializer.SerializeToElement(new { message = "Maximum update depth exceeded.", stack = "at Frame" }) });
+
+        Assert.True(answer.Success);
+        Assert.Contains(log, line => line.Contains("Maximum update depth exceeded.") && line.Contains("at Frame"));
+    }
+
+    [Fact]
+    public async Task The_window_is_told_in_front_or_behind_and_pulses_only_when_that_moves()
+    {
+        var (service, _, _) = Started(front: false);
+        using var _ = service;
+        await Until(service, rows => rows.ContainsKey("line/x") && rows.ContainsKey("preference/language"));
+        var next = service.Changed();
+
+        service.Front(false);
+        Assert.False(next.IsCompleted);   // the same word again: nothing changed
+
+        service.Front(true);
+        Assert.True(next.IsCompleted);
     }
 }

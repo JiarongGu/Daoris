@@ -15,7 +15,7 @@ public sealed record Seat(ViewService Views, Actor Owner);
 /// stands or the refusal's words, and each change of the place is pushed as the event `CHANGE`. It judges nothing: the rows are the units'.</summary>
 public sealed class ViewsModule : ModuleBase, IDisposable
 {
-    public const string Name = "VIEWS", ChangeEvent = "CHANGE", AnnounceEvent = "ANNOUNCE", GotoEvent = "GOTO";
+    public const string Name = "VIEWS", ChangeEvent = "CHANGE", GotoEvent = "GOTO";
 
     readonly Seat seat;
     readonly IEventBus bus;
@@ -23,7 +23,6 @@ public sealed class ViewsModule : ModuleBase, IDisposable
     readonly Dictionary<string, long> sent = [];
     readonly CancellationTokenSource stop = new();
     string? place;
-    string told = "[]";   // the waits last told to the page
     int tail = Places.Tail;
     long seq;
 
@@ -43,8 +42,11 @@ public sealed class ViewsModule : ModuleBase, IDisposable
             case "OPEN":
                 var open = request.Payload?.Deserialize<OpenRequest>(Messages.Json) ?? throw new ShenoraException("VIEWS_NO_PLACE");
                 return Palette.Is(open.Place) ? await PaletteAsync(open, ct) : await SnapshotAsync(open.Place, Math.Clamp(open.Tail ?? Places.Tail, 1, 5000), ct);
-            case "LOOK":   // the window in front or behind; the answer is the page's proof that the host hears it
-                seat.Views.Front((request.Payload?.Deserialize<LookRequest>(Messages.Json) ?? throw new ShenoraException("VIEWS_BAD_LOOK")).Front);
+            case "LOOK":   // the page's heartbeat: the answer is its proof that the host hears it; it says nothing of the window, which the desktop knows
+                return Element(new { });
+            case "FAULT":   // the page stopped: the host writes what it says to its log
+                var fault = request.Payload?.Deserialize<FaultRequest>(Messages.Json) ?? throw new ShenoraException("VIEWS_BAD_FAULT");
+                seat.Views.Fault(fault.Message, fault.Stack);
                 return Element(new { });
             case "SHUT":   // the palette closed: a press on one of its rows goes nowhere any more
                 seat.Views.Shut((request.Payload?.Deserialize<ShutRequest>(Messages.Json) ?? throw new ShenoraException("VIEWS_NO_PLACE")).Place);
@@ -84,6 +86,7 @@ public sealed class ViewsModule : ModuleBase, IDisposable
     async Task<JsonElement> SnapshotAsync(string name, int tail, CancellationToken ct)
     {
         if (!Places.Exists(name)) throw new ShenoraException("VIEWS_NO_PLACE", "place", name);
+        seat.Views.Announce();   // the waits not yet shown are rows of the shell, judged as the window stands now
         await writing.WaitAsync(ct);
         try
         {
@@ -106,6 +109,7 @@ public sealed class ViewsModule : ModuleBase, IDisposable
             while (!ct.IsCancellationRequested)
             {
                 var next = seat.Views.Changed();   // taken before the rows are read, so a change during the read is not missed
+                seat.Views.Announce();
                 await writing.WaitAsync(ct);
                 try
                 {
@@ -123,23 +127,16 @@ public sealed class ViewsModule : ModuleBase, IDisposable
                     }
                 }
                 finally { writing.Release(); }
-                await AnnounceAsync();
+                await GoAsync();
                 await next.WaitAsync(ct);
             }
         }
         catch (OperationCanceledException) { }
     }
 
-    /// <summary>The waits not yet shown, told when the list changes (the page draws a toast for each), and the places a click on a notice asked to open, told once each.</summary>
-    async Task AnnounceAsync()
+    /// <summary>The places a click on a notice asked to open, told once each.</summary>
+    async Task GoAsync()
     {
-        var waits = seat.Views.Announce().Waits;
-        var signature = JsonSerializer.Serialize(waits.Select(w => (w.Row, w.Opens)));
-        if (signature != told)
-        {
-            told = signature;
-            await bus.EmitAsync(Name, AnnounceEvent, Element(new AnnounceMsg(waits)));
-        }
         foreach (var go in seat.Views.TakeGoes()) await bus.EmitAsync(Name, GotoEvent, Element(new GotoMsg(go)));
     }
 

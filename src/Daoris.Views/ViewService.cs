@@ -5,7 +5,8 @@ namespace Daoris.Views;
 
 /// <summary>The views service: it merges the units' row sources into one picture and composes a place from it for the window's module.
 /// It judges nothing. A press gets its actor from the seat it came through and goes to the unit that published the row.
-/// Its own state is the owner's seen mark: the moment the window last closed, which "finished since you left" reads.</summary>
+/// What it keeps: the owner's seen mark, the moment the window last closed (durable, which "finished since you left" reads), and in memory only the window's standing (in front or
+/// behind, as the desktop says; unknown until it does), the place shown, which waits were noticed and which shown, and the places a click on a notice asked to open.</summary>
 public sealed class ViewService : IDisposable
 {
     readonly IReadOnlyList<IRowSource> sources;
@@ -22,6 +23,7 @@ public sealed class ViewService : IDisposable
     readonly Dictionary<string, (string Signature, long Version)> made = [];
     DateTimeOffset left;   // the seen mark, kept here: the log is read once, when the service starts, and MarkLeft moves it
     readonly Dictionary<string, IReadOnlyDictionary<string, Press>> routes = [];   // for each palette shown: where a press on each of its rows goes
+    IReadOnlyList<Wait> unshown = [];   // the waits the last Announce found not yet shown: the shell's rows
     TaskCompletionSource pulse = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public ViewService(IReadOnlyList<IRowSource> sources, string folder, IClock clock, Action<string> log, Lexicon words)
@@ -69,8 +71,8 @@ public sealed class ViewService : IDisposable
     /// <summary>What shows the owner a wait outside the window: the desktop's notice and taskbar count. None in a host without a window.</summary>
     public IOutside? Outside { get; set; }
 
-    /// <summary>The window came in front or went behind (the page says, as its focus moves).</summary>
-    public void Front(bool front) { lock (gate) { announcer.Front(front); Pulse(); } }
+    /// <summary>The window came in front or went behind (the desktop says, as the window is activated and deactivated); only a change is a pulse.</summary>
+    public void Front(bool front) { lock (gate) { if (announcer.Front(front)) Pulse(); } }
 
     /// <summary>The place the window shows now.</summary>
     public void Viewing(string place) { lock (gate) { announcer.Viewing(place); Pulse(); } }
@@ -78,19 +80,24 @@ public sealed class ViewService : IDisposable
     /// <summary>The desktop's answer to a click on a notice: the window is asked to open the place, which its module pushes once.</summary>
     public void Go(string place) { lock (gate) { goes.Enqueue(place); Pulse(); } }
 
+    /// <summary>The page stopped: its fault is written to the host's log so an agent can read it.</summary>
+    internal void Fault(string message, string stack) => log($"views: the page stopped: {Cut(message)} | {Cut(stack)}");
+
+    static string Cut(string text) => text.Length <= 4000 ? text : text[..4000] + "...";
+
     internal IReadOnlyList<string> TakeGoes() { lock (gate) { var taken = goes.ToArray(); goes.Clear(); return taken; } }
 
     /// <summary>Judges the waits on the owner against the window as it is: raises the notice of each new wait while the window is behind, tells the taskbar the count when
     /// it moved, and answers the waits not yet shown.</summary>
     public Announced Announce()
     {
-        (Announced Said, IReadOnlyList<Notice> Notices, string? Count) step;
-        lock (gate) step = announcer.Step(HomePlace.Select(known.Values, left), Language());
+        (Announced Said, IReadOnlyList<Notice> Notices, (int Waiting, string Words)? Count) step;
+        lock (gate) { step = announcer.Step(HomePlace.Select(known.Values, left), left, Language()); unshown = step.Said.Waits; }
         if (Outside is { } outside)
             try
             {
                 foreach (var notice in step.Notices) outside.Notice(notice);
-                if (step.Count is { } count) outside.Count(step.Said.Waits.Count, count);
+                if (step.Count is { } count) outside.Count(count.Waiting, count.Words);
             }
             catch (Exception e) { log($"views: the desktop did not show a notice: {e.Message}"); }
         return step.Said;
@@ -175,7 +182,7 @@ public sealed class ViewService : IDisposable
             rows["place/shell"] = Make("place/shell", Text.Of("views.region"), Shell(layout), "shell");
             return rows;
 
-            // The shell around every place: an activity for each place there is, the status bar's items and the title strip.
+            // The shell around every place: an activity for each place there is, the status bar's items, the title strip and the waits not yet shown.
             List<string> Shell(Layout around)
             {
                 var items = new List<string>();
@@ -187,6 +194,10 @@ public sealed class ViewService : IDisposable
                 Put(Count("status/moving", "views.status.moving", around.Moving, around.Moving > 0 ? RowState.Working : RowState.Idle));
                 Put(Count("status/accounts", "views.status.accounts", around.Accounts, RowState.Idle));
                 Put(Strip(around));
+                // A wait not yet shown is a row the page draws a toast for, saying where it opens; it goes from the list when the wait is shown or over.
+                var toasts = unshown.Select(w => Make($"announce/{w.Row}", w.Text, [], "announce", Shape.Item, state: RowState.NeedsYou, opens: w.Opens)).ToList();
+                foreach (var toast in toasts) rows[toast.Id] = toast;
+                Put(Make("shell/announced", Text.Of("views.region"), [.. toasts.Select(t => t.Id)], "shell"));
                 // The owner's preferences, which the page applies before it draws any place; they are not an item of the shell the page lists.
                 var preferences = new[] { Preferences.Theme, Preferences.Language }.Where(known.ContainsKey).ToList();
                 foreach (var id in preferences) Take(id);

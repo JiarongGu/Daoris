@@ -29,6 +29,11 @@ export class Silence {
     this.lastHeard = now;
   }
 
+  /// The bridge gave up on a request (its timeout): it no longer waits, so it no longer makes the host silent; the next beat asks again.
+  gaveUp(id: number): void {
+    this.pending.delete(id);
+  }
+
   state(now: number): Hearing {
     const waited = this.pending.size > 0 && now - Math.min(...this.pending.values()) >= this.limit;
     const quiet = this.lastHeard === undefined || now - this.lastHeard >= this.limit;

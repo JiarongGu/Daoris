@@ -92,6 +92,5 @@
   "views.settings.risk.role": { "en": "Acts a role answers", "zh": "由角色回答的操作" },
   "views.settings.risk.none": { "en": "Acts nothing is asked for", "zh": "无需询问的操作" },
   "views.announce.headline": { "en": "Daoris needs you", "zh": "Daoris 需要你" },
-  "views.announce.waits": { "en": "Waiting on you: {title}", "zh": "等你处理：{title}" },
-  "views.announce.count": { "en": "{count} waiting on you", "zh": "{count} 项等你处理" }
+  "views.announce.waits": { "en": "Waiting on you: {title}", "zh": "等你处理：{title}" }
 }

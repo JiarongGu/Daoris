@@ -28,6 +28,14 @@ test("events heard keep a host that is slow to answer from being called silent, 
   assert.equal(host.state(16_000).silent, false);   // spoke 6 s ago, though the request still waits
 });
 
+test("a request the bridge gave up on no longer waits, so the host is not called silent for it again", () => {
+  const host = new Silence(15_000);
+  host.asked(1, 0);
+  assert.equal(host.state(16_000).silent, true);
+  host.gaveUp(1);
+  assert.equal(host.state(17_000).silent, false);
+});
+
 test("a page's fault is said by its message on one line, whatever was thrown", () => {
   assert.equal(stoppedMessage(new Error("Maximum update depth exceeded.\n    at Foo")), "Maximum update depth exceeded.");
   assert.equal(stoppedMessage("plain words"), "plain words");

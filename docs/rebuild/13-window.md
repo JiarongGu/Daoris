@@ -26,10 +26,10 @@ exercised in process over that runtime in the tests. Shenora's launcher and self
 A place is a root row whose children are unit rows, chosen and ordered by a pure function over the rows the units publish;
 Views computes no state, wait, deadline or act. The module is `VIEWS`: request `OPEN { place }` answers `snapshot { place, seq, rows }` (flat, by id, each naming its children), request
 `PRESS { row, verb, payload, version }` answers `{ row }` or `{ refusal }` (the words), and the pushed event `CHANGE { seq, upsert, remove }`
-carries whole rows. Three more messages carry what reaches the owner outside the window (slice 13, below): request `LOOK { front }`, events `ANNOUNCE { waits }` and `GOTO { place }`. A gap in `seq` is answered by another `OPEN`, which is always a fresh snapshot. A press gets its
+carries whole rows. Three more messages carry what reaches the owner outside the window (slice 13, below): request `LOOK` (the page's heartbeat, answered at once), request `FAULT { message, stack }` (the page stopped; the host writes it to its log) and event `GOTO { place }`; the waits not yet shown are rows of `place/shell`, not a message. A gap in `seq` is answered by another `OPEN`, which is always a fresh snapshot. A press gets its
 actor from the channel and goes to the unit that published the row (Views keeps which source each row came from); the unit refuses a stale version where it matters.
 Views' own state is the owner's seen mark (facts, read once and kept in memory): the moment the window last closed, one for the whole window, which "finished since
-you left" and a session's *Since you left* read; and the owner's preferences, theme and language (`preferences.json`, read at the start and kept on each change).
+you left" and a session's *Since you left* read, and which a restart reads to count a wait older than it as told; in memory only, the window's standing (in front or behind, as the desktop says; unknown until it does), the place shown, the waits noticed and the waits shown, and the places a click on a notice asked to open; and the owner's preferences, theme and language (`preferences.json`, read at the start and kept on each change).
 
 **The conversations** are one selection (`HomePlace.Select`) that the side list, Home's sections, the activity badge and the status counts all read, so they cannot
 disagree: the lines, each in its state, and the owner's decision cards (rows a unit shapes as Card that need the owner or ended). A question names its line (`Subject`)
@@ -233,26 +233,29 @@ Behaviours proved (tests first, `SetupTests`, `CastTests`, `DoctrineTests`, `Por
 9. A line asks the supervisor cast at its repository's place.
 ## Slice 13: announce and survive
 
-**A wait reaches the owner outside the window, without taking focus.** C# decides (`Announcer`, in `ViewService.Announce`); the page draws. The page tells Views whether the window is in front
-(`LOOK { front }`, from its focus and visibility, again every five seconds) and the place it shows (`OPEN` says it). A wait is a row of `HomePlace.Select`'s Waiting; it is *new* the first time
-it is seen waiting and again only after it ended, and a new wait raises one notice through `IOutside.Notice`, only while the window is not in front: its headline is *Daoris needs you*, its body names
+**A wait reaches the owner outside the window, without taking focus.** C# decides (`Announcer`, in `ViewService.Announce`); the page draws. The desktop tells Views whether the window is in front
+(`ViewService.Front`, from `MainForm`'s activation and deactivation; unknown until it first says, and until then nothing is noticed) and `OPEN` says the place it shows. A wait is a row of `HomePlace.Select`'s Waiting; it is *new*
+the first time it is seen waiting and again only after it ended, and a new wait raises one notice through `IOutside.Notice`, only while the window is behind and only for a wait that began after the seen mark (a wait the owner saw before the
+window last closed counts as told, so a restart repeats no notice): its headline is *Daoris needs you*, its body names
 the wait by its title (never an id), both in the owner's language (the preference, else the system's, said by the Lexicon). A wait is *shown* when the window is in front on a place that shows it (Home shows every
-wait; a session shows its own); until then it stands in `ANNOUNCE { waits }`, which the page draws as a toast that stays (no dismissal, a door to the wait's place), and in the count `IOutside.Count` gives the taskbar.
-A click on a notice calls `ViewService.Go(place)`, which the module pushes once as `GOTO { place }` and the page opens. `IOutside` is optional (a host with no window has none); the desktop implements it.
-**What the desktop does not yet do:** the pinned Shenora (0.25.0) holds the tray icon but not the taskbar overlay, the flash or the tray balloon, which are in Shenora's source and unpublished, so `Daoris.Desktop`
-does not set `IOutside` and no notice or taskbar count appears until Shenora publishes them; the page's toast and every judgement above work now.
+wait; a session shows its own), and once shown it is never a toast again; until then it is a row `announce/<row>` listed by `shell/announced` in `place/shell` (its `Opens` is where it opens), which the page draws as a toast that stays (no dismissal, a door to the
+wait's place). Being rows, the waits arrive with the snapshot and by `CHANGE` with `seq` and recovery, so a window drawn again or a reloaded page keeps them. The taskbar's count (`IOutside.Count`) says the strip's one count, in its words.
+A click on a notice calls `ViewService.Go(place)`, which the module pushes once as `GOTO { place }` and the page opens; its place comes only from `HomePlace.Opens`. `IOutside` is optional (a host with no window has none).
+**What the desktop does not yet do:** `Daoris.Desktop` does not implement `IOutside` yet: the OS notice and the taskbar count wait for Shenora's release of its primitives (the pinned 0.25.0 holds the tray icon but not the taskbar overlay, the flash
+or the balloon, which are in Shenora's source and unpublished); the page's toast and every judgement above work now, and `MainForm` already tells Views when the window is in front.
 
 **A dead page or a silent host is said plainly.** The page's `Boundary` (outside every provider) catches a render fault and says *The page stopped* with the fault's one-line message and a *Reload the page*
-press; the host and its sessions keep running behind it. Every request the page makes passes `ask`, which a `Silence` watches: a request unanswered for 15 seconds with nothing heard from the host in that time
-(an answer or any event) draws *The host is not answering; this is the last it said, at <time>* over the window and covers nothing, so the rows and the composer's unsent words stay; the first word from the host ends it.
+press; the host and its sessions keep running behind it. The boundary also sends the fault and its component stack to the host's log (`FAULT`). Every request the page makes passes `ask`, which a `Silence` watches: a request unanswered for 15 seconds with nothing heard from the host in that time
+(an answer or any event; 15 s is three missed 5-second beats of the page's `LOOK`, inside the bridge's 30-second timeout, and a request the bridge gave up on no longer waits) draws *The host is not answering; this is the last it said, at <time>* over the window and covers nothing, so the rows and the composer's unsent words stay; the first word from the host ends it.
 
 Behaviours proved (tests first, `Views.Tests/AnnounceTests`, `Page/src/core/silence.test.ts`):
 1. A wait that arrives while the window is behind raises one notice in the owner's language that names no id, and the taskbar counts it.
 2. A wait is noticed once however often its row changes, and again only after it ended.
 3. With the window in front no notice is raised, and the toast stays until the wait is shown.
 4. A wait noticed behind stays unshown until the window is in front on a place that shows it.
-5. Through the module: a wait while the window is behind is noticed by the desktop and told to the page, and a click on the notice opens it.
-6. A request unanswered past the limit with nothing heard is silence that says when the host last spoke; events heard keep a slow host from being called silent; a page's fault is said on one line.
+5. Through the module: a wait while the window is behind is noticed by the desktop and is a row of the shell the page hears by `CHANGE`, a window drawn again keeps it, and a click on the notice opens it.
+6. A wait shown is never a toast again, however the owner moves or the window turns; after a restart a wait the owner had seen raises no notice and none is raised before the window is known; a fault the page catches is written to the host's log.
+7. A request unanswered past the limit with nothing heard is silence that says when the host last spoke; events heard keep a slow host from being called silent, and a request the bridge gave up on no longer waits; a page's fault is said on one line.
 
 ## Slice 16: the title strip
 
