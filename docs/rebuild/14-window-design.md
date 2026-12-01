@@ -102,7 +102,7 @@ Every place is a root row whose children are **region rows** (`…/side`, `…/m
 |---|---|---|
 | **Home** `#home` | conversations | A greeting line, then *Waiting on you* as decision cards, *Moving now* and *Finished since you left* as lines (a *Caught up* press moves the seen mark). The composer is docked: its picks are the repositories and *Front desk*, so the first thing the owner can do is type. With nothing set up, the *Get started* section stands first (below). |
 | **Session** `#session/<id>` | conversations | The transcript (below), the composer where the line takes words. |
-| **Front desk** `#desk` | conversations | The same transcript template: the assistant's conversation, its proposals as decision cards. |
+| **Front desk** `#desk` | conversations | A page of its own on the transcript's template: the assistant's conversation, its proposals as decision cards (a card in the side or the palette opens the desk). |
 | **Asks** `#asks`, `#ask/<id>` | the asks, newest first | One ask: the owner's words, its requirements each with its evidence, a lane per repository with its quest and line (a press opens the session), what waits on what. |
 | **Studio** `#studio` | Accounts, Repositories as links to their sections, each with its count the core states (later Roles, Connectors) | Accounts: one card each (agent, name, state mark, limit and reset as the row words them, acts: sign in, switch off), the form that adds one standing first in its section (slice 5; rename comes later) and offering only the agents the window can sign in. Repositories: one line each (name, state, and *Open folder*, which the desktop answers; no row carries a machine path), *Add a repository* with the folder dialog; a repository's line opens its set-up (`#repository/<name>`, `16-setup.md`): its settings, the plan and what Apply did. *Ask the front desk* opens it in the rail. |
 | **Settings** `#settings` | the domains (Appearance, Language, Risk policy, Updates, About) | One domain: setting rows (label, hint, control), each a row of kind `setting` whose acts carry the value. |
@@ -119,15 +119,15 @@ Every place is a root row whose children are **region rows** (`…/side`, `…/m
 - a decision: the decision card, in place, where the story reached it; it is also on Home;
 - the read mark: a dashed rule before the first entry after the seen mark; *Earlier entries* asks for more (`tail`).
 
-**The front desk** is an agent with tools, in C#: its tools are the same verbs the window presses (`repo add`, `account add`,
-`account sign-in`, a setting's set), and a tool call does nothing by itself: it publishes a **proposal row** (state NeedsYou,
-its detail saying what it is, what yes does, what no does and where to look, acts `confirm` and `decline`). The page draws it
-with the decision card, so the assistant adds no component. Confirm runs the verb through `Verbs` as the owner, where it is
-judged as any press; the outcome returns to the conversation as a story row. The Studio's own forms stay: they are the path
+**The front desk** (built in slice 8, `13-window.md`) is an agent with tools, in C#: its tools propose the same presses the window makes (`repo add`, `account add`,
+`account sign-in`, a set-up setting's set, a role's cast), and a tool call does nothing by itself: it publishes a **proposal row** (state NeedsYou,
+its detail saying what it is, what yes does, what no does and where to look, its line who proposed it on which tier, acts `confirm` and `decline`; a tool first refuses
+to the agent what yes would refuse, and no card names a machine path). The page draws it
+with the decision card, so the assistant adds no component. Confirm reads the proposal's target again (one that moved is stale and refuses), then runs the verb through `Verbs`, or the set-up's press, as the owner whose press it was, where it is judged as any press; the card settles to what came of it, and the agent hears the answer with the owner's next words. The Studio's own forms stay: they are the path
 that needs no model (the first account cannot be added by an assistant that needs an account), and the assistant's head
-always says which tier ran. *Get started* is the earlier window's guide: the ordered steps (add an account, sign it in, add a
-repository, ask) as rows with their states, each opening its screen, and *Set up with the front desk* handing the steps not
-yet done to the conversation. It orders screens that exist and sets nothing itself.
+always says which tier ran. *Get started* is the earlier window's guide: the ordered steps (an account signed in, a
+repository, set up, its builder cast, an ask) as rows with their states, each opening its screen; the empty desk offers the steps
+not yet done as its starters (*Set up with the front desk* handing them to the conversation comes later). It orders screens that exist and sets nothing itself.
 
 ## 3. Tokens
 
@@ -211,7 +211,7 @@ One CSS file beside each component, in tokens only. A layer imports only the lay
 
 **Templates**: `shell` (title strip, activity bar, sidebar, pane, rail, status bar, the narrow forms; replaces `frame`), `reading`
 (bar, scrolling column, docked composer), `board` (bar and sections, for Studio, a repository's set-up, Settings and Asks: the `reading` template with no composer docked).
-**Places**: `home`, `session` (also the front desk), `asks`, `studio`, `settings`; each composes one template and organisms.
+**Places**: `home`, `session`, `desk` (its own page on the transcript's template), `asks`, `studio`, `settings`; each composes one template and organisms.
 **Core**: `store`, `views`, `translate`, `dialogs` reused; `router` reads the places from `place/shell` and adds `#desk`, `#ask/`,
 `#settings`; `keys` (the bindings, with `overlay` and `use-keys`) built (slice 6); new `theme` (applies the theme row).
 
@@ -302,10 +302,10 @@ component's CSS in tokens. Nothing is imported from the reference area, and noth
   settles to *You answered: …* and leaves *Waiting on you* when the core removes it. A row that moved under the press is
   refused with its words (`work.refused.version`) and the card redraws. A stale question withdraws itself with a line why.
 - **The front desk proposing.** The owner types *add the orchard-api folder and sign Codex in*. The assistant answers in the
-  transcript and two proposal cards arrive: *Add the repository orchard-api?* (yes: registers the folder the owner picks in
-  the system dialog; no: nothing changes) and *Sign in a Codex account?* (yes: the tool's own sign-in starts and your browser
-  opens; no: nothing changes). One press each. The sign-in's phases then run in the card as a `phase-list`; done, a story row
-  says *Signed in as …* and the account is Ready in the Studio. Declining is a press too, and the assistant hears it.
+  transcript and two proposal cards arrive: *Add the repository orchard-api from the folder orchard-api?* (the folder by its own name, and *Open folder* to see it;
+  yes: registers the folder the owner named; no: nothing changes) and *Sign in a Codex account?* (yes: the tool's own sign-in starts and your browser
+  opens; no: nothing changes). One press each. The sign-in's phases then run on the account's card in the Studio (inside the proposal's card later);
+  done, the proposal's card settles and the account is Ready in the Studio. Declining is a press too, and the assistant hears it.
 - **Keys.** Ctrl+K palette; Ctrl+/ the shortcuts sheet; Ctrl+1…3 the places; Ctrl+B the sidebar and Ctrl+Alt+B the rail (the
   strip's toggles); Alt+Left and Alt+Right back and forward; Esc closes what floats (Ctrl+N new ask comes with the slice that needs it); Tab order follows
   reading order; every press has a focus ring.
@@ -324,7 +324,7 @@ Each is small, visible in the window, tests first where it has a behaviour, and 
 | 5 | **Studio and the account flow.** `account-card`, `sign-in`, `phase-list`, repository lines; Agents sends phase rows; a per-account switch (built). The account's plan, windows and *Read again* move to slice 15; rename and grouping by agent come later; the link and device code before Codex accounts. | Add an account in three steps and watch it sign in (its allowance reading is slice 15) | +850 |
 | 6 | **Palette, keys, search.** `palette`, `keys`; the `palette` place in Views; settings found in the palette; side search. | Ctrl+K reaches anything | +420 |
 | 7 | **The session rail and narrow.** The `rail` region with Environment, Progress and Changes, the chip; the drawer, the bottom tabs, the sheet; the inspector absorbed. The **Agents** card (slice 11) completed: it also lists Delivery's readers, Work's holders and the Kernel's held processes, with each agent's family and maker (built but for the family and maker, which wait for the units to state them; the held processes are a gate's). | What a session is and has made, beside it; the window works beside an editor | +650 |
-| 8 | **The front desk.** The agent and its tools in C#; proposal rows; `#desk`; *Get started*; the palette's *Ask* line; starters. | Set up by saying so, one press per act | +300 |
+| 8 | **The front desk** (built, but for the rail of the Studio and Settings). The agent and its tools in C#; proposal rows; `#desk`; *Get started*; the palette's *Ask* line; starters. Built at +27 in the page; the desk itself is C# (Agents' `Desk`, the Host's `DeskTools`). | Set up by saying so, one press per act | +27 |
 | 9 | **Settings.** The controls beside `setting-row` (built in slice 12); Appearance, Language, the risk policy settable; the machine's and the owner's settings only. | Theme, language and policy chosen in the window | +450 |
 | 10 | **Asks.** The ask page: requirements with evidence, a lane per repository, the rail reused. | One ask across repositories | +450 |
 | 11 | **The session, pinned and caught up.** The state line (state, cause, age); open waits pinned above the composer; *Since you left*; never-folded rules; stop, finish and *Send now* apart; the limit wait line; the rail's **Agents** card (every actor on the line and its state). | What is true now stays in view; coming back reads in ten seconds | +490 |
@@ -334,7 +334,7 @@ Each is small, visible in the window, tests first where it has a behaviour, and 
 | 15 | **What each agent holds.** The rail's Context, MCP and Usage cards and the ring under the composer, after measuring what each ACP adapter reports; the Agents card's *in a tool*, where an adapter reports a tool state. | Context share, servers and tokens per agent part | +200 |
 | 16 | **Title strip.** The desktop on Shenora's frameless chrome with the window's own caption buttons; `title-strip` with the mark, back and forward, the command centre, the waits, the toggles and the caption room; the strip's rows in `place/shell`. | The window's own title bar: drag, double-click, Snap Layouts, light and dark | +380 |
 
-Total about +4,700 for slices 5 to 15, near 6,350 with the page at slice 4; the rest of 8,000 stays in reserve. A slice that
+Total about +4,430 for slices 5 to 15, near 6,080 with the page at slice 4; the rest of 8,000 stays in reserve. A slice that
 would pass its budget redraws its note. Order toward M2: 5, then 12, with 11 beside 5 and 6 beside both (three open at most);
 7 follows 11; 8 needs 5 and 7; 9 needs 12; 10 needs 7; 13 runs beside anything; 14 follows the bus's first path; 15 follows
 7 and starts with the adapters' measurement.

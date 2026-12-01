@@ -37,6 +37,19 @@ public class PaletteTests
     }
 
     [Fact]
+    public void A_front_desk_proposals_yes_is_never_listed_so_words_typed_for_the_desk_and_Enter_cannot_confirm_it_and_the_card_opens_the_desk()
+    {
+        var card = Question("desk/0002", "x", new Act("confirm", new Words("agents.desk.act.confirm"), false), new Act("decline", new Words("agents.desk.act.decline"), false)) with { Kind = "desk", Subject = null };
+
+        var found = Palette.Find([card], DateTimeOffset.MinValue, "", "en", false, Noon, Words, Desk);
+
+        Assert.DoesNotContain("command/act/desk/0002/confirm", Ids(found));   // its yes is pressed on the card, where its words are read
+        Assert.Contains("command/act/desk/0002/decline", Ids(found));
+        Assert.Equal("desk", found.Rows.Single(r => r.Id == "command/entry/desk/0002").Opens);   // as the side's link does: the desk, never the place it is about
+        Assert.Equal("desk", Places.Of("home", [card], Noon, Places.Tail).Opens["desk/0002"]);
+    }
+
+    [Fact]
     public void A_query_keeps_what_matches_best_first_and_the_last_row_asks_the_front_desk_with_the_words()
     {
         var rows = new[] { Line("z", "zoo requests", RowState.Working, 1), Line("o", "open quest", RowState.Working, 2), Line("w", "weather", RowState.Working, 3) };
@@ -47,7 +60,8 @@ public class PaletteTests
         var ask = found.Rows[^1];
         Assert.Equal(("views.palette.ask", "oq"), (ask.Title.Words!.Key, ask.Title.Words.Args!["query"]));
         Assert.DoesNotContain("command/ask", Ids(Palette.Find(rows, DateTimeOffset.MinValue, "", "en", false, Noon, Words, Desk)));   // nothing typed, nothing to ask
-        Assert.DoesNotContain("command/ask", Ids(Palette.Find(rows, DateTimeOffset.MinValue, "oq", "en", false, Noon, Words)));   // no front desk exists yet (slice 8), so no row asks it
+        var route = found.Routes["command/ask"];   // its press puts the words typed to the front desk
+        Assert.Equal(("composer/desk", "say", "oq"), (route.RowId, route.Verb, route.Payload?.GetProperty("words").GetString()));
     }
 
     [Fact]
@@ -118,11 +132,12 @@ public class PaletteTests
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         using var service = await Serving(unit, clock, "command/act/question/1/no", deadline.Token);
 
-        var answer = await service.PressAsync(Owner(clock), new Press("command/act/question/1/no", "no", null), CancellationToken.None);
-        var other = await service.PressAsync(Owner(clock), new Press("command/act/question/1/no", "erase", null), CancellationToken.None);
+        var owner = Owner(clock);
+        var answer = await service.PressAsync(owner, new Press("command/act/question/1/no", "no", null), CancellationToken.None);
+        var other = await service.PressAsync(owner, new Press("command/act/question/1/no", "erase", null), CancellationToken.None);
 
         Assert.Equal("question/1", answer.Row!.Id);
-        Assert.Equal([new Press("question/1", "no", null, 1)], unit.Pressed);
+        Assert.Equal([new Press("question/1", "no", null, 1, owner)], unit.Pressed);   // the unit hears who pressed from the seat
         Assert.Equal("views.refused.act", other.Refusal!.Key);
     }
 
@@ -146,7 +161,7 @@ public class PaletteTests
 
         Assert.Equal("views.refused.act", gone.Refusal!.Key);
         Assert.Equal("question/1", still.Row!.Id);
-        Assert.Equal([new Press("question/1", "yes", null, 1)], unit.Pressed);
+        Assert.Equal([new Press("question/1", "yes", null, 1, owner)], unit.Pressed);
         Assert.Equal("views.refused.row", closed.Refusal!.Key);
         Assert.False(service.Routed("command/act/question/1/yes"));
     }

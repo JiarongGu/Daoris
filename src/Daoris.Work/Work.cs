@@ -62,6 +62,9 @@ public sealed class Work : IWork, IDisposable
 
     public IReadOnlyList<IRowSource> Rows => [asks, quests, questionRows, holders];
 
+    /// <summary>Whether the owner has asked for anything in this home (the front desk's last step of *Get started*).</summary>
+    public bool Asked => ledger.Asks().Count > 0;
+
     public Task<AskId> AskAsync(string words, IReadOnlyList<Requirement> requirements, CancellationToken ct) =>
         Changed(() => ledger.Ask(words, requirements));
 

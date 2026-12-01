@@ -63,6 +63,9 @@ sealed class SetupRows(Home home, Units units, IClock clock, Action<string> log)
 
     public string Kind => SetupKind;
 
+    /// <summary>Raised once a press is judged and its repository read again (an Apply moves what *Get started* reads); a handler must not block.</summary>
+    internal event Action? Pressed;
+
     public async IAsyncEnumerable<RowChange> Watch([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
     {
         var channel = Channel.CreateUnbounded<RowChange>();
@@ -116,12 +119,19 @@ sealed class SetupRows(Home home, Units units, IClock clock, Action<string> log)
                     break;
             }
             await ReadAsync(ct);
+            Pressed?.Invoke();
             lock (gate) return known.TryGetValue(row.Id, out var now) ? new Answer(now.Row, null) : Refuse("host.refused.row");
         }
         finally { reading.Release(); }
     }
 
     static Answer Refuse(string key) => new(null, new Words(key));
+
+    /// <summary>A row as last sent, or null: what the front desk reads a setting's value from.</summary>
+    internal Row? Shown(string id)
+    {
+        lock (gate) return known.TryGetValue(id, out var found) ? found.Row : null;
+    }
 
     Dictionary<string, string?> Draft(string repo)
     {

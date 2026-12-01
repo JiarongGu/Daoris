@@ -17,6 +17,13 @@ sealed class Verbs(Home home, Units units, Action pressed)
     /// <summary>A name from a folder's: what the rule does not allow becomes '-', and the ends lose '-', '.' and '_'.</summary>
     public static string NameOf(string path) => Unnamed.Replace(Path.GetFileName(path.TrimEnd('\\', '/')).ToLowerInvariant(), "-").Trim('-', '.', '_');
 
+    /// <summary>Why `name` breaks the one rule for `what` ("a repository", "an account"), or null: what `repo add` and `account add` refuse, and what the front
+    /// desk refuses before it proposes either.</summary>
+    internal static string? Misnamed(string name, string what) => Name.IsMatch(name) ? null : $"'{name}' is not {what} name (lower-case letters, digits, '.', '_' and '-')";
+
+    /// <summary>Why `root` is not a git repository's root, or null.</summary>
+    internal static string? Unrooted(string root) => Directory.Exists(Path.Combine(root, ".git")) || File.Exists(Path.Combine(root, ".git")) ? null : $"{root} is not the root of a git repository";
+
     /// <summary>One verb for one actor, the one the channel it came through was opened to: the owner's seat, or the anonymous pipe. An anonymous
     /// caller reads rows and updates the agents where the policy lets anyone; every other verb is the seat's.</summary>
     public async Task<string> RunAsync(string verb, string[] args, Actor by, CancellationToken ct)
@@ -58,9 +65,8 @@ sealed class Verbs(Home home, Units units, Action pressed)
 
     string AddRepository(string name, string path)
     {
-        if (!Name.IsMatch(name)) throw new Refusal($"'{name}' is not a repository name (lower-case letters, digits, '.', '_' and '-')");
         var root = Path.GetFullPath(path);
-        if (!Directory.Exists(Path.Combine(root, ".git")) && !File.Exists(Path.Combine(root, ".git"))) throw new Refusal($"{root} is not the root of a git repository");
+        if ((Misnamed(name, "a repository") ?? Unrooted(root)) is { } why) throw new Refusal(why);
         home.AddRepository(name, root);
         return $"repository {name} at {root}";
     }
@@ -69,7 +75,7 @@ sealed class Verbs(Home home, Units units, Action pressed)
     /// machine (its own folder), whose `account sign-in` reads the agent's state there and opens a browser only where it is signed out.</summary>
     string AddAccount(string agent, string name, bool machine)
     {
-        if (!Name.IsMatch(name)) throw new Refusal($"'{name}' is not an account name (lower-case letters, digits, '.', '_' and '-')");
+        if (Misnamed(name, "an account") is { } why) throw new Refusal(why);
         if (units.Accounts.List().Any(a => a.Name == name)) throw new Refusal($"an account named {name} exists");
         var folder = !machine ? home.Sub($"agents/homes/{name}")
             : units.Accounts.MachineHomeOf(new AgentId(agent)) ?? throw new Refusal($"{agent} has no sign-in of the machine's own: add it without --machine and give it its key");

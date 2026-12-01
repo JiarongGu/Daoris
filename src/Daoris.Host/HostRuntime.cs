@@ -1,6 +1,7 @@
 using System.IO.Pipes;
 using System.Text;
 using System.Text.Json;
+using Daoris.Agents;
 using Daoris.Kernel;
 using Daoris.Views;
 
@@ -16,6 +17,7 @@ public sealed class HostRuntime : IAsyncDisposable
     readonly Units units;
     readonly ViewService views;
     readonly Verbs verbs;
+    readonly Desk desk;
     readonly Task starting, listening, holding;
     int stopping;
 
@@ -28,8 +30,9 @@ public sealed class HostRuntime : IAsyncDisposable
             var log = new HostLog(home.Sub("host.log"));
             units = new Units(home, log.Write, life.Token, profile, openFolder);   // opening the units is the recovery: each line is looked at once
             OwnerRows? owner = null;
+            Desk? front = null;
             var setup = new SetupRows(home, units, new SystemClock(), log.Write);
-            verbs = new Verbs(home, units, () => { owner?.Refresh(); _ = setup.RefreshAsync(life.Token); });
+            verbs = new Verbs(home, units, () => { owner?.Refresh(); _ = setup.RefreshAsync(life.Token); front?.Refresh(); });
             // Each long-running task says its own fault the moment it ends with one, not when the host stops.
             Task Said(string name, Task task) =>
                 task.ContinueWith(t => { if (t.IsFaulted) log.Write($"{name}: {t.Exception!.GetBaseException()}"); }, TaskScheduler.Default);
@@ -37,7 +40,8 @@ public sealed class HostRuntime : IAsyncDisposable
             starting = Said("delivery", units.Delivery.LookAsync(life.Token));
             listening = Said("pipe", ListenAsync(home.Pipe, verbs, log, life.Token));
             owner = new OwnerRows(home, units, verbs, new SystemClock(), openFolder);
-            views = new ViewService([.. units.Sources, owner, setup], home.Sub("views"), new SystemClock(), log.Write, Catalogues());
+            desk = front = DeskTools.Open(home, units, verbs, setup, new SystemClock(), openFolder, log.Write);
+            views = new ViewService([.. units.Sources, owner, setup, desk], home.Sub("views"), new SystemClock(), log.Write, Catalogues());
             holding = Task.WhenAll(Said("bus", units.Bus.RunAsync(life.Token)), Said("holders", units.Holders.RunAsync(life.Token)));
             Seat = new Seat(views, units.Actors.Owner);
         }
@@ -79,6 +83,7 @@ public sealed class HostRuntime : IAsyncDisposable
         finally
         {
             views.Dispose();
+            desk.Dispose();
             units.Dispose();
             held.Dispose();
             life.Dispose();

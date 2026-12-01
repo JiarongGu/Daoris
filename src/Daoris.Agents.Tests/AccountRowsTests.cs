@@ -374,7 +374,7 @@ public class AccountRowsTests : IDisposable
             Assert.All(texts.Values, text => Assert.False(string.IsNullOrWhiteSpace(text), key));
             Assert.Contains(texts["zh"], c => c >= 0x4e00 && c <= 0x9fff);
         }
-        var named = typeof(AccountWords).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
+        var named = new[] { typeof(AccountWords), typeof(DeskWords) }.SelectMany(t => t.GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static))
             .Where(f => f.IsLiteral).Select(f => (string)f.GetRawConstantValue()!).Order();
         Assert.Equal(named, catalogue.Keys.Order());
 

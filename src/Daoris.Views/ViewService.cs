@@ -80,8 +80,8 @@ public sealed class ViewService : IDisposable
                 var found = Palette.Find(known.Values, since, query, lang, place == Palette.Side, clock.Now, words);
                 routes[place] = found.Routes;
                 var commands = found.Rows.ToDictionary(r => r.Id);
-                // A query that finds nothing is said by the root's detail, so the page decides nothing from an empty list.
-                var nothing = found.Rows.Count == 0 && query.Trim().Length > 0 ? Text.Of("views.palette.nothing", new Dictionary<string, string> { ["query"] = query.Trim() }) : null;
+                // A query that finds nothing (but the line that asks the desk) is said by the root's detail, so the page decides nothing from an empty list.
+                var nothing = found.Rows.All(r => r.Id == Palette.Ask) && query.Trim().Length > 0 ? Text.Of("views.palette.nothing", new Dictionary<string, string> { ["query"] = query.Trim() }) : null;
                 commands[place] = new Row(place, "place", 1, Text.Of("views.region"), nothing, RowState.Idle, null, null, null, [], new Evidence("measured", clock.Now, null), [.. found.Rows.Select(r => r.Id)], Shape.Region);
                 return commands;
             }
@@ -181,8 +181,8 @@ public sealed class ViewService : IDisposable
             if (routes.Values.Select(r => r.GetValueOrDefault(press.RowId)).FirstOrDefault(t => t is not null) is { } target)
             {
                 if (press.Verb != target.Verb) return new Answer(null, new Words("views.refused.act"));
-                if (target.RowId != HomePlace.Finished && (!known.TryGetValue(target.RowId, out var listed) || !listed.Acts.Any(a => a.Verb == target.Verb && Palette.Takes(a)))) return new Answer(null, new Words("views.refused.act"));   // the row no longer offers it
-                press = target with { Payload = press.Payload };
+                if (target.RowId != HomePlace.Finished && (!known.TryGetValue(target.RowId, out var listed) || !(listed.Acts.Any(a => a.Verb == target.Verb && Palette.Takes(listed, a)) || target.Payload is not null && listed.Offers(target.Verb)))) return new Answer(null, new Words("views.refused.act"));   // the row no longer offers it
+                press = target with { Payload = target.Payload ?? press.Payload };   // a palette row that carries words (the ask to the desk) presses with them
             }
         if (press is { RowId: HomePlace.Finished, Verb: HomePlace.CaughtUpVerb })   // the one press Views answers itself: the seen mark moves to now
         {
@@ -193,7 +193,7 @@ public sealed class ViewService : IDisposable
         IRowSource? source;
         lock (gate) publishers.TryGetValue(press.RowId, out source);
         if (source is null) return new Answer(null, new Words("views.refused.row"));
-        return await source.PressAsync(press, ct);
+        return await source.PressAsync(press with { By = by }, ct);   // the unit hears who pressed from the seat, never from the press
     }
 
     /// <summary>The moment the owner's window last closed (the minimum when it never has): what "finished since you left" reads.</summary>

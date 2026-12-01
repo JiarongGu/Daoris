@@ -6,6 +6,7 @@ import { lang } from "./core/translate.ts";
 import { usePlace } from "./core/router.ts";
 import { ViewsProvider } from "./core/views.tsx";
 import { Asks } from "./places/asks.tsx";
+import { Desk } from "./places/desk.tsx";
 import { Home } from "./places/home.tsx";
 import { Session } from "./places/session.tsx";
 import { Studio } from "./places/studio.tsx";
@@ -17,6 +18,7 @@ function Shown({ place }: { place: string }) {
   if (place.startsWith("repository/")) return <Studio place={place} />;
   switch (place) {
     case "asks": return <Asks place={place} />;
+    case "desk": return <Desk place={place} />;
     case "studio": return <Studio place={place} />;
     case "home": return <Home place={place} />;
     default: return <Session key={place} place={place} />;   // a new place starts its rail afresh: no detail of the last line stays open
