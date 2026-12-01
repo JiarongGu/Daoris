@@ -3,6 +3,11 @@
     { "name": "checks", "run": "node tools/rebuild-checks.ts" }
   ],
 
+  "delivery": {
+    "_why": "A change is read by an agent of another family than its builder's before it lands, as the brief's two reviews ask.",
+    "readers": { "families": ["openai", "anthropic"] }
+  },
+
   "sensitive": {
     "_reviewedObjects": [
       "04801cb — src/Daoris.Devkit/Daoris.Devkit.Tests/SensitiveGateTests.cs as it stood in 1d331cd,",
