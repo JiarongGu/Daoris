@@ -70,6 +70,9 @@ sealed class Home : IDisposable
     public static readonly string Exe = System.IO.Path.Combine(AppContext.BaseDirectory, "daoris-host" + (OperatingSystem.IsWindows() ? ".exe" : ""));
     public static readonly string StubExe = System.IO.Path.Combine(AppContext.BaseDirectory, "Daoris.Agents.Stub" + (OperatingSystem.IsWindows() ? ".exe" : ""));
 
+    /// <summary>The stand-in shell: it relays a named pipe of the test to the host's two anonymous pipes, as the window's shell relays its page.</summary>
+    public static readonly string ShellStubExe = System.IO.Path.Combine(AppContext.BaseDirectory, "Daoris.Shell.Stub" + (OperatingSystem.IsWindows() ? ".exe" : ""));
+
     readonly Scratch scratch = new();
     readonly List<Process> started = [];
     public string Folder => scratch.Sub("home");
@@ -108,7 +111,7 @@ sealed class Home : IDisposable
 
     Process Launch(IEnumerable<string> args, IDictionary<string, string>? env)
     {
-        var info = new ProcessStartInfo(Exe) { RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = args.FirstOrDefault() == "serve", UseShellExecute = false, CreateNoWindow = true };
+        var info = new ProcessStartInfo(Exe) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
         foreach (var a in args) info.ArgumentList.Add(a);
         info.Environment["DAORIS_HOME"] = Folder;
         info.Environment["DAORIS_HOST_LOOK_SECONDS"] = "0.5";   // the looks' pace; the real one is 15 seconds
@@ -119,13 +122,18 @@ sealed class Home : IDisposable
     /// <summary>`daoris-host serve` over this home, once it says it is serving.</summary>
     public async Task<Server> ServeAsync(IDictionary<string, string>? env = null)
     {
-        var process = Launch(["serve"], env);
+        var standIn = "daoris-standin-" + Guid.NewGuid().ToString("N")[..12];
+        var all = new Dictionary<string, string>(env ?? new Dictionary<string, string>())
+        {
+            ["DAORIS_HOST_TESTING"] = "1", ["DAORIS_HOST_SHELL"] = ShellStubExe, ["DAORIS_STANDIN_PIPE"] = standIn,
+        };
+        var process = Launch(["serve"], all);
         lock (started) started.Add(process);
         var server = new Server(process);
-        seat = server;
         var until = DateTime.UtcNow.AddSeconds(60);
         while (!server.Output.Contains("serving") && !process.HasExited && DateTime.UtcNow < until) await Task.Delay(50);
         if (!server.Output.Contains("serving")) throw new TimeoutException("the host never served: " + server.Output + server.Error);
+        window = await Window.ConnectAsync(standIn);
         return server;
     }
 
@@ -141,10 +149,13 @@ sealed class Home : IDisposable
         return new Ran(process.ExitCode, await output, await error);
     }
 
-    Server? seat;
+    Window? window;
 
-    /// <summary>A press typed at the console of the host this home last served: the owner's.</summary>
-    public Task<JsonObject> SeatAsync(params string[] press) => (seat ?? throw new InvalidOperationException("no host is served")).PressAsync(press);
+    /// <summary>The window of the host this home last served: what the owner's page would send and read, through the stand-in shell.</summary>
+    public Window Window => window ?? throw new InvalidOperationException("no host is served");
+
+    /// <summary>A typed press (a verb and its words) sent by the window: the owner's, answered by one reply.</summary>
+    public Task<JsonObject> SeatAsync(params string[] press) => Window.VerbAsync(press);
 
     /// <summary>A press at the seat that must succeed; its words.</summary>
     public async Task<string> OkAsync(params string[] press)
@@ -218,6 +229,7 @@ sealed class Home : IDisposable
                 try { if (!p.HasExited) { p.Kill(true); p.WaitForExit(10_000); } } catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
                 p.Dispose();
             }
+        window?.Dispose();
         scratch.Dispose();
     }
 }
@@ -231,33 +243,10 @@ sealed class Server
     public Server(Process process)
     {
         Process = process;
-        process.OutputDataReceived += (_, e) =>
-        {
-            if (e.Data is null) return;
-            lock (output) output.AppendLine(e.Data);
-            if (e.Data.StartsWith("{\"ok\":", StringComparison.Ordinal)) { replies.Enqueue(e.Data); arrived.Release(); }   // an answer to a press at the seat
-        };
+        process.OutputDataReceived += (_, e) => { if (e.Data is not null) lock (output) output.AppendLine(e.Data); };
         process.ErrorDataReceived += (_, e) => { if (e.Data is not null) lock (error) error.AppendLine(e.Data); };
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
-    }
-
-    readonly SemaphoreSlim typing = new(1, 1), arrived = new(0);
-    readonly System.Collections.Concurrent.ConcurrentQueue<string> replies = new();
-
-    /// <summary>One press typed at the host's console, its one-line answer.</summary>
-    public async Task<JsonObject> PressAsync(string[] press)
-    {
-        await typing.WaitAsync();
-        try
-        {
-            await Process.StandardInput.WriteLineAsync(string.Join(' ', press.Select(w => "\"" + w.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", "\\n") + "\"")));   // the command line's words, each quoted
-            await Process.StandardInput.FlushAsync();
-            if (!await arrived.WaitAsync(TimeSpan.FromSeconds(90))) throw new TimeoutException("the seat never answered: " + Output);
-            replies.TryDequeue(out var line);
-            return JsonNode.Parse(line!)!.AsObject();
-        }
-        finally { typing.Release(); }
     }
 
     public string Output { get { lock (output) return output.ToString(); } }
