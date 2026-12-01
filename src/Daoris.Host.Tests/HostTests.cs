@@ -48,10 +48,9 @@ public class HostTests
     public async Task A_plugin_added_at_the_seat_shows_what_it_declares_and_goes_on_only_with_the_digest_shown()
     {
         using var home = new Home();
-        var source = Directory.CreateDirectory(Path.Combine(home.Folder, "..", "plugin")).FullName;
+        var source = Directory.CreateDirectory(Path.Combine(home.Folder, "..", "plugin")).FullName;   // a plugin that declares an agent kind: no process
         File.WriteAllText(Path.Combine(source, "plugin.json"), """{ "id": "p", "version": "1.0.0", "wire": 1, "agents": [ { "name": "x" } ] }""");
         await home.ServeAsync();
-
         var added = await home.OkAsync("plugin", "add", source);
         Assert.Contains("""agents/x {"name":"x"}""", added);
         Assert.False((await home.SeatAsync("plugin", "on", "p", "0000"))["ok"]!.GetValue<bool>());
