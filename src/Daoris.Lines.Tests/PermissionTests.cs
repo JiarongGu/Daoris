@@ -119,32 +119,19 @@ public class PermissionTests
         Assert.Empty(world.Facts(line).OfType<Called>());
     }
 
-    [Fact]
-    public async Task A_question_nobody_answers_by_its_deadline_denies_the_ask_with_the_reason()
+    [Theory]
+    [InlineData("stub", "stub-large")]
+    [InlineData("codex-acp", null)]   // a cast row for another agent gives the builder no model of its own
+    public async Task The_builders_start_carries_the_model_and_effort_casting_gives_its_role_and_the_tier_that_ran_is_said(string agent, string? model)
     {
         using var world = new World();
-        var (_, _, ask) = await Open(world);
-
-        var asking = ask(new PermissionAsk("Bash", """{"command":"git push --force origin elsewhere"}"""));
-        await QuestionAbout(world, "git push --force origin elsewhere");
-        world.Clock.Now += TimeSpan.FromHours(2);
-
-        var verdict = await asking;
-        Assert.Equal(VerdictKind.Deny, verdict.Kind);
-        Assert.Contains("deadline", verdict.Reason);
-    }
-
-    [Fact]
-    public async Task The_builders_start_carries_the_model_and_effort_casting_gives_its_role_and_the_tier_that_ran_is_said()
-    {
-        using var world = new World();
-        Cast(world, """{"role":"build","place":"machine","agent":"stub","account":"any","model":"stub-large","effort":"high"}""");
+        Cast(world, $$"""{"role":"build","place":"machine","agent":"{{agent}}","account":"any","model":"{{model ?? "gpt-9"}}","effort":"high"}""");
 
         var line = await world.Start("Look", "just look");
 
         var request = world.Spy.Started.First(r => r.WorkingDirectory == world.Facts(line).OfType<Started>().Single().CopyPath);
-        Assert.Equal(("stub-large", "high"), (request.Model, request.Effort));
-        await world.Until(line, f => f.OfType<PartTier>().Any(t => t.Ran == "stub-large"), "the tier that ran");
+        Assert.Equal((model, model is null ? null : "high"), (request.Model, request.Effort));
+        if (model is not null) await world.Until(line, f => f.OfType<PartTier>().Any(t => t.Ran == model), "the tier that ran");
     }
 
     [Theory]
@@ -170,11 +157,17 @@ public class PermissionTests
     }
 
     [Fact]
-    public async Task The_builders_ask_of_the_panel_is_one_call_with_its_rounds_requests_under_it_and_with_no_panel_cast_nothing_is_asked()
+    public async Task The_builders_ask_of_the_panel_is_one_call_with_its_rounds_requests_under_it_with_no_panel_cast_nothing_is_asked_and_an_ask_given_up_is_withdrawn()
     {
         using var world = new World();
         var (line, _, _) = await Open(world);
         var ask = world.Spy.Started.Last().Tools.Single(t => t.Name == "ask");
+        using var cancel = new CancellationTokenSource();
+        var given = ask.Handler(new Dictionary<string, string> { ["role"] = "reviewer", ["words"] = "Is it sound?" }, cancel.Token);   // nobody holds the reviewer: vacant
+        var question = await World.RowWhere(world.WorkRows("question"), r => r.Kind == "question");
+        cancel.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => given);
+        Assert.Equal(RowState.Off, (await World.RowWhere(world.WorkRows("question"), r => r.Id == question.Id && r.State != RowState.Waiting)).State);   // withdrawn: nobody answers it
         Task<string> Panel() => ask.Handler(new Dictionary<string, string> { ["role"] = "panel", ["words"] = """How to key it? stub:say YES [{"idea":"by tree","reason":"r","effort":"small","risk":"low","reversible":true}]""" }, World.Bound).WaitAsync(TimeSpan.FromSeconds(60));
         Assert.Contains("no panel is cast here", await Panel());
         Assert.Equal(RowState.Failed, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Detail?.Words?.Key == "lines.call.refused.no-panel")).State);
@@ -218,23 +211,7 @@ public class PermissionTests
     }
 
     [Fact]
-    public async Task A_builders_ask_given_up_withdraws_its_question_so_nobody_answers_it()
-    {
-        using var world = new World();
-        await Open(world);
-        var ask = world.Spy.Started.Last().Tools.Single(t => t.Name == "ask");
-        using var cancel = new CancellationTokenSource();
-        var asking = ask.Handler(new Dictionary<string, string> { ["role"] = "reviewer", ["words"] = "Is it sound?" }, cancel.Token);   // nobody holds the reviewer: vacant
-        var question = await World.RowWhere(world.WorkRows("question"), r => r.Kind == "question");
-
-        cancel.Cancel();
-
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => asking);
-        Assert.Equal(RowState.Off, (await World.RowWhere(world.WorkRows("question"), r => r.Id == question.Id && r.State != RowState.Waiting)).State);
-    }
-
-    [Fact]
-    public async Task A_part_is_minted_as_a_builder_actor_of_its_line_and_ends_with_it()
+    public async Task A_part_is_minted_as_a_builder_actor_of_its_line_ends_with_it_and_its_say_reaches_the_lines_supervisor()
     {
         using var world = new World();
         var (line, _, _) = await Open(world);
@@ -244,23 +221,14 @@ public class PermissionTests
         Assert.Equal((ActorKind.Agent, "build", line.Value), (builder.Kind, builder.Role, builder.Line));
         Assert.Null(builder.Ended);   // the part runs on
         Assert.False(world.Actors.SameFamily(builder, world.Actors.Owner));
-        await world.Lines.StopAsync(line, "done", World.Bound);
-        await world.Until(line, f => f.OfType<PartEnded>().Any(), "the part ended");
-        Assert.NotNull(world.Actors.Get(opened.Actor!)!.Ended);
-    }
-
-    [Fact]
-    public async Task The_builders_say_reaches_the_lines_supervisor()
-    {
-        using var world = new World();
-        var (line, _, _) = await Open(world);
-
         var say = world.Spy.Started.Last().Tools.Single(t => t.Name == "say");
         Assert.Equal(["words"], say.Fields);
         Assert.Equal("nobody supervises the build role", await say.Handler(new Dictionary<string, string> { ["words"] = "I am stuck" }, World.Bound));
-
         Assert.Contains(("build", line), world.Supervision.Asked);
         Assert.Equal("lines.call.unsupervised", (await World.RowWhere(world.Lines.Rows, r => r.Kind == "call")).Detail!.Words!.Key);   // a key, never the English the agent reads
+        await world.Lines.StopAsync(line, "done", World.Bound);
+        await world.Until(line, f => f.OfType<PartEnded>().Any(), "the part ended");
+        Assert.NotNull(world.Actors.Get(opened.Actor!)!.Ended);
     }
 
     [Theory]
@@ -291,7 +259,9 @@ public class PermissionTests
         world.Clock.Now += TimeSpan.FromHours(2);
 
         Assert.Equal(RowState.NeedsYou, exit.State);   // the exit's notice is the owner's to see
-        Assert.Equal(VerdictKind.Deny, (await asking).Kind);
+        var verdict = await asking;
+        Assert.Equal(VerdictKind.Deny, verdict.Kind);
+        Assert.Contains("deadline", verdict.Reason);   // nobody answered by its deadline, and it is said
     }
 
     [Fact]
@@ -337,17 +307,5 @@ public class PermissionTests
         var refused = await Assert.ThrowsAsync<ArgumentException>(() => world.Fleet.StartAsync(
             new StartRequest(AgentId.OpenAiCompatible, null, world.Scratch.Sub("x"), "hi", null, null, null, [], (_, _) => Task.FromResult(PermissionVerdict.AllowOnce), RunMode.Full), World.Bound));
         Assert.Contains("no-ask mode", refused.Message);
-    }
-
-    [Fact]
-    public async Task A_cast_row_for_another_agent_gives_the_builder_no_model_of_its_own()
-    {
-        using var world = new World();
-        Cast(world, """{"role":"build","place":"machine","agent":"codex-acp","account":"any","model":"gpt-9","effort":"high"}""");
-
-        var line = await world.Start("Look", "just look");
-
-        var request = world.Spy.Started.First(r => r.WorkingDirectory == world.Facts(line).OfType<Started>().Single().CopyPath);
-        Assert.Equal((null, null), (request.Model, request.Effort));
     }
 }
