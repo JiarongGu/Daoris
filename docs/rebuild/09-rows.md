@@ -9,7 +9,7 @@ build, so no parity test exists.
 ## Types
 
 ```csharp
-public sealed record Words(string Key, IReadOnlyDictionary<string, string>? Args = null, IReadOnlyDictionary<string, Words>? Parts = null);   // a catalogue key and its arguments; Parts are arguments that are themselves words (an actor), said in the reader's language before they fill their place
+public sealed record Words(string Key, IReadOnlyDictionary<string, string>? Args = null, IReadOnlyDictionary<string, Words>? Parts = null);   // a catalogue key and its arguments; Parts are arguments that are themselves words (an actor), said in the reader's language in their place, in one pass with the arguments (a value that looks like a place is never filled); a part carries no parts of its own, enforced at construction, so the page, Views' lexicon and the `rows` verb resolve the same way, one level and one pass
 public sealed record Text(Words? Words, string? Authored);   // exactly one, enforced at construction: chrome is translated, authored content passes as written
 
 public enum RowState { Idle, Working, Waiting, NeedsYou, Done, Failed, Off, Todo }   // Todo: a step not yet done and not yet its turn (reads "To do"); Idle: an actor or place with nothing to do

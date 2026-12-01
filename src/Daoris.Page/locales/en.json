@@ -30,7 +30,6 @@
   "transcript.newest": "Newest",
   "decision.answered": "You answered: {act}",
   "decision.sent": "Answered: {act}",
-  "decision.prompt": "What the holder was told",
   "toast.dismiss": "Dismiss",
   "composer.sent": "Sent: {act}",
   "composer.choose-folder": "Choose folder…",

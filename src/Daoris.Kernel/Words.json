@@ -6,5 +6,15 @@
   "actor.holder.alone": { "en": "the {role} holder", "zh": "{role} 职位的持有者" },
   "actor.agent": { "en": "the {role} agent ({agent})", "zh": "{role} 智能体（{agent}）" },
   "actor.agent.alone": { "en": "the {role} agent", "zh": "{role} 智能体" },
-  "actor.job": { "en": "the {role} job", "zh": "{role} 后台任务" }
+  "actor.unnamed": { "en": "an agent ({agent})", "zh": "一个智能体（{agent}）" },
+  "actor.unnamed.alone": { "en": "an agent", "zh": "一个智能体" },
+  "actor.desk": { "en": "the front desk ({agent})", "zh": "前台（{agent}）" },
+  "actor.desk.alone": { "en": "the front desk", "zh": "前台" },
+  "actor.job": { "en": "the {role} job", "zh": "{role} 后台任务" },
+  "actor.job.background": { "en": "a background job", "zh": "一个后台任务" },
+  "actor.job.work": { "en": "the work unit", "zh": "工作单元" },
+  "actor.job.delivery": { "en": "the delivery unit", "zh": "交付单元" },
+  "actor.job.lines": { "en": "the lines unit", "zh": "开发线单元" },
+  "actor.job.intake": { "en": "the intake", "zh": "接单环节" },
+  "actor.job.bus": { "en": "the bus", "zh": "总线" }
 }

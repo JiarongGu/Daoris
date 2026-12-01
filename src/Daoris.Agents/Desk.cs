@@ -238,7 +238,7 @@ public sealed class Desk : IRowSource, IDisposable
                                 {
                                     if (proposals.TryGetValue(story[i].Id, out var p)) p.Tier = tier;
                                     if (story[i].Shape is Shape.SaidAgent or Shape.Card)
-                                        story[i] = story[i] with { Evidence = story[i].Evidence with { Tier = tier }, Detail = story[i].Detail is { Words: { Key: DeskWords.WhoUntold } w } ? Text.Of(DeskWords.Who, w.Args) : story[i].Detail };
+                                        story[i] = story[i] with { Evidence = story[i].Evidence with { Tier = tier }, Detail = story[i].Detail is { Words: { Key: DeskWords.WhoUntold } w } ? new Text(new Words(DeskWords.Who, w.Args, w.Parts), null) : story[i].Detail };
                                 }
                                 Publish();
                             }
@@ -322,7 +322,7 @@ public sealed class Desk : IRowSource, IDisposable
     }
 
     Row Said(Shape shape, Text words, DeskSeat? who, string @class) =>
-        new($"desk/{story.Count + 1:D4}", RowKind, 0, words, who is null ? null : Text.Of(tier is null ? DeskWords.WhoUntold : DeskWords.Who, new Dictionary<string, string> { ["agent"] = who.Agent.Value }),
+        new($"desk/{story.Count + 1:D4}", RowKind, 0, words, who is null ? null : new Text(new Words(tier is null ? DeskWords.WhoUntold : DeskWords.Who, null, new Dictionary<string, Words> { ["by"] = Actors.Worded(ActorKind.Agent, "desk", null, who.Agent.Value) }), null),
             RowState.Idle, null, clock.Now, null, [], new Evidence("said", clock.Now, shape == Shape.SaidAgent ? tier : null), [], shape, Class: @class);
 
     /// <summary>The steps in order, as of this reading: each done, the first not done the next (it needs the owner), the rest to come; each opens the screen that does it.</summary>

@@ -1,4 +1,5 @@
 using System.Globalization;
+using Daoris.Kernel;
 using Daoris.Kernel.Rows;
 
 namespace Daoris.Lines;
@@ -27,7 +28,7 @@ internal static class StoryRows
             else if (fact is PartTier { Ran: not null } tier) tiers[tier.Part] = tier.Ran;
             if (fact is Said said && taken.Contains(said.Word)) fact = new TakenBack();
             else if (fact is Said changed && now.TryGetValue(changed.Word, out var words)) fact = changed with { Words = words };
-            var (title, detail) = Entry(fact);
+            var (title, detail) = Entry(line, fact);
             if (title is null) continue;
             // An agent's words (or any other speaker's) name who spoke and the tier that ran; the owner's are the owner's; the rest of the story is steps and short lines.
             var turn = fact as TurnEnded;
@@ -47,11 +48,11 @@ internal static class StoryRows
         }
     }
 
-    static (Text? Title, Text? Detail) Entry(LineFact fact) => fact switch
+    static (Text? Title, Text? Detail) Entry(string line, LineFact fact) => fact switch
     {
         Started s => (Say(LinesWords.StoryStarted, ("title", s.Title)), null),
         PartOpened p => (Say(LinesWords.StoryPartOpened, ("agent", p.Agent), ("account", p.Account)), null),
-        Said s => (Text.Written(Cut(s.Words)), s.By switch { "lines" => Say(LinesWords.StorySaidLines), "delivery" => Say(LinesWords.StorySaidDelivery), _ => Say(LinesWords.StorySaid, ("by", s.By)) }),
+        Said s => (Text.Written(Cut(s.Words)), s.By switch { "lines" => Say(LinesWords.StorySaidLines), "delivery" => Say(LinesWords.StorySaidDelivery), _ => new Text(new Words(LinesWords.StorySaid, null, new Dictionary<string, Words> { ["by"] = Speaker(line, s.By) }), null) }),
         TurnEnded t => (Text.Written(Cut(t.Last)), Say(LinesWords.StoryTurn, ("part", t.Part.ToString(CultureInfo.InvariantCulture)))),
         PartEnded e => (Say(LinesWords.StoryPartEnded, ("part", e.Part.ToString(CultureInfo.InvariantCulture)), ("how", e.How)), null),
         Submitted s => (Say(LinesWords.StorySubmitted, ("commit", s.Commit)), null),
@@ -63,6 +64,9 @@ internal static class StoryRows
         TakenBack => (Say(LinesWords.StoryTakenBack), null),
         _ => (null, null),
     };
+
+    /// <summary>A speaker of a line's story as the one wording of an actor says it: the owner, else an agent of that name on the line.</summary>
+    static Words Speaker(string line, string by) => by == LinesOptions.Owner ? Kernel.Actors.Worded(ActorKind.Owner) : Kernel.Actors.Worded(ActorKind.Agent, by, line);
 
     /// <summary>A word the owner took back, as its story entry stands in for it.</summary>
     sealed record TakenBack : LineFact;

@@ -19,7 +19,7 @@ public sealed class Intake : IDisposable
 {
     public const string Role = "intake";
     const int TitleCap = 80;
-    const string Named = "the repository the owner named: ", Registered = "registered repositories (name: path):";
+    const string Named = "the repository the owner named: ", Registered = "registered repositories (name: path):", Listed = "registered repositories:";
 
     sealed record Piece(string? Repo, string? Title, string? Brief);
 
@@ -50,6 +50,7 @@ public sealed class Intake : IDisposable
         var question = new Question($"intake:{ask.Value}", "none", Role, false, words, "", "", "", "", time.Now + patience, ask.Value)
         {
             Detail = $"{Named}{named.Value}\n{Registered}\n" + string.Join("\n", registered.OrderBy(r => r.Key, StringComparer.Ordinal).Select(r => $"{r.Key}: {r.Value}")),
+            Shown = $"{Named}{named.Value}\n{Listed}\n" + string.Join("\n", registered.Keys.Order(StringComparer.Ordinal)),   // the folders ride the agent's prompt, never a row
             Routing = new Routing(named.Value, registered),
         };
         try { await work.AskAsync(question, asker, ct); }

@@ -76,7 +76,8 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
         {
             var mine = quests.Where(q => q.Ask == a.Id).ToList();
             var closed = mine.Count(q => q.Phase is Phase.Done or Phase.Declined);
-            var state = mine.Count == 0 ? RowState.Todo : closed == mine.Count ? RowState.Done : RowState.Working;
+            var state = mine.Count == 0 ? RowState.Waiting :   // the intake is still routing it
+                closed == mine.Count ? RowState.Done : RowState.Working;
             var detail = Text.Of(WorkWords.AskProgress, new Dictionary<string, string> { ["done"] = closed.ToString(), ["total"] = mine.Count.ToString() });
             return new Row($"ask/{a.Id}", "ask", a.Version, Text.Written(a.Words), detail, state, null, null, null, [],
                 new Evidence("read", now, null), [.. mine.Select(q => $"quest/{q.Id}")]);
@@ -111,7 +112,7 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
             var prompt = q.Prompt is null ? null : $"prompt/{q.Id}";
             var card = new Row($"question/{q.Id}", "question", q.Version, Text.Written(a.What), detail, state, waits, q.Since, a.Deadline,
                 open && q.Held is "owner" or "exit" ? YesNo : [], new Evidence("said", q.Since, q.Answer?.Tier), prompt is null ? [] : [prompt], Shape.Card, a.Subject);
-            return prompt is null ? new[] { card } : new[] { card, new Row(prompt, "prompt", q.Version, Text.Written(q.Prompt!), null, RowState.Idle, null, q.Since, null, [], new Evidence("said", q.Since, null), [], Shape.Well, a.Subject) };
+            return prompt is null ? new[] { card } : new[] { card, new Row(prompt, "prompt", q.Version, Text.Of(WorkWords.PromptTitle), Text.Written(q.Prompt!), RowState.Idle, null, q.Since, null, [], new Evidence("said", q.Since, null), [], Shape.Well, a.Subject) };
         }).ToList();
 
     public static IReadOnlyList<Row> QuestRows(IReadOnlyList<QuestState> quests, DateTimeOffset now) =>

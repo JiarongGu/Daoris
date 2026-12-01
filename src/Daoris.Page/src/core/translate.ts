@@ -6,14 +6,14 @@ export const lang = navigator.language.toLowerCase().startsWith("zh") ? "zh-Hans
 const catalogue: Record<Key, string> = lang === "zh-Hans" ? zh : en;
 
 /// A catalogue key with its arguments: `{name}` in the sentence is replaced by the argument of that name.
-export function ui(key: Key, args: Record<string, string> = {}): string {
+export function ui(key: Key, args: Record<string, string> = {}, parts: Record<string, Words> = {}): string {
   const sentence = catalogue[key] ?? key;   // a key a unit sent that no catalogue holds shows as itself
-  return sentence.replace(/\{(\w+)\}/g, (whole, name: string) => args[name] ?? whole);
+  // One pass, as the core's lexicon: a place takes its part said in its own sentence (a part has no parts), else its argument; what was put in is never read for places again.
+  return sentence.replace(/\{(\w+)\}/g, (whole, name: string) => parts[name] ? ui(parts[name].key, parts[name].args) : args[name] ?? whole);
 }
 
 export function say(words: Words): string {
-  const parts = Object.fromEntries(Object.entries(words.parts ?? {}).map(([name, part]) => [name, say(part)]));
-  return ui(words.key, { ...words.args, ...parts });
+  return ui(words.key, words.args, words.parts);
 }
 
 /// A row's text: authored content as written, chrome as its words.

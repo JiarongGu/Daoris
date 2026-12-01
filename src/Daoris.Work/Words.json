@@ -36,5 +36,6 @@
   "work.act.no": { "en": "No", "zh": "不同意" },
   "work.question.detail": { "en": "If yes: {ifYes}. If no: {ifNo}. Look at: {where}. Known by: {how}. Asked by {asker} on {model}.", "zh": "同意：{ifYes}。不同意：{ifNo}。查看：{where}。依据：{how}。提问者 {asker}，模型 {model}。" },
   "work.exit.detail": { "en": "Nobody could answer: {what}. Tried since {since}: {tried}. It needs your one answer.", "zh": "无人能回答：{what}。自 {since} 起已尝试：{tried}。需要你给出唯一的回答。" },
+  "work.prompt": { "en": "What the holder was told", "zh": "交给持有者的提示" },
   "work.answer.detail": { "en": "{outcome} by {by}: {words}", "zh": "{by} 的结果为 {outcome}：{words}" }
 }

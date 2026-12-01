@@ -30,7 +30,6 @@
   "transcript.newest": "最新",
   "decision.answered": "你已回答：{act}",
   "decision.sent": "已回答：{act}",
-  "decision.prompt": "交给持有者的提示",
   "toast.dismiss": "忽略",
   "composer.sent": "已发送：{act}",
   "composer.choose-folder": "选择文件夹…",
