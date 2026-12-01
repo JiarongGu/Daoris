@@ -20,7 +20,10 @@ public class ChildTests
         AppDomain.CurrentDomain.UnhandledException += Seen;
         try
         {
-            for (var round = 0; round < 200; round++)
+            // At most 200 rounds, and past the twentieth only while ten seconds have not passed: each is a process start, and two runs of the
+            // solution at once took 200 of them past the test host's hang watch.
+            var clock = Stopwatch.StartNew();
+            for (var round = 0; round < 200 && (round < 20 || clock.Elapsed < TimeSpan.FromSeconds(10)); round++)
             {
                 using var job = JobObject.Create()!;
                 var info = new ProcessStartInfo(Environment.GetEnvironmentVariable("ComSpec") ?? "cmd.exe") { UseShellExecute = false };
