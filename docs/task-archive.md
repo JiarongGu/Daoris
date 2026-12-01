@@ -1803,7 +1803,7 @@ Completed 2026-10-27: the root guard and all three nested enumerations leave rep
 **Outcome.** The accepted Agents ownership move and all ten of its upward dependency families are integrated on
 `83ac0a968`, reducing the complete census from 431 tuples / 48 families to 349 / 38. Namespaces, stored shapes,
 permissions and existing behavior are preserved. D212 holds each reviewed checkpoint; the integration-repairs entry
-above and the [recovery receipt](2026-10-27-branch-recovery.md#agents-accepted-and-installed) hold qualified stage,
+above and the recovery receipt (reference area, `docs/2026-10-27-branch-recovery.md`) hold qualified stage,
 installed-window and actual terminal/MCP proof. The worker's quest is Done and its session completed normally.
 This closes mod-ix; the FOUNDATION1 backlog row remains open for Workplace and the later rows.
 

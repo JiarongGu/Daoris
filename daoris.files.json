@@ -1,6 +1,6 @@
 {
   "form": 2,
-  "_why": "How Daoris's trees handle this repository's files git does not manage (docs/2026-10-26-tree-pool-design.md §29, §35.1). Each entry's paths are git's ignore patterns, read in order, a later entry winning; this machine's own rules come after these.",
+  "_why": "How Daoris's trees handle this repository's files git does not manage (the tree-pool design §29, §35.1, in the reference area). Each entry's paths are git's ignore patterns, read in order, a later entry winning; this machine's own rules come after these.",
   "rules": [
     { "kind": "local", "paths": ["/local/"] },
     { "kind": "local", "paths": ["/local/lyntai-local.props", "!/local/lyntai-local.props/"], "reach": "copy" },

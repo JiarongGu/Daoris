@@ -1,11 +1,11 @@
 // The marked region — where the always-loaded tier lives.
 //
 // `.claude/rules/` is read by exactly one of the three harnesses this family drives (measured:
-// `docs/2026-09-21-dsh-evaluation.md` §6.5), so the tier moves into `AGENTS.md`, which all three
+// the DSH evaluation §6.5, in the reference area), so the tier moves into `AGENTS.md`, which all three
 // read. That file belongs to the ADOPTER — one of them carries 133 lines of its own in it — so
 // Daoris owns a region of it and nothing else.
 //
-// `docs/archive/2026-09-22-instruction-file-design.md` §4 is the state space, and it extends the sync's rows with three
+// the instruction-file design §4 (reference area) is the state space, and it extends the sync's rows with three
 // states a file never had. Every one of them REFUSES.
 //
 // 🔴 **Never guess at a boundary.** The text on the other side is somebody's own doctrine, and

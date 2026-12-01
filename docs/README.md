@@ -51,7 +51,7 @@ Read by identifier, for a reason, never to orient.
 
 ## Before the rebuild (history)
 
-The dated design documents in this folder (`20xx-…-design.md` and the like), `archive/` (with its own router), `assets/uireview/`
-and `adoption/` describe the product before D379. Its code is in the reference area outside the repository
-(`local/reference/`, with its index). Read them for the reasoning behind a choice only; where they disagree with a rebuild note,
-the note holds.
+The product before D379, its code and its documents (the dated designs, studies and evidence, the archive, the window review's
+images, the adoption draft), is in the reference area outside the repository (`local/reference/`, with its index), at the
+paths it had here. A decision, an archive line or a fix-log entry that names a `docs/…` path that is gone finds it there. Read
+them for the reasoning behind a choice only; where they disagree with a rebuild note, the note holds.
