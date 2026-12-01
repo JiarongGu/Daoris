@@ -177,6 +177,13 @@
         "tools/land.ts",
         "tools/rebuild-checks.ts",
         "tools/size-census.ts",
+        "tools/references-census.ts",
+        "tools/sleeps-census.ts",
+        "tools/worktree-setup.mjs",
+        "tools/worktree-remove.mjs",
+        "tools/worktree-remove.test.mjs",
+        "tools/fsx.mjs",
+        "tools/fsx.test.mjs",
         "tools/rebuild/"
       ],
       "tests": [],
@@ -186,7 +193,7 @@
       }
     }
   ],
-  "sleeps": 22,
+  "sleeps": 21,
   "cutOvers": [
     {
       "unit": "baseline",
