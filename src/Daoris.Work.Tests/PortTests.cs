@@ -18,6 +18,7 @@ public class PortTests
         using var s = new Scratch();
         var work = s.Work();
         var answerers = new Answerers(work, clock: new FakeClock());
+        Cast(s, "permissions", "machine");   // a casting that names no reader (a fresh home casts one)
         Assert.Null(await answerers.HolderAsync(new RunId("r1"), "reader", "no answerer is ready", Ct));
 
         Cast(s, "reader", "machine");
