@@ -6,11 +6,10 @@ import { ui } from "../core/translate.ts";
 import { Box } from "../atoms/box.tsx";
 import { ActivityBar } from "../organisms/activity-bar.tsx";
 import { StatusBar } from "../organisms/status-bar.tsx";
-import { TitleStrip } from "../organisms/title-strip.tsx";
 import "./shell.css";
 
-/// The window's frame, VS Code's: the title strip across the top (the window's own title bar), the activity bar, the side panel the place gives, the pane, the rail beside it where the place has one (the owner shows and hides it from 80rem;
-/// below that it opens over the pane from the bar's chip, and under 64rem the side panel is a drawer), and the status bar. The core's shell row says which places and which status items there are; a place says only what stands in its
+/// The window's frame below the title strip (which `Window` mounts once, above every place): the activity bar, the side panel the place gives, the pane, the rail beside it where the place has one (the owner shows and hides it from 80rem;
+/// below that it opens over the pane from the bar's chip or the strip's toggle, and under 64rem the side panel is a drawer), and the status bar. The core's shell row says which places and which status items there are; a place says only what stands in its
 /// side, its pane and its rail. The drawer and the rail's sheet are overlays (`core/overlay.ts`): while one floats it is a dialog that holds the focus, Esc and the scrim put it away,
 /// and the focus goes back to what opened it.
 export function Shell({ place, side, rail, children }: { place: string; side: ReactNode; rail?: ReactNode; children: ReactNode }) {
@@ -26,7 +25,6 @@ export function Shell({ place, side, rail, children }: { place: string; side: Re
   const sideShown = useSideShown();
   return (
     <Box className="shell" data-rail={rail ? (shown ? "shown" : "hidden") : "none"} data-side={sideShown ? "shown" : "hidden"} data-sheet={sheet ? "open" : "closed"} data-drawer={drawer ? "open" : "closed"}>
-      <TitleStrip />
       <ActivityBar place={place} />
       <Box className="shell-side" reference={sideBox} {...(drawer ? { role: "dialog", "aria-modal": true, "aria-label": ui("nav.side") } : {})}>{side}</Box>
       <Box as="main" className="shell-pane">{children}</Box>

@@ -34,7 +34,7 @@ function Group({ id, place }: { id: string; place: string }) {
   );
 }
 
-/// The side panel: the wordmark with the press that starts a new ask, then what the place's side holds as the core sends it (Home's conversations by where each
+/// The side panel: the press that starts a new ask, then what the place's side holds as the core sends it (Home's conversations by where each
 /// stands, the Studio's sections as links); the page decides nothing about what is empty.
 export function SideList({ region, place }: { region: string; place: string }) {
   const side = useRow(region);

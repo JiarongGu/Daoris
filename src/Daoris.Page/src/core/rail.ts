@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import { toggle, useOverlay } from "./overlay.ts";
 
 const key = "daoris.rail";
@@ -13,7 +13,7 @@ const shown = (): boolean => localStorage.getItem(key) !== "hidden";
 
 const wide = (): boolean => matchMedia("(min-width: 80rem)").matches;
 
-/// The bar's press and Ctrl+Alt+B: from 80rem the rail is shown or hidden (and the choice kept); below it the same press opens or closes it over the pane, as an overlay.
+/// The strip's rail toggle and Ctrl+Alt+B: from 80rem the rail is shown or hidden (and the choice kept); below it the same press opens or closes it over the pane, as an overlay.
 export function toggleRail(): void {
   if (wide()) { localStorage.setItem(key, shown() ? "hidden" : "shown"); emit(); }
   else toggle({ kind: "sheet" });
@@ -39,16 +39,26 @@ function subscribe(listener: () => void): () => void {
 
 export const useRailShown = (): boolean => useSyncExternalStore(subscribe, shown);
 export const useSideShown = (): boolean => useSyncExternalStore(subscribe, sideShown);
+/// Whether the width holds a media query now.
+function useMedia(query: string): boolean {
+  return useSyncExternalStore((listener) => { const m = matchMedia(query); m.addEventListener("change", listener); return () => m.removeEventListener("change", listener); }, () => matchMedia(query).matches);
+}
+
+/// Whether the side panel is on show at this width: the owner's choice from 64rem, below it whether the drawer is open. What the strip's toggle says is pressed.
+export function useSideOpen(): boolean {
+  const wide = useMedia("(min-width: 64rem)");
+  const kept = useSideShown();
+  const drawer = useDrawerOpen();
+  return wide ? kept : drawer;
+}
+
+/// Whether the rail is on show at this width: the owner's choice from 80rem, below it whether the sheet is open.
+export function useRailOpen(): boolean {
+  const wide = useMedia("(min-width: 80rem)");
+  const kept = useRailShown();
+  const sheet = useSheetOpen();
+  return wide ? kept : sheet;
+}
+
 export const useSheetOpen = (): boolean => useOverlay()?.kind === "sheet";
 export const useDrawerOpen = (): boolean => useOverlay()?.kind === "drawer";
-
-/// Ctrl+Alt+B shows or hides the rail; mounted once, by the place that has one.
-export function useRailKey(): void {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey && e.altKey && e.key.toLowerCase() === "b") { e.preventDefault(); toggleRail(); }
-    };
-    addEventListener("keydown", onKey);
-    return () => removeEventListener("keydown", onKey);
-  }, []);
-}

@@ -128,7 +128,7 @@ Behaviours proved (tests first: `PaletteTests.cs`, `ViewsTests.cs`, `core/keys.t
 7. Ctrl and a key is a binding, a place key following the shell's list; one more modifier, a key pressed while composing, or a place key pressed in a field, is not.
 8. A query that finds nothing is said by the core in the palette root; what a row is matched on is said once for its version; closing returns the focus to where it was (`core/overlay.test.ts`).
 
-Not yet: Ctrl+N and Ctrl+B, typed arguments in the catalogues.
+Not yet: Ctrl+N, typed arguments in the catalogues.
 
 ## Slice 8: the front desk and *Get started*
 
@@ -194,7 +194,7 @@ copy the line holds with *Open folder*, the access the builder runs with: facts,
 ran and its age, *Stop the turn* while it runs, and Delivery's readers and gate processes and Work's holders asked about the line), *Progress* (the delivery run's requirements as
 a checklist, the open gate offering *Stop*) and *Changes* (commits, changed files with `+2 −1` or *binary*, the gates line, which counts the gates alone, where the line landed). A press on any row but a fact opens its detail over
 the cards with a back press (an agent's last message or a gate's output in a `well`): the focus is on Back when it opens and returns to the press on going back, Esc goes back, and another place starts the rail afresh. A card nothing reports on says *not reported*, apart from one that is empty. Under 64rem
-the side panel is a drawer (a menu press in the bar, Esc closes); the drawer and the rail's sheet are overlays of the one store the palette is in (`core/overlay.ts`), so each is a dialog that holds the focus while it floats, one thing floats at a time, and the focus goes back to what opened it and the parts leave the bar; under 45rem the activity bar is the bottom tabs. Not yet: an agent's family and
+the side panel is a drawer (the strip's sidebar toggle, Esc closes); the drawer and the rail's sheet are overlays of the one store the palette is in (`core/overlay.ts`), so each is a dialog that holds the focus while it floats, one thing floats at a time, and the focus goes back to what opened it and the parts leave the bar; under 45rem the activity bar is the bottom tabs. Not yet: an agent's family and
 maker, the Kernel's held processes beyond a gate's, a part "in a tool" (the agents' doors report no tool state).
 
 ## Slice 12: set a repository up
@@ -223,17 +223,16 @@ Behaviours proved (tests first, `SetupTests`, `CastTests`, `DoctrineTests`, `Por
 The window's own title bar, in place of the system's (`14-window-design.md` §1). The desktop's `MainForm` is Shenora's `OptimizedForm` with `FramelessChrome` and
 `NativeCaptionButtons`, maps Shenora's `WindowCommandModule` from its constructor (the caption rectangles read against the web view, the theme applied to the frame's
 ground, edge and dark mode) and tells the page `windowChrome`; until the page reports its caption room, it holds the buttons where the strip puts them, so a window
-whose page never comes can still be closed. Views sends the strip as `shell/strip` in `place/shell`: `strip/title` (the place's title, or a session's own),
-`strip/waiting` (the one count in the window of what waits on the owner, a press that goes Home; Home's activity and the status bar no longer carry it), and
+whose page never comes can still be closed. Views sends the strip as `shell/strip` in `place/shell`: `strip/waiting` (the one count in the window of what waits on the owner, a press that goes Home; Home's activity and the status bar no longer carry it), and
 `strip/side` and `strip/rail`, a toggle for each region the place has. The page's `title-strip` draws the mark, Back and Forward (the window's history), the
-command centre (where the owner is, Ctrl+K, the palette), the waits, the toggles (pressed is shown; whether a region is shown is kept per window: the side panel by
-Ctrl+B, the rail by Ctrl+Alt+B) and the caption room; its own space drags, double-clicks and right-clicks as a caption does, and a sliver on its top edge resizes.
+command centre (*Search everything*, Ctrl+K, the palette; the place's title is the bar's alone), the waits (a ghost press), the toggles (pressed is what shows at the current width, the drawer or sheet below 64rem or 80rem; whether a region is shown is kept per window: the side panel by
+Ctrl+B, the rail by Ctrl+Alt+B, both keys from the one table) and the caption room, mounted once above every place so they survive moving between places; its own space drags, double-clicks and right-clicks as a caption does, and a sliver on its top edge resizes.
 The bar's rail toggle and menu press and the side panel's wordmark are gone into it.
 
 Behaviours proved (tests first, `ViewServiceTests`, `caption.test.ts`, `keys.test.ts`):
-1. The strip says where the owner is, a session by its own title, and offers the rail toggle only where the place has a rail.
+1. The strip offers the rail toggle only where the place has a rail, and says no title (the bar does); a section that holds none states no count.
 2. What waits on the owner is counted once, on the strip, and goes Home.
-3. A press on the strip drags only past the drag distance, so a still click is nothing and a double click arrives; Ctrl+B is the sidebar.
+3. A press on the strip drags only past the drag distance, so a still click is nothing and a double click arrives; Ctrl+B is the sidebar and Ctrl+Alt+B the rail. A lone Alt does not take the keyboard into the system menu (the form answers `SC_KEYMENU`, an interim until Shenora does; Alt+Space still opens the menu).
 
 Then, one slice each: the launcher and the swap (versioned builds, a current pointer, a drain and the recovery path); Settings. `Daoris.Web` stays in the
 reference area; nothing of it is read.

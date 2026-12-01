@@ -2,9 +2,9 @@ import type { ComponentProps, ReactNode } from "react";
 import "./button.css";
 
 /// The only pressable thing, `type="button"`. `variant` is `primary` for what the owner answers with, `default`, `ghost` (no edge), `danger` or `search` (the side panel's field, which opens the palette); `size` is
-/// `control`, `sm` or `square` (an icon alone). `holding` draws the fill of a held press, which `sending` follows.
+/// `control`, `sm`, `square` (an icon alone) or `sm-square` (an icon alone, small); `aria-pressed` is drawn as pressed. `holding` draws the fill of a held press, which `sending` follows.
 export function Button({ variant = "default", size = "control", holding = false, children, ...rest }: {
-  variant?: "primary" | "default" | "ghost" | "danger" | "search"; size?: "control" | "sm" | "square"; holding?: boolean; children: ReactNode;
+  variant?: "primary" | "default" | "ghost" | "danger" | "search"; size?: "control" | "sm" | "square" | "sm-square"; holding?: boolean; children: ReactNode;
 } & Omit<ComponentProps<"button">, "className">) {
   return <button type="button" className={`button ${variant} ${size}${holding ? " holding" : ""}`} {...rest}>{children}</button>;
 }

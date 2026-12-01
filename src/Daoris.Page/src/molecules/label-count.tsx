@@ -6,8 +6,8 @@ import "./label-count.css";
 
 const tones: Partial<Record<RowState, "you">> = { NeedsYou: "you" };
 
-/// A heading with how many stand under it: the count the owner reads at a glance. The section's own state colours it: the owner's amber where the core says the
+/// A heading with how many stand under it (none stated where none do): the count the owner reads at a glance. The section's own state colours it: the owner's amber where the core says the
 /// section waits on them, neutral otherwise.
 export function LabelCount({ label, count, state }: { label: string; count: string; state: RowState }) {
-  return <Box className="label-count"><Heading level={3}>{label}</Heading><Count tone={tones[state] ?? "neutral"}>{count}</Count></Box>;
+  return <Box className="label-count"><Heading level={3}>{label}</Heading>{count ? <Count tone={tones[state] ?? "neutral"}>{count}</Count> : null}</Box>;
 }

@@ -1,16 +1,17 @@
 import type { Key } from "../gen/contract.ts";
 
-/// One key the window answers: what it is (`id` is a command row's id where a row of the palette is what it does), the combo as printed, the place it goes to, and
-/// for the keys no row stands for, the words that say what it does.
-export type Binding = { id: string; combo: string; go?: string; say?: Key };
+/// One key the window answers: what it is (`id` is a command row's id where a row of the palette is what it does), the combo as printed, the place it goes to, the
+/// strip row that words it where one does (a region's toggle), and for the keys no row stands for, the words that say what it does.
+export type Binding = { id: string; combo: string; go?: string; row?: string; say?: Key };
 
 /// The window's bindings, the one table (Ctrl stands for the Command key too): the palette, the sheet that lists these, one key for each place the core's shell lists
-/// (Ctrl+1 for the first, in the order it lists them), and Esc, which closes what floats.
+/// (Ctrl+1 for the first, in the order it lists them), the strip's two region toggles (the only keys that wear Alt), and Esc, which closes what floats.
 export function bindingsFor(places: readonly string[]): readonly Binding[] {
   return [
     { id: "palette", combo: "Ctrl+K", say: "keys.palette" },
     { id: "keys", combo: "Ctrl+/", say: "keys.keys" },
-    { id: "side", combo: "Ctrl+B", say: "keys.side" },
+    { id: "side", combo: "Ctrl+B", row: "strip/side" },
+    { id: "rail", combo: "Ctrl+Alt+B", row: "strip/rail" },
     ...places.slice(0, 9).map((place, at) => ({ id: `command/place/${place}`, combo: `Ctrl+${at + 1}`, go: place })),
     { id: "close", combo: "Esc", say: "keys.close" },
   ];
@@ -33,8 +34,8 @@ export function composing(event: { isComposing?: boolean; keyCode?: number }): b
 export function binding(event: Pressed, table: readonly Binding[], typing = false): Binding | null {
   if (composing(event)) return null;
   if (event.key === "Escape") return table.find((b) => b.id === "close") ?? null;
-  if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) return null;
-  const bound = table.find((b) => b.combo === `Ctrl+${event.key.toUpperCase()}`) ?? null;
+  if (!(event.ctrlKey || event.metaKey) || event.shiftKey) return null;
+  const bound = table.find((b) => b.combo === `Ctrl+${event.altKey ? "Alt+" : ""}${event.key.toUpperCase()}`) ?? null;
   return typing && bound?.go ? null : bound;
 }
 

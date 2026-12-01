@@ -16,7 +16,6 @@ const glyphs = {
   rail: { d: "M2.5 3.5h11v9h-11zM10 3.5v9" },
   side: { d: "M2.5 3.5h11v9h-11zM6 3.5v9" },
   back: { d: "M10 4 6 8l4 4" },
-  mark: { d: "M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 1 0 0-11zM8 2.5a2.75 2.75 0 0 1 0 5.5 2.75 2.75 0 0 0 0 5.5" },
   folder: { d: "M2.5 4.5h4l1.2 1.5h5.8v6.5h-11z" },
   needs: { d: "M8 2.5 13.5 8 8 13.5 2.5 8z", fill: true },
   working: { d: "M8 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8z", fill: true },

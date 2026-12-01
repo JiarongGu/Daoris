@@ -12,6 +12,7 @@ import { Session } from "./places/session.tsx";
 import { Studio } from "./places/studio.tsx";
 import { Palette } from "./organisms/palette.tsx";
 import { Shortcuts } from "./organisms/shortcuts.tsx";
+import { Frame } from "./templates/frame.tsx";
 import { Toasts } from "./organisms/toasts.tsx";
 
 function Shown({ place }: { place: string }) {
@@ -27,7 +28,7 @@ function Shown({ place }: { place: string }) {
 
 function Window({ place }: { place: string }) {
   useKeys();
-  return <><Shown place={place} /><Palette /><Shortcuts /><Toasts /></>;
+  return <><Frame><Shown place={place} /></Frame><Palette /><Shortcuts /><Toasts /></>;
 }
 
 function App() {

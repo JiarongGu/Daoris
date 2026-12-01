@@ -16,7 +16,7 @@ way per job; React and `@shenora/react` are the only runtime dependencies; every
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│ Title strip: mark ‹ ›     [⌕ where you are        Ctrl+K]    ◆ 2  ◧ ◨  – ▢ ✕ │
+│ Title strip: mark ‹ ›     [⌕ Search everything    Ctrl+K]    ◆ 2  ◧ ◨  – ▢ ✕ │
 ├────┬───────────────┬──────────────────────────────────────────┬─────────────┤
 │ A  │ Sidebar       │ Bar: title · state · parts               │ Session rail│
 │ c  │ search/palette│──────────────────────────────────────────│ (cards: env,│
@@ -36,9 +36,9 @@ way per job; React and `@shenora/react` are the only runtime dependencies; every
   window's app strip, D56):
   - **Left**: the Daoris mark, then Back and Forward through the places visited (the window's history; Alt+Left and Alt+Right),
     each greyed where there is nowhere to go.
-  - **Centre**: the command centre, a bounded field-like press (VS Code's) that says where the owner is (the place's title, or the
-    session's own title) and prints Ctrl+K; it opens the palette.
-  - **Right**: what waits on the owner (◆ and its words in amber, a press that goes Home; *Nothing waits on you* quiet), the sidebar
+  - **Centre**: the command centre, a bounded field-like press (VS Code's) that says *Search everything* and prints Ctrl+K; it opens the
+    palette. **The title is the bar's alone** (a place's title, a session's own with its state): the strip says no title, so none is said twice.
+  - **Right**: what waits on the owner (◆ and its words in amber, a ghost press that goes Home; *Nothing waits on you* quiet), the sidebar
     toggle (Ctrl+B: from 64rem it shows or hides the side panel, kept per window; below, it opens the drawer), the rail toggle
     (Ctrl+Alt+B, where the place has a rail), then the room for the caption buttons. The window paints minimize, maximize and close
     there itself: the page reserves three slots, reports their rectangles and colours them from its tokens, so the maximize button is
@@ -49,8 +49,8 @@ way per job; React and `@shenora/react` are the only runtime dependencies; every
   - **Narrow**: under 64rem the waits' words leave for their count; under 45rem the command centre is its glyph alone.
   - **What it takes over** (one way per job): the bar's rail toggle and its menu press (the drawer) move up into it, the side panel's
     wordmark leaves for the strip's mark, and what waits on the owner leaves the status bar and Home's activity: the strip's is the one
-    count in the window. Its words are rows of
-    `place/shell` (`shell/strip`: the title, the count, the toggles the place offers); the page draws them, and keeps per window only
+    count in the window (a section states its own count only when it holds some, so *Waiting on you* on Home and in the side states none when nothing waits). The strip is mounted once above every place. Its toggles are pressed when their region is on show at the width the window has. Its words are rows of
+    `place/shell` (`shell/strip`: the count, the toggles the place offers); the page draws them, and keeps per window only
     whether a region is shown, as it keeps the rail's.
 - **Activity bar** (48px, the `sunken` ground): Home, Asks, Studio at the top; Settings at the foot. An icon with a tip and an
   accessible name; the current place has an accent rule. The places are rows the core sends (`place/shell`), so the page lists only

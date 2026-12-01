@@ -1,5 +1,4 @@
 import { show, ui } from "../core/translate.ts";
-import { useRailKey } from "../core/rail.ts";
 import { useRow } from "../core/views.tsx";
 import { Bar } from "../molecules/bar.tsx";
 import { StateLine } from "../molecules/state-line.tsx";
@@ -17,7 +16,6 @@ import { Shell } from "../templates/shell.tsx";
 export function Session({ place }: { place: string }) {
   const header = useRow("section/session");
   const line = useRow(header?.children[0] ?? "");
-  useRailKey();
   return (
     <Shell place={place} side={<SideList region="region/side" place={place} />} rail={<Rail />}>
       <Reading

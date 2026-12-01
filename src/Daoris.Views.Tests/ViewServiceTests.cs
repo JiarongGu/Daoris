@@ -56,7 +56,7 @@ public class ViewServiceTests
         var accounts = rows["section/accounts"];
         Assert.Equal("2", accounts.Title.Words!.Args!["count"]);   // two accounts, though the section's children are three with the composer
         Assert.Equal(["composer/account", "acct-a", "acct-b"], accounts.Children);
-        Assert.Equal("0", rows["section/repositories"].Title.Words!.Args!["count"]);
+        Assert.Null(rows["section/repositories"].Title.Words!.Args);   // a section holding none states no count (what waits on the owner is the strip's one count)
         Assert.Equal("views.section.empty", rows["section/repositories"].Detail!.Words!.Key);
         Assert.Null(accounts.Detail);
         var link = rows["side/accounts"];   // the Studio's side links to its sections: it states the count and holds no rows
@@ -93,10 +93,9 @@ public class ViewServiceTests
         var session = service.Compose("session/a", service.Since, 50);
 
         Assert.Contains("shell/strip", home["place/shell"].Children);
-        Assert.Equal(["strip/title", "strip/waiting", "strip/side"], home["shell/strip"].Children);   // Home has no rail, so the strip offers no rail toggle
-        Assert.Equal(["strip/title", "strip/waiting", "strip/side", "strip/rail"], session["shell/strip"].Children);
-        Assert.Equal("views.place.home", home["strip/title"].Title.Words!.Key);
-        Assert.Equal("line/a", session["strip/title"].Title.Authored);   // a session's strip says the line's own title, as written
+        Assert.Equal(["strip/waiting", "strip/side"], home["shell/strip"].Children);   // Home has no rail, so the strip offers no rail toggle
+        Assert.Equal(["strip/waiting", "strip/side", "strip/rail"], session["shell/strip"].Children);
+        Assert.DoesNotContain("strip/title", home.Keys);   // the title is the bar's alone: the command centre says what its key does
         Assert.Equal((RowState.Idle, "views.strip.nothing", null), (home["strip/waiting"].State, home["strip/waiting"].Title.Words!.Key, home["strip/waiting"].Detail));
     }
 

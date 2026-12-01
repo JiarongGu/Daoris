@@ -78,6 +78,8 @@ export function useCaption() {
     addEventListener("pointercancel", stop);
     release.current = stop;
   };
+  // A press on the strip's own space keeps the focus where it is (the field being typed in), as a system caption does.
+  const onMouseDown = (event: MouseEvent<HTMLElement>) => { if (own(event.target)) event.preventDefault(); };
   const onDoubleClick = (event: MouseEvent<HTMLElement>) => { if (hosted && own(event.target)) command((w) => w.toggleMaximize()); };
   const onContextMenu = (event: MouseEvent<HTMLElement>) => {
     if (!hosted || !own(event.target)) return;
@@ -85,5 +87,5 @@ export function useCaption() {
     command((w) => w.showSystemMenu());
   };
   const onResize = (event: PointerEvent<HTMLElement>) => { if (event.button === 0) command((w) => w.startResize("top")); };
-  return { hosted, maximized, room, onPointerDown, onDoubleClick, onContextMenu, onResize };
+  return { hosted, maximized, room, onPointerDown, onMouseDown, onDoubleClick, onContextMenu, onResize };
 }

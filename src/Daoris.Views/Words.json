@@ -14,7 +14,7 @@
   "views.strip.waiting": { "en": "{count} waiting on you", "zh": "{count} 项等你处理" },
   "views.strip.count": { "en": "{count}", "zh": "{count}" },
   "views.strip.nothing": { "en": "Nothing waits on you", "zh": "没有等你处理的事" },
-  "views.strip.side": { "en": "Show or hide the sidebar", "zh": "显示或隐藏侧栏" },
+  "views.strip.side": { "en": "Show or hide the sidebar", "zh": "显示或隐藏侧边栏" },
   "views.strip.rail": { "en": "Show or hide the session rail", "zh": "显示或隐藏会话栏" },
   "views.status.moving": { "en": "{count} moving", "zh": "{count} 项进行中" },
   "views.status.accounts": { "en": "Accounts: {count}", "zh": "账号：{count}" },

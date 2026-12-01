@@ -2,6 +2,7 @@
 .button:hover { background: var(--hover); }
 .button.sm { min-height: var(--size-control-sm); padding: 0 var(--space-2); }
 .button.square { width: var(--size-control); padding: 0; }
+.button.sm-square { width: var(--size-control-sm); min-height: var(--size-control-sm); padding: 0; }
 .button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: var(--weight-strong); }
 .button.primary:hover { background: var(--accent); filter: brightness(1.08); }
 .button.ghost { border-color: transparent; background: transparent; color: var(--ink-soft); }
@@ -11,6 +12,8 @@
 .button.search { width: 100%; justify-content: flex-start; background: var(--sunken); color: var(--ink-faint); }
 .button.search .text { flex: 1; text-align: left; }
 .button:disabled { color: var(--ink-disabled); border-color: var(--line); background: transparent; cursor: default; filter: none; }
+.button.ghost:disabled { border-color: transparent; }
+.button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-ink); }
 .button > * { position: relative; }
 /* A held press fills the button over the hold's duration, linear; letting go early empties it at once. */
 .button::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 0; background: currentColor; opacity: 0.22; }

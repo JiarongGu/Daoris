@@ -122,8 +122,8 @@ public sealed class ViewService : IDisposable
                         if (rows.TryGetValue(member, out var taken))
                             rows[member] = taken with { Shape = section.Draw ?? taken.Shape, Opens = layout.Opens.GetValueOrDefault(member) ?? taken.Opens };
                     }
-                    // The section states how many it holds as an argument of its title, so no page counts; one that holds none says so.
-                    var count = new Dictionary<string, string> { ["count"] = section.Members.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) };
+                    // The section states how many it holds as an argument of its title, so no page counts; one that holds none states no count and says so.
+                    var count = section.Members.Count == 0 ? null : Counted(section.Members.Count);
                     var drawn = section.Opens is null ? [.. section.Lead ?? [], .. section.Members] : (IReadOnlyList<string>)[];   // a link to a place draws no rows
                     var empty = section.Detail ?? (section.Members.Count == 0 && section.Opens is null ? Text.Of("views.section.empty") : null);
                     rows[section.Id] = Make(section.Id, Text.Of(section.Title, count), drawn, "section", Shape.Region, empty, section.State, section.Acts, section.Opens);
@@ -154,13 +154,12 @@ public sealed class ViewService : IDisposable
                 return items;
             }
 
-            // The title strip: where the owner is (the place's title, or a session's own), the one count in the window of what waits on the owner (a press goes
+            // The title strip: the one count in the window of what waits on the owner (a press goes
             // Home), and a toggle for each region the place has that the owner may show or hide. Whether a region is shown is the window's to keep.
             Row Strip(Layout around)
             {
                 var items = new List<string>();
                 void Put(Row row) { rows[row.Id] = row; items.Add(row.Id); }
-                Put(Make("strip/title", around.Heading ?? Text.Of(around.Title, around.TitleArgs), [], "strip", Shape.Command));
                 Put(around.Waiting > 0
                     ? Make("strip/waiting", Text.Of("views.strip.waiting", Counted(around.Waiting)), [], "strip", Shape.Status, Text.Of("views.strip.count", Counted(around.Waiting)), RowState.NeedsYou, opens: "home")
                     : Make("strip/waiting", Text.Of("views.strip.nothing"), [], "strip", Shape.Status, opens: "home"));

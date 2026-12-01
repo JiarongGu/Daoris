@@ -13,5 +13,5 @@
 .rail-close, .rail-chip { display: none; }
 .rail-chip .button { gap: var(--space-2); }
 .rail-chip .text + .text::before { content: "·"; margin-right: var(--space-2); }
-/* From 80rem the rail is a column the bar's press shows and hides; below it the bar wears the chip, which opens the rail over the pane. */
+/* From 80rem the rail is a column the strip's rail toggle shows and hides; below it the bar wears the chip, which opens the rail over the pane. */
 @media not all and (min-width: 80rem) { .rail-close { display: block; } .rail-chip { display: block; } }
