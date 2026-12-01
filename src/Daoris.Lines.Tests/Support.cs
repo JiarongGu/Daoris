@@ -193,7 +193,13 @@ sealed class World : IDisposable
         var last = Scratch.Sub(hosts == 0 ? "accounts" : "accounts-" + hosts);
         var next = new FileStore(Scratch.Sub("accounts-" + ++hosts));
         var from = new FileStore(last);
-        foreach (var name in from.Names()) next.Write(name, from.Read<System.Text.Json.JsonElement>(name));
+        // Read under the lock each write of the old fleet holds: a file met half way through its replace is a file the copy would not see, and
+        // the restarted host would find no accounts at all.
+        foreach (var name in from.Names().Union(["accounts", "conversations"]))
+        {
+            using var held = from.Lock(name, TimeSpan.FromSeconds(10));
+            if (from.Read<System.Text.Json.JsonElement?>(name) is { } json) next.Write(name, json);
+        }
         Accounts = new Accounts(next, Clock, TestAgents.All);
         foreach (var account in Accounts.List()) Accounts.Switch(account.Id, true);
         Copies.Dispose();
