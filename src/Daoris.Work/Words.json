@@ -26,6 +26,8 @@
   "work.refused.moved": { "en": "The question has moved on to another holder", "zh": "问题已转交给其他担当者" },
   "work.refused.not-owners": { "en": "The policy does not make this the owner's question", "zh": "策略并未将此问题归为所有者" },
   "work.waits.holder": { "en": "Waiting for the holder of {role}", "zh": "等待{role}的担当者回答" },
+  "work.waits.vacant": { "en": "Nobody holds {role}; it reaches you at {until} if nobody does by then", "zh": "无人担任{role}；若到 {until} 仍无人担任，将交给你" },
+  "work.vacant.detail": { "en": "Nobody could answer yet: {what}. Tried: {tried}. A holder cast before {until} takes it; after that it needs your one answer.", "zh": "暂无人回答：{what}。已尝试：{tried}。在 {until} 前若有担当者就位将由其回答；之后需要你给出唯一的回答。" },
   "work.waits.owner": { "en": "Waiting for your answer", "zh": "等待你的回答" },
   "work.act.yes": { "en": "Yes", "zh": "同意" },
   "work.act.no": { "en": "No", "zh": "不同意" },

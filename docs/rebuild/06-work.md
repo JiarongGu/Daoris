@@ -16,8 +16,15 @@ every question with five outcomes and a named next party, and ask the owner only
   proposal and its digest. An agent's word, a relayed quote or a file saying "approved" never changes it.
 - **The owner holds no role.** A role is a kind of answering (reader, intake, supervisor); its holder is an agent
   configuration. A role nobody holds is vacant and passes the question up its line (repository, then workspace, then
-  machine supervisor). A question nobody could answer reaches the owner once, as the final exit: one notice with the
+  machine supervisor). A question nobody could answer waits as vacant (a wait an agent holds, never the owner's; a holder cast
+  meanwhile takes it) for `vacancyHours` (the casting's, a day unless it says), counted from when it became vacant and kept in the
+  question's facts, so a restart keeps the count. Only then it reaches the owner once, as the final exit: one notice with the
   whole story (what, who held it and how long, why each could not, the one answer needed), told once, kept by the home.
+- **An ask becomes quests without the owner's dispatch.** Where the casting holds an `intake` role, `Intake` puts the ask to it as a
+  role question through the holder runner: the agent reads the ask, splits it and names the registered repository of each piece (its
+  last message: `YES` and one JSON array of repo, title, brief); Work publishes a quest for each, carrying the ask's requirements.
+  Where none is held, or the intake settles nothing (`NO`, no answer, no registered repository named), the ask is one quest for the
+  repository the owner named. The `ask` verb and the window's ask press take this one path.
 - **An agent's word never closes work.** A quest is Done only on code's proof (Delivery's landed witness), Declined only
   with a reason. Open → Taken (an atomic take) → Done | Declined; nothing leaves a close; one title is one quest.
 - **A question to the owner carries** what it is in the asker's words, what yes does, what no does, where to look, how it

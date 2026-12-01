@@ -10,6 +10,22 @@ public class TransientTests
     static CancellationToken Bound => World.Bound;
 
     [Fact]
+    public void The_waits_are_1_2_4_8_and_16_minutes_then_none_and_a_turn_that_ends_ends_the_count()
+    {
+        Assert.Equal([1, 2, 4, 8, 16], Enumerable.Range(0, 5).Select(made => Decider.RetryDelay(made)!.Value.TotalMinutes));
+        Assert.Null(Decider.RetryDelay(5));
+
+        var at = DateTimeOffset.UnixEpoch;
+        var started = new Started("q", "r", "run", "q", "T", "B", "A", "base", "c", "p", "stub");
+        LineState Of(params LineFact[] facts) => LineState.Of(facts.Select(f => (at, f)).Prepend((at, (LineFact)started)));
+        var opened = new PartOpened(1, "stub", "a", "a-id", "conv", "start");
+        var failing = Of(opened, new PartEnded(1, "Transient"), new Retrying(1, 1, at.AddMinutes(1)));
+        Assert.Equal((1, Line.RetryWait, at.AddMinutes(1)), (failing.Tries, failing.Waits, failing.RetryAt));
+        var answered = Of(opened, new PartEnded(1, "Transient"), new Retrying(1, 1, at.AddMinutes(1)), new PartOpened(2, "stub", "a", "a-id", "conv", "transient"), new TurnEnded(2, "ok"));
+        Assert.Equal((0, null), (answered.Tries, answered.RetryAt));
+    }
+
+    [Fact]
     public async Task A_part_that_ends_transient_is_retried_in_the_same_conversation_at_the_look_after_1_then_2_minutes_the_held_word_goes_with_it_and_nobody_is_asked()
     {
         using var world = new World();

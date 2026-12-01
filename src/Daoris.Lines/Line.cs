@@ -18,7 +18,9 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
 {
     const int LastCap = 4_000, FindingsCap = 4_000, TurnBudget = 28_000;
     internal const string NudgeWords = "The run is waiting for a commit of your work on this branch. Commit what you have and end your turn.";
-    internal const string PlaceWait = "place";
+    internal const string PlaceWait = "place", RetryWait = "retry";
+    internal const string GoOnWords = "The last request failed on the provider's side. Go on where you stopped, after anything said above. "
+        + "Before you repeat a step whose result you did not see, check whether it already took effect.";
     internal const string ResetWords = "The limit on your account has lifted. Go on with the work.";
     internal const string RestartWords = "Daoris restarted and your conversation goes on here. Look at the repository, then go on with the work.";
     internal const string AskedOfSupervisor = "The builder ended two turns in a row with no commit while the run waits for one.";
@@ -156,6 +158,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
                             Append(new Waits(PlaceWait));   // the agent would not resume the conversation (lost, gone, not resumable): it goes on briefed
                             await Guarded(() => RetryBriefedAsync(part));
                         }
+                        else if (ended.Kind == EndKind.Transient && !part.Superseded) await Guarded(() => TransientAsync(part));
                         else if (ended.Kind is not (EndKind.Done or EndKind.Cancelled)) Append(new Waits("ended:" + ended.Kind));
                         break;
                 }
@@ -301,6 +304,30 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         if (Decider.Decide(state, Trigger.Place, ReachOf(state)) is Decision.Move move) await MoveAsync(move);
         else if (state.Waits != PlaceWait) Append(new Waits(PlaceWait));
     }
+
+    /// <summary>A provider failure that passes: the next try is written with its time, and the look makes it (the same conversation, the held words
+    /// with it). Once the five are spent the line waits on the build supervisor, asked once; the owner is the exit only where nobody supervises.</summary>
+    Task TransientAsync(Part part) => WithGate(async () =>
+    {
+        var state = State;
+        if (state.Over) return;
+        if (Decider.RetryDelay(state.Tries) is { } delay) Append(new Retrying(part.Id, state.Tries + 1, owner.Clock.Now + delay));
+        else
+        {
+            Append(new Waits("ended:" + EndKind.Transient));
+            if (state.TransientAsk is null)
+                Append(new Asked("transient", await Options.Supervision.AskAsync(Decider.BuildRole, id, $"The provider kept failing after {state.Tries} tries in the conversation.", Life)));
+        }
+    });
+
+    /// <summary>The try a wait ended on: the part opens in the conversation it had, on its account, told that the request failed and every held word.</summary>
+    Task RetryTransientAsync() => WithGate(async () =>
+    {
+        var state = State;
+        if (state.Over || state.Open is not null || state.Parts.LastOrDefault() is not { Conversation.Length: > 0 } last) return;
+        try { await TellAsync(text => OpenPartAsync("transient", text, last.Conversation, new AccountId(last.AccountId), Life, new AgentId(last.Agent)), GoOnWords); }
+        catch (Exception e) when (e is not OperationCanceledException) { Failed(e); }
+    });
 
     /// <summary>A conversation another client holds is the owner's to settle; any other refusal of a resume is a conversation that cannot be had.</summary>
     static bool HeldElsewhere(string? raw) =>
@@ -523,6 +550,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         if (state.Stopped is not null) await ReleaseAsync(ct);
         else if (state.Landing is not null && state.Tip is null) await LandedAsync();
         else if (state.Over) return;
+        else if (state.Open is null && (state.Waits == RetryWait && state.RetryAt <= owner.Clock.Now || state.Waits == "ended:" + EndKind.Transient && state.Pending.Count > 0)) await RetryTransientAsync();
         else if (state.Parts.Count == 0 || state.Open is not null && current is null || state.Waits == PlaceWait) await RecoverAsync();   // a part not yet opened, a restart's part, or a wait for an account: ask again
         else if (state.Unsettled is not null) await SettleAsync();
         else if (state.HandingTo is not null) await WithGate(HandHeldAsync);   // a hand-over that waits for an account

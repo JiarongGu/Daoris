@@ -7,6 +7,8 @@
   "lines.waits.uncertain": { "en": "{count} word(s) may not have reached the builder; they are not sent again unless you say so", "zh": "有 {count} 条话可能没有传到构建者那里；除非你要求，不会再发" },
   "lines.waits.place": { "en": "Waiting for an account to be ready to go on with the work", "zh": "等待有账号可用以继续工作" },
   "lines.waits.retry": { "en": "The next part could not be opened ({why}); trying again", "zh": "无法开启下一段会话（{why}）；稍后重试" },
+  "lines.waits.transient": { "en": "The provider failed; try {try} goes in the same conversation at {at}", "zh": "服务商出错；第 {try} 次重试将于 {at} 在同一会话中进行" },
+  "lines.waits.transient-spent": { "en": "The provider kept failing after five tries; the build supervisor was asked", "zh": "服务商五次重试后仍出错；已询问构建监督者" },
   "lines.waits.fault": { "en": "Stopped by a fault: {why}", "zh": "因故障而停下：{why}" },
   "lines.part.running": { "en": "Tier {tier}, account {account}", "zh": "档位 {tier}，账号 {account}" },
   "lines.part.ended": { "en": "Tier {tier}, account {account}; ended: {kind}", "zh": "档位 {tier}，账号 {account}；已结束：{kind}" },

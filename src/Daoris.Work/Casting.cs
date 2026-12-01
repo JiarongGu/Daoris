@@ -4,11 +4,12 @@ using System.Text.Json.Serialization;
 namespace Daoris.Work;
 
 sealed record CastRow(string? Role, string? Place, string? Agent, string? Account, string? Model = null, string? Effort = null, string? Access = null);
-sealed record CastFile(IReadOnlyList<CastRow>? Roles);
+sealed record CastFile(IReadOnlyList<CastRow>? Roles, double? VacancyHours = null);
 
 /// <summary>What one reading of the cast says. A table with any row missing a field or carrying an unknown one is unreadable as a
-/// whole: it fills nothing, every role is vacant, and the walk says why.</summary>
-sealed record CastTable(IReadOnlyList<Holder> Rows, bool Readable)
+/// whole: it fills nothing, every role is vacant, and the walk says why. VacancyHours is how long a vacant role waits for a holder
+/// before its question is the final exit (a day unless the file says).</summary>
+sealed record CastTable(IReadOnlyList<Holder> Rows, bool Readable, double VacancyHours = Casting.DefaultVacancyHours)
 {
     /// <summary>The holder of a role at a place: the narrowest row that covers the place.</summary>
     public Holder? Find(string role, string place) =>
@@ -61,6 +62,8 @@ sealed class Casting(string home)
         new("reader", "machine", "codex-acp", "any", Model: "gpt-6.2-sol"),
     ];
 
+    public const double DefaultVacancyHours = 24;
+
     static readonly JsonSerializerOptions Strict = new(JsonSerializerDefaults.Web) { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow };
 
     /// <summary>A place as machine/workspace/repository: blanks and doubled slashes dropped, the machine first.</summary>
@@ -77,11 +80,24 @@ sealed class Casting(string home)
         if (!File.Exists(path)) return new(Fresh, true);
         try
         {
-            var rows = JsonSerializer.Deserialize<CastFile>(File.ReadAllText(path), Strict)?.Roles ?? [];
+            var file = JsonSerializer.Deserialize<CastFile>(File.ReadAllText(path), Strict);
+            var rows = file?.Roles ?? [];
+            var hours = file?.VacancyHours is { } h and >= 0 ? h : DefaultVacancyHours;
             if (rows.Any(r => r is not { Role.Length: > 0, Place.Length: > 0, Agent.Length: > 0, Account.Length: > 0 } || r.Role.Trim().Length == 0 || r.Access is not (null or "full" or "restricted")))
-                return new([], false);
-            return new([.. rows.Select(r => new Holder(r.Role!, Normalize(r.Place), r.Agent!, r.Account!, r.Model, r.Effort, r.Access ?? "restricted"))], true);
+                return new([], false, hours);
+            return new([.. rows.Select(r => new Holder(r.Role!, Normalize(r.Place), r.Agent!, r.Account!, r.Model, r.Effort, r.Access ?? "restricted"))], true, hours);
         }
-        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return new([], false); }
+        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return new([], false, HoursOf(path)); }
+    }
+
+    /// <summary>The wait the file names even where the rest of it cannot be read; a day where it names none.</summary>
+    static double HoursOf(string path)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(File.ReadAllText(path));
+            return doc.RootElement.TryGetProperty("vacancyHours", out var h) && h.ValueKind == JsonValueKind.Number && h.GetDouble() >= 0 ? h.GetDouble() : DefaultVacancyHours;
+        }
+        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException or InvalidOperationException) { return DefaultVacancyHours; }
     }
 }

@@ -48,7 +48,7 @@ public class HolderTests
         public DateTimeOffset Deadline => Clock.Now + TimeSpan.FromHours(1);
 
         public Rig(params string[] cast) =>
-            File.WriteAllText(System.IO.Path.Combine(Scratch.Path, "casting.json"), "{\"roles\":[" + string.Join(",", cast) + "]}");
+            File.WriteAllText(System.IO.Path.Combine(Scratch.Path, "casting.json"), "{\"vacancyHours\":0,\"roles\":[" + string.Join(",", cast) + "]}");
 
         public Work Work() => new(new WorkOptions(Scratch.Path, Clock));
 

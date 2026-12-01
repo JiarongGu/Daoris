@@ -21,6 +21,7 @@ namespace Daoris.Lines;
 [JsonDerivedType(typeof(Submitted), "submitted")]
 [JsonDerivedType(typeof(Asked), "asked")]
 [JsonDerivedType(typeof(Waits), "waits")]
+[JsonDerivedType(typeof(Retrying), "retrying")]
 [JsonDerivedType(typeof(Stopped), "stopped")]
 [JsonDerivedType(typeof(Released), "released")]
 [JsonDerivedType(typeof(LandedOn), "landed-on")]
@@ -56,6 +57,8 @@ public sealed record Submitted(string Commit) : LineFact;
 public sealed record Asked(string Role, bool Supervised) : LineFact;
 /// <summary>Why the line waits on someone: `ended:&lt;kind&gt;` or `fault:&lt;why&gt;`. Cleared when a turn begins.</summary>
 public sealed record Waits(string Why) : LineFact;
+/// <summary>A part ended on a provider failure that passes: the try numbered Try (from one) goes in this conversation at At. A turn that ends ends the count.</summary>
+public sealed record Retrying(int Part, int Try, DateTimeOffset At) : LineFact;
 public sealed record Stopped(string Reason) : LineFact;
 /// <summary>A stopped line's run is stopped, its copy returned and its quest declined.</summary>
 public sealed record Released : LineFact;
@@ -78,7 +81,7 @@ internal sealed record LineState(
     Started Started, IReadOnlyList<PartView> Parts, IReadOnlyList<WordView> Words, IReadOnlyList<TurnView> Turns, bool Running,
     string? Submitted, int Streak, string? Asked, int? Unsettled, string? Waits, string? HandingTo, string? Stopped, bool Released, LandedOn? Landing, string? Tip,
     int Failures, string? FailedWhy, DateTimeOffset? FailedAt, bool PlaceAsked, IReadOnlyList<string> OwnerAsks,
-    DateTimeOffset Since)
+    int Tries, DateTimeOffset? RetryAt, string? TransientAsk, DateTimeOffset Since)
 {
     public PartView? Open => Parts.LastOrDefault(p => p.Ended is null);
     public IReadOnlyList<WordView> Pending => [.. Words.Where(w => w.Phase == Phase.Held)];
@@ -90,13 +93,13 @@ internal sealed record LineState(
         LineState? state = null;
         foreach (var (at, fact) in facts)
         {
-            if (fact is Started started) { state = new LineState(started, [], [], [], false, null, 0, null, null, null, null, null, false, null, null, 0, null, null, false, [], at); continue; }
+            if (fact is Started started) { state = new LineState(started, [], [], [], false, null, 0, null, null, null, null, null, false, null, null, 0, null, null, false, [], 0, null, null, at); continue; }
             if (state is null) continue;
             state = (fact switch
             {
                 PartOpened p => state with
                 {
-                    Parts = [.. state.Parts, new PartView(p.Part, p.Agent, p.Account, p.AccountId, p.Conversation, p.Why, at, null, null, at, p.Actor)], Running = true, Waits = null, Failures = 0, FailedWhy = null, FailedAt = null, PlaceAsked = false,
+                    Parts = [.. state.Parts, new PartView(p.Part, p.Agent, p.Account, p.AccountId, p.Conversation, p.Why, at, null, null, at, p.Actor)], Running = true, Waits = null, Failures = 0, FailedWhy = null, FailedAt = null, PlaceAsked = false, RetryAt = null,
                     HandingTo = state.HandingTo == p.Agent ? null : state.HandingTo,
                 },
                 OwnerAsked q => state with { OwnerAsks = [.. state.OwnerAsks, q.Question] },
@@ -108,13 +111,15 @@ internal sealed record LineState(
                 Unsent u => state with { Words = Mark(state, u.Word, Phase.Held), Running = false },
                 TurnEnded t => state with
                 {
-                    Running = false, Turns = [.. state.Turns, new TurnView(t.Part, t.Last)], Unsettled = t.Part,
+                    Running = false, Turns = [.. state.Turns, new TurnView(t.Part, t.Last)], Unsettled = t.Part, Tries = 0, RetryAt = null,
                     Streak = state.Submitted is null ? state.Streak + 1 : state.Streak,
                 },
                 Settled => state with { Unsettled = null, Waits = null },
                 PartEnded e => state with { Running = false, OwnerAsks = [], Parts = [.. state.Parts.Select(p => p.Id == e.Part ? p with { Ended = e.How, EndedAt = at } : p)] },
                 Submitted s => state with { Submitted = s.Commit, Streak = 0, Asked = null },
                 Asked { Role: "place" } => state with { PlaceAsked = true },
+                Asked { Role: "transient" } a => state with { TransientAsk = a.Supervised ? "supervisor" : "nobody" },
+                Retrying r => state with { Tries = r.Try, RetryAt = r.At, Waits = Line.RetryWait },
                 Asked a => state with { Asked = a.Supervised ? "supervisor" : "nobody" },
                 MoveFailed f => state with { Failures = state.Failures + 1, FailedWhy = f.Why, FailedAt = at },
                 Waits w => state with { Waits = w.Why },

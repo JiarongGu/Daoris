@@ -134,7 +134,8 @@ public class HostTests
     {
         using var home = new Home();
         var first = home.NewRepo("r");
-        File.WriteAllText(Path.Combine(home.Folder, "casting.json"), """{"roles":[{"role":"intake","place":"machine","agent":"claude-code","account":"any"}]}""");
+        Directory.CreateDirectory(Path.Combine(home.Folder, "work"));
+        File.WriteAllText(Path.Combine(home.Folder, "work", "casting.json"), """{"roles":[{"role":"intake","place":"machine","agent":"claude-code","account":"any"}]}""");
         await home.ServeAsync();
         await SetUp(home, first);
         await home.OkAsync("repo", "add", "s", home.NewRepo("s").Folder);

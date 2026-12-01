@@ -74,6 +74,11 @@ public interface ILines
 - **Failures.** A part that cannot be opened (a move, a restart, a hand-over, the first part) is a `MoveFailed` fact and a wait with its
   reason; the look tries again after 1, 4, then 16 minutes counted from the last failure, and after the third the `build` supervisor is asked
   once. A failure never leaves the line without a next attempt.
+- **Transient failures.** A part that ends `Transient` writes `Retrying(try, at)` (1, 2, 4, 8, 16 minutes after the end, the count reset by
+  a turn that ends) and the line waits, Waiting with the time; the look at or after `at` opens the next part in the same conversation, on
+  its account, told that the request failed and every held word with it (a word said meanwhile is held, so none is lost). Only after the five
+  tries are spent does the line wait on the `build` supervisor, asked once; where nobody supervises, the owner sees it (NeedsYou), the
+  final exit. A word said after that tries once more.
 - **Rows.** Kind `line`: Title the quest; State Working (a turn runs), Waiting (on a turn's end, an account's reset, the
   run's next step, with its deadline), NeedsYou (a question of the owner's), Done, Failed; acts `say`, `hand-over`, `stop`
   (confirm). Children: one `part` row each (agent, tier ran, account by its name, started, ended with its kind). Words in

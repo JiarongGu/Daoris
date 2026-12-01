@@ -16,7 +16,7 @@ public class QuestionTests
         new("intake-1", "opus", null, true, what, "it ships", "it stays", "the run's row", "read from the diff", Deadline, "run-1") { Place = "machine/ws/repo", ActKind = act };
 
     static void Cast(Scratch s, params string[] rows) =>
-        File.WriteAllText(Path.Combine(s.Path, "casting.json"), "{\"roles\":[" + string.Join(",", rows) + "]}");
+        File.WriteAllText(Path.Combine(s.Path, "casting.json"), "{\"vacancyHours\":0,\"roles\":[" + string.Join(",", rows) + "]}");   // no wait: a vacant role is the exit at once, but for the test of the wait
 
     static string Row(string role, string place, string agent = "claude") => $$"""{"role":"{{role}}","place":"{{place}}","agent":"{{agent}}","account":"any"}""";
 
@@ -307,6 +307,7 @@ public class QuestionTests
         Assert.Equal(RowState.Waiting, (await TheRow(s.Work(clock), id)).State);   // a restart, still within the two hours
         clock.Now += TimeSpan.FromMinutes(2);
 
+        await work.RevisitAsync(Ct);   // the holder runner's look, which says a vacancy that reached its deadline
         foreach (var reader in new[] { work, s.Work(clock) })
         {
             row = await TheRow(reader, id);

@@ -38,6 +38,12 @@ static class Decider
 {
     public const string BuildRole = "build";
 
+    /// <summary>The waits before each try of a provider failure that passes, in the conversation the part had: 1, 2, 4, 8 and 16 minutes.</summary>
+    static readonly TimeSpan[] RetryDelays = [.. new[] { 1, 2, 4, 8, 16 }.Select(m => TimeSpan.FromMinutes(m))];
+
+    /// <summary>The wait before the next try when <paramref name="made"/> were made in a row; null once the five are spent.</summary>
+    public static TimeSpan? RetryDelay(int made) => made < RetryDelays.Length ? RetryDelays[made] : null;
+
     public static Decision Decide(LineState line, Trigger trigger, Reach? reach = null)
     {
         if (line.Tip is not null) return new Decision.Hold("closed");
