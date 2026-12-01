@@ -123,7 +123,7 @@ public class PaletteTests
 
         Assert.Equal("question/1", answer.Row!.Id);
         Assert.Equal([new Press("question/1", "no", null, 1)], unit.Pressed);
-        Assert.Equal("views.refused.acts", other.Refusal!.Key);
+        Assert.Equal("views.refused.act", other.Refusal!.Key);
     }
 
     [Fact]
@@ -144,7 +144,7 @@ public class PaletteTests
         service.Shut("palette");
         var closed = await service.PressAsync(owner, new Press("command/act/question/1/yes", "yes", null), CancellationToken.None);
 
-        Assert.Equal("views.refused.acts", gone.Refusal!.Key);
+        Assert.Equal("views.refused.act", gone.Refusal!.Key);
         Assert.Equal("question/1", still.Row!.Id);
         Assert.Equal([new Press("question/1", "yes", null, 1)], unit.Pressed);
         Assert.Equal("views.refused.row", closed.Refusal!.Key);

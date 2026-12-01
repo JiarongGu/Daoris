@@ -25,6 +25,8 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
     internal static string GoOnWords(string? failure) =>
         $"{GoOnStart} ({(string.IsNullOrWhiteSpace(failure) ? "no words" : failure)}). Go on where you stopped, after anything said above. "
         + "Before you repeat a step whose result you did not see, check whether it already took effect.";
+    /// <summary>What the owner's *Finish* has Daoris tell the builder, once, at the end of a turn (*Stop the turn* tells it nothing).</summary>
+    internal const string FinishWords = "The owner is finishing this line. Commit what you have and end your turn; take up nothing new.";
     internal const string ResetWords = "The limit on your account has lifted. Go on with the work.";
     internal const string RestartWords = "Daoris restarted and your conversation goes on here. Look at the repository, then go on with the work.";
     internal const string AskedOfSupervisor = "The builder ended two turns in a row with no commit while the run waits for one.";
@@ -217,40 +219,88 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
 
     // ---- words ----
 
-    public Task SayAsync(string words, string by, Level level, CancellationToken ct) => Keep(words, level, by, null, ct);
+    public Task SayAsync(string words, string by, Level level, CancellationToken ct) => Keep(state => new Said(state.Words.Count + 1, words, level, by, null), ct);
 
-    /// <summary>The word is kept first; then the decision says whether it goes now, waits for the turn's end or stops the turn.</summary>
-    async Task Keep(string words, Level level, string by, string? key, CancellationToken ct)
+    static LineRefusedException Refused(string reason, string message, params (string Name, string Value)[] args) =>
+        new(reason, message, args.ToDictionary(a => a.Name, a => a.Value));
+
+    /// <summary>A queued word: the owner's own, held for the end of the turn and not being said; any other is not theirs to act on.</summary>
+    static void Queued(LineState state, int word)
     {
-        Part? stopping;
+        if (state.Queued.All(w => w.Id != word)) throw Refused("gone", "that word is no longer queued");
+    }
+
+    /// <summary>The owner takes a queued word back; it is never said.</summary>
+    public Task WithdrawAsync(int word, CancellationToken ct) => WithGate(() => { Queued(State, word); Append(new Withdrawn(word)); return Task.CompletedTask; }, ct);
+
+    /// <summary>The owner changes what a queued word says.</summary>
+    public Task RewordAsync(int word, string words, CancellationToken ct) => WithGate(() => { Queued(State, word); Append(new Reworded(word, words)); return Task.CompletedTask; }, ct);
+
+    /// <summary>A queued word goes now: one fact raises it, under the same gate hold as the decision any word of the owner's at that level gets.</summary>
+    public Task SendNowAsync(int word, CancellationToken ct) => Keep(state => { Queued(state, word); return new Hastened(word); }, ct);
+
+    /// <summary>The owner's *Finish*: Daoris's words to wrap up, held for the end of a turn, which this never starts.</summary>
+    public Task FinishAsync(CancellationToken ct) => WithGate(() =>
+    {
+        var state = State;
+        if (state.Over) throw Refused("over", "the line is over");
+        if (state.Finishing) throw Refused("asked", "finishing is asked already");
+        Append(new Finishing(state.Words.Count + 1, Options.Actors.Owner.Id));
+        return Task.CompletedTask;
+    }, ct);
+
+    /// <summary>The owner's *Stop the turn*: the running turn is cancelled, nothing is told, and the line waits for their next word.</summary>
+    public async Task StopTurnAsync(CancellationToken ct)
+    {
+        Part stopping;
         await gate.WaitAsync(ct);
         try
         {
-            var state = State;
-            if (key is not null && state.Words.Any(w => w.Key == key)) return;
-            Append(new Said(state.Words.Count + 1, words, level, by, key));
+            if (State is not { Running: true, Over: false, Open: { } open } || current is not { } part || part.Id != open.Id) throw Refused("idle", "no turn runs");
+            stopping = Stop(part);
+        }
+        finally { gate.Release(); }
+        await EndAsync(stopping);
+    }
+
+    /// <summary>The running part's turn is stopped by the owner: no later fact of it is acted on, and it counts toward no streak.</summary>
+    Part Stop(Part part)
+    {
+        part.Superseded = true;
+        Append(new TurnStopped(part.Id, Options.Actors.Owner.Id));
+        return part;
+    }
+
+    /// <summary>A stopped part ends outside the gate, so its own last facts never wait on it; the line's life bounds the wait, not the press that asked.</summary>
+    async Task EndAsync(Part part)
+    {
+        await part.Run.CancelAsync();
+        await part.Ended.Task.WaitAsync(Life);
+    }
+
+    /// <summary>A word kept (or raised to now) under the gate; then the decision says whether it goes now, waits for the turn's end or stops the turn,
+    /// and a stopped turn's word goes on in the same conversation once its part has ended.</summary>
+    async Task Keep(Func<LineState, LineFact?> kept, CancellationToken ct)
+    {
+        Part stopping;
+        await gate.WaitAsync(ct);
+        try
+        {
+            if (kept(State) is not { } fact) return;
+            Append(fact);
             var decision = Decider.Decide(State, Trigger.WordKept);
             if (decision is not Decision.Interrupt || current is null) { await Guarded(() => ActAsync(decision)); return; }
-            stopping = current!;
-            stopping.Superseded = true;
+            stopping = Stop(current);
         }
         finally { gate.Release(); }
-
-        // The turn is stopped outside the gate, so the stopped part's own last facts never wait on it.
-        await stopping.Run.CancelAsync();
-        await stopping.Ended.Task.WaitAsync(ct);
-        await gate.WaitAsync(ct);
-        try
-        {
-            if (State.Over) return;
-            await Guarded(() => TellAsync(text => OpenPartAsync("now", text, stopping.Run.Conversation, stopping.Run.Account, ct)));
-        }
-        finally { gate.Release(); }
+        await EndAsync(stopping);
+        await WithGate(() => Guarded(() => ActAsync(Decider.Decide(State, Trigger.WordKept))));
     }
 
     /// <summary>Acts on a decision, the gate held.</summary>
     async Task ActAsync(Decision decision)
     {
+        if (decision is Decision.Reopen) { await ReopenAsync(); return; }
         if (current is null) return;   // after a restart nothing is told to a part until one is open again
         switch (decision)
         {
@@ -286,6 +336,16 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
             throw;
         }
         foreach (var word in words) Append(new Delivered(word));
+    }
+
+    /// <summary>The conversation a stopped turn left goes on, on its own account, told the held words; a part that cannot be opened is a wait the look retries.</summary>
+    async Task ReopenAsync()
+    {
+        var state = State;
+        var last = state.Parts[^1];
+        var resume = last.Conversation.Length > 0 ? last.Conversation : null;
+        try { await TellAsync(text => OpenPartAsync("now", text, resume, new AccountId(last.AccountId), Life, new AgentId(last.Agent)), resume is null ? BriefedPrompt(state) : null); }
+        catch (Exception e) when (e is not OperationCanceledException) { Failed(e); }
     }
 
     /// <summary>Writes a text too long for the line to a file in the line's folder and says where.</summary>
@@ -387,7 +447,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
             var last = state.Parts.Last();
             var goesOn = move.Account.Value == last.AccountId && move.Agent.Value == last.Agent && last.Conversation.Length > 0;
             if (goesOn)
-                await TellAsync(text => OpenPartAsync(move.Why, text, last.Conversation, move.Account, Life, move.Agent), move.Why switch { "restart" => RestartWords, "transient" => GoOnWords(last.EndedWords), _ => ResetWords });
+                await TellAsync(text => OpenPartAsync(move.Why, text, last.Conversation, move.Account, Life, move.Agent), move.Why switch { "restart" => RestartWords, "transient" => GoOnWords(last.EndedWords), "now" => null, _ => ResetWords });
             else
                 await OpenPartAsync(move.Why, BriefedPrompt(state), null, move.Account, Life, move.Agent);
         }
@@ -400,16 +460,17 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
     public Task HandOverAsync(AgentId agent, string by, CancellationToken ct) => WithGate(async () =>
     {
         var state = State;
-        if (state.Tip is not null) throw new InvalidOperationException("the quest is closed");
-        if (state.Stopped is not null) throw new InvalidOperationException("the line is stopped");
-        if (Options.Agents.Known.All(k => k.Id != agent)) throw new InvalidOperationException($"{agent.Value} is not an agent this machine knows");
+        if (state.Tip is not null) throw Refused("closed", "the quest is closed");
+        if (state.Stopped is not null) throw Refused("stopped", "the line is stopped");
+        if (Options.Agents.Known.All(k => k.Id != agent)) throw Refused("unknown", $"{agent.Value} is not an agent this machine knows", ("agent", agent.Value));
         var reach = ReachOf(state, agent);
         if (reach.Picked is { } pick && reach.Same.Any(a => a.Id == pick) && by != LinesOptions.Owner)
-            throw new InvalidOperationException("the owner picked this line's account; only the owner may hand it over");
+            throw Refused("picked", "the owner picked this line's account; only the owner may hand it over");
         if (reach.Named.Count == 0)
-            throw new InvalidOperationException(agent == AgentOf(state) ? $"the line is on {agent.Value} and its account already" : $"{agent.Value} has no account");
+            throw agent == AgentOf(state) ? Refused("same", $"the line is on {agent.Value} and its account already", ("agent", agent.Value)) : Refused("no-account", $"{agent.Value} has no account", ("agent", agent.Value));
         Append(new Handing(agent.Value));
-        if (state.Open is not null) await HandHeldAsync();
+        if (state.Open is not null || state.StoppedTurn is not null) await HandHeldAsync();
+        else if (state.Waits == PlaceWait) await PlaceHeldAsync();   // a line that waits to be placed goes now, not at the next look
     }, ct);
 
     /// <summary>A hand-over that waits is asked again: it goes ahead when the part is idle and an account of the named agent is ready.</summary>
@@ -453,9 +514,9 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         if (state.Open is { } stale)
         {
             if (state.Unsettled is { } turn && state.Stopped is null) { await SubmitHeadAsync(state); Append(new Settled(turn)); }
-            Append(new PartEnded(stale.Id, state.Stopped is not null ? "Cancelled" : state.Landing is not null || state.Tip is not null ? "Done" : "Lost"));
+            Append(new PartEnded(stale.Id, state.Stopped is not null || state.StoppedTurn == stale.Id ? "Cancelled" : state.Landing is not null || state.Tip is not null ? "Done" : "Lost"));
             state = State;
-            if (!state.Over && state.Landing is null) Append(new Waits(PlaceWait));
+            if (!state.Over && state.Landing is null && state.StoppedTurn is null) Append(new Waits(PlaceWait));   // a turn the owner stopped waits for their word, not a place
         }
         state = State;
         if (state.Over || state.Landing is not null) return;
@@ -467,6 +528,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         }
         if (state.Parts.Count == 0) await OpenFirstHeldAsync(false);
         else if (state.Waits == PlaceWait && state.Open is null) await PlaceHeldAsync();
+        else if (state.StoppedTurn is not null && state.Open is null) await ActAsync(Decider.Decide(state, Trigger.WordKept));   // a word that came for a stopped turn goes now
     }));
 
     async Task WithGate(Func<Task> act, CancellationToken? ct = null)
@@ -499,7 +561,8 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
                             var findings = red.Findings ?? "";
                             if (findings.Length > FindingsCap)
                                 findings = findings[..FindingsCap] + $"\n[The rest of the findings is in the file {Spill("red")(red.Findings!)}]";
-                            await Keep($"{red.Requirement} is red: {findings}", Level.Ordinary, "delivery", $"answered:{seen}", Life);
+                            var key = $"answered:{seen}";
+                            await Keep(state => state.Words.Any(w => w.Key == key) ? null : new Said(state.Words.Count + 1, $"{red.Requirement} is red: {findings}", Level.Ordinary, "delivery", key), Life);
                             break;
                         case Landed landed:
                             if (State.Landing is null) Append(new LandedOn(landed.Witness, line!, candidate ?? State.Submitted!));
@@ -570,7 +633,8 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         else if (state.Landing is not null && state.Tip is null) await LandedAsync();
         else if (state.Over) return;
         else if (state.TransientEnd is not null) await TransientLookAsync();
-        else if (state.Parts.Count == 0 || state.Open is not null && current is null || state.Waits == PlaceWait) await RecoverAsync();   // a part not yet opened, a restart's part, or a wait for an account: ask again
+        else if (state.Parts.Count == 0 || state.Open is not null && current is null || state.Waits == PlaceWait || Decider.Decide(state, Trigger.WordKept) is Decision.Reopen)
+            await RecoverAsync();   // a part not yet opened, a restart's part, a wait for an account, or a word for a stopped turn: ask again
         else if (state.Unsettled is not null) await SettleAsync();
         else if (state.HandingTo is not null) await WithGate(HandHeldAsync);   // a hand-over that waits for an account
     });

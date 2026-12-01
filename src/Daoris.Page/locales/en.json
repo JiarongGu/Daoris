@@ -6,6 +6,7 @@
   "state.done": "Done",
   "state.failed": "Failed",
   "state.off": "Off",
+  "state.until": "until",
   "evidence.read": "read",
   "evidence.said": "said",
   "evidence.measured": "measured",
@@ -39,6 +40,10 @@
   "keys.palette": "Search everything",
   "keys.keys": "Keyboard shortcuts",
   "keys.close": "Close what floats",
-  "account.until": "until {time}",
-  "account.signing-in": "Signing in {name}"
+  "account.signing-in": "Signing in {name}",
+  "rail.label": "Session rail",
+  "rail.toggle": "Show or hide the rail (Ctrl+Alt+B)",
+  "rail.empty": "Nothing at work for this line yet",
+  "rail.open": "Open",
+  "rail.back": "Back to the cards"
 }

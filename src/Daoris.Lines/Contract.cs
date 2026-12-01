@@ -26,6 +26,14 @@ public interface ILines
     IRowSource Rows { get; }
 }
 
+/// <summary>A line refused an act. Reason names why among that act's refusals (the window words it as `lines.refused.&lt;verb&gt;.&lt;reason&gt;` with Args);
+/// the message says it in English, for a command line.</summary>
+public sealed class LineRefusedException(string reason, string message, IReadOnlyDictionary<string, string> args) : InvalidOperationException(message)
+{
+    public string Reason { get; } = reason;
+    public IReadOnlyDictionary<string, string> Args { get; } = args;
+}
+
 /// <summary>The default: no role has a supervisor, so a line that must ask waits and says so.</summary>
 public sealed class NobodySupervises : ISupervision
 {

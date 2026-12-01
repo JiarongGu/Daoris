@@ -7,12 +7,22 @@ namespace Daoris.Lines;
 internal static class LinesWords
 {
     public const string WaitsRun = "lines.waits.run", WaitsNobody = "lines.waits.nobody", WaitsSupervisor = "lines.waits.supervisor",
-        WaitsEnded = "lines.waits.ended", WaitsFault = "lines.waits.fault", WaitsUncertain = "lines.waits.uncertain", WaitsPlace = "lines.waits.place", WaitsRetry = "lines.waits.retry", WaitsTransient = "lines.waits.transient", WaitsTransientSpent = "lines.waits.transient-spent", WaitsPermission = "lines.waits.permission";
-    public const string PartRunning = "lines.part.running", PartEnded = "lines.part.ended";
-    public const string ActSay = "lines.act.say", FormWords = "lines.form.words", ActStop = "lines.act.stop", ActHandOver = "lines.act.hand-over";
+        WaitsEnded = "lines.waits.ended", WaitsFault = "lines.waits.fault", WaitsUncertain = "lines.waits.uncertain", WaitsPlace = "lines.waits.place", WaitsRetry = "lines.waits.retry", WaitsTransient = "lines.waits.transient", WaitsTransientSpent = "lines.waits.transient-spent", WaitsPermission = "lines.waits.permission", WaitsLimit = "lines.waits.limit",
+        WaitsLimitUnknown = "lines.waits.limit-unknown", WaitsStopped = "lines.waits.stopped";
+    public const string PartRunning = "lines.part.running", PartEnded = "lines.part.ended", PartThinking = "lines.part.thinking", PartIdle = "lines.part.idle", PartPermission = "lines.part.permission", PartLimited = "lines.part.limited",
+        PartLimitedUnknown = "lines.part.limited-unknown", PartSilent = "lines.part.silent", WordQueued = "lines.word.queued", WordNextWord = "lines.word.next-word", WordHeld = "lines.word.held";
+    public const string ActSay = "lines.act.say", FormWords = "lines.form.words", ActStop = "lines.act.stop", ActHandOver = "lines.act.hand-over", ActSayNow = "lines.act.say-now", ActFinish = "lines.act.finish", ActStopTurn = "lines.act.stop-turn", ActGoOn = "lines.act.go-on", ActSendNow = "lines.act.send-now", ActRemove = "lines.act.remove", ActEdit = "lines.act.edit";
     public const string StoryStarted = "lines.story.started", StoryPartOpened = "lines.story.part-opened", StorySaid = "lines.story.said", StoryTurn = "lines.story.turn",
-        StoryPartEnded = "lines.story.part-ended", StorySubmitted = "lines.story.submitted", StoryStopped = "lines.story.stopped", StoryLanded = "lines.story.landed", StoryClosed = "lines.story.closed";
-    public const string RefusedVerb = "lines.refused.verb", RefusedRow = "lines.refused.row", RefusedWords = "lines.refused.words", RefusedAgent = "lines.refused.agent", RefusedHandOver = "lines.refused.hand-over";
+        StoryPartEnded = "lines.story.part-ended", StorySubmitted = "lines.story.submitted", StoryStopped = "lines.story.stopped", StoryLanded = "lines.story.landed", StoryClosed = "lines.story.closed",
+        StoryTurnStopped = "lines.story.turn-stopped", StoryFinishing = "lines.story.finishing", StoryTakenBack = "lines.story.taken-back";
+    public const string RefusedVerb = "lines.refused.verb", RefusedRow = "lines.refused.row";
+    /// <summary>Each act's refusals, `lines.refused.&lt;verb&gt;.&lt;reason&gt;`: the reason a line gives (<see cref="LineRefusedException.Reason"/>), or the words a press lacks.</summary>
+    public const string RefusedSayWords = "lines.refused.say.words", RefusedSayNowWords = "lines.refused.say-now.words", RefusedEditWords = "lines.refused.edit.words",
+        RefusedEditGone = "lines.refused.edit.gone", RefusedRemoveGone = "lines.refused.remove.gone", RefusedSendNowGone = "lines.refused.send-now.gone",
+        RefusedStopTurnIdle = "lines.refused.stop-turn.idle", RefusedFinishOver = "lines.refused.finish.over", RefusedFinishAsked = "lines.refused.finish.asked",
+        RefusedHandOverAgent = "lines.refused.hand-over.agent", RefusedHandOverClosed = "lines.refused.hand-over.closed", RefusedHandOverStopped = "lines.refused.hand-over.stopped",
+        RefusedHandOverUnknown = "lines.refused.hand-over.unknown", RefusedHandOverSame = "lines.refused.hand-over.same", RefusedHandOverNoAccount = "lines.refused.hand-over.no-account",
+        RefusedGoOnClosed = "lines.refused.go-on.closed", RefusedGoOnStopped = "lines.refused.go-on.stopped", RefusedGoOnSame = "lines.refused.go-on.same";
 
     public static Words Say(string key, params (string Name, string Value)[] args) =>
         new(key, args.Length == 0 ? null : args.ToDictionary(a => a.Name, a => a.Value));

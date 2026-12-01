@@ -24,8 +24,7 @@ public sealed class Lines : ILines, IDisposable
         Options = options;
         Clock = options.Clock ?? new SystemClock();
         Folder = Path.Combine(options.State, "lines");
-        rows = new LineRows(() => [.. Open().Select(l => { var facts = l.Timed(); return (l.Id, LineState.Of(facts), facts); })], (id, words, level, ct) => SayAsync(new LineId(id), words, level, LinesOptions.Owner, ct),
-            (id, ct) => StopAsync(new LineId(id), "stopped from the window", ct), (id, agent, ct) => HandOverAsync(new LineId(id), new AgentId(agent), LinesOptions.Owner, ct), Clock);
+        rows = new LineRows(() => [.. Open().Select(l => { var facts = l.Timed(); return (l.Id, LineState.Of(facts), facts); })], new Deeds(this), Clock);
         Restore();
     }
 
@@ -46,6 +45,33 @@ public sealed class Lines : ILines, IDisposable
     }
 
     public IRowSource Rows => rows;
+
+    /// <summary>What the rows' presses do: the owner's own acts on a line, and what the accounts say of a line that waits on one.</summary>
+    sealed class Deeds(Lines lines) : ILineDeeds
+    {
+        public Task SayAsync(string line, string words, Level level, CancellationToken ct) => lines.SayAsync(new LineId(line), words, level, LinesOptions.Owner, ct);
+        public Task StopAsync(string line, CancellationToken ct) => lines.StopAsync(new LineId(line), "stopped from the window", ct);
+        public Task HandOverAsync(string line, string agent, CancellationToken ct) => lines.HandOverAsync(new LineId(line), new AgentId(agent), LinesOptions.Owner, ct);
+        public Task WithdrawAsync(string line, int word, CancellationToken ct) => lines.Find(new LineId(line)).WithdrawAsync(word, ct);
+        public Task RewordAsync(string line, int word, string words, CancellationToken ct) => lines.Find(new LineId(line)).RewordAsync(word, words, ct);
+        public Task SendNowAsync(string line, int word, CancellationToken ct) => lines.Find(new LineId(line)).SendNowAsync(word, ct);
+        public Task StopTurnAsync(string line, CancellationToken ct) => lines.Find(new LineId(line)).StopTurnAsync(ct);
+        public Task FinishAsync(string line, CancellationToken ct) => lines.Find(new LineId(line)).FinishAsync(ct);
+
+        /// <summary>Goes on now where an account of the same agent is ready: a hand-over to the agent it is on, which the owner may make over any pick.</summary>
+        public Task GoOnAsync(string line, CancellationToken ct) =>
+            lines.HandOverAsync(new LineId(line), new AgentId(lines.Find(new LineId(line)).State.Parts.Last().Agent), LinesOptions.Owner, ct);
+
+        public LimitView? Limit(string line, LineState state)
+        {
+            if (!LineRows.AtLimit(state)) return null;
+            var last = state.Parts[^1];
+            var readings = lines.Options.Accounts.Of(new AgentId(last.Agent));
+            var own = readings.FirstOrDefault(a => a.Id.Value == last.AccountId);
+            var ready = readings.FirstOrDefault(a => a.Ready && a.Id.Value != last.AccountId);
+            return new LimitView(last.Account, own?.ReadyAt, ready is null ? null : lines.Options.AccountName(ready.Id));
+        }
+    }
 
     internal void Changed() => rows.Refresh();
 

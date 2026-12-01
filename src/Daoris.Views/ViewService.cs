@@ -4,7 +4,7 @@ using Daoris.Kernel.Rows;
 namespace Daoris.Views;
 
 /// <summary>The views service: it merges the units' row sources into one picture and composes a place from it for the window's module.
-/// It judges nothing. A press gets its actor from the seat it came through and goes to the unit that owns the row's kind.
+/// It judges nothing. A press gets its actor from the seat it came through and goes to the unit that published the row.
 /// Its own state is the owner's seen mark: the moment the window last closed, which "finished since you left" reads.</summary>
 public sealed class ViewService : IDisposable
 {
@@ -17,6 +17,7 @@ public sealed class ViewService : IDisposable
     readonly CancellationTokenSource life = new();
     readonly object gate = new();
     readonly Dictionary<string, Row> known = [];
+    readonly Dictionary<string, IRowSource> publishers = [];   // the source each known row came from, which a press on it goes to
     readonly Dictionary<string, (string Signature, long Version)> made = [];
     DateTimeOffset left;   // the seen mark, kept here: the log is read once, when the service starts, and MarkLeft moves it
     readonly Dictionary<string, IReadOnlyDictionary<string, Press>> routes = [];   // for each palette shown: where a press on each of its rows goes
@@ -43,8 +44,8 @@ public sealed class ViewService : IDisposable
             {
                 lock (gate)
                 {
-                    if (change is Upserted u && (!known.TryGetValue(u.Row.Id, out var last) || last.Version < u.Row.Version)) known[u.Row.Id] = u.Row;
-                    else if (change is Removed r && known.TryGetValue(r.Id, out var gone) && gone.Version <= r.Version) known.Remove(r.Id);
+                    if (change is Upserted u && (!known.TryGetValue(u.Row.Id, out var last) || last.Version < u.Row.Version)) { known[u.Row.Id] = u.Row; publishers[u.Row.Id] = source; }
+                    else if (change is Removed r && known.TryGetValue(r.Id, out var gone) && gone.Version <= r.Version) { known.Remove(r.Id); publishers.Remove(r.Id); }
                     else continue;
                     Pulse();
                 }
@@ -100,6 +101,14 @@ public sealed class ViewService : IDisposable
                 var version = made.TryGetValue(id, out var last) ? last.Signature == signature ? last.Version : last.Version + 1 : 1;
                 made[id] = (signature, version);
                 return new Row(id, kind, version, title, detail, state, null, null, null, acts ?? [], new Evidence("measured", clock.Now, null), children, shape, subject, opens);
+            }
+            // What the place makes itself (a session's digest) takes a version that rises when what it holds changes, as the rows Views makes do.
+            foreach (var extra in layout.Extra)
+            {
+                var signature = System.Text.Json.JsonSerializer.Serialize(extra with { Version = 0 });
+                var version = made.TryGetValue(extra.Id, out var last) ? last.Signature == signature ? last.Version : last.Version + 1 : 1;
+                made[extra.Id] = (signature, version);
+                rows[extra.Id] = extra with { Version = version };
             }
             var regions = new List<string>();
             foreach (var region in layout.Regions)
@@ -158,8 +167,8 @@ public sealed class ViewService : IDisposable
         lock (gate)   // a press on a palette row is the press of the row's act that it names
             if (routes.Values.Select(r => r.GetValueOrDefault(press.RowId)).FirstOrDefault(t => t is not null) is { } target)
             {
-                if (press.Verb != target.Verb) return new Answer(null, new Words("views.refused.acts"));
-                if (target.RowId != HomePlace.Finished && (!known.TryGetValue(target.RowId, out var listed) || !listed.Acts.Any(a => a.Verb == target.Verb && Palette.Takes(a)))) return new Answer(null, new Words("views.refused.acts"));   // the row no longer offers it
+                if (press.Verb != target.Verb) return new Answer(null, new Words("views.refused.act"));
+                if (target.RowId != HomePlace.Finished && (!known.TryGetValue(target.RowId, out var listed) || !listed.Acts.Any(a => a.Verb == target.Verb && Palette.Takes(a)))) return new Answer(null, new Words("views.refused.act"));   // the row no longer offers it
                 press = target with { Payload = press.Payload };
             }
         if (press is { RowId: HomePlace.Finished, Verb: HomePlace.CaughtUpVerb })   // the one press Views answers itself: the seen mark moves to now
@@ -168,11 +177,9 @@ public sealed class ViewService : IDisposable
             lock (gate) Pulse();
             return new Answer(Compose("home", Since, Places.Tail)[HomePlace.Finished], null);
         }
-        Row? row;
-        lock (gate) known.TryGetValue(press.RowId, out row);
-        if (row is null) return new Answer(null, new Words("views.refused.row"));
-        var source = sources.FirstOrDefault(s => s.Kind == row.Kind);
-        if (source is null) return new Answer(null, new Words("views.refused.acts"));
+        IRowSource? source;
+        lock (gate) publishers.TryGetValue(press.RowId, out source);
+        if (source is null) return new Answer(null, new Words("views.refused.row"));
         var answer = await source.PressAsync(press, ct);
         afterPress();
         return answer;

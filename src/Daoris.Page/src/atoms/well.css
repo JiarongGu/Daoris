@@ -1,0 +1,1 @@
+.well { margin: 0; max-height: var(--size-well); overflow: auto; padding: var(--space-3) var(--space-4); border-radius: var(--radius-card); background: var(--sunken); font-family: var(--font-mono); font-size: var(--text-caption); line-height: var(--leading-caption); white-space: pre-wrap; overflow-wrap: anywhere; }
