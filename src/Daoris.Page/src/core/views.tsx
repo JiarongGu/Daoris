@@ -1,6 +1,6 @@
 import { getBridge, useShenoraEvent } from "@shenora/react";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import type { ChangeMsg, OpenRequest, PressReply, PressRequest, Row, SnapshotMsg } from "../gen/contract.ts";
+import type { ChangeMsg, OpenRequest, PressReply, PressRequest, Row, ShutRequest, SnapshotMsg, Text } from "../gen/contract.ts";
 import { go } from "./router.ts";
 import { Store } from "./store.ts";
 import { lang } from "./translate.ts";
@@ -62,19 +62,32 @@ export function useRow(id: string): Row | undefined {
 
 export type Press = (row: string, verb: string, version: number, payload?: Record<string, string>) => Promise<PressReply>;
 
-/// The palette's command rows for the words typed, in the order the core ranked them (`palette/side` is the side panel's own search); nothing until the first answer.
-/// It asks again for each change of the words, keeps the last answer meanwhile and takes the answer of the latest ask alone. The page ranks and matches nothing.
-export function usePalette(scope: "palette" | "palette/side", query: string): Row[] | undefined {
-  const [rows, setRows] = useState<Row[]>();
+/// The places the core's shell lists, in its order (what each activity row opens): the keys that go to a place follow it.
+export function useActivities(): string[] {
+  const store = useStore();
+  const shell = useRow("place/shell");
+  return useMemo(() => (shell?.children ?? []).flatMap((id) => store.row(id)?.opens ?? []), [shell, store]);
+}
+
+/// What the palette shows for the words typed: the command rows in the order the core ranked them, and where it found none the words the core says so in.
+export type Found = { rows: Row[]; nothing?: Text };
+
+/// The palette's answer for the words typed (`palette/side` is the side panel's own search); nothing until the first answer. It asks again for each change of the
+/// words, keeps the last answer meanwhile and takes the answer of the latest ask alone, and tells the core when the palette closes so its rows are pressed no more.
+/// The page ranks and matches nothing.
+export function usePalette(scope: "palette" | "palette/side", query: string): Found | undefined {
+  const [found, setFound] = useState<Found>();
   useEffect(() => {
     let live = true;
     getBridge().invoke<SnapshotMsg, OpenRequest>(module, "OPEN", { payload: { place: scope, query, lang } }).then((snapshot) => {
       const byId = new Map(snapshot.rows.map((row) => [row.id, row]));
-      if (live) setRows((byId.get(scope)?.children ?? []).flatMap((id) => byId.get(id) ?? []));
+      const root = byId.get(scope);
+      if (live) setFound({ rows: (root?.children ?? []).flatMap((id) => byId.get(id) ?? []), nothing: root?.detail });
     }, () => {});
     return () => { live = false; };
   }, [scope, query]);
-  return rows;
+  useEffect(() => () => { void getBridge().invoke<unknown, ShutRequest>(module, "SHUT", { payload: { place: scope } }).catch(() => {}); }, [scope]);
+  return found;
 }
 
 /// A press on a row's act, with the version shown and, for an act that takes the owner's words, its payload; resolves with the row as it now stands or the

@@ -33,7 +33,6 @@
   "composer.nothing-to-pick": "还没有可选项，请先添加",
   "palette.label": "搜索一切",
   "palette.placeholder": "搜索页面、会话、操作和设置",
-  "palette.nothing": "没有匹配“{query}”的内容",
   "palette.hint": "↑ ↓ 移动，Enter 选择，Esc 关闭",
   "side.search": "搜索会话",
   "keys.title": "键盘快捷键",

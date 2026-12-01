@@ -1,19 +1,29 @@
-// The key bindings: a combo names one binding, and a key pressed while an input method is composing is never one.
+// The key bindings: a combo names one binding, the places' keys follow the shell's list, a key pressed while an input method is composing is never one, and a place
+// key is not one while the owner types in a field.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { binding } from "./keys.ts";
+import { binding, bindingsFor, comboOf, composing } from "./keys.ts";
 
 const press = (key: string, extra: Record<string, unknown> = {}) => ({ key, code: "", ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, isComposing: false, ...extra });
+const table = bindingsFor(["home", "asks", "studio"]);
 
-test("Ctrl+K is the palette, Ctrl and a digit is that place, and an extra modifier is neither", () => {
-  assert.equal(binding(press("k", { ctrlKey: true }))?.id, "palette");
-  assert.equal(binding(press("k", { metaKey: true }))?.id, "palette");
-  assert.deepEqual(binding(press("2", { ctrlKey: true })), { id: "command/place/asks", combo: "Ctrl+2", go: "asks" });
-  assert.equal(binding(press("k", { ctrlKey: true, shiftKey: true })), null);
-  assert.equal(binding(press("k")), null);
+test("Ctrl+K is the palette, Ctrl and a digit is that place of the shell's list, and an extra modifier is neither", () => {
+  assert.equal(binding(press("k", { ctrlKey: true }), table)?.id, "palette");
+  assert.equal(binding(press("k", { metaKey: true }), table)?.id, "palette");
+  assert.deepEqual(binding(press("2", { ctrlKey: true }), table), { id: "command/place/asks", combo: "Ctrl+2", go: "asks" });
+  assert.equal(binding(press("k", { ctrlKey: true, shiftKey: true }), table), null);
+  assert.equal(binding(press("k"), table), null);
+  assert.equal(comboOf(bindingsFor(["studio", "home"]), "command/place/home"), "Ctrl+2");   // a place's key is its position in the list, not a name
 });
 
 test("a key pressed while an input method composes triggers nothing", () => {
-  assert.equal(binding(press("k", { ctrlKey: true, isComposing: true })), null);
-  assert.equal(binding(press("Process", { ctrlKey: true, keyCode: 229 })), null);
+  assert.equal(binding(press("k", { ctrlKey: true, isComposing: true }), table), null);
+  assert.equal(binding(press("Process", { ctrlKey: true, keyCode: 229 }), table), null);
+  assert.equal(composing({ keyCode: 229 }) && composing({ isComposing: true }) && !composing({}), true);
+});
+
+test("while the owner types in a field a place key is nothing, and the palette's key still is", () => {
+  assert.equal(binding(press("2", { ctrlKey: true }), table, true), null);
+  assert.equal(binding(press("k", { ctrlKey: true }), table, true)?.id, "palette");
+  assert.equal(binding(press("Escape"), table, true)?.id, "close");
 });

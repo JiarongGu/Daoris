@@ -1,15 +1,16 @@
 import { useState, type KeyboardEvent } from "react";
 import type { Row } from "../gen/contract.ts";
-import { comboOf } from "../core/keys.ts";
+import { comboOf, composing } from "../core/keys.ts";
+import { useBindings } from "../core/use-keys.ts";
 import { close, useOverlay } from "../core/overlay.ts";
 import { go } from "../core/router.ts";
 import { show, say, ui } from "../core/translate.ts";
 import { usePalette, usePress } from "../core/views.tsx";
 import { Box } from "../atoms/box.tsx";
 import { Field } from "../atoms/field.tsx";
-import { Scrim } from "../atoms/scrim.tsx";
 import { Paragraph } from "../atoms/text.tsx";
 import { CommandItem } from "../molecules/command-item.tsx";
+import { Dialog } from "../molecules/dialog.tsx";
 import { Note } from "../molecules/note.tsx";
 import "./palette.css";
 
@@ -19,7 +20,9 @@ function Open({ side }: { side: boolean }) {
   const [query, setQuery] = useState("");
   const [at, setAt] = useState(0);
   const [refusal, setRefusal] = useState<string>();
-  const rows = usePalette(side ? "palette/side" : "palette", query);
+  const found = usePalette(side ? "palette/side" : "palette", query);
+  const rows = found?.rows;
+  const table = useBindings();
   const press = usePress();
   const active = Math.min(at, Math.max((rows?.length ?? 1) - 1, 0));
 
@@ -31,24 +34,22 @@ function Open({ side }: { side: boolean }) {
     if (reply.refusal) setRefusal(say(reply.refusal)); else close();
   };
   const keyed = (event: KeyboardEvent) => {
-    if (event.nativeEvent.isComposing || !rows || rows.length === 0) return;   // an input method composing owns its keys
+    if (composing(event.nativeEvent) || !rows || rows.length === 0) return;   // an input method composing owns its keys
     const step = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
     if (step) { event.preventDefault(); setAt((active + step + rows.length) % rows.length); }
     else if (event.key === "Enter" && rows[active]) { event.preventDefault(); void choose(rows[active]); }
   };
 
   return (
-    <Scrim onClose={close}>
-      <Box className="palette" role="dialog" aria-modal="true" label={ui(side ? "side.search" : "palette.label")}>
+    <Dialog className="palette" label={ui(side ? "side.search" : "palette.label")} onClose={close}>
         <Field label={ui(side ? "side.search" : "palette.label")} placeholder={ui("palette.placeholder")} value={query} onChange={(words) => { setQuery(words); setAt(0); setRefusal(undefined); }} onKeyDown={keyed} combo={{ controls: list, active: rows?.[active] ? `palette-${active}` : undefined }} focused />
         <Box as="ul" className="palette-list" id={list} role="listbox">
-          {(rows ?? []).map((row, index) => <CommandItem key={row.id} id={`palette-${index}`} title={show(row.title)} detail={row.detail ? show(row.detail) : undefined} combo={comboOf(row.id)} active={index === active} onPress={() => void choose(row)} onHover={() => setAt(index)} />)}
+          {(rows ?? []).map((row, index) => <CommandItem key={row.id} id={`palette-${index}`} title={show(row.title)} detail={row.detail ? show(row.detail) : undefined} combo={comboOf(table, row.id)} active={index === active} onPress={() => void choose(row)} onHover={() => setAt(index)} />)}
         </Box>
-        {rows && rows.length === 0 ? <Paragraph tone="faint">{ui("palette.nothing", { query })}</Paragraph> : null}
+        {found?.nothing ? <Paragraph tone="faint">{show(found.nothing)}</Paragraph> : null}
         <Note tone="fail">{refusal}</Note>
         <Paragraph tone="faint">{ui("palette.hint")}</Paragraph>
-      </Box>
-    </Scrim>
+    </Dialog>
   );
 }
 

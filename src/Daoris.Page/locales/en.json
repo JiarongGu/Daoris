@@ -33,7 +33,6 @@
   "composer.nothing-to-pick": "Nothing to pick yet; add one first",
   "palette.label": "Search everything",
   "palette.placeholder": "Search places, conversations, acts and settings",
-  "palette.nothing": "Nothing matches “{query}”",
   "palette.hint": "↑ ↓ to move, Enter to choose, Esc to close",
   "side.search": "Search conversations",
   "keys.title": "Keyboard shortcuts",

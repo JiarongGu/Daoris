@@ -1,5 +1,6 @@
 import { useState, type KeyboardEvent } from "react";
 import type { Act } from "../gen/contract.ts";
+import { composing } from "../core/keys.ts";
 import { say, show, ui } from "../core/translate.ts";
 import { useFolderPicker } from "../core/dialogs.ts";
 import { toast } from "../core/toasts.ts";
@@ -35,7 +36,7 @@ export function Composer({ id }: { id: string }) {
     } catch { setRefusal(ui("page.refused", { words: ui("page.unreachable") })); }
   };
   const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing || e.keyCode === 229) return;
+    if (e.key !== "Enter" || e.shiftKey || composing(e.nativeEvent)) return;
     e.preventDefault();
     void submit(form.send);
   };

@@ -88,7 +88,7 @@
   --space-0: 2px; --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px; --space-7: 48px; --space-8: 64px;
   --size-control: 2rem; --size-control-sm: 1.75rem; --size-row: 2rem; --size-row-2: 2.75rem; --size-statusbar: 1.5rem; --size-activity: 3rem;
   --size-side: 18.75rem; --size-inspector: 25rem; --size-palette: 40rem; --size-column: 46rem; --size-measure: 72ch; --size-icon: 1rem;
-  --size-edge: 2px; --size-action: 2.25rem; --size-glyph: 1.125rem; --size-badge: 0.9375rem; --size-bar: 3rem; --size-toast: 28rem; --size-dock: 7rem; --size-label: 6rem;
+  --size-edge: 2px; --size-action: 2.25rem; --size-glyph: 1.125rem; --size-badge: 0.9375rem; --size-bar: 3rem; --size-toast: 28rem; --size-shortcuts: 28rem; --size-dock: 7rem; --size-label: 6rem;
   --size-scrollbar: 10px; --size-scrollbar-edge: 3px; --indent-list: 1.4em; --leading-field: 1.6;
   /* A growing text box: at least one line and a half, at most eight lines (em: the box's own size). */
   --field-min: calc((var(--leading-field) + 1) * 1em); --field-max: calc(8 * var(--leading-field) * 1em + var(--space-4));
