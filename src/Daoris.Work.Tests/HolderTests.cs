@@ -135,6 +135,7 @@ public class HolderTests
     [InlineData("timed-out")]
     [InlineData("refused")]
     [InlineData("throws")]
+    [InlineData("throws-timeout")]   // any failure but a cancellation moves it up, a lock not had in time among them
     [InlineData("no-session")]   // a run that reports no conversation is a failed start, never a made-up id
     public async Task A_holder_that_cannot_start_times_out_or_is_refused_moves_the_question_up_its_line(string failure)
     {
@@ -148,6 +149,7 @@ public class HolderTests
                 case "never-started": return new InquiryReply(Outcome.Refused, "", null, "no account is ready", null);
                 case "no-session": return new InquiryReply(Outcome.Pass, "YES", "sonnet-4", "", null);
                 case "throws": throw new InvalidOperationException("the agent would not start");
+                case "throws-timeout": throw new TimeoutException("a lock was not had in 30 seconds");
                 case "timed-out": await started("s-claude"); return new InquiryReply(Outcome.TimedOut, "", "sonnet-4", "no answer in time", "s-claude");
                 default: await started("s-claude"); return new InquiryReply(Outcome.Refused, "", "sonnet-4", "a limit", "s-claude");
             }

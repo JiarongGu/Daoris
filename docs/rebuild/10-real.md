@@ -52,8 +52,9 @@ headless. Tests first by shape in each (the land tool enforces it).
 - When a role question is asked and casting names a holder, Work starts an inquiry with the holder's agent, account rule,
   model and effort, read-only, the question's words and its place as the prompt, the deadline its turn's (`15-bus.md`); it binds
   the run's session as the question's `HolderSession`; the holder's last message beginning `YES` or `NO` (the rest its
-  words) is its answer, with the tier that ran; anything else is `Broken`. A holder that cannot start, times out or is
-  refused moves the question up its line.
+  words) is its answer, with the tier that ran; anything else is `Broken`. A holder that cannot start, times out, is
+  refused or fails in any other way (an exception of any type but a cancellation, logged with its type) moves the question up its
+  line.
 
 ## M1.5
 

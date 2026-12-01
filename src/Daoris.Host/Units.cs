@@ -79,7 +79,7 @@ sealed class Units : IDisposable
             Bus = Bus,
         });
         Holders = new HolderRunner(Work, new AgentInquirer(Fleet), clock, new HolderOptions(place =>
-            home.Repositories().TryGetValue(place.Split('/').Last(), out var path) ? path : Directory.CreateDirectory(home.Sub("holders")).FullName));   // a holder reads the repository its place names, else a folder of its own
+            home.Repositories().TryGetValue(place.Split('/').Last(), out var path) ? path : Directory.CreateDirectory(home.Sub("holders")).FullName) { Log = log });   // a holder reads the repository its place names, else a folder of its own
         // The quests an ask became start their lines outside the bus's handler (a start may take minutes), for the host's life; a quest heard again is
         // the line it already has.
         Intake = new Intake(Work, clock, (routed, _) =>
