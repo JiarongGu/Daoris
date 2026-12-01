@@ -1,0 +1,125 @@
+using Daoris.Kernel.Rows;
+using Xunit;
+
+namespace Daoris.Views.Tests;
+
+/// <summary>The session rail's cards: which rows of the line each holds and in what order, the figures they carry, the chip worded from the same rows,
+/// and an empty card told apart from one nothing reports on.</summary>
+public class RailCardsTests
+{
+    static readonly DateTimeOffset Noon = new(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
+
+    static Row R(string id, string kind, int minutes = 0, RowState state = RowState.Idle, Shape shape = Shape.Line, string? subject = "q1", string? @class = null, Text? detail = null, params string[] children) =>
+        new(id, kind, 1, Text.Written(id), detail, state, null, Noon.AddMinutes(minutes), null, [], new Evidence("read", Noon.AddMinutes(minutes), null), children, shape, subject, null, null, @class);
+
+    static Text Counts(int added, int removed) => Text.Of("copies.file", new Dictionary<string, string> { ["added"] = added.ToString(), ["removed"] = removed.ToString() });
+
+    static Row Line(params string[] parts) => R("line/q1", "line", 0, RowState.Working, children: parts);
+
+    static Section Card(IEnumerable<Row> rows, string id) =>
+        Places.Of("session/q1", [.. rows], Noon, Places.Tail).Regions.Single(r => r.Id == "region/rail").Sections.Single(s => s.Id == id);
+
+    static string Arg(Text? text, string name) => text!.Words!.Args![name];
+
+    [Fact]
+    public void The_environment_card_holds_the_repository_the_copy_and_the_access_of_this_line_and_then_its_parts()
+    {
+        var rows = new[]
+        {
+            Line("part/q1/1"), R("part/q1/1", "part", shape: Shape.Agent),
+            R("fact/q1/access", "fact", @class: "access"), R("r/k-1/folder", "fact", @class: "folder"), R("fact/q1/repo", "fact", @class: "repo"),
+            R("fact/q2/repo", "fact", @class: "repo", subject: "q2"),
+        };
+
+        var card = Card(rows, "rail/environment");
+
+        Assert.Equal(["fact/q1/repo", "r/k-1/folder", "fact/q1/access", "part/q1/1"], card.Members);
+        Assert.Equal(Shape.Line, card.Draw);
+    }
+
+    [Fact]
+    public void The_agents_card_adds_the_readers_the_holders_and_the_held_processes_of_this_line_to_its_parts_oldest_first()
+    {
+        var rows = new[]
+        {
+            Line("part/q1/1"), R("part/q1/1", "part", 1, shape: Shape.Agent, state: RowState.Working),
+            R("run-1/reader/agent", "reader", 5, RowState.Working, Shape.Agent), R("holder/x", "holder", 3, RowState.Waiting, Shape.Agent),
+            R("run-1/checks/process", "process", 4, RowState.Working, Shape.Agent), R("holder/other", "holder", 2, RowState.Waiting, Shape.Agent, "q2"),
+        };
+
+        var card = Card(rows, "rail/agents");
+
+        Assert.Equal(["part/q1/1", "holder/x", "run-1/checks/process", "run-1/reader/agent"], card.Members);
+        Assert.Equal(("views.rail.working", "3"), (card.Detail!.Words!.Key, Arg(card.Detail, "count")));   // the part, the process and the reader work; the holder waits
+    }
+
+    [Fact]
+    public void The_progress_card_is_the_requirements_of_the_lines_run_in_the_run_order_and_counts_those_done()
+    {
+        var rows = new[]
+        {
+            Line(), R("run-1", "run", 1, RowState.Working, Shape.Run, children: ["run-1/reader", "run-1/checks"]),
+            R("run-1/checks", "requirement", 2, RowState.Done, Shape.Requirement), R("run-1/reader", "requirement", 3, RowState.Working, Shape.Requirement),
+            R("run-9/checks", "requirement", 3, RowState.Done, Shape.Requirement, "q2"),
+        };
+
+        var card = Card(rows, "rail/progress");
+
+        Assert.Equal(["run-1/reader", "run-1/checks"], card.Members);
+        Assert.Equal(("views.rail.progress", "1", "2"), (card.Detail!.Words!.Key, Arg(card.Detail, "done"), Arg(card.Detail, "total")));
+        Assert.Equal(Shape.Requirement, card.Draw);
+    }
+
+    [Fact]
+    public void The_changes_card_lists_commits_then_files_states_the_counts_the_checks_and_where_the_line_landed()
+    {
+        var rows = new[]
+        {
+            Line(), R("run-1", "run", 1, RowState.Working, Shape.Run, children: ["run-1/checks", "run-1/reader"]),
+            R("run-1/checks", "requirement", 2, RowState.Done, Shape.Requirement), R("run-1/reader", "requirement", 3, RowState.Working, Shape.Requirement),
+            R("r/k-1/folder", "fact", @class: "folder"), R("r/k-1/commit/b", "change", 6, @class: "commit"), R("r/k-1/commit/a", "change", 5, @class: "commit"),
+            R("r/k-1/file/2", "change", 0, @class: "file", detail: Counts(10, 2)), R("r/k-1/file/1", "change", 0, @class: "file", detail: Counts(3, 0)),
+            R("fact/q1/landed", "fact", @class: "landed"),
+        };
+
+        var card = Card(rows, "rail/changes");
+
+        Assert.Equal(["r/k-1/commit/a", "r/k-1/commit/b", "r/k-1/file/1", "r/k-1/file/2", "rail/checks/q1", "fact/q1/landed"], card.Members);
+        Assert.Equal(("views.rail.changes", "13", "2"), (card.Detail!.Words!.Key, Arg(card.Detail, "added"), Arg(card.Detail, "removed")));
+        var checks = Places.Of("session/q1", rows, Noon, Places.Tail).Extra.Single(r => r.Id == "rail/checks/q1");
+        Assert.Equal(("views.rail.checks", "1", "2"), (checks.Title.Words!.Key, Arg(checks.Title, "done"), Arg(checks.Title, "total")));
+    }
+
+    [Fact]
+    public void A_card_nothing_reports_on_says_so_where_one_with_nothing_in_it_is_just_empty()
+    {
+        var none = new[] { Line() };
+        var copy = new[] { Line(), R("r/k-1/folder", "fact", @class: "folder") };
+
+        Assert.Equal("views.rail.not-reported", Card(none, "rail/changes").Detail!.Words!.Key);
+        Assert.Equal("views.rail.changes", Card(copy, "rail/changes").Detail!.Words!.Key);   // a copy is held and nothing differs: the figures are +0 -0
+        Assert.DoesNotContain(Card(copy, "rail/changes").Members, m => m.StartsWith("r/k-1/file"));
+        Assert.Null(Card(none, "rail/progress").Detail);   // no run yet: an empty card, not a report that is missing
+    }
+
+    [Fact]
+    public void The_chip_is_worded_from_the_same_rows_one_piece_each_for_the_requirements_the_changes_and_the_agents_running()
+    {
+        var rows = new[]
+        {
+            Line("part/q1/1"), R("part/q1/1", "part", 1, RowState.Working, Shape.Agent),
+            R("run-1", "run", 1, RowState.Working, Shape.Run, children: ["run-1/checks", "run-1/reader"]),
+            R("run-1/checks", "requirement", 2, RowState.Done, Shape.Requirement), R("run-1/reader", "requirement", 3, RowState.Working, Shape.Requirement),
+            R("r/k-1/folder", "fact", @class: "folder"), R("r/k-1/file/1", "change", 0, @class: "file", detail: Counts(120, 30)),
+        };
+
+        var layout = Places.Of("session/q1", rows, Noon, Places.Tail);
+
+        var chip = layout.Extra.Single(r => r.Kind == "chip");
+        Assert.Equal(["rail/chip/q1"], layout.Regions.Single(r => r.Id == "region/rail").Own);
+        var pieces = chip.Children.Select(c => layout.Extra.Single(r => r.Id == c).Title.Words!).ToList();
+        Assert.Equal(["views.rail.chip.progress", "views.rail.chip.changes", "views.rail.chip.agents"], pieces.Select(p => p.Key));
+        Assert.Equal(["1/2", "120/30", "1"], pieces.Select(p => string.Join('/', p.Args!.Values)));
+        Assert.Equal(RowState.Working, chip.State);
+    }
+}

@@ -1,0 +1,52 @@
+using Daoris.Kernel;
+using Daoris.Kernel.Rows;
+using Xunit;
+
+namespace Daoris.Delivery.Tests;
+
+/// <summary>What a run tells the session rail: its requirements about its quest, what works for it (an open gate's process, the reader) as actors, and the output of a gate.</summary>
+public class RailRowsTests
+{
+    [Fact]
+    public void A_run_names_its_quest_on_each_requirement_and_what_works_for_it_as_actors_an_open_gate_a_process_with_a_stop_and_the_reader_the_agent_that_read()
+    {
+        var t = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
+        var candidate = new Candidate("abc", "tree", "change");
+        var taken = new Taken("r", "quest", "work", "main", "c1", "p");
+        var gate = RunState.Of([(t, taken), (t.AddMinutes(1), new Submitted(candidate)), (t.AddMinutes(2), new Asked("checks", "gate:checks", null, "abc"))]);
+        var read = RunState.Of([(t, taken), (t.AddMinutes(1), new Submitted(candidate)), (t.AddMinutes(2), new Asked("reader", "agent:stub-quiet", null, "abc")),
+            (t.AddMinutes(3), new Answered("reader", Outcome.Pass, null, "change", "stub-large", "abc"))]);
+
+        var requirements = DeliveryRows.Requirements("run-1", gate, ["checks", "reader"]);
+        var actors = DeliveryRows.Actors("run-1", gate, ["checks", "reader"]);
+        var read1 = DeliveryRows.Actors("run-1", read, ["checks", "reader"]);
+
+        Assert.All(requirements, r => Assert.Equal("quest", r.Subject));
+        Assert.Contains(requirements, r => r.Id == "run-1/checks" && r.Offers("stop"));   // the open gate offers its stop; a requirement nothing runs for offers none
+        Assert.DoesNotContain(requirements, r => r.Id == "run-1/reader" && r.Offers("stop"));
+        var process = Assert.Single(actors);
+        Assert.Equal(("process", Shape.Agent, RowState.Working, "quest", "checks"), (process.Kind, process.Shape, process.State, process.Subject, process.Title.Authored));
+        Assert.True(process.Offers("stop"));
+        var reader = Assert.Single(read1);
+        Assert.Equal(("reader", RowState.Done, "stub-quiet", "stub-large"), (reader.Kind, reader.State, reader.Title.Authored, reader.Evidence.Tier));
+        Assert.False(reader.Offers("stop"));
+    }
+
+    [Fact]
+    public async Task A_red_gates_output_stands_as_a_well_under_its_requirement_for_the_rail_to_open()
+    {
+        using var rig = new Rig("""{ "gates": [ { "name": "checks", "run": "node gate.mjs", "minutes": 1 } ] }""", max: 2,
+            files: [("gate.mjs", "console.log('first line'); console.log('broken: no ok.txt'); process.exit(1);")]);
+        var (run, commit) = await rig.Build("work", "b.txt", "feature\n");
+        await rig.Delivery.SubmitAsync(run, commit, Rig.Bound);
+        await rig.Delivery.LookAsync(Rig.Bound);
+
+        var rows = await rig.Rows(3);
+
+        var requirement = Assert.Single(rows, r => r.Kind == "requirement");
+        var output = Assert.Single(rows, r => r.Kind == "output");
+        Assert.Equal([output.Id], requirement.Children);
+        Assert.Equal((Shape.Well, "quest work"), (output.Shape, output.Subject));
+        Assert.Contains("broken: no ok.txt", output.Title.Authored);
+    }
+}
