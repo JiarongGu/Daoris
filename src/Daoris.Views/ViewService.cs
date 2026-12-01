@@ -41,14 +41,19 @@ public sealed class ViewService : IDisposable
                     if (change is Upserted u && (!known.TryGetValue(u.Row.Id, out var last) || last.Version < u.Row.Version)) known[u.Row.Id] = u.Row;
                     else if (change is Removed r && known.TryGetValue(r.Id, out var gone) && gone.Version <= r.Version) known.Remove(r.Id);
                     else continue;
-                    var done = pulse;
-                    pulse = new(TaskCreationOptions.RunContinuationsAsynchronously);
-                    done.SetResult();
+                    Pulse();
                 }
             }
         }
         catch (OperationCanceledException) { }
         catch (Exception e) { log($"views: {source.Kind} stopped watching: {e.Message}"); }
+    }
+
+    void Pulse()   // called with the gate held
+    {
+        var done = pulse;
+        pulse = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        done.SetResult();
     }
 
     /// <summary>Completes when some unit's rows next change.</summary>
@@ -68,20 +73,51 @@ public sealed class ViewService : IDisposable
                 rows[id] = row;
                 foreach (var child in row.Children) Take(child);
             }
-            Row Make(string id, string title, IReadOnlyList<string> children, string kind, Text? detail = null)
+            Row Make(string id, Text title, IReadOnlyList<string> children, string kind, Shape shape = Shape.Region, Text? detail = null, RowState state = RowState.Idle, IReadOnlyList<Act>? acts = null)
             {
-                var signature = string.Join('|', children) + "#" + System.Text.Json.JsonSerializer.Serialize(detail);
+                var signature = System.Text.Json.JsonSerializer.Serialize(new object?[] { children, title, detail, state, acts });   // everything the row holds: a changed count raises its version
                 var version = made.TryGetValue(id, out var last) ? last.Signature == signature ? last.Version : last.Version + 1 : 1;
                 made[id] = (signature, version);
-                return new Row(id, kind, version, Text.Of(title), detail, RowState.Idle, null, null, null, [], new Evidence("measured", clock.Now, null), children);
+                return new Row(id, kind, version, title, detail, state, null, null, null, acts ?? [], new Evidence("measured", clock.Now, null), children, shape);
             }
-            foreach (var section in layout.Sections)
+            var regions = new List<string>();
+            foreach (var region in layout.Regions)
             {
-                foreach (var member in section.Members) Take(member);
-                rows[section.Id] = Make(section.Id, section.Title, section.Members, "section", section.Detail);
+                var children = new List<string>();
+                if (region.Id == Places.Main && layout.Greeting is not null)
+                {
+                    rows["home/greeting"] = Make("home/greeting", Text.Of(Places.Greeting(clock.Now, TimeZoneInfo.Local.GetUtcOffset(clock.Now))), [], "greeting", Shape.Line);
+                    children.Add("home/greeting");
+                }
+                foreach (var section in region.Sections)
+                {
+                    foreach (var member in section.Members) Take(member);
+                    rows[section.Id] = Make(section.Id, Text.Of(section.Title), section.Members, "section", Shape.Region, section.Detail, acts: section.Acts);
+                    children.Add(section.Id);
+                }
+                foreach (var own in region.Own) { Take(own); children.Add(own); }
+                rows[region.Id] = Make(region.Id, Text.Of("views.region"), children, "region");
+                regions.Add(region.Id);
             }
-            rows[layout.Root] = Make(layout.Root, layout.Title, [.. layout.Sections.Select(s => s.Id)], "place");
+            rows[layout.Root] = Make(layout.Root, Text.Of(layout.Title), regions, "place");
+            rows["place/shell"] = Make("place/shell", Text.Of("views.region"), Shell(layout), "shell");
             return rows;
+
+            // The shell around every place: an activity for each place there is (Home wears what waits on the owner) and the status bar's items.
+            List<string> Shell(Layout around)
+            {
+                var items = new List<string>();
+                void Put(Row row) { rows[row.Id] = row; items.Add(row.Id); }
+                foreach (var name in Places.Rail)
+                    Put(Make($"activity/{name}", Text.Of($"views.place.{name}"), [], "activity", Shape.Line,
+                        detail: name == "home" && around.Waiting > 0 ? Text.Written(around.Waiting.ToString(System.Globalization.CultureInfo.InvariantCulture)) : null));
+                Row Count(string id, string words, int n, RowState state) =>
+                    Make(id, Text.Of(words, new Dictionary<string, string> { ["count"] = n.ToString(System.Globalization.CultureInfo.InvariantCulture) }), [], "status", Shape.Status, null, state);
+                Put(Count("status/waiting", "views.status.waiting", around.Waiting, around.Waiting > 0 ? RowState.NeedsYou : RowState.Idle));
+                Put(Count("status/moving", "views.status.moving", around.Moving, around.Moving > 0 ? RowState.Working : RowState.Idle));
+                Put(Count("status/accounts", "views.status.accounts", around.Accounts, RowState.Idle));
+                return items;
+            }
         }
     }
 
@@ -89,6 +125,12 @@ public sealed class ViewService : IDisposable
     public async Task<Answer> PressAsync(Actor by, Press press, CancellationToken ct)
     {
         if (by.Kind != ActorKind.Owner) return new Answer(null, new Words("views.refused.channel"));
+        if (press is { RowId: HomePlace.Finished, Verb: HomePlace.CaughtUpVerb })   // the one press Views answers itself: the seen mark moves to now
+        {
+            MarkLeft();
+            lock (gate) Pulse();
+            return new Answer(Compose("home", Since, Places.Tail)[HomePlace.Finished], null);
+        }
         Row? row;
         lock (gate) known.TryGetValue(press.RowId, out row);
         if (row is null) return new Answer(null, new Words("views.refused.row"));

@@ -36,7 +36,7 @@ public sealed record Row(
     string Id, string Kind, long Version,
     Text Title, Text? Detail,
     RowState State, Text? WaitsOn, DateTimeOffset? Since, DateTimeOffset? Deadline,
-    IReadOnlyList<Act> Acts, Evidence Evidence, IReadOnlyList<string> Children);
+    IReadOnlyList<Act> Acts, Evidence Evidence, IReadOnlyList<string> Children, Shape Shape = Shape.Line);
 
 public abstract record RowChange;
 public sealed record Upserted(Row Row) : RowChange;

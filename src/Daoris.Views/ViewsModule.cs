@@ -19,7 +19,6 @@ public sealed class ViewsModule : ModuleBase, IDisposable
 
     readonly Seat seat;
     readonly IEventBus bus;
-    readonly DateTimeOffset since;
     readonly SemaphoreSlim writing = new(1, 1);
     readonly Dictionary<string, long> sent = [];
     readonly CancellationTokenSource stop = new();
@@ -31,7 +30,6 @@ public sealed class ViewsModule : ModuleBase, IDisposable
     {
         this.seat = seat;
         this.bus = bus;
-        since = seat.Views.Since;
         _ = PushAsync(stop.Token);
     }
 
@@ -71,7 +69,7 @@ public sealed class ViewsModule : ModuleBase, IDisposable
         try
         {
             this.tail = tail;
-            var rows = seat.Views.Compose(name, since, tail);
+            var rows = seat.Views.Compose(name, seat.Views.Since, tail);
             place = name;
             sent.Clear();
             foreach (var row in rows.Values) sent[row.Id] = row.Version;
@@ -93,7 +91,7 @@ public sealed class ViewsModule : ModuleBase, IDisposable
                 {
                     if (place is not null)
                     {
-                        var rows = seat.Views.Compose(place, since, tail);
+                        var rows = seat.Views.Compose(place, seat.Views.Since, tail);
                         var upsert = rows.Values.Where(r => !sent.TryGetValue(r.Id, out var v) || v < r.Version).ToList();
                         var remove = sent.Where(s => !rows.ContainsKey(s.Key)).Select(s => new Gone(s.Key, s.Value + 1)).ToList();
                         if (upsert.Count > 0 || remove.Count > 0)

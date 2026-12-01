@@ -84,7 +84,7 @@ sealed class OwnerRows(Home home, Units units, Verbs verbs, Daoris.Kernel.IClock
                 new Row($"choice/agent/{a.Id.Value}", "choice", 0, Text.Written(a.Id.Value), null, RowState.Idle, null, null, null, [], Seen("read"), [])).ToList();
             Row Composer(string id, string verb, IReadOnlyList<Row> children) =>
                 new($"composer/{id}", ComposerKind, 0, Text.Of($"host.composer.{id}"), null, RowState.Idle, null, null, null,
-                    [new Act(verb, new Words($"host.act.{id}"), false)], Seen("measured"), [.. children.Select(c => c.Id)]);
+                    [new Act(verb, new Words($"host.act.{id}"), false)], Seen("measured"), [.. children.Select(c => c.Id)], Shape.Form);
             foreach (var fresh in new[] { Composer("ask", "ask", repositories), Composer("repository", "add", []), Composer("account", "add", agents) }.Concat(repositories).Concat(agents))
             {
                 var content = JsonSerializer.Serialize(fresh);

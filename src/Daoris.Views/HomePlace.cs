@@ -6,7 +6,7 @@ namespace Daoris.Views;
 /// state, wait, deadline or act; it only chooses and orders by the fields the rows already carry.</summary>
 public static class HomePlace
 {
-    public const string Waiting = "section/waiting", Moving = "section/moving", Finished = "section/finished";
+    public const string Waiting = "section/waiting", Moving = "section/moving", Finished = "section/finished", CaughtUpVerb = "caught-up";
 
     /// <summary>A row's moment: when it began waiting or ended, else when it was last known.</summary>
     internal static DateTimeOffset At(Row row) => row.Since ?? row.Evidence.AsOf;

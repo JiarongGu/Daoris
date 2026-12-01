@@ -36,5 +36,5 @@ public static class Messages
     public static readonly IReadOnlyList<Type> ToHost = [typeof(OpenRequest), typeof(PressRequest)];
     public static readonly IReadOnlyList<Type> FromHost = [typeof(SnapshotMsg), typeof(ChangeMsg), typeof(PressReply)];
     public static readonly IReadOnlyList<Type> Parts = [typeof(Words), typeof(Text), typeof(Act), typeof(Evidence), typeof(Row), typeof(Gone)];
-    public static readonly IReadOnlyList<Type> Enums = [typeof(RowState)];
+    public static readonly IReadOnlyList<Type> Enums = [typeof(RowState), typeof(Shape)];
 }

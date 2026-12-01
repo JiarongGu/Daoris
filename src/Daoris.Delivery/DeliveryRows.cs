@@ -123,7 +123,7 @@ internal sealed class DeliveryRows : IRowSource
         };
         IReadOnlyList<Act> acts = waiting.Step is Step.Done or Step.Stopped ? [] : [new Act("stop", DeliveryWords.Say(DeliveryWords.ActStop), true)];
         return new Row(id, RowKind, 0, Text.Written(run.Taken.Quest), Text.Written(run.Taken.Branch), state, waits, waiting.Since, waiting.Deadline,
-            acts, new Evidence("read", waiting.Since, null), [.. requirements.Select(r => r.Id)]);
+            acts, new Evidence("read", waiting.Since, null), [.. requirements.Select(r => r.Id)], Shape.Run);
     }
 
     /// <summary>One row per requirement (kind "requirement"): its outcome and what answered it, which gate ran or which agent read at which
@@ -152,7 +152,7 @@ internal sealed class DeliveryRows : IRowSource
                 "reader" => Text.Of(DeliveryWords.RequirementReader), "owner" => Text.Of(DeliveryWords.RequirementOwner), _ => Text.Written(name),
             };
             return new Row($"{runId}/{name}", RequirementKind, 0, title, detail, state, null, open is not null ? run.OpenAt : reply?.At, open?.Deadline, [],
-                new Evidence(how, reply?.At ?? run.CandidateAt, reply?.Tier), []);
+                new Evidence(how, reply?.At ?? run.CandidateAt, reply?.Tier), [], Shape.Requirement);
         }),
     ];
 }
