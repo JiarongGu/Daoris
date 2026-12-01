@@ -16,9 +16,15 @@ namespace Daoris.Lines;
 /// next look retries what it left undone.</summary>
 internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, FactLog<LineFact> log)
 {
-    const int LastCap = 4_000, FindingsCap = 4_000, TurnBudget = 28_000;
+    const int LastCap = 4_000, FindingsCap = 4_000, TurnBudget = 28_000, FailureCap = 300;
     internal const string NudgeWords = "The run is waiting for a commit of your work on this branch. Commit what you have and end your turn.";
-    internal const string PlaceWait = "place";
+    internal const string PlaceWait = "place", RetryWait = "retry";
+    const string GoOnStart = "The last request failed on the provider's side";
+
+    /// <summary>What a try after a provider failure is told: the provider's own sentence, and that an effect whose result the failure cut off is checked before it is repeated.</summary>
+    internal static string GoOnWords(string? failure) =>
+        $"{GoOnStart} ({(string.IsNullOrWhiteSpace(failure) ? "no words" : failure)}). Go on where you stopped, after anything said above. "
+        + "Before you repeat a step whose result you did not see, check whether it already took effect.";
     internal const string ResetWords = "The limit on your account has lifted. Go on with the work.";
     internal const string RestartWords = "Daoris restarted and your conversation goes on here. Look at the repository, then go on with the work.";
     internal const string AskedOfSupervisor = "The builder ended two turns in a row with no commit while the run waits for one.";
@@ -118,12 +124,14 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
     }
 
     /// <summary>The part's end is written once, by whoever ends it first.</summary>
-    void WriteEnd(Part part, string how)
+    void WriteEnd(Part part, string how, string? words = null)
     {
         lock (part) { if (part.Wrote) return; part.Wrote = true; }
         if (part.Actor is { } actor) Options.Actors.End(actor, how);
-        Append(new PartEnded(part.Id, how));
+        Append(new PartEnded(part.Id, how, words));
     }
+
+    static string? Clip(string? words, int cap) => words is { Length: > 0 } && words.Length > cap ? words[..cap] : words;
 
     /// <summary>Reads a part's facts: its last message and tier, a turn's end, its end. The starter is the run's single reader.</summary>
     async Task PumpAsync(Part part)
@@ -143,7 +151,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
                         break;
                     case Ended ended:
                         if (Life.IsCancellationRequested) break;   // the process is ending: the part is lost as a crash would lose it, and the next start finds it so
-                        WriteEnd(part, ended.Kind.ToString());
+                        WriteEnd(part, ended.Kind.ToString(), ended.Kind == EndKind.Transient ? Clip(ended.Raw, FailureCap) : null);
                         part.Ended.TrySetResult();
                         if (State.Over) break;
                         if (ended.Kind == EndKind.Limit && !part.Superseded)
@@ -156,6 +164,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
                             Append(new Waits(PlaceWait));   // the agent would not resume the conversation (lost, gone, not resumable): it goes on briefed
                             await Guarded(() => RetryBriefedAsync(part));
                         }
+                        else if (ended.Kind == EndKind.Transient && !part.Superseded) await Guarded(TransientAsync);
                         else if (ended.Kind is not (EndKind.Done or EndKind.Cancelled)) Append(new Waits("ended:" + ended.Kind));
                         break;
                 }
@@ -302,6 +311,43 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         else if (state.Waits != PlaceWait) Append(new Waits(PlaceWait));
     }
 
+    /// <summary>A provider failure that passes, read from the part that ended and nothing else: the next try is written with its time, and the look
+    /// makes it. Once the five are spent the line waits on the build supervisor, asked once; the owner is the exit only where nobody supervises.</summary>
+    Task TransientAsync() => WithGate(TransientHeldAsync);
+
+    async Task TransientHeldAsync()
+    {
+        var state = State;
+        if (state.Over || state.TransientEnd is not { } end || state.RetryAt is not null) return;
+        if (Decider.RetryDelay(state.Tries) is { } delay) Append(new Retrying(end.Id, state.Tries + 1, owner.Clock.Now + delay));
+        else
+        {
+            if (state.Waits != "ended:" + EndKind.Transient) Append(new Waits("ended:" + EndKind.Transient));
+            if (state.TransientAsk is null)   // bus slice 1: the supervisor's answer is read and acted on there
+                Append(new Asked("transient", await Options.Supervision.AskAsync(Decider.BuildRole, id, $"The provider kept failing after {state.Tries} tries in the conversation.", Life)));
+        }
+    }
+
+    /// <summary>A part that ended transient, looked at: its try is written if the end's own call did not, and made when its time has come (or, the
+    /// five spent, when a word is held).</summary>
+    Task TransientLookAsync() => WithGate(async () =>
+    {
+        await TransientHeldAsync();
+        var state = State;
+        if (state.Over || state.TransientEnd is not { } end) return;
+        if (state.RetryAt is { } at ? at > owner.Clock.Now : state.Pending.Count == 0) return;
+        if (state.HandingTo is not null) { await PlaceHeldAsync(); return; }   // a hand-over asked for during the wait goes first, as anywhere the line is placed
+        try
+        {
+            var told = GoOnWords(end.EndedWords);
+            var account = new AccountId(end.AccountId);
+            var agent = new AgentId(end.Agent);
+            if (end.Conversation.Length > 0) await TellAsync(text => OpenPartAsync("transient", text, end.Conversation, account, Life, agent), told);
+            else await TellAsync(text => OpenPartAsync("transient", text, null, account, Life, agent), BriefedPrompt(state) + "\n\n" + told);   // no session was ever opened: briefed, as a fresh part is
+        }
+        catch (Exception e) when (e is not OperationCanceledException) { Failed(e); }
+    });
+
     /// <summary>A conversation another client holds is the owner's to settle; any other refusal of a resume is a conversation that cannot be had.</summary>
     static bool HeldElsewhere(string? raw) =>
         raw is not null && new[] { "thread_active_writer", "active writer", "elsewhere", "in use" }.Any(w => raw.Contains(w, StringComparison.OrdinalIgnoreCase));
@@ -313,7 +359,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         var state = State;
         if (state.Over || state.Open is not null) return;
         var told = lost.Sent;
-        if (told.StartsWith(RestartWords, StringComparison.Ordinal) || told.StartsWith(ResetWords, StringComparison.Ordinal))
+        if (told.StartsWith(RestartWords, StringComparison.Ordinal) || told.StartsWith(ResetWords, StringComparison.Ordinal) || told.StartsWith(GoOnStart, StringComparison.Ordinal))
             told = told.Contains("\n\n", StringComparison.Ordinal) ? told[(told.IndexOf("\n\n", StringComparison.Ordinal) + 2)..] : "";   // Daoris's own opening words are not the line's
         var prompt = BriefedPrompt(state) + (told.Length == 0 ? "" : "\n\nWhat the part before you was told and could not take:\n" + told);
         try { await OpenPartAsync("retry", prompt, null, new AccountId(state.Parts.Last().AccountId), Life); }
@@ -341,7 +387,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
             var last = state.Parts.Last();
             var goesOn = move.Account.Value == last.AccountId && move.Agent.Value == last.Agent && last.Conversation.Length > 0;
             if (goesOn)
-                await TellAsync(text => OpenPartAsync(move.Why, text, last.Conversation, move.Account, Life, move.Agent), move.Why == "restart" ? RestartWords : ResetWords);
+                await TellAsync(text => OpenPartAsync(move.Why, text, last.Conversation, move.Account, Life, move.Agent), move.Why switch { "restart" => RestartWords, "transient" => GoOnWords(last.EndedWords), _ => ResetWords });
             else
                 await OpenPartAsync(move.Why, BriefedPrompt(state), null, move.Account, Life, move.Agent);
         }
@@ -523,6 +569,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         if (state.Stopped is not null) await ReleaseAsync(ct);
         else if (state.Landing is not null && state.Tip is null) await LandedAsync();
         else if (state.Over) return;
+        else if (state.TransientEnd is not null) await TransientLookAsync();
         else if (state.Parts.Count == 0 || state.Open is not null && current is null || state.Waits == PlaceWait) await RecoverAsync();   // a part not yet opened, a restart's part, or a wait for an account: ask again
         else if (state.Unsettled is not null) await SettleAsync();
         else if (state.HandingTo is not null) await WithGate(HandHeldAsync);   // a hand-over that waits for an account

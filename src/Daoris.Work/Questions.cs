@@ -4,14 +4,14 @@ using Daoris.Kernel;
 
 namespace Daoris.Work;
 
-/// <summary>Held: `role` (a holder was cast), `owner` (the question was theirs) or `exit` (nobody could answer: the notice, whole,
-/// is this fact). `holder` binds the session started for a role's question; `casting.unreadable` and `casting.restored` say the cast's
-/// state once.</summary>
+/// <summary>Held: `role` (a holder was cast), `vacant` (nobody is; the casting may fill the role until `Until`, then it is the exit), `owner`
+/// (the question was theirs) or `exit` (nobody could answer: the notice, whole, is the state). `holder` binds the session started for a role's
+/// question; `casting.unreadable` and `casting.restored` say the cast's state once.</summary>
 sealed record QuestionFact(string Type, string Id, string? Key = null, Question? Asked = null, string? Held = null, Holder? Holder = null,
-    IReadOnlyList<string>? Tried = null, Outcome? Outcome = null, string? Words = null, string? By = null, string? Tier = null);
+    IReadOnlyList<string>? Tried = null, Outcome? Outcome = null, string? Words = null, string? By = null, string? Tier = null, DateTimeOffset? Until = null);
 
 sealed record QuestionState(string Id, string Key, Question Asked, string Held, Holder? Holder, IReadOnlyList<string> Tried, QuestionAnswer? Answer,
-    long Version, DateTimeOffset Since, string? Session);
+    long Version, DateTimeOffset Since, string? Session, DateTimeOffset? VacantUntil = null);
 
 sealed record Cursor(long At);
 
@@ -41,20 +41,27 @@ sealed class Questions
 
     static TaskCompletionSource New() => new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    public IReadOnlyList<QuestionState> States()
+    /// <summary>A vacancy past its deadline is the final exit: read from the clock, so it holds across a restart with no write.</summary>
+    public IReadOnlyList<QuestionState> States() =>
+        [.. Fold().Select(q => q.Held == "vacant" && q.VacantUntil <= clock.Now ? q with { Held = "exit", Version = q.Version | ExitVersion } : q)];
+
+    /// <summary>Marks the version of a row that became the exit by the clock alone, so it differs from every version a fact gives.</summary>
+    const long ExitVersion = 1L << 40;
+
+    List<QuestionState> Fold()
     {
         var states = new List<QuestionState>();
         foreach (var (seq, at, f) in log.Read())
         {
             var i = states.FindIndex(q => q.Id == f.Id);
             if (f.Type == "asked" && i < 0)
-                states.Add(new QuestionState(f.Id, f.Key!, f.Asked!, f.Held!, f.Holder, f.Tried ?? [], null, seq, at, null));
+                states.Add(new QuestionState(f.Id, f.Key!, f.Asked!, f.Held!, f.Holder, f.Tried ?? [], null, seq, at, null, f.Until));
             else if (f.Type == "answered" && i >= 0 && states[i].Answer is null)
                 states[i] = states[i] with { Answer = new QuestionAnswer(new QuestionId(f.Id), f.Outcome!.Value, f.Words!, f.By!, f.Tier!), Version = seq };
             else if (f.Type == "holder" && i >= 0 && states[i].Answer is null)
                 states[i] = states[i] with { Session = f.By, Version = seq };
             else if (f.Type == "moved" && i >= 0 && states[i].Answer is null)
-                states[i] = states[i] with { Held = f.Held!, Holder = f.Holder, Tried = f.Tried ?? [], Session = null, Version = seq };
+                states[i] = states[i] with { Held = f.Held!, Holder = f.Holder, Tried = f.Tried ?? [], Session = null, Version = seq, VacantUntil = f.Until };
         }
         return states;
     }
@@ -84,8 +91,9 @@ sealed class Questions
         if (question.ToOwner) log.Append(new QuestionFact("asked", id, key, question, "owner"));
         else
         {
-            var (holder, tried) = Cast().Walk(question.Role!, place);
-            log.Append(new QuestionFact("asked", id, key, question, holder is null ? "exit" : "role", holder, tried));
+            var table = Cast();
+            var (holder, tried) = table.Walk(question.Role!, place);
+            log.Append(new QuestionFact("asked", id, key, question, holder is null ? "vacant" : "role", holder, tried, Until: holder is null ? Deadline(table, question) : null));
         }
         Notify();
         return new QuestionId(id);
@@ -116,9 +124,41 @@ sealed class Questions
     {
         using var _ = await locks.LockAsync("questions", Wait, ct);
         var q = Standing(id, failed);
-        var (next, tried) = Cast().Above(failed, Casting.Normalize(q.Asked.Place));
-        log.Append(new QuestionFact("moved", q.Id, Held: next is null ? "exit" : "role", Holder: next, Tried: [.. q.Tried, $"{failed.Role} at {failed.Place}: {why}", .. tried]));
+        var table = Cast();
+        var (next, tried) = table.Above(failed, Casting.Normalize(q.Asked.Place));
+        log.Append(new QuestionFact("moved", q.Id, Held: next is null ? "vacant" : "role", Holder: next, Tried: [.. q.Tried, $"{failed.Role} at {failed.Place}: {why}", .. tried], Until: next is null ? q.VacantUntil ?? Deadline(table, q.Asked) : q.VacantUntil));
         Notify();
+    }
+
+    /// <summary>When a vacancy that begins now reaches the final exit: the casting's `vacancyHours` from now, or the question's own deadline when that comes first.</summary>
+    DateTimeOffset Deadline(CastTable table, Question asked)
+    {
+        var by = clock.Now + TimeSpan.FromHours(table.VacancyHours);
+        return asked.Deadline > default(DateTimeOffset) && asked.Deadline < by ? asked.Deadline : by;
+    }
+
+    readonly HashSet<string> exited = [];
+
+    /// <summary>A vacant role is looked for again: a holder cast since takes the question (the walk up its line again); a vacancy that has reached
+    /// its deadline is said once, so the rows show the exit. True when something changed.</summary>
+    public async Task<bool> RevisitAsync(CancellationToken ct)
+    {
+        var vacant = Fold().Where(q => q.Answer is null && q.Held == "vacant").ToList();
+        if (vacant.Count == 0) return false;
+        var changed = false;
+        foreach (var q in vacant.Where(q => q.VacantUntil <= clock.Now))
+            changed |= exited.Add(q.Id);
+        using var _ = await locks.LockAsync("questions", Wait, ct);
+        var table = Cast();
+        foreach (var q in Fold().Where(q => q.Answer is null && q.Held == "vacant" && q.VacantUntil > clock.Now))
+        {
+            var (holder, tried) = table.Walk(q.Asked.Role!, Casting.Normalize(q.Asked.Place));
+            if (holder is null || q.Tried.Any(t => t.StartsWith($"{holder.Role} at {holder.Place}:", StringComparison.Ordinal))) continue;   // a holder that failed is not the one it moves to
+            log.Append(new QuestionFact("moved", q.Id, Held: "role", Holder: holder, Tried: q.Tried, Until: q.VacantUntil));   // the first vacancy keeps its deadline
+            changed = true;
+        }
+        if (changed) Notify();
+        return changed;
     }
 
     /// <summary>The session started for a question, if any: the one that may answer it.</summary>

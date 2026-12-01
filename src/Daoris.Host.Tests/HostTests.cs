@@ -130,6 +130,26 @@ public class HostTests
     }
 
     [Fact]
+    public async Task With_an_intake_role_cast_one_ask_about_two_repositories_publishes_two_quests_and_the_owner_dispatches_nothing()
+    {
+        using var home = new Home();
+        var first = home.NewRepo("r");
+        Directory.CreateDirectory(Path.Combine(home.Folder, "work"));
+        File.WriteAllText(Path.Combine(home.Folder, "work", "casting.json"), """{"roles":[{"role":"intake","place":"machine","agent":"claude-code","account":"any"}]}""");
+        await home.ServeAsync();
+        await SetUp(home, first);
+        await home.OkAsync("repo", "add", "s", home.NewRepo("s").Folder);
+
+        // The stand-in agent answers the intake with the plan it is told to say: YES, then a quest for each repository.
+        await home.OkAsync("ask", "r", """both repositories need a note stub:say YES [{"repo":"r","title":"Note in r","brief":"add the note to r"},{"repo":"s","title":"Note in s","brief":"add the note to s"}]""");
+
+        var quests = await home.OkAsync("rows", "quest");
+        Assert.Equal(2, Regex.Matches(quests, @"(?m)^quest/[^\t]+\tquest\t").Count);
+        Assert.Contains("Note in r", quests);
+        Assert.Contains("Note in s", quests);
+    }
+
+    [Fact]
     public async Task A_host_killed_in_the_middle_of_a_run_and_served_again_recovers_the_run_and_the_line_and_the_run_lands_once()
     {
         using var home = new Home();

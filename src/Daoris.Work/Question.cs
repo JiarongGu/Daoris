@@ -32,6 +32,8 @@ public sealed record Question
     public string? Place { get; init; }
     /// <summary>The act kind the policy classes `owner` that makes this the owner's; a question to the owner names one.</summary>
     public string? ActKind { get; init; }
+    /// <summary>What the holder is also told, set apart from the asker's words (the repositories an intake may route to).</summary>
+    public string? Detail { get; init; }
     /// <summary>The actor that asks (the builder): no actor of its family answers.</summary>
     public string? AskerActor { get; init; }
     /// <summary>The actors that made the work asked about; none of their families answers.</summary>

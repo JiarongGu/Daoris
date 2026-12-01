@@ -31,7 +31,7 @@ public class PermissionTests
         await world.Work.AcceptAsync(proposal.Id, proposal.Digest, world.Actors.Owner, World.Bound);
     }
 
-    static void Cast(World world, string rows) => File.WriteAllText(Path.Combine(world.Scratch.Sub("work"), "casting.json"), "{\"roles\":[" + rows + "]}");
+    static void Cast(World world, string rows) => File.WriteAllText(Path.Combine(world.Scratch.Sub("work"), "casting.json"), "{\"vacancyHours\":0,\"roles\":[" + rows + "]}");
 
     [Fact]
     public async Task A_write_inside_the_lines_copy_is_allowed_for_the_run_and_asks_nobody()

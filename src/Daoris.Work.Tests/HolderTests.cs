@@ -48,7 +48,7 @@ public class HolderTests
         public DateTimeOffset Deadline => Clock.Now + TimeSpan.FromHours(1);
 
         public Rig(params string[] cast) =>
-            File.WriteAllText(System.IO.Path.Combine(Scratch.Path, "casting.json"), "{\"roles\":[" + string.Join(",", cast) + "]}");
+            File.WriteAllText(System.IO.Path.Combine(Scratch.Path, "casting.json"), "{\"vacancyHours\":0,\"roles\":[" + string.Join(",", cast) + "]}");
 
         public Work Work() => new(new WorkOptions(Scratch.Path, Clock));
 
@@ -185,6 +185,29 @@ public class HolderTests
 
         Assert.Equal((RowState.NeedsYou, "work.exit.detail"), (row.State, row.Detail!.Words!.Key));
         Assert.Contains("a limit", row.Detail.Words.Args!["tried"]);
+        Assert.Single(inquirer.Asked);
+    }
+
+    [Fact]
+    public async Task A_holder_that_failed_is_not_asked_again_while_the_question_is_vacant_and_the_first_vacancys_deadline_is_the_exit()
+    {
+        using var rig = new Rig(Cast("reader", "machine", "claude"));
+        File.WriteAllText(System.IO.Path.Combine(rig.Scratch.Path, "casting.json"), "{\"vacancyHours\":2,\"roles\":[" + Cast("reader", "machine", "claude") + "]}");
+        var work = rig.Work();
+        var inquirer = new ScriptedInquirer((_, _, _) => Task.FromResult(new InquiryReply(Outcome.Refused, "", null, "no account is ready", null)));
+        await using var running = new Running(work, inquirer, rig.Clock);
+
+        var asked = rig.Clock.Now;
+        var id = await work.AskAsync(rig.Ask() with { Deadline = asked.AddDays(10) }, Ct);
+        await UntilAsync(() => inquirer.Asked.Count > 0 && work.Unanswered().Count == 0, "the holder's failed try, the question vacant");
+        await work.RevisitAsync(Ct);   // the runner's look: the holder that failed is not the one it moves the question to
+        rig.Clock.Now = asked.AddMinutes(119);
+        await work.RevisitAsync(Ct);
+        Assert.Equal(RowState.Waiting, (await TheRow(work, id)).State);
+        rig.Clock.Now = asked.AddMinutes(121);
+
+        var row = await TheRow(work, id);
+        Assert.Equal((RowState.NeedsYou, "work.exit.detail"), (row.State, row.Detail!.Words!.Key));
         Assert.Single(inquirer.Asked);
     }
 

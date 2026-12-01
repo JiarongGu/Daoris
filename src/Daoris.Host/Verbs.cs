@@ -111,11 +111,15 @@ sealed class Verbs(Home home, Units units, Action look)
     async Task<string> AskAsync(string repo, string words, CancellationToken ct)
     {
         if (!home.Repositories().ContainsKey(repo)) throw new Refusal($"no repository named {repo}");
-        var ask = await units.Work.AskAsync(words, [new Requirement(words, null)], ct);
-        var title = words.Split('\n')[0].Trim();
-        var quest = await units.Work.PublishAsync(ask, new RepoId(repo), title.Length > 80 ? title[..80] : title, words, ct);
-        try { return $"quest {quest.Value} line {(await units.Lines.StartAsync(quest, new RepoId(repo), ct)).Value}"; }
-        catch (Exception e) when (e is not OperationCanceledException) { throw new Refusal($"quest {quest.Value} is published but its line did not start: {e.Message}"); }
+        // The one path of an ask: the intake role splits and routes it where one is cast, else it is one quest for the repository named.
+        var routed = await units.Intake.AskAsync(words, [new Requirement(words, null)], new RepoId(repo), home.Repositories(), ct);
+        var started = new List<string>();
+        foreach (var (where, quest) in routed)
+        {
+            try { started.Add($"quest {quest.Value} line {(await units.Lines.StartAsync(quest, where, ct)).Value}"); }
+            catch (Exception e) when (e is not OperationCanceledException) { throw new Refusal($"quest {quest.Value} is published but its line did not start: {e.Message}"); }
+        }
+        return string.Join('\n', started);
     }
 
     async Task<string> AnswerAsync(string question, string yesNo, string words, Actor by, CancellationToken ct)

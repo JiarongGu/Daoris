@@ -78,16 +78,19 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
                 ? Text.Of(WorkWords.AnswerDetail, args(("outcome", done.Outcome.ToString()), ("by", done.By), ("words", done.Words)))
                 : q.Held == "exit"
                     ? Text.Of(WorkWords.ExitDetail, args(("what", a.What), ("since", q.Since.ToString("u")), ("tried", string.Join("; ", q.Tried))))
+                    : q.Held == "vacant"
+                    ? Text.Of(WorkWords.VacantDetail, args(("what", a.What), ("tried", string.Join("; ", q.Tried)), ("until", q.VacantUntil?.ToString("u") ?? "")))
                     : Text.Of(WorkWords.QuestionDetail, args(("ifYes", a.IfYes), ("ifNo", a.IfNo), ("where", a.WhereToLook), ("how", a.HowKnown),
                         ("asker", a.Asker), ("model", a.Model)));
             var state = q.Answer is { } ended ? ended.Outcome is Kernel.Outcome.Pass or Kernel.Outcome.Refused ? RowState.Done : RowState.Failed
-                : q.Held == "role" ? RowState.Waiting : RowState.NeedsYou;
+                : q.Held is "role" or "vacant" ? RowState.Waiting : RowState.NeedsYou;
             var open = q.Answer is null;
             var waits = !open ? null : q.Held == "role"
                 ? Text.Of(WorkWords.WaitsHolder, args(("role", q.Holder!.Role)))
+                : q.Held == "vacant" ? Text.Of(WorkWords.WaitsVacant, args(("role", a.Role ?? ""), ("until", q.VacantUntil?.ToString("u") ?? "")))
                 : Text.Of(WorkWords.WaitsOwner);
             return new Row($"question/{q.Id}", "question", q.Version, Text.Written(a.What), detail, state, waits, q.Since, a.Deadline,
-                open && q.Held != "role" ? YesNo : [], new Evidence("said", q.Since, q.Answer?.Tier), [], Shape.Card, a.Subject);
+                open && q.Held is "owner" or "exit" ? YesNo : [], new Evidence("said", q.Since, q.Answer?.Tier), [], Shape.Card, a.Subject);
         }).ToList();
 
     public static IReadOnlyList<Row> QuestRows(IReadOnlyList<QuestState> quests, DateTimeOffset now) =>

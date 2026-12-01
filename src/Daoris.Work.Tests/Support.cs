@@ -21,7 +21,7 @@ sealed class Scratch : IDisposable
         Directory.CreateDirectory(Path);
     }
 
-    public Work Work() => new(new WorkOptions(Path, new FakeClock()));
+    public Work Work(FakeClock? clock = null) => new(new WorkOptions(Path, clock ?? new FakeClock()));
 
     public void Dispose()
     {

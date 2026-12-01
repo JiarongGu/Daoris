@@ -62,6 +62,12 @@ public sealed class Work : IWork
 
     internal Task QuestionsChanged => questions.Changes;
 
+    /// <summary>Looks again for a holder of each vacant role, and says a vacancy that reached its deadline; the holder runner calls it on each turn of its loop.</summary>
+    internal async Task RevisitAsync(CancellationToken ct)
+    {
+        if (await questions.RevisitAsync(ct)) questionRows.Refresh();
+    }
+
     public Task AnswerAsync(QuestionId id, Outcome outcome, string words, Actor by, CancellationToken ct, string? tier = null) =>
         Changed(() => questions.AnswerAsync(id, outcome, words, by, tier, ct));
 
@@ -89,6 +95,9 @@ public sealed class Work : IWork
 
     /// <summary>The holder of a role at a place, else null: what Delivery and Lines ask before they put a question to one.</summary>
     internal Holder? HolderOf(string role, string place) => questions.Walk(role, place).Holder;
+
+    /// <summary>The titles of every quest published: what a new title may not repeat.</summary>
+    internal IReadOnlyList<string> QuestTitles() => [.. ledger.Quests().Select(q => q.Title)];
 
     async Task<T> Changed<T>(Func<Task<T>> write)
     {

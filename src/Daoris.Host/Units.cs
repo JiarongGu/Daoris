@@ -29,6 +29,8 @@ sealed class Units : IDisposable
     public readonly LinesUnit Lines;
     /// <summary>Runs the role holders Work's casting names (a read-only inquiry each), so a question to a role is answered by its agent.</summary>
     public readonly HolderRunner Holders;
+    /// <summary>Turns an ask into quests: through the intake role where one is cast, else one quest for the named repository.</summary>
+    public readonly Intake Intake;
     /// <summary>Every actor of this home: the one place identities are minted.</summary>
     public readonly Actors Actors;
     public readonly IReadOnlyList<IRowSource> Sources;
@@ -63,6 +65,7 @@ sealed class Units : IDisposable
         });
         Holders = new HolderRunner(Work, new AgentInquirer(Fleet), clock, new HolderOptions(place =>
             home.Repositories().TryGetValue(place.Split('/').Last(), out var path) ? path : Directory.CreateDirectory(home.Sub("holders")).FullName));   // a holder reads the repository its place names, else a folder of its own
+        Intake = new Intake(Work, clock);
         AccountRows = new AccountRows(Accounts, Fleet, clock);
         Sources = [AccountRows, Copies.Rows, .. Work.Rows, Delivery.Rows, Lines.Rows];
     }

@@ -27,7 +27,7 @@ internal abstract record Decision
     public sealed record Wait(string Why) : Decision;
     public sealed record Hold(string Why) : Decision;
     /// <summary>Open the next part on this agent and account: the part's own account, where it is ready again, goes on in its conversation;
-    /// any other is briefed. Why is `limit`, `restart` or `agent`.</summary>
+    /// any other is briefed. Why is `limit`, `restart`, `transient` or `agent`.</summary>
     public sealed record Move(AgentId Agent, AccountId Account, string Why) : Decision;
     /// <summary>No account is ready: wait for the earliest moment one is.</summary>
     public sealed record Park(DateTimeOffset Until) : Decision;
@@ -37,6 +37,12 @@ internal abstract record Decision
 static class Decider
 {
     public const string BuildRole = "build";
+
+    /// <summary>The waits before each try of a provider failure that passes, in the conversation the part had: 1, 2, 4, 8 and 16 minutes.</summary>
+    static readonly TimeSpan[] RetryDelays = [.. new[] { 1, 2, 4, 8, 16 }.Select(m => TimeSpan.FromMinutes(m))];
+
+    /// <summary>The wait before the next try when <paramref name="made"/> were made in a row; null once the five are spent.</summary>
+    public static TimeSpan? RetryDelay(int made) => made < RetryDelays.Length ? RetryDelays[made] : null;
 
     public static Decision Decide(LineState line, Trigger trigger, Reach? reach = null)
     {
@@ -79,7 +85,7 @@ static class Decider
     {
         var last = line.Parts.LastOrDefault();
         var agent = new AgentId(last?.Agent ?? line.Started.Agent);
-        var why = last?.Ended == "Lost" ? "restart" : "limit";
+        var why = last?.Ended switch { "Lost" => "restart", "Transient" => "transient", _ => "limit" };
         var picked = reach.Picked is { } p && reach.Same.Any(a => a.Id == p) ? p : null;   // a pick of another agent's account does not bind this one
         IReadOnlyList<AccountReading> same = picked is { } pick ? [.. reach.Same.Where(a => a.Id == pick)] : reach.Same;
         IReadOnlyList<Candidate> next = picked is null ? reach.Next : [];

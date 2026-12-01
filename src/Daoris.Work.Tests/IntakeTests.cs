@@ -1,0 +1,56 @@
+using Daoris.Kernel;
+using Xunit;
+
+namespace Daoris.Work.Tests;
+
+public class IntakeTests
+{
+    static readonly CancellationToken Ct = CancellationToken.None;
+    static readonly IReadOnlyList<Requirement> Requirements = [new Requirement("a note is added", null)];
+
+    static Scratch Cast(string cast = """{"role":"intake","place":"machine","agent":"claude","account":"any"}""")
+    {
+        var s = new Scratch();
+        File.WriteAllText(Path.Combine(s.Path, "casting.json"), "{\"roles\":[" + cast + "]}");
+        return s;
+    }
+
+    static string Pieces(params (string Repo, string Title)[] pieces) =>
+        "YES [" + string.Join(",", pieces.Select(p => $$"""{"repo":"{{p.Repo}}","title":"{{p.Title}}","brief":"do it in {{p.Repo}}"}""")) + "]";
+
+    [Fact]
+    public async Task The_intake_is_told_each_registered_repository_with_its_path_so_it_can_read_its_declaration()
+    {
+        using var s = Cast();
+        var clock = new FakeClock();
+        var work = s.Work(clock);
+        var inquirer = ScriptedInquirer.Says(Pieces(("r", "Note in r")));
+        await using var running = new Running(work, inquirer, clock);
+
+        await new Intake(work, clock).AskAsync("add a note", Requirements, new RepoId("r"),
+            new Dictionary<string, string> { ["s"] = "/repos/second", ["r"] = "/repos/first" }, Ct);
+
+        var prompt = Assert.Single(inquirer.Asked).Prompt;
+        Assert.Contains("r: /repos/first\ns: /repos/second", prompt);
+    }
+
+    [Fact]
+    public async Task Pieces_whose_titles_are_taken_or_equal_are_made_unique_before_any_is_published_so_none_is_left_without_a_line()
+    {
+        using var s = Cast();
+        var clock = new FakeClock();
+        var work = s.Work(clock);
+        var inquirer = ScriptedInquirer.Says(Pieces(("r", "Add the note"), ("s", "Add the note"), ("r", "Fresh")));
+        await using var running = new Running(work, inquirer, clock);
+        var earlier = await work.AskAsync("earlier", Requirements, Ct);
+        await work.PublishAsync(earlier, new RepoId("r"), "add the note", "an open quest of the same title", Ct);
+
+        var routed = await new Intake(work, clock).AskAsync("add a note", Requirements, new RepoId("r"),
+            new Dictionary<string, string> { ["r"] = "/repos/first", ["s"] = "/repos/second" }, Ct);
+
+        Assert.Equal(3, routed.Count);
+        var titles = (await Rows.Of(work, "quest", 4)).Values.Select(r => r.Title.Authored!.Trim().ToLowerInvariant()).ToList();
+        Assert.Equal(4, titles.Distinct().Count());
+        Assert.Contains("fresh", titles);
+    }
+}

@@ -9,7 +9,7 @@ using System.Text.Json.Nodes;
 // counted in `usage-reads`, and waits while `usage-hold` exists) and `load-only`
 // makes it offer session/load instead of session/resume, `reject-model` makes it refuse a model, `initialize.json` is what the
 // client sent to initialize, and a call opened by `stub:calling` stays open until `release` exists. A prompt holding `stub:<cue>`
-// makes it limit, sign out, refuse, crash, ask permission (`allowkeys`), say the words after `stub:say ` to the end of their line, build (`stub:build <file> <text>`
+// makes it limit, sign out, answer as overloaded (`overloaded`), refuse, crash, ask permission (`allowkeys`), say the words after `stub:say ` to the end of their line, build (`stub:build <file> <text>`
 // on a line: writes the file in its working directory and commits it on the current branch), start a
 // child (which holds a file open until it dies), go silent after speaking, hold a call open, answer only once `release` exists (`hold`), or wait for a cancel.
 Console.OutputEncoding = new UTF8Encoding(false);
@@ -196,6 +196,10 @@ static class Acp
         if (text.Contains("stub:crash")) { Console.Error.WriteLine("stub crashed"); throw new Exit(3); }
         if (text.Contains("stub:internal")) throw new Refusal(-32000, "internal error");
         if (text.Contains("stub:leak")) { Console.Error.WriteLine($"key {Environment.GetEnvironmentVariable("DAORIS_API_KEY")} at https://user:hunter2@host.example/v1"); throw new Exit(3); }
+        // Test only (this program is referenced by test projects alone and never ships): the words a provider's overload error carries,
+        // so a test can see a part end as transient and be retried.
+        // While a file named `provider-down` is in the account home, every prompt meets it, so a retry (which carries no cue) meets it too.
+        if (text.Contains("stub:overloaded") || File.Exists(Path.Combine(home, "provider-down"))) throw new Refusal(-32000, "API Error: 529 overloaded_error");
         if (text.Contains("stub:signout")) throw new Refusal(-32000, "authentication required");
         if (text.Contains("stub:refuse")) return Stop("refusal");
         if (text.Contains("stub:limit")) { Update("agent_message_chunk", "You've hit your session limit · resets 7am (UTC)"); return Stop("end_turn"); }
