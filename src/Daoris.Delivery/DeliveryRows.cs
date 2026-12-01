@@ -188,7 +188,7 @@ internal sealed class DeliveryRows : IRowSource
                 "reader" => Text.Of(DeliveryWords.RequirementReader), "owner" => Text.Of(DeliveryWords.RequirementOwner), _ => Text.Written(name),
             };
             return new Row($"{runId}/{name}", RequirementKind, 0, title, detail, state, null, open is not null ? run.OpenAt : reply?.At, open?.Deadline, open is not null && answerer.StartsWith("gate:", StringComparison.Ordinal) ? Stops : [],
-                new Evidence(how, reply?.At ?? run.CandidateAt, reply?.Tier), [], Shape.Requirement, run.Taken.Quest);
+                new Evidence(how, reply?.At ?? run.CandidateAt, reply?.Tier), [], Shape.Requirement, run.Taken.Quest, Class: name is "reader" or "owner" ? name : "gate");
         }),
     ];
 }

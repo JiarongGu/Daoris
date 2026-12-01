@@ -19,14 +19,14 @@ public sealed class HostRuntime : IAsyncDisposable
     readonly Task ticking, listening, holding;
     int stopping;
 
-    HostRuntime(Home home, TimeSpan? period, string? profile)
+    HostRuntime(Home home, TimeSpan? period, string? profile, Action<string>? openFolder)
     {
         Home = home;
         held = home.TakeLock();
         try
         {
             var log = new HostLog(home.Sub("host.log"));
-            units = new Units(home, log.Write, profile);   // opening the units is the recovery
+            units = new Units(home, log.Write, profile, openFolder);   // opening the units is the recovery
             var looks = new Looks(
             [
                 ("delivery", Knobs.Faulty("delivery", units.Delivery.LookAsync, log.Write)),
@@ -40,7 +40,7 @@ public sealed class HostRuntime : IAsyncDisposable
                 task.ContinueWith(t => { if (t.IsFaulted) log.Write($"{name}: {t.Exception!.GetBaseException()}"); }, TaskScheduler.Default);
             ticking = Said("looks", looks.RunAsync(life.Token));
             listening = Said("pipe", ListenAsync(home.Pipe, verbs, log, life.Token));
-            owner = new OwnerRows(home, units, verbs, new SystemClock());
+            owner = new OwnerRows(home, units, verbs, new SystemClock(), openFolder);
             views = new ViewService([.. units.Sources, owner, setup], home.Sub("views"), new SystemClock(), () => _ = looks.Once(life.Token), log.Write, Catalogues());
             holding = Task.WhenAll(Said("bus", units.Bus.RunAsync(life.Token)), Said("holders", units.Holders.RunAsync(life.Token)));
             Seat = new Seat(views, units.Actors.Owner);
@@ -67,7 +67,7 @@ public sealed class HostRuntime : IAsyncDisposable
     public string Pipe => Home.Pipe;
 
     /// <summary>Starts the host over `folder` (`DAORIS_HOME`, else the machine's default when null). `period` is the looks' pace where a caller sets it, else the knob's or the default; `profile` is where the agents' own sign-ins of this machine are kept (the user's profile folder when null).</summary>
-    public static HostRuntime Start(string? folder = null, TimeSpan? period = null, string? profile = null) => new(folder is null ? Home.Open() : new Home(folder), period, profile);
+    public static HostRuntime Start(string? folder = null, TimeSpan? period = null, string? profile = null, Action<string>? openFolder = null) => new(folder is null ? Home.Open() : new Home(folder), period, profile, openFolder);
 
     /// <summary>A press as `by` (a verb and its words); what it came to, or the refusal's words as an exception.</summary>
     public Task<string> PressAsync(string[] words, Actor by, CancellationToken ct) =>

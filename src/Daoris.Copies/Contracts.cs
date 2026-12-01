@@ -13,6 +13,8 @@ public sealed record CopiesOptions(Func<RepoId, string> Locate, string Root, str
     public long ByteBudget { get; init; } = long.MaxValue;
     /// <summary>Free bytes the machine's drive must keep: no slot is made at or below it.</summary>
     public long DiskFloor { get; init; }
+    /// <summary>Opens a slot's folder for the owner on the desktop; where none is given the copy rows offer no such act. A row never carries the path.</summary>
+    public Action<string>? OpenFolder { get; init; }
 }
 
 /// <summary>What the contract says when it will not act: the reason as words for the row and as English for the caller. No

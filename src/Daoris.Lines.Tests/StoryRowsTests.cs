@@ -25,6 +25,15 @@ public class StoryRowsTests
     }
 
     [Fact]
+    public void A_word_Daoris_said_itself_is_worded_and_never_named_by_its_raw_author()
+    {
+        var rows = Rows(new Said(1, "carry on", Level.Ordinary, "lines", null), new Said(2, "gate is red", Level.Ordinary, "delivery", null), new Said(3, "hi", Level.Ordinary, "reviewer", null));
+
+        Assert.Equal(["lines.story.said-lines", "lines.story.said-delivery", "lines.story.said"], rows.Select(r => r.Detail!.Words!.Key));
+        Assert.Equal("reviewer", rows[2].Detail!.Words!.Args!["by"]);
+    }
+
+    [Fact]
     public void Each_entry_says_its_shape_and_an_agents_turn_names_the_agent_and_the_tier_that_ran()
     {
         var rows = Rows(new PartOpened(1, "claude-code", "a", "acc", "c", "why"), new PartTier(1, "sonnet-4"),

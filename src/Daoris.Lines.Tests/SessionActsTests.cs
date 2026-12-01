@@ -24,6 +24,7 @@ public class SessionActsTests
         Assert.All(new[] { "stop", "finish", "stop-turn", "say", "say-now" }, verb => Assert.True(live.Offers(verb)));
         Assert.Equal([false, false, true], new[] { "finish", "stop-turn", "stop" }.Select(v => live.Acts.Single(a => a.Verb == v).Confirm));   // only stopping the whole line is held to confirm
         Assert.Equal(("say", "say-now"), (live.Form!.Send.Verb, live.Form.Urgent!.Verb));
+        Assert.All([.. live.Acts, live.Form.Send, live.Form.Urgent], a => Assert.Equal(a.Label.Key + ".tip", a.Tip!.Key));   // each press is a short word, and the sentence that says what it does is its tip
         Assert.False(idle.Offers("stop-turn") || idle.Offers("finish"));   // no turn runs to stop, and the finish is held already
         Assert.Empty(over.Acts);
     }

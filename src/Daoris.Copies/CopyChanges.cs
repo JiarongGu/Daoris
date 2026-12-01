@@ -1,17 +1,24 @@
+using System.Collections.Concurrent;
 using LibGit2Sharp;
 
 namespace Daoris.Copies;
 
 /// <summary>What a held copy holds against its base, read in-process: the commits it has beyond where it was cut, and each file that differs (committed or not) with the
-/// lines added and removed. The base is what the copy was cut from where that is known, else the main checkout's own head; the comparison is from the two's merge base.</summary>
+/// lines added and removed, a binary one worded as such. The base is what the copy was cut from where that is known, else the main checkout's own head; the comparison is
+/// from the two's merge base. The commits and the merge base are read once for a head and a base and kept: a copy's work changes the files long before it changes either,
+/// so the repeated read costs the line counts alone (<see cref="PatchStats"/>, never a text patch).</summary>
 internal static class CopyChanges
 {
-    const int MostCommits = 50, MostFiles = 200;
+    const int MostCommits = 50, MostFiles = 200, BinarySniff = 8000;
 
-    internal sealed record Seen(IReadOnlyList<(string Sha, string Message, DateTimeOffset At)> Commits, IReadOnlyList<(string Path, int Added, int Removed)> Files)
+    internal sealed record Seen(IReadOnlyList<(string Sha, string Message, DateTimeOffset At)> Commits, IReadOnlyList<(string Path, int Added, int Removed, bool Binary)> Files)
     {
         public static readonly Seen None = new([], []);
     }
+
+    sealed record Kept(string Head, string Base, string Root, IReadOnlyList<(string Sha, string Message, DateTimeOffset At)> Commits);
+
+    static readonly ConcurrentDictionary<string, Kept> Known = new(StringComparer.OrdinalIgnoreCase);
 
     public static Seen Read(string copy, string main, string? baseRef)
     {
@@ -25,13 +32,40 @@ internal static class CopyChanges
                 using var origin = new Repository(main);
                 from = origin.Head.Tip is { } head ? repo.Lookup<Commit>(head.Sha) : null;
             }
-            if (from is null || repo.ObjectDatabase.FindMergeBase(from, tip) is not { } root) return Seen.None;
-            var commits = repo.Commits.QueryBy(new CommitFilter { IncludeReachableFrom = tip, ExcludeReachableFrom = root, SortBy = CommitSortStrategies.Topological | CommitSortStrategies.Reverse })
-                .Take(MostCommits).Select(c => (c.Sha[..7], c.MessageShort, c.Author.When)).ToList();
-            var patch = repo.Diff.Compare<Patch>(root.Tree, DiffTargets.Index | DiffTargets.WorkingDirectory);
-            var files = patch.Take(MostFiles).Select(e => (e.Path, e.LinesAdded, e.LinesDeleted)).ToList();
-            return new Seen(commits, files);
+            if (from is null) return Seen.None;
+            if (!Known.TryGetValue(copy, out var kept) || kept.Head != tip.Sha || kept.Base != from.Sha)
+            {
+                if (repo.ObjectDatabase.FindMergeBase(from, tip) is not { } found) return Seen.None;
+                var commits = repo.Commits.QueryBy(new CommitFilter { IncludeReachableFrom = tip, ExcludeReachableFrom = found, SortBy = CommitSortStrategies.Topological | CommitSortStrategies.Reverse })
+                    .Take(MostCommits).Select(c => (c.Sha[..7], c.MessageShort, c.Author.When)).ToList();
+                Known[copy] = kept = new Kept(tip.Sha, from.Sha, found.Sha, commits);
+            }
+            var root = repo.Lookup<Commit>(kept.Root);
+            var stats = repo.Diff.Compare<PatchStats>(root.Tree, DiffTargets.Index | DiffTargets.WorkingDirectory);
+            var files = repo.Diff.Compare<TreeChanges>(root.Tree, DiffTargets.Index | DiffTargets.WorkingDirectory).Take(MostFiles)
+                .Select(e => (e.Path, stats[e.Path].LinesAdded, stats[e.Path].LinesDeleted, stats[e.Path].LinesAdded + stats[e.Path].LinesDeleted == 0 && IsBinary(copy, root, e.Path))).ToList();
+            return new Seen(kept.Commits, files);
         }
         catch (Exception e) when (e is LibGit2SharpException or IOException or UnauthorizedAccessException) { return Seen.None; }
+    }
+
+    /// <summary>A file with no line counted that holds a zero byte near its start (git's own test) is binary; one deleted is judged by what it was.</summary>
+    static bool IsBinary(string copy, Commit root, string path)
+    {
+        var file = Path.Combine(copy, path);
+        var buffer = new byte[BinarySniff];
+        int read;
+        if (File.Exists(file))
+        {
+            using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            read = stream.Read(buffer, 0, buffer.Length);
+        }
+        else if (root[path]?.Target is Blob blob)
+        {
+            using var content = blob.GetContentStream();
+            read = content.Read(buffer, 0, buffer.Length);
+        }
+        else return false;
+        return Array.IndexOf(buffer, (byte)0, 0, read) >= 0;
     }
 }

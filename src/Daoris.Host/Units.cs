@@ -39,7 +39,7 @@ sealed class Units : IDisposable
     public readonly Bus Bus;
     public readonly IReadOnlyList<IRowSource> Sources;
 
-    public Units(Home home, Action<string> log, string? profile = null)
+    public Units(Home home, Action<string> log, string? profile = null, Action<string>? openFolder = null)
     {
         var clock = new SystemClock();
         var toolchain = new Toolchain(home.Folder);
@@ -49,7 +49,7 @@ sealed class Units : IDisposable
         Fleet = new AgentFleet(Accounts, tools, clock, new AgentFleetOptions { Toolchain = toolchain });
         var places = new Places(OfRepo: repo => $"machine/{repo.Value}");   // a repository's place, where its set-up casts its roles
         Func<RepoId, string> locate = repo => home.Repositories().TryGetValue(repo.Value, out var path) ? path : throw new ArgumentException($"no repository named {repo.Value}");
-        Copies = new Slots(new CopiesOptions(locate, home.Sub("copies/slots"), home.Sub("copies/state"), clock));
+        Copies = new Slots(new CopiesOptions(locate, home.Sub("copies/slots"), home.Sub("copies/state"), clock) { OpenFolder = openFolder });
         Actors = new Actors(home.Sub("actors"), clock);   // a new epoch: the actors of the one before are ended as interrupted
         Bus = new Bus(home.Sub("bus"), clock, Actors.Mint(ActorKind.Job, null, false, new ActorScope("bus")), log);
         Work = new WorkUnit(new WorkOptions(home.Sub("work"), Bus, clock, Actors));

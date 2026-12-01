@@ -76,6 +76,9 @@ internal sealed class Keeper : IDisposable
     /// <summary>What a held copy holds against its base (see <see cref="CopyChanges"/>), read from its folder; nothing where git cannot say.</summary>
     public CopyChanges.Seen ChangesOf(SlotView slot) => CopyChanges.Read(slot.Path, main, slot.Base);
 
+    /// <summary>A slot's folder, for the desktop to open for the owner: it goes to the opener and never into a row.</summary>
+    public string FolderOf(int n) { lock (sync) return slots.ContainsKey(n) ? PathOf(n) : throw CopyWords.Refuse("no such copy", CopyWords.RefusedRow, ("id", NameOf(n))); }
+
     public Task StartAsync(CancellationToken ct) => Locked(() => 0, ct);
 
     // ---- the acts ----

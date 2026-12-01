@@ -27,8 +27,8 @@ public sealed record Text
 public enum RowState { Idle, Working, Waiting, NeedsYou, Done, Failed, Off }
 
 /// <summary>A press the row offers; the page shows only these. `Needs` marks an act that cannot be taken without the owner's words in its payload (a hand-over names
-/// the agent, an account added from a composer names it and the account), which a press that carries none, the palette's, is refused.</summary>
-public sealed record Act(string Verb, Words Label, bool Confirm, bool Needs = false);
+/// the agent, an account added from a composer names it and the account), which a press that carries none, the palette's, is refused. `Label` is the short word on the press and `Tip`, where there is one, the sentence that says what it does.</summary>
+public sealed record Act(string Verb, Words Label, bool Confirm, bool Needs = false, Words? Tip = null);
 
 /// <summary>How is one of read, said, measured, guessed. Tier is the model tier that ran, where a model ran.</summary>
 public sealed record Evidence(string How, DateTimeOffset AsOf, string? Tier);
@@ -40,12 +40,12 @@ public sealed record Evidence(string How, DateTimeOffset AsOf, string? Tier);
 public sealed record FormSpec(Act Send, string Field, Words FieldLabel, int Lines = 1, string? Pick = null, Words? PickLabel = null, string? Folder = null, Act? Urgent = null, string? Initial = null);
 
 /// <summary>Subject is the key of what the row is about, set by the unit that publishes it (a line's own key is its quest's id; a run and a question name the same
-/// key), so the window joins rows by it and never by their words. Class is the unit's own name for what a row is among its kind (a story entry's: owner, turn, part, effect, failure, close), which a place counts by and never words. Opens is the place the window shows when the row is opened, set by Views where the row can be.</summary>
+/// key), so the window joins rows by it and never by their words. Class is the unit's own name for what a row is among its kind (a story entry's: owner, turn, part, effect, failure, close), which a place counts by and never words. Opens is the place the window shows when the row is opened, set by Views where the row can be. Figures are the numbers a unit states about its row (a file's lines added and removed) which a place sums and never reads back out of words.</summary>
 public sealed record Row(
     string Id, string Kind, long Version,
     Text Title, Text? Detail,
     RowState State, Text? WaitsOn, DateTimeOffset? Since, DateTimeOffset? Deadline,
-    IReadOnlyList<Act> Acts, Evidence Evidence, IReadOnlyList<string> Children, Shape Shape = Shape.Line, string? Subject = null, string? Opens = null, FormSpec? Form = null, string? Class = null)
+    IReadOnlyList<Act> Acts, Evidence Evidence, IReadOnlyList<string> Children, Shape Shape = Shape.Line, string? Subject = null, string? Opens = null, FormSpec? Form = null, string? Class = null, IReadOnlyDictionary<string, int>? Figures = null)
 {
     /// <summary>Whether a press of this verb is one the row offers: one of its acts, or a send of its form.</summary>
     public bool Offers(string verb) => Acts.Any(a => a.Verb == verb) || Form?.Send.Verb == verb || Form?.Urgent?.Verb == verb;

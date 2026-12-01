@@ -9,10 +9,10 @@ public class RailCardsTests
 {
     static readonly DateTimeOffset Noon = new(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
 
-    static Row R(string id, string kind, int minutes = 0, RowState state = RowState.Idle, Shape shape = Shape.Line, string? subject = "q1", string? @class = null, Text? detail = null, params string[] children) =>
-        new(id, kind, 1, Text.Written(id), detail, state, null, Noon.AddMinutes(minutes), null, [], new Evidence("read", Noon.AddMinutes(minutes), null), children, shape, subject, null, null, @class);
+    static Row R(string id, string kind, int minutes = 0, RowState state = RowState.Idle, Shape shape = Shape.Line, string? subject = "q1", string? @class = null, Text? detail = null, IReadOnlyDictionary<string, int>? figures = null, params string[] children) =>
+        new(id, kind, 1, Text.Written(id), detail, state, null, Noon.AddMinutes(minutes), null, [], new Evidence("read", Noon.AddMinutes(minutes), null), children, shape, subject, null, null, @class, figures);
 
-    static Text Counts(int added, int removed) => Text.Of("copies.file", new Dictionary<string, string> { ["added"] = added.ToString(), ["removed"] = removed.ToString() });
+    static Dictionary<string, int> Counts(int added, int removed) => new() { ["added"] = added, ["removed"] = removed };
 
     static Row Line(params string[] parts) => R("line/q1", "line", 0, RowState.Working, children: parts);
 
@@ -22,7 +22,7 @@ public class RailCardsTests
     static string Arg(Text? text, string name) => text!.Words!.Args![name];
 
     [Fact]
-    public void The_environment_card_holds_the_repository_the_copy_and_the_access_of_this_line_and_then_its_parts()
+    public void The_environment_card_holds_the_repository_the_copy_and_the_access_of_this_line_and_nothing_the_agents_card_holds()
     {
         var rows = new[]
         {
@@ -33,8 +33,8 @@ public class RailCardsTests
 
         var card = Card(rows, "rail/environment");
 
-        Assert.Equal(["fact/q1/repo", "r/k-1/folder", "fact/q1/access", "rail/part/part/q1/1"], card.Members);   // the part again, as a line: the agents card draws the part itself as an agent
-        Assert.Equal(Shape.Line, card.Draw);
+        Assert.Equal(["fact/q1/repo", "r/k-1/folder", "fact/q1/access"], card.Members);   // a part is drawn once, by the agents card
+        Assert.Equal(Shape.Fact, card.Draw);
     }
 
     [Fact]
@@ -43,14 +43,14 @@ public class RailCardsTests
         var rows = new[]
         {
             Line("part/q1/1"), R("part/q1/1", "part", 1, shape: Shape.Agent, state: RowState.Working),
-            R("run-1/reader/agent", "reader", 5, RowState.Working, Shape.Agent), R("holder/x", "holder", 3, RowState.Waiting, Shape.Agent),
-            R("run-1/checks/process", "process", 4, RowState.Working, Shape.Agent), R("holder/other", "holder", 2, RowState.Waiting, Shape.Agent, "q2"),
+            R("run-1/reader/agent", "reader", 5, RowState.Working, Shape.Agent), R("holder/x", "holder", 3, RowState.Working, Shape.Agent),
+            R("run-1/checks/process", "process", 4, RowState.Working, Shape.Agent), R("holder/other", "holder", 2, RowState.Working, Shape.Agent, "q2"),
         };
 
         var card = Card(rows, "rail/agents");
 
         Assert.Equal(["part/q1/1", "holder/x", "run-1/checks/process", "run-1/reader/agent"], card.Members);
-        Assert.Equal(("views.rail.working", "3"), (card.Detail!.Words!.Key, Arg(card.Detail, "count")));   // the part, the process and the reader work; the holder waits
+        Assert.Equal(("views.rail.working", "4"), (card.Detail!.Words!.Key, Arg(card.Detail, "count")));   // the part, the holder, the process and the reader all work
     }
 
     [Fact]
@@ -59,7 +59,7 @@ public class RailCardsTests
         var rows = new[]
         {
             Line(), R("run-1", "run", 1, RowState.Working, Shape.Run, children: ["run-1/reader", "run-1/checks"]),
-            R("run-1/checks", "requirement", 2, RowState.Done, Shape.Requirement), R("run-1/reader", "requirement", 3, RowState.Working, Shape.Requirement),
+            R("run-1/checks", "requirement", 2, RowState.Done, Shape.Requirement, @class: "gate"), R("run-1/reader", "requirement", 3, RowState.Working, Shape.Requirement, @class: "reader"),
             R("run-9/checks", "requirement", 3, RowState.Done, Shape.Requirement, "q2"),
         };
 
@@ -76,9 +76,9 @@ public class RailCardsTests
         var rows = new[]
         {
             Line(), R("run-1", "run", 1, RowState.Working, Shape.Run, children: ["run-1/checks", "run-1/reader"]),
-            R("run-1/checks", "requirement", 2, RowState.Done, Shape.Requirement), R("run-1/reader", "requirement", 3, RowState.Working, Shape.Requirement),
+            R("run-1/checks", "requirement", 2, RowState.Done, Shape.Requirement, @class: "gate"), R("run-1/reader", "requirement", 3, RowState.Working, Shape.Requirement, @class: "reader"),
             R("r/k-1/folder", "fact", @class: "folder"), R("r/k-1/commit/b", "change", 6, @class: "commit"), R("r/k-1/commit/a", "change", 5, @class: "commit"),
-            R("r/k-1/file/2", "change", 0, @class: "file", detail: Counts(10, 2)), R("r/k-1/file/1", "change", 0, @class: "file", detail: Counts(3, 0)),
+            R("r/k-1/file/2", "change", 0, @class: "file", figures: Counts(10, 2)), R("r/k-1/file/1", "change", 0, @class: "file", figures: Counts(3, 0)),
             R("fact/q1/landed", "fact", @class: "landed"),
         };
 
@@ -87,7 +87,7 @@ public class RailCardsTests
         Assert.Equal(["r/k-1/commit/a", "r/k-1/commit/b", "r/k-1/file/1", "r/k-1/file/2", "rail/checks/q1", "fact/q1/landed"], card.Members);
         Assert.Equal(("views.rail.changes", "13", "2"), (card.Detail!.Words!.Key, Arg(card.Detail, "added"), Arg(card.Detail, "removed")));
         var checks = Places.Of("session/q1", rows, Noon, Places.Tail).Extra.Single(r => r.Id == "rail/checks/q1");
-        Assert.Equal(("views.rail.checks", "1", "2"), (checks.Title.Words!.Key, Arg(checks.Title, "done"), Arg(checks.Title, "total")));
+        Assert.Equal(("views.rail.checks", "1", "1"), (checks.Title.Words!.Key, Arg(checks.Title, "done"), Arg(checks.Title, "total")));   // the gates alone: the reader is in the progress figure, not here
     }
 
     [Fact]
@@ -109,8 +109,8 @@ public class RailCardsTests
         {
             Line("part/q1/1"), R("part/q1/1", "part", 1, RowState.Working, Shape.Agent),
             R("run-1", "run", 1, RowState.Working, Shape.Run, children: ["run-1/checks", "run-1/reader"]),
-            R("run-1/checks", "requirement", 2, RowState.Done, Shape.Requirement), R("run-1/reader", "requirement", 3, RowState.Working, Shape.Requirement),
-            R("r/k-1/folder", "fact", @class: "folder"), R("r/k-1/file/1", "change", 0, @class: "file", detail: Counts(120, 30)),
+            R("run-1/checks", "requirement", 2, RowState.Done, Shape.Requirement, @class: "gate"), R("run-1/reader", "requirement", 3, RowState.Working, Shape.Requirement, @class: "reader"),
+            R("r/k-1/folder", "fact", @class: "folder"), R("r/k-1/file/1", "change", 0, @class: "file", figures: Counts(120, 30)),
         };
 
         var layout = Places.Of("session/q1", rows, Noon, Places.Tail);

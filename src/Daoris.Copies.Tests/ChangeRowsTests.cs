@@ -15,27 +15,40 @@ public class ChangeRowsTests
         using var scratch = new Scratch();
         var repo = new Repo(scratch);
         repo.Commit("a.txt", "one\n", "base");
-        using var copies = new Copies(new CopiesOptions(_ => repo.Folder, scratch.Sub("copies"), scratch.Sub("state")));
+        string? opened = null;
+        using var copies = new Copies(new CopiesOptions(_ => repo.Folder, scratch.Sub("copies"), scratch.Sub("state")) { OpenFolder = path => opened = path });
         var lease = await copies.TakeAsync(new CopyRequest(new RepoId("r"), "work", "main", "test"), Guard());
         Repo.GitIn(lease.Path, true, "config", "user.name", "t");
         File.WriteAllText(Path.Combine(lease.Path, "b.txt"), "x\ny\n");
         Repo.GitIn(lease.Path, true, "add", "-A");
         Repo.GitIn(lease.Path, true, "commit", "-q", "-m", "add b");
         File.WriteAllText(Path.Combine(lease.Path, "a.txt"), "uno\n");   // edited and not committed: the copy's work still
+        File.WriteAllText(Path.Combine(lease.Path, "new.txt"), "p\nq\nr\n");   // never added: still the copy's work
+        File.WriteAllBytes(Path.Combine(lease.Path, "pic.bin"), [0, 1, 2, 0, 255]);
 
-        var rows = new List<Row>();
+        var seen = new Dictionary<string, Row>();   // the latest of each row: a row sent again is one row
         await foreach (var change in copies.Rows.Watch(new CancellationTokenSource(TimeSpan.FromSeconds(15)).Token))
         {
-            if (change is Upserted u) rows.Add(u.Row);
-            if (rows.Count(r => r.Kind == "change" && r.Class == "file") == 2) break;
+            if (change is Upserted u) seen[u.Row.Id] = u.Row;
+            if (seen.Values.Count(r => r.Kind == "change" && r.Class == "file") == 4) break;
         }
+        var rows = seen.Values.ToList();
 
         Assert.All(rows.Where(r => r.Kind is "fact" or "change"), r => Assert.Equal("work", r.Subject));
-        Assert.Equal(lease.Path, rows.Single(r => r.Kind == "fact" && r.Class == "folder").Detail!.Authored);
+        var folder = rows.Single(r => r.Kind == "fact" && r.Class == "folder");
+        Assert.All(rows, r => Assert.DoesNotContain(lease.Path, System.Text.Json.JsonSerializer.Serialize(r)));   // no row carries a machine path
+        Assert.Equal((Shape.Fact, "k-1"), (folder.Shape, folder.Detail!.Authored));
+        Assert.All(rows.Where(r => r.Kind is "fact" or "change"), r => Assert.Equal(Shape.Fact, r.Shape));
+        var open = Assert.Single(folder.Acts);
+        Assert.Equal("open-folder", open.Verb);
+        Assert.Null((await copies.Rows.PressAsync(new Press(folder.Id, "open-folder", null), Guard())).Refusal);
+        Assert.Equal(lease.Path, opened);
         Assert.Equal(["add b"], rows.Where(r => r.Class == "commit").Select(r => r.Title.Authored));
-        var files = rows.Where(r => r.Class == "file").ToDictionary(r => r.Title.Authored!, r => (r.Detail!.Words!.Key, r.Detail.Words.Args!["added"], r.Detail.Words.Args["removed"]));
+        var files = rows.Where(r => r.Class == "file" && r.Title.Authored != "pic.bin").ToDictionary(r => r.Title.Authored!, r => (r.Detail!.Words!.Key, r.Detail.Words.Args!["added"], r.Detail.Words.Args["removed"]));
         Assert.Equal(("copies.file", "2", "0"), files["b.txt"]);
         Assert.Equal(("copies.file", "1", "1"), files["a.txt"]);
+        Assert.Equal(("copies.file", "3", "0"), files["new.txt"]);
+        Assert.Equal("copies.file.binary", rows.Single(r => r.Class == "file" && r.Title.Authored == "pic.bin").Detail!.Words!.Key);
         Assert.Equal("work", rows.Single(r => r.Kind == "copy").Subject);
     }
 }
