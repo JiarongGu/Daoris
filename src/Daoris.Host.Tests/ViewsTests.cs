@@ -100,6 +100,9 @@ public class ViewsTests
     static async Task<JsonNode> AskedAsync(Page page)
     {
         var repo = page.Home.NewRepo();
+        // A role nobody holds waits as vacant for its hours: none here, so the question is the final exit at once; the machine's Claude keeps `permissions`.
+        Directory.CreateDirectory(Path.Combine(page.Home.Folder, "work"));
+        File.WriteAllText(Path.Combine(page.Home.Folder, "work", "casting.json"), """{"vacancyHours":0,"roles":[{"role":"permissions","place":"machine","agent":"claude-code","account":"any"}]}""");
         string[][] steps =
         [
             ["repo", "add", "r", repo.Folder], ["account", "add", "claude-code", "a"], ["account", "sign-in", "a"],
