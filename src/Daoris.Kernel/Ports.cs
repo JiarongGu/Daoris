@@ -76,13 +76,15 @@ public sealed class NobodyCasts : ICasting
     public Casted? Of(string role, RepoId repo) => null;
 }
 
-/// <summary>What a landing through a route asks (D387): the run's repository, the branch the Host pushed, the line and the commit to bring onto it, and
-/// the key the plugin performs it under (`&lt;run&gt;/&lt;commit&gt;`), the same for every ask about that candidate, so asking again finds what was done.</summary>
-public sealed record RouteCall(string Route, string Repository, string Branch, string Line, string Commit, string Key)
+/// <summary>What a landing through a route asks (D387): the run's repository, the branch the Host pushed, the line and the commit to bring onto it, the
+/// key the plugin performs it under (`&lt;run&gt;/&lt;commit&gt;`), the same for every ask about that candidate, so asking again finds what was done, and the
+/// address of the repository's push remote with no user-info (never a path on this machine, D388).</summary>
+public sealed record RouteCall(string Route, string Repository, string Branch, string Line, string Commit, string Key, string Remote)
 {
     /// <summary>Perform the landing under the key: open the pull request, or find the one opened under it.</summary>
     public const string Perform = "route.perform@1";
-    /// <summary>What was done under the key: a pass where the landing was performed (its words say what), red where nothing was.</summary>
+    /// <summary>What became of what was done under the key: a pass where it stands open or merged (its words say which, a merge with its commit), refused
+    /// where it was abandoned, red where nothing was done.</summary>
     public const string State = "route.state@1";
 }
 

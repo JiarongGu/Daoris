@@ -24,6 +24,9 @@ public sealed partial class Plugins
 
     /// <summary>All a plugin inherits of the Host's environment: what Windows needs to start a program. Never a key, a token or a home.</summary>
     static readonly string[] Kept = ["SystemRoot", "PATH", "PATHEXT", "ComSpec"];
+    /// <summary>What it inherits besides where the owner granted a host's git credential (D388): only what `git credential fill` finds its helper and
+    /// the user's git config by. The plugin asks git each time; no token passes through the Host.</summary>
+    static readonly string[] Profile = ["USERPROFILE", "HOMEDRIVE", "HOMEPATH", "APPDATA", "LOCALAPPDATA", "HOME"];
 
     sealed record Emitted(string Kind, string Subject);
 
@@ -173,7 +176,8 @@ public sealed partial class Plugins
         {
             ["TEMP"] = temp, ["TMP"] = temp, ["DAORIS_PLUGIN_ID"] = id, ["DAORIS_PLUGIN_DATA"] = data, ["DAORIS_PLUGIN_WIRE"] = $"{Manifest.SpokenWire}",
         };
-        foreach (var name in Kept) if (Environment.GetEnvironmentVariable(name) is { } value) environment[name] = value;
+        foreach (var name in manifest.Of("credentials").Count > 0 ? [.. Kept, .. Profile] : Kept)   // it runs only while its surface, its credentials among it, is granted
+            if (Environment.GetEnvironmentVariable(name) is { } value) environment[name] = value;
         var spec = new ProcessSpec(manifest.Program(app), [.. manifest.Command.Skip(1).Select(Fill)], data, environment, true, null) { MaxLine = MaxLine };
         var actor = options.Actors.Mint(ActorKind.Plugin, self, false, new ActorScope(Answerer + id));
         HeldProcess process;

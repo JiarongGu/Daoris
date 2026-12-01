@@ -59,6 +59,9 @@ public interface ICopies
     Task<string> MergeToLineAsync(RepoId repo, string candidate, string line, CancellationToken ct, PathGlobs? generated = null, string? onTip = null);
     /// <summary>Sends the line to the repository's `origin` through the network git; only a caller that was told to push calls it.</summary>
     Task PushAsync(RepoId repo, string line, CancellationToken ct);
+    /// <summary>The address of the repository's push remote (`origin`'s push URL, where PushAsync sends), read in-process with any user-info (a user, a
+    /// password, a token) left out: what a route's plugin is told. Refuses, saying why, where there is none or it names a path on this machine.</summary>
+    Task<string> RemoteAsync(RepoId repo, CancellationToken ct);
     /// <summary>Kind `copy` (09-rows.md).</summary>
     IRowSource Rows { get; }
 }

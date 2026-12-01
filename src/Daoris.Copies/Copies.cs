@@ -56,6 +56,37 @@ public sealed class Copies : ICopies, IDisposable
         if (result.ExitCode != 0) throw CopyWords.Refuse($"git push failed: {(result.TimedOut ? "timed out" : result.Error.Trim())}", CopyWords.RefusedGit);
     }
 
+    public Task<string> RemoteAsync(RepoId repo, CancellationToken ct) => Task.Run(() =>
+    {
+        string? url;
+        try
+        {
+            using var git = new LibGit2Sharp.Repository(Located(repo));
+            url = git.Network.Remotes["origin"]?.PushUrl;
+        }
+        catch (LibGit2Sharp.LibGit2SharpException e) { throw CopyWords.Refuse($"the push remote of {repo.Value} cannot be read: {e.Message}", CopyWords.RefusedGit); }
+        if (string.IsNullOrEmpty(url)) throw CopyWords.Refuse($"{repo.Value} has no push remote ('origin') to name to its route", CopyWords.RefusedGit);
+        return Address(url) ?? throw CopyWords.Refuse($"the push remote of {repo.Value} is a path on this machine, which no plugin is told", CopyWords.RefusedGit);
+    }, ct);
+
+    /// <summary>A remote's address with its user-info left out (`https://user:token@host/x` is `https://host/x`, `git@host:x` is `host:x`); null where it
+    /// names a path on this machine (`file://`, a drive, a folder) rather than a host.</summary>
+    static string? Address(string url)
+    {
+        var scheme = url.IndexOf("://", StringComparison.Ordinal);
+        if (scheme > 0)
+        {
+            if (url[..scheme].Equals("file", StringComparison.OrdinalIgnoreCase)) return null;
+            var start = scheme + 3;
+            var end = url.IndexOfAny(['/', '?', '#'], start) is var cut and >= 0 ? cut : url.Length;
+            var at = url.LastIndexOf('@', end - 1, end - start);
+            return at < 0 ? url : url[..start] + url[(at + 1)..];
+        }
+        var colon = url.IndexOf(':');   // scp's form, host:path; a drive letter is one character
+        if (colon <= 1 || url[..colon].IndexOfAny(['/', '\\']) >= 0) return null;
+        return url[(url.LastIndexOf('@', colon - 1) + 1)..];
+    }
+
     string Located(RepoId repo) =>
         Valid(repo.Value) ? options.Locate(repo) : throw CopyWords.Refuse($"'{repo.Value}' is not usable as a repository name", CopyWords.RefusedName, ("name", repo.Value));
 

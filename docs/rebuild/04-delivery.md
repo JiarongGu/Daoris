@@ -125,17 +125,23 @@ once at Prove and are kept by the save.
 
 A repository may land through a plugin's route instead (`delivery.route`, `<plugin>/<route>`, `15-bus.md`): no merge of Delivery's own and no land lease.
 Copies' proof is read first; then the run's branch is pushed where `push` is declared and the route is asked through `IRoutes` to perform under the key
-`<run>/<commit>`: a `Routed` fact records the perform as intended before it is sent, and again with the bus request that carries it. The run waits on
-`route`: each request's end wakes it, and until Copies finds the candidate on the line its recheck looks again (1, 4, 16 minutes, then every 16). A pass
-waits on the line; a refusal is told, then performed again at the recheck; an uncertain perform (no request recorded, broken, timed out: a host that died
-before the answer among them) is reconciled by asking the key's state (`route.state@1`) before any new attempt, and performed again only where the
-state says nothing was done. `Landed` is written on Copies' proof alone, never on the route's word.
+`<run>/<commit>`, told the push remote's address that Copies reads with its user-info left out (`RemoteAsync`; none, or a path on this machine, is a
+`git` block that says so; D388): a `Routed` fact records the perform as intended before it is sent, and again with the bus request that carries it. The
+run waits on `route`: each request's end wakes it, and until Copies finds the candidate on the line its recheck looks again (1, 4, 16 minutes, then
+every 16). A pass (the perform's, or a state's that it stands open or merged) is told, and each recheck asks the key's state (`route.state@1`) again; a
+merge it names is a hint. A refusal of the perform is told, then performed again at the recheck; an uncertain perform (no request recorded, broken,
+timed out: a host that died before the answer among them) is reconciled by asking the key's state before any new attempt, and performed again only
+where the state says nothing was done; an uncertain state is told and asked again at the recheck, never taken as abandoned. A state refused (what was
+done was abandoned: a pull request closed unmerged) ends the wait: the run is blocked on `abandoned` with the route's words, and the line's supervisor
+decides as for a spent conflict (`Deciding` names the route's words; the owner at the question's exit): a yes sends the builder back to revise and
+submit again, a new candidate the route performs anew; anything else stops the run with the route's words. `Landed` is written on Copies' proof alone,
+never on the route's word.
 
 ## Rows
 
 Kind `run`, one per open run and one per run finished in the last day: Title the quest (authored); State Working
 (Build, Prove, Land, Return under way), Waiting (a requirement's answer or a lease, with its place), NeedsYou (an owner
-requirement), Done, Failed (stopped); `WaitsOn`, `Since`, `Deadline` from the judge; acts `stop` (confirm). Children: one
+requirement, a spent conflict or an abandoned route, each a decision), Done, Failed (stopped); `WaitsOn`, `Since`, `Deadline` from the judge; acts `stop` (confirm). Children: one
 row per requirement (kind `requirement`), each with its outcome and evidence (which agent and tier read it, which gate
 ran, and when), and each names its quest by `Subject`; the requirement a gate runs for offers `stop` (the run's). Beside them stand what works for the run, as actors the
 session rail lists: a row of kind `process` for the gate that runs now and one of kind `reader` for the agent that reads (the tier that ran once it has answered); and, for

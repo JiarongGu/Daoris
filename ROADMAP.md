@@ -86,7 +86,7 @@ network process with its own trust rule.
 
 The total ceiling is about 36,500 production and 23,800 test lines since D381 and D382 cut the doctrine, the window and the page;
 Desktop and Page are recomputed after their first slice. The order of what is left follows the old sizes: the window (about
-182,000 lines before) and the doctrine first, then Shell and Exchange; Knowledge needs no code (D385); the bus, plugins and agents' talk follow D387 (`docs/rebuild/15-bus.md`). C# drives; TypeScript only draws the window.
+182,000 lines before) and the doctrine first, then Shell and Exchange; Knowledge needs no code (D385); the bus, plugins and agents' talk follow D387 (`docs/rebuild/15-bus.md`). C# drives; TypeScript draws the window and writes Daoris's own plugins, each a process beside the Host (D388).
 Two boundaries are corrected before the next slices build on them: Work stands on the kernel alone (the ports it
 implements move into the kernel, as `Outcome` did), and asking an agent a question is one mechanism (a read-mode run with
 a deadline and a verdict from its last message) that Delivery's reader and the role-holder runner both call.

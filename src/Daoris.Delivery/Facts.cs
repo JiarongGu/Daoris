@@ -38,9 +38,9 @@ public sealed record Landed(string Witness) : RunFact;
 public sealed record Returned : RunFact;
 /// <summary>Question, where a decision's no stopped it.</summary>
 public sealed record Stopped(string Reason, string? Question = null) : RunFact;
-/// <summary>A landing conflict the rebases did not settle, put to a role (the line's supervisor, else the owner) as the work unit's Question: the run
-/// waits on its answer, with the conflict it was asked about.</summary>
-public sealed record Deciding(string Role, string Question, string Commit, string Line, string Tip, IReadOnlyList<string> Paths) : RunFact;
+/// <summary>A landing conflict the rebases did not settle, or a route's landing abandoned (Abandoned: the route's words), put to a role (the line's
+/// supervisor, else the owner) as the work unit's Question: the run waits on its answer, with what it was asked about.</summary>
+public sealed record Deciding(string Role, string Question, string Commit, string Line, string Tip, IReadOnlyList<string> Paths, string? Abandoned = null) : RunFact;
 
 /// <summary>The candidate put to the declared route: an <c>Ask</c> (perform, or what was done) under the key `&lt;run&gt;/&lt;commit&gt;`. A perform is
 /// written as intended, with no request, before it is sent, then with the bus request that carries it, whose end wakes the run.</summary>

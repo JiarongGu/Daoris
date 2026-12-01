@@ -50,7 +50,9 @@ public interface ICopies
 ```
 
 Delivery's land acts (merge into a line, push) are added here in wave 3 as new members: Copies stays the only caller of
-git.
+git. So is the address a route's plugin is told (`RemoteAsync`, D388): `origin`'s push URL, read in-process, with any user,
+password or token left out (`https://user:token@host/x` is `https://host/x`, `git@host:x` is `host:x`); a repository with none,
+or one whose remote is a path on this machine, is refused with why, so a plugin never gets a machine path.
 
 ## Inside
 

@@ -292,7 +292,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
     /// <summary>Writes why code could not act, once per reason: the wait began at the first.</summary>
     void Block(string id, Blocked why)
     {
-        if (why.On is not ("lease" or "conflict")) Recheck(id);   // a lease is waited for in the act; a conflict is decided
+        if (why.On is not ("lease" or "conflict" or "abandoned")) Recheck(id);   // a lease is waited for in the act; a conflict and an abandoned route are decided
         if (Fold(id).Block is { } now && now.Step == why.Step && now.On == why.On && now.Why == why.Why && now.Paths.SequenceEqual(why.Paths)) return;
         Append(id, why);
     }
