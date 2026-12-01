@@ -30,7 +30,15 @@ public class StoryRowsTests
         var rows = Rows(new Said(1, "carry on", Level.Ordinary, "lines", null), new Said(2, "gate is red", Level.Ordinary, "delivery", null), new Said(3, "hi", Level.Ordinary, "reviewer", null));
 
         Assert.Equal(["lines.story.said-lines", "lines.story.said-delivery", "lines.story.said"], rows.Select(r => r.Detail!.Words!.Key));
-        Assert.Equal("reviewer", rows[2].Detail!.Words!.Args!["by"]);
+        Assert.Equal(("actor.agent.alone", "reviewer"), (rows[2].Detail!.Words!.Parts!["by"].Key, rows[2].Detail!.Words!.Parts!["by"].Args!["role"]));
+    }
+
+    [Fact]
+    public void The_owners_word_names_the_owner_through_the_one_wording_of_an_actor()
+    {
+        var by = Rows(new Said(1, "carry on", Level.Ordinary, "owner", null)).Single().Detail!.Words!;
+
+        Assert.Equal(("lines.story.said", "actor.owner"), (by.Key, by.Parts!["by"].Key));
     }
 
     [Fact]

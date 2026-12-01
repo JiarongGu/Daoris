@@ -153,6 +153,7 @@ public sealed class DeskTests : IDisposable
         Assert.Contains("declined", said.Title.Authored);
         Assert.Contains("no room", said.Title.Authored);
         Assert.Equal((null, "agents.desk.who.untold"), (said.Evidence.Tier, said.Detail?.Words?.Key));   // the turn ended naming no model that ran: none is said
+        Assert.Equal("actor.desk", said.Detail!.Words!.Parts!["by"].Key);   // who spoke is the front desk through the one wording of an actor
         Assert.Contains($"declined by the owner {actors.Owner.Id}", Assert.Single(recorded));
     }
 

@@ -147,4 +147,16 @@ public class ViewServiceTests
         Assert.Empty(service.Compose("home", service.Since, 50)["section/finished"].Children);
         Assert.Equal(["line/c", "line/d"], service.Compose("home", service.Since, 50)["side/earlier"].Children);   // they are earlier now
     }
+
+    [Fact]
+    public void Words_are_said_in_one_pass_so_a_value_that_looks_like_a_place_is_never_filled_and_a_part_is_said_in_the_readers_language()
+    {
+        var lexicon = Lexicon.Of([typeof(ViewService).Assembly, typeof(Actor).Assembly]);
+        var tricky = new Words("actor.holder", new Dictionary<string, string> { ["role"] = "{agent}", ["agent"] = "x" });
+        var part = new Words("actor.agent", new Dictionary<string, string> { ["role"] = "build" }, new Dictionary<string, Words> { ["agent"] = new("actor.owner") });
+
+        Assert.Equal("the {agent} holder (x)", lexicon.Say(Text.Of(tricky.Key, tricky.Args), "en"));
+        Assert.Equal("the build agent (the owner)", lexicon.Say(new Text(part, null), "en"));
+        Assert.Equal("build 智能体（所有者）", lexicon.Say(new Text(part, null), "zh-Hans"));
+    }
 }

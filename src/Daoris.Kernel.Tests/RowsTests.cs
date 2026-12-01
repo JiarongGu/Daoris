@@ -28,4 +28,14 @@ public class RowsTests
         Assert.Equal(Shape.Card, (plain with { Shape = Shape.Card }).Shape);
         Assert.Contains("Region", Enum.GetNames<Shape>());   // the closed set holds the structural rows Views makes as well
     }
+
+    [Fact]
+    public void A_part_of_words_carries_no_parts_of_its_own()
+    {
+        var owner = new Words("actor.owner");
+        var said = new Words("k", null, new Dictionary<string, Words> { ["by"] = owner });
+
+        Assert.Throws<ArgumentException>(() => new Words("k", null, new Dictionary<string, Words> { ["by"] = said }));
+        Assert.Same(owner, said.Parts!["by"]);
+    }
 }
