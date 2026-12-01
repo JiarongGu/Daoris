@@ -23,7 +23,7 @@ sealed class Harness : IDisposable
     public readonly AgentFleet Fleet;
     readonly List<Run> runs = [];
 
-    public Harness(TimeSpan? readTimeout = null)
+    public Harness(TimeSpan? readTimeout = null, Func<AccountId, ApiEndpoint?>? endpointOf = null)
     {
         Accounts = new Accounts(new FileStore(Dir.Sub("store")), Clock, TestAgents.All);
         var held = new HeldProcesses(Dir.Sub("records"), Clock);
@@ -32,7 +32,7 @@ sealed class Harness : IDisposable
         {
             Toolchain = TestAgents.Pointing(Dir.Sub("toolchain-home"), stub, "stub", "stub-quiet", "stub-replay"),
             Zone = TimeZoneInfo.Utc,
-            EndpointOf = _ => new ApiEndpoint("https://api.test", "m", "sk-sekret-1"),
+            EndpointOf = endpointOf ?? (_ => new ApiEndpoint("https://api.test", "m", "sk-sekret-1")),
             ReadTimeout = readTimeout ?? Guard,
             OpenTimeout = Guard,
             StatusWait = TimeSpan.FromSeconds(1),
@@ -60,7 +60,7 @@ sealed class Harness : IDisposable
     public async Task<(Run Run, FactReader Facts)> Start(StartRequest request)
     {
         var run = await Fleet.StartAsync(request, CancellationToken.None);
-        runs.Add(run);
+        lock (runs) runs.Add(run);
         return (run, new FactReader(run));
     }
 
