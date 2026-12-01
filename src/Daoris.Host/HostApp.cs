@@ -47,7 +47,7 @@ static class HostApp
         [
             ("delivery", Knobs.Faulty("delivery", units.Delivery.LookAsync, log.Write)),
             ("lines", Knobs.Faulty("lines", units.Lines.LookAsync, log.Write)),
-        ], Knobs.Period(log.Write), Knobs.Bound(log.Write), log.Write, units.Actors);
+        ], Knobs.Period(log.Write), Knobs.Bound(log.Write), log.Write);
         var verbs = new Verbs(home, units, () => _ = looks.Once(life.Token));
 
         var ticking = looks.RunAsync(life.Token);
@@ -60,7 +60,8 @@ static class HostApp
         return 0;
     }
 
-    /// <summary>The owner's seat: the console that runs the host. Each line on its standard input is one press (`{ verb, args }`), answered by one line (`{ ok, text }`);
+    /// <summary>The owner's seat: the console that runs the host. Each line on its standard input is one press in the command line's words (`answer q1 yes "fine"`),
+    /// answered by one line (`{ ok, text }`);
     /// a press there is the owner's because the host opened that channel to its own console and to nobody else. Where nothing is attached the seat is empty.</summary>
     static async Task SeatAsync(Verbs verbs, Actor owner, CancellationToken ct)
     {
@@ -71,16 +72,36 @@ static class HostApp
                 Reply reply;
                 try
                 {
-                    var press = JsonSerializer.Deserialize<Press>(line, Wire.Json);
-                    reply = press?.Args is null || press.Verb is null ? new(false, "refused: not a press") : new(true, await verbs.RunAsync(press.Verb, press.Args, owner, ct));
+                    var words = Words(line);
+                    reply = words.Count == 0 ? new(false, "refused: not a press") : new(true, await verbs.RunAsync(words[0], [.. words.Skip(1)], owner, ct));
                 }
                 catch (Refusal e) { reply = new(false, e.Message); }
-                catch (JsonException e) { reply = new(false, "refused: the press could not be read: " + e.Message); }
+                catch (FormatException e) { reply = new(false, "refused: the press could not be read: " + e.Message); }
                 await Console.Out.WriteLineAsync(JsonSerializer.Serialize(reply, Wire.Json).AsMemory(), ct);
                 await Console.Out.FlushAsync(ct);
             }
         }
         catch (OperationCanceledException) { }
+    }
+
+    /// <summary>A line split as a shell splits a command: spaces part the words, double quotes keep spaces in one, a backslash keeps the next character
+    /// (`\n` is a new line, since one press is one line).</summary>
+    internal static List<string> Words(string line)
+    {
+        var words = new List<string>();
+        var word = new StringBuilder();
+        bool quoted = false, any = false;
+        for (var i = 0; i < line.Length; i++)
+        {
+            var c = line[i];
+            if (c == '\\' && i + 1 < line.Length) { var next = line[++i]; word.Append(next == 'n' ? '\n' : next); any = true; }   // `\n` is a new line inside a word
+            else if (c == '"') { quoted = !quoted; any = true; }
+            else if (char.IsWhiteSpace(c) && !quoted) { if (any) words.Add(word.ToString()); word.Clear(); any = false; }
+            else { word.Append(c); any = true; }
+        }
+        if (quoted) throw new FormatException("a quote is not closed");
+        if (any) words.Add(word.ToString());
+        return words;
     }
 
     /// <summary>The command line's pipe: whoever connects is anonymous (reads rows and does what the policy lets anyone); each press one line in, one line out.</summary>

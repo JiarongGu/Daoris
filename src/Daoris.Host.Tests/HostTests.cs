@@ -77,10 +77,7 @@ public class HostTests
         Assert.Matches(@"(?m)^line/[^\t]+\tline\t", rows);
         Assert.Matches(@"(?m)^  part/[^\t]+\tpart\t", rows);   // a line's parts are its children, indented
         Assert.Equal("feature", File.ReadAllText(Path.Combine(repo.Folder, "b.txt")));
-        var facts = ActorFacts(home);   // a look and a landing each act as a job: the stages of every look are minted and ended
-        Assert.Contains(facts, f => f["type"]!.GetValue<string>() == "minted" && f["kind"]!.GetValue<int>() == 2 && f["role"]?.GetValue<string>() == "delivery");
-        Assert.Contains(facts, f => f["type"]!.GetValue<string>() == "minted" && f["kind"]!.GetValue<int>() == 2 && f["role"]?.GetValue<string>() == "lines");
-        Assert.Contains(facts, f => f["type"]!.GetValue<string>() == "ended" && f["why"]?.GetValue<string>() == "done");
+        var facts = ActorFacts(home);
         Assert.Equal(1, facts.Count(f => f["type"]!.GetValue<string>() == "minted" && f["role"]?.GetValue<string>() == "build" && f["kind"]!.GetValue<int>() == 1));   // one builder, an agent
         Assert.Contains("quest", (await home.OkAsync("rows", "quest")));
         Assert.DoesNotContain("\tline\t", await home.OkAsync("rows", "quest"));   // a kind narrows the rows

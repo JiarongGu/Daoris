@@ -136,7 +136,9 @@ sealed class Questions
         {
             if (q.Held != "role") throw WorkWords.Refuse("only the owner's channel answers this", WorkWords.RefusedOwnerOnly);
             // One predicate: an answer counts only from a family that is neither the asker's nor a maker's of the work judged.
-            if (new[] { q.Asked.AskerActor }.Concat(q.Asked.Makers ?? []).Select(m => m is null ? null : actors.Get(m)).OfType<Actor>().Any(m => actors.SameFamily(m, by)))
+            // An id this home never minted cannot be checked, so it refuses rather than passes.
+            var excluded = new[] { q.Asked.AskerActor }.Concat(q.Asked.Makers ?? []).OfType<string>().Select(m => actors.Get(m) ?? throw WorkWords.Refuse($"{m} is not an actor of this home", WorkWords.RefusedOwnWork)).ToList();
+            if (excluded.Any(m => actors.SameFamily(m, by)))
                 throw WorkWords.Refuse("the asker, its makers and their family do not answer this question", WorkWords.RefusedOwnWork);
             if (q.Session != by.Id) throw WorkWords.Refuse("no holder was started as this actor for the question", WorkWords.RefusedUnbound);
         }

@@ -251,7 +251,7 @@ sealed class Server
         await typing.WaitAsync();
         try
         {
-            await Process.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new { verb = press[0], args = press[1..] }));
+            await Process.StandardInput.WriteLineAsync(string.Join(' ', press.Select(w => "\"" + w.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", "\\n") + "\"")));   // the command line's words, each quoted
             await Process.StandardInput.FlushAsync();
             if (!await arrived.WaitAsync(TimeSpan.FromSeconds(90))) throw new TimeoutException("the seat never answered: " + Output);
             replies.TryDequeue(out var line);

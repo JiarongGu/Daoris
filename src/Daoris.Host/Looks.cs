@@ -1,5 +1,4 @@
 using System.Globalization;
-using Daoris.Kernel;
 
 namespace Daoris.Host;
 
@@ -55,7 +54,7 @@ static class Knobs
 /// <summary>The looks: Delivery's then Lines', every period and after each press's facts. One look at a time (a look asked for while one
 /// runs is run once more after it); a stage that throws, or runs past its bound and is cancelled, is logged by its name and the look goes
 /// on to the next stage, and the next look runs.</summary>
-sealed class Looks(IReadOnlyList<(string Stage, Func<CancellationToken, Task> Look)> stages, TimeSpan period, TimeSpan bound, Action<string> log, IActors actors)
+sealed class Looks(IReadOnlyList<(string Stage, Func<CancellationToken, Task> Look)> stages, TimeSpan period, TimeSpan bound, Action<string> log)
 {
     readonly SemaphoreSlim running = new(1, 1);
     int again;
@@ -81,18 +80,14 @@ sealed class Looks(IReadOnlyList<(string Stage, Func<CancellationToken, Task> Lo
                     foreach (var (stage, look) in stages)
                     {
                         using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                        var job = actors.Mint(ActorKind.Job, null, false, new ActorScope(stage));   // each stage of a look (a landing among them) acts as a job of its own
-                        var how = "done";
                         try { await look(stop.Token).WaitAsync(bound, ct); }   // WaitAsync lets go of a stage that ignores its cancel
-                        catch (OperationCanceledException) when (ct.IsCancellationRequested) { actors.End(job, "interrupted"); return; }
+                        catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
                         catch (TimeoutException)
                         {
                             stop.Cancel();
-                            how = "timed out";
                             log($"look {stage}: timed out after {bound.TotalSeconds}s and was cancelled");
                         }
-                        catch (Exception e) { how = "failed"; log($"look {stage}: {e.GetType().Name}: {e.Message}"); }
-                        actors.End(job, how);
+                        catch (Exception e) { log($"look {stage}: {e.GetType().Name}: {e.Message}"); }
                     }
             }
             finally

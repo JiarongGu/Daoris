@@ -16,7 +16,7 @@ sealed class Verbs(Home home, Units units, Action look)
     /// caller reads rows and updates the agents where the policy lets anyone; every other verb is the seat's.</summary>
     public async Task<string> RunAsync(string verb, string[] args, Actor by, CancellationToken ct)
     {
-        if (by.Kind != ActorKind.Owner && verb is not ("rows" or "agent"))
+        if (by.Kind != ActorKind.Owner && verb != "rows")
             throw new Refusal($"refused: {verb} is the seat's: type it at the console that runs the host; a caller of the command line is anonymous and may read rows");
         try
         {
@@ -99,7 +99,6 @@ sealed class Verbs(Home home, Units units, Action look)
     void Judge(string place, Actor by)
     {
         var verdict = units.Work.Judge(new Act("agent.version", $"machine/{place}", by.Id, []));
-        if (verdict.Class == Class.Owner && by.Kind != ActorKind.Owner) throw new Refusal("a new agent version is the owner's by the policy: type it at the console that runs the host");
         if (verdict.Class == Class.Role) throw new Refusal($"a new agent version waits for {verdict.Role} to answer first ({verdict.Rule}: {verdict.Reason})");
     }
 

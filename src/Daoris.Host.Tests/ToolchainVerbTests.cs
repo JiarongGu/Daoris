@@ -43,13 +43,13 @@ public class ToolchainVerbTests
         await home.OkAsync("agent", "update", "claude-code", "--version", "1.0.0");
         var before = home.Toolchain;
 
-        var broken = await home.RunAsync("agent", "update", "claude-code", "--version", "2.0.0");
-        var missing = await home.RunAsync("agent", "update", "claude-code", "--version", "9.9.9");
+        var broken = await home.SeatAsync("agent", "update", "claude-code", "--version", "2.0.0");
+        var missing = await home.SeatAsync("agent", "update", "claude-code", "--version", "9.9.9");
 
-        Assert.Equal(1, broken.Exit);
-        Assert.Contains("boom: the adapter cannot start", broken.Error);
-        Assert.Equal(1, missing.Exit);
-        Assert.Contains("9.9.9", missing.Error);
+        Assert.False(broken["ok"]!.GetValue<bool>());
+        Assert.Contains("boom: the adapter cannot start", broken["text"]!.GetValue<string>());
+        Assert.False(missing["ok"]!.GetValue<bool>());
+        Assert.Contains("9.9.9", missing["text"]!.GetValue<string>());
         Assert.Equal(before, home.Toolchain);
     }
 
@@ -65,10 +65,10 @@ public class ToolchainVerbTests
         var parts = proposed.Trim().Split(' ');   // proposal <id> digest <digest>
         await home.OkAsync("policy", "accept", parts[1], parts[3]);
         home.Publish(Claude, "1.1.0");
-        var refused = await home.RunAsync("agent", "update", "claude-code");
+        var refused = await home.SeatAsync("agent", "update", "claude-code");
 
-        Assert.Equal(1, refused.Exit);
-        Assert.Contains("reviewer", refused.Error);
+        Assert.False(refused["ok"]!.GetValue<bool>());
+        Assert.Contains("reviewer", refused["text"]!.GetValue<string>());
         Assert.Equal("1.0.0", Entry(home)["version"]!.GetValue<string>());
     }
 
@@ -78,10 +78,24 @@ public class ToolchainVerbTests
         using var home = new Home();
         await home.ServeAsync(home.FromRegistry);
 
-        var unknown = await home.RunAsync("agent", "update", "nobody");
+        var unknown = await home.SeatAsync("agent", "update", "nobody");
 
-        Assert.Equal(1, unknown.Exit);
-        Assert.Contains("claude-code", unknown.Error);
-        Assert.Contains("codex-acp", unknown.Error);
+        Assert.False(unknown["ok"]!.GetValue<bool>());
+        Assert.Contains("claude-code", unknown["text"]!.GetValue<string>());
+        Assert.Contains("codex-acp", unknown["text"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task An_update_from_the_command_line_is_anonymous_and_refused_as_the_seats()
+    {
+        using var home = new Home();
+        home.Publish(Claude, "1.0.0");
+        await home.ServeAsync(home.FromRegistry);
+
+        var anonymous = await home.RunAsync("agent", "update", "claude-code");
+
+        Assert.Equal(1, anonymous.Exit);
+        Assert.Contains("seat", anonymous.Error);
+        Assert.False(File.Exists(Path.Combine(home.Folder, "toolchain.json")) && home.Toolchain.Contains("1.0.0"));
     }
 }

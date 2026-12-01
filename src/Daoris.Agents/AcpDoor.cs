@@ -110,8 +110,12 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
 
     static JsonObject Hello() => new() { ["protocolVersion"] = 1, ["clientCapabilities"] = new JsonObject { ["sessionFailure"] = true } };
 
+    /// <summary>Cancelled when the run is reaped: a tool call still waiting ends with the run it came over.</summary>
+    readonly CancellationTokenSource gone = new();
+
     public async Task ReapAsync()
     {
+        gone.Cancel();
         if (process is not null) await process.EndTreeAsync();
     }
 
@@ -335,16 +339,17 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
             (ToolServer, "tools/call") when tool is null => Fail(-32602, "no such tool"),
             (ToolServer, "tools/call") when arguments is null || !arguments.Select(a => a.Key).Order().SequenceEqual(tool!.Fields.Order()) || arguments.Any(a => Str(a.Value) is null)
                 => Fail(-32602, "the call takes exactly " + string.Join(", ", tool!.Fields) + ", each text"),
-            (ToolServer, "tools/call") => await Call(tool!, arguments!.ToDictionary(a => a.Key, a => Str(a.Value)!)),
+            (ToolServer, "tools/call") => await Call(tool!, arguments!.ToDictionary(a => a.Key, a => Str(a.Value)!), gone.Token),
             _ => Fail(-32601, "method not found"),
         };
         try { Send(new JsonObject { ["id"] = id, ["result"] = outcome }); }
         catch (IOException) { }
     }
 
-    static async Task<JsonObject> Call(Tool tool, Dictionary<string, string> arguments)
+    static async Task<JsonObject> Call(Tool tool, Dictionary<string, string> arguments, CancellationToken ct)
     {
-        try { return Ok(Content(await tool.Handler(arguments, CancellationToken.None), false)); }
+        try { return Ok(Content(await tool.Handler(arguments, ct), false)); }
+        catch (OperationCanceledException) { return Ok(Content("the run ended", true)); }
         catch (Exception e) when (e is ArgumentException or InvalidOperationException) { return Ok(Content(e.Message, true)); }
         catch (Exception) { return Ok(Content("the tool failed", true)); }
     }

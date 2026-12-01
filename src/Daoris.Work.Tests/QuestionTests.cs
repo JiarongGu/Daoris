@@ -208,6 +208,18 @@ public class QuestionTests
     }
 
     [Fact]
+    public async Task A_maker_this_home_never_minted_cannot_be_checked_so_no_holder_answers_for_it()
+    {
+        using var s = new Scratch();
+        Cast(s, Row("reader", "machine"));
+        var work = s.Work();
+        var id = await work.AskAsync(ToRole() with { Makers = ["session-of-nobody"] }, Ct);
+        await work.BindAsync(id);
+
+        Assert.Equal("work.refused.own-work", await Refusal(() => work.AnswerAsync(id, Outcome.Pass, "x", work.Holder(), Ct)));
+    }
+
+    [Fact]
     public async Task The_owners_question_takes_only_the_owners_channel()
     {
         using var s = new Scratch();

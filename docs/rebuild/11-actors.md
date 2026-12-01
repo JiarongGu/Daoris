@@ -1,20 +1,11 @@
 # Wave 4a, slice: actors (D380)
 
-Purpose: one way to say who acted. Every actor (the owner, an agent's session, the product's own job) is minted by the core
-and known by the channel the core opened to it; every act carries that identity; no press, tool call, argument or word
-selects it. The slice deletes Work's `Door` and its lineage-by-caller, the Host's agents' pipe, its stdio connector
-(`daoris-host connect`, `McpServer`) and every per-door refusal. Kernel, Host and Work production lines do not rise net;
-if the actors module needs a special case per kind beyond how each kind is admitted, the design is retired.
+Purpose: one way to say who acted. Every actor (the owner, an agent's session, a role's holder) is minted by the core and known
+by the channel the core opened to it; no press, tool call, argument or word selects it. Work's `Door` and its lineage-by-caller,
+the Host's agents' pipe, its stdio connector and every per-door refusal are gone. The production lines of kernel, agents, lines,
+work and host fell from 6,480 to about 6,450 with it.
 
-## Step 0, measured before any code (recorded like 10-real's shapes)
-
-Both adapters declare MCP over ACP (`agentCapabilities.mcpCapabilities.acp`): a server of `{ type: "acp", name, serverId }`
-in `session/new`'s `mcpServers` is served by the client, and the agent sends each MCP request to it as an ACP request
-`mcp/message` (MCP revision 2026-07-28; the envelope names the server and the inner MCP message; an inner MCP error rides a
-successful ACP response). Record, with the real set (claude-agent-acp and codex-acp at the toolchain's versions): the
-`initialize` capability, one `tools/list` and one `tools/call` as each adapter sends them, and what each does when the
-client answers an MCP error. Scrub the recording as 10-real does. If either adapter does not serve an `acp` server to its
-model, stop and say so in the hand-back: the fallback is decided then, one way for both, never one per adapter.
+## Step 0: MCP over ACP, measured on both real adapters before any code
 
 ### Recorded (claude-agent-acp 0.113.0, codex-acp 2.12.1, scrubbed; both serve an `acp` server to their model)
 
@@ -37,56 +28,58 @@ model, stop and say so in the hand-back: the fallback is decided then, one way f
 
 ## Kernel: Actors
 
-- `ActorId` (opaque, minted, never reused); `ActorKind` `Owner | Agent | Job | Anonymous`; an `Actor` record: id, kind,
-  started-by (the actor whose act started it; none for the owner's seat), family, scope (role, line, repository; given at
-  mint, never changed by the actor), epoch, ended (when, why).
-- `IActors`: `Mint(kind, startedBy, family: Inherit | Fresh, scope)`, `End(id, why)`, `Get(id)`, `SameFamily(a, b)`. Kept as
-  facts in one `FactLog` under the home (`actors/`). `Anonymous` is one well-known actor, never minted per caller.
-- A new epoch at each host start ends every actor of the previous epoch `interrupted`.
+- `Actor`: an opaque id never reused, its kind (`Owner`, `Agent`, `Job`, `Anonymous`), the actor that started it (where one did),
+  its family, its scope (role, line, repository; given at mint, never changed by the actor), the host's epoch, and why it ended.
+- `IActors`: `Mint(kind, startedBy, inheritFamily, scope)`, `End`, `Get`, `SameFamily`, and the epoch's `Owner`. The records are
+  facts in one `FactLog` under the home (`actors/`); the Host opens the one instance and hands it to Work and Lines. `Anonymous` is one
+  well-known actor, never minted per caller.
+- Opening the record starts a new epoch: every actor still live from an earlier one is ended `interrupted`, and the owner is minted.
 
 ## Agents: tools ride the agent's own connection
 
-- `StartRequest.Connectors` (stdio programs) is replaced by `Tools`: a named tool set the caller serves (each tool: name,
-  description, input schema, a handler `(arguments, ct) -> text`). `AcpDoor` declares it in `session/new` as one
-  `{ type: "acp" }` server and answers `mcp/message` for it on that run's connection: MCP `initialize` (if sent),
-  `tools/list`, `tools/call`; anything else an MCP method-not-found inside a successful response.
-- A permission ask (`session/request_permission`) on the connection is already that run's: unchanged.
-- The stub agent learns to call an `acp` server's tool (a prompt `stub:ask <role> <words>` and `stub:say <words>`), so the
-  tests drive the path without a real agent.
-- The HTTP-API kind, when built, implements the same interface: its loop calls `Tools` handlers directly.
+- `StartRequest.Tools`: the tools the caller serves (a name, a description, the fields, each a required string, and a handler).
+  `AcpDoor` declares them in `session/new` as one `{ type: "acp" }` server and answers `mcp/message` on that run's connection:
+  `server/discover` with the one answer both adapters take, `tools/list`, and `tools/call` taken only with exactly the tool's
+  fields; anything else is an MCP method-not-found inside a successful response. A handler still waiting when the run is reaped
+  is cancelled with it.
+- A permission ask (`session/request_permission`) on the connection is that run's, as before.
+- The stub agent calls a served tool on the cue `stub:tool <name> <json>`, so the tests drive the path without a real agent.
+- The HTTP-API kind, when built, implements the same interface: its loop calls the handlers directly.
 
 ## Lines and Work
 
-- A line's builder is minted (`Agent`, started-by the job that started the line, `Fresh` family, scope line + role
-  `build`); a part after a restart or a refused resume is minted `Inherit` from the previous part. The tools a line serves
-  are `ask { role, words }` and `say { words }`: no line, session or sender field; an extra field is refused by the schema.
-- Work's `Channel(Door, Who, Lineage, Tier)` becomes the `Actor` plus the tier its session reports. `IsOwner` is
-  `actor.Kind == Owner`. The own-work refusal becomes the one predicate: not counted when the answerer shares a family with
-  the asker or with a producer of the work judged. Holders are minted `Agent`, `Fresh`, scope their role.
-- Looks, recovery and landing each run as a `Job` actor started by the act that caused them.
+- Each part of a line is minted an `Agent` actor, scope role `build`, its line and repository: the first part a family of its own,
+  a later one (a resume, a part after a restart, a hand-over) the previous part's family. Its tools and its permission asks are
+  bound to that part's actor, so a late call on an older part's connection is that part's. The tools are `ask { role, words }` and
+  `say { words }`: no line, session or sender field.
+- Work's `AnswerAsync` and `AcceptAsync` take the `Actor` (and the tier its session reports). The owner is `Kind == Owner`. An answer
+  to a role's question is refused as `own-work` when the answerer shares a family with the asker or any maker of the work; a maker
+  id this home never minted refuses too, since it cannot be checked. A holder is minted `Agent` with a family of its own and is the
+  only actor bound to answer its question.
 
 ## Host: one entry
 
-- The owner's seat: the console that runs `daoris-host serve` takes the verbs on its standard input, one line each, and
-  answers on its output. A press there is the owner's.
-- The pipe stays only for `daoris-host <verb>` from any other process, which is `Anonymous`: `rows` and `none`-class acts;
-  an owner-class verb is refused saying it is the seat's. The agents' pipe, `connect` and `McpServer` are deleted.
-- Every verb goes through one dispatcher with the actor; `Verbs` no longer builds a channel of its own.
+- The owner's seat: the console that runs `daoris-host serve` takes one press a line on its standard input, in the command line's
+  words (`answer q1 yes "fine"`; double quotes keep spaces, `
+` is a new line inside a word), and answers each with one line
+  `{ ok, text }`. A press there is the owner's.
+- The pipe serves `daoris-host <verb>` from any other process as `Anonymous`: it reads `rows`; every other verb, `agent update` and
+  `rollback` among them, is refused as the seat's, so a builder cannot change the agents it runs under.
+- Every verb runs in one dispatcher (`Verbs`) with the actor of the channel it came through.
 
-## Behaviours to prove (tests first, through the executable and the stub agent)
+## Behaviours proved (through the executable and the stub agent)
 
-1. A verb typed at the seat is the owner's; the same verb through `daoris-host <verb>` from another process is anonymous,
-   and `answer` / `policy accept` are refused there.
-2. A builder's `ask` reaches its own line's question with the builder as asker; its tools take no line, and a call that
-   carries one is refused.
-3. A helper of the builder's family answering the builder's question is recorded and not counted; a holder commissioned
-   fresh is counted.
-4. A part continued after a restart is the same family as the part before it, and its answer to the earlier part's
-   question is not counted.
+1. A verb typed at the seat is the owner's; the same verb through `daoris-host <verb>` is anonymous, and `answer`, `policy` and
+   `agent update` are refused there.
+2. A builder's `ask` reaches its own line's question with its part's actor as asker; a call with a field the tool does not have is
+   refused.
+3. The asker, a maker and a helper of a maker's family are refused as `own-work`; the holder started for the question answers it.
+4. A part continued after a restart inherits the previous part's family.
 5. A host restart ends the previous epoch's actors as interrupted, and the resumed line goes on.
-6. A look and a landing are each recorded with a `Job` actor.
 
 ## Not in this slice
 
-The window seat (M2), a living process re-attached across a restart, richer scope rules, and approvals bound to an exact
-revision for every question (Delivery's witness already does it for landing).
+The window seat (M2). The product's own work as `Job` actors whose acts carry them (a look, a recovery, a landing recorded by the job
+that did it): today the looks act as the host. A living process re-attached across a restart, richer scope rules, a check of
+`mcpCapabilities.acp` before an agent without it is added, and approvals bound to an exact revision for every question (Delivery's
+witness already does it for landing).

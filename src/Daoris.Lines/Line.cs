@@ -42,11 +42,11 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
     Asking? asking;
     Asking Asks => asking ??= new Asking(owner, id, () => State, Append, () => copy.Path);
 
-    /// <summary>The two tools a builder is served over its own connection: `ask` to a role and `say` to the line's supervisor. They speak from
-    /// this line, whoever is named in them: neither takes a line, a session or a sender, so nothing in a call says who calls.</summary>
-    IReadOnlyList<Tool> Tools => [
+    /// <summary>The two tools one part's builder is served over its own connection: `ask` to a role and `say` to the line's supervisor. They speak as
+    /// that part's actor from this line: neither takes a line, a session or a sender, so nothing in a call says who calls.</summary>
+    IReadOnlyList<Tool> ToolsOf(Actor actor) => [
         new("ask", "Ask the holder of a role a question about your work and wait for its YES or NO and its words.", ["role", "words"],
-            (a, ct) => Asks.AskRoleAsync(a["role"], a["words"], ct)),
+            (a, ct) => Asks.AskRoleAsync(a["role"], a["words"], actor, ct)),
         new("say", "Tell your line's supervisor something it should know; nothing is returned but that it was told.", ["words"],
             async (a, ct) => await Options.Supervision.AskAsync(Decider.BuildRole, id, a["words"], ct) ? "told" : "nobody supervises the build role"),
     ];
@@ -108,7 +108,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         var previous = state.Parts.LastOrDefault()?.Actor is { } before ? Options.Actors.Get(before) : null;
         var actor = Options.Actors.Mint(ActorKind.Agent, previous, previous is not null, new ActorScope(Decider.BuildRole, id, state.Started.Repo));
         var started = await Options.Agents.StartAsync(new StartRequest(agent, account, copy.Path, prompt, tier?.Model, tier?.Effort, resume,
-            Tools, (ask, _) => Asks.PermitAsync(ask, Life),
+            ToolsOf(actor), (ask, _) => Asks.PermitAsync(ask, actor, Life),
             cast?.Access == "full" ? RunMode.Full : RunMode.Build), ct);
         var part = new Part(state.Parts.Count + 1, started, Options.AccountName(started.Account)) { Resumed = resume is not null, Sent = resume is null ? "" : prompt, Actor = actor };
         Append(new PartOpened(part.Id, agent.Value, part.Name, started.Account.Value, started.Conversation, why, actor.Id));
