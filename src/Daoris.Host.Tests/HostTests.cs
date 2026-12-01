@@ -83,6 +83,23 @@ public class HostTests
     }
 
     [Fact]
+    public async Task A_press_with_no_mac_on_the_owners_pipe_is_accepted_as_the_owners_and_an_owner_press_on_the_agents_door_is_refused()
+    {
+        using var home = new Home();
+        await home.ServeAsync();
+
+        var owners = await home.OwnerPressAsync("rows");
+        Assert.True(owners["ok"]!.GetValue<bool>(), owners.ToJsonString());
+
+        foreach (var verb in new[] { "rows", "answer", "policy" })
+        {
+            var agents = await home.AgentPressAsync(verb, "x");
+            Assert.False(agents["ok"]!.GetValue<bool>());
+            Assert.Contains("not the owner", agents["text"]!.GetValue<string>());
+        }
+    }
+
+    [Fact]
     public async Task Repo_add_ask_and_rows_take_the_quest_through_the_host_end_to_end_and_rows_shows_it_done()
     {
         using var home = new Home();

@@ -176,6 +176,17 @@ public class QuestionTests
     }
 
     [Fact]
+    public void A_fresh_homes_casting_names_the_sol_model_for_every_codex_row()
+    {
+        using var fresh = new Scratch();
+
+        var rows = new Casting(fresh.Path).Read().Rows.Where(r => r.Agent == "codex-acp").ToList();
+
+        Assert.NotEmpty(rows);
+        Assert.All(rows, r => Assert.Equal("gpt-6.2-sol", r.Model));
+    }
+
+    [Fact]
     public async Task Only_the_session_started_for_a_role_question_answers_it_and_never_the_asker_its_makers_or_a_channel_without_lineage()
     {
         using var s = new Scratch();

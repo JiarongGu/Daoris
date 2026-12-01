@@ -194,6 +194,24 @@ sealed class Home : IDisposable
         return JsonNode.Parse(answer ?? throw new InvalidOperationException("the host closed with no answer"))!.AsObject();
     }
 
+    /// <summary>One JSON line to a pipe of the host, its one-line answer.</summary>
+    public async Task<JsonObject> LineAsync(string pipe, object press)
+    {
+        await using var client = new NamedPipeClientStream(".", pipe, PipeDirection.InOut, PipeOptions.Asynchronous);
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        await client.ConnectAsync(stop.Token);
+        await client.WriteAsync(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(press) + "\n"), stop.Token);
+        await client.FlushAsync(stop.Token);
+        var answer = await new StreamReader(client, Encoding.UTF8).ReadLineAsync(stop.Token);
+        return JsonNode.Parse(answer ?? throw new InvalidOperationException("the host closed with no answer"))!.AsObject();
+    }
+
+    /// <summary>A press on the owner's pipe as the owner's verbs take it: a verb and its arguments, nothing else.</summary>
+    public Task<JsonObject> OwnerPressAsync(string verb, params string[] args) => LineAsync(Lock()["pipe"]!.GetValue<string>(), new { verb, args });
+
+    /// <summary>The same press on the agents' pipe.</summary>
+    public Task<JsonObject> AgentPressAsync(string verb, params string[] args) => LineAsync(Lock()["pipe"]!.GetValue<string>() + "-agents", new { verb, args });
+
     public static string Mac(byte[] key, string verb, string[] args, long at) =>
         Convert.ToHexStringLower(HMACSHA256.HashData(key, Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new object[] { verb, args, at }))));
 
