@@ -16,6 +16,7 @@
   "act.hold": "Hold to confirm: this cannot be taken back",
   "act.sending": "Sending",
   "nav.label": "Places",
+  "nav.menu": "Show the side panel",
   "status.label": "Status",
   "side.label": "Conversations",
   "side.new": "New ask",
@@ -43,7 +44,9 @@
   "account.signing-in": "Signing in {name}",
   "rail.label": "Session rail",
   "rail.toggle": "Show or hide the rail (Ctrl+Alt+B)",
-  "rail.empty": "Nothing at work for this line yet",
-  "rail.open": "Open",
+  "rail.empty": "Nothing here yet",
+  "rail.loading": "Reading what this line has…",
+  "rail.detail": "Open the detail",
+  "rail.close": "Close",
   "rail.back": "Back to the cards"
 }

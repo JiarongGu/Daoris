@@ -4,7 +4,7 @@ using Daoris.Kernel.Rows;
 namespace Daoris.Views;
 
 /// <summary>The cards of a session's rail, chosen and counted from the rows the units published about the line (they name it by Subject): its environment (repository, copy,
-/// access, the parts), the actors at work for it, the requirements its delivery run judges, and what it has changed, with the chip the bar wears below the rail's width, worded
+/// access, the parts, each again as a line of its own), the actors at work for it, the requirements its delivery run judges, and what it has changed, with the chip the bar wears below the rail's width, worded
 /// from the same rows. Nothing here judges: a count is of rows' states and figures they carry, and a card nothing reports on says so apart from one that is empty.</summary>
 static class SessionRail
 {
@@ -31,6 +31,8 @@ static class SessionRail
 
         var environment = Kind("fact").Where(r => Environment.Contains(r.Class)).OrderBy(r => Array.IndexOf(Environment, r.Class)).ThenBy(r => r.Id, StringComparer.Ordinal);
         var actors = Kind("reader").Concat(Kind("holder")).Concat(Kind("process")).Where(r => Actors.Contains(r.Kind)).OrderBy(At).ThenBy(r => r.Id, StringComparer.Ordinal).ToList();
+        // The environment names each part again, as a line of its own (a row is drawn in one shape, and the agents card draws the part as an agent).
+        var inEnvironment = partRows.Select(p => p with { Id = $"rail/part/{p.Id}", Kind = "env-part", Shape = Shape.Line, Acts = [], Children = [], Version = 1 }).ToList();
         var working = partRows.Concat(actors).Count(r => r.State == RowState.Working);
 
         // The line's delivery run (the latest) stands for its requirements, in its own order; they are the run card's rows, joined by Subject, never copied.
@@ -50,7 +52,7 @@ static class SessionRail
 
         var sections = new[]
         {
-            new Section("rail/environment", "views.rail.environment", [.. Ids(environment), .. partRows.Select(p => p.Id)], Draw: Shape.Line),
+            new Section("rail/environment", "views.rail.environment", [.. Ids(environment), .. Ids(inEnvironment)], Draw: Shape.Line),
             new Section("rail/agents", "views.rail.agents", [.. partRows.Select(p => p.Id), .. Ids(actors)], Count("views.rail.working", ("count", working)), Draw: Shape.Agent),
             new Section("rail/progress", "views.rail.card.progress", Ids(requirements).ToList(), run is null ? null : Count("views.rail.progress", ("done", done), ("total", requirements.Count)), Draw: Shape.Requirement),
             new Section("rail/changes", "views.rail.card.changes", changes, copy ? Count("views.rail.changes", ("added", added), ("removed", removed)) : Text.Of("views.rail.not-reported"), Draw: Shape.Line),
@@ -65,6 +67,6 @@ static class SessionRail
         if (working > 0) Piece("agents", Count("views.rail.chip.agents", ("count", working)));
         var chip = new Row(chipId, "chip", 1, Text.Of("views.rail.chip"), null, working > 0 ? RowState.Working : RowState.Idle, null, null, null, [],
             new Evidence("measured", mine.Count == 0 ? DateTimeOffset.UnixEpoch : mine.Max(At), null), [.. Ids(pieces)], Shape.Line, line);
-        return (new Region(Places.Beside, sections, [chip.Id]), [.. (checks is null ? [] : new[] { checks }), chip, .. pieces]);
+        return (new Region(Places.Beside, sections, [chip.Id]), [.. inEnvironment, .. (checks is null ? [] : new[] { checks }), chip, .. pieces]);
     }
 }

@@ -33,7 +33,7 @@ public class RailCardsTests
 
         var card = Card(rows, "rail/environment");
 
-        Assert.Equal(["fact/q1/repo", "r/k-1/folder", "fact/q1/access", "part/q1/1"], card.Members);
+        Assert.Equal(["fact/q1/repo", "r/k-1/folder", "fact/q1/access", "rail/part/part/q1/1"], card.Members);   // the part again, as a line: the agents card draws the part itself as an agent
         Assert.Equal(Shape.Line, card.Draw);
     }
 

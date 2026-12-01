@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from "react";
 import { binding, bindingsFor, typingNow, type Binding } from "./keys.ts";
 import { close, overlay, show } from "./overlay.ts";
+import { closeFloats } from "./rail.ts";
 import { go } from "./router.ts";
 import { useActivities } from "./views.tsx";
 
@@ -17,7 +18,7 @@ export function useKeys(): void {
     const listen = (event: KeyboardEvent) => {
       const bound = binding(event, table, typingNow());
       if (!bound) return;
-      if (bound.id === "close") { close(); return; }
+      if (bound.id === "close") { if (!overlay()) closeFloats(); close(); return; }
       event.preventDefault();
       if (bound.go) { close(); go(bound.go); return; }
       const open = overlay();

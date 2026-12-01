@@ -1,13 +1,11 @@
 import { show, ui } from "../core/translate.ts";
-import { toggleRail, useRailKey } from "../core/rail.ts";
+import { useRailKey } from "../core/rail.ts";
 import { useRow } from "../core/views.tsx";
-import { Button } from "../atoms/button.tsx";
-import { Icon } from "../atoms/icon.tsx";
 import { Bar } from "../molecules/bar.tsx";
 import { StateLine } from "../molecules/state-line.tsx";
 import { Dock } from "../organisms/dock.tsx";
 import { Parts } from "../organisms/parts.tsx";
-import { Rail } from "../organisms/rail.tsx";
+import { Rail, RailChip, RailToggle } from "../organisms/rail.tsx";
 import { SideList } from "../organisms/side-list.tsx";
 import { Transcript } from "../organisms/transcript.tsx";
 import { Reading } from "../templates/reading.tsx";
@@ -20,12 +18,11 @@ export function Session({ place }: { place: string }) {
   const header = useRow("section/session");
   const line = useRow(header?.children[0] ?? "");
   useRailKey();
-  const toggle = <Button size="square" variant="ghost" onClick={toggleRail} title={ui("rail.toggle")} aria-label={ui("rail.toggle")}><Icon name="rail" /></Button>;
   return (
     <Shell place={place} side={<SideList region="region/side" place={place} />} rail={<Rail />}>
       <Reading
         follow
-        bar={<Bar title={line ? show(line.title) : ui("home.connecting")} sub={line?.detail ? show(line.detail) : undefined} mark={line ? <StateLine row={line} /> : undefined} parts={line ? <Parts ids={line.children} /> : undefined} end={toggle} />}
+        bar={<Bar title={line ? show(line.title) : ui("home.connecting")} sub={line?.detail ? show(line.detail) : undefined} mark={line ? <StateLine row={line} /> : undefined} parts={line ? <Parts ids={line.children} /> : undefined} end={<><RailChip /><RailToggle /></>} />}
         dock={line ? <Dock line={line} /> : undefined}
       >
         <Transcript id="section/story" />

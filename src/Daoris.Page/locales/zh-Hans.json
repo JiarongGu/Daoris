@@ -16,6 +16,7 @@
   "act.hold": "按住以确认：此操作无法撤回",
   "act.sending": "发送中",
   "nav.label": "页面",
+  "nav.menu": "显示侧边栏",
   "status.label": "状态",
   "side.label": "会话",
   "side.new": "新请求",
@@ -43,7 +44,9 @@
   "account.signing-in": "正在登录 {name}",
   "rail.label": "会话侧栏",
   "rail.toggle": "显示或隐藏侧栏（Ctrl+Alt+B）",
-  "rail.empty": "这条线还没有智能体在工作",
-  "rail.open": "打开",
+  "rail.empty": "这里还没有内容",
+  "rail.loading": "正在读取这条线的内容…",
+  "rail.detail": "打开详情",
+  "rail.close": "关闭",
   "rail.back": "返回卡片"
 }
