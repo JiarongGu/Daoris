@@ -3,4 +3,4 @@
 .phase-words { display: flex; flex-direction: column; min-width: 0; }
 .phase-words .text.soft { font-size: var(--text-caption); }
 .phase[data-state="Idle"] .text.strong { color: var(--ink-faint); font-weight: normal; }
-.phase .time { font-size: var(--text-caption); color: var(--ink-faint); }
+.phase .time { font-size: var(--text-caption); }

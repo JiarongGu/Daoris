@@ -79,7 +79,7 @@ Every place is a root row whose children are **region rows** (`…/side`, `…/m
 | **Session** `#session/<id>` | conversations | The transcript (below), the composer where the line takes words. |
 | **Front desk** `#desk` | conversations | The same transcript template: the assistant's conversation, its proposals as decision cards. |
 | **Asks** `#asks`, `#ask/<id>` | the asks, newest first | One ask: the owner's words, its requirements each with its evidence, a lane per repository with its quest and line (a press opens the session), what waits on what. |
-| **Studio** `#studio` | Accounts, Repositories (later Roles, Connectors) | Accounts: one card each (agent, name, state mark, limit and reset as the row words them, acts: sign in, switch off, rename), *Add an account* opening the three-step flow in place. Repositories: one line each (name, folder shown as a middle-cut path, state), *Add a repository* with the folder dialog. *Ask the front desk* opens it in the rail. |
+| **Studio** `#studio` | Accounts, Repositories as links to their sections, each with its count the core states (later Roles, Connectors) | Accounts: one card each (agent, name, state mark, limit and reset as the row words them, acts: sign in, switch off), the form that adds one standing first in its section (slice 5; rename comes later) and offering only the agents the window can sign in. Repositories: one line each (name, folder shown as a middle-cut path, state), *Add a repository* with the folder dialog. *Ask the front desk* opens it in the rail. |
 | **Settings** `#settings` | the domains (Appearance, Language, Risk policy, Updates, About) | One domain: setting rows (label, hint, control), each a row of kind `setting` whose acts carry the value. |
 
 **A session's transcript** reads like a conversation, in the core's time order, one renderer per shape:
@@ -234,11 +234,11 @@ component's CSS in tokens. Nothing is imported from the reference area, and noth
   activity bar and status bar item anatomy; `RightDock` and the session panel (Passage, Running, Made) as `rail`; the palette's box and keys; `GetStarted`'s ordered
   steps; Ask Daoris's place in the dock, its starters and the palette's *Ask: "…"* line, as the front desk; `SettingsView` and
   `DomainList`'s list-and-page layout, `AppearanceDomain`.
-- **The account flow, ported whole in what the owner sees**: `AddAccount`'s three steps (signing back in? use its row; the
+- **The account flow, ported in what the owner sees; slice 5 built the steps and the card, and the rest has a place**: `AddAccount`'s three steps (signing back in? use its row; the
   tool's own sign-in; *Signed in as …, its name, Done*), `SignInSteps` (the phases *Starting*, *Waiting on your browser*,
-  *Checking who signed in*, *Joining the lists*; copy link, the device code and its expiry, the code box, *Try again*, *Use a
+  *Checking who signed in* (Daoris does not read who signed in, so the step reads *Checking the sign-in*), *Joining the lists*; copy link, the device code and its expiry, the code box, *Try again*, *Use a
   device code*, the tool's own output one disclosure away), `AccountRow`'s card and its allowance bar (thin, square, never
-  wider than the share).
+  wider than the share). Built in slice 5: the three steps of adding (the agent, the name, which home), the line *Signing back in? Use Sign in on its card.*, the phases with their times, the card with its state and acts, and the switch off and on. Where each cut piece lands: the plan and the allowance windows come in slice 15, after the adapters are measured; rename and the grouping by agent come later, with the Studio's board; the sign-in's link and device code come before Codex accounts (they need a phase row's fields, §4 item 3).
 - Replaced, and this is where the old flow's complexity was: `agents.ts`, `harnessRuns.tsx`, `SignIn.tsx`'s console hook and
   the reading of link, code and prompt "from the tool's lines by their shape" (about 1,100 lines of page judgement): Agents
   does it in C# and sends phase rows. Likewise `groups.ts`, `useSessionGroups`, `attention.ts`, `AttentionRow`,
@@ -290,7 +290,7 @@ Each is small, visible in the window, tests first where it has a behaviour, and 
 | 2 | **Transcript.** Shapes for story rows; `prose`, `fold`, `said-head`, `transcript`, `run-card`; follow-the-foot scrolling; `reading` template. | A session reads as a conversation with its run inline | +800 |
 | 3 | **Decision card and acts.** Restyle; the held press's fill; `note`, `toasts`; settled and withdrawn states. | Answering feels finished, on Home and in a session | +300 |
 | 4 | **Home and the composer.** One `composer` with `pick`; Home's sections, greeting, *Caught up*; `side-list` with the sections. | Open the window, type, follow | +450 |
-| 5 | **Studio and the account flow.** `account-card`, `sign-in`, `phase-list`, repository lines; Agents sends phase rows; an account's plan, windows and *Read again* (never probed on a timer); a per-account switch. | Add an account in three steps, watch it sign in, read its allowance | +850 |
+| 5 | **Studio and the account flow.** `account-card`, `sign-in`, `phase-list`, repository lines; Agents sends phase rows; a per-account switch (built). The account's plan, windows and *Read again* move to slice 15; rename and grouping by agent come later; the link and device code before Codex accounts. | Add an account in three steps and watch it sign in (its allowance reading is slice 15) | +850 |
 | 6 | **Palette, keys, search.** `palette`, `keys`; the `palette` place in Views; settings found in the palette; side search. | Ctrl+K reaches anything | +420 |
 | 7 | **The session rail and narrow.** The `rail` region with Environment, Progress and Changes, the chip; the drawer, the bottom tabs, the sheet; the inspector absorbed. | What a session is and has made, beside it; the window works beside an editor | +650 |
 | 8 | **The front desk.** The agent and its tools in C#; proposal rows; `#desk`; *Get started*; the palette's *Ask* line; starters. | Set up by saying so, one press per act | +300 |
