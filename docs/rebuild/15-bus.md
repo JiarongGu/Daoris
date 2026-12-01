@@ -68,8 +68,8 @@ names the surface's digest.
   command are its app and data folders, and a program in its data folder is refused, so nothing it wrote there runs as it.
 - **A bounded wire.** Frames to a plugin wait in a queue of its own (256) that one writer drains, each write within 30 seconds; a line
   from it, on either stream, is at most 1 MiB; it emits, and writes lines to the Host's log, at most 200 times a second. Past any of
-  these it is ended `Broken`, so a plugin that stops reading or floods never holds the Host; its subscription's handler only queues,
-  so the bus's bound applies. A frame the Host cannot act on is logged and passed over, and the wire reads on.
+  these it is ended `Broken`, so a plugin that stops reading or floods never holds the Host; its subscription's handler starts it and
+  queues on a task of its own, which the bus's bound applies to. A frame the Host cannot act on is logged and passed over, and the wire reads on.
 - **Routes.** `IRoutes` (a Kernel port) asks `<plugin>/<route>` as a bus request (answerer `plugin:<id>`, a deadline of five
   minutes) with the repository, branch, line and commit, under the key `<run>/<commit>`, the same for every ask about that
   candidate: `route.perform@1` performs the landing under it (opens the pull request, or finds the one opened under it), and
