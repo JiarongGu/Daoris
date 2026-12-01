@@ -24,7 +24,7 @@ export function Setting({ row, press }: { row: Row; press: Press }) {
   return (
     <SettingRow label={show(row.title)} hint={row.detail ? show(row.detail) : undefined} data={row.id}
       control={<>{control}<RowActs row={row} press={press} primary={false} acts={picks ? row.acts : [form.send, ...row.acts]} refusal={refusal}
-        payload={() => ({ [form.field]: typed })} done={(_, act) => { if (act.verb === form.send.verb) setWords(null); }} /></>}
+        payload={() => ({ [form.field]: typed })} done={(_, act) => { if (act === form.send) setWords(null); }} /></>}
       note={<Note tone="fail">{refusal[0]}</Note>} />
   );
 }
