@@ -35,8 +35,13 @@ public class ViewServiceTests
     static async Task<ViewService> Started(Clock clock, params Row[] rows)
     {
         var service = new ViewService([new Unit(rows)], Scratch(), clock, () => { }, _ => { });
-        for (var i = 0; i < 200 && !service.Compose("home", DateTimeOffset.MinValue, 50).ContainsKey(rows[0].Id); i++) await Task.Delay(25);
-        return service;
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        while (true)
+        {
+            var next = service.Changed();   // taken before the rows are read, so a row that arrives during the read is not missed
+            if (service.Compose("home", DateTimeOffset.MinValue, 50).ContainsKey(rows[^1].Id)) return service;
+            await next.WaitAsync(deadline.Token);
+        }
     }
 
     [Fact]
