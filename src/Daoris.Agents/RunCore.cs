@@ -26,6 +26,9 @@ internal sealed class RunCore(Accounts accounts, AccountId account, IClock clock
 
     public void MessageEnded() => Emit(new MessageEnded(Now), record: false);
 
+    /// <summary>Hands on what the agent reported during a turn; recorded into the account only where it says something of it (a live window).</summary>
+    public void Report(RunFact fact, bool record = false) => Emit(fact, record);
+
     public void Tier(string? asked, string? acknowledged, string? ran)
     {
         if (asked is not null || acknowledged is not null || ran is not null) Emit(new TierRan(Now, asked, acknowledged, ran));

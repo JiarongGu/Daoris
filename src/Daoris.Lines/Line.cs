@@ -40,6 +40,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         public string Last = "";
         public bool Superseded, Wrote, Resumed, TurnSeen;
         public string Sent = "";
+        public Spent? Turn;   // what the agent reported spending that no fact holds yet: the next turn's end or the part's end writes it
         public readonly TaskCompletionSource Ended = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
@@ -71,6 +72,26 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
 
     /// <summary>The asks the policy allowed this line's builder since this host began, counted by kind.</summary>
     internal IReadOnlyList<(string Kind, int Count, DateTimeOffset Last)> Allowed => asking?.Allowed ?? [];
+
+    readonly System.Collections.Concurrent.ConcurrentDictionary<int, PartFigures> figures = new();
+
+    /// <summary>What each part's agent has reported and Daoris sent it, by part (in memory: a restart forgets it until the agent reports again).</summary>
+    internal IReadOnlyDictionary<int, PartFigures> Figures => new Dictionary<int, PartFigures>(figures);
+
+    void Figure(Part part, Func<PartFigures, PartFigures> change)
+    {
+        figures.AddOrUpdate(part.Id, _ => change(new PartFigures()), (_, was) => change(was));
+        owner.Changed();
+    }
+
+    Task SayToAsync(Part part, string text, long owner)
+    {
+        Figure(part, f => f.Sent(text, owner));
+        return part.Run.SayAsync(text, Life);
+    }
+
+    /// <summary>The agent's tokens as the line keeps them, mapped here at the edge so a name changed in Agents never changes a stored fact.</summary>
+    static Spent Spend(TurnTokens t) => new(t.Turn.Input, t.Turn.Cached, t.Turn.Output, t.ByModel.ToDictionary(m => m.Key, m => new Spent(m.Value.Input, m.Value.Cached, m.Value.Output)));
 
     LinesOptions Options => owner.Options;
     CancellationToken Life => owner.Life.Token;
@@ -141,7 +162,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
     static AgentId AgentOf(LineState state) => new(state.Parts.LastOrDefault()?.Agent ?? state.Started.Agent);
 
     /// <summary>Opens the next part, on the part before it agent unless one is named; the one before has ended (its fact written) by now.</summary>
-    async Task OpenPartAsync(string why, string prompt, string? resume, AccountId? account, CancellationToken ct, AgentId? agent = null)
+    async Task OpenPartAsync(string why, string prompt, string? resume, AccountId? account, CancellationToken ct, AgentId? agent = null, long owner = 0)
     {
         var state = State;
         agent ??= AgentOf(state);
@@ -152,10 +173,12 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         // A builder is an actor of its own; a part that goes on from an earlier one (a resume, a part after a restart, a hand-over) is of that part's family, the first of a line a fresh one.
         var previous = state.Parts.LastOrDefault()?.Actor is { } before ? Options.Actors.Get(before) : null;
         var actor = Options.Actors.Mint(ActorKind.Agent, previous, previous is not null, new ActorScope(Decider.BuildRole, id, state.Started.Repo, agent.Value));
+        var tools = ToolsOf(actor);
         var started = await Options.Agents.StartAsync(new StartRequest(agent, account, copy.Path, prompt, tier?.Model, tier?.Effort, resume,
-            ToolsOf(actor), (ask, _) => Asks.PermitAsync(ask, actor, Life),
+            tools, (ask, _) => Asks.PermitAsync(ask, actor, Life),
             cast?.Access == "full" ? RunMode.Full : RunMode.Build), ct);
         var part = new Part(state.Parts.Count + 1, started, Options.AccountName(started.Account)) { Resumed = resume is not null, Sent = resume is null ? "" : prompt, Actor = actor };
+        figures[part.Id] = new PartFigures { Tools = tools.Sum(t => PartFigures.Estimate(t.Name + t.Description + string.Concat(t.Fields))) }.Sent(prompt, owner);   // published with the part, by its PartOpened below
         Append(new PartOpened(part.Id, agent.Value, part.Name, started.Account.Value, started.Conversation, why, actor.Id, cast?.Access == "full" ? "full" : "restricted"));
         current = part;
         _ = Task.Run(() => PumpAsync(part));
@@ -166,7 +189,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
     {
         lock (part) { if (part.Wrote) return; part.Wrote = true; }
         if (part.Actor is { } actor) Options.Actors.End(actor, how);
-        Append(new PartEnded(part.Id, how, words));
+        Append(new PartEnded(part.Id, how, words, Interlocked.Exchange(ref part.Turn, null)));
     }
 
     static string? Clip(string? words, int cap) => words is { Length: > 0 } && words.Length > cap ? words[..cap] : words;
@@ -179,12 +202,14 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
             await foreach (var fact in part.Run.Facts)
             {
                 if (fact is AgentTurnEnded) part.TurnSeen = true;
+                if (fact is AgentTurnEnded or ContextNow or ToolCalled or ServerGiven) Figure(part, f => f.Take(fact));
                 switch (fact)
                 {
                     case AgentSaid said: part.Last = said.Text; break;
                     case TierRan tier: Append(new PartTier(part.Id, tier.Ran)); break;
+                    case TurnTokens tokens: part.Turn = part.Turn?.Plus(Spend(tokens)) ?? Spend(tokens); break;   // a late result's (after a quiet end) go with the next end
                     case AgentTurnEnded when !part.Superseded:
-                        Append(new TurnEnded(part.Id, part.Last.Length <= LastCap ? part.Last : part.Last[..LastCap]));   // first, before anything can fail
+                        Append(new TurnEnded(part.Id, part.Last.Length <= LastCap ? part.Last : part.Last[..LastCap], Interlocked.Exchange(ref part.Turn, null)));   // first, before anything can fail
                         await Guarded(SettleAsync);
                         break;
                     case Ended ended:
@@ -361,10 +386,10 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
                 break;
             case Decision.Nudge:
                 Append(new Said(State.Words.Count + 1, NudgeWords, Level.Ordinary, "lines", null));
-                await TellAsync(text => current!.Run.SayAsync(text, Life));
+                await TellAsync((text, owner) => SayToAsync(current!, text, owner));
                 break;
             case Decision.Resume:
-                await TellAsync(text => current!.Run.SayAsync(text, Life));
+                await TellAsync((text, owner) => SayToAsync(current!, text, owner));
                 break;
             case Decision.Ask ask:
                 var supervised = await Options.Supervision.AskAsync(ask.Role, id, AskedOfSupervisor, Life);
@@ -374,14 +399,16 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
     }
 
     /// <summary>Says the held words that fit one turn. Each is marked `Sending` before, `Delivered` after saying succeeded; a throw puts them
-    /// back to held for the next turn's end.</summary>
-    async Task TellAsync(Func<string, Task> send, string? prefix = null)
+    /// back to held for the next turn's end. The send is given the text and Daoris's estimate of the owner's own words in it (the rest is Daoris's).</summary>
+    async Task TellAsync(Func<string, long, Task> send, string? prefix = null)
     {
-        var (told, words) = Brief.Told(State.Pending, TurnBudget, Spill("word"));
+        var pending = State.Pending;
+        var (told, words) = Brief.Told(pending, TurnBudget, Spill("word"));
         if (words.Count == 0 && prefix is null) return;
         var text = prefix is null ? told : words.Count == 0 ? prefix : prefix + "\n\n" + told;
+        var owner = pending.Where(w => w.By == LinesOptions.Owner && words.Contains(w.Id)).Sum(w => PartFigures.Estimate(w.Words));
         foreach (var word in words) Append(new Sending(word));
-        try { await send(text); }
+        try { await send(text, owner); }
         catch
         {
             foreach (var word in words) Append(new Unsent(word));
@@ -396,7 +423,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         var state = State;
         var last = state.Parts[^1];
         var resume = last.Conversation.Length > 0 ? last.Conversation : null;
-        try { await TellAsync(text => OpenPartAsync("now", text, resume, new AccountId(last.AccountId), Life, new AgentId(last.Agent)), resume is null ? BriefedPrompt(state) : null); }
+        try { await TellAsync((text, owner) => OpenPartAsync("now", text, resume, new AccountId(last.AccountId), Life, new AgentId(last.Agent), owner), resume is null ? BriefedPrompt(state) : null); }
         catch (Exception e) when (e is not OperationCanceledException) { Failed(e); }
     }
 
@@ -491,8 +518,8 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
             var told = GoOnWords(end.EndedWords);
             var account = new AccountId(end.AccountId);
             var agent = new AgentId(end.Agent);
-            if (end.Conversation.Length > 0) await TellAsync(text => OpenPartAsync("transient", text, end.Conversation, account, Life, agent), told);
-            else await TellAsync(text => OpenPartAsync("transient", text, null, account, Life, agent), BriefedPrompt(state) + "\n\n" + told);   // no session was ever opened: briefed, as a fresh part is
+            if (end.Conversation.Length > 0) await TellAsync((text, owner) => OpenPartAsync("transient", text, end.Conversation, account, Life, agent, owner), told);
+            else await TellAsync((text, owner) => OpenPartAsync("transient", text, null, account, Life, agent, owner), BriefedPrompt(state) + "\n\n" + told);   // no session was ever opened: briefed, as a fresh part is
         }
         catch (Exception e) when (e is not OperationCanceledException) { Failed(e); }
     });
@@ -536,7 +563,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
             var last = state.Parts.Last();
             var goesOn = move.Account.Value == last.AccountId && move.Agent.Value == last.Agent && last.Conversation.Length > 0;
             if (goesOn)
-                await TellAsync(text => OpenPartAsync(move.Why, text, last.Conversation, move.Account, Life, move.Agent), move.Why switch { "restart" => RestartWords, "transient" => GoOnWords(last.EndedWords), "now" => null, _ => ResetWords });
+                await TellAsync((text, owner) => OpenPartAsync(move.Why, text, last.Conversation, move.Account, Life, move.Agent, owner), move.Why switch { "restart" => RestartWords, "transient" => GoOnWords(last.EndedWords), "now" => null, _ => ResetWords });
             else
                 await OpenPartAsync(move.Why, BriefedPrompt(state), null, move.Account, Life, move.Agent);
         }

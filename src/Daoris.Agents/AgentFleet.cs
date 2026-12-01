@@ -181,13 +181,13 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
         if (!renewal && guard.Expiring(adapter, fact)) return null;
         lock (gate) if (failures.TryGetValue(account.Value, out var failed) && now < failed.Until) return null;
 
-        IReadOnlyList<WindowUse>? windows = null;
+        (IReadOnlyList<WindowUse> Windows, string? Plan)? read = null;
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(o.ReadTimeout);
         var before = renewal || adapter.CredentialFile is not { } file ? null : StoredSignIn.Held(fact.Folder, file);
         var held = renewal || before is not null;   // a renewal runs only on a sign-in that holds tokens (the guard saw them expiring)
         PutResult? restored = null;
-        try { windows = await Probe(adapter, fact, probe, limit.Token); }
+        try { read = await Probe(adapter, fact, probe, limit.Token); }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { }
         catch (Exception e) when (e is IOException or Win32Exception or InvalidOperationException) { }
         finally { restored = SignInGuard.Restore(adapter, fact, before); }
@@ -198,7 +198,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
 
         lock (gate)
         {
-            if (windows is not { Count: > 0 })
+            if (read is not { Windows.Count: > 0 })
             {
                 var fails = failures.GetValueOrDefault(account.Value).Fails;
                 failures[account.Value] = (fails + 1, now + Backoff[Math.Min(fails, Backoff.Length - 1)]);
@@ -206,19 +206,19 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
             }
             failures.Remove(account.Value);
         }
-        var used = new Used(now, windows);
+        var used = new Used(now, read.Value.Windows, read.Value.Plan);
         accounts.Record(account, used);
         return used;
     }
 
-    async Task<IReadOnlyList<WindowUse>?> Probe(AgentAdapter adapter, AccountFact fact, UsageProbe probe, CancellationToken ct)
+    async Task<(IReadOnlyList<WindowUse> Windows, string? Plan)?> Probe(AgentAdapter adapter, AccountFact fact, UsageProbe probe, CancellationToken ct)
     {
         await using var process = held.Start(LaunchEnvironment.Prepare(adapter, Input(adapter, fact, fact.Folder), probe.Command),
             Owner(adapter, new AccountId(fact.Id)));
         _ = new Stderr(process);
         foreach (var line in probe.Input) process.Input.WriteLine(line);
         await foreach (var line in process.Lines.WithCancellation(ct))
-            if (probe.Read(line, clock.Now) is { } windows) return windows;
+            if (probe.Read(line, clock.Now) is { } windows) return (windows, probe.Plan(line));
         return null;
     }
 

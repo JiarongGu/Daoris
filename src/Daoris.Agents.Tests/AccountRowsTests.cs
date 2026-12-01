@@ -52,7 +52,7 @@ public class AccountRowsTests : IDisposable
         await foreach (var change in rows.Watch(Guard()))
         {
             found.Add(Assert.IsType<Upserted>(change).Row);
-            if (found.Count == count) break;
+            if (found.Count(r => r.Kind == AccountRows.RowKind) == count) break;
         }
         return found;
     }
@@ -90,7 +90,7 @@ public class AccountRowsTests : IDisposable
             case "off": accounts.Switch(id, false); break;
         }
         var row = await RowOf(id);
-        Assert.Equal(("account", "a", null, "claude-code", 0), (row.Kind, row.Title.Authored, row.Title.Words, row.Detail!.Words!.Args!["agent"], row.Children.Count));
+        Assert.Equal(("account", "a", null, "claude-code", 0), (row.Kind, row.Title.Authored, row.Title.Words, row.Detail!.Words!.Args!["agent"], row.Children.Count(c => c.Contains("/phase/", StringComparison.Ordinal))));
         Assert.Equal(state, row.State);
         Assert.Equal(acts.Split(','), row.Acts.Select(a => a.Verb));
         Assert.Equal((waits, deadline), (row.WaitsOn is not null, row.Deadline == clock.Now + Min(90)));
@@ -104,7 +104,7 @@ public class AccountRowsTests : IDisposable
         clock.Now += Min(5);
         accounts.Record(Ready("said"), new Limited(clock.Now, null, clock.Now + Min(60), "x"));
         Use(Ready("read"), "five_hour", 0.1, Min(60));
-        var all = (await Snapshot()).Select(r => (r.Evidence.How, r.Evidence.AsOf)).ToList();
+        var all = (await Snapshot()).Where(r => r.Kind == AccountRows.RowKind).Select(r => (r.Evidence.How, r.Evidence.AsOf)).ToList();
         Assert.Equal([("guessed", clock.Now - Min(5)), ("said", clock.Now), ("read", clock.Now)], all);
     }
 
@@ -130,13 +130,29 @@ public class AccountRowsTests : IDisposable
     public async Task Read_usage_asks_the_agents_once_and_shows_what_was_read_and_a_read_that_found_nothing_is_refused_with_words()
     {
         var id = Ready("a");
-        agents.Reads = [new WindowUse("five_hour", 0.95, clock.Now + Min(30))];
+        (agents.Reads, agents.Plan) = ([new WindowUse("five_hour", 0.95, clock.Now + Min(30)), new WindowUse("seven_day", 0.4, clock.Now + Min(600))], "team");
+        await using var mirror = new Mirror(rows);
         var answer = await rows.PressAsync(Press(await RowOf(id), "read-usage"), Guard());
-        Assert.Equal((1, "read"), (agents.ReadCount, answer.Row!.Evidence.How));
+        Assert.Equal((1, "read", "agents.account.act.read-usage"), (agents.ReadCount, answer.Row!.Evidence.How, answer.Row.Acts.Single(a => a.Verb == "read-usage").Label.Key));
+        // Under the card: the plan the probe named, then each window with its share and reset.
+        var shown = await mirror.Until(m => m.TryGetValue(id.Value, out var a) && a.Children.Count == 3 && a.Children.All(m.ContainsKey));
+        var under = shown[id.Value].Children.Select(c => shown[c]).ToList();
+        Assert.Equal((AccountWords.Plan, "team"), (under[0].Title.Words!.Key, under[0].Title.Words!.Args!["plan"]));
+        Assert.Equal([(AccountWords.WindowFive, 95, clock.Now + Min(30)), (AccountWords.WindowWeek, 40, clock.Now + Min(600))], under.Skip(1).Select(w => (w.Title.Words!.Key, w.Figures!["share"], w.Deadline!.Value)));
 
         agents.Reads = null;
         var none = await rows.PressAsync(Press(answer.Row, "read-usage"), Guard());
         Assert.Equal(AccountWords.RefusedUnread, none.Refusal!.Key);
+
+        // A limit is a window worded as one; a window past its reset is no row, so after a limit's reset the ring (the fullest window) no longer reads 100%.
+        foreach (var family in new[] { null, "opus" }) accounts.Record(id, new Limited(clock.Now, family, clock.Now + Min(10), "x"));
+        var limited = await mirror.Until(m => m.ContainsKey($"{id.Value}/window/limit") && m.ContainsKey($"{id.Value}/window/family:opus"));
+        Assert.Equal((AccountWords.WindowLimit, AccountWords.WindowFamily, "opus"), (limited[$"{id.Value}/window/limit"].Title.Words!.Key, limited[$"{id.Value}/window/family:opus"].Title.Words!.Key, limited[$"{id.Value}/window/family:opus"].Title.Words!.Args!["family"]));
+        Assert.Equal(100, limited.Values.Where(r => r.Kind == "window").Max(r => r.Figures!["share"]));
+        clock.Now += Min(31);   // the limits and the five-hour window have reset
+        rows.Refresh();
+        var lapsed = await mirror.Until(m => !m.ContainsKey($"{id.Value}/window/limit"));
+        Assert.Equal(40, Assert.Single(lapsed.Values, r => r.Kind == "window").Figures!["share"]);
     }
 
     // The rows as the window holds them: each change applied as it arrives, and a wait that ends when the rows show what the test is after (or at the guard).
@@ -384,6 +400,7 @@ public class AccountRowsTests : IDisposable
     {
         public int ReadCount;
         public IReadOnlyList<WindowUse>? Reads;
+        public string? Plan;
         public Action? Before;
 
         public IReadOnlyList<AgentInfo> Known => [];
@@ -399,7 +416,7 @@ public class AccountRowsTests : IDisposable
             ReadCount++;
             Before?.Invoke();
             if (Reads is null) return Task.FromResult<Used?>(null);
-            var used = new Used(clock.Now, Reads);
+            var used = new Used(clock.Now, Reads, Plan);
             accounts.Record(account, used);   // throws for an account that has vanished
             return Task.FromResult<Used?>(used);
         }

@@ -8,6 +8,7 @@
   "state.failed": "失败",
   "state.off": "已关闭",
   "state.until": "直到",
+  "meter.resets": "重置于",
   "evidence.read": "读取所得",
   "evidence.said": "对方所述",
   "evidence.measured": "实测",

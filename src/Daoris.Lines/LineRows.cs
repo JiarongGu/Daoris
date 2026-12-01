@@ -1,3 +1,4 @@
+using Daoris.Agents;
 using System.Globalization;
 using System.Text.Json;
 using System.Threading.Channels;
@@ -12,7 +13,7 @@ internal sealed class LineRows : IRowSource
 {
     public const string LineKind = "line", PartKind = "part", WordKind = "word", OutputKind = "output", CallsEarlier = "calls-earlier";
 
-    readonly Func<IReadOnlyList<(string Id, LineState State, IReadOnlyList<(DateTimeOffset At, LineFact Fact)> Facts, IReadOnlyList<(string Kind, int Count, DateTimeOffset Last)> Allowed)>> states;
+    readonly Func<IReadOnlyList<(string Id, LineState State, IReadOnlyList<(DateTimeOffset At, LineFact Fact)> Facts, IReadOnlyList<(string Kind, int Count, DateTimeOffset Last)> Allowed, IReadOnlyDictionary<int, PartFigures> Figures)>> states;
     readonly ILineDeeds deeds;
     readonly Func<string?, Words> who;
     readonly object gate = new();
@@ -21,7 +22,7 @@ internal sealed class LineRows : IRowSource
     readonly Dictionary<string, long> high = [];
     readonly long start;
 
-    public LineRows(Func<IReadOnlyList<(string Id, LineState State, IReadOnlyList<(DateTimeOffset At, LineFact Fact)> Facts, IReadOnlyList<(string Kind, int Count, DateTimeOffset Last)> Allowed)>> states, ILineDeeds deeds, IClock clock, Func<string?, Words> who)
+    public LineRows(Func<IReadOnlyList<(string Id, LineState State, IReadOnlyList<(DateTimeOffset At, LineFact Fact)> Facts, IReadOnlyList<(string Kind, int Count, DateTimeOffset Last)> Allowed, IReadOnlyDictionary<int, PartFigures> Figures)>> states, ILineDeeds deeds, IClock clock, Func<string?, Words> who)
     {
         this.who = who;
         this.states = states;
@@ -102,7 +103,7 @@ internal sealed class LineRows : IRowSource
     {
         lock (gate)
         {
-            var current = states().SelectMany(s => Describe(s.Id, s.State, deeds.Limit(s.Id, s.State)).Concat(StoryRows.Of(s.Id, s.Facts)).Concat(StoryRows.Calls(s.Id, s.Facts, who, s.Allowed))).ToList();
+            var current = states().SelectMany(s => Describe(s.Id, s.State, deeds.Limit(s.Id, s.State), s.Figures, who).Concat(StoryRows.Of(s.Id, s.Facts)).Concat(StoryRows.Calls(s.Id, s.Facts, who, s.Allowed))).ToList();
             foreach (var fresh in current)
             {
                 var content = JsonSerializer.Serialize(fresh);
@@ -133,7 +134,7 @@ internal sealed class LineRows : IRowSource
 
     /// <summary>The line's row, a row for each of its parts (each with the output it has given) and one for each word the owner still has queued. `limit` is what
     /// the accounts say of a line that waits at a limit, read by the caller. Since is when the line came to stand where it stands; a wait's instant is its Deadline.</summary>
-    public static IEnumerable<Row> Describe(string line, LineState state, LimitView? limit = null)
+    public static IEnumerable<Row> Describe(string line, LineState state, LimitView? limit = null, IReadOnlyDictionary<int, PartFigures>? figures = null, Func<string?, Words>? who = null)
     {
         var id = $"{LineKind}/{line}";
         limit = AtLimit(state) ? limit : null;
@@ -165,16 +166,21 @@ internal sealed class LineRows : IRowSource
         // What the owner says to a live line goes in a box of its own: saying is the form's send (at the end of the turn) or its urgent send (now), not one of the line's other acts.
         var form = state.Over ? null : new FormSpec(LinesWords.Do("say", LinesWords.ActSay, false), "words", LinesWords.Say(LinesWords.FormWords), 3,
             Urgent: LinesWords.Do("say-now", LinesWords.ActSayNow, false));
-        var parts = state.Parts.Select(p => PartRow(line, p, state, limit)).ToList();
+        var parts = state.Parts.Select(p => PartRow(line, p, state, limit, figures?.GetValueOrDefault(p.Id), who)).ToList();
         // A line is published under its quest's id: what a run and a question about it name. It counts the calls its story no longer shows as rows.
         yield return new Row(id, LineKind, 0, Text.Written(state.Started.Title), Text.Written(state.Started.Branch), rowState, waits, state.StateSince, deadline,
             acts, new Evidence("read", state.Since, null), [.. parts.Select(p => p.Id)], Subject: line, Form: form,
-            Figures: state.Calls > StoryRows.CallsShown ? new Dictionary<string, int> { [CallsEarlier] = state.Calls - StoryRows.CallsShown } : null);
+            Figures: state.Calls > StoryRows.CallsShown ? new Dictionary<string, long> { [CallsEarlier] = state.Calls - StoryRows.CallsShown } : null);
         foreach (var part in parts)
         {
             yield return part;
             yield return OutputRow(line, part, state);
         }
+        foreach (var reported in state.Parts.SelectMany(p => Reported(line, p, figures?.GetValueOrDefault(p.Id)))) yield return reported;
+        // The accounts the line ran on, the newest part's last (Since), each naming its account's row: the usage card and its ring show their windows.
+        foreach (var account in state.Parts.GroupBy(p => p.AccountId).OrderBy(g => g.Max(p => p.Id)))
+            yield return new Row($"fact/{line}/account/{account.Key}", "fact", 0, Text.Of(LinesWords.FactAccount), Text.Written(account.Last().Account), RowState.Idle, null, account.Last().At, null, [],
+                new Evidence("read", state.Since, null), [account.Key], Shape.Fact, line, Class: "account");
         foreach (var word in state.Queued) yield return WordRow(line, word, state);
         // Where the line runs, for the rail: its repository, the access its builder has (from the part that last opened) and, once it has, where it landed.
         Row Fact(string name, string key, Text detail) => new($"fact/{line}/{name}", "fact", 0, Text.Of(key), detail, RowState.Idle, null, null, null, [], new Evidence("read", state.Since, null), [], Shape.Fact, line, Class: name);
@@ -201,19 +207,63 @@ internal sealed class LineRows : IRowSource
             new Evidence("read", part.Evidence.AsOf, null), [], Shape.Well, line);
     }
 
-    static Row PartRow(string line, PartView part, LineState state, LimitView? limit)
+    /// <summary>What a part's agent reports, for the rail's Context, MCP and Usage cards, a row of each named by its part: its context now (opened: what Daoris
+    /// sent it, by Daoris's own estimate, and the rest the agent's own), the servers Daoris gave its session (opened: each with the calls through it), and its
+    /// tokens summed over its turns (opened: by model). Where the agent has reported nothing yet a figure is *not reported*, never a zero; what is kept in memory
+    /// alone (the context, the servers) is *not kept across a restart* for a part opened before this host began (no figures), while its tokens are the facts'.</summary>
+    static IEnumerable<Row> Reported(string line, PartView part, PartFigures? f)
+    {
+        var n = part.Id.ToString(CultureInfo.InvariantCulture);
+        static string N(long v) => v.ToString("N0", CultureInfo.InvariantCulture);   // grouped, as both catalogues write a figure
+        static Dictionary<string, long> Counts(Spent t) => new() { ["input"] = t.Input, ["cached"] = t.Cached, ["output"] = t.Output };
+        static Text Tokens(Spent t) => Text.Of(LinesWords.Tokens, Args(("input", N(t.Input)), ("cached", N(t.Cached)), ("output", N(t.Output))));
+        var name = Text.Of(LinesWords.PartName, Args(("agent", part.Agent), ("part", n)));
+        Row Fact(string id, string kind, Text title, Text? detail, Dictionary<string, long>? figures = null, IReadOnlyList<string>? children = null, RowState state = RowState.Idle) =>
+            new(id, kind, 0, title, detail, state, null, part.At, null, [], new Evidence("read", part.At, part.Tier), children ?? [], Shape.Fact, line, Figures: figures);
+
+        var context = $"context/{line}/{n}";
+        var sent = f is null ? new List<Row>() : new[] { (LinesWords.SentBrief, "brief", f.Daoris), (LinesWords.SentTools, "tools", f.Tools), (LinesWords.SentWords, "words", f.Owner) }
+            .Where(s => s.Item3 > 0).Select(s => Fact($"{context}/{s.Item2}", "sent", Text.Of(s.Item1), Text.Of(LinesWords.SentEstimate, Args(("tokens", N(s.Item3))))))
+            .Append(Fact($"{context}/own", "sent", Text.Of(LinesWords.SentOwn), null)).ToList();
+        var share = f is { Used: { } used, Size: { } size and > 0 } ? (long)Math.Round(100.0 * used / size) : (long?)null;
+        yield return Fact(context, "context", name, f is null ? Text.Of(LinesWords.NotKept) : share is null ? Text.Of(LinesWords.NotReported)
+            : Text.Of(LinesWords.ContextShare, Args(("share", N(share.Value)), ("used", N(f.Used!.Value)), ("size", N(f.Size!.Value)))), share is null ? null : new() { ["share"] = share.Value }, [.. sent.Select(s => s.Id)]);
+        foreach (var s in sent) yield return s;
+
+        // A server Daoris gave: *given* until a call through it ends, then *answered*, or *failed* once every call through it failed (Daoris's own server, which it
+        // saw reached, is never failed: a call's error there is its tool's); its figure counts the calls that ended, by call id.
+        var servers = f is null ? new List<Row>() : f.Servers.Select(s =>
+        {
+            var (state, key) = s.Value.Ended.Count == 0 ? (RowState.Idle, s.Value.Connected ? LinesWords.ServerConnected : LinesWords.ServerGiven)
+                : !s.Value.Connected && s.Value.Ended.Values.All(e => e == CallState.Failed) ? (RowState.Failed, LinesWords.ServerFailed) : (RowState.Done, LinesWords.ServerAnswered);
+            return Fact($"server/{line}/{n}/{s.Key}", "server", Text.Written(s.Key), Text.Of(key, Args(("calls", N(s.Value.Ended.Count)))), new() { ["calls"] = s.Value.Ended.Count }, state: state);
+        }).ToList();
+        yield return Fact($"mcp/{line}/{n}", "mcp", name, f is null ? Text.Of(LinesWords.NotKept) : Text.Of(LinesWords.McpGiven, Args(("count", N(servers.Count)))),
+            f is null ? null : new() { ["servers"] = servers.Count }, [.. servers.Select(s => s.Id)]);
+        foreach (var s in servers) yield return s;
+
+        var usage = $"usage/{line}/{n}";
+        var models = (part.Used?.ByModel ?? new Dictionary<string, Spent>()).OrderBy(m => m.Key, StringComparer.Ordinal)
+            .Select(m => Fact($"{usage}/{m.Key}", "model", Text.Written(m.Key), Tokens(m.Value), Counts(m.Value))).ToList();
+        yield return Fact(usage, "usage", name, part.Used is { } t ? Tokens(t) : Text.Of(LinesWords.NotReported), part.Used is { } c ? Counts(c) : null, [.. models.Select(m => m.Id)]);
+        foreach (var m in models) yield return m;
+    }
+
+    static Row PartRow(string line, PartView part, LineState state, LimitView? limit, PartFigures? figures, Func<string?, Words>? who)
     {
         var args = new Dictionary<string, string> { ["tier"] = part.Tier ?? "-", ["account"] = part.Account };
         if (part.Ended is { } kind) args["kind"] = kind;
-        var detail = Text.Of(part.Ended is null ? LinesWords.PartRunning : LinesWords.PartEnded, args);
+        // The actor's own line (its role and agent, `Actors.Describe`) heads the part's detail.
+        var detail = new Text(new Words(part.Ended is null ? LinesWords.PartRunning : LinesWords.PartEnded, args, who is null ? null : new Dictionary<string, Words> { ["actor"] = who(part.Actor) }), null);
         var running = part.Ended is null && state.Running;
         var rowState = part.Ended switch { null => running ? RowState.Working : RowState.Idle, "Done" or "Cancelled" => RowState.Done, _ => RowState.Failed };
-        // What the part does now: it asks the owner's leave, it thinks (the agents' doors report no more of a turn), it is between turns, it is at its limit (until the
-        // deadline, where a reset is known), or it has ended.
+        // What the part does now: it asks the owner's leave, it is in a tool (a call its agent reported is open in the turn), it thinks, it is between turns, it is at
+        // its limit (until the deadline, where a reset is known), or it has ended.
         var atLimit = part.Ended == "Limit" && limit is not null && state.Parts[^1].Id == part.Id;
         var now = part.Ended switch
         {
             null when state.OwnerAsks.Count > 0 => Text.Of(LinesWords.PartPermission),
+            null when running && figures?.InTool == true => Text.Of(LinesWords.PartTool),
             null => Text.Of(running ? LinesWords.PartThinking : LinesWords.PartIdle),
             _ when atLimit => Text.Of(limit!.At is null ? LinesWords.PartLimitedUnknown : LinesWords.PartLimited),
             _ => null,

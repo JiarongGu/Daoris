@@ -160,6 +160,54 @@ public class RecordedShapeTests : IDisposable
         await run.CancelAsync();
     }
 
+    // The recorded turns played back, each its updates and then its result (the usage probe after a turn held, so a window read is the turn's own).
+    [Theory]
+    [MemberData(nameof(Recording.Each), MemberType = typeof(Recording))]
+    public async Task A_recorded_turn_reads_as_its_context_its_tokens_its_mcp_calls_and_the_live_windows_where_the_agent_reports_them(string adapter)
+    {
+        var r = Recording.Load(adapter);
+        var account = await SignedIn(r);
+        var turns = r.At("turns").AsArray().OfType<JsonObject>().ToList();
+        var refusal = turns[0]["result"]!.DeepClone().AsObject();
+        refusal["stopReason"] = "refusal";   // a third turn that does not end well, with the first's usage
+        Replay(h.Home("a"), SignedState(r, "signedIn").With("session/prompt", Then([.. turns.Select(t => new JsonObject { ["updates"] = t["updates"]!.DeepClone(), ["result"] = t["result"]!.DeepClone() }), new JsonObject { ["result"] = refusal }])));
+        File.WriteAllText(Path.Combine(h.Home("a"), "usage-hold"), "");
+        var given = r.At("turnsGiven.mcpServers")[0]!["name"]!.GetValue<string>();
+
+        var (run, facts) = await h.Start(h.Request(turns[0]["text"]!.GetValue<string>(), TestAgents.StubReplay, account: account));
+        var reads = new List<List<RunFact>> { await facts.ThroughTurn() };
+        await run.SayAsync(turns[1]["text"]!.GetValue<string>(), CancellationToken.None);
+        reads.Add(await facts.ThroughTurn());
+
+        foreach (var (turn, read) in turns.Zip(reads))
+        {
+            var updates = turn["updates"]!.AsArray().OfType<JsonObject>().ToList();
+            var last = updates.Last(u => u["sessionUpdate"]!.GetValue<string>() == "usage_update");
+            Assert.Equal((last["used"]!.GetValue<long>(), last["size"]!.GetValue<long>()), (read.OfType<ContextNow>().Last().Used, read.OfType<ContextNow>().Last().Size));
+            var usage = turn["result"]!["usage"]!;
+            long N(JsonNode node, string key) => node[key]!.GetValue<long>();
+            var tokens = read.OfType<TurnTokens>().Single();
+            Assert.Equal(new Tokens(N(usage, "inputTokens") + N(usage, "cachedWriteTokens"), N(usage, "cachedReadTokens"), N(usage, "outputTokens")), tokens.Turn);
+            Assert.Equal(N(usage, "totalTokens"), tokens.Turn.Total);
+            var models = turn["result"]!["_meta"]!["quota"]!["model_usage"]!.AsArray();
+            Assert.Equal(models.ToDictionary(m => m!["model"]!.GetValue<string>(), m => N(m!["token_count"]!, "totalTokens")), tokens.ByModel.ToDictionary(m => m.Key, m => m.Value.Total));
+            // A call through the server given is named by server and tool (Claude's `name`, Codex's `rawInput`); Codex's Guardian Review is a call of no server.
+            var mcp = read.OfType<ToolCalled>().Where(c => c.Server is not null).Select(c => c.Server).Distinct();
+            Assert.Equal(updates.Any(u => u["sessionUpdate"]!.GetValue<string>() == "tool_call") ? [given] : Array.Empty<string>(), mcp);
+            var guardian = read.OfType<ToolCalled>().Where(c => c.Id.StartsWith("guardian_assessment:", StringComparison.Ordinal)).ToList();
+            Assert.Equal((updates.Count(u => (u["toolCallId"]?.GetValue<string>() ?? "").StartsWith("guardian_assessment:", StringComparison.Ordinal)), 0), (guardian.Count, guardian.Count(c => c.Server is not null)));
+            Assert.All(read.OfType<ToolCalled>().GroupBy(c => c.Id), call => Assert.NotEqual(CallState.Open, call.Last().State));
+            // Live windows ride Claude's `usage_update` (a fraction, reset in unix seconds); Codex reports none in a session.
+            var limit = updates.LastOrDefault(u => u["_meta"]?["_claude/rateLimit"] is not null)?["_meta"]!["_claude/rateLimit"]!["unifiedWindows"]!.AsObject();
+            var windows = limit?.Select(w => new WindowUse(w.Key, w.Value!["utilization"]!.GetValue<double>(), DateTimeOffset.FromUnixTimeSeconds(N(w.Value!, "resetsAt")))).ToList() ?? [];
+            Assert.Equal(windows, read.OfType<Used>().LastOrDefault()?.Windows ?? []);
+        }
+        Assert.Equal(reads[^1].OfType<Used>().LastOrDefault()?.Windows.Select(w => w.UsedShare) ?? [], h.Accounts.List().Single().Windows.Select(w => w.UsedShare));
+        await run.SayAsync("again", CancellationToken.None);
+        var refused = await facts.ThroughTurn();   // its tokens were spent too: said before the run ends
+        Assert.Equal((reads[0].OfType<TurnTokens>().Single().Turn, EndKind.Fatal), (refused.OfType<TurnTokens>().Single().Turn, refused.OfType<Ended>().Single().Kind));
+    }
+
     [Theory]
     [MemberData(nameof(Recording.Each), MemberType = typeof(Recording))]
     public async Task A_prompt_refused_for_want_of_authentication_ends_the_run_as_a_sign_out(string adapter)
@@ -187,6 +235,7 @@ public class RecordedShapeTests : IDisposable
         Assert.NotNull(windows);
         Assert.Equal(r.At("usage.expected").AsArray().Select(w => w!["window"]!.GetValue<string>()), windows.Select(w => w.Window));
         Assert.Equal(r.At("usage.expected").AsArray().Select(w => w!["share"]!.GetValue<double>()), windows.Select(w => w.UsedShare));
+        Assert.Equal(r.Text("usage.plan"), (adapter == "claude-acp" ? AgentAdapter.For(AgentId.ClaudeCode) : AgentAdapter.For(AgentId.CodexAcp))!.Usage!.Plan(r.Text("usage.line")));   // the plan label is the probe's, never the sign-in notice's
     }
 
     [Theory]

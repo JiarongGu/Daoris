@@ -994,6 +994,7 @@
   },
   "usage": {
     "line": "{\"id\":2,\"result\":{\"ordinaryUsageAllowed\":true,\"rateLimits\":{\"limitId\":\"codex\",\"limitName\":null,\"normalModelSlug\":null,\"primary\":{\"usedPercent\":1,\"windowDurationMins\":300,\"resetsAt\":1796097052},\"secondary\":{\"usedPercent\":76,\"windowDurationMins\":10080,\"resetsAt\":1796485888},\"credits\":{\"hasCredits\":true,\"unlimited\":false,\"balance\":null},\"individualLimit\":{\"limit\":\"0\",\"used\":\"0.0\",\"remainingPercent\":0,\"resetsAt\":1796083201},\"spendControlReached\":true,\"planType\":\"team\",\"rateLimitReachedType\":null}}}",
+    "plan": "team",
     "expected": [
       {
         "window": "five_hour",
@@ -1004,5 +1005,302 @@
         "share": 0.76
       }
     ]
-  }
+  },
+  "turns": [
+    {
+      "text": "Call the echo_time tool once and tell me what it returned.",
+      "updates": [
+        {
+          "sessionUpdate": "session_info_update",
+          "_meta": {
+            "codex": {
+              "threadStatus": {
+                "type": "active",
+                "activeFlags": []
+              }
+            }
+          }
+        },
+        {
+          "sessionUpdate": "agent_message_chunk",
+          "content": {
+            "type": "text",
+            "text": "I"
+          }
+        },
+        {
+          "sessionUpdate": "agent_message_chunk",
+          "content": {
+            "type": "text",
+            "text": "’ll"
+          }
+        },
+        {
+          "sessionUpdate": "agent_message_chunk",
+          "content": {
+            "type": "text",
+            "text": " find the echo_time tool and call it once."
+          }
+        },
+        {
+          "sessionUpdate": "usage_update",
+          "used": 18277,
+          "size": 475000
+        },
+        {
+          "sessionUpdate": "tool_call",
+          "toolCallId": "exec-00000000-0000-0000-0000-000000000001",
+          "kind": "execute",
+          "title": "mcp.clock.echo_time",
+          "status": "in_progress",
+          "rawInput": {
+            "server": "clock",
+            "tool": "echo_time",
+            "arguments": {}
+          },
+          "_meta": {
+            "is_mcp_tool_call": true
+          }
+        },
+        {
+          "sessionUpdate": "tool_call",
+          "toolCallId": "guardian_assessment:00000000-0000-0000-0000-000000000002",
+          "kind": "think",
+          "title": "Guardian Review",
+          "status": "in_progress",
+          "content": [
+            {
+              "type": "content",
+              "content": {
+                "type": "text",
+                "text": "Status: In progress\nAction: MCP echo_time on clock"
+              }
+            }
+          ],
+          "rawInput": {
+            "review": "inProgress",
+            "action": {
+              "type": "mcpToolCall",
+              "server": "clock",
+              "toolName": "echo_time",
+              "connectorId": null,
+              "connectorName": null,
+              "toolTitle": "Echo time"
+            }
+          }
+        },
+        {
+          "sessionUpdate": "tool_call_update",
+          "toolCallId": "guardian_assessment:00000000-0000-0000-0000-000000000002",
+          "status": "completed",
+          "content": [
+            {
+              "type": "content",
+              "content": {
+                "type": "text",
+                "text": "Status: Approved\nAction: MCP echo_time on clock\nRisk: low\nAuthorization: unknown\nRationale: Auto-review returned a low-risk allow decision."
+              }
+            }
+          ],
+          "rawOutput": {
+            "review": "approved",
+            "action": {
+              "type": "mcpToolCall",
+              "server": "clock",
+              "toolName": "echo_time",
+              "connectorId": null,
+              "connectorName": null,
+              "toolTitle": "Echo time"
+            }
+          }
+        },
+        {
+          "sessionUpdate": "tool_call_update",
+          "toolCallId": "exec-00000000-0000-0000-0000-000000000001",
+          "status": "completed",
+          "rawOutput": {
+            "result": {
+              "content": [
+                {
+                  "type": "text",
+                  "text": "2026-12-01T20:47:16.580Z"
+                }
+              ],
+              "structuredContent": null,
+              "_meta": null
+            },
+            "error": null
+          }
+        },
+        {
+          "sessionUpdate": "usage_update",
+          "used": 18392,
+          "size": 475000
+        },
+        {
+          "sessionUpdate": "agent_message_chunk",
+          "content": {
+            "type": "text",
+            "text": "It"
+          }
+        },
+        {
+          "sessionUpdate": "agent_message_chunk",
+          "content": {
+            "type": "text",
+            "text": " returned"
+          }
+        },
+        {
+          "sessionUpdate": "agent_message_chunk",
+          "content": {
+            "type": "text",
+            "text": ": `2026-12-01T20:47:16.580Z`"
+          }
+        },
+        {
+          "sessionUpdate": "usage_update",
+          "used": 18471,
+          "size": 475000
+        },
+        {
+          "sessionUpdate": "session_info_update",
+          "_meta": {
+            "codex": {
+              "threadStatus": {
+                "type": "idle"
+              }
+            }
+          }
+        },
+        {
+          "sessionUpdate": "session_info_update",
+          "title": "Call the echo_time tool once and tell me what it returned."
+        }
+      ],
+      "result": {
+        "stopReason": "end_turn",
+        "usage": {
+          "totalTokens": 55140,
+          "inputTokens": 4864,
+          "cachedReadTokens": 50176,
+          "cachedWriteTokens": 0,
+          "outputTokens": 100,
+          "thoughtTokens": 0
+        },
+        "_meta": {
+          "quota": {
+            "token_count": {
+              "totalTokens": 55140,
+              "inputTokens": 4864,
+              "cachedInputTokens": 50176,
+              "cacheWriteInputTokens": 0,
+              "outputTokens": 100,
+              "reasoningOutputTokens": 0
+            },
+            "model_usage": [
+              {
+                "model": "gpt-6.1-sol",
+                "token_count": {
+                  "totalTokens": 55140,
+                  "inputTokens": 4864,
+                  "cachedInputTokens": 50176,
+                  "cacheWriteInputTokens": 0,
+                  "outputTokens": 100,
+                  "reasoningOutputTokens": 0
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "text": "Reply with the single word DONE.",
+      "updates": [
+        {
+          "sessionUpdate": "session_info_update",
+          "_meta": {
+            "codex": {
+              "threadStatus": {
+                "type": "active",
+                "activeFlags": []
+              }
+            }
+          }
+        },
+        {
+          "sessionUpdate": "agent_message_chunk",
+          "content": {
+            "type": "text",
+            "text": "DONE"
+          }
+        },
+        {
+          "sessionUpdate": "usage_update",
+          "used": 18489,
+          "size": 475000
+        },
+        {
+          "sessionUpdate": "session_info_update",
+          "_meta": {
+            "codex": {
+              "threadStatus": {
+                "type": "idle"
+              }
+            }
+          }
+        }
+      ],
+      "result": {
+        "stopReason": "end_turn",
+        "usage": {
+          "totalTokens": 18489,
+          "inputTokens": 180,
+          "cachedReadTokens": 18304,
+          "cachedWriteTokens": 0,
+          "outputTokens": 5,
+          "thoughtTokens": 0
+        },
+        "_meta": {
+          "quota": {
+            "token_count": {
+              "totalTokens": 18489,
+              "inputTokens": 180,
+              "cachedInputTokens": 18304,
+              "cacheWriteInputTokens": 0,
+              "outputTokens": 5,
+              "reasoningOutputTokens": 0
+            },
+            "model_usage": [
+              {
+                "model": "gpt-6.1-sol",
+                "token_count": {
+                  "totalTokens": 18489,
+                  "inputTokens": 180,
+                  "cachedInputTokens": 18304,
+                  "cacheWriteInputTokens": 0,
+                  "outputTokens": 5,
+                  "reasoningOutputTokens": 0
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "turnsGiven": {
+    "mcpServers": [
+      {
+        "name": "clock",
+        "command": "<node>",
+        "args": [
+          "<scratch>/echo-time.mjs"
+        ],
+        "env": []
+      }
+    ]
+  },
+  "turnsRecorded": "2026-12-02 on codex-acp 2.12.1: two prompts in the adapter's default mode with one stdio MCP server given (clock, one tool echo_time). Each turn's session/update notifications in order (chunks past the second joined into one, the command lists and the sign-in notices left out), then its prompt result. Tool call ids and message ids cut."
 }

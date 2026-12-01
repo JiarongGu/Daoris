@@ -86,6 +86,8 @@ public class LinesTests
         Assert.Contains(Line.NudgeWords, facts.OfType<TurnEnded>().Last().Last);
         var row = await World.RowWhere(world.Lines.Rows, r => r.Kind == "line" && r.State == RowState.NeedsYou);
         Assert.Equal("lines.waits.nobody", row.WaitsOn!.Words!.Key);
+        var context = await World.RowWhere(world.Lines.Rows, r => r.Id == $"context/{line.Value}/1");
+        Assert.Equal([$"context/{line.Value}/1/brief", $"context/{line.Value}/1/tools", $"context/{line.Value}/1/own"], context.Children);   // the nudge is Daoris's own words, with the brief: the owner said none
     }
 
     [Fact]

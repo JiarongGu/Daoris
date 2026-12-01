@@ -1,6 +1,6 @@
 {
  "adapter": "claude-acp",
- "version": "0.109.1",
+ "version": "0.113.0",
  "recorded": "2026-12-01",
  "initialize": {
   "protocolVersion": 1,
@@ -46,7 +46,7 @@
   "agentInfo": {
    "name": "@agentclientprotocol/claude-agent-acp",
    "title": "Claude Agent",
-   "version": "0.109.1"
+   "version": "0.113.0"
   },
   "authMethods": [],
   "_meta": {
@@ -794,6 +794,7 @@
  },
  "usage": {
   "line": "{\"type\":\"control_response\",\"response\":{\"subtype\":\"success\",\"request_id\":\"daoris-usage\",\"response\":{\"subscription_type\":\"team\",\"rate_limits_available\":true,\"rate_limits\":{\"five_hour\":{\"utilization\":64,\"resets_at\":\"2026-11-30T23:29:59.663091+00:00\",\"limit_dollars\":null,\"used_dollars\":null,\"remaining_dollars\":null,\"locked_reason\":null},\"seven_day\":{\"utilization\":57,\"resets_at\":\"2026-12-01T10:59:59.663112+00:00\",\"limit_dollars\":null,\"used_dollars\":null,\"remaining_dollars\":null,\"locked_reason\":null},\"seven_day_opus\":null,\"seven_day_sonnet\":null,\"extra_usage\":{\"is_enabled\":true,\"monthly_limit\":0,\"used_credits\":1000,\"utilization\":null,\"currency\":\"XXX\",\"disabled_reason\":null,\"decimal_places\":2,\"user_disabled\":false,\"spend_limit_reached\":false,\"credits_can_pay\":\"unknown\",\"credits_ever_enabled\":true,\"daily\":null,\"weekly\":null}}}}}",
+  "plan": "team",
   "expected": [
    {
     "window": "five_hour",
@@ -804,5 +805,359 @@
     "share": 0.57
    }
   ]
- }
+ },
+ "turns": [
+  {
+   "text": "Call the echo_time tool once and tell me what it returned.",
+   "updates": [
+    {
+     "sessionUpdate": "session_info_update",
+     "title": "Echo_time tool call",
+     "updatedAt": "2026-12-01T20:45:20.901Z"
+    },
+    {
+     "sessionUpdate": "usage_update",
+     "used": 65341,
+     "size": 1000000,
+     "_meta": {
+      "_claude/model": "claude-opus-5-5"
+     }
+    },
+    {
+     "_meta": {
+      "claudeCode": {
+       "toolName": "mcp__clock__echo_time"
+      }
+     },
+     "toolCallId": "toolu_00000000000000000000000001",
+     "sessionUpdate": "tool_call",
+     "name": "mcp__clock__echo_time",
+     "rawInput": {},
+     "status": "pending",
+     "title": "clock: echo_time",
+     "kind": "other",
+     "content": []
+    },
+    {
+     "sessionUpdate": "usage_update",
+     "used": 65350,
+     "size": 1000000,
+     "_meta": {
+      "_claude/model": "claude-opus-5-5"
+     }
+    },
+    {
+     "sessionUpdate": "usage_update",
+     "used": 65350,
+     "size": 1000000,
+     "_meta": {
+      "_claude/rateLimit": {
+       "status": "allowed_warning",
+       "resetsAt": 1796727600,
+       "rateLimitType": "seven_day",
+       "utilization": 0.29,
+       "overageStatus": "rejected",
+       "overageDisabledReason": "member_zero_credit_limit",
+       "isUsingOverage": false,
+       "unifiedWindows": {
+        "five_hour": {
+         "utilization": 0.16,
+         "resetsAt": 1796171400,
+         "status": "allowed"
+        },
+        "seven_day": {
+         "utilization": 0.29,
+         "resetsAt": 1796727600,
+         "status": "allowed"
+        }
+       },
+       "overageEnabled": true
+      },
+      "_claude/model": "claude-opus-5-5"
+     }
+    },
+    {
+     "_meta": {
+      "claudeCode": {
+       "toolResponse": [
+        {
+         "type": "text",
+         "text": "2026-12-01T20:45:24.373Z"
+        }
+       ],
+       "toolName": "mcp__clock__echo_time"
+      }
+     },
+     "toolCallId": "toolu_00000000000000000000000001",
+     "sessionUpdate": "tool_call_update"
+    },
+    {
+     "_meta": {
+      "claudeCode": {
+       "toolName": "mcp__clock__echo_time"
+      }
+     },
+     "toolCallId": "toolu_00000000000000000000000001",
+     "sessionUpdate": "tool_call_update",
+     "status": "completed",
+     "rawOutput": [
+      {
+       "type": "text",
+       "text": "2026-12-01T20:45:24.373Z"
+      }
+     ],
+     "content": [
+      {
+       "type": "content",
+       "content": {
+        "type": "text",
+        "text": "2026-12-01T20:45:24.373Z"
+       }
+      }
+     ]
+    },
+    {
+     "sessionUpdate": "usage_update",
+     "used": 65379,
+     "size": 1000000,
+     "_meta": {
+      "_claude/model": "claude-opus-5-5"
+     }
+    },
+    {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "`echo_time"
+     }
+    },
+    {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "` returned **"
+     }
+    },
+    {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "`2026-12-01T20:45:24.373Z`**.\n\nThat's 20:45 UTC on 1 December 2026. My session date says 2 December. Both can be right if your local time zone is at least about 3¼ hours ahead of UTC, since it would already be past midnight there."
+     }
+    },
+    {
+     "sessionUpdate": "usage_update",
+     "used": 65603,
+     "size": 1000000,
+     "_meta": {
+      "_claude/model": "claude-opus-5-5"
+     }
+    },
+    {
+     "sessionUpdate": "usage_update",
+     "used": 65603,
+     "size": 1000000,
+     "_meta": {
+      "_claude/rateLimit": {
+       "status": "allowed_warning",
+       "resetsAt": 1796727600,
+       "rateLimitType": "seven_day",
+       "utilization": 0.29,
+       "overageStatus": "rejected",
+       "overageDisabledReason": "member_zero_credit_limit",
+       "isUsingOverage": false,
+       "unifiedWindows": {
+        "five_hour": {
+         "utilization": 0.17,
+         "resetsAt": 1796171400,
+         "status": "allowed"
+        },
+        "seven_day": {
+         "utilization": 0.29,
+         "resetsAt": 1796727600,
+         "status": "allowed"
+        }
+       },
+       "overageEnabled": true
+      },
+      "_claude/model": "claude-opus-5-5"
+     }
+    },
+    {
+     "sessionUpdate": "usage_update",
+     "used": 65603,
+     "size": 1000000,
+     "cost": {
+      "amount": 0.5414776,
+      "currency": "USD"
+     },
+     "_meta": {
+      "_claude/origin": {
+       "kind": "human"
+      },
+      "_claude/model": "claude-opus-5-5"
+     }
+    }
+   ],
+   "result": {
+    "stopReason": "end_turn",
+    "usage": {
+     "inputTokens": 4,
+     "outputTokens": 266,
+     "cachedReadTokens": 65314,
+     "cachedWriteTokens": 65369,
+     "totalTokens": 130953
+    },
+    "_meta": {
+     "quota": {
+      "token_count": {
+       "totalTokens": 130953,
+       "inputTokens": 4,
+       "cachedInputTokens": 65314,
+       "cachedWriteTokens": 65369,
+       "outputTokens": 266,
+       "reasoningOutputTokens": 0
+      },
+      "model_usage": [
+       {
+        "model": "claude-haiku-5-5",
+        "token_count": {
+         "totalTokens": 1200,
+         "inputTokens": 1183,
+         "cachedInputTokens": 0,
+         "cachedWriteTokens": 0,
+         "outputTokens": 17,
+         "reasoningOutputTokens": 0
+        }
+       },
+       {
+        "model": "claude-opus-5-5",
+        "token_count": {
+         "totalTokens": 130953,
+         "inputTokens": 4,
+         "cachedInputTokens": 65314,
+         "cachedWriteTokens": 65369,
+         "outputTokens": 266,
+         "reasoningOutputTokens": 0
+        }
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "text": "Reply with the single word DONE.",
+   "updates": [
+    {
+     "sessionUpdate": "usage_update",
+     "used": 65623,
+     "size": 1000000,
+     "_meta": {
+      "_claude/model": "claude-opus-5-5"
+     }
+    },
+    {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "DONE"
+     }
+    },
+    {
+     "sessionUpdate": "usage_update",
+     "used": 65623,
+     "size": 1000000,
+     "_meta": {
+      "_claude/rateLimit": {
+       "status": "allowed_warning",
+       "resetsAt": 1796727600,
+       "rateLimitType": "seven_day",
+       "utilization": 0.3,
+       "overageStatus": "rejected",
+       "overageDisabledReason": "member_zero_credit_limit",
+       "isUsingOverage": false,
+       "unifiedWindows": {
+        "five_hour": {
+         "utilization": 0.17,
+         "resetsAt": 1796171400,
+         "status": "allowed"
+        },
+        "seven_day": {
+         "utilization": 0.3,
+         "resetsAt": 1796727600,
+         "status": "allowed"
+        }
+       },
+       "overageEnabled": true
+      },
+      "_claude/model": "claude-opus-5-5"
+     }
+    },
+    {
+     "sessionUpdate": "usage_update",
+     "used": 65623,
+     "size": 1000000,
+     "cost": {
+      "amount": 0.5566274,
+      "currency": "USD"
+     },
+     "_meta": {
+      "_claude/origin": {
+       "kind": "human"
+      },
+      "_claude/model": "claude-opus-5-5"
+     }
+    }
+   ],
+   "result": {
+    "stopReason": "end_turn",
+    "usage": {
+     "inputTokens": 4,
+     "outputTokens": 5,
+     "cachedReadTokens": 65369,
+     "cachedWriteTokens": 245,
+     "totalTokens": 65623
+    },
+    "_meta": {
+     "quota": {
+      "token_count": {
+       "totalTokens": 65623,
+       "inputTokens": 4,
+       "cachedInputTokens": 65369,
+       "cachedWriteTokens": 245,
+       "outputTokens": 5,
+       "reasoningOutputTokens": 0
+      },
+      "model_usage": [
+       {
+        "model": "claude-opus-5-5",
+        "token_count": {
+         "totalTokens": 65623,
+         "inputTokens": 4,
+         "cachedInputTokens": 65369,
+         "cachedWriteTokens": 245,
+         "outputTokens": 5,
+         "reasoningOutputTokens": 0
+        }
+       }
+      ]
+     }
+    }
+   }
+  }
+ ],
+ "turnsGiven": {
+  "mcpServers": [
+   {
+    "name": "clock",
+    "command": "<node>",
+    "args": [
+     "<scratch>/echo-time.mjs"
+    ],
+    "env": []
+   }
+  ]
+ },
+ "turnsRecorded": "2026-12-02 on claude-acp 0.113.0: two prompts in the adapter's default mode with one stdio MCP server given (clock, one tool echo_time). Each turn's session/update notifications in order (chunks past the second joined into one, the command lists and the sign-in notices left out), then its prompt result. Tool call ids and message ids cut."
 }

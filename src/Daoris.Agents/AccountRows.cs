@@ -14,6 +14,8 @@ internal static class AccountWords
         DetailLimited = "agents.account.detail.limited", DetailUnclear = "agents.account.detail.unclear",
         DetailSignedOut = "agents.account.detail.signed-out", DetailExtra = "agents.account.detail.extra",
         DetailOff = "agents.account.detail.off";
+    public const string Plan = "agents.account.plan", WindowFive = "agents.window.five-hour", WindowWeek = "agents.window.seven-day", WindowExtra = "agents.window.extra",
+        WindowOther = "agents.window.other", WindowUsed = "agents.window.used", WindowLimit = "agents.window.limit", WindowFamily = "agents.window.family";
     public const string WaitsLimit = "agents.account.waits.limit", WaitsUnclear = "agents.account.waits.unclear",
         WaitsSignIn = "agents.account.waits.sign-in", WaitsExtra = "agents.account.waits.extra";
     public const string ActSwitchOn = "agents.account.act.switch-on", ActSwitchOff = "agents.account.act.switch-off",
@@ -199,8 +201,9 @@ public sealed class AccountRows : IRowSource
             foreach (var account in accounts.List())
             {
                 var steps = PhaseRows(account).ToList();
-                current.Add(Build(account, signingIn.Contains(account.Id.Value) ? Standing.InFlight : steps.Any(s => s.State == RowState.Failed) ? Standing.Failed : Standing.None) with { Children = [.. steps.Select(s => s.Id)] });
-                current.AddRange(steps);
+                var under = Read(account).Concat(steps).ToList();
+                current.Add(Build(account, signingIn.Contains(account.Id.Value) ? Standing.InFlight : steps.Any(s => s.State == RowState.Failed) ? Standing.Failed : Standing.None) with { Children = [.. under.Select(s => s.Id)] });
+                current.AddRange(under);
             }
             foreach (var fresh in current)
             {
@@ -267,6 +270,29 @@ public sealed class AccountRows : IRowSource
             waits is null ? null : Text.Of(waits), waiting ? newest?.ObservedAt : null,
             a.State == AccountState.Limited ? a.LimitedUntil : null, acts,
             newest is null ? new Evidence("guessed", a.Added, null) : new Evidence(newest.Source == "readout" ? "read" : "said", newest.ObservedAt, null), [], Shape.Account);
+    }
+
+    /// <summary>What was last read of an account, under its card: the plan its usage probe names, then each window that holds now with its share and reset
+    /// (a limit the agent said is one too, worded as a limit), rows of the account, Subject its id, so the session rail and its ring show the windows of the
+    /// account a line runs on. A window past its reset is no row.</summary>
+    static IEnumerable<Row> Read(AccountView a)
+    {
+        if (a.Plan is { } plan)
+            yield return new Row($"{a.Id.Value}/plan", "plan", 0, new Text(Say(AccountWords.Plan, ("plan", plan)), null), null, RowState.Idle, null, null, null, [],
+                new Evidence("read", a.Windows.Count == 0 ? a.Added : a.Windows.Max(w => w.ObservedAt), null), [], Shape.Fact, a.Id.Value);
+        foreach (var w in a.Windows)
+        {
+            var share = (int)Math.Round(w.UsedShare * 100);
+            var title = w.Window switch
+            {
+                "five_hour" => Say(AccountWords.WindowFive), "seven_day" => Say(AccountWords.WindowWeek), "extra" => Say(AccountWords.WindowExtra), AccountJudge.LimitWindow => Say(AccountWords.WindowLimit),
+                _ when w.Window.StartsWith(AccountJudge.FamilyPrefix, StringComparison.Ordinal) => Say(AccountWords.WindowFamily, ("family", w.Window[AccountJudge.FamilyPrefix.Length..])),
+                _ => Say(AccountWords.WindowOther, ("name", w.Window)),
+            };
+            yield return new Row($"{a.Id.Value}/window/{w.Window}", "window", 0, new Text(title, null), new Text(Say(AccountWords.WindowUsed, ("share", share.ToString(CultureInfo.InvariantCulture))), null),
+                share >= 100 ? RowState.Waiting : RowState.Idle, null, null, w.ResetsAt, [], new Evidence(w.Source == "readout" ? "read" : "said", w.ObservedAt, null), [], Shape.Fact, a.Id.Value,
+                Figures: new Dictionary<string, long> { ["share"] = share });
+        }
     }
 
     // One sign-in's step, as it stands: the sign-in that is in flight, or the one that failed (its in-flight step Failed, with the sentence).

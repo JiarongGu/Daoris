@@ -64,12 +64,25 @@ public sealed record Hastened(int Word) : LineFact;
 public sealed record Finishing(int Word, string By) : LineFact;
 /// <summary>The owner (By, their actor) stopped the part's turn: the part ends, nothing is told, and the line waits for their next word. The turn counts toward no streak.</summary>
 public sealed record TurnStopped(int Part, string By) : LineFact;
-/// <summary>Written before anything else is done with the turn. Last is the part's last message of it, bounded.</summary>
-public sealed record TurnEnded(int Part, string Last) : LineFact;
+/// <summary>Written before anything else is done with the turn. Last is the part's last message of it, bounded; Used what its agent reported the turn spent.</summary>
+public sealed record TurnEnded(int Part, string Last, Spent? Used = null) : LineFact;
 /// <summary>The turn's end was dealt with: the head read, a new commit submitted, the decision acted on.</summary>
 public sealed record Settled(int Part) : LineFact;
-/// <summary>Words is what the agent said of a provider failure that passes, bounded: the next try is told it.</summary>
-public sealed record PartEnded(int Part, string How, string? Words = null) : LineFact;
+/// <summary>Words is what the agent said of a provider failure that passes, bounded: the next try is told it. Used is what a turn the part ended in
+/// (or a result that came after its turn's end) spent and no TurnEnded holds.</summary>
+public sealed record PartEnded(int Part, string How, string? Words = null, Spent? Used = null) : LineFact;
+/// <summary>Tokens as a line keeps them, a record of its own (the part's pump maps the agent's to it, so a name changed there never changes what a line
+/// stored): new input (what was written to the cache included), input read from the cache, output, and by model where the agent split them.</summary>
+public sealed record Spent(long Input, long Cached, long Output, IReadOnlyDictionary<string, Spent>? ByModel = null)
+{
+    /// <summary>Two turns' tokens summed, by model too: Daoris sums a part's turns, since no agent reports a session total.</summary>
+    public Spent Plus(Spent other) => new(Input + other.Input, Cached + other.Cached, Output + other.Output, ByModel is null && other.ByModel is null ? null
+        : (other.ByModel ?? new Dictionary<string, Spent>()).Aggregate(new Dictionary<string, Spent>(ByModel ?? new Dictionary<string, Spent>()), (sum, m) =>
+        {
+            sum[m.Key] = sum.TryGetValue(m.Key, out var had) ? had.Plus(m.Value) : m.Value;
+            return sum;
+        }));
+}
 public sealed record Submitted(string Commit) : LineFact;
 /// <summary>A call Daoris served the line's builder: a tool over its connection (`ask`, `quest`, `say`; Asked the words it was given), or a permission ask the judge put to a
 /// role's holder or the owner (Verdict `role:&lt;role&gt;` or `owner`), as its kind (Tool) and the places it names as the window may show them (Asked; never its raw
@@ -98,7 +111,9 @@ public sealed record Closed(string Tip) : LineFact;
 public sealed record OwnerAsked(string Question) : LineFact;
 public sealed record OwnerAnswered(string Question) : LineFact;
 
-internal sealed record PartView(int Id, string Agent, string Account, string AccountId, string Conversation, string Why, DateTimeOffset At, string? Tier, string? Ended, DateTimeOffset EndedAt, string? Actor = null, string? EndedWords = null, string? Access = null);
+/// <summary>A part as its facts leave it; Used is what its turns spent, summed (null where its agent reported none).</summary>
+internal sealed record PartView(int Id, string Agent, string Account, string AccountId, string Conversation, string Why, DateTimeOffset At, string? Tier, string? Ended, DateTimeOffset EndedAt, string? Actor = null, string? EndedWords = null, string? Access = null,
+    Spent? Used = null);
 internal enum Phase { Held, Sending, Delivered, Withdrawn }
 internal sealed record WordView(int Id, string Words, Level Level, string By, string? Key, Phase Phase);
 internal sealed record TurnView(int Part, string Last);
@@ -186,6 +201,9 @@ internal sealed record LineState(
                 Closed c => state with { Tip = c.Tip, Waits = null },
                 _ => state,
             }) with { Since = at };
+            // What a turn spent counts whatever came of it: a stopped turn's, and what a part's end holds.
+            if (fact switch { TurnEnded { Used: { } u } t => (t.Part, u), PartEnded { Used: { } u } e => (e.Part, u), _ => default((int, Spent?)) } is (var spentBy, { } used))
+                state = state with { Parts = [.. state.Parts.Select(p => p.Id == spentBy ? p with { Used = p.Used?.Plus(used) ?? used } : p)] };
             if (fact is PartOpened or Settled or Daoris.Lines.Submitted or Delivered or Closed or Daoris.Lines.Released) state = state with { Faults = 0 };   // the line moved on: a fault counts afresh
             if (state.Stand != stood) state = state with { StateSince = at };
         }

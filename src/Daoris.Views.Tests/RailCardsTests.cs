@@ -9,10 +9,10 @@ public class RailCardsTests
 {
     static readonly DateTimeOffset Noon = new(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
 
-    static Row R(string id, string kind, int minutes = 0, RowState state = RowState.Idle, Shape shape = Shape.Line, string? subject = "q1", string? @class = null, Text? detail = null, IReadOnlyDictionary<string, int>? figures = null, params string[] children) =>
+    static Row R(string id, string kind, int minutes = 0, RowState state = RowState.Idle, Shape shape = Shape.Line, string? subject = "q1", string? @class = null, Text? detail = null, IReadOnlyDictionary<string, long>? figures = null, params string[] children) =>
         new(id, kind, 1, Text.Written(id), detail, state, null, Noon.AddMinutes(minutes), null, [], new Evidence("read", Noon.AddMinutes(minutes), null), children, shape, subject, null, null, @class, figures);
 
-    static Dictionary<string, int> Counts(int added, int removed) => new() { ["added"] = added, ["removed"] = removed };
+    static Dictionary<string, long> Counts(int added, int removed) => new() { ["added"] = added, ["removed"] = removed };
 
     static Row Line(params string[] parts) => R("line/q1", "line", 0, RowState.Working, children: parts);
 
@@ -131,7 +131,7 @@ public class RailCardsTests
             Line(), R("call/q1/2", "call", 2, RowState.Done, @class: "permission", children: ["request/rq-0"]), R("request/rq-0", "request", 1, RowState.Done), R("request/rq-1", "request", 1, RowState.Waiting),
             R("call/q1/1", "call", 3, RowState.Done, @class: "tool"), R("call/q2/1", "call", 0, subject: "q2"), R("run-1/route/1", "call", 4, RowState.Failed, @class: "route"),
         };
-        var many = Enumerable.Range(0, 55).Select(i => R($"call/q1/{i:D6}", "call", i)).Prepend(R("line/q1", "line", 0, RowState.Working, figures: new Dictionary<string, int> { ["calls-earlier"] = 7 })).ToList();
+        var many = Enumerable.Range(0, 55).Select(i => R($"call/q1/{i:D6}", "call", i)).Prepend(R("line/q1", "line", 0, RowState.Working, figures: new Dictionary<string, long> { ["calls-earlier"] = 7 })).ToList();
 
         var card = Card(rows, "rail/calls");
         var bounded = Places.Of("session/q1", many, Noon, Places.Tail);
@@ -141,5 +141,51 @@ public class RailCardsTests
         Assert.Equal(("views.rail.calls.open", "1"), (card.Detail!.Words!.Key, Arg(card.Detail, "count")));
         Assert.Equal((51, "call/q1/000005", "call/q1/000054"), (newest.Count, newest[1], newest[^1]));
         Assert.Equal(("views.rail.calls.earlier", "12"), (bounded.Extra.Single(r => r.Id == newest[0]).Title.Words!.Key, Arg(bounded.Extra.Single(r => r.Id == newest[0]).Title, "count")));   // five held back here, seven the line no longer shows
+    }
+
+    [Fact]
+    public void The_context_mcp_and_usage_cards_hold_what_each_part_reports_and_the_ring_shows_the_fullest_window_of_the_newest_part_s_account()
+    {
+        Dictionary<string, long> F(params (string, long)[] figures) => figures.ToDictionary(f => f.Item1, f => f.Item2);
+        Row Window(string account, string name, int share, int hours) => R($"{account}/window/{name}", "window", subject: account, shape: Shape.Fact, figures: F(("share", share))) with { Deadline = Noon.AddHours(hours) };
+        Row Server(string id, string name, string subject = "q1") => R(id, "server", 1, RowState.Done, Shape.Fact, subject) with { Title = Text.Written(name) };
+        var rows = new[]
+        {
+            Line("part/q1/1", "part/q1/2"), R("part/q1/1", "part", 1, shape: Shape.Agent), R("part/q1/2", "part", 2, shape: Shape.Agent),
+            R("context/q1/1", "context", 1, shape: Shape.Fact, figures: F(("share", 7))), R("context/q1/2", "context", 2, shape: Shape.Fact, detail: Text.Of("lines.not-kept")),
+            R("mcp/q1/1", "mcp", 1, shape: Shape.Fact, figures: F(("servers", 1)), children: "server/q1/1/daoris"), R("mcp/q1/2", "mcp", 2, shape: Shape.Fact, figures: F(("servers", 2)), children: ["server/q1/2/daoris", "server/q1/2/files"]),
+            Server("server/q1/1/daoris", "daoris"), Server("server/q1/2/daoris", "daoris"), Server("server/q1/2/files", "files"), Server("server/q2/1/other", "other", "q2"),
+            R("usage/q1/1", "usage", 1, shape: Shape.Fact, figures: F(("input", 10), ("cached", 20), ("output", 3))), R("usage/q1/2", "usage", 2, shape: Shape.Fact, figures: F(("input", 1), ("cached", 2), ("output", 3))),
+            R("fact/q1/account/b", "fact", 2, @class: "account", children: "b"), R("fact/q1/account/a", "fact", 1, @class: "account", children: "a"),
+            R("a", "account", shape: Shape.Account, subject: null, children: "a/window/five_hour"), Window("a", "five_hour", 90, 1),
+            R("b", "account", shape: Shape.Account, subject: null, children: ["b/plan", "b/window/five_hour", "b/window/seven_day"]), R("b/plan", "plan", subject: "b", shape: Shape.Fact),
+            Window("b", "five_hour", 30, 2), Window("b", "seven_day", 60, 90),
+        };
+        var layout = Places.Of("session/q1", rows, Noon, Places.Tail);
+
+        var context = Card(rows, "rail/context");
+        Assert.Equal(("context/q1/1 context/q1/2", "lines.not-kept"), (string.Join(' ', context.Members), context.Detail!.Words!.Key));   // the card says what its newest part's row says
+        var mcp = Card(rows, "rail/mcp");
+        Assert.Equal(["mcp/q1/1", "mcp/q1/2", "rail/mcp/own/q1"], mcp.Members);   // a row a part, and one line for the servers the agents bring of their own
+        Assert.Equal(("views.rail.mcp", "2"), (mcp.Detail!.Words!.Key, Arg(mcp.Detail, "count")));   // servers, not rows across parts
+        Assert.Equal("views.rail.mcp.own", layout.Extra.Single(r => r.Id == "rail/mcp/own/q1").Title.Words!.Key);
+        var usage = Card(rows, "rail/usage");
+        Assert.Equal(["usage/q1/1", "usage/q1/2", "fact/q1/account/a", "a/window/five_hour", "fact/q1/account/b", "b/window/five_hour", "b/window/seven_day"], usage.Members);   // each account ahead of its windows
+        Assert.Equal(("views.rail.tokens", "39"), (usage.Detail!.Words!.Key, Arg(usage.Detail, "total")));
+        // The ring under the composer: the newest part's account (b), its fullest window, opening the usage card.
+        var ring = layout.Extra.Single(r => r.Id == "ring/q1");
+        Assert.Equal((60L, Noon.AddHours(90), "rail/usage"), (ring.Figures!["share"], ring.Deadline, Assert.Single(ring.Children)));
+        Assert.Contains("ring/q1", layout.Regions.Single(r => r.Id == "region/composer").Own);
+
+        // A long line's cards hold its newest ten parts and say how many came before; tokens are summed past int's range.
+        var many = Enumerable.Range(1, 12).SelectMany(i => new[] { "context", "mcp", "usage" }.Select(k => R($"{k}/q1/{i}", k, i, shape: Shape.Fact, figures: F(("input", 3_000_000_000))))).Prepend(Line()).ToList();
+        var bounded = Places.Of("session/q1", many, Noon, Places.Tail);
+        foreach (var card in new[] { "context", "mcp", "usage" })
+        {
+            var members = bounded.Regions.Single(r => r.Id == "region/rail").Sections.Single(s => s.Id == $"rail/{card}").Members;
+            var earlier = bounded.Extra.Single(r => r.Id == members[0]).Title;
+            Assert.Equal((11, $"{card}/q1/3", $"{card}/q1/12", "views.rail.parts.earlier", "2"), (members.Count, members[1], members[^1], earlier.Words!.Key, Arg(earlier, "count")));
+        }
+        Assert.Equal("36,000,000,000", Arg(Card(many, "rail/usage").Detail, "total"));
     }
 }

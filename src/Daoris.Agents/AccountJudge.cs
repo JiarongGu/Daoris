@@ -6,7 +6,7 @@ public enum AccountState { Off, SignedOut, ExtraBilling, Limited, Unclear, NearL
 public sealed record WindowFact(string Window, double UsedShare, DateTimeOffset? ResetsAt, DateTimeOffset ObservedAt, string Source);
 
 internal sealed record AccountFact(string Id, string Agent, string Name, string Folder, DateTimeOffset Added, bool On, bool SignedIn, bool AllowExtra,
-    int FailCount, DateTimeOffset? RetryAt, string? Note, IReadOnlyList<WindowFact> Windows);
+    int FailCount, DateTimeOffset? RetryAt, string? Note, IReadOnlyList<WindowFact> Windows, string? Plan = null);
 
 /// <summary>State and choice are pure functions of the stored facts and the time: nothing derived is stored.</summary>
 internal static class AccountJudge
@@ -57,8 +57,8 @@ internal static class AccountJudge
         Live(account, now).Where(w => w.Window.StartsWith(WeeklyPrefix, StringComparison.Ordinal) && w.ResetsAt is not null)
             .Select(w => w.ResetsAt!.Value).DefaultIfEmpty(DateTimeOffset.MaxValue).Min();
 
-    // A window past its reset has lapsed and counts as empty.
-    static IEnumerable<WindowFact> Live(AccountFact account, DateTimeOffset now) =>
+    /// <summary>The windows that hold now: one past its reset has lapsed, counts as empty and is shown nowhere.</summary>
+    public static IEnumerable<WindowFact> Live(AccountFact account, DateTimeOffset now) =>
         account.Windows.Where(w => w.ResetsAt is null || w.ResetsAt > now);
 
     static bool IsFamily(WindowFact window) => window.Window.StartsWith(FamilyPrefix, StringComparison.Ordinal);

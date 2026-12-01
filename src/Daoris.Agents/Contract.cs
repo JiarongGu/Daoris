@@ -65,7 +65,23 @@ public sealed record Said(DateTimeOffset At, string Text) : RunFact(At);
 /// <summary>The agent's message so far ended (it began a call): what is said after it is a new message.</summary>
 public sealed record MessageEnded(DateTimeOffset At) : RunFact(At);
 public sealed record TierRan(DateTimeOffset At, string? Asked, string? Acknowledged, string? Ran) : RunFact(At);
-public sealed record Used(DateTimeOffset At, IReadOnlyList<WindowUse> Windows) : RunFact(At);
+/// <summary>An account's windows as read (the usage probe, or Claude's live rate limit during a turn), and the plan where the probe names it.</summary>
+public sealed record Used(DateTimeOffset At, IReadOnlyList<WindowUse> Windows, string? Plan = null) : RunFact(At);
+/// <summary>The agent's context now, as its latest `usage_update` reports it: Used tokens of a Size window, the figures as given.</summary>
+public sealed record ContextNow(DateTimeOffset At, long Used, long Size) : RunFact(At);
+/// <summary>A turn's tokens as its prompt result reports them (per turn: no adapter gives a session total), and by model where it splits them.</summary>
+public sealed record TurnTokens(DateTimeOffset At, Tokens Turn, IReadOnlyDictionary<string, Tokens> ByModel) : RunFact(At);
+/// <summary>Tokens in one shape for every adapter: new input (what was written to the cache included), input read from the cache, and output.</summary>
+public sealed record Tokens(long Input, long Cached, long Output)
+{
+    public long Total => Input + Cached + Output;
+    public Tokens Plus(Tokens other) => new(Input + other.Input, Cached + other.Cached, Output + other.Output);
+}
+public enum CallState { Open, Done, Failed }
+/// <summary>A tool call of the agent's as it moves (Codex's Guardian Review among them); Server and Tool name a call through an MCP server.</summary>
+public sealed record ToolCalled(DateTimeOffset At, string Id, string? Server, string? Tool, CallState State) : RunFact(At);
+/// <summary>An MCP server Daoris gave the session: said at the open, and again Connected once the agent reaches it (Daoris's own served server, which it sees).</summary>
+public sealed record ServerGiven(DateTimeOffset At, string Name, bool Connected) : RunFact(At);
 public sealed record Limited(DateTimeOffset At, string? Family, DateTimeOffset? ResetsAt, string Raw) : RunFact(At);
 public sealed record SignedOut(DateTimeOffset At, string Raw) : RunFact(At);
 public sealed record SignedIn(DateTimeOffset At) : RunFact(At);
