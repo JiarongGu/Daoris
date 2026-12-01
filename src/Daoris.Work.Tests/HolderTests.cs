@@ -73,7 +73,7 @@ public class HolderTests
     static async Task<Row> TheRow(Work work, QuestionId id) => (await Rows.Of(work, "question", 1))[$"question/{id.Value}"];
 
     [Fact]
-    public async Task A_role_question_whose_casting_names_a_holder_starts_one_inquiry_with_the_holders_agent_the_words_the_place_and_the_deadline()
+    public async Task A_role_question_whose_casting_names_a_holder_starts_one_inquiry_with_the_holders_agent_the_words_the_place_and_a_turn_of_30_minutes_where_the_casting_names_none()
     {
         using var rig = new Rig(Cast("reader", "machine", "claude", ",\"model\":\"sonnet\",\"effort\":\"high\""));
         var work = rig.Work();
@@ -88,7 +88,7 @@ public class HolderTests
 
         var ask = Assert.Single(inquirer.Asked);
         Assert.Equal(("claude", null, "sonnet", "high"), (ask.Agent, ask.Account, ask.Model, ask.Effort));
-        Assert.Equal(TimeSpan.FromHours(1), ask.Deadline);
+        Assert.Equal(TimeSpan.FromMinutes(30), ask.Deadline);   // the question's own deadline is an hour away
         Assert.Contains("Is this change sound?", ask.Prompt);
         Assert.Contains("machine/ws/repo", ask.Prompt);
     }

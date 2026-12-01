@@ -70,8 +70,8 @@ its inquiry as its own family and must be the one bound to the question.
 ## Inside
 
 - Asks, quests and questions are fact logs (the kernel's); every state is a fold. A take is a compare-and-set under the
-  quest's lock. Question facts are enveloped for the bus (`15-bus.md`): a holder's turn is a request to it, until the question's
-  deadline or the casting's `turnMinutes`, and one the bus ends `TimedOut` moves the question up its line; the question's deadline
+  quest's lock. Question facts are enveloped for the bus (`15-bus.md`): a holder's turn is a request to it for the casting's
+  `turnMinutes` (30 unless it says, never past the question's deadline), and one the bus ends `TimedOut` moves the question up its line; the question's deadline
   and its vacancy are timers. An asker waits on the question's deadline timer, which every answer ends. Asking again with the same
   asker, role, place and subject returns the same question while it waits, and once answered until the asker writes `question.taken`
   by its own actor (the receipt), once it has acted on the answer; so an asker whose wait was cancelled, or that restarted, reads the

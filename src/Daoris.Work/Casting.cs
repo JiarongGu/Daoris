@@ -9,8 +9,8 @@ sealed record CastFile(IReadOnlyList<CastRow>? Roles, double? VacancyHours = nul
 /// <summary>What one reading of the cast says. A table with any row missing a field or carrying an unknown one is unreadable as a
 /// whole: it fills nothing, every role is vacant, and the walk says why. VacancyHours is how long a vacant role waits for a holder
 /// before its question is the final exit (a day unless the file says); TurnMinutes is how long one holder has before the question moves up its
-/// line (until the question's deadline unless the file says).</summary>
-sealed record CastTable(IReadOnlyList<Holder> Rows, bool Readable, double VacancyHours = Casting.DefaultVacancyHours, double? TurnMinutes = null)
+/// line (30 minutes unless the file says; never past the question's deadline).</summary>
+sealed record CastTable(IReadOnlyList<Holder> Rows, bool Readable, double VacancyHours = Casting.DefaultVacancyHours, double TurnMinutes = Casting.DefaultTurnMinutes)
 {
     /// <summary>The holder of a role at a place: the narrowest row that covers the place.</summary>
     public Holder? Find(string role, string place) =>
@@ -63,7 +63,7 @@ sealed class Casting(string home)
         new("reader", "machine", "codex-acp", "any", Model: "gpt-6.2-sol"),
     ];
 
-    public const double DefaultVacancyHours = 24;
+    public const double DefaultVacancyHours = 24, DefaultTurnMinutes = 30;
 
     static readonly JsonSerializerOptions Strict = new(JsonSerializerDefaults.Web) { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow };
 
@@ -84,7 +84,7 @@ sealed class Casting(string home)
             var file = JsonSerializer.Deserialize<CastFile>(File.ReadAllText(path), Strict);
             var rows = file?.Roles ?? [];
             var hours = file?.VacancyHours is { } h and >= 0 ? h : DefaultVacancyHours;
-            var turn = file?.TurnMinutes is { } m and > 0 ? m : (double?)null;
+            var turn = file?.TurnMinutes is { } m and > 0 ? m : DefaultTurnMinutes;
             if (rows.Any(r => r is not { Role.Length: > 0, Place.Length: > 0, Agent.Length: > 0, Account.Length: > 0 } || r.Role.Trim().Length == 0 || r.Access is not (null or "full" or "restricted")))
                 return new([], false, hours);
             return new([.. rows.Select(r => new Holder(r.Role!, Normalize(r.Place), r.Agent!, r.Account!, r.Model, r.Effort, r.Access ?? "restricted"))], true, hours, turn);

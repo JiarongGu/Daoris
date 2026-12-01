@@ -18,7 +18,7 @@ sealed record QuestionState(string Id, string Key, Question Asked, string Held, 
 /// <summary>Questions as one fact log under the home, each fact enveloped for the bus; every state is a fold. A question is told to its party once:
 /// asking again for the same (asker, role, place, subject) returns the same question while it waits, and once answered until its asker takes the
 /// answer (`taken`, the receipt), so a restart never repeats a notice and an answer that came while nobody awaited it is read by the next ask. The holder
-/// a role's question stands at is sent a bus request for its turn (until the question's deadline, or the casting's `turnMinutes`); the question's
+/// a role's question stands at is sent a bus request for its turn (the casting's `turnMinutes`, 30 unless it says, never past the question's deadline); the question's
 /// deadline and a vacancy's are timers on the bus.</summary>
 sealed class Questions
 {
@@ -117,7 +117,7 @@ sealed class Questions
     {
         if (holder is not null)
         {
-            var turn = table.TurnMinutes is { } minutes ? clock.Now + TimeSpan.FromMinutes(minutes) : asked.Deadline;
+            var turn = clock.Now + TimeSpan.FromMinutes(table.TurnMinutes);
             return (bus.Open(new Request($"role:{holder.Role}@{holder.Place}", turn < asked.Deadline ? turn : asked.Deadline, id), by), vacantUntil);
         }
         if (vacantUntil is { } kept) return (null, kept);
