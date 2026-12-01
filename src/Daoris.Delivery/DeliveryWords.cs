@@ -6,7 +6,7 @@ namespace Daoris.Delivery;
 internal static class DeliveryWords
 {
     public const string WaitsBuilder = "delivery.waits.builder", WaitsRequirement = "delivery.waits.requirement", WaitsCode = "delivery.waits.code",
-        WaitsLease = "delivery.waits.lease", WaitsConflict = "delivery.waits.conflict", WaitsGit = "delivery.waits.git", WaitsFault = "delivery.waits.fault",
+        WaitsLease = "delivery.waits.lease", WaitsLanding = "delivery.waits.landing", WaitsConflict = "delivery.waits.conflict", WaitsGit = "delivery.waits.git", WaitsFault = "delivery.waits.fault",
         WaitsPush = "delivery.waits.push";
     public const string RequirementReader = "delivery.requirement.reader", RequirementOwner = "delivery.requirement.owner",
         EvidenceGate = "delivery.evidence.gate", EvidenceAgent = "delivery.evidence.agent", EvidenceHolder = "delivery.evidence.holder";

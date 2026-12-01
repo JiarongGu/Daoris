@@ -353,12 +353,15 @@ public sealed partial class Delivery : IDelivery, IDisposable
             try { run = Fold(id); }
             catch (InvalidOperationException) { continue; }   // a log with no copy taken is not a run
             if (run.Freed && clock.Now - run.FreedAt > Finished) continue;
-            var place = options.Leases.Of(LandKind(run.Taken.Repo, run.Taken.Line)).FirstOrDefault(v => v.Holder == id)?.Place ?? 0;
+            var queue = options.Leases.Of(LandKind(run.Taken.Repo, run.Taken.Line));
+            var place = queue.FirstOrDefault(v => v.Holder == id)?.Place ?? 0;
             var requirements = Requirements(run);
             var children = DeliveryRows.Requirements(id, run, requirements);
             var outputs = children.Select(c => (c, Output: GateOutput(id, c, run.Taken.Quest))).ToList();
             children = [.. outputs.Select(o => o.Output is null ? o.c : o.c with { Children = [o.Output.Id] })];
-            built.Add(DeliveryRows.Describe(id, run, Judgement.Of(run, requirements), place, children));
+            var judged = Judgement.Of(run, requirements);
+            built.Add(DeliveryRows.Describe(id, run, judged, place, children));
+            if (DeliveryRows.Wait(id, run, judged, queue.FirstOrDefault(v => v.Place == 0), place) is { } wait) built.Add(wait);
             built.AddRange(children);
             built.AddRange(outputs.Select(o => o.Output).OfType<Row>());
             built.AddRange(DeliveryRows.Actors(id, run, requirements));

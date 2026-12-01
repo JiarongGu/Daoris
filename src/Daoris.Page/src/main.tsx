@@ -5,6 +5,7 @@ import { useAppearance } from "./core/appearance.ts";
 import { useKeys } from "./core/use-keys.ts";
 import { usePlace } from "./core/router.ts";
 import { ViewsProvider } from "./core/views.tsx";
+import { Ask } from "./places/ask.tsx";
 import { Asks } from "./places/asks.tsx";
 import { Board } from "./places/board.tsx";
 import { Desk } from "./places/desk.tsx";
@@ -17,6 +18,7 @@ import { Toasts } from "./organisms/toasts.tsx";
 
 function Shown({ place }: { place: string }) {
   if (place.startsWith("repository/") || place === "settings" || place.startsWith("settings/")) return <Board place={place} />;
+  if (place.startsWith("ask/")) return <Ask key={place} place={place} />;   // a new ask starts its rail afresh
   switch (place) {
     case "asks": return <Asks place={place} />;
     case "desk": return <Desk place={place} />;

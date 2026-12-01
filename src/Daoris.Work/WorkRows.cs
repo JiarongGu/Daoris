@@ -80,7 +80,7 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
                 closed == mine.Count ? RowState.Done : RowState.Working;
             var detail = Text.Of(WorkWords.AskProgress, new Dictionary<string, string> { ["done"] = closed.ToString(), ["total"] = mine.Count.ToString() });
             return new Row($"ask/{a.Id}", "ask", a.Version, Text.Written(a.Words), detail, state, null, null, null, [],
-                new Evidence("read", now, null), [.. mine.Select(q => $"quest/{q.Id}")]);
+                new Evidence("read", now, null), [.. mine.Select(q => $"quest/{q.Id}")]) with { Since = a.Since };
         }).ToList();
 
     static readonly IReadOnlyList<Kernel.Rows.Act> YesNo = [new Kernel.Rows.Act("yes", WorkWords.Say(WorkWords.ActYes), true), new Kernel.Rows.Act("no", WorkWords.Say(WorkWords.ActNo), true)];
@@ -115,9 +115,28 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
             return prompt is null ? new[] { card } : new[] { card, new Row(prompt, "prompt", q.Version, Text.Of(WorkWords.PromptTitle), Text.Written(q.Prompt!), RowState.Idle, null, q.Since, null, [], new Evidence("said", q.Since, null), [], Shape.Well, a.Subject) };
         }).ToList();
 
+    static RowState StateOf(Phase phase) => phase switch { Phase.Open => RowState.Waiting, Phase.Taken => RowState.Working, Phase.Done => RowState.Done, _ => RowState.Off };
+
+    /// <summary>Each requirement of an ask (kind "need", about the ask) with, under it, a proof row for each quest of the ask (about the quest, its Class the repository): landed
+    /// as a commit, which is code's measure, or not yet. The requirement is met when every quest landed, failed when all closed and one did not, and working until then.</summary>
+    public static IReadOnlyList<Row> NeedRows(IReadOnlyList<AskState> asks, IReadOnlyList<QuestState> quests, DateTimeOffset now) =>
+        asks.SelectMany(a =>
+        {
+            var mine = quests.Where(q => q.Ask == a.Id).OrderBy(q => q.Since).ThenBy(q => q.Id, StringComparer.Ordinal).ToList();
+            var state = mine.Count == 0 ? RowState.Waiting : mine.All(q => q.Phase == Phase.Done) ? RowState.Done : mine.All(q => q.Phase is Phase.Done or Phase.Declined) ? RowState.Failed : RowState.Working;
+            var known = new Evidence(state == RowState.Done ? "measured" : "read", mine.Count == 0 ? now : mine.Max(q => q.Since), null);
+            return a.Requirements.SelectMany((r, i) =>
+            {
+                var proofs = mine.Select(q => new Row($"proof/{a.Id}/{i}/{q.Id}", "proof", q.Version, Text.Written(q.Title),
+                    q.Phase == Phase.Declined ? Text.Written(q.Reason!) : q.Phase == Phase.Done ? Text.Of(WorkWords.ProofLanded, new Dictionary<string, string> { ["commit"] = (q.Witness ?? "")[..Math.Min(7, (q.Witness ?? "").Length)] }) : Text.Of(WorkWords.ProofOpen),
+                    StateOf(q.Phase), null, q.Since, null, [], new Evidence(q.Phase == Phase.Done ? "measured" : "read", q.Since, null), [], Shape.Line, q.Id, Class: q.Repo)).ToList();
+                var need = new Row($"need/{a.Id}/{i}", "need", a.Version, Text.Written(r.Words), r.Shows is null ? null : Text.Written(r.Shows), state, null, null, null, [], known, [.. proofs.Select(p => p.Id)], Shape.Need, a.Id);
+                return proofs.Prepend(need);
+            });
+        }).ToList();
+
     public static IReadOnlyList<Row> QuestRows(IReadOnlyList<QuestState> quests, DateTimeOffset now) =>
         quests.Select(q => new Row($"quest/{q.Id}", "quest", q.Version, Text.Written(q.Title),
-            Text.Written(q.Phase == Phase.Declined ? q.Reason! : q.Brief),
-            q.Phase switch { Phase.Open => RowState.Waiting, Phase.Taken => RowState.Working, Phase.Done => RowState.Done, _ => RowState.Off },
-            q.Phase == Phase.Open ? Text.Of(WorkWords.WaitsTaker) : null, q.Since, null, [], new Evidence("read", q.Since, null), [])).ToList();
+            Text.Written(q.Phase == Phase.Declined ? q.Reason! : q.Brief), StateOf(q.Phase),
+            q.Phase == Phase.Open ? Text.Of(WorkWords.WaitsTaker) : null, q.Since, null, [], new Evidence("read", q.Since, null), [], Class: q.Repo)).ToList();
 }

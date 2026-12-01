@@ -21,33 +21,59 @@ static class SessionRail
 
     static DateTimeOffset At(Row row) => row.Since ?? DateTimeOffset.MinValue;
 
+    /// <summary>What one line stands at for the rail's Progress and Changes cards: its delivery run (the latest) standing for its requirements in the run's own order (the run card's rows,
+    /// joined by Subject, never copied), the commits and files it changed and the gates line that counts the gates alone. The session's rail and an ask's, by repository, read it alike.</summary>
+    internal sealed record Standing(Row? Run, IReadOnlyList<Row> Requirements, int Done, bool Copy, IReadOnlyList<Row> Files, int Added, int Removed, Row? Checks, List<string> Changes);
+
+    internal static Standing Stand(string line, IReadOnlyCollection<Row> rows)
+    {
+        var mine = rows.Where(r => r.Subject == line).ToList();
+        IEnumerable<Row> Kind(string kind) => mine.Where(r => r.Kind == kind);
+        IEnumerable<Row> Class(string kind, string @class) => Kind(kind).Where(r => r.Class == @class);
+        var run = Kind("run").OrderByDescending(At).FirstOrDefault();
+        var requirements = run is null ? [] : run.Children.Select(c => rows.FirstOrDefault(r => r.Id == c)).OfType<Row>().ToList();
+        var gates = requirements.Where(r => r.Class == "gate").ToList();
+        var copy = Class("fact", "folder").Any();
+        var files = Class("change", "file").OrderBy(r => r.Title.Authored, StringComparer.Ordinal).ThenBy(r => r.Id, StringComparer.Ordinal).ToList();
+        var checks = gates.Count == 0 ? null : new Row($"rail/checks/{line}", "checks", 1, Count("views.rail.checks", ("done", gates.Count(g => g.State == RowState.Done)), ("total", gates.Count)), null,
+            gates.All(g => g.State == RowState.Done) ? RowState.Done : RowState.Idle, null, null, null, [], new Evidence("measured", At(run!), null), [], Shape.Fact, line);
+        var changes = new List<string>([.. Ids(Class("change", "commit").OrderBy(At).ThenBy(r => r.Id, StringComparer.Ordinal)), .. Ids(files)]);
+        if (checks is not null) changes.Add(checks.Id);
+        changes.AddRange(Ids(Class("fact", "landed")));
+        return new(run, requirements, requirements.Count(r => r.State == RowState.Done), copy, files, files.Sum(f => Figure(f, "added")), files.Sum(f => Figure(f, "removed")), checks, changes);
+    }
+
+    /// <summary>The rail of an ask's page: the Progress and Changes cards, one pair for each repository (in its order), each figured from the lanes in that repository alone, plus the gates lines.</summary>
+    public static (Region Region, IReadOnlyList<Row> Extra) OfAsk(IEnumerable<IGrouping<string, string>> lanes, IReadOnlyCollection<Row> rows)
+    {
+        var sections = new List<Section>();
+        var extra = new List<Row>();
+        foreach (var repo in lanes.OrderBy(g => g.Key, StringComparer.Ordinal))
+        {
+            var stands = repo.Select(line => Stand(line, rows)).ToList();
+            var args = new Dictionary<string, string> { ["repo"] = repo.Key };
+            var requirements = stands.SelectMany(s => s.Requirements).ToList();
+            var copy = stands.Any(s => s.Copy);
+            sections.Add(new Section($"rail/progress/{repo.Key}", "views.ask.rail.progress", Ids(requirements).ToList(), stands.Any(s => s.Run is not null) ? Count("views.rail.progress", ("done", stands.Sum(s => s.Done)), ("total", requirements.Count)) : null, Draw: Shape.Requirement, Args: args));
+            sections.Add(new Section($"rail/changes/{repo.Key}", "views.ask.rail.changes", [.. stands.SelectMany(s => s.Changes)], copy ? Count("views.rail.changes", ("added", stands.Sum(s => s.Added)), ("removed", stands.Sum(s => s.Removed))) : Text.Of("views.rail.not-reported"), Draw: Shape.Fact, Args: args));
+            extra.AddRange(stands.Select(s => s.Checks).OfType<Row>());
+        }
+        return (new Region(Places.Beside, sections, []), extra);
+    }
+
     /// <summary>The rail region and the rows it makes itself (the checks line and the chip with its pieces).</summary>
     public static (Region Region, IReadOnlyList<Row> Extra) Of(string line, IReadOnlyCollection<Row> rows, IReadOnlyList<string> parts)
     {
         var mine = rows.Where(r => r.Subject == line).ToList();
         var partRows = parts.Select(p => rows.FirstOrDefault(r => r.Id == p)).OfType<Row>().ToList();
         IEnumerable<Row> Kind(string kind) => mine.Where(r => r.Kind == kind);
-        IEnumerable<Row> Class(string kind, string @class) => Kind(kind).Where(r => r.Class == @class);
 
         var environment = Kind("fact").Where(r => Environment.Contains(r.Class)).OrderBy(r => Array.IndexOf(Environment, r.Class)).ThenBy(r => r.Id, StringComparer.Ordinal);
         var actors = Kind("reader").Concat(Kind("holder")).Concat(Kind("process")).Where(r => Actors.Contains(r.Kind)).OrderBy(At).ThenBy(r => r.Id, StringComparer.Ordinal).ToList();
         var working = partRows.Concat(actors).Count(r => r.State == RowState.Working);
 
-        // The line's delivery run (the latest) stands for its requirements, in its own order; they are the run card's rows, joined by Subject, never copied.
-        var run = Kind("run").OrderByDescending(At).FirstOrDefault();
-        var requirements = run is null ? [] : run.Children.Select(c => rows.FirstOrDefault(r => r.Id == c)).OfType<Row>().ToList();
-        var done = requirements.Count(r => r.State == RowState.Done);
-        var gates = requirements.Where(r => r.Class == "gate").ToList();
-
-        var copy = Class("fact", "folder").Any();
-        var files = Class("change", "file").OrderBy(r => r.Title.Authored, StringComparer.Ordinal).ThenBy(r => r.Id, StringComparer.Ordinal).ToList();
-        var added = files.Sum(f => Figure(f, "added"));
-        var removed = files.Sum(f => Figure(f, "removed"));
-        var checks = gates.Count == 0 ? null : new Row($"rail/checks/{line}", "checks", 1, Count("views.rail.checks", ("done", gates.Count(g => g.State == RowState.Done)), ("total", gates.Count)), null,
-            gates.Count > 0 && gates.All(g => g.State == RowState.Done) ? RowState.Done : RowState.Idle, null, null, null, [], new Evidence("measured", At(run!), null), [], Shape.Fact, line);
-        var changes = new List<string>([.. Ids(Class("change", "commit").OrderBy(At).ThenBy(r => r.Id, StringComparer.Ordinal)), .. Ids(files)]);
-        if (checks is not null) changes.Add(checks.Id);
-        changes.AddRange(Ids(Class("fact", "landed")));
+        var stand = Stand(line, rows);
+        var (run, requirements, done, copy, _, added, removed, checks, changes) = (stand.Run, stand.Requirements, stand.Done, stand.Copy, stand.Files, stand.Added, stand.Removed, stand.Checks, stand.Changes);
 
         var sections = new[]
         {

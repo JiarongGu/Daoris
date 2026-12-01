@@ -12,7 +12,7 @@ public sealed class Work : IWork, IDisposable
     readonly IClock clock;
     readonly IActors actors;
     readonly Questions questions;
-    readonly WorkRows asks, quests, questionRows, holders;
+    readonly WorkRows asks, quests, needs, questionRows, holders;
     readonly SettingRows settings;
     readonly IDisposable subscription;
     readonly Actor self;
@@ -33,6 +33,7 @@ public sealed class Work : IWork, IDisposable
         policy = new Policy(options.Home, clock);
         asks = new WorkRows("ask", () => WorkRows.AskRows(ledger.Asks(), ledger.Quests(), clock.Now));
         quests = new WorkRows("quest", () => WorkRows.QuestRows(ledger.Quests(), clock.Now));
+        needs = new WorkRows("need", () => WorkRows.NeedRows(ledger.Asks(), ledger.Quests(), clock.Now));
         actors = options.Actors ?? new Actors(Path.Combine(options.Home, "actors"), clock);
         self = actors.Mint(ActorKind.Job, null, false, new ActorScope("work"));   // what this unit writes on its own: a deadline's answer, a move up
         Bus = options.Bus;
@@ -64,7 +65,7 @@ public sealed class Work : IWork, IDisposable
     /// <summary>The bus this unit's questions ride; whoever composes it runs its waiter.</summary>
     public Bus Bus { get; }
 
-    public IReadOnlyList<IRowSource> Rows => [asks, quests, questionRows, holders, settings.Source];
+    public IReadOnlyList<IRowSource> Rows => [asks, quests, needs, questionRows, holders, settings.Source];
 
     /// <summary>Whether the owner has asked for anything in this home (the front desk's last step of *Get started*).</summary>
     public bool Asked => ledger.Asks().Count > 0;
@@ -212,6 +213,7 @@ public sealed class Work : IWork, IDisposable
         var result = await write();
         asks.Refresh();
         quests.Refresh();
+        needs.Refresh();
         RefreshQuestions();
         return result;
     }

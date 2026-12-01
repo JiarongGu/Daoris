@@ -1,0 +1,5 @@
+.lane { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-3) var(--space-4); }
+.lane-main { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.lane-main .link { flex: 1; min-width: 0; display: flex; }
+.lane-main .time { font-size: var(--text-caption); }
+.lane .row-list { padding-left: var(--space-5); }

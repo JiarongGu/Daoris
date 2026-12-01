@@ -1,0 +1,6 @@
+.need { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-3) var(--space-4); }
+.need-head { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.need-proofs { display: flex; flex-direction: column; margin-top: var(--space-2); }
+.need-proof { display: grid; grid-template-columns: var(--size-icon) minmax(0, 1fr) auto; gap: var(--space-3); align-items: start; padding: var(--space-2) 0; font-size: var(--text-small); }
+.need-proof + .need-proof { border-top: 1px solid var(--line-subtle); }
+.need-proof .time { font-size: var(--text-caption); }

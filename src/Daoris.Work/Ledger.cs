@@ -8,7 +8,7 @@ sealed record AskFact(string Type, string Ask, string Words, IReadOnlyList<Requi
 sealed record QuestFact(string Type, string Quest, string? Ask = null, string? Repo = null, string? Title = null, string? Brief = null,
     string? Who = null, string? Witness = null, string? Reason = null);
 
-sealed record AskState(string Id, string Words, IReadOnlyList<Requirement> Requirements, long Version);
+sealed record AskState(string Id, string Words, IReadOnlyList<Requirement> Requirements, long Version, DateTimeOffset Since);
 sealed record QuestState(string Id, string Ask, string Repo, string Title, string Brief, Phase Phase, string? Taker, string? Witness,
     string? Reason, long Version, DateTimeOffset Since);
 
@@ -36,7 +36,7 @@ sealed class Ledger
         // An ask's version rises with its own fact and every fact of its quests.
         var askOf = Quests().ToDictionary(q => q.Id, q => q.Ask);
         var moves = quests.Read().GroupBy(e => askOf[e.Fact.Quest]).ToDictionary(g => g.Key, g => g.Count());
-        return asks.Read().Select(e => new AskState(e.Fact.Ask, e.Fact.Words, e.Fact.Requirements, e.Seq + moves.GetValueOrDefault(e.Fact.Ask))).ToList();
+        return asks.Read().Select(e => new AskState(e.Fact.Ask, e.Fact.Words, e.Fact.Requirements, e.Seq + moves.GetValueOrDefault(e.Fact.Ask), e.At)).ToList();
     }
 
     public AskId Ask(string words, IReadOnlyList<Requirement> requirements)
