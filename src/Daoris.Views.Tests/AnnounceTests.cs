@@ -2,6 +2,8 @@ using System.Text.Json;
 using System.Threading.Channels;
 using Daoris.Kernel;
 using Daoris.Kernel.Rows;
+using Shenora.Core.Events;
+using Shenora.Core.Ipc;
 using Xunit;
 
 namespace Daoris.Views.Tests;
@@ -32,7 +34,8 @@ public class AnnounceTests
     {
         public readonly List<Notice> Notices = [];
         public readonly List<(int Count, string Words)> Counts = [];
-        public void Notice(Notice notice) => Notices.Add(notice);
+        public readonly TaskCompletionSource Raised = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public void Notice(Notice notice) { Notices.Add(notice); Raised.TrySetResult(); }
         public void Count(int waiting, string words) => Counts.Add((waiting, words));
     }
 
@@ -139,6 +142,47 @@ public class AnnounceTests
         service.Viewing("session/x");   // the wait's own place shows it
         Assert.Empty(service.Announce().Waits);
         Assert.Equal(0, outside.Counts[^1].Count);
+    }
+
+    [Fact]
+    public async Task Through_the_module_a_wait_while_the_window_is_behind_is_noticed_and_told_to_the_page_and_a_click_on_the_notice_opens_it()
+    {
+        var (service, unit, outside) = Started(front: true);
+        using var _ = service;
+        var told = new List<(string Type, JsonElement Payload)>();
+        var arrived = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var bus = new EventBus();
+        using var subscription = bus.SubscribeToModule(ViewsModule.Name, message =>
+        {
+            lock (told) { told.Add((message.Type, (JsonElement)message.Payload!)); arrived.SetResult(); arrived = new(TaskCreationOptions.RunContinuationsAsynchronously); }
+            return Task.CompletedTask;
+        });
+        using var module = new ViewsModule(new Seat(service, new Actor("owner", ActorKind.Owner, null, "owner", null, null, null, "e")), bus);
+        async Task<JsonElement> Told(string type, Func<JsonElement, bool> accept)
+        {
+            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            while (true)
+            {
+                Task next;
+                lock (told)
+                {
+                    next = arrived.Task;   // taken before the look, so an event that arrives during it is not missed
+                    if (told.FirstOrDefault(t => t.Type == type && accept(t.Payload)) is { Type: not null } found) return found.Payload;
+                }
+                await next.WaitAsync(deadline.Token);
+            }
+        }
+
+        var look = await module.HandleMessageAsync(new IpcRequest { Id = "1", Module = ViewsModule.Name, Type = "LOOK", Payload = JsonSerializer.SerializeToElement(new { front = false }) });
+        Assert.True(look.Success);
+        unit.Put(Question("q1"));
+
+        await outside.Raised.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        var notice = Assert.Single(outside.Notices);
+        var waits = await Told("ANNOUNCE", p => p.GetProperty("waits").GetArrayLength() == 1);
+        Assert.Equal(notice.Opens, waits.GetProperty("waits")[0].GetProperty("opens").GetString());
+        service.Go(notice.Opens);   // the desktop's answer to a click on the notice
+        Assert.Equal(notice.Opens, (await Told("GOTO", _ => true)).GetProperty("place").GetString());
     }
 
     [Fact]

@@ -246,7 +246,7 @@ does not set `IOutside` and no notice or taskbar count appears until Shenora pub
 press; the host and its sessions keep running behind it. Every request the page makes passes `ask`, which a `Silence` watches: a request unanswered for 15 seconds with nothing heard from the host in that time
 (an answer or any event) draws *The host is not answering; this is the last it said, at <time>* over the window and covers nothing, so the rows and the composer's unsent words stay; the first word from the host ends it.
 
-Behaviours proved (tests first, `Views.Tests/AnnounceTests`, `Host.Tests/ViewsTests`, `Page/src/core/silence.test.ts`):
+Behaviours proved (tests first, `Views.Tests/AnnounceTests`, `Page/src/core/silence.test.ts`):
 1. A wait that arrives while the window is behind raises one notice in the owner's language that names no id, and the taskbar counts it.
 2. A wait is noticed once however often its row changes, and again only after it ended.
 3. With the window in front no notice is raised, and the toast stays until the wait is shown.

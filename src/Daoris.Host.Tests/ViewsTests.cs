@@ -16,7 +16,7 @@ public class ViewsTests
 {
     sealed class Page : IAsyncDisposable
     {
-        readonly List<JsonNode> changes = [], told = [];   // the module's CHANGE events, and its other events (ANNOUNCE, GOTO)
+        readonly List<JsonNode> changes = [];
         /// <summary>The folders the desktop was asked to open.</summary>
         public readonly List<string> Opened = [];
         readonly IDisposable subscription;
@@ -33,7 +33,7 @@ public class ViewsTests
                 TaskCompletionSource done;
                 lock (changes)
                 {
-                    (message.Type == ViewsModule.ChangeEvent ? changes : told).Add(JsonSerializer.SerializeToNode((JsonElement)message.Payload!)!);
+                    changes.Add(JsonSerializer.SerializeToNode((JsonElement)message.Payload!)!);
                     done = arrived;
                     arrived = new(TaskCreationOptions.RunContinuationsAsynchronously);
                 }
@@ -51,8 +51,6 @@ public class ViewsTests
         ViewsModule Module { get; }
 
         public IReadOnlyList<JsonNode> Changes { get { lock (changes) return [.. changes]; } }
-
-        public IReadOnlyList<JsonNode> Told { get { lock (changes) return [.. told]; } }
 
         public async Task<JsonNode> CallAsync(string type, object payload)
         {
@@ -82,17 +80,16 @@ public class ViewsTests
         public Task<JsonNode> PressAsync(string row, string verb, long version) => CallAsync("PRESS", new { row, verb, version });
 
         /// <summary>The first pushed change after the first `from` ones that the test accepts; a wait that never ends fails with what arrived.</summary>
-        public async Task<JsonNode> ChangeAsync(string what, Func<JsonNode, bool> accept, int from = 0, bool other = false)
+        public async Task<JsonNode> ChangeAsync(string what, Func<JsonNode, bool> accept, int from = 0)
         {
             using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(90));
             while (true)
             {
                 Task next;
                 lock (changes) next = arrived.Task;   // taken before the look, so a change that arrives during it is not missed
-                var seen = other ? Told : Changes;
-                if (seen.Skip(from).FirstOrDefault(accept) is { } found) return found;
+                if (Changes.Skip(from).FirstOrDefault(accept) is { } found) return found;
                 try { await next.WaitAsync(stop.Token); }
-                catch (OperationCanceledException) { throw new TimeoutException("the page never saw: " + what + "; it saw: " + string.Join("\n", seen.Select(c => c.ToJsonString()))); }
+                catch (OperationCanceledException) { throw new TimeoutException("the page never saw: " + what + "; it saw: " + string.Join("\n", Changes.Select(c => c.ToJsonString()))); }
             }
         }
 
@@ -175,38 +172,6 @@ public class ViewsTests
         Assert.Equal("views.refused.channel", anonymous.Refusal!.Key);
         Assert.Equal("views.refused.place", (string?)elsewhere["refusal"]!["key"]);
         Assert.Equal(version, (long)WaitingQuestion(await page.OpenAsync())!["version"]!);   // none of them answered it
-    }
-
-    sealed class Desktop : IOutside
-    {
-        public readonly TaskCompletionSource<Notice> Noticed = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public int Counted = -1;
-        public void Notice(Notice notice) => Noticed.TrySetResult(notice);
-        public void Count(int waiting, string words) => Counted = waiting;
-    }
-
-    [Fact]
-    public async Task A_question_that_waits_while_the_window_is_behind_is_noticed_by_the_desktop_and_told_to_the_page_and_a_click_on_the_notice_opens_it()
-    {
-        using var home = new Home();
-        await using var page = new Page(home);
-        var desktop = new Desktop();
-        page.Runtime.Seat.Views.Outside = desktop;
-        await page.CallAsync("LOOK", new { front = false });   // the page says the window is not in front
-
-        await AskedAsync(page);
-
-        var notice = await desktop.Noticed.Task.WaitAsync(TimeSpan.FromSeconds(90));
-        Assert.StartsWith("session/", notice.Opens);
-        var told = await page.ChangeAsync("the waits not yet shown", c => c["waits"]?.AsArray().Count == 1, other: true);
-        Assert.Equal(notice.Opens, (string?)told["waits"]![0]!["opens"]);
-        Assert.Equal(1, desktop.Counted);
-        var from = page.Told.Count;
-
-        page.Runtime.Seat.Views.Go(notice.Opens);   // the desktop's answer to a click on the notice
-
-        var opened = await page.ChangeAsync("the wait opened", c => (string?)c["place"] == notice.Opens, from, other: true);
-        Assert.Null(opened["seq"]);   // a place to go to, not rows
     }
 
     [Fact]
