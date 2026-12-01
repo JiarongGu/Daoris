@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from "react";
 import { binding, bindingsFor, typingNow, type Binding } from "./keys.ts";
 import { close, overlay, show } from "./overlay.ts";
+import { toggleSide } from "./rail.ts";
 import { go } from "./router.ts";
 import { useActivities } from "./views.tsx";
 
@@ -20,6 +21,7 @@ export function useKeys(): void {
       if (bound.id === "close") { close(); return; }
       event.preventDefault();
       if (bound.go) { close(); go(bound.go); return; }
+      if (bound.id === "side") { toggleSide(); return; }
       const open = overlay();
       if (open?.kind === bound.id) close();
       else show(bound.id === "keys" ? { kind: "keys" } : { kind: "palette", side: false });

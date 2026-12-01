@@ -17,6 +17,9 @@ public sealed record Layout(string Root, string Title, IReadOnlyList<Region> Reg
 {
     /// <summary>Rows the place makes itself from the rows the units published (a session's digest and its lines), which the service adds beside them.</summary>
     public IReadOnlyList<Row> Extra { get; init; } = [];
+
+    /// <summary>What the title strip says the owner is looking at, where it is more than the place's title: a session's own title, as its line words it.</summary>
+    public Text? Heading { get; init; }
 }
 
 /// <summary>The places as pure functions over the rows the units judged: which rows stand in which region and section, in what order. Nothing here computes a
@@ -149,7 +152,7 @@ public static class Places
                 [
                     new Section("section/waits", "views.session.waits", Ids(waits), State: waits.Count > 0 ? RowState.NeedsYou : RowState.Idle, Draw: Shape.Card),
                     new Section("section/queued", "views.session.queued", Ids(queued)),
-                ], rail: rail.Region, extra: [.. digest, .. rail.Extra]);
+                ], rail: rail.Region, extra: [.. digest, .. rail.Extra]) with { Heading = rows.FirstOrDefault(r => r.Id == $"line/{line}")?.Title };
         }
     }
 

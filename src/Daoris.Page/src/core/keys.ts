@@ -10,6 +10,7 @@ export function bindingsFor(places: readonly string[]): readonly Binding[] {
   return [
     { id: "palette", combo: "Ctrl+K", say: "keys.palette" },
     { id: "keys", combo: "Ctrl+/", say: "keys.keys" },
+    { id: "side", combo: "Ctrl+B", say: "keys.side" },
     ...places.slice(0, 9).map((place, at) => ({ id: `command/place/${place}`, combo: `Ctrl+${at + 1}`, go: place })),
     { id: "close", combo: "Esc", say: "keys.close" },
   ];

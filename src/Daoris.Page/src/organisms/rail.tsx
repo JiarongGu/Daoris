@@ -97,11 +97,6 @@ export function Rail() {
   );
 }
 
-/// The rail's press in the bar, from 80rem.
-export function RailToggle() {
-  return <Box className="rail-toggle"><Button size="square" variant="ghost" onClick={toggleRail} title={ui("rail.toggle")} aria-label={ui("rail.toggle")}><Icon name="rail" /></Button></Box>;
-}
-
 function Piece({ id }: { id: string }) {
   const piece = useRow(id);
   return piece ? <Text>{show(piece.title)}</Text> : null;

@@ -16,7 +16,8 @@ Only the page the app loaded reaches the module, so a press through it is the ow
 child shell. The window pins the web view to the page's own origin: a navigation or a frame that leaves it is cancelled and a new window is
 denied, so no other page holds Shenora's bridge. Development mode (devtools on, the page served by its dev server) is not a seat boundary: anything that can
 reach the devtools port can press as the owner, and a release build runs without it. A renderer that fails ends the app, which stops the Host, so a
-running Host never sits behind a dead window. `daoris-host serve` is the same composition (`HostRuntime`) headless; its console seat is off unless the
+running Host never sits behind a dead window. The window is Shenora's frameless `OptimizedForm` with `NativeCaptionButtons`: the page's title strip is its caption
+(slice 16), and the window paints its own caption buttons. `daoris-host serve` is the same composition (`HostRuntime`) headless; its console seat is off unless the
 process is started with `--seat console` (D384). Views' module is
 exercised in process over that runtime in the tests. Shenora's launcher and self-update install and update the desktop (not yet wired).
 
@@ -45,10 +46,10 @@ built by Vite; React and `@shenora/react` (pinned to the published version) are 
 - `tokens.css`: the earlier window's palette, type scale, space, radius and motion as custom properties (D386); light and dark by `prefers-color-scheme`, or by `data-theme`; the only file that holds a value (`check-css.ts`, with the twins and the contrast table as tests). `base.css` holds the reset and the base rules; one stylesheet sits beside each component.
 - `atoms/`: the only components that render raw elements: box, text, icon (an in-house sprite), button, field, chip (chip, pill, count), rule, disclosure, time (an instant, or its age that keeps itself current), well (mono text that scrolls inside its box and follows its end), kbd, scrim.
 - `molecules/`: state mark (colour + glyph + word), state line (state, the cause its unit worded, until when, the age), until (a row's deadline drawn by the time atom, in the state line, the agent row and the account card), meta and evidence lines (how known, as of when, the tier), act button (a held press fills the button for a second, for an act marked irreversible), note, prose, fold, said head, side item, place button, pick, bar, toast, label with count, phase list (the steps a row names as children, each with its mark, words and time; faint while to come), command item, dialog (the floating box over a scrim that the palette and the shortcuts sheet both stand in).
-- `organisms/`: one row renderer by `Shape` (the kernel's row contract says how a row is drawn), the decision card, the run card, the account card (state, limit and reset as the row words them, the sign-in's phases, acts), the transcript, the composer (one box with picks, a second send *Send now*, and the row's other acts beside the send, each pressed through the one `submit` and the one note), the dock (open waits, queued words, the composer), the digest, the rail with the agent row, the side list, the activity and status bars, toasts, a keyed list, the palette and the shortcuts sheet.
-- `templates/`: `shell` (activity bar, side panel, pane, the rail from 80rem, status bar) and `reading` (bar, one scrolling column that follows the foot, the docked composer).
+- `organisms/`: one row renderer by `Shape` (the kernel's row contract says how a row is drawn), the decision card, the run card, the account card (state, limit and reset as the row words them, the sign-in's phases, acts), the transcript, the composer (one box with picks, a second send *Send now*, and the row's other acts beside the send, each pressed through the one `submit` and the one note), the dock (open waits, queued words, the composer), the digest, the rail with the agent row, the side list, the activity and status bars, the title strip, toasts, a keyed list, the palette and the shortcuts sheet.
+- `templates/`: `shell` (the title strip, activity bar, side panel, pane, the rail from 80rem, status bar) and `reading` (bar, one scrolling column that follows the foot, the docked composer).
 - `places/`: Home first; each place composes organisms and a template, nothing else.
-- `core/`: the age (with `short`, the one reading of the clock, for display only), the rail's shown choice and its key (Ctrl+Alt+B), the row store fed by the snapshot and the changes (`views.tsx` is the one place the page speaks to the module), the router, translate, `keys` (the bindings, one table, made from the places the shell lists; `use-keys` is the listener) and `overlay` (what floats over the window now).
+- `core/`: the age (with `short`, the one reading of the clock, for display only), the rail's shown choice and its key (Ctrl+Alt+B), the row store fed by the snapshot and the changes (`views.tsx` is the one place the page speaks to the module), the router, translate, `keys` (the bindings, one table, made from the places the shell lists; `use-keys` is the listener) `overlay` (what floats over the window now), `caption` (the strip's press: a drag only past the drag distance) and `window` (Shenora's window commands: the drag, the double click, the system menu, the top edge, the caption room's rectangles and colours).
 
 A layer imports only the layers below it; `core` imports none of them. The layer check (`check-layers.ts`, run by
 `tools/rebuild-checks.ts`) fails an upward import and a raw element (JSX or a DOM call) outside `atoms`. Catalogues `en.json` and `zh-Hans.json`;
@@ -173,5 +174,22 @@ Behaviours proved (tests first, `SetupTests`, `CastTests`, `DoctrineTests`, `Por
 7. Casting writes only the rows the plan shows, keeps the model of an agent that stays, lands beside the rows kept and answers the repository's roles.
 8. A value says where it comes from, and clearing it sets the default back.
 9. A line asks the supervisor cast at its repository's place.
+## Slice 16: the title strip
+
+The window's own title bar, in place of the system's (`14-window-design.md` §1). The desktop's `MainForm` is Shenora's `OptimizedForm` with `FramelessChrome` and
+`NativeCaptionButtons`, maps Shenora's `WindowCommandModule` from its constructor (the caption rectangles read against the web view, the theme applied to the frame's
+ground, edge and dark mode) and tells the page `windowChrome`; until the page reports its caption room, it holds the buttons where the strip puts them, so a window
+whose page never comes can still be closed. Views sends the strip as `shell/strip` in `place/shell`: `strip/title` (the place's title, or a session's own),
+`strip/waiting` (the one count in the window of what waits on the owner, a press that goes Home; Home's activity and the status bar no longer carry it), and
+`strip/side` and `strip/rail`, a toggle for each region the place has. The page's `title-strip` draws the mark, Back and Forward (the window's history), the
+command centre (where the owner is, Ctrl+K, the palette), the waits, the toggles (pressed is shown; whether a region is shown is kept per window: the side panel by
+Ctrl+B, the rail by Ctrl+Alt+B) and the caption room; its own space drags, double-clicks and right-clicks as a caption does, and a sliver on its top edge resizes.
+The bar's rail toggle and menu press and the side panel's wordmark are gone into it.
+
+Behaviours proved (tests first, `ViewServiceTests`, `caption.test.ts`, `keys.test.ts`):
+1. The strip says where the owner is, a session by its own title, and offers the rail toggle only where the place has a rail.
+2. What waits on the owner is counted once, on the strip, and goes Home.
+3. A press on the strip drags only past the drag distance, so a still click is nothing and a double click arrives; Ctrl+B is the sidebar.
+
 Then, one slice each: the launcher and the swap (versioned builds, a current pointer, a drain and the recovery path); Settings. `Daoris.Web` stays in the
 reference area; nothing of it is read.

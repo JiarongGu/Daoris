@@ -5,7 +5,7 @@ import { Bar } from "../molecules/bar.tsx";
 import { StateLine } from "../molecules/state-line.tsx";
 import { Dock } from "../organisms/dock.tsx";
 import { Parts } from "../organisms/parts.tsx";
-import { Rail, RailChip, RailToggle } from "../organisms/rail.tsx";
+import { Rail, RailChip } from "../organisms/rail.tsx";
 import { SideList } from "../organisms/side-list.tsx";
 import { Transcript } from "../organisms/transcript.tsx";
 import { Reading } from "../templates/reading.tsx";
@@ -22,7 +22,7 @@ export function Session({ place }: { place: string }) {
     <Shell place={place} side={<SideList region="region/side" place={place} />} rail={<Rail />}>
       <Reading
         follow
-        bar={<Bar title={line ? show(line.title) : ui("home.connecting")} sub={line?.detail ? show(line.detail) : undefined} mark={line ? <StateLine row={line} /> : undefined} parts={line ? <Parts ids={line.children} /> : undefined} end={<><RailChip /><RailToggle /></>} />}
+        bar={<Bar title={line ? show(line.title) : ui("home.connecting")} sub={line?.detail ? show(line.detail) : undefined} mark={line ? <StateLine row={line} /> : undefined} parts={line ? <Parts ids={line.children} /> : undefined} end={<RailChip />} />}
         dock={line ? <Dock line={line} /> : undefined}
       >
         <Transcript id="section/story" />

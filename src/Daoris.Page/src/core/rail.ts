@@ -19,9 +19,16 @@ export function toggleRail(): void {
   else toggle({ kind: "sheet" });
 }
 
-/// The sidebar as a drawer over the pane, below 64rem.
-export function toggleDrawer(): void {
-  toggle({ kind: "drawer" });
+const sideKey = "daoris.side";
+
+/// Whether the owner has the side panel shown (it is, until they hide it); kept for the window. Below 64rem it is a drawer whatever this says.
+const sideShown = (): boolean => localStorage.getItem(sideKey) !== "hidden";
+
+/// The strip's sidebar toggle and Ctrl+B: from 64rem the side panel is shown or hidden (and the choice kept); below it the same press opens or closes it as a
+/// drawer over the pane.
+export function toggleSide(): void {
+  if (matchMedia("(min-width: 64rem)").matches) { localStorage.setItem(sideKey, sideShown() ? "hidden" : "shown"); emit(); }
+  else toggle({ kind: "drawer" });
 }
 
 
@@ -31,6 +38,7 @@ function subscribe(listener: () => void): () => void {
 }
 
 export const useRailShown = (): boolean => useSyncExternalStore(subscribe, shown);
+export const useSideShown = (): boolean => useSyncExternalStore(subscribe, sideShown);
 export const useSheetOpen = (): boolean => useOverlay()?.kind === "sheet";
 export const useDrawerOpen = (): boolean => useOverlay()?.kind === "drawer";
 

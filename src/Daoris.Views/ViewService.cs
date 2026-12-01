@@ -139,22 +139,37 @@ public sealed class ViewService : IDisposable
             rows["place/shell"] = Make("place/shell", Text.Of("views.region"), Shell(layout), "shell");
             return rows;
 
-            // The shell around every place: an activity for each place there is (Home wears what waits on the owner) and the status bar's items.
+            // The shell around every place: an activity for each place there is, the status bar's items and the title strip.
             List<string> Shell(Layout around)
             {
                 var items = new List<string>();
                 void Put(Row row) { rows[row.Id] = row; items.Add(row.Id); }
                 foreach (var name in Places.Rail)
-                    Put(Make($"activity/{name}", Text.Of($"views.place.{name}"), [], "activity", Shape.Activity,
-                        detail: name == "home" && around.Waiting > 0 ? Text.Of("views.activity.count", new Dictionary<string, string> { ["count"] = around.Waiting.ToString(System.Globalization.CultureInfo.InvariantCulture) }) : null,
-                        opens: name));
+                    Put(Make($"activity/{name}", Text.Of($"views.place.{name}"), [], "activity", Shape.Activity, opens: name));
                 Row Count(string id, string words, int n, RowState state) =>
-                    Make(id, Text.Of(words, new Dictionary<string, string> { ["count"] = n.ToString(System.Globalization.CultureInfo.InvariantCulture) }), [], "status", Shape.Status, null, state);
-                Put(Count("status/waiting", "views.status.waiting", around.Waiting, around.Waiting > 0 ? RowState.NeedsYou : RowState.Idle));
+                    Make(id, Text.Of(words, Counted(n)), [], "status", Shape.Status, null, state);
                 Put(Count("status/moving", "views.status.moving", around.Moving, around.Moving > 0 ? RowState.Working : RowState.Idle));
                 Put(Count("status/accounts", "views.status.accounts", around.Accounts, RowState.Idle));
+                Put(Strip(around));
                 return items;
             }
+
+            // The title strip: where the owner is (the place's title, or a session's own), the one count in the window of what waits on the owner (a press goes
+            // Home), and a toggle for each region the place has that the owner may show or hide. Whether a region is shown is the window's to keep.
+            Row Strip(Layout around)
+            {
+                var items = new List<string>();
+                void Put(Row row) { rows[row.Id] = row; items.Add(row.Id); }
+                Put(Make("strip/title", around.Heading ?? Text.Of(around.Title, around.TitleArgs), [], "strip", Shape.Command));
+                Put(around.Waiting > 0
+                    ? Make("strip/waiting", Text.Of("views.strip.waiting", Counted(around.Waiting)), [], "strip", Shape.Status, Text.Of("views.strip.count", Counted(around.Waiting)), RowState.NeedsYou, opens: "home")
+                    : Make("strip/waiting", Text.Of("views.strip.nothing"), [], "strip", Shape.Status, opens: "home"));
+                foreach (var (region, name) in new[] { (Places.Side, "side"), (Places.Beside, "rail") })
+                    if (around.Regions.Any(r => r.Id == region)) Put(Make($"strip/{name}", Text.Of($"views.strip.{name}"), [], "strip", Shape.Item));
+                return Make("shell/strip", Text.Of("views.region"), items, "strip");
+            }
+
+            static Dictionary<string, string> Counted(int n) => new() { ["count"] = n.ToString(System.Globalization.CultureInfo.InvariantCulture) };
         }
     }
 

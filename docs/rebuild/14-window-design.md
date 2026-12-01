@@ -47,8 +47,9 @@ way per job; React and `@shenora/react` are the only runtime dependencies; every
     nothing, a double-click maximizes or restores, a right-click opens the system menu, and a 4px sliver on its top edge resizes. The
     caption buttons and the frame's edge follow the theme, light or dark.
   - **Narrow**: under 64rem the waits' words leave for their count; under 45rem the command centre is its glyph alone.
-  - **What it takes over** (one way per job): the bar's rail toggle and its menu press (the drawer) move up into it, and what waits on
-    the owner leaves the status bar and Home's activity: the strip's is the one count in the window. Its words are rows of
+  - **What it takes over** (one way per job): the bar's rail toggle and its menu press (the drawer) move up into it, the side panel's
+    wordmark leaves for the strip's mark, and what waits on the owner leaves the status bar and Home's activity: the strip's is the one
+    count in the window. Its words are rows of
     `place/shell` (`shell/strip`: the title, the count, the toggles the place offers); the page draws them, and keeps per window only
     whether a region is shown, as it keeps the rail's.
 - **Activity bar** (48px, the `sunken` ground): Home, Asks, Studio at the top; Settings at the foot. An icon with a tip and an
@@ -245,7 +246,7 @@ component's CSS in tokens. Nothing is imported from the reference area, and noth
   alone); `Card`'s frame and edges (wait, failed), `CardHeader`, `Prose` / `Inline` / `CodeText` into `prose`; `Note`;
   `EmptyState`; `Drawer` (its focus trap, for the narrow sidebar and the rail sheet); `Tip`, `CountBadge`; `Segmented`,
   `CheckField`, `SelectField`; `SettingList` / `SettingRow` / `FormField`; `ChipCombobox` (cut to what `pick` needs); `Toasts`;
-  `Mark` (the seal) for the sidebar's head; `PhaseList` / `Elapsed`; `ExternalLink`; `theme.ts`'s three-state apply.
+  `Mark` (the seal) for the title strip's start; `PhaseList` / `Elapsed`; `ExternalLink`; `theme.ts`'s three-state apply.
 - Replaced: `Icon`'s Lucide roster (a dependency; an in-house sprite keeps the names); `Pill.tsx`'s tone tables and
   `shownState`, `limitedOr`, `answeredPark` (the page deriving a state: the row's state is the state); `Tile`, `PageHeader`
   (no dashboards); `Menu` (not needed until a row offers more than three acts); the canvas, `RankedFlow` and flow files

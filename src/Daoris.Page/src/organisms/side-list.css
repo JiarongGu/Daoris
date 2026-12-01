@@ -1,6 +1,5 @@
 .side-list { display: flex; flex-direction: column; min-height: 0; height: 100%; background: var(--page); border-right: 1px solid var(--line); }
-.side-head { display: flex; align-items: center; justify-content: space-between; padding: var(--space-3) var(--space-3) var(--space-2) var(--space-4); }
-.wordmark { display: flex; align-items: baseline; gap: var(--space-1); font-size: var(--text-body); }
+.side-head { display: flex; align-items: center; justify-content: flex-end; padding: var(--space-2) var(--space-3) 0 var(--space-4); }
 .side-new { display: grid; place-items: center; width: var(--size-control); height: var(--size-control); border-radius: var(--radius-control); color: var(--ink-soft); }
 .side-new:hover { background: var(--hover); color: var(--ink); }
 .side-search { padding: 0 var(--space-3) var(--space-2); }

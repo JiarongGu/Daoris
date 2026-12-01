@@ -42,7 +42,6 @@ export function SideList({ region, place }: { region: string; place: string }) {
   return (
     <Box as="aside" className="side-list" label={ui("side.label")}>
       <Box className="side-head">
-        <Box className="wordmark"><Text tone="strong">Daoris</Text><Text tone="faint">道衍</Text></Box>
         <Link href={addressOf("home")} className="side-new" label={ui("side.new")}><Icon name="plus" /></Link>
       </Box>
       <Box className="side-search"><Button variant="search" onClick={() => open({ kind: "palette", side: true })}><Icon name="search" /><Text>{ui("side.search")}</Text><Kbd>{comboOf(table, "palette") ?? ""}</Kbd></Button></Box>
