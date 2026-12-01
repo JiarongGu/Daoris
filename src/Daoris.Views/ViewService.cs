@@ -4,7 +4,7 @@ using Daoris.Kernel.Rows;
 namespace Daoris.Views;
 
 /// <summary>The views service: it merges the units' row sources into one picture and composes a place from it for the window's module.
-/// It judges nothing. A press gets its actor from the seat it came through and goes to the unit that owns the row's kind.
+/// It judges nothing. A press gets its actor from the seat it came through and goes to the unit that published the row.
 /// Its own state is the owner's seen mark: the moment the window last closed, which "finished since you left" reads.</summary>
 public sealed class ViewService : IDisposable
 {
@@ -16,6 +16,7 @@ public sealed class ViewService : IDisposable
     readonly CancellationTokenSource life = new();
     readonly object gate = new();
     readonly Dictionary<string, Row> known = [];
+    readonly Dictionary<string, IRowSource> publishers = [];   // the source each known row came from, which a press on it goes to
     readonly Dictionary<string, (string Signature, long Version)> made = [];
     DateTimeOffset left;   // the seen mark, kept here: the log is read once, when the service starts, and MarkLeft moves it
     TaskCompletionSource pulse = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -40,8 +41,8 @@ public sealed class ViewService : IDisposable
             {
                 lock (gate)
                 {
-                    if (change is Upserted u && (!known.TryGetValue(u.Row.Id, out var last) || last.Version < u.Row.Version)) known[u.Row.Id] = u.Row;
-                    else if (change is Removed r && known.TryGetValue(r.Id, out var gone) && gone.Version <= r.Version) known.Remove(r.Id);
+                    if (change is Upserted u && (!known.TryGetValue(u.Row.Id, out var last) || last.Version < u.Row.Version)) { known[u.Row.Id] = u.Row; publishers[u.Row.Id] = source; }
+                    else if (change is Removed r && known.TryGetValue(r.Id, out var gone) && gone.Version <= r.Version) { known.Remove(r.Id); publishers.Remove(r.Id); }
                     else continue;
                     Pulse();
                 }
@@ -145,11 +146,9 @@ public sealed class ViewService : IDisposable
             lock (gate) Pulse();
             return new Answer(Compose("home", Since, Places.Tail)[HomePlace.Finished], null);
         }
-        Row? row;
-        lock (gate) known.TryGetValue(press.RowId, out row);
-        if (row is null) return new Answer(null, new Words("views.refused.row"));
-        var source = sources.FirstOrDefault(s => s.Kinds.Contains(row.Kind));
-        if (source is null) return new Answer(null, new Words("views.refused.acts"));
+        IRowSource? source;
+        lock (gate) publishers.TryGetValue(press.RowId, out source);
+        if (source is null) return new Answer(null, new Words("views.refused.row"));
         var answer = await source.PressAsync(press, ct);
         afterPress();
         return answer;

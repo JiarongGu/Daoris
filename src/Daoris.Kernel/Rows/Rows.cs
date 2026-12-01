@@ -74,9 +74,7 @@ public sealed record Answer
 public interface IRowSource
 {
     string Kind { get; }
-    /// <summary>Every kind of row this source serves a press for; its own Kind unless it publishes rows of others (a line's queued words).</summary>
-    IReadOnlyList<string> Kinds => [Kind];
-    /// <summary>A snapshot as Upserted rows, then changes.</summary>
+    /// <summary>A snapshot as Upserted rows, then changes. A press on a row goes to the source that published it.</summary>
     IAsyncEnumerable<RowChange> Watch(CancellationToken ct);
     Task<Answer> PressAsync(Press press, CancellationToken ct);
 }

@@ -26,7 +26,7 @@ A place is a root row whose children are unit rows, chosen and ordered by a pure
 Views computes no state, wait, deadline or act. The module is `VIEWS`: request `OPEN { place }` answers `snapshot { place, seq, rows }` (flat, by id, each naming its children), request
 `PRESS { row, verb, payload, version }` answers `{ row }` or `{ refusal }` (the words), and the pushed event `CHANGE { seq, upsert, remove }`
 carries whole rows. A gap in `seq` is answered by another `OPEN`, which is always a fresh snapshot. A press gets its
-actor from the channel and goes to the unit that owns the row's kind; the unit refuses a stale version where it matters.
+actor from the channel and goes to the unit that published the row (Views keeps which source each row came from); the unit refuses a stale version where it matters.
 Views' own state is the owner's seen mark (facts, read once and kept in memory): the moment the window last closed, one for the whole window, which "finished since
 you left" and a session's *Since you left* read.
 
@@ -115,8 +115,8 @@ nothing is told, and the line waits for the owner's next word) and *Stop this li
 A line whose last part ended at its limit says on which account and until when (or that no reset is known), and offers *Go on now with…* where another account of
 the agent is ready. Story rows carry a `Class` (owner, turn, part, effect, failure, close); the owner's presses stand in the story as window words, a word taken back
 says so and a changed one shows what was told; an ended turn but the newest is one folded line, and nothing else is folded. Where the owner left off (the window's
-one seen mark: a mark per session is not built) Views stands a *Since you left* row, counted by class with no model, each line jumping to the first entry of its
-class. `session/<line>` has a fourth region, `region/rail` (from 80rem, shown or hidden by a press in the bar or
+one seen mark: a mark per session is not built) Views stands a *Since you left* row, counted by class with no model, each line about the line and naming the first
+entry of its class, which a press brings into view. `session/<line>` has a fourth region, `region/rail` (from 80rem, shown or hidden by a press in the bar or
 Ctrl+Alt+B), whose first card is *Agents*: each part of the line with its state now (thinking, between turns, waiting on a permission, at its limit until its reset,
 ended), account, the tier that ran and its age, *Open* for its last message in a `well` over the cards with a back press, and *Stop the turn* while it runs. Not
 yet: Delivery's readers, Work's holders and the Kernel's held processes in the card, an agent's family and maker, a part "in a tool" (the agents' doors report no

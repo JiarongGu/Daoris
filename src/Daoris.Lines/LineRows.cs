@@ -28,7 +28,6 @@ internal sealed class LineRows : IRowSource
     }
 
     public string Kind => LineKind;
-    public IReadOnlyList<string> Kinds => [LineKind, WordKind, PartKind];
 
     public async IAsyncEnumerable<RowChange> Watch([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
     {

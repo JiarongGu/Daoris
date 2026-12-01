@@ -119,9 +119,10 @@ public static class Places
         }
     }
 
-    /// <summary>The story with its digest at the read mark: where the owner left, a row that counts what happened since by the class the units gave each entry (the owner's
-    /// own words and what has no class are not counted), each line naming the first entry of its class by Subject so the window jumps to it. None when the owner never left,
-    /// or nothing stands before or after the mark. No model, no wording of its own beyond the counted classes.</summary>
+    /// <summary>The story with its digest at the read mark: where the owner left (the window's one seen mark, not one per session), a row that counts what happened since
+    /// by the class the units gave each entry (the owner's own words and acts and what has no class are not counted), each line about the line (Subject) and naming the first
+    /// entry of its class as its child, which the window brings into view. None when the owner never left, or nothing stands before or after the mark. No model, no wording
+    /// of its own beyond the counted classes.</summary>
     static (IReadOnlyList<string> Members, IReadOnlyList<Row> Digest) Digested(string line, IReadOnlyList<Row> told, DateTimeOffset seen)
     {
         var at = told.TakeWhile(r => At(r) <= seen).Count();
@@ -130,8 +131,8 @@ public static class Places
         if (since.Count == 0) return (Ids(told), []);
         var when = new Evidence("measured", told.Skip(at).Max(At), null);
         var lines = since.Select(g => new Row($"digest/{line}/{g.Key}", "digest", 1, Text.Of($"views.digest.{g.Key}", new Dictionary<string, string> { ["count"] = g.Count().ToString(System.Globalization.CultureInfo.InvariantCulture) }),
-            null, RowState.Idle, null, At(g.First()), null, [], when, [], Shape.Line, g.First().Id)).ToList();
-        var head = new Row($"digest/{line}", "digest", 1, Text.Of("views.digest.title"), null, RowState.Idle, null, seen, null, [], when, [.. lines.Select(l => l.Id)], Shape.Digest);
+            null, RowState.Idle, null, At(g.First()), null, [], when, [g.First().Id], Shape.Line, line)).ToList();
+        var head = new Row($"digest/{line}", "digest", 1, Text.Of("views.digest.title"), null, RowState.Idle, null, seen, null, [], when, [.. lines.Select(l => l.Id)], Shape.Digest, line);
         return ([.. Ids(told.Take(at)), head.Id, .. Ids(told.Skip(at))], [head, .. lines]);
     }
 }

@@ -62,27 +62,26 @@ public class ViewServiceTests
         Assert.Equal(("home", "home", "asks"), (rows["place/home"].Subject, service.Compose("session/a", service.Since, 50)["place/session/a"].Subject, service.Compose("asks", service.Since, 50)["place/asks"].Subject));   // a place says which activity it belongs to
     }
 
-    sealed class Queue(Row line, Row word) : IRowSource
+    sealed class Queue(string kind, params Row[] rows) : IRowSource
     {
         public string? Pressed;
-        public string Kind => "line";
-        public IReadOnlyList<string> Kinds => ["line", "word"];   // one unit serves the rows of two kinds
+        public string Kind => kind;
         public async IAsyncEnumerable<RowChange> Watch([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
         {
-            yield return new Upserted(line);
-            yield return new Upserted(word);
+            foreach (var row in rows) yield return new Upserted(row);
             await Task.Delay(Timeout.Infinite, ct);
         }
-        public Task<Answer> PressAsync(Press press, CancellationToken ct) { Pressed = press.RowId; return Task.FromResult(new Answer(word, null)); }
+        public Task<Answer> PressAsync(Press press, CancellationToken ct) { Pressed = press.RowId; return Task.FromResult(new Answer(rows[^1], null)); }
     }
 
     [Fact]
-    public async Task A_press_on_a_row_goes_to_the_unit_that_serves_its_kind_though_the_unit_publishes_it_under_another_name()
+    public async Task A_press_on_a_row_goes_to_the_unit_that_published_it_whatever_its_kind()
     {
         var clock = new Clock(Noon);
         var word = Line("word/a/1", RowState.Waiting, 1) with { Kind = "word", Subject = "a" };
-        var unit = new Queue(Line("line/a", RowState.Working, 0), word);
-        using var service = new ViewService([unit], Scratch(), clock, () => { }, _ => { });
+        var unit = new Queue("line", Line("line/a", RowState.Working, 0), word);
+        var other = new Queue("word");   // a unit named for the row's kind that never published it
+        using var service = new ViewService([other, unit], Scratch(), clock, () => { }, _ => { });
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         while (true)
         {

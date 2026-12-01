@@ -33,8 +33,3 @@ export function useRailKey(): void {
 
 /// What the rail's rows call to open an agent's output over the cards (the id of the output row).
 export const OpenOutput = createContext<(id: string) => void>(() => {});
-
-/// Brings a row of the place into view (a digest line's place in the story).
-export function jump(id: string): void {
-  document.querySelector(`[data-row="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "center" });
-}
