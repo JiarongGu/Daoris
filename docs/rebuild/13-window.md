@@ -8,12 +8,16 @@ Company, Settings (`09-window-pass.md` holds their screens).
 
 ## The desktop and the seat
 
-`Daoris.Desktop` is a Shenora app (`Shenora.Windows`: WinForms and WebView2; the published packages, the version pinned in
-`Directory.Packages.props`) that composes the Host's units in process (the same composition `daoris-host serve` uses, one
+`Daoris.Desktop` is a Shenora app (`Shenora.Windows`: WinForms and WebView2; the published packages, the version written once as `ShenoraVersion` in
+`src/Rebuild.props`, which the page's `@shenora/react` must equal: `tools/rebuild-checks.ts` fails when they differ) that composes the Host's units in process (the same composition `daoris-host serve` uses, one
 code path) and serves the page the build laid beside the app (`page/`). Views is a Shenora IPC module: `open { place, params }` answers the
 place's snapshot, a pushed event carries each change, `press { row, verb, payload, version }` answers the new row or a refusal.
 Only the page the app loaded reaches the module, so a press through it is the owner's (D380); there is no console seat and no
-child shell. `daoris-host serve` is the same composition (`HostRuntime`) headless, its seat the console that runs it (D384); Views' module is
+child shell. The window pins the web view to the page's own origin: a navigation or a frame that leaves it is cancelled and a new window is
+denied, so no other page holds Shenora's bridge. Development mode (devtools on, the page served by its dev server) is not a seat boundary: anything that can
+reach the devtools port can press as the owner, and a release build runs without it. A renderer that fails ends the app, which stops the Host, so a
+running Host never sits behind a dead window. `daoris-host serve` is the same composition (`HostRuntime`) headless; its console seat is off unless the
+process is started with `--seat console` (D384). Views' module is
 exercised in process over that runtime in the tests. Shenora's launcher and self-update install and update the desktop (not yet wired).
 
 ## Views

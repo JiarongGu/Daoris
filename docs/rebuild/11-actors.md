@@ -60,7 +60,8 @@ work and host fell from 6,480 to about 6,450 with it.
 ## Host: one entry
 
 - The owner's seat: the desktop's page through Views' IPC module (`13-window.md`; only the page the app loaded reaches it), or, for the headless
-  `daoris-host serve`, the console that runs it (D384); a press on either is the owner's.
+  `daoris-host serve` started with `--seat console` (off otherwise, D384), the console of whoever launched it; a press on either is the owner's. The page
+  is pinned to its own origin; development mode (devtools on) is not a seat boundary, and a release build runs without it.
 - The pipe serves `daoris-host <verb>` from any other process as `Anonymous`: it reads `rows`; every other verb, `agent update` and
   `rollback` among them, is refused as the seat's, so a builder cannot change the agents it runs under.
 - Every verb runs in one dispatcher (`Verbs`) with the actor of the channel it came through.

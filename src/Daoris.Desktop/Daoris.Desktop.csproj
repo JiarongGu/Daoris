@@ -22,7 +22,11 @@
   <!-- The page is built with the desktop, in this order: the type generator writes the page's contract and catalogues from the .NET records and the units'
        words, the page's compiler checks the page against them (a contract that moved, or a key one language lacks, fails the build here), and the result
        is laid beside the app in `page/`, the one folder the window serves. -->
-  <Target Name="BuildPage" AfterTargets="Build">
+  <ItemGroup>
+    <PageInput Include="..\Daoris.Page\src\**;..\Daoris.Page\locales\**;..\Daoris.Page\package.json;..\Daoris.Page\package-lock.json;..\Daoris.Page\vite.config.ts;..\Daoris.Page\tsconfig.json;$(TargetPath)" />
+  </ItemGroup>
+  <!-- Inputs and Outputs: a page that nothing has changed since its last copy is not built again. -->
+  <Target Name="BuildPage" AfterTargets="Build" Inputs="@(PageInput)" Outputs="$(OutDir)page\index.html">
     <Exec Command="&quot;$(TargetDir)$(AssemblyName).exe&quot; gen-types &quot;$(MSBuildProjectDirectory)\..&quot;" />
     <Exec Command="npm run typecheck --silent" WorkingDirectory="$(MSBuildProjectDirectory)\..\Daoris.Page" />
     <Exec Command="npm run build --silent" WorkingDirectory="$(MSBuildProjectDirectory)\..\Daoris.Page" />

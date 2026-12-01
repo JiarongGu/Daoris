@@ -16,6 +16,7 @@ export function steps(dir: string): Step[] {
     { name: "build", cmd: ["dotnet", "build", slnx, "-warnaserror"], when: () => sln },
     { name: "test", cmd: ["dotnet", "test", slnx, "--no-build"], when: () => sln && hasTests(dir) },
     // The page: its types come from the .NET records (the desktop's build writes them and builds the page), so it follows the build.
+    { name: "page-version", cmd: [process.execPath, join(kitDir, "shenora-version.ts"), dir], when: () => page },
     { name: "page", cmd: [process.execPath, join("src", "Daoris.Page", "node_modules", "typescript", "bin", "tsc"), "-p", join("src", "Daoris.Page")], when: () => page },
     { name: "layers", cmd: [process.execPath, join("src", "Daoris.Page", "check-layers.ts")], when: () => page },
     { name: "page-tests", cmd: [process.execPath, "--test", join("src", "Daoris.Page") + "/"], when: () => page },
