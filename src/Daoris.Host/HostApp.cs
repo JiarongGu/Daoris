@@ -11,12 +11,12 @@ static class HostApp
     {
         if (args.Length == 0)
         {
-            await Console.Error.WriteLineAsync("usage: daoris-host serve | <verb> [args] (repo add, account add|sign-in, agent update|rollback, ask, answer, say, stop, hand-over, rows, policy propose|accept)");
+            await Console.Error.WriteLineAsync("usage: daoris-host serve [--seat console] | <verb> [args] (repo add, account add|sign-in, agent update|rollback, ask, answer, say, stop, hand-over, rows, policy propose|accept)");
             return 2;
         }
         try
         {
-            return args[0] == "serve" && args.Length == 1 ? await ServeAsync() : await ClientAsync(Home.Open(), args);
+            return args is ["serve"] ? await ServeAsync(false) : args is ["serve", "--seat", "console"] ? await ServeAsync(true) : await ClientAsync(Home.Open(), args);
         }
         catch (Refusal e)
         {
@@ -33,14 +33,14 @@ static class HostApp
         return reply.Ok ? 0 : 1;
     }
 
-    static async Task<int> ServeAsync()
+    static async Task<int> ServeAsync(bool consoleSeat)
     {
         using var life = new CancellationTokenSource();
         Console.CancelKeyPress += (_, e) => { e.Cancel = true; life.Cancel(); };
         AppDomain.CurrentDomain.ProcessExit += (_, _) => life.Cancel();
 
         await using var host = HostRuntime.Start();
-        _ = Task.Run(() => SeatAsync(host, life.Token), CancellationToken.None);   // a blocking read of the console: not awaited, it ends with the process
+        _ = Task.Run(() => SeatAsync(host, consoleSeat, life.Token), CancellationToken.None);   // a blocking read of the console: not awaited, it ends with the process
         Console.Out.WriteLine($"daoris-host serving pid={Environment.ProcessId} pipe={host.Pipe}");
         Console.Out.Flush();
         try { await Task.Delay(Timeout.Infinite, life.Token); }
@@ -48,19 +48,24 @@ static class HostApp
         return 0;
     }
 
-    /// <summary>The headless host's owner seat: the console that runs it (the desktop's is its window). Each line on its standard input is one press in the
+    /// <summary>The headless host's owner seat, only where the launcher asked for it (`--seat console`, D384): the console that runs it (the desktop's is its
+    /// window). Without it a line on the standard input is answered that there is no console seat. Each line on its standard input is one press in the
     /// command line's words (`answer q1 yes "fine"`), answered by one line (`{ ok, text }`); a press there is the owner's because the host opened that
     /// channel to its own console and to nobody else. Where nothing is attached the seat is empty.</summary>
-    static async Task SeatAsync(HostRuntime host, CancellationToken ct)
+    static async Task SeatAsync(HostRuntime host, bool open, CancellationToken ct)
     {
         try
         {
             while (!ct.IsCancellationRequested && Console.In.ReadLine() is { } line)
             {
                 Reply reply;
-                try { reply = new(true, await host.PressAsync([.. Words(line)], host.Seat.Owner, ct)); }
-                catch (Refusal e) { reply = new(false, e.Message); }
-                catch (FormatException e) { reply = new(false, "refused: the press could not be read: " + e.Message); }
+                if (!open) reply = new(false, "refused: this host has no console seat; start it with --seat console to open one");
+                else
+                {
+                    try { reply = new(true, await host.PressAsync([.. Words(line)], host.Seat.Owner, ct)); }
+                    catch (Refusal e) { reply = new(false, e.Message); }
+                    catch (FormatException e) { reply = new(false, "refused: the press could not be read: " + e.Message); }
+                }
                 await Console.Out.WriteLineAsync(JsonSerializer.Serialize(reply, Wire.Json).AsMemory(), ct);
                 await Console.Out.FlushAsync(ct);
             }

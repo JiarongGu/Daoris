@@ -17,6 +17,7 @@ public sealed class HostRuntime : IAsyncDisposable
     readonly ViewService views;
     readonly Verbs verbs;
     readonly Task ticking, listening, holding;
+    int stopping;
 
     HostRuntime(Home home, TimeSpan? period)
     {
@@ -60,16 +61,22 @@ public sealed class HostRuntime : IAsyncDisposable
 
     /// <summary>A press as `by` (a verb and its words); what it came to, or the refusal's words as an exception.</summary>
     public Task<string> PressAsync(string[] words, Actor by, CancellationToken ct) =>
-        words.Length == 0 ? throw new Refusal("refused: not a press") : verbs.RunAsync(words[0], words[1..], by, ct);
+        Volatile.Read(ref stopping) != 0 ? throw new Refusal("refused: the host is stopping")
+        : words.Length == 0 ? throw new Refusal("refused: not a press") : verbs.RunAsync(words[0], words[1..], by, ct);
 
     public async ValueTask DisposeAsync()
     {
+        if (Interlocked.Exchange(ref stopping, 1) != 0) return;
         life.Cancel();
-        await Task.WhenAll(ticking, listening, holding);
-        views.Dispose();
-        units.Dispose();
-        held.Dispose();
-        life.Dispose();
+        try { await Task.WhenAll(ticking, listening, holding); }
+        catch { }   // a task that faulted has said so in the log; what it held is still let go below
+        finally
+        {
+            views.Dispose();
+            units.Dispose();
+            held.Dispose();
+            life.Dispose();
+        }
     }
 
     /// <summary>The command line's pipe: whoever connects is anonymous (reads rows and does what the policy lets anyone); each press one line in, one line out.</summary>
@@ -86,6 +93,7 @@ public sealed class HostRuntime : IAsyncDisposable
             }
         }
         catch (OperationCanceledException) { }
+        catch (IOException e) { log.Write($"pipe: the listener ended: {e.Message}"); }   // the host goes on, without the command line
     }
 
     static async Task AnswerAsync(NamedPipeServerStream pipe, Verbs verbs, HostLog log, CancellationToken ct)
