@@ -73,6 +73,12 @@ public sealed class Work : IWork
 
     public IAsyncEnumerable<QuestionAnswer> Answers(string asker, CancellationToken ct) => questions.Answers(asker, ct);
 
+    /// <summary>The cast row of a role at a place, as the set-up shows it.</summary>
+    public CastSeat Seat(string role, string place) => questions.Casting.Seat(role, place);
+
+    /// <summary>Writes the cast row of a role at a place in the home's `casting.json` (agent, and an account id or `any`), or removes it where no agent is given.</summary>
+    public void Cast(string place, string role, string? agent, string? account) => questions.Casting.Write(place, role, agent, account);
+
     public Verdict Judge(Act act) => policy.Judge(act);
 
     public Task<Proposal> ProposeAsync(IReadOnlyList<RiskRow> rows, CancellationToken ct) => Task.FromResult(policy.Propose(rows));

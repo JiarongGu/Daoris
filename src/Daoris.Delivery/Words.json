@@ -16,5 +16,16 @@
   "delivery.run.commit": { "en": "commit {commit}", "zh": "提交 {commit}" },
   "delivery.act.stop": { "en": "Stop this run", "zh": "停止这次交付" },
   "delivery.refused.verb": { "en": "This row does not offer {verb}", "zh": "该行不提供“{verb}”操作" },
-  "delivery.refused.row": { "en": "No run is shown as {id}", "zh": "没有名为 {id} 的交付" }
+  "delivery.refused.row": { "en": "No run is shown as {id}", "zh": "没有名为 {id} 的交付" },
+  "delivery.setup.stop.unparsed": { "en": "daoris.json cannot be read: {why}", "zh": "无法读取 daoris.json：{why}" },
+  "delivery.setup.stop.not-git": { "en": "{path} is not a git checkout", "zh": "{path} 不是 git 检出" },
+  "delivery.setup.stop.no-line": { "en": "This repository has no line {line}", "zh": "该仓库没有主线 {line}" },
+  "delivery.setup.stop.off-line": { "en": "The main checkout is on {branch}: check out {line} first, where the set-up commits", "zh": "主检出在 {branch} 上：请先检出 {line}，配置会提交到那里" },
+  "delivery.setup.stop.dirty": { "en": "The checkout has uncommitted work ({files}): commit it or put it away first", "zh": "检出中有未提交的改动（{files}）：请先提交或移走" },
+  "delivery.setup.stop.value": { "en": "{value} is not a value {key} takes", "zh": "{value} 不是 {key} 可接受的值" },
+  "delivery.setup.stop.doctrine": { "en": "The doctrine will not apply here: {said}", "zh": "守则无法在此应用：{said}" },
+  "delivery.setup.moved": { "en": "The repository moved since the plan was read: read the plan again", "zh": "读取计划之后仓库有了变化：请重新读取计划" },
+  "delivery.setup.refused.doctrine": { "en": "daoris apply failed, and the files were put back: {said}", "zh": "daoris apply 失败，文件已复原：{said}" },
+  "delivery.setup.refused.unplanned": { "en": "Files changed that the plan did not show ({files}), so nothing was committed and the files were put back", "zh": "有计划之外的文件变化（{files}），因此没有提交，文件已复原" },
+  "delivery.setup.refused.push": { "en": "The commit stands; the push failed: {why}", "zh": "提交已保留；推送失败：{why}" }
 }

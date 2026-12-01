@@ -1,7 +1,12 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 
 namespace Daoris.Work;
+
+/// <summary>The row of a role at a place, as the set-up shows it: its holder (none: the role is vacant), whether the row is the place's own (else it
+/// covers it from a wider place), and whether it is a fresh home's default (the home has no `casting.json`).</summary>
+public sealed record CastSeat(Holder? Holder, bool Own, bool Fresh);
 
 sealed record CastRow(string? Role, string? Place, string? Agent, string? Account, string? Model = null, string? Effort = null, string? Access = null);
 sealed record CastFile(IReadOnlyList<CastRow>? Roles, double? VacancyHours = null);
@@ -88,6 +93,38 @@ sealed class Casting(string home)
             return new([.. rows.Select(r => new Holder(r.Role!, Normalize(r.Place), r.Agent!, r.Account!, r.Model, r.Effort, r.Access ?? "restricted"))], true, hours);
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return new([], false, HoursOf(path)); }
+    }
+
+    public CastSeat Seat(string role, string place)
+    {
+        var at = Normalize(place);
+        var holder = Read().Find(role, at);
+        return new(holder, holder?.Place == at, !File.Exists(Path.Combine(home, "casting.json")));
+    }
+
+    /// <summary>Writes the row of a role at a place, or removes it where no agent is given; every other row and key stays as it was. A home with no
+    /// file first takes the fresh home's rows, so what it cast stays cast. A table that cannot be read is refused: it is mended first.</summary>
+    public void Write(string place, string role, string? agent, string? account)
+    {
+        var path = Path.Combine(home, "casting.json");
+        var at = Normalize(place);
+        if (File.Exists(path) && !Read().Readable) throw new InvalidOperationException("casting.json cannot be read: mend it, then cast the roles again");
+        var file = File.Exists(path) ? JsonNode.Parse(File.ReadAllText(path))!.AsObject() : new JsonObject { ["roles"] = new JsonArray([.. Fresh.Select(Node)]) };
+        if (file["roles"] is not JsonArray roles) file["roles"] = roles = [];
+        foreach (var old in roles.Where(r => r?["role"]?.GetValue<string>() == role && Normalize(r?["place"]?.GetValue<string>()) == at).ToList()) roles.Remove(old);
+        if (agent is not null) roles.Add(Node(new Holder(role, at, agent, account ?? "any")));
+        Directory.CreateDirectory(home);
+        File.WriteAllText(path + ".tmp", file.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
+        File.Move(path + ".tmp", path, true);
+    }
+
+    static JsonObject Node(Holder h)
+    {
+        var row = new JsonObject { ["role"] = h.Role, ["place"] = h.Place, ["agent"] = h.Agent, ["account"] = h.Account };
+        if (h.Model is not null) row["model"] = h.Model;
+        if (h.Effort is not null) row["effort"] = h.Effort;
+        if (h.Access != "restricted") row["access"] = h.Access;
+        return row;
     }
 
     /// <summary>The wait the file names even where the rest of it cannot be read; a day where it names none.</summary>

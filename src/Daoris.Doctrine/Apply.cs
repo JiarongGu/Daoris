@@ -115,6 +115,20 @@ sealed class Plan
             yield return (Entry.Parse(Text.Read(file), "").When, $"{folder.TrimEnd('/')}/{Path.GetFileName(file)}");
     }
 
+    /// <summary>What apply would do, and nothing written: `write <path>` and `remove <path>` a line each (relative, with `/`), the lock last; or the
+    /// parts that stop it, a `stopped:` line each, and exit 1. A repository apply would leave as it is prints nothing.</summary>
+    public static int Show(string root, Canon canon, TextWriter output)
+    {
+        var plan = Of(root, canon);
+        foreach (var part in plan.Conflicts) output.WriteLine($"stopped: {part} was edited since it was written");
+        if (plan.Conflicts.Count > 0) return 1;
+        string Relative(string path) => Path.GetRelativePath(root, path).Replace(Path.DirectorySeparatorChar, '/');
+        foreach (var (path, _) in plan.Writes) output.WriteLine($"write {Relative(path)}");
+        foreach (var path in plan.Removes) output.WriteLine($"remove {Relative(path)}");
+        if (plan.Lock is { } l) output.WriteLine($"write {Relative(l.Path)}");
+        return 0;
+    }
+
     public static int Apply(string root, Canon canon, TextWriter output)
     {
         var plan = Of(root, canon);
