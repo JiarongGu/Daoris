@@ -1,0 +1,320 @@
+using System.Text;
+using System.Text.Json;
+using System.Threading.Channels;
+using Daoris.Kernel;
+using Daoris.Kernel.Rows;
+
+namespace Daoris.Agents;
+
+/// <summary>Every catalogue key the front desk emits; Words.json holds each in English and Chinese.</summary>
+internal static class DeskWords
+{
+    public const string StartRepositoryWhen = "agents.desk.start.repository.when";
+    public const string StartAccountWhen = "agents.desk.start.account.when";
+    public const string StartRepository = "agents.desk.start.repository";
+    public const string StartSetupWhen = "agents.desk.start.setup.when";
+    public const string StartRolesWhen = "agents.desk.start.roles.when";
+    public const string RefusedPayload = "agents.desk.refused.payload";
+    public const string StartAskWhen = "agents.desk.start.ask.when";
+    public const string RefusedStale = "agents.desk.refused.stale";
+    public const string StartAccount = "agents.desk.start.account";
+    public const string RefusedNone = "agents.desk.refused.none";
+    public const string RefusedBusy = "agents.desk.refused.busy";
+    public const string RefusedVerb = "agents.desk.refused.verb";
+    public const string ActConfirm = "agents.desk.act.confirm";
+    public const string ActDecline = "agents.desk.act.decline";
+    public const string StartSetup = "agents.desk.start.setup";
+    public const string StartRoles = "agents.desk.start.roles";
+    public const string FormWords = "agents.desk.form.words";
+    public const string WhoUntold = "agents.desk.who.untold";
+    public const string Answering = "agents.desk.answering";
+    public const string StartAsk = "agents.desk.start.ask";
+    public const string Composer = "agents.desk.composer";
+    public const string Declined = "agents.desk.declined";
+    public const string ActSay = "agents.desk.act.say";
+    public const string Working = "agents.desk.working";
+    public const string Refused = "agents.desk.refused";
+    public const string Failed = "agents.desk.failed";
+    public const string Waits = "agents.desk.waits";
+    public const string Stale = "agents.desk.stale";
+    public const string Done = "agents.desk.done";
+    public const string Who = "agents.desk.who";
+}
+
+/// <summary>What the host reads of the machine for *Get started*: the repositories, those that hold no declaration yet, those whose builder nobody was cast
+/// as, and whether anything was asked. The desk reads the accounts itself.</summary>
+public sealed record Machine(IReadOnlyList<string> Repositories, IReadOnlyList<string> NotSetUp, IReadOnlyList<string> Uncast, bool Asked);
+
+/// <summary>An act the front desk proposes: what it is, what yes and no do, the place to look, what its target reads now (read again before yes: a proposal
+/// whose target moved is stale) and the act itself, run only on the owner's yes and as the owner.</summary>
+public sealed record DeskProposal(Text Title, Text Detail, string? Opens, Func<string> Target, Func<Actor, CancellationToken, Task> Perform);
+
+/// <summary>A tool the front desk is served: each field a required string, and a call only turns them into a proposal (an ArgumentException's words go back to
+/// the agent instead).</summary>
+public sealed record DeskTool(string Name, string Description, IReadOnlyList<string> Fields, Func<IReadOnlyDictionary<string, string>, DeskProposal> Propose);
+
+/// <summary>Who answers at the desk, as the casting's `desk` role holds it.</summary>
+public sealed record DeskSeat(AgentId Agent, AccountId? Account, string? Model);
+
+/// <summary>`Folder` is where the desk's agent runs (a folder of its own: it reads the machine through its brief alone); `Owner` the actor a yes is performed as;
+/// `Cast` the `desk` role's holder, null where nobody is cast, and then the first ready account answers.</summary>
+public sealed record DeskOptions(string Folder, Actor Owner, IReadOnlyList<DeskTool> Tools, Func<Machine> Machine, Func<DeskSeat?>? Cast = null);
+
+/// <summary>The front desk (`14-window-design.md` §2): the owner's conversation with one agent that may only propose. Its served tools turn a call into a
+/// proposal row (a decision card: what it is, what yes and no do, acts `confirm` and `decline`); only the owner's yes performs it, as the owner, after its target is
+/// read again. It also judges *Get started* (`start/1` to `start/5`: an account signed in, a repository, set up, its builder cast, an ask), the floor that needs no
+/// model. The agent runs in its approval mode with every permission ask denied, so it reads and changes nothing; each turn says which tier ran. The conversation
+/// lives in this process.</summary>
+public sealed class Desk : IRowSource, IDisposable
+{
+    public const string Composer = "composer/desk", RowKind = "desk", StartKind = "start";
+    static readonly string[] Steps = [DeskWords.StartAccount, DeskWords.StartRepository, DeskWords.StartSetup, DeskWords.StartRoles, DeskWords.StartAsk],
+        Whens = [DeskWords.StartAccountWhen, DeskWords.StartRepositoryWhen, DeskWords.StartSetupWhen, DeskWords.StartRolesWhen, DeskWords.StartAskWhen];
+
+    enum Standing { Open, Working, Done, Declined, Stale }
+
+    sealed class Pending(DeskProposal proposal, string target, string call, DateTimeOffset at, string? tier)
+    {
+        public DeskProposal Proposal = proposal;
+        public string Target = target, Call = call;
+        public DateTimeOffset At = at;
+        public string? Tier = tier;
+        public Standing State;
+    }
+
+    readonly Accounts accounts;
+    readonly IAgents agents;
+    readonly IClock clock;
+    readonly DeskOptions o;
+    readonly object gate = new();
+    readonly List<Channel<RowChange>> watchers = [];
+    readonly Dictionary<string, (string Content, Row Row)> known = [];
+    readonly Dictionary<string, long> high = [];
+    readonly List<Row> story = [];
+    readonly Dictionary<string, Pending> proposals = [];
+    readonly List<string> heard = [];   // what the owner answered since the agent's last turn, told with their next words
+    readonly CancellationTokenSource life = new();
+    readonly DateTimeOffset begun;
+    DeskSeat? seat;
+    string? conversation, tier;
+    bool turning;
+
+    public Desk(Accounts accounts, IAgents agents, IClock clock, DeskOptions options)
+    {
+        (this.accounts, this.agents, this.clock, o) = (accounts, agents, clock, options);
+        begun = clock.Now;
+        accounts.Changed += () => _ = Task.Run(Refresh);   // never inside the writer's call
+    }
+
+    public string Kind => RowKind;
+
+    public void Dispose() => life.Cancel();
+
+    public async IAsyncEnumerable<RowChange> Watch([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
+    {
+        var channel = Channel.CreateUnbounded<RowChange>();
+        List<Row> snapshot;
+        lock (gate)
+        {
+            Publish();
+            snapshot = [.. known.Values.Select(k => k.Row)];
+            watchers.Add(channel);
+        }
+        try
+        {
+            foreach (var row in snapshot) yield return new Upserted(row);
+            await foreach (var change in channel.Reader.ReadAllAsync(ct)) yield return change;
+        }
+        finally { lock (gate) watchers.Remove(channel); }
+    }
+
+    /// <summary>Reads each open proposal's target again (one that moved is stale, and the agent hears so) and the steps, and sends what changed.</summary>
+    public void Refresh()
+    {
+        lock (gate)
+        {
+            foreach (var p in proposals.Values.Where(p => p.State == Standing.Open && Moved(p))) Settle(p, Standing.Stale, "went stale, as what it is about moved");
+            Publish();
+        }
+    }
+
+    public async Task<Answer> PressAsync(Press press, CancellationToken ct)
+    {
+        Pending? p;
+        lock (gate)
+        {
+            Publish();
+            if (!known.TryGetValue(press.RowId, out var shown)) return Refuse(DeskWords.RefusedVerb);
+            if (!shown.Row.Offers(press.Verb)) return Refuse(DeskWords.RefusedVerb);
+            if (press.RowId == Composer) return Say(press);
+            p = proposals[press.RowId];
+            if (press.Verb == "decline") { Settle(p, Standing.Declined, "was declined"); return Now(press.RowId); }
+            if (Moved(p)) { Settle(p, Standing.Stale, "went stale, as what it is about moved"); return Refuse(DeskWords.RefusedStale); }
+            p.State = Standing.Working;   // taken now, so a second yes finds nothing to confirm
+            Publish();
+        }
+        try { await p.Proposal.Perform(o.Owner, ct); }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            lock (gate) { p.State = Standing.Open; Publish(); }
+            return new Answer(null, new Words(DeskWords.Refused, new Dictionary<string, string> { ["why"] = e.Message }));
+        }
+        lock (gate) { Settle(p, Standing.Done, "was confirmed by the owner and is done"); return Now(press.RowId); }
+    }
+
+    Answer Say(Press press)
+    {
+        var words = press.Payload is { ValueKind: JsonValueKind.Object } payload && payload.TryGetProperty("words", out var w) && w.ValueKind == JsonValueKind.String ? w.GetString()?.Trim() : null;
+        if (string.IsNullOrEmpty(words)) return Refuse(DeskWords.RefusedPayload);
+        if (turning) return Refuse(DeskWords.RefusedBusy);
+        var who = seat ?? Choose();
+        if (who is null) return Refuse(DeskWords.RefusedNone);   // the first account is the Studio form's: no agent can propose it
+        turning = true;
+        story.Add(Said(Shape.SaidOwner, Text.Written(words), null, "owner"));
+        var told = string.Join('\n', heard.Select(h => $"Since your last turn: your proposal {h}."));
+        heard.Clear();
+        var prompt = (conversation is null ? Brief() + "\n\n" : "") + (told.Length > 0 ? told + "\n\n" : "") + words;
+        Publish();
+        _ = Task.Run(() => TurnAsync(who, prompt));
+        return Now(Composer);
+    }
+
+    /// <summary>One turn of the desk's agent: its words as they come, each message a row with the agent and the tier that ran; a turn that fails says so.</summary>
+    async Task TurnAsync(DeskSeat who, string prompt)
+    {
+        Ended? end = null;
+        try
+        {
+            var resume = conversation;
+            var run = await agents.StartAsync(new StartRequest(who.Agent, resume is null ? who.Account : null, Directory.CreateDirectory(o.Folder).FullName, prompt,
+                resume is null ? who.Model : null, null, resume, [.. o.Tools.Select(Serve)], (_, _) => Task.FromResult(PermissionVerdict.Deny("the front desk proposes and changes nothing itself"))), life.Token);
+            lock (gate) (seat, conversation) = (who, run.Conversation.Length > 0 ? run.Conversation : resume);
+            int? at = null;
+            var message = new StringBuilder();
+            try
+            {
+                await foreach (var fact in run.Facts.WithCancellation(life.Token))
+                {
+                    switch (fact)
+                    {
+                        case TierRan t: lock (gate) tier = t.Ran ?? t.Acknowledged ?? t.Asked ?? tier; break;
+                        case Said s:
+                            message.Append(s.Text);
+                            lock (gate)
+                            {
+                                var row = Said(Shape.SaidAgent, Text.Written(message.ToString()), who, "turn");
+                                if (at is { } i) story[i] = row with { Id = story[i].Id, Since = story[i].Since };
+                                else { at = story.Count; story.Add(row); }
+                                Publish();
+                            }
+                            break;
+                        case MessageEnded: (at, message) = (null, new StringBuilder()); break;
+                        case TurnEnded: await run.FinishAsync(); break;
+                        case Ended e: end = e; break;
+                    }
+                }
+            }
+            finally { if (end is null) await run.CancelAsync(); }
+            if (end is { Kind: not (EndKind.Done or EndKind.Cancelled) }) Failed(end.Raw ?? end.Kind.ToString());
+        }
+        catch (OperationCanceledException) when (life.IsCancellationRequested) { }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException or KeyNotFoundException) { Failed(e.Message); }
+        finally { lock (gate) { turning = false; Publish(); } }
+    }
+
+    void Failed(string why)
+    {
+        lock (gate) story.Add(Said(Shape.SaidAgent, Text.Of(DeskWords.Failed, new Dictionary<string, string> { ["why"] = why }), seat, "failure"));
+    }
+
+    Tool Serve(DeskTool tool) => new(tool.Name, tool.Description, tool.Fields, (fields, _) =>
+    {
+        try
+        {
+            var proposal = tool.Propose(fields);
+            lock (gate)
+            {
+                var id = $"desk/{story.Count + 1:D4}";
+                proposals[id] = new Pending(proposal, proposal.Target(), $"{tool.Name} {JsonSerializer.Serialize(fields)}", clock.Now, tier);
+                story.Add(new Row(id, RowKind, 0, proposal.Title, null, RowState.NeedsYou, null, clock.Now, null, [], new Evidence("said", clock.Now, tier), [], Shape.Card));
+                Publish();
+            }
+            return Task.FromResult("proposed to the owner as a card: nothing is done unless they confirm it, and you hear their answer with their next words");
+        }
+        catch (ArgumentException e) { return Task.FromResult("not proposed: " + e.Message); }
+    });
+
+    /// <summary>The agent of the casting's `desk` role, else the first agent with a ready account.</summary>
+    DeskSeat? Choose() => o.Cast?.Invoke()
+        ?? agents.Known.Select(a => accounts.Choose(a.Id, null) is { } account ? new DeskSeat(a.Id, account, null) : null).FirstOrDefault(s => s is not null);
+
+    bool Moved(Pending p)
+    {
+        try { return p.Proposal.Target() != p.Target; }
+        catch (Exception e) when (e is not OperationCanceledException) { return true; }   // a target that cannot be read is not the one proposed
+    }
+
+    void Settle(Pending p, Standing state, string heardAs)
+    {
+        p.State = state;
+        heard.Add($"{p.Call} {heardAs}");
+        Publish();
+    }
+
+    /// <summary>The machine as the agent reads it: what it has, with no folder named.</summary>
+    string Brief()
+    {
+        var m = o.Machine();
+        static string Listed(IEnumerable<string> names) => string.Join(", ", names.DefaultIfEmpty("none"));
+        return "You are the front desk of Daoris, which runs AI coding agents for its owner on this machine. You help the owner add repositories and accounts, set a "
+            + "repository up and change its settings by calling your tools: each call only shows the owner a card, and their yes alone performs it. Propose only what "
+            + "they asked for. The first account is added in the Studio's form, never by you. Answer briefly, in the owner's language.\n"
+            + $"Accounts: {Listed(accounts.List().Select(a => $"{a.Name} ({a.Agent.Value}, {a.State})"))}.\nRepositories: {Listed(m.Repositories)}.\n"
+            + $"Not set up: {Listed(m.NotSetUp)}. Builder not cast: {Listed(m.Uncast)}. Asked anything yet: {(m.Asked ? "yes" : "no")}.";
+    }
+
+    Row Said(Shape shape, Text words, DeskSeat? who, string @class) =>
+        new($"desk/{story.Count + 1:D4}", RowKind, 0, words, who is null ? null : Text.Of(tier is null ? DeskWords.WhoUntold : DeskWords.Who, new Dictionary<string, string> { ["agent"] = who.Agent.Value }),
+            RowState.Idle, null, clock.Now, null, [], new Evidence("said", clock.Now, shape == Shape.SaidAgent ? tier : null), [], shape, Class: @class);
+
+    /// <summary>The steps in order: each done, the first not done the next (it needs the owner), the rest to come; each opens the screen that does it.</summary>
+    IEnumerable<Row> Started()
+    {
+        var m = o.Machine();
+        var signedIn = accounts.List().Any(a => a.On && a.State is not (AccountState.SignedOut or AccountState.Off));
+        bool[] done = [signedIn, m.Repositories.Count > 0, m.Repositories.Count > 0 && m.NotSetUp.Count == 0, m.Repositories.Count > 0 && m.Uncast.Count == 0, m.Asked];
+        string[] opens = ["studio", "studio", m.NotSetUp.FirstOrDefault() is { } s ? $"repository/{s}" : "studio", m.Uncast.FirstOrDefault() is { } u ? $"repository/{u}" : "studio", "home"];
+        var next = Array.IndexOf(done, false);
+        return Steps.Select((step, i) => new Row($"start/{i + 1}", StartKind, 0, Text.Of(step), Text.Of(Whens[i]),
+            done[i] ? RowState.Done : i == next ? RowState.NeedsYou : RowState.Idle, null, null, null, [], new Evidence("read", begun, null), [], Shape.Line, Opens: opens[i]));
+    }
+
+    Row Proposed(Row row, Pending p) => row with
+    {
+        Detail = p.State switch { Standing.Open => p.Proposal.Detail, Standing.Working => Text.Of(DeskWords.Working), Standing.Done => Text.Of(DeskWords.Done), Standing.Declined => Text.Of(DeskWords.Declined), _ => Text.Of(DeskWords.Stale) },
+        State = p.State switch { Standing.Open => RowState.NeedsYou, Standing.Working => RowState.Working, Standing.Stale => RowState.Off, _ => RowState.Idle },
+        WaitsOn = Text.Of(DeskWords.Waits), Opens = p.Proposal.Opens,
+        Acts = p.State == Standing.Open ? [new Act("confirm", new Words(DeskWords.ActConfirm), false), new Act("decline", new Words(DeskWords.ActDecline), false)] : [],
+    };
+
+    /// <summary>Sends each row that differs from the last sent, with a higher version; the story only grows.</summary>
+    void Publish()
+    {
+        var composer = new Row(Composer, "composer", 0, Text.Of(DeskWords.Composer), turning ? Text.Of(DeskWords.Answering) : null, turning ? RowState.Working : RowState.Idle,
+            null, null, null, [], new Evidence("measured", begun, null), [], Shape.Form, Form: new FormSpec(new Act("say", new Words(DeskWords.ActSay), false), "words", new Words(DeskWords.FormWords), 3));
+        foreach (var fresh in story.Select(r => proposals.TryGetValue(r.Id, out var p) ? Proposed(r, p) : r).Concat(Started()).Prepend(composer))
+        {
+            var content = JsonSerializer.Serialize(fresh);
+            if (known.TryGetValue(fresh.Id, out var last) && last.Content == content) continue;
+            var version = high.TryGetValue(fresh.Id, out var seen) ? seen + 1 : begun.ToUnixTimeMilliseconds();
+            high[fresh.Id] = version;
+            var row = fresh with { Version = version };
+            known[row.Id] = (content, row);
+            foreach (var watcher in watchers) watcher.Writer.TryWrite(new Upserted(row));
+        }
+    }
+
+    Answer Now(string id) => new(known[id].Row, null);
+
+    static Answer Refuse(string key) => new(null, new Words(key));
+}

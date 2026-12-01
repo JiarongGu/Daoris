@@ -19,7 +19,7 @@ public sealed class DeskTests : IDisposable
     public DeskTests()
     {
         var owner = new Actors(h.Dir.Sub("actors"), h.Clock).Owner;
-        var tool = new DeskTool("propose_repository", "Propose adding a repository by its name and folder.", ["name", "path"], fields => new Proposal(
+        var tool = new DeskTool("propose_repository", "Propose adding a repository by its name and folder.", ["name", "path"], fields => new DeskProposal(
             Text.Written($"Add the repository {fields["name"]}?"), Text.Written("Yes registers it; no changes nothing."), "studio",
             () => registered.Contains(fields["name"]) ? "registered" : "free",
             (by, _) => { performers.Add(by); registered.Add(fields["name"]); return Task.CompletedTask; }));

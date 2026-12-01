@@ -11,4 +11,11 @@
     <EmbeddedResource Include="..\..\canon\rules.md" LogicalName="rules.md" />
     <EmbeddedResource Include="..\..\canon\entries\*.md" LogicalName="entries/%(Filename)%(Extension)" />
   </ItemGroup>
+  <!-- The host lays the doctrine in `doctrine/` itself (Daoris.Host.csproj), so as an executable it offers no runtime files to the root of a project that
+       references it, where its `daoris.deps.json` would take the desktop's own `Daoris.deps.json` on a file system that ignores case. -->
+  <Target Name="OfferNoRuntimeFiles" AfterTargets="AddDepsJsonAndRuntimeConfigToCopyItemsForReferencingProjects">
+    <ItemGroup>
+      <AllItemsFullPathWithTargetPath Remove="$(ProjectDepsFilePath);$(ProjectRuntimeConfigFilePath);$(ProjectRuntimeConfigDevFilePath)" />
+    </ItemGroup>
+  </Target>
 </Project>

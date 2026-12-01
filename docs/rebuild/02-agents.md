@@ -255,6 +255,8 @@ Slice 2 as built (`AgentFleet : IAgents`, `AcpDoor`, `Daoris.Agents.Stub`):
 - On Windows a process starts suspended, joins its job and only then runs (`Child` in the kernel, from the old `HeldChild`), so no
   child it makes is outside the job; its three streams are the host's own pipes. Elsewhere there is no job and the process starts as
   the platform starts it.
+- The front desk (`Desk`, window slice 8, `13-window.md`) is the owner's conversation with one agent whose served tools only propose: each call is a
+  proposal row, performed by the caller's act only on the owner's yes and refused once its target moved; it also judges *Get started*.
 - `StartRequest.Mode` is Build or Read; a Read start of an agent with no read-only mode is refused with its reason. A run also hands on
   `MessageEnded` when the agent's message is cut by a call, so a starter can read its last message alone.
 

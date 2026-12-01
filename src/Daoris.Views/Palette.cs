@@ -8,7 +8,7 @@ namespace Daoris.Views;
 /// that cannot be taken back, or needs words the palette cannot carry, is never offered, since its one press is neither a held one nor a form.</summary>
 public static class Palette
 {
-    public const string Place = "palette", Side = "palette/side", Settings = "settings", Desk = "desk";
+    public const string Place = "palette", Side = "palette/side", Settings = "settings", Desk = "desk", Ask = "command/ask";
 
     /// <summary>The settings the palette finds, each by its catalogue name; they open the place that shows them, which is offered only once it exists.</summary>
     static readonly string[] Named = ["theme", "language", "risk", "updates", "about"];
@@ -68,7 +68,12 @@ public static class Palette
             : all.Select((c, order) => (c.Row, order, score: Score(c.Haystack.ToLowerInvariant(), needle))).Where(h => h.score is not null).OrderBy(h => h.score).ThenBy(h => h.order).Select(h => h.Row);
         var listed = hits.Take(Shown).ToList();
         if (!side && needle.Length > 0 && exists(Desk))   // the words put to the front desk, once there is a desk to put them to
-            listed.Add(new Row("command/ask", "command", 1, Text.Of("views.palette.ask", new Dictionary<string, string> { ["query"] = query.Trim() }), null, RowState.Idle, null, null, null, [], new Evidence("measured", now, null), [], Shape.Command, null, Desk));
+        {
+            // Its press is the desk composer's send, carrying the words typed; the window then shows the desk.
+            var asked = new Words("views.palette.ask", new Dictionary<string, string> { ["query"] = query.Trim() });
+            routes[Ask] = new Press(Places.DeskComposer, "say", System.Text.Json.JsonSerializer.SerializeToElement(new { words = query.Trim() }));
+            listed.Add(new Row(Ask, "command", 1, new Text(asked, null), null, RowState.Idle, null, null, null, [new Act("say", asked, false)], new Evidence("measured", now, null), [], Shape.Command, null, Desk));
+        }
         return new Found(listed, routes);
     }
 

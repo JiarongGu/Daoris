@@ -132,7 +132,8 @@ public class PlacesTests
         IReadOnlyList<Row> steps = [Of("start/1", "start", RowState.Done), Of("start/2", "start", RowState.NeedsYou), Of("start/3", "start", RowState.Idle)];
         IReadOnlyList<Row> rows = [.. Rows(), .. steps, Of("composer/desk", "composer", RowState.Idle, 0, Shape.Form)];
 
-        Assert.Equal(("section/get-started", (IReadOnlyList<string>)["start/1", "start/2", "start/3"]), Region(Places.Of("home", rows, Noon, Places.Tail), Places.Main).Sections.Select(s => (s.Id, s.Members)).First());
+        var first = Region(Places.Of("home", rows, Noon, Places.Tail), Places.Main).Sections[0];
+        Assert.Equal(("section/get-started", "start/1,start/2,start/3"), (first.Id, string.Join(",", first.Members)));
         Assert.DoesNotContain(Region(Places.Of("home", [.. rows.Select(r => r.Kind == "start" ? r with { State = RowState.Done } : r)], Noon, Places.Tail), Places.Main).Sections, s => s.Id == "section/get-started");
         Assert.Equal("side/desk", Region(Places.Of("home", rows, Noon, Places.Tail), Places.Side).Sections[0].Id);   // the front desk is pinned first
 
