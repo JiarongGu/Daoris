@@ -20,6 +20,8 @@ internal abstract record Decision
     public sealed record Resume : Decision;
     /// <summary>Stop the running turn, then go on in the same conversation with the words.</summary>
     public sealed record Interrupt : Decision;
+    /// <summary>The owner stopped the turn and has spoken since (or a word of theirs goes now): the conversation goes on, told the held words.</summary>
+    public sealed record Reopen : Decision;
     /// <summary>The turn ended with no commit while the run waits for one: say so once, as an ordinary word.</summary>
     public sealed record Nudge : Decision;
     /// <summary>Two such turns in a row: ask the role's supervisor.</summary>
@@ -27,7 +29,7 @@ internal abstract record Decision
     public sealed record Wait(string Why) : Decision;
     public sealed record Hold(string Why) : Decision;
     /// <summary>Open the next part on this agent and account: the part's own account, where it is ready again, goes on in its conversation;
-    /// any other is briefed. Why is `limit`, `restart`, `transient` or `agent`.</summary>
+    /// any other is briefed. Why is `limit`, `restart`, `transient`, `now` (the owner's word after a stopped turn) or `agent`.</summary>
     public sealed record Move(AgentId Agent, AccountId Account, string Why) : Decision;
     /// <summary>No account is ready: wait for the earliest moment one is.</summary>
     public sealed record Park(DateTimeOffset Until) : Decision;
@@ -51,7 +53,7 @@ static class Decider
         if (trigger == Trigger.Place) return Place(line, reach!);
         if (trigger == Trigger.HandOver)
         {
-            if (line.Open is null || line.HandingTo is null) return new Decision.Hold("no hand-over");
+            if (line.Open is null && line.StoppedTurn is null || line.HandingTo is null) return new Decision.Hold("no hand-over");   // a line whose turn the owner stopped is handed over at once
             if (line.Running) return new Decision.Wait("turn");
             return HandOver(line, reach) is { } handing ? handing : new Decision.Wait("account");   // the look asks again
         }
@@ -59,6 +61,9 @@ static class Decider
         if (trigger == Trigger.WordKept)
         {
             if (pending.Count == 0) return new Decision.Wait("nothing");
+            if (line.StoppedTurn is not null)   // the line waits for the owner's next word; nobody else's starts it
+                return line.Open is not null ? new Decision.Wait("stopping")
+                    : line.Woken || pending.Any(w => w.Level == Level.Now) ? new Decision.Reopen() : new Decision.Wait("stopped");
             if (line.Open is null) return new Decision.Hold("no part");
             if (!line.Running) return new Decision.Resume();
             return pending.Any(w => w.Level == Level.Now) ? new Decision.Interrupt() : new Decision.Wait("turn");
@@ -85,7 +90,7 @@ static class Decider
     {
         var last = line.Parts.LastOrDefault();
         var agent = new AgentId(last?.Agent ?? line.Started.Agent);
-        var why = last?.Ended switch { "Lost" => "restart", "Transient" => "transient", _ => "limit" };
+        var why = last?.Ended switch { "Lost" => "restart", "Transient" => "transient", "Cancelled" => "now", _ => "limit" };
         var picked = reach.Picked is { } p && reach.Same.Any(a => a.Id == p) ? p : null;   // a pick of another agent's account does not bind this one
         IReadOnlyList<AccountReading> same = picked is { } pick ? [.. reach.Same.Where(a => a.Id == pick)] : reach.Same;
         IReadOnlyList<Candidate> next = picked is null ? reach.Next : [];

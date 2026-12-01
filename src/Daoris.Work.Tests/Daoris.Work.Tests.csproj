@@ -11,4 +11,9 @@
   <ItemGroup>
     <ProjectReference Include="..\Daoris.Work\Daoris.Work.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The test clock is the Kernel tests' own file, not a second copy. -->
+    <Compile Include="..\Daoris.Kernel.Tests\FakeClock.cs" Link="FakeClock.cs" />
+    <Using Include="Daoris.Kernel.Tests" />
+  </ItemGroup>
 </Project>

@@ -6,6 +6,7 @@
   "state.done": "已完成",
   "state.failed": "失败",
   "state.off": "已关闭",
+  "state.until": "直到",
   "evidence.read": "读取所得",
   "evidence.said": "对方所述",
   "evidence.measured": "实测",
@@ -39,6 +40,10 @@
   "keys.palette": "搜索一切",
   "keys.keys": "键盘快捷键",
   "keys.close": "关闭浮层",
-  "account.until": "至 {time}",
-  "account.signing-in": "正在登录 {name}"
+  "account.signing-in": "正在登录 {name}",
+  "rail.label": "会话侧栏",
+  "rail.toggle": "显示或隐藏侧栏（Ctrl+Alt+B）",
+  "rail.empty": "这条线还没有智能体在工作",
+  "rail.open": "打开",
+  "rail.back": "返回卡片"
 }

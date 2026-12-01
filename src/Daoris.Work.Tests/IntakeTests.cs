@@ -32,6 +32,8 @@ public class IntakeTests
 
         var prompt = Assert.Single(inquirer.Asked).Prompt;
         Assert.Contains("r: /repos/first\ns: /repos/second", prompt);
+        var asker = work.Actors.Get(work.Bus.Journal().Single(p => p.Kind == "question.asked@1").Actor)!;
+        Assert.Equal((ActorKind.Job, Intake.Role), (asker.Kind, asker.Role));   // the intake's own actor, never Work's
     }
 
     [Fact]

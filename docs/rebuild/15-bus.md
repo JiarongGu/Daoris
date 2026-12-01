@@ -9,16 +9,24 @@ steward's scratch. Budget about 2,000 production lines across the Kernel, a new 
 ## The bus (Kernel)
 
 - **Envelope.** A fact appended to a unit's `FactLog` carries `kind` (`name@version`), `subject`, `actor`, `causes` and
-  `correlation` (the first cause's id). The unit's log stays the truth.
+  `correlation` (the first cause's correlation, read from its pointer; a fact with no cause is its own). The unit's log stays the
+  truth. A question's facts each cite the one before (or the bus fact that caused them), and the requests and timers opened for it
+  cite the fact that put it there, so a question is one correlation: its `asked` fact's.
 - **Journal.** `bus/journal.jsonl`, one pointer per fact (`n, unit, stream, seq, kind, subject, actor, correlation`), ids and
   codes only, written after the fact by the host holding the lock and repaired at start from the logs. One order, one cursor.
 - **Router.** A subscriber is a name, a set of kinds and a durable cursor; delivery in memory, serial per subject, parallel
   across subjects; the cursor is written after the handler returns. A handler re-reads its subject's facts; the pointer is a
-  hint. A consuming fact keyed by its cause is the receipt, so a second delivery decides the same.
+  hint. A consuming fact keyed by its cause is the receipt, so a second delivery decides the same. A handler that throws, or runs
+  past two minutes, parks its subject alone: logged with the subject and why, listed (`Bus.Parked`, for a `stalled` row per
+  subject later), what follows on that subject held, and delivered again in order by a bus timer a minute later, then every five.
 - **Requests.** `request { answerer: actor | role, deadline, subject }`, answered by one of the five outcomes; at its deadline
-  the bus writes `TimedOut`, and Work's chain names who is next. Every wait names a request or a timer.
-- **Timers.** Due times are facts in one file; one waiter sleeps to the earliest; deadlines, retries (1, 2, 4, 8, 16 minutes)
-  and account resets are timers.
+  the bus writes `TimedOut`, and Work's chain names who is next. Every wait names a request or a timer, and may also name a
+  fact about its subject that ends it sooner (an asker waits on `question.answered` and the question's deadline).
+- **Timers.** Due times are facts in one file (`bus/due.jsonl`, a request's deadline among them); one waiter sleeps to the
+  earliest, a minute at most (a clock that jumped or a machine that slept is read again within one), and an item it cannot read
+  or act on is logged and passed over; deadlines, retries (1, 2, 4, 8, 16 minutes) and account resets are timers.
+- **Growth.** An append reads only its log's tail for the next sequence, and `due.jsonl` is folded once in memory and carried
+  forward; compacting the journal and `due.jsonl` is later.
 - **Outside effects.** Intended under a key before sending, closed by an observed receipt; uncertain is reconciled by asking.
 - **Readers.** The window reads rows; local programs read `events --after <n> --once` on the anonymous pipe.
 
@@ -44,8 +52,16 @@ ask's correlation, drawn as story rows.
 
 1. **The bus's core and the first path off polling.** Envelope, journal, router, timers and requests in the Kernel; a builder's
    ask to a role's holder travels as a request, Work's 250 ms polling of holders and answers deleted on that path. Proofs: a
-   kill between a fact and its journal line is repaired; a kill before a due time keeps it; an unanswered request ends
-   `TimedOut` and moves up the chain; a wait with neither a request nor a timer is refused.
+   kill between a fact and its journal line is repaired; delivery is serial per subject and parallel across, and a fact whose
+   handler had not returned comes again after a restart; a kill before a due time keeps it; an unanswered request ends
+   `TimedOut` and moves up the chain (a holder's turn: the casting's `turnMinutes`, 30 unless it says, never past the question's
+   deadline); a wait with neither a request nor a timer is refused; an answer given while nobody waits is never lost: asking again with the same
+   asker, role, place and subject returns the same question, answered or not, until its asker writes `question.taken` (the
+   receipt) once it has acted on the answer, so a look cancelled mid-wait or a restart reads the answer it missed (Delivery's,
+   Intake's and Lines' asks take what they read; a supervision ask reads none, so the next one takes the last unread); a
+   question's deadline and vacancy are timers, and a holder cast while a question is vacant takes it through a watch on
+   `casting.json` (a touch, or an error of the watch, is one read on a bus timer two seconds later, read again a few times while
+   the file cannot be read).
 2. **Delivery and Lines off the look**, one obligation at a time; the Host's periodic look deleted with its last duty.
 3. **Plugins**: the unit, the manifest, install and grants, the process and wire, a stub plugin answering `route.perform` and
    subscribing; then the pull-request route for real.

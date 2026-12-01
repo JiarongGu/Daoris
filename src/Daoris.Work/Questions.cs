@@ -6,40 +6,51 @@ namespace Daoris.Work;
 
 /// <summary>Held: `role` (a holder was cast), `vacant` (nobody is; the casting may fill the role until `Until`, then it is the exit), `owner`
 /// (the question was theirs) or `exit` (nobody could answer: the notice, whole, is the state). `holder` binds the session started for a role's
-/// question; `casting.unreadable` and `casting.restored` say the cast's state once.</summary>
+/// question; `taken` is its asker's receipt for the answer; `casting.unreadable` and `casting.restored` say the cast's state once. `asked` is followed
+/// by `opened`, which names what the bus opened for it, citing it: Request is the bus request open to the holder it stands at; Timer is the question's
+/// deadline on the bus.</summary>
 sealed record QuestionFact(string Type, string Id, string? Key = null, Question? Asked = null, string? Held = null, Holder? Holder = null,
-    IReadOnlyList<string>? Tried = null, Outcome? Outcome = null, string? Words = null, string? By = null, string? Tier = null, DateTimeOffset? Until = null);
+    IReadOnlyList<string>? Tried = null, Outcome? Outcome = null, string? Words = null, string? By = null, string? Tier = null, DateTimeOffset? Until = null,
+    string? Request = null, string? Timer = null);
 
+/// <summary>Last is the sequence of the question's latest fact, which the next one cites.</summary>
 sealed record QuestionState(string Id, string Key, Question Asked, string Held, Holder? Holder, IReadOnlyList<string> Tried, QuestionAnswer? Answer,
-    long Version, DateTimeOffset Since, string? Session, DateTimeOffset? VacantUntil = null);
+    long Version, DateTimeOffset Since, string? Session, DateTimeOffset? VacantUntil = null, string? Request = null, string? Timer = null, bool Taken = false,
+    long Last = 0, bool Opened = false);
 
-sealed record Cursor(long At);
-
-/// <summary>Questions as one fact log under the home; every state is a fold. A question is told to its party once: asking again for the
-/// same (asker, role, place, subject) while it waits returns the same question, so a restart never repeats a notice.</summary>
+/// <summary>Questions as one fact log under the home, each fact enveloped for the bus; every state is a fold. A question is told to its party once:
+/// asking again for the same (asker, role, place, subject) returns the same question while it waits, and once answered until its asker takes the
+/// answer (`taken`, the receipt), so a restart never repeats a notice and an answer that came while nobody awaited it is read by the next ask. The holder
+/// a role's question stands at is sent a bus request for its turn (the casting's `turnMinutes`, 30 unless it says, never past the question's deadline); the question's
+/// deadline and a vacancy's are timers on the bus. Each fact of a question cites the one before it (or the bus fact that caused it), and what the bus
+/// opens for it cites the fact that put it there, so one question is one correlation: its `asked` fact's. A question whose `asked` has no `opened`
+/// (a kill came between) was never asked: asking again asks it anew, and what the bus held for it ends by its own deadline.</summary>
 sealed class Questions
 {
     static readonly TimeSpan Wait = TimeSpan.FromSeconds(30);
+    public const string DeadlineKind = "question.deadline@1", VacancyKind = "question.vacancy@1";
+    const string Unit = "work";
 
     readonly FileStore locks;
     readonly FactLog<QuestionFact> log;
     readonly IClock clock;
-    TaskCompletionSource changed = New();
-
     readonly IActors actors;
+    readonly Bus bus;
+    readonly Actor self;
 
-    public Questions(string home, IClock clock, IActors actors)
+    public Questions(string home, IClock clock, IActors actors, Bus bus, Actor self)
     {
         this.actors = actors;
+        this.bus = bus;
+        this.self = self;
         locks = new FileStore(home);
         log = new FactLog<QuestionFact>(home, "questions", clock);
+        bus.Attach(Unit, log);
         Casting = new Casting(home);
         this.clock = clock;
     }
 
     public Casting Casting { get; }
-
-    static TaskCompletionSource New() => new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     /// <summary>A vacancy past its deadline is the final exit: read from the clock, so it holds across a restart with no write.</summary>
     public IReadOnlyList<QuestionState> States() =>
@@ -55,48 +66,76 @@ sealed class Questions
         {
             var i = states.FindIndex(q => q.Id == f.Id);
             if (f.Type == "asked" && i < 0)
-                states.Add(new QuestionState(f.Id, f.Key!, f.Asked!, f.Held!, f.Holder, f.Tried ?? [], null, seq, at, null, f.Until));
+                states.Add(new QuestionState(f.Id, f.Key!, f.Asked!, f.Held!, f.Holder, f.Tried ?? [], null, seq, at, null, Last: seq));
+            else if (f.Type == "opened" && i >= 0 && !states[i].Opened)
+                states[i] = states[i] with { VacantUntil = f.Until, Request = f.Request, Timer = f.Timer, Opened = true, Version = seq, Last = seq };
             else if (f.Type == "answered" && i >= 0 && states[i].Answer is null)
-                states[i] = states[i] with { Answer = new QuestionAnswer(new QuestionId(f.Id), f.Outcome!.Value, f.Words!, f.By!, f.Tier!), Version = seq };
+                states[i] = states[i] with { Answer = new QuestionAnswer(new QuestionId(f.Id), f.Outcome!.Value, f.Words!, f.By!, f.Tier!), Version = seq, Last = seq };
+            else if (f.Type == "taken" && i >= 0 && states[i].Answer is not null)
+                states[i] = states[i] with { Taken = true, Last = seq };
             else if (f.Type == "holder" && i >= 0 && states[i].Answer is null)
-                states[i] = states[i] with { Session = f.By, Version = seq };
+                states[i] = states[i] with { Session = f.By, Version = seq, Last = seq };
             else if (f.Type == "moved" && i >= 0 && states[i].Answer is null)
-                states[i] = states[i] with { Held = f.Held!, Holder = f.Holder, Tried = f.Tried ?? [], Session = null, Version = seq, VacantUntil = f.Until };
+                states[i] = states[i] with { Held = f.Held!, Holder = f.Holder, Tried = f.Tried ?? [], Session = null, Version = seq, VacantUntil = f.Until, Request = f.Request, Last = seq };
         }
-        return states;
+        return [.. states.Where(q => q.Opened)];
     }
+
+    /// <summary>Written and journaled citing <paramref name="causes"/>; its sequence.</summary>
+    long Append(QuestionFact fact, Actor by, IReadOnlyList<string>? causes = null) =>
+        log.Append(fact, new Envelope($"question.{fact.Type}@1", fact.Id, by.Id, causes));
+
+    /// <summary>The question's latest fact, as a cause.</summary>
+    string[] Cite(long seq) => [$"{Unit}/{log.Stream}/{seq}"];
 
     /// <summary>The cast, read once; a table that cannot be read is said once, and said again only after it was read well.</summary>
     CastTable Cast()
     {
         var table = Casting.Read();
         var said = log.Fold(false, (s, f) => f.Type switch { "casting.unreadable" => true, "casting.restored" => false, _ => s });
-        if (!table.Readable && !said) log.Append(new QuestionFact("casting.unreadable", ""));
-        else if (table.Readable && said) log.Append(new QuestionFact("casting.restored", ""));
+        if (!table.Readable && !said) Append(new QuestionFact("casting.unreadable", "casting"), self);
+        else if (table.Readable && said) Append(new QuestionFact("casting.restored", "casting"), self);
         return table;
     }
 
     public (Holder? Holder, IReadOnlyList<string> Tried) Walk(string role, string place) => Cast().Walk(role, Casting.Normalize(place));
 
-    public async Task<QuestionId> AskAsync(Question question, CancellationToken ct)
+    /// <summary>Asked as the asker's own minted actor, which the question records; Work never stands in for an asker.</summary>
+    public async Task<QuestionId> AskAsync(Question question, Actor by, CancellationToken ct)
     {
         question.Check();
+        var asker = actors.Get(by.Id) ?? throw WorkWords.Refuse($"{by.Id} is not an actor of this home", WorkWords.RefusedActor);
         var place = Casting.Normalize(question.Place);
         using var _ = await locks.LockAsync("questions", Wait, ct);
         var key = Key(question, place);
-        if (States().LastOrDefault(q => q.Key == key) is { Answer: null } waiting) return new QuestionId(waiting.Id);
+        if (States().LastOrDefault(q => q.Key == key) is { } latest && (latest.Answer is null || !latest.Taken)) return new QuestionId(latest.Id);
 
         var id = "n-" + Guid.NewGuid().ToString("N")[..8];
-        question = question with { Place = place };
-        if (question.ToOwner) log.Append(new QuestionFact("asked", id, key, question, "owner"));
-        else
-        {
-            var table = Cast();
-            var (holder, tried) = table.Walk(question.Role!, place);
-            log.Append(new QuestionFact("asked", id, key, question, holder is null ? "vacant" : "role", holder, tried, Until: holder is null ? Deadline(table, question) : null));
-        }
-        Notify();
+        question = question with { Place = place, AskerActor = asker.Id };
+        var table = question.ToOwner ? null : Cast();
+        var (holder, tried) = table?.Walk(question.Role!, place) ?? (null, []);
+        var cause = Cite(Append(new QuestionFact("asked", id, key, question, table is null ? "owner" : holder is null ? "vacant" : "role", holder, tried), asker));
+        var timer = bus.Set(DeadlineKind, id, question.Deadline, self, cause);
+        var (request, until) = table is null ? (null, null) : Next(table, question, id, holder, null, asker, cause);
+        Append(new QuestionFact("opened", id, Until: until, Request: request, Timer: timer), self, cause);
         return new QuestionId(id);
+    }
+
+    /// <summary>What the question does at the holder it now stands at: a request to it for its turn, or, vacant, the vacancy's deadline, set once when
+    /// it first becomes vacant (the casting's `vacancyHours` from now, or the question's own deadline when that comes first). Each cites the fact that
+    /// put the question there.</summary>
+    (string? Request, DateTimeOffset? Until) Next(CastTable table, Question asked, string id, Holder? holder, DateTimeOffset? vacantUntil, Actor by, string[] cause)
+    {
+        if (holder is not null)
+        {
+            var turn = clock.Now + TimeSpan.FromMinutes(table.TurnMinutes);
+            return (bus.Open(new Request($"role:{holder.Role}@{holder.Place}", turn < asked.Deadline ? turn : asked.Deadline, id), by, cause), vacantUntil);
+        }
+        if (vacantUntil is { } kept) return (null, kept);
+        var end = clock.Now + TimeSpan.FromHours(table.VacancyHours);
+        var until = asked.Deadline < end ? asked.Deadline : end;
+        bus.Set(VacancyKind, id, until, self, cause);
+        return (null, until);
     }
 
     /// <summary>The open question, still standing at the holder the caller started for: else it is answered, or has moved on and the caller's
@@ -114,58 +153,72 @@ sealed class Questions
     public async Task BindHolderAsync(QuestionId id, string session, Holder holder, CancellationToken ct)
     {
         using var _ = await locks.LockAsync("questions", Wait, ct);
-        Standing(id, holder);
-        log.Append(new QuestionFact("holder", id.Value, By: session));
+        var q = Standing(id, holder);
+        Append(new QuestionFact("holder", id.Value, By: session), self, Cite(q.Last));
     }
 
-    /// <summary>The holder of a role's question could not answer (it could not start, ran out of time or was refused): the question goes to
-    /// the next up the line, or is the final exit when there is none. Why is kept in what was tried. Refused when the question was answered or no longer stands at the holder that failed.</summary>
-    public async Task MoveUpAsync(QuestionId id, Holder failed, string why, CancellationToken ct)
+    /// <summary>The holder of a role's question could not answer (it could not start, ran out of time or was refused): its request ends, and the
+    /// question goes to the next up the line, or waits vacant until its exit when there is none. Why is kept in what was tried. Refused when the
+    /// question was answered or no longer stands at the holder that failed. The move cites the bus fact that caused it, else the question's last.</summary>
+    public async Task MoveUpAsync(QuestionId id, Holder failed, string why, CancellationToken ct, string[]? cause = null)
     {
         using var _ = await locks.LockAsync("questions", Wait, ct);
         var q = Standing(id, failed);
         var table = Cast();
         var (next, tried) = table.Above(failed, Casting.Normalize(q.Asked.Place));
-        log.Append(new QuestionFact("moved", q.Id, Held: next is null ? "vacant" : "role", Holder: next, Tried: [.. q.Tried, $"{failed.Role} at {failed.Place}: {why}", .. tried], Until: next is null ? q.VacantUntil ?? Deadline(table, q.Asked) : q.VacantUntil));
-        Notify();
+        cause ??= Cite(q.Last);
+        var (request, until) = Next(table, q.Asked, q.Id, next, q.VacantUntil, self, cause);
+        Append(new QuestionFact("moved", q.Id, Held: next is null ? "vacant" : "role", Holder: next, Tried: [.. q.Tried, $"{failed.Role} at {failed.Place}: {why}", .. tried], Until: until, Request: request), self, cause);
+        if (q.Request is { } ended) bus.End(ended, Outcome.Refused, why, self);
     }
 
-    /// <summary>When a vacancy that begins now reaches the final exit: the casting's `vacancyHours` from now, or the question's own deadline when that comes first.</summary>
-    DateTimeOffset Deadline(CastTable table, Question asked)
-    {
-        var by = clock.Now + TimeSpan.FromHours(table.VacancyHours);
-        return asked.Deadline > default(DateTimeOffset) && asked.Deadline < by ? asked.Deadline : by;
-    }
-
-    readonly HashSet<string> exited = [];
-
-    /// <summary>A vacant role is looked for again: a holder cast since takes the question (the walk up its line again); a vacancy that has reached
-    /// its deadline is said once, so the rows show the exit. True when something changed.</summary>
+    /// <summary>A vacant role is looked for again when the casting changes: a holder cast since takes the question (the walk up its line again).
+    /// True when something changed.</summary>
     public async Task<bool> RevisitAsync(CancellationToken ct)
     {
-        var vacant = Fold().Where(q => q.Answer is null && q.Held == "vacant").ToList();
-        if (vacant.Count == 0) return false;
-        var changed = false;
-        foreach (var q in vacant.Where(q => q.VacantUntil <= clock.Now))
-            changed |= exited.Add(q.Id);
+        if (!Fold().Any(q => q.Answer is null && q.Held == "vacant")) return false;
         using var _ = await locks.LockAsync("questions", Wait, ct);
         var table = Cast();
+        var changed = false;
         foreach (var q in Fold().Where(q => q.Answer is null && q.Held == "vacant" && q.VacantUntil > clock.Now))
         {
-            var (holder, tried) = table.Walk(q.Asked.Role!, Casting.Normalize(q.Asked.Place));
+            var (holder, _) = table.Walk(q.Asked.Role!, Casting.Normalize(q.Asked.Place));
             if (holder is null || q.Tried.Any(t => t.StartsWith($"{holder.Role} at {holder.Place}:", StringComparison.Ordinal))) continue;   // a holder that failed is not the one it moves to
-            log.Append(new QuestionFact("moved", q.Id, Held: "role", Holder: holder, Tried: q.Tried, Until: q.VacantUntil));   // the first vacancy keeps its deadline
+            var (request, until) = Next(table, q.Asked, q.Id, holder, q.VacantUntil, self, Cite(q.Last));   // the first vacancy keeps its deadline
+            Append(new QuestionFact("moved", q.Id, Held: "role", Holder: holder, Tried: q.Tried, Until: until, Request: request), self, Cite(q.Last));
             changed = true;
         }
-        if (changed) Notify();
         return changed;
+    }
+
+    /// <summary>What the bus tells this unit about a question: its deadline answers it `TimedOut`; a holder's request the bus ended `TimedOut` before
+    /// the question's deadline moves it up its line.</summary>
+    public async Task ChainAsync(Pointer told, CancellationToken ct)
+    {
+        if (States().FirstOrDefault(s => s.Id == told.Subject) is not { Answer: null } q) return;
+        string[] cause = [$"{told.Unit}/{told.Stream}/{told.Seq}"];
+        try
+        {
+            if (told.Kind == DeadlineKind) await ExpireAsync(q.Id, ct, cause);
+            else if (q is { Held: "role", Request: { } r } && bus.Request(r)?.End?.Outcome == Outcome.TimedOut && q.Asked.Deadline > clock.Now)
+                await MoveUpAsync(new QuestionId(q.Id), q.Holder!, "no answer came within its turn", ct, cause);
+        }
+        catch (WorkRefusedException) { }   // answered, or moved on, meanwhile
+    }
+
+    /// <summary>The asker's receipt, written by its own actor once it has acted on the answer: the next ask with the question's key is a new question.
+    /// True when this wrote it; false when the question has no answer yet or its answer was taken.</summary>
+    public async Task<bool> TakeAsync(QuestionId id, Actor by, CancellationToken ct)
+    {
+        var taker = actors.Get(by.Id) ?? throw WorkWords.Refuse($"{by.Id} is not an actor of this home", WorkWords.RefusedActor);
+        using var _ = await locks.LockAsync("questions", Wait, ct);
+        if (States().FirstOrDefault(s => s.Id == id.Value) is not { Answer: not null, Taken: false } q) return false;
+        Append(new QuestionFact("taken", q.Id), taker, Cite(q.Last));
+        return true;
     }
 
     /// <summary>The session started for a question, if any: the one that may answer it.</summary>
     public string? BoundSession(QuestionId id) => States().FirstOrDefault(s => s.Id == id.Value)?.Session;
-
-    /// <summary>Completes when a question next changes in this process.</summary>
-    public Task Changes => changed.Task;
 
     public async Task AnswerAsync(QuestionId id, Outcome outcome, string words, Actor by, string? tier, CancellationToken ct)
     {
@@ -182,50 +235,37 @@ sealed class Questions
                 throw WorkWords.Refuse("the asker, its makers and their family do not answer this question", WorkWords.RefusedOwnWork);
             if (q.Session != by.Id) throw WorkWords.Refuse("no holder was started as this actor for the question", WorkWords.RefusedUnbound);
         }
-        log.Append(new QuestionFact("answered", id.Value, Outcome: outcome, Words: words, By: by.Id, Tier: by.Kind == ActorKind.Owner ? "owner" : tier ?? "unreported"));
-        Notify();
+        Settle(q, outcome, words, by, by.Kind == ActorKind.Owner ? "owner" : tier ?? "unreported", Cite(q.Last));
     }
 
-    /// <summary>The asker's answers from its persisted cursor on, at least once: one handled (its reader came back for the next, or ended) is not given again after a restart. A question past
-    /// its deadline is answered `TimedOut` here. Another process's answer is seen at the next look, within a moment.</summary>
-    public async IAsyncEnumerable<QuestionAnswer> Answers(string asker, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
+    /// <summary>The answer, then the request it stood at ended with it and the deadline's timer cancelled: every wait on the question ends.</summary>
+    void Settle(QuestionState q, Outcome outcome, string words, Actor by, string tier, string[] cause)
     {
-        var cursorName = "cursor-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(asker)))[..16];
-        var cursor = locks.Read<Cursor>(cursorName)?.At ?? 0;
-        // At least once: an answer's place is kept only once its consumer has come back for the next (or disposed), never before it
-        // is yielded, so a crash while it is handled delivers it again.
-        try
-        {
-            while (!ct.IsCancellationRequested)
-            {
-                await Expire(asker, ct);
-                var signal = changed.Task;
-                foreach (var q in States().Where(q => q.Asked.Asker == asker && q.Answer is not null && q.Version > cursor).OrderBy(q => q.Version))
-                {
-                    cursor = q.Version;
-                    yield return q.Answer!;
-
-                    locks.Write(cursorName, new Cursor(cursor));
-                }
-                try { await Task.WhenAny(signal, Task.Delay(250, ct)); }
-                catch (OperationCanceledException) { yield break; }
-            }
-        }
-        finally { if (cursor > (locks.Read<Cursor>(cursorName)?.At ?? 0)) locks.Write(cursorName, new Cursor(cursor)); }   // disposed: its consumer is done
+        Append(new QuestionFact("answered", q.Id, Outcome: outcome, Words: words, By: by.Id, Tier: tier), by, cause);
+        if (q.Request is { } request) bus.End(request, outcome, words, by, tier);
+        if (q.Timer is { } timer) bus.Cancel(timer, self);
     }
 
-    bool Late(QuestionState q) => q.Answer is null && q.Asked.Deadline > default(DateTimeOffset) && q.Asked.Deadline <= clock.Now;
-
-    async Task Expire(string asker, CancellationToken ct)
+    /// <summary>A question whose deadline came unanswered is answered `TimedOut` by this unit, citing the deadline's fact where it is the cause.</summary>
+    async Task ExpireAsync(string id, CancellationToken ct, string[]? cause = null)
     {
-        if (!States().Any(q => q.Asked.Asker == asker && Late(q))) return;
         using var _ = await locks.LockAsync("questions", Wait, ct);
-        foreach (var q in States().Where(q => q.Asked.Asker == asker && Late(q)))
-            log.Append(new QuestionFact("answered", q.Id, Outcome: Outcome.TimedOut, Words: "no answer came by its deadline", By: "deadline", Tier: "none"));
-        Notify();
+        if (States().FirstOrDefault(s => s.Id == id) is { Answer: null } q && q.Asked.Deadline <= clock.Now)
+            Settle(q, Outcome.TimedOut, "no answer came by its deadline", self, "none", cause ?? Cite(q.Last));
     }
 
-    void Notify() => Interlocked.Exchange(ref changed, New()).SetResult();
+    /// <summary>The question's answer, read from its facts. The wait names the question's deadline timer and its `question.answered` fact, and ends
+    /// at whichever comes first; at the deadline the question is answered `TimedOut`.</summary>
+    public async Task<QuestionAnswer> AnsweredAsync(QuestionId id, CancellationToken ct)
+    {
+        while (true)
+        {
+            var q = States().FirstOrDefault(s => s.Id == id.Value) ?? throw WorkWords.Refuse($"no question {id.Value}", WorkWords.RefusedQuestion);
+            if (q.Answer is { } answer) return answer;
+            await bus.WaitAsync(new Wait(Timer: q.Timer, Fact: ("question.answered", q.Id)), ct);
+            await ExpireAsync(q.Id, ct);
+        }
+    }
 
     static string Key(Question q, string place) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{q.Asker}\n{q.Role}\n{q.ToOwner}\n{place}\n{q.Subject}")))[..16];

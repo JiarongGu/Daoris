@@ -17,8 +17,9 @@ every question with five outcomes and a named next party, and ask the owner only
 - **The owner holds no role.** A role is a kind of answering (reader, intake, supervisor); its holder is an agent
   configuration. A role nobody holds is vacant and passes the question up its line (repository, then workspace, then
   machine supervisor). A question nobody could answer waits as vacant (a wait an agent holds, never the owner's; a holder cast
-  meanwhile takes it) for `vacancyHours` (the casting's, a day unless it says), counted from when it became vacant and kept in the
-  question's facts, so a restart keeps the count. Only then it reaches the owner once, as the final exit: one notice with the
+  meanwhile takes it, seen by a watch on `casting.json`, which the owner edits by hand; a touch of the file, or an error of the watch, is one
+  read on a bus timer two seconds later, read again a few times while it cannot be read) for `vacancyHours` (the casting's, a day unless
+  it says), counted from when it became vacant and kept in the question's facts and as a timer on the bus, so a restart keeps the count. Only then it reaches the owner once, as the final exit: one notice with the
   whole story (what, who held it and how long, why each could not, the one answer needed), told once, kept by the home.
 - **An ask becomes quests without the owner's dispatch.** Where the casting holds an `intake` role, `Intake` puts the ask to it as a
   role question through the holder runner: the agent reads the ask, splits it and names the registered repository of each piece (its
@@ -52,22 +53,32 @@ public interface IWork
     Task<bool> TakeAsync(QuestId quest, string taker, CancellationToken ct);
     Task CloseAsync(QuestId quest, Closing closing, CancellationToken ct);     // Done(witness) | Declined(reason)
     Verdict Judge(Act act);                                                      // pure, no model
-    Task<QuestionId> AskAsync(Question question, CancellationToken ct);          // to a role's holder, or the owner
+    Task<QuestionId> AskAsync(Question question, Actor asker, CancellationToken ct);   // to a role's holder, or the owner
     Task AnswerAsync(QuestionId id, Outcome outcome, string words, Actor by, CancellationToken ct, string? tier = null);
-    IAsyncEnumerable<Answered> Answers(string asker, CancellationToken ct);
+    Task<Answered> AnsweredAsync(QuestionId id, CancellationToken ct);         // read from its facts; TimedOut at its deadline
+    Task<bool> TakeAnswerAsync(QuestionId id, Actor asker, CancellationToken ct);   // the receipt: the next ask is a new question
     IRowSource Rows { get; }                                                     // kinds `ask`, `quest`, `question`
 }
 ```
 
 `Outcome` is Delivery's five (pass, red, refused, timed out, broken). The `Actor` (Kernel, D380) is the one the channel an
-answer came through was opened to (the owner's seat, a holder's or a builder's session), never named in the words. One predicate decides independence: an
+answer came through was opened to (the owner's seat, a holder's or a builder's session), never named in the words. A question is asked as
+its asker's own minted actor (a job scoped to the run for Delivery, one minted for the ask for Intake, the part for Lines), recorded on the
+question; an actor this home never minted asks nothing, and Work never stands in for an asker. One predicate decides independence: an
 answer by an actor of the family of the question's asker, or of a maker of the work judged, is refused as `own-work`; a holder is minted for
 its inquiry as its own family and must be the one bound to the question.
 
 ## Inside
 
 - Asks, quests and questions are fact logs (the kernel's); every state is a fold. A take is a compare-and-set under the
-  quest's lock.
+  quest's lock. Question facts are enveloped for the bus (`15-bus.md`): a holder's turn is a request to it for the casting's
+  `turnMinutes` (30 unless it says, never past the question's deadline), and one the bus ends `TimedOut` moves the question up its
+  line; the question's deadline and its vacancy are timers. A question is `asked`, then `opened` once the bus holds what it opened
+  for it, citing the asked fact; one asked with no `opened` (a kill came between) was never asked. An asker waits on the question's
+  `question.answered` fact or its deadline timer, whichever comes first. Asking again with the same
+  asker, role, place and subject returns the same question while it waits, and once answered until the asker writes `question.taken`
+  by its own actor (the receipt), once it has acted on the answer; so an asker whose wait was cancelled, or that restarted, reads the
+  answer it missed by asking again, and its next ask after the receipt is a new question.
 - The risk record is one file in the home (`risk.json`): rows of kind, place, class, role; the judge reads it on every
   call (no cache that outlives a change) and records `risk.judged` with the rule and revision for each verdict it gives a
   hold.
@@ -89,7 +100,8 @@ its inquiry as its own family and must be the one bound to the question.
 3. A question to a role reaches its holder; a vacant role passes up; nobody → one final-exit notice, never repeated after
    a restart.
 4. An owner question missing a field is refused at construction; one answered from its asker's family is refused.
-5. Each of the five outcomes reaches the asker through `Answers`.
+5. Each of the five outcomes reaches the asker through `AnsweredAsync`; one given while nobody waited is read by the asker's next
+   ask of the same question, until the asker takes it.
 
 ## Slices
 

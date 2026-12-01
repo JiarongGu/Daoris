@@ -66,9 +66,10 @@ sealed class FlakyWork(IWork inner) : IWork
     public Task<AskId> AskAsync(string words, IReadOnlyList<Requirement> requirements, CancellationToken ct) => inner.AskAsync(words, requirements, ct);
     public Task<QuestId> PublishAsync(AskId ask, RepoId repo, string title, string brief, CancellationToken ct) => inner.PublishAsync(ask, repo, title, brief, ct);
     public Task<bool> TakeAsync(QuestId quest, string taker, CancellationToken ct) => inner.TakeAsync(quest, taker, ct);
-    public Task<QuestionId> AskAsync(Question question, CancellationToken ct) => inner.AskAsync(question, ct);
+    public Task<QuestionId> AskAsync(Question question, Actor asker, CancellationToken ct) => inner.AskAsync(question, asker, ct);
     public Task AnswerAsync(QuestionId id, Daoris.Kernel.Outcome outcome, string words, Actor by, CancellationToken ct, string? tier = null) => inner.AnswerAsync(id, outcome, words, by, ct, tier);
-    public IAsyncEnumerable<QuestionAnswer> Answers(string asker, CancellationToken ct) => inner.Answers(asker, ct);
+    public Task<QuestionAnswer> AnsweredAsync(QuestionId id, CancellationToken ct) => inner.AnsweredAsync(id, ct);
+    public Task<bool> TakeAnswerAsync(QuestionId id, Actor asker, CancellationToken ct) => inner.TakeAnswerAsync(id, asker, ct);
     public Verdict Judge(Daoris.Work.Act act) => inner.Judge(act);
     public Task<Proposal> ProposeAsync(IReadOnlyList<RiskRow> rows, CancellationToken ct) => inner.ProposeAsync(rows, ct);
     public Task AcceptAsync(string proposalId, string digest, Actor by, CancellationToken ct) => inner.AcceptAsync(proposalId, digest, by, ct);
@@ -158,12 +159,13 @@ sealed class World : IDisposable
         });
         Spy = new SpyAgents(Fleet);
         // The composition: Work answers Delivery's port (nobody holds a role here, and no policy makes a landing the owner's).
-        var work = new WorkUnit(new WorkOptions(Scratch.Sub("work"), Clock));
+        var actors = new Actors(Path.Combine(Scratch.Sub("work"), "actors"), Clock);
+        var work = new WorkUnit(new WorkOptions(Scratch.Sub("work"), new Bus(Path.Combine(Scratch.Sub("work"), "bus"), Clock, actors.Mint(ActorKind.Job, null, false, new ActorScope("bus"))), Clock, actors));
         Delivery = new WatchedDelivery(new DeliveryUnit(new DeliveryOptions(Copies, _ => Repo.Folder, Scratch.Sub("runs"),
             new Leases(new FileStore(Scratch.Sub("leases")), Clock), Clock) { Agents = Spy, BuilderFamily = _ => "stub", Answerers = new Daoris.Work.Answerers(work, clock: Clock) }));
-        // Work's role holders are run by Agents' inquirer over the same fleet: the composition wires the port.
+        // Work's bus runs its timers, and its role holders are run by Agents' inquirer over the same fleet: the composition wires the port.
         holders = new CancellationTokenSource();
-        _ = new HolderRunner(work, new AgentInquirer(Spy), Clock, new HolderOptions(_ => Repo.Folder)).RunAsync(holders.Token).ContinueWith(_ => { }, TaskScheduler.Default);
+        _ = Task.WhenAll(work.Bus.RunAsync(holders.Token), new HolderRunner(work, new AgentInquirer(Spy), Clock, new HolderOptions(_ => Repo.Folder)).RunAsync(holders.Token)).ContinueWith(_ => { }, TaskScheduler.Default);
         Actors = work.Actors;
         Work = new FlakyWork(work);
         Lines = new Lines(new LinesOptions(Work, Delivery, Copies, Flaky, Scratch.Sub("lines-state"), TestAgents.Stub, work.Actors)

@@ -24,9 +24,9 @@ export function Setting({ row, press }: { row: Row; press: Press }) {
       if (!reply.refusal) setWords(null);
     } catch { setRefusal(ui("page.refused", { words: ui("page.unreachable") })); }
   };
-  const typed = words ?? form.value ?? "";
+  const typed = words ?? form.initial ?? "";
   const control = form.lines === 0 && form.pickLabel
-    ? <Pick label={say(form.pickLabel)} ids={row.children} picked={form.value ?? undefined} onPick={(id) => void send(id)} />
+    ? <Pick label={say(form.pickLabel)} ids={row.children} picked={form.initial ?? undefined} onPick={(id) => void send(id)} />
     : <><Field label={say(form.fieldLabel)} value={typed} lines={form.lines} onChange={setWords} /><ActButton act={form.send} primary={false} press={() => send(typed)} /></>;
   return (
     <SettingRow label={show(row.title)} hint={row.detail ? show(row.detail) : undefined} data={row.id}

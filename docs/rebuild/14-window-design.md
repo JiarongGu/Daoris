@@ -145,7 +145,7 @@ One CSS file beside each component, in tokens only. A layer imports only the lay
 | `icon` (an in-house sprite of about 24 glyphs and the 7 state shapes) | — | replaces `icon` |
 | `field` (one line, many lines growing to 8, search) | rest, focus, disabled, invalid | extends `field`; the search form, a combobox over the list it controls that takes the focus on arriving, built (slice 6) |
 | `chip`, `pill` (tones neutral, accent, you, ok, fail), `count` | — | replaces `badge` |
-| `kbd`, `rule` (plain, labelled, dashed), `scrim` | — | new; `kbd` and `scrim` built (slice 6) |
+| `kbd`, `rule` (plain, labelled, dashed), `scrim`, `well` (mono text as written, scrolls inside; follows its end where asked) | — | new; `kbd` and `scrim` built (slice 6), `well` (slice 11) |
 
 **Molecules**
 | Component | States | Now |
@@ -163,7 +163,7 @@ One CSS file beside each component, in tokens only. A layer imports only the lay
 | `place-button` (icon, tip, count) | rest, hover, current | new; replaces `Nav` |
 | `pick` (chips that choose one of a row's children; a combobox past six) | rest, open, picked, none to pick | replaces `Choice` in `composer` |
 | `setting-row` (label, hint, control), `segmented`, `check`, `select` | rest, focus, disabled | `setting-row` built (slice 12) under the `setting` organism; the rest with slice 9 |
-| `well` (a passage as written, mono, scrolls inside; `Shape.Well`) | — | built (slice 12) over the code block |
+| `passage` (a `well` under its caption; `Shape.Well`) | — | built (slice 12) |
 | `phase-list` (done with its time, now with time running, waits on you, failed with its sentence, to come) | — | built (slice 5) |
 | `middle-path` (a path cut in its middle) | — | new |
 | `toast` | ok, error | new |
@@ -294,7 +294,7 @@ Each is small, visible in the window, tests first where it has a behaviour, and 
 | 4 | **Home and the composer.** One `composer` with `pick`; Home's sections, greeting, *Caught up*; `side-list` with the sections. | Open the window, type, follow | +450 |
 | 5 | **Studio and the account flow.** `account-card`, `sign-in`, `phase-list`, repository lines; Agents sends phase rows; a per-account switch (built). The account's plan, windows and *Read again* move to slice 15; rename and grouping by agent come later; the link and device code before Codex accounts. | Add an account in three steps and watch it sign in (its allowance reading is slice 15) | +850 |
 | 6 | **Palette, keys, search.** `palette`, `keys`; the `palette` place in Views; settings found in the palette; side search. | Ctrl+K reaches anything | +420 |
-| 7 | **The session rail and narrow.** The `rail` region with Environment, Progress and Changes, the chip; the drawer, the bottom tabs, the sheet; the inspector absorbed. | What a session is and has made, beside it; the window works beside an editor | +650 |
+| 7 | **The session rail and narrow.** The `rail` region with Environment, Progress and Changes, the chip; the drawer, the bottom tabs, the sheet; the inspector absorbed. The **Agents** card (slice 11) completed: it also lists Delivery's readers, Work's holders and the Kernel's held processes, with each agent's family and maker. | What a session is and has made, beside it; the window works beside an editor | +650 |
 | 8 | **The front desk.** The agent and its tools in C#; proposal rows; `#desk`; *Get started*; the palette's *Ask* line; starters. | Set up by saying so, one press per act | +300 |
 | 9 | **Settings.** The controls beside `setting-row` (built in slice 12); Appearance, Language, the risk policy settable; the machine's and the owner's settings only. | Theme, language and policy chosen in the window | +450 |
 | 10 | **Asks.** The ask page: requirements with evidence, a lane per repository, the rail reused. | One ask across repositories | +450 |
@@ -302,7 +302,7 @@ Each is small, visible in the window, tests first where it has a behaviour, and 
 | 12 | **Set a repository up** (built; `16-setup.md`). Choices, the plan, Apply, outcome per step; a setting on its thing (`board`). | A repository ready for work without a file edited by hand | +400 |
 | 13 | **Announce and survive.** An OS notice, a taskbar count, a toast that stays while a wait is unshown; *page stopped*, *host not answering*. | A wait reaches the owner outside the window | +120 |
 | 14 | **Requests, talk, plugin rows.** Every wait names its request (who answers, until when, who is next); the rail's **Calls** card; agents' asks and panels as story rows; a plugin's rows. | Who answers what, and Daoris's own calls, in view | +350 |
-| 15 | **What each agent holds.** The rail's Context, MCP and Usage cards and the ring under the composer, after measuring what each ACP adapter reports. | Context share, servers and tokens per agent part | +200 |
+| 15 | **What each agent holds.** The rail's Context, MCP and Usage cards and the ring under the composer, after measuring what each ACP adapter reports; the Agents card's *in a tool*, where an adapter reports a tool state. | Context share, servers and tokens per agent part | +200 |
 
 Total about +4,700 for slices 5 to 15, near 6,350 with the page at slice 4; the rest of 8,000 stays in reserve. A slice that
 would pass its budget redraws its note. Order toward M2: 5, then 12, with 11 beside 5 and 6 beside both (three open at most);
@@ -318,4 +318,6 @@ would pass its budget redraws its note. Order toward M2: 5, then 12, with 11 bes
 - Tables and images in `prose`; syntax colouring in code blocks.
 - Two densities: one density (row 32) until use asks for a second.
 - A web font, an icon library, a styling library, a component library, Storybook: none.
-- Any page-side grouping, sorting by rule, counting, state naming or clock reading: the layer check and the review hold it.
+- Any page-side grouping, sorting by rule, counting, state naming or clock reading: the layer check and the review hold it. Two readings of the clock are
+  allowed, both for display alone and both in `core`: `short` (the clock for today, else the day) and the age (`core/age.ts`: how long a row has stood where its
+  unit says it stands, from its `Since`); neither judges a wait or a deadline.

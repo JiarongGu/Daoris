@@ -197,7 +197,7 @@ sealed class SetupRows(Home home, Units units, IClock clock) : IRowSource
         var rows = new List<Row>();
         var clear = new[] { new Act("clear", new Words("host.setup.act.clear"), false) };
         FormSpec Form(string key, int lines, string value, bool pick) =>
-            new(new Act("set", new Words("host.setup.act.set"), false), "value", new Words($"host.setup.key.{key}"), pick ? 0 : lines, pick ? "value" : null, pick ? new Words("host.setup.pick") : null, null, value);
+            new(new Act("set", new Words("host.setup.act.set"), false), "value", new Words($"host.setup.key.{key}"), pick ? 0 : lines, pick ? "value" : null, pick ? new Words("host.setup.pick") : null, Initial: value);
 
         foreach (var choice in plan.Choices)
         {

@@ -2,11 +2,6 @@ using Daoris.Kernel;
 
 namespace Daoris.Kernel.Tests;
 
-sealed class FakeClock : IClock
-{
-    public DateTimeOffset Now { get; set; } = new(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
-}
-
 static class Category
 {
     public const string Name = "Category";

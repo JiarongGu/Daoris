@@ -3,6 +3,9 @@
 .shell-side { grid-area: side; min-height: 0; }
 .shell-pane { grid-area: pane; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .shell > .status-bar { grid-area: status; }
+.shell-rail { display: none; }
+/* The rail is a fourth column from 80rem, where the owner has it shown; below that it is closed and the stylesheet below keeps the grid of the narrower forms. */
+@media (min-width: 80rem) { .shell[data-rail="shown"] { grid-template-columns: var(--size-activity) var(--size-side) minmax(0, 1fr) var(--size-inspector); grid-template-areas: "activity side pane rail" "status status status status"; } .shell[data-rail="shown"] .shell-rail { display: block; grid-area: rail; min-height: 0; overflow-y: auto; border-left: 1px solid var(--line); background: var(--page); } }
 /* Beside an editor the side panel narrows, and under a phone's width it goes: the transcript is the page. */
 @media (max-width: 64rem) { .shell { grid-template-columns: var(--size-activity) minmax(0, 1fr); grid-template-areas: "activity pane" "status status"; } .shell-side { display: none; } }
 @media (max-width: 45rem) { .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; grid-template-areas: "pane" "activity"; } .shell > .status-bar { display: none; } .shell > .activity-bar { flex-direction: row; justify-content: space-around; } }

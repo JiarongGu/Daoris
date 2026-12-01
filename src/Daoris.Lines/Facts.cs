@@ -15,6 +15,11 @@ namespace Daoris.Lines;
 [JsonDerivedType(typeof(Sending), "sending")]
 [JsonDerivedType(typeof(Delivered), "delivered")]
 [JsonDerivedType(typeof(Unsent), "unsent")]
+[JsonDerivedType(typeof(Withdrawn), "withdrawn")]
+[JsonDerivedType(typeof(Reworded), "reworded")]
+[JsonDerivedType(typeof(Hastened), "hastened")]
+[JsonDerivedType(typeof(Finishing), "finishing")]
+[JsonDerivedType(typeof(TurnStopped), "turn-stopped")]
 [JsonDerivedType(typeof(TurnEnded), "turn-ended")]
 [JsonDerivedType(typeof(Settled), "settled")]
 [JsonDerivedType(typeof(PartEnded), "part-ended")]
@@ -47,6 +52,16 @@ public sealed record Sending(int Word) : LineFact;
 public sealed record Delivered(int Word) : LineFact;
 /// <summary>Saying the word failed: it is held again, for the next turn's end.</summary>
 public sealed record Unsent(int Word) : LineFact;
+/// <summary>The owner took a held word back before it was said; it is never said.</summary>
+public sealed record Withdrawn(int Word) : LineFact;
+/// <summary>The owner changed what a held word says.</summary>
+public sealed record Reworded(int Word, string Words) : LineFact;
+/// <summary>The owner sent a held word now: it is raised to `now`, and goes as any word of theirs at that level does.</summary>
+public sealed record Hastened(int Word) : LineFact;
+/// <summary>The owner (By, their actor) asked the builder to finish: Daoris's own words, held as word Word for the end of the turn, which they never start.</summary>
+public sealed record Finishing(int Word, string By) : LineFact;
+/// <summary>The owner (By, their actor) stopped the part's turn: the part ends, nothing is told, and the line waits for their next word. The turn counts toward no streak.</summary>
+public sealed record TurnStopped(int Part, string By) : LineFact;
 /// <summary>Written before anything else is done with the turn. Last is the part's last message of it, bounded.</summary>
 public sealed record TurnEnded(int Part, string Last) : LineFact;
 /// <summary>The turn's end was dealt with: the head read, a new commit submitted, the decision acted on.</summary>
@@ -72,20 +87,28 @@ public sealed record OwnerAsked(string Question) : LineFact;
 public sealed record OwnerAnswered(string Question) : LineFact;
 
 internal sealed record PartView(int Id, string Agent, string Account, string AccountId, string Conversation, string Why, DateTimeOffset At, string? Tier, string? Ended, DateTimeOffset EndedAt, string? Actor = null, string? EndedWords = null);
-internal enum Phase { Held, Sending, Delivered }
+internal enum Phase { Held, Sending, Delivered, Withdrawn }
 internal sealed record WordView(int Id, string Words, Level Level, string By, string? Key, Phase Phase);
 internal sealed record TurnView(int Part, string Last);
 
 /// <summary>A line as its facts leave it. Streak counts the turns that ended with no commit while nothing was ever submitted (the run waits on
-/// the build); a commit ends it, and so ends the ask made for it (`Asked`).</summary>
+/// the build); a commit ends it, and so ends the ask made for it (`Asked`). StoppedTurn is the part whose turn the owner stopped, until a part opens;
+/// Woken that a word of theirs came after it. Since is the last fact's moment; StateSince the moment the line came to stand where it stands.</summary>
 internal sealed record LineState(
     Started Started, IReadOnlyList<PartView> Parts, IReadOnlyList<WordView> Words, IReadOnlyList<TurnView> Turns, bool Running,
     string? Submitted, int Streak, string? Asked, int? Unsettled, string? Waits, string? HandingTo, string? Stopped, bool Released, LandedOn? Landing, string? Tip,
     int Failures, string? FailedWhy, DateTimeOffset? FailedAt, bool PlaceAsked, IReadOnlyList<string> OwnerAsks,
-    int Tries, DateTimeOffset? RetryAt, string? TransientAsk, DateTimeOffset Since)
+    int Tries, DateTimeOffset? RetryAt, string? TransientAsk, DateTimeOffset Since, int? StoppedTurn = null, bool Woken = false, DateTimeOffset StateSince = default)
 {
     public PartView? Open => Parts.LastOrDefault(p => p.Ended is null);
     public IReadOnlyList<WordView> Pending => [.. Words.Where(w => w.Phase == Phase.Held)];
+    /// <summary>The held words the owner may still send now, change or take back: their own, at the end of the turn.</summary>
+    public IReadOnlyList<WordView> Queued => [.. Pending.Where(w => w.By == LinesOptions.Owner && w.Level == Level.Ordinary)];
+    public bool Finishing => Pending.Any(w => w.Key == FinishKey);
+    public const string FinishKey = "finish";
+
+    /// <summary>Where the line stands, as far as its row's state and wait go: what moves StateSince.</summary>
+    string Stand => string.Join('|', Tip is null, Stopped is null, OwnerAsks.Count, Waits, TransientAsk, Running, Words.Count(w => w.Phase == Phase.Sending), Asked, StoppedTurn, Failures > 0);
     public IReadOnlyList<WordView> Uncertain => [.. Words.Where(w => w.Phase == Phase.Sending)];
     /// <summary>The last part ended on a provider failure that passes and nothing is open (and no later open failed): a try is owed, decided from this alone.</summary>
     public PartView? TransientEnd => Open is null && Failures == 0 && Parts.LastOrDefault() is { Ended: "Transient" } last ? last : null;
@@ -96,22 +119,29 @@ internal sealed record LineState(
         LineState? state = null;
         foreach (var (at, fact) in facts)
         {
-            if (fact is Started started) { state = new LineState(started, [], [], [], false, null, 0, null, null, null, null, null, false, null, null, 0, null, null, false, [], 0, null, null, at); continue; }
+            if (fact is Started started) { state = new LineState(started, [], [], [], false, null, 0, null, null, null, null, null, false, null, null, 0, null, null, false, [], 0, null, null, at, StateSince: at); continue; }
             if (state is null) continue;
+            var stood = state.Stand;
             state = (fact switch
             {
                 PartOpened p => state with
                 {
                     Parts = [.. state.Parts, new PartView(p.Part, p.Agent, p.Account, p.AccountId, p.Conversation, p.Why, at, null, null, at, p.Actor)], Running = true, Waits = null, Failures = 0, FailedWhy = null, FailedAt = null, PlaceAsked = false, RetryAt = null,
-                    HandingTo = state.HandingTo == p.Agent ? null : state.HandingTo,
+                    HandingTo = state.HandingTo == p.Agent ? null : state.HandingTo, StoppedTurn = null, Woken = false,
                 },
                 OwnerAsked q => state with { OwnerAsks = [.. state.OwnerAsks, q.Question] },
                 OwnerAnswered q => state with { OwnerAsks = [.. state.OwnerAsks.Where(x => x != q.Question)] },
                 PartTier t => state with { Parts = [.. state.Parts.Select(p => p.Id == t.Part ? p with { Tier = t.Ran } : p)] },
-                Said s => state with { Words = [.. state.Words, new WordView(s.Word, s.Words, s.Level, s.By, s.Key, Phase.Held)] },
+                Said s => state with { Words = [.. state.Words, new WordView(s.Word, s.Words, s.Level, s.By, s.Key, Phase.Held)], Woken = state.Woken || state.StoppedTurn is not null && s.By == LinesOptions.Owner },
+                Finishing f => state with { Words = [.. state.Words, new WordView(f.Word, Line.FinishWords, Level.Ordinary, "lines", FinishKey, Phase.Held)] },
+                Hastened h => state with { Words = [.. state.Words.Select(w => w.Id == h.Word ? w with { Level = Level.Now } : w)], Woken = state.Woken || state.StoppedTurn is not null },
+                TurnStopped t => state with { StoppedTurn = t.Part, Running = false, Woken = false },
                 Sending s => state with { Words = Mark(state, s.Word, Phase.Sending), Running = true, Waits = null },
                 Delivered d => state with { Words = Mark(state, d.Word, Phase.Delivered) },
+                Withdrawn w => state with { Words = Mark(state, w.Word, Phase.Withdrawn) },
+                Reworded r => state with { Words = [.. state.Words.Select(w => w.Id == r.Word ? w with { Words = r.Words } : w)] },
                 Unsent u => state with { Words = Mark(state, u.Word, Phase.Held), Running = false },
+                TurnEnded t when t.Part == state.StoppedTurn => state,   // the end of a turn the owner stopped: it counts toward nothing
                 TurnEnded t => state with
                 {
                     Running = false, Turns = [.. state.Turns, new TurnView(t.Part, t.Last)], Unsettled = t.Part, Tries = 0, RetryAt = null, TransientAsk = null,
@@ -133,6 +163,7 @@ internal sealed record LineState(
                 Closed c => state with { Tip = c.Tip, Waits = null },
                 _ => state,
             }) with { Since = at };
+            if (state.Stand != stood) state = state with { StateSince = at };
         }
         return state ?? throw new InvalidOperationException("a line's log starts with the quest it took");
     }

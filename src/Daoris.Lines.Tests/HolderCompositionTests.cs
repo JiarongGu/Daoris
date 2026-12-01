@@ -16,12 +16,12 @@ public class HolderCompositionTests
             """{"roles":[{"role":"reader","place":"machine","agent":"stub","account":"any","model":"stub-large"}]}""");
         var question = new Question("builder-1", "sonnet", "reader", false, "stub:say YES composed", "", "", "", "", world.Clock.Now + TimeSpan.FromHours(1), "run-1") { Place = "machine/ws/repo" };
 
-        await world.Work.AskAsync(question, World.Bound);
+        var id = await world.Work.AskAsync(question, world.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("build")), World.Bound);
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
-        QuestionAnswer? answered = null;
-        await foreach (var a in world.Work.Answers("builder-1", cts.Token)) { answered = a; break; }
 
-        Assert.Equal((Outcome.Pass, "composed", "stub-large"), (answered!.Outcome, answered.Words, answered.Tier));
+        var answered = await world.Work.AnsweredAsync(id, cts.Token);
+
+        Assert.Equal((Outcome.Pass, "composed", "stub-large"), (answered.Outcome, answered.Words, answered.Tier));
         Assert.False(string.IsNullOrEmpty(answered.By));
         Assert.Equal("read", File.ReadAllText(Path.Combine(world.StubHome, "mode")));
     }

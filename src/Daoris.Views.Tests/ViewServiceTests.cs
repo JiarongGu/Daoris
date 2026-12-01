@@ -81,6 +81,40 @@ public class ViewServiceTests
         Assert.Equal(("home", "home", "asks"), (rows["place/home"].Subject, service.Compose("session/a", service.Since, 50)["place/session/a"].Subject, service.Compose("asks", service.Since, 50)["place/asks"].Subject));   // a place says which activity it belongs to
     }
 
+    sealed class Queue(string kind, params Row[] rows) : IRowSource
+    {
+        public string? Pressed;
+        public string Kind => kind;
+        public async IAsyncEnumerable<RowChange> Watch([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
+        {
+            foreach (var row in rows) yield return new Upserted(row);
+            await Task.Delay(Timeout.Infinite, ct);
+        }
+        public Task<Answer> PressAsync(Press press, CancellationToken ct) { Pressed = press.RowId; return Task.FromResult(new Answer(rows[^1], null)); }
+    }
+
+    [Fact]
+    public async Task A_press_on_a_row_goes_to_the_unit_that_published_it_whatever_its_kind()
+    {
+        var clock = new Clock(Noon);
+        var word = Line("word/a/1", RowState.Waiting, 1) with { Kind = "word", Subject = "a" };
+        var unit = new Queue("line", Line("line/a", RowState.Working, 0), word);
+        var other = new Queue("word");   // a unit named for the row's kind that never published it
+        using var service = new ViewService([other, unit], Scratch(), clock, () => { }, _ => { }, Lexicon.Of([typeof(ViewService).Assembly]));
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        while (true)
+        {
+            var next = service.Changed();   // taken before the rows are read, so a row that arrives during the read is not missed
+            if (service.Compose("session/a", DateTimeOffset.MinValue, 50).ContainsKey("word/a/1")) break;
+            await next.WaitAsync(deadline.Token);
+        }
+
+        var answer = await service.PressAsync(new Actors(Scratch(), clock).Owner, new Press("word/a/1", "remove", null), CancellationToken.None);
+
+        Assert.Equal("word/a/1", unit.Pressed);
+        Assert.NotNull(answer.Row);
+    }
+
     [Fact]
     public async Task Pressing_Caught_up_empties_Finished_since_you_left_and_keeps_it_empty()
     {

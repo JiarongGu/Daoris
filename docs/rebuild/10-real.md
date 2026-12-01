@@ -50,7 +50,7 @@ headless. Tests first by shape in each (the land tool enforces it).
 - A kernel port `IInquirer` (the shape of `IAgents.InquireAsync`), implemented by Agents and wired by the Host, so Work
   stays on the kernel alone.
 - When a role question is asked and casting names a holder, Work starts an inquiry with the holder's agent, account rule,
-  model and effort, read-only, the question's words and its place as the prompt, the deadline the question's; it binds
+  model and effort, read-only, the question's words and its place as the prompt, the deadline its turn's (`15-bus.md`); it binds
   the run's session as the question's `HolderSession`; the holder's last message beginning `YES` or `NO` (the rest its
   words) is its answer, with the tier that ran; anything else is `Broken`. A holder that cannot start, times out or is
   refused moves the question up its line.

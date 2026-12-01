@@ -13,6 +13,7 @@ const glyphs = {
   send: { d: "M8 12.5v-9M4.5 7 8 3.5 11.5 7" },
   desk: { d: "M2.5 11.5h11M4 11.5V8a4 4 0 0 1 8 0v3.5M8 4V2.8" },
   close: { d: "M4 4l8 8M12 4l-8 8" },
+  rail: { d: "M2.5 3.5h11v9h-11zM10 3.5v9" },
   folder: { d: "M2.5 4.5h4l1.2 1.5h5.8v6.5h-11z" },
   needs: { d: "M8 2.5 13.5 8 8 13.5 2.5 8z", fill: true },
   working: { d: "M8 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8z", fill: true },

@@ -35,6 +35,8 @@ sealed class Units : IDisposable
     public readonly Actors Actors;
     /// <summary>A repository's set-up: its plan and Apply's repository steps, with the doctrine command shipped beside the host.</summary>
     public readonly Setup Setup;
+    /// <summary>The units' facts routed, and the due times of their requests and timers (D387); the host runs its waiter.</summary>
+    public readonly Bus Bus;
     public readonly IReadOnlyList<IRowSource> Sources;
 
     public Units(Home home, Action<string> log, string? profile = null)
@@ -49,7 +51,8 @@ sealed class Units : IDisposable
         Func<RepoId, string> locate = repo => home.Repositories().TryGetValue(repo.Value, out var path) ? path : throw new ArgumentException($"no repository named {repo.Value}");
         Copies = new Slots(new CopiesOptions(locate, home.Sub("copies/slots"), home.Sub("copies/state"), clock));
         Actors = new Actors(home.Sub("actors"), clock);   // a new epoch: the actors of the one before are ended as interrupted
-        Work = new WorkUnit(new WorkOptions(home.Sub("work"), clock, Actors));
+        Bus = new Bus(home.Sub("bus"), clock, Actors.Mint(ActorKind.Job, null, false, new ActorScope("bus")), log);
+        Work = new WorkUnit(new WorkOptions(home.Sub("work"), Bus, clock, Actors));
         Delivery = new DeliveryUnit(new DeliveryOptions(Copies, locate, home.Sub("delivery/runs"), new Leases(new FileStore(home.Sub("delivery/leases")), clock), clock)
         {
             Agents = Fleet,
@@ -78,6 +81,7 @@ sealed class Units : IDisposable
     public void Dispose()
     {
         Lines.Dispose();
+        Work.Dispose();
         Fleet.Dispose();
         Copies.Dispose();
     }

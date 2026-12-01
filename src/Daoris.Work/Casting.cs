@@ -9,12 +9,13 @@ namespace Daoris.Work;
 public sealed record CastSeat(Holder? Holder, bool Own, bool Fresh);
 
 sealed record CastRow(string? Role, string? Place, string? Agent, string? Account, string? Model = null, string? Effort = null, string? Access = null);
-sealed record CastFile(IReadOnlyList<CastRow>? Roles, double? VacancyHours = null);
+sealed record CastFile(IReadOnlyList<CastRow>? Roles, double? VacancyHours = null, double? TurnMinutes = null);
 
 /// <summary>What one reading of the cast says. A table with any row missing a field or carrying an unknown one is unreadable as a
 /// whole: it fills nothing, every role is vacant, and the walk says why. VacancyHours is how long a vacant role waits for a holder
-/// before its question is the final exit (a day unless the file says).</summary>
-sealed record CastTable(IReadOnlyList<Holder> Rows, bool Readable, double VacancyHours = Casting.DefaultVacancyHours)
+/// before its question is the final exit (a day unless the file says); TurnMinutes is how long one holder has before the question moves up its
+/// line (30 minutes unless the file says; never past the question's deadline).</summary>
+sealed record CastTable(IReadOnlyList<Holder> Rows, bool Readable, double VacancyHours = Casting.DefaultVacancyHours, double TurnMinutes = Casting.DefaultTurnMinutes)
 {
     /// <summary>The holder of a role at a place: the narrowest row that covers the place.</summary>
     public Holder? Find(string role, string place) =>
@@ -56,7 +57,7 @@ sealed record CastTable(IReadOnlyList<Holder> Rows, bool Readable, double Vacanc
 }
 
 /// <summary>The cast: a small table in the home (`casting.json`: role, place, agent kind, account rule, and a model, an effort and an access (`restricted`, the default, or `full`) when asked),
-/// read afresh by each caller.</summary>
+/// read afresh by each caller. The owner edits it by hand, so a change is seen by a watch on that one file, never read on a beat.</summary>
 sealed class Casting(string home)
 {
     /// <summary>What a home with no `casting.json` casts: the machine's Claude (through ACP) answers `permissions`, so a fresh home is usable and nothing waits on the owner unless the policy makes it theirs;
@@ -67,7 +68,7 @@ sealed class Casting(string home)
         new("reader", "machine", "codex-acp", "any", Model: "gpt-6.2-sol"),
     ];
 
-    public const double DefaultVacancyHours = 24;
+    public const double DefaultVacancyHours = 24, DefaultTurnMinutes = 30;
 
     static readonly JsonSerializerOptions Strict = new(JsonSerializerDefaults.Web) { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow };
 
@@ -88,9 +89,10 @@ sealed class Casting(string home)
             var file = JsonSerializer.Deserialize<CastFile>(File.ReadAllText(path), Strict);
             var rows = file?.Roles ?? [];
             var hours = file?.VacancyHours is { } h and >= 0 ? h : DefaultVacancyHours;
+            var turn = file?.TurnMinutes is { } m and > 0 ? m : DefaultTurnMinutes;
             if (rows.Any(r => r is not { Role.Length: > 0, Place.Length: > 0, Agent.Length: > 0, Account.Length: > 0 } || r.Role.Trim().Length == 0 || r.Access is not (null or "full" or "restricted")))
                 return new([], false, hours);
-            return new([.. rows.Select(r => new Holder(r.Role!, Normalize(r.Place), r.Agent!, r.Account!, r.Model, r.Effort, r.Access ?? "restricted"))], true, hours);
+            return new([.. rows.Select(r => new Holder(r.Role!, Normalize(r.Place), r.Agent!, r.Account!, r.Model, r.Effort, r.Access ?? "restricted"))], true, hours, turn);
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return new([], false, HoursOf(path)); }
     }
@@ -125,6 +127,20 @@ sealed class Casting(string home)
         if (h.Effort is not null) row["effort"] = h.Effort;
         if (h.Access != "restricted") row["access"] = h.Access;
         return row;
+    }
+
+    /// <summary>Tells <paramref name="changed"/> each time the file is written, replaced or removed, and when the watch errs (it may have missed one),
+    /// until disposed.</summary>
+    public IDisposable Watch(Action changed)
+    {
+        var watcher = new FileSystemWatcher(home, "casting.json") { NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.Size };
+        watcher.Changed += (_, _) => changed();
+        watcher.Created += (_, _) => changed();
+        watcher.Deleted += (_, _) => changed();
+        watcher.Renamed += (_, _) => changed();
+        watcher.Error += (_, _) => changed();
+        watcher.EnableRaisingEvents = true;
+        return watcher;
     }
 
     /// <summary>The wait the file names even where the rest of it cannot be read; a day where it names none.</summary>

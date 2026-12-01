@@ -8,11 +8,6 @@ using Daoris.Kernel.Rows;
 
 namespace Daoris.Delivery.Tests;
 
-sealed class FakeClock : IClock
-{
-    public DateTimeOffset Now { get; set; } = new(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
-}
-
 /// <summary>A folder under the worktree's ignored `_fixtures/`, never OS temp.</summary>
 sealed class Scratch : IDisposable
 {

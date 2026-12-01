@@ -3,11 +3,6 @@ using Daoris.Kernel.Rows;
 
 namespace Daoris.Work.Tests;
 
-sealed class FakeClock : IClock
-{
-    public DateTimeOffset Now { get; set; } = new(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
-}
-
 /// <summary>A folder under the worktree's ignored `_fixtures/`, never OS temp.</summary>
 sealed class Scratch : IDisposable
 {
@@ -21,7 +16,14 @@ sealed class Scratch : IDisposable
         Directory.CreateDirectory(Path);
     }
 
-    public Work Work(FakeClock? clock = null) => new(new WorkOptions(Path, clock ?? new FakeClock()));
+    /// <summary>A work unit over this home as the host composes one: its actors, and a bus of its own under the home.</summary>
+    public Work Work(FakeClock? clock = null)
+    {
+        clock ??= new FakeClock();
+        var actors = new Actors(System.IO.Path.Combine(Path, "actors"), clock);
+        var bus = new Bus(System.IO.Path.Combine(Path, "bus"), clock, actors.Mint(ActorKind.Job, null, false, new ActorScope("bus")));
+        return new(new WorkOptions(Path, bus, clock, actors));
+    }
 
     public void Dispose()
     {
@@ -31,10 +33,23 @@ sealed class Scratch : IDisposable
 
 static class WorkExtensions
 {
-    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Work, Actor> holders = new();
+    /// <summary>The question's answer, awaited within a bound.</summary>
+    public static async Task<QuestionAnswer> Answer(this IWork work, QuestionId id)
+    {
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        return await work.AnsweredAsync(id, cts.Token);
+    }
+
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Work, Actor> holders = new(), askers = new();
 
     /// <summary>The one agent actor a Work's tests start as the holder of its questions: its own family.</summary>
     public static Actor Holder(this Work work) => holders.GetValue(work, w => w.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("reader")));
+
+    /// <summary>The one agent actor a Work's tests ask its questions as, where the test is not about who asks: a builder of its own family.</summary>
+    public static Actor Asker(this Work work) => askers.GetValue(work, w => w.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("build")));
+
+    /// <summary>A question asked as the tests' asker.</summary>
+    public static Task<QuestionId> AskAsync(this Work work, Question question, CancellationToken ct) => work.AskAsync(question, work.Asker(), ct);
 
     /// <summary>Binds the holder actor as the holder of an open question, at the holder it now stands at.</summary>
     public static Task BindAsync(this Work work, QuestionId id, string name = "reader") =>

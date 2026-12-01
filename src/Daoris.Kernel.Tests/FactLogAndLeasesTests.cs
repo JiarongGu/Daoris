@@ -96,8 +96,9 @@ public class FactLogAndLeasesTests
         var log = new FactLog<string>(dir.Path, "repo", new FakeClock());
         Assert.Equal(["whole"], log.Read().Select(e => e.Fact));
         Assert.Equal(2, log.Append("after"));
-        Assert.Equal(["whole", "after"], new FactLog<string>(dir.Path, "repo", new FakeClock()).Read().Select(e => e.Fact));
-        Assert.Equal([2L], log.Unreadable);
+        var again = new FactLog<string>(dir.Path, "repo", new FakeClock());
+        Assert.Equal(["whole", "after"], again.Read().Select(e => e.Fact));
+        Assert.Equal([2L], again.Unreadable);   // the torn line, ended by the append, is reported at the next read
     }
 
     [Fact]

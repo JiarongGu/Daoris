@@ -27,12 +27,14 @@ export function Composer({ id }: { id: string }) {
   const form = row?.form;
   if (!row || !form) return null;
   const set = (key: string, value: string) => setValues((was) => ({ ...was, [key]: value }));
-  // The one press of every act of this form, the send and the others alike: a refusal is the one note, and an accepted press clears the words and the old refusal.
+  const words = values[form.field] ?? form.initial ?? "";
+  // The one press of every act of this form, the send and the others alike: a refusal is the one note. An act that takes the owner's words (the send, the urgent send, an account's second home) carries them and, accepted, clears them with the old refusal; any other act of the row (finish, stop) carries none and leaves them.
   const submit = async (act: Act) => {
+    const takes = act.needs || act === form.send || act === form.urgent;
     try {
-      const reply = await press(row.id, act.verb, row.version, values);
+      const reply = await press(row.id, act.verb, row.version, takes ? { ...values, [form.field]: words } : undefined);
       setRefusal(reply.refusal ? ui("page.refused", { words: say(reply.refusal) }) : "");
-      if (!reply.refusal) { setValues({}); toast("ok", ui("composer.sent", { act: say(act.label) })); }
+      if (!reply.refusal && takes) { setValues({}); toast("ok", ui("composer.sent", { act: say(act.label) })); }
     } catch { setRefusal(ui("page.refused", { words: ui("page.unreachable") })); }
   };
   const onKeyDown = (e: KeyboardEvent) => {
@@ -43,7 +45,7 @@ export function Composer({ id }: { id: string }) {
   const folder = form.folder;
   return (
     <Box as="section" className="composer" label={show(row.title)}>
-      <Field bare label={say(form.fieldLabel)} value={values[form.field] ?? ""} lines={form.lines} onChange={(v) => set(form.field, v)} onKeyDown={onKeyDown} />
+      <Field bare label={say(form.fieldLabel)} value={words} lines={form.lines} onChange={(v) => set(form.field, v)} onKeyDown={onKeyDown} />
       <Box className="composer-row">
         {form.pick && form.pickLabel ? <Pick label={say(form.pickLabel)} ids={row.children} picked={values[form.pick]} onPick={(v) => set(form.pick!, v)} /> : null}
         {folder && folders.can ? (
@@ -54,6 +56,7 @@ export function Composer({ id }: { id: string }) {
         ) : null}
         <Box className="composer-send">
           {row.acts.map((act) => <ActButton key={act.verb} act={act} primary={false} press={() => submit(act)} />)}
+          {form.urgent ? <ActButton act={form.urgent} primary={false} press={() => submit(form.urgent!)} /> : null}
           <ActButton act={form.send} primary press={() => submit(form.send)} />
         </Box>
       </Box>
