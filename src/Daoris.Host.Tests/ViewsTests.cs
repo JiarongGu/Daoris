@@ -174,6 +174,38 @@ public class ViewsTests
         Assert.Equal(version, (long)WaitingQuestion(await page.OpenAsync())!["version"]!);   // none of them answered it
     }
 
+    sealed class Desktop : IOutside
+    {
+        public readonly TaskCompletionSource<Notice> Noticed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public int Counted = -1;
+        public void Notice(Notice notice) => Noticed.TrySetResult(notice);
+        public void Count(int waiting, string words) => Counted = waiting;
+    }
+
+    [Fact]
+    public async Task A_question_that_waits_while_the_window_is_behind_is_noticed_by_the_desktop_and_told_to_the_page_and_a_click_on_the_notice_opens_it()
+    {
+        using var home = new Home();
+        await using var page = new Page(home);
+        var desktop = new Desktop();
+        page.Runtime.Seat.Views.Outside = desktop;
+        await page.CallAsync("LOOK", new { front = false });   // the page says the window is not in front
+
+        await AskedAsync(page);
+
+        var notice = await desktop.Noticed.Task.WaitAsync(TimeSpan.FromSeconds(90));
+        Assert.StartsWith("session/", notice.Opens);
+        var told = await page.ChangeAsync("the waits not yet shown", c => c["waits"]?.AsArray().Count == 1);
+        Assert.Equal(notice.Opens, (string?)told["waits"]![0]!["opens"]);
+        Assert.Equal(1, desktop.Counted);
+        var from = page.Changes.Count;
+
+        page.Runtime.Seat.Views.Go(notice.Opens);   // the desktop's answer to a click on the notice
+
+        var opened = await page.ChangeAsync("the wait opened", c => (string?)c["place"] == notice.Opens, from);
+        Assert.Null(opened["seq"]);   // a place to go to, not rows
+    }
+
     [Fact]
     public async Task A_change_after_a_gap_is_answered_by_a_fresh_snapshot_that_holds_the_state_as_it_is()
     {
