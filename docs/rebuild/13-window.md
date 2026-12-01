@@ -73,20 +73,20 @@ Behaviours proved (tests first, in .NET: Views' module in process over the host'
 
 Through the window alone the owner adds a repository, adds an agent's account that uses the machine's own sign-in and signs it in, asks in their own words for
 one repository, watches the line it starts, and answers on Home. Views' places are pure functions over the rows (`Places.cs`): `home`, `sessions` (the lines,
-newest first, each with its parts under it), `session/<line>` (one line's panel: the line row with its parts, and a section holding its story in time order;
+newest first, each with its parts under it), `session/<line>` (one line's panel: the line row with its parts, a section holding the line's delivery run with its requirements (the checks and the reader, each with its state, findings and the tier that ran; Delivery titles a run with its quest, a line's id is its quest's), and a section holding its story in time order;
 `OPEN` carries `tail`, the number of newest entries, and the section's note says how many earlier ones are not shown), `asks` (the composer and the asks, each with
 its quests) and `company` (the accounts and the repositories, each led by the composer that adds one). A line's story is rows of kind `story` that Lines
-publishes, one for each fact the owner reads, at the fact's time. The rail lists Home, Sessions, Asks and Company; a press acts only on a row the place the
+publishes, one for each fact the owner reads, at the fact's time; a saying or a last message of more than 2,000 characters is cut with an ellipsis in its row, and the fact keeps the whole. The rail lists Home, Sessions, Asks and Company; a press acts only on a row the place the
 module has open shows (`views.refused.place` otherwise), and only the seat's owner presses at all.
 
 The three composers are rows of kind `composer` (`composer/ask`, `composer/repository`, `composer/account`) published by the Host (`OwnerRows`), with the
 registered repositories (kind `repository`, read from `repositories.json`) and the agents that have a sign-in of the machine's own (kind `choice`) as children. A
-press carries the owner's words as its payload (`{ repo, words }`, `{ path, name? }`, `{ agent, name }`) and runs the verb of the command line (`ask`, `repo
+press carries the owner's words as its payload (`{ repo, words }`, `{ path, name? }`, `{ agent, name }`; a pick, `repo` or `agent`, is the id of the choice row, never its title, and the Host reads it among the composer's own children) and runs the verb of the command line (`ask`, `repo
 add`, `account add --machine`) through `Verbs` as the owner, so each is judged where it was; a refusal comes back as its words. The folder is chosen in
 Shenora's folder dialog (its `FileDialogModule` is registered and the shell offers the folder picker). Signing in is the act `sign-in` of a signed-out account's
-row, which runs the agent's own authentication through the same fleet call the verb `account sign-in` makes. The page draws all of it (`organisms/composer`,
+row, which runs the agent's own authentication through the same call the verb `account sign-in` makes: Agents judges and words it (`AccountRows.SignInAsync`), and a second sign-in for an account while one is in flight is refused with words. The page draws all of it (`organisms/composer`,
 `section`, `places/`); the layer check also fails a page file outside `core` that judges: a state compared with a state's name, a clock read for a wait or a
-deadline, an act looked for among a row's acts.
+deadline, an act looked for among a row's acts. That rule is a net of known shapes, not a proof: a page file can judge in a shape the check does not name, so the review reads the page for judgement, and the check is not taken as having read it.
 
 Not yet: the typed arguments in the catalogues, the narrow layout, a workflow's steps beyond a line's parts, per-account limits and costs, the install row,
 Settings, the launcher and update.
