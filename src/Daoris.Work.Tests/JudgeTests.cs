@@ -5,7 +5,7 @@ namespace Daoris.Work.Tests;
 public class JudgeTests
 {
     static readonly CancellationToken Ct = CancellationToken.None;
-    static readonly Channel Owner = new(Door.Window, "owner");
+    static readonly Channel Owner = new(Door.Owner, "owner");
 
     static Class Judged(Work work, string kind, string place = "machine/ws/repo") => work.Judge(new Act(kind, place, "agent-1", [])).Class;
 
@@ -79,7 +79,7 @@ public class JudgeTests
         var work = s.Work();
         var proposal = await work.ProposeAsync([new("work.done", "machine", "owner", null)], Ct);
 
-        foreach (var channel in new Channel[] { new(Door.SessionKey, "agent-1"), new(Door.SessionKey, "owner") })
+        foreach (var channel in new Channel[] { new(Door.Agent, "agent-1"), new(Door.Agent, "owner") })
             await Assert.ThrowsAsync<WorkRefusedException>(() => work.AcceptAsync(proposal.Id, proposal.Digest, channel, Ct));
         await Assert.ThrowsAsync<WorkRefusedException>(() => work.AcceptAsync(proposal.Id, "0000", Owner, Ct));
         await Assert.ThrowsAsync<WorkRefusedException>(() => work.AcceptAsync("nope", proposal.Digest, Owner, Ct));

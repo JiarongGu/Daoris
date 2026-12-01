@@ -98,7 +98,7 @@ public sealed partial class HolderRunner(Work work, IInquirer inquirer, IClock c
             return;
         }
         var (outcome, words) = Read(reply);
-        await work.AnswerAsync(id, outcome, words, new Channel(Door.SessionKey, session, [], reply.Tier), CancellationToken.None);
+        await work.AnswerAsync(id, outcome, words, new Channel(Door.Agent, session, [], reply.Tier), CancellationToken.None);
     }
 
     /// <summary>`YES` is Pass and `NO` Red, the rest of the message their words; any other last message, or a run that broke, is Broken.</summary>

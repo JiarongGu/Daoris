@@ -8,7 +8,7 @@ public class QuestionTests
 {
     static readonly CancellationToken Ct = CancellationToken.None;
     static readonly DateTimeOffset Deadline = new(2026, 12, 2, 9, 0, 0, TimeSpan.Zero);
-    static readonly Channel Holder = new(Door.SessionKey, "reader-1", [], "sonnet-4");
+    static readonly Channel Holder = new(Door.Agent, "reader-1", [], "sonnet-4");
 
     static Question ToRole(string role = "reader", string place = "machine/ws/repo", string asker = "builder-1", string what = "Is this change sound?") =>
         new(asker, "sonnet", role, false, what, "", "", "", "", Deadline, "run-1") { Place = place };
@@ -196,9 +196,9 @@ public class QuestionTests
 
         Assert.Equal("work.refused.unbound", await Refusal(() => work.AnswerAsync(id, Outcome.Pass, "x", Holder, Ct)));   // nobody was started yet
         await work.BindAsync(id, "reader-1");
-        Assert.Equal("work.refused.unbound", await Refusal(() => work.AnswerAsync(id, Outcome.Pass, "x", new Channel(Door.SessionKey, "other", [], "t"), Ct)));
-        Assert.Equal("work.refused.lineage", await Refusal(() => work.AnswerAsync(id, Outcome.Pass, "x", new Channel(Door.SessionKey, "reader-1"), Ct)));
-        foreach (var channel in new[] { new Channel(Door.SessionKey, "builder-1", []), new Channel(Door.SessionKey, "maker-7", []), new Channel(Door.SessionKey, "reader-1", ["maker-7"]) })
+        Assert.Equal("work.refused.unbound", await Refusal(() => work.AnswerAsync(id, Outcome.Pass, "x", new Channel(Door.Agent, "other", [], "t"), Ct)));
+        Assert.Equal("work.refused.lineage", await Refusal(() => work.AnswerAsync(id, Outcome.Pass, "x", new Channel(Door.Agent, "reader-1"), Ct)));
+        foreach (var channel in new[] { new Channel(Door.Agent, "builder-1", []), new Channel(Door.Agent, "maker-7", []), new Channel(Door.Agent, "reader-1", ["maker-7"]) })
             Assert.Equal("work.refused.own-work", await Refusal(() => work.AnswerAsync(id, Outcome.Pass, "mine", channel, Ct)));
 
         await work.AnswerAsync(id, Outcome.Pass, "fine", Holder, Ct);
@@ -212,7 +212,7 @@ public class QuestionTests
         var work = s.Work();
         var id = await work.AskAsync(ToOwner(), Ct);
         Assert.Equal("work.refused.owner-only", await Refusal(() => work.AnswerAsync(id, Outcome.Pass, "no", Holder, Ct)));
-        await work.AnswerAsync(id, Outcome.Refused, "no", new Channel(Door.Window, "owner"), Ct);
+        await work.AnswerAsync(id, Outcome.Refused, "no", new Channel(Door.Owner, "owner"), Ct);
         Assert.Equal(Outcome.Refused, (await First(work, "intake-1")).Outcome);
     }
 

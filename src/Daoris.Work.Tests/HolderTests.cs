@@ -200,7 +200,7 @@ public class HolderTests
         await UntilAsync(() => work.BoundSession(id) == "s-bound", "the session bound");
 
         var refused = await Assert.ThrowsAsync<WorkRefusedException>(() =>
-            work.AnswerAsync(id, Outcome.Pass, "me too", new Channel(Door.SessionKey, "s-other", [], "sonnet-4"), Ct));
+            work.AnswerAsync(id, Outcome.Pass, "me too", new Channel(Door.Agent, "s-other", [], "sonnet-4"), Ct));
         Assert.Equal("work.refused.unbound", refused.Reason.Key);
         gate.SetResult();
         Assert.Equal("s-bound", (await First(work)).By);
@@ -223,7 +223,7 @@ public class HolderTests
         await UntilAsync(() => second.BoundSession(id) == "s-new", "the question bound to the new session");
 
         var refused = await Assert.ThrowsAsync<WorkRefusedException>(() =>
-            second.AnswerAsync(id, Outcome.Pass, "from the dead", new Channel(Door.SessionKey, "s-old", [], "sonnet-4"), Ct));
+            second.AnswerAsync(id, Outcome.Pass, "from the dead", new Channel(Door.Agent, "s-old", [], "sonnet-4"), Ct));
         Assert.Equal("work.refused.unbound", refused.Reason.Key);
         gate.SetResult();
         var answered = await First(second);
@@ -252,7 +252,7 @@ public class HolderTests
 
         var id = await work.AskAsync(rig.Ask(), Ct);
         await UntilAsync(() => work.BoundSession(id) == "s-1", "the run started");
-        if (how == "answered") await work.AnswerAsync(id, Outcome.Pass, "the owner says so", new Channel(Door.Window, "owner"), Ct);
+        if (how == "answered") await work.AnswerAsync(id, Outcome.Pass, "the owner says so", new Channel(Door.Owner, "owner"), Ct);
         else rig.Clock.Now += TimeSpan.FromHours(2);
 
         await ended.Task.WaitAsync(TimeSpan.FromSeconds(20));

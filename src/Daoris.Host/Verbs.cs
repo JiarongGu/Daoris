@@ -12,7 +12,7 @@ namespace Daoris.Host;
 sealed class Verbs(Home home, Units units, Action look)
 {
     static readonly Regex Name = new("^[a-z0-9][a-z0-9._-]*$");
-    static readonly Daoris.Work.Channel Owner = new(Door.Window, LinesOptions.Owner);
+    static readonly Daoris.Work.Channel Owner = new(Door.Owner, LinesOptions.Owner);
 
     public async Task<string> RunAsync(string verb, string[] args, CancellationToken ct)
     {

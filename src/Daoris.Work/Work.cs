@@ -76,7 +76,7 @@ public sealed class Work : IWork
         try
         {
             await AnswerAsync(new QuestionId(row.Id["question/".Length..]), press.Verb == "yes" ? Outcome.Pass : Outcome.Refused, press.Verb,
-                new Channel(Door.Window, "owner"), ct);
+                new Channel(Door.Owner, "owner"), ct);
             return null;
         }
         catch (WorkRefusedException e) { return e.Reason; }

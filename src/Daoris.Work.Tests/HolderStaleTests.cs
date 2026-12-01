@@ -26,7 +26,7 @@ public class HolderStaleTests
         Assert.Equal("work.refused.moved", (await Assert.ThrowsAsync<WorkRefusedException>(() => work.MoveUpAsync(id, first, "late failure", Ct))).Reason.Key);
         Assert.Equal(("s-2", second), (work.BoundSession(id), work.Unanswered().Single().Holder));
 
-        await work.AnswerAsync(id, Outcome.Pass, "sound", new Channel(Door.SessionKey, "s-2", [], "t"), Ct);
+        await work.AnswerAsync(id, Outcome.Pass, "sound", new Channel(Door.Agent, "s-2", [], "t"), Ct);
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         await foreach (var answered in work.Answers("builder-1", cts.Token)) { Assert.Equal("s-2", answered.By); break; }
     }
