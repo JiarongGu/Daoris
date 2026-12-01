@@ -130,18 +130,23 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
     public static IReadOnlyList<Row> NeedRows(IReadOnlyList<AskState> asks, IReadOnlyList<QuestState> quests, DateTimeOffset now) =>
         asks.SelectMany(a =>
         {
-            var mine = quests.Where(q => q.Ask == a.Id).OrderBy(q => q.Since).ThenBy(q => q.Id, StringComparer.Ordinal).ToList();
+            var mine = quests.Where(q => q.Ask == a.Id).ToList();   // the ledger lists the quests as they were published
             var state = mine.Count == 0 ? RowState.Waiting : mine.All(q => q.Phase == Phase.Done) ? RowState.Done : mine.All(q => q.Phase is Phase.Done or Phase.Declined) ? RowState.Failed : RowState.Working;
-            var known = new Evidence(state == RowState.Done ? "measured" : "read", mine.Count == 0 ? now : mine.Max(q => q.Since), null);
+            var known = new Evidence("read", mine.Count == 0 ? now : mine.Max(q => q.Since), null);   // read from the ledger: nothing checks what a requirement should show
             return a.Requirements.SelectMany((r, i) =>
             {
                 var proofs = mine.Select(q => new Row($"proof/{a.Id}/{i}/{q.Id}", "proof", q.Version, Text.Written(q.Title),
                     q.Phase == Phase.Declined ? Text.Written(q.Reason!) : q.Phase == Phase.Done ? Text.Of(WorkWords.ProofLanded, new Dictionary<string, string> { ["commit"] = Tip(q.Witness) }) : Text.Of(WorkWords.ProofOpen),
                     StateOf(q.Phase), null, q.Since, null, [], new Evidence(q.Phase == Phase.Done ? "measured" : "read", q.Since, null), [], Shape.Line, q.Id, Class: q.Repo)).ToList();
-                var need = new Row($"need/{a.Id}/{i}", "need", a.Version, Text.Written(r.Words), r.Shows is null ? null : Text.Written(r.Shows), state, null, null, null, [], known, [.. proofs.Select(p => p.Id)], Shape.Need, a.Id);
+                var need = new Row($"need/{a.Id}/{i}", "need", a.Version, Text.Written(r.Words), Described(r, state), state, null, null, null, [], known, [.. proofs.Select(p => p.Id)], Shape.Need, a.Id);
                 return proofs.Prepend(need);
             });
         }).ToList();
+
+    /// <summary>What a requirement says under its words: what it should show, as the owner put it, until every quest landed; then that they did, with what it should show, which no one has checked.</summary>
+    static Text? Described(Requirement r, RowState state) =>
+        state != RowState.Done ? (r.Shows is null ? null : Text.Written(r.Shows))
+        : r.Shows is null ? Text.Of(WorkWords.NeedLandedBare) : Text.Of(WorkWords.NeedLanded, new Dictionary<string, string> { ["shows"] = r.Shows });
 
     public static IReadOnlyList<Row> QuestRows(IReadOnlyList<QuestState> quests, DateTimeOffset now) =>
         quests.Select(q => new Row($"quest/{q.Id}", "quest", q.Version, Text.Written(q.Title),

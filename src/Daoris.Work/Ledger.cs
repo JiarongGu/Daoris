@@ -31,12 +31,16 @@ sealed class Ledger
 
     public IReadOnlyList<QuestState> Quests() => Fold(quests.Read());
 
-    public IReadOnlyList<AskState> Asks()
+    public IReadOnlyList<AskState> Asks() => Read().Asks;
+
+    /// <summary>Both folds from one read of each log: the asks (an ask's version rises with its own fact and every fact of its quests) and the quests, as published.</summary>
+    public (IReadOnlyList<AskState> Asks, IReadOnlyList<QuestState> Quests) Read()
     {
-        // An ask's version rises with its own fact and every fact of its quests.
-        var askOf = Quests().ToDictionary(q => q.Id, q => q.Ask);
-        var moves = quests.Read().GroupBy(e => askOf[e.Fact.Quest]).ToDictionary(g => g.Key, g => g.Count());
-        return asks.Read().Select(e => new AskState(e.Fact.Ask, e.Fact.Words, e.Fact.Requirements, e.Seq + moves.GetValueOrDefault(e.Fact.Ask), e.At)).ToList();
+        var facts = quests.Read();
+        var folded = Fold(facts);
+        var askOf = folded.ToDictionary(q => q.Id, q => q.Ask);
+        var moves = facts.GroupBy(e => askOf[e.Fact.Quest]).ToDictionary(g => g.Key, g => g.Count());
+        return (asks.Read().Select(e => new AskState(e.Fact.Ask, e.Fact.Words, e.Fact.Requirements, e.Seq + moves.GetValueOrDefault(e.Fact.Ask), e.At)).ToList(), folded);
     }
 
     public AskId Ask(string words, IReadOnlyList<Requirement> requirements)

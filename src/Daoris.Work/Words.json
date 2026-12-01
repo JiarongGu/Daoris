@@ -2,6 +2,8 @@
   "work.ask.progress": { "en": "{done} of {total} quests closed", "zh": "{total} 项任务中已结束 {done} 项" },
   "work.holder.on": { "en": "Cast to {agent}, account {account}", "zh": "分配给 {agent}，账号 {account}" },
   "work.proof.landed": { "en": "Landed as {commit}", "zh": "已合入 {commit}" },
+  "work.need.landed": { "en": "Its quests landed; no one has checked it shows: {shows}", "zh": "相关任务都已合入；尚无人核对是否体现：{shows}" },
+  "work.need.landed.bare": { "en": "Its quests landed", "zh": "相关任务都已合入" },
   "work.proof.open": { "en": "Not landed yet", "zh": "尚未合入" },
   "work.waits.taker": { "en": "Waiting for someone to take it", "zh": "等待有人接手" },
   "work.refused.empty": { "en": "It needs words", "zh": "内容不能为空" },
