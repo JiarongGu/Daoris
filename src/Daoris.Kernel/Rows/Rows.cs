@@ -34,8 +34,9 @@ public sealed record Evidence(string How, DateTimeOffset AsOf, string? Tier);
 
 /// <summary>How a row takes the owner's words (a Form row, or a line that listens): `Send` is the act that sends them (it is not among the row's Acts, so a window draws
 /// the others where it likes), `Field` the payload key the words fill with its label and the lines the box grows to, `Pick` the payload key naming one of the row's
-/// children to choose among (the child's id is the pick) with its label, and `Folder` the payload key a folder chosen in the system's dialog fills.</summary>
-public sealed record FormSpec(Act Send, string Field, Words FieldLabel, int Lines = 1, string? Pick = null, Words? PickLabel = null, string? Folder = null);
+/// children to choose among (the child's id is the pick) with its label, `Folder` the payload key a folder chosen in the system's dialog fills, and `Value` what the
+/// row holds now (a setting's words, or the id of its picked child), which the box starts from. A form of no lines (`Lines` 0) has no box: it is its pick alone.</summary>
+public sealed record FormSpec(Act Send, string Field, Words FieldLabel, int Lines = 1, string? Pick = null, Words? PickLabel = null, string? Folder = null, string? Value = null);
 
 /// <summary>Subject is the key of what the row is about, set by the unit that publishes it (a line's own key is its quest's id; a run and a question name the same
 /// key), so the window joins rows by it and never by their words. Opens is the place the window shows when the row is opened, set by Views where the row can be.</summary>

@@ -28,5 +28,9 @@
   "views.session.earlier": { "en": "{count} earlier entries not shown", "zh": "另有 {count} 条更早的记录未显示" },
   "views.asks.list": { "en": "Asks", "zh": "请求" },
   "views.studio.accounts": { "en": "Accounts", "zh": "账号" },
-  "views.studio.repositories": { "en": "Repositories", "zh": "仓库" }
+  "views.studio.repositories": { "en": "Repositories", "zh": "仓库" },
+  "views.place.repository": { "en": "Set up {name}", "zh": "配置 {name}" },
+  "views.repository.choices": { "en": "Choices", "zh": "选项" },
+  "views.repository.plan": { "en": "The plan", "zh": "计划" },
+  "views.repository.steps": { "en": "What Apply did", "zh": "应用的结果" }
 }

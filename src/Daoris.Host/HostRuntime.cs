@@ -33,11 +33,12 @@ public sealed class HostRuntime : IAsyncDisposable
                 ("lines", Knobs.Faulty("lines", units.Lines.LookAsync, log.Write)),
             ], period ?? Knobs.Period(log.Write), Knobs.Bound(log.Write), log.Write);
             OwnerRows? owner = null;
-            verbs = new Verbs(home, units, () => { _ = looks.Once(life.Token); owner?.Refresh(); });
+            var setup = new SetupRows(home, units, new SystemClock());
+            verbs = new Verbs(home, units, () => { _ = looks.Once(life.Token); owner?.Refresh(); _ = setup.RefreshAsync(life.Token); });
             ticking = looks.RunAsync(life.Token);
             listening = ListenAsync(home.Pipe, verbs, log, life.Token);
             owner = new OwnerRows(home, units, verbs, new SystemClock());
-            views = new ViewService([.. units.Sources, owner], home.Sub("views"), new SystemClock(), () => _ = looks.Once(life.Token), log.Write);
+            views = new ViewService([.. units.Sources, owner, setup], home.Sub("views"), new SystemClock(), () => _ = looks.Once(life.Token), log.Write);
             holding = units.Holders.RunAsync(life.Token).ContinueWith(t => { if (t.IsFaulted) log.Write($"holders: {t.Exception!.GetBaseException()}"); }, TaskScheduler.Default);
             Seat = new Seat(views, units.Actors.Owner);
         }
