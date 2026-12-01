@@ -82,6 +82,14 @@ public sealed class ViewService : IDisposable
                 made[id] = (signature, version);
                 return new Row(id, kind, version, title, detail, state, null, null, null, acts ?? [], new Evidence("measured", clock.Now, null), children, shape, subject, opens);
             }
+            // What the place makes itself (a session's digest) takes a version that rises when what it holds changes, as the rows Views makes do.
+            foreach (var extra in layout.Extra)
+            {
+                var signature = System.Text.Json.JsonSerializer.Serialize(extra with { Version = 0 });
+                var version = made.TryGetValue(extra.Id, out var last) ? last.Signature == signature ? last.Version : last.Version + 1 : 1;
+                made[extra.Id] = (signature, version);
+                rows[extra.Id] = extra with { Version = version };
+            }
             var regions = new List<string>();
             foreach (var region in layout.Regions)
             {
@@ -140,7 +148,7 @@ public sealed class ViewService : IDisposable
         Row? row;
         lock (gate) known.TryGetValue(press.RowId, out row);
         if (row is null) return new Answer(null, new Words("views.refused.row"));
-        var source = sources.FirstOrDefault(s => s.Kind == row.Kind);
+        var source = sources.FirstOrDefault(s => s.Kinds.Contains(row.Kind));
         if (source is null) return new Answer(null, new Words("views.refused.acts"));
         var answer = await source.PressAsync(press, ct);
         afterPress();

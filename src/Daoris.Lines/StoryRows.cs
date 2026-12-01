@@ -15,6 +15,7 @@ internal static class StoryRows
     {
         var agents = new Dictionary<int, string>();
         var tiers = new Dictionary<int, string>();
+        var newest = facts.Select((f, n) => (f.Fact, n)).LastOrDefault(f => f.Fact is TurnEnded).n;   // the turn the owner reads whole; the earlier ones are one line each
         for (var i = 0; i < facts.Count; i++)
         {
             var (at, fact) = facts[i];
@@ -26,8 +27,17 @@ internal static class StoryRows
             var turn = fact as TurnEnded;
             var shape = fact switch { Said { By: "owner" } => Shape.SaidOwner, Said => Shape.SaidAgent, TurnEnded => Shape.SaidAgent, _ => Shape.Rule };
             if (turn is not null && agents.TryGetValue(turn.Part, out var agent)) detail = Text.Written(agent);
-            yield return new Row($"story/{line}/{i.ToString("D6", CultureInfo.InvariantCulture)}", StoryKind, 0, title, detail, RowState.Idle, null, at, null, [],
-                new Evidence("read", at, turn is not null ? tiers.GetValueOrDefault(turn.Part) : null), [], shape);
+            var number = i.ToString("D6", CultureInfo.InvariantCulture);
+            var evidence = new Evidence("read", at, turn is not null ? tiers.GetValueOrDefault(turn.Part) : null);
+            if (turn is not null && i != newest)
+            {
+                // An ended turn is one line that opens to what the agent said; a failure, the owner's words, a closing word, an outside effect and a part's boundary are never folded.
+                var inside = $"said/{line}/{number}";
+                yield return new Row($"story/{line}/{number}", StoryKind, 0, Text.Written(FirstLine(turn.Last)), detail, RowState.Idle, null, at, null, [], evidence, [inside], Shape.Fold, Class: Class(fact));
+                yield return new Row(inside, StoryKind, 0, title, detail, RowState.Idle, null, at, null, [], evidence, [], Shape.SaidAgent);
+                continue;
+            }
+            yield return new Row($"story/{line}/{number}", StoryKind, 0, title, detail, RowState.Idle, null, at, null, [], evidence, [], shape, Class: Class(fact));
         }
     }
 
@@ -44,6 +54,26 @@ internal static class StoryRows
         Closed c => (Say(LinesWords.StoryClosed, ("tip", c.Tip)), null),
         _ => (null, null),
     };
+
+    /// <summary>What a story entry is among its kind, which the window counts by: the owner's words, an agent's turn, a part's boundary, an outside effect, a failure, or a closing word.</summary>
+    static string? Class(LineFact fact) => fact switch
+    {
+        Said { By: "owner" } => "owner",
+        Said => "said",
+        TurnEnded => "turn",
+        PartOpened or PartEnded { How: "Done" or "Cancelled" } => "part",
+        PartEnded or Stopped => "failure",
+        Submitted => "effect",
+        LandedOn or Closed => "close",
+        Started => "start",
+        _ => null,
+    };
+
+    static string FirstLine(string text)
+    {
+        var line = text.Split('\n')[0].Trim();
+        return line.Length <= 120 ? line : line[..(char.IsHighSurrogate(line[119]) ? 119 : 120)] + "…";
+    }
 
     static string Cut(string text) => text.Length <= Cap ? text : string.Concat(text.AsSpan(0, char.IsHighSurrogate(text[Cap - 1]) ? Cap - 1 : Cap), "…");   // never inside a surrogate pair
 

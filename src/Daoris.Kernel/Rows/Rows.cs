@@ -34,16 +34,16 @@ public sealed record Evidence(string How, DateTimeOffset AsOf, string? Tier);
 
 /// <summary>How a row takes the owner's words (a Form row, or a line that listens): `Send` is the act that sends them (it is not among the row's Acts, so a window draws
 /// the others where it likes), `Field` the payload key the words fill with its label and the lines the box grows to, `Pick` the payload key naming one of the row's
-/// children to choose among (the child's id is the pick) with its label, and `Folder` the payload key a folder chosen in the system's dialog fills.</summary>
-public sealed record FormSpec(Act Send, string Field, Words FieldLabel, int Lines = 1, string? Pick = null, Words? PickLabel = null, string? Folder = null);
+/// children to choose among (the child's id is the pick) with its label, and `Folder` the payload key a folder chosen in the system's dialog fills. `Urgent` is a second send that acts at once (the payload gains `level: "now"`), and `Initial` the words the field starts with (a queued word being edited).</summary>
+public sealed record FormSpec(Act Send, string Field, Words FieldLabel, int Lines = 1, string? Pick = null, Words? PickLabel = null, string? Folder = null, Act? Urgent = null, string? Initial = null);
 
 /// <summary>Subject is the key of what the row is about, set by the unit that publishes it (a line's own key is its quest's id; a run and a question name the same
-/// key), so the window joins rows by it and never by their words. Opens is the place the window shows when the row is opened, set by Views where the row can be.</summary>
+/// key), so the window joins rows by it and never by their words. Class is the unit's own name for what a row is among its kind (a story entry's: owner, turn, part, effect, failure, close), which a place counts by and never words. Opens is the place the window shows when the row is opened, set by Views where the row can be.</summary>
 public sealed record Row(
     string Id, string Kind, long Version,
     Text Title, Text? Detail,
     RowState State, Text? WaitsOn, DateTimeOffset? Since, DateTimeOffset? Deadline,
-    IReadOnlyList<Act> Acts, Evidence Evidence, IReadOnlyList<string> Children, Shape Shape = Shape.Line, string? Subject = null, string? Opens = null, FormSpec? Form = null)
+    IReadOnlyList<Act> Acts, Evidence Evidence, IReadOnlyList<string> Children, Shape Shape = Shape.Line, string? Subject = null, string? Opens = null, FormSpec? Form = null, string? Class = null)
 {
     /// <summary>Whether a press of this verb is one the row offers: one of its acts, or the send of its form.</summary>
     public bool Offers(string verb) => Acts.Any(a => a.Verb == verb) || Form?.Send.Verb == verb;
@@ -74,6 +74,8 @@ public sealed record Answer
 public interface IRowSource
 {
     string Kind { get; }
+    /// <summary>Every kind of row this source serves a press for; its own Kind unless it publishes rows of others (a line's queued words).</summary>
+    IReadOnlyList<string> Kinds => [Kind];
     /// <summary>A snapshot as Upserted rows, then changes.</summary>
     IAsyncEnumerable<RowChange> Watch(CancellationToken ct);
     Task<Answer> PressAsync(Press press, CancellationToken ct);

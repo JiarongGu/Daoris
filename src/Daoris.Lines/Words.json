@@ -12,7 +12,7 @@
   "lines.waits.fault": { "en": "Stopped by a fault: {why}", "zh": "因故障而停下：{why}" },
   "lines.part.running": { "en": "Tier {tier}, account {account}", "zh": "档位 {tier}，账号 {account}" },
   "lines.part.ended": { "en": "Tier {tier}, account {account}; ended: {kind}", "zh": "档位 {tier}，账号 {account}；已结束：{kind}" },
-  "lines.act.say": { "en": "Say something to the builder", "zh": "对构建者说话" },
+  "lines.act.say": { "en": "Send at the end of the turn", "zh": "本轮结束后发送" },
   "lines.act.stop": { "en": "Stop this line", "zh": "停止这条线" },
   "lines.act.hand-over": { "en": "Hand this line to another agent", "zh": "把这条线交给另一个智能体" },
   "lines.refused.agent": { "en": "Hand over needs the agent's name", "zh": "移交需要智能体的名称" },
@@ -29,5 +29,18 @@
   "lines.story.submitted": { "en": "Submitted commit {commit} to the run", "zh": "已向交付提交 {commit}" },
   "lines.story.stopped": { "en": "Stopped: {why}", "zh": "已停止：{why}" },
   "lines.story.landed": { "en": "The run landed it at {tip}", "zh": "交付已落地于 {tip}" },
-  "lines.story.closed": { "en": "The quest closed at {tip}", "zh": "任务已在 {tip} 关闭" }
+  "lines.story.closed": { "en": "The quest closed at {tip}", "zh": "任务已在 {tip} 关闭" },
+  "lines.waits.limit": { "en": "The account {account} is at its limit; the line goes on {at}", "zh": "账号 {account} 已达上限；这条线将于 {at} 继续" },
+  "lines.part.thinking": { "en": "Thinking", "zh": "思考中" },
+  "lines.part.permission": { "en": "Waiting on a permission from you", "zh": "等待你的许可" },
+  "lines.part.limited": { "en": "Limited until {at}", "zh": "受限，直到 {at}" },
+  "lines.part.silent": { "en": "Nothing said yet in this session", "zh": "这个会话还没有输出" },
+  "lines.word.queued": { "en": "Waits for the end of the turn", "zh": "等待本轮结束后发出" },
+  "lines.act.say-now": { "en": "Send now", "zh": "立即发送" },
+  "lines.act.finish": { "en": "Finish: wrap up at the end of the turn", "zh": "收尾：本轮结束后完成" },
+  "lines.act.stop-turn": { "en": "Stop the turn", "zh": "停止本轮" },
+  "lines.act.go-on": { "en": "Go on now with {account}", "zh": "现在改用 {account} 继续" },
+  "lines.act.send-now": { "en": "Send now", "zh": "立即发送" },
+  "lines.act.remove": { "en": "Remove", "zh": "移除" },
+  "lines.act.edit": { "en": "Save the change", "zh": "保存修改" }
 }

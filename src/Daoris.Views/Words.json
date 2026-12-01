@@ -25,5 +25,17 @@
   "views.session.earlier": { "en": "{count} earlier entries not shown", "zh": "另有 {count} 条更早的记录未显示" },
   "views.asks.list": { "en": "Asks", "zh": "请求" },
   "views.studio.accounts": { "en": "Accounts", "zh": "账号" },
-  "views.studio.repositories": { "en": "Repositories", "zh": "仓库" }
+  "views.studio.repositories": { "en": "Repositories", "zh": "仓库" },
+  "views.session.waits": { "en": "Waiting on you", "zh": "等你处理" },
+  "views.session.queued": { "en": "Queued words", "zh": "排队中的话" },
+  "views.rail.agents": { "en": "Agents", "zh": "智能体" },
+  "views.rail.working": { "en": "{count} at work", "zh": "{count} 个在工作" },
+  "views.digest.title": { "en": "Since you left", "zh": "你离开之后" },
+  "views.digest.turn": { "en": "{count} turn(s) ended", "zh": "{count} 轮已结束" },
+  "views.digest.part": { "en": "{count} session boundary(ies)", "zh": "{count} 次会话开始或结束" },
+  "views.digest.effect": { "en": "{count} commit(s) submitted", "zh": "已提交 {count} 个提交" },
+  "views.digest.failure": { "en": "{count} failure(s)", "zh": "{count} 次失败" },
+  "views.digest.close": { "en": "{count} closing step(s)", "zh": "{count} 个收尾步骤" },
+  "views.digest.said": { "en": "{count} message(s) from other parties", "zh": "来自其他方的 {count} 条消息" },
+  "views.digest.start": { "en": "The line began", "zh": "这条线已开始" }
 }

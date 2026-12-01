@@ -4,5 +4,6 @@ namespace Daoris.Kernel.Rows;
 /// A closed set: Line is one row's line (the default), Card a question to the owner with its acts, SaidOwner and SaidAgent words in a conversation, Fold a
 /// summary that opens to its children, Rule a labelled step in a story, Run a delivery run with its Requirement lines under it, Form a composer with its
 /// picks under it, Command a palette entry, Status an item of the status bar, Activity a place of the activity bar, Setting a setting's control, Phase a step of a longer act, and Region a place,
-/// a region of it or a section: structure that holds other rows and judges nothing.</summary>
-public enum Shape { Line, Card, SaidOwner, SaidAgent, Fold, Rule, Run, Requirement, Form, Command, Status, Setting, Phase, Region, Activity }
+/// a region of it or a section: structure that holds other rows and judges nothing. Digest is what happened since the owner left (its lines jump to their rows), Well a text that
+/// scrolls inside its own box, and Agent one actor at work (its state, account, tier and age) in the rail.</summary>
+public enum Shape { Line, Card, SaidOwner, SaidAgent, Fold, Rule, Run, Requirement, Form, Command, Status, Setting, Phase, Region, Activity, Digest, Well, Agent }

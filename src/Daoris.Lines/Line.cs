@@ -25,6 +25,9 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
     internal static string GoOnWords(string? failure) =>
         $"{GoOnStart} ({(string.IsNullOrWhiteSpace(failure) ? "no words" : failure)}). Go on where you stopped, after anything said above. "
         + "Before you repeat a step whose result you did not see, check whether it already took effect.";
+    /// <summary>What the owner's *Finish* tells the builder (it rides the end of the turn), and what *Stop the turn* tells it at once.</summary>
+    internal const string FinishWords = "The owner is finishing this line. Commit what you have and end your turn; take up nothing new.";
+    internal const string StopTurnWords = "The owner stopped your turn. Stop what you are doing and wait for the next word.";
     internal const string ResetWords = "The limit on your account has lifted. Go on with the work.";
     internal const string RestartWords = "Daoris restarted and your conversation goes on here. Look at the repository, then go on with the work.";
     internal const string AskedOfSupervisor = "The builder ended two turns in a row with no commit while the run waits for one.";
@@ -218,6 +221,28 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
     // ---- words ----
 
     public Task SayAsync(string words, string by, Level level, CancellationToken ct) => Keep(words, level, by, null, ct);
+
+    WordView Held(int word) => State.Pending.FirstOrDefault(w => w.Id == word) ?? throw new InvalidOperationException("that word is no longer queued");
+
+    /// <summary>The owner takes a held word back; once it was said (or is being said) it cannot be.</summary>
+    public Task WithdrawAsync(int word, CancellationToken ct) => WithGate(() => { Held(word); Append(new Withdrawn(word)); return Task.CompletedTask; }, ct);
+
+    /// <summary>The owner changes what a held word says.</summary>
+    public Task RewordAsync(int word, string words, CancellationToken ct) => WithGate(() => { Held(word); Append(new Reworded(word, words)); return Task.CompletedTask; }, ct);
+
+    /// <summary>A held word goes now: it is taken back and said again as the owner's word that stops the turn.</summary>
+    public async Task SendNowAsync(int word, CancellationToken ct)
+    {
+        string words;
+        await gate.WaitAsync(ct);
+        try
+        {
+            words = Held(word).Words;
+            Append(new Withdrawn(word));
+        }
+        finally { gate.Release(); }
+        await Keep(words, Level.Now, LinesOptions.Owner, null, ct);
+    }
 
     /// <summary>The word is kept first; then the decision says whether it goes now, waits for the turn's end or stops the turn.</summary>
     async Task Keep(string words, Level level, string by, string? key, CancellationToken ct)

@@ -15,6 +15,8 @@ namespace Daoris.Lines;
 [JsonDerivedType(typeof(Sending), "sending")]
 [JsonDerivedType(typeof(Delivered), "delivered")]
 [JsonDerivedType(typeof(Unsent), "unsent")]
+[JsonDerivedType(typeof(Withdrawn), "withdrawn")]
+[JsonDerivedType(typeof(Reworded), "reworded")]
 [JsonDerivedType(typeof(TurnEnded), "turn-ended")]
 [JsonDerivedType(typeof(Settled), "settled")]
 [JsonDerivedType(typeof(PartEnded), "part-ended")]
@@ -47,6 +49,10 @@ public sealed record Sending(int Word) : LineFact;
 public sealed record Delivered(int Word) : LineFact;
 /// <summary>Saying the word failed: it is held again, for the next turn's end.</summary>
 public sealed record Unsent(int Word) : LineFact;
+/// <summary>The owner took a held word back before it was said; it is never said.</summary>
+public sealed record Withdrawn(int Word) : LineFact;
+/// <summary>The owner changed what a held word says.</summary>
+public sealed record Reworded(int Word, string Words) : LineFact;
 /// <summary>Written before anything else is done with the turn. Last is the part's last message of it, bounded.</summary>
 public sealed record TurnEnded(int Part, string Last) : LineFact;
 /// <summary>The turn's end was dealt with: the head read, a new commit submitted, the decision acted on.</summary>
@@ -72,7 +78,7 @@ public sealed record OwnerAsked(string Question) : LineFact;
 public sealed record OwnerAnswered(string Question) : LineFact;
 
 internal sealed record PartView(int Id, string Agent, string Account, string AccountId, string Conversation, string Why, DateTimeOffset At, string? Tier, string? Ended, DateTimeOffset EndedAt, string? Actor = null, string? EndedWords = null);
-internal enum Phase { Held, Sending, Delivered }
+internal enum Phase { Held, Sending, Delivered, Withdrawn }
 internal sealed record WordView(int Id, string Words, Level Level, string By, string? Key, Phase Phase);
 internal sealed record TurnView(int Part, string Last);
 
@@ -111,6 +117,8 @@ internal sealed record LineState(
                 Said s => state with { Words = [.. state.Words, new WordView(s.Word, s.Words, s.Level, s.By, s.Key, Phase.Held)] },
                 Sending s => state with { Words = Mark(state, s.Word, Phase.Sending), Running = true, Waits = null },
                 Delivered d => state with { Words = Mark(state, d.Word, Phase.Delivered) },
+                Withdrawn w => state with { Words = Mark(state, w.Word, Phase.Withdrawn) },
+                Reworded r => state with { Words = [.. state.Words.Select(w => w.Id == r.Word ? w with { Words = r.Words } : w)] },
                 Unsent u => state with { Words = Mark(state, u.Word, Phase.Held), Running = false },
                 TurnEnded t => state with
                 {
