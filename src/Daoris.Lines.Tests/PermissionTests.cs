@@ -65,6 +65,9 @@ public class PermissionTests
         var denied = await asking;
         Assert.Equal(VerdictKind.Deny, denied.Kind);
         Assert.Contains("not this one", denied.Reason);
+        var call = System.Text.Json.JsonSerializer.Serialize(await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Class == "permission"));
+        Assert.DoesNotContain(detail[12..^2], call);   // its kind and its places, never the raw arguments nor a machine path
+        Assert.DoesNotContain(@"\\outside", call);
     }
 
     [Fact]
@@ -96,8 +99,23 @@ public class PermissionTests
         // The rail's Calls card: the ask with the judge's verdict (the role it gave the ask to) and who settled it, the holder's own actor.
         var call = await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Class == "permission");
         var words = call.Title.Words!;
-        Assert.Equal(("lines.call.permission", "Bash", "lines.verdict.role", "reviewer", "actor.holder"), (words.Key, words.Args!["tool"], words.Parts!["verdict"].Key, words.Parts["verdict"].Args!["role"], words.Parts["by"].Key));
+        Assert.Equal(("work.kind.remote.push", "lines.verdict.role", "reviewer"), (words.Parts!["kind"].Key, words.Parts["verdict"].Key, words.Parts["verdict"].Args!["role"]));
+        Assert.Equal(("actor.holder", expected == VerdictKind.AllowOnce ? "outcome.pass" : "outcome.red"), (call.Detail!.Words!.Parts!["by"].Key, call.Detail.Words.Parts["outcome"].Key));
         Assert.Equal(expected == VerdictKind.AllowOnce ? RowState.Done : RowState.Failed, call.State);
+        Assert.StartsWith("request/", Assert.Single(call.Children));   // the request its question opened stands under it
+    }
+
+    [Fact]
+    public async Task An_ask_the_policy_allows_writes_no_fact_and_is_counted_on_one_row_of_its_kind()
+    {
+        using var world = new World();
+        var (line, _, ask) = await Open(world);
+
+        for (var i = 0; i < 3; i++) Assert.Equal(VerdictKind.AllowOnce, (await ask(new PermissionAsk("Bash", """{"command":"git push origin work"}"""))).Kind);   // the seed passes a push
+
+        var counted = await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Class == "allowed" && r.Title.Words!.Args!["count"] == "3");
+        Assert.Equal("work.kind.remote.push", counted.Title.Words!.Parts!["kind"].Key);
+        Assert.Empty(world.Facts(line).OfType<Called>());
     }
 
     [Fact]
@@ -144,8 +162,9 @@ public class PermissionTests
         Assert.StartsWith(expected, answer);
         Assert.Contains("fine", answer);
         var call = await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Class == "tool");   // the tool served, with its answer, on the rail's Calls card
-        Assert.Equal(("lines.call.tool", "ask", "actor.holder"), (call.Title.Words!.Key, call.Title.Words.Args!["tool"], call.Title.Words.Parts!["by"].Key));
-        Assert.StartsWith(expected, call.Title.Words.Args["answer"]);
+        Assert.Equal(("lines.call.tool", "ask", "actor.holder"), (call.Title.Words!.Key, call.Title.Words.Args!["tool"], call.Detail!.Words!.Parts!["by"].Key));
+        Assert.Equal(said == "YES" ? "outcome.pass" : "outcome.red", call.Detail.Words.Parts["outcome"].Key);
+        Assert.StartsWith("request/", Assert.Single(call.Children));
     }
 
     [Fact]
@@ -175,6 +194,7 @@ public class PermissionTests
         Assert.Equal("nobody supervises the build role", await say.Handler(new Dictionary<string, string> { ["words"] = "I am stuck" }, World.Bound));
 
         Assert.Contains(("build", line), world.Supervision.Asked);
+        Assert.Equal("lines.call.unsupervised", (await World.RowWhere(world.Lines.Rows, r => r.Kind == "call")).Detail!.Words!.Key);   // a key, never the English the agent reads
     }
 
     [Theory]

@@ -56,8 +56,9 @@ public sealed record Question
     }
 }
 
-/// <summary>How a question ended; Tier is what the answering session reported (`owner` for the owner).</summary>
-public sealed record QuestionAnswer(QuestionId Id, Outcome Outcome, string Words, string By, string Tier);
+/// <summary>How a question ended; Tier is what the answering session reported (`owner` for the owner); Requests the bus requests it opened, in order, whose rows
+/// stand under a call that asked it.</summary>
+public sealed record QuestionAnswer(QuestionId Id, Outcome Outcome, string Words, string By, string Tier, IReadOnlyList<string>? Requests = null);
 
 /// <summary>Who a role is cast to: its agent kind and account rule (`any` or an account), the model and effort it asks for when the row
 /// names them and its access (`restricted` (the default): the agent's approval mode, whose asks the judge answers; `full`: its no-ask mode), at the place the cast row names.</summary>

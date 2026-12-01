@@ -50,6 +50,14 @@ internal static partial class Acts
         return new(Unclassed, paths);
     }
 
+    /// <summary>The places an ask names as the window may show them: one inside the copy relative to it, one beyond it by its last name alone, so no machine
+    /// path leaves the line.</summary>
+    public static string Shown(IReadOnlyList<string> paths, string copy)
+    {
+        var root = Real(copy);
+        return string.Join(", ", paths.Select(p => Beyond(p) ? p : Within(p, root) ? Path.GetRelativePath(root, p).Replace('\\', '/') : "…/" + Path.GetFileName(p.TrimEnd('/', '\\'))));
+    }
+
     static Classed Command(string command, string copy)
     {
         var root = Real(copy);

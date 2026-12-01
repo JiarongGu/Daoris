@@ -117,6 +117,18 @@ public class SessionActsTests
         Assert.Equal(Shape.SaidAgent, entries[3].Shape);   // the newest turn is what the owner reads
         Assert.All(entries.Where(r => r.Class is "failure" or "effect" or "owner" or "part"), r => Assert.NotEqual(Shape.Fold, r.Shape));
     }
+
+    [Fact]
+    public void A_line_shows_its_newest_fifty_calls_and_its_row_counts_those_before_them()
+    {
+        var facts = Enumerable.Range(0, 60).Select(i => (LineFact)new Called("say", $"word {i}", Outcome.Pass)).ToArray();
+
+        var calls = StoryRows.Calls("q", [.. facts.Select(f => (DateTimeOffset.UnixEpoch, f))], _ => new Words("actor.owner"), []).ToList();
+
+        Assert.Equal(50, calls.Count);   // the newest fifty, so a long line re-sends no more
+        Assert.Equal(("word 10", "word 59"), (calls[0].Title.Words?.Args?["words"], calls[^1].Title.Words?.Args?["words"]));
+        Assert.Equal(10, LineRows.Describe("q", Of(facts)).First().Figures?["calls-earlier"]);
+    }
 }
 
 /// <summary>The presses on a live line, through its row source: what the builder is told after each, and what the story says of it.</summary>

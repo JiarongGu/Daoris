@@ -7,12 +7,21 @@ namespace Daoris.Lines;
 
 /// <summary>What a line asks of others: its builder's permission asks, judged by Work and put to a role's holder or the owner, and the
 /// builder's own `ask` to a role. The wait is on the question's answer, woken by its fact and ended by its deadline, never under the line's gate;
-/// a question to the owner is a fact of the line while it stands, so its row says it needs them.</summary>
+/// a question to the owner is a fact of the line while it stands, so its row says it needs them. An ask the policy allows writes no fact: it is counted
+/// by its kind, in memory, one row a kind.</summary>
 internal sealed class Asking(Lines owner, string line, Func<LineState> state, Action<LineFact> append, Func<string> copy)
 {
     const int DetailCap = 1_000;
 
+    readonly Dictionary<string, (int Count, DateTimeOffset Last)> allowed = [];
+
     LinesOptions Options => owner.Options;
+
+    /// <summary>The asks the policy allowed since this host began, by kind: how many and when the last came.</summary>
+    public IReadOnlyList<(string Kind, int Count, DateTimeOffset Last)> Allowed
+    {
+        get { lock (allowed) return [.. allowed.Select(a => (a.Key, a.Value.Count, a.Value.Last))]; }
+    }
 
     /// <summary>The verdict on one permission ask: inside the copy and known to the table it is allowed once; otherwise the judge reads the
     /// act. A pass is allowed once, a role's or the owner's answer decides, and no answer by the deadline denies with its reason. An ask is
@@ -23,20 +32,22 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
         if (classed.Kind is null) return PermissionVerdict.AllowOnce;
         var place = Options.Casting.PlaceOf(new RepoId(state().Started.Repo));
         var verdict = Options.Work.Judge(new Act(classed.Kind, place, $"line:{line}", classed.Paths));
-        var detail = ask.Detail.Length > DetailCap ? ask.Detail[..DetailCap] + "..." : ask.Detail;
         if (verdict.Class == Class.None)
         {
-            append(new Called(ask.Tool, detail, "allowed", Verdict: "allowed"));
+            lock (allowed) allowed[classed.Kind] = (allowed.GetValueOrDefault(classed.Kind).Count + 1, owner.Clock.Now);
+            owner.Changed();
             return PermissionVerdict.AllowOnce;
         }
+        var detail = ask.Detail.Length > DetailCap ? ask.Detail[..DetailCap] + "..." : ask.Detail;
         var words = $"Line {line}'s builder asks to use {ask.Tool}. Answer YES to allow it or NO to refuse it.\n{detail}";
-        var (outcome, said, by, tier) = await PutAsync(verdict.Class == Class.Role ? verdict.Role : null, classed.Kind, place, words, asker, ct);
-        append(new Called(ask.Tool, detail, $"{outcome}: {said}", outcome == Outcome.Pass, verdict.Class == Class.Role ? $"role:{verdict.Role}" : "owner", by, tier));
-        return outcome switch
+        var answered = await PutAsync(verdict.Class == Class.Role ? verdict.Role : null, classed.Kind, place, words, asker, ct);
+        append(new Called(classed.Kind, Acts.Shown(classed.Paths, copy()), answered.Outcome, answered.Words, verdict.Class == Class.Role ? $"role:{verdict.Role}" : "owner",
+            answered.By, answered.Tier, answered.Requests));
+        return answered.Outcome switch
         {
             Outcome.Pass => PermissionVerdict.AllowOnce,
-            Outcome.TimedOut => PermissionVerdict.Deny($"nobody answered in time: {said}"),
-            _ => PermissionVerdict.Deny($"refused: {said}"),
+            Outcome.TimedOut => PermissionVerdict.Deny($"nobody answered in time: {answered.Words}"),
+            _ => PermissionVerdict.Deny($"refused: {answered.Words}"),
         };
     }
 
@@ -45,21 +56,20 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
     {
         if (string.IsNullOrWhiteSpace(role) || string.IsNullOrWhiteSpace(words)) throw new ArgumentException("an ask names its role and its words");
         var place = Options.Casting.PlaceOf(new RepoId(state().Started.Repo));
-        var (outcome, said, by, tier) = await PutAsync(role, null, place, $"Line {line}'s builder asks: {words}", asker, ct);
-        var answer = outcome switch
+        var answered = await PutAsync(role, null, place, $"Line {line}'s builder asks: {words}", asker, ct);
+        append(new Called("ask", words, answered.Outcome, answered.Words, By: answered.By, Tier: answered.Tier, Requests: answered.Requests));
+        return answered.Outcome switch   // what the builder reads; the row says the outcome in the reader's language
         {
-            Outcome.Pass => "YES: " + said,
-            Outcome.Red or Outcome.Refused => "NO: " + said,   // a holder says NO as a red; the owner as a refusal
-            Outcome.TimedOut => "no answer came by the deadline: " + said,
-            _ => "the question could not be answered: " + said,
+            Outcome.Pass => "YES: " + answered.Words,
+            Outcome.Red or Outcome.Refused => "NO: " + answered.Words,   // a holder says NO as a red; the owner as a refusal
+            Outcome.TimedOut => "no answer came by the deadline: " + answered.Words,
+            _ => "the question could not be answered: " + answered.Words,
         };
-        append(new Called("ask", words, answer, By: by, Tier: tier));
-        return answer;
     }
 
     /// <summary>Puts a question to the role's holder (or the owner when no role), waits for its answer and takes it. It is asked as the part whose connection
     /// it came over; the actors of the line's parts made the work asked about, so none of their families answers it.</summary>
-    async Task<(Outcome Outcome, string Words, string By, string Tier)> PutAsync(string? role, string? actKind, string place, string words, Actor askerActor, CancellationToken ct)
+    async Task<QuestionAnswer> PutAsync(string? role, string? actKind, string place, string words, Actor askerActor, CancellationToken ct)
     {
         var s = state();
         var asker = $"line:{line}:ask-{Guid.NewGuid().ToString("N")[..8]}";   // each ask is its own question
@@ -73,7 +83,7 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
         {
             var answered = await Options.Work.AnsweredAsync(id, ct);
             await Options.Work.TakeAnswerAsync(id, askerActor, ct);
-            return (answered.Outcome, answered.Words, answered.By, answered.Tier);
+            return answered;
         }
         finally { if (role is null) append(new OwnerAnswered(id.Value)); }
     }

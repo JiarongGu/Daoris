@@ -58,11 +58,14 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         new("say", "Tell your line's supervisor something it should know; nothing is returned but that it was told.", ["words"],
             async (a, ct) =>
             {
-                var told = await Options.Supervision.AskAsync(Decider.BuildRole, id, a["words"], ct) is not null ? "told" : "nobody supervises the build role";
-                Append(new Called("say", a["words"], told));
-                return told;
+                var told = await Options.Supervision.AskAsync(Decider.BuildRole, id, a["words"], ct) is not null;
+                Append(new Called("say", a["words"], told ? Daoris.Kernel.Outcome.Pass : null));
+                return told ? "told" : "nobody supervises the build role";   // what the builder reads; the row says it in the reader's language
             }),
     ];
+
+    /// <summary>The asks the policy allowed this line's builder since this host began, counted by kind.</summary>
+    internal IReadOnlyList<(string Kind, int Count, DateTimeOffset Last)> Allowed => asking?.Allowed ?? [];
 
     LinesOptions Options => owner.Options;
     CancellationToken Life => owner.Life.Token;

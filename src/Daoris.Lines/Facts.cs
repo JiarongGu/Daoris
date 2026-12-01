@@ -71,12 +71,13 @@ public sealed record Settled(int Part) : LineFact;
 /// <summary>Words is what the agent said of a provider failure that passes, bounded: the next try is told it.</summary>
 public sealed record PartEnded(int Part, string How, string? Words = null) : LineFact;
 public sealed record Submitted(string Commit) : LineFact;
-/// <summary>The role's supervisor was asked about this streak of commitless turns (a new commit ends the streak); false when nobody supervises it.</summary>
-/// <summary>A call Daoris served the line's builder: a tool over its connection (`ask`, `say`) with its answer, or a permission ask with the judge's
-/// verdict (`allowed`, `role:&lt;role&gt;` or `owner`) and whether it was allowed in the end. By is the actor that settled it, where one answered; Tier
-/// the tier that ran for it.</summary>
-public sealed record Called(string Tool, string Asked, string Answer, bool Allowed = true, string? Verdict = null, string? By = null, string? Tier = null) : LineFact;
-/// <summary>Question is the supervisor's question where the line reads its answer (`transient`).</summary>
+/// <summary>A call Daoris served the line's builder: a tool over its connection (`ask`, `say`; Asked the words it was given), or a permission ask the judge put to a
+/// role's holder or the owner (Verdict `role:&lt;role&gt;` or `owner`), as its kind (Tool) and the places it names as the window may show them (Asked; never its raw
+/// arguments). Outcome and Words are the answer (a `say` told is a pass, and one nobody supervises has none), By the actor that settled it, Tier the tier that ran,
+/// Requests the bus requests its question opened. An ask the policy allows writes none: the line counts it by kind.</summary>
+public sealed record Called(string Tool, string Asked, Daoris.Kernel.Outcome? Outcome = null, string? Words = null, string? Verdict = null, string? By = null, string? Tier = null, IReadOnlyList<string>? Requests = null) : LineFact;
+/// <summary>The role's supervisor was asked about this streak of commitless turns (a new commit ends the streak); false when nobody supervises it.
+/// Question is the supervisor's question where the line reads its answer (`transient`).</summary>
 public sealed record Asked(string Role, bool Supervised, string? Question = null) : LineFact;
 /// <summary>The supervisor's answer to the line's question, written before the line takes it: after the transient tries, a yes is another round
 /// and anything else (a no, no answer by its deadline) leaves the line to the owner.</summary>
@@ -105,13 +106,13 @@ internal sealed record TurnView(int Part, string Last);
 /// the build); a commit ends it, and so ends the ask made for it (`Asked`). StoppedTurn is the part whose turn the owner stopped, until a part opens;
 /// Woken that a word of theirs came after it. Since is the last fact's moment; StateSince the moment the line came to stand where it stands. Faults
 /// counts the faults in a row since the line last moved on (a part opened, a turn settled, a word delivered, a commit submitted, the end), FaultAt the
-/// last one's moment: the fault's timer is read from them.</summary>
+/// last one's moment: the fault's timer is read from them. Calls counts the calls Daoris served its builder.</summary>
 internal sealed record LineState(
     Started Started, IReadOnlyList<PartView> Parts, IReadOnlyList<WordView> Words, IReadOnlyList<TurnView> Turns, bool Running,
     string? Submitted, int Streak, string? Asked, int? Unsettled, string? Waits, string? HandingTo, string? Stopped, bool Released, LandedOn? Landing, string? Tip,
     int Failures, string? FailedWhy, DateTimeOffset? FailedAt, bool PlaceAsked, IReadOnlyList<string> OwnerAsks,
     int Tries, DateTimeOffset? RetryAt, string? TransientAsk, DateTimeOffset Since, int? StoppedTurn = null, bool Woken = false, DateTimeOffset StateSince = default,
-    string? TransientQuestion = null, int Faults = 0, DateTimeOffset? FaultAt = null, IReadOnlyList<string>? TransientAsks = null)
+    string? TransientQuestion = null, int Faults = 0, DateTimeOffset? FaultAt = null, IReadOnlyList<string>? TransientAsks = null, int Calls = 0)
 {
     public PartView? Open => Parts.LastOrDefault(p => p.Ended is null);
     public IReadOnlyList<WordView> Pending => [.. Words.Where(w => w.Phase == Phase.Held)];
@@ -177,6 +178,7 @@ internal sealed record LineState(
                 Waits w when w.Why.StartsWith("fault:", StringComparison.Ordinal) => state with { Waits = w.Why, Faults = state.Faults + 1, FaultAt = at },
                 Waits w => state with { Waits = w.Why },
                 Handing h => state with { HandingTo = h.Agent },
+                Called => state with { Calls = state.Calls + 1 },
                 Stopped s => state with { Stopped = s.Reason, Running = false },
                 Daoris.Lines.Released => state with { Released = true, Waits = null },
                 LandedOn l => state with { Landing = l },

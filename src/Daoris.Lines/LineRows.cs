@@ -10,9 +10,9 @@ namespace Daoris.Lines;
 /// content changed.</summary>
 internal sealed class LineRows : IRowSource
 {
-    public const string LineKind = "line", PartKind = "part", WordKind = "word", OutputKind = "output";
+    public const string LineKind = "line", PartKind = "part", WordKind = "word", OutputKind = "output", CallsEarlier = "calls-earlier";
 
-    readonly Func<IReadOnlyList<(string Id, LineState State, IReadOnlyList<(DateTimeOffset At, LineFact Fact)> Facts)>> states;
+    readonly Func<IReadOnlyList<(string Id, LineState State, IReadOnlyList<(DateTimeOffset At, LineFact Fact)> Facts, IReadOnlyList<(string Kind, int Count, DateTimeOffset Last)> Allowed)>> states;
     readonly ILineDeeds deeds;
     readonly Func<string?, Words> who;
     readonly object gate = new();
@@ -21,7 +21,7 @@ internal sealed class LineRows : IRowSource
     readonly Dictionary<string, long> high = [];
     readonly long start;
 
-    public LineRows(Func<IReadOnlyList<(string Id, LineState State, IReadOnlyList<(DateTimeOffset At, LineFact Fact)> Facts)>> states, ILineDeeds deeds, IClock clock, Func<string?, Words> who)
+    public LineRows(Func<IReadOnlyList<(string Id, LineState State, IReadOnlyList<(DateTimeOffset At, LineFact Fact)> Facts, IReadOnlyList<(string Kind, int Count, DateTimeOffset Last)> Allowed)>> states, ILineDeeds deeds, IClock clock, Func<string?, Words> who)
     {
         this.who = who;
         this.states = states;
@@ -102,7 +102,7 @@ internal sealed class LineRows : IRowSource
     {
         lock (gate)
         {
-            var current = states().SelectMany(s => Describe(s.Id, s.State, deeds.Limit(s.Id, s.State)).Concat(StoryRows.Of(s.Id, s.Facts)).Concat(StoryRows.Calls(s.Id, s.Facts, who))).ToList();
+            var current = states().SelectMany(s => Describe(s.Id, s.State, deeds.Limit(s.Id, s.State)).Concat(StoryRows.Of(s.Id, s.Facts)).Concat(StoryRows.Calls(s.Id, s.Facts, who, s.Allowed))).ToList();
             foreach (var fresh in current)
             {
                 var content = JsonSerializer.Serialize(fresh);
@@ -166,8 +166,10 @@ internal sealed class LineRows : IRowSource
         var form = state.Over ? null : new FormSpec(LinesWords.Do("say", LinesWords.ActSay, false), "words", LinesWords.Say(LinesWords.FormWords), 3,
             Urgent: LinesWords.Do("say-now", LinesWords.ActSayNow, false));
         var parts = state.Parts.Select(p => PartRow(line, p, state, limit)).ToList();
+        // A line is published under its quest's id: what a run and a question about it name. It counts the calls its story no longer shows as rows.
         yield return new Row(id, LineKind, 0, Text.Written(state.Started.Title), Text.Written(state.Started.Branch), rowState, waits, state.StateSince, deadline,
-            acts, new Evidence("read", state.Since, null), [.. parts.Select(p => p.Id)], Subject: line, Form: form);   // a line is published under its quest's id: what a run and a question about it name
+            acts, new Evidence("read", state.Since, null), [.. parts.Select(p => p.Id)], Subject: line, Form: form,
+            Figures: state.Calls > StoryRows.CallsShown ? new Dictionary<string, int> { [CallsEarlier] = state.Calls - StoryRows.CallsShown } : null);
         foreach (var part in parts)
         {
             yield return part;

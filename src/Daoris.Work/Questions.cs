@@ -276,8 +276,8 @@ sealed class Questions
         while (true)
         {
             var q = States().FirstOrDefault(s => s.Id == id.Value) ?? throw WorkWords.Refuse($"no question {id.Value}", WorkWords.RefusedQuestion);
-            if (q.Answer is { } answer) return answer;
-            if (q.Taken) return new QuestionAnswer(id, Outcome.Refused, Withdrawn, q.Asked.AskerActor ?? "", "none");
+            if (q.Answer is { } answer) return answer with { Requests = q.Requests };
+            if (q.Taken) return new QuestionAnswer(id, Outcome.Refused, Withdrawn, q.Asked.AskerActor ?? "", "none", q.Requests);
             await bus.WaitAsync(new Wait(Timer: q.Timer, Fact: ("question.answered", q.Id)), ct);
             await ExpireAsync(q.Id, ct);
         }

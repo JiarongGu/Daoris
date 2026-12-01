@@ -48,20 +48,27 @@ internal static class StoryRows
         }
     }
 
-    /// <summary>The calls Daoris served the line's builder (kind `call`, the rail's Calls card, class `tool` or `permission`, id `call/&lt;line&gt;/&lt;n&gt;`): the
-    /// tool and its answer, or the permission ask with the judge's verdict, and who settled it, the policy where no one answered; what was asked is its detail.</summary>
-    public static IEnumerable<Row> Calls(string line, IReadOnlyList<(DateTimeOffset At, LineFact Fact)> facts, Func<string?, Words> who) =>
-        facts.Select((f, n) => (f.At, Call: f.Fact as Called, n)).Where(c => c.Call is not null).Select(c =>
+    /// <summary>How many of a line's calls stand as rows, the newest; its row counts those before them.</summary>
+    public const int CallsShown = 50;
+
+    /// <summary>The calls Daoris served the line's builder (kind `call`, the rail's Calls card, id `call/&lt;line&gt;/&lt;n&gt;`, its newest <see cref="CallsShown"/>): a
+    /// tool (class `tool`) with the words it was given, or a permission ask (class `permission`) as its kind, the places it names and the judge's verdict; and how it
+    /// was answered and by whom. The requests its question opened stand under it. The asks the policy allowed are one counted row a kind (class `allowed`).</summary>
+    public static IEnumerable<Row> Calls(string line, IReadOnlyList<(DateTimeOffset At, LineFact Fact)> facts, Func<string?, Words> who, IReadOnlyList<(string Kind, int Count, DateTimeOffset Last)> allowed) =>
+        facts.Select((f, n) => (f.At, Call: f.Fact as Called, n)).Where(c => c.Call is not null).TakeLast(CallsShown).Select(c =>
         {
             var call = c.Call!;
-            var by = call.By is null ? new Words(LinesWords.CallByPolicy) : who(call.By);
-            var parts = new Dictionary<string, Words> { ["by"] = by };
-            if (call.Verdict is { } verdict)
-                parts["verdict"] = verdict.StartsWith("role:", StringComparison.Ordinal) ? new Words(LinesWords.VerdictRole, new Dictionary<string, string> { ["role"] = verdict[5..] }) : new Words(verdict == "owner" ? LinesWords.VerdictOwner : LinesWords.VerdictAllowed);
-            var title = new Words(call.Verdict is null ? LinesWords.CallTool : LinesWords.CallPermission, new Dictionary<string, string> { ["tool"] = call.Tool, ["answer"] = FirstLine(call.Answer) }, parts);
-            return new Row($"call/{line}/{c.n.ToString("D6", CultureInfo.InvariantCulture)}", "call", 0, new Text(title, null), Text.Written(Cut(call.Asked)), call.Allowed ? RowState.Done : RowState.Failed,
-                null, c.At, null, [], new Evidence("said", c.At, call.Tier), [], Shape.Line, line, Class: call.Verdict is null ? "tool" : "permission");
-        });
+            var kind = new Words("work.kind." + call.Tool);   // a permission ask's kind, as the policy words it
+            var title = call.Verdict is not { } verdict ? Say(LinesWords.CallTool, ("tool", call.Tool), ("words", FirstLine(call.Asked)))
+                : new Text(new Words(call.Asked.Length == 0 ? LinesWords.CallPermissionBare : LinesWords.CallPermission, new Dictionary<string, string> { ["paths"] = FirstLine(call.Asked) },
+                    new Dictionary<string, Words> { ["kind"] = kind, ["verdict"] = verdict.StartsWith("role:", StringComparison.Ordinal) ? new Words(LinesWords.VerdictRole, new Dictionary<string, string> { ["role"] = verdict[5..] }) : new Words(LinesWords.VerdictOwner) }), null);
+            var detail = call.Tool == "say" && call.Verdict is null ? Say(call.Outcome is null ? LinesWords.CallUnsupervised : LinesWords.CallTold)
+                : call.Outcome is { } o ? new Text(new Words(LinesWords.CallAnswered, new Dictionary<string, string> { ["words"] = FirstLine(call.Words ?? "") }, new Dictionary<string, Words> { ["outcome"] = o.Worded(), ["by"] = who(call.By) }), null) : null;
+            var state = call.Outcome switch { Outcome.Pass => RowState.Done, null => RowState.Off, Outcome.Red or Outcome.Refused when call.Verdict is null => RowState.Done, _ => RowState.Failed };   // a NO to an ask is its answer; to a permission, a denial
+            return new Row($"call/{line}/{c.n.ToString("D6", CultureInfo.InvariantCulture)}", "call", 0, title, detail, state, null, c.At, null, [], new Evidence("said", c.At, call.Tier),
+                [.. (call.Requests ?? []).Select(r => $"request/{r}")], Shape.Line, line, Class: call.Verdict is null ? "tool" : "permission");
+        }).Concat(allowed.Select(a => new Row($"call/{line}/allowed/{a.Kind}", "call", 0, new Text(new Words(LinesWords.CallAllowed, new Dictionary<string, string> { ["count"] = a.Count.ToString(CultureInfo.InvariantCulture) },
+            new Dictionary<string, Words> { ["kind"] = new Words("work.kind." + a.Kind) }), null), null, RowState.Done, null, a.Last, null, [], new Evidence("measured", a.Last, null), [], Shape.Line, line, Class: "allowed")));
 
     static (Text? Title, Text? Detail) Entry(string line, LineFact fact) => fact switch
     {
