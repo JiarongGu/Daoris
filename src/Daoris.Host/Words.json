@@ -77,6 +77,6 @@
   "host.desk.sign-in": { "en": "Sign the account {name} in?", "zh": "登录账号 {name}？" },
   "host.desk.sign-in.yes": { "en": "Yes starts the agent’s own sign-in, which may open your browser; no changes nothing.", "zh": "选“是”会启动该智能体自己的登录流程，可能会打开你的浏览器；选“否”则不做任何改动。" },
   "host.desk.setting": { "en": "Set {setting} of {repository} to “{value}”?", "zh": "把 {repository} 的 {setting} 设为“{value}”？" },
-  "host.desk.cast": { "en": "Cast {agent} as the {role} of {repository}?", "zh": "指派 {agent} 担任 {repository} 的 {role}？" },
+  "host.desk.cast": { "en": "Cast {agent} as the {role} of {repository}?", "zh": "分配 {agent} 担任 {repository} 的 {role}？" },
   "host.desk.setting.yes": { "en": "Yes puts it in the repository’s set-up; its plan then shows what Apply writes, and Apply is yours to hold there. No changes nothing.", "zh": "选“是”会把它放进该仓库的配置；随后配置计划会显示「应用」将写入的内容，由你在那里按住「应用」。选“否”则不做任何改动。" }
 }

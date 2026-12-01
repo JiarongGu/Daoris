@@ -81,5 +81,5 @@ owner's, left as it is and named under the step.
 
 ## Left out
 
-Several repositories in one plan, workspaces, adoption quests, the risk policy (slice 9), and a draft kept across a
+Several repositories in one plan, workspaces, adoption quests, and a draft kept across a
 restart.

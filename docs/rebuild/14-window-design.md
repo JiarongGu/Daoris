@@ -105,7 +105,7 @@ Every place is a root row whose children are **region rows** (`…/side`, `…/m
 | **Front desk** `#desk` | conversations | A page of its own on the transcript's template: the assistant's conversation, its proposals as decision cards (a card in the side or the palette opens the desk). |
 | **Asks** `#asks`, `#ask/<id>` | the asks, newest first | One ask: the owner's words, its requirements each with its evidence, a lane per repository with its quest and line (a press opens the session), what waits on what. |
 | **Studio** `#studio` | Accounts, Repositories as links to their sections, each with its count the core states (later Roles, Connectors) | Accounts: one card each (agent, name, state mark, limit and reset as the row words them, acts: sign in, switch off), the form that adds one standing first in its section (slice 5; rename comes later) and offering only the agents the window can sign in. Repositories: one line each (name, state, and *Open folder*, which the desktop answers; no row carries a machine path), *Add a repository* with the folder dialog; a repository's line opens its set-up (`#repository/<name>`, `16-setup.md`): its settings, the plan and what Apply did. *Ask the front desk* opens it in the rail. |
-| **Settings** `#settings` | the domains (Appearance, Language, Risk policy, Updates, About) | One domain: setting rows (label, hint, control), each a row of kind `setting` whose acts carry the value. |
+| **Settings** `#settings` | the domains (Appearance, Language, Risk policy, Machine settings), each a link with how many settings it holds | One domain (`settings`, `settings/language`, `settings/risk`, `settings/machine`): setting rows (label, where the value comes from, control), each a row of shape `Setting`. Risk policy: what waits on the owner as a decision card first (a change is a proposal; *Hold to accept* is the owner's channel alone, D380), then the acts in folds by class, each fold line showing its values. Machine settings: casting's `vacancyHours` and `turnMinutes`, each with its source and *Clear*. Updates and About come with their units. |
 
 **A session's transcript** reads like a conversation, in the core's time order, one renderer per shape:
 - the owner's words: a bubble on the `sunken` ground, right-aligned, authored text as written;
@@ -186,7 +186,7 @@ One CSS file beside each component, in tokens only. A layer imports only the lay
 | `side-item` (mark, title, one sub line, time) | rest, hover, current, unread | new; replaces `row-line` in lists |
 | `place-button` (icon, tip, count) | rest, hover, current | new; replaces `Nav` |
 | `pick` (chips that choose one of a row's children; a combobox past six) | rest, open, picked, none to pick | replaces `Choice` in `composer` |
-| `setting-row` (label, hint, control), `segmented`, `check`, `select` | rest, focus, disabled | `setting-row` built (slice 12) under the `setting` organism; the rest with slice 9 |
+| `setting-row` (label, hint, control) | rest, focus, disabled | built (slice 12) under the `setting` organism; `pick` chips serve its controls (slice 9) |
 | `passage` (a `well` under its caption; `Shape.Well`) | — | built (slice 12) |
 | `phase-list` (done with its time, now with time running, waits on you, failed with its sentence, to come) | — | built (slice 5) |
 | `middle-path` (a long unbroken text cut in its middle; no row carries a path now, so it cuts long names) | — | new (`cut`) |
@@ -210,10 +210,10 @@ One CSS file beside each component, in tokens only. A layer imports only the lay
 | `toasts` | — | new |
 
 **Templates**: `shell` (title strip, activity bar, sidebar, pane, rail, status bar, the narrow forms; replaces `frame`), `reading`
-(bar, scrolling column, docked composer), `board` (bar and sections, for Studio, a repository's set-up, Settings and Asks: the `reading` template with no composer docked).
+(bar, scrolling column, docked composer). `places/board.tsx` is a place, not a template: the bar and sections of the Studio, a repository's set-up and Settings on `reading` with no composer docked.
 **Places**: `home`, `session`, `desk` (its own page on the transcript's template), `asks`, `studio`, `settings`; each composes one template and organisms.
 **Core**: `store`, `views`, `translate`, `dialogs` reused; `router` reads the places from `place/shell` and adds `#desk`, `#ask/`,
-`#settings`; `keys` (the bindings, with `overlay` and `use-keys`) built (slice 6); new `theme` (applies the theme row).
+`#settings`; `keys` (the bindings, with `overlay` and `use-keys`) built (slice 6); `appearance` (applies the theme row and takes the language row before anything draws).
 
 **What the core must send that it does not yet** (requests to Views and the units, same repository):
 1. `Row.Shape` (line, card, said-owner, said-agent, fold, rule, run, requirement, form, command, status, setting, phase, activity): how a
@@ -325,7 +325,7 @@ Each is small, visible in the window, tests first where it has a behaviour, and 
 | 6 | **Palette, keys, search.** `palette`, `keys`; the `palette` place in Views; settings found in the palette; side search. | Ctrl+K reaches anything | +420 |
 | 7 | **The session rail and narrow.** The `rail` region with Environment, Progress and Changes, the chip; the drawer, the bottom tabs, the sheet; the inspector absorbed. The **Agents** card (slice 11) completed: it also lists Delivery's readers, Work's holders and the Kernel's held processes, with each agent's family and maker (built but for the family and maker, which wait for the units to state them; the held processes are a gate's). | What a session is and has made, beside it; the window works beside an editor | +650 |
 | 8 | **The front desk** (built, but for the rail of the Studio and Settings). The agent and its tools in C#; proposal rows; `#desk`; *Get started*; the palette's *Ask* line; starters. Built at +27 in the page; the desk itself is C# (Agents' `Desk`, the Host's `DeskTools`). | Set up by saying so, one press per act | +27 |
-| 9 | **Settings.** The controls beside `setting-row` (built in slice 12); Appearance, Language, the risk policy settable; the machine's and the owner's settings only. | Theme, language and policy chosen in the window | +450 |
+| 9 | **Settings.** Built: the `pick` chips beside `setting-row` serve every control (`segmented`, `check` and `select` stay unbuilt: no setting needs them), and a section may be a fold showing its values (its row's class `fold` or `fold-open`). Appearance and Language are Views' own preferences (`Preferences`, `preferences.json`; every place carries both rows); the risk policy and the machine's casting numbers are Work's (`SettingRows`: a press on an act proposes through `Propose`, and *Accept* goes to the policy's accept with the policy's own copy of the digest, on the press's own channel and bound to the card by its version). A class the seed holds stricter is not offered, and at equal strictness the record's row beats the seed's. Acts show by their kind as chrome (`work.kind.<kind>`) with the identifier as a faint first part of the line. | Theme, language and policy chosen in the window | +35 |
 | 10 | **Asks.** The ask page: requirements with evidence, a lane per repository, the rail reused. | One ask across repositories | +450 |
 | 11 | **The session, pinned and caught up.** The state line (state, cause, age); open waits pinned above the composer; *Since you left*; never-folded rules; stop, finish and *Send now* apart; the limit wait line; the rail's **Agents** card (every actor on the line and its state). | What is true now stays in view; coming back reads in ten seconds | +490 |
 | 12 | **Set a repository up** (built; `16-setup.md`). Choices, the plan, Apply, outcome per step; a setting on its thing (`board`). | A repository ready for work without a file edited by hand | +400 |

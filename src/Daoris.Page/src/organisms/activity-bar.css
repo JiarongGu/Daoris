@@ -1,1 +1,2 @@
 .activity-bar { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); padding: var(--space-2) 0; background: var(--sunken); }
+.activity-bar > :last-child { margin-top: auto; }   /* Settings stands at the foot */

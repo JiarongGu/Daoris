@@ -13,6 +13,7 @@ public sealed class Work : IWork, IDisposable
     readonly IActors actors;
     readonly Questions questions;
     readonly WorkRows asks, quests, questionRows, holders;
+    readonly SettingRows settings;
     readonly IDisposable subscription;
     readonly Actor self;
 
@@ -38,6 +39,8 @@ public sealed class Work : IWork, IDisposable
         questions = new Questions(options.Home, clock, actors, Bus, self);
         questionRows = new WorkRows("question", () => WorkRows.QuestionRows(questions.States(), clock.Now, actors.Describe), PressQuestion);
         holders = new WorkRows("holder", () => WorkRows.HolderRows(questions.States(), clock.Now));
+        settings = new SettingRows(policy, questions.Casting, clock);
+        policy.Changed += settings.Refresh;   // a verb of the policy, the console's or the window's, shows at once
         subscription = Bus.Subscribe(new Subscriber("work", ["question.deadline", "question.vacancy", "request.ended", "casting.read"], async (told, ct) =>
         {
             if (told.Kind == CastingReadKind) await ReadCastingAsync(ct);
@@ -53,6 +56,7 @@ public sealed class Work : IWork, IDisposable
     {
         questionRows.Refresh();
         holders.Refresh();
+        settings.Refresh();   // a casting read or a bus event: the machine's settings and the record are read again
     }
 
     public IActors Actors => actors;
@@ -60,7 +64,7 @@ public sealed class Work : IWork, IDisposable
     /// <summary>The bus this unit's questions ride; whoever composes it runs its waiter.</summary>
     public Bus Bus { get; }
 
-    public IReadOnlyList<IRowSource> Rows => [asks, quests, questionRows, holders];
+    public IReadOnlyList<IRowSource> Rows => [asks, quests, questionRows, holders, settings.Source];
 
     /// <summary>Whether the owner has asked for anything in this home (the front desk's last step of *Get started*).</summary>
     public bool Asked => ledger.Asks().Count > 0;

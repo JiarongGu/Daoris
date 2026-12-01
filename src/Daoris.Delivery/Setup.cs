@@ -70,7 +70,6 @@ public sealed record SetupPlan(string Line, bool Push, bool Adopt, IReadOnlyList
 public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationToken, Task> push, ICastSetup cast)
 {
     public static readonly IReadOnlyList<string> Keys = ["line", "push", "gates", "readers", "generated", "doctrine"];
-    public static readonly IReadOnlyList<string> Roles = ["builder", "reader", "supervisor"];
     public static readonly IReadOnlyList<string> Steps = ["check", "declaration", "doctrine", "commit", "push", "casting"];
     public const string Message = "chore(daoris): set this repository up: how its work lands, and the doctrine its agents read";
 
@@ -95,7 +94,7 @@ public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationT
         catch (RepositoryNotFoundException) { }
         var declaration = Path.Combine(main, Declaration.File);
         return string.Join('\n', [tip ?? "", File.Exists(declaration) ? File.ReadAllText(declaration) : "", File.Exists(Path.Combine(main, "daoris.lock")).ToString(),
-            .. Roles.Select(r => cast.Seat(r, repo).ToString())]);
+            .. CastRoles.All.Select(r => cast.Seat(r, repo).ToString())]);
     }
 
     public async Task<SetupPlan> PlanAsync(RepoId repo, string main, IReadOnlyDictionary<string, string?> draft, CancellationToken ct)
@@ -162,7 +161,7 @@ public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationT
         var casts = new List<PlannedCast>();
         var readable = true;
         static string Value(Seated? s) => s is null ? "" : $"{s.Holder.Agent}/{s.Holder.Account}";
-        foreach (var role in Roles)
+        foreach (var role in CastRoles.All)
         {
             var key = $"cast/{role}";
             var seat = cast.Seat(role, repo);

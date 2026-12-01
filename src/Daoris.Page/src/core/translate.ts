@@ -1,9 +1,19 @@
 import type { Key, Text, Words } from "../gen/contract.ts";
 import { en, zh } from "../gen/catalogue.ts";
 
-/// The window's language: Simplified Chinese where the system asks for it, else English. Authored text is never translated.
-export const lang = navigator.language.toLowerCase().startsWith("zh") ? "zh-Hans" : "en";
-const catalogue: Record<Key, string> = lang === "zh-Hans" ? zh : en;
+const system = navigator.language.toLowerCase().startsWith("zh") ? "zh-Hans" : "en";
+
+/// The window's language: the owner's choice (`setLanguage`, from the preference row every place carries), else Simplified Chinese where the system asks for it and English
+/// otherwise. Authored text is never translated.
+export let lang: "en" | "zh-Hans" = system;
+let catalogue: Record<Key, string> = lang === "zh-Hans" ? zh : en;
+
+/// Takes the language the owner chose (`en`, `zh-Hans` or `system`); the page draws again under a new key where it moves.
+export function setLanguage(choice: string): void {
+  lang = choice === "en" || choice === "zh-Hans" ? choice : system;
+  catalogue = lang === "zh-Hans" ? zh : en;
+  document.documentElement.lang = lang;
+}
 
 /// A catalogue key with its arguments: `{name}` in the sentence is replaced by the argument of that name.
 export function ui(key: Key, args: Record<string, string> = {}, parts: Record<string, Words> = {}): string {

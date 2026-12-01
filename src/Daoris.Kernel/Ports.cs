@@ -75,3 +75,9 @@ public sealed class NobodyCasts : ICasting
     public string PlaceOf(RepoId repo) => "machine";
     public Casted? Of(string role, RepoId repo) => null;
 }
+
+/// <summary>The roles a casting row names, the one list: a repository's set-up casts them and the Settings page offers them to the risk policy.</summary>
+public static class CastRoles
+{
+    public static readonly IReadOnlyList<string> All = ["builder", "reader", "permissions", "supervisor"];
+}

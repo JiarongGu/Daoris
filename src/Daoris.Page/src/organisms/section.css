@@ -1,3 +1,5 @@
 .section { display: flex; flex-direction: column; gap: var(--space-3); }
 .section-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .section-head .row-acts .button { min-height: var(--size-control-sm); }
+.section.folded .disclosed { display: flex; flex-direction: column; gap: var(--space-3); padding-top: var(--space-3); }
+.section-values { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

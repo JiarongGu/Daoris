@@ -25,13 +25,13 @@ public sealed class ViewService : IDisposable
     public ViewService(IReadOnlyList<IRowSource> sources, string folder, IClock clock, Action<string> log, Lexicon words)
     {
         this.words = words;
-        this.sources = sources;
+        this.sources = [.. sources, new Preferences(folder, clock)];   // the owner's window preferences are this unit's own
         this.clock = clock;
         this.log = log;
         Directory.CreateDirectory(folder);
         seen = new FactLog<string>(folder, "seen", clock);
         left = seen.Read().Select(e => e.At).DefaultIfEmpty(DateTimeOffset.MinValue).Max();
-        foreach (var source in sources) _ = Task.Run(() => WatchAsync(source));
+        foreach (var source in this.sources) _ = Task.Run(() => WatchAsync(source));
     }
 
     async Task WatchAsync(IRowSource source)
@@ -93,12 +93,12 @@ public sealed class ViewService : IDisposable
                 rows[id] = row;
                 foreach (var child in row.Children) Take(child);
             }
-            Row Make(string id, Text title, IReadOnlyList<string> children, string kind, Shape shape = Shape.Region, Text? detail = null, RowState state = RowState.Idle, IReadOnlyList<Act>? acts = null, string? opens = null, string? subject = null)
+            Row Make(string id, Text title, IReadOnlyList<string> children, string kind, Shape shape = Shape.Region, Text? detail = null, RowState state = RowState.Idle, IReadOnlyList<Act>? acts = null, string? opens = null, string? subject = null, string? @class = null)
             {
-                var signature = System.Text.Json.JsonSerializer.Serialize(new object?[] { children, title, detail, state, acts, opens, subject });   // everything the row holds: a changed count raises its version
+                var signature = System.Text.Json.JsonSerializer.Serialize(new object?[] { children, title, detail, state, acts, opens, subject, @class });   // everything the row holds: a changed count raises its version
                 var version = made.TryGetValue(id, out var last) ? last.Signature == signature ? last.Version : last.Version + 1 : 1;
                 made[id] = (signature, version);
-                return new Row(id, kind, version, title, detail, state, null, null, null, acts ?? [], new Evidence("measured", clock.Now, null), children, shape, subject, opens);
+                return new Row(id, kind, version, title, detail, state, null, null, null, acts ?? [], new Evidence("measured", clock.Now, null), children, shape, subject, opens, Class: @class);
             }
             // What the place makes itself (a session's digest) takes a version that rises when what it holds changes, as the rows Views makes do.
             foreach (var extra in layout.Extra)
@@ -126,7 +126,7 @@ public sealed class ViewService : IDisposable
                     var count = section.Members.Count == 0 ? null : Counted(section.Members.Count);
                     var drawn = section.Opens is null ? [.. section.Lead ?? [], .. section.Members] : (IReadOnlyList<string>)[];   // a link to a place draws no rows
                     var empty = section.Detail ?? (section.Members.Count == 0 && section.Opens is null ? Text.Of("views.section.empty") : null);
-                    rows[section.Id] = Make(section.Id, Text.Of(section.Title, count), drawn, "section", Shape.Region, empty, section.State, section.Acts, section.Opens);
+                    rows[section.Id] = Make(section.Id, Text.Of(section.Title, count), drawn, "section", Shape.Region, empty, section.State, section.Acts, section.Opens, @class: section.Fold);
                     children.Add(section.Id);
                 }
                 foreach (var own in region.Own) { Take(own); children.Add(own); }
@@ -151,6 +151,10 @@ public sealed class ViewService : IDisposable
                 Put(Count("status/moving", "views.status.moving", around.Moving, around.Moving > 0 ? RowState.Working : RowState.Idle));
                 Put(Count("status/accounts", "views.status.accounts", around.Accounts, RowState.Idle));
                 Put(Strip(around));
+                // The owner's preferences, which the page applies before it draws any place; they are not an item of the shell the page lists.
+                var preferences = new[] { Preferences.Theme, Preferences.Language }.Where(known.ContainsKey).ToList();
+                foreach (var id in preferences) Take(id);
+                rows["shell/preferences"] = Make("shell/preferences", Text.Of("views.region"), preferences, "shell");
                 return items;
             }
 
