@@ -134,10 +134,7 @@ sealed class World : IDisposable
     {
         this.max = max;
         Flaky = new FlakyAgents(() => Spy);
-        Repo = new Repo(Scratch);
-        if (declaration is not null) Repo.Commit("daoris.gates.json", declaration, "declare");
-        foreach (var (file, text) in files ?? []) Repo.Commit(file, text, "add " + file);
-        Repo.Commit("a.txt", "one\n", "base");
+        Repo = Repo.Seeded(Scratch, declaration, files);
         Accounts = new Accounts(new FileStore(Scratch.Sub("accounts")), Clock, TestAgents.All);
         StubHome = Scratch.Sub("stub-home");
         A = Accounts.Add(TestAgents.Stub, "a", StubHome);

@@ -39,6 +39,48 @@ sealed class Repo
 {
     public string Folder { get; }
 
+    static readonly Dictionary<string, Lazy<string>> templates = [];
+    static readonly List<Scratch> templateScratches = [];
+
+    Repo(string folder) => Folder = folder;
+
+    /// <summary>A repository with the declaration and files given committed, then the base commit, made as a file copy of one built once per
+    /// process for those contents: a case that starts git two dozen times to lay the same history spent most of its seconds there.</summary>
+    public static Repo Seeded(Scratch scratch, string? declaration, (string, string)[]? files)
+    {
+        var key = declaration + "\0" + string.Join("\0", (files ?? []).Select(f => f.Item1 + "\0" + f.Item2));
+        Lazy<string> template;
+        lock (templates)
+        {
+            if (!templates.TryGetValue(key, out template!))
+            {
+                templates[key] = template = new Lazy<string>(() =>
+                {
+                    var made = new Scratch();
+                    lock (templateScratches)
+                    {
+                        if (templateScratches.Count == 0) AppDomain.CurrentDomain.ProcessExit += (_, _) => { foreach (var s in templateScratches) s.Dispose(); };
+                        templateScratches.Add(made);
+                    }
+                    var repo = new Repo(made);
+                    if (declaration is not null) repo.Commit("daoris.gates.json", declaration, "declare");
+                    foreach (var (file, text) in files ?? []) repo.Commit(file, text, "add " + file);
+                    repo.Commit("a.txt", "one\n", "base");
+                    return repo.Folder;
+                }, LazyThreadSafetyMode.ExecutionAndPublication);
+            }
+        }
+        var folder = scratch.Sub("repo");
+        var from = template.Value;
+        foreach (var file in Directory.EnumerateFiles(from, "*", SearchOption.AllDirectories))
+        {
+            var to = System.IO.Path.Combine(folder, System.IO.Path.GetRelativePath(from, file));
+            Directory.CreateDirectory(System.IO.Path.GetDirectoryName(to)!);
+            File.Copy(file, to);
+        }
+        return new Repo(folder);
+    }
+
     public Repo(Scratch scratch)
     {
         Folder = scratch.Sub("repo");
@@ -101,10 +143,7 @@ sealed class Rig : IDisposable
     {
         this.heavy = heavy;
         this.minute = minute ?? TimeSpan.FromMinutes(1);
-        Repo = new Repo(Scratch);
-        if (declaration is not null) Repo.Commit("daoris.gates.json", declaration, "declare");
-        foreach (var (file, text) in files ?? []) Repo.Commit(file, text, "add " + file);
-        Repo.Commit("a.txt", "one\n", "base");
+        Repo = Repo.Seeded(Scratch, declaration, files);
         Slots = new Daoris.Copies.Copies(new CopiesOptions(_ => Repo.Folder, Scratch.Sub("root"), Scratch.Sub("copies-state")) { Max = max });
         Accounts = new Accounts(new FileStore(Scratch.Sub("accounts")), Clock, TestAgents.All);
         var stub = Path.Combine(AppContext.BaseDirectory, "Daoris.Agents.Stub" + (OperatingSystem.IsWindows() ? ".exe" : ""));

@@ -114,8 +114,12 @@ public sealed class ToolchainUpdater(Toolchain toolchain, IToolInstaller install
         catch (Exception e) when (e is IOException or Win32Exception or InvalidOperationException) { return $"it could not be started: {e.Message}"; }
         await using var _ = process;
         var stderr = new Stderr(process);
-        process.Input.WriteLine("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":1,\"clientCapabilities\":{\"sessionFailure\":true}}}");
-        process.Input.Flush();
+        try
+        {
+            process.Input.WriteLine("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":1,\"clientCapabilities\":{\"sessionFailure\":true}}}");
+            process.Input.Flush();
+        }
+        catch (IOException) { }   // a program that ended before it was written to closed its pipe: the read below ends at once and says what it printed
 
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(bound);
