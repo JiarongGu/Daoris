@@ -18,4 +18,15 @@
     <ProjectReference Include="..\Daoris.Lines\Daoris.Lines.csproj" />
     <ProjectReference Include="..\Daoris.Views\Daoris.Views.csproj" />
   </ItemGroup>
+  <!-- The doctrine command ships with Daoris: built first, and laid in `doctrine/` beside whatever runs the host (the desktop, the tests), where a set-up runs
+       `daoris apply`. Nothing here references its code. -->
+  <ItemGroup>
+    <ProjectReference Include="..\Daoris.Doctrine\Daoris.Doctrine.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+  <Target Name="CarryDoctrine" AfterTargets="ResolveProjectReferences">
+    <ItemGroup>
+      <DoctrineFiles Include="..\Daoris.Doctrine\bin\$(Configuration)\net10.0\daoris.*" />
+      <Content Include="@(DoctrineFiles)" Link="doctrine\%(DoctrineFiles.Filename)%(DoctrineFiles.Extension)" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
 </Project>

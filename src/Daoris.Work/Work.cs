@@ -147,6 +147,15 @@ public sealed class Work : IWork, IDisposable
 
     public Task<bool> TakeAnswerAsync(QuestionId id, Actor asker, CancellationToken ct) => questions.TakeAsync(id, asker, ct);
 
+    /// <summary>A role at a place as a set-up reads it.</summary>
+    internal CastSeat Seat(string role, string place) => questions.Casting.Seat(role, place);
+
+    /// <summary>Writes each role's own row at a place in the home's `casting.json` (a null holder removes it); false where the cast cannot be read.</summary>
+    internal bool Cast(string place, IReadOnlyList<(string Role, Casted? Holder)> rows) => questions.Casting.Write(place, rows);
+
+    /// <summary>The repository a quest works in (a line is named by its quest); null for a quest this home does not hold.</summary>
+    internal string? RepoOf(string quest) => ledger.Quests().FirstOrDefault(q => q.Id == quest)?.Repo;
+
     public Verdict Judge(Act act) => policy.Judge(act);
 
     public Task<Proposal> ProposeAsync(IReadOnlyList<RiskRow> rows, CancellationToken ct) => Task.FromResult(policy.Propose(rows));

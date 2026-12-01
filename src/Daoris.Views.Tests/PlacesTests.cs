@@ -110,6 +110,23 @@ public class PlacesTests
     }
 
     [Fact]
+    public void A_repositorys_set_up_counts_its_changes_in_the_plan_and_stands_what_stops_it_apart_and_only_when_something_does()
+    {
+        Row Plan(string id, string @class) => Of(id, "plan", RowState.Idle, subject: "r") with { Class = @class };
+        IReadOnlyList<Row> rows = [Of("setup/r/apply", "setup", RowState.Failed, subject: "r"), Plan("plan/r/000", "change"), Plan("plan/r/000/after", "change"),
+            Plan("plan/r/001", "change"), Plan("plan/r/002", "stop"), Of("plan/q/000", "plan", RowState.Idle, subject: "q") with { Class = "change" }];
+
+        var stopped = Places.Of("repository/r", rows, Noon, Places.Tail);
+        var ready = Places.Of("repository/r", [.. rows.Where(r => r.Class != "stop")], Noon, Places.Tail);
+
+        var main = Region(stopped, Places.Main).Sections;
+        Assert.Equal(["plan/r/000", "plan/r/001"], main.Single(s => s.Id == "section/setup-plan").Members);   // a change's own text and another repository's are not
+        Assert.Equal(["setup/r/apply"], main.Single(s => s.Id == "section/setup-plan").Lead);
+        Assert.Equal(RowState.Failed, main.Single(s => s.Id == "section/setup-stops").State);
+        Assert.DoesNotContain(Region(ready, Places.Main).Sections, s => s.Id == "section/setup-stops");
+    }
+
+    [Fact]
     public void Home_greets_by_the_hour_of_the_day()
     {
         Assert.Equal("views.home.greeting.morning", Places.Greeting(new DateTimeOffset(2026, 12, 1, 8, 0, 0, TimeSpan.Zero), TimeSpan.Zero));

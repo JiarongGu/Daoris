@@ -33,14 +33,15 @@ public sealed class HostRuntime : IAsyncDisposable
                 ("lines", Knobs.Faulty("lines", units.Lines.LookAsync, log.Write)),
             ], period ?? Knobs.Period(log.Write), Knobs.Bound(log.Write), log.Write);
             OwnerRows? owner = null;
-            verbs = new Verbs(home, units, () => { _ = looks.Once(life.Token); owner?.Refresh(); });
+            var setup = new SetupRows(home, units, new SystemClock(), log.Write);
+            verbs = new Verbs(home, units, () => { _ = looks.Once(life.Token); owner?.Refresh(); _ = setup.RefreshAsync(life.Token); });
             // Each long-running task says its own fault the moment it ends with one, not when the host stops.
             Task Said(string name, Task task) =>
                 task.ContinueWith(t => { if (t.IsFaulted) log.Write($"{name}: {t.Exception!.GetBaseException()}"); }, TaskScheduler.Default);
             ticking = Said("looks", looks.RunAsync(life.Token));
             listening = Said("pipe", ListenAsync(home.Pipe, verbs, log, life.Token));
             owner = new OwnerRows(home, units, verbs, new SystemClock());
-            views = new ViewService([.. units.Sources, owner], home.Sub("views"), new SystemClock(), () => _ = looks.Once(life.Token), log.Write, Catalogues());
+            views = new ViewService([.. units.Sources, owner, setup], home.Sub("views"), new SystemClock(), () => _ = looks.Once(life.Token), log.Write, Catalogues());
             holding = Task.WhenAll(Said("bus", units.Bus.RunAsync(life.Token)), Said("holders", units.Holders.RunAsync(life.Token)));
             Seat = new Seat(views, units.Actors.Owner);
         }

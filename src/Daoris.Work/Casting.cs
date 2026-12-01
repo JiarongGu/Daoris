@@ -1,5 +1,7 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using Daoris.Kernel;
 
 namespace Daoris.Work;
 
@@ -90,6 +92,46 @@ sealed class Casting(string home)
             return new([.. rows.Select(r => new Holder(r.Role!, Normalize(r.Place), r.Agent!, r.Account!, r.Model, r.Effort, r.Access ?? "restricted"))], true, hours, turn);
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return new([], false, HoursOf(path)); }
+    }
+
+    /// <summary>A role at a place as a set-up reads it: the place's own row and the narrowest wider one that covers it.</summary>
+    public CastSeat Seat(string role, string place)
+    {
+        var at = Normalize(place);
+        var table = Read();
+        static Seated Of(Holder h) => new(h.Place, new Casted(h.Agent, h.Account, h.Model, h.Effort, h.Access));
+        var own = table.Rows.FirstOrDefault(r => r.Role == role && r.Place == at);
+        var wider = table.Rows.Where(r => r.Role == role && at.StartsWith(r.Place + "/", StringComparison.Ordinal)).OrderByDescending(r => r.Place.Split('/').Length).FirstOrDefault();
+        return new(own is null ? null : Of(own), wider is null ? null : Of(wider), !File.Exists(Path.Combine(home, "casting.json")), table.Readable);
+    }
+
+    /// <summary>Writes each role's own row at a place (a null holder removes it) in one write; every other row and key stays as it was. A home with no file
+    /// first takes the fresh home's rows, so what it cast stays cast. A table that cannot be read is left alone (false): it is mended first.</summary>
+    public bool Write(string place, IReadOnlyList<(string Role, Casted? Holder)> rows)
+    {
+        var path = Path.Combine(home, "casting.json");
+        var at = Normalize(place);
+        if (File.Exists(path) && !Read().Readable) return false;
+        var file = File.Exists(path) ? JsonNode.Parse(File.ReadAllText(path))!.AsObject() : new JsonObject { ["roles"] = new JsonArray([.. Fresh.Select(Node)]) };
+        if (file["roles"] is not JsonArray roles) file["roles"] = roles = [];
+        foreach (var (role, holder) in rows)
+        {
+            foreach (var old in roles.Where(r => r?["role"]?.GetValue<string>() == role && Normalize(r?["place"]?.GetValue<string>()) == at).ToList()) roles.Remove(old);
+            if (holder is not null) roles.Add(Node(new Holder(role, at, holder.Agent, holder.Account, holder.Model, holder.Effort, holder.Access)));
+        }
+        Directory.CreateDirectory(home);
+        File.WriteAllText(path + ".tmp", file.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
+        File.Move(path + ".tmp", path, true);
+        return true;
+    }
+
+    static JsonObject Node(Holder h)
+    {
+        var row = new JsonObject { ["role"] = h.Role, ["place"] = h.Place, ["agent"] = h.Agent, ["account"] = h.Account };
+        if (h.Model is not null) row["model"] = h.Model;
+        if (h.Effort is not null) row["effort"] = h.Effort;
+        if (h.Access != "restricted") row["access"] = h.Access;
+        return row;
     }
 
     /// <summary>Tells <paramref name="changed"/> each time the file is written, replaced or removed, and when the watch errs (it may have missed one),

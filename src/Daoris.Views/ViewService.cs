@@ -137,7 +137,7 @@ public sealed class ViewService : IDisposable
                 rows[region.Id] = Make(region.Id, Text.Of(title), children, "region");
                 regions.Add(region.Id);
             }
-            rows[layout.Root] = Make(layout.Root, Text.Of(layout.Title), regions, "place", subject: layout.Belongs);   // the activity the place belongs to: a line's transcript belongs to Home
+            rows[layout.Root] = Make(layout.Root, Text.Of(layout.Title, layout.TitleArgs), regions, "place", subject: layout.Belongs);   // the activity the place belongs to: a line's transcript belongs to Home
             rows["place/shell"] = Make("place/shell", Text.Of("views.region"), Shell(layout), "shell");
             return rows;
 
