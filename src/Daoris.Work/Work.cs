@@ -83,7 +83,7 @@ public sealed class Work : IWork, IDisposable
     internal string? BoundSession(QuestionId id) => questions.BoundSession(id);
 
     /// <summary>The questions a holder is yet to answer.</summary>
-    internal IReadOnlyList<QuestionState> Unanswered() => [.. questions.States().Where(q => q.Answer is null && q.Held == "role" && q.Holder is not null)];
+    internal IReadOnlyList<QuestionState> Unanswered() => [.. questions.States().Where(q => q is { Answer: null, Taken: false, Held: "role", Holder: not null })];
 
     /// <summary>Looks again for a holder of each vacant role: the holder runner calls it at its start, and each read of the casting a touch of the
     /// file brought.</summary>
@@ -151,7 +151,7 @@ public sealed class Work : IWork, IDisposable
     internal (AskState? Ask, IReadOnlyList<QuestState> Quests) AskOf(AskId ask) =>
         (ledger.Asks().FirstOrDefault(a => a.Id == ask.Value), [.. ledger.Quests().Where(q => q.Ask == ask.Value)]);
 
-    public Task<bool> TakeAnswerAsync(QuestionId id, Actor asker, CancellationToken ct) => questions.TakeAsync(id, asker, ct);
+    public Task<bool> TakeAnswerAsync(QuestionId id, Actor asker, CancellationToken ct) => Changed(() => questions.TakeAsync(id, asker, ct));
 
     /// <summary>A role at a place as a set-up reads it.</summary>
     internal CastSeat Seat(string role, string place) => questions.Casting.Seat(role, place);

@@ -156,7 +156,7 @@ public sealed partial class Delivery
         const string ifNo = "the run stops with this conflict as its reason, and its copy is saved and freed";
         foreach (var role in new[] { "supervisor", "owner" })
         {
-            if (await options.Answerers.AskAsync(new RunId(id), role, why, ct, ifYes, ifNo) is not { } question) continue;
+            if (await options.Answerers.AskAsync(new RunId(id), conflict.Candidate, role, why, ct, ifYes, ifNo) is not { } question) continue;
             if (!Standing(id, conflict.Candidate)) return;   // the run moved on while it was asked
             var deciding = new Deciding(role, question, conflict.Candidate, conflict.Line, conflict.Tip, conflict.Paths);
             Append(id, deciding);

@@ -106,7 +106,7 @@ internal sealed record LineState(
     string? Submitted, int Streak, string? Asked, int? Unsettled, string? Waits, string? HandingTo, string? Stopped, bool Released, LandedOn? Landing, string? Tip,
     int Failures, string? FailedWhy, DateTimeOffset? FailedAt, bool PlaceAsked, IReadOnlyList<string> OwnerAsks,
     int Tries, DateTimeOffset? RetryAt, string? TransientAsk, DateTimeOffset Since, int? StoppedTurn = null, bool Woken = false, DateTimeOffset StateSince = default,
-    string? TransientQuestion = null, int Faults = 0, DateTimeOffset? FaultAt = null)
+    string? TransientQuestion = null, int Faults = 0, DateTimeOffset? FaultAt = null, IReadOnlyList<string>? TransientAsks = null)
 {
     public PartView? Open => Parts.LastOrDefault(p => p.Ended is null);
     public IReadOnlyList<WordView> Pending => [.. Words.Where(w => w.Phase == Phase.Held)];
@@ -121,6 +121,10 @@ internal sealed record LineState(
     /// <summary>The last part ended on a provider failure that passes and nothing is open (and no later open failed): a try is owed, decided from this alone.</summary>
     public PartView? TransientEnd => Open is null && Failures == 0 && Parts.LastOrDefault() is { Ended: "Transient" } last ? last : null;
     public bool Over => Stopped is not null || Tip is not null;
+
+    /// <summary>The supervisor's questions about transient episodes (TransientAsks, in order) the line waits on no more: one a fact decided, one a turn
+    /// that ended well superseded, every one once the line is over. The line takes each, which withdraws one still unanswered.</summary>
+    public IEnumerable<string> Owed => (TransientAsks ?? []).Where(q => Over || q != TransientQuestion);
 
     public static LineState Of(IEnumerable<(DateTimeOffset At, LineFact Fact)> facts)
     {
@@ -159,7 +163,7 @@ internal sealed record LineState(
                 PartEnded e => state with { Running = false, OwnerAsks = [], Parts = [.. state.Parts.Select(p => p.Id == e.Part ? p with { Ended = e.How, EndedAt = at, EndedWords = e.Words } : p)] },
                 Submitted s => state with { Submitted = s.Commit, Streak = 0, Asked = null },
                 Asked { Role: "place" } => state with { PlaceAsked = true },
-                Asked { Role: "transient" } a => state with { TransientAsk = a.Supervised ? "supervisor" : "nobody", TransientQuestion = a.Question },
+                Asked { Role: "transient" } a => state with { TransientAsk = a.Supervised ? "supervisor" : "nobody", TransientQuestion = a.Question, TransientAsks = a.Question is null || (state.TransientAsks ?? []).Contains(a.Question) ? state.TransientAsks : [.. state.TransientAsks ?? [], a.Question] },
                 Decided { Role: "transient" } d => d.Outcome == Daoris.Kernel.Outcome.Pass ? state with { Tries = 0, RetryAt = null, TransientAsk = null, TransientQuestion = null }
                     : state with { TransientAsk = "owner", TransientQuestion = null },
                 Retrying r => state with { Tries = r.Try, RetryAt = r.At, Waits = Line.RetryWait },

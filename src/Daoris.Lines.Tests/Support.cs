@@ -88,16 +88,21 @@ sealed class FlakyAgents(Func<IAgents> inner) : IAgents
     public Task<InquiryAnswer> InquireAsync(Inquiry inquiry, CancellationToken ct) => Inquiries.AskAsync(this, inquiry, ct);
 }
 
-/// <summary>The build role's supervisor, scripted: nobody unless Held; a held supervisor's answer is what the test gives (Answer).</summary>
+/// <summary>The build role's supervisor, scripted: nobody unless Held; a held supervisor's answer is what the test gives (Answer). As Work does, an ask
+/// about something returns the question asked before about it until the line takes that one; Took holds what the line took.</summary>
 sealed class RecordingSupervision : ISupervision
 {
     readonly List<(string Role, LineId Line)> asked = [];
     readonly List<TaskCompletionSource<HolderAnswer>> open = [];
+    readonly Dictionary<string, string> about = [];
+    readonly HashSet<string> took = [];
 
     public bool Held { get; set; }
 
     /// <summary>What was asked so far, copied under the lock the asks are written under: a part's task may be asking as a test reads.</summary>
     public IReadOnlyList<(string Role, LineId Line)> Asked { get { lock (asked) return [.. asked]; } }
+
+    public IReadOnlyCollection<string> Took { get { lock (asked) return [.. took]; } }
 
     public Task<string?> AskAsync(string role, string line, string question, CancellationToken ct, string? about = null)
     {
@@ -105,8 +110,11 @@ sealed class RecordingSupervision : ISupervision
         {
             asked.Add((role, new LineId(line)));
             if (!Held) return Task.FromResult<string?>(null);
+            if (about is not null && this.about.TryGetValue($"{line}/{about}", out var same) && !took.Contains(same)) return Task.FromResult<string?>(same);
             open.Add(new(TaskCreationOptions.RunContinuationsAsynchronously));
-            return Task.FromResult<string?>("q" + (open.Count - 1));
+            var id = "q" + (open.Count - 1);
+            if (about is not null) this.about[$"{line}/{about}"] = id;
+            return Task.FromResult<string?>(id);
         }
     }
 
@@ -115,7 +123,11 @@ sealed class RecordingSupervision : ISupervision
         lock (asked) return open[int.Parse(question[1..], System.Globalization.CultureInfo.InvariantCulture)].Task.WaitAsync(ct);
     }
 
-    public Task TakeAsync(string line, string question, CancellationToken ct) => Task.CompletedTask;
+    public Task TakeAsync(string line, string question, CancellationToken ct)
+    {
+        lock (asked) took.Add(question);
+        return Task.CompletedTask;
+    }
 
     /// <summary>The supervisor answers the last question asked.</summary>
     public void Answer(Outcome outcome, string words)

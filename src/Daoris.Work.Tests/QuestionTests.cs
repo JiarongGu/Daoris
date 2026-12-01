@@ -264,6 +264,25 @@ public class QuestionTests
     }
 
     [Fact]
+    public async Task A_question_its_asker_takes_before_it_is_answered_is_withdrawn_its_holder_released_none_may_answer_it_and_the_next_ask_is_new()
+    {
+        using var s = new Scratch();
+        Cast(s, Row("reader", "machine"));
+        var work = s.Work();
+        var id = await Held(work, ToRole());
+        var request = work.QuestionOf(id.Value)!.Request!;
+
+        Assert.True(await work.TakeAnswerAsync(id, work.Asker(), Ct));   // the asker needs it no more: a later candidate stands in its work's place
+
+        Assert.Equal("work.refused.answered", await Refusal(() => work.AnswerAsync(id, Outcome.Pass, "late", work.Holder(), Ct)));
+        Assert.Empty(work.Unanswered());
+        Assert.NotNull(work.Bus.Request(request)!.End);
+        Assert.Equal(Outcome.Refused, (await work.AnsweredAsync(id, Ct).WaitAsync(TimeSpan.FromSeconds(10))).Outcome);   // a wait on it ends
+        Assert.Equal((RowState.Off, null), ((await TheRow(work, id)).State, (await TheRow(work, id)).WaitsOn));
+        Assert.NotEqual(id, await work.AskAsync(ToRole(), Ct));
+    }
+
+    [Fact]
     public async Task A_question_past_its_deadline_reaches_its_waiting_asker_as_timed_out_by_its_timer()
     {
         using var s = new Scratch();

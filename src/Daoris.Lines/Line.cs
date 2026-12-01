@@ -190,8 +190,23 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
             await SubmitHeadAsync(state);
             await ActAsync(DecideEnd(State));
             Append(new Settled(turn));
+            await TakeOwedAsync();   // a turn that ended well ends a transient episode: its question is taken
         }
         finally { gate.Release(); }
+    }
+
+    readonly HashSet<string> took = [];   // the questions this process took
+
+    /// <summary>Takes each question the line waits on no more (its receipt, which withdraws one unanswered), once in this process; the line's own fact
+    /// (a decision, a turn's end, its end) is written before.</summary>
+    async Task TakeOwedAsync()
+    {
+        foreach (var question in State.Owed)
+        {
+            lock (took) if (took.Contains(question)) continue;
+            await Options.Supervision.TakeAsync(id, question, Life);
+            lock (took) took.Add(question);
+        }
     }
 
     /// <summary>The copy's head: a commit beyond the last submitted is the builder's, and goes to Delivery.</summary>
@@ -290,6 +305,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         {
             if (kept(State) is not { } fact) return;
             Append(fact);
+            if (State.TransientEnd is not null) owner.Wake(this);   // the word goes with the try its look makes: now, once the five are spent
             var decision = Decider.Decide(State, Trigger.WordKept);
             if (decision is not Decision.Interrupt || current is null) { await Guarded(() => ActAsync(decision)); return; }
             stopping = Stop(current);
@@ -398,7 +414,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
             if (state.Waits != "ended:" + EndKind.Transient) Append(new Waits("ended:" + EndKind.Transient));
             if (state.TransientAsk is null)
             {
-                var question = await Options.Supervision.AskAsync(Decider.BuildRole, id, $"The provider kept failing after {state.Tries} tries in the conversation.", Life, "transient");
+                var question = await Options.Supervision.AskAsync(Decider.BuildRole, id, $"The provider kept failing after {state.Tries} tries in the conversation.", Life, $"transient/{end.Id}");   // this episode's own
                 Append(new Asked("transient", question is not null, question));
             }
             if (State.TransientQuestion is { } asked) _ = Heard(asked);   // its answer wakes the line
@@ -429,7 +445,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         {
             var said = answer.IsCompletedSuccessfully ? answer.Result : new HolderAnswer(Outcome.Broken, answer.Exception?.GetBaseException().Message);
             Append(new Decided("transient", question, said.Outcome, said.Findings ?? ""));
-            await Options.Supervision.TakeAsync(id, question, Life);
+            await TakeOwedAsync();
             await TransientHeldAsync();   // a yes writes the next round's first try
             return;
         }
@@ -635,6 +651,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
             var proof = await Options.Copies.IsOnAsync(new RepoId(state.Started.Repo), landing.Candidate, landing.Line, Life);
             var quest = new QuestId(state.Started.Quest);
             await Options.Work.CloseAsync(quest, new Closing.Done(new BoundWitness(quest, landing.Line, landing.Tip, proof.Answer)), Life);
+            await TakeOwedAsync();
             Append(new Closed(landing.Tip));
             part = current;
         }
@@ -666,6 +683,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         if (state.Stopped is not { } reason || state.Released) return;
         await Options.Delivery.StopAsync(run, reason, ct);
         await Options.Work.CloseAsync(new QuestId(state.Started.Quest), new Closing.Declined(string.IsNullOrWhiteSpace(reason) ? "stopped" : reason), ct);
+        await TakeOwedAsync();
         Append(new Released());
         await ReturnRetakenAsync();
     }
@@ -674,6 +692,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
     public Task LookAsync(CancellationToken ct) => Guarded(async () =>
     {
         var state = State;
+        if (!state.Over) await TakeOwedAsync();   // one a kill left between the line's fact and its receipt
         if (state.Stopped is not null) await ReleaseAsync(ct);
         else if (state.Landing is not null && state.Tip is null) await LandedAsync();
         else if (state.Over) return;

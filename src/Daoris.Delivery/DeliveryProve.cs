@@ -93,7 +93,7 @@ public sealed partial class Delivery
     async Task<bool> AskHolderAsync(string id, RunState run, string requirement, Reply? last, CancellationToken ct)
     {
         var why = last is null ? "no answerer is ready" : $"{last.Outcome}{(last.Findings is null ? "" : ": " + last.Findings)}";
-        var question = await options.Answerers.AskAsync(new RunId(id), requirement, why, ct);
+        var question = await options.Answerers.AskAsync(new RunId(id), run.Candidate!.Commit, requirement, why, ct);
         if (question is null && requirement == "owner")   // nobody has looked yet: asked again at the run's recheck
         {
             Recheck(id);

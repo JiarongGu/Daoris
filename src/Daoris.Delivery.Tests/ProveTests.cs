@@ -174,13 +174,13 @@ public class ProveTests
     {
         using var rig = new Rig(Gates(), files: Files);
         var (run, commit) = await Submitted(rig);
-        rig.Log(run).Append(new Asked("checks", "holder", null, commit, "q-checks"));
-        rig.Answerers.Give("checks", new HolderAnswer(Outcome.Pass, null));   // answered while no host waited
+        rig.Log(run).Append(new Asked("checks", "holder", null, commit, FakeAnswerers.Id("checks", commit)));
+        rig.Answerers.Give("checks", new HolderAnswer(Outcome.Pass, null), commit);   // answered while no host waited
 
         var again = rig.Open();
         await again.LookAsync(Bound);
         Assert.Empty(rig.Answerers.Asked);
-        Assert.Equal("q-checks", Assert.Single(rig.Answerers.Taken).Question);
+        Assert.Equal(FakeAnswerers.Id("checks", commit), Assert.Single(rig.Answerers.Taken).Question);
         Assert.DoesNotContain(rig.All(run).OfType<Answered>(), a => a.Outcome == Outcome.Broken);
         Assert.Equal(Step.Done, again.Judge(run).Step);
     }
@@ -305,16 +305,34 @@ public class ProveTests
     }
 
     [Fact]
+    public async Task A_yes_to_the_question_about_one_candidate_never_passes_the_next_whose_question_is_its_own()
+    {
+        using var rig = new Rig();
+        rig.Answerers.Owner = true;
+        rig.Answerers.Later.Add("owner");
+        var (run, first) = await Submitted(rig);
+        await rig.Delivery.LookAsync(Bound);   // the owner is asked about the first candidate
+        await rig.Delivery.SubmitAsync(run, rig.Commit("work", "c.txt", "more\n"), Bound);
+        await rig.Delivery.LookAsync(Bound);   // and about the second, while the first's is open
+
+        rig.Answerers.Give("owner", new HolderAnswer(Outcome.Pass, "the first is fine"), first);   // a yes to the first
+        await rig.Delivery.LookAsync(Bound);
+
+        Assert.Equal((Step.Prove, "requirement:owner"), (rig.Delivery.Judge(run).Step, rig.Delivery.Judge(run).On));
+        Assert.DoesNotContain(rig.All(run), f => f is Answered { Requirement: "owner" });
+    }
+
+    [Fact]
     public async Task A_holders_answer_is_recorded_in_the_runs_own_fact_before_its_receipt_so_a_kill_between_them_loses_nothing()
     {
         using var rig = new Rig();
         rig.Answerers.Owner = true;
         rig.Answerers.Answer = new HolderAnswer(Outcome.Pass, "fine");
-        var (run, _) = await Submitted(rig);
+        var (run, commit) = await Submitted(rig);
         await rig.Delivery.LookAsync(Bound);
 
         var (question, facts) = Assert.Single(rig.Answerers.Taken);
-        Assert.Equal("q-owner", question);
+        Assert.Equal(FakeAnswerers.Id("owner", commit), question);
         Assert.Contains(facts, f => f is Answered { Requirement: "owner", Outcome: Outcome.Pass });   // written before the receipt
         Assert.Equal(Step.Done, rig.Delivery.Judge(run).Step);
     }

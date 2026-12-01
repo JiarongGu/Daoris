@@ -298,10 +298,12 @@ sealed class CastOnce(string role, Casted row) : ICasting
 }
 
 /// <summary>The work unit's part, scripted: what the role's holder answers (null: nobody), a role whose answer comes later (Later, given by Give),
-/// and whether the owner is asked. Taken holds each receipt with the run's facts as they stood when it was written.</summary>
+/// and whether the owner is asked. A question is about one candidate, as Work's are. Taken holds each receipt with the run's facts as they stood when
+/// it was written; one taken before its answer is withdrawn, which a wait on it reads as refused.</summary>
 sealed class FakeAnswerers : IAnswerers
 {
     readonly Dictionary<string, TaskCompletionSource<HolderAnswer>> open = [];
+    readonly Dictionary<string, string> last = [];   // each role's question asked last
 
     public HolderAnswer? Answer { get; set; }
     /// <summary>What a role answers where it is not the default: null is nobody holding it.</summary>
@@ -315,37 +317,46 @@ sealed class FakeAnswerers : IAnswerers
     public Func<string, IReadOnlyList<RunFact>> Facts { get; set; } = _ => [];
     public List<(string Question, IReadOnlyList<RunFact> Facts)> Taken { get; } = [];
 
-    /// <summary>The question asked of a role, the same one until its receipt is written.</summary>
-    TaskCompletionSource<HolderAnswer> Question(string role)
+    /// <summary>The id of the question asked of a role about a candidate.</summary>
+    public static string Id(string role, string commit) => $"q-{role}-{commit[..Math.Min(8, commit.Length)]}";
+
+    /// <summary>The question, the same one until its receipt is written.</summary>
+    TaskCompletionSource<HolderAnswer> Question(string id)
     {
-        lock (open) return open.TryGetValue("q-" + role, out var q) ? q : open["q-" + role] = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        lock (open) return open.TryGetValue(id, out var q) ? q : open[id] = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
-    public Task<string?> AskAsync(RunId run, string role, string why, CancellationToken ct, string ifYes = "", string ifNo = "")
+    public Task<string?> AskAsync(RunId run, string commit, string role, string why, CancellationToken ct, string ifYes = "", string ifNo = "")
     {
         Asked.Add(role);
         Words.Add((why, ifYes, ifNo));
         var answer = Roles.TryGetValue(role, out var held) ? held : Answer;
         if (answer is null && !Later.Contains(role)) return Task.FromResult<string?>(null);
-        var question = Question(role);
-        if (answer is not null) question.TrySetResult(answer);
-        return Task.FromResult<string?>("q-" + role);
+        var id = Id(role, commit);
+        lock (open) last[role] = id;
+        if (answer is not null) Question(id).TrySetResult(answer);
+        return Task.FromResult<string?>(id);
     }
 
-    public Task<HolderAnswer> AnsweredAsync(string question, CancellationToken ct) => Question(question[2..]).Task.WaitAsync(ct);
+    public Task<HolderAnswer> AnsweredAsync(string question, CancellationToken ct) => Question(question).Task.WaitAsync(ct);
 
     public Task TakeAsync(RunId run, string question, CancellationToken ct)
     {
         lock (open)
         {
-            open.Remove(question);
+            if (open.Remove(question, out var q)) q.TrySetResult(new HolderAnswer(Outcome.Refused, "withdrawn by its asker"));
             Taken.Add((question, Facts(run.Value)));
         }
         return Task.CompletedTask;
     }
 
-    /// <summary>The answer of a role in Later, given now.</summary>
-    public void Give(string role, HolderAnswer answer) => Question(role).TrySetResult(answer);
+    /// <summary>The answer of a role in Later, given now, to its question about the candidate named, else to the one it was asked last.</summary>
+    public void Give(string role, HolderAnswer answer, string? commit = null)
+    {
+        string id;
+        lock (open) id = commit is null ? last[role] : Id(role, commit);
+        Question(id).TrySetResult(answer);
+    }
 
     public bool NeedsOwner(RepoId repo, string line, IReadOnlyList<string> paths)
     {

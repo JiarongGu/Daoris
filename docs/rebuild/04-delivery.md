@@ -92,7 +92,9 @@ builder); `Refused` and `TimedOut` → the same requirement asked once of anothe
 allowed families), then of the role's holder (unit 6), then the run stops and returns its copy; `Broken` → asked again
 after 1, 4 and 16 minutes, then as `Refused`. After a restart, an ask with no live answerer is closed as `Broken`; a holder's question
 outlives the restart, and the run reads the answer it got meanwhile. The holder's answer is recorded in the run's `Answered`, naming the
-question, before the run takes it.
+question, before the run takes it. A question is about one candidate (its subject the run and the commit): a new candidate's is its own, and
+the run takes the one it superseded (as it takes every one once it has ended), which withdraws it where it is still unanswered, so an answer
+about one candidate never passes the next and none is left open.
 
 ## Land and Return
 

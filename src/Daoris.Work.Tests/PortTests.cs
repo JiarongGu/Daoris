@@ -19,10 +19,10 @@ public class PortTests
         var work = s.Work();
         var answerers = new Answerers(work, clock: new FakeClock());
         Cast(s, "permissions", "machine");   // a casting that names no reader (a fresh home casts one)
-        Assert.Null(await answerers.AskAsync(new RunId("r1"), "reader", "no answerer is ready", Ct));
+        Assert.Null(await answerers.AskAsync(new RunId("r1"), "c1", "reader", "no answerer is ready", Ct));
 
         Cast(s, "reader", "machine");
-        var id = new QuestionId((await answerers.AskAsync(new RunId("r1"), "reader", "no answerer is ready", Ct))!);
+        var id = new QuestionId((await answerers.AskAsync(new RunId("r1"), "c1", "reader", "no answerer is ready", Ct))!);
         var asked = answerers.AnsweredAsync(id.Value, Ct);
         await work.BindAsync(id);
         await work.AnswerAsync(id, Outcome.Red, "a gap in the tests", work.Holder(), Ct);
@@ -37,14 +37,15 @@ public class PortTests
         Cast(s, "reader", "machine");
         var work = s.Work();
         var answerers = new Answerers(work, clock: new FakeClock());
-        var first = (await answerers.AskAsync(new RunId("r1"), "reader", "no answerer is ready", Ct))!;
+        var first = (await answerers.AskAsync(new RunId("r1"), "c1", "reader", "no answerer is ready", Ct))!;
         await work.BindAsync(new QuestionId(first));
         await work.AnswerAsync(new QuestionId(first), Outcome.Red, "a gap in the tests", work.Holder(), Ct);   // nobody awaits it
 
-        Assert.Equal(first, await answerers.AskAsync(new RunId("r1"), "reader", "no answerer is ready", Ct));
+        Assert.Equal(first, await answerers.AskAsync(new RunId("r1"), "c1", "reader", "no answerer is ready", Ct));
+        Assert.NotEqual(first, await answerers.AskAsync(new RunId("r1"), "c2", "reader", "no answerer is ready", Ct));   // the next candidate's is its own
         Assert.Equal(new HolderAnswer(Outcome.Red, "a gap in the tests"), await answerers.AnsweredAsync(first, Ct));
         await answerers.TakeAsync(new RunId("r1"), first, Ct);
-        Assert.NotEqual(first, await answerers.AskAsync(new RunId("r1"), "reader", "asked again after the fix", Ct));   // the answer was taken: a new question
+        Assert.NotEqual(first, await answerers.AskAsync(new RunId("r1"), "c1", "reader", "asked again after the fix", Ct));   // the answer was taken: a new question
     }
 
     [Fact]
@@ -53,7 +54,7 @@ public class PortTests
         using var s = new Scratch();
         Cast(s, "reader", "machine");
         var work = s.Work();
-        await new Answerers(work, clock: new FakeClock()).AskAsync(new RunId("r1"), "reader", "no answerer is ready", Ct);
+        await new Answerers(work, clock: new FakeClock()).AskAsync(new RunId("r1"), "c1", "reader", "no answerer is ready", Ct);
 
         var asker = work.Actors.Get(work.Bus.Journal().Single(p => p.Kind == "question.asked@1").Actor)!;
         Assert.Equal((ActorKind.Job, "delivery", "r1"), (asker.Kind, asker.Role, asker.Line));

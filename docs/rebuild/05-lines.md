@@ -87,7 +87,9 @@ public interface ILines
   its account, told that the request failed and every held word with it (a word said meanwhile is held, so none is lost). Only after the five
   tries are spent does the line wait on the `build` supervisor, asked once, whose answer wakes the line and is recorded (`Decided`) before the
   line takes it: a yes is another round of five tries; a no, or no answer by its deadline, and where nobody supervises, the owner sees it
-  (NeedsYou), the final exit. A word said after that tries once more.
+  (NeedsYou), the final exit. A word said after that tries once more, at once. The question is the episode's own (about the part that spent
+  the tries): a turn that ends well, or the line's end, takes it, which withdraws it where it is unanswered, so a late answer never reaches the
+  next episode.
 - **Rows.** Kind `line`: Title the quest; State Working (a turn runs), Waiting (on a turn's end, an account's reset, the
   run's next step, the instant in its Deadline), NeedsYou (a question of the owner's, a turn they stopped), Done, Failed; Since the moment it came to stand
   where it stands (a word or a tier does not move it). Acts `hand-over`, `finish` (until one is held), `stop-turn` (while a turn runs), `stop` (confirm) and,

@@ -80,7 +80,9 @@ its inquiry as its own family and must be the one bound to the question.
   `question.answered` fact or its deadline timer, whichever comes first. Asking again with the same
   asker, role, place and subject returns the same question while it waits, and once answered until the asker writes `question.taken`
   by its own actor (the receipt), once it has acted on the answer; so an asker whose wait was cancelled, or that restarted, reads the
-  answer it missed by asking again, and its next ask after the receipt is a new question.
+  answer it missed by asking again, and its next ask after the receipt is a new question. Taken before it is answered (what it asked about has
+  changed), the question is withdrawn: the request it stands at ends, its deadline is cancelled, nobody may answer it, and a wait on it reads
+  a refusal.
 - The risk record is one file in the home (`risk.json`): rows of kind, place, class, role; the judge reads it on every
   call (no cache that outlives a change) and records `risk.judged` with the rule and revision for each verdict it gives a
   hold.

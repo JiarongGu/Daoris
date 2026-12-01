@@ -14,7 +14,8 @@ public sealed record Places(Func<RunId, string>? OfRun = null, Func<RepoId, stri
 
 /// <summary>Delivery's port, answered by this unit: a question to the holder of the role that answers a requirement (through the cast and up the
 /// line), its answer read from the question's facts, the run's receipt, and whether the risk policy makes a landing the owner's. A run's questions
-/// are asked as the run's own actor, a job scoped to Delivery and the run, minted once per run in this process.</summary>
+/// are asked as the run's own actor, a job scoped to Delivery and the run, minted once per run in this process, each about one candidate (its subject is
+/// `run/commit`), so an answer about one candidate is never read for the next.</summary>
 public sealed class Answerers(Work work, Places? places = null, IClock? clock = null, TimeSpan? patience = null) : IAnswerers
 {
     readonly Places where = places ?? new();
@@ -23,11 +24,11 @@ public sealed class Answerers(Work work, Places? places = null, IClock? clock = 
 
     Actor Asker(RunId run) => runs.GetOrAdd(run.Value, r => work.Actors.Mint(ActorKind.Job, null, false, new ActorScope("delivery", r)));
 
-    public async Task<string?> AskAsync(RunId run, string role, string why, CancellationToken ct, string ifYes = "", string ifNo = "")
+    public async Task<string?> AskAsync(RunId run, string commit, string role, string why, CancellationToken ct, string ifYes = "", string ifNo = "")
     {
         var place = where.Of(run);
         if (work.HolderOf(role, place) is null) return null;
-        var question = new Question($"delivery:{run.Value}", "none", role, false, $"{role}: {why}", ifYes, ifNo, "", "", time.Now + (patience ?? TimeSpan.FromDays(1)), run.Value)
+        var question = new Question($"delivery:{run.Value}", "none", role, false, $"{role}: {why}", ifYes, ifNo, "", "", time.Now + (patience ?? TimeSpan.FromDays(1)), $"{run.Value}/{commit}")
         { Place = place, Makers = where.Makers(run) };
         return (await work.AskAsync(question, Asker(run), ct)).Value;   // the one asked before while its answer is untaken
     }
@@ -77,7 +78,7 @@ public sealed class SupervisorQuestions(Work work, Places? places = null, IClock
         var asked = new Question($"line:{line}", "none", "supervisor", false, $"{role}: {question}", "", "", "", "", time.Now + TimeSpan.FromDays(1), about is null ? line : $"{line}/{about}")
         { Place = place, Makers = makersOf?.Invoke(line) ?? [] };
         var id = await work.AskAsync(asked, asker, ct);
-        if (about is null && await work.TakeAnswerAsync(id, asker, ct)) id = await work.AskAsync(asked, asker, ct);
+        if (about is null && work.QuestionOf(id.Value) is { Answer: not null } && await work.TakeAnswerAsync(id, asker, ct)) id = await work.AskAsync(asked, asker, ct);
         return id.Value;
     }
 

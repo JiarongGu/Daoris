@@ -51,18 +51,23 @@ internal sealed record RunState(
     IReadOnlyDictionary<string, Reply> Kept, IReadOnlyList<Reply> History, Asked? Open, DateTimeOffset OpenAt, Red? Red, DateTimeOffset RedAt,
     Landed? Landed, DateTimeOffset LandedAt, bool Freed, DateTimeOffset FreedAt, Stopped? Stopped, DateTimeOffset StoppedAt,
     Blocked? Block, DateTimeOffset BlockedAt, int Conflicts = 0, bool Conflicted = false, int Attempts = 0, DateTimeOffset? FirstSubmittedAt = null,
-    Deciding? Deciding = null, string? Recorded = null)
+    Deciding? Deciding = null, IReadOnlyList<string>? Asks = null)
 {
     // Attempts counts the candidates submitted (the run's card says which one it is on) and FirstSubmittedAt is when the first came: where the run's card stands in the line's story.
     // Conflicts is the landing conflicts in a row: each attempt (a submitted candidate) that ended in a conflict adds one, an attempt that
     // ended any other way starts the count again. Conflicted says whether the candidate now judged has conflicted. Deciding is the conflict's open
-    // question; Recorded the last holder's question whose answer a fact recorded, which the run takes.
+    // question; Asks every holder question the run asked, in order.
 
     /// <summary>What a requirement's answer is given for: the content for a check, the change for a reading and the owner's look.</summary>
     public static string KeyOf(string requirement, Candidate candidate) => requirement is "reader" or "owner" ? candidate.Change : candidate.Tree;
 
     public bool Passes(string requirement) =>
         Candidate is not null && Kept.TryGetValue(requirement, out var reply) && reply.Key == KeyOf(requirement, Candidate);
+
+    /// <summary>The holder questions the run waits on no more: one a fact recorded the answer of, one a new candidate superseded, every one once the
+    /// run has ended. The run takes each (its receipt), which withdraws one still unanswered, so none is left open.</summary>
+    public IEnumerable<string> Owed =>
+        (Asks ?? []).Where(q => Stopped is not null || Landed is not null || q != Open?.Question && q != Deciding?.Question);
 
     public static RunState Of(IEnumerable<(DateTimeOffset At, RunFact Fact)> facts)
     {
@@ -76,17 +81,19 @@ internal sealed record RunState(
             }
             if (state is null) continue;
             if (fact is not (Blocked or Daoris.Delivery.Deciding)) state = state with { Block = null };
+            if (((fact as Asked)?.Question ?? (fact as Daoris.Delivery.Deciding)?.Question) is { } asked && !(state.Asks ?? []).Contains(asked))
+                state = state with { Asks = [.. state.Asks ?? [], asked] };
             state = fact switch
             {
                 Submitted s => state with { Attempts = state.Attempts + 1, FirstSubmittedAt = state.FirstSubmittedAt ?? at, Candidate = s.Candidate, CandidateAt = at, Paths = s.Paths ?? [], History = [], Open = null, Red = null, Conflicts = state.Conflicted ? state.Conflicts : 0, Conflicted = false, Deciding = null },
                 Daoris.Delivery.Deciding d when d.Commit == state.Candidate?.Commit => state with { Deciding = d },
                 Asked a when a.Commit == state.Candidate?.Commit => state with { Open = a, OpenAt = at },
                 Answered a => Answer(state, a, at),
-                Red r when r.Commit == state.Candidate?.Commit => state with { Red = r, RedAt = at, Conflicts = r.Requirement == "conflict" ? state.Conflicts + 1 : state.Conflicts, Conflicted = r.Requirement == "conflict", Deciding = null, Recorded = r.Question ?? state.Recorded },
+                Red r when r.Commit == state.Candidate?.Commit => state with { Red = r, RedAt = at, Conflicts = r.Requirement == "conflict" ? state.Conflicts + 1 : state.Conflicts, Conflicted = r.Requirement == "conflict", Deciding = null },
                 Blocked b => state with { Block = b, BlockedAt = at },
                 Landed l => state with { Landed = l, LandedAt = at },
                 Returned => state with { Freed = true, FreedAt = at },
-                Stopped s => state with { Stopped = s, StoppedAt = at, Deciding = null, Recorded = s.Question ?? state.Recorded },
+                Stopped s => state with { Stopped = s, StoppedAt = at, Deciding = null },
                 _ => state,
             };
         }
@@ -99,6 +106,6 @@ internal sealed record RunState(
         if (!current && a.Outcome != Outcome.Pass) return state;   // a pass still counts where its key fits; nothing else counts for another candidate
         var reply = new Reply(a.Requirement, state.Open?.Answerer ?? "", a.Outcome, a.Findings, a.Key, a.Tier, at);
         var kept = a.Outcome == Outcome.Pass ? new Dictionary<string, Reply>(state.Kept) { [a.Requirement] = reply } : state.Kept;
-        return state with { History = current ? [.. state.History, reply] : state.History, Kept = kept, Open = current ? null : state.Open, Recorded = a.Question ?? state.Recorded };
+        return state with { History = current ? [.. state.History, reply] : state.History, Kept = kept, Open = current ? null : state.Open };
     }
 }

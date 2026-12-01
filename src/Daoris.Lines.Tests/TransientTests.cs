@@ -144,6 +144,34 @@ public class TransientTests
     }
 
     [Fact]
+    public async Task A_word_once_the_tries_are_spent_tries_again_and_a_turn_that_ends_well_takes_the_episodes_question_so_a_late_yes_to_it_never_reaches_the_next()
+    {
+        using var world = new World();
+        world.Supervision.Held = true;
+        var down = Path.Combine(world.StubHome, "provider-down");
+        File.WriteAllText(down, "");
+        var line = await world.Start("Add w", "Only think about it.");
+        await world.Until(line, f => f.OfType<Retrying>().Any(), "the first wait");
+        await SpendAsync(world, line);
+        await world.Until(line, f => f.OfType<Asked>().Any(a => a.Role == "transient"), "the supervisor asked");
+        var first = world.Facts(line).OfType<Asked>().Single(a => a.Role == "transient").Question!;
+
+        File.Delete(down);
+        await world.Lines.SayAsync(line, "go on", Level.Ordinary, "owner", Bound);   // only the word: no look, no clock
+        await world.Until(line, f => f.OfType<Settled>().Any(), "the word's try, ending well");
+        world.Supervision.Answer(Outcome.Pass, "try again");   // a late yes, to the episode that turn ended
+
+        File.WriteAllText(down, "");
+        await world.Lines.SayAsync(line, "and the next", Level.Ordinary, "owner", Bound);   // a new episode
+        await world.Until(line, f => f.OfType<Retrying>().Count() == 6, "the next episode's first wait");
+        await SpendAsync(world, line);
+        await world.Until(line, f => f.OfType<Asked>().Count(a => a.Role == "transient") == 2, "the supervisor asked again");
+
+        Assert.Contains(first, world.Supervision.Took);
+        Assert.NotEqual(first, world.Facts(line).OfType<Asked>().Last(a => a.Role == "transient").Question);
+    }
+
+    [Fact]
     public async Task Once_the_five_tries_are_spent_the_build_supervisors_answer_is_read_a_yes_is_another_round_and_a_no_reaches_the_owner()
     {
         using var world = new World();

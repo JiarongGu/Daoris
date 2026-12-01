@@ -76,6 +76,7 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
             static Dictionary<string, string> args(params (string, string)[] pairs) => pairs.ToDictionary(p => p.Item1, p => p.Item2);
             Text detail = q.Answer is { } done
                 ? Text.Of(WorkWords.AnswerDetail, args(("outcome", done.Outcome.ToString()), ("by", done.By), ("words", done.Words)))
+                : q.Taken ? Text.Of(WorkWords.WithdrawnDetail)
                 : q.Held == "exit"
                     ? Text.Of(WorkWords.ExitDetail, args(("what", a.What), ("since", q.Since.ToString("u")), ("tried", string.Join("; ", q.Tried))))
                     : q.Held == "vacant"
@@ -83,8 +84,8 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
                     : Text.Of(WorkWords.QuestionDetail, args(("ifYes", a.IfYes), ("ifNo", a.IfNo), ("where", a.WhereToLook), ("how", a.HowKnown),
                         ("asker", a.Asker), ("model", a.Model)));
             var state = q.Answer is { } ended ? ended.Outcome is Kernel.Outcome.Pass or Kernel.Outcome.Refused ? RowState.Done : RowState.Failed
-                : q.Held is "role" or "vacant" ? RowState.Waiting : RowState.NeedsYou;
-            var open = q.Answer is null;
+                : q.Taken ? RowState.Off : q.Held is "role" or "vacant" ? RowState.Waiting : RowState.NeedsYou;
+            var open = q is { Answer: null, Taken: false };
             var waits = !open ? null : q.Held == "role"
                 ? Text.Of(WorkWords.WaitsHolder, args(("role", q.Holder!.Role)))
                 : q.Held == "vacant" ? Text.Of(WorkWords.WaitsVacant, args(("role", a.Role ?? ""), ("until", q.VacantUntil?.ToString("u") ?? "")))

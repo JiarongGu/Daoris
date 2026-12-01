@@ -186,8 +186,8 @@ public sealed partial class Delivery : IDelivery, IDisposable
         try
         {
             var state = Fold(id);
-            if (state.Recorded is { } recorded && !Taken(recorded)) await TakeAsync(id, recorded);   // a kill came between the run's fact and the receipt
             if (state.Freed) return;
+            foreach (var owed in state.Owed.Where(q => !Taken(q))) await TakeAsync(id, owed);   // superseded, or a kill came between the run's fact and the receipt
             if (state.Stopped is null && state.Landed is null && state.Candidate is not null)
             {
                 step = Step.Prove;

@@ -5,16 +5,18 @@ public sealed record HolderAnswer(Outcome Outcome, string? Findings);
 
 /// <summary>What Delivery needs of the work unit: a question to the holder of a role as the last party of an ask, and whether a landing is the
 /// owner's. A question is waited on as a fact, never inside a look: its answer comes as the question's answered fact, or `TimedOut` at its deadline,
-/// and the run takes it (the receipt) only once its own fact records what it did with it, so a kill between the two loses nothing. Work implements
-/// it; the composition wires it into Delivery.</summary>
+/// and the run takes it (the receipt) only once its own fact records what it did with it, so a kill between the two loses nothing. A question is
+/// about one candidate: a new candidate's is its own, and the run takes the one it superseded. Work implements it; the composition wires it into
+/// Delivery.</summary>
 public interface IAnswerers
 {
-    /// <summary>Puts a requirement to the holder of the role that answers it, after the machine's answerers have not: the question's id (the one
-    /// asked before while its answer is untaken), or null when nobody holds the role. IfYes and IfNo, where given, say what a yes and a no do.</summary>
-    Task<string?> AskAsync(RunId run, string role, string why, CancellationToken ct, string ifYes = "", string ifNo = "");
+    /// <summary>Puts a requirement on the run's candidate (its <paramref name="commit"/>) to the holder of the role that answers it, after the machine's
+    /// answerers have not: the question's id (the one asked before about that candidate while it is untaken), or null when nobody holds the role.
+    /// IfYes and IfNo, where given, say what a yes and a no do.</summary>
+    Task<string?> AskAsync(RunId run, string commit, string role, string why, CancellationToken ct, string ifYes = "", string ifNo = "");
     /// <summary>The question's answer, once it has one: a pass is a yes, any other outcome a no.</summary>
     Task<HolderAnswer> AnsweredAsync(string question, CancellationToken ct);
-    /// <summary>The run's receipt: the next ask of the same role is a new question.</summary>
+    /// <summary>The run's receipt: the next ask about the same candidate is a new question. Taken before its answer, the question is withdrawn.</summary>
     Task TakeAsync(RunId run, string question, CancellationToken ct);
     /// <summary>Whether the risk policy makes landing these paths on the line the owner's to allow.</summary>
     bool NeedsOwner(RepoId repo, string line, IReadOnlyList<string> paths);
@@ -27,7 +29,7 @@ public interface ISupervision
 {
     Task<string?> AskAsync(string role, string line, string question, CancellationToken ct, string? about = null);
     Task<HolderAnswer> AnsweredAsync(string question, CancellationToken ct);
-    /// <summary>The line's receipt, once its own fact records what it did with the answer.</summary>
+    /// <summary>The line's receipt, once its own fact records what it did with the answer; taken before its answer, the question is withdrawn.</summary>
     Task TakeAsync(string line, string question, CancellationToken ct);
 }
 
