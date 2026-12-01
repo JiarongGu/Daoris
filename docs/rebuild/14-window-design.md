@@ -200,6 +200,8 @@ One CSS file beside each component, in tokens only. A layer imports only the lay
 | `decision-card` (mark and who asks, title, what each answer does and where to look, evidence, acts) | waiting, sending, refused, settled, withdrawn | reused, restyled; also draws a proposal |
 | `transcript` (said-owner, said-agent, tool fold, step rule, read mark) | empty, live, ended | new; replaces the story's `row-line`s |
 | `run-card` (a delivery run: head, one line per requirement, findings under it) | running, passed, failed, waits on you, older attempt folded | new |
+| `need` (an ask's requirement: its mark, words and what it should show, with one `requirement` line for each quest's proof under it, a link to the line that gave it) | open, met, failed | new (slice 10) |
+| a lane (a quest's line of work in an ask: a `row-line`, `nested`, with its delivery run's card drawn under it, no component of its own) | as the line's | new (slice 10) |
 | `composer` (words, picks, send; a folder press for a repository) | empty, typing, sending, refused, nothing to pick, queued words | replaces `composer` and its `forms` table: the row's children say what to pick |
 | `account-card` (state, limits, acts) and `sign-in` (the three steps, the phases, link and code, the tool's own output) | signed out, signing in (each phase), ready, at a limit, off, failed | built (slice 5) as `account-card`, whose phase list is the sign-in's steps; the three steps of adding are the account composer (agent, name, which home), and the link and code wait |
 | `side-list` (sections of side-items) | empty, loading | new |

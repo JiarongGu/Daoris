@@ -131,7 +131,7 @@ requirement), Done, Failed (stopped); `WaitsOn`, `Since`, `Deadline` from the ju
 row per requirement (kind `requirement`), each with its outcome and evidence (which agent and tier read it, which gate
 ran, and when), and each names its quest by `Subject`; the requirement a gate runs for offers `stop` (the run's). Beside them stand what works for the run, as actors the
 session rail lists: a row of kind `process` for the gate that runs now and one of kind `reader` for the agent that reads (the tier that ran once it has answered); and, for
-each requirement a gate answered, a row of kind `output` (a `well` of the last forty lines of the output the run keeps, as its child). Words in `src/Daoris.Delivery/Words.json`.
+each requirement a gate answered, a row of kind `output` (a `well` of the last forty lines of the output the run keeps, as its child). A run queued for its line's landing lease also has a row of kind `wait` from the moment it stands in the queue (about its quest by `Subject`, its `Class` the quest of the run ahead of it, read from that run), which goes when the run holds the lease. Words in `src/Daoris.Delivery/Words.json`.
 
 ## Behaviours to prove (tests first, through the contract, with the stub agent and scratch repositories)
 
