@@ -42,12 +42,12 @@ built by Vite; React and `@shenora/react` (pinned to the published version) are 
 
 - `gen/` (ignored, built): the row contract's types generated from the .NET records, and the catalogue keys as a union.
 - `tokens.css`: the earlier window's palette, type scale, space, radius and motion as custom properties (D386); light and dark by `prefers-color-scheme`, or by `data-theme`; the only file that holds a value (`check-css.ts`, with the twins and the contrast table as tests). `base.css` holds the reset and the base rules; one stylesheet sits beside each component.
-- `atoms/`: the only components that render raw elements: box, text, icon (an in-house sprite), button, field, chip (chip, pill, count), rule, disclosure, time.
-- `molecules/`: state mark (colour + glyph + word), meta and evidence lines (how known, as of when, the tier), act button (a held press fills the button for a second, for an act marked irreversible), note, prose, fold, said head, side item, place button, pick, bar, toast, label with count.
-- `organisms/`: one row renderer by `Shape` (the kernel's row contract says how a row is drawn), the decision card, the run card, the transcript, the composer (one box with picks), the side list, the activity and status bars, toasts, a keyed list.
+- `atoms/`: the only components that render raw elements: box, text, icon (an in-house sprite), button, field, chip (chip, pill, count), rule, disclosure, time, kbd, scrim.
+- `molecules/`: state mark (colour + glyph + word), meta and evidence lines (how known, as of when, the tier), act button (a held press fills the button for a second, for an act marked irreversible), note, prose, fold, said head, side item, place button, pick, bar, toast, label with count, command item.
+- `organisms/`: one row renderer by `Shape` (the kernel's row contract says how a row is drawn), the decision card, the run card, the transcript, the composer (one box with picks), the side list, the activity and status bars, toasts, a keyed list, the palette and the shortcuts sheet.
 - `templates/`: `shell` (activity bar, side panel, pane, status bar) and `reading` (bar, one scrolling column that follows the foot, the docked composer).
 - `places/`: Home first; each place composes organisms and a template, nothing else.
-- `core/`: the row store fed by the snapshot and the changes (`views.tsx` is the one place the page speaks to the module), the router, translate.
+- `core/`: the row store fed by the snapshot and the changes (`views.tsx` is the one place the page speaks to the module), the router, translate, `keys` (the bindings, one table, and the listener) and `overlay` (what floats over the window now).
 
 A layer imports only the layers below it; `core` imports none of them. The layer check (`check-layers.ts`, run by
 `tools/rebuild-checks.ts`) fails an upward import and a raw element (JSX or a DOM call) outside `atoms`. Catalogues `en.json` and `zh-Hans.json`;
@@ -101,6 +101,21 @@ Behaviours proved (tests first, `src/Daoris.Host.Tests/ViewsTests.cs` and `check
 3. An ask pressed for a repository starts a quest and a line that Home lists, and the line's panel holds its parts and story.
 4. A press from the anonymous pipe, or on a row outside the open place, is refused.
 5. A page file that judges fails the layer check.
+
+## Slice 6: the palette, the keys and the side search
+
+Ctrl+K (or the side panel's field) opens a 640px box over a scrim. Its rows are rows of kind command (shape Command) that Views chooses, ranks and matches (`Palette.cs`): the places; the conversations, each opening its session; the acts a row offers that one press takes (an account's *sign in*, *Caught up*); settings found by name in the reader's language (`Lexicon` reads each unit's `Words.json`; they are offered once the `settings` place exists, which slice 9 builds); and, once words are typed, *Ask the front desk: “…”* last (it opens Home until the front desk place exists). The match is a subsequence, a match at a word's start beating one buried inside it; with no words everything is listed in order. An act marked irreversible is never listed: the palette's press is not a held one, so those stay on their card. `OPEN { place: "palette", query, lang }` answers a snapshot (a root row and the command rows) and leaves the place the window shows, and its pushed changes, as they are; `palette/side` is the side panel's own search, the same filtered to the conversations. A press on an act row is the press of the act it names, on the row it names, as the owner, judged where it always was. The page draws it (`organisms/palette`, `molecules/command-item`): arrows move, Enter opens the row's place or presses its first act (a refusal is said in the box, which stays open), Esc closes and returns the focus, and a key pressed while an input method composes is never read. `core/keys.ts` holds the bindings (Ctrl+K, Ctrl+/ the shortcuts sheet, Ctrl+1 to 3 the places, Esc); the sheet (`organisms/shortcuts`) lists those and the command rows a key reaches.
+
+Behaviours proved (tests first: `PaletteTests.cs`, `ViewsTests.cs`, `core/keys.test.ts`):
+1. An empty query lists the places, the conversations and the acts a row offers, never an irreversible one.
+2. A query keeps what matches, best first, and the last row asks the front desk with the words.
+3. Settings are found by name in the reader's language, once the place that shows them exists.
+4. The side's search is the palette filtered to the side's own conversations.
+5. A press on an act row goes to the row it is about, as the owner; one the palette never listed is refused.
+6. An account is signed in from the palette through the module while the open place stays open.
+7. Ctrl and a key is a binding; one more modifier, or a key pressed while composing, is not.
+
+Not yet: Ctrl+N and Ctrl+B, typed arguments in the catalogues.
 
 Then, one slice each: the launcher and the swap (versioned builds, a current pointer, a drain and the recovery path); Settings. `Daoris.Web` stays in the
 reference area; nothing of it is read.

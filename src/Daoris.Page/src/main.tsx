@@ -1,6 +1,7 @@
 import "./tokens.css";
 import "./base.css";
 import { createRoot } from "react-dom/client";
+import { useKeys } from "./core/keys.ts";
 import { lang } from "./core/translate.ts";
 import { usePlace } from "./core/router.ts";
 import { ViewsProvider } from "./core/views.tsx";
@@ -8,6 +9,8 @@ import { Asks } from "./places/asks.tsx";
 import { Home } from "./places/home.tsx";
 import { Session } from "./places/session.tsx";
 import { Studio } from "./places/studio.tsx";
+import { Palette } from "./organisms/palette.tsx";
+import { Shortcuts } from "./organisms/shortcuts.tsx";
 import { Toasts } from "./organisms/toasts.tsx";
 
 function Shown({ place }: { place: string }) {
@@ -21,7 +24,8 @@ function Shown({ place }: { place: string }) {
 
 function App() {
   const place = usePlace();
-  return <ViewsProvider place={place}><Shown place={place} /><Toasts /></ViewsProvider>;
+  useKeys();
+  return <ViewsProvider place={place}><Shown place={place} /><Palette /><Shortcuts /><Toasts /></ViewsProvider>;
 }
 
 document.documentElement.lang = lang;

@@ -18,6 +18,7 @@ public sealed class ViewService : IDisposable
     readonly Dictionary<string, Row> known = [];
     readonly Dictionary<string, (string Signature, long Version)> made = [];
     DateTimeOffset left;   // the seen mark, kept here: the log is read once, when the service starts, and MarkLeft moves it
+    IReadOnlyDictionary<string, Press> routes = new Dictionary<string, Press>();   // where a press on each row of the palette last opened goes
     TaskCompletionSource pulse = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public ViewService(IReadOnlyList<IRowSource> sources, string folder, IClock clock, Action afterPress, Action<string> log)
@@ -63,10 +64,18 @@ public sealed class ViewService : IDisposable
 
     /// <summary>The place as rows by id: a root, its sections, the rows chosen for them and what those name as children. A row Views makes
     /// takes a version that rises whenever what it holds changes.</summary>
-    internal Dictionary<string, Row> Compose(string place, DateTimeOffset since, int tail)
+    internal Dictionary<string, Row> Compose(string place, DateTimeOffset since, int tail, string query = "", string lang = "en")
     {
         lock (gate)
         {
+            if (Palette.Is(place))   // the palette: the commands the query finds, and where a press on each goes
+            {
+                var found = Palette.Find(known.Values, since, query, lang, place == Palette.Side, clock.Now);
+                routes = found.Routes;
+                var commands = found.Rows.ToDictionary(r => r.Id);
+                commands[place] = new Row(place, "place", 1, Text.Of("views.region"), null, RowState.Idle, null, null, null, [], new Evidence("measured", clock.Now, null), [.. found.Rows.Select(r => r.Id)], Shape.Region);
+                return commands;
+            }
             var layout = Places.Of(place, known.Values, since, tail);
             var rows = new Dictionary<string, Row>();
             void Take(string id)
@@ -131,6 +140,12 @@ public sealed class ViewService : IDisposable
     public async Task<Answer> PressAsync(Actor by, Press press, CancellationToken ct)
     {
         if (by.Kind != ActorKind.Owner) return new Answer(null, new Words("views.refused.channel"));
+        lock (gate)   // a press on a palette row is the press of the row's act that it names
+            if (routes.TryGetValue(press.RowId, out var target))
+            {
+                if (press.Verb != target.Verb) return new Answer(null, new Words("views.refused.acts"));
+                press = target with { Payload = press.Payload };
+            }
         if (press is { RowId: HomePlace.Finished, Verb: HomePlace.CaughtUpVerb })   // the one press Views answers itself: the seen mark moves to now
         {
             MarkLeft();

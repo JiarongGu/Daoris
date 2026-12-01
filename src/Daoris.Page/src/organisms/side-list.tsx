@@ -1,9 +1,12 @@
+import { show as open } from "../core/overlay.ts";
 import { show, ui } from "../core/translate.ts";
+import { comboOf } from "../core/keys.ts";
 import { addressOf } from "../core/router.ts";
 import { useRow } from "../core/views.tsx";
 import { Box } from "../atoms/box.tsx";
-import { Link } from "../atoms/button.tsx";
+import { Button, Link } from "../atoms/button.tsx";
 import { Icon } from "../atoms/icon.tsx";
+import { Kbd } from "../atoms/kbd.tsx";
 import { Text } from "../atoms/text.tsx";
 import { LabelCount } from "../molecules/label-count.tsx";
 import { SideItem } from "../molecules/side-item.tsx";
@@ -37,6 +40,7 @@ export function SideList({ region, place }: { region: string; place: string }) {
         <Box className="wordmark"><Text tone="strong">Daoris</Text><Text tone="faint">道衍</Text></Box>
         <Link href={addressOf("home")} className="side-new" label={ui("side.new")}><Icon name="plus" /></Link>
       </Box>
+      <Box className="side-search"><Button variant="search" onClick={() => open({ kind: "palette", side: true })}><Icon name="search" /><Text>{ui("side.search")}</Text><Kbd>{comboOf("palette") ?? ""}</Kbd></Button></Box>
       <Box className="side-groups">
         {(side?.children ?? []).map((id) => <Group key={id} id={id} place={place} />)}
         {empty ? <Text tone="faint">{ui("side.empty")}</Text> : null}

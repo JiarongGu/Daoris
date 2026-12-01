@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { ChangeMsg, OpenRequest, PressReply, PressRequest, Row, SnapshotMsg } from "../gen/contract.ts";
 import { go } from "./router.ts";
 import { Store } from "./store.ts";
+import { lang } from "./translate.ts";
 
 const module = "VIEWS";
 const Views = createContext<Store | null>(null);
@@ -60,6 +61,21 @@ export function useRow(id: string): Row | undefined {
 }
 
 export type Press = (row: string, verb: string, version: number, payload?: Record<string, string>) => Promise<PressReply>;
+
+/// The palette's command rows for the words typed, in the order the core ranked them (`palette/side` is the side panel's own search); nothing until the first answer.
+/// It asks again for each change of the words, keeps the last answer meanwhile and takes the answer of the latest ask alone. The page ranks and matches nothing.
+export function usePalette(scope: "palette" | "palette/side", query: string): Row[] | undefined {
+  const [rows, setRows] = useState<Row[]>();
+  useEffect(() => {
+    let live = true;
+    getBridge().invoke<SnapshotMsg, OpenRequest>(module, "OPEN", { payload: { place: scope, query, lang } }).then((snapshot) => {
+      const byId = new Map(snapshot.rows.map((row) => [row.id, row]));
+      if (live) setRows((byId.get(scope)?.children ?? []).flatMap((id) => byId.get(id) ?? []));
+    }, () => {});
+    return () => { live = false; };
+  }, [scope, query]);
+  return rows;
+}
 
 /// A press on a row's act, with the version shown and, for an act that takes the owner's words, its payload; resolves with the row as it now stands or the
 /// refusal's words.

@@ -62,8 +62,9 @@ way per job; React and `@shenora/react` are the only runtime dependencies; every
 - **Status bar** (24px): rows of kind `status` from the core, drawn as items: host state, waits on you, moving, accounts in a
   sentence, the language, the version. An item with an act is a press; the page computes none of the numbers.
 - **Palette** (Ctrl+K, also the sidebar's field): a box over a scrim, 640px. The core answers `OPEN { place: "palette", query }`
-  with rows of kind `command` (places, sessions, acts, settings, and *Ask the front desk: "…"* last); arrows move, Enter presses
-  the row's first act. The page ranks and matches nothing.
+  with rows of kind `command` (places, sessions, the acts a row offers that one press takes, settings, and *Ask the front desk: "…"* last, once words are typed); arrows
+  move, Enter opens the row's place or presses its first act. Views ranks and matches (a subsequence, a word's start first) in the reader's language; the page ranks
+  and matches nothing. The sidebar's field opens it filtered to the side's own conversations.
 - **Narrow**: under 64rem the sidebar is a drawer over the pane (a menu press in the bar, Esc closes) and the parts leave the
   bar; under 45rem the activity bar becomes the bottom tabs, the status bar goes (its count is the Home tab's), the rail
   is a full sheet, the decision card's answers stack, and the side gutter is 16px. No horizontal scroll at any width.
@@ -276,7 +277,7 @@ component's CSS in tokens. Nothing is imported from the reference area, and noth
   the system dialog; no: nothing changes) and *Sign in a Codex account?* (yes: the tool's own sign-in starts and your browser
   opens; no: nothing changes). One press each. The sign-in's phases then run in the card as a `phase-list`; done, a story row
   says *Signed in as …* and the account is Ready in the Studio. Declining is a press too, and the assistant hears it.
-- **Keys.** Ctrl+K palette; Ctrl+N new ask; Ctrl+1…4 the places; Ctrl+B the sidebar; Esc closes what floats; Tab order follows
+- **Keys.** Ctrl+K palette; Ctrl+/ the shortcuts sheet; Ctrl+1…3 the places; Esc closes what floats (Ctrl+N new ask and Ctrl+B the sidebar come with the slices that need them); Tab order follows
   reading order; every press has a focus ring.
 
 ## 7. Slices

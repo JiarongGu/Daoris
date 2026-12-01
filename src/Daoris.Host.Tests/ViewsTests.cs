@@ -188,21 +188,23 @@ public class ViewsTests
     }
 
     [Fact]
-    public async Task A_question_is_answered_from_the_palette_as_the_owner_while_the_place_the_window_shows_stays_open()
+    public async Task An_account_is_signed_in_from_the_palette_as_the_owner_while_the_place_the_window_shows_stays_open()
     {
         using var home = new Home();
         await using var page = new Page(home);
-        var id = (string)WaitingQuestion(await AskedAsync(page))!["id"]!;
+        await page.OpenShowingAsync("studio", "composer/account");
         var from = page.Changes.Count;
+        await page.PressAsync("composer/account", "add", new { agent = "choice/agent/claude-code", name = "m" });
+        await page.ChangeAsync("the account", c => c["upsert"]!.AsArray().Any(r => Is(r, "account") && (string?)r!["title"]!["authored"] == "m"), from);
+        var account = (string)Row(await page.OpenAsync("studio"), r => Is(r, "account") && (string?)r["title"]!["authored"] == "m")!["id"]!;
 
-        var palette = await page.CallAsync("OPEN", new { place = "palette", query = "", lang = "en" });
-        var command = Row(palette, $"command/act/{id}/yes")!;
-        var reply = await page.PressAsync((string)command["id"]!, "yes", (long)command["version"]!);
+        var palette = await page.CallAsync("OPEN", new { place = "palette", query = "sign", lang = "en" });
+        var command = Row(palette, $"command/act/{account}/sign-in")!;
+        var signed = await page.PressAsync((string)command["id"]!, "sign-in", (long)command["version"]!);
 
-        Assert.Equal("palette", (string?)palette["place"]);
-        Assert.Equal("Command", (string?)command["shape"]);
-        Assert.Null(reply["refusal"]);
-        await page.ChangeAsync("the question answered in a change to Home", c => c["upsert"]!.AsArray().Any(r => (string?)r!["id"] == id && (string?)r["state"] == "Done"), from);
+        Assert.Equal(("palette", "Command"), ((string?)palette["place"], (string?)command["shape"]));
+        Assert.Equal("agents.account.detail.ready", (string?)signed["row"]!["detail"]!["words"]!["key"]);   // the account's own row, answered
+        await page.ChangeAsync("the studio, still the open place, pushing the account ready", c => c["upsert"]!.AsArray().Any(r => (string?)r!["id"] == account && (string?)r["detail"]?["words"]?["key"] == "agents.account.detail.ready"), from);
     }
 
     static JsonNode? Row(JsonNode snapshot, Func<JsonNode, bool> where) => snapshot["rows"]!.AsArray().FirstOrDefault(r => where(r!));
