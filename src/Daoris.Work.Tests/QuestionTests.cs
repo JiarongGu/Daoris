@@ -289,4 +289,29 @@ public class QuestionTests
         var answered = await First(work, "builder-1");
         Assert.Equal((id, Outcome.TimedOut), (answered.Id, answered.Outcome));
     }
+
+    [Fact]
+    public async Task A_vacant_role_reaches_the_final_exit_only_after_its_vacancy_hours_counted_from_when_it_became_vacant_and_a_restart_keeps_the_count()
+    {
+        using var s = new Scratch();
+        File.WriteAllText(Path.Combine(s.Path, "casting.json"), """{"vacancyHours":2,"roles":[]}""");
+        var clock = new FakeClock();
+        var work = s.Work(clock);
+
+        var id = await work.AskAsync(ToRole(), Ct);
+        var row = await TheRow(work, id);
+        Assert.Equal(RowState.Waiting, row.State);   // vacant: a wait an agent holds, never the owner's yet
+        Assert.Empty(row.Acts);
+
+        clock.Now += TimeSpan.FromMinutes(119);
+        Assert.Equal(RowState.Waiting, (await TheRow(s.Work(clock), id)).State);   // a restart, still within the two hours
+        clock.Now += TimeSpan.FromMinutes(2);
+
+        foreach (var reader in new[] { work, s.Work(clock) })
+        {
+            row = await TheRow(reader, id);
+            Assert.Equal((RowState.NeedsYou, "work.exit.detail"), (row.State, row.Detail!.Words!.Key));
+            Assert.Equal(["yes", "no"], row.Acts.Select(a => a.Verb));
+        }
+    }
 }
