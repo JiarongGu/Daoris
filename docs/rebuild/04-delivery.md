@@ -101,7 +101,8 @@ the candidate's (`MergeResultAsync`), each declared gate runs on that tree in a 
 its pass kept as `merge:<gate>` by the merge tree. A red there is a `Red` back to Build and nothing lands; a gate that gives no
 answer waits for the next look. Two changes each green alone never land untested together.
 The merge lands only at the tip it was proved at (`MergeToLineAsync` with `onTip`): where the line moved in between, by a commit from outside
-Delivery, the merge refuses as moved and the run goes back to the re-proof, so no tree lands that no gate saw.
+Delivery, the merge refuses as moved and the run goes back to the re-proof, so no tree lands that no gate saw. One stop source covers a run’s whole act, Prove and Land: a stop ends the gates on a merge result as it ends the others, and
+the run is looked at once more, for a stop or a new candidate, right before the line is written.
 
 A proof of `Unknown` with conflict paths is never landed: the run goes back to Build as a `Red` naming the paths and the line's tip,
 so the builder rebases and submits again. After two such reds the way out is spent and the run waits on the owner through unit 6

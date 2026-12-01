@@ -47,6 +47,33 @@ public class LandTests
         Assert.True(File.Exists(Path.Combine(rig.Repo.Folder, "z.txt")) && File.Exists(Path.Combine(rig.Repo.Folder, "y.txt")));
     }
 
+    // Passes on the change alone; where the line's x.txt is in the copy too (the merge result) it writes its process id and never ends.
+    const string HangsAsMerged = "import fs from 'node:fs'; if (fs.existsSync('x.txt') && fs.existsSync('y.txt')) { fs.writeFileSync('pid.txt', String(process.pid)); setInterval(() => {}, 1000); } else process.exit(0);";
+
+    [Fact]
+    public async Task A_stop_during_the_gates_on_the_merge_ends_their_process_and_lands_nothing()
+    {
+        using var rig = new Rig(Checks, files: [("gate.mjs", HangsAsMerged)], minute: TimeSpan.FromMinutes(30));   // the gate's own deadline is far off: only the stop can end it
+        var (run, commit) = await rig.Build("work", "y.txt", "y\n");
+        var moved = rig.Repo.Commit("x.txt", "x\n", "the line moves on");
+        await rig.Delivery.SubmitAsync(run, commit, Bound);
+        var looking = rig.Delivery.LookAsync(Bound);
+        string? pid = null;
+        while (pid is null || !File.Exists(pid) || new FileInfo(pid).Length == 0)   // the gate writes its process id in the copy the merge result is proved in
+        {
+            if (pid is null) try { pid = Path.Combine(rig.CopyPath($"prove/{run.Value}"), "pid.txt"); } catch (ArgumentOutOfRangeException) { }
+            await Task.Delay(50, Bound);
+        }
+        var process = System.Diagnostics.Process.GetProcessById(int.Parse(File.ReadAllText(pid)));
+
+        await rig.Delivery.StopAsync(run, "no longer wanted", Bound);
+        await looking;
+        Assert.True(process.HasExited);
+        Assert.Equal(Step.Stopped, rig.Delivery.Judge(run).Step);
+        Assert.Empty(rig.All(run).OfType<Landed>());
+        Assert.Equal(moved, rig.Repo.Git("rev-parse", "main").Trim());
+    }
+
     [Fact]
     public async Task A_conflict_goes_back_to_the_builder_with_its_paths_and_asks_no_owner()
     {

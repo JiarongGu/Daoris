@@ -42,11 +42,10 @@ public sealed partial class Delivery
             }
             if (proof.Answer == Landing.Landed) break;
             if (await ProvedAsMergedAsync(id, run, declaration, ct) is not { } proved) return;
+            if (!Standing(id, asked)) return;   // the last look before the line is written: a stop or a new submit since the gates ended
             try { await options.Copies.MergeToLineAsync(repo, asked, line, CancellationToken.None, generated, proved.LineTip); }   // only the tree the gates saw: a moved line is proved again
             catch (CopyRefusedException e) when (e.Reason.Key == CopyRefusedException.Moved && tries < MovedTries)
             {
-                run = Fold(id);
-                if (run.Stopped is not null || run.Candidate?.Commit != asked) return;
                 continue;
             }
             proof = await options.Copies.IsOnAsync(repo, asked, line, ct, generated);
@@ -68,6 +67,9 @@ public sealed partial class Delivery
         }
         Append(id, new Landed(proof.LineTip));
     }
+
+    /// <summary>Whether the run still stands at the candidate that was judged ready: not stopped, no other candidate submitted.</summary>
+    bool Standing(string id, string asked) => Fold(id) is { Stopped: null } now && now.Candidate?.Commit == asked;
 
     /// <summary>Whether the candidate may land: the gates passed on its own tree, and where the line moved so that the merge makes another tree,
     /// they pass on that tree too, in a copy of its own. A red there sends the run back to Build; a gate that gives no answer waits for the next look.

@@ -126,18 +126,18 @@ public sealed partial class Delivery : IDelivery
             if (state.Stopped is null && state.Landed is null && state.Candidate is not null)
             {
                 step = Step.Prove;
-                using var stop = new CancellationTokenSource();
+                using var stop = new CancellationTokenSource();   // one for the whole act, the landing included: a stop reaches the gates on a merge too
                 lock (sync) stops[id] = stop;
                 try
                 {
                     using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, stop.Token);
                     await ProveAsync(id, linked.Token);
+                    state = Fold(id);
+                    step = Step.Land;
+                    if (state.Stopped is null && Judgement.Of(state, Requirements(state)).Step == Step.Land) await LandAsync(id, state, linked.Token);
                 }
                 catch (OperationCanceledException) when (stop.IsCancellationRequested && !ct.IsCancellationRequested) { }   // stopped: Return follows
                 finally { lock (sync) stops.Remove(id); }
-                state = Fold(id);
-                step = Step.Land;
-                if (state.Stopped is null && Judgement.Of(state, Requirements(state)).Step == Step.Land) await LandAsync(id, state, ct);
             }
             state = Fold(id);
             if (state.Landed is null && state.Stopped is null) return;
