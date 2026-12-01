@@ -11,7 +11,7 @@ namespace Daoris.Host;
 /// kind `choice`). A press with its words as payload runs the very verb of the command line (`ask`, `repo add`, `account add --machine`) through
 /// <see cref="Verbs"/> as the owner, so the host stays the one place each is judged; a refusal comes back as its words. Views has already refused any press that
 /// is not the owner's.</summary>
-sealed partial class OwnerRows(Home home, Units units, Verbs verbs, Daoris.Kernel.IClock clock) : IRowSource
+sealed class OwnerRows(Home home, Units units, Verbs verbs, Daoris.Kernel.IClock clock) : IRowSource
 {
     public const string ComposerKind = "composer";
 
@@ -22,9 +22,6 @@ sealed partial class OwnerRows(Home home, Units units, Verbs verbs, Daoris.Kerne
     readonly DateTimeOffset start = clock.Now;
 
     public string Kind => ComposerKind;
-
-    [GeneratedRegex("[^a-z0-9._-]+")]
-    private static partial Regex Unnamed();
 
     public async IAsyncEnumerable<RowChange> Watch([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
     {
@@ -58,7 +55,7 @@ sealed partial class OwnerRows(Home home, Units units, Verbs verbs, Daoris.Kerne
         string[]? words = row.Id switch
         {
             "composer/ask" when Field("repo") is { } repo && Field("words") is { } said => ["ask", repo, said],
-            "composer/repository" when Field("path") is { } path => ["repo", "add", Field("name") ?? NameOf(path), path],
+            "composer/repository" when Field("path") is { } path => ["repo", "add", Field("name") ?? Verbs.NameOf(path), path],
             "composer/account" when Field("agent") is { } agent && Field("name") is { } name => ["account", "add", agent, name, "--machine"],
             _ => null,
         };
@@ -71,9 +68,6 @@ sealed partial class OwnerRows(Home home, Units units, Verbs verbs, Daoris.Kerne
             return new Answer(known[row.Id].Row, null);
         }
     }
-
-    /// <summary>A repository's name from its folder's: lower-case letters, digits, '.', '_' and '-'.</summary>
-    static string NameOf(string path) => Unnamed().Replace(Path.GetFileName(path.TrimEnd('\\', '/')).ToLowerInvariant(), "-").Trim('-', '.', '_');
 
     static Answer Refuse(string key) => new(null, new Words(key));
 

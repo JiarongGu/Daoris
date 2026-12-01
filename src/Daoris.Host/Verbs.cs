@@ -11,7 +11,12 @@ namespace Daoris.Host;
 /// asks for a look when it is done; one that is refused says why.</summary>
 sealed class Verbs(Home home, Units units, Action look)
 {
-    static readonly Regex Name = new("^[a-z0-9][a-z0-9._-]*$");
+    // The one rule for a repository's or an account's name, and the name a folder's own becomes under it.
+    static readonly Regex Name = new("^[a-z0-9][a-z0-9._-]*$"), Unnamed = new("[^a-z0-9._-]+");
+
+    /// <summary>A name from a folder's: what the rule does not allow becomes '-', and the ends lose '-', '.' and '_'.</summary>
+    public static string NameOf(string path) => Unnamed.Replace(Path.GetFileName(path.TrimEnd('\\', '/')).ToLowerInvariant(), "-").Trim('-', '.', '_');
+
     /// <summary>One verb for one actor, the one the channel it came through was opened to: the owner's seat, or the anonymous pipe. An anonymous
     /// caller reads rows and updates the agents where the policy lets anyone; every other verb is the seat's.</summary>
     public async Task<string> RunAsync(string verb, string[] args, Actor by, CancellationToken ct)
