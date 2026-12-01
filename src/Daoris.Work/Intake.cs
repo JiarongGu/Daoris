@@ -36,14 +36,19 @@ public sealed class Intake(Work work, IClock? clock = null, TimeSpan? patience =
         return routed;
     }
 
-    /// <summary>The intake's pieces for registered repositories; none when it settled nothing.</summary>
+    /// <summary>The intake's pieces for registered repositories; none when it settled nothing. Asked as the intake's own actor, a job minted for
+    /// this ask.</summary>
     async Task<IReadOnlyList<Piece>> PlanAsync(AskId ask, string words, IReadOnlyDictionary<string, string> registered, CancellationToken ct)
     {
-        var asker = $"intake:{ask.Value}";
-        var question = new Question(asker, "none", Role, false, words, "", "", "", "", time.Now + (patience ?? TimeSpan.FromMinutes(30)), ask.Value)
-        { Detail = "registered repositories (name: path):\n" + string.Join("\n", registered.OrderBy(r => r.Key, StringComparer.Ordinal).Select(r => $"{r.Key}: {r.Value}")) };
-        var answered = await work.AnsweredAsync(await work.AskAsync(question, ct), ct);
-        return answered.Outcome == Outcome.Pass ? Read(answered.Words, registered) : [];
+        var asker = work.Actors.Mint(ActorKind.Job, null, false, new ActorScope(Role));
+        try
+        {
+            var question = new Question($"intake:{ask.Value}", "none", Role, false, words, "", "", "", "", time.Now + (patience ?? TimeSpan.FromMinutes(30)), ask.Value)
+            { Detail = "registered repositories (name: path):\n" + string.Join("\n", registered.OrderBy(r => r.Key, StringComparer.Ordinal).Select(r => $"{r.Key}: {r.Value}")) };
+            var answered = await work.AnsweredAsync(await work.AskAsync(question, asker, ct), ct);
+            return answered.Outcome == Outcome.Pass ? Read(answered.Words, registered) : [];
+        }
+        finally { work.Actors.End(asker, "done"); }
     }
 
     /// <summary>The array in the intake's words, its pieces for registered repositories with a title; pieces for any other are dropped.</summary>

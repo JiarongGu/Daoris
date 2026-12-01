@@ -52,7 +52,7 @@ public interface IWork
     Task<bool> TakeAsync(QuestId quest, string taker, CancellationToken ct);
     Task CloseAsync(QuestId quest, Closing closing, CancellationToken ct);     // Done(witness) | Declined(reason)
     Verdict Judge(Act act);                                                      // pure, no model
-    Task<QuestionId> AskAsync(Question question, CancellationToken ct);          // to a role's holder, or the owner
+    Task<QuestionId> AskAsync(Question question, Actor asker, CancellationToken ct);   // to a role's holder, or the owner
     Task AnswerAsync(QuestionId id, Outcome outcome, string words, Actor by, CancellationToken ct, string? tier = null);
     Task<Answered> AnsweredAsync(QuestionId id, CancellationToken ct);         // read from its facts; TimedOut at its deadline
     IRowSource Rows { get; }                                                     // kinds `ask`, `quest`, `question`
@@ -60,7 +60,9 @@ public interface IWork
 ```
 
 `Outcome` is Delivery's five (pass, red, refused, timed out, broken). The `Actor` (Kernel, D380) is the one the channel an
-answer came through was opened to (the owner's seat, a holder's or a builder's session), never named in the words. One predicate decides independence: an
+answer came through was opened to (the owner's seat, a holder's or a builder's session), never named in the words. A question is asked as
+its asker's own minted actor (a job scoped to the run for Delivery, one minted for the ask for Intake, the part for Lines), recorded on the
+question; an actor this home never minted asks nothing, and Work never stands in for an asker. One predicate decides independence: an
 answer by an actor of the family of the question's asker, or of a maker of the work judged, is refused as `own-work`; a holder is minted for
 its inquiry as its own family and must be the one bound to the question.
 

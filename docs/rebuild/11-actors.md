@@ -52,7 +52,7 @@ work and host fell from 6,480 to about 6,450 with it.
   a later one (a resume, a part after a restart, a hand-over) the previous part's family. Its tools and its permission asks are
   bound to that part's actor, so a late call on an older part's connection is that part's. The tools are `ask { role, words }` and
   `say { words }`: no line, session or sender field.
-- Work's `AnswerAsync` and `AcceptAsync` take the `Actor` (and the tier its session reports). The owner is `Kind == Owner`. An answer
+- Work's `AskAsync`, `AnswerAsync` and `AcceptAsync` take the `Actor` (and the tier its session reports). The owner is `Kind == Owner`. An answer
   to a role's question is refused as `own-work` when the answerer shares a family with the asker or any maker of the work; a maker
   id this home never minted refuses too, since it cannot be checked. A holder is minted `Agent` with a family of its own and is the
   only actor bound to answer its question.

@@ -188,7 +188,7 @@ public class QuestionTests
         var work = s.Work();
         var asker = work.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("build"));
         var maker = work.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("build"));
-        var id = await work.AskAsync(ToRole() with { AskerActor = asker.Id, Makers = [maker.Id] }, Ct);
+        var id = await work.AskAsync(ToRole() with { Makers = [maker.Id] }, asker, Ct);
 
         Assert.Equal("work.refused.unbound", await Refusal(() => work.AnswerAsync(id, Outcome.Pass, "x", work.Holder(), Ct)));   // nobody was started yet
         await work.BindAsync(id);

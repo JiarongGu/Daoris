@@ -31,6 +31,25 @@ public class PortTests
     }
 
     [Fact]
+    public async Task Deliverys_question_is_asked_as_the_runs_own_actor_never_as_works_and_an_actor_this_home_never_minted_asks_nothing()
+    {
+        using var s = new Scratch();
+        Cast(s, "reader", "machine");
+        var work = s.Work();
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var asking = new Answerers(work, clock: new FakeClock()).HolderAsync(new RunId("r1"), "reader", "no answerer is ready", stop.Token);
+        await Rows.Of(work, "question", 1);
+
+        var asker = work.Actors.Get(work.Bus.Journal().Single(p => p.Kind == "question.asked@1").Actor)!;
+        Assert.Equal((ActorKind.Job, "delivery", "r1"), (asker.Kind, asker.Role, asker.Line));
+        var question = new Question("delivery:r2", "none", "reader", false, "Sound?", "", "", "", "", DateTimeOffset.UtcNow.AddHours(1), "r2");
+        var refused = await Assert.ThrowsAsync<WorkRefusedException>(() => work.AskAsync(question, asker with { Id = "actor-forged" }, Ct));
+        Assert.Equal("work.refused.actor", refused.Reason.Key);
+        stop.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => asking);
+    }
+
+    [Fact]
     public async Task A_landing_is_the_owners_where_the_policy_says_so_and_only_there()
     {
         using var s = new Scratch();

@@ -51,13 +51,13 @@ public sealed class Work : IWork
     public Task CloseAsync(QuestId quest, Closing closing, CancellationToken ct) => Changed(() => ledger.CloseAsync(quest, closing, ct));
 
     /// <summary>A question reaches the owner only for an act the judge classes owner; the flag alone is never enough.</summary>
-    public Task<QuestionId> AskAsync(Question question, CancellationToken ct)
+    public Task<QuestionId> AskAsync(Question question, Actor asker, CancellationToken ct)
     {
         question.Check();
         if (question.ToOwner && (string.IsNullOrWhiteSpace(question.ActKind)
             || Judge(new Act(question.ActKind, Casting.Normalize(question.Place), question.Asker, [])) is not { Class: Class.Owner, Rule: not "unknown-kind" }))
             throw WorkWords.Refuse("the policy does not make this the owner's", WorkWords.RefusedNotOwners);
-        return Changed(() => questions.AskAsync(question, ct));
+        return Changed(() => questions.AskAsync(question, asker, ct));
     }
 
     /// <summary>Written when a holder is started for a role's question: only that session may answer it.</summary>

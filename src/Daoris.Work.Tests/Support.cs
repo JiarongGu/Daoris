@@ -67,10 +67,16 @@ static class WorkExtensions
         return await work.AnsweredAsync(id, cts.Token);
     }
 
-    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Work, Actor> holders = new();
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Work, Actor> holders = new(), askers = new();
 
     /// <summary>The one agent actor a Work's tests start as the holder of its questions: its own family.</summary>
     public static Actor Holder(this Work work) => holders.GetValue(work, w => w.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("reader")));
+
+    /// <summary>The one agent actor a Work's tests ask its questions as, where the test is not about who asks: a builder of its own family.</summary>
+    public static Actor Asker(this Work work) => askers.GetValue(work, w => w.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("build")));
+
+    /// <summary>A question asked as the tests' asker.</summary>
+    public static Task<QuestionId> AskAsync(this Work work, Question question, CancellationToken ct) => work.AskAsync(question, work.Asker(), ct);
 
     /// <summary>Binds the holder actor as the holder of an open question, at the holder it now stands at.</summary>
     public static Task BindAsync(this Work work, QuestionId id, string name = "reader") =>

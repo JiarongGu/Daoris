@@ -84,17 +84,18 @@ sealed class Questions
 
     public (Holder? Holder, IReadOnlyList<string> Tried) Walk(string role, string place) => Cast().Walk(role, Casting.Normalize(place));
 
-    public async Task<QuestionId> AskAsync(Question question, CancellationToken ct)
+    /// <summary>Asked as the asker's own minted actor, which the question records; Work never stands in for an asker.</summary>
+    public async Task<QuestionId> AskAsync(Question question, Actor by, CancellationToken ct)
     {
         question.Check();
+        var asker = actors.Get(by.Id) ?? throw WorkWords.Refuse($"{by.Id} is not an actor of this home", WorkWords.RefusedActor);
         var place = Casting.Normalize(question.Place);
         using var _ = await locks.LockAsync("questions", Wait, ct);
         var key = Key(question, place);
         if (States().LastOrDefault(q => q.Key == key) is { Answer: null } waiting) return new QuestionId(waiting.Id);
 
         var id = "n-" + Guid.NewGuid().ToString("N")[..8];
-        question = question with { Place = place };
-        var asker = question.AskerActor is { } a && actors.Get(a) is { } minted ? minted : self;
+        question = question with { Place = place, AskerActor = asker.Id };
         var timer = bus.Set(DeadlineKind, id, question.Deadline, self);
         if (question.ToOwner) Append(new QuestionFact("asked", id, key, question, "owner", Timer: timer), asker);
         else
