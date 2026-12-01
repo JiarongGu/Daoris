@@ -77,4 +77,30 @@ public class SettingsTests
         Assert.Equal(["settings", "settings/language", "settings/risk", "settings/machine"], again["region/side"].Children.Select(c => again[c].Opens));   // the list; the page is the one open
         Assert.True(Places.Exists("settings/risk") && !Places.Exists("settings/nothing"));
     }
+
+    static Row Setting(string id, string kind, string subject, Shape shape = Shape.Setting, RowState state = RowState.Idle) =>
+        new(id, kind, 1, Text.Written(id), null, state, null, null, null, [], new Evidence("read", Noon, null), [], shape, subject, Class: "none");
+
+    [Fact]
+    public void Settings_are_picked_by_kind_so_a_repository_named_like_a_domain_never_shows_in_them()
+    {
+        var rows = new[] { Setting("risk/spend.money", "setting", "risk"), Setting("setup/machine/line", "setup", "machine"), Setting("setup/risk/line", "setup", "risk"), Setting("machine/vacancyHours", "setting", "machine") };
+        var machine = Places.Of("settings/machine", rows, DateTimeOffset.MinValue, 50);
+        var risk = Places.Of("settings/risk", rows, DateTimeOffset.MinValue, 50);
+
+        Assert.Equal(["machine/vacancyHours"], machine.Regions.Single(r => r.Id == Places.Main).Sections.SelectMany(s => s.Members));
+        Assert.DoesNotContain("setup/risk/line", risk.Regions.Single(r => r.Id == Places.Main).Sections.SelectMany(s => s.Members));
+        Assert.Equal(["risk/spend.money"], risk.Regions.Single(r => r.Id == Places.Side).Sections.Single(s => s.Id == "side/settings/risk").Members);   // nor in the list's count
+    }
+
+    [Fact]
+    public void An_unreadable_risk_record_is_drawn_with_its_reason_instead_of_empty_folds()
+    {
+        var rows = new[] { Setting("risk/unreadable", "setting", "risk", Shape.Item, RowState.Failed) };
+        var main = Places.Of("settings/risk", rows, DateTimeOffset.MinValue, 50).Regions.Single(r => r.Id == Places.Main).Sections;
+
+        var shown = Assert.Single(main, s => s.Members.Contains("risk/unreadable"));
+        Assert.Equal(RowState.Failed, shown.State);
+        Assert.DoesNotContain(main, s => s.Fold is not null);   // no fold stands empty under it
+    }
 }

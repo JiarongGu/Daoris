@@ -40,6 +40,7 @@ public sealed class Work : IWork, IDisposable
         questionRows = new WorkRows("question", () => WorkRows.QuestionRows(questions.States(), clock.Now), PressQuestion);
         holders = new WorkRows("holder", () => WorkRows.HolderRows(questions.States(), clock.Now));
         settings = new SettingRows(policy, questions.Casting, clock);
+        policy.Changed += settings.Refresh;   // a verb of the policy, the console's or the window's, shows at once
         subscription = Bus.Subscribe(new Subscriber("work", ["question.deadline", "question.vacancy", "request.ended", "casting.read"], async (told, ct) =>
         {
             if (told.Kind == CastingReadKind) await ReadCastingAsync(ct);

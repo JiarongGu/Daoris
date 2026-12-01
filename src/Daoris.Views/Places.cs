@@ -102,9 +102,11 @@ public static class Places
         new Section("side/repositories", "views.studio.repositories", Ids(repositories), Opens: "studio"),
     ], []);
 
-    /// <summary>The settings a domain holds, by the domain each names as its subject, in their order; what a unit proposes to change in them (a card) stands apart.</summary>
+    /// <summary>The settings a domain holds: the rows of the kinds that are settings (a unit's `setting`, Views' own `preference`) drawn as one, by the domain each names as
+    /// its subject, in their order. A repository's set-up choices are of a kind of their own and never count, whatever the repository is called; what a unit proposes to change
+    /// in them (a card) stands apart.</summary>
     static List<Row> SettingsOf(IReadOnlyCollection<Row> rows, string domain) =>
-        [.. rows.Where(r => r.Shape == Shape.Setting && r.Subject == domain).OrderBy(r => r.Id, StringComparer.Ordinal)];
+        [.. rows.Where(r => r.Shape == Shape.Setting && r.Kind is "setting" or "preference" && r.Subject == domain).OrderBy(r => r.Id, StringComparer.Ordinal)];
 
     /// <summary>Settings, a list and a page: the side lists the domains as links with how many settings each holds, and the page is one domain. The risk policy's acts stand in
     /// folds by the class each holds (the owner's open, the others closed) under what is proposed and waits; the machine's settings in one open fold. Each fold line shows its values.</summary>
@@ -113,8 +115,10 @@ public static class Places
         var mine = SettingsOf(rows, domain);
         var side = new Region(Side, [.. DeskPin(rows) is { } pin ? [pin] : Array.Empty<Section>(), .. Domains.Select(d => new Section($"side/settings/{d}", DomainTitle(d), Ids(SettingsOf(rows, d)), Opens: DomainPlace(d)))], []);
         var proposals = rows.Where(r => r.Kind == "proposal" && r.Subject == domain).OrderBy(r => r.Id, StringComparer.Ordinal).ToList();
+        var unreadable = rows.Where(r => r.Kind == "setting" && r.Shape == Shape.Item && r.State == RowState.Failed && r.Subject == domain).OrderBy(r => r.Id, StringComparer.Ordinal).ToList();
         IReadOnlyList<Section> sections = domain switch
         {
+            "risk" when unreadable.Count > 0 => [new Section("section/settings-unreadable", DomainTitle(domain), Ids(unreadable), State: RowState.Failed)],   // the record cannot be read: its reason, not folds that hold nothing
             "risk" =>
             [
                 .. proposals.Count > 0 ? [new Section("section/settings-proposal", "views.settings.proposal", Ids(proposals), State: RowState.NeedsYou, Draw: Shape.Card)] : Array.Empty<Section>(),

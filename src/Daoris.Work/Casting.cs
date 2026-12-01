@@ -67,6 +67,13 @@ sealed class Casting(string home)
 
     public const double DefaultVacancyHours = 24, DefaultTurnMinutes = 30;
 
+    /// <summary>The numbers the casting file may hold, each with its default and the range it takes (a wait of hours up to a month, a turn of minutes up to a day): the one
+    /// rule, for the reading below and for the Settings rows alike. A value outside the range, or not a number, reads as the default.</summary>
+    public static readonly IReadOnlyList<(string Name, double Default, double Min, double Max)> Numbers =
+        [("vacancyHours", DefaultVacancyHours, 0, 720), ("turnMinutes", DefaultTurnMinutes, 1, 1440)];
+
+    public static bool Valid(string name, double value) => Numbers.First(n => n.Name == name) is var n && double.IsFinite(value) && value >= n.Min && value <= n.Max;
+
     static readonly JsonSerializerOptions Strict = new(JsonSerializerDefaults.Web) { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow };
 
     /// <summary>A place as machine/workspace/repository: blanks and doubled slashes dropped, the machine first.</summary>
@@ -85,13 +92,13 @@ sealed class Casting(string home)
         {
             var file = JsonSerializer.Deserialize<CastFile>(File.ReadAllText(path), Strict);
             var rows = file?.Roles ?? [];
-            var hours = file?.VacancyHours is { } h and >= 0 ? h : DefaultVacancyHours;
-            var turn = file?.TurnMinutes is { } m and > 0 ? m : DefaultTurnMinutes;
+            var hours = file?.VacancyHours is { } h && Valid("vacancyHours", h) ? h : DefaultVacancyHours;
+            var turn = file?.TurnMinutes is { } m && Valid("turnMinutes", m) ? m : DefaultTurnMinutes;
             if (rows.Any(r => r is not { Role.Length: > 0, Place.Length: > 0, Agent.Length: > 0, Account.Length: > 0 } || r.Role.Trim().Length == 0 || r.Access is not (null or "full" or "restricted")))
-                return new([], false, hours);
+                return new([], false, hours, turn);
             return new([.. rows.Select(r => new Holder(r.Role!, Normalize(r.Place), r.Agent!, r.Account!, r.Model, r.Effort, r.Access ?? "restricted"))], true, hours, turn);
         }
-        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return new([], false, HoursOf(path)); }
+        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return new([], false, Within("vacancyHours"), Within("turnMinutes")); }
     }
 
     /// <summary>A role at a place as a set-up reads it: the place's own row and the narrowest wider one that covers it.</summary>
@@ -120,6 +127,9 @@ sealed class Casting(string home)
             }
         });
     }
+
+    /// <summary>The number the file holds under a name when it is within its range, else the default.</summary>
+    double Within(string name) => Setting(name) is { } v && Valid(name, v) ? v : Numbers.First(n => n.Name == name).Default;
 
     /// <summary>The number the file itself holds under a top-level name (`vacancyHours`, `turnMinutes`), or null where it holds none or cannot be read.</summary>
     public double? Setting(string name)
@@ -168,16 +178,5 @@ sealed class Casting(string home)
         watcher.Error += (_, _) => changed();
         watcher.EnableRaisingEvents = true;
         return watcher;
-    }
-
-    /// <summary>The wait the file names even where the rest of it cannot be read; a day where it names none.</summary>
-    static double HoursOf(string path)
-    {
-        try
-        {
-            using var doc = JsonDocument.Parse(File.ReadAllText(path));
-            return doc.RootElement.TryGetProperty("vacancyHours", out var h) && h.ValueKind == JsonValueKind.Number && h.GetDouble() >= 0 ? h.GetDouble() : DefaultVacancyHours;
-        }
-        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException or InvalidOperationException) { return DefaultVacancyHours; }
     }
 }
