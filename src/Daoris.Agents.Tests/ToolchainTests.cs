@@ -143,19 +143,19 @@ public class ToolchainTests : IDisposable
         Assert.True(Directory.Exists(Installed("claude-code", "1.1.0")));
         Assert.Equal("1.1.0", toolchain.Entry(Claude)!.Previous!.Version);
 
-        Updater().Rollback(Claude);
+        await Updater().RollbackAsync(Claude, CancellationToken.None);
         Assert.Equal("1.1.0", toolchain.Entry(Claude)!.Version);
         Assert.StartsWith(Installed("claude-code", "1.1.0"), toolchain.Program(Claude));   // the next start runs it
         Assert.Equal("1.2.0", toolchain.Entry(Claude)!.Previous!.Version);
 
-        Updater().Rollback(Claude);
+        await Updater().RollbackAsync(Claude, CancellationToken.None);
         Assert.Equal("1.2.0", toolchain.Entry(Claude)!.Version);
     }
 
     [Fact]
     public async Task A_rollback_with_no_previous_version_says_so_and_a_kind_nobody_ships_is_refused_naming_those_that_exist()
     {
-        var none = Assert.Throws<InvalidOperationException>(() => Updater().Rollback(Claude));
+        var none = await Assert.ThrowsAsync<InvalidOperationException>(() => Updater().RollbackAsync(Claude, CancellationToken.None));
         Assert.Contains("claude-code", none.Message);
 
         var unknown = await Assert.ThrowsAsync<ArgumentException>(() => Updater().UpdateAsync(new AgentId("nobody"), null, CancellationToken.None));
@@ -198,6 +198,113 @@ public class ToolchainTests : IDisposable
         Assert.EndsWith("codex.js", AgentAdapter.For(AgentId.CodexAcp)!.FindCli(install));
         Assert.StartsWith(exe, AgentAdapter.For(Claude)!.FindCli(install));
         Assert.Null(AgentAdapter.For(Claude)!.FindCli(dir.Sub("empty")));
+    }
+
+    // A version is a folder name and an npm argument: only a plain semver is one, from the owner's press or from the registry alike.
+    sealed class SaysLatest(string version) : IToolInstaller
+    {
+        public Task<string> LatestAsync(string package, CancellationToken ct) => Task.FromResult(version);
+        public Task<string> InstallAsync(string package, string version, string folder, CancellationToken ct) => throw new InvalidOperationException("must not install");
+    }
+
+    string Sentinel()
+    {
+        var file = Path.Combine(dir.Sub("home"), "x", "keep.txt");
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, "mine");
+        return file;
+    }
+
+    [Theory]
+    [InlineData("../../x")]
+    [InlineData("latest")]
+    [InlineData("^1")]
+    [InlineData("1.0")]
+    [InlineData("1.0.0/../../x")]
+    [InlineData("1.0.0\n")]
+    public async Task A_version_that_is_not_a_plain_semver_is_refused_and_nothing_is_deleted(string version)
+    {
+        registry.Version(Published.Claude, "1.0.0");
+        await Updater().UpdateAsync(Claude, "1.0.0", CancellationToken.None);
+        var sentinel = Sentinel();
+        var before = File.ReadAllText(Path.Combine(dir.Sub("home"), "toolchain.json"));
+
+        var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => Updater().UpdateAsync(Claude, version, CancellationToken.None));
+
+        Assert.Contains("version", refused.Message);
+        Assert.True(File.Exists(sentinel));
+        Assert.True(Directory.Exists(Installed("claude-code", "1.0.0")));
+        Assert.Equal(before, File.ReadAllText(Path.Combine(dir.Sub("home"), "toolchain.json")));
+    }
+
+    [Fact]
+    public async Task An_absolute_path_as_the_version_is_refused_and_what_it_names_is_not_deleted()
+    {
+        var victim = dir.Sub("victim");
+        Directory.CreateDirectory(victim);
+        File.WriteAllText(Path.Combine(victim, "keep.txt"), "mine");
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Updater().UpdateAsync(Claude, victim, CancellationToken.None));
+
+        Assert.True(File.Exists(Path.Combine(victim, "keep.txt")));
+    }
+
+    [Fact]
+    public async Task A_latest_the_registry_names_that_is_not_a_plain_semver_is_refused_as_a_named_one_is()
+    {
+        var sentinel = Sentinel();
+        var updater = new ToolchainUpdater(toolchain, new SaysLatest("../../x"), held, new FakeClock(), TimeSpan.FromSeconds(30));
+
+        var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => updater.UpdateAsync(Claude, null, CancellationToken.None));
+
+        Assert.Contains("version", refused.Message);
+        Assert.True(File.Exists(sentinel));
+    }
+
+    [Fact]
+    public async Task A_version_a_running_agent_uses_is_kept_through_updates_and_pruned_at_the_first_update_after_it_ends()
+    {
+        foreach (var version in new[] { "1.0.0", "1.1.0", "1.2.0", "1.3.0" }) registry.Version(Published.Claude, version);
+        await Updater().UpdateAsync(Claude, "1.0.0", CancellationToken.None);
+        await using var live = held.Start(new ProcessSpec(toolchain.Program(Claude)!, [], dir.Path, new Dictionary<string, string?>(), false, null), "agent:claude-code:a");
+
+        await Updater().UpdateAsync(Claude, "1.1.0", CancellationToken.None);
+        await Updater().UpdateAsync(Claude, "1.2.0", CancellationToken.None);
+        Assert.True(Directory.Exists(Installed("claude-code", "1.0.0")));   // an agent still runs from it
+
+        await live.EndTreeAsync();
+        await live.Exited.WaitAsync(TimeSpan.FromSeconds(30));
+        await Updater().UpdateAsync(Claude, "1.3.0", CancellationToken.None);
+
+        Assert.False(Directory.Exists(Installed("claude-code", "1.0.0")));
+        Assert.False(Directory.Exists(Installed("claude-code", "1.1.0")));
+        Assert.True(Directory.Exists(Installed("claude-code", "1.2.0")));   // the previous
+    }
+
+    [Fact]
+    public void A_path_is_kept_relative_unless_it_lies_outside_the_home_and_a_name_that_merely_begins_with_dots_is_inside()
+    {
+        var home = dir.Sub("home");
+        Assert.Equal("..odd/p.js", toolchain.Kept(Path.Combine(home, "..odd", "p.js")));
+        Assert.Equal("a/b.js", toolchain.Kept(Path.Combine(home, "a", "b.js")));
+        var outside = Path.Combine(dir.Path, "elsewhere", "p.js");
+        Assert.Equal(outside, toolchain.Kept(outside));
+    }
+
+    [Fact]
+    public async Task A_rollback_shakes_hands_with_the_previous_version_first_and_refuses_changing_nothing_when_it_fails()
+    {
+        registry.Version(Published.Claude, "1.0.0");
+        registry.Version(Published.Claude, "1.1.0");
+        await Updater().UpdateAsync(Claude, "1.0.0", CancellationToken.None);
+        await Updater().UpdateAsync(Claude, "1.1.0", CancellationToken.None);
+        File.WriteAllText(Path.Combine(Installed("claude-code", "1.0.0"), "node_modules", "@agentclientprotocol", "claude-agent-acp", "index.js"), Published.Broken);
+        var before = File.ReadAllText(Path.Combine(dir.Sub("home"), "toolchain.json"));
+
+        var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => Updater().RollbackAsync(Claude, CancellationToken.None));
+
+        Assert.Contains("boom: the adapter cannot start", refused.Message);
+        Assert.Equal(before, File.ReadAllText(Path.Combine(dir.Sub("home"), "toolchain.json")));
     }
 
     // Found on the machine: npm's own .cmd shim names its script through a variable, which no shim reader knows, so npm is found by where it
