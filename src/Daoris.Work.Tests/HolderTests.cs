@@ -199,15 +199,14 @@ public class HolderTests
 
         var asked = rig.Clock.Now;
         var id = await work.AskAsync(rig.Ask() with { Deadline = asked.AddDays(10) }, Ct);
-        await UntilAsync(() => inquirer.Asked.Count > 0, "the holder's failed try");
-        await Task.Delay(200);   // the runner looks again and again; the holder that failed is not the one it moves the question to
+        await UntilAsync(() => inquirer.Asked.Count > 0 && work.Unanswered().Count == 0, "the holder's failed try, the question vacant");
+        await work.RevisitAsync(Ct);   // the runner's look: the holder that failed is not the one it moves the question to
         rig.Clock.Now = asked.AddMinutes(119);
-        await Task.Delay(200);
+        await work.RevisitAsync(Ct);
         Assert.Equal(RowState.Waiting, (await TheRow(work, id)).State);
         rig.Clock.Now = asked.AddMinutes(121);
 
         var row = await TheRow(work, id);
-        for (var i = 0; i < 300 && row.State != RowState.NeedsYou; i++) { await Task.Delay(10); row = await TheRow(work, id); }
         Assert.Equal((RowState.NeedsYou, "work.exit.detail"), (row.State, row.Detail!.Words!.Key));
         Assert.Single(inquirer.Asked);
     }
