@@ -48,7 +48,7 @@ built by Vite; React and `@shenora/react` (pinned to the published version) are 
 - `organisms/`: one row renderer by `Shape` (the kernel's row contract says how a row is drawn), the decision card, the run card, the transcript, the composer (one box with picks, a second send *Send now*, and the row's other acts under it), the dock (open waits, queued words, the composer), the digest, the rail with the agent row, the side list, the activity and status bars, toasts, a keyed list.
 - `templates/`: `shell` (activity bar, side panel, pane, the rail from 80rem, status bar) and `reading` (bar, one scrolling column that follows the foot, the docked composer).
 - `places/`: Home first; each place composes organisms and a template, nothing else.
-- `core/`: the age, the rail's shown choice and its key (Ctrl+Alt+B), the row store fed by the snapshot and the changes (`views.tsx` is the one place the page speaks to the module), the router, translate.
+- `core/`: the age (with `short`, the one reading of the clock, for display only), the rail's shown choice and its key (Ctrl+Alt+B), the row store fed by the snapshot and the changes (`views.tsx` is the one place the page speaks to the module), the router, translate.
 
 A layer imports only the layers below it; `core` imports none of them. The layer check (`check-layers.ts`, run by
 `tools/rebuild-checks.ts`) fails an upward import and a raw element (JSX or a DOM call) outside `atoms`. Catalogues `en.json` and `zh-Hans.json`;
@@ -109,7 +109,7 @@ A line's bar says where it stands in one line (state, the cause its unit worded,
 `Since`, the moment the line came to stand there, drawn as an age). Under the story, in the dock, stand the line's open waits (cards that need the owner, oldest
 first, in `section/waits`), the words the owner has queued (rows of kind `word`, `section/queued`: their own ordinary words still held, each labelled with what it
 waits for and offering *Send now*, edit or remove; Delivery's findings and Daoris's own words are never there) and the composer, whose second send, *Send now*
-(`say-now`), stops the turn first. Once a wait is settled it stands in the story where it arose. The line offers *Hand
+(`say-now`), stops the turn first; *Newest* stands on the dock's top edge. Once a wait is settled it stands in the story where it arose. The line offers *Hand
 over*, *Finish* (Daoris tells the builder, once, at the end of a turn, to wrap up; it never starts a turn), *Stop the turn* (while one runs: it is cancelled,
 nothing is told, and the line waits for the owner's next word) and *Stop this line* (held to confirm) as separate presses; each refusal is its act's own words.
 A line whose last part ended at its limit says on which account and until when (or that no reset is known), and offers *Go on now with…* where another account of

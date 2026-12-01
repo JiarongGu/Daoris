@@ -5,10 +5,10 @@ import { useRow } from "../core/views.tsx";
 import { Box } from "../atoms/box.tsx";
 import { Button } from "../atoms/button.tsx";
 import { Icon } from "../atoms/icon.tsx";
-import { Count } from "../atoms/chip.tsx";
-import { Heading, Text } from "../atoms/text.tsx";
+import { Text } from "../atoms/text.tsx";
 import { Well } from "../atoms/well.tsx";
 import { Card } from "../molecules/card.tsx";
+import { LabelCount } from "../molecules/label-count.tsx";
 import { RowList } from "./row-list.tsx";
 import "./rail.css";
 
@@ -19,8 +19,7 @@ function RailCard({ id }: { id: string }) {
   return (
     <Card as="section" className="rail-card" data={id}>
       <Box className="rail-card-head">
-        <Heading level={3}>{show(card.title)}</Heading>
-        <Count>{card.children.length}</Count>
+        <LabelCount label={show(card.title)} count={card.children.length} state={card.state} />
         {card.detail ? <Text tone="faint">{show(card.detail)}</Text> : null}
       </Box>
       {card.children.length > 0 ? <RowList parentId={id} tight /> : <Text tone="faint">{ui("rail.empty")}</Text>}
