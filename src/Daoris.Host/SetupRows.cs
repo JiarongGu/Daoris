@@ -154,7 +154,7 @@ sealed class SetupRows(Home home, Units units, IClock clock, Action<string> log)
             {
                 log($"setup: {repo}: {e.Message}");
                 plans.Remove(repo);
-                lock (gate) fresh.AddRange(known.Values.Select(k => k.Row).Where(r => r.Subject == repo && r.Id != $"setup/{repo}/apply"));
+                lock (gate) fresh.AddRange(known.Values.Select(k => k.Row with { Version = 0 }).Where(r => r.Subject == repo && r.Id != $"setup/{repo}/apply"));   // as drawn, so they are not sent again
                 fresh.Add(Make($"setup/{repo}/apply", "setup", repo, Say("host.setup.plan.unread", ("why", e.Message)), state: RowState.Failed, shape: Shape.Item));
             }
         }
