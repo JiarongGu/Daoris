@@ -1,0 +1,22 @@
+{
+  "state.idle": "Idle",
+  "state.working": "Working",
+  "state.waiting": "Waiting",
+  "state.needs-you": "Needs you",
+  "state.done": "Done",
+  "state.failed": "Failed",
+  "state.off": "Off",
+  "evidence.read": "read",
+  "evidence.said": "said",
+  "evidence.measured": "measured",
+  "evidence.guessed": "guessed",
+  "evidence.line": "{how}, as of {time}",
+  "evidence.tier": "model tier {tier}",
+  "act.hold": "Hold to confirm: this cannot be taken back",
+  "act.sending": "Sending",
+  "rail.home": "Home",
+  "rail.label": "Places",
+  "home.empty": "Nothing here",
+  "home.connecting": "Connecting to Daoris",
+  "page.refused": "Refused: {words}"
+}

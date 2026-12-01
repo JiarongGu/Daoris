@@ -183,7 +183,7 @@ public class HostTests
     public async Task The_fault_knob_is_honoured_only_when_testing_is_also_said()
     {
         using var home = new Home();
-        await home.ServeAsync(new Dictionary<string, string> { ["DAORIS_HOST_FAULT"] = "lines" });
+        await home.ServeAsync(new Dictionary<string, string> { ["DAORIS_HOST_FAULT"] = "lines", ["DAORIS_HOST_TESTING"] = "0" });
 
         await home.LogUntilAsync("the ignored fault", t => t.Contains("DAORIS_HOST_FAULT"));
         await Task.Delay(2_000);   // several looks at this pace

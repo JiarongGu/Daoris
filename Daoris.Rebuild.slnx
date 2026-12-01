@@ -13,6 +13,10 @@
     <Project Path="src/Daoris.Work.Tests/Daoris.Work.Tests.csproj" />
     <Project Path="src/Daoris.Lines/Daoris.Lines.csproj" />
     <Project Path="src/Daoris.Lines.Tests/Daoris.Lines.Tests.csproj" />
+    <Project Path="src/Daoris.Views/Daoris.Views.csproj" />
+    <Project Path="src/Daoris.Views.Tests/Daoris.Views.Tests.csproj" />
+    <Project Path="src/Daoris.Shell/Daoris.Shell.csproj" />
+    <Project Path="src/Daoris.Shell.Stub/Daoris.Shell.Stub.csproj" />
     <Project Path="src/Daoris.Host/Daoris.Host.csproj" />
     <Project Path="src/Daoris.Host.Tests/Daoris.Host.Tests.csproj" />
   </Folder>

@@ -123,17 +123,16 @@ sealed class Home : IDisposable
     public async Task<Server> ServeAsync(IDictionary<string, string>? env = null)
     {
         var standIn = "daoris-standin-" + Guid.NewGuid().ToString("N")[..12];
-        var all = new Dictionary<string, string>(env ?? new Dictionary<string, string>())
-        {
-            ["DAORIS_HOST_TESTING"] = "1", ["DAORIS_HOST_SHELL"] = ShellStubExe, ["DAORIS_STANDIN_PIPE"] = standIn,
-        };
+        // The stand-in shell is a test knob: a test that says testing is off has no window (and so no seat).
+        var all = new Dictionary<string, string> { ["DAORIS_HOST_TESTING"] = "1", ["DAORIS_HOST_SHELL"] = ShellStubExe, ["DAORIS_STANDIN_PIPE"] = standIn };
+        foreach (var (k, v) in env ?? new Dictionary<string, string>()) all[k] = v;
         var process = Launch(["serve"], all);
         lock (started) started.Add(process);
         var server = new Server(process);
         var until = DateTime.UtcNow.AddSeconds(60);
         while (!server.Output.Contains("serving") && !process.HasExited && DateTime.UtcNow < until) await Task.Delay(50);
         if (!server.Output.Contains("serving")) throw new TimeoutException("the host never served: " + server.Output + server.Error);
-        window = await Window.ConnectAsync(standIn);
+        if (all["DAORIS_HOST_TESTING"] == "1") window = await Window.ConnectAsync(standIn);
         return server;
     }
 

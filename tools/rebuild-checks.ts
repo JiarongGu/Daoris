@@ -11,9 +11,14 @@ type Step = { name: string; cmd: string[]; when?: () => boolean; passes?: (out: 
 
 export function steps(dir: string): Step[] {
   const sln = existsSync(join(dir, slnx));
+  const page = existsSync(join(dir, "src", "Daoris.Page", "tsconfig.json"));
   return [
     { name: "build", cmd: ["dotnet", "build", slnx, "-warnaserror"], when: () => sln },
     { name: "test", cmd: ["dotnet", "test", slnx, "--no-build"], when: () => sln && hasTests(dir) },
+    // The page: its types come from the .NET records (the shell's build writes them), so it follows the build.
+    { name: "page", cmd: [process.execPath, join("node_modules", "typescript", "bin", "tsc"), "-p", join("src", "Daoris.Page")], when: () => page },
+    { name: "layers", cmd: [process.execPath, join("src", "Daoris.Page", "check-layers.ts")], when: () => page },
+    { name: "page-tests", cmd: [process.execPath, "--test", join("src", "Daoris.Page") + "/"], when: () => page },
     { name: "census", cmd: [process.execPath, join(kitDir, "size-census.ts")] },
     { name: "references", cmd: [process.execPath, join(kitDir, "references-census.ts")] },
     { name: "sleeps", cmd: [process.execPath, join(kitDir, "sleeps-census.ts")] },

@@ -1,0 +1,29 @@
+import type { Key, Text, Words } from "../gen/contract.ts";
+import { en, zh } from "../gen/catalogue.ts";
+
+/// The window's language: Simplified Chinese where the system asks for it, else English. Authored text is never translated.
+export const lang = navigator.language.toLowerCase().startsWith("zh") ? "zh-Hans" : "en";
+const catalogue: Record<Key, string> = lang === "zh-Hans" ? zh : en;
+
+/// A catalogue key with its arguments: `{name}` in the sentence is replaced by the argument of that name.
+export function ui(key: Key, args: Record<string, string> = {}): string {
+  const sentence = catalogue[key] ?? key;   // a key a unit sent that no catalogue holds shows as itself
+  return sentence.replace(/\{(\w+)\}/g, (whole, name: string) => args[name] ?? whole);
+}
+
+export function say(words: Words): string {
+  return ui(words.key, words.args);
+}
+
+/// A row's text: authored content as written, chrome as its words.
+export function show(text: Text): string {
+  return text.authored ?? (text.words ? say(text.words) : "");
+}
+
+export function number(value: number): string {
+  return new Intl.NumberFormat(lang).format(value);
+}
+
+export function instant(iso: string): string {
+  return new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
+}

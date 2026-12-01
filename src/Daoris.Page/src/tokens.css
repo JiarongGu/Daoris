@@ -1,0 +1,55 @@
+/* Colour, space, type and radius, once: light and dark by the system's own setting. Every other rule reads these. */
+:root {
+  color-scheme: light dark;
+  --surface: #fafaf9;
+  --raised: #ffffff;
+  --border: #dcdad6;
+  --text: #1c1b19;
+  --muted: #5f5c57;
+  --accent: #1f5fd1;
+  --accent-text: #ffffff;
+  --idle: #5f5c57;
+  --working: #1f5fd1;
+  --waiting: #8a5a00;
+  --needs: #b3261e;
+  --done: #1d6b3a;
+  --failed: #b3261e;
+  --off: #6e6b66;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --radius: 8px;
+  --font: system-ui, "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --size-body: 14px;
+  --size-small: 12px;
+  --size-title: 16px;
+  --size-head: 20px;
+  --motion: 150ms;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface: #161514;
+    --raised: #1f1e1c;
+    --border: #3a3835;
+    --text: #ecebe8;
+    --muted: #a9a59f;
+    --accent: #7aa7ff;
+    --accent-text: #0d1b36;
+    --idle: #a9a59f;
+    --working: #7aa7ff;
+    --waiting: #e0b24f;
+    --needs: #ff8a80;
+    --done: #6fd196;
+    --failed: #ff8a80;
+    --off: #8d8982;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --motion: 0ms; }
+}

@@ -1,4 +1,5 @@
 using Daoris.Kernel;
+using Daoris.Views;
 using System.IO.Pipes;
 using System.Text;
 using System.Text.Json;
@@ -52,56 +53,13 @@ static class HostApp
 
         var ticking = looks.RunAsync(life.Token);
         var listening = ListenAsync(home.Pipe, verbs, log, life.Token);
-        _ = Task.Run(() => SeatAsync(verbs, units.Actors.Owner, life.Token), CancellationToken.None);   // a blocking read of the console: not awaited, it ends with the process
+        using var views = new ViewService(units.Sources, home.Sub("views"), new SystemClock(), () => _ = looks.Once(life.Token), log.Write);
+        var window = Window.RunAsync(home, views, verbs, units.Actors.Owner, log.Write, life.Token);   // the seat: it ends when the window closes, and the host goes on
         var holding = units.Holders.RunAsync(life.Token).ContinueWith(t => { if (t.IsFaulted) log.Write($"holders: {t.Exception!.GetBaseException()}"); }, TaskScheduler.Default);
         Console.Out.WriteLine($"daoris-host serving pid={Environment.ProcessId} pipe={home.Pipe}");
         Console.Out.Flush();
-        await Task.WhenAll(ticking, listening, holding);
+        await Task.WhenAll(ticking, listening, holding, window);
         return 0;
-    }
-
-    /// <summary>The owner's seat: the console that runs the host. Each line on its standard input is one press in the command line's words (`answer q1 yes "fine"`),
-    /// answered by one line (`{ ok, text }`);
-    /// a press there is the owner's because the host opened that channel to its own console and to nobody else. Where nothing is attached the seat is empty.</summary>
-    static async Task SeatAsync(Verbs verbs, Actor owner, CancellationToken ct)
-    {
-        try
-        {
-            while (!ct.IsCancellationRequested && Console.In.ReadLine() is { } line)
-            {
-                Reply reply;
-                try
-                {
-                    var words = Words(line);
-                    reply = words.Count == 0 ? new(false, "refused: not a press") : new(true, await verbs.RunAsync(words[0], [.. words.Skip(1)], owner, ct));
-                }
-                catch (Refusal e) { reply = new(false, e.Message); }
-                catch (FormatException e) { reply = new(false, "refused: the press could not be read: " + e.Message); }
-                await Console.Out.WriteLineAsync(JsonSerializer.Serialize(reply, Wire.Json).AsMemory(), ct);
-                await Console.Out.FlushAsync(ct);
-            }
-        }
-        catch (OperationCanceledException) { }
-    }
-
-    /// <summary>A line split as a shell splits a command: spaces part the words, double quotes keep spaces in one, a backslash keeps the next character
-    /// (`\n` is a new line, since one press is one line).</summary>
-    internal static List<string> Words(string line)
-    {
-        var words = new List<string>();
-        var word = new StringBuilder();
-        bool quoted = false, any = false;
-        for (var i = 0; i < line.Length; i++)
-        {
-            var c = line[i];
-            if (c == '\\' && i + 1 < line.Length) { var next = line[++i]; word.Append(next == 'n' ? '\n' : next); any = true; }   // `\n` is a new line inside a word
-            else if (c == '"') { quoted = !quoted; any = true; }
-            else if (char.IsWhiteSpace(c) && !quoted) { if (any) words.Add(word.ToString()); word.Clear(); any = false; }
-            else { word.Append(c); any = true; }
-        }
-        if (quoted) throw new FormatException("a quote is not closed");
-        if (any) words.Add(word.ToString());
-        return words;
     }
 
     /// <summary>The command line's pipe: whoever connects is anonymous (reads rows and does what the policy lets anyone); each press one line in, one line out.</summary>

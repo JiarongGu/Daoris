@@ -13,5 +13,14 @@
     <ProjectReference Include="..\Daoris.Work\Daoris.Work.csproj" />
     <ProjectReference Include="..\Daoris.Delivery\Daoris.Delivery.csproj" />
     <ProjectReference Include="..\Daoris.Lines\Daoris.Lines.csproj" />
+    <ProjectReference Include="..\Daoris.Views\Daoris.Views.csproj" />
+    <!-- The window's shell is built first and laid beside the host, in `shell/`: the host starts it from its own folder. -->
+    <ProjectReference Include="..\Daoris.Shell\Daoris.Shell.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" Condition="'$(OS)' == 'Windows_NT'" />
   </ItemGroup>
+  <Target Name="LayShell" AfterTargets="Build" Condition="'$(OS)' == 'Windows_NT'">
+    <ItemGroup>
+      <ShellFiles Include="..\Daoris.Shell\bin\$(Configuration)\net10.0-windows\**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(ShellFiles)" DestinationFiles="@(ShellFiles->'$(OutDir)shell\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
 </Project>

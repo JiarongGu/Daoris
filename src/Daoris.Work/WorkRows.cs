@@ -37,6 +37,7 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
         Row? row;
         lock (gate) { Refresh(); known.TryGetValue(press.RowId, out row); }
         if (row is null) return new Answer(null, WorkWords.Say(WorkWords.RefusedRow));
+        if (press.Version is { } seen && seen != row.Version) return new Answer(null, WorkWords.Say(WorkWords.RefusedVersion));
         if (act is null || row.Acts.All(a => a.Verb != press.Verb)) return new Answer(null, WorkWords.Say(WorkWords.RefusedVerb));
         if (await act(row, press, ct) is { } refusal) return new Answer(null, refusal);
         lock (gate) { Refresh(); return new Answer(known[press.RowId], null); }

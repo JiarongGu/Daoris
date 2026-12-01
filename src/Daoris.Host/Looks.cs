@@ -36,6 +36,15 @@ static class Knobs
         return null;
     }
 
+    /// <summary>A test knob: `DAORIS_HOST_SHELL=<program>` starts that stand-in as the window's shell, in place of the one beside the host.</summary>
+    public static string? Shell(Action<string> log)
+    {
+        if (Get("DAORIS_HOST_SHELL") is not { } program) return null;
+        if (Testing) return program;
+        log("DAORIS_HOST_SHELL is ignored: it is a test knob and needs DAORIS_HOST_TESTING=1");
+        return null;
+    }
+
     /// <summary>A test knob: `DAORIS_HOST_FAULT=<stage>` makes that stage throw at each look, `<stage>:hang` makes it never end.</summary>
     public static Func<CancellationToken, Task> Faulty(string stage, Func<CancellationToken, Task> look, Action<string> log)
     {

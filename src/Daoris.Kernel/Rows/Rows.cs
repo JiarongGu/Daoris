@@ -43,7 +43,8 @@ public sealed record Upserted(Row Row) : RowChange;
 /// <summary>Its version is above every version the row had, so a row that comes back is newer than its removal.</summary>
 public sealed record Removed(string Id, long Version) : RowChange;
 
-public sealed record Press(string RowId, string Verb, JsonElement? Payload);
+/// <summary>Version is the one the presser saw: a source that judges it refuses a press on a row that has moved since.</summary>
+public sealed record Press(string RowId, string Verb, JsonElement? Payload, long? Version = null);
 
 /// <summary>Exactly one is set, checked at construction: the new row, or the refusal's words.</summary>
 public sealed record Answer

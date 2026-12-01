@@ -1,0 +1,10 @@
+{
+  "views.place.home": { "en": "Home", "zh": "首页" },
+  "views.home.waiting": { "en": "Waiting on you", "zh": "等你处理" },
+  "views.home.moving": { "en": "Moving now", "zh": "进行中" },
+  "views.home.finished": { "en": "Finished since you left", "zh": "你离开后已完成" },
+  "views.refused.channel": { "en": "Only the owner's own window presses", "zh": "只有所有者本人的窗口才能操作" },
+  "views.refused.row": { "en": "No such row", "zh": "没有这一行" },
+  "views.refused.acts": { "en": "This row offers no action", "zh": "该行不提供操作" },
+  "views.refused.place": { "en": "No such place", "zh": "没有这个页面" }
+}

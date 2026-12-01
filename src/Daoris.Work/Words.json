@@ -15,6 +15,7 @@
   "work.refused.stale": { "en": "The policy moved since this was proposed", "zh": "提议之后策略已变动" },
   "work.refused.fixed": { "en": "Changing the policy is always the owner's and cannot be set", "zh": "更改策略永远由所有者决定，不可配置" },
   "work.refused.row": { "en": "No such row", "zh": "没有这一行" },
+  "work.refused.version": { "en": "The row changed since you looked at it", "zh": "你查看之后这一行已经变化" },
   "work.refused.verb": { "en": "This row offers no such action", "zh": "该行不提供此操作" },
   "work.refused.field": { "en": "The question is missing: {field}", "zh": "问题缺少：{field}" },
   "work.refused.question": { "en": "No such question", "zh": "没有这个问题" },

@@ -63,3 +63,10 @@ src/Daoris.Lines*/bin/
 src/Daoris.Lines*/obj/
 src/Daoris.Host*/bin/
 src/Daoris.Host*/obj/
+src/Daoris.Views*/bin/
+src/Daoris.Views*/obj/
+src/Daoris.Shell*/bin/
+src/Daoris.Shell*/obj/
+# The page: built output and the contract and catalogues the shell's type generator writes.
+src/Daoris.Page/dist/
+src/Daoris.Page/src/gen/

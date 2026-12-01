@@ -1,0 +1,22 @@
+{
+  "state.idle": "空闲",
+  "state.working": "进行中",
+  "state.waiting": "等待中",
+  "state.needs-you": "需要你",
+  "state.done": "已完成",
+  "state.failed": "失败",
+  "state.off": "已关闭",
+  "evidence.read": "读取所得",
+  "evidence.said": "对方所述",
+  "evidence.measured": "实测",
+  "evidence.guessed": "推测",
+  "evidence.line": "{how}，截至 {time}",
+  "evidence.tier": "模型档位 {tier}",
+  "act.hold": "按住以确认：此操作无法撤回",
+  "act.sending": "发送中",
+  "rail.home": "首页",
+  "rail.label": "页面",
+  "home.empty": "这里没有内容",
+  "home.connecting": "正在连接 Daoris",
+  "page.refused": "已拒绝：{words}"
+}
