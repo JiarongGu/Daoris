@@ -15,7 +15,7 @@ authorises.
   (tests' `Support` today, the Host next) wires Work's implementations into Delivery and Lines.
 - A project reference census: `tools/rebuild-checks.ts` gains a step that reads each new project's references and fails
   on any not in this table: Kernel → nothing; Agents → Kernel; Copies → Kernel; Work → Kernel; Delivery → Kernel, Agents,
-  Copies; Lines → Kernel, Agents, Copies, Delivery, Work; Host → any unit. A test project may also reference what its
+  Copies; Lines → Kernel, Agents, Copies, Delivery, Work; Plugins → Kernel; Host → any unit. A test project may also reference what its
   unit references and the stub agent.
 
 ## 2. One way to ask an agent a question

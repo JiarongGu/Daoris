@@ -29,6 +29,12 @@ public sealed partial class Delivery
             await DecidedAsync(id, open);
             return;
         }
+        var declaration = Declaration.At(options.Locate(new RepoId(run.Taken.Repo)));
+        if (declaration.Route is { } route)
+        {
+            await RouteAsync(id, run, declaration, route, ct);
+            return;
+        }
         var conflict = await LandOnLineAsync(id, run, ct);
         if (conflict is not null) await DecideAsync(id, conflict, ct);   // after the lease is let go: the answer may take a day
     }
@@ -87,6 +93,58 @@ public sealed partial class Delivery
         }
         Append(id, new Landed(proof.LineTip));
         return null;
+    }
+
+    /// <summary>How long a route's plugin has to answer that it performed the landing.</summary>
+    static readonly TimeSpan RouteDeadline = TimeSpan.FromMinutes(5);
+
+    /// <summary>Lands through the route the declaration names (a plugin's, D387): the branch pushed where the declaration says push, the route asked to
+    /// perform under a bus request whose id is its idempotency key, and `Landed` written only where Copies finds the candidate on the line. Until then the
+    /// run waits on `route`: the request's end wakes it, its recheck looks at the line again, and an answer that was not a pass is asked again there.</summary>
+    async Task RouteAsync(string id, RunState run, Declaration declaration, string route, CancellationToken ct)
+    {
+        var (repo, commit) = (new RepoId(run.Taken.Repo), run.Candidate!.Commit);
+        var proof = await options.Copies.IsOnAsync(repo, commit, run.Taken.Line, ct, declaration.Generated);
+        if (proof.Answer == Landing.Landed)
+        {
+            Append(id, new Landed(proof.LineTip));
+            return;
+        }
+        if (options is not { Routes: { } routes, Bus: { } bus, Self: { } self })
+        {
+            Block(id, new Blocked(Step.Land, "route", $"nothing here serves the route '{route}'", []));
+            return;
+        }
+        if (run.Routing is { } asked && bus.Request(asked.Request) is { } request)
+        {
+            if (request.End is not { } end)
+            {
+                WakeAtEnd(id, asked.Request);
+                return;
+            }
+            var why = end.Outcome == Outcome.Pass ? $"{route}: {end.Words}; the line does not hold the candidate yet" : $"{route} answered {end.Outcome}: {end.Words}";
+            if (end.Outcome == Outcome.Pass || run.Block?.Why != why)   // a pass waits on the line; another end is told, then asked again at the recheck
+            {
+                Block(id, new Blocked(Step.Land, "route", why, []));
+                return;
+            }
+        }
+        if (declaration.Push) await options.Copies.PushAsync(repo, run.Taken.Branch, ct);
+        var opened = routes.Perform(new RouteCall(route, repo.Value, run.Taken.Branch, run.Taken.Line, commit), id, self, clock.Now + RouteDeadline);
+        Append(id, new Routed(route, opened, commit));
+        Block(id, new Blocked(Step.Land, "route", $"asked {route} to land it", []));
+        WakeAtEnd(id, opened);
+    }
+
+    /// <summary>The route's request ending wakes the run, waited on once per request.</summary>
+    void WakeAtEnd(string id, string request)
+    {
+        lock (sync) if (!routing.Add(request)) return;
+        _ = options.Bus!.WaitAsync(new Wait(Request: request), life.Token).ContinueWith(t =>
+        {
+            lock (sync) routing.Remove(request);
+            if (t.IsCompletedSuccessfully) Wake(id);
+        }, TaskScheduler.Default);
     }
 
     /// <summary>Whether the run still stands at the candidate that was judged ready: not stopped, no other candidate submitted.</summary>

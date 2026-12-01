@@ -12,7 +12,7 @@ public sealed record Candidate(string Commit, string Tree, string Change);
 public enum Step { Build, Prove, Land, Return, Done, Stopped }
 
 /// <summary>What a run waits on, since when and until when. On is a code: `builder`, `requirement:&lt;name&gt;`, `code`, `lease`,
-/// `conflict`, `git` or `fault`.</summary>
+/// `conflict`, `git`, `push`, `route` or `fault`.</summary>
 public sealed record Waiting(Step Step, string On, DateTimeOffset Since, DateTimeOffset? Deadline, string? NextAct);
 
 public interface IDelivery

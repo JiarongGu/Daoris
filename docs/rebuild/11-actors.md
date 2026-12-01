@@ -28,7 +28,7 @@ work and host fell from 6,480 to about 6,450 with it.
 
 ## Kernel: Actors
 
-- `Actor`: an opaque id never reused, its kind (`Owner`, `Agent`, `Job`, `Anonymous`), the actor that started it (where one did),
+- `Actor`: an opaque id never reused, its kind (`Owner`, `Agent`, `Job`, `Anonymous`, `Plugin`: one per start of a plugin, `15-bus.md`), the actor that started it (where one did),
   its family, its scope (role, line, repository; given at mint, never changed by the actor), the host's epoch, and why it ended.
 - `IActors`: `Mint(kind, startedBy, inheritFamily, scope)`, `End`, `Get`, `SameFamily`, and the epoch's `Owner`. The records are
   facts in one `FactLog` under the home (`actors/`); the Host opens the one instance and hands it to Work and Lines. `Anonymous` is one

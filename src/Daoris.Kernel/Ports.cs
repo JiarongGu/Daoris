@@ -75,3 +75,16 @@ public sealed class NobodyCasts : ICasting
     public string PlaceOf(RepoId repo) => "machine";
     public Casted? Of(string role, RepoId repo) => null;
 }
+
+/// <summary>What a landing through a route asks (D387): the run's repository, the branch the Host pushed and the commit to bring onto the line.</summary>
+public sealed record RouteCall(string Route, string Repository, string Branch, string Line, string Commit);
+
+/// <summary>The routes plugins declare (`<plugin>/<route>`): a landing performed outside the Host, a pull request opened or found. The plugin's answer
+/// is the request's end on the bus; `Landed` is still written only where Copies finds the candidate on the line. The plugins unit implements it; the
+/// composition wires it into Delivery.</summary>
+public interface IRoutes
+{
+    /// <summary>Opens the request `route.perform@1` about <paramref name="subject"/> to the plugin that declares the route, switched on and granted, and
+    /// delivers it: the request's id, which the plugin keeps as its idempotency key. Refused (an InvalidOperationException) where none serves it.</summary>
+    string Perform(RouteCall call, string subject, Actor asker, DateTimeOffset deadline);
+}

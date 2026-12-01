@@ -4,10 +4,12 @@ using Daoris.Delivery;
 using Daoris.Kernel;
 using Daoris.Kernel.Rows;
 using Daoris.Lines;
+using Daoris.Plugins;
 using Daoris.Work;
 using Slots = Daoris.Copies.Copies;
 using DeliveryUnit = Daoris.Delivery.Delivery;
 using LinesUnit = Daoris.Lines.Lines;
+using PluginsUnit = Daoris.Plugins.Plugins;
 using WorkUnit = Daoris.Work.Work;
 
 namespace Daoris.Host;
@@ -37,6 +39,8 @@ sealed class Units : IDisposable
     public readonly Setup Setup;
     /// <summary>The units' facts routed, and the due times of their requests and timers (D387); the host runs its waiter.</summary>
     public readonly Bus Bus;
+    /// <summary>The home's plugins: their install, grants and switches, the processes of those that speak, and the routes Delivery lands through.</summary>
+    public readonly PluginsUnit Plugins;
     public readonly IReadOnlyList<IRowSource> Sources;
 
     public Units(Home home, Action<string> log, CancellationToken life, string? profile = null, Action<string>? openFolder = null)
@@ -53,6 +57,7 @@ sealed class Units : IDisposable
         Actors = new Actors(home.Sub("actors"), clock);   // a new epoch: the actors of the one before are ended as interrupted
         Bus = new Bus(home.Sub("bus"), clock, Actors.Mint(ActorKind.Job, null, false, new ActorScope("bus")), log);
         Work = new WorkUnit(new WorkOptions(home.Sub("work"), Bus, clock, Actors));
+        Plugins = new PluginsUnit(new PluginOptions(home.Sub("plugins"), Bus, Actors, new HeldProcesses(home.Sub("plugins/held"), clock), clock) { Log = log });
         Delivery = new DeliveryUnit(new DeliveryOptions(Copies, locate, home.Sub("delivery/runs"), new Leases(new FileStore(home.Sub("delivery/leases")), clock), clock)
         {
             Agents = Fleet,
@@ -62,6 +67,7 @@ sealed class Units : IDisposable
             BuilderFamily = _ => "anthropic",
             Bus = Bus,
             Self = Actors.Mint(ActorKind.Job, null, false, new ActorScope("delivery")),
+            Routes = Plugins,
         });
         Lines = new LinesUnit(new LinesOptions(Work, Delivery, Copies, Fleet, home.Sub("lines"), Builder, Actors)
         {
@@ -88,7 +94,7 @@ sealed class Units : IDisposable
         foreach (var (quest, repo) in Work.Held(LinesUnit.Taker)) StartLine(quest, repo);   // a start a host's end cut short goes on; a line held is itself
         AccountRows = new AccountRows(Accounts, Fleet, clock);
         Setup = new Setup(new DoctrineCommand(new HeldProcesses(home.Sub("setup/held"), clock)), Copies.PushAsync, new Casts(Work, places));
-        Sources = [AccountRows, Copies.Rows, .. Work.Rows, Delivery.Rows, Lines.Rows, new StalledRows(Bus)];   // the last: each subject the bus parked
+        Sources = [AccountRows, Copies.Rows, .. Work.Rows, Delivery.Rows, Lines.Rows, Plugins.Rows, new StalledRows(Bus)];   // the last: each subject the bus parked
     }
 
     /// <summary>Ends the lines' parts as the end of the process would, and lets go of what the units hold.</summary>
@@ -97,6 +103,7 @@ sealed class Units : IDisposable
         Intake.Dispose();
         Lines.Dispose();
         Delivery.Dispose();
+        Plugins.DisposeAsync().AsTask().GetAwaiter().GetResult();   // ends the plugins' processes
         Work.Dispose();
         Fleet.Dispose();
         Copies.Dispose();
