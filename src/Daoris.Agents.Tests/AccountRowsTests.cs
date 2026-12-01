@@ -139,6 +139,106 @@ public class AccountRowsTests : IDisposable
         Assert.Equal(AccountWords.RefusedUnread, none.Refusal!.Key);
     }
 
+    // The rows as the window holds them: each change applied as it arrives, and a wait that ends when the rows show what the test is after (or at the guard).
+    sealed class Mirror : IAsyncDisposable
+    {
+        readonly Dictionary<string, Row> now = [];
+        readonly object gate = new();
+        readonly CancellationTokenSource stop = new(Harness.Guard);
+        readonly Task pump;
+        TaskCompletionSource changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Mirror(IRowSource rows) => pump = Task.Run(async () =>
+        {
+            try
+            {
+                await foreach (var change in rows.Watch(stop.Token))
+                {
+                    lock (gate)
+                    {
+                        if (change is Upserted u) now[u.Row.Id] = u.Row; else if (change is Removed r) now.Remove(r.Id);
+                        var done = changed;
+                        changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+                        done.SetResult();
+                    }
+                }
+            }
+            catch (OperationCanceledException) { }
+        });
+
+        public async Task<Dictionary<string, Row>> Until(Func<Dictionary<string, Row>, bool> shows)
+        {
+            while (true)
+            {
+                Task next;
+                lock (gate)
+                {
+                    if (shows(now)) return new(now);
+                    next = changed.Task;
+                }
+                await next.WaitAsync(stop.Token);
+            }
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            stop.Cancel();
+            await pump;
+        }
+    }
+
+    // The account's phases as "key:State", in the order its row names them; null while a row it names has not arrived.
+    static string? Phases(Dictionary<string, Row> rows, AccountId id) =>
+        rows.TryGetValue(id.Value, out var account) && account.Children.All(rows.ContainsKey)
+            ? string.Join(' ', account.Children.Select(c => $"{c.Split('/')[^1]}:{rows[c].State}")) : null;
+
+    [Fact]
+    public async Task A_sign_in_in_flight_is_shown_as_phase_rows_under_the_account_that_advance_as_the_agent_goes_and_leave_when_it_is_signed_in()
+    {
+        var id = accounts.Add(AgentId.ClaudeCode, "a", dir.Sub("home-a"));
+        accounts.Record(id, new SignedOut(clock.Now, "x"));
+        var release = new TaskCompletionSource<bool?>();
+        Action<SignInPhase>? report = null;
+        agents.SignInPhased = phase => { report = phase; phase!(SignInPhase.Starting); return release.Task; };
+        await using var mirror = new Mirror(rows);
+        var row = (await mirror.Until(m => m.ContainsKey(id.Value)))[id.Value];
+
+        var pressing = rows.PressAsync(Press(row, "sign-in"), Guard());
+        var started = await mirror.Until(m => Phases(m, id) == "start:Working browser:Idle check:Idle");
+        Assert.Equal(("phase", Shape.Phase), (started[id.Value + "/phase/browser"].Kind, started[id.Value + "/phase/browser"].Shape));
+        report!(SignInPhase.Browser);
+        await mirror.Until(m => Phases(m, id) == "start:Done browser:NeedsYou check:Idle");
+        report(SignInPhase.Checking);
+        await mirror.Until(m => Phases(m, id) == "start:Done browser:Done check:Working");
+
+        accounts.Record(id, new SignedIn(clock.Now));
+        release.SetResult(true);
+        Assert.Null((await pressing).Refusal);
+        var done = await mirror.Until(m => m[id.Value].Children.Count == 0 && !m.Keys.Any(k => k.Contains("/phase/")));
+        Assert.Equal(AccountState.Ready, accounts.List().Single().State);
+        Assert.Equal(Shape.Account, done[id.Value].Shape);
+    }
+
+    [Fact]
+    public async Task A_sign_in_that_did_not_come_to_pass_leaves_the_phase_it_stopped_at_failed_with_the_sentence_and_the_next_attempt_starts_again()
+    {
+        var id = accounts.Add(AgentId.ClaudeCode, "a", dir.Sub("home-a"));
+        accounts.Record(id, new SignedOut(clock.Now, "x"));
+        agents.SignInPhased = phase => { phase!(SignInPhase.Starting); phase(SignInPhase.Browser); return Task.FromResult<bool?>(false); };
+        await using var mirror = new Mirror(rows);
+        var row = (await mirror.Until(m => m.ContainsKey(id.Value)))[id.Value];
+
+        var refused = await rows.PressAsync(Press(row, "sign-in"), Guard());
+
+        Assert.Equal(AccountWords.RefusedSignIn, refused.Refusal!.Key);
+        var failed = await mirror.Until(m => Phases(m, id) == "start:Done browser:Failed check:Idle");
+        Assert.Equal(AccountWords.RefusedSignIn, failed[id.Value + "/phase/browser"].Detail!.Words!.Key);
+        agents.SignInPhased = phase => { phase!(SignInPhase.Starting); return Task.FromResult<bool?>(true); };
+        accounts.Record(id, new SignedIn(clock.Now));
+        Assert.Null((await rows.PressAsync(Press(row, "sign-in"), Guard())).Refusal);
+        await mirror.Until(m => m[id.Value].Children.Count == 0);
+    }
+
     [Fact]
     public async Task A_second_sign_in_for_an_account_while_one_is_in_flight_is_refused_with_words_and_the_first_runs()
     {
@@ -281,7 +381,9 @@ public class AccountRowsTests : IDisposable
         public Task<Run> StartAsync(StartRequest request, CancellationToken ct) => throw new NotSupportedException();
         public Task<InquiryAnswer> InquireAsync(Inquiry inquiry, CancellationToken ct) => throw new NotSupportedException();
         public Func<Task<bool?>>? SignIn;
-        public Task<bool?> SignInAsync(AccountId account, CancellationToken ct) => SignIn?.Invoke() ?? throw new NotSupportedException();
+        public Func<Action<SignInPhase>?, Task<bool?>>? SignInPhased;
+        public Task<bool?> SignInAsync(AccountId account, CancellationToken ct, Action<SignInPhase>? phase = null) =>
+            SignInPhased?.Invoke(phase) ?? SignIn?.Invoke() ?? throw new NotSupportedException();
 
         public Task<Used?> ReadUsageAsync(AccountId account, CancellationToken ct)
         {

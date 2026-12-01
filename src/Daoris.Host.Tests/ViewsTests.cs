@@ -222,6 +222,28 @@ public class ViewsTests
     }
 
     [Fact]
+    public async Task The_account_composer_adds_an_account_in_a_home_of_Daoris_s_own_or_in_the_machine_s_and_the_Studio_draws_each_as_an_account()
+    {
+        using var home = new Home();
+        await using var page = new Page(home);
+        var composer = Row(await page.OpenShowingAsync("studio", "composer/account"), "composer/account")!;
+        Assert.Equal("add", (string?)composer["form"]!["send"]!["verb"]);
+        Assert.Equal(["add-machine"], composer["acts"]!.AsArray().Select(a => (string?)a!["verb"]));
+        Assert.Contains("choice/agent/claude-code", composer["children"]!.AsArray().Select(c => (string?)c));
+
+        var own = await page.PressAsync("composer/account", "add", new { agent = "choice/agent/claude-code", name = "own" });
+        var machine = await page.PressAsync("composer/account", "add-machine", new { agent = "choice/agent/claude-code", name = "mine" });
+
+        Assert.True(own["refusal"] is null && machine["refusal"] is null, own.ToJsonString() + machine.ToJsonString());
+        var listed = await page.OpenShowingAsync("studio", "both accounts", r => Is(r, "account") && (string?)r["title"]!["authored"] == "mine");
+        Assert.All(listed["rows"]!.AsArray().Where(r => Is(r, "account")), r => Assert.Equal("Account", (string?)r!["shape"]));
+        var folders = JsonNode.Parse(File.ReadAllText(Directory.GetFiles(home.Folder, "accounts.json", SearchOption.AllDirectories).Single()))!["accounts"]!.AsArray()
+            .ToDictionary(a => (string)a!["name"]!, a => (string)a!["folder"]!);
+        Assert.StartsWith(home.Folder, folders["own"]);
+        Assert.DoesNotContain(home.Folder, folders["mine"]);
+    }
+
+    [Fact]
     public async Task An_ask_pressed_for_a_repository_starts_a_quest_and_a_line_that_Home_lists_and_the_lines_panel_holds_its_parts()
     {
         using var home = new Home();
