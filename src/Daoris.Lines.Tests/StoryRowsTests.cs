@@ -1,0 +1,26 @@
+using Daoris.Kernel.Rows;
+using Xunit;
+
+namespace Daoris.Lines.Tests;
+
+/// <summary>A line's story as rows: a long saying or a long last message is cut in the row; the facts keep the whole.</summary>
+public class StoryRowsTests
+{
+    static readonly DateTimeOffset At = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+
+    static IReadOnlyList<Row> Rows(params LineFact[] facts) => [.. StoryRows.Of("l", [.. facts.Select(f => (At, f))])];
+
+    [Fact]
+    public void A_saying_and_a_last_message_longer_than_the_cap_are_cut_with_an_ellipsis_and_a_short_one_stays_whole()
+    {
+        var long_ = new string('x', 2000 + 500);
+        var rows = Rows(new Said(1, long_, Level.Ordinary, "owner", null), new TurnEnded(1, long_), new Said(2, "short", Level.Ordinary, "owner", null));
+
+        foreach (var cut in rows.Take(2))
+        {
+            Assert.Equal(2000 + 1, cut.Title.Authored!.Length);
+            Assert.EndsWith("…", cut.Title.Authored);
+        }
+        Assert.Equal("short", rows[2].Title.Authored);
+    }
+}
