@@ -365,7 +365,7 @@ public class HolderTests
         var prompt = rows[Assert.Single(row.Children)];
         var said = System.Text.Json.JsonSerializer.Serialize(row);
         Assert.Equal("Is this change sound?", row.Title.Authored);
-        Assert.Equal(("work.answer.detail", "actor.holder", "reader", "claude"), (row.Detail!.Words!.Key, row.Detail.Words.Parts!["by"].Key, row.Detail.Words.Parts["by"].Args!["role"], row.Detail.Words.Parts["by"].Args["agent"]));
+        Assert.Equal(("work.answer.detail", "actor.holder", "reader", "claude"), (row.Detail!.Words!.Key, row.Detail.Words.Parts!["by"].Key, row.Detail.Words.Parts["by"].Args!["role"], row.Detail.Words.Parts["by"].Args!["agent"]));
         Assert.DoesNotContain("====asker", said);
         Assert.DoesNotContain("You hold the role", said);
         Assert.DoesNotMatch("actor-[0-9a-f]{6}", said);

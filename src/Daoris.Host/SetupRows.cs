@@ -192,7 +192,7 @@ sealed class SetupRows(Home home, Units units, IClock clock, Action<string> log)
         foreach (var watcher in watchers) watcher.Writer.TryWrite(new Upserted(row));
     }
 
-    Row Make(string id, string kind, string repo, Text title, Text? detail = null, RowState state = RowState.Idle, IReadOnlyList<Act>? acts = null,
+    Row Make(string id, string kind, string repo, Text title, Text? detail = null, RowState state = RowState.Todo, IReadOnlyList<Act>? acts = null,
         IReadOnlyList<string>? children = null, Shape shape = Shape.Line, FormSpec? form = null, string? @class = null) =>
         new(id, kind, 0, title, detail, state, null, null, null, acts ?? [], new Evidence("read", start, null), children ?? [], shape, repo, null, form, @class);
 
@@ -252,7 +252,7 @@ sealed class SetupRows(Home home, Units units, IClock clock, Action<string> log)
         rows.Add(Make($"setup/{repo}/apply", SetupKind, repo,
             plan.Stops.Count > 0 ? Say("host.setup.plan.stopped", ("count", count), ("stops", plan.Stops.Count.ToString(CultureInfo.InvariantCulture)))
                 : changes.Count == 0 ? Say("host.setup.plan.nothing") : Say("host.setup.plan.ready", ("count", count)),
-            state: plan.Stops.Count > 0 ? RowState.Failed : changes.Count == 0 ? RowState.Done : RowState.Idle, shape: Shape.Item,
+            state: plan.Stops.Count > 0 ? RowState.Failed : changes.Count == 0 ? RowState.Done : RowState.Todo, shape: Shape.Item,
             acts: plan.Ready ? [new Act("apply", new Words("host.setup.act.apply"), true)] : []));
 
         // What the last Apply did, a step a line, and the files it left as they were.

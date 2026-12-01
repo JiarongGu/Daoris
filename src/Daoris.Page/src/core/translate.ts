@@ -12,7 +12,8 @@ export function ui(key: Key, args: Record<string, string> = {}): string {
 }
 
 export function say(words: Words): string {
-  return ui(words.key, words.args);
+  const parts = Object.fromEntries(Object.entries(words.parts ?? {}).map(([name, part]) => [name, say(part)]));
+  return ui(words.key, { ...words.args, ...parts });
 }
 
 /// A row's text: authored content as written, chrome as its words.

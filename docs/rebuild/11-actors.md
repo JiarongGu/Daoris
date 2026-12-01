@@ -33,6 +33,7 @@ work and host fell from 6,480 to about 6,450 with it.
 - `IActors`: `Mint(kind, startedBy, inheritFamily, scope)`, `End`, `Get`, `SameFamily`, and the epoch's `Owner`. The records are
   facts in one `FactLog` under the home (`actors/`); the Host opens the one instance and hands it to Work and Lines. `Anonymous` is one
   well-known actor, never minted per caller.
+- `Describe(id)` words an actor by what the core knows of it, as catalogue keys with arguments (Kernel `Words.json`): `actor.owner`, `actor.anonymous`, `actor.job` (role), `actor.holder` and `actor.agent` (role and the agent behind it; a holder works on no line) and `actor.unknown`. Every row and story entry that says who acted uses it, as a part of its words (`Words.Parts`), so no row shows an actor id. `ActorScope` carries the agent.
 - Opening the record starts a new epoch: every actor still live from an earlier one is ended `interrupted`, and the owner is minted.
 
 ## Agents: tools ride the agent's own connection

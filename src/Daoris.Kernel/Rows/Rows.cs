@@ -4,8 +4,8 @@ namespace Daoris.Kernel.Rows;
 
 // The row contract the window shares with every unit that has something to show (docs/rebuild/09-rows.md). No domain word lives here.
 
-/// <summary>A catalogue key and its arguments.</summary>
-public sealed record Words(string Key, IReadOnlyDictionary<string, string>? Args = null);
+/// <summary>A catalogue key and its arguments; Parts are arguments that are themselves words (an actor in a sentence), each said in the reader's language before it fills its place.</summary>
+public sealed record Words(string Key, IReadOnlyDictionary<string, string>? Args = null, IReadOnlyDictionary<string, Words>? Parts = null);
 
 /// <summary>Exactly one is set, checked at construction: chrome is translated (Words), authored content passes as written.</summary>
 public sealed record Text
@@ -24,7 +24,8 @@ public sealed record Text
     public static Text Written(string authored) => new(null, authored);
 }
 
-public enum RowState { Idle, Working, Waiting, NeedsYou, Done, Failed, Off }
+/// <summary>Todo is a step not yet done and not yet its turn; Idle an actor or a place with nothing to do.</summary>
+public enum RowState { Idle, Working, Waiting, NeedsYou, Done, Failed, Off, Todo }
 
 /// <summary>A press the row offers; the page shows only these. `Needs` marks an act that cannot be taken without the owner's words in its payload (a hand-over names
 /// the agent, an account added from a composer names it and the account), which a press that carries none, the palette's, is refused. `Label` is the short word on the press and `Tip`, where there is one, the sentence that says what it does.</summary>

@@ -175,7 +175,7 @@ internal sealed class DeliveryRows : IRowSource
             {
                 Outcome.Pass => RowState.Done,
                 Outcome.Broken => run.Stopped is null ? RowState.Waiting : RowState.Failed,
-                null => RowState.Idle,
+                null => RowState.Todo,
                 _ => RowState.Failed,
             };
             var how = answerer.StartsWith("gate:", StringComparison.Ordinal) ? "measured" : answerer.Length > 0 ? "said" : "read";

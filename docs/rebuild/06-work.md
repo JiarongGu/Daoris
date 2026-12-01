@@ -93,7 +93,7 @@ its inquiry as its own family and must be the one bound to the question.
 - The owner answers through `AnswerAsync` as the owner's actor; for M1 that is a press typed at the seat, the console that runs the Host
   (the shell's window comes in wave 4).
 - Rows: `ask` (the owner's words, its quests as children), `quest` (state, its run's row as a child), `question` (Waiting
-  on its role's holder, or NeedsYou when the owner's, with its deadline and the acts `yes` / `no`), and `holder` (an `Agent` row about the line a role question stands at, Working while the question stands: the role, the agent and account it is cast to,
+  on its role's holder, or NeedsYou when the owner's, with its deadline and the acts `yes` / `no`), its title the question's own words and its answer's detail the outcome, who answered (an actor worded by `Describe`, never its id) and the holder's words, with the prompt Daoris put to a holder (bound with it, and the holder's reply that merely repeats it is not quoted) as a child row of kind `prompt` the card folds under a press, and `holder` (an `Agent` row about the line a role question stands at, Working while the question stands: the role, the agent and account it is cast to,
   the tier it runs at; it goes with the answer). Words in
   `src/Daoris.Work/Words.json`.
 

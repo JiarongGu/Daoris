@@ -16,7 +16,7 @@ sealed record QuestionFact(string Type, string Id, string? Key = null, Question?
 /// <summary>Last is the sequence of the question's latest fact, which the next one cites.</summary>
 sealed record QuestionState(string Id, string Key, Question Asked, string Held, Holder? Holder, IReadOnlyList<string> Tried, QuestionAnswer? Answer,
     long Version, DateTimeOffset Since, string? Session, DateTimeOffset? VacantUntil = null, string? Request = null, string? Timer = null, bool Taken = false,
-    long Last = 0, bool Opened = false);
+    long Last = 0, bool Opened = false, string? Prompt = null);
 
 /// <summary>Questions as one fact log under the home, each fact enveloped for the bus; every state is a fold. A question is told to its party once:
 /// asking again for the same (asker, role, place, subject) returns the same question while it waits, and once answered until its asker takes the
@@ -75,9 +75,9 @@ sealed class Questions
             else if (f.Type == "taken" && i >= 0 && !states[i].Taken)
                 states[i] = states[i] with { Taken = true, Version = seq, Last = seq };
             else if (f.Type == "holder" && i >= 0 && states[i].Answer is null)
-                states[i] = states[i] with { Session = f.By, Version = seq, Last = seq };
+                states[i] = states[i] with { Session = f.By, Prompt = f.Words, Version = seq, Last = seq };
             else if (f.Type == "moved" && i >= 0 && states[i].Answer is null)
-                states[i] = states[i] with { Held = f.Held!, Holder = f.Holder, Tried = f.Tried ?? [], Session = null, Version = seq, VacantUntil = f.Until, Request = f.Request, Last = seq };
+                states[i] = states[i] with { Held = f.Held!, Holder = f.Holder, Tried = f.Tried ?? [], Session = null, Prompt = null, Version = seq, VacantUntil = f.Until, Request = f.Request, Last = seq };
         }
         return [.. states.Where(q => q.Opened)];
     }
@@ -151,11 +151,11 @@ sealed class Questions
 
     /// <summary>Written when a holder session is started for a role's question: the one session that may answer it. Refused when the question
     /// no longer stands at that holder.</summary>
-    public async Task BindHolderAsync(QuestionId id, string session, Holder holder, CancellationToken ct)
+    public async Task BindHolderAsync(QuestionId id, string session, Holder holder, CancellationToken ct, string? prompt = null)
     {
         using var _ = await locks.LockAsync("questions", Wait, ct);
         var q = Standing(id, holder);
-        Append(new QuestionFact("holder", id.Value, By: session), self, Cite(q.Last));
+        Append(new QuestionFact("holder", id.Value, Words: prompt, By: session), self, Cite(q.Last));
     }
 
     /// <summary>The holder of a role's question could not answer (it could not start, ran out of time or was refused): its request ends, and the

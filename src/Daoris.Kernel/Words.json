@@ -1,0 +1,10 @@
+{
+  "actor.owner": { "en": "the owner", "zh": "所有者" },
+  "actor.anonymous": { "en": "an outside caller", "zh": "外部调用者" },
+  "actor.unknown": { "en": "an actor this machine does not know", "zh": "本机不认识的参与者" },
+  "actor.holder": { "en": "the {role} holder ({agent})", "zh": "{role} 职位的持有者（{agent}）" },
+  "actor.holder.alone": { "en": "the {role} holder", "zh": "{role} 职位的持有者" },
+  "actor.agent": { "en": "the {role} agent ({agent})", "zh": "{role} 智能体（{agent}）" },
+  "actor.agent.alone": { "en": "the {role} agent", "zh": "{role} 智能体" },
+  "actor.job": { "en": "the {role} job", "zh": "{role} 后台任务" }
+}

@@ -141,7 +141,7 @@ properties. Components name roles, never a value; only `tokens.css` holds one.
   `you-soft`, `on-you`: what waits on the owner and nothing else; `fail` (crimson) for a failure alone; `ok` (green) for an
   outcome, never a large fill; `close` (Windows' red, both themes) for the close button under the pointer alone. No neutral state colour: waiting, idle, off and ended are told by the mark's shape in `ink-soft`.
 - **State is colour, glyph and word**: NeedsYou ◆ amber, Working ● accent (pulses three times on arriving, then still),
-  Waiting ◷ soft ink, Done ✓ green, Failed ▲ crimson, Idle ○ and Off ⊘ faint ink.
+  Waiting ◷ soft ink, Done ✓ green, Failed ▲ crimson, Idle ○, To do ○ and Off ⊘ faint ink.
 - **Type**: `font-ui` "Segoe UI Variable Text", "Segoe UI", system-ui, "Microsoft YaHei UI", "PingFang SC", "Noto Sans SC";
   `font-mono` "Cascadia Mono", Consolas, "Sarasa Mono SC". Scale in rem: caption 12, small 13 (rows, menus, controls), body 14,
   **read 15 (new: the transcript's prose, leading 1.7)**, heading 16, display 20. Nothing under 12px. `:lang(zh)` resets each

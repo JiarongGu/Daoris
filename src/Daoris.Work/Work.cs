@@ -36,7 +36,7 @@ public sealed class Work : IWork, IDisposable
         self = actors.Mint(ActorKind.Job, null, false, new ActorScope("work"));   // what this unit writes on its own: a deadline's answer, a move up
         Bus = options.Bus;
         questions = new Questions(options.Home, clock, actors, Bus, self);
-        questionRows = new WorkRows("question", () => WorkRows.QuestionRows(questions.States(), clock.Now), PressQuestion);
+        questionRows = new WorkRows("question", () => WorkRows.QuestionRows(questions.States(), clock.Now, actors.Describe), PressQuestion);
         holders = new WorkRows("holder", () => WorkRows.HolderRows(questions.States(), clock.Now));
         subscription = Bus.Subscribe(new Subscriber("work", ["question.deadline", "question.vacancy", "request.ended", "casting.read"], async (told, ct) =>
         {
@@ -86,7 +86,7 @@ public sealed class Work : IWork, IDisposable
     }
 
     /// <summary>Written when a holder is started for a role's question: only that session may answer it.</summary>
-    public Task BindHolderAsync(QuestionId id, string session, Holder holder, CancellationToken ct) => Changed(() => questions.BindHolderAsync(id, session, holder, ct));
+    public Task BindHolderAsync(QuestionId id, string session, Holder holder, CancellationToken ct, string? prompt = null) => Changed(() => questions.BindHolderAsync(id, session, holder, ct, prompt));
 
     /// <summary>The holder could not answer: the question moves up its line, or is the final exit.</summary>
     internal Task MoveUpAsync(QuestionId id, Holder failed, string why, CancellationToken ct) => Changed(() => questions.MoveUpAsync(id, failed, why, ct));

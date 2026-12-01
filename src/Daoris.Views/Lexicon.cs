@@ -33,6 +33,7 @@ public sealed class Lexicon
         if (text.Authored is { } written) return written;
         var key = text.Words!.Key;
         var sentence = words.TryGetValue(key, out var each) && each.TryGetValue(lang.StartsWith("zh", StringComparison.OrdinalIgnoreCase) ? "zh" : "en", out var said) ? said : key;
+        foreach (var part in text.Words.Parts ?? new Dictionary<string, Words>()) sentence = sentence.Replace("{" + part.Key + "}", Say(Text.Of(part.Value.Key, part.Value.Args), lang), StringComparison.Ordinal);
         foreach (var arg in text.Words.Args ?? new Dictionary<string, string>()) sentence = sentence.Replace("{" + arg.Key + "}", arg.Value, StringComparison.Ordinal);
         return sentence;
     }

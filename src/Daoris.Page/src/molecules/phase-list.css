@@ -2,5 +2,5 @@
 .phase { display: grid; grid-template-columns: var(--size-icon) minmax(0, 1fr) auto; gap: var(--space-1) var(--space-3); align-items: start; padding: var(--space-1) 0; font-size: var(--text-small); }
 .phase-words { display: flex; flex-direction: column; min-width: 0; }
 .phase-words .text.soft { font-size: var(--text-caption); }
-.phase[data-state="Idle"] .text.strong { color: var(--ink-faint); font-weight: normal; }
+.phase[data-state="Idle"] .text.strong, .phase[data-state="Todo"] .text.strong { color: var(--ink-faint); font-weight: normal; }
 .phase .time { font-size: var(--text-caption); }
