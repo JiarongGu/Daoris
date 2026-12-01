@@ -93,7 +93,7 @@ sealed class Questions
         {
             var table = Cast();
             var (holder, tried) = table.Walk(question.Role!, place);
-            log.Append(new QuestionFact("asked", id, key, question, holder is null ? "vacant" : "role", holder, tried, Until: holder is null ? Deadline(table) : null));
+            log.Append(new QuestionFact("asked", id, key, question, holder is null ? "vacant" : "role", holder, tried, Until: holder is null ? Deadline(table, question) : null));
         }
         Notify();
         return new QuestionId(id);
@@ -126,12 +126,16 @@ sealed class Questions
         var q = Standing(id, failed);
         var table = Cast();
         var (next, tried) = table.Above(failed, Casting.Normalize(q.Asked.Place));
-        log.Append(new QuestionFact("moved", q.Id, Held: next is null ? "vacant" : "role", Holder: next, Tried: [.. q.Tried, $"{failed.Role} at {failed.Place}: {why}", .. tried], Until: next is null ? q.VacantUntil ?? Deadline(table) : q.VacantUntil));
+        log.Append(new QuestionFact("moved", q.Id, Held: next is null ? "vacant" : "role", Holder: next, Tried: [.. q.Tried, $"{failed.Role} at {failed.Place}: {why}", .. tried], Until: next is null ? q.VacantUntil ?? Deadline(table, q.Asked) : q.VacantUntil));
         Notify();
     }
 
-    /// <summary>When a vacancy that begins now reaches the final exit: the casting's `vacancyHours` from now.</summary>
-    DateTimeOffset Deadline(CastTable table) => clock.Now + TimeSpan.FromHours(table.VacancyHours);
+    /// <summary>When a vacancy that begins now reaches the final exit: the casting's `vacancyHours` from now, or the question's own deadline when that comes first.</summary>
+    DateTimeOffset Deadline(CastTable table, Question asked)
+    {
+        var by = clock.Now + TimeSpan.FromHours(table.VacancyHours);
+        return asked.Deadline > default(DateTimeOffset) && asked.Deadline < by ? asked.Deadline : by;
+    }
 
     readonly HashSet<string> exited = [];
 

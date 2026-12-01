@@ -291,6 +291,22 @@ public class QuestionTests
     }
 
     [Fact]
+    public async Task A_vacant_role_reaches_the_final_exit_at_the_questions_own_deadline_when_that_comes_before_its_vacancy_hours()
+    {
+        using var s = new Scratch();
+        File.WriteAllText(Path.Combine(s.Path, "casting.json"), """{"vacancyHours":24,"roles":[]}""");
+        var clock = new FakeClock();
+        var work = s.Work(clock);
+
+        var id = await work.AskAsync(ToRole() with { Deadline = clock.Now.AddMinutes(10) }, Ct);
+        clock.Now += TimeSpan.FromMinutes(9);
+        Assert.Equal(RowState.Waiting, (await TheRow(work, id)).State);
+        clock.Now += TimeSpan.FromMinutes(2);
+
+        Assert.Equal(RowState.NeedsYou, (await TheRow(work, id)).State);
+    }
+
+    [Fact]
     public async Task A_vacant_role_reaches_the_final_exit_only_after_its_vacancy_hours_counted_from_when_it_became_vacant_and_a_restart_keeps_the_count()
     {
         using var s = new Scratch();
