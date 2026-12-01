@@ -16,7 +16,7 @@ public static class HomePlace
     internal static DateTimeOffset At(Row row) => row.Since ?? row.Evidence.AsOf;
 
     /// <summary>The selection: Waiting is what needs the owner, the oldest first; Moving is what works or waits, the oldest first; Finished is what ended after `seen`,
-    /// the newest first; Earlier is what is idle or ended before it, the newest first. `Opens` maps each entry to the session of its line.</summary>
+    /// the newest first; Earlier is what is idle or ended before it, the newest first. `Opens` maps each entry to the session of its line, and a front desk card to the desk.</summary>
     public static Chosen Select(IEnumerable<Row> rows, DateTimeOffset seen)
     {
         var all = rows.ToList();
@@ -37,6 +37,7 @@ public static class HomePlace
         var opens = new Dictionary<string, string>();
         foreach (var entry in entries)
             if ((entry.Kind == "line" ? entry.Subject : LineOf(entry)) is { } line) opens[entry.Id] = $"session/{line}";
+            else if (entry.Kind == Places.Desk) opens[entry.Id] = Places.Desk;   // a front desk card opens the desk, where it was proposed
         return new Chosen(
             Oldest(r => r.State == RowState.NeedsYou),
             Oldest(r => r.State is RowState.Working or RowState.Waiting),

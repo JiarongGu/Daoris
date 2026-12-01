@@ -166,7 +166,7 @@ public sealed class ViewService : IDisposable
             if (routes.Values.Select(r => r.GetValueOrDefault(press.RowId)).FirstOrDefault(t => t is not null) is { } target)
             {
                 if (press.Verb != target.Verb) return new Answer(null, new Words("views.refused.act"));
-                if (target.RowId != HomePlace.Finished && (!known.TryGetValue(target.RowId, out var listed) || !(listed.Acts.Any(a => a.Verb == target.Verb && Palette.Takes(a)) || target.Payload is not null && listed.Offers(target.Verb)))) return new Answer(null, new Words("views.refused.act"));   // the row no longer offers it
+                if (target.RowId != HomePlace.Finished && (!known.TryGetValue(target.RowId, out var listed) || !(listed.Acts.Any(a => a.Verb == target.Verb && Palette.Takes(listed, a)) || target.Payload is not null && listed.Offers(target.Verb)))) return new Answer(null, new Words("views.refused.act"));   // the row no longer offers it
                 press = target with { Payload = target.Payload ?? press.Payload };   // a palette row that carries words (the ask to the desk) presses with them
             }
         if (press is { RowId: HomePlace.Finished, Verb: HomePlace.CaughtUpVerb })   // the one press Views answers itself: the seen mark moves to now

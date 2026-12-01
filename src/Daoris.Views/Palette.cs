@@ -15,8 +15,9 @@ public static class Palette
 
     const int Shown = 40;
 
-    /// <summary>An act the palette offers: one press takes it, so it is neither held to be confirmed nor waiting on the owner's words.</summary>
-    internal static bool Takes(Act act) => !act.Confirm && !act.Needs;
+    /// <summary>An act the palette offers: one press takes it, so it is neither held to be confirmed nor waiting on the owner's words; and a front desk proposal's yes
+    /// is pressed on its card, where its words are read, never from the list that words typed for the desk also reach.</summary>
+    internal static bool Takes(Row row, Act act) => !act.Confirm && !act.Needs && !(row.Kind == Places.Desk && act.Verb == "confirm");
 
     public static bool Is(string place) => place is Place or Side;
 
@@ -32,7 +33,7 @@ public static class Palette
         exists ??= Places.Exists;
         var known = rows.ToList();
         var chosen = HomePlace.Select(known, seen);
-        var offering = known.Where(r => r.Acts.Any(Takes));   // any row with an act that one press takes: an account that can sign in, a question that can be answered
+        var offering = known.Where(r => r.Acts.Any(a => Takes(r, a)));   // any row with an act that one press takes: an account that can sign in, a question that can be answered
         var routes = new Dictionary<string, Press>();
         var all = new List<Candidate>();
         string Say(Text? text) => text is null ? "" : words.Say(text, lang);
@@ -48,7 +49,7 @@ public static class Palette
         {
             var entries = chosen.Waiting.Concat(chosen.Moving).Concat(chosen.Finished).ToList();
             foreach (var entry in entries.Concat(offering.Where(r => entries.All(e => e.Id != r.Id)).OrderBy(r => r.Kind, StringComparer.Ordinal).ThenBy(r => r.Id, StringComparer.Ordinal)))
-                foreach (var act in entry.Acts.Where(Takes))
+                foreach (var act in entry.Acts.Where(a => Takes(entry, a)))
                 {
                     var id = $"command/act/{entry.Id}/{act.Verb}";
                     routes[id] = new Press(entry.Id, act.Verb, null, entry.Version);
