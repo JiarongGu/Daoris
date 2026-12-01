@@ -101,6 +101,59 @@ public class SignInGuardTests : IDisposable
     }
 
     [Fact]
+    public async Task A_file_with_no_stored_sign_in_that_held_none_before_is_no_sign_out()
+    {
+        var account = await h.SignedIn(TestAgents.Stub, "a");
+        File.WriteAllText(Credentials(h.Home("a")), "{}");
+
+        Assert.NotNull(await h.Fleet.ReadUsageAsync(account, CancellationToken.None));
+
+        Assert.Equal(AccountState.Ready, h.Accounts.List().Single().State);
+    }
+
+    [Fact]
+    public void A_put_never_replaces_a_credential_that_is_no_longer_cleared()
+    {
+        Directory.CreateDirectory(h.Home("a"));
+        Store(h.Home("a"), "fresh-access", "fresh-refresh", Far);
+        var fresh = File.ReadAllBytes(Credentials(h.Home("a")));
+
+        Assert.Equal(PutResult.Kept, StoredSignIn.Put(h.Home("a"), ".credentials.json", "stale"u8.ToArray()));
+
+        Assert.Equal(fresh, File.ReadAllBytes(Credentials(h.Home("a"))));
+        Assert.Empty(Directory.GetFiles(h.Home("a"), "*.daoris-kept.*"));
+    }
+
+    [Fact]
+    public void A_put_refuses_a_credential_file_that_is_a_link_and_leaves_its_target_alone()
+    {
+        Directory.CreateDirectory(h.Home("a"));
+        var target = Path.Combine(h.Dir.Path, "elsewhere.json");
+        File.WriteAllText(target, "{\"claudeAiOauth\":{\"accessToken\":\"\",\"refreshToken\":\"\"}}");
+        try { File.CreateSymbolicLink(Credentials(h.Home("a")), target); }
+        catch (Exception e) when (e is UnauthorizedAccessException or IOException) { return; }   // no right to make a link here
+        var before = File.ReadAllBytes(target);
+
+        Assert.Equal(PutResult.Refused, StoredSignIn.Put(h.Home("a"), ".credentials.json", "held"u8.ToArray()));
+
+        Assert.Equal(before, File.ReadAllBytes(target));
+        Assert.NotNull(new FileInfo(Credentials(h.Home("a"))).LinkTarget);
+    }
+
+    [Fact]
+    public void A_copy_left_by_a_killed_put_is_removed_at_the_next_start()
+    {
+        Directory.CreateDirectory(h.Home("a"));
+        Store(h.Home("a"), "access", "refresh", Far);
+        var left = Credentials(h.Home("a")) + ".daoris-kept.deadbeef";
+        File.WriteAllText(left, "stale-credential-bytes");
+
+        StoredSignIn.Held(h.Home("a"), ".credentials.json")?.AsSpan().Clear();
+
+        Assert.False(File.Exists(left));
+    }
+
+    [Fact]
     public async Task A_key_the_endpoint_could_not_judge_is_no_refusal()
     {
         using var api = new FakeApi(HttpStatusCode.InternalServerError);
