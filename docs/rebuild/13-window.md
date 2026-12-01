@@ -1,20 +1,20 @@
-# Wave 4b: the window (D382)
+# Wave 4b: the window (D382, D383)
 
 Purpose: the owner sees and answers everything the product puts to them, in one window that judges nothing. C# drives: every
 state, wait, deadline and allowed act comes from the rows; the page only draws them and sends presses. Three units:
-**Views** (`src/Daoris.Views`, .NET, inside the Host; 2,000 / 1,400), **Shell** (`src/Daoris.Shell`, the WinForms and WebView2
-executable, with the launcher, the swap and the type generator later; 1,500 / 1,000), **Page** (`src/Daoris.Page`, TypeScript;
-8,000 / 3,000). The places: Home, Asks, Sessions, Company, Settings (`09-window-pass.md` holds their screens).
+**Views** (`src/Daoris.Views`, .NET; 2,000 / 1,400), **Desktop** (`src/Daoris.Desktop`, the Shenora app; 600 of the shell
+unit's 1,500 / 1,000), **Page** (`src/Daoris.Page`, React and TypeScript; 8,000 / 3,000). The places: Home, Asks, Sessions,
+Company, Settings (`09-window-pass.md` holds their screens).
 
-## The channel and the seat
+## The desktop and the seat
 
-`daoris-host serve` starts the shell (from its own build folder) as a child with two anonymous pipes as the shell's standard
-input and output, newline-delimited JSON; the shell forwards each line to the page (`PostWebMessageAsJson`) and each message
-from the page back, and itself handles only `title`, `focus` and `close`. A press on those pipes is the owner's (D380). The
-console seat is deleted. The shell starts with a scrubbed environment, developer tools off, navigation pinned to the page's
-folder (mapped as `https://daoris.page/`), new windows denied. Closing the window leaves the seat empty; work goes on. Tests
-drive the seat through a stand-in shell (a small test executable, like the stub agent) named by a knob honoured only with
-`DAORIS_HOST_TESTING=1`.
+`Daoris.Desktop` is a Shenora app (`Shenora.Windows`: WinForms and WebView2; the published packages, the version pinned in
+`Directory.Packages.props`) that composes the Host's units in process (the same composition `daoris-host serve` uses, one
+code path) and loads the page from its embedded resources. Views is a Shenora IPC module: `open { place, params }` answers the
+place's snapshot, a pushed event carries each change, `press { row, verb, payload, version }` answers the new row or a refusal.
+Only the page the app loaded reaches the module, so a press through it is the owner's (D380); there is no console seat and no
+child shell. `daoris-host serve` stays headless for tests: Views' module is exercised in process there. Shenora's launcher
+and self-update install and update the desktop.
 
 ## Views
 
@@ -27,24 +27,22 @@ Views' own state is the owner's seen mark (facts), which "finished since you lef
 
 ## The page: atomic layers
 
-TypeScript compiled by `tsc` to ES modules, unbundled, no framework and no runtime dependency (`typescript` is the one
-development dependency). `src/Daoris.Page/src/`:
+React and TypeScript through `@shenora/react` (its query and event hooks carry the snapshot, the changes and the presses),
+bundled into the app's embedded resources; React is the one runtime dependency. `src/Daoris.Page/src/`:
 
-- `gen/` (ignored, built): `contract.ts`, generated from the .NET records by the shell's type generator, and the catalogue
-  keys as a union, so a missing key is a type error.
+- `gen/` (ignored, built): the row contract's types generated from the .NET records, and the catalogue keys as a union.
 - `tokens.css`: colour, space, type, radius as custom properties; light and dark by `prefers-color-scheme`.
-- `atoms/`: the only files that create DOM elements (`h()`), text, icon, button, badge, time, field.
+- `atoms/`: the only components that render raw elements: text, icon, button, badge, time, field.
 - `molecules/`: state mark (colour + glyph + word), evidence line (how known, as of when, the tier), act button (held press
   for an act marked irreversible), label with count.
 - `organisms/`: one row renderer by kind, the decision card (one anatomy for every owner item), a keyed list.
 - `templates/`: the rail and the list and detail panes.
 - `places/`: Home first; each place composes organisms and a template, nothing else.
-- `core/`: the store (rows by id, notify per id), the connection (messages over `chrome.webview`), the router, translate.
+- `core/`: the row store fed by the snapshot and the changes, translate.
 
-A layer imports only the layers below it; `core` imports nothing of the layers. A check (`src/Daoris.Page/check-layers.ts`, run
-by `tools/rebuild-checks.ts`) fails an upward import and any element created outside `atoms`. Catalogues `en.json` and
-`zh-Hans.json`; arguments typed (text, number, instant, row, authored), authored text never translated, `Intl` for numbers and
-dates.
+A layer imports only the layers below it; `core` imports none of them. The layer check (`check-layers.ts`, run by
+`tools/rebuild-checks.ts`) fails an upward import and a raw element outside `atoms`. Catalogues `en.json` and `zh-Hans.json`;
+authored text is never translated; `Intl` formats numbers and dates.
 
 ## Slice 1: Home and the decision card, through the window
 
