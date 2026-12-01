@@ -23,7 +23,7 @@ public class SettingsTests
     }
 
     [Fact]
-    public async Task A_policy_change_is_a_proposal_that_only_the_owners_channel_accepts()
+    public async Task A_policy_change_is_a_proposal_that_only_the_owners_channel_accepts_bound_to_the_card_they_saw()
     {
         using var s = new Scratch();
         using var work = s.Work();
@@ -41,6 +41,7 @@ public class SettingsTests
         var agent = work.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("builder"));
         var refused = await settings.PressAsync(new Press(proposal.Id, "accept", null, proposal.Version, agent), Ct);
         Assert.Equal("work.refused.channel", refused.Refusal!.Key);
+        Assert.Equal("work.refused.version", (await settings.PressAsync(new Press(proposal.Id, "accept", null, null, work.Actors.Owner), Ct)).Refusal!.Key);
         Assert.Equal(Class.None, work.Judge(new Act("spend.money", "machine/ws/repo", "a", [])).Class);
 
         var accepted = await settings.PressAsync(new Press(proposal.Id, "accept", null, proposal.Version, work.Actors.Owner), Ct);
@@ -75,19 +76,6 @@ public class SettingsTests
         var row = await Shown(settings, $"risk/{kind}");
         await settings.PressAsync(new Press(row.Id, "set", Said($"risk/{kind}/{option}"), row.Version), Ct);
         return await Shown(settings, "proposal/policy");
-    }
-
-    [Fact]
-    public async Task Accept_is_bound_to_the_card_the_owner_saw_so_a_press_without_its_version_is_refused()
-    {
-        using var s = new Scratch();
-        using var work = s.Work();
-        var settings = work.Rows.Single(r => r.Kind == "setting");
-        var card = await Picked(settings);
-
-        Assert.Equal("work.refused.version", (await settings.PressAsync(new Press(card.Id, "accept", null, null, work.Actors.Owner), Ct)).Refusal!.Key);
-        Assert.Equal(Class.None, work.Judge(new Act("spend.money", "machine/ws/repo", "a", [])).Class);
-        Assert.NotNull((await settings.PressAsync(new Press(card.Id, "accept", null, card.Version, work.Actors.Owner), Ct)).Row);
     }
 
     [Fact]
