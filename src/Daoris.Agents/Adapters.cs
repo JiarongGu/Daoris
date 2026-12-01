@@ -38,6 +38,11 @@ internal abstract class AgentAdapter
     public abstract string? HomeVariable { get; }
     /// <summary>The folder the agent keeps its own sign-in in on this machine when no account home is named; none for a kind signed in by a key.</summary>
     public virtual string? MachineHome => null;
+    /// <summary>The file in the account's home that holds the agent's stored sign-in, where its refresh token is single-use (so a start and a read
+    /// are guarded, <see cref="SignInGuard"/>); null for an agent that has none.</summary>
+    public virtual string? CredentialFile => null;
+    /// <summary>True for a kind signed in by a key, which sign-in checks against the endpoint before any agent starts (<see cref="KeyCheck"/>).</summary>
+    public virtual bool ChecksKey => false;
     public abstract string Program { get; }
     /// <summary>The npm package that is this agent's adapter, which Daoris installs and updates itself; null for an agent that has none.</summary>
     public virtual string? Package => null;
@@ -89,6 +94,7 @@ internal sealed class ClaudeAdapter : AgentAdapter
     public override string? HomeVariable => "CLAUDE_CONFIG_DIR";
     public override string? MachineHome => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude");
     public override string Program => "claude-code-acp";
+    public override string? CredentialFile => ".credentials.json";
     public override string Package => "@agentclientprotocol/claude-agent-acp";
     public override string CliName => Cli;
     // The adapter's SDK brings Claude's own program as an optional package named for the platform.
@@ -187,6 +193,7 @@ internal sealed class OpenAiAdapter : AgentAdapter
     public override AgentId Id => AgentId.OpenAiCompatible;
     public override string AccountKey => "openai-compatible";
     public override string? HomeVariable => null;
+    public override bool ChecksKey => true;
     public override string Program => "openai-acp";
     public override IReadOnlyList<string> Arguments => [];
     protected override IReadOnlyList<string> Openings => ["no key"];

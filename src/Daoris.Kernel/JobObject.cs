@@ -5,7 +5,7 @@ using Microsoft.Win32.SafeHandles;
 namespace Daoris.Kernel;
 
 /// <summary>A Windows job object that holds a process and everything it starts, so ending it ends the tree. Closing the job ends
-/// what is left, so a crashed host leaves no tree behind.</summary>
+/// what is left, so a crashed host leaves no tree behind. A process is added while suspended (<see cref="Child"/>), so none escapes.</summary>
 sealed class JobObject : IDisposable
 {
     const int ExtendedLimitInformation = 9;
@@ -31,7 +31,18 @@ sealed class JobObject : IDisposable
         return new JobObject(handle);
     }
 
-    public bool Add(Process process) => AssignProcessToJobObject(handle, process.SafeHandle);
+    public bool Add(SafeProcessHandle process) => AssignProcessToJobObject(handle, process);
+
+    /// <summary>Whether the process is in this job.</summary>
+    public bool Holds(int pid)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(pid);
+            return IsProcessInJob(process.SafeHandle, handle, out var inJob) && inJob;
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { return false; }
+    }
 
     public void Terminate()
     {
@@ -69,6 +80,10 @@ sealed class JobObject : IDisposable
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     static extern bool AssignProcessToJobObject(SafeFileHandle job, SafeProcessHandle process);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    static extern bool IsProcessInJob(SafeProcessHandle process, SafeFileHandle job, [MarshalAs(UnmanagedType.Bool)] out bool result);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
