@@ -10,7 +10,8 @@ internal static class LinesWords
         WaitsEnded = "lines.waits.ended", WaitsFault = "lines.waits.fault", WaitsUncertain = "lines.waits.uncertain", WaitsPlace = "lines.waits.place", WaitsRetry = "lines.waits.retry", WaitsTransient = "lines.waits.transient", WaitsTransientSpent = "lines.waits.transient-spent", WaitsPermission = "lines.waits.permission", WaitsLimit = "lines.waits.limit",
         WaitsLimitUnknown = "lines.waits.limit-unknown", WaitsStopped = "lines.waits.stopped";
     public const string CallTool = "lines.call.tool", CallPermission = "lines.call.permission", CallPermissionBare = "lines.call.permission-bare", CallAnswered = "lines.call.answered", CallAnsweredBare = "lines.call.answered.bare",
-        CallTold = "lines.call.told", CallUnsupervised = "lines.call.unsupervised", CallAllowed = "lines.call.allowed", VerdictRole = "lines.verdict.role", VerdictOwner = "lines.verdict.owner";
+        CallTold = "lines.call.told", CallUnsupervised = "lines.call.unsupervised", CallAllowed = "lines.call.allowed", VerdictRole = "lines.verdict.role", VerdictOwner = "lines.verdict.owner",
+        RefusedOwn = "lines.call.refused.own", RefusedUnknown = "lines.call.refused.unknown", RefusedTitle = "lines.call.refused.title", RefusedNoPanel = "lines.call.refused.no-panel";
     public const string FactRepo = "lines.fact.repo", FactAccess = "lines.fact.access", FactLanded = "lines.fact.landed", AccessFull = "lines.access.full", AccessBuild = "lines.access.build";
     public const string PartRunning = "lines.part.running", PartEnded = "lines.part.ended", PartThinking = "lines.part.thinking", PartIdle = "lines.part.idle", PartPermission = "lines.part.permission", PartLimited = "lines.part.limited",
         PartLimitedUnknown = "lines.part.limited-unknown", PartSilent = "lines.part.silent", WordQueued = "lines.word.queued", WordNextWord = "lines.word.next-word", WordHeld = "lines.word.held";

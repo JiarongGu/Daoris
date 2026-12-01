@@ -21,7 +21,14 @@ public class PanelTests
     static string Ideas(params (string Idea, bool Reversible)[] ideas) =>
         "YES [" + string.Join(",", ideas.Select(i => $$"""{"idea":"{{i.Idea}}","reason":"it serves","effort":"small","risk":"low","reversible":{{(i.Reversible ? "true" : "false")}}}""")) + "]";
 
-    static ScriptedInquirer Answering(Func<string, InquiryReply> by) => new(async (ask, started, _) => { await started("s-" + ask.Agent); return by(ask.Agent); });
+    /// <summary>Each agent opens its run and gives the reply <paramref name="by"/> names; one it names none for holds until its run is ended.</summary>
+    static ScriptedInquirer Answering(Func<string, InquiryReply?> by) => new(async (ask, started, ct) =>
+    {
+        await started("s-" + ask.Agent);
+        if (by(ask.Agent) is { } reply) return reply;
+        await Task.Delay(Timeout.Infinite, ct);
+        return null!;
+    });
 
     [Fact]
     public async Task Each_agent_cast_to_the_panel_answers_once_in_one_round_and_the_supervisor_synthesises_the_lists_that_read_anonymised()
@@ -36,7 +43,7 @@ public class PanelTests
             "codex" => new(Outcome.Pass, Ideas(("drop the cache", false)), "gpt", "", "s-codex"),
             "gemini" => new(Outcome.Pass, """YES [{"idea":"half a proposal"}]""", "flash", "", "s-gemini"),   // a list that does not read
             "qwen" => new(Outcome.Refused, "", null, "no account is ready", null),
-            _ => new(Outcome.Pass, "YES first P1 with P3; then P2, unverified", "ds", "", "s-deepseek"),
+            _ => new(Outcome.Pass, "YES first P1 with P3", "ds", "", "s-deepseek"),
         });
         await using var running = new Running(work, inquirer, clock);
 
@@ -52,8 +59,50 @@ public class PanelTests
         Assert.DoesNotContain("codex", synthesis);
         Assert.Equal((Outcome.Pass, "ds", 5), (answer.Outcome, answer.Tier, answer.Requests.Count));
         Assert.Contains("first P1 with P3", answer.Words);
+        Assert.Contains("Not placed by the synthesis: P2.", answer.Words);
         Assert.Contains("2 of 4", answer.Words);
-        Assert.Contains("does not read", answer.Words);   // why one was left out, in its own words
+        Assert.Contains("does not read", answer.Words);   // why one was left out, said to the builder
+        var unread = work.Bus.Journal().Where(p => p.Kind == "question.asked@1").Select(p => work.QuestionOf(p.Subject)!).Single(q => q.Asked.Agent == "gemini").Answer!;
+        Assert.Equal((Outcome.Broken, """[{"idea":"half a proposal"}]"""), (unread.Outcome, unread.Words));   // the holder's own words are its question's answer, never Daoris's
+    }
+
+    [Fact]
+    public async Task A_holder_that_runs_the_whole_round_leaves_the_synthesis_the_last_third_of_the_askers_time()
+    {
+        using var s = new Scratch();
+        var clock = new FakeClock();
+        var work = Home(s, clock, Cast("panel", "machine", "claude"), Cast("panel", "machine", "mistral"), Cast("supervisor", "machine", "deepseek"));
+        var listed = new TaskCompletionSource();
+        using var heard = work.Bus.Subscribe(new Subscriber("test", ["question.answered"], (_, _) => { listed.TrySetResult(); return Task.CompletedTask; }));
+        var inquirer = Answering(agent => agent == "mistral" ? null : new(Outcome.Pass, agent == "claude" ? Ideas(("key by tree", true)) : "YES P1 alone", "opus", "", "s-" + agent));
+        await using var running = new Running(work, inquirer, clock);
+
+        var round = work.PanelAsync(Ask(clock) with { Deadline = clock.Now + TimeSpan.FromMinutes(10) }, work.Asker(), CancellationToken.None);   // sooner than the casting's turn
+        await listed.Task.WaitAsync(TimeSpan.FromSeconds(30));   // claude's list is in
+        clock.Now += TimeSpan.FromMinutes(7);   // past two thirds of the asker's ten minutes: mistral ran the round out
+
+        var answer = await round.WaitAsync(TimeSpan.FromSeconds(30));
+        Assert.True(inquirer.Asked.Single(a => a.Agent == "deepseek").Deadline > TimeSpan.Zero);   // the synthesis is asked with time to answer
+        Assert.Equal(Outcome.Pass, answer.Outcome);
+        Assert.Contains("1 of 2", answer.Words);
+    }
+
+    [Fact]
+    public async Task A_round_its_asker_gives_up_withdraws_its_open_questions()
+    {
+        using var s = new Scratch();
+        var clock = new FakeClock();
+        var work = Home(s, clock, Cast("panel", "machine", "claude"));
+        var bound = new TaskCompletionSource();
+        await using var running = new Running(work, new ScriptedInquirer(async (_, started, ct) => { await started("s-1"); bound.TrySetResult(); await Task.Delay(Timeout.Infinite, ct); return null!; }), clock);
+        using var cancel = new CancellationTokenSource();
+
+        var round = work.PanelAsync(Ask(clock), work.Asker(), cancel.Token);
+        await bound.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        cancel.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => round);
+        Assert.True(work.QuestionOf(work.Bus.Journal().Single(p => p.Kind == "question.asked@1").Subject)!.Taken);   // taken unanswered: nobody answers it
     }
 
     [Theory]

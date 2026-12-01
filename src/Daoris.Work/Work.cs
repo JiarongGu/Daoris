@@ -87,9 +87,10 @@ public sealed class Work : IWork, IDisposable
     public Task<QuestId> PublishAsync(AskId ask, RepoId repo, string title, string brief, CancellationToken ct) =>
         Changed(() => ledger.PublishAsync(ask, repo.Value, title, brief, ct));
 
-    public Task<QuestId> LinkAsync(QuestId from, RepoId repo, string title, string brief, CancellationToken ct) =>
-        ledger.Quests().FirstOrDefault(q => q.Id == from.Value) is { } quest ? PublishAsync(new AskId(quest.Ask), repo, title, brief, ct)
-            : throw WorkWords.Refuse($"no quest {from.Value}", WorkWords.RefusedQuest);
+    public Task<QuestId> LinkAsync(QuestId from, RepoId repo, string title, string brief, string taker, CancellationToken ct) =>
+        Changed(() => ledger.LinkAsync(from, repo.Value, title, brief, taker, ct));
+
+    public QuestId? Linked(QuestId from, RepoId repo, string title) => ledger.Linked(from, repo.Value, title);
 
     public Task<PanelAnswer> PanelAsync(Question question, Actor asker, CancellationToken ct) => panel.AskAsync(question, asker, ct);
 
@@ -179,6 +180,13 @@ public sealed class Work : IWork, IDisposable
 
     /// <summary>A question as its facts leave it, else null.</summary>
     internal QuestionState? QuestionOf(string id) => questions.States().FirstOrDefault(q => q.Id == id);
+
+    /// <summary>The questions about a subject (an ask's: its intake's and its pieces').</summary>
+    internal IEnumerable<QuestionState> QuestionsAbout(string subject) => questions.States().Where(q => q.Asked.Subject == subject);
+
+    /// <summary>A deadline a day past the longest a question may wait vacant (the casting's `vacancyHours`), so one nobody holds reaches the owner at its
+    /// exit with a day to answer it, never ending as it does.</summary>
+    internal DateTimeOffset PastVacancy(DateTimeOffset now) => now + TimeSpan.FromHours(questions.Casting.Read().VacancyHours) + TimeSpan.FromDays(1);
 
     /// <summary>An ask's words and requirements, and the quests it became so far.</summary>
     internal (AskState? Ask, IReadOnlyList<QuestState> Quests) AskOf(AskId ask) =>

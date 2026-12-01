@@ -21,6 +21,8 @@ public class CastTests
         Assert.True(casts.Seat("reader", repo) is { Own: null, Fresh: false, Wider.Holder.Model: "gpt-6.2-sol" });   // the fresh rows were kept in the file
         Assert.True(casts.Write(repo, [("builder", null)]));
         Assert.Null(casts.Of("builder", repo));
+        Assert.True(casts.Write(repo, [("panel", new Casted("claude-code", "any", null, null))]) && casts.Write(repo, [("panel", new Casted("codex-acp", "any", null, null))]));
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Count(File.ReadAllText(Path.Combine(scratch.Path, "casting.json")), "\"panel\""));   // a panel is a row an agent: casting one keeps the other
         File.WriteAllText(Path.Combine(scratch.Path, "casting.json"), "{ not json");
         Assert.False(casts.Write(repo, [("builder", new Casted("claude-code", "any", null, null))]));   // a cast that cannot be read is left for its owner to mend
         Assert.Equal("{ not json", File.ReadAllText(Path.Combine(scratch.Path, "casting.json")));

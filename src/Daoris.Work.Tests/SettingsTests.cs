@@ -90,6 +90,7 @@ public class SettingsTests
         var unclassed = await Shown(settings, "risk/unclassed");
         Assert.DoesNotContain("risk/unclassed/none", unclassed.Children);   // the seed's role is stricter than none
         Assert.Contains("risk/unclassed/role:supervisor", unclassed.Children);   // a role of the same strictness takes, and the record wins there
+        Assert.DoesNotContain("risk/unclassed/role:panel", unclassed.Children);   // a panel answers a brainstorm, never an act
 
         Assert.Equal("supervisor", Policy.Effective([new RiskRow("unclassed", "machine", "role", "supervisor")], "unclassed", "machine")!.Role);
     }

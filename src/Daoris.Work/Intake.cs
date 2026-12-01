@@ -7,17 +7,19 @@ namespace Daoris.Work;
 public sealed record Routed(RepoId Repo, QuestId Quest);
 
 /// <summary>What an intake's question routes by: the repository the owner named, and each registered repository by name with its path. A Title (and
-/// its Brief) makes it the question on one piece routed to a repository the owner did not name (Named is then that repository): its yes publishes it.</summary>
-public sealed record Routing(string Named, IReadOnlyDictionary<string, string> Registered, string? Title = null, string? Brief = null);
+/// its Brief) makes it the question on one piece routed to Repo, a repository the owner did not name: its yes publishes it.</summary>
+public sealed record Routing(string Named, IReadOnlyDictionary<string, string> Registered, string? Title = null, string? Brief = null, string? Repo = null);
 
 /// <summary>An ask becomes quests with no press of the owner's. Where the casting holds an `intake` role, the ask is put to it as one role question
 /// keyed by the ask, and the call returns at once: its agent reads the ask, splits it and names the registered repository each piece belongs to (its last
 /// message begins `YES` and one JSON array of `{repo, title, brief}`), and the question's answered fact publishes the quests here, each carrying the
-/// ask's requirements, and hands them to the composition to start. Where no intake is held, or the intake settles nothing (it said `NO`, could not
-/// answer, named no registered repository, or its deadline came), the ask is one quest for the repository the owner named, titled from its first
-/// words. A piece for a repository the owner did not name is the act `quest.publish` of the holder that routed it: published with the rest where the
-/// policy passes it, else put to the role or the owner the policy names, whose yes publishes it. A repository that has a quest of the ask is published
-/// to no more, so an answer heard twice (a restart before its receipt) starts what the first left.</summary>
+/// ask's requirements, and hands them to the composition to start. A piece for a repository the owner did not name is the act `quest.publish` of the
+/// holder that routed it: published with the rest where the policy passes it, else put to the role or the owner the policy names as a question of its
+/// own (its deadline a day past the casting's vacancy, so one nobody holds reaches the owner in time), whose yes publishes it. Where nothing of the ask is
+/// published and nothing of it is still to be routed (no intake is held, or the intake settled nothing: it said `NO`, could not answer, named no
+/// registered repository or its deadline came; or each piece it routed elsewhere ended without a yes), the ask is one quest for the repository the owner
+/// named, titled from its first words. A repository that has a quest of the ask is published to no more by the intake's answer, nor a piece of a title
+/// it has there by its own, and a piece asked once is not asked again, so an answer heard twice (a restart before its receipt) starts what the first left.</summary>
 public sealed class Intake : IDisposable
 {
     public const string Role = "intake", Publish = "quest.publish";
@@ -32,6 +34,7 @@ public sealed class Intake : IDisposable
     readonly Func<IReadOnlyList<Routed>, CancellationToken, Task> start;
     readonly IDisposable heard;
     readonly Places places;
+    readonly SemaphoreSlim one = new(1, 1);
 
     /// <summary><paramref name="start"/> is handed the quests an ask became, each time it is heard: the composition starts a line for each quest not yet taken.</summary>
     public Intake(Work work, IClock? clock = null, Func<IReadOnlyList<Routed>, CancellationToken, Task>? start = null, TimeSpan? patience = null, Places? places = null)
@@ -67,36 +70,46 @@ public sealed class Intake : IDisposable
         return [];
     }
 
-    /// <summary>An intake's question answered (or ended at its deadline): its pieces, else the one quest for the named repository, published and handed
-    /// on; then the receipt, written by the actor that asked.</summary>
+    /// <summary>An intake's question answered (or ended at its deadline), one at a time in this host: the intake's, its pieces; a piece's, its piece on a
+    /// yes. Where then nothing of the ask is published nor still to be routed, the one quest for the named repository. Published and handed on; then the
+    /// receipt, written by the actor that asked.</summary>
     async Task RouteAsync(string id, CancellationToken ct)
     {
-        if (work.QuestionOf(id) is not { Answer: { } answer, Taken: false, Asked: { Routing: { } routing, AskerActor: { } by } asked }) return;
-        var ask = new AskId(asked.Subject);
-        IReadOnlyList<Piece> pieces = routing.Title is { } title ? (answer.Outcome == Outcome.Pass ? [new Piece(routing.Named, title, routing.Brief)] : [])
-            : answer.Outcome == Outcome.Pass ? Read(answer.Words, routing.Registered) : [];
-        if (routing.Title is null && pieces.Count == 0) pieces = [new Piece(routing.Named, Titled(asked.What), asked.What)];
-        if (routing.Title is null) pieces = await JudgedAsync(ask, asked, routing, answer, pieces, ct);
-        await PublishAsync(ask, work.AskOf(ask).Ask?.Requirements ?? [], pieces, ct);
-        var asker = work.Actors.Get(by) ?? throw new InvalidOperationException($"{by} is not an actor of this home");
-        await work.TakeAnswerAsync(new QuestionId(id), asker, ct);
-        work.Actors.End(asker, "taken");
+        if (work.QuestionOf(id)?.Asked.Routing is null) return;
+        await one.WaitAsync(ct);
+        try
+        {
+            if (work.QuestionOf(id) is not { Answer: { } answer, Taken: false, Asked: { Routing: { } routing, AskerActor: { } by } asked }) return;
+            var ask = new AskId(asked.Subject);
+            var (of, quests) = work.AskOf(ask);
+            IReadOnlyList<Piece> pieces = routing.Title is { } title ? (answer.Outcome == Outcome.Pass ? [new Piece(routing.Repo, title, routing.Brief)] : [])
+                : await JudgedAsync(ask, asked, routing, answer, answer.Outcome == Outcome.Pass ? Read(answer.Words, routing.Registered) : [], ct);
+            if (pieces.Count == 0 && quests.Count == 0 && !work.QuestionsAbout(ask.Value).Any(q => q is { Taken: false, Asked.Routing: not null } && q.Id != id))
+                pieces = [new Piece(routing.Named, Titled(of?.Words ?? asked.What), of?.Words ?? asked.What)];
+            await PublishAsync(ask, of?.Requirements ?? [], pieces, ct, titled: routing.Title is not null);
+            var asker = work.Actors.Get(by) ?? throw new InvalidOperationException($"{by} is not an actor of this home");
+            await work.TakeAnswerAsync(new QuestionId(id), asker, ct);
+            work.Actors.End(asker, "taken");
+        }
+        finally { one.Release(); }
     }
 
     /// <summary>The pieces published now: the named repository's, and each other one whose act the policy passes. Each other piece is asked of the
-    /// party the policy names, as a job of its own, the holder that routed it among the makers (it never answers for its own routing).</summary>
+    /// party the policy names, as a job of its own, the holder that routed it among the makers (it never answers for its own routing); a piece asked
+    /// already (an answer heard again) is neither.</summary>
     async Task<IReadOnlyList<Piece>> JudgedAsync(AskId ask, Question asked, Routing routing, QuestionAnswer answer, IReadOnlyList<Piece> pieces, CancellationToken ct)
     {
         var now = new List<Piece>();
         foreach (var piece in pieces)
         {
             var place = places.Of(new RepoId(piece.Repo!));
-            if (piece.Repo == routing.Named || work.AskOf(ask).Quests.Any(q => q.Repo == piece.Repo)   // published already: an answer heard again asks nothing
-                || work.Judge(new Act(Publish, place, answer.By, [])) is not { Class: not Class.None } verdict) { now.Add(piece); continue; }
+            if (work.QuestionsAbout(ask.Value).Any(q => q.Asked.Routing is { } w && w.Title == piece.Title && w.Repo == piece.Repo)) continue;
+            if (piece.Repo == routing.Named || work.Judge(new Act(Publish, place, answer.By, [])) is not { Class: not Class.None } verdict) { now.Add(piece); continue; }
             var owner = verdict.Class == Class.Owner;
-            var question = new Question(asked.Asker, "none", owner ? null : verdict.Role, owner, $"Publish a piece of the ask in {piece.Repo}, a repository the owner did not name: {piece.Title}",
-                $"the quest is published in {piece.Repo} and its line starts", "the piece is not published", "the ask's row on the Asks page", "the intake's routing of the ask", time.Now + TimeSpan.FromDays(1), ask.Value)
-            { Place = place, ActKind = Publish, Detail = piece.Brief, Makers = [answer.By], Routing = routing with { Named = piece.Repo!, Title = piece.Title, Brief = piece.Brief } };
+            var question = new Question($"{asked.Asker}/{piece.Title}", "none", owner ? null : verdict.Role, owner, $"Publish a piece of the ask in {piece.Repo}, a repository the owner did not name: {piece.Title}",
+                $"the quest is published in {piece.Repo} and its line starts", $"the piece is not published; where no piece of the ask is, the ask becomes one quest for {routing.Named}",
+                "the ask's row on the Asks page", "the intake's routing of the ask", work.PastVacancy(time.Now), ask.Value)
+            { Place = place, ActKind = Publish, Detail = piece.Brief, Makers = [answer.By], Routing = routing with { Title = piece.Title, Brief = piece.Brief, Repo = piece.Repo } };
             var asker = work.Actors.Mint(ActorKind.Job, null, false, new ActorScope(Role));
             try { await work.AskAsync(question, asker, ct); }
             catch { work.Actors.End(asker, "not asked"); throw; }
@@ -104,15 +117,16 @@ public sealed class Intake : IDisposable
         return now;
     }
 
-    async Task<IReadOnlyList<Routed>> PublishAsync(AskId ask, IReadOnlyList<Requirement> requirements, IReadOnlyList<Piece> pieces, CancellationToken ct)
+    /// <summary>The pieces not yet published, each a quest of the ask carrying its requirements, and every quest of the ask handed on. Published already
+    /// is a piece whose repository has a quest of the ask, or (<paramref name="titled"/>: a piece's own question) one of its title there.</summary>
+    async Task<IReadOnlyList<Routed>> PublishAsync(AskId ask, IReadOnlyList<Requirement> requirements, IReadOnlyList<Piece> pieces, CancellationToken ct, bool titled = false)
     {
-        var routed = work.AskOf(ask).Quests.Select(q => new Routed(new RepoId(q.Repo), new QuestId(q.Id))).ToList();
-        var published = routed.Select(r => r.Repo.Value).ToHashSet();
-        foreach (var piece in Unique([.. pieces.Where(p => !published.Contains(p.Repo!))]))
+        var quests = work.AskOf(ask).Quests;
+        var routed = quests.Select(q => new Routed(new RepoId(q.Repo), new QuestId(q.Id))).ToList();
+        foreach (var piece in Unique([.. pieces.Where(p => !quests.Any(q => q.Repo == p.Repo && (!titled || Ledger.Same(q.Title, p.Title!))))]))
         {
-            var brief = $"{piece.Brief}\n\nWhat the owner requires:\n{string.Join('\n', requirements.Select(r => "- " + r.Words + (r.Shows is null ? "" : " (shows: " + r.Shows + ")")))}";
             var repo = new RepoId(piece.Repo!);
-            routed.Add(new Routed(repo, await work.PublishAsync(ask, repo, piece.Title!, brief, ct)));
+            routed.Add(new Routed(repo, await work.PublishAsync(ask, repo, piece.Title!, Ledger.Briefed(piece.Brief!, requirements), ct)));
         }
         await start(routed, ct);
         return routed;

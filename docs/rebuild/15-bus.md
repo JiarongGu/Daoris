@@ -157,21 +157,33 @@ correlation, drawn as story rows.
 4. **The panel and the linked quest** (a plugin's rows in the Studio are built: window slice 14). The builder's `ask` with role `panel`
    puts its words to every `panel` row cast at the line's place, one holder an agent kind (of one kind's rows the narrowest), as one
    question each standing at that row alone: a holder that cannot start, is refused or times out answers its question with why and never
-   moves it up its line. One round has one deadline (the casting's turn, never past the asker's). A holder answers `YES` and one JSON
-   list of at most 8 `{idea, reason, effort, risk, reversible}`; a list that does not read is its question's `Broken` answer with the
-   reason, never guessed at. The holders that answered nothing usable are left out and counted ("2 of 3 answered", each reason said). The
-   proposals, numbered P1..Pn across the lists in turn and named by no maker, go to the supervisor role's holder with the rules (every
-   id once in a group or left out with a reason, ranked, the hard to reverse marked unverified); its words are the builder's answer, and
-   an id it never names is said after them. With nobody holding the supervisor, or its answer not a yes, the builder reads the numbered
-   list marked "not synthesised"; with nothing listed no synthesis is asked; with no panel cast the builder reads "no panel is cast here"
-   at once and nothing is asked. The round is one call on the rail's Calls card, every question's request under it. The builder's `quest
-   {repository, title, brief}` names a repository the home knows and not the line's own; it is judged `quest.publish` (the seed classes
-   it to the `supervisor` role: agents review agents, and a home's policy may make it the owner's), its actor the builder; a yes, or a
-   pass, publishes it under the line's own ask, and the composition's start port starts its line. A piece the intake routes to a
-   repository the owner did not name is the same act, its actor the holder that routed it (who never answers for it): its party's yes
-   publishes it, and the named repository's pieces publish at once. Left by slice 2 and closed here: a run's id is its quest's, so a
-   start heard again is the run there is; the owner's requirement is a question to the owner at once (`line.land`, the whole card),
-   asked at the place of the run's repository; a line's state is folded once a change, not on every look. Rejected: the old answer-file
-   box with its undo, assumptions, sources and confidence (the answer is the holder's last message, as every holder's); a supervisor
-   standing in for an empty panel (the brainstorm would be one maker's); a per-row maker flag (no case needs it yet); asking the panel
-   again for a list that does not read (a holder runs once; its reason is shown).
+   moves it up its line. One round has one deadline (the casting's turn, never past two thirds of the time left to the asker's deadline),
+   and the synthesis has until the asker's deadline. A holder of a round (and only of a round: a role's question to a panel row is
+   answered as any holder's) is told the form: `YES` and one JSON list of at most 8 `{idea, reason, effort, risk, reversible}`; a list
+   that does not read is its question's `Broken` answer in the holder's own words, never guessed at, and why it does not read is said to
+   the builder. The holders that answered nothing usable are left out and counted ("2 of 3 answered", each reason said). The proposals,
+   numbered P1..Pn across the lists in turn and named by no maker, go to the supervisor role's holder with the rules (every id once in a
+   group or left out with a reason, ranked, the hard to reverse marked unverified); its words are the builder's answer, and an id it never
+   names is said after them (the call's row keeps the synthesiser's own words alone). With nobody holding the supervisor, or its answer not
+   a yes, the builder reads the numbered list marked "not synthesised"; with nothing listed no synthesis is asked; with no panel cast the
+   builder reads "no panel is cast here" at once, nothing is asked, and the call is `Refused` with that reason. A round, or any ask of the
+   builder's, given up withdraws the questions it left open. The round is one call on the rail's Calls card, every question's request
+   under it. The panel is cast as a row an agent (set-up and the desk replace only the row of the agent they cast), and Settings never
+   offers it as a class of the risk policy. The builder's `quest {repository, title, brief}` names a repository the home knows, not the
+   line's own, and a title no other quest has (each checked before anyone is asked; refused, the call is `Refused` with its reason); it is
+   judged `quest.publish` (the seed classes it to the `supervisor` role: agents review agents, and a home's policy may make it the
+   owner's), its actor the builder; a yes, or a pass, publishes it under the line's own ask, its brief carrying the ask's requirements, and
+   taken for the lines in the same fact, so the start port starts its line now and a host that ends first starts it at its next start. Its
+   correlation is its ask (a lane of the ask, as the intake's quests are); a correlation of the bus across the two lines is not built. The
+   same quest asked again (from that line, for that repository, of that title) is the one there is, started again and asked of nobody; its
+   call is written however it ends, with the requests its question opened. A piece the intake routes to a repository the owner did not
+   name is the same act, its actor the holder that routed it (who never answers for it), each piece its own question, its deadline a day
+   past the casting's vacancy so that one nobody holds reaches the owner with a day to answer: its party's yes publishes it, and the
+   named repository's pieces publish at once; where every piece ends without a yes and nothing of the ask is published, the ask is its one
+   quest for the named repository. Left by slice 2 and closed here: a run's id is its quest's, so a start heard again is the run there is;
+   the owner's requirement is a question to the owner at once (`line.land`, the whole card, the line's session where to look), asked, and
+   the landing judged, at the place of the run's repository (the Host gives its places to Answerers), and a role's requirement waits a day
+   past its vacancy; a line's state is folded once a change, not on every look or row. Not yet: a per-row maker flag ("from another maker
+   where the role's casting says so"; no case needs it yet). Rejected: the old answer-file box with its undo, assumptions, sources and
+   confidence (the answer is the holder's last message, as every holder's); a supervisor standing in for an empty panel (the brainstorm
+   would be one maker's); asking the panel again for a list that does not read (a holder runs once; its reason is shown).

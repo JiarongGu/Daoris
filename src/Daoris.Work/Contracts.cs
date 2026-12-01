@@ -38,8 +38,13 @@ public interface IWork
     /// <summary>The owner's words, verbatim.</summary>
     Task<AskId> AskAsync(string words, IReadOnlyList<Requirement> requirements, CancellationToken ct);
     Task<QuestId> PublishAsync(AskId ask, RepoId repo, string title, string brief, CancellationToken ct);
-    /// <summary>A quest published under the ask of <paramref name="from"/>: a lane of that ask in another repository.</summary>
-    Task<QuestId> LinkAsync(QuestId from, RepoId repo, string title, string brief, CancellationToken ct);
+    /// <summary>A quest published under the ask of <paramref name="from"/> (a lane of that ask in another repository, its correlation the ask's) and taken by
+    /// <paramref name="taker"/> in the same write, so a start a host's end cut short finds it held; its brief carries the ask's requirements. The same link
+    /// asked again (from that quest, for that repository, of that title) is the quest it published.</summary>
+    Task<QuestId> LinkAsync(QuestId from, RepoId repo, string title, string brief, string taker, CancellationToken ct);
+    /// <summary>The quest such a link published already, else null; refused (`title`) where another quest holds the title, so it is checked before anyone
+    /// is asked.</summary>
+    QuestId? Linked(QuestId from, RepoId repo, string title);
     /// <summary>A brainstorm: the question to each agent cast to the `panel` role at its place in one round, then the supervisor's synthesis of
     /// their lists; asked as <paramref name="asker"/>, its questions taken once read.</summary>
     Task<PanelAnswer> PanelAsync(Question question, Actor asker, CancellationToken ct);

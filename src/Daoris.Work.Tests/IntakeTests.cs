@@ -40,8 +40,11 @@ public class IntakeTests
         Assert.Contains("registered repositories:\nr\ns", rows.Values.Single(r => r.Kind == "prompt").Detail!.Authored);
     }
 
-    [Fact]
-    public async Task A_piece_routed_to_a_repository_the_owner_did_not_name_is_judged_as_publishing_with_its_router_as_actor_and_published_on_its_yes()
+    [Theory]
+    [InlineData("yes")]   // pressed on the owner's card once the vacancy ran out (no supervisor is cast), before the deadline
+    [InlineData("no")]
+    [InlineData("late")]   // nobody answers by the deadline
+    public async Task Pieces_routed_only_to_a_repository_the_owner_did_not_name_are_each_judged_as_publishing_with_the_router_as_actor_and_with_none_published_the_ask_is_its_one_quest(string how)
     {
         using var s = Cast();
         var clock = new FakeClock();
@@ -51,15 +54,19 @@ public class IntakeTests
         await new Intake(work, clock).AskAsync("add a note", Requirements, new RepoId("r"), new Dictionary<string, string> { ["r"] = "/repos/first", ["s"] = "/repos/second" }, Ct);
         var routing = new QuestionId(work.Bus.Journal().Single(p => p.Kind == "question.asked@1").Subject);
         await work.BindAsync(routing);
+        var routed = new TaskCompletionSource();
+        using var heard = work.Bus.Subscribe(new Subscriber("test", ["question.taken"], (told, _) => { if (told.Subject == routing.Value) routed.TrySetResult(); return Task.CompletedTask; }));
 
-        await work.AnswerAsync(routing, Outcome.Pass, Pieces(("r", "Note in r"), ("s", "Note in s")), work.Holder(), Ct);
-        Assert.Equal("Note in r", Assert.Single(await Rows.Of(work, "quest", 1)).Value.Title.Authored);   // the named repository's piece at once
+        await work.AnswerAsync(routing, Outcome.Pass, Pieces(("s", "Note in s"), ("s", "Index in s")), work.Holder(), Ct);
+        await routed.Task.WaitAsync(stop.Token);   // its receipt: the pieces are asked and nothing of the routing runs on when the clock moves
+        var judged = work.Bus.Journal().Where(p => p.Kind == "question.asked@1" && p.Subject != routing.Value).Select(p => work.QuestionOf(p.Subject)!).ToList();
 
-        var judged = work.QuestionOf(work.Bus.Journal().Last(p => p.Kind == "question.asked@1").Subject)!;
-        Assert.Equal(("supervisor", "quest.publish"), (judged.Asked.Role, judged.Asked.ActKind));   // the seed classes publishing to the supervisor
-        Assert.Equal([work.Holder().Id], judged.Asked.Makers);   // the holder that routed it is the act's actor, and never answers for it
-        await work.AnswerAsync(new QuestionId(judged.Id), Outcome.Pass, "yes", work.Actors.Owner, Ct);
-        Assert.Contains((await Rows.Of(work, "quest", 2)).Values, q => q.Title.Authored == "Note in s");
+        Assert.Equal(2, judged.Count);   // each piece its own question
+        Assert.All(judged, q => Assert.Equal(("supervisor", "quest.publish", work.Holder().Id), (q.Asked.Role, q.Asked.ActKind, Assert.Single(q.Asked.Makers!))));   // the seed's party; the router never answers for it
+        Assert.All(judged, q => Assert.True(q.Asked.Deadline > q.VacantUntil));   // vacant, its exit reaches the owner before its deadline
+        clock.Now += TimeSpan.FromHours(how == "late" ? 49 : 25);
+        if (how != "late") foreach (var q in judged) await work.AnswerAsync(new QuestionId(q.Id), how == "yes" ? Outcome.Pass : Outcome.Refused, how, work.Actors.Owner, Ct);
+        Assert.Equal(how == "yes" ? new[] { "Index in s", "Note in s" } : ["add a note"],(await Rows.Of(work, "quest", how == "yes" ? 2 : 1)).Values.Select(q => q.Title.Authored!).Order());
         stop.Cancel();
         await timers;
     }

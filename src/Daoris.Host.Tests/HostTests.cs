@@ -164,6 +164,22 @@ public class HostTests
     }
 
     [Fact]
+    public async Task A_landing_the_policy_makes_the_owners_in_one_repository_is_their_card_for_a_run_there()
+    {
+        using var home = new Home();
+        var repo = home.NewRepo();
+        await home.ServeAsync();
+        await SetUp(home, repo);
+        var proposed = (await home.OkAsync("policy", "propose", "line.land:machine/r:owner")).Trim().Split(' ');   // proposal <id> digest <digest>
+        await home.OkAsync("policy", "accept", proposed[1], proposed[3]);
+
+        await home.OkAsync("ask", "r", "Add b.txt\nstub:build b.txt feature");
+
+        await home.UntilAsync("the owner's landing card", t => Regex.IsMatch(t, @"(?m)^question/\S+\tquestion\tNeedsYou\t.*Land r's change"), "rows", "question");
+        Assert.False(File.Exists(Path.Combine(repo.Folder, "b.txt")));   // nothing lands before their yes
+    }
+
+    [Fact]
     public async Task A_host_killed_in_the_middle_of_a_run_and_served_again_recovers_the_run_and_the_line_and_the_run_lands_once()
     {
         using var home = new Home();

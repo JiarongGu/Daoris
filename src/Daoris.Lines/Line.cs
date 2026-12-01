@@ -77,31 +77,34 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
 
     public string Id => id;
 
-    /// <summary>The line's facts folded once a change: a fact written meanwhile leaves the fold it began on unkept, so a look never keeps an older one.</summary>
-    public LineState State
+    /// <summary>The line's facts with their times and their fold, read once a change: a fact written meanwhile leaves the read it began on unkept, so a look
+    /// never keeps an older one. The rows and every look read this.</summary>
+    internal (IReadOnlyList<(DateTimeOffset At, LineFact Fact)> Facts, LineState State) Folded
     {
         get
         {
             long seen;
-            lock (folded) { if (state is { } kept) return kept; seen = appended; }
-            var now = LineState.Of(Timed());
-            lock (folded) if (appended == seen) state = now;
+            lock (folded) { if (kept is { } k) return k; seen = appended; }
+            IReadOnlyList<(DateTimeOffset At, LineFact Fact)> facts = [.. log.Read().Select(e => (e.At, e.Fact))];
+            var now = (facts, LineState.Of(facts));
+            lock (folded) if (appended == seen) kept = now;
             return now;
         }
     }
 
+    public LineState State => Folded.State;
+
     readonly object folded = new();
-    LineState? state;
+    (IReadOnlyList<(DateTimeOffset At, LineFact Fact)> Facts, LineState State)? kept;
     long appended;
 
-    internal IReadOnlyList<(DateTimeOffset At, LineFact Fact)> Timed() => [.. log.Read().Select(e => (e.At, e.Fact))];
     public IReadOnlyList<LineFact> Facts() => [.. log.Read().Select(e => e.Fact)];
 
     public void Append(LineFact fact)
     {
         if (Life.IsCancellationRequested) return;   // the host is ending: what a dead process cannot write is not written
         log.Append(fact);
-        lock (folded) { appended++; state = null; }
+        lock (folded) { appended++; kept = null; }
         owner.Changed();
     }
 

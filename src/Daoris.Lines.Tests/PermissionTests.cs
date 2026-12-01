@@ -23,7 +23,7 @@ public class PermissionTests
         return (line, copy, ask => request.AskPermission(ask, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(60)));
     }
 
-    static Task<Row> QuestionAbout(World world, string words) => World.RowWhere(world.WorkRows("question"), r => r.Title.Authored!.Contains(words));
+    static Task<Row> QuestionAbout(World world, string words) => World.RowWhere(world.WorkRows("question"), r => r.Title.Authored?.Contains(words) == true);
 
     static async Task Propose(World world, params RiskRow[] rows)
     {
@@ -173,35 +173,64 @@ public class PermissionTests
     public async Task The_builders_ask_of_the_panel_is_one_call_with_its_rounds_requests_under_it_and_with_no_panel_cast_nothing_is_asked()
     {
         using var world = new World();
-        await Open(world);
+        var (line, _, _) = await Open(world);
         var ask = world.Spy.Started.Last().Tools.Single(t => t.Name == "ask");
         Task<string> Panel() => ask.Handler(new Dictionary<string, string> { ["role"] = "panel", ["words"] = """How to key it? stub:say YES [{"idea":"by tree","reason":"r","effort":"small","risk":"low","reversible":true}]""" }, World.Bound).WaitAsync(TimeSpan.FromSeconds(60));
         Assert.Contains("no panel is cast here", await Panel());
+        Assert.Equal(RowState.Failed, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Detail?.Words?.Key == "lines.call.refused.no-panel")).State);
         Cast(world, """{"role":"panel","place":"machine","agent":"stub","account":"any"},{"role":"supervisor","place":"machine","agent":"stub","account":"any"}""");
 
         Assert.Contains("1 of 1", await Panel());
 
         var call = await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Children.Count == 2);   // the panel holder's request, then the synthesis's
         Assert.Equal(("lines.call.tool", "ask"), (call.Title.Words!.Key, call.Title.Words.Args!["tool"]));
+        Assert.DoesNotContain("answered", world.Facts(line).OfType<Called>().Last().Words);   // the synthesiser's own words; the count is Daoris's, said to the builder alone
     }
 
     [Fact]
-    public async Task The_builders_quest_for_another_repository_the_home_knows_is_judged_as_publishing_and_on_its_yes_is_a_lane_of_the_lines_ask_started_at_once()
+    public async Task The_builders_quest_for_another_repository_the_home_knows_is_judged_as_publishing_and_on_its_yes_is_a_lane_of_the_lines_ask_taken_for_its_line_at_once()
     {
         using var world = new World();
         Cast(world, """{"role":"supervisor","place":"machine","agent":"stub","account":"any"}""");
         var (line, _, _) = await Open(world);
         var quest = world.Spy.Started.Last().Tools.Single(t => t.Name == "quest");
-        Task<string> Publish(string repo, string brief) => quest.Handler(new Dictionary<string, string> { ["repository"] = repo, ["title"] = "Docs in " + repo, ["brief"] = brief }, World.Bound).WaitAsync(TimeSpan.FromSeconds(60));
+        Task<string> Publish(string repo, string brief, string title = "Docs") => quest.Handler(new Dictionary<string, string> { ["repository"] = repo, ["title"] = title, ["brief"] = brief }, World.Bound).WaitAsync(TimeSpan.FromSeconds(60));
 
         Assert.Contains("not a repository this home knows", await Publish("nowhere", "x"));
         Assert.Contains("this line's own", await Publish(World.Id.Value, "x"));
-        var said = await Publish("other", "write the docs\nstub:say YES go");   // the seed puts it to the supervisor
+        Assert.Contains("already a quest", await Publish("other", "x", "Look"));   // the line's own quest's title, checked before anyone is asked
+        Assert.Equal(RowState.Failed, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Detail?.Words?.Key == "lines.call.refused.title")).State);
+        Assert.Contains("not published: Red", await Publish("other", "write the docs\nstub:say NO not there"));   // the seed puts it to the supervisor
+        var late = Publish("other", "write the docs\nstub:hold");
+        await QuestionAbout(world, "stub:hold");
+        world.Clock.Now += TimeSpan.FromMinutes(11);
+        Assert.Contains("not published: TimedOut", await late);
+        Assert.Empty(world.Linked);
+        var said = await Publish("other", "write the docs\nstub:say YES go");
 
-        var (published, repo) = Assert.Single(world.Linked);
-        Assert.Equal("other", repo.Value);
-        Assert.Contains(published.Value, said);
+        Assert.Equal(said, await Publish("other", "asked again"));   // the same quest asked again is the one there is, and nobody is asked
+        var published = world.Linked[0].Quest;
+        Assert.Equal([(published.Value, "other"), (published.Value, "other")], world.Linked.Select(l => (l.Quest.Value, l.Repo.Value)));
         Assert.Contains($"quest/{line.Value}", (await World.RowWhere(world.WorkRows("ask"), r => r.Children.Contains($"quest/{published.Value}"))).Children);
+        var row = await World.RowWhere(world.WorkRows("quest"), r => r.Id == $"quest/{published.Value}");
+        Assert.Equal(RowState.Working, row.State);   // taken for the lines as it is published: a host that ends before its line starts starts it at the next
+        Assert.Contains("a file is added", row.Detail!.Authored);   // the ask's requirements ride its brief
+    }
+
+    [Fact]
+    public async Task A_builders_ask_given_up_withdraws_its_question_so_nobody_answers_it()
+    {
+        using var world = new World();
+        await Open(world);
+        var ask = world.Spy.Started.Last().Tools.Single(t => t.Name == "ask");
+        using var cancel = new CancellationTokenSource();
+        var asking = ask.Handler(new Dictionary<string, string> { ["role"] = "reviewer", ["words"] = "Is it sound?" }, cancel.Token);   // nobody holds the reviewer: vacant
+        var question = await World.RowWhere(world.WorkRows("question"), r => r.Kind == "question");
+
+        cancel.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => asking);
+        Assert.Equal(RowState.Off, (await World.RowWhere(world.WorkRows("question"), r => r.Id == question.Id && r.State != RowState.Waiting)).State);
     }
 
     [Fact]

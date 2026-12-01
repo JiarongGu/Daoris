@@ -105,13 +105,14 @@ public class HolderTests
     [InlineData("  YES: it holds, and here is why\nsecond line ", Outcome.Pass, "it holds, and here is why\nsecond line")]
     [InlineData("NO the tests do not cover it", Outcome.Red, "the tests do not cover it")]
     [InlineData("YES", Outcome.Pass, "YES")]
-    public async Task The_holders_last_message_yes_or_no_answers_the_question_with_its_words_and_the_tier_that_ran(string last, Outcome outcome, string words)
+    [InlineData("YES sound", Outcome.Pass, "sound", "panel")]   // a role's question to a panel's holder is no round of a brainstorm: no list is read
+    public async Task The_holders_last_message_yes_or_no_answers_the_question_with_its_words_and_the_tier_that_ran(string last, Outcome outcome, string words, string role = "reader")
     {
-        using var rig = new Rig(Cast("reader", "machine", "claude"));
+        using var rig = new Rig(Cast(role, "machine", "claude"));
         var work = rig.Work();
         await using var running = new Running(work, ScriptedInquirer.Says(last, "s-7", "opus-4"), rig.Clock);
 
-        var id = await work.AskAsync(rig.Ask(), Ct);
+        var id = await work.AskAsync(rig.Ask() with { Role = role }, Ct);
         var answered = await work.Answer(id);
 
         Assert.Equal((id, outcome, words, work.BoundSession(id), "opus-4"), (answered.Id, answered.Outcome, answered.Words, answered.By, answered.Tier));

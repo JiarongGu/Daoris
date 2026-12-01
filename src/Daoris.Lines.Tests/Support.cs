@@ -76,7 +76,8 @@ sealed class FlakyWork(IWork inner) : IWork
     public Task<Proposal> ProposeAsync(IReadOnlyList<RiskRow> rows, CancellationToken ct) => inner.ProposeAsync(rows, ct);
     public Task AcceptAsync(string proposalId, string digest, Actor by, CancellationToken ct) => inner.AcceptAsync(proposalId, digest, by, ct);
     public Task<PanelAnswer> PanelAsync(Question question, Actor asker, CancellationToken ct) => inner.PanelAsync(question, asker, ct);
-    public Task<QuestId> LinkAsync(QuestId from, RepoId repo, string title, string brief, CancellationToken ct) => inner.LinkAsync(from, repo, title, brief, ct);
+    public Task<QuestId> LinkAsync(QuestId from, RepoId repo, string title, string brief, string taker, CancellationToken ct) => inner.LinkAsync(from, repo, title, brief, taker, ct);
+    public QuestId? Linked(QuestId from, RepoId repo, string title) => inner.Linked(from, repo, title);
     public IReadOnlyList<IRowSource> Rows => inner.Rows;
 }
 

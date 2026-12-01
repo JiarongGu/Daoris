@@ -267,7 +267,7 @@ yet. An ask stands once in the story, where it was asked: settled, as its questi
 own (who answers, then who, until when). An agent's ask to a role is agents' talk: one folded line (the asker, who answered, the outcome, the tier that ran) that
 opens to what was put to the holder, its requests and the answer; it is the owner's decision card only once nobody could answer it (its exit). The rail's fifth card,
 **Calls**, holds Daoris's own calls on the line, oldest first, and counts those open: the tools served to the builder (`ask`, a panel's round among them, `say` and `quest`) with
-the words they were given and their answers, and the permission asks the judge put to a role's holder or the owner, as their kind and the places they name relative to
+the words they were given and their answers (one Daoris refused with nothing asked, `Refused` with its reason), and the permission asks the judge put to a role's holder or the owner, as their kind and the places they name relative to
 the copy (never their raw arguments), with the verdict and who settled them (Lines' `call` rows, each holding the requests its question opened); the asks the policy
 allows, which write no fact and are one counted row a kind (*Pushing to a remote ×37*, kept in memory); the requests no call holds (Work's, a run's questions joined by
 the run's line); and the run's last route call with its outcome (Delivery's). It holds the newest fifty and a row that says how many came before them; a line publishes

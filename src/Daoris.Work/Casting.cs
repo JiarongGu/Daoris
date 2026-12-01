@@ -119,8 +119,9 @@ sealed class Casting(string home)
         return new(own is null ? null : Of(own), wider is null ? null : Of(wider), !File.Exists(Path.Combine(home, "casting.json")), table.Readable);
     }
 
-    /// <summary>Writes each role's own row at a place (a null holder removes it) in one write; every other row and key stays as it was. A home with no file
-    /// first takes the fresh home's rows, so what it cast stays cast. A table that cannot be read is left alone (false): it is mended first.</summary>
+    /// <summary>Writes each role's own row at a place (a null holder removes it) in one write; every other row and key stays as it was. The panel is a row an agent:
+    /// its holder replaces only its own agent's row there (a null removes them all). A home with no file first takes the fresh home's rows, so what it cast stays
+    /// cast. A table that cannot be read is left alone (false): it is mended first.</summary>
     public bool Write(string place, IReadOnlyList<(string Role, Casted? Holder)> rows)
     {
         var at = Normalize(place);
@@ -129,7 +130,8 @@ sealed class Casting(string home)
             if (file["roles"] is not JsonArray roles) file["roles"] = roles = [];
             foreach (var (role, holder) in rows)
             {
-                foreach (var old in roles.Where(r => r?["role"]?.GetValue<string>() == role && Normalize(r?["place"]?.GetValue<string>()) == at).ToList()) roles.Remove(old);
+                foreach (var old in roles.Where(r => r?["role"]?.GetValue<string>() == role && Normalize(r?["place"]?.GetValue<string>()) == at
+                    && (role != Panel.Role || holder is null || r?["agent"]?.GetValue<string>() == holder.Agent)).ToList()) roles.Remove(old);
                 if (holder is not null) roles.Add(Node(new Holder(role, at, holder.Agent, holder.Account, holder.Model, holder.Effort, holder.Access)));
             }
         });

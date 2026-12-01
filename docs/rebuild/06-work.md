@@ -26,12 +26,15 @@ every question with five outcomes and a named next party, and ask the owner only
   the registered repository of each piece (its last message: `YES` and one JSON array of repo, title, brief); the question's answered
   fact publishes a quest for each, carrying the ask's requirements, and the composition starts their lines outside the bus's handler, for the host's life; then the answer is taken by the actor that asked
   (the routing it reads is the question's own field, never the words its holder is told). A piece for a repository the owner did not name is the act
-  `quest.publish` of the holder that routed it: published with the rest where the policy passes it, else put to the party it names, whose yes publishes it. A
-  repository that has a quest of the ask is published to no more, so an answer heard twice starts only what the first left. Where none is held, or the
-  intake settles nothing (`NO`, no answer by its deadline, no registered repository named), the ask is one quest for the repository the
+  `quest.publish` of the holder that routed it: published with the rest where the policy passes it, else put to the party it names as a question of
+  its own (its deadline a day past the casting's vacancy, so one nobody holds reaches the owner in time), whose yes publishes it. A repository that
+  has a quest of the ask is published to no more by the intake's answer, nor a piece of a title it has there by the piece's own, and a piece asked once
+  is not asked again, so an answer heard twice starts only what the first left. Where none is held, or the intake settles nothing (`NO`, no answer by
+  its deadline, no registered repository named), or each piece it routed elsewhere ended without a yes, the ask is one quest for the repository the
   owner named. The `ask` verb and the window's ask press take this one path.
 - **An agent's word never closes work.** A quest is Done only on code's proof (Delivery's landed witness), Declined only
-  with a reason. Open → Taken (an atomic take) → Done | Declined; nothing leaves a close; one title is one quest.
+  with a reason. Open → Taken (an atomic take) → Done | Declined; a builder's linked quest is published taken by the lines, in one fact; nothing
+  leaves a close; one title is one quest.
 - **A question to the owner carries** what it is in the asker's words, what yes does, what no does, where to look, how it
   is known, who asked on which model; construction refuses one without them. One wait is one row, counted once.
 

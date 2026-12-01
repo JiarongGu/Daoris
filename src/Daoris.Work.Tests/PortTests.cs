@@ -21,6 +21,7 @@ public class PortTests
         Cast(s, "permissions", "machine");   // a casting that names no reader (a fresh home casts one)
         var vacant = await answerers.AskAsync(new RunId("r1"), new RepoId("r"), "c0", "reader", "no answerer is ready", Ct);   // asked all the same: the vacancy carries it
         Assert.Equal("work.waits.vacant", (await Rows.Of(work, "question", 1))[$"question/{vacant}"].WaitsOn!.Words!.Key);
+        Assert.True(work.QuestionOf(vacant!) is { } q && q.Asked.Deadline > q.VacantUntil);   // its exit reaches the owner before its deadline
 
         Cast(s, "reader", "machine");
         var id = new QuestionId((await answerers.AskAsync(new RunId("r1"), new RepoId("r"), "c1", "reader", "no answerer is ready", Ct))!);
@@ -79,6 +80,7 @@ public class PortTests
         Assert.False(answerers.NeedsOwner(new RepoId("beta"), "main", ["a.cs"]));
         var asked = work.QuestionOf((await answerers.AskAsync(new RunId("r1"), new RepoId("alpha"), "c0ffee1", "owner", "no answerer is ready", Ct))!)!;
         Assert.Equal(("owner", true, "line.land", "machine/ws/alpha"), (asked.Held, asked.Asked.ToOwner, asked.Asked.ActKind, asked.Asked.Place));   // never vacant for a day first
+        Assert.Equal((false, true), (asked.Asked.What.Contains("no answerer"), asked.Asked.WhereToLook.Contains("line's session")));   // Delivery's own state is no words of the card's; the line is where to look
     }
 
     [Fact]

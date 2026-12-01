@@ -72,11 +72,12 @@ sealed class SettingRows
         option is "none" or "owner" ? new RiskRow(kind, Machine, option, null)
         : option.StartsWith("role:", StringComparison.Ordinal) ? new RiskRow(kind, Machine, "role", option[5..]) : null;
 
-    /// <summary>The classes that would take for an act at the machine over this record: a class the seed holds stricter would be overridden by it, so it is not offered.</summary>
+    /// <summary>The classes that would take for an act at the machine over this record: a class the seed holds stricter would be overridden by it, so it is not offered;
+    /// nor the panel, which answers a brainstorm, never an act.</summary>
     static List<string> Offered(IReadOnlyList<RiskRow> record, string kind)
     {
         var rest = record.Where(r => !(r.Kind == kind && r.Place == Machine)).ToList();
-        return [.. new[] { "none", "owner" }.Concat(CastRoles.All.Select(r => $"role:{r}"))
+        return [.. new[] { "none", "owner" }.Concat(CastRoles.All.Where(r => r != Panel.Role).Select(r => $"role:{r}"))
             .Where(o => Wanted(kind, o) is { } wanted && Policy.Effective([.. rest, wanted], kind, Machine) == wanted)];
     }
 
