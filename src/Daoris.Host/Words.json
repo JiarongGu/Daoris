@@ -59,5 +59,6 @@
   "host.setup.step.commit": { "en": "Commit on the line", "zh": "在主线上提交" },
   "host.setup.step.push": { "en": "Push the line", "zh": "推送主线" },
   "host.setup.step.casting": { "en": "Write the casting", "zh": "写入角色分配" },
-  "host.setup.step.skipped": { "en": "Skipped", "zh": "已跳过" }
+  "host.setup.step.skipped": { "en": "Skipped", "zh": "已跳过" },
+  "host.setup.step.left": { "en": "Left as they are, since neither the plan nor the doctrine wrote them: {files}", "zh": "以下文件保持原样，因为计划和守则都没有写入它们：{files}" }
 }

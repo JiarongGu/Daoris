@@ -114,7 +114,7 @@ public sealed class DoctrineTests
     }
 
     [Fact]
-    public void Apply_with_plan_names_each_file_apply_then_writes_and_writes_nothing()
+    public void Apply_with_plan_names_each_file_and_the_digest_of_what_apply_then_writes_and_writes_nothing()
     {
         using var scratch = new Scratch();
         var canon = CanonIn(scratch, "canon", ("alpha", "you split a task", "Steps."));
@@ -125,9 +125,12 @@ public sealed class DoctrineTests
         Assert.Equal(0, planned.Code);
         Assert.Equal(before, scratch.Snapshot());
         var lines = planned.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        Assert.Equal(["write AGENTS.md", "write .claude/skills/alpha/SKILL.md", "write daoris.lock"], lines);
-        Assert.Equal(0, Run(scratch, canon, "apply").Code);
-        Assert.All(lines, line => Assert.True(File.Exists(scratch.At(line["write ".Length..]))));
+        Assert.Equal(["AGENTS.md", ".claude/skills/alpha/SKILL.md", "daoris.lock"], lines.Select(l => l.Split(' ', 3)[2]));
+        var applied = Run(scratch, canon, "apply");
+        Assert.Equal(0, applied.Code);
+        Assert.All(lines, line => Assert.Contains(line, applied.Output));   // apply names what it wrote as the plan did
+        Assert.All(lines, line => Assert.Equal(line.Split(' ', 3)[1],
+            Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(scratch.At(line.Split(' ', 3)[2]))))));
         Assert.Equal("", Run(scratch, canon, "apply", "--plan").Output);   // nothing is left to write
     }
 

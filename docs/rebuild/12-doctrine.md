@@ -7,8 +7,8 @@ copies. Ceiling 1,500 / 800 lines (from 6,500 / 3,500); the canon's content is c
 
 ## Projects
 
-`src/Daoris.Doctrine` (a console executable `daoris`, C#, published self-contained; no runtime dependency, no service) and
-`src/Daoris.Doctrine.Tests`. The canon is embedded in the executable as resources from `canon/`. No project references its code; the host lays its build in `doctrine/` beside itself, where a repository's set-up runs it (`16-setup.md`).
+`src/Daoris.Doctrine` (a console executable `daoris`, C#, built framework-dependent on the .NET 10 runtime; no package it fetches, no service) and
+`src/Daoris.Doctrine.Tests`. The canon is embedded in the executable as resources from `canon/`. No project references its code; the host carries that build (the `daoris` launcher, `daoris.dll` and its runtime files) in `doctrine/` beside itself, where a repository's set-up runs it (`16-setup.md`).
 
 ## The canon (`canon/`)
 
@@ -56,7 +56,7 @@ ones). `daoris.gates.json` and the old `daoris.json` keys (`source`, `packs`, `c
   file). A managed part whose digest differs from the lock stops it before any write, naming the part and saying how to keep
   the edit (move it into the authored text or a local entry, then delete the managed part and apply again). A retired stock
   entry is removed only while it still matches the lock. Each write is atomic; a second run over its own output changes nothing.
-- `daoris apply --plan`: what apply would do, with nothing written: `write <path>` and `remove <path>` a line each (relative, the lock last), or a `stopped:` line per edited part and exit 1.
+- `daoris apply --plan`: what apply would do, with nothing written: `write <digest> <path>` (the SHA-256 of the text it would write) and `remove <path>` a line each (relative, the lock last), or a `stopped:` line per edited part and exit 1. `daoris apply` names each file in the same line as it writes or removes it.
 - `daoris check [names|links|budget|managed]`, all by default: one line per check, passed / failed / not run, exit 1 on a
   failure. `managed`: every managed part matches the lock and the canon's version. `names`: the private-name scan, ported from
   the old gate (its built-in shapes, the untracked list, tracked files and the pending commit message; a missing list fails with

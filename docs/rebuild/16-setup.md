@@ -27,8 +27,11 @@ Computed in C# on each change of the draft; nothing is written.
   other key kept; the doctrine's files, from `daoris apply --plan`; the casting rows, before and after. The doctrine is read
   before `daoris.json` changes, which is exact because no choice touches the keys it reads (`paths`, `brief`, `drop`,
   `names`, `entries`).
-- **What stops it**: uncommitted work in the checkout, a `daoris.json` Delivery cannot parse, a line that does not exist, a
-  main checkout on another branch, a value that is not well formed, the doctrine refusing (an edited managed part).
+- **What stops it**: a `daoris.json` Delivery cannot parse, a value that is not well formed (a stop in words, and nothing is
+  computed from it), the doctrine refusing (an edited managed part); and where the plan changes files, uncommitted work in
+  the checkout, a line that does not exist, a main checkout on another branch, a repository that names no git identity to
+  commit as, and a planned path the repository ignores (named, with the shallowest part of it git ignores; nothing is
+  force-added).
 - **What the owner accepts**: one commit on the line with its message; the push where chosen; the doctrine's managed block
   and skills; the rows written to this machine's casting.
 
@@ -40,9 +43,14 @@ One held press. Each step is done, refused with its reason, or skipped:
 1. **Check**: the plan is read again; one that differs from the plan shown (a new commit, an edited file) refuses.
 2. **Declaration**: `daoris.json` as the plan showed it.
 3. **Doctrine**: the doctrine command shipped with Daoris (`doctrine/` beside the host) runs `daoris apply` in the main
-   checkout, a held process with a two-minute deadline.
-4. **Commit**: the changed files must be exactly the planned ones, committed once on the line; anything else refuses, and
-   the files are put back as they were at the tip.
+   checkout, a held process with a two-minute deadline, naming each file it writes.
+4. **Commit**: the changed files must be exactly the planned ones, committed once on the line as the repository's own git
+   identity (`user.name` and `user.email` as git reads them there); the commit is made through the library, so the
+   repository's hooks do not run.
+
+A refusal or a fault after the check (the doctrine failing, files the plan did not show, a locked file) puts back only what
+Apply wrote, the files the plan and the doctrine name, as they were at the tip; any other file that changed meanwhile is the
+owner's, left as it is and named under the step.
 5. **Push**: only where chosen, through Copies.
 6. **Casting**: the rows into the home's `casting.json`, every other row kept; a home with no file first takes the fresh
    home's rows. Skipped when the commit was refused.

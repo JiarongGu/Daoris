@@ -17,24 +17,27 @@ sealed class DoctrineCommand(HeldProcesses held, string? program = null) : IDoct
 
     public Task<DoctrineSaid> ApplyAsync(string main, CancellationToken ct) => RunAsync(main, ["apply"], ct);
 
+    /// <summary>The command's lines: `write <digest> <path>` and `remove <path>` name its files, the rest are its own words. A run past its deadline is
+    /// stopped, with the files it named by then.</summary>
     async Task<DoctrineSaid> RunAsync(string main, string[] args, CancellationToken ct)
     {
-        if (!File.Exists(path)) return new(false, [], $"the doctrine command is not at {path}");
+        if (!File.Exists(path)) return new(DoctrineEnd.Missing, [], path);
         await using var process = held.Start(new ProcessSpec(path, args, main, new Dictionary<string, string?>(), false, ""), "setup:doctrine");
         var lines = new List<string>();
         async Task Take(IAsyncEnumerable<string> from) { await foreach (var line in from) lock (lines) lines.Add(line); }
         var reading = Task.WhenAll(Take(process.Lines), Take(process.ErrorLines));
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
         deadline.CancelAfter(Deadline);
-        int code;
-        try { code = await process.Exited.WaitAsync(deadline.Token); await reading; }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        var end = DoctrineEnd.Late;
+        try { end = await process.Exited.WaitAsync(deadline.Token) == 0 ? DoctrineEnd.Done : DoctrineEnd.Refused; await reading; }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { await process.EndTreeAsync(); }
+        static DoctrineFile? Named(string line) => line.Split(' ', 3) switch
         {
-            await process.EndTreeAsync();
-            return new(false, [], $"daoris {string.Join(' ', args)} gave no answer within {Deadline.TotalMinutes} minutes");
-        }
-        static bool Names(string line) => line.StartsWith("write ", StringComparison.Ordinal) || line.StartsWith("remove ", StringComparison.Ordinal);
-        return new(code == 0, [.. lines.Where(Names).Select(l => l[(l.IndexOf(' ') + 1)..])], string.Join('\n', lines.Where(l => !Names(l))));
+            ["write", var sha, var file] => new(file, sha),
+            ["remove", ..] => new(line["remove ".Length..], null),
+            _ => null,
+        };
+        lock (lines) return new(end, [.. lines.Select(Named).OfType<DoctrineFile>()], string.Join('\n', lines.Where(l => Named(l) is null)));
     }
 }
 
@@ -275,8 +278,11 @@ sealed class SetupRows(Home home, Units units, IClock clock) : IRowSource
         lock (gate) steps = outcomes.GetValueOrDefault(repo) ?? [];
         var s = 0;
         foreach (var step in steps)
+        {
             rows.Add(Make($"step/{repo}/{s++:D2}", "step", repo, Say($"host.setup.step.{step.Name}"), step.Why is { } why ? new Text(why, null) : step.Outcome == StepOutcome.Skipped ? Say("host.setup.step.skipped") : null,
                 step.Outcome switch { StepOutcome.Done => RowState.Done, StepOutcome.Refused => RowState.Failed, _ => RowState.Off }));
+            if (step.Left is { Count: > 0 } left) rows.Add(Make($"step/{repo}/{s - 1:D2}-left", "step", repo, Say("host.setup.step.left", ("files", string.Join(", ", left)))));
+        }
         return rows;
     }
 
