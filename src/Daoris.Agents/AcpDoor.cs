@@ -184,6 +184,7 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
                     ["prompt"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = words }),
                 }, CancellationToken.None);
                 if (Settle(id)) await Stopped(Str(result?["stopReason"]) ?? "", result);
+                else Spent(result);   // a result after the quiet bound ended its turn: its tokens were spent all the same
             }
             catch (Exception e) when (e is PeerError or IOException)
             {
@@ -223,16 +224,22 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
         }
     }
 
-    // The prompt's result, where the turn had one (a quiet end has none), says the model that ran and the turn's tokens.
+    // A prompt's result that holds usage says what the turn spent, however the turn ended; one that holds none adds nothing.
+    void Spent(JsonNode? result)
+    {
+        if (AcpShapes.TurnUsage(result) is { } used) s.Core.Report(new TurnTokens(s.Core.Now, used.Turn, used.ByModel));
+    }
+
+    // The prompt's result, where the turn had one (a quiet end has none), says the turn's tokens, whatever its stop, and the model that ran.
     async Task Stopped(string reason, JsonNode? result)
     {
         string last;
         lock (turn) last = lastMessage.ToString().Trim();
+        Spent(result);
         switch (reason)
         {
             case "end_turn":
                 if (last.Length > 0 && s.ReadFinal(last) is { } failure) { await Failed(failure); return; }
-                if (AcpShapes.TurnUsage(result) is { } used) s.Core.Report(new TurnTokens(s.Core.Now, used.Turn, used.ByModel));
                 s.Core.Tier(s.Model, acknowledged, AcpShapes.ModelThatRan(result));
                 s.Core.TurnEnded();
                 return;
@@ -359,10 +366,9 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
             {
                 broke = lastMessage.Length > 0;
                 lastMessage.Clear();
-                var call = Str(update["toolCallId"]) ?? "";
-                if (Str(update["status"]) is "completed" or "failed") openCalls.Remove(call); else openCalls.Add(call);
                 if (AcpShapes.Call(update) is { } c)
                 {
+                    if (c.State == CallState.Open) openCalls.Add(c.Id); else openCalls.Remove(c.Id);
                     if (c.Server is { } server) named[c.Id] = (server, c.Tool);
                     var (by, tool) = named.TryGetValue(c.Id, out var n) ? n : default;
                     reported = new ToolCalled(s.Core.Now, c.Id, by, tool, c.State);
@@ -377,7 +383,7 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
             {
                 if (context != now) reported = new ContextNow(s.Core.Now, now.Used, now.Size);
                 context = now;
-                if (AcpShapes.LiveWindows(update) is { Count: > 0 } read && (windows is null || !windows.SequenceEqual(read))) live = new Used(s.Core.Now, windows = read);
+                if (AcpShapes.LiveWindows(update, s.Core.Now) is { Count: > 0 } read && (windows is null || !windows.SequenceEqual(read))) live = new Used(s.Core.Now, windows = read);
             }
         }
         if (broke) s.Core.MessageEnded();

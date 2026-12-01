@@ -245,6 +245,12 @@ Slice 2 as built (`AgentFleet : IAgents`, `AcpDoor`, `Daoris.Agents.Stub`):
   acknowledged, as does one that rejects `set_config_option` (-32602), and the open goes on. `Acknowledged` is the
   option's `currentValue` in the answer. `AllowForRun` is keyed by the tool's kind and
   name (`_meta.claudeCode.toolName`, else `name`, else the title), never the title alone.
+- What a turn reports as it runs (window slice 15): `ContextNow` from `usage_update`, `ToolCalled` as a call moves (one reading of its
+  status, `AcpShapes.Call`, which also keeps the door's open calls), `ServerGiven`, and Claude's live windows as `Used`. A prompt result that holds
+  usage is `TurnTokens` whatever its stop (a refusal, a limit, the agent's own cancel), and so is one that comes after a quiet end settled its turn;
+  a turn that gave none adds nothing. A window read, the probe's or a live one, is placed by one rule (`UsageReads`): no reset and nothing
+  used resets a full length from now, no reset with use is left out, and a reset that is no time in unix seconds (milliseconds, say) leaves
+  its window out, said once, never thrown.
 - A program the toolchain records starts as it is named: a `.js` as node plus the script, an extensionless path as the `.cmd` (an npm
   shim, resolved to node plus its script) or the `.exe` beside it on Windows.
 - Recorded (claude-agent-acp 0.109.1 and codex-acp 2.12.1, 2026-12-01; re-read on claude-agent-acp 0.113.0, unchanged, so its file is now `claude-acp-0.113.0.json`; the harvest sheet): `authMethods`, the auth-required

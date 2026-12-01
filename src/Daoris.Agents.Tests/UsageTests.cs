@@ -27,6 +27,10 @@ public class UsageReadsTests
         { "codex", "{\"id\":2,\"result\":{\"rateLimits\":{\"primary\":{\"usedPercent\":20,\"windowDurationMins\":300,\"resetsAt\":1796130000},\"secondary\":{\"usedPercent\":55,\"windowDurationMins\":10080,\"resetsAt\":1796400000}}}}",
             "five_hour 0.2 2026-12-01T13; seven_day 0.55 2026-12-04T16" },
         { "codex", "{\"id\":2,\"error\":{\"message\":\"nope\"}}", "" },
+        // a reset out of range (milliseconds, not seconds) places nothing: its window is left out, and the read never throws
+        { "codex", "{\"id\":2,\"result\":{\"rateLimits\":{\"primary\":{\"usedPercent\":20,\"windowDurationMins\":300,\"resetsAt\":1796130000000},\"secondary\":{\"usedPercent\":55,\"windowDurationMins\":10080,\"resetsAt\":1796400000}}}}", "seven_day 0.55 2026-12-04T16" },
+        // Claude's live windows (a fraction, a reset in seconds) by the same rule
+        { "live", "{\"sessionUpdate\":\"usage_update\",\"_meta\":{\"_claude/rateLimit\":{\"unifiedWindows\":{\"five_hour\":{\"utilization\":0.5},\"seven_day\":{\"utilization\":0.2,\"resetsAt\":1796400000000},\"seven_day_opus\":{\"utilization\":0}}}}}", "seven_day_opus 0 2026-12-08T09" },
         { "stub", "{\"windows\":[{\"window\":\"five_hour\",\"used\":0.25,\"resetsAt\":null}]}", "five_hour 0.25 -" },
     };
 
@@ -34,7 +38,7 @@ public class UsageReadsTests
     [MemberData(nameof(Rows))]
     public void A_line_of_a_probe_reads_as_windows_or_as_not_the_answer(string agent, string line, string expected)
     {
-        var read = agent switch { "claude" => UsageReads.Claude(line, Now), "codex" => UsageReads.Codex(line, Now), _ => TestAgents.ReadStubUsage(line, Now) };
+        var read = agent switch { "claude" => UsageReads.Claude(line, Now), "codex" => UsageReads.Codex(line, Now), "live" => AcpShapes.LiveWindows(System.Text.Json.Nodes.JsonNode.Parse(line)!.AsObject(), Now), _ => TestAgents.ReadStubUsage(line, Now) };
         var shown = read is null ? "not an answer"
             : string.Join("; ", read.Select(w => $"{w.Window} {w.UsedShare:0.###} {(w.ResetsAt is { } r ? r.ToString("yyyy-MM-ddTHH") : "-")}"));
         Assert.Equal(expected, shown);

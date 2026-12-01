@@ -168,7 +168,9 @@ public class RecordedShapeTests : IDisposable
         var r = Recording.Load(adapter);
         var account = await SignedIn(r);
         var turns = r.At("turns").AsArray().OfType<JsonObject>().ToList();
-        Replay(h.Home("a"), SignedState(r, "signedIn").With("session/prompt", Then([.. turns.Select(t => new JsonObject { ["updates"] = t["updates"]!.DeepClone(), ["result"] = t["result"]!.DeepClone() })])));
+        var refusal = turns[0]["result"]!.DeepClone().AsObject();
+        refusal["stopReason"] = "refusal";   // a third turn that does not end well, with the first's usage
+        Replay(h.Home("a"), SignedState(r, "signedIn").With("session/prompt", Then([.. turns.Select(t => new JsonObject { ["updates"] = t["updates"]!.DeepClone(), ["result"] = t["result"]!.DeepClone() }), new JsonObject { ["result"] = refusal }])));
         File.WriteAllText(Path.Combine(h.Home("a"), "usage-hold"), "");
         var given = r.At("turnsGiven.mcpServers")[0]!["name"]!.GetValue<string>();
 
@@ -192,6 +194,8 @@ public class RecordedShapeTests : IDisposable
             // A call through the server given is named by server and tool (Claude's `name`, Codex's `rawInput`); Codex's Guardian Review is a call of no server.
             var mcp = read.OfType<ToolCalled>().Where(c => c.Server is not null).Select(c => c.Server).Distinct();
             Assert.Equal(updates.Any(u => u["sessionUpdate"]!.GetValue<string>() == "tool_call") ? [given] : Array.Empty<string>(), mcp);
+            var guardian = read.OfType<ToolCalled>().Where(c => c.Id.StartsWith("guardian_assessment:", StringComparison.Ordinal)).ToList();
+            Assert.Equal((updates.Count(u => (u["toolCallId"]?.GetValue<string>() ?? "").StartsWith("guardian_assessment:", StringComparison.Ordinal)), 0), (guardian.Count, guardian.Count(c => c.Server is not null)));
             Assert.All(read.OfType<ToolCalled>().GroupBy(c => c.Id), call => Assert.NotEqual(CallState.Open, call.Last().State));
             // Live windows ride Claude's `usage_update` (a fraction, reset in unix seconds); Codex reports none in a session.
             var limit = updates.LastOrDefault(u => u["_meta"]?["_claude/rateLimit"] is not null)?["_meta"]!["_claude/rateLimit"]!["unifiedWindows"]!.AsObject();
@@ -199,7 +203,9 @@ public class RecordedShapeTests : IDisposable
             Assert.Equal(windows, read.OfType<Used>().LastOrDefault()?.Windows ?? []);
         }
         Assert.Equal(reads[^1].OfType<Used>().LastOrDefault()?.Windows.Select(w => w.UsedShare) ?? [], h.Accounts.List().Single().Windows.Select(w => w.UsedShare));
-        await run.CancelAsync();
+        await run.SayAsync("again", CancellationToken.None);
+        var refused = await facts.ThroughTurn();   // its tokens were spent too: said before the run ends
+        Assert.Equal((reads[0].OfType<TurnTokens>().Single().Turn, EndKind.Fatal), (refused.OfType<TurnTokens>().Single().Turn, refused.OfType<Ended>().Single().Kind));
     }
 
     [Theory]

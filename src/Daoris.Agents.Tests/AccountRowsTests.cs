@@ -143,6 +143,16 @@ public class AccountRowsTests : IDisposable
         agents.Reads = null;
         var none = await rows.PressAsync(Press(answer.Row, "read-usage"), Guard());
         Assert.Equal(AccountWords.RefusedUnread, none.Refusal!.Key);
+
+        // A limit is a window worded as one; a window past its reset is no row, so after a limit's reset the ring (the fullest window) no longer reads 100%.
+        foreach (var family in new[] { null, "opus" }) accounts.Record(id, new Limited(clock.Now, family, clock.Now + Min(10), "x"));
+        var limited = await mirror.Until(m => m.ContainsKey($"{id.Value}/window/limit") && m.ContainsKey($"{id.Value}/window/family:opus"));
+        Assert.Equal((AccountWords.WindowLimit, AccountWords.WindowFamily, "opus"), (limited[$"{id.Value}/window/limit"].Title.Words!.Key, limited[$"{id.Value}/window/family:opus"].Title.Words!.Key, limited[$"{id.Value}/window/family:opus"].Title.Words!.Args!["family"]));
+        Assert.Equal(100, limited.Values.Where(r => r.Kind == "window").Max(r => r.Figures!["share"]));
+        clock.Now += Min(31);   // the limits and the five-hour window have reset
+        rows.Refresh();
+        var lapsed = await mirror.Until(m => !m.ContainsKey($"{id.Value}/window/limit"));
+        Assert.Equal(40, Assert.Single(lapsed.Values, r => r.Kind == "window").Figures!["share"]);
     }
 
     // The rows as the window holds them: each change applied as it arrives, and a wait that ends when the rows show what the test is after (or at the guard).

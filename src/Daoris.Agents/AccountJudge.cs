@@ -57,8 +57,8 @@ internal static class AccountJudge
         Live(account, now).Where(w => w.Window.StartsWith(WeeklyPrefix, StringComparison.Ordinal) && w.ResetsAt is not null)
             .Select(w => w.ResetsAt!.Value).DefaultIfEmpty(DateTimeOffset.MaxValue).Min();
 
-    // A window past its reset has lapsed and counts as empty.
-    static IEnumerable<WindowFact> Live(AccountFact account, DateTimeOffset now) =>
+    /// <summary>The windows that hold now: one past its reset has lapsed, counts as empty and is shown nowhere.</summary>
+    public static IEnumerable<WindowFact> Live(AccountFact account, DateTimeOffset now) =>
         account.Windows.Where(w => w.ResetsAt is null || w.ResetsAt > now);
 
     static bool IsFamily(WindowFact window) => window.Window.StartsWith(FamilyPrefix, StringComparison.Ordinal);

@@ -14,13 +14,6 @@ public class StubRunTests : IDisposable
 
     static T One<T>(IEnumerable<RunFact> facts) where T : RunFact => facts.OfType<T>().Single();
 
-    [Fact]
-    public async Task A_read_start_is_refused_by_an_agent_with_no_read_only_mode_naming_it()
-    {
-        var refused = await Assert.ThrowsAsync<ArgumentException>(() => h.Fleet.StartAsync(h.Request("x", agent: AgentId.OpenAiCompatible) with { Mode = RunMode.Read }, CancellationToken.None));
-        Assert.Contains("openai-compatible", refused.Message);
-    }
-
     static Tool Ask(List<string> calls) => new("ask", "Ask a role a question.", ["role", "words"], (arguments, _) =>
     {
         calls.Add(arguments["role"] + "/" + arguments["words"]);
@@ -45,15 +38,6 @@ public class StubRunTests : IDisposable
         var (_, again) = await h.Start(h.Request("stub:tool ask {\"role\":\"r\",\"words\":\"w\",\"line\":\"other\"}") with { Tools = [Ask(calls)] });
         Assert.StartsWith("tools [ask] discover ok: error ", One<Said>(await again.ThroughTurn()).Text);
         Assert.Single(calls);   // the handler never ran
-    }
-
-    [Fact]
-    public async Task An_allow_once_verdict_never_picks_an_always_option_and_is_denied_where_the_agent_offers_only_that()
-    {
-        await h.SignedIn(TestAgents.Stub, "a");
-        File.WriteAllText(Path.Combine(h.Home("a"), "always-only"), "");
-        var (_, facts) = await h.Start(h.Request("stub:allowkeys", ask: (_, _) => Task.FromResult(PermissionVerdict.AllowOnce)));
-        Assert.Equal("answers: no no no", One<Said>(await facts.ThroughTurn()).Text);   // the one option left to select is the reject
     }
 
     [Fact]
@@ -168,9 +152,10 @@ public class StubRunTests : IDisposable
     }
 
     [Fact]
-    public async Task An_unknown_agent_a_model_not_offered_a_foreign_account_and_an_off_account_are_refused_by_name()
+    public async Task An_unknown_agent_a_model_not_offered_a_foreign_account_an_off_account_and_a_read_start_on_an_agent_with_no_read_only_mode_are_refused_by_name()
     {
         var account = await h.SignedIn(TestAgents.Stub, "a");
+        Assert.Contains("openai-compatible", (await Assert.ThrowsAsync<ArgumentException>(() => h.Fleet.StartAsync(h.Request("x", agent: AgentId.OpenAiCompatible) with { Mode = RunMode.Read }, CancellationToken.None))).Message);
         var unknown = await Assert.ThrowsAsync<ArgumentException>(() => h.Fleet.StartAsync(h.Request("x", new AgentId("nope")), CancellationToken.None));
         Assert.Contains("stub", unknown.Message);
         Assert.Contains("claude-code", unknown.Message);
@@ -267,7 +252,7 @@ public class StubRunTests : IDisposable
     }
 
     [Fact]
-    public async Task A_permission_ask_goes_to_the_caller_whose_verdict_the_agent_is_told_and_allow_for_the_run_is_keyed_by_kind_and_name_not_title()
+    public async Task A_permission_ask_goes_to_the_caller_whose_verdict_the_agent_is_told_allow_for_the_run_is_keyed_by_kind_and_name_not_title_and_allow_once_never_picks_an_always_option()
     {
         await h.SignedIn(TestAgents.Stub, "a");
         var asked = new List<PermissionAsk>();
@@ -283,6 +268,9 @@ public class StubRunTests : IDisposable
 
         var (_, denied) = await h.Start(h.Request("stub:allowkeys", ask: (_, _) => Task.FromResult(PermissionVerdict.Deny("not here"))));
         Assert.Equal("answers: no no no", One<Said>(await denied.ThroughTurn()).Text);
+        File.WriteAllText(Path.Combine(h.Home("a"), "always-only"), "");
+        var (_, once) = await h.Start(h.Request("stub:allowkeys", ask: (_, _) => Task.FromResult(PermissionVerdict.AllowOnce)));
+        Assert.Equal("answers: no no no", One<Said>(await once.ThroughTurn()).Text);   // where the agent offers only an always option, the one left to select is the reject
     }
 
     [Fact]

@@ -34,13 +34,9 @@ internal static class AcpShapes
     public static (long Used, long Size)? Context(JsonObject update) =>
         Str(update["sessionUpdate"]) == "usage_update" && Number(update["used"]) is { } used && Number(update["size"]) is { } size ? ((long)used, (long)size) : null;
 
-    /// <summary>The account's windows Claude's `usage_update` carries after a model call (`_meta["_claude/rateLimit"].unifiedWindows`: `utilization` a
-    /// fraction, `resetsAt` unix seconds), or null where it carries none (Codex never does).</summary>
-    public static IReadOnlyList<WindowUse>? LiveWindows(JsonObject update) =>
-        update["_meta"]?["_claude/rateLimit"]?["unifiedWindows"] is JsonObject windows
-            ? [.. windows.Where(w => Number(w.Value?["utilization"]) is not null).Select(w => new WindowUse(w.Key, Math.Clamp(Number(w.Value!["utilization"])!.Value, 0, 1),
-                Number(w.Value["resetsAt"]) is { } at ? DateTimeOffset.FromUnixTimeSeconds((long)at) : null))]
-            : null;
+    /// <summary>The account's windows Claude's `usage_update` carries after a model call, read by the probe's rule (<see cref="UsageReads.Live"/>), or null
+    /// where it carries none (Codex never does).</summary>
+    public static IReadOnlyList<WindowUse>? LiveWindows(JsonObject update, DateTimeOffset now) => UsageReads.Live(update["_meta"]?["_claude/rateLimit"], now);
 
     /// <summary>A turn's tokens from its prompt result: `usage` for the turn (Claude's leaves its side calls out) and `_meta.quota.model_usage` by model,
     /// whose cache-write key differs (Claude `cachedWriteTokens`, Codex `cacheWriteInputTokens`); null where the result holds no usage.</summary>
@@ -54,12 +50,16 @@ internal static class AcpShapes
         return (new Tokens(N(usage["inputTokens"]) + N(usage["cachedWriteTokens"]), N(usage["cachedReadTokens"]), N(usage["outputTokens"])), byModel ?? []);
     }
 
-    /// <summary>A `tool_call` or `tool_call_update` with a status: its id, state, and for a call through an MCP server its server and tool (Claude names it
-    /// `mcp__&lt;server&gt;__&lt;tool&gt;`, Codex in `rawInput {server, tool}` with `_meta.is_mcp_tool_call`). An update with no status (Claude's `_meta`-only one) is null.</summary>
+    /// <summary>The one reading of a tool call as it moves: a `tool_call` (pending where it names no status, as the protocol says) or a `tool_call_update`
+    /// with a status, as its id, state, and for a call through an MCP server its server and tool (Claude names it `mcp__&lt;server&gt;__&lt;tool&gt;`, Codex in
+    /// `rawInput {server, tool}` with `_meta.is_mcp_tool_call`). An update with no status (Claude's `_meta`-only one) changes nothing and is null.</summary>
     public static (string Id, CallState State, string? Server, string? Tool)? Call(JsonObject update)
     {
-        if (Str(update["sessionUpdate"]) is not ("tool_call" or "tool_call_update") || Str(update["toolCallId"]) is not { } id) return null;
-        var state = Str(update["status"]) switch { "pending" or "in_progress" => CallState.Open, "completed" => CallState.Done, "failed" => CallState.Failed, _ => (CallState?)null };
+        if (Str(update["sessionUpdate"]) is not ({ } kind and ("tool_call" or "tool_call_update")) || Str(update["toolCallId"]) is not { } id) return null;
+        var state = Str(update["status"]) switch
+        {
+            "pending" or "in_progress" => CallState.Open, "completed" => CallState.Done, "failed" => CallState.Failed, null when kind == "tool_call" => CallState.Open, _ => (CallState?)null,
+        };
         if (state is null) return null;
         var name = Str(update["name"]) ?? Str(update["_meta"]?["claudeCode"]?["toolName"]);
         if (name is { } n && n.StartsWith("mcp__", StringComparison.Ordinal) && n[5..].IndexOf("__", StringComparison.Ordinal) is var cut and > 0)

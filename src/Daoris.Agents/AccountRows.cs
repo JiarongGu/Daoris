@@ -15,7 +15,7 @@ internal static class AccountWords
         DetailSignedOut = "agents.account.detail.signed-out", DetailExtra = "agents.account.detail.extra",
         DetailOff = "agents.account.detail.off";
     public const string Plan = "agents.account.plan", WindowFive = "agents.window.five-hour", WindowWeek = "agents.window.seven-day", WindowExtra = "agents.window.extra",
-        WindowOther = "agents.window.other", WindowUsed = "agents.window.used";
+        WindowOther = "agents.window.other", WindowUsed = "agents.window.used", WindowLimit = "agents.window.limit", WindowFamily = "agents.window.family";
     public const string WaitsLimit = "agents.account.waits.limit", WaitsUnclear = "agents.account.waits.unclear",
         WaitsSignIn = "agents.account.waits.sign-in", WaitsExtra = "agents.account.waits.extra";
     public const string ActSwitchOn = "agents.account.act.switch-on", ActSwitchOff = "agents.account.act.switch-off",
@@ -272,8 +272,9 @@ public sealed class AccountRows : IRowSource
             newest is null ? new Evidence("guessed", a.Added, null) : new Evidence(newest.Source == "readout" ? "read" : "said", newest.ObservedAt, null), [], Shape.Account);
     }
 
-    /// <summary>What was last read of an account, under its card: the plan its usage probe names, then each window with its share and reset (rows of
-    /// the account, Subject its id, so the session rail and its ring show the windows of the account a line runs on).</summary>
+    /// <summary>What was last read of an account, under its card: the plan its usage probe names, then each window that holds now with its share and reset
+    /// (a limit the agent said is one too, worded as a limit), rows of the account, Subject its id, so the session rail and its ring show the windows of the
+    /// account a line runs on. A window past its reset is no row.</summary>
     static IEnumerable<Row> Read(AccountView a)
     {
         if (a.Plan is { } plan)
@@ -282,7 +283,12 @@ public sealed class AccountRows : IRowSource
         foreach (var w in a.Windows)
         {
             var share = (int)Math.Round(w.UsedShare * 100);
-            var title = w.Window switch { "five_hour" => Say(AccountWords.WindowFive), "seven_day" => Say(AccountWords.WindowWeek), "extra" => Say(AccountWords.WindowExtra), _ => Say(AccountWords.WindowOther, ("name", w.Window)) };
+            var title = w.Window switch
+            {
+                "five_hour" => Say(AccountWords.WindowFive), "seven_day" => Say(AccountWords.WindowWeek), "extra" => Say(AccountWords.WindowExtra), AccountJudge.LimitWindow => Say(AccountWords.WindowLimit),
+                _ when w.Window.StartsWith(AccountJudge.FamilyPrefix, StringComparison.Ordinal) => Say(AccountWords.WindowFamily, ("family", w.Window[AccountJudge.FamilyPrefix.Length..])),
+                _ => Say(AccountWords.WindowOther, ("name", w.Window)),
+            };
             yield return new Row($"{a.Id.Value}/window/{w.Window}", "window", 0, new Text(title, null), new Text(Say(AccountWords.WindowUsed, ("share", share.ToString(CultureInfo.InvariantCulture))), null),
                 share >= 100 ? RowState.Waiting : RowState.Idle, null, null, w.ResetsAt, [], new Evidence(w.Source == "readout" ? "read" : "said", w.ObservedAt, null), [], Shape.Fact, a.Id.Value,
                 Figures: new Dictionary<string, int> { ["share"] = share });

@@ -2,6 +2,7 @@ using Daoris.Kernel;
 
 namespace Daoris.Agents;
 
+/// <summary>An account as judged now. Windows are those that hold now (the judge's one rule): one past its reset is not among them.</summary>
 public sealed record AccountView(AccountId Id, AgentId Agent, string Name, DateTimeOffset Added, bool On, bool AllowExtra, AccountState State,
     DateTimeOffset? RetryAt, string? Note, IReadOnlyList<WindowFact> Windows, double Used, DateTimeOffset? LimitedUntil, string? Plan = null);
 
@@ -70,7 +71,7 @@ public sealed class Accounts
     {
         var now = clock.Now;
         return Load().Select(a => new AccountView(new AccountId(a.Id), new AgentId(a.Agent), a.Name, a.Added, a.On, a.AllowExtra,
-            AccountJudge.State(a, now), a.RetryAt, a.Note, a.Windows, AccountJudge.UsedShare(a, now), AccountJudge.LimitedUntil(a, now), a.Plan)).ToList();
+            AccountJudge.State(a, now), a.RetryAt, a.Note, [.. AccountJudge.Live(a, now)], AccountJudge.UsedShare(a, now), AccountJudge.LimitedUntil(a, now), a.Plan)).ToList();
     }
 
     /// <summary>The accounts an agent runs under, in the order they were added, each as judged now.</summary>
