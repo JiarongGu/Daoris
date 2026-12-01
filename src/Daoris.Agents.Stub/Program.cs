@@ -170,6 +170,7 @@ static class Acp
             case "session/load":
                 conversation = p["sessionId"]!.GetValue<string>();
                 if (!File.Exists(Turns(conversation))) throw new Refusal(-32002, "unknown conversation " + conversation);
+                toolServer = (p["mcpServers"] as JsonArray)?.OfType<JsonObject>().FirstOrDefault(s => s["type"]?.GetValue<string>() == "acp")?["serverId"]?.GetValue<string>();   // a resumed session is served too
                 if (method == "session/load") Update("agent_message_chunk", "replayed from before");
                 return new JsonObject { ["configOptions"] = ConfigOptions() };
             case "session/set_mode":

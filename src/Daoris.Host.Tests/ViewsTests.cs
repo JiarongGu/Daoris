@@ -356,4 +356,45 @@ public class ViewsTests
         Assert.Equal("views.refused.place", (string?)elsewhere["refusal"]!["key"]);
         Assert.Null(Row(await page.OpenAsync("studio"), "repository/x"));
     }
+
+    [Fact]
+    public async Task The_desks_tools_propose_only_what_yes_would_take_and_each_yes_performs_the_windows_own_press()
+    {
+        using var home = new Home();
+        await using var page = new Page(home);
+        var repo = home.NewRepo();
+        foreach (var step in new[] { new[] { "account", "add", "claude-code", "a" }, ["account", "sign-in", "a"] }) await page.Runtime.PressAsync(step, page.Runtime.Seat.Owner, CancellationToken.None);
+        await page.OpenShowingAsync("desk", "composer/desk");
+        // One tool call a turn: what the agent heard of it, and the card it made where it made one.
+        async Task<(string Heard, JsonNode? Card)> Call(string tool, object fields)
+        {
+            var from = page.Changes.Count;
+            Assert.Null((await page.PressAsync("composer/desk", "say", new { words = $"stub:tool {tool} {JsonSerializer.Serialize(fields)}" }))["refusal"]);
+            await page.ChangeAsync("the desk's turn ended", c => c["upsert"]!.AsArray().Any(r => (string?)r!["id"] == "composer/desk" && (string?)r["state"] == "Idle"), from);
+            var rows = (await page.OpenAsync("desk"))["rows"]!.AsArray().OrderBy(r => (string?)r!["id"], StringComparer.Ordinal).ToList();
+            return ((string)rows.Last(r => (string?)r!["shape"] == "SaidAgent")!["title"]!["authored"]!, rows.LastOrDefault(r => (string?)r!["shape"] == "Card" && (string?)r["state"] == "NeedsYou"));
+        }
+        async Task Yes(JsonNode card) => Assert.Equal("Done", (string?)(await page.PressAsync((string)card["id"]!, "confirm", (long)card["version"]!))["row"]?["state"]);
+        string Initial(JsonNode place, string id) => (string)Row(place, id)!["form"]!["initial"]!;
+
+        Assert.Contains("not proposed: give the folder's full path", (await Call("propose_repository", new { name = "r", path = "r" })).Heard);   // never read against the host's folder
+        Assert.Contains("is not the root of a git repository", (await Call("propose_repository", new { name = "r", path = home.Folder })).Heard);
+        var repository = (await Call("propose_repository", new { name = "r", path = repo.Folder })).Card!;
+        Assert.Equal(("host.desk.repository", "r"), ((string?)repository["title"]!["words"]!["key"], (string?)repository["title"]!["words"]!["args"]!["folder"]));
+        Assert.DoesNotContain(JsonSerializer.Serialize(repo.Folder).Trim('"'), repository.ToJsonString());   // no machine path in any field: the folder is opened by an act
+        Assert.Null((await page.PressAsync((string)repository["id"]!, "open-folder", (long)repository["version"]!))["refusal"]);
+        Assert.Equal([repo.Folder], page.Opened);
+        await Yes(repository);
+        Assert.Contains("not proposed: a repository named r is registered", (await Call("propose_repository", new { name = "r", path = repo.Folder })).Heard);
+        Assert.Contains("not proposed: an account named a exists", (await Call("propose_account", new { agent = "claude-code", name = "a" })).Heard);
+        var account = (await Call("propose_account", new { agent = "claude-code", name = "b" })).Card!;
+        var signIn = (await Call("propose_sign_in", new { account = "b" })).Card!;   // proposed before the account it signs in is added: not stale once it is
+        await Yes(account);
+        await Yes(signIn);
+        Assert.Contains("the settings are line, push, gates, readers, generated, doctrine", (await Call("propose_setting", new { repository = "r", setting = "delivery.line", value = "main" })).Heard);
+        await Yes((await Call("propose_setting", new { repository = "r", setting = "push", value = "yes" })).Card!);
+        await Yes((await Call("propose_cast", new { repository = "r", role = "builder", agent = "claude-code" })).Card!);
+        var setUp = await page.OpenShowingAsync("repository/r", "the builder cast", r => (string?)r["id"] == "setup/r/cast/builder" && (string?)r["form"]?["initial"] != "");
+        Assert.Equal(("setup/r/push/yes", "setup/r/cast/builder/claude-code/any"), (Initial(setUp, "setup/r/push"), Initial(setUp, "setup/r/cast/builder")));
+    }
 }

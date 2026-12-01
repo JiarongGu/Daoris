@@ -142,7 +142,11 @@ minted when it begins, and each proposal keeps the actor whose run made the call
 tier that ran, which only the tier the agent reports as having run sets (else *its tier not reported*; a new turn starts with none). Its served tools (the Host's
 `DeskTools`: `propose_repository`, `propose_account`, `propose_sign_in`, `propose_setting`, `propose_cast`) perform nothing: a call publishes a proposal row drawn as
 the decision card (what it is, what yes and no do, where to look, the agent that proposed it on the tier that ran, *Yes* and *No*), and the agent hears that it only
-proposed. A press reaches the desk with the actor of the channel it came through (`Press.By`, which Views sets from the seat), and only the owner's is answered.
+proposed. A tool first makes yes's own checks and refuses in words, to the agent, what yes would refuse, so a card never says other than what yes does: a repository's
+name by the one rule and free, its folder a full path (a relative one would be read against the host's folder) and a git repository's root; an account's name by the
+rule and free, of an agent the window signs in; a setting by its key among the set-up's own (`Setup.Keys`, which the tool's description lists too) and a role among
+`Setup.Roles`. No card names a machine path: a repository's names the folder by its own name and offers *Open folder*, which opens the folder held on the proposal
+through the desktop. A sign-in reads an account not yet added as signed out, so one proposed beside the account's adding is not stale once that is done. A press reaches the desk with the actor of the channel it came through (`Press.By`, which Views sets from the seat), and only the owner's is answered.
 *Yes* reads the proposal's target again (a repository or account of that name, the account's state, the set-up setting's value) and, where it moved, refuses and says
 the proposal is stale; else it runs the very verb or set-up press the window uses (`repo add`, `account add`, `account sign-in`, the setting's `set`, a role's cast as
 its set-up setting) as that actor, judged where it always is, and the card settles to what came of it (Done for an answer, Off when stale), the host's log recording who
@@ -156,14 +160,15 @@ as of the reading that found it, with when it is done and the screen that does i
 that changes read them again. Home stands it first while a step is to do; the empty desk offers the steps
 left as its starters. The conversation lives in the process.
 
-Behaviours proved (tests first, `DeskTests` over the stub agent, `PlacesTests`, `PaletteTests`):
+Behaviours proved (tests first, `DeskTests` over the stub agent, `ViewsTests`, `PlacesTests`, `PaletteTests`):
 1. A proposal is a card that waits on the owner, names the agent and the tier that ran, opens its folder by an act, and performs nothing until yes.
 2. Yes performs it once, as the actor the press came with (a press no channel stood behind is refused), settles the card, and records who proposed and who answered.
 3. A proposal whose target moved refuses yes and says it is stale.
 4. A refused yes puts the card back, a no settles it, and the agent hears both; a new turn carries no tier but the one the agent reports as having run.
 5. A yes cut short puts the card back, and the agent hears it was interrupted.
-6. *Get started* advances as the machine's facts change, each step as of its reading, and with no agent the desk points at the form.
-7. Home stands *Get started* first while a step is to do, the empty desk offers the steps left, and the palette's last row presses the desk with the words.
+6. Each of the host's five tools refuses to the agent what yes would refuse, makes a card with no machine path, and yes performs the window's own press.
+7. *Get started* advances as the machine's facts change, each step as of its reading, and with no agent the desk points at the form.
+8. Home stands *Get started* first while a step is to do, the empty desk offers the steps left, and the palette's last row presses the desk with the words.
 
 Not yet: the desk in the rail of the Studio and Settings (Settings is slice 9), *Set up with the front desk* on *Get started*, a desk kept across a restart, a
 sign-in's phases inside its proposal's card, the focus chip.

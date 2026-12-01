@@ -273,8 +273,8 @@ component's CSS in tokens. Nothing is imported from the reference area, and noth
   settles to *You answered: …* and leaves *Waiting on you* when the core removes it. A row that moved under the press is
   refused with its words (`work.refused.version`) and the card redraws. A stale question withdraws itself with a line why.
 - **The front desk proposing.** The owner types *add the orchard-api folder and sign Codex in*. The assistant answers in the
-  transcript and two proposal cards arrive: *Add the repository orchard-api from …?* (yes: registers the folder the owner named;
-  no: nothing changes) and *Sign in a Codex account?* (yes: the tool's own sign-in starts and your browser
+  transcript and two proposal cards arrive: *Add the repository orchard-api from the folder orchard-api?* (the folder by its own name, and *Open folder* to see it;
+  yes: registers the folder the owner named; no: nothing changes) and *Sign in a Codex account?* (yes: the tool's own sign-in starts and your browser
   opens; no: nothing changes). One press each. The sign-in's phases then run on the account's card in the Studio (inside the proposal's card later);
   done, the proposal's card settles and the account is Ready in the Studio. Declining is a press too, and the assistant hears it.
 - **Keys.** Ctrl+K palette; Ctrl+/ the shortcuts sheet; Ctrl+1…3 the places; Esc closes what floats (Ctrl+N new ask and Ctrl+B the sidebar come with the slices that need them); Tab order follows

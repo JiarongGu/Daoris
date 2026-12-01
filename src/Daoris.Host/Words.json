@@ -70,7 +70,7 @@
   "host.setup.step.casting": { "en": "Write the casting", "zh": "写入角色分配" },
   "host.setup.step.skipped": { "en": "Skipped", "zh": "已跳过" },
   "host.setup.step.left": { "en": "Left as they are, since neither the plan nor the doctrine wrote them: {files}", "zh": "以下文件保持原样，因为计划和守则都没有写入它们：{files}" },
-  "host.desk.repository": { "en": "Add the repository {name} from {path}?", "zh": "从 {path} 添加仓库 {name}？" },
+  "host.desk.repository": { "en": "Add the repository {name} from the folder {folder}?", "zh": "从文件夹 {folder} 添加仓库 {name}？" },
   "host.desk.repository.yes": { "en": "Yes registers that folder as a repository of this machine; no changes nothing.", "zh": "选“是”会把该文件夹注册为本机的仓库；选“否”则不做任何改动。" },
   "host.desk.account": { "en": "Add a {agent} account named {name}?", "zh": "添加一个名为 {name} 的 {agent} 账号？" },
   "host.desk.account.yes": { "en": "Yes adds it with a sign-in of its own, signed out until you sign it in on its card; no changes nothing.", "zh": "选“是”会以独立登录添加它，在你于其卡片上登录前保持未登录；选“否”则不做任何改动。" },
