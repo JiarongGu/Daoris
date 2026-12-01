@@ -137,8 +137,10 @@ is unit 6's (the request's `AskPermission`). This unit reports facts and never d
   credential file that is a link (the account is then recorded signed out, saying so). A copy a killed put left is removed at the next
   read's start. A file that holds no stored sign-in is a sign-out only where tokens were held before the read (then the account is
   recorded signed out). Only Claude names a credential file (`AgentAdapter.CredentialFile`). **The limit:** the guard's lock covers this
-  product's starts only, not the owner's own Claude Code, which may still renew the token meanwhile; and a renewal's own refresh has no
-  restore, so a refresh the agent is refused there leaves the file cleared and the account signed out.
+  product's starts only. A Daoris-owned account home (signed in through ACP, which is the only way Daoris reaches an agent) is covered
+  whole by the lock, since no other program shares it; only a `--machine` account shares its folder with programs outside Daoris, the
+  owner's own Claude Code, which may still renew the token meanwhile (the re-read before the move is the whole defence there). A
+  renewal's own refresh has no restore, so a refresh the agent is refused leaves the file cleared and the account signed out.
 - **Adapters, one per agent** (the three kinds; the tests register a stub): its launch (program, arguments, home
   variable, the variables it needs), its failure table (limit, access, transient, fatal by recorded words; unread is
   fatal), its usage read. Each table is tested on recorded messages from the harvest sheet. The
