@@ -22,7 +22,20 @@ test("a value outside tokens.css is a violation naming the file, and a role is n
   const root = page({
     "tokens.css": ":root { --ink: #17191c; --text-small: 0.8125rem; }\n",
     "atoms/bad.css": ".a { color: #fff; background: rgb(1 2 3); font-size: 13px; border-radius: 6px; transition: color 120ms; font-family: Arial; }\n",
-    "atoms/good.css": ".a { color: var(--ink); font-size: var(--text-small); border-radius: var(--radius-card); transition: color var(--duration-quick); padding: 0 4px; border: 1px solid var(--line); }\n",
+    "atoms/good.css": ".a { color: var(--ink); font-size: var(--text-small); border-radius: var(--radius-card); transition: color var(--duration-quick); padding: 0 var(--space-2); border: 1px solid var(--line); }\n",
+  });
+
+  const found = violations(root);
+
+  assert.equal(found.length, 6, found.join("\n"));
+  assert.ok(found.every((f) => f.includes("atoms/bad.css")));
+});
+
+test("a length or a line height outside tokens.css is a violation, and 0, a hairline, a percentage and a role are not", () => {
+  const root = page({
+    "tokens.css": ":root { --space-2: 8px; }\n",
+    "atoms/bad.css": ".a { padding: 7px 0.5rem; width: calc(100% - 3px); letter-spacing: 0.01em; border-left: 2px solid var(--line); line-height: 1.55; min-width: 12ch; }\n",
+    "atoms/good.css": ".a { padding: 0 var(--space-2); width: calc(100% - var(--space-2)); height: 1px; inset: 50%; margin: -1px; border: 1px solid var(--line); line-height: var(--leading-body); flex: 1 1 0; grid-template-columns: minmax(0, 1fr) auto; z-index: 2; }\n@media (max-width: 45rem) { .a { gap: 0; } }\n",
   });
 
   const found = violations(root);

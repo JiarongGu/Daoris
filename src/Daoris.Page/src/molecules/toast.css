@@ -1,4 +1,4 @@
-.toast { display: flex; align-items: center; gap: var(--space-3); max-width: 28rem; padding: var(--space-1) var(--space-1) var(--space-1) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-overlay); background: var(--overlay); box-shadow: var(--shadow-popover); font-size: var(--text-small); animation: toast-in var(--duration-move) var(--ease-enter); }
+.toast { display: flex; align-items: center; gap: var(--space-3); max-width: var(--size-toast); padding: var(--space-1) var(--space-1) var(--space-1) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-overlay); background: var(--overlay); box-shadow: var(--shadow-popover); font-size: var(--text-small); animation: toast-in var(--duration-move) var(--ease-enter); }
 .toast.ok .icon { color: var(--ok); }
 .toast.error { border-color: var(--fail); }
 .toast.error .icon { color: var(--fail); }

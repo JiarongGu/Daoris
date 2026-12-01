@@ -1,6 +1,6 @@
-.place-button { position: relative; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: var(--radius-control); color: var(--ink-soft); transition: background var(--duration-quick), color var(--duration-quick); }
-.place-button .icon { width: 1.125rem; height: 1.125rem; }
+.place-button { position: relative; display: grid; place-items: center; width: var(--size-action); height: var(--size-action); border-radius: var(--radius-control); color: var(--ink-soft); transition: background var(--duration-quick), color var(--duration-quick); }
+.place-button .icon { width: var(--size-glyph); height: var(--size-glyph); }
 .place-button:hover { color: var(--ink); background: var(--hover); }
 .place-button[aria-current="page"] { color: var(--ink); background: var(--raised); }
-.place-button[aria-current="page"]::before { content: ""; position: absolute; left: calc(-1 * var(--space-2) + 2px); top: var(--space-2); bottom: var(--space-2); width: 2px; border-radius: var(--radius-pill); background: var(--accent); }
-.place-button .count { position: absolute; top: 1px; right: 1px; min-width: 0.9375rem; font-size: var(--text-caption); line-height: 0.9375rem; }
+.place-button[aria-current="page"]::before { content: ""; position: absolute; left: calc(-1 * var(--space-2) + var(--size-edge)); top: var(--space-2); bottom: var(--space-2); width: var(--size-edge); border-radius: var(--radius-pill); background: var(--accent); }
+.place-button .count { position: absolute; top: 1px; right: 1px; min-width: var(--size-badge); font-size: var(--text-caption); line-height: var(--size-badge); }

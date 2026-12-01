@@ -1,4 +1,5 @@
-// The page's stylesheet check: only `tokens.css` holds a value (a colour, a face, a size, a radius, a duration); every other stylesheet names a role.
+// The page's stylesheet check: only `tokens.css` holds a value (a colour, a face, a size, a length, a line height, a radius, a duration); every other stylesheet names a role.
+// A length outside it may be 0, a one-pixel hairline or a percentage.
 // `node src/Daoris.Page/check-css.ts` prints each violation and exits 1; the page's tests run it over the page as it stands.
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -9,7 +10,13 @@ const rules: [RegExp, string][] = [
   [/^font-size:(?!\s*(?:var\(|inherit|100%))/, "a font size"],
   [/^border(?:-[a-z]+)*-radius:(?!(?:\s*(?:var\([^)]*\)|0|50%))+\s*$)/, "a radius"],
   [/^(?:transition|animation)(?:-duration)?:[^;]*(?<![\w-])\d*\.?\d+m?s\b/, "a duration"],
+  [/^line-height:(?!\s*(?:var\(|inherit|normal|initial|unset))/, "a line height"],
 ];
+
+// A length: a number with a unit, other than the one-pixel hairline (0, a percentage and a share of the viewport carry no size of their own). A media query's breakpoint cannot name a role and is not read.
+const length = /(?<![\w.#-])-?\d*\.?\d+(?:px|rem|em|ch|ex|pt|cm|mm|in)\b/g;
+const holdsLength = (declaration: string) =>
+  /^-{0,2}[a-z][\w-]*\s*:/.test(declaration) && [...declaration.matchAll(length)].some((m) => m[0] !== "1px" && m[0] !== "-1px");
 
 function sheets(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true, recursive: true })
@@ -26,7 +33,9 @@ export function violations(src: string): string[] {
     for (const raw of text.split(/[;{}]/)) {
       const declaration = raw.trim().replace(/\s+/g, " ");
       const stripped = declaration.replace(/var\([^)]*\)/g, "var()");
-      for (const [pattern, what] of rules) if (pattern.test(pattern.source.startsWith("#") ? declaration : stripped)) found.push(`${name} holds ${what} (${declaration}): only tokens.css holds a value`);
+      const broken = rules.filter(([pattern]) => pattern.test(pattern.source.startsWith("#") ? declaration : stripped));
+      for (const [, what] of broken) found.push(`${name} holds ${what} (${declaration}): only tokens.css holds a value`);
+      if (broken.length === 0 && holdsLength(stripped)) found.push(`${name} holds a length (${declaration}): only tokens.css holds a value`);
     }
   }
   return found;

@@ -9,5 +9,5 @@
 .heading { margin: 0; font-weight: var(--weight-strong); }
 .heading.level-1 { font-size: var(--text-display); line-height: var(--leading-display); }
 .heading.level-2, .heading.level-3 { font-size: var(--text-heading); line-height: var(--leading-heading); text-wrap: balance; }
-.code { padding: 1px 5px; border-radius: var(--radius-control); background: var(--sunken); font-family: var(--font-mono); font-size: inherit; overflow-wrap: anywhere; }
+.code { padding: 1px var(--space-1); border-radius: var(--radius-control); background: var(--sunken); font-family: var(--font-mono); font-size: inherit; overflow-wrap: anywhere; }
 .code-block { margin: 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-card); background: var(--sunken); overflow-x: auto; font-family: var(--font-mono); font-size: var(--text-small); line-height: var(--leading-body); }

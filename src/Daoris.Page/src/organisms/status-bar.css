@@ -1,4 +1,2 @@
 .status-bar { display: flex; align-items: center; gap: var(--space-4); padding: 0 var(--space-3); background: var(--sunken); border-top: 1px solid var(--line); font-size: var(--text-caption); color: var(--ink-soft); white-space: nowrap; overflow: hidden; }
 .status-item { display: inline-flex; align-items: center; gap: var(--space-1); }
-.status-item[data-state="NeedsYou"] { color: var(--you-ink); font-weight: var(--weight-strong); }
-.status-item[data-state="Working"] { color: var(--accent-ink); }

@@ -8,11 +8,6 @@ export function Chip({ children, picked, onClick }: { children: ReactNode; picke
     : <span className="chip">{children}</span>;
 }
 
-/// A word on a soft ground; `tone` is `neutral`, `accent`, `you`, `ok` or `fail`.
-export function Pill({ children, tone = "neutral" }: { children: ReactNode; tone?: "neutral" | "accent" | "you" | "ok" | "fail" }) {
-  return <span className={`pill ${tone}`}>{children}</span>;
-}
-
 /// A number the owner reads at a glance: the amber count of what waits, or a neutral one.
 export function Count({ children, tone = "neutral", label }: { children: ReactNode; tone?: "neutral" | "you"; label?: string }) {
   return <span className={`count ${tone}`} aria-label={label}>{children}</span>;

@@ -4,6 +4,7 @@ import { useRow, type Press } from "../core/views.tsx";
 import { Box } from "../atoms/box.tsx";
 import { Heading, Text } from "../atoms/text.tsx";
 import { Time } from "../atoms/time.tsx";
+import { Card } from "../molecules/card.tsx";
 import { EvidenceLine } from "../molecules/evidence-line.tsx";
 import { Note } from "../molecules/note.tsx";
 import { RowActs } from "../molecules/row-acts.tsx";
@@ -29,23 +30,23 @@ function Requirement({ id }: { id: string }) {
   );
 }
 
-/// A delivery run, inline where the story reached it: its head says which quest it delivers and on which branch, where it stands and what it waits on, and how it
-/// is known; under it one line for each requirement (the gates, the reviews, the reader, the landing, what is the owner's). It is drawn again in place as each
-/// requirement's line changes.
+/// A delivery run, inline where the story reached it: its head is Delivery's own words (which attempt it is, and the short commit it judges), where it stands and
+/// what it waits on, and how it is known; under it one line for each requirement (the gates, the reviews, the reader, the landing, what is the owner's). It is drawn
+/// again in place as each requirement's line changes.
 export function RunCard({ row, press }: { row: Row; press: Press }) {
   return (
-    <Box as="section" className="run-card" label={ui("run.title")} data-state={row.state}>
+    <Card as="section" className="run-card" label={show(row.title)} state={row.state}>
       <Box as="header" className="run-head">
-        <Heading level={3}>{ui("run.title")}</Heading>
+        <Heading level={3}>{show(row.title)}</Heading>
         <StateMark state={row.state} />
         <Box className="run-head-acts"><RowActs row={row} press={press} primary={false} /></Box>
         <Box className="run-head-meta">
-          <Text tone="faint">{show(row.title)}{row.detail ? ` · ${show(row.detail)}` : ""}</Text>
+          {row.detail ? <Text tone="faint">{show(row.detail)}</Text> : null}
           <EvidenceLine evidence={row.evidence} />
         </Box>
       </Box>
       {row.waitsOn ? <Note tone="you">{show(row.waitsOn)}</Note> : null}
       <Box as="ul" className="requirements">{row.children.map((id) => <Requirement key={id} id={id} />)}</Box>
-    </Box>
+    </Card>
   );
 }

@@ -1,10 +1,10 @@
 .side-list { display: flex; flex-direction: column; min-height: 0; height: 100%; background: var(--page); border-right: 1px solid var(--line); }
 .side-head { display: flex; align-items: center; justify-content: space-between; padding: var(--space-3) var(--space-3) var(--space-2) var(--space-4); }
-.wordmark { display: flex; align-items: baseline; gap: var(--space-1); font-size: var(--text-body); letter-spacing: 0.01em; }
+.wordmark { display: flex; align-items: baseline; gap: var(--space-1); font-size: var(--text-body); }
 .side-new { display: grid; place-items: center; width: var(--size-control); height: var(--size-control); border-radius: var(--radius-control); color: var(--ink-soft); }
 .side-new:hover { background: var(--hover); color: var(--ink); }
 .side-groups { flex: 1; overflow-y: auto; padding: var(--space-1) var(--space-2) var(--space-4); }
-.side-group { display: flex; flex-direction: column; gap: 2px; margin-top: var(--space-4); }
+.side-group { display: flex; flex-direction: column; gap: var(--space-0); margin-top: var(--space-4); }
 .side-group > .label-count { margin: 0 var(--space-2) var(--space-1); }
 .side-group .heading { font-size: var(--text-caption); font-weight: 400; color: var(--ink-faint); }
 .side-groups > .text { display: block; margin: var(--space-4) var(--space-2); font-size: var(--text-small); }
