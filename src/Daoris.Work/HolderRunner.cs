@@ -52,15 +52,16 @@ public sealed partial class HolderRunner(Work work, IInquirer inquirer, IClock c
         var ask = new InquiryAsk(holder.Agent, holder.Account == "any" ? null : holder.Account, holder.Model, holder.Effort,
             options.WorkingDirectoryOf(q.Asked.Place ?? "machine"), Prompt(q, holder), left);
         var watching = WatchAsync(q, own);
+        var actor = work.Actors.Mint(ActorKind.Agent, null, false, new ActorScope(holder.Role));   // a holder is its own family: the question's asker and makers are not
         try
         {
             var reply = await inquirer.InquireAsync(ask, async session =>
             {
-                try { await work.BindHolderAsync(id, session, holder, own.Token); }
+                try { await work.BindHolderAsync(id, actor.Id, holder, own.Token); }
                 catch (WorkRefusedException) { own.Cancel(); }   // answered, or moved on: nothing to hold
             }, own.Token);
             if (own.IsCancellationRequested) return;
-            await Settle(id, holder, reply);
+            await Settle(id, holder, actor, reply);
         }
         catch (OperationCanceledException) { }
         catch (WorkRefusedException) { }   // answered by someone else, or moved on, while this one ran
@@ -71,6 +72,7 @@ public sealed partial class HolderRunner(Work work, IInquirer inquirer, IClock c
         }
         finally
         {
+            work.Actors.End(actor, "done");
             own.Cancel();   // the run is ended with the attempt, and so is the watch
             await watching;
         }
@@ -89,7 +91,7 @@ public sealed partial class HolderRunner(Work work, IInquirer inquirer, IClock c
         }
     }
 
-    async Task Settle(QuestionId id, Holder holder, InquiryReply reply)
+    async Task Settle(QuestionId id, Holder holder, Actor actor, InquiryReply reply)
     {
         var couldNot = reply.Outcome is Outcome.Refused or Outcome.TimedOut;
         if (reply.Session is not { Length: > 0 } session || couldNot)
@@ -98,7 +100,7 @@ public sealed partial class HolderRunner(Work work, IInquirer inquirer, IClock c
             return;
         }
         var (outcome, words) = Read(reply);
-        await work.AnswerAsync(id, outcome, words, new Channel(Door.Agent, session, [], reply.Tier), CancellationToken.None);
+        await work.AnswerAsync(id, outcome, words, actor, CancellationToken.None, reply.Tier);
     }
 
     /// <summary>`YES` is Pass and `NO` Red, the rest of the message their words; any other last message, or a run that broke, is Broken.</summary>

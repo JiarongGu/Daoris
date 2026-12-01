@@ -101,9 +101,9 @@ sealed class Policy
     }
 
     /// <summary>The owner's channel, the proposal's id and its digest, on the revision the proposal was made on.</summary>
-    public async Task AcceptAsync(string id, string digest, Channel channel, CancellationToken ct)
+    public async Task AcceptAsync(string id, string digest, Actor by, CancellationToken ct)
     {
-        if (!channel.IsOwner) throw WorkWords.Refuse("only the owner's own channel changes the policy", WorkWords.RefusedChannel);
+        if (by.Kind != ActorKind.Owner) throw WorkWords.Refuse("only the owner's own channel changes the policy", WorkWords.RefusedChannel);
         using var _ = await home.LockAsync("risk-write", TimeSpan.FromSeconds(30), ct);
         var proposal = proposals.Read().Select(e => e.Fact).FirstOrDefault(f => f.Type == "proposed" && f.Id == id)
             ?? throw WorkWords.Refuse($"no proposal {id}", WorkWords.RefusedProposal);
@@ -111,7 +111,7 @@ sealed class Policy
         var current = Load().File.Revision;
         if (current != proposal.BaseRevision) throw WorkWords.Refuse("the policy moved since this was proposed", WorkWords.RefusedStale);
         home.Write(Record, new RiskFile(current + 1, proposal.Rows));
-        journal.Append(new RiskFact("policy.changed", Revision: current + 1, Proposal: id, Digest: proposal.Digest, By: $"{channel.Door}:{channel.Who}"));
+        journal.Append(new RiskFact("policy.changed", Revision: current + 1, Proposal: id, Digest: proposal.Digest, By: by.Id));
     }
 
     /// <summary>A hold (role or owner) is recorded with its rule and revision; a pass is not.</summary>

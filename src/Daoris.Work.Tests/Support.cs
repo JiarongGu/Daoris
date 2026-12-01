@@ -31,9 +31,14 @@ sealed class Scratch : IDisposable
 
 static class WorkExtensions
 {
-    /// <summary>Binds a session as the holder of an open question, at the holder it now stands at.</summary>
-    public static Task BindAsync(this Work work, QuestionId id, string session) =>
-        work.BindHolderAsync(id, session, work.Unanswered().Single(q => q.Id == id.Value).Holder!, CancellationToken.None);
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Work, Actor> holders = new();
+
+    /// <summary>The one agent actor a Work's tests start as the holder of its questions: its own family.</summary>
+    public static Actor Holder(this Work work) => holders.GetValue(work, w => w.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("reader")));
+
+    /// <summary>Binds the holder actor as the holder of an open question, at the holder it now stands at.</summary>
+    public static Task BindAsync(this Work work, QuestionId id, string name = "reader") =>
+        work.BindHolderAsync(id, work.Holder().Id, work.Unanswered().Single(q => q.Id == id.Value).Holder!, CancellationToken.None);
 }
 
 static class Rows

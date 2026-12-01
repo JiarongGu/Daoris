@@ -4,7 +4,7 @@ using Daoris.Kernel.Rows;
 namespace Daoris.Work;
 
 /// <summary>Where the home is (risk.json and the logs live under it, never in a repository).</summary>
-public sealed record WorkOptions(string Home, IClock? Clock = null);
+public sealed record WorkOptions(string Home, IClock? Clock = null, IActors? Actors = null);
 
 public sealed record AskId(string Value);
 /// <summary>The owner's words and what a done must show.</summary>
@@ -21,16 +21,6 @@ public abstract record Closing
 {
     public sealed record Done(BoundWitness Witness) : Closing;
     public sealed record Declined(string Reason) : Closing;
-}
-
-/// <summary>The door a command came through, constructed by the caller from the door, never from words: `Owner` for the owner's pipe or window, `Agent` for the agents' door.</summary>
-public enum Door { Owner, Agent }
-
-/// <summary>Lineage: the sessions the door proves this one descends from (continuations, helpers); an answer from the asker's lineage
-/// is the asker's own work; none means the door proved none. Tier is what the answering session reports it ran on.</summary>
-public sealed record Channel(Door Door, string Who, IReadOnlyList<string>? Lineage = null, string? Tier = null)
-{
-    public bool IsOwner => Door is Door.Owner;
 }
 
 /// <summary>One row of the risk record. A class outside none, role and owner reads owner.</summary>
@@ -55,12 +45,12 @@ public interface IWork
     Verdict Judge(Act act);
     /// <summary>Only a proposal: nothing changes until the owner's channel accepts it.</summary>
     Task<Proposal> ProposeAsync(IReadOnlyList<RiskRow> rows, CancellationToken ct);
-    Task AcceptAsync(string proposalId, string digest, Channel channel, CancellationToken ct);
+    Task AcceptAsync(string proposalId, string digest, Actor by, CancellationToken ct);
     /// <summary>To a role's holder, up its line when vacant, or to the owner; the final exit when nobody can answer.</summary>
     Task<QuestionId> AskAsync(Question question, CancellationToken ct);
-    /// <summary>The channel is proved by its door. The owner's questions take the owner's channel; an answer from the asker or its lineage
-    /// is refused as `own-work`.</summary>
-    Task AnswerAsync(QuestionId id, Daoris.Kernel.Outcome outcome, string words, Channel channel, CancellationToken ct);
+    /// <summary>The actor is the one the channel the answer came through was opened to, never named in the answer. The owner's questions take the owner;
+    /// an answer from a family of the asker or of a maker of the work judged is refused as `own-work`. Tier is what the answering session ran on.</summary>
+    Task AnswerAsync(QuestionId id, Daoris.Kernel.Outcome outcome, string words, Actor by, CancellationToken ct, string? tier = null);
     /// <summary>Every answer to this asker's questions, those already given first, then each as it comes; ends with the token.</summary>
     IAsyncEnumerable<QuestionAnswer> Answers(string asker, CancellationToken ct);
     /// <summary>Kinds `ask`, `quest` and `question`.</summary>

@@ -26,8 +26,11 @@ sealed class Questions
     readonly IClock clock;
     TaskCompletionSource changed = New();
 
-    public Questions(string home, IClock clock)
+    readonly IActors actors;
+
+    public Questions(string home, IClock clock, IActors actors)
     {
+        this.actors = actors;
         locks = new FileStore(home);
         log = new FactLog<QuestionFact>(home, "questions", clock);
         Casting = new Casting(home);
@@ -124,21 +127,20 @@ sealed class Questions
     /// <summary>Completes when a question next changes in this process.</summary>
     public Task Changes => changed.Task;
 
-    public async Task AnswerAsync(QuestionId id, Outcome outcome, string words, Channel channel, CancellationToken ct)
+    public async Task AnswerAsync(QuestionId id, Outcome outcome, string words, Actor by, string? tier, CancellationToken ct)
     {
         using var _ = await locks.LockAsync("questions", Wait, ct);
         var q = States().FirstOrDefault(s => s.Id == id.Value) ?? throw WorkWords.Refuse($"no question {id.Value}", WorkWords.RefusedQuestion);
         if (q.Answer is not null) throw WorkWords.Refuse($"{id.Value} is answered", WorkWords.RefusedAnswered);
-        if (!channel.IsOwner)
+        if (by.Kind != ActorKind.Owner)
         {
             if (q.Held != "role") throw WorkWords.Refuse("only the owner's channel answers this", WorkWords.RefusedOwnerOnly);
-            if (channel.Lineage is null) throw WorkWords.Refuse("the channel proves no lineage", WorkWords.RefusedLineage);
-            var excluded = new[] { q.Asked.Asker }.Concat(q.Asked.Makers ?? []).ToList();
-            if (excluded.Contains(channel.Who) || channel.Lineage.Any(excluded.Contains))
-                throw WorkWords.Refuse("the asker, its makers and their lineage do not answer this question", WorkWords.RefusedOwnWork);
-            if (q.Session != channel.Who) throw WorkWords.Refuse("no holder was started with this session for the question", WorkWords.RefusedUnbound);
+            // One predicate: an answer counts only from a family that is neither the asker's nor a maker's of the work judged.
+            if (new[] { q.Asked.AskerActor }.Concat(q.Asked.Makers ?? []).Select(m => m is null ? null : actors.Get(m)).OfType<Actor>().Any(m => actors.SameFamily(m, by)))
+                throw WorkWords.Refuse("the asker, its makers and their family do not answer this question", WorkWords.RefusedOwnWork);
+            if (q.Session != by.Id) throw WorkWords.Refuse("no holder was started as this actor for the question", WorkWords.RefusedUnbound);
         }
-        log.Append(new QuestionFact("answered", id.Value, Outcome: outcome, Words: words, By: channel.Who, Tier: channel.IsOwner ? "owner" : channel.Tier ?? "unreported"));
+        log.Append(new QuestionFact("answered", id.Value, Outcome: outcome, Words: words, By: by.Id, Tier: by.Kind == ActorKind.Owner ? "owner" : tier ?? "unreported"));
         Notify();
     }
 

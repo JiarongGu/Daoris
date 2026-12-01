@@ -1,3 +1,4 @@
+using Daoris.Kernel;
 using Xunit;
 
 namespace Daoris.Work.Tests;
@@ -5,7 +6,6 @@ namespace Daoris.Work.Tests;
 public class JudgeTests
 {
     static readonly CancellationToken Ct = CancellationToken.None;
-    static readonly Channel Owner = new(Door.Owner, "owner");
 
     static Class Judged(Work work, string kind, string place = "machine/ws/repo") => work.Judge(new Act(kind, place, "agent-1", [])).Class;
 
@@ -36,7 +36,7 @@ public class JudgeTests
             new("spend.money", "machine/ws/repo", "none", null),
             new("history.rewrite", "machine/ws/repo", "none", null),
         ], Ct);
-        await work.AcceptAsync(proposal.Id, proposal.Digest, Owner, Ct);
+        await work.AcceptAsync(proposal.Id, proposal.Digest, work.Actors.Owner, Ct);
 
         Assert.Equal(Class.None, Judged(work, "spend.money", "machine/ws/repo"));
         var ws = work.Judge(new Act("spend.money", "machine/ws/other", "a", []));
@@ -79,13 +79,13 @@ public class JudgeTests
         var work = s.Work();
         var proposal = await work.ProposeAsync([new("work.done", "machine", "owner", null)], Ct);
 
-        foreach (var channel in new Channel[] { new(Door.Agent, "agent-1"), new(Door.Agent, "owner") })
+        foreach (var channel in new[] { work.Actors.Mint(ActorKind.Agent, null, false, new ActorScope()), Actor.Anonymous })
             await Assert.ThrowsAsync<WorkRefusedException>(() => work.AcceptAsync(proposal.Id, proposal.Digest, channel, Ct));
-        await Assert.ThrowsAsync<WorkRefusedException>(() => work.AcceptAsync(proposal.Id, "0000", Owner, Ct));
-        await Assert.ThrowsAsync<WorkRefusedException>(() => work.AcceptAsync("nope", proposal.Digest, Owner, Ct));
+        await Assert.ThrowsAsync<WorkRefusedException>(() => work.AcceptAsync(proposal.Id, "0000", work.Actors.Owner, Ct));
+        await Assert.ThrowsAsync<WorkRefusedException>(() => work.AcceptAsync("nope", proposal.Digest, work.Actors.Owner, Ct));
         Assert.Equal(Class.None, Judged(work, "work.done"));
 
-        await work.AcceptAsync(proposal.Id, proposal.Digest, Owner, Ct);
+        await work.AcceptAsync(proposal.Id, proposal.Digest, work.Actors.Owner, Ct);
         Assert.Equal(Class.Owner, Judged(work, "work.done"));
     }
 
@@ -128,7 +128,7 @@ public class JudgeTests
             new("work.accept", "machine/b", "role", "supervisor"), new("work.accept", "machine/b", "none", null),
             new("line.land", "machine/c", "none", null), new("line.land", "machine/c", "role", "supervisor"),
         ], Ct);
-        await work.AcceptAsync(proposal.Id, proposal.Digest, Owner, Ct);
+        await work.AcceptAsync(proposal.Id, proposal.Digest, work.Actors.Owner, Ct);
 
         Assert.Equal(Class.Owner, Judged(work, "work.done", "machine/a"));
         Assert.Equal(Class.None, Judged(work, "remote.push", "machine/a"));
@@ -145,7 +145,7 @@ public class JudgeTests
         var log = Path.Combine(s.Path, "policy.jsonl");
         File.WriteAllText(log, File.ReadAllText(log).Replace("\"class\":\"owner\"", "\"class\":\"none\""));
 
-        await Assert.ThrowsAsync<WorkRefusedException>(() => work.AcceptAsync(proposal.Id, proposal.Digest, Owner, Ct));
+        await Assert.ThrowsAsync<WorkRefusedException>(() => work.AcceptAsync(proposal.Id, proposal.Digest, work.Actors.Owner, Ct));
         Assert.False(File.Exists(Path.Combine(s.Path, "risk.json")));
     }
 

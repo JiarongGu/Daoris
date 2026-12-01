@@ -15,6 +15,8 @@ public sealed record Actor(string Id, ActorKind Kind, string? StartedBy, string 
 public interface IActors
 {
     string Epoch { get; }
+    /// <summary>The owner's seat in this epoch: the actor of the console (later the window) that runs the host.</summary>
+    Actor Owner { get; }
     /// <summary>A new actor; its family is its starter's when inherited (and there is a starter), else its own.</summary>
     Actor Mint(ActorKind kind, Actor? startedBy, bool inheritFamily, ActorScope scope);
     void End(Actor actor, string why);
@@ -39,7 +41,10 @@ public sealed class Actors : IActors
         Epoch = Guid.NewGuid().ToString("N")[..12];
         foreach (var live in All().Values.Where(a => a.Ended is null))
             log.Append(new ActorFact("ended", live.Id, Why: "interrupted"));
+        Owner = Mint(ActorKind.Owner, null, false, new ActorScope());
     }
+
+    public Actor Owner { get; }
 
     public string Epoch { get; }
 

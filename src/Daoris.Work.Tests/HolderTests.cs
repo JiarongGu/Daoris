@@ -112,7 +112,7 @@ public class HolderTests
         var id = await work.AskAsync(rig.Ask(), Ct);
         var answered = await First(work);
 
-        Assert.Equal((id, outcome, words, "s-7", "opus-4"), (answered.Id, answered.Outcome, answered.Words, answered.By, answered.Tier));
+        Assert.Equal((id, outcome, words, work.BoundSession(id), "opus-4"), (answered.Id, answered.Outcome, answered.Words, answered.By, answered.Tier));
     }
 
     [Theory]
@@ -128,10 +128,10 @@ public class HolderTests
         var inquirer = ScriptedInquirer.Says(last);
         await using var running = new Running(work, inquirer, rig.Clock);
 
-        await work.AskAsync(rig.Ask(), Ct);
+        var id = await work.AskAsync(rig.Ask(), Ct);
         var answered = await First(work);
 
-        Assert.Equal((Outcome.Broken, "s-1"), (answered.Outcome, answered.By));
+        Assert.Equal((Outcome.Broken, work.BoundSession(id)), (answered.Outcome, answered.By));
         Assert.Single(inquirer.Asked);
     }
 
@@ -163,7 +163,8 @@ public class HolderTests
         var answered = await First(work);
 
         Assert.Equal(["claude", "codex"], inquirer.Asked.Select(a => a.Agent));
-        Assert.Equal((Outcome.Pass, "s-codex", "gpt-5"), (answered.Outcome, answered.By, answered.Tier));
+        Assert.Equal((Outcome.Pass, "gpt-5"), (answered.Outcome, answered.Tier));
+        Assert.StartsWith("actor-", answered.By);   // the holder's actor, minted by the runner
     }
 
     [Fact]
@@ -197,13 +198,14 @@ public class HolderTests
         await using var running = new Running(work, inquirer, rig.Clock);
 
         var id = await work.AskAsync(rig.Ask(), Ct);
-        await UntilAsync(() => work.BoundSession(id) == "s-bound", "the session bound");
+        await UntilAsync(() => work.BoundSession(id) is not null, "the session bound");
+        var bound = work.BoundSession(id)!;
 
         var refused = await Assert.ThrowsAsync<WorkRefusedException>(() =>
-            work.AnswerAsync(id, Outcome.Pass, "me too", new Channel(Door.Agent, "s-other", [], "sonnet-4"), Ct));
+            work.AnswerAsync(id, Outcome.Pass, "me too", work.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("reader")), Ct, "sonnet-4"));
         Assert.Equal("work.refused.unbound", refused.Reason.Key);
         gate.SetResult();
-        Assert.Equal("s-bound", (await First(work)).By);
+        Assert.Equal(bound, (await First(work)).By);
     }
 
     [Fact]
@@ -214,20 +216,22 @@ public class HolderTests
         var id = await first.AskAsync(rig.Ask(), Ct);
         var dying = new ScriptedInquirer(async (_, started, ct) => { await started("s-old"); await Task.Delay(Timeout.Infinite, ct); return null!; });
         await using (new Running(first, dying, rig.Clock))
-            await UntilAsync(() => first.BoundSession(id) == "s-old", "the first session bound");
+            await UntilAsync(() => first.BoundSession(id) is not null, "the first session bound");
+        var old = first.BoundSession(id)!;
 
         var second = rig.Work();   // the process started again over the same home
         var gate = new TaskCompletionSource();
         var again = new ScriptedInquirer(async (_, started, _) => { await started("s-new"); await gate.Task; return new InquiryReply(Outcome.Pass, "YES sound", "sonnet-4", "", "s-new"); });
         await using var running = new Running(second, again, rig.Clock);
-        await UntilAsync(() => second.BoundSession(id) == "s-new", "the question bound to the new session");
+        await UntilAsync(() => second.BoundSession(id) is { } now && now != old, "the question bound to the new session");
+        var fresh = second.BoundSession(id)!;
 
         var refused = await Assert.ThrowsAsync<WorkRefusedException>(() =>
-            second.AnswerAsync(id, Outcome.Pass, "from the dead", new Channel(Door.Agent, "s-old", [], "sonnet-4"), Ct));
+            second.AnswerAsync(id, Outcome.Pass, "from the dead", second.Actors.Get(old)!, Ct, "sonnet-4"));
         Assert.Equal("work.refused.unbound", refused.Reason.Key);
         gate.SetResult();
         var answered = await First(second);
-        Assert.Equal(("s-new", Outcome.Pass), (answered.By, answered.Outcome));
+        Assert.Equal((fresh, Outcome.Pass), (answered.By, answered.Outcome));
         Assert.Single(again.Asked);
     }
 
@@ -251,8 +255,8 @@ public class HolderTests
         await using var running = new Running(work, Holding(ended), rig.Clock);
 
         var id = await work.AskAsync(rig.Ask(), Ct);
-        await UntilAsync(() => work.BoundSession(id) == "s-1", "the run started");
-        if (how == "answered") await work.AnswerAsync(id, Outcome.Pass, "the owner says so", new Channel(Door.Owner, "owner"), Ct);
+        await UntilAsync(() => work.BoundSession(id) is not null, "the run started");
+        if (how == "answered") await work.AnswerAsync(id, Outcome.Pass, "the owner says so", work.Actors.Owner, Ct);
         else rig.Clock.Now += TimeSpan.FromHours(2);
 
         await ended.Task.WaitAsync(TimeSpan.FromSeconds(20));

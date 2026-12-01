@@ -32,7 +32,9 @@ public sealed record Question
     public string? Place { get; init; }
     /// <summary>The act kind the policy classes `owner` that makes this the owner's; a question to the owner names one.</summary>
     public string? ActKind { get; init; }
-    /// <summary>The sessions that made the work asked about; neither they nor their lineage answer.</summary>
+    /// <summary>The actor that asks (the builder): no actor of its family answers.</summary>
+    public string? AskerActor { get; init; }
+    /// <summary>The actors that made the work asked about; none of their families answers.</summary>
     public IReadOnlyList<string>? Makers { get; init; }
 
     /// <summary>Also run when a question is asked, so a copy made with `with` is held to the same words.</summary>

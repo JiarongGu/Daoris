@@ -20,14 +20,15 @@ public class HolderStaleTests
 
         await work.MoveUpAsync(id, first, "the first holder was refused", Ct);   // runner B moves it
         var second = work.Unanswered().Single().Holder!;
-        await work.BindHolderAsync(id, "s-2", second, Ct);
+        var s2 = work.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("reader"));
+        await work.BindHolderAsync(id, s2.Id, second, Ct);
 
         Assert.Equal("work.refused.moved", (await Assert.ThrowsAsync<WorkRefusedException>(() => work.BindHolderAsync(id, "s-1", first, Ct))).Reason.Key);   // runner A, late
         Assert.Equal("work.refused.moved", (await Assert.ThrowsAsync<WorkRefusedException>(() => work.MoveUpAsync(id, first, "late failure", Ct))).Reason.Key);
-        Assert.Equal(("s-2", second), (work.BoundSession(id), work.Unanswered().Single().Holder));
+        Assert.Equal((s2.Id, second), (work.BoundSession(id), work.Unanswered().Single().Holder));
 
-        await work.AnswerAsync(id, Outcome.Pass, "sound", new Channel(Door.Agent, "s-2", [], "t"), Ct);
+        await work.AnswerAsync(id, Outcome.Pass, "sound", s2, Ct, "t");
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
-        await foreach (var answered in work.Answers("builder-1", cts.Token)) { Assert.Equal("s-2", answered.By); break; }
+        await foreach (var answered in work.Answers("builder-1", cts.Token)) { Assert.Equal(s2.Id, answered.By); break; }
     }
 }

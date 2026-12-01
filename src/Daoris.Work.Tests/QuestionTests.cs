@@ -8,7 +8,6 @@ public class QuestionTests
 {
     static readonly CancellationToken Ct = CancellationToken.None;
     static readonly DateTimeOffset Deadline = new(2026, 12, 2, 9, 0, 0, TimeSpan.Zero);
-    static readonly Channel Holder = new(Door.Agent, "reader-1", [], "sonnet-4");
 
     static Question ToRole(string role = "reader", string place = "machine/ws/repo", string asker = "builder-1", string what = "Is this change sound?") =>
         new(asker, "sonnet", role, false, what, "", "", "", "", Deadline, "run-1") { Place = place };
@@ -53,9 +52,9 @@ public class QuestionTests
         Assert.Empty(row.Acts);
 
         await work.BindAsync(id, "reader-1");
-        await work.AnswerAsync(id, Outcome.Pass, "sound", Holder, Ct);
+        await work.AnswerAsync(id, Outcome.Pass, "sound", work.Holder(), Ct, "sonnet-4");
         var answered = await First(work, "builder-1");
-        Assert.Equal((id, Outcome.Pass, "sound", "reader-1", "sonnet-4"), (answered.Id, answered.Outcome, answered.Words, answered.By, answered.Tier));
+        Assert.Equal((id, Outcome.Pass, "sound", work.Holder().Id, "sonnet-4"), (answered.Id, answered.Outcome, answered.Words, answered.By, answered.Tier));
         Assert.Equal(RowState.Done, (await TheRow(work, id)).State);
     }
 
@@ -70,8 +69,8 @@ public class QuestionTests
 
         Assert.Equal("supervisor", (await TheRow(work, id)).WaitsOn!.Words!.Args!["role"]);
         await work.BindAsync(id, "reader-1");
-        await work.AnswerAsync(id, Outcome.Refused, "no", Holder, Ct);
-        Assert.Equal("reader-1", (await First(work, "builder-1")).By);
+        await work.AnswerAsync(id, Outcome.Refused, "no", work.Holder(), Ct);
+        Assert.Equal(work.Holder().Id, (await First(work, "builder-1")).By);
     }
 
     [Fact]
@@ -187,22 +186,25 @@ public class QuestionTests
     }
 
     [Fact]
-    public async Task Only_the_session_started_for_a_role_question_answers_it_and_never_the_asker_its_makers_or_a_channel_without_lineage()
+    public async Task Only_the_actor_started_for_a_role_question_answers_it_and_never_a_family_of_its_asker_or_makers()
     {
         using var s = new Scratch();
         Cast(s, Row("reader", "machine"));
         var work = s.Work();
-        var id = await work.AskAsync(ToRole() with { Makers = ["maker-7"] }, Ct);
+        var asker = work.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("build"));
+        var maker = work.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("build"));
+        var id = await work.AskAsync(ToRole() with { AskerActor = asker.Id, Makers = [maker.Id] }, Ct);
 
-        Assert.Equal("work.refused.unbound", await Refusal(() => work.AnswerAsync(id, Outcome.Pass, "x", Holder, Ct)));   // nobody was started yet
-        await work.BindAsync(id, "reader-1");
-        Assert.Equal("work.refused.unbound", await Refusal(() => work.AnswerAsync(id, Outcome.Pass, "x", new Channel(Door.Agent, "other", [], "t"), Ct)));
-        Assert.Equal("work.refused.lineage", await Refusal(() => work.AnswerAsync(id, Outcome.Pass, "x", new Channel(Door.Agent, "reader-1"), Ct)));
-        foreach (var channel in new[] { new Channel(Door.Agent, "builder-1", []), new Channel(Door.Agent, "maker-7", []), new Channel(Door.Agent, "reader-1", ["maker-7"]) })
-            Assert.Equal("work.refused.own-work", await Refusal(() => work.AnswerAsync(id, Outcome.Pass, "mine", channel, Ct)));
+        Assert.Equal("work.refused.unbound", await Refusal(() => work.AnswerAsync(id, Outcome.Pass, "x", work.Holder(), Ct)));   // nobody was started yet
+        await work.BindAsync(id);
+        Assert.Equal("work.refused.unbound", await Refusal(() => work.AnswerAsync(id, Outcome.Pass, "x", Actor.Anonymous, Ct)));
+        Assert.Equal("work.refused.unbound", await Refusal(() => work.AnswerAsync(id, Outcome.Pass, "x", work.Actors.Mint(ActorKind.Agent, null, false, new ActorScope()), Ct)));
+        var helper = work.Actors.Mint(ActorKind.Agent, maker, true, new ActorScope("helper"));   // inherits the maker's family
+        foreach (var by in new[] { asker, maker, helper })
+            Assert.Equal("work.refused.own-work", await Refusal(() => work.AnswerAsync(id, Outcome.Pass, "mine", by, Ct)));
 
-        await work.AnswerAsync(id, Outcome.Pass, "fine", Holder, Ct);
-        Assert.Equal("work.refused.answered", await Refusal(() => work.AnswerAsync(id, Outcome.Red, "again", Holder, Ct)));
+        await work.AnswerAsync(id, Outcome.Pass, "fine", work.Holder(), Ct);
+        Assert.Equal("work.refused.answered", await Refusal(() => work.AnswerAsync(id, Outcome.Red, "again", work.Holder(), Ct)));
     }
 
     [Fact]
@@ -211,8 +213,8 @@ public class QuestionTests
         using var s = new Scratch();
         var work = s.Work();
         var id = await work.AskAsync(ToOwner(), Ct);
-        Assert.Equal("work.refused.owner-only", await Refusal(() => work.AnswerAsync(id, Outcome.Pass, "no", Holder, Ct)));
-        await work.AnswerAsync(id, Outcome.Refused, "no", new Channel(Door.Owner, "owner"), Ct);
+        Assert.Equal("work.refused.owner-only", await Refusal(() => work.AnswerAsync(id, Outcome.Pass, "no", work.Holder(), Ct)));
+        await work.AnswerAsync(id, Outcome.Refused, "no", work.Actors.Owner, Ct);
         Assert.Equal(Outcome.Refused, (await First(work, "intake-1")).Outcome);
     }
 
@@ -230,16 +232,16 @@ public class QuestionTests
         var id = await Held(work, ToRole());
         var other = await Held(work, ToRole(asker: "builder-2"));
 
-        await work.AnswerAsync(id, outcome, "because", Holder, Ct);
+        await work.AnswerAsync(id, outcome, "because", work.Holder(), Ct);
 
         var answered = await First(work, "builder-1");
         Assert.Equal((id, outcome), (answered.Id, answered.Outcome));
-        await work.AnswerAsync(other, Outcome.Pass, "x", Holder, Ct);
+        await work.AnswerAsync(other, Outcome.Pass, "x", work.Holder(), Ct);
         Assert.Equal(other, (await First(work, "builder-2")).Id);   // never another asker's
 
         var restarted = s.Work();
         var next = await Held(restarted, ToRole(what: "again", asker: "builder-1") with { Subject = "run-2" });
-        await restarted.AnswerAsync(next, Outcome.Pass, "y", Holder, Ct);
+        await restarted.AnswerAsync(next, Outcome.Pass, "y", restarted.Holder(), Ct);
         Assert.Equal(next, (await First(restarted, "builder-1")).Id);   // the first was delivered before
     }
 
@@ -250,7 +252,7 @@ public class QuestionTests
         Cast(s, Row("reader", "machine"));
         var work = s.Work();
         var id = await Held(work, ToRole());
-        await work.AnswerAsync(id, Outcome.Pass, "x", Holder, Ct);
+        await work.AnswerAsync(id, Outcome.Pass, "x", work.Holder(), Ct);
 
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         var crashed = work.Answers("builder-1", cts.Token).GetAsyncEnumerator(cts.Token);

@@ -24,8 +24,8 @@ public class PortTests
         Cast(s, "reader", "machine");
         var asked = answerers.HolderAsync(new RunId("r1"), "reader", "no answerer is ready", Ct);
         var id = new QuestionId(Id((await Rows.Of(work, "question", 1)).Values.Single()));
-        await work.BindAsync(id, "reader-1");
-        await work.AnswerAsync(id, Outcome.Red, "a gap in the tests", new Channel(Door.Agent, "reader-1", [], "t"), Ct);
+        await work.BindAsync(id);
+        await work.AnswerAsync(id, Outcome.Red, "a gap in the tests", work.Holder(), Ct);
 
         Assert.Equal(new HolderAnswer(Outcome.Red, "a gap in the tests"), await asked);
     }
@@ -39,7 +39,7 @@ public class PortTests
         Assert.False(answerers.NeedsOwner(new RepoId("alpha"), "main", ["a.cs"]));
 
         var proposal = await work.ProposeAsync([new("line.land", "machine/ws/alpha", "owner", null)], Ct);
-        await work.AcceptAsync(proposal.Id, proposal.Digest, new Channel(Door.Owner, "owner"), Ct);
+        await work.AcceptAsync(proposal.Id, proposal.Digest, work.Actors.Owner, Ct);
 
         Assert.True(answerers.NeedsOwner(new RepoId("alpha"), "main", ["a.cs"]));
         Assert.False(answerers.NeedsOwner(new RepoId("beta"), "main", ["a.cs"]));
@@ -50,7 +50,8 @@ public class PortTests
     {
         using var s = new Scratch();
         var work = s.Work();
-        var supervision = new SupervisorQuestions(work, clock: new FakeClock(), makersOf: _ => ["builder-7"]);
+        var builder = work.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("build"));
+        var supervision = new SupervisorQuestions(work, clock: new FakeClock(), makersOf: _ => [builder.Id]);
         Assert.False(await supervision.AskAsync("build", "l1", "two turns, no commit", Ct));
 
         Cast(s, "supervisor", "machine");
@@ -59,8 +60,8 @@ public class PortTests
         Assert.Equal("supervisor", row.WaitsOn!.Words!.Args!["role"]);
 
         var id = new QuestionId(Id(row));
-        await work.BindAsync(id, "builder-7");   // even a builder session bound as the holder
-        var refused = await Assert.ThrowsAsync<WorkRefusedException>(() => work.AnswerAsync(id, Outcome.Pass, "fine", new Channel(Door.Agent, "builder-7", [], "t"), Ct));
+        await work.BindHolderAsync(id, builder.Id, work.Unanswered().Single(q => q.Id == id.Value).Holder!, Ct);   // even a maker bound as the holder
+        var refused = await Assert.ThrowsAsync<WorkRefusedException>(() => work.AnswerAsync(id, Outcome.Pass, "fine", builder, Ct));
         Assert.Equal("work.refused.own-work", refused.Reason.Key);
     }
 }
