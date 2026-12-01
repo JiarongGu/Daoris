@@ -265,13 +265,13 @@ public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationT
                 var planned = plan.Files.Select(f => f.Path).ToHashSet();
                 if (!changed.SetEquals(planned))
                     return Stop("commit", Say(DeliveryWords.SetupUnplanned, ("files", Listed(changed.Except(planned).Concat(planned.Except(changed))))), PutBack(main, ours));
+                if (Identity(git) is not { } by) return Stop("commit", Say(DeliveryWords.SetupIdentity), PutBack(main, ours));
                 Commands.Stage(git, planned);
-                var by = Identity(git) ?? throw new InvalidOperationException("this repository names no git identity to commit as");
                 git.Commit(Message, by, by);
             }
             steps.Add(new("commit", plan.Files.Count > 0 ? StepOutcome.Done : StepOutcome.Skipped));
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or LibGit2SharpException or InvalidOperationException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or LibGit2SharpException)
         {
             return Stop(step, Say(DeliveryWords.SetupFault, ("why", e.Message)), PutBack(main, ours));
         }
