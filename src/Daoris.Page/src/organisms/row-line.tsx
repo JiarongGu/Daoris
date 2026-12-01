@@ -13,19 +13,19 @@ import { Parts } from "./parts.tsx";
 import "./row-line.css";
 
 /// One line for a row that asks nothing of the owner: its state, its title (a link where the row says what it opens), what it is and what it waits on, since when,
-/// the rows it names as chips, and the acts it offers.
-export function RowLine({ row, press }: { row: Row; press: Press }) {
+/// the rows it names as chips, and the acts it offers. An `item` (a line of a list with no state of its own) has no state mark, and its first act is primary.
+export function RowLine({ row, press, item = false }: { row: Row; press: Press; item?: boolean }) {
   const title = <Text tone="title">{show(row.title)}</Text>;
   return (
     <Card className="row-line" data={row.id} state={row.state}>
       <Box className="row-line-main">
-        <StateMark state={row.state} />
+        {item ? null : <StateMark state={row.state} />}
         {row.opens ? <Link href={`#${row.opens}`}>{title}</Link> : title}
         {row.since ? <Time iso={row.since} brief /> : null}
       </Box>
       <MetaLine items={[row.detail ? show(row.detail) : null, row.waitsOn ? show(row.waitsOn) : null]} />
       <Parts ids={row.children} />
-      <RowActs row={row} press={press} primary={false} />
+      <RowActs row={row} press={press} primary={item} />
     </Card>
   );
 }

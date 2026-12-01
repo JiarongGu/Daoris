@@ -35,7 +35,8 @@ public sealed record Evidence(string How, DateTimeOffset AsOf, string? Tier);
 
 /// <summary>How a row takes the owner's words (a Form row, or a line that listens): `Send` is the act that sends them (it is not among the row's Acts, so a window draws
 /// the others where it likes), `Field` the payload key the words fill with its label and the lines the box grows to, `Pick` the payload key naming one of the row's
-/// children to choose among (the child's id is the pick) with its label, and `Folder` the payload key a folder chosen in the system's dialog fills. `Urgent` is a second send with a verb of its own (one that acts at once), and `Initial` the words the field starts with (a queued word being edited).</summary>
+/// children to choose among (the child's id is the pick) with its label, and `Folder` the payload key a folder chosen in the system's dialog fills. `Urgent` is a second send with a verb of its own (one that acts at once), and `Initial` what the
+/// form holds now, which the field starts from (a queued word being edited, a setting's words) or, for a form of no lines (`Lines` 0, no field: its pick alone), the id of its picked child.</summary>
 public sealed record FormSpec(Act Send, string Field, Words FieldLabel, int Lines = 1, string? Pick = null, Words? PickLabel = null, string? Folder = null, Act? Urgent = null, string? Initial = null);
 
 /// <summary>Subject is the key of what the row is about, set by the unit that publishes it (a line's own key is its quest's id; a run and a question name the same

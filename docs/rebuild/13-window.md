@@ -148,5 +148,26 @@ ended), account, the tier that ran and its age, *Open* for its last message in a
 yet: Delivery's readers, Work's holders and the Kernel's held processes in the card, an agent's family and maker, a part "in a tool" (the agents' doors report no
 tool state), the Environment, Progress and Changes cards and the narrow forms (slice 7).
 
+## Slice 12: set a repository up
+
+A repository's line in the Studio opens its set-up (`repository/<name>`, a place of the Studio's; `16-setup.md` holds the design). Its settings are rows the host
+publishes (`SetupRows`, kind `setup`), each with where its value comes from and *Clear* where the plan says it sets something back: the line and the push, the
+checks, the readers, the generated paths, the doctrine (fixed once adopted), and the builder, reader and supervisor at the repository's place. The plan is
+Delivery's (`Setup`), which judges it, casting included through the kernel's `ICastSetup`, read again only where the draft, the checkout or the casting moved,
+with nothing written: `daoris.json` before and after in a well, the doctrine's files from `daoris apply --plan`, the casting rows, then what stops it and what the
+owner accepts in sections of their own, as lines with no state mark (`Shape.Item`). Apply is one held press, *Hold to apply*, bound to the plan's digest; each
+step says done, refused with its reason, or skipped; the repository's files land as one commit on its line as its own git identity, and a refusal puts back only
+what Apply wrote, naming any other file it left.
+
+Behaviours proved (tests first, `SetupTests`, `CastTests`, `DoctrineTests`, `PortTests`):
+1. A plan is computed and writes nothing.
+2. A checkout with uncommitted work stops a plan that changes files and refuses Apply; a plan of casting rows alone passes it.
+3. Apply writes exactly the plan and commits it once on the line, as the repository's own identity.
+4. A plan that moved since it was shown refuses and writes nothing.
+5. A file the owner saves during Apply, or that a failing doctrine did not name, is left as it is and named; a fault after the check is a refused step.
+6. A malformed value, an ignored planned path and a repository with no git identity stop the plan in words.
+7. Casting writes only the rows the plan shows, keeps the model of an agent that stays, lands beside the rows kept and answers the repository's roles.
+8. A value says where it comes from, and clearing it sets the default back.
+9. A line asks the supervisor cast at its repository's place.
 Then, one slice each: the launcher and the swap (versioned builds, a current pointer, a drain and the recovery path); Settings. `Daoris.Web` stays in the
 reference area; nothing of it is read.

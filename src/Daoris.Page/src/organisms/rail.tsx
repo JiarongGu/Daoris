@@ -33,7 +33,7 @@ function Output({ id, back }: { id: string; back: () => void }) {
   return (
     <Box className="rail-output">
       <Button size="sm" variant="ghost" onClick={back}><Icon name="chevron" />{ui("rail.back")}</Button>
-      <Well>{row ? show(row.title) : ""}</Well>
+      <Well follow>{row ? show(row.title) : ""}</Well>
     </Box>
   );
 }

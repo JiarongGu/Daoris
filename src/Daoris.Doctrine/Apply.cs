@@ -115,6 +115,25 @@ sealed class Plan
             yield return (Entry.Parse(Text.Read(file), "").When, $"{folder.TrimEnd('/')}/{Path.GetFileName(file)}");
     }
 
+    /// <summary>What apply would do, and nothing written: a line for each file it would write, `write <digest> <path>` (the SHA-256 of the text, the path
+    /// relative with `/`), and `remove <path>` for each it would remove, the lock last; or the parts that stop it, a `stopped:` line each, and exit 1. A repository
+    /// apply would leave as it is prints nothing.</summary>
+    public static int Show(string root, Canon canon, TextWriter output)
+    {
+        var plan = Of(root, canon);
+        foreach (var part in plan.Conflicts) output.WriteLine($"stopped: {part} was edited since it was written");
+        if (plan.Conflicts.Count > 0) return 1;
+        foreach (var (path, text) in plan.Writes) output.WriteLine(Wrote(root, path, text));
+        foreach (var path in plan.Removes) output.WriteLine($"remove {Relative(root, path)}");
+        if (plan.Lock is { } l) output.WriteLine(Wrote(root, l.Path, l.Text));
+        return 0;
+    }
+
+    static string Relative(string root, string path) => Path.GetRelativePath(root, path).Replace(Path.DirectorySeparatorChar, '/');
+
+    static string Wrote(string root, string path, string text) => $"write {Text.Sha(text)} {Relative(root, path)}";
+
+    /// <summary>Writes what the plan shows, naming each file as it is written or removed, in the lines `--plan` prints, then says what it did.</summary>
     public static int Apply(string root, Canon canon, TextWriter output)
     {
         var plan = Of(root, canon);
@@ -125,15 +144,24 @@ sealed class Plan
                 + "then delete the managed part and apply again.");
             return 1;
         }
-        foreach (var (path, text) in plan.Writes) Text.Write(path, text);
+        foreach (var (path, text) in plan.Writes)
+        {
+            Text.Write(path, text);
+            output.WriteLine(Wrote(root, path, text));
+        }
         var skills = Path.GetFullPath(Path.Combine(root, ".claude", "skills")) + Path.DirectorySeparatorChar;
         foreach (var path in plan.Removes)
         {
             if (!Path.GetFullPath(path).StartsWith(skills, StringComparison.OrdinalIgnoreCase)) continue;   // a lock names only entries it wrote
             File.Delete(path);
+            output.WriteLine($"remove {Relative(root, path)}");
             if (!Directory.EnumerateFileSystemEntries(Path.GetDirectoryName(path)!).Any()) Directory.Delete(Path.GetDirectoryName(path)!);
         }
-        if (plan.Lock is { } l) Text.Write(l.Path, l.Text);   // last: a lock only ever describes files that were written
+        if (plan.Lock is { } l)   // last: a lock only ever describes files that were written
+        {
+            Text.Write(l.Path, l.Text);
+            output.WriteLine(Wrote(root, l.Path, l.Text));
+        }
         foreach (var line in plan.Kept) output.WriteLine(line);
         output.WriteLine(plan.Pending ? $"applied: {plan.Writes.Count} written, {plan.Removes.Count} removed, canon {canon.Version}" : $"unchanged: canon {canon.Version}");
         return 0;

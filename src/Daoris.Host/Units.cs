@@ -33,6 +33,8 @@ sealed class Units : IDisposable
     public readonly Intake Intake;
     /// <summary>Every actor of this home: the one place identities are minted.</summary>
     public readonly Actors Actors;
+    /// <summary>A repository's set-up: its plan and Apply's repository steps, with the doctrine command shipped beside the host.</summary>
+    public readonly Setup Setup;
     /// <summary>The units' facts routed, and the due times of their requests and timers (D387); the host runs its waiter.</summary>
     public readonly Bus Bus;
     public readonly IReadOnlyList<IRowSource> Sources;
@@ -45,6 +47,7 @@ sealed class Units : IDisposable
         Updater = new ToolchainUpdater(toolchain, Knobs.Registry(log) is { } registry ? new FolderRegistry(registry) : new NpmInstaller(tools, log), tools, clock);
         Accounts = new Accounts(new FileStore(home.Sub("agents/accounts")), clock, profile);
         Fleet = new AgentFleet(Accounts, tools, clock, new AgentFleetOptions { Toolchain = toolchain });
+        var places = new Places(OfRepo: repo => $"machine/{repo.Value}");   // a repository's place, where its set-up casts its roles
         Func<RepoId, string> locate = repo => home.Repositories().TryGetValue(repo.Value, out var path) ? path : throw new ArgumentException($"no repository named {repo.Value}");
         Copies = new Slots(new CopiesOptions(locate, home.Sub("copies/slots"), home.Sub("copies/state"), clock));
         Actors = new Actors(home.Sub("actors"), clock);   // a new epoch: the actors of the one before are ended as interrupted
@@ -55,7 +58,7 @@ sealed class Units : IDisposable
             Agents = Fleet,
             Held = new HeldProcesses(home.Sub("delivery/held"), clock),
             Answerers = new Answerers(Work, clock: clock),
-            Casting = new Casts(Work),
+            Casting = new Casts(Work, places),
             BuilderFamily = _ => "anthropic",
             Bus = Bus,
             Self = Actors.Mint(ActorKind.Job, null, false, new ActorScope("delivery")),
@@ -63,8 +66,8 @@ sealed class Units : IDisposable
         Lines = new LinesUnit(new LinesOptions(Work, Delivery, Copies, Fleet, home.Sub("lines"), Builder, Actors)
         {
             Clock = clock,
-            Supervision = new SupervisorQuestions(Work, clock: clock),
-            Casting = new Casts(Work),
+            Supervision = new SupervisorQuestions(Work, places, clock),   // a line asks the supervisor at its repository's place
+            Casting = new Casts(Work, places),
             Accounts = new FleetAccounts(Accounts),
             AccountName = id => Accounts.List().FirstOrDefault(a => a.Id == id)?.Name ?? id.Value,
             Bus = Bus,
@@ -80,6 +83,7 @@ sealed class Units : IDisposable
             }
         });
         AccountRows = new AccountRows(Accounts, Fleet, clock);
+        Setup = new Setup(new DoctrineCommand(new HeldProcesses(home.Sub("setup/held"), clock)), Copies.PushAsync, new Casts(Work, places));
         Sources = [AccountRows, Copies.Rows, .. Work.Rows, Delivery.Rows, Lines.Rows, new StalledRows(Bus)];   // the last: each subject the bus parked
     }
 

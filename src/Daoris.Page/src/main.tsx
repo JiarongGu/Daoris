@@ -14,6 +14,7 @@ import { Shortcuts } from "./organisms/shortcuts.tsx";
 import { Toasts } from "./organisms/toasts.tsx";
 
 function Shown({ place }: { place: string }) {
+  if (place.startsWith("repository/")) return <Studio place={place} />;
   switch (place) {
     case "asks": return <Asks place={place} />;
     case "studio": return <Studio place={place} />;

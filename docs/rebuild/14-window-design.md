@@ -80,7 +80,7 @@ Every place is a root row whose children are **region rows** (`…/side`, `…/m
 | **Session** `#session/<id>` | conversations | The transcript (below), the composer where the line takes words. |
 | **Front desk** `#desk` | conversations | The same transcript template: the assistant's conversation, its proposals as decision cards. |
 | **Asks** `#asks`, `#ask/<id>` | the asks, newest first | One ask: the owner's words, its requirements each with its evidence, a lane per repository with its quest and line (a press opens the session), what waits on what. |
-| **Studio** `#studio` | Accounts, Repositories as links to their sections, each with its count the core states (later Roles, Connectors) | Accounts: one card each (agent, name, state mark, limit and reset as the row words them, acts: sign in, switch off), the form that adds one standing first in its section (slice 5; rename comes later) and offering only the agents the window can sign in. Repositories: one line each (name, folder shown as a middle-cut path, state), *Add a repository* with the folder dialog. *Ask the front desk* opens it in the rail. |
+| **Studio** `#studio` | Accounts, Repositories as links to their sections, each with its count the core states (later Roles, Connectors) | Accounts: one card each (agent, name, state mark, limit and reset as the row words them, acts: sign in, switch off), the form that adds one standing first in its section (slice 5; rename comes later) and offering only the agents the window can sign in. Repositories: one line each (name, folder shown as a middle-cut path, state), *Add a repository* with the folder dialog; a repository's line opens its set-up (`#repository/<name>`, `16-setup.md`): its settings, the plan and what Apply did. *Ask the front desk* opens it in the rail. |
 | **Settings** `#settings` | the domains (Appearance, Language, Risk policy, Updates, About) | One domain: setting rows (label, hint, control), each a row of kind `setting` whose acts carry the value. |
 
 **A session's transcript** reads like a conversation, in the core's time order, one renderer per shape:
@@ -145,7 +145,7 @@ One CSS file beside each component, in tokens only. A layer imports only the lay
 | `icon` (an in-house sprite of about 24 glyphs and the 7 state shapes) | — | replaces `icon` |
 | `field` (one line, many lines growing to 8, search) | rest, focus, disabled, invalid | extends `field`; the search form, a combobox over the list it controls that takes the focus on arriving, built (slice 6) |
 | `chip`, `pill` (tones neutral, accent, you, ok, fail), `count` | — | replaces `badge` |
-| `kbd`, `rule` (plain, labelled, dashed), `scrim`, `well` (mono text, scrolls inside) | — | new; `kbd` and `scrim` built (slice 6) |
+| `kbd`, `rule` (plain, labelled, dashed), `scrim`, `well` (mono text as written, scrolls inside; follows its end where asked) | — | new; `kbd` and `scrim` built (slice 6), `well` (slice 11) |
 
 **Molecules**
 | Component | States | Now |
@@ -162,7 +162,8 @@ One CSS file beside each component, in tokens only. A layer imports only the lay
 | `side-item` (mark, title, one sub line, time) | rest, hover, current, unread | new; replaces `row-line` in lists |
 | `place-button` (icon, tip, count) | rest, hover, current | new; replaces `Nav` |
 | `pick` (chips that choose one of a row's children; a combobox past six) | rest, open, picked, none to pick | replaces `Choice` in `composer` |
-| `setting-row` (label, hint, control), `segmented`, `check`, `select` | rest, focus, disabled | new |
+| `setting-row` (label, hint, control), `segmented`, `check`, `select` | rest, focus, disabled | `setting-row` built (slice 12) under the `setting` organism; the rest with slice 9 |
+| `passage` (a `well` under its caption; `Shape.Well`) | — | built (slice 12) |
 | `phase-list` (done with its time, now with time running, waits on you, failed with its sentence, to come) | — | built (slice 5) |
 | `middle-path` (a path cut in its middle) | — | new |
 | `toast` | ok, error | new |
@@ -184,7 +185,7 @@ One CSS file beside each component, in tokens only. A layer imports only the lay
 | `toasts` | — | new |
 
 **Templates**: `shell` (activity bar, sidebar, pane, rail, status bar, the narrow forms; replaces `frame`), `reading`
-(bar, scrolling column, docked composer), `board` (bar and sections, for Studio, Settings and Asks).
+(bar, scrolling column, docked composer), `board` (bar and sections, for Studio, a repository's set-up, Settings and Asks: the `reading` template with no composer docked).
 **Places**: `home`, `session` (also the front desk), `asks`, `studio`, `settings`; each composes one template and organisms.
 **Core**: `store`, `views`, `translate`, `dialogs` reused; `router` reads the places from `place/shell` and adds `#desk`, `#ask/`,
 `#settings`; `keys` (the bindings, with `overlay` and `use-keys`) built (slice 6); new `theme` (applies the theme row).
@@ -295,10 +296,10 @@ Each is small, visible in the window, tests first where it has a behaviour, and 
 | 6 | **Palette, keys, search.** `palette`, `keys`; the `palette` place in Views; settings found in the palette; side search. | Ctrl+K reaches anything | +420 |
 | 7 | **The session rail and narrow.** The `rail` region with Environment, Progress and Changes, the chip; the drawer, the bottom tabs, the sheet; the inspector absorbed. The **Agents** card (slice 11) completed: it also lists Delivery's readers, Work's holders and the Kernel's held processes, with each agent's family and maker. | What a session is and has made, beside it; the window works beside an editor | +650 |
 | 8 | **The front desk.** The agent and its tools in C#; proposal rows; `#desk`; *Get started*; the palette's *Ask* line; starters. | Set up by saying so, one press per act | +300 |
-| 9 | **Settings.** `setting-row` and controls; Appearance, Language, the risk policy settable; the machine's and the owner's settings only. | Theme, language and policy chosen in the window | +450 |
+| 9 | **Settings.** The controls beside `setting-row` (built in slice 12); Appearance, Language, the risk policy settable; the machine's and the owner's settings only. | Theme, language and policy chosen in the window | +450 |
 | 10 | **Asks.** The ask page: requirements with evidence, a lane per repository, the rail reused. | One ask across repositories | +450 |
 | 11 | **The session, pinned and caught up.** The state line (state, cause, age); open waits pinned above the composer; *Since you left*; never-folded rules; stop, finish and *Send now* apart; the limit wait line; the rail's **Agents** card (every actor on the line and its state). | What is true now stays in view; coming back reads in ten seconds | +490 |
-| 12 | **Set a repository up.** Choices, the plan, Apply, outcome per step; a setting on its thing (`board`). | A repository ready for work without a file edited by hand | +400 |
+| 12 | **Set a repository up** (built; `16-setup.md`). Choices, the plan, Apply, outcome per step; a setting on its thing (`board`). | A repository ready for work without a file edited by hand | +400 |
 | 13 | **Announce and survive.** An OS notice, a taskbar count, a toast that stays while a wait is unshown; *page stopped*, *host not answering*. | A wait reaches the owner outside the window | +120 |
 | 14 | **Requests, talk, plugin rows.** Every wait names its request (who answers, until when, who is next); the rail's **Calls** card; agents' asks and panels as story rows; a plugin's rows. | Who answers what, and Daoris's own calls, in view | +350 |
 | 15 | **What each agent holds.** The rail's Context, MCP and Usage cards and the ring under the composer, after measuring what each ACP adapter reports; the Agents card's *in a tool*, where an adapter reports a tool state. | Context share, servers and tokens per agent part | +200 |

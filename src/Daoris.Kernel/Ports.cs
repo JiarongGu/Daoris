@@ -45,6 +45,27 @@ public interface ICasting
     Casted? Of(string role, RepoId repo);
 }
 
+/// <summary>A casting row: the place it stands at and who it casts.</summary>
+public sealed record Seated(string Place, Casted Holder);
+
+/// <summary>A role at a repository's place as its set-up reads it: the place's own row, the narrowest row of a wider place that covers it, whether those
+/// are a fresh home's (it has no casting file yet), and whether the cast can be read at all.</summary>
+public sealed record CastSeat(Seated? Own, Seated? Wider, bool Fresh, bool Readable = true)
+{
+    /// <summary>Who holds the role there: the place's own row, else the wider one.</summary>
+    public Seated? Holder => Own ?? Wider;
+}
+
+/// <summary>The cast as a repository's set-up reads and writes it. Work implements it; the composition wires it into Delivery's set-up.</summary>
+public interface ICastSetup
+{
+    string PlaceOf(RepoId repo);
+    CastSeat Seat(string role, RepoId repo);
+    /// <summary>Writes each role's own row at the repository's place (a null holder removes it) in one write, every other row and key kept; false, with
+    /// nothing written, where the cast cannot be read.</summary>
+    bool Write(RepoId repo, IReadOnlyList<(string Role, Casted? Holder)> rows);
+}
+
 /// <summary>The default: nobody is cast, and every repository sits at the machine.</summary>
 public sealed class NobodyCasts : ICasting
 {

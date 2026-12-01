@@ -13,7 +13,7 @@ public sealed record Region(string Id, IReadOnlyList<Section> Sections, IReadOnl
 
 /// <summary>A place: its root row, its regions, what the shell around every place says (what waits on the owner, what moves, how many accounts there are) and, for the
 /// conversations it lists, the place each opens and the activity it belongs to (a line's transcript belongs to Home, whose side lists the conversations).</summary>
-public sealed record Layout(string Root, string Title, IReadOnlyList<Region> Regions, int Waiting, int Moving, int Accounts, IReadOnlyDictionary<string, string> Opens, string Belongs, string? Greeting = null)
+public sealed record Layout(string Root, string Title, IReadOnlyList<Region> Regions, int Waiting, int Moving, int Accounts, IReadOnlyDictionary<string, string> Opens, string Belongs, string? Greeting = null, IReadOnlyDictionary<string, string>? TitleArgs = null)
 {
     /// <summary>Rows the place makes itself from the rows the units published (a session's digest and its lines), which the service adds beside them.</summary>
     public IReadOnlyList<Row> Extra { get; init; } = [];
@@ -21,19 +21,19 @@ public sealed record Layout(string Root, string Title, IReadOnlyList<Region> Reg
 
 /// <summary>The places as pure functions over the rows the units judged: which rows stand in which region and section, in what order. Nothing here computes a
 /// state, a wait, a deadline or an act; it chooses, orders and counts by the fields the rows already carry. The places are `home`, `session/&lt;line&gt;` (one
-/// line's transcript), `asks` and `studio`. Home, a line's transcript and the asks list the conversations in their side (the lines by where each stands); the Studio's
+/// line's transcript), `asks`, `studio` and `repository/&lt;name&gt;` (a repository's set-up, a place of the Studio's). Home, a line's transcript and the asks list the conversations in their side (the lines by where each stands); the Studio's
 /// side links to its own sections.</summary>
 public static class Places
 {
     /// <summary>How many of a line's story entries its panel shows, the newest; the page asks for more.</summary>
     public const int Tail = 50;
-    const string SessionPrefix = "session/";
+    const string SessionPrefix = "session/", RepositoryPrefix = "repository/";
     public const string Side = "region/side", Main = "region/main", Composer = "region/composer", Beside = "region/rail", Earlier = "side/earlier";
 
     /// <summary>The activities, in the activity bar's order.</summary>
     public static readonly IReadOnlyList<string> Rail = ["home", "asks", "studio"];
 
-    public static bool Exists(string place) => Rail.Contains(place) || place.StartsWith(SessionPrefix, StringComparison.Ordinal) && place.Length > SessionPrefix.Length;
+    public static bool Exists(string place) => Rail.Contains(place) || new[] { SessionPrefix, RepositoryPrefix }.Any(p => place.StartsWith(p, StringComparison.Ordinal) && place.Length > p.Length);
 
     static DateTimeOffset At(Row row) => HomePlace.At(row);
 
@@ -84,9 +84,29 @@ public static class Places
     {
         IReadOnlyList<string> Own(string id) => Ids(rows.Where(r => r.Id == id));
         var chosen = HomePlace.Select(rows, seen);
-        Layout Place(string name, string title, IReadOnlyList<Section> main, IReadOnlyList<string> composer, string? greeting = null, IReadOnlyList<Section>? pinned = null, Region? rail = null, IReadOnlyList<Row>? extra = null, Region? side = null) =>
+        Layout Place(string name, string title, IReadOnlyList<Section> main, IReadOnlyList<string> composer, string? greeting = null, IReadOnlyList<Section>? pinned = null, Region? rail = null, IReadOnlyList<Row>? extra = null, Region? side = null, IReadOnlyDictionary<string, string>? opens = null, string? belongs = null) =>
             new($"place/{name}", title, [side ?? SideOf(chosen), new Region(Main, main, []), new Region(Composer, pinned ?? [], composer), .. rail is null ? [] : new[] { rail }],
-                chosen.Waiting.Count, chosen.Moving.Count, OfKind(rows, "account").Count(), chosen.Opens, name.StartsWith(SessionPrefix, StringComparison.Ordinal) ? "home" : name, greeting) { Extra = extra ?? [] };
+                chosen.Waiting.Count, chosen.Moving.Count, OfKind(rows, "account").Count(), opens ?? chosen.Opens, belongs ?? (name.StartsWith(SessionPrefix, StringComparison.Ordinal) ? "home" : name), greeting) { Extra = extra ?? [] };
+        var accounts = ByTitle(OfKind(rows, "account")).ToList();
+        var repositories = ByTitle(OfKind(rows, "repository")).ToList();
+        if (place.StartsWith(RepositoryPrefix, StringComparison.Ordinal))
+        {
+            // A repository's set-up: its settings in the order its source gives them, the plan (the row that applies it, then its changes), what stops it, what
+            // the owner accepts, and what Apply did. A plan's row says which it is by its class.
+            var name = place[RepositoryPrefix.Length..];
+            IReadOnlyList<string> Mine(string kind, string? of = null) =>
+                Ids(rows.Where(r => r.Kind == kind && r.Subject == name && (of is null || r.Class == of) && r.Id.Count(c => c == '/') == 2).OrderBy(r => r.Id, StringComparer.Ordinal));
+            var settings = rows.FirstOrDefault(r => r.Id == $"setup/{name}")?.Children ?? [];
+            var (stops, accepts, steps) = (Mine("plan", "stop"), Mine("plan", "accept"), Mine("step"));
+            return Place(place, "views.place.repository",
+            [
+                new Section("section/setup-choices", "views.repository.choices", settings),
+                new Section("section/setup-plan", "views.repository.plan", Mine("plan", "change"), Text.Of("views.repository.plan.detail"), Lead: Own($"setup/{name}/apply")),
+                .. stops.Count > 0 ? [new Section("section/setup-stops", "views.repository.stops", stops, State: RowState.Failed)] : Array.Empty<Section>(),
+                .. accepts.Count > 0 ? [new Section("section/setup-accepts", "views.repository.accepts", accepts)] : Array.Empty<Section>(),
+                .. steps.Count > 0 ? [new Section("section/setup-steps", "views.repository.steps", steps)] : Array.Empty<Section>(),
+            ], [], side: StudioSideOf(accounts, repositories), belongs: "studio") with { TitleArgs = new Dictionary<string, string> { ["name"] = name } };
+        }
         switch (place)
         {
             case "home":
@@ -100,13 +120,11 @@ public static class Places
             case "asks":
                 return Place("asks", "views.place.asks", [new Section("section/asks", "views.asks.list", Ids(Newest(OfKind(rows, "ask"))))], Own("composer/ask"));
             case "studio":
-                var accounts = ByTitle(OfKind(rows, "account")).ToList();
-                var repositories = ByTitle(OfKind(rows, "repository")).ToList();
                 return Place("studio", "views.place.studio",
                 [
                     new Section("section/accounts", "views.studio.accounts", Ids(accounts), Lead: Own("composer/account")),
                     new Section("section/repositories", "views.studio.repositories", Ids(repositories), Lead: Own("composer/repository")),
-                ], [], side: StudioSideOf(accounts, repositories));
+                ], [], side: StudioSideOf(accounts, repositories), opens: repositories.ToDictionary(r => r.Id, r => $"{RepositoryPrefix}{r.Id["repository/".Length..]}"));   // a repository's line opens its set-up
             default:
                 var line = place[SessionPrefix.Length..];
                 var story = rows.Where(r => r.Kind == "story" && r.Id.StartsWith($"story/{line}/", StringComparison.Ordinal)).OrderBy(At).ThenBy(r => r.Id, StringComparer.Ordinal).ToList();
