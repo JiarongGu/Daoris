@@ -124,17 +124,22 @@ public class RailCardsTests
     }
 
     [Fact]
-    public void The_calls_card_holds_the_tools_served_the_permission_asks_the_route_calls_and_the_requests_of_this_line_oldest_first_and_counts_those_open()
+    public void The_calls_card_holds_this_lines_calls_oldest_first_a_call_once_with_its_request_under_it_counts_those_open_and_says_how_many_came_before_its_fifty()
     {
         var rows = new[]
         {
-            Line(), R("call/q1/2", "call", 2, RowState.Done, @class: "permission"), R("request/rq-1", "request", 1, RowState.Waiting),
+            Line(), R("call/q1/2", "call", 2, RowState.Done, @class: "permission", children: ["request/rq-0"]), R("request/rq-0", "request", 1, RowState.Done), R("request/rq-1", "request", 1, RowState.Waiting),
             R("call/q1/1", "call", 3, RowState.Done, @class: "tool"), R("call/q2/1", "call", 0, subject: "q2"), R("run-1/route/1", "call", 4, RowState.Failed, @class: "route"),
         };
+        var many = Enumerable.Range(0, 55).Select(i => R($"call/q1/{i:D6}", "call", i)).Prepend(R("line/q1", "line", 0, RowState.Working, figures: new Dictionary<string, int> { ["calls-earlier"] = 7 })).ToList();
 
         var card = Card(rows, "rail/calls");
+        var bounded = Places.Of("session/q1", many, Noon, Places.Tail);
+        var newest = bounded.Regions.Single(r => r.Id == "region/rail").Sections.Single(s => s.Id == "rail/calls").Members;
 
-        Assert.Equal(["request/rq-1", "call/q1/2", "call/q1/1", "run-1/route/1"], card.Members);
+        Assert.Equal(["request/rq-1", "call/q1/2", "call/q1/1", "run-1/route/1"], card.Members);   // the request a call answered stands under that call alone
         Assert.Equal(("views.rail.calls.open", "1"), (card.Detail!.Words!.Key, Arg(card.Detail, "count")));
+        Assert.Equal((51, "call/q1/000005", "call/q1/000054"), (newest.Count, newest[1], newest[^1]));
+        Assert.Equal(("views.rail.calls.earlier", "12"), (bounded.Extra.Single(r => r.Id == newest[0]).Title.Words!.Key, Arg(bounded.Extra.Single(r => r.Id == newest[0]).Title, "count")));   // five held back here, seven the line no longer shows
     }
 }

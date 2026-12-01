@@ -33,7 +33,8 @@ public static class Palette
         exists ??= Places.Exists;
         var known = rows.ToList();
         var chosen = HomePlace.Select(known, seen);
-        var offering = known.Where(r => r.Acts.Any(a => Takes(r, a)));   // any row with an act that one press takes: an account that can sign in, a question that can be answered
+        // Any row with an act that one press takes (an account that can sign in, a question that can be answered) but a plugin's, which keeps to where it came from.
+        var offering = known.Where(r => r.Kind != "plugin-row" && r.Acts.Any(a => Takes(r, a)));
         var routes = new Dictionary<string, Press>();
         var all = new List<Candidate>();
         string Say(Text? text) => text is null ? "" : words.Say(text, lang);

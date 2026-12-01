@@ -46,15 +46,16 @@ public class SessionPlaceTests
     }
 
     [Fact]
-    public void A_request_that_ended_and_an_agents_ask_folded_with_its_answer_stand_in_the_story_where_they_happened_and_an_open_request_does_not()
+    public void An_ask_stands_once_in_the_story_where_it_was_asked_its_requests_under_it_once_it_ended_and_each_request_on_its_own_while_its_question_waits()
     {
         var rows = new[]
         {
-            Of("story/q1/000000", "story", "began", 1), Of("request/rq-1", "request", "timed out", 2, "q1") with { State = RowState.Failed },
-            Of("request/rq-2", "request", "open", 3, "q1") with { State = RowState.Waiting }, Of("question/n-1", "question", "asked", 4, "q1") with { Shape = Shape.Fold },
+            Of("story/q1/000000", "story", "began", 1), Of("question/n-1", "question", "asked", 2, "q1", "request/rq-1") with { Shape = Shape.Fold, State = RowState.Done },
+            Of("request/rq-1", "request", "answered", 3, "q1") with { State = RowState.Done }, Of("question/n-2", "question", "asking", 4, "q1", "request/rq-2", "request/rq-3") with { Shape = Shape.Fold, State = RowState.Waiting },
+            Of("request/rq-2", "request", "timed out", 4, "q1") with { State = RowState.Failed }, Of("request/rq-3", "request", "open", 5, "q1") with { State = RowState.Waiting },
             Of("request/rq-9", "request", "another line", 2, "q2") with { State = RowState.Failed },
         };
 
-        Assert.Equal(["story/q1/000000", "request/rq-1", "question/n-1"], Story(Places.Of("session/q1", rows, Noon, Places.Tail)).Members);
+        Assert.Equal(["story/q1/000000", "question/n-1", "request/rq-2", "request/rq-3"], Story(Places.Of("session/q1", rows, Noon, Places.Tail)).Members);
     }
 }

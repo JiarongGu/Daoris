@@ -26,7 +26,8 @@ public class PaletteTests
     [Fact]
     public void An_empty_query_lists_the_places_the_conversations_and_the_acts_a_row_offers_but_never_an_irreversible_one_or_one_that_needs_the_owners_words()
     {
-        var rows = new[] { Line("a", "Orchard build", RowState.NeedsYou, 1), Line("b", "Weather outage", RowState.Working, 2), Question("question/1", "a", Yes, No, Erase, Name) };
+        var rows = new[] { Line("a", "Orchard build", RowState.NeedsYou, 1), Line("b", "Weather outage", RowState.Working, 2), Question("question/1", "a", Yes, No, Erase, Name),
+            Line("x", "Stub status", RowState.Idle, 0) with { Id = "plugin-row/stub/status/ready", Kind = "plugin-row", Acts = [Yes] } };   // a plugin's row keeps to where it came from
 
         var found = Palette.Find(rows, DateTimeOffset.MinValue, "", "en", false, Noon, Words);
 

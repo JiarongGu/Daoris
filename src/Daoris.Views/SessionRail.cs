@@ -11,6 +11,9 @@ static class SessionRail
     static readonly string[] Environment = ["repo", "folder", "access"];
     static readonly string[] Actors = ["reader", "holder", "process"];
 
+    /// <summary>How many of a line's calls its card holds, the newest.</summary>
+    const int CallsShown = 50;
+
     static string N(int n) => n.ToString(CultureInfo.InvariantCulture);
 
     static Text Count(string key, params (string Name, int Value)[] args) => Text.Of(key, args.ToDictionary(a => a.Name, a => N(a.Value)));
@@ -76,9 +79,16 @@ static class SessionRail
         var (run, requirements, done, copy, _, added, removed, checks, changes) = (stand.Run, stand.Requirements, stand.Done, stand.Copy, stand.Files, stand.Added, stand.Removed, stand.Checks, stand.Changes);
 
         // Daoris's own calls on this line, oldest first: the tools it served and the permission asks (Lines), the requests its questions opened (Work; a run's
-        // questions name the run), the route calls (Delivery). The card counts those still open.
+        // questions name the run), the route calls (Delivery). A call stands once, the requests it holds under it; the card holds the newest fifty and says how many
+        // came before them, the line's own count of the calls it no longer shows among them. It counts those still open.
         var runs = Kind("run").Select(r => r.Id).ToHashSet();
-        var calls = rows.Where(r => r.Kind is "call" or "request" && (r.Subject == line || r.Subject is { } s && runs.Contains(s))).OrderBy(At).ThenBy(r => r.Id, StringComparer.Ordinal).ToList();
+        var about = rows.Where(r => r.Kind is "call" or "request" && (r.Subject == line || r.Subject is { } s && runs.Contains(s))).ToList();
+        var held = about.SelectMany(r => r.Children).ToHashSet();
+        var calls = about.Where(r => !held.Contains(r.Id)).OrderBy(At).ThenBy(r => r.Id, StringComparer.Ordinal).ToList();
+        var shown = calls.TakeLast(CallsShown).ToList();
+        var before = calls.Count - shown.Count + Kind("line").Sum(r => Figure(r, "calls-earlier"));
+        var earlier = before == 0 ? null : new Row($"rail/calls/earlier/{line}", "earlier", 1, Count("views.rail.calls.earlier", ("count", before)), null, RowState.Idle, null, null, null, [],
+            new Evidence("measured", mine.Count == 0 ? DateTimeOffset.UnixEpoch : mine.Max(At), null), [], Shape.Fact, line);
 
         var sections = new[]
         {
@@ -86,7 +96,7 @@ static class SessionRail
             new Section("rail/agents", "views.rail.agents", [.. partRows.Select(p => p.Id), .. Ids(actors)], Count("views.rail.working", ("count", working)), Draw: Shape.Agent),
             new Section("rail/progress", "views.rail.card.progress", Ids(requirements).ToList(), run is null ? null : Count("views.rail.progress", ("done", done), ("total", requirements.Count)), Draw: Shape.Requirement),
             new Section("rail/changes", "views.rail.card.changes", changes, copy ? Count("views.rail.changes", ("added", added), ("removed", removed)) : Text.Of("views.rail.not-reported"), Draw: Shape.Fact),
-            new Section("rail/calls", "views.rail.card.calls", Ids(calls).ToList(), Count("views.rail.calls.open", ("count", calls.Count(c => c.State == RowState.Waiting)))),
+            new Section("rail/calls", "views.rail.card.calls", [.. earlier is null ? [] : new[] { earlier.Id }, .. Ids(shown)], Count("views.rail.calls.open", ("count", calls.Count(c => c.State == RowState.Waiting)))),
         };
 
         // The chip: one piece for each card that has something to say, so the bar can word a card's figure where the rail is closed.
@@ -98,6 +108,6 @@ static class SessionRail
         if (working > 0) Piece("agents", Count("views.rail.chip.agents", ("count", working)));
         var chip = new Row(chipId, "chip", 1, Text.Of("views.rail.chip"), null, working > 0 ? RowState.Working : RowState.Idle, null, null, null, [],
             new Evidence("measured", mine.Count == 0 ? DateTimeOffset.UnixEpoch : mine.Max(At), null), [.. Ids(pieces)], Shape.Line, line);
-        return (new Region(Places.Beside, sections, [chip.Id]), [.. (checks is null ? [] : new[] { checks }), chip, .. pieces]);
+        return (new Region(Places.Beside, sections, [chip.Id]), [.. (checks is null ? [] : new[] { checks }), .. (earlier is null ? [] : new[] { earlier }), chip, .. pieces]);
     }
 }

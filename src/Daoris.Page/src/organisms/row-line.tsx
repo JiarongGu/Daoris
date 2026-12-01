@@ -9,11 +9,12 @@ import { Card } from "../molecules/card.tsx";
 import { MetaLine } from "../molecules/meta-line.tsx";
 import { RowActs } from "../molecules/row-acts.tsx";
 import { StateMark } from "../molecules/state-mark.tsx";
+import { Until } from "../molecules/until.tsx";
 import { Parts } from "./parts.tsx";
 import { RowList } from "./row-list.tsx";
 import "./row-line.css";
 
-/// One line for a row that asks nothing of the owner: its state, its title (a link where the row says what it opens), what it is and what it waits on, since when,
+/// One line for a row that asks nothing of the owner: its state, its title (a link where the row says what it opens), what it is, what it waits on and until when, since when,
 /// the rows it names as chips (or, `nested`, drawn under it in full), and the acts it offers. An `item` (a line of a list with no state of its own) has no state mark, and its first act is primary.
 export function RowLine({ row, press, item = false, nested = false }: { row: Row; press: Press; item?: boolean; nested?: boolean }) {
   const title = <Text tone="title">{show(row.title)}</Text>;
@@ -24,7 +25,7 @@ export function RowLine({ row, press, item = false, nested = false }: { row: Row
         {row.opens ? <Link href={`#${row.opens}`}>{title}</Link> : title}
         {row.since ? <Time iso={row.since} brief /> : null}
       </Box>
-      <MetaLine items={[row.detail ? show(row.detail) : null, row.waitsOn ? show(row.waitsOn) : null]} />
+      <MetaLine items={[row.detail ? show(row.detail) : null, row.waitsOn ? show(row.waitsOn) : null, row.deadline ? <Until iso={row.deadline} /> : null]} />
       {nested ? <RowList parentId={row.id} tight /> : <Parts ids={row.children} />}
       <RowActs row={row} press={press} primary={item} />
     </Card>
