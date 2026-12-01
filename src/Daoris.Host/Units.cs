@@ -64,7 +64,7 @@ sealed class Units : IDisposable
         Lines = new LinesUnit(new LinesOptions(Work, Delivery, Copies, Fleet, home.Sub("lines"), Builder, Actors)
         {
             Clock = clock,
-            Supervision = new SupervisorQuestions(Work, clock: clock),
+            Supervision = new SupervisorQuestions(Work, places, clock),   // a line asks the supervisor at its repository's place
             Casting = new Casts(Work, places),
             Accounts = new FleetAccounts(Accounts),
             AccountName = id => Accounts.List().FirstOrDefault(a => a.Id == id)?.Name ?? id.Value,
@@ -73,7 +73,7 @@ sealed class Units : IDisposable
             home.Repositories().TryGetValue(place.Split('/').Last(), out var path) ? path : Directory.CreateDirectory(home.Sub("holders")).FullName));   // a holder reads the repository its place names, else a folder of its own
         Intake = new Intake(Work, clock);
         AccountRows = new AccountRows(Accounts, Fleet, clock);
-        Setup = new Setup(new DoctrineCommand(new HeldProcesses(home.Sub("setup/held"), clock)), Copies.PushAsync);
+        Setup = new Setup(new DoctrineCommand(new HeldProcesses(home.Sub("setup/held"), clock)), Copies.PushAsync, new Casts(Work, places));
         Sources = [AccountRows, Copies.Rows, .. Work.Rows, Delivery.Rows, Lines.Rows];
     }
 

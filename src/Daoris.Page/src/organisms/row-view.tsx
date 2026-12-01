@@ -14,7 +14,7 @@ import { Setting } from "./setting.tsx";
 import { Entry } from "./transcript.tsx";
 
 /// The one renderer of a row: its shape picks the organism, so a unit that publishes a new kind of row needs no change here. A card is a decision card, a form a
-/// composer, a setting its row, an account its card, a run the delivery run's card, an agent its rail row, a digest the since-you-left row, a well its text as
+/// composer, a setting its row, an account its card, a run the delivery run's card, an agent its rail row, a digest the since-you-left row, an item a line with no state mark, a well its text as
 /// written under its detail, the said, fold and rule shapes are the transcript's entries, and any other a line. It is drawn again whenever the store holds a newer
 /// version of that row, and of that row alone.
 export function RowView({ id }: { id: string }) {
@@ -30,6 +30,7 @@ export function RowView({ id }: { id: string }) {
     case "Run": return <Box as="article" className="row" data={id}><RunCard row={row} press={press} /></Box>;
     case "Agent": return <AgentRow row={row} press={press} />;
     case "Digest": return <Digest row={row} />;
+    case "Item": return <Box as="article" className="row" data={id}><RowLine row={row} press={press} item /></Box>;
     case "Well": return <Passage caption={row.detail ? show(row.detail) : undefined} text={show(row.title)} data={id} />;
     case "SaidOwner": case "SaidAgent": case "Fold": case "Rule": return <Entry row={row} />;
     default: return <Box as="article" className="row" data={id}><RowLine row={row} press={press} /></Box>;

@@ -9,18 +9,20 @@ public class CastTests
     public void Casting_rows_written_at_a_repository_land_beside_the_rows_kept_and_answer_its_roles()
     {
         using var scratch = new Scratch();
-        var work = scratch.Work();
-        var casts = new Casts(work, new Places(OfRepo: r => $"machine/{r.Value}"));
-        Assert.True(work.Seat("reader", "machine/r") is { Own: false, Fresh: true, Holder.Agent: "codex-acp" });   // a fresh home's default covers it
-        Assert.Null(work.Seat("builder", "machine/r").Holder);
+        var casts = new Casts(scratch.Work(), new Places(OfRepo: r => $"machine/{r.Value}"));
+        var repo = new RepoId("r");
+        Assert.True(casts.Seat("reader", repo) is { Own: null, Fresh: true, Wider.Holder.Agent: "codex-acp" });   // a fresh home's default covers it
+        Assert.Null(casts.Seat("builder", repo).Holder);
 
-        work.Cast("machine/r", "builder", "claude-code", "acc-1");
-        work.Cast("machine/r", "supervisor", "codex-acp", "any");
+        Assert.True(casts.Write(repo, [("builder", new Casted("claude-code", "acc-1", null, null)), ("supervisor", new Casted("codex-acp", "any", "m", null))]));
 
-        Assert.Equal(new Casted("claude-code", "acc-1", null, null, "restricted"), casts.Of("builder", new RepoId("r")));
-        Assert.True(work.Seat("supervisor", "machine/r") is { Own: true, Holder.Account: "any" });
-        Assert.True(work.Seat("reader", "machine/r") is { Own: false, Fresh: false, Holder.Agent: "codex-acp" });   // the fresh rows were kept in the file
-        work.Cast("machine/r", "builder", null, null);
-        Assert.Null(casts.Of("builder", new RepoId("r")));
+        Assert.Equal(new Casted("claude-code", "acc-1", null, null), casts.Of("builder", repo));
+        Assert.True(casts.Seat("supervisor", repo) is { Own.Holder: { Account: "any", Model: "m" } });
+        Assert.True(casts.Seat("reader", repo) is { Own: null, Fresh: false, Wider.Holder.Model: "gpt-6.2-sol" });   // the fresh rows were kept in the file
+        Assert.True(casts.Write(repo, [("builder", null)]));
+        Assert.Null(casts.Of("builder", repo));
+        File.WriteAllText(Path.Combine(scratch.Path, "casting.json"), "{ not json");
+        Assert.False(casts.Write(repo, [("builder", new Casted("claude-code", "any", null, null))]));   // a cast that cannot be read is left for its owner to mend
+        Assert.Equal("{ not json", File.ReadAllText(Path.Combine(scratch.Path, "casting.json")));
     }
 }

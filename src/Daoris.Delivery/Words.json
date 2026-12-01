@@ -28,10 +28,12 @@
   "delivery.setup.stop.late": { "en": "daoris apply --plan gave no answer within two minutes and was stopped", "zh": "daoris apply --plan 两分钟内没有回应，已被停止" },
   "delivery.setup.stop.ignored": { "en": "This repository ignores {files} (git ignores {rule}), so they cannot be committed: stop ignoring them first", "zh": "该仓库忽略了 {files}（git 忽略 {rule}），因此无法提交：请先取消忽略" },
   "delivery.setup.stop.identity": { "en": "This repository names no git identity to commit as (user.name and user.email): set one first", "zh": "该仓库没有可用于提交的 git 身份（user.name 和 user.email）：请先设置" },
+  "delivery.setup.stop.casting": { "en": "This machine's casting.json cannot be read: mend it first, then apply again", "zh": "无法读取本机的 casting.json：请先修好它，再应用" },
   "delivery.setup.moved": { "en": "The plan moved since it was shown: read it again before you apply", "zh": "计划在显示之后有了变化：请重新查看后再应用" },
   "delivery.setup.refused.doctrine": { "en": "daoris apply failed, and the files it and the plan name were put back: {said}", "zh": "daoris apply 失败，它和计划所列的文件已复原：{said}" },
   "delivery.setup.refused.late": { "en": "daoris apply gave no answer within two minutes and was stopped; the files it and the plan name were put back", "zh": "daoris apply 两分钟内没有回应，已被停止；它和计划所列的文件已复原" },
   "delivery.setup.refused.unplanned": { "en": "The files that changed are not the plan's ({files}): nothing was committed, and the plan's files were put back", "zh": "发生变化的文件与计划不符（{files}）：没有提交，计划中的文件已复原" },
   "delivery.setup.refused.fault": { "en": "{why}: nothing more was done, and the plan's files were put back", "zh": "{why}：没有再做任何事，计划中的文件已复原" },
+  "delivery.setup.refused.casting": { "en": "The casting could not be written: {why}", "zh": "无法写入角色分配：{why}" },
   "delivery.setup.refused.push": { "en": "The commit stands; the push failed: {why}", "zh": "提交已保留；推送失败：{why}" }
 }

@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Daoris.Kernel;
 using Xunit;
 
 namespace Daoris.Delivery.Tests;
@@ -25,12 +26,30 @@ sealed class FakeDoctrine(string[]? names = null, Action<string>? meanwhile = nu
     }
 }
 
+/// <summary>The machine's cast as a stand-in: the repository's own rows at `machine/r`, a wider row per role at `machine`, and each write it took.</summary>
+sealed class FakeCast : ICastSetup
+{
+    public readonly Dictionary<string, Casted> Own = [], Wider = [];
+    public readonly List<(string Role, Casted? Holder)> Written = [];
+
+    public string PlaceOf(RepoId repo) => $"machine/{repo.Value}";
+
+    public CastSeat Seat(string role, RepoId repo) =>
+        new(Own.TryGetValue(role, out var own) ? new(PlaceOf(repo), own) : null, Wider.TryGetValue(role, out var wider) ? new("machine", wider) : null, false);
+
+    public bool Write(RepoId repo, IReadOnlyList<(string Role, Casted? Holder)> rows)
+    {
+        Written.AddRange(rows);
+        return true;
+    }
+}
+
 public class SetupTests
 {
     const string Declared = """{ "paths": { "router": "docs/README.md" }, "gates": [ { "name": "checks", "run": "node t.ts" } ] }""";
     static readonly Dictionary<string, string?> Draft = new() { ["readers"] = "openai, anthropic", ["doctrine"] = "yes" };
 
-    static Setup Make(IDoctrine? doctrine = null) => new(doctrine ?? new FakeDoctrine(), (_, _, _) => throw new InvalidOperationException("nothing pushes here"));
+    static Setup Make(IDoctrine? doctrine = null, FakeCast? cast = null) => new(doctrine ?? new FakeDoctrine(), (_, _, _) => throw new InvalidOperationException("nothing pushes here"), cast ?? new FakeCast());
 
     static Dictionary<string, string> Tree(string folder) => Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
         .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}.git{Path.DirectorySeparatorChar}"))
@@ -66,7 +85,7 @@ public class SetupTests
         var setup = Make();
 
         var plan = await setup.PlanAsync(Rig.Id, repo.Folder, Draft, Rig.Bound);
-        var steps = await setup.ApplyAsync(Rig.Id, repo.Folder, Draft, plan, Rig.Bound);
+        var steps = await setup.ApplyAsync(Rig.Id, repo.Folder, Draft, plan.Digest, Rig.Bound);
 
         Assert.Equal("delivery.setup.stop.dirty", Assert.Single(plan.Stops).Key);
         Assert.Equal(StepOutcome.Refused, steps[0].Outcome);
@@ -84,16 +103,81 @@ public class SetupTests
         var setup = Make();
         var plan = await setup.PlanAsync(Rig.Id, repo.Folder, Draft, Rig.Bound);
 
-        var steps = await setup.ApplyAsync(Rig.Id, repo.Folder, Draft, plan, Rig.Bound);
+        var steps = await setup.ApplyAsync(Rig.Id, repo.Folder, Draft, plan.Digest, Rig.Bound);
 
-        // The check, the declaration, the doctrine and the commit are done; the push was not chosen.
-        Assert.Equal([StepOutcome.Done, StepOutcome.Done, StepOutcome.Done, StepOutcome.Done, StepOutcome.Skipped], steps.Select(s => s.Outcome));
+        // The check, the declaration, the doctrine and the commit are done; the push was not chosen, and no casting row changes.
+        Assert.Equal([StepOutcome.Done, StepOutcome.Done, StepOutcome.Done, StepOutcome.Done, StepOutcome.Skipped, StepOutcome.Skipped], steps.Select(s => s.Outcome));
         Assert.Equal(head, repo.Git("rev-parse", "HEAD~1").Trim());
         Assert.Equal("main", repo.Git("branch", "--show-current").Trim());
         Assert.Equal(["AGENTS.md", "daoris.json"], repo.Git("diff", "--name-only", "HEAD~1", "HEAD").Split('\n', StringSplitOptions.RemoveEmptyEntries));
         Assert.Equal(plan.Files[0].After, File.ReadAllText(Path.Combine(repo.Folder, "daoris.json")));
         Assert.Equal("", repo.Git("status", "--porcelain"));
         Assert.Equal("t <t@example.invalid>", repo.Git("log", "-1", "--format=%an <%ae>").Trim());   // the repository's own identity
+    }
+
+    [Fact]
+    public async Task A_plan_that_moved_since_it_was_shown_refuses_and_writes_nothing()
+    {
+        using var scratch = new Scratch();
+        var repo = Repo.Seeded(scratch, Declared, null);
+        var cast = new FakeCast();
+        var setup = Make(cast: cast);
+        var shown = await setup.PlanAsync(Rig.Id, repo.Folder, Draft, Rig.Bound);
+        var tree = Tree(repo.Folder);
+
+        // The owner's choice moved under the shown plan, then the line did.
+        var chose = await setup.ApplyAsync(Rig.Id, repo.Folder, new Dictionary<string, string?>(Draft) { ["push"] = "yes", ["cast/builder"] = "claude-code/any" }, shown.Digest, Rig.Bound);
+        var head = repo.Commit("b.txt", "two\n", "a commit lands");
+        var landed = await setup.ApplyAsync(Rig.Id, repo.Folder, Draft, shown.Digest, Rig.Bound);
+
+        Assert.All([chose, landed], steps => Assert.Equal("delivery.setup.moved", steps[0].Why!.Key));
+        Assert.All([chose, landed], steps => Assert.All(steps.Skip(1), s => Assert.Equal(StepOutcome.Skipped, s.Outcome)));
+        Assert.Equal(tree, Tree(repo.Folder).Where(f => f.Key != "b.txt").ToDictionary());
+        Assert.Equal(head, repo.Git("rev-parse", "HEAD").Trim());
+        Assert.Empty(cast.Written);
+    }
+
+    [Fact]
+    public async Task A_plan_of_casting_rows_alone_passes_a_checkout_with_uncommitted_work_and_commits_nothing()
+    {
+        using var scratch = new Scratch();
+        var repo = Repo.Seeded(scratch, Declared, null);
+        Save(repo.Folder, "mine.txt");
+        var head = repo.Git("rev-parse", "HEAD");
+        var cast = new FakeCast();
+        var setup = Make(cast: cast);
+        var draft = new Dictionary<string, string?> { ["cast/builder"] = "claude-code/acc-1" };
+        var plan = await setup.PlanAsync(Rig.Id, repo.Folder, draft, Rig.Bound);
+
+        var steps = await setup.ApplyAsync(Rig.Id, repo.Folder, draft, plan.Digest, Rig.Bound);
+
+        Assert.True(plan.Ready);
+        Assert.Empty(plan.Files);
+        Assert.Equal(StepOutcome.Done, steps.Single(s => s.Name == "casting").Outcome);
+        Assert.Equal([("builder", new Casted("claude-code", "acc-1", null, null))], cast.Written);
+        Assert.Equal("mine\n", File.ReadAllText(Path.Combine(repo.Folder, "mine.txt")));
+        Assert.Equal(head, repo.Git("rev-parse", "HEAD"));
+    }
+
+    [Fact]
+    public async Task Casting_writes_only_the_rows_the_plan_shows_and_keeps_the_model_of_an_agent_that_stays()
+    {
+        using var scratch = new Scratch();
+        var repo = Repo.Seeded(scratch, Declared, null);
+        var cast = new FakeCast();
+        cast.Own["builder"] = new("claude-code", "acc-1", null, null);
+        cast.Own["supervisor"] = new("claude-code", "any", null, null);
+        cast.Wider["reader"] = new("codex-acp", "any", "gpt-6.2-sol", "high");
+        var setup = Make(cast: cast);
+        // The builder is picked as it is, the reader moves to another account of its agent, and the supervisor's own row is cleared.
+        var draft = new Dictionary<string, string?> { ["cast/builder"] = "claude-code/acc-1", ["cast/reader"] = "codex-acp/acc-2", ["cast/supervisor"] = null };
+        var plan = await setup.PlanAsync(Rig.Id, repo.Folder, draft, Rig.Bound);
+
+        await setup.ApplyAsync(Rig.Id, repo.Folder, draft, plan.Digest, Rig.Bound);
+
+        Assert.Equal(["reader", "supervisor"], plan.Casts.Select(c => c.Role));
+        Assert.Equal([("reader", new Casted("codex-acp", "acc-2", "gpt-6.2-sol", "high")), ("supervisor", null)], cast.Written);
+        Assert.Equal(new Choice("cast/builder", "claude-code/acc-1", Source.Cast, "machine/r", Clears: true), plan.Choices.Single(c => c.Key == "cast/builder"));
     }
 
     [Fact]
@@ -105,7 +189,7 @@ public class SetupTests
         var setup = Make(new FakeDoctrine(meanwhile: main => Save(main, "notes.txt")));
         var plan = await setup.PlanAsync(Rig.Id, repo.Folder, Draft, Rig.Bound);
 
-        var steps = await setup.ApplyAsync(Rig.Id, repo.Folder, Draft, plan, Rig.Bound);
+        var steps = await setup.ApplyAsync(Rig.Id, repo.Folder, Draft, plan.Digest, Rig.Bound);
 
         var commit = steps.Single(s => s.Name == "commit");
         Assert.Equal(StepOutcome.Refused, commit.Outcome);
@@ -123,7 +207,7 @@ public class SetupTests
         var setup = Make(new FakeDoctrine(["AGENTS.md", ".claude/skills/x/SKILL.md"], main => Save(main, "notes.txt"), fails: true));
         var plan = await setup.PlanAsync(Rig.Id, repo.Folder, Draft, Rig.Bound);
 
-        var steps = await setup.ApplyAsync(Rig.Id, repo.Folder, Draft, plan, Rig.Bound);
+        var steps = await setup.ApplyAsync(Rig.Id, repo.Folder, Draft, plan.Digest, Rig.Bound);
 
         var refused = steps.Single(s => s.Name == "doctrine");
         Assert.Equal(StepOutcome.Refused, refused.Outcome);
@@ -141,7 +225,7 @@ public class SetupTests
         var setup = Make(new FakeDoctrine(meanwhile: _ => throw new IOException("the disk is full")));
         var plan = await setup.PlanAsync(Rig.Id, repo.Folder, Draft, Rig.Bound);
 
-        var steps = await setup.ApplyAsync(Rig.Id, repo.Folder, Draft, plan, Rig.Bound);
+        var steps = await setup.ApplyAsync(Rig.Id, repo.Folder, Draft, plan.Digest, Rig.Bound);
 
         Assert.Equal(StepOutcome.Refused, steps.Single(s => s.Name == "doctrine").Outcome);
         Assert.Equal("", repo.Git("status", "--porcelain"));
@@ -197,9 +281,9 @@ public class SetupTests
         var chosen = await setup.PlanAsync(Rig.Id, repo.Folder, new Dictionary<string, string?> { ["push"] = "yes" }, Rig.Bound);
         var cleared = await setup.PlanAsync(Rig.Id, repo.Folder, new Dictionary<string, string?> { ["gates"] = null }, Rig.Bound);
 
-        Assert.Equal(new Choice("gates", "checks: node t.ts", Source.Declared), chosen.Choices.Single(c => c.Key == "gates"));
+        Assert.Equal(new Choice("gates", "checks: node t.ts", Source.Declared, Clears: true), chosen.Choices.Single(c => c.Key == "gates"));
         Assert.Equal(new Choice("line", "main", Source.Default), chosen.Choices.Single(c => c.Key == "line"));
-        Assert.Equal(new Choice("push", "yes", Source.Chosen), chosen.Choices.Single(c => c.Key == "push"));
+        Assert.Equal(new Choice("push", "yes", Source.Chosen, Clears: true), chosen.Choices.Single(c => c.Key == "push"));
         Assert.Equal(new Choice("gates", "", Source.Default), cleared.Choices.Single(c => c.Key == "gates"));
         Assert.Empty(Declaration.Parse(cleared.Files.Single().After).Gates);
     }

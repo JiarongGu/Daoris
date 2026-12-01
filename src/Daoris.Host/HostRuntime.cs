@@ -33,7 +33,7 @@ public sealed class HostRuntime : IAsyncDisposable
                 ("lines", Knobs.Faulty("lines", units.Lines.LookAsync, log.Write)),
             ], period ?? Knobs.Period(log.Write), Knobs.Bound(log.Write), log.Write);
             OwnerRows? owner = null;
-            var setup = new SetupRows(home, units, new SystemClock());
+            var setup = new SetupRows(home, units, new SystemClock(), log.Write);
             verbs = new Verbs(home, units, () => { _ = looks.Once(life.Token); owner?.Refresh(); _ = setup.RefreshAsync(life.Token); });
             // Each long-running task says its own fault the moment it ends with one, not when the host stops.
             Task Said(string name, Task task) =>

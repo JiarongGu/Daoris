@@ -91,15 +91,19 @@ public static class Places
         var repositories = ByTitle(OfKind(rows, "repository")).ToList();
         if (place.StartsWith(RepositoryPrefix, StringComparison.Ordinal))
         {
-            // A repository's set-up: its settings in the order its source gives them, the plan (the row that applies it, then its lines), and what Apply did.
+            // A repository's set-up: its settings in the order its source gives them, the plan (the row that applies it, then its changes), what stops it, what
+            // the owner accepts, and what Apply did. A plan's row says which it is by its class.
             var name = place[RepositoryPrefix.Length..];
-            IReadOnlyList<string> Mine(string kind) => Ids(rows.Where(r => r.Kind == kind && r.Subject == name && r.Id.Count(c => c == '/') == 2).OrderBy(r => r.Id, StringComparer.Ordinal));
+            IReadOnlyList<string> Mine(string kind, string? of = null) =>
+                Ids(rows.Where(r => r.Kind == kind && r.Subject == name && (of is null || r.Class == of) && r.Id.Count(c => c == '/') == 2).OrderBy(r => r.Id, StringComparer.Ordinal));
             var settings = rows.FirstOrDefault(r => r.Id == $"setup/{name}")?.Children ?? [];
-            var steps = Mine("step");
+            var (stops, accepts, steps) = (Mine("plan", "stop"), Mine("plan", "accept"), Mine("step"));
             return Place(place, "views.place.repository",
             [
                 new Section("section/setup-choices", "views.repository.choices", settings),
-                new Section("section/setup-plan", "views.repository.plan", Mine("plan"), Text.Of("views.repository.plan.detail"), Lead: Own($"setup/{name}/apply")),
+                new Section("section/setup-plan", "views.repository.plan", Mine("plan", "change"), Text.Of("views.repository.plan.detail"), Lead: Own($"setup/{name}/apply")),
+                .. stops.Count > 0 ? [new Section("section/setup-stops", "views.repository.stops", stops, State: RowState.Failed)] : Array.Empty<Section>(),
+                .. accepts.Count > 0 ? [new Section("section/setup-accepts", "views.repository.accepts", accepts)] : Array.Empty<Section>(),
                 .. steps.Count > 0 ? [new Section("section/setup-steps", "views.repository.steps", steps)] : Array.Empty<Section>(),
             ], [], side: StudioSideOf(accounts, repositories), belongs: "studio") with { TitleArgs = new Dictionary<string, string> { ["name"] = name } };
         }

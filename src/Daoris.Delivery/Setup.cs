@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -8,12 +10,14 @@ using LibGit2Sharp;
 
 namespace Daoris.Delivery;
 
-/// <summary>Where a set-up value comes from: the repository (its `daoris.json`, or its `daoris.lock` for the doctrine), the machine's casting,
-/// Daoris's default, or the owner's choice that Apply writes.</summary>
+/// <summary>Where a set-up value comes from: the repository (its `daoris.json`, or its `daoris.lock` for the doctrine), the machine's casting (a role's,
+/// at its own place or a wider one), Daoris's default, or the owner's choice that Apply writes.</summary>
 public enum Source { Declared, Cast, Default, Chosen }
 
-/// <summary>One value of a repository's set-up, as text (a list is one item a line, the readers one line joined by commas), and where it comes from.</summary>
-public sealed record Choice(string Key, string Value, Source Source);
+/// <summary>One value of a repository's set-up, as text (a list is one item a line, the readers one line joined by commas; a role `agent/account`, or
+/// nothing where it is vacant), and where it comes from: `At` is the place of a role's casting row. `Clears` says whether *Clear* sets something back here,
+/// and `Fixed` that the value cannot be changed (an adopted doctrine: nothing un-adopts it).</summary>
+public sealed record Choice(string Key, string Value, Source Source, string? At = null, bool Clears = false, bool Fixed = false);
 
 /// <summary>A file the doctrine command names: relative with `/`, and the digest of what it writes there (none: it removes the file).</summary>
 public sealed record DoctrineFile(string Path, string? Sha);
@@ -44,15 +48,30 @@ public sealed record SetupStep(string Name, StepOutcome Outcome, Words? Why = nu
 /// it) and the digest of what it writes (none: it removes it).</summary>
 public sealed record PlannedFile(string Path, string? Before, string? After, string? Sha = null);
 
-/// <summary>The plan of one repository's set-up: the values, the files it writes, what stops it, and the tip it was read at.</summary>
-public sealed record SetupPlan(string Line, bool Push, bool Adopt, IReadOnlyList<Choice> Choices, IReadOnlyList<PlannedFile> Files, IReadOnlyList<Words> Stops, string? Head);
+/// <summary>A casting row the plan writes at the repository's place: who holds the role there before and after (null: vacant), and whether the place's own
+/// row is removed (the wider one then covers it) rather than written.</summary>
+public sealed record PlannedCast(string Role, Casted? Before, Casted? After, bool Removes);
 
-/// <summary>A repository's set-up (`docs/rebuild/16-setup.md`): the choices of how its work lands read from its `daoris.json` over the owner's draft, the
-/// plan of what changes (computed, nothing written), and Apply's repository steps: the declaration, the doctrine, one commit on the line, the push where chosen.</summary>
-public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationToken, Task> push)
+/// <summary>The plan of one repository's set-up: the values, the files and the casting rows it writes, what stops it, the tip it was read at and the
+/// repository's place. `Digest` binds an Apply to the plan it was shown: the line's tip, each file's text after, each casting row.</summary>
+public sealed record SetupPlan(string Line, bool Push, bool Adopt, IReadOnlyList<Choice> Choices, IReadOnlyList<PlannedFile> Files, IReadOnlyList<PlannedCast> Casts,
+    IReadOnlyList<Words> Stops, string? Head, string Place)
+{
+    /// <summary>Apply is offered only when something changes and nothing stops it.</summary>
+    public bool Ready => Stops.Count == 0 && Files.Count + Casts.Count > 0;
+
+    public string Digest => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n',
+        [Head ?? "", Line, Push.ToString(), .. Files.Select(f => $"{f.Path}\0{f.After ?? f.Sha}"), .. Casts.Select(c => $"{c.Role}\0{c.Before}\0{c.After}\0{c.Removes}")]))));
+}
+
+/// <summary>A repository's set-up (`docs/rebuild/16-setup.md`): the choices of how its work lands read from its `daoris.json` and who drives it from the
+/// machine's casting, over the owner's draft; the plan of what changes (computed, nothing written); and Apply's steps: the declaration, the doctrine, one
+/// commit on the line, the push where chosen, and the casting rows through its port.</summary>
+public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationToken, Task> push, ICastSetup cast)
 {
     public static readonly IReadOnlyList<string> Keys = ["line", "push", "gates", "readers", "generated", "doctrine"];
-    public static readonly IReadOnlyList<string> Steps = ["check", "declaration", "doctrine", "commit", "push"];
+    public static readonly IReadOnlyList<string> Roles = ["builder", "reader", "supervisor"];
+    public static readonly IReadOnlyList<string> Steps = ["check", "declaration", "doctrine", "commit", "push", "casting"];
     public const string Message = "chore(daoris): set this repository up: how its work lands, and the doctrine its agents read";
 
     static readonly Dictionary<string, string> Defaults = new() { ["line"] = "main", ["push"] = "no", ["gates"] = "", ["readers"] = "", ["generated"] = "", ["doctrine"] = "no" };
@@ -67,6 +86,18 @@ public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationT
         return string.Join(", ", all.Take(5)) + (all.Count > 5 ? ", …" : "");
     }
 
+    /// <summary>What the plan is read from, cheaply: the checkout's branch and tip, its `daoris.json` and `daoris.lock`, and the casting of its roles. A plan
+    /// need be read again only where this or the draft moved; Apply reads it again whatever.</summary>
+    public string Stamp(RepoId repo, string main)
+    {
+        string? tip = null;
+        try { using var git = new Repository(main); tip = $"{git.Head.FriendlyName} {git.Head.Tip?.Sha}"; }
+        catch (RepositoryNotFoundException) { }
+        var declaration = Path.Combine(main, Declaration.File);
+        return string.Join('\n', [tip ?? "", File.Exists(declaration) ? File.ReadAllText(declaration) : "", File.Exists(Path.Combine(main, "daoris.lock")).ToString(),
+            .. Roles.Select(r => cast.Seat(r, repo).ToString())]);
+    }
+
     public async Task<SetupPlan> PlanAsync(RepoId repo, string main, IReadOnlyDictionary<string, string?> draft, CancellationToken ct)
     {
         var stops = new List<Words>();
@@ -79,20 +110,25 @@ public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationT
         }
         catch (JsonException e) { stops.Add(Say(DeliveryWords.SetupUnparsed, ("why", e.Message))); read = null; }
         var declared = Read(read);
-        if (File.Exists(Path.Combine(main, "daoris.lock"))) declared["doctrine"] = "yes";
+        var adopted = File.Exists(Path.Combine(main, "daoris.lock"));
+        if (adopted) declared["doctrine"] = "yes";
 
         var choices = Keys.Select(key =>
         {
             var has = declared.GetValueOrDefault(key);
-            if (!draft.TryGetValue(key, out var wanted)) return has is null ? new Choice(key, Defaults[key], Source.Default) : new Choice(key, has, Source.Declared);
+            if (key == "doctrine" && adopted) return new Choice(key, "yes", Source.Declared, Fixed: true);   // nothing un-adopts it
+            if (!draft.TryGetValue(key, out var wanted)) return has is null ? new Choice(key, Defaults[key], Source.Default) : new Choice(key, has, Source.Declared, Clears: true);
             if (wanted is null) return new Choice(key, Defaults[key], Source.Default);
             var normal = Normal(key, wanted);
-            return normal == (has ?? Defaults[key]) ? new Choice(key, normal, has is null ? Source.Default : Source.Declared) : new Choice(key, normal, Source.Chosen);
+            return normal == (has ?? Defaults[key]) ? new Choice(key, normal, has is null ? Source.Default : Source.Declared, Clears: has is not null)
+                : new Choice(key, normal, Source.Chosen, Clears: true);
         }).ToList();
         string Of(string key) => choices.First(c => c.Key == key).Value;
         // A value that is not well formed is a stop in words; nothing is computed from it (the line is checked whatever its source, before git reads it).
         var bad = choices.Where(c => (c.Source == Source.Chosen || c.Key == "line") && !WellFormed(c.Key, c.Value)).ToList();
         foreach (var b in bad) stops.Add(Say(DeliveryWords.SetupValue, ("key", b.Key), ("value", b.Value)));
+        var place = cast.PlaceOf(repo);
+        var casts = Casting(repo, place, draft, choices, stops);
 
         var files = new List<PlannedFile>();
         if (read is not null && bad.Count == 0 && Written(read, declared, choices, draft) is { } after) files.Add(new(Declaration.File, before, after));
@@ -113,9 +149,46 @@ public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationT
                 });
                 else files.AddRange(said.Files.Where(f => f.Path != Declaration.File).Select(f => new PlannedFile(f.Path, null, null, f.Sha)));
             }
-            if (files.Count > 0) stops.AddRange(Blocks(git, main, Of("line"), files));
-            return new SetupPlan(Of("line"), Of("push") == "yes", Of("doctrine") == "yes", choices, files, stops, head);
+            if (files.Count > 0) stops.AddRange(Blocks(git, main, Of("line"), files));   // a plan of casting rows alone changes no file of the repository
+            return new SetupPlan(Of("line"), Of("push") == "yes", Of("doctrine") == "yes", choices, files, casts, stops, head, place);
         }
+    }
+
+    /// <summary>Who drives, a choice per role, and the casting rows the draft changes at the repository's place: a pick writes the place's own row (keeping
+    /// the model, effort and access of the holder it replaces where the agent stays the same), *Clear* removes it so the wider row covers the role. A pick
+    /// of who holds it already changes nothing.</summary>
+    List<PlannedCast> Casting(RepoId repo, string place, IReadOnlyDictionary<string, string?> draft, List<Choice> choices, List<Words> stops)
+    {
+        var casts = new List<PlannedCast>();
+        var readable = true;
+        static string Value(Seated? s) => s is null ? "" : $"{s.Holder.Agent}/{s.Holder.Account}";
+        foreach (var role in Roles)
+        {
+            var key = $"cast/{role}";
+            var seat = cast.Seat(role, repo);
+            readable &= seat.Readable;
+            var now = seat.Holder;
+            var shown = now is null ? new Choice(key, "", Source.Default) : new Choice(key, Value(now), seat.Fresh ? Source.Default : Source.Cast, now.Place, Clears: seat.Own is not null);
+            if (!draft.TryGetValue(key, out var wanted) || wanted is null && seat.Own is null) choices.Add(shown);
+            else if (wanted is null)
+            {
+                choices.Add(new Choice(key, Value(seat.Wider), Source.Chosen, seat.Wider?.Place));
+                casts.Add(new PlannedCast(role, now!.Holder, seat.Wider?.Holder, true));
+            }
+            else if (wanted.Split('/') is not [{ Length: > 0 } agent, { Length: > 0 } account])
+            {
+                choices.Add(new Choice(key, wanted, Source.Chosen, Clears: true));
+                stops.Add(Say(DeliveryWords.SetupValue, ("key", key), ("value", wanted)));
+            }
+            else if (wanted == Value(now)) choices.Add(shown);
+            else
+            {
+                choices.Add(new Choice(key, wanted, Source.Chosen, place, Clears: true));
+                casts.Add(new PlannedCast(role, now?.Holder, now?.Holder.Agent == agent ? now.Holder with { Account = account } : new Casted(agent, account, null, null), false));
+            }
+        }
+        if (!readable && casts.Count > 0) stops.Add(Say(DeliveryWords.SetupCastUnreadable));
+        return casts;
     }
 
     /// <summary>What stops a change of the repository's files: a folder that is no checkout, a line that does not exist or is not checked out, uncommitted work, no
@@ -152,17 +225,18 @@ public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationT
         git.Config.Get<string>("user.name")?.Value is { Length: > 0 } name && git.Config.Get<string>("user.email")?.Value is { Length: > 0 } email
             ? new Signature(name, email, DateTimeOffset.Now) : null;
 
-    /// <summary>Apply's repository steps, in order. The plan is read again first, and one that differs from the plan shown refuses; each step after a refusal
-    /// is skipped. A refusal or a fault after the check puts back what Apply wrote (the files the plan and the doctrine name) as they were at the tip, and
-    /// leaves any other file as it is, named.</summary>
-    public async Task<IReadOnlyList<SetupStep>> ApplyAsync(RepoId repo, string main, IReadOnlyDictionary<string, string?> draft, SetupPlan shown, CancellationToken ct)
+    /// <summary>Apply's steps, in order. The plan is read again first, and one whose digest differs from the plan shown refuses with nothing written; each
+    /// step after a refusal is skipped. A refusal or a fault after the check puts back what Apply wrote (the files the plan and the doctrine name) as they
+    /// were at the tip, and leaves any other file as it is, named. The casting rows are written once the repository's files are committed (or there were
+    /// none), and only the rows the plan shows.</summary>
+    public async Task<IReadOnlyList<SetupStep>> ApplyAsync(RepoId repo, string main, IReadOnlyDictionary<string, string?> draft, string digest, CancellationToken ct)
     {
         var plan = await PlanAsync(repo, main, draft, ct);
         var steps = new List<SetupStep>();
         List<SetupStep> Stop(string name, Words why, IReadOnlyList<string>? left = null) =>
             [.. steps, new SetupStep(name, StepOutcome.Refused, why, left), .. Steps.SkipWhile(s => s != name).Skip(1).Select(s => new SetupStep(s, StepOutcome.Skipped))];
+        if (plan.Digest != digest) return Stop("check", Say(DeliveryWords.SetupMoved));
         if (plan.Stops.Count > 0) return Stop("check", plan.Stops[0]);
-        if (plan.Head != shown.Head || !plan.Files.SequenceEqual(shown.Files)) return Stop("check", Say(DeliveryWords.SetupMoved));
         steps.Add(new("check", StepOutcome.Done));
 
         var ours = plan.Files.Select(f => f.Path).ToHashSet();
@@ -184,9 +258,9 @@ public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationT
             else steps.Add(new("doctrine", StepOutcome.Skipped));
 
             step = "commit";
-            if (plan.Files.Count == 0) return [.. steps, new SetupStep("commit", StepOutcome.Skipped), new SetupStep("push", StepOutcome.Skipped)];
-            using (var git = new Repository(main))
+            if (plan.Files.Count > 0)
             {
+                using var git = new Repository(main);
                 var changed = Changed(git);
                 var planned = plan.Files.Select(f => f.Path).ToHashSet();
                 if (!changed.SetEquals(planned))
@@ -194,22 +268,31 @@ public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationT
                 Commands.Stage(git, planned);
                 var by = Identity(git) ?? throw new InvalidOperationException("this repository names no git identity to commit as");
                 git.Commit(Message, by, by);
-                steps.Add(new("commit", StepOutcome.Done));
             }
+            steps.Add(new("commit", plan.Files.Count > 0 ? StepOutcome.Done : StepOutcome.Skipped));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or LibGit2SharpException or InvalidOperationException)
         {
             return Stop(step, Say(DeliveryWords.SetupFault, ("why", e.Message)), PutBack(main, ours));
         }
-        if (!plan.Push) return [.. steps, new SetupStep("push", StepOutcome.Skipped)];
+        if (!plan.Push || plan.Files.Count == 0) steps.Add(new("push", StepOutcome.Skipped));
+        else
+        {
+            try
+            {
+                await push(repo, plan.Line, ct);
+                steps.Add(new("push", StepOutcome.Done));
+            }
+            catch (Exception e) when (e is not OperationCanceledException) { steps.Add(new("push", StepOutcome.Refused, Say(DeliveryWords.SetupRefusedPush, ("why", e.Message)))); }
+        }
+        if (plan.Casts.Count == 0) return [.. steps, new SetupStep("casting", StepOutcome.Skipped)];
         try
         {
-            await push(repo, plan.Line, ct);
-            return [.. steps, new SetupStep("push", StepOutcome.Done)];
+            return cast.Write(repo, [.. plan.Casts.Select(c => (c.Role, c.Removes ? null : c.After))])
+                ? [.. steps, new SetupStep("casting", StepOutcome.Done)] : [.. steps, new SetupStep("casting", StepOutcome.Refused, Say(DeliveryWords.SetupCastUnreadable))];
         }
-        catch (Exception e) when (e is not OperationCanceledException) { return [.. steps, new SetupStep("push", StepOutcome.Refused, Say(DeliveryWords.SetupRefusedPush, ("why", e.Message)))]; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return [.. steps, new SetupStep("casting", StepOutcome.Refused, Say(DeliveryWords.SetupRefusedCasting, ("why", e.Message)))]; }
     }
-
     /// <summary>What the checkout holds that its tip does not, as paths relative with `/`; what git ignores is not counted.</summary>
     static HashSet<string> Changed(Repository git) =>
         [.. git.RetrieveStatus(new StatusOptions { IncludeUntracked = true, RecurseUntrackedDirs = true }).Where(e => e.State is not (FileStatus.Ignored or FileStatus.Unaltered)).Select(e => e.FilePath.Replace('\\', '/'))];

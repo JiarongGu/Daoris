@@ -38,8 +38,9 @@ public sealed class Answerers(Work work, Places? places = null, IClock? clock = 
         work.Judge(new Act("line.land", where.Of(repo), $"line:{line}", paths)).Class == Class.Owner;
 }
 
-/// <summary>The kernel's casting port, answered by this unit: the cast row of a role at a repository's place, read afresh on each call.</summary>
-public sealed class Casts(Work work, Places? places = null) : ICasting
+/// <summary>The kernel's casting ports, answered by this unit: the cast row of a role at a repository's place, read afresh on each call, and the rows a
+/// repository's set-up reads and writes there.</summary>
+public sealed class Casts(Work work, Places? places = null) : ICasting, ICastSetup
 {
     readonly Places where = places ?? new();
 
@@ -47,13 +48,18 @@ public sealed class Casts(Work work, Places? places = null) : ICasting
 
     public Casted? Of(string role, RepoId repo) =>
         work.HolderOf(role, where.Of(repo)) is { } holder && holder.Role == role ? new Casted(holder.Agent, holder.Account, holder.Model, holder.Effort, holder.Access) : null;
+
+    public CastSeat Seat(string role, RepoId repo) => work.Seat(role, where.Of(repo));
+
+    public bool Write(RepoId repo, IReadOnlyList<(string Role, Casted? Holder)> rows) => work.Cast(where.Of(repo), rows);
 }
 
 /// <summary>The kernel's supervisor port, answered by this unit: the question goes to the supervisor the build role reports to, asked as the line's
-/// own actor (a job scoped to Lines and the line, minted once per line in this process). MakersOf names the sessions that built the line, who
-/// never answer for it.</summary>
-public sealed class SupervisorQuestions(Work work, Func<string, string>? placeOf = null, IClock? clock = null, Func<string, IReadOnlyList<string>>? makersOf = null) : ISupervision
+/// own actor (a job scoped to Lines and the line, minted once per line in this process), at the place of the repository the line's quest works in (the
+/// machine for a line whose quest this home does not hold). MakersOf names the sessions that built the line, who never answer for it.</summary>
+public sealed class SupervisorQuestions(Work work, Places? places = null, IClock? clock = null, Func<string, IReadOnlyList<string>>? makersOf = null) : ISupervision
 {
+    readonly Places where = places ?? new();
     readonly IClock time = clock ?? new SystemClock();
     readonly ConcurrentDictionary<string, Actor> lines = new();
 
@@ -61,7 +67,7 @@ public sealed class SupervisorQuestions(Work work, Func<string, string>? placeOf
     /// taken unread, and this one is asked anew.</summary>
     public async Task<bool> AskAsync(string role, string line, string question, CancellationToken ct)
     {
-        var place = placeOf?.Invoke(line) ?? "machine";
+        var place = work.RepoOf(line) is { } repo ? where.Of(new RepoId(repo)) : "machine";
         if (work.HolderOf("supervisor", place) is null) return false;
         var asker = lines.GetOrAdd(line, l => work.Actors.Mint(ActorKind.Job, null, false, new ActorScope("lines", l)));
         var asked = new Question($"line:{line}", "none", "supervisor", false, $"{role}: {question}", "", "", "", "", time.Now + TimeSpan.FromDays(1), line)

@@ -6,5 +6,5 @@ namespace Daoris.Kernel.Rows;
 /// picks under it, Command a palette entry, Status an item of the status bar, Activity a place of the activity bar, Setting a setting's control, Phase a step of a longer act, Account an account with its phases and acts, and Region a place,
 /// a region of it or a section: structure that holds other rows and judges nothing. Digest is what happened since the owner left (its lines jump to their rows), Well a text
 /// drawn as written in mono that scrolls inside its own box (an agent's last lines, a file's text, under its detail where it has one), and Agent one actor at work (its
-/// state, account, tier and age) in the rail.</summary>
-public enum Shape { Line, Card, SaidOwner, SaidAgent, Fold, Rule, Run, Requirement, Form, Command, Status, Setting, Phase, Region, Activity, Account, Digest, Well, Agent }
+/// state, account, tier and age) in the rail. Item is a line of a list that has no state of its own to mark (a plan's change, what stops it): its words, its detail and its acts, the first of them the one the line is for.</summary>
+public enum Shape { Line, Card, SaidOwner, SaidAgent, Fold, Rule, Run, Requirement, Form, Command, Status, Setting, Phase, Region, Activity, Account, Digest, Well, Agent, Item }

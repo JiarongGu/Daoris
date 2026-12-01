@@ -1,12 +1,9 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using Daoris.Kernel;
 
 namespace Daoris.Work;
-
-/// <summary>The row of a role at a place, as the set-up shows it: its holder (none: the role is vacant), whether the row is the place's own (else it
-/// covers it from a wider place), and whether it is a fresh home's default (the home has no `casting.json`).</summary>
-public sealed record CastSeat(Holder? Holder, bool Own, bool Fresh);
 
 sealed record CastRow(string? Role, string? Place, string? Agent, string? Account, string? Model = null, string? Effort = null, string? Access = null);
 sealed record CastFile(IReadOnlyList<CastRow>? Roles, double? VacancyHours = null, double? TurnMinutes = null);
@@ -97,27 +94,35 @@ sealed class Casting(string home)
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return new([], false, HoursOf(path)); }
     }
 
+    /// <summary>A role at a place as a set-up reads it: the place's own row and the narrowest wider one that covers it.</summary>
     public CastSeat Seat(string role, string place)
     {
         var at = Normalize(place);
-        var holder = Read().Find(role, at);
-        return new(holder, holder?.Place == at, !File.Exists(Path.Combine(home, "casting.json")));
+        var table = Read();
+        static Seated Of(Holder h) => new(h.Place, new Casted(h.Agent, h.Account, h.Model, h.Effort, h.Access));
+        var own = table.Rows.FirstOrDefault(r => r.Role == role && r.Place == at);
+        var wider = table.Rows.Where(r => r.Role == role && at.StartsWith(r.Place + "/", StringComparison.Ordinal)).OrderByDescending(r => r.Place.Split('/').Length).FirstOrDefault();
+        return new(own is null ? null : Of(own), wider is null ? null : Of(wider), !File.Exists(Path.Combine(home, "casting.json")), table.Readable);
     }
 
-    /// <summary>Writes the row of a role at a place, or removes it where no agent is given; every other row and key stays as it was. A home with no
-    /// file first takes the fresh home's rows, so what it cast stays cast. A table that cannot be read is refused: it is mended first.</summary>
-    public void Write(string place, string role, string? agent, string? account)
+    /// <summary>Writes each role's own row at a place (a null holder removes it) in one write; every other row and key stays as it was. A home with no file
+    /// first takes the fresh home's rows, so what it cast stays cast. A table that cannot be read is left alone (false): it is mended first.</summary>
+    public bool Write(string place, IReadOnlyList<(string Role, Casted? Holder)> rows)
     {
         var path = Path.Combine(home, "casting.json");
         var at = Normalize(place);
-        if (File.Exists(path) && !Read().Readable) throw new InvalidOperationException("casting.json cannot be read: mend it, then cast the roles again");
+        if (File.Exists(path) && !Read().Readable) return false;
         var file = File.Exists(path) ? JsonNode.Parse(File.ReadAllText(path))!.AsObject() : new JsonObject { ["roles"] = new JsonArray([.. Fresh.Select(Node)]) };
         if (file["roles"] is not JsonArray roles) file["roles"] = roles = [];
-        foreach (var old in roles.Where(r => r?["role"]?.GetValue<string>() == role && Normalize(r?["place"]?.GetValue<string>()) == at).ToList()) roles.Remove(old);
-        if (agent is not null) roles.Add(Node(new Holder(role, at, agent, account ?? "any")));
+        foreach (var (role, holder) in rows)
+        {
+            foreach (var old in roles.Where(r => r?["role"]?.GetValue<string>() == role && Normalize(r?["place"]?.GetValue<string>()) == at).ToList()) roles.Remove(old);
+            if (holder is not null) roles.Add(Node(new Holder(role, at, holder.Agent, holder.Account, holder.Model, holder.Effort, holder.Access)));
+        }
         Directory.CreateDirectory(home);
         File.WriteAllText(path + ".tmp", file.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
         File.Move(path + ".tmp", path, true);
+        return true;
     }
 
     static JsonObject Node(Holder h)

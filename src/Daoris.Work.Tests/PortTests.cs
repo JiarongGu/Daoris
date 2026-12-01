@@ -110,6 +110,19 @@ public class PortTests
     }
 
     [Fact]
+    public async Task A_line_asks_the_supervisor_cast_at_the_place_of_the_repository_its_quest_works_in()
+    {
+        using var s = new Scratch();
+        Cast(s, "supervisor", "machine/r");
+        var work = s.Work();
+        var quest = await work.PublishAsync(await work.AskAsync("add a note", [], Ct), new RepoId("r"), "the note", "add it", Ct);
+        var supervision = new SupervisorQuestions(work, new Places(OfRepo: r => $"machine/{r.Value}"), new FakeClock());
+
+        Assert.True(await supervision.AskAsync("build", quest.Value, "two turns, no commit", Ct));
+        Assert.False(await supervision.AskAsync("build", "no-such-line", "two turns, no commit", Ct));   // a line of no quest here stands at the machine
+    }
+
+    [Fact]
     public async Task A_line_asks_the_supervisor_only_when_someone_holds_it_and_its_builder_never_answers_for_it()
     {
         using var s = new Scratch();
