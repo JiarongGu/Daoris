@@ -10,7 +10,7 @@ public sealed record Layout(string Root, string Title, IReadOnlyList<Section> Se
 
 /// <summary>The places as pure functions over the rows the units judged: which rows stand in which section, in what order. Nothing here computes a state,
 /// a wait, a deadline or an act; it chooses and orders by the fields the rows already carry. The places are `home`, `sessions`, `session/&lt;line&gt;` (one line's
-/// panel), `asks` and `company`.</summary>
+/// panel: the line, its delivery run, its story), `asks` and `company`.</summary>
 public static class Places
 {
     /// <summary>How many of a line's story entries its panel shows, the newest; the page asks for more.</summary>
@@ -61,6 +61,9 @@ public static class Places
                 return new Layout($"place/{place}", "views.place.session",
                 [
                     new Section("section/session", "views.session.header", Ids(Own($"line/{line}"))),
+                    // The line's delivery run: Delivery titles a run with the quest it delivers, and a line's id is its quest's. The run's requirements (the checks, the
+                    // reader, each with state, findings and the tier that ran) are its children, so they stand under it.
+                    new Section("section/run", "views.session.run", Ids(OfKind(rows, "run").Where(r => r.Title.Authored == line))),
                     new Section("section/story", "views.session.story", Ids(story.Skip(earlier)),
                         earlier == 0 ? null : Text.Of("views.session.earlier", new Dictionary<string, string> { ["count"] = earlier.ToString(System.Globalization.CultureInfo.InvariantCulture) })),
                 ]);

@@ -13,6 +13,7 @@
   "views.place.company": { "en": "Company", "zh": "公司" },
   "views.sessions.lines": { "en": "Lines", "zh": "工作线" },
   "views.session.header": { "en": "This line", "zh": "这条线" },
+  "views.session.run": { "en": "Delivery: checks and reader", "zh": "交付：检查与审阅" },
   "views.session.story": { "en": "Story", "zh": "经过" },
   "views.session.earlier": { "en": "{count} earlier entries not shown", "zh": "另有 {count} 条更早的记录未显示" },
   "views.asks.composer": { "en": "Ask for work", "zh": "提出请求" },
