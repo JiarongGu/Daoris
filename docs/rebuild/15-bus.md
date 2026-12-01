@@ -1,0 +1,52 @@
+# The bus, plugins and agents' talk (D387)
+
+Purpose: one mechanism by which a fact wakes the work it makes due, an obligation always ends, a plugin extends the product
+from outside the Host, and agents ask one another, every producer an actor the core minted (D380). Designed from the old
+designs (D356, D64 and its siblings, FOUNDATION1, the event hook and channel designs, the fabric events, co-working, the
+cross-agent brainstorm, the session lifecycle) by Fable and Sol; their answers and the old designs' table are kept in the
+steward's scratch. Budget about 2,000 production lines across the Kernel, a new `Daoris.Plugins` unit and the wiring.
+
+## The bus (Kernel)
+
+- **Envelope.** A fact appended to a unit's `FactLog` carries `kind` (`name@version`), `subject`, `actor`, `causes` and
+  `correlation` (the first cause's id). The unit's log stays the truth.
+- **Journal.** `bus/journal.jsonl`, one pointer per fact (`n, unit, stream, seq, kind, subject, actor, correlation`), ids and
+  codes only, written after the fact by the host holding the lock and repaired at start from the logs. One order, one cursor.
+- **Router.** A subscriber is a name, a set of kinds and a durable cursor; delivery in memory, serial per subject, parallel
+  across subjects; the cursor is written after the handler returns. A handler re-reads its subject's facts; the pointer is a
+  hint. A consuming fact keyed by its cause is the receipt, so a second delivery decides the same.
+- **Requests.** `request { answerer: actor | role, deadline, subject }`, answered by one of the five outcomes; at its deadline
+  the bus writes `TimedOut`, and Work's chain names who is next. Every wait names a request or a timer.
+- **Timers.** Due times are facts in one file; one waiter sleeps to the earliest; deadlines, retries (1, 2, 4, 8, 16 minutes)
+  and account resets are timers.
+- **Outside effects.** Intended under a key before sending, closed by an observed receipt; uncertain is reconciled by asking.
+- **Readers.** The window reads rows; local programs read `events --after <n> --once` on the anonymous pipe.
+
+## Plugins (`Daoris.Plugins`, referencing the Kernel only)
+
+A folder with `plugin.json`: `id`, `version`, `wire` (an integer), the command that starts it, and its sections (`agents`,
+`servers`, `tools`, `routes`, `subscribes`, `rows`), all read before anything runs. A plugin that speaks runs beside the Host
+on JSON lines over stdio (the line peer of the ACP door, moved to the Kernel): `deliver` to it, `answer` and `emit` from it.
+Each start mints a `Plugin` actor; its kinds are prefixed with its id. Installed from a folder at the seat (`plugin add`), off
+until switched on, its source recorded, its declared surface granted by digest; its data folder survives updates. The two
+pull-request plugins become routes; the event relay ends; the in-app browser waits for a desktop browser window.
+
+## Agents' talk (Work, Lines, Agents)
+
+`ask { role, words }` is a request to a role; `say { words }` is a word. Roles that answer: `helper` (read-only, once),
+`reader` (reviews), `panel` (a brainstorm: holders of different makers answer the same words on their own as a list of idea,
+reason, effort, risk and reversible; a synthesiser dedupes, ranks and marks the hard to reverse unverified; one round). A builder
+may also publish a linked quest for another repository (`quest { repository, title, brief }`, judged as `quest.publish`).
+Holders get no tools. An answer counts from another family, and another maker where casting says so. A thread is the read of an
+ask's correlation, drawn as story rows.
+
+## Slices
+
+1. **The bus's core and the first path off polling.** Envelope, journal, router, timers and requests in the Kernel; a builder's
+   ask to a role's holder travels as a request, Work's 250 ms polling of holders and answers deleted on that path. Proofs: a
+   kill between a fact and its journal line is repaired; a kill before a due time keeps it; an unanswered request ends
+   `TimedOut` and moves up the chain; a wait with neither a request nor a timer is refused.
+2. **Delivery and Lines off the look**, one obligation at a time; the Host's periodic look deleted with its last duty.
+3. **Plugins**: the unit, the manifest, install and grants, the process and wire, a stub plugin answering `route.perform` and
+   subscribing; then the pull-request route for real.
+4. **The panel and the linked quest**; a plugin's rows in the Studio.
