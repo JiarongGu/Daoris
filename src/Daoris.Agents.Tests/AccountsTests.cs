@@ -32,6 +32,15 @@ public class AccountsTests : IDisposable
         accounts.Record(id, new Used(clock.Now, windows.Select(w => new WindowUse(w.Window, w.Share, w.Resets is { } r ? In(r) : null)).ToList()));
 
     [Fact]
+    public void The_machines_own_sign_in_of_an_agent_is_its_own_folder_and_a_kind_with_a_key_has_none()
+    {
+        var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        Assert.Equal(Path.Combine(profile, ".claude"), accounts.MachineHomeOf(AgentId.ClaudeCode));
+        Assert.Equal(Path.Combine(profile, ".codex"), accounts.MachineHomeOf(AgentId.CodexAcp));
+        Assert.Null(accounts.MachineHomeOf(AgentId.OpenAiCompatible));
+    }
+
+    [Fact]
     public void A_new_account_is_signed_out_until_signed_in_and_off_beats_every_other_state()
     {
         var id = accounts.Add(AgentId.CodexAcp, "a", dir.Sub("a"));

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Xunit;
 
@@ -23,6 +24,21 @@ public class HostTests
     }
 
     static bool QuestDone(string rows) => Regex.IsMatch(rows, @"^\s*quest/[^\t]+\tquest\tDone\t", RegexOptions.Multiline);
+
+    [Fact]
+    public async Task An_account_of_the_machines_own_sign_in_keeps_the_agents_own_folder_and_a_kind_with_a_key_is_refused()
+    {
+        using var home = new Home();
+        await home.ServeAsync();
+
+        await home.OkAsync("account", "add", "claude-code", "m", "--machine");
+        var refused = await home.SeatAsync("account", "add", "openai-compatible", "k", "--machine");
+
+        var stored = File.ReadAllText(Path.Combine(home.Folder, "agents", "accounts", "accounts.json"));
+        Assert.Contains(JsonSerializer.Serialize(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude")).Trim('"'), stored);
+        Assert.False(refused["ok"]!.GetValue<bool>());
+        Assert.Contains("sign-in", refused["text"]!.GetValue<string>());
+    }
 
     [Fact]
     public async Task A_second_host_on_the_same_home_refuses_and_names_the_first()
