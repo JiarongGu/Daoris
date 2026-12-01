@@ -99,7 +99,10 @@ public class IntakeTests
         });
         await intake.AskAsync("add a note", Requirements, new RepoId("r"), new Dictionary<string, string> { ["r"] = "/repos/first" }, Ct);
         var asked = work.Bus.Journal().Single(p => p.Kind == "question.asked@1").Subject;
+        var parked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        work.Bus.ParkedChanged += () => { if (work.Bus.Parked.Any(p => p.Subject == asked)) parked.TrySetResult(); };
         await work.AnswerAsync(new QuestionId(asked), Outcome.Pass, Pieces(("r", "Note in r")), work.Actors.Owner, Ct);
+        await parked.Task.WaitAsync(stop.Token);   // its retry is set from the clock as it stands
 
         clock.Now += TimeSpan.FromMinutes(2);   // the bus delivers the parked answer again
         await heard.Task.WaitAsync(stop.Token);

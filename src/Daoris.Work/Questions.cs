@@ -55,7 +55,7 @@ sealed class Questions
 
     /// <summary>A vacancy past its deadline is the final exit: read from the clock, so it holds across a restart with no write.</summary>
     public IReadOnlyList<QuestionState> States() =>
-        [.. Fold().Select(q => q is { Held: "vacant", Taken: false } && q.VacantUntil <= clock.Now ? q with { Held = "exit", Version = q.Version | ExitVersion } : q)];
+        [.. Fold().Select(q => q.Held == "vacant" && q.VacantUntil <= clock.Now ? q with { Held = "exit", Version = q.Version | ExitVersion } : q)];
 
     /// <summary>Marks the version of a row that became the exit by the clock alone, so it differs from every version a fact gives.</summary>
     const long ExitVersion = 1L << 40;

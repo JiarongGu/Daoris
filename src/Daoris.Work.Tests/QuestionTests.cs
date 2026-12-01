@@ -283,6 +283,21 @@ public class QuestionTests
     }
 
     [Fact]
+    public async Task An_exit_questions_row_version_only_rises_as_it_is_answered_and_its_answer_taken()
+    {
+        using var s = new Scratch();
+        Cast(s);   // nobody holds the role and nothing is waited: the exit at once
+        var work = s.Work();
+        var id = await work.AskAsync(ToRole(), Ct);
+        var asked = (await TheRow(work, id)).Version;
+        await work.AnswerAsync(id, Outcome.Pass, "fine", work.Actors.Owner, Ct);
+        var answered = (await TheRow(work, id)).Version;
+        await work.TakeAnswerAsync(id, work.Asker(), Ct);
+
+        Assert.True(asked < answered && answered < (await TheRow(work, id)).Version);   // a view never takes the taken row for an older one
+    }
+
+    [Fact]
     public async Task A_question_past_its_deadline_reaches_its_waiting_asker_as_timed_out_by_its_timer()
     {
         using var s = new Scratch();
