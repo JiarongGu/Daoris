@@ -171,12 +171,15 @@ One CSS file beside each component, in tokens only. A layer imports only the lay
 `#settings`; new `keys` (shortcuts) and `theme` (applies the theme row).
 
 **What the core must send that it does not yet** (requests to Views and the units, same repository):
-1. `Row.Shape` (line, card, said-owner, said-agent, fold, rule, run, requirement, form, command, status, setting, phase): how a
+1. `Row.Shape` (line, card, said-owner, said-agent, fold, rule, run, requirement, form, command, status, setting, phase, activity): how a
    row is drawn is said by its source, so the page never reads a kind or a state to choose. The fallback with no contract
    change is one kind-to-shape table in `row-view`; the field is better because a new unit then needs no page change.
 2. Region rows and `place/shell`; the `palette` place with `query`; `status`, `command`, `setting` and `phase` rows; story rows
    split into owner's words, agent's words, tool runs and step rules; the seen mark's position in a story.
 3. A sign-in's link and code as fields of its phase row (read from the tool's output in C#, never by the page).
+4. Built with slices 1 to 4: `Row.Subject` (the key of what a row is about, so a run and a question join their line by it, never by their words), `Row.Opens` (the place a
+   row opens, which the page links to and the router never has to guess) and `Row.Form` (a composer's send act, field, pick and folder key, so the page keeps no table of
+   composers). The side list, Home and the counts read one selection of the conversations (`13-window.md`).
 
 ## 5. Reuse: what is ported from the earlier window, and what is replaced
 
@@ -228,8 +231,8 @@ component's CSS in tokens. Nothing is imported from the reference area, and noth
   plugins, sync, sweep, logs, the browser, the monitor window, terminals, the diff pane: not ported now (§8).
 
 **Catalogues** (`src/locales/en`, `zh`; 113 files each, about 11,700 lines)
-- Ported, both languages together, keys renamed to the page's prefixes and the arguments to the page's `translate`: `nav.*`
-  for the places (总览 becomes 首页; 会话, 设置; `nav.waiting`, `nav.underWay`), `palette.*`, `status.*`, `common.*`, `time.*` and
+- Ported, both languages together, keys renamed to the page's prefixes and the arguments to the page's `translate`: `views.place.*`
+  (Views' own `Words.json`) for the places (总览 becomes 首页; 会话, 设置; `nav.waiting`, `nav.underWay`), `palette.*`, `status.*`, `common.*`, `time.*` and
   `duration.*` with `format.ts`'s relative times, `phase.state.*`, `sessionState.*` for the state words, the composer's
   placeholders and endings from `work.composer.*`, `signin.*` (all 28), `agents.add.*` and the account acts and state words
   from `agents.json`, the appearance and language entries of `settings.json`, and `glossary.json` as the authority for each
