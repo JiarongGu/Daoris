@@ -213,7 +213,7 @@ internal sealed class LineRows : IRowSource
     static IEnumerable<Row> Reported(string line, PartView part, PartFigures? f)
     {
         var n = part.Id.ToString(CultureInfo.InvariantCulture);
-        static string N(long v) => v.ToString(CultureInfo.InvariantCulture);
+        static string N(long v) => v.ToString("N0", CultureInfo.InvariantCulture);   // grouped, as both catalogues write a figure
         static Dictionary<string, int> Counts(Tokens t) => new() { ["input"] = Int(t.Input), ["cached"] = Int(t.Cached), ["output"] = Int(t.Output) };
         static Text Spent(Tokens t) => Text.Of(LinesWords.Tokens, Args(("input", N(t.Input)), ("cached", N(t.Cached)), ("output", N(t.Output))));
         Row Fact(string id, string kind, Text title, Text? detail, Dictionary<string, int>? figures = null, IReadOnlyList<string>? children = null, RowState state = RowState.Idle) =>

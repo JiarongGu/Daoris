@@ -115,7 +115,7 @@ static class SessionRail
             new Section("rail/context", "views.rail.card.context", Ids(context).ToList(), context.LastOrDefault() is { Figures: { } f } && f.TryGetValue("share", out var share) ? Count("views.rail.context", ("share", share)) : Text.Of("views.rail.not-reported"), Draw: Shape.Fact),
             new Section("rail/mcp", "views.rail.card.mcp", [.. Ids(servers), .. partRows.Count == 0 ? [] : new[] { own.Id }], partRows.Count == 0 ? Text.Of("views.rail.not-reported") : Count("views.rail.mcp", ("count", servers.Count)), Draw: Shape.Fact),
             new Section("rail/usage", "views.rail.card.usage", [.. Ids(usage), .. Ids(accounts.SelectMany(Windows))], usage.Any(u => u.Figures is not null)
-                ? Text.Of("views.rail.tokens", new Dictionary<string, string> { ["total"] = spent.ToString(CultureInfo.InvariantCulture) }) : Text.Of("views.rail.not-reported"), Draw: Shape.Fact),
+                ? Text.Of("views.rail.tokens", new Dictionary<string, string> { ["total"] = spent.ToString("N0", CultureInfo.InvariantCulture) }) : Text.Of("views.rail.not-reported"), Draw: Shape.Fact),
         };
 
         // The chip: one piece for each card that has something to say, so the bar can word a card's figure where the rail is closed.
