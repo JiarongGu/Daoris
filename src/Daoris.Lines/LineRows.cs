@@ -11,7 +11,7 @@ namespace Daoris.Lines;
 /// content changed.</summary>
 internal sealed class LineRows : IRowSource
 {
-    public const string LineKind = "line", PartKind = "part", WordKind = "word", OutputKind = "output", CallsEarlier = "calls-earlier";
+    public const string LineKind = "line", PartKind = "part", WordKind = "word", OutputKind = "output", CallsEarlier = "calls-earlier", QuestionsEarlier = "questions-earlier";
 
     readonly Func<IReadOnlyList<(string Id, LineState State, IReadOnlyList<(DateTimeOffset At, LineFact Fact)> Facts, IReadOnlyList<(string Kind, int Count, DateTimeOffset Last)> Allowed, IReadOnlyDictionary<int, PartFigures> Figures)>> states;
     readonly ILineDeeds deeds;
@@ -22,13 +22,18 @@ internal sealed class LineRows : IRowSource
     readonly Dictionary<string, long> high = [];
     readonly long start;
 
-    public LineRows(Func<IReadOnlyList<(string Id, LineState State, IReadOnlyList<(DateTimeOffset At, LineFact Fact)> Facts, IReadOnlyList<(string Kind, int Count, DateTimeOffset Last)> Allowed, IReadOnlyDictionary<int, PartFigures> Figures)>> states, ILineDeeds deeds, IClock clock, Func<string?, Words> who)
+    public LineRows(Func<IReadOnlyList<(string Id, LineState State, IReadOnlyList<(DateTimeOffset At, LineFact Fact)> Facts, IReadOnlyList<(string Kind, int Count, DateTimeOffset Last)> Allowed, IReadOnlyDictionary<int, PartFigures> Figures)>> states, ILineDeeds deeds, IClock clock, Func<string?, Words> who,
+        Func<string, long>? questionsEarlier = null)
     {
         this.who = who;
+        earlier = questionsEarlier;
         this.states = states;
         this.deeds = deeds;
         start = clock.Now.ToUnixTimeMilliseconds();
     }
+
+    /// <summary>How many of a line's ended questions Work no longer shows as rows, which the line's row counts.</summary>
+    readonly Func<string, long>? earlier;
 
     public string Kind => LineKind;
 
@@ -103,7 +108,7 @@ internal sealed class LineRows : IRowSource
     {
         lock (gate)
         {
-            var current = states().SelectMany(s => Describe(s.Id, s.State, deeds.Limit(s.Id, s.State), s.Figures, who).Concat(StoryRows.Of(s.Id, s.Facts)).Concat(StoryRows.Calls(s.Id, s.Facts, who, s.Allowed))).ToList();
+            var current = states().SelectMany(s => Describe(s.Id, s.State, deeds.Limit(s.Id, s.State), s.Figures, who, earlier?.Invoke(s.Id) ?? 0).Concat(StoryRows.Of(s.Id, s.Facts)).Concat(StoryRows.Calls(s.Id, s.Facts, who, s.Allowed))).ToList();
             foreach (var fresh in current)
             {
                 var content = JsonSerializer.Serialize(fresh);
@@ -134,7 +139,7 @@ internal sealed class LineRows : IRowSource
 
     /// <summary>The line's row, a row for each of its parts (each with the output it has given) and one for each word the owner still has queued. `limit` is what
     /// the accounts say of a line that waits at a limit, read by the caller. Since is when the line came to stand where it stands; a wait's instant is its Deadline.</summary>
-    public static IEnumerable<Row> Describe(string line, LineState state, LimitView? limit = null, IReadOnlyDictionary<int, PartFigures>? figures = null, Func<string?, Words>? who = null)
+    public static IEnumerable<Row> Describe(string line, LineState state, LimitView? limit = null, IReadOnlyDictionary<int, PartFigures>? figures = null, Func<string?, Words>? who = null, long questionsEarlier = 0)
     {
         var id = $"{LineKind}/{line}";
         limit = AtLimit(state) ? limit : null;
@@ -167,10 +172,14 @@ internal sealed class LineRows : IRowSource
         var form = state.Over ? null : new FormSpec(LinesWords.Do("say", LinesWords.ActSay, false), "words", LinesWords.Say(LinesWords.FormWords), 3,
             Urgent: LinesWords.Do("say-now", LinesWords.ActSayNow, false));
         var parts = state.Parts.Select(p => PartRow(line, p, state, limit, figures?.GetValueOrDefault(p.Id), who)).ToList();
-        // A line is published under its quest's id: what a run and a question about it name. It counts the calls its story no longer shows as rows.
+        // A line is published under its quest's id: what a run and a question about it name. It counts the calls its story no longer shows as rows, and the
+        // questions about it Work no longer shows.
+        var earlier = new Dictionary<string, long>();
+        if (state.Calls > StoryRows.CallsShown) earlier[CallsEarlier] = state.Calls - StoryRows.CallsShown;
+        if (questionsEarlier > 0) earlier[QuestionsEarlier] = questionsEarlier;
         yield return new Row(id, LineKind, 0, Text.Written(state.Started.Title), Text.Written(state.Started.Branch), rowState, waits, state.StateSince, deadline,
             acts, new Evidence("read", state.Since, null), [.. parts.Select(p => p.Id)], Subject: line, Form: form,
-            Figures: state.Calls > StoryRows.CallsShown ? new Dictionary<string, long> { [CallsEarlier] = state.Calls - StoryRows.CallsShown } : null);
+            Figures: earlier.Count == 0 ? null : earlier);
         foreach (var part in parts)
         {
             yield return part;

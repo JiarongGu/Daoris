@@ -90,7 +90,7 @@
   "lines.story.started": { "en": "The line began: {title}", "zh": "这条线开始：{title}" },
   "lines.story.part-opened": { "en": "{agent} began a session on account {account}", "zh": "{agent} 在账号 {account} 上开启了会话" },
   "lines.story.said": { "en": "Said by {by}", "zh": "说话者：{by}" },
-  "lines.story.said-lines": { "en": "Daoris nudged the builder", "zh": "Daoris 提醒了构建者" },
+  "lines.story.said-lines": { "en": "What Daoris told the builder", "zh": "Daoris 对构建者说的话" },
   "lines.story.said-delivery": { "en": "Daoris passed on a red gate", "zh": "Daoris 转达了一个红灯的关卡" },
   "lines.story.turn": { "en": "The builder's last message of its turn in session {part}", "zh": "构建者在会话 {part} 本轮的最后一条消息" },
   "lines.story.part-ended": { "en": "Session {part} ended: {how}", "zh": "会话 {part} 已结束：{how}" },
@@ -114,5 +114,6 @@
   "lines.story.closed": { "en": "The quest closed at {tip}", "zh": "任务已在 {tip} 关闭" },
   "lines.story.turn-stopped": { "en": "You stopped the turn", "zh": "你停止了本轮" },
   "lines.story.finishing": { "en": "You asked the builder to finish at the end of its turn", "zh": "你请构建者在本轮结束时收尾" },
-  "lines.story.taken-back": { "en": "You took a queued word back before it was told", "zh": "你在一句排队的话发出前撤回了它" }
+  "lines.story.taken-back": { "en": "You took a queued word back before it was told", "zh": "你在一句排队的话发出前撤回了它" },
+  "lines.story.nudge.commit": { "en": "Daoris reminded the builder: the run waits for a commit", "zh": "Daoris 提醒了构建者：运行在等待一次提交" }
 }

@@ -32,7 +32,7 @@ public sealed class Work : IWork, IDisposable
         clock = options.Clock ?? new SystemClock();
         ledger = new Ledger(options.Home, clock);
         policy = new Policy(options.Home, clock);
-        asks = new WorkRows("ask", () => WorkRows.AskRows(Folded().Asks, Folded().Quests, clock.Now));
+        asks = new WorkRows("ask", () => WorkRows.AskRows(Folded().Asks, Folded().Quests, clock.Now, WorkRows.Bounded(questions!.States()).Earlier));   // read once the questions are open
         quests = new WorkRows("quest", () => WorkRows.QuestRows(Folded().Quests, clock.Now));
         needs = new WorkRows("need", () => WorkRows.NeedRows(Folded().Asks, Folded().Quests, clock.Now));
         actors = options.Actors ?? new Actors(Path.Combine(options.Home, "actors"), clock);
@@ -40,8 +40,8 @@ public sealed class Work : IWork, IDisposable
         Bus = options.Bus;
         questions = new Questions(options.Home, clock, actors, Bus, self);
         panel = new Panel(this, questions.Casting, clock);
-        questionRows = new WorkRows("question", () => WorkRows.QuestionRows(questions.States(), clock.Now, actors.Describe, Own, id => actors.Get(id ?? "") is { Kind: ActorKind.Agent, Line: not null }), PressQuestion);
-        requests = new WorkRows("request", () => WorkRows.RequestRows(questions.States(), Bus.Request, actors.Describe, Own, Next));
+        questionRows = new WorkRows("question", () => WorkRows.QuestionRows(WorkRows.Bounded(questions.States()).Shown, clock.Now, actors.Describe, Own, id => actors.Get(id ?? "") is { Kind: ActorKind.Agent, Line: not null }), PressQuestion);
+        requests = new WorkRows("request", () => WorkRows.RequestRows(WorkRows.Bounded(questions.States()).Shown, Bus.Request, actors.Describe, Own, Next));
         holders = new WorkRows("holder", () => WorkRows.HolderRows(questions.States(), clock.Now));
         settings = new SettingRows(policy, questions.Casting, clock);
         policy.Changed += settings.Refresh;   // a verb of the policy, the console's or the window's, shows at once
@@ -55,10 +55,11 @@ public sealed class Work : IWork, IDisposable
 
     public void Dispose() => subscription.Dispose();
 
-    /// <summary>The questions and the holders they stand at are one fold, so they are read together.</summary>
+    /// <summary>The questions and the holders they stand at are one fold, so they are read together; an ask's row counts the questions about it no longer shown.</summary>
     void RefreshQuestions()
     {
         questionRows.Refresh();
+        asks.Refresh();
         holders.Refresh();
         requests.Refresh();
         settings.Refresh();   // a casting read or a bus event: the machine's settings and the record are read again
@@ -112,7 +113,10 @@ public sealed class Work : IWork, IDisposable
     public Task BindHolderAsync(QuestionId id, string session, Holder holder, CancellationToken ct, string? prompt = null) => Moved(() => questions.BindHolderAsync(id, session, holder, ct, prompt));
 
     /// <summary>The holder could not answer: the question moves up its line, or is the final exit.</summary>
-    internal Task MoveUpAsync(QuestionId id, Holder failed, string why, CancellationToken ct) => Moved(() => questions.MoveUpAsync(id, failed, why, ct));
+    internal Task MoveUpAsync(QuestionId id, Holder failed, string why, CancellationToken ct, string reason = "fault") => Moved(() => questions.MoveUpAsync(id, failed, why, ct, reason: reason));
+
+    /// <summary>How many of a subject's ended questions no row shows (<see cref="WorkRows.Bounded"/>): its row counts them.</summary>
+    public long QuestionsEarlier(string subject) => WorkRows.Bounded(questions.States()).Earlier.GetValueOrDefault(subject);
 
     internal string? BoundSession(QuestionId id) => questions.BoundSession(id);
 
@@ -123,7 +127,8 @@ public sealed class Work : IWork, IDisposable
     /// file brought.</summary>
     internal async Task RevisitAsync(CancellationToken ct)
     {
-        if (await questions.RevisitAsync(ct)) RefreshQuestions();
+        await questions.RevisitAsync(ct);
+        RefreshQuestions();   // a casting change alone says again who is next after each holder
     }
 
     /// <summary>Tells <paramref name="changed"/> each time the casting file changes, until disposed.</summary>
@@ -168,6 +173,10 @@ public sealed class Work : IWork, IDisposable
 
     public Task AnswerAsync(QuestionId id, Outcome outcome, string words, Actor by, CancellationToken ct, string? tier = null) =>
         Moved(() => questions.AnswerAsync(id, outcome, words, by, tier, ct));
+
+    /// <summary>An answer Daoris read rather than its answerer said, with the reason (<see cref="QuestionAnswer.Reason"/>).</summary>
+    internal Task AnswerAsync(QuestionId id, Outcome outcome, string words, Actor by, string? tier, string? reason, CancellationToken ct) =>
+        Moved(() => questions.AnswerAsync(id, outcome, words, by, tier, ct, reason));
 
     public Task<QuestionAnswer> AnsweredAsync(QuestionId id, CancellationToken ct) => questions.AnsweredAsync(id, ct);
 

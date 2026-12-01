@@ -59,6 +59,8 @@ public interface IWork
     /// <summary>To a role's holder, up its line when vacant, or to the owner; the final exit when nobody can answer. Asked as <paramref name="asker"/>,
     /// the minted actor of whoever asks (a run's, an intake's, a part's), recorded on the question; an actor this home never minted asks nothing.</summary>
     Task<QuestionId> AskAsync(Question question, Actor asker, CancellationToken ct);
+    /// <summary>How many of a subject's ended questions (a line's, a run's, an ask's) no row shows: its row counts them.</summary>
+    long QuestionsEarlier(string subject);
     /// <summary>The actor is the one the channel the answer came through was opened to, never named in the answer. The owner's questions take the owner;
     /// an answer from a family of the asker or of a maker of the work judged is refused as `own-work`. Tier is what the answering session ran on.</summary>
     Task AnswerAsync(QuestionId id, Daoris.Kernel.Outcome outcome, string words, Actor by, CancellationToken ct, string? tier = null);

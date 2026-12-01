@@ -18,6 +18,8 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
 {
     const int LastCap = 4_000, FindingsCap = 4_000, TurnBudget = 28_000, FailureCap = 300;
     internal const string NudgeWords = "The run is waiting for a commit of your work on this branch. Commit what you have and end your turn.";
+    /// <summary>What the nudge reminds the builder of, which its story entry words (`lines.story.nudge.commit`); the words above are told as written.</summary>
+    internal const string NudgeKey = "nudge.commit";
     internal const string PlaceWait = "place", RetryWait = "retry";
     const string GoOnStart = "The last request failed on the provider's side";
 
@@ -385,7 +387,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
                 await MoveAsync(move);
                 break;
             case Decision.Nudge:
-                Append(new Said(State.Words.Count + 1, NudgeWords, Level.Ordinary, "lines", null));
+                Append(new Said(State.Words.Count + 1, NudgeWords, Level.Ordinary, "lines", NudgeKey));
                 await TellAsync((text, owner) => SayToAsync(current!, text, owner));
                 break;
             case Decision.Resume:

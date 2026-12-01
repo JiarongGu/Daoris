@@ -10,11 +10,11 @@ namespace Daoris.Work;
 /// by `opened`, which names what the bus opened for it, citing it: Request is the bus request open to the holder it stands at; Timer is the question's
 /// deadline on the bus.</summary>
 sealed record QuestionFact(string Type, string Id, string? Key = null, Question? Asked = null, string? Held = null, Holder? Holder = null,
-    IReadOnlyList<string>? Tried = null, Outcome? Outcome = null, string? Words = null, string? By = null, string? Tier = null, DateTimeOffset? Until = null,
-    string? Request = null, string? Timer = null);
+    IReadOnlyList<Tried>? Tried = null, Outcome? Outcome = null, string? Words = null, string? By = null, string? Tier = null, DateTimeOffset? Until = null,
+    string? Request = null, string? Timer = null, string? Reason = null);
 
 /// <summary>Last is the sequence of the question's latest fact, which the next one cites; Requests are those the bus opened for it, in order.</summary>
-sealed record QuestionState(string Id, string Key, Question Asked, string Held, Holder? Holder, IReadOnlyList<string> Tried, QuestionAnswer? Answer,
+sealed record QuestionState(string Id, string Key, Question Asked, string Held, Holder? Holder, IReadOnlyList<Tried> Tried, QuestionAnswer? Answer,
     long Version, DateTimeOffset Since, string? Session, DateTimeOffset? VacantUntil = null, string? Request = null, string? Timer = null, bool Taken = false,
     long Last = 0, bool Opened = false, string? Prompt = null, IReadOnlyList<string>? Requests = null);
 
@@ -71,7 +71,7 @@ sealed class Questions
             else if (f.Type == "opened" && i >= 0 && !states[i].Opened)
                 states[i] = states[i] with { VacantUntil = f.Until, Request = f.Request, Timer = f.Timer, Opened = true, Version = seq, Last = seq, Requests = With(states[i].Requests, f.Request) };
             else if (f.Type == "answered" && i >= 0 && states[i].Answer is null)
-                states[i] = states[i] with { Answer = new QuestionAnswer(new QuestionId(f.Id), f.Outcome!.Value, f.Words!, f.By!, f.Tier!), Version = seq, Last = seq };
+                states[i] = states[i] with { Answer = new QuestionAnswer(new QuestionId(f.Id), f.Outcome!.Value, f.Words!, f.By!, f.Tier!, Reason: f.Reason), Version = seq, Last = seq };
             else if (f.Type == "taken" && i >= 0 && !states[i].Taken)
                 states[i] = states[i] with { Taken = true, Version = seq, Last = seq };
             else if (f.Type == "holder" && i >= 0 && states[i].Answer is null)
@@ -101,7 +101,7 @@ sealed class Questions
         return table;
     }
 
-    public (Holder? Holder, IReadOnlyList<string> Tried) Walk(string role, string place) => Cast().Walk(role, Casting.Normalize(place));
+    public (Holder? Holder, IReadOnlyList<Tried> Tried) Walk(string role, string place) => Cast().Walk(role, Casting.Normalize(place));
 
     /// <summary>Asked as the asker's own minted actor, which the question records; Work never stands in for an asker.</summary>
     public async Task<QuestionId> AskAsync(Question question, Actor by, CancellationToken ct)
@@ -169,8 +169,9 @@ sealed class Questions
     /// <summary>The holder of a role's question could not answer (it could not start, ran out of time or was refused): its request ends, and the
     /// question goes to the next up the line, or waits vacant until its exit when there is none. Why is kept in what was tried. Refused when the
     /// question was answered or no longer stands at the holder that failed. The move cites the bus fact that caused it, else the question's last. A
-    /// question put to one agent's row is answered `Refused` with why instead: nobody stands in for that holder.</summary>
-    public async Task MoveUpAsync(QuestionId id, Holder failed, string why, CancellationToken ct, string[]? cause = null)
+    /// question put to one agent's row is answered `Refused` with why instead: nobody stands in for that holder. What was tried keeps the reason, a word of
+    /// the catalogue's (<see cref="Tried"/>); why, in Daoris's words, ends the holder's request.</summary>
+    public async Task MoveUpAsync(QuestionId id, Holder failed, string why, CancellationToken ct, string[]? cause = null, string reason = "fault")
     {
         using var _ = await locks.LockAsync("questions", Wait, ct);
         var q = Standing(id, failed);
@@ -179,7 +180,7 @@ sealed class Questions
         var (next, tried) = table.Above(failed, Casting.Normalize(q.Asked.Place));
         cause ??= Cite(q.Last);
         var (request, until) = Next(table, q.Asked, q.Id, next, q.VacantUntil, self, cause);
-        Append(new QuestionFact("moved", q.Id, Held: next is null ? "vacant" : "role", Holder: next, Tried: [.. q.Tried, $"{failed.Role} at {failed.Place}: {why}", .. tried], Until: until, Request: request), self, cause);
+        Append(new QuestionFact("moved", q.Id, Held: next is null ? "vacant" : "role", Holder: next, Tried: [.. q.Tried, new Tried(failed.Role, failed.Place, reason), .. tried], Until: until, Request: request), self, cause);
         if (q.Request is { } ended) bus.End(ended, Outcome.Refused, why, self);
     }
 
@@ -194,7 +195,7 @@ sealed class Questions
         foreach (var q in Fold().Where(q => q is { Answer: null, Taken: false, Held: "vacant" } && q.VacantUntil > clock.Now))
         {
             var (holder, _) = table.Walk(q.Asked.Role!, Casting.Normalize(q.Asked.Place), q.Asked.Agent);
-            if (holder is null || q.Tried.Any(t => t.StartsWith($"{holder.Role} at {holder.Place}:", StringComparison.Ordinal))) continue;   // a holder that failed is not the one it moves to
+            if (holder is null || q.Tried.Any(t => t.Role == holder.Role && t.Place == holder.Place)) continue;   // a holder that failed is not the one it moves to
             var (request, until) = Next(table, q.Asked, q.Id, holder, q.VacantUntil, self, Cite(q.Last));   // the first vacancy keeps its deadline
             Append(new QuestionFact("moved", q.Id, Held: "role", Holder: holder, Tried: q.Tried, Until: until, Request: request), self, Cite(q.Last));
             changed = true;
@@ -212,7 +213,7 @@ sealed class Questions
         {
             if (told.Kind == DeadlineKind) await ExpireAsync(q.Id, ct, cause);
             else if (q is { Held: "role", Request: { } r } && bus.Request(r)?.End?.Outcome == Outcome.TimedOut && q.Asked.Deadline > clock.Now)
-                await MoveUpAsync(new QuestionId(q.Id), q.Holder!, "no answer came within its turn", ct, cause);
+                await MoveUpAsync(new QuestionId(q.Id), q.Holder!, "no answer came within its turn", ct, cause, "turn");
         }
         catch (WorkRefusedException) { }   // answered, or moved on, meanwhile
     }
@@ -237,7 +238,7 @@ sealed class Questions
     /// <summary>The session started for a question, if any: the one that may answer it.</summary>
     public string? BoundSession(QuestionId id) => States().FirstOrDefault(s => s.Id == id.Value)?.Session;
 
-    public async Task AnswerAsync(QuestionId id, Outcome outcome, string words, Actor by, string? tier, CancellationToken ct)
+    public async Task AnswerAsync(QuestionId id, Outcome outcome, string words, Actor by, string? tier, CancellationToken ct, string? reason = null)
     {
         using var _ = await locks.LockAsync("questions", Wait, ct);
         var q = States().FirstOrDefault(s => s.Id == id.Value) ?? throw WorkWords.Refuse($"no question {id.Value}", WorkWords.RefusedQuestion);
@@ -252,13 +253,13 @@ sealed class Questions
                 throw WorkWords.Refuse("the asker, its makers and their family do not answer this question", WorkWords.RefusedOwnWork);
             if (q.Session != by.Id) throw WorkWords.Refuse("no holder was started as this actor for the question", WorkWords.RefusedUnbound);
         }
-        Settle(q, outcome, words, by, by.Kind == ActorKind.Owner ? "owner" : tier ?? "unreported", Cite(q.Last));
+        Settle(q, outcome, words, by, by.Kind == ActorKind.Owner ? "owner" : tier ?? "unreported", Cite(q.Last), reason);
     }
 
     /// <summary>The answer, then the request it stood at ended with it and the deadline's timer cancelled: every wait on the question ends.</summary>
-    void Settle(QuestionState q, Outcome outcome, string words, Actor by, string tier, string[] cause)
+    void Settle(QuestionState q, Outcome outcome, string words, Actor by, string tier, string[] cause, string? reason = null)
     {
-        Append(new QuestionFact("answered", q.Id, Outcome: outcome, Words: words, By: by.Id, Tier: tier), by, cause);
+        Append(new QuestionFact("answered", q.Id, Outcome: outcome, Words: words, By: by.Id, Tier: tier, Reason: reason), by, cause);
         if (q.Request is { } request) bus.End(request, outcome, words, by, tier);
         if (q.Timer is { } timer) bus.Cancel(timer, self);
     }

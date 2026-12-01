@@ -6,7 +6,11 @@ using System.Text.RegularExpressions;
 namespace Daoris.Plugins;
 
 /// <summary>Why a plugin or a press about one was refused: a manifest that does not read, a press that is not the owner's, a route nobody serves.</summary>
-public sealed class PluginRefusedException(string message) : InvalidOperationException(message);
+/// <summary>A refusal: its message is the console's and the log's, its reason the catalogue's words the window says it in.</summary>
+public sealed class PluginRefusedException(string message, Daoris.Kernel.Rows.Words reason) : InvalidOperationException(message)
+{
+    public Daoris.Kernel.Rows.Words Reason { get; } = reason;
+}
 
 /// <summary>A plugin's `plugin.json` (D64, D387), read whole before anything runs: its id, its version, the wire it speaks, the command that starts it where
 /// it speaks, and its sections (`agents`, `servers`, `tools`, `routes`, `subscribes`, `rows`). Surface is what the owner grants: the command and each section's
@@ -40,38 +44,38 @@ public sealed partial record Manifest(string Id, string Version, int Wire, IRead
             using var document = JsonDocument.Parse(System.IO.File.ReadAllText(Path.Combine(folder, File)));
             root = document.RootElement.Clone();
         }
-        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { throw Refuse($"{File} does not read: {e.Message}"); }
-        if (root.ValueKind != JsonValueKind.Object) throw Refuse($"{File} is not an object");
+        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { throw Refuse($"{File} does not read: {e.Message}", "plugins.refused.unreadable"); }
+        if (root.ValueKind != JsonValueKind.Object) throw Refuse($"{File} is not an object", "plugins.refused.unreadable");
         foreach (var part in root.EnumerateObject())
             if (part.Name is not ("id" or "version" or "wire" or "command" or "name" or "description") && !Sections.Contains(part.Name))
-                throw Refuse($"{File} has a part this build does not read: '{part.Name}'");
-        var id = Text(root, "id") is { } named && Named().IsMatch(named) ? named : throw Refuse("its id is missing, or not lower-case letters, digits and '-'");
-        if (id is "held" or "emitted") throw Refuse($"its id '{id}' is reserved: the plugins unit keeps a folder of that name beside the plugins'");
-        var version = Text(root, "version") ?? throw Refuse("its version is missing");
-        var wire = root.TryGetProperty("wire", out var w) && w.ValueKind == JsonValueKind.Number && w.TryGetInt32(out var n) ? n : throw Refuse("its wire is missing or not an integer");
-        if (wire != SpokenWire) throw Refuse($"it speaks wire {wire}; this build speaks wire {SpokenWire}");
+                throw Refuse($"{File} has a part this build does not read: '{part.Name}'", "plugins.refused.part", ("part", part.Name));
+        var id = Text(root, "id") is { } named && Named().IsMatch(named) ? named : throw Refuse("its id is missing, or not lower-case letters, digits and '-'", "plugins.refused.manifest", ("field", "id"));
+        if (id is "held" or "emitted") throw Refuse($"its id '{id}' is reserved: the plugins unit keeps a folder of that name beside the plugins'", "plugins.refused.reserved", ("plugin", id));
+        var version = Text(root, "version") ?? throw Refuse("its version is missing", "plugins.refused.manifest", ("field", "version"));
+        var wire = root.TryGetProperty("wire", out var w) && w.ValueKind == JsonValueKind.Number && w.TryGetInt32(out var n) ? n : throw Refuse("its wire is missing or not an integer", "plugins.refused.manifest", ("field", "wire"));
+        if (wire != SpokenWire) throw Refuse($"it speaks wire {wire}; this build speaks wire {SpokenWire}", "plugins.refused.wire", ("wire", wire.ToString(System.Globalization.CultureInfo.InvariantCulture)), ("spoken", SpokenWire.ToString(System.Globalization.CultureInfo.InvariantCulture)));
         var surface = new Dictionary<string, string>();
         List<string> command = [];
         if (root.TryGetProperty("command", out var c))
         {
             if (c.ValueKind != JsonValueKind.Array || c.GetArrayLength() == 0 || c.EnumerateArray().Any(word => word.ValueKind != JsonValueKind.String))
-                throw Refuse("its command is not a list of words");
+                throw Refuse("its command is not a list of words", "plugins.refused.manifest", ("field", "command"));
             command = [.. c.EnumerateArray().Select(word => word.GetString()!)];
             surface["command"] = JsonSerializer.Serialize(c);
         }
         foreach (var section in Sections.Where(s => root.TryGetProperty(s, out _)))
         {
             var entries = root.GetProperty(section);
-            if (entries.ValueKind != JsonValueKind.Array) throw Refuse($"its '{section}' is not a list");
+            if (entries.ValueKind != JsonValueKind.Array) throw Refuse($"its '{section}' is not a list", "plugins.refused.section", ("section", section));
             foreach (var entry in entries.EnumerateArray())
             {
                 var name = section == "subscribes" ? (entry.ValueKind == JsonValueKind.String ? entry.GetString() : null) : Text(entry, "name");
-                if (string.IsNullOrEmpty(name) || name.Contains('/') || name.Contains('@')) throw Refuse($"an entry of its '{section}' has no plain name");
-                if (!surface.TryAdd($"{section}/{name}", JsonSerializer.Serialize(entry))) throw Refuse($"its '{section}' names {name} twice");
+                if (string.IsNullOrEmpty(name) || name.Contains('/') || name.Contains('@')) throw Refuse($"an entry of its '{section}' has no plain name", "plugins.refused.entry", ("section", section));
+                if (!surface.TryAdd($"{section}/{name}", JsonSerializer.Serialize(entry))) throw Refuse($"its '{section}' names {name} twice", "plugins.refused.twice", ("section", section), ("name", name));
             }
         }
         if (command.Count == 0 && Spoken.Any(s => surface.Keys.Any(k => k.StartsWith(s + "/", StringComparison.Ordinal))))
-            throw Refuse("it declares what its own process serves but no command that starts it");
+            throw Refuse("it declares what its own process serves but no command that starts it", "plugins.refused.no-command");
         var manifest = new Manifest(id, version, wire, command, surface);
         if (command.Count > 0) manifest.Program(folder);   // its folder stands for the app folder it is copied to
         return manifest;
@@ -87,7 +91,7 @@ public sealed partial record Manifest(string Id, string Version, int Wire, IRead
         var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(app)) + Path.DirectorySeparatorChar;
         var full = Path.GetFullPath(word.Replace("${plugin}", root), root);
         return !word.Contains("${data}") && full.StartsWith(root, StringComparison.OrdinalIgnoreCase) ? full
-            : throw Refuse($"its command '{word}' starts a program outside its app folder: name one in it, or one by its full path");
+            : throw Refuse($"its command '{word}' starts a program outside its app folder: name one in it, or one by its full path", "plugins.refused.outside", ("command", word));
     }
 
     /// <summary>What a surface gains (`+`), loses (`-`) and declares anew (`~`) against the one granted, in order.</summary>
@@ -101,5 +105,6 @@ public sealed partial record Manifest(string Id, string Version, int Wire, IRead
     static string? Text(JsonElement element, string name) =>
         element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 
-    internal static PluginRefusedException Refuse(string why) => new(why);
+    internal static PluginRefusedException Refuse(string why, string key, params (string Name, string Value)[] args) =>
+        new(why, new Daoris.Kernel.Rows.Words(key, args.Length == 0 ? null : args.ToDictionary(a => a.Name, a => a.Value)));
 }

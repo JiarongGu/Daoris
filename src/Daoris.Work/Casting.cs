@@ -26,16 +26,16 @@ sealed record CastTable(IReadOnlyList<Holder> Rows, bool Readable, double Vacanc
 
     /// <summary>Who answers after the holder failed: the supervisor at the question's place and each level above it, or, when the failed holder
     /// was a supervisor, the levels above its own; null at the end of the line. What was tried goes with the miss.</summary>
-    public (Holder? Holder, IReadOnlyList<string> Tried) Above(Holder failed, string place)
+    public (Holder? Holder, IReadOnlyList<Tried> Tried) Above(Holder failed, string place)
     {
-        var tried = new List<string>();
+        var tried = new List<Tried>();
         var level = failed.Role == "supervisor" ? failed.Place : place;
         if (failed.Role == "supervisor" && !level.Contains('/')) return (null, tried);
         if (failed.Role == "supervisor") level = level[..level.LastIndexOf('/')];
         for (; ; level = level[..level.LastIndexOf('/')])
         {
             if (Rows.FirstOrDefault(r => r.Role == "supervisor" && r.Place == level) is { } row) return (row, tried);
-            tried.Add($"supervisor at {level}: nobody is cast");
+            tried.Add(new Tried("supervisor", level, "unset"));
             if (!level.Contains('/')) return (null, tried);
         }
     }
@@ -43,18 +43,18 @@ sealed record CastTable(IReadOnlyList<Holder> Rows, bool Readable, double Vacanc
     /// <summary>The holder of the question's role, else the supervisor of its repository, its workspace, then the machine; what was
     /// tried, and why each could not, goes with a miss. A normalized place always ends at the machine. A question put to one agent's row
     /// (<paramref name="agent"/>) stands there or nowhere.</summary>
-    public (Holder? Holder, IReadOnlyList<string> Tried) Walk(string role, string place, string? agent = null)
+    public (Holder? Holder, IReadOnlyList<Tried> Tried) Walk(string role, string place, string? agent = null)
     {
-        var tried = new List<string>();
-        var why = Readable ? "nobody is cast" : "the casting table cannot be read";
-        if (agent is not null) return All(role, place).FirstOrDefault(h => h.Agent == agent) is { } own ? (own, tried) : (null, [$"{role} of {agent} at {place}: {why}"]);
+        var tried = new List<Tried>();
+        var why = Readable ? "unset" : "unreadable";
+        if (agent is not null) return All(role, place).FirstOrDefault(h => h.Agent == agent) is { } own ? (own, tried) : (null, [new Tried(role, place, why)]);
         if (Find(role, place) is { } direct) return (direct, tried);
-        tried.Add($"{role} at {place}: {why}");
+        tried.Add(new Tried(role, place, why));
         if (role == "supervisor") return (null, tried);
         for (var level = place; ; level = level[..level.LastIndexOf('/')])
         {
             if (Rows.FirstOrDefault(r => r.Role == "supervisor" && r.Place == level) is { } row) return (row, tried);
-            tried.Add($"supervisor at {level}: {why}");
+            tried.Add(new Tried("supervisor", level, why));
             if (!level.Contains('/')) return (null, tried);
         }
     }

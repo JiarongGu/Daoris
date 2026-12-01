@@ -45,6 +45,11 @@ public sealed record Question
     public IReadOnlyList<string>? Makers { get; init; }
     /// <summary>The agent kind of the one row of its role it is put to (a panel's question): its holder's failure is its answer, never a move up its line.</summary>
     public string? Agent { get; init; }
+    /// <summary>What the asker asked to run, as it wrote it (a permission ask's tool and input): the owner decides on it, so their card shows it whole in a well,
+    /// and with <see cref="ActKind"/> the card is said in the policy's words, never in <see cref="What"/>, which is the holder's.</summary>
+    public string? Evidence { get; init; }
+    /// <summary>The places the act names, relative to the asker's copy, as the owner's card says them.</summary>
+    public string? Places { get; init; }
 
     /// <summary>Also run when a question is asked, so a copy made with `with` is held to the same words.</summary>
     internal void Check()
@@ -59,8 +64,14 @@ public sealed record Question
 }
 
 /// <summary>How a question ended; Tier is what the answering session reported (`owner` for the owner); Requests the bus requests it opened, in order, whose rows
-/// stand under a call that asked it.</summary>
-public sealed record QuestionAnswer(QuestionId Id, Outcome Outcome, string Words, string By, string Tier, IReadOnlyList<string>? Requests = null);
+/// stand under a call that asked it. Reason is set where Daoris read the answer rather than its answerer saying it (`unreadable`, `repeated`, `broke`): the row
+/// says it by the catalogue's `work.answer.&lt;reason&gt;`.</summary>
+public sealed record QuestionAnswer(QuestionId Id, Outcome Outcome, string Words, string By, string Tier, IReadOnlyList<string>? Requests = null, string? Reason = null);
+
+/// <summary>A holder a question could not stand at, and why, as a reason the catalogue words (`work.tried.<reason>`): nobody is cast there (`unset`), the casting
+/// cannot be read (`unreadable`), its run was refused (`refused`), ran out of time (`timed-out`), did not start (`not-started`) or failed (`fault`), or no
+/// answer came within its turn (`turn`).</summary>
+public sealed record Tried(string Role, string Place, string Reason);
 
 /// <summary>Who a role is cast to: its agent kind and account rule (`any` or an account), the model and effort it asks for when the row
 /// names them and its access (`restricted` (the default): the agent's approval mode, whose asks the judge answers; `full`: its no-ask mode), at the place the cast row names.</summary>

@@ -24,7 +24,7 @@ internal static class LinesWords
         ActGoOnTip = "lines.act.go-on.tip", ActSendNowTip = "lines.act.send-now.tip", ActRemoveTip = "lines.act.remove.tip", ActEditTip = "lines.act.edit.tip";
     public const string StoryStarted = "lines.story.started", StoryPartOpened = "lines.story.part-opened", StorySaid = "lines.story.said", StoryTurn = "lines.story.turn",
         StoryPartEnded = "lines.story.part-ended", StorySubmitted = "lines.story.submitted", StoryStopped = "lines.story.stopped", StoryLanded = "lines.story.landed", StoryClosed = "lines.story.closed",
-        StorySaidLines = "lines.story.said-lines", StorySaidDelivery = "lines.story.said-delivery", StoryTurnStopped = "lines.story.turn-stopped", StoryFinishing = "lines.story.finishing", StoryTakenBack = "lines.story.taken-back";
+        StorySaidLines = "lines.story.said-lines", StoryNudgeCommit = "lines.story.nudge.commit", StorySaidDelivery = "lines.story.said-delivery", StoryTurnStopped = "lines.story.turn-stopped", StoryFinishing = "lines.story.finishing", StoryTakenBack = "lines.story.taken-back";
     public const string RefusedVerb = "lines.refused.verb", RefusedRow = "lines.refused.row";
     /// <summary>Each act's refusals, `lines.refused.&lt;verb&gt;.&lt;reason&gt;`: the reason a line gives (<see cref="LineRefusedException.Reason"/>), or the words a press lacks.</summary>
     public const string RefusedSayWords = "lines.refused.say.words", RefusedSayNowWords = "lines.refused.say-now.words", RefusedEditWords = "lines.refused.edit.words",

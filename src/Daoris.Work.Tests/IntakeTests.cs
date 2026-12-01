@@ -37,7 +37,7 @@ public class IntakeTests
         var asker = work.Actors.Get(work.Bus.Journal().Single(p => p.Kind == "question.asked@1").Actor)!;
         Assert.Equal((ActorKind.Job, Intake.Role), (asker.Kind, asker.Role));   // the intake's own actor, never Work's
         Assert.DoesNotContain("/repos/", System.Text.Json.JsonSerializer.Serialize(rows.Values));
-        Assert.Contains("registered repositories:\nr\ns", rows.Values.Single(r => r.Kind == "prompt").Detail!.Authored);
+        Assert.Contains("registered repositories:\nr\ns", rows.Values.Single(r => r.Kind == "prompt").Title.Authored);
     }
 
     [Theory]

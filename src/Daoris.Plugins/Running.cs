@@ -67,11 +67,11 @@ public sealed partial class Plugins
 
     public string Ask(string kind, RouteCall call, string subject, Actor asker, DateTimeOffset deadline)
     {
-        if (kind is not (RouteCall.Perform or RouteCall.State)) throw Manifest.Refuse($"'{kind}' is not a route's request");
+        if (kind is not (RouteCall.Perform or RouteCall.State)) throw Manifest.Refuse($"'{kind}' is not a route's request", "plugins.refused.route-kind", ("kind", kind));
         var slash = call.Route.IndexOf('/');
-        if (slash <= 0) throw Manifest.Refuse($"'{call.Route}' is not <plugin>/<route>");
+        if (slash <= 0) throw Manifest.Refuse($"'{call.Route}' is not <plugin>/<route>", "plugins.refused.route-name", ("route", call.Route));
         var id = call.Route[..slash];
-        if (!Serving(id).Surface.ContainsKey("routes/" + call.Route[(slash + 1)..])) throw Manifest.Refuse($"the plugin {id} declares no route '{call.Route[(slash + 1)..]}'");
+        if (!Serving(id).Surface.ContainsKey("routes/" + call.Route[(slash + 1)..])) throw Manifest.Refuse($"the plugin {id} declares no route '{call.Route[(slash + 1)..]}'", "plugins.refused.route", ("plugin", id), ("route", call.Route[(slash + 1)..]));
         var request = options.Bus.Open(new Request(Answerer + id, deadline, subject), asker);
         var frame = new JsonObject { ["request"] = request, ["key"] = call.Key, ["kind"] = kind, ["subject"] = subject, ["actor"] = asker.Id, ["body"] = JsonSerializer.SerializeToNode(call, Web) };
         try { Deliver(id, frame, request); }

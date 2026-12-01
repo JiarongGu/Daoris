@@ -86,11 +86,11 @@ public class HolderRowsTests
         Assert.Equal([("request/rq-1", RowState.Failed, t), ("request/rq-2", RowState.Waiting, t.AddMinutes(30))], rows.Select(r => (r.Id, r.State, r.Since!.Value)));
         Assert.All(rows, r => Assert.Equal(("request", "line-1"), (r.Kind, r.Subject)));
         Assert.Equal(("work.request.ended.bare", "actor.bus", "outcome.timedout", null), (rows[0].Detail!.Words!.Key, rows[0].Detail!.Words!.Parts!["by"].Key, rows[0].Detail!.Words!.Parts!["outcome"].Key, rows[0].Deadline));   // the outcome is the catalogue's word, a job's own English is not shown, and an ended request waits on nothing
-        Assert.Equal((Shape.Fold, "work.talk.ask", "actor.builder", "outcome.pass", "stub-large"), (talk[0].Shape, talk[0].Title.Words!.Key, talk[0].Title.Words.Parts!["asker"].Key, talk[0].Title.Words.Parts["outcome"].Key, talk[0].Evidence.Tier));
+        Assert.Equal((Shape.Fold, "work.talk.ask", "actor.builder", "outcome.pass", "stub-large"), (talk[0].Shape, talk[0].Title.Words!.Key, talk[0].Title.Words!.Parts!["asker"].Key, talk[0].Title.Words!.Parts!["outcome"].Key, talk[0].Evidence.Tier));
         Assert.Equal(("work.request.ended.bare", "yes", "work.answer.detail.bare"), (settled.Detail!.Words!.Key, talk.Single(r => r.Kind == "answer").Title.Authored, talk.Single(r => r.Kind == "answer").Detail!.Words!.Key));   // ended by the answer, a request says its outcome alone: the words stand once, in the answer
         Assert.Equal(("work.answer.unreadable", "actor.holder", "outcome.broken"), (unread.Detail!.Words!.Key, unread.Detail.Words.Parts!["by"].Key, unread.Detail.Words.Parts["outcome"].Key));   // Daoris's reading of an answer is never the holder's own words
         Assert.Equal((Shape.Card, RowState.NeedsYou), (exit.Shape, exit.State));   // an agent's ask nobody could answer is the owner's decision card
-        Assert.Equal([("work.tried.turn", "reviewer"), ("work.tried.unset", "supervisor")], exit.Children.Select(c => exits.Single(r => r.Id == c).Title.Words!).Select(w => (w.Key, w.Args!["role"])));   // what was tried, each in the catalogue's words
+        Assert.Equal([("work.tried.turn", "reviewer"), ("work.tried.unset", "supervisor")], exit.Children.Where(c => c.StartsWith("tried/", StringComparison.Ordinal)).Select(c => exits.Single(r => r.Id == c).Title.Words!).Select(w => (w.Key, w.Args!["role"])));   // what was tried, each in the catalogue's words
     }
 
     [Fact]

@@ -95,6 +95,9 @@ const deletedIn = (repo) => new Set(git(repo, ['ls-files', '--deleted']).out.spl
  */
 export function removeWorktree(repo, path, { force = false, removeLink = removeLinkOnly, afterRemove = () => {}, seen = {} } = {}) {
   const links = [];
+  const same = (a, b) => (process.platform === 'win32' ? resolve(a).toLowerCase() === resolve(b).toLowerCase() : resolve(a) === resolve(b));
+  const trees = git(repo, ['worktree', 'list', '--porcelain']).out.split('\n').filter((l) => l.startsWith('worktree ')).map((l) => l.slice('worktree '.length)).filter((t) => !same(t, repo));
+  if (!trees.some((t) => same(t, path))) return { ok: false, links, why: `${path} is none of this repository's worktrees: ${trees.join(', ') || 'it has none'}` };
   if (existsSync(path) || lstatSyncSafe(path)) {
     for (const link of findLinks(path)) {
       const target = targetOf(link);

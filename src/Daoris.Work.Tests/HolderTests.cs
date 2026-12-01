@@ -313,7 +313,7 @@ public class HolderTests
 
         Assert.Equal(("prompt", Shape.Well, "work.prompt"), (prompt.Kind, prompt.Shape, prompt.Detail?.Words?.Key));   // the caption names the well; the prompt is in it
         Assert.Contains("You hold the role", prompt.Title.Authored);
-        Assert.Equal(("work.answer.detail", "actor.holder", "reader", "claude"), (row.Detail!.Words!.Key, row.Detail.Words.Parts!["by"].Key, row.Detail.Words.Parts["by"].Args!["role"], row.Detail.Words.Parts["by"].Args!["agent"]));
+        Assert.Equal(("work.answer.repeated", "actor.holder", "reader", "claude"), (row.Detail!.Words!.Key, row.Detail.Words.Parts!["by"].Key, row.Detail.Words.Parts["by"].Args!["role"], row.Detail.Words.Parts["by"].Args!["agent"]));
         Assert.Equal("Is this change sound?", row.Title.Authored);
         Assert.DoesNotContain("You hold the role", said);
         Assert.DoesNotMatch("actor-[0-9a-f]{6}", said);
@@ -331,7 +331,7 @@ public class HolderTests
         await work.Answer(id);
         var prompt = Assert.Single((await Rows.Of(work, "question", 2)).Values, r => r.Kind == "prompt");
 
-        Assert.True(prompt.Detail!.Authored!.Length <= 2001);
+        Assert.True(prompt.Title.Authored!.Length <= 2001);
         var log = string.Concat(Directory.EnumerateFiles(rig.Scratch.Path, "*", SearchOption.AllDirectories).Where(p => p.Contains("question")).Select(File.ReadAllText));
         Assert.Single(System.Text.RegularExpressions.Regex.Matches(log, "You hold the role"));
     }

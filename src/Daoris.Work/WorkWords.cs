@@ -19,7 +19,10 @@ static class WorkWords
     public const string WaitsRequest = "work.waits.request", RequestTitle = "work.request", RequestEnded = "work.request.ended", RequestEndedBare = "work.request.ended.bare", TalkAsk = "work.talk.ask", TalkAsking = "work.talk.asking",
         WaitsOwner = "work.waits.owner", ActYes = "work.act.yes", ActNo = "work.act.no",
         WaitsVacant = "work.waits.vacant", VacantDetail = "work.vacant.detail", QuestionDetail = "work.question.detail", ExitDetail = "work.exit.detail", AnswerDetail = "work.answer.detail", AnswerDetailBare = "work.answer.detail.bare",
-        WithdrawnDetail = "work.withdrawn.detail", PromptTitle = "work.prompt";
+        WithdrawnDetail = "work.withdrawn.detail", PromptTitle = "work.prompt", Evidence = "work.evidence", PermissionDetail = "work.permission.detail", PermissionDetailBare = "work.permission.detail.bare";
+    /// <summary>The families of keys a row names by a value: an act's kind (`work.kind.data.delete`), why a holder was passed (`work.tried.turn`), and why Daoris read
+    /// an answer as it did (`work.answer.unreadable`); each value is the closed list its type documents.</summary>
+    public const string Kind = "work.kind.", Tried = "work.tried.", AnswerReason = "work.answer.";
 
     public static Words Say(string key, params (string Name, string Value)[] args) =>
         new(key, args.Length == 0 ? null : args.ToDictionary(a => a.Name, a => a.Value));

@@ -249,7 +249,7 @@ public class PermissionTests
         var verdict = await ask(new PermissionAsk("Teleport", $$"""{"to":"stub:say {{said}}"}"""));
 
         Assert.Equal(expected, verdict.Kind);
-        var held = await World.RowWhere(world.WorkRows("question"), r => r.Title.Authored!.Contains("Teleport"));
+        var held = await QuestionAbout(world, "Teleport");
         Assert.NotEqual(RowState.NeedsYou, held.State);   // a role's question never needed the owner
     }
 
@@ -299,7 +299,7 @@ public class PermissionTests
         Cast(world, """{"role":"build","place":"machine","agent":"stub","account":"any"}""");   // no access named: restricted
 
         var line = await world.Start("Ask", "stub:allowkeys");
-        var question = await World.RowWhere(world.WorkRows("question"), r => r.Title.Authored!.Contains("Write"));   // the stub's ask names no place: unclassed, the permissions role's; nobody holds it here, so it is the final exit
+        var question = await QuestionAbout(world, "Write");   // the stub's ask names no place: unclassed, the permissions role's; nobody holds it here, so it is the final exit
 
         Assert.Equal(RowState.NeedsYou, question.State);
         Assert.Equal(RunMode.Build, world.Spy.Started.First(r => r.Prompt.Contains("stub:allowkeys")).Mode);

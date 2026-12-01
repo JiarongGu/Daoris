@@ -270,7 +270,7 @@ Behaviours proved (tests first, `Views.Tests/AnnounceTests`, `Page/src/core/sile
 A wait on a question names its request. Each request a question opened is a row of kind `request` (Work's), about the question's line or run and a child of the
 question's row: whom it asked; while open, as its wait, who answers (the holder as `Actors.Worded` says it) and who is next (the holder above it up its line as the
 casting reads now, else the owner, its exit), and until when (its `Deadline`, the bus request's, the holder's turn), read from `Bus.Request`, never re-derived; once
-ended, its outcome and who ended it. A line's open requests and its five newest ended ones are rows, older ones not; the bus keeps when each request was opened and
+ended, its outcome and who ended it. A request is a row while its question is (the follow-ups below bound them); the bus keeps when each request was opened and
 when it ended. A row line draws a row's `Deadline` by the until molecule. Delivery's wait on a route and the lines' waits on a supervisor do not name their request
 yet. An ask stands once in the story, where it was asked: settled, as its question with its requests under it; while its question waits, each of its requests on its
 own (who answers, then who, until when). An agent's ask to a role is agents' talk: one folded line (the asker, who answered, the outcome, the tier that ran) that
@@ -289,6 +289,35 @@ owner's colour, are the core's. An answer past the bounds (50 rows, 3 acts a row
 logged. A press on an act, at the version the owner read, returns to the plugin as a `rows.press@1` request asked as the presser (the owner, from the seat), and its rows
 are asked again once it ends; an entry an accepted update removes, or a plugin switched off, takes its rows with it, and a request about rows that ended unanswered is
 let go. No new shape was needed.
+
+## Window follow-ups (from the reviews of slices 14 and 15)
+
+- **The owner's permission card speaks the owner's language.** A question carries what the window needs as fields, never parsed from its words: its act kind,
+  `Evidence` (what the asker asked to run, as it wrote it: a permission ask's tool and input, a linked quest's repository, title and brief) and `Places` (the
+  places the act names, relative to the copy). A question with a kind and evidence is said as `work.kind.<kind>` (*Deleting data*), its detail the places and
+  what yes and no do (`work.permission.detail`, the asker a part); the evidence stands under the card as a well, captioned *What … asked to run*. Its `What`,
+  with the YES/NO instruction, is the holder's alone. A well under a card is drawn as everywhere: its caption (the row's detail) above it, its text (the
+  title) in it; what Daoris put to a holder is such a well, captioned *What the holder was told*.
+- **An answer is said once.** A request ended by its question's answer says who and the outcome (its evidence says when); the words stand in the answer's row
+  (an agent's ask) or the card, and the answer's row says who answered beneath them. An answer Daoris read rather than its holder said (last words that begin
+  with neither YES nor NO, the question repeated, a run that broke) carries its reason and is said as `work.answer.<reason>`, never as the holder's words; the
+  asker still reads the English.
+- **Rows bounded over a home's life.** Work's question rows are each open question and, of each subject's (a line's, a run's, an ask's) answered or withdrawn
+  ones, the newest twenty by their last fact (`WorkRows.Bounded`); requests follow their questions. The rest are counted on the subject's row as the figure
+  `questions-earlier`: an ask's (Work's own) and a line's (Lines reads `IWork.QuestionsEarlier`). A run's are not counted: Delivery does not read Work, and a
+  run asks a landing and a gate's few. The other sources, swept for rows kept per ended thing and never pruned: Work's holders (open questions only), settings
+  (the policy's kinds and the casting's numbers) and asks, quests, needs and proofs (kept: the owner browses asks and quests, and a need and a proof are an
+  ask's requirement by its quests); Lines' lines (kept, for the same reason; a line's story and parts grow with that line, not the home) and calls (the newest
+  fifty a line, counted); Delivery's runs (open, or finished in the last day); Copies' rows (the copies kept now); Agents' accounts (the owner's) and windows (those
+  that hold now); Plugins' rows (fifty an entry, the installed plugins); the Host's set-up plans (a repository being set up); Views composes the others.
+- **Who is next is said again when the casting changes.** A source re-sends a row whenever its build's version rises or what it says changed, at a version
+  above every one its id had, so a casting change alone updates the request rows it changes; a casting read refreshes Work's rows whether or not a vacant
+  question moved.
+- **English left in the Chinese window.** Daoris's nudge is a story line in the catalogue's words for its kind (`lines.story.nudge.commit`, the kind kept as the
+  word's `Key`), opening to the words told, as written. What an exit or a vacancy tried is a row under its card a holder (`work.tried.<reason>`: `unset`,
+  `unreadable`, `refused`, `timed-out`, `not-started`, `fault`, `turn`), the reason a field of the question's facts. A plugin's refusal carries its reason as
+  catalogue words (`plugins.refused.<reason>`); its message is the console's and the log's.
+- `tools/worktree-remove.mjs` refuses a path that is none of the repository's worktrees, naming those `git worktree list` gives (exit 1).
 
 ## Slice 16: the title strip
 

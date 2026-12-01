@@ -286,11 +286,11 @@ public class QuestionTests
         clock.Now += exit - TimeSpan.FromMinutes(1);
         var restarted = s.Work(clock);
         Assert.Equal(RowState.Waiting, (await TheRow(restarted, id)).State);   // vacant, after a restart too: a wait an agent holds, never the owner's yet
-        using var life = new CancellationTokenSource(TimeSpan.FromSeconds(30)); var bus = restarted.Bus.RunAsync(life.Token);
+        using var life = new CancellationTokenSource(TimeSpan.FromSeconds(30)); var bus = hours * 60 < deadline ? restarted.Bus.RunAsync(life.Token) : Task.CompletedTask;   // where the vacancy comes first: the question's own deadline would answer it
         var watched = restarted.Rows.Single(r => r.Kind == "question").Watch(life.Token).GetAsyncEnumerator(life.Token);
         while (await watched.MoveNextAsync() && watched.Current is not Upserted { Row.State: RowState.Waiting }) { }
         clock.Now += TimeSpan.FromMinutes(2);
-        while (await watched.MoveNextAsync() && watched.Current is not Upserted { Row.State: RowState.NeedsYou }) { }   // the vacancy's timer tells the watcher
+        while (hours * 60 < deadline && await watched.MoveNextAsync() && watched.Current is not Upserted { Row.State: RowState.NeedsYou }) { }   // the vacancy's timer tells the watcher
         life.Cancel(); await bus;
         foreach (var reader in new[] { work, s.Work(clock) })
         {
