@@ -8,19 +8,21 @@ public sealed record RequestEnd(Outcome Outcome, string Words, string By, string
 
 public sealed record RequestState(string Id, Request Asked, string Asker, RequestEnd? End);
 
-/// <summary>What a waiter waits on: a request's end or a timer's time, whichever comes first. A wait that names neither is refused here, so every
-/// wait ends.</summary>
+/// <summary>What a waiter waits on: a request's end or a timer's time, whichever comes first, and sooner a fact of a kind (by name, any version)
+/// about a subject, where it names one. A wait that names neither a request nor a timer is refused here, so every wait ends.</summary>
 public sealed record Wait
 {
-    public Wait(string? Request = null, string? Timer = null)
+    public Wait(string? Request = null, string? Timer = null, (string Kind, string Subject)? Fact = null)
     {
         if (string.IsNullOrWhiteSpace(Request) && string.IsNullOrWhiteSpace(Timer)) throw new ArgumentException("a wait names a request or a timer");
         this.Request = Request;
         this.Timer = Timer;
+        this.Fact = Fact;
     }
 
     public string? Request { get; }
     public string? Timer { get; }
+    public (string Kind, string Subject)? Fact { get; }
 }
 
 /// <summary>Requests and timers: their due times are facts in one log (`due.jsonl`), and one waiter sleeps to the earliest. At a request's deadline
@@ -48,7 +50,7 @@ public sealed partial class Bus
     public string Open(Request request, Actor asker)
     {
         var id = "rq-" + Guid.NewGuid().ToString("N")[..12];
-        Write(new DueFact("opened", id, request.Answerer, request.Deadline, request.Subject, By: asker.Id), new Envelope("request.opened@1", request.Subject, asker.Id));
+        due.Append(new DueFact("opened", id, request.Answerer, request.Deadline, request.Subject, By: asker.Id), new Envelope("request.opened@1", request.Subject, asker.Id));
         return id;
     }
 
@@ -58,7 +60,7 @@ public sealed partial class Bus
         using (locks.Lock("due", LockWait))
         {
             if (RequestOf(request) is not { State.End: null } held) return false;
-            Write(new DueFact("ended", request, Outcome: outcome, Words: words, By: by.Id, Tier: tier),
+            due.Append(new DueFact("ended", request, Outcome: outcome, Words: words, By: by.Id, Tier: tier),
                 new Envelope("request.ended@1", held.State.Asked.Subject, by.Id, [$"bus/due/{held.Seq}"]));
         }
         return true;
@@ -70,7 +72,7 @@ public sealed partial class Bus
     public string Set(string kind, string subject, DateTimeOffset at, Actor by)
     {
         var id = "tm-" + Guid.NewGuid().ToString("N")[..12];
-        Write(new DueFact("set", id, Due: at, Subject: subject, Kind: new Envelope(kind, subject, by.Id).Kind), new Envelope("timer.set@1", subject, by.Id));
+        due.Append(new DueFact("set", id, Due: at, Subject: subject, Kind: new Envelope(kind, subject, by.Id).Kind), new Envelope("timer.set@1", subject, by.Id));
         return id;
     }
 
@@ -82,12 +84,12 @@ public sealed partial class Bus
         using (locks.Lock("due", LockWait))
         {
             if (TimerOf(timer) is not { Over: false } t) return false;
-            Write(new DueFact(how, timer), new Envelope(how == "fired" ? t.Kind : "timer.cancelled@1", t.Subject, by.Id, [$"bus/due/{t.Seq}"]));
+            due.Append(new DueFact(how, timer), new Envelope(how == "fired" ? t.Kind : "timer.cancelled@1", t.Subject, by.Id, [$"bus/due/{t.Seq}"]));
         }
         return true;
     }
 
-    /// <summary>Until the named request has ended or the named timer is over (one never opened or set is over).</summary>
+    /// <summary>Until the named request has ended or the named timer is over (one never opened or set is over), or the named fact is journaled.</summary>
     public async Task WaitAsync(Wait wait, CancellationToken ct)
     {
         while (true)
@@ -95,6 +97,7 @@ public sealed partial class Bus
             var signal = changed.Task;
             if (wait.Request is { } r && RequestOf(r) is not { State.End: null }) return;
             if (wait.Timer is { } t && TimerOf(t) is not { Over: false }) return;
+            if (wait.Fact is { } f) lock (gate) if (told.Contains(f)) return;
             await signal.WaitAsync(ct);
         }
     }
@@ -139,12 +142,8 @@ public sealed partial class Bus
         }
     }
 
-    /// <summary>Appends (its journal line carries the fold forward first), and wakes every wait to look again.</summary>
-    void Write(DueFact fact, Envelope envelope)
-    {
-        due.Append(fact, envelope);
-        Interlocked.Exchange(ref changed, new(TaskCreationOptions.RunContinuationsAsynchronously)).SetResult();
-    }
+    /// <summary>Wakes every wait and the waiter to look again: each fact journaled does (a due fact once the fold holds it).</summary>
+    void Signal() => Interlocked.Exchange(ref changed, new(TaskCreationOptions.RunContinuationsAsynchronously)).SetResult();
 
     Held? RequestOf(string id)
     {

@@ -38,6 +38,7 @@ public sealed partial class Bus
     readonly Action<string> log;
     readonly object gate = new();
     readonly HashSet<(string Unit, string Stream, long Seq)> journaled = [];
+    readonly HashSet<(string Kind, string Subject)> told = [];   // each kind (by name) journaled about each subject: what a wait may name
     readonly List<Route> routes = [];
 
     /// <summary><paramref name="log"/> is told what went wrong that the bus went on past: a due item that could not be read or acted on.</summary>
@@ -50,7 +51,11 @@ public sealed partial class Bus
         journal = new FactLog<Pointer>(folder, "journal", clock);
         cursors = new FileStore(Path.Combine(folder, "cursors"));
         locks = new FileStore(folder);
-        foreach (var p in Journal()) journaled.Add((p.Unit, p.Stream, p.Seq));
+        foreach (var p in Journal())
+        {
+            journaled.Add((p.Unit, p.Stream, p.Seq));
+            told.Add((Name(p.Kind), p.Subject));
+        }
         due = new FactLog<DueFact>(folder, "due", clock);
         due.Journal((seq, envelope) =>
         {
@@ -72,9 +77,14 @@ public sealed partial class Bus
             if (!journaled.Add((unit, stream, seq))) return;
             var p = new Pointer(0, unit, stream, seq, e.Kind, e.Subject, e.Actor, e.Correlation ?? e.Causes?.FirstOrDefault() ?? $"{unit}/{stream}/{seq}");
             p = p with { N = journal.Append(p) };
+            told.Add((Name(p.Kind), p.Subject));
             foreach (var route in routes) if (route.Reads(p)) route.Enqueue(p);
         }
+        Signal();
     }
+
+    /// <summary>A kind's name, without its version.</summary>
+    static string Name(string kind) => kind[..kind.IndexOf('@')];
 
     /// <summary>Delivers each fact of the subscriber's kinds after its cursor, then each new one, until disposed.</summary>
     public IDisposable Subscribe(Subscriber subscriber)
@@ -101,7 +111,7 @@ public sealed partial class Bus
 
         public long Saved => saved;
 
-        public bool Reads(Pointer p) => p.N > highest && subscriber.Kinds.Contains(p.Kind[..p.Kind.IndexOf('@')]);
+        public bool Reads(Pointer p) => p.N > highest && subscriber.Kinds.Contains(Name(p.Kind));
 
         /// <summary>Under the bus's gate, in the journal's order.</summary>
         public void Enqueue(Pointer p)

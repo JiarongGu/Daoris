@@ -16,7 +16,8 @@ steward's scratch. Budget about 2,000 production lines across the Kernel, a new 
   across subjects; the cursor is written after the handler returns. A handler re-reads its subject's facts; the pointer is a
   hint. A consuming fact keyed by its cause is the receipt, so a second delivery decides the same.
 - **Requests.** `request { answerer: actor | role, deadline, subject }`, answered by one of the five outcomes; at its deadline
-  the bus writes `TimedOut`, and Work's chain names who is next. Every wait names a request or a timer.
+  the bus writes `TimedOut`, and Work's chain names who is next. Every wait names a request or a timer, and may also name a
+  fact about its subject that ends it sooner (an asker waits on `question.answered` and the question's deadline).
 - **Timers.** Due times are facts in one file (`bus/due.jsonl`, a request's deadline among them); one waiter sleeps to the
   earliest, a minute at most (a clock that jumped or a machine that slept is read again within one), and an item it cannot read
   or act on is logged and passed over; deadlines, retries (1, 2, 4, 8, 16 minutes) and account resets are timers.

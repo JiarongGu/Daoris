@@ -186,6 +186,24 @@ public class BusTests
     }
 
     [Fact]
+    public async Task A_wait_on_a_timer_and_a_fact_ends_when_that_fact_about_its_subject_is_journaled_and_its_timer_still_runs()
+    {
+        using var rig = new Rig();
+        var maker = rig.Agent();
+        var bus = rig.Bus();
+        var notes = rig.Notes();
+        bus.Attach("unit", notes);
+        var timer = bus.Set("question.deadline@1", "n-1", rig.Clock.Now.AddDays(1), rig.Job);
+        using var life = new CancellationTokenSource(Bound);
+        var waited = bus.WaitAsync(new Wait(Timer: timer, Fact: ("note.written", "n-1")), life.Token);
+
+        notes.Append("about another subject", new Envelope("note.written@1", "n-2", maker.Id));
+        notes.Append("the answer", new Envelope("note.written@1", "n-1", maker.Id));
+
+        await waited.WaitAsync(Bound);   // a day before its timer: the clock never moved
+    }
+
+    [Fact]
     public void A_wait_that_names_neither_a_request_nor_a_timer_is_refused_at_construction() =>
         Assert.Throws<ArgumentException>(() => new Wait());
 }

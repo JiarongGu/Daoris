@@ -241,15 +241,15 @@ sealed class Questions
             Settle(q, Outcome.TimedOut, "no answer came by its deadline", self, "none");
     }
 
-    /// <summary>The question's answer: read from its facts, so one given while nobody waited is never lost. The wait names the question's deadline
-    /// timer, which every answer ends; at the deadline the question is answered `TimedOut`.</summary>
+    /// <summary>The question's answer, read from its facts. The wait names the question's deadline timer and its `question.answered` fact, and ends
+    /// at whichever comes first; at the deadline the question is answered `TimedOut`.</summary>
     public async Task<QuestionAnswer> AnsweredAsync(QuestionId id, CancellationToken ct)
     {
         while (true)
         {
             var q = States().FirstOrDefault(s => s.Id == id.Value) ?? throw WorkWords.Refuse($"no question {id.Value}", WorkWords.RefusedQuestion);
             if (q.Answer is { } answer) return answer;
-            await bus.WaitAsync(new Wait(Timer: q.Timer), ct);
+            await bus.WaitAsync(new Wait(Timer: q.Timer, Fact: ("question.answered", q.Id)), ct);
             await ExpireAsync(q.Id, ct);
         }
     }
