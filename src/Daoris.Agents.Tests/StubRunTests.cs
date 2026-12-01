@@ -33,8 +33,10 @@ public class StubRunTests : IDisposable
         await h.SignedIn(TestAgents.Stub, "a");
         var calls = new List<string>();
         var (_, facts) = await h.Start(h.Request("stub:tool ask {\"role\":\"reviewer\",\"words\":\"may I\"}") with { Tools = [Ask(calls)], Mode = RunMode.Full });
-        Assert.Equal("tools [ask] discover ok: YES may I", One<Said>(await facts.ThroughTurn()).Text);
+        var turn = await facts.ThroughTurn();
+        Assert.Equal("tools [ask] discover ok: YES may I", One<Said>(turn).Text);
         Assert.Equal(["reviewer/may I"], calls);
+        Assert.Equal([false, true], turn.OfType<ServerGiven>().Where(s => s.Name == "daoris").Select(s => s.Connected));   // given at the open, connected once reached
 
         var handed = JsonNode.Parse(File.ReadAllText(Directory.GetFiles(h.Dir.Path, "mcp-servers", SearchOption.AllDirectories).Single()))!.AsArray();
         Assert.Equal("acp", handed.Single()!["type"]!.GetValue<string>());   // no program of ours is started for it

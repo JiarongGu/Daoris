@@ -94,6 +94,9 @@ static class Acp
                         conversation = replayed["result"]?["sessionId"]?.GetValue<string>() ?? conversation;
                         CountTurns(conversation, 0);
                     }
+                    // Test-only: a recorded turn's `updates` (usage, tool calls, a rate limit's meta) are sent in their order before its answer.
+                    foreach (var update in replayed["updates"] as JsonArray ?? [])
+                        Send(new JsonObject { ["method"] = "session/update", ["params"] = new JsonObject { ["sessionId"] = conversation, ["update"] = update!.DeepClone() } });
                     Send(new JsonObject { ["id"] = id.DeepClone(), ["result"] = replayed["result"]?.DeepClone() ?? new JsonObject() });
                     continue;
                 }
@@ -109,7 +112,7 @@ static class Acp
         return 0;
     }
 
-    // `replay.json` maps a method (a config option's as `session/set_config_option:<id>`) to `{"result": ...}` or `{"error": {code, message}}`, or `{"sequence": [...]}` of those, one for each ask in turn.
+    // `replay.json` maps a method (a config option's as `session/set_config_option:<id>`) to `{"result": ...}` (with the `updates` sent before it) or `{"error": {code, message}}`, or `{"sequence": [...]}` of those, one for each ask in turn.
     static JsonObject? Replayed(string method, JsonObject p)
     {
         var file = Path.Combine(home, "replay.json");

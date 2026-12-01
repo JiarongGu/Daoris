@@ -52,7 +52,7 @@ public class AccountRowsTests : IDisposable
         await foreach (var change in rows.Watch(Guard()))
         {
             found.Add(Assert.IsType<Upserted>(change).Row);
-            if (found.Count == count) break;
+            if (found.Count(r => r.Kind == AccountRows.RowKind) == count) break;
         }
         return found;
     }
@@ -130,9 +130,15 @@ public class AccountRowsTests : IDisposable
     public async Task Read_usage_asks_the_agents_once_and_shows_what_was_read_and_a_read_that_found_nothing_is_refused_with_words()
     {
         var id = Ready("a");
-        agents.Reads = [new WindowUse("five_hour", 0.95, clock.Now + Min(30))];
+        (agents.Reads, agents.Plan) = ([new WindowUse("five_hour", 0.95, clock.Now + Min(30)), new WindowUse("seven_day", 0.4, clock.Now + Min(600))], "team");
+        await using var mirror = new Mirror(rows);
         var answer = await rows.PressAsync(Press(await RowOf(id), "read-usage"), Guard());
-        Assert.Equal((1, "read"), (agents.ReadCount, answer.Row!.Evidence.How));
+        Assert.Equal((1, "read", "agents.account.act.read-usage"), (agents.ReadCount, answer.Row!.Evidence.How, answer.Row.Acts.Single(a => a.Verb == "read-usage").Label.Key));
+        // Under the card: the plan the probe named, then each window with its share and reset.
+        var shown = await mirror.Until(m => m.TryGetValue(id.Value, out var a) && a.Children.Count == 3 && a.Children.All(m.ContainsKey));
+        var under = shown[id.Value].Children.Select(c => shown[c]).ToList();
+        Assert.Equal((AccountWords.Plan, "team"), (under[0].Title.Words!.Key, under[0].Title.Words!.Args!["plan"]));
+        Assert.Equal([(AccountWords.WindowFive, 95, clock.Now + Min(30)), (AccountWords.WindowWeek, 40, clock.Now + Min(600))], under.Skip(1).Select(w => (w.Title.Words!.Key, w.Figures!["share"], w.Deadline!.Value)));
 
         agents.Reads = null;
         var none = await rows.PressAsync(Press(answer.Row, "read-usage"), Guard());
@@ -384,6 +390,7 @@ public class AccountRowsTests : IDisposable
     {
         public int ReadCount;
         public IReadOnlyList<WindowUse>? Reads;
+        public string? Plan;
         public Action? Before;
 
         public IReadOnlyList<AgentInfo> Known => [];
@@ -399,7 +406,7 @@ public class AccountRowsTests : IDisposable
             ReadCount++;
             Before?.Invoke();
             if (Reads is null) return Task.FromResult<Used?>(null);
-            var used = new Used(clock.Now, Reads);
+            var used = new Used(clock.Now, Reads, Plan);
             accounts.Record(account, used);   // throws for an account that has vanished
             return Task.FromResult<Used?>(used);
         }
