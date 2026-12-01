@@ -55,6 +55,8 @@ public sealed class Lines : ILines, IDisposable
         public Task WithdrawAsync(string line, int word, CancellationToken ct) => lines.Find(new LineId(line)).WithdrawAsync(word, ct);
         public Task RewordAsync(string line, int word, string words, CancellationToken ct) => lines.Find(new LineId(line)).RewordAsync(word, words, ct);
         public Task SendNowAsync(string line, int word, CancellationToken ct) => lines.Find(new LineId(line)).SendNowAsync(word, ct);
+        public Task StopTurnAsync(string line, CancellationToken ct) => lines.Find(new LineId(line)).StopTurnAsync(ct);
+        public Task FinishAsync(string line, CancellationToken ct) => lines.Find(new LineId(line)).FinishAsync(ct);
 
         /// <summary>Goes on now where an account of the same agent is ready: a hand-over to the agent it is on, which the owner may make over any pick.</summary>
         public Task GoOnAsync(string line, CancellationToken ct) =>
@@ -62,7 +64,8 @@ public sealed class Lines : ILines, IDisposable
 
         public LimitView? Limit(string line, LineState state)
         {
-            if (state.Waits != Line.PlaceWait || state.Parts.LastOrDefault() is not { } last) return null;
+            if (!LineRows.AtLimit(state)) return null;
+            var last = state.Parts[^1];
             var readings = lines.Options.Accounts.Of(new AgentId(last.Agent));
             var own = readings.FirstOrDefault(a => a.Id.Value == last.AccountId);
             var ready = readings.FirstOrDefault(a => a.Ready && a.Id.Value != last.AccountId);

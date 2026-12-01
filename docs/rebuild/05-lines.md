@@ -47,7 +47,11 @@ public interface ILines
 ## Inside
 
 - **Facts.** A fact log per line (the kernel's): `PartOpened(agent, account, conversation, why)`, `Said(words, level, by)`,
-  `Delivered(said)`, `TurnEnded(part)`, `PartEnded(part, kind)`, `Submitted(commit)`, `Moved(why)`, `Stopped(reason)`, and for a queued word the owner takes back or changes, `Withdrawn(word)` and `Reworded(word, words)`.
+  `Delivered(said)`, `TurnEnded(part)`, `PartEnded(part, kind)`, `Submitted(commit)`, `Moved(why)`, `Stopped(reason)`; for a queued word the owner takes back,
+  changes or sends now, `Withdrawn(word)`, `Reworded(word, words)` and `Hastened(word)` (one fact raises it to `now`, under the gate hold the decision runs in); and
+  the owner's acts, each recorded with their actor: `Finishing(word, by)` (Daoris's words to wrap up, held for the end of a turn, which it never starts) and
+  `TurnStopped(part, by)` (the part's turn is cancelled and nothing is told: the line waits for the owner's next word, which goes on in the same conversation; a
+  word of anyone else is held, and the stopped turn counts toward no streak). Daoris's words to an agent are never kept as the owner's.
 - **Start.** Work's `TakeAsync`; Delivery's `StartAsync` (its copy); the builder from the `build` role's casting (Work)
   and Agents' account choice; the first prompt is the standing words (the quest, its requirements, the copy's branch,
   "commit your work on this branch and end your turn when it is ready", the maker's `Co-Authored-By` line) and the brief.
@@ -64,7 +68,8 @@ public interface ILines
   read, commit submitted) before the part opens. Refused for the same agent and account, a closed quest, a stopped line, an agent with no
   account. Where no account of the agent is ready the hand-over waits like a limit (computed earliest reset, woken by the look) and held
   words go to the current part meanwhile; a hand-over asked while a limit ends the turn, or while the line waits to be placed, is honoured
-  when the next part opens. An account the owner picked is never left by a limit or a restart, nor by an agent's ask for a hand-over; the
+  when the next part opens, which is at once where an account of the named agent is ready (the owner's *Go on now with…* is such a hand-over), and a line whose
+  turn the owner stopped is handed over at once. An account the owner picked is never left by a limit or a restart, nor by an agent's ask for a hand-over; the
   owner's own hand-over (`by` is the owner) may leave it.
 - **Restart.** At start, each open line whose part's process is gone is read from its facts: the part ends as lost, the copy (its lease died
   with the host: Copies saved and freed it) is taken again from the line's branch and returned by the line when it is over, and the
@@ -80,9 +85,14 @@ public interface ILines
   tries are spent does the line wait on the `build` supervisor, asked once; where nobody supervises, the owner sees it (NeedsYou), the
   final exit. A word said after that tries once more.
 - **Rows.** Kind `line`: Title the quest; State Working (a turn runs), Waiting (on a turn's end, an account's reset, the
-  run's next step, with its deadline), NeedsYou (a question of the owner's), Done, Failed; acts `hand-over`, `finish` (a word for the turn's end), `stop-turn` (a word that stops the turn), `stop`
-  (confirm) and, where the line waits at an account's limit and another is ready, `go-on`; the form sends `say` at the turn's end or, as its urgent send, now. Children: one `part` row each (agent, tier ran, account by its name, started, ended with its kind; what it does now as WaitsOn; `stop-turn` while it runs; its last message as an `output` row), and beside them a `word` row for each queued word (`send-now`, `remove`, `edit`). Words in
-  `src/Daoris.Lines/Words.json`.
+  run's next step, the instant in its Deadline), NeedsYou (a question of the owner's, a turn they stopped), Done, Failed; Since the moment it came to stand
+  where it stands (a word or a tier does not move it). Acts `hand-over`, `finish` (until one is held), `stop-turn` (while a turn runs), `stop` (confirm) and,
+  where the last part ended at its limit and another account of the agent is ready, `go-on`; that limit wait names the account, its reset as the Deadline (or
+  says none is known). The form sends `say` at the turn's end, and its urgent send `say-now` now. A refusal is `lines.refused.<verb>.<reason>`. Children: one
+  `part` row each (agent, tier ran, account by its name, started, ended with its kind; what it does now as WaitsOn: thinking, between turns, a permission, at
+  its limit; `stop-turn` while it runs; its last message as an `output` row), and beside them a `word` row for each word the owner has queued (their own,
+  ordinary, held: `send-now`, `remove`, `edit`), labelled with what it waits for; Delivery's findings and Daoris's own words are never offered. In the story a
+  word taken back says so, a changed word shows what was told, and the owner's presses are window words. Words in `src/Daoris.Lines/Words.json`.
 
 ## Behaviours to prove (with the stub agent, scratch repositories, and Work, Delivery and Copies wired)
 

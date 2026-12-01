@@ -65,26 +65,22 @@ internal sealed class LineRows : IRowSource
             switch (press.Verb)
             {
                 case "stop": await deeds.StopAsync(line, ct); break;
-                case "stop-turn": await deeds.SayAsync(line, Line.StopTurnWords, Level.Now, ct); break;
-                case "finish": await deeds.SayAsync(line, Line.FinishWords, Level.Ordinary, ct); break;
+                case "stop-turn": await deeds.StopTurnAsync(line, ct); break;
+                case "finish": await deeds.FinishAsync(line, ct); break;
                 case "go-on": await deeds.GoOnAsync(line, ct); break;
                 case "hand-over":
-                    if (string.IsNullOrWhiteSpace(Payload("agent"))) return Refuse(LinesWords.RefusedAgent);
+                    if (string.IsNullOrWhiteSpace(Payload("agent"))) return Refuse(LinesWords.RefusedHandOverAgent);
                     await deeds.HandOverAsync(line, Payload("agent")!, ct);
                     break;
                 case "remove": await deeds.WithdrawAsync(line, WordOf(row.Id), ct); break;
                 case "send-now": await deeds.SendNowAsync(line, WordOf(row.Id), ct); break;
-                case "edit":
-                    if (string.IsNullOrWhiteSpace(Payload("words"))) return Refuse(LinesWords.RefusedWords);
-                    await deeds.RewordAsync(line, WordOf(row.Id), Payload("words")!, ct);
-                    break;
-                default:   // say
-                    if (string.IsNullOrWhiteSpace(Payload("words"))) return Refuse(LinesWords.RefusedWords);
-                    await deeds.SayAsync(line, Payload("words")!, Payload("level") == "now" ? Level.Now : Level.Ordinary, ct);
+                default:   // say, say-now and edit carry the owner's words
+                    if (Payload("words") is not { } words || string.IsNullOrWhiteSpace(words)) return Refuse($"lines.refused.{press.Verb}.words");
+                    await (press.Verb == "edit" ? deeds.RewordAsync(line, WordOf(row.Id), words, ct) : deeds.SayAsync(line, words, press.Verb == "say-now" ? Level.Now : Level.Ordinary, ct));
                     break;
             }
         }
-        catch (InvalidOperationException e) { return Refuse(LinesWords.RefusedHandOver, ("why", e.Message)); }
+        catch (LineRefusedException e) { return new Answer(null, new Words($"lines.refused.{press.Verb}.{e.Reason}", e.Args.Count == 0 ? null : e.Args)); }   // each act's refusals are its own keys
         lock (gate)
         {
             Refresh();
@@ -129,53 +125,60 @@ internal sealed class LineRows : IRowSource
 
     static Answer Refuse(string key, params (string, string)[] args) => new(null, LinesWords.Say(key, args));
 
-    /// <summary>The line's row, a row for each of its parts (each with the output it has given) and one for each word still queued. `limit` is what the accounts
-    /// say of a line that waits on one, read by the caller.</summary>
+    /// <summary>Whether the line waits at the limit its last part ended on: only then do the accounts say when it goes on, and which other is ready.</summary>
+    public static bool AtLimit(LineState state) => state.Waits == Line.PlaceWait && state.Parts.LastOrDefault() is { Ended: "Limit" };
+
+    static Dictionary<string, string> Args(params (string Name, string Value)[] args) => args.ToDictionary(a => a.Name, a => a.Value);
+
+    /// <summary>The line's row, a row for each of its parts (each with the output it has given) and one for each word the owner still has queued. `limit` is what
+    /// the accounts say of a line that waits at a limit, read by the caller. Since is when the line came to stand where it stands; a wait's instant is its Deadline.</summary>
     public static IEnumerable<Row> Describe(string line, LineState state, LimitView? limit = null)
     {
         var id = $"{LineKind}/{line}";
-        var (rowState, waits) = state switch
+        limit = AtLimit(state) ? limit : null;
+        var (rowState, waits, deadline) = state switch
         {
-            { Tip: not null } => (RowState.Done, null),
-            { Stopped: not null } => (RowState.Failed, null),
-            { OwnerAsks.Count: > 0 } => (RowState.NeedsYou, Text.Of(LinesWords.WaitsPermission)),
-            { Waits: Line.RetryWait } => (RowState.Waiting, Text.Of(LinesWords.WaitsTransient, new Dictionary<string, string> { ["at"] = state.RetryAt?.ToString("u", CultureInfo.InvariantCulture) ?? "", ["try"] = state.Tries.ToString(CultureInfo.InvariantCulture) })),
-            { TransientAsk: "supervisor", Waits: "ended:Transient" } => (RowState.Waiting, Text.Of(LinesWords.WaitsTransientSpent)),
-            { Waits: { } w } when w.StartsWith("ended:", StringComparison.Ordinal) =>
-                (RowState.NeedsYou, Text.Of(LinesWords.WaitsEnded, new Dictionary<string, string> { ["kind"] = w["ended:".Length..] })),
-            { Waits: Line.PlaceWait, Failures: > 0 } => (RowState.Waiting, Text.Of(LinesWords.WaitsRetry, new Dictionary<string, string> { ["why"] = state.FailedWhy ?? "" })),
-            { Waits: Line.PlaceWait } when limit is not null => (RowState.Waiting, Text.Of(LinesWords.WaitsLimit, new Dictionary<string, string> { ["account"] = limit.Account, ["at"] = limit.At?.ToString("u", CultureInfo.InvariantCulture) ?? "" })),
-            { Waits: Line.PlaceWait } => (RowState.Waiting, Text.Of(LinesWords.WaitsPlace)),
-            { Waits: { } w } => (RowState.NeedsYou, Text.Of(LinesWords.WaitsFault, new Dictionary<string, string> { ["why"] = w["fault:".Length..] })),
-            { Running: true } => (RowState.Working, null),
-            { Uncertain.Count: > 0 } => (RowState.NeedsYou, Text.Of(LinesWords.WaitsUncertain, new Dictionary<string, string> { ["count"] = state.Uncertain.Count.ToString(CultureInfo.InvariantCulture) })),
-            { Asked: "nobody" } => (RowState.NeedsYou, Text.Of(LinesWords.WaitsNobody)),
-            { Asked: "supervisor" } => (RowState.Waiting, Text.Of(LinesWords.WaitsSupervisor)),
-            _ => (RowState.Waiting, Text.Of(LinesWords.WaitsRun)),
+            { Tip: not null } => (RowState.Done, null, null),
+            { Stopped: not null } => (RowState.Failed, null, null),
+            { OwnerAsks.Count: > 0 } => (RowState.NeedsYou, Text.Of(LinesWords.WaitsPermission), null),
+            { Waits: Line.RetryWait } => (RowState.Waiting, Text.Of(LinesWords.WaitsTransient, Args(("try", state.Tries.ToString(CultureInfo.InvariantCulture)))), state.RetryAt),
+            { TransientAsk: "supervisor", Waits: "ended:Transient" } => (RowState.Waiting, Text.Of(LinesWords.WaitsTransientSpent), null),
+            { Waits: { } w } when w.StartsWith("ended:", StringComparison.Ordinal) => (RowState.NeedsYou, Text.Of(LinesWords.WaitsEnded, Args(("kind", w["ended:".Length..]))), null),
+            { Waits: Line.PlaceWait, Failures: > 0 } => (RowState.Waiting, Text.Of(LinesWords.WaitsRetry, Args(("why", state.FailedWhy ?? ""))), null),
+            { Waits: Line.PlaceWait } when limit is not null =>
+                (RowState.Waiting, Text.Of(limit.At is null ? LinesWords.WaitsLimitUnknown : LinesWords.WaitsLimit, Args(("account", limit.Account))), limit.At),
+            { Waits: Line.PlaceWait } => (RowState.Waiting, Text.Of(LinesWords.WaitsPlace), null),
+            { Waits: { } w } => (RowState.NeedsYou, Text.Of(LinesWords.WaitsFault, Args(("why", w["fault:".Length..]))), null),
+            { StoppedTurn: not null } => (RowState.NeedsYou, Text.Of(LinesWords.WaitsStopped), null),
+            { Running: true } => (RowState.Working, null, null),
+            { Uncertain.Count: > 0 } => (RowState.NeedsYou, Text.Of(LinesWords.WaitsUncertain, Args(("count", state.Uncertain.Count.ToString(CultureInfo.InvariantCulture)))), null),
+            { Asked: "nobody" } => (RowState.NeedsYou, Text.Of(LinesWords.WaitsNobody), null),
+            { Asked: "supervisor" } => (RowState.Waiting, Text.Of(LinesWords.WaitsSupervisor), null),
+            _ => (RowState.Waiting, Text.Of(LinesWords.WaitsRun), (DateTimeOffset?)null),
         };
-        // Stopping the line is held to confirm; finishing it (the builder wraps up at the turn's end) and stopping its turn (the builder waits for the next word) are presses of their own.
-        var goOn = state.Waits == Line.PlaceWait && limit?.Ready is { } ready ? new[] { new Act("go-on", LinesWords.Say(LinesWords.ActGoOn, ("account", ready)), false) } : [];
-        IReadOnlyList<Act> acts = state.Over ? [] :
-        [
-            new Act("hand-over", LinesWords.Say(LinesWords.ActHandOver), false), .. goOn, new Act("finish", LinesWords.Say(LinesWords.ActFinish), false),
-            new Act("stop-turn", LinesWords.Say(LinesWords.ActStopTurn), false), new Act("stop", LinesWords.Say(LinesWords.ActStop), true),
-        ];
+        // Stopping the line is held to confirm; finishing it (Daoris tells the builder to wrap up at the turn's end) and stopping its turn (while one runs) are presses of their own.
+        Act[] goOn = limit?.Ready is { } ready ? [new Act("go-on", LinesWords.Say(LinesWords.ActGoOn, ("account", ready)), false)] : [];
+        Act[] finish = state.Finishing ? [] : [new Act("finish", LinesWords.Say(LinesWords.ActFinish), false)];
+        Act[] stopTurn = state.Running ? [new Act("stop-turn", LinesWords.Say(LinesWords.ActStopTurn), false)] : [];
+        IReadOnlyList<Act> acts = state.Over ? [] : [new Act("hand-over", LinesWords.Say(LinesWords.ActHandOver), false), .. goOn, .. finish, .. stopTurn, new Act("stop", LinesWords.Say(LinesWords.ActStop), true)];
         // What the owner says to a live line goes in a box of its own: saying is the form's send (at the end of the turn) or its urgent send (now), not one of the line's other acts.
         var form = state.Over ? null : new FormSpec(new Act("say", LinesWords.Say(LinesWords.ActSay), false), "words", LinesWords.Say(LinesWords.FormWords), 3,
-            Urgent: new Act("say", LinesWords.Say(LinesWords.ActSayNow), false));
+            Urgent: new Act("say-now", LinesWords.Say(LinesWords.ActSayNow), false));
         var parts = state.Parts.Select(p => PartRow(line, p, state, limit)).ToList();
-        yield return new Row(id, LineKind, 0, Text.Written(state.Started.Title), Text.Written(state.Started.Branch), rowState, waits, state.Since, null,
+        yield return new Row(id, LineKind, 0, Text.Written(state.Started.Title), Text.Written(state.Started.Branch), rowState, waits, state.StateSince, deadline,
             acts, new Evidence("read", state.Since, null), [.. parts.Select(p => p.Id)], Subject: line, Form: form);   // a line is published under its quest's id: what a run and a question about it name
         foreach (var part in parts)
         {
             yield return part;
             yield return OutputRow(line, part, state);
         }
-        foreach (var word in state.Pending) yield return WordRow(line, word, state);
+        foreach (var word in state.Queued) yield return WordRow(line, word, state);
     }
 
+    /// <summary>A word the owner has queued, labelled with what it truly waits for: the turn's end, their next word after a stopped turn, or the line going on.</summary>
     static Row WordRow(string line, WordView word, LineState state) =>
-        new($"{WordKind}/{line}/{word.Id.ToString(CultureInfo.InvariantCulture)}", WordKind, 0, Text.Written(word.Words), Text.Of(LinesWords.WordQueued), RowState.Waiting, null, null, null,
+        new($"{WordKind}/{line}/{word.Id.ToString(CultureInfo.InvariantCulture)}", WordKind, 0, Text.Written(word.Words),
+            Text.Of(state.Running ? LinesWords.WordQueued : state.StoppedTurn is not null ? LinesWords.WordNextWord : LinesWords.WordHeld), RowState.Waiting, null, null, null,
             [new Act("send-now", LinesWords.Say(LinesWords.ActSendNow), false), new Act("remove", LinesWords.Say(LinesWords.ActRemove), false)],
             new Evidence("read", state.Since, null), [], Shape.Form, line,
             Form: new FormSpec(new Act("edit", LinesWords.Say(LinesWords.ActEdit), false), "words", LinesWords.Say(LinesWords.FormWords), 3, Initial: word.Words));
@@ -194,18 +197,21 @@ internal sealed class LineRows : IRowSource
         var args = new Dictionary<string, string> { ["tier"] = part.Tier ?? "-", ["account"] = part.Account };
         if (part.Ended is { } kind) args["kind"] = kind;
         var detail = Text.Of(part.Ended is null ? LinesWords.PartRunning : LinesWords.PartEnded, args);
-        var rowState = part.Ended switch { null => RowState.Working, "Done" or "Cancelled" => RowState.Done, _ => RowState.Failed };
-        // What the part does now: it asks the owner's leave, it thinks (the agents' doors report no more of a turn), it is limited until a time, or it has ended.
+        var running = part.Ended is null && state.Running;
+        var rowState = part.Ended switch { null => running ? RowState.Working : RowState.Idle, "Done" or "Cancelled" => RowState.Done, _ => RowState.Failed };
+        // What the part does now: it asks the owner's leave, it thinks (the agents' doors report no more of a turn), it is between turns, it is at its limit (until the
+        // deadline, where a reset is known), or it has ended.
+        var atLimit = part.Ended == "Limit" && limit is not null && state.Parts[^1].Id == part.Id;
         var now = part.Ended switch
         {
             null when state.OwnerAsks.Count > 0 => Text.Of(LinesWords.PartPermission),
-            null => Text.Of(LinesWords.PartThinking),
-            "Limit" when limit is not null && state.Parts[^1].Id == part.Id => Text.Of(LinesWords.PartLimited, new Dictionary<string, string> { ["at"] = limit.At?.ToString("u", CultureInfo.InvariantCulture) ?? "" }),
+            null => Text.Of(running ? LinesWords.PartThinking : LinesWords.PartIdle),
+            _ when atLimit => Text.Of(limit!.At is null ? LinesWords.PartLimitedUnknown : LinesWords.PartLimited),
             _ => null,
         };
-        var stop = part.Ended is null ? new[] { new Act("stop-turn", LinesWords.Say(LinesWords.ActStopTurn), false) } : [];
+        Act[] stop = running ? [new Act("stop-turn", LinesWords.Say(LinesWords.ActStopTurn), false)] : [];
         var number = part.Id.ToString(CultureInfo.InvariantCulture);
-        return new Row($"{PartKind}/{line}/{number}", PartKind, 0, Text.Written(part.Agent), detail, rowState, now, part.At, null, stop,
+        return new Row($"{PartKind}/{line}/{number}", PartKind, 0, Text.Written(part.Agent), detail, rowState, now, part.At, atLimit ? limit!.At : null, stop,
             new Evidence("read", part.At, part.Tier), [$"{OutputKind}/{line}/{number}"], Shape.Agent, line);
     }
 }
@@ -224,5 +230,7 @@ internal interface ILineDeeds
     Task WithdrawAsync(string line, int word, CancellationToken ct);
     Task RewordAsync(string line, int word, string words, CancellationToken ct);
     Task SendNowAsync(string line, int word, CancellationToken ct);
+    Task StopTurnAsync(string line, CancellationToken ct);
+    Task FinishAsync(string line, CancellationToken ct);
     LimitView? Limit(string line, LineState state);
 }

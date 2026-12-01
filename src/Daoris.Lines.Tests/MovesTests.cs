@@ -125,7 +125,7 @@ public class MovesTests
         foreach (var told in new[] { "not your memory", "Add a file.", "Only think about it.", "checks is red: b.txt is wrong.", "answer 3", World.Trailer })
             Assert.Contains(told, brief);
         Assert.True(Brief.Weight(brief) < 40_000);
-        Assert.Equal(RowState.Working, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "part" && r.Id.EndsWith("/2", StringComparison.Ordinal))).State);
+        Assert.Equal(RowState.Idle, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "part" && r.Id.EndsWith("/2", StringComparison.Ordinal))).State);   // open, between turns
     }
 
     [Fact]
@@ -275,7 +275,7 @@ public class MovesTests
         var line = await world.Start("Think", "Only think about it.");
         await world.Until(line, f => f.OfType<Settled>().Any(), "the first turn's end");
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => world.Lines.HandOverAsync(line, TestAgents.StubQuiet, "helper", Bound));
+        Assert.Equal("picked", (await Assert.ThrowsAsync<LineRefusedException>(() => world.Lines.HandOverAsync(line, TestAgents.StubQuiet, "helper", Bound))).Reason);
         await world.Lines.HandOverAsync(line, TestAgents.StubQuiet, "owner", Bound);
         await world.Until(line, f => f.OfType<PartOpened>().Count() == 2, "the owner's hand-over");
     }
@@ -321,7 +321,7 @@ public class MovesTests
         using var world = new World();
         var line = await world.Start("Think", "Only think about it.");
         await world.Until(line, f => f.OfType<Settled>().Any(), "the first turn's end");
-        await Assert.ThrowsAsync<InvalidOperationException>(() => world.Lines.HandOverAsync(line, TestAgents.Stub, "owner", Bound));   // it already is on that agent and account
+        Assert.Equal("same", (await Assert.ThrowsAsync<LineRefusedException>(() => world.Lines.HandOverAsync(line, TestAgents.Stub, "owner", Bound))).Reason);   // it already is on that agent and account
 
         await world.Lines.HandOverAsync(line, TestAgents.StubQuiet, "owner", Bound);
         await world.Until(line, f => f.OfType<TurnEnded>().Any(t => t.Part == 2), "the next part's first turn");
@@ -334,7 +334,7 @@ public class MovesTests
         Assert.Equal(world.Spy.Started[0].WorkingDirectory, world.Spy.Started[1].WorkingDirectory);   // the same copy
 
         await world.Lines.StopAsync(line, "enough", Bound);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => world.Lines.HandOverAsync(line, TestAgents.Stub, "owner", Bound));
+        Assert.Equal("stopped", (await Assert.ThrowsAsync<LineRefusedException>(() => world.Lines.HandOverAsync(line, TestAgents.Stub, "owner", Bound))).Reason);
     }
 
     [Fact]

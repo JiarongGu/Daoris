@@ -27,7 +27,8 @@ Views computes no state, wait, deadline or act. The module is `VIEWS`: request `
 `PRESS { row, verb, payload, version }` answers `{ row }` or `{ refusal }` (the words), and the pushed event `CHANGE { seq, upsert, remove }`
 carries whole rows. A gap in `seq` is answered by another `OPEN`, which is always a fresh snapshot. A press gets its
 actor from the channel and goes to the unit that owns the row's kind; the unit refuses a stale version where it matters.
-Views' own state is the owner's seen mark (facts, read once and kept in memory), which "finished since you left" reads.
+Views' own state is the owner's seen mark (facts, read once and kept in memory): the moment the window last closed, one for the whole window, which "finished since
+you left" and a session's *Since you left* read.
 
 **The conversations** are one selection (`HomePlace.Select`) that the side list, Home's sections, the activity badge and the status counts all read, so they cannot
 disagree: the lines, each in its state, and the owner's decision cards (rows a unit shapes as Card that need the owner or ended). A question names its line (`Subject`)
@@ -43,7 +44,7 @@ built by Vite; React and `@shenora/react` (pinned to the published version) are 
 - `gen/` (ignored, built): the row contract's types generated from the .NET records, and the catalogue keys as a union.
 - `tokens.css`: the earlier window's palette, type scale, space, radius and motion as custom properties (D386); light and dark by `prefers-color-scheme`, or by `data-theme`; the only file that holds a value (`check-css.ts`, with the twins and the contrast table as tests). `base.css` holds the reset and the base rules; one stylesheet sits beside each component.
 - `atoms/`: the only components that render raw elements: box, text, icon (an in-house sprite), button, field, chip (chip, pill, count), rule, disclosure, time (an instant, or its age that keeps itself current), well (mono text that scrolls inside its box and follows its end).
-- `molecules/`: state mark (colour + glyph + word), state line (state, the cause its unit worded, the age), meta and evidence lines (how known, as of when, the tier), act button (a held press fills the button for a second, for an act marked irreversible), note, prose, fold, said head, side item, place button, pick, bar, toast, label with count.
+- `molecules/`: state mark (colour + glyph + word), state line (state, the cause its unit worded, until when, the age), until (a row's deadline drawn by the time atom), meta and evidence lines (how known, as of when, the tier), act button (a held press fills the button for a second, for an act marked irreversible), note, prose, fold, said head, side item, place button, pick, bar, toast, label with count.
 - `organisms/`: one row renderer by `Shape` (the kernel's row contract says how a row is drawn), the decision card, the run card, the transcript, the composer (one box with picks, a second send *Send now*, and the row's other acts under it), the dock (open waits, queued words, the composer), the digest, the rail with the agent row, the side list, the activity and status bars, toasts, a keyed list.
 - `templates/`: `shell` (activity bar, side panel, pane, the rail from 80rem, status bar) and `reading` (bar, one scrolling column that follows the foot, the docked composer).
 - `places/`: Home first; each place composes organisms and a template, nothing else.
@@ -104,7 +105,22 @@ Behaviours proved (tests first, `src/Daoris.Host.Tests/ViewsTests.cs` and `check
 
 ## Slice 11: the session, pinned and caught up
 
-A line's bar says where it stands in one line (state, the cause its unit worded, how long: `Since` drawn as an age). Under the story, in the dock, stand the line's open waits (cards that need the owner, oldest first, in `section/waits`), the words queued for the end of the turn (rows of kind `word`, `section/queued`, each to *Send now*, edit or remove: the facts `Withdrawn` and `Reworded`) and the composer, whose second send, *Send now*, stops the turn first; once a wait is settled it stands in the story where it arose. The line offers *Hand over*, *Finish* (a word for the turn's end), *Stop the turn* (a word that stops it) and *Stop this line* (held to confirm) as separate presses; a line that waits on an account at its limit says on which and until when, and offers *Go on now with…* where another account of the agent is ready. Story rows carry a `Class` (owner, turn, part, effect, failure, close); an ended turn but the newest is one folded line, and nothing else is folded. Where the owner left off (the seen mark) Views stands a *Since you left* row, counted by class with no model, each line jumping to the first entry of its class. `session/<line>` has a fourth region, `region/rail` (from 80rem, shown or hidden by a press in the bar or Ctrl+Alt+B), whose first card is *Agents*: each part of the line with its state now (thinking, waiting on a permission, limited until, ended), account, the tier that ran and its age, *Open* for its last message in a `well` over the cards with a back press, and *Stop the turn*. Not yet: readers, holders and the Kernel's held processes in the card, an agent's family and maker, a part "in a tool" (the agents' doors report no tool state), the Environment, Progress and Changes cards and the narrow forms (slice 7).
+A line's bar says where it stands in one line (state, the cause its unit worded, until when where the wait has a `Deadline`, drawn by the time atom, and how long:
+`Since`, the moment the line came to stand there, drawn as an age). Under the story, in the dock, stand the line's open waits (cards that need the owner, oldest
+first, in `section/waits`), the words the owner has queued (rows of kind `word`, `section/queued`: their own ordinary words still held, each labelled with what it
+waits for and offering *Send now*, edit or remove; Delivery's findings and Daoris's own words are never there) and the composer, whose second send, *Send now*
+(`say-now`), stops the turn first. Once a wait is settled it stands in the story where it arose. The line offers *Hand
+over*, *Finish* (Daoris tells the builder, once, at the end of a turn, to wrap up; it never starts a turn), *Stop the turn* (while one runs: it is cancelled,
+nothing is told, and the line waits for the owner's next word) and *Stop this line* (held to confirm) as separate presses; each refusal is its act's own words.
+A line whose last part ended at its limit says on which account and until when (or that no reset is known), and offers *Go on now with…* where another account of
+the agent is ready. Story rows carry a `Class` (owner, turn, part, effect, failure, close); the owner's presses stand in the story as window words, a word taken back
+says so and a changed one shows what was told; an ended turn but the newest is one folded line, and nothing else is folded. Where the owner left off (the window's
+one seen mark: a mark per session is not built) Views stands a *Since you left* row, counted by class with no model, each line jumping to the first entry of its
+class. `session/<line>` has a fourth region, `region/rail` (from 80rem, shown or hidden by a press in the bar or
+Ctrl+Alt+B), whose first card is *Agents*: each part of the line with its state now (thinking, between turns, waiting on a permission, at its limit until its reset,
+ended), account, the tier that ran and its age, *Open* for its last message in a `well` over the cards with a back press, and *Stop the turn* while it runs. Not
+yet: Delivery's readers, Work's holders and the Kernel's held processes in the card, an agent's family and maker, a part "in a tool" (the agents' doors report no
+tool state), the Environment, Progress and Changes cards and the narrow forms (slice 7).
 
 Then, one slice each: the launcher and the swap (versioned builds, a current pointer, a drain and the recovery path); Settings. `Daoris.Web` stays in the
 reference area; nothing of it is read.

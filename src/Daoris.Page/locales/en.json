@@ -6,6 +6,7 @@
   "state.done": "Done",
   "state.failed": "Failed",
   "state.off": "Off",
+  "state.until": "until",
   "evidence.read": "read",
   "evidence.said": "said",
   "evidence.measured": "measured",

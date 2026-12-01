@@ -1,4 +1,6 @@
 using System.Text.Json;
+using Daoris.Delivery;
+using Daoris.Kernel;
 using Daoris.Kernel.Rows;
 using Xunit;
 
@@ -16,29 +18,33 @@ public class SessionActsTests
     public void A_live_line_offers_stop_finish_and_stop_the_turn_as_separate_presses_and_its_form_sends_at_the_end_of_the_turn_or_now()
     {
         var live = LineRows.Describe("q", Of(Open)).First();
+        var idle = LineRows.Describe("q", Of(Open, new TurnEnded(1, "done"), new Finishing(1, "owner-actor"))).First();
         var over = LineRows.Describe("q", Of(Open, new Stopped("x"))).First();
 
-        Assert.All(new[] { "stop", "finish", "stop-turn" }, verb => Assert.True(live.Offers(verb)));
+        Assert.All(new[] { "stop", "finish", "stop-turn", "say", "say-now" }, verb => Assert.True(live.Offers(verb)));
         Assert.Equal([false, false, true], new[] { "finish", "stop-turn", "stop" }.Select(v => live.Acts.Single(a => a.Verb == v).Confirm));   // only stopping the whole line is held to confirm
-        Assert.Equal(("say", "say", "lines.act.say-now"), (live.Form!.Send.Verb, live.Form.Urgent!.Verb, live.Form.Urgent.Label.Key));
+        Assert.Equal(("say", "say-now"), (live.Form!.Send.Verb, live.Form.Urgent!.Verb));
+        Assert.False(idle.Offers("stop-turn") || idle.Offers("finish"));   // no turn runs to stop, and the finish is held already
         Assert.Empty(over.Acts);
     }
 
     [Fact]
-    public void A_queued_word_is_a_row_to_send_now_remove_or_edit_and_a_withdrawn_or_reworded_word_changes_the_queue()
+    public void Only_the_owners_own_held_words_are_queued_to_send_now_remove_or_edit()
     {
         var said = new Said(1, "later", Level.Ordinary, "owner", null);
+        LineFact[] others = [new Said(2, "checks is red", Level.Ordinary, "delivery", "answered:1"), new Said(3, Line.NudgeWords, Level.Ordinary, "lines", null), new Finishing(4, "owner-actor"), new Said(5, "now", Level.Now, "owner", null)];
 
-        var rows = LineRows.Describe("q", Of(Open, said)).ToList();
-        var word = rows.Single(r => r.Kind == "word");
+        var rows = LineRows.Describe("q", Of([Open, said, .. others])).ToList();
+        var word = Assert.Single(rows, r => r.Kind == "word");
 
-        Assert.Equal(("word/q/1", "q", Shape.Form, "later"), (word.Id, word.Subject, word.Shape, word.Form!.Initial));
+        Assert.Equal(("word/q/1", "q", Shape.Form, "later", "lines.word.queued"), (word.Id, word.Subject, word.Shape, word.Form!.Initial, word.Detail!.Words!.Key));
         Assert.Equal(["send-now", "remove"], word.Acts.Select(a => a.Verb));
         Assert.Equal("edit", word.Form.Send.Verb);
         Assert.DoesNotContain("word/q/1", rows[0].Children);   // the parts are the line's children, the queue stands beside them
-        Assert.Empty(Of(Open, said, new Withdrawn(1)).Pending);
-        Assert.Equal("better", Of(Open, said, new Reworded(1, "better")).Pending.Single().Words);
+        Assert.Equal("lines.word.next-word", LineRows.Describe("q", Of(Open, new TurnStopped(1, "owner-actor"), new PartEnded(1, "Cancelled"), said)).Single(r => r.Kind == "word").Detail!.Words!.Key);
+        Assert.Equal("better", Of(Open, said, new Reworded(1, "better")).Queued.Single().Words);
         Assert.DoesNotContain(LineRows.Describe("q", Of(Open, said, new Withdrawn(1))), r => r.Kind == "word");
+        Assert.DoesNotContain(LineRows.Describe("q", Of(Open, said, new Hastened(1))), r => r.Kind == "word");   // a word sent now is in flight
     }
 
     [Fact]
@@ -66,24 +72,43 @@ public class SessionActsTests
 
         var row = LineRows.Describe("q", state, new LimitView("work", at, "spare")).First();
         var plain = LineRows.Describe("q", state, new LimitView("work", null, null)).First();
+        var lost = LineRows.Describe("q", Of(Open, new PartEnded(1, "Lost"), new Waits(Line.PlaceWait)), new LimitView("work", at, "spare")).First();
 
-        Assert.Equal(("lines.waits.limit", "work"), (row.WaitsOn!.Words!.Key, row.WaitsOn.Words.Args!["account"]));
-        Assert.Equal(at.ToString("u", System.Globalization.CultureInfo.InvariantCulture), row.WaitsOn.Words.Args["at"]);
+        Assert.Equal(("lines.waits.limit", "work", at), (row.WaitsOn!.Words!.Key, row.WaitsOn.Words.Args!["account"], row.Deadline));   // the instant is the row's deadline, drawn as a time
+        Assert.DoesNotContain(row.WaitsOn.Words.Args.Values, v => v.Contains(at.Year.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal));
+        Assert.Equal(("lines.waits.limit-unknown", null), (plain.WaitsOn!.Words!.Key, plain.Deadline));   // no reset known
         var goOn = row.Acts.Single(a => a.Verb == "go-on");
         Assert.Equal("spare", goOn.Label.Args!["account"]);
         Assert.DoesNotContain(plain.Acts, a => a.Verb == "go-on");
+        Assert.Equal(("lines.waits.place", null), (lost.WaitsOn!.Words!.Key, lost.Deadline));   // a wait to be placed that no limit ended is not a limit
+        Assert.DoesNotContain(lost.Acts, a => a.Verb == "go-on");
+    }
+
+    [Fact]
+    public void A_lines_since_is_when_it_came_to_stand_where_it_stands_not_its_last_fact()
+    {
+        var t = DateTimeOffset.UnixEpoch;
+        var facts = new (DateTimeOffset, LineFact)[] { (t, Begun), (t.AddMinutes(1), Open), (t.AddMinutes(5), new Said(1, "w", Level.Ordinary, "owner", null)), (t.AddMinutes(7), new PartTier(1, "x")) };
+
+        var working = LineRows.Describe("q", LineState.Of(facts)).First();
+        var waiting = LineRows.Describe("q", LineState.Of([.. facts, (t.AddMinutes(9), new TurnEnded(1, "done")), (t.AddMinutes(10), new Settled(1))])).First();
+
+        Assert.Equal((RowState.Working, t.AddMinutes(1)), (working.State, working.Since));   // the turn began when the part opened; a word and a tier do not move it
+        Assert.Equal((RowState.Waiting, t.AddMinutes(9)), (waiting.State, waiting.Since));
     }
 
     [Fact]
     public void An_ended_turn_is_one_line_the_newest_stays_whole_and_the_steps_that_matter_are_classed_so_none_is_folded_away()
     {
         var at = DateTimeOffset.UnixEpoch;
-        LineFact[] facts = [Open, new TurnEnded(1, "first\nand more"), new Said(1, "ok", Level.Ordinary, "owner", null), new TurnEnded(1, "second"), new PartEnded(1, "Error"), new Submitted("abc")];
+        LineFact[] facts = [Open, new TurnEnded(1, "first\nand more"), new Said(1, "ok", Level.Ordinary, "owner", null), new TurnEnded(1, "second"), new PartEnded(1, "Error"), new Submitted("abc"),
+            new Finishing(2, "owner-actor"), new TurnStopped(1, "owner-actor")];
 
         var rows = StoryRows.Of("l", [.. facts.Select(f => (at, f))]).ToList();
 
         var entries = rows.Where(r => r.Id.Length == "story/l/000000".Length).ToList();
-        Assert.Equal(["part", "turn", "owner", "turn", "failure", "effect"], entries.Select(r => r.Class));
+        Assert.Equal(["part", "turn", "owner", "turn", "failure", "effect", "owner", "owner"], entries.Select(r => r.Class));
+        Assert.Equal(["lines.story.finishing", "lines.story.turn-stopped"], entries.TakeLast(2).Select(r => r.Title.Words!.Key));   // the owner's presses are words of the window, never theirs
         Assert.Equal(Shape.Fold, entries[1].Shape);
         Assert.Equal("first", entries[1].Title.Authored);
         var inside = rows.Single(r => r.Id == entries[1].Children.Single());
@@ -93,7 +118,7 @@ public class SessionActsTests
     }
 }
 
-/// <summary>The presses on a live line, through its row source.</summary>
+/// <summary>The presses on a live line, through its row source: what the builder is told after each, and what the story says of it.</summary>
 [Trait("Category", "Process")]
 public class SessionPressTests
 {
@@ -101,26 +126,129 @@ public class SessionPressTests
 
     static Press Of(string row, string verb, object? payload = null) => new(row, verb, payload is null ? null : JsonSerializer.SerializeToElement(payload));
 
+    static IReadOnlyList<Row> Story(IReadOnlyList<LineFact> facts) => [.. StoryRows.Of("l", [.. facts.Select(f => (DateTimeOffset.UnixEpoch, f))])];
+
     [Fact]
-    public async Task Finish_is_a_word_for_the_turns_end_stop_the_turn_is_a_word_at_once_and_a_queued_word_is_removed_or_edited_by_press()
+    public async Task Stop_the_turn_tells_the_builder_nothing_no_nudge_follows_finish_starts_nothing_and_the_next_word_goes_on_in_its_conversation()
+    {
+        using var world = new World();
+        var line = await world.Start("Wait", "stub:wait");   // the turn runs until it is cancelled
+        var row = $"line/{line.Value}";
+
+        Assert.Null((await world.Lines.Rows.PressAsync(Of(row, "stop-turn"), Bound)).Refusal);
+        await world.Lines.LookAsync(Bound);
+        Assert.Null((await world.Lines.Rows.PressAsync(Of(row, "finish"), Bound)).Refusal);   // a line with no turn running: nothing starts
+
+        var facts = world.Facts(line);
+        Assert.Single(facts.OfType<PartOpened>());   // nothing reopened the conversation
+        Assert.Empty(facts.OfType<Sending>());   // the builder was told nothing, a nudge included
+        Assert.Equal("1", world.Turns(line));
+        var stopped = await World.RowWhere(world.Lines.Rows, r => r.Id == row);
+        Assert.Equal((RowState.NeedsYou, "lines.waits.stopped"), (stopped.State, stopped.WaitsOn?.Words?.Key));
+        Assert.DoesNotContain(Story(facts), r => r.Shape == Shape.SaidOwner);   // the presses are the owner's acts, never words put in their mouth
+
+        await world.Lines.SayAsync(line, "stub:say back to it", Level.Ordinary, "owner", Bound);   // the next word takes the line on
+        await world.Until(line, f => f.OfType<TurnEnded>().Any(), "the next word's turn");
+        facts = world.Facts(line);
+        var parts = facts.OfType<PartOpened>().ToList();
+        Assert.Equal(parts[0].Conversation, parts[1].Conversation);
+        Assert.Equal("back to it", facts.OfType<TurnEnded>().First().Last);
+        Assert.Equal(2, facts.OfType<Delivered>().Count(d => d.Word <= 2));   // the finish rode with it
+    }
+
+    [Fact]
+    public async Task Finish_on_a_running_line_is_told_once_at_the_turns_end_in_Daoris_words_never_as_the_owners()
+    {
+        using var world = new World();
+        var line = await world.Start("Hold", "stub:hold");   // the first turn is held until `release` exists
+        var row = $"line/{line.Value}";
+        Assert.Null((await world.Lines.Rows.PressAsync(Of(row, "finish"), Bound)).Refusal);
+        Assert.Empty(world.Facts(line).OfType<Sending>());   // no new turn now
+
+        File.WriteAllText(Path.Combine(world.StubHome, "release"), "");
+        await world.Until(line, f => f.OfType<Asked>().Any(), "the turns after the finish");
+        Assert.Null((await world.Lines.Rows.PressAsync(Of(row, "finish"), Bound)).Refusal);   // again, on the idle line: nothing starts
+
+        var facts = world.Facts(line);
+        Assert.Single(facts.OfType<TurnEnded>(), t => t.Last.Contains(Line.FinishWords, StringComparison.Ordinal));
+        Assert.Equal("2", world.Turns(line));
+        Assert.DoesNotContain(facts.OfType<Said>(), s => s.Words == Line.FinishWords);
+        Assert.DoesNotContain(Story(facts), r => r.Shape == Shape.SaidOwner);
+    }
+
+    [Fact]
+    public async Task A_word_sent_now_is_told_exactly_once_and_stands_once_in_the_story_across_a_restart()
     {
         using var world = new World();
         var line = await world.Start("Wait", "stub:wait");
-        var row = $"line/{line.Value}";
+        await world.Lines.SayAsync(line, "look at the second file", Level.Ordinary, "owner", Bound);
+        Assert.Null((await world.Lines.Rows.PressAsync(Of($"word/{line.Value}/1", "send-now"), Bound)).Refusal);
+        await world.Until(line, f => f.OfType<Asked>().Any(), "the turns after the word");
 
-        Assert.Null((await world.Lines.Rows.PressAsync(Of(row, "finish"), Bound)).Refusal);
-        await world.Lines.SayAsync(line, "first", Level.Ordinary, "owner", Bound);
-        await world.Lines.SayAsync(line, "second", Level.Ordinary, "owner", Bound);
-        var queued = $"word/{line.Value}/";
-        Assert.Null((await world.Lines.Rows.PressAsync(Of(queued + "2", "remove"), Bound)).Refusal);
-        Assert.Null((await world.Lines.Rows.PressAsync(Of(queued + "3", "edit", new { words = "better" }), Bound)).Refusal);
-        Assert.Null((await world.Lines.Rows.PressAsync(Of(row, "stop-turn"), Bound)).Refusal);
+        world.Reopen();
+        await world.Until(line, f => f.OfType<TurnEnded>().Any(t => t.Part == 3), "the turn after the restart");
 
         var facts = world.Facts(line);
-        Assert.Contains(facts.OfType<Said>(), s => s is { Words: Line.FinishWords, Level: Level.Ordinary, By: "owner" });
-        Assert.Contains(facts.OfType<Said>(), s => s is { Words: Line.StopTurnWords, Level: Level.Now, By: "owner" });
-        Assert.Contains(facts.OfType<Withdrawn>(), w => w.Word == 2);
-        Assert.Contains(facts.OfType<Reworded>(), w => w is { Word: 3, Words: "better" });
-        await world.Lines.StopAsync(line, "done with the test", Bound);
+        Assert.Single(facts.OfType<TurnEnded>(), t => t.Last.Contains("look at the second file", StringComparison.Ordinal));
+        Assert.Single(Story(facts), r => r.Title.Authored == "look at the second file");
+    }
+
+    [Fact]
+    public async Task A_removed_word_is_never_told_and_a_reds_findings_are_neither_removed_nor_edited_from_the_queue()
+    {
+        using var world = new World();
+        var line = await world.Start("Hold", "stub:hold");
+        await world.Lines.SayAsync(line, "first", Level.Ordinary, "owner", Bound);
+        await world.Lines.SayAsync(line, "second", Level.Ordinary, "owner", Bound);
+        world.Delivery.Inject(new Answered("checks", Outcome.Red, "b.txt is wrong."));
+        await world.Until(line, f => f.OfType<Said>().Any(s => s.By == "delivery"), "the red kept");
+        var queued = $"word/{line.Value}/";
+
+        Assert.Null((await world.Lines.Rows.PressAsync(Of(queued + "1", "remove"), Bound)).Refusal);
+        Assert.NotNull((await world.Lines.Rows.PressAsync(Of(queued + "3", "edit", new { words = "all green" }), Bound)).Refusal);
+        Assert.NotNull((await world.Lines.Rows.PressAsync(Of(queued + "3", "remove"), Bound)).Refusal);
+        File.WriteAllText(Path.Combine(world.StubHome, "release"), "");
+        await world.Until(line, f => f.OfType<TurnEnded>().Count() >= 2, "the turn the held words went in");
+
+        var facts = world.Facts(line);
+        var told = facts.OfType<TurnEnded>().ElementAt(1).Last;
+        Assert.Contains("second", told);
+        Assert.Contains("checks is red: b.txt is wrong.", told);
+        Assert.DoesNotContain("first", told);
+        Assert.DoesNotContain(Story(facts), r => r.Title.Authored == "first");   // the story says it was taken back, not that it was said
+    }
+
+    [Fact]
+    public async Task An_edited_word_is_told_in_its_new_text_across_a_restart_and_the_story_shows_that_text()
+    {
+        using var world = new World();
+        var line = await world.Start("Hold", "stub:hold");
+        await world.Lines.SayAsync(line, "stub:say old words", Level.Ordinary, "owner", Bound);
+        Assert.Null((await world.Lines.Rows.PressAsync(Of($"word/{line.Value}/1", "edit", new { words = "stub:say new words" }), Bound)).Refusal);
+
+        world.Reopen();
+        await world.Until(line, f => f.OfType<TurnEnded>().Any() && f.OfType<Delivered>().Any(d => d.Word == 1), "the resumed turn with the word");
+
+        var facts = world.Facts(line);
+        Assert.Equal("new words", facts.OfType<TurnEnded>().First().Last);
+        Assert.Equal("stub:say new words", Assert.Single(Story(facts), r => r.Shape == Shape.SaidOwner).Title.Authored);
+    }
+
+    [Fact]
+    public async Task Go_on_now_leaves_the_picked_account_at_its_limit_for_the_ready_one_and_a_refusal_names_its_verb_and_reason()
+    {
+        using var world = new World(second: true);
+        world.Pick = world.A;   // the owner's pick: a limit never leaves it by itself
+        var line = await world.Start("Think", "Only think about it.");
+        await world.Until(line, f => f.OfType<Asked>().Any(), "two commitless turns");
+        await world.Lines.SayAsync(line, "stub:limit", Level.Ordinary, "owner", Bound);   // this turn ends limited
+        var row = await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.Offers("go-on"));
+
+        Assert.Equal("lines.refused.hand-over.unknown", (await world.Lines.Rows.PressAsync(Of(row.Id, "hand-over", new { agent = "nobody" }), Bound)).Refusal?.Key);
+        Assert.Null((await world.Lines.Rows.PressAsync(Of(row.Id, "go-on"), Bound)).Refusal);
+        await world.Until(line, f => f.OfType<PartOpened>().Count() == 2, "the part on the ready account");
+
+        var next = world.Facts(line).OfType<PartOpened>().Last();
+        Assert.Equal(("b", "agent"), (next.Account, next.Why));
     }
 }

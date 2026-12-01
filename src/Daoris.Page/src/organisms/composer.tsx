@@ -28,9 +28,9 @@ export function Composer({ id }: { id: string }) {
   if (!row || !form) return null;
   const set = (key: string, value: string) => setValues((was) => ({ ...was, [key]: value }));
   const words = values[form.field] ?? form.initial ?? "";
-  const send = async (act: Act = form.send, level?: string) => {
+  const send = async (act: Act = form.send) => {
     try {
-      const reply = await press(row.id, act.verb, row.version, { ...values, [form.field]: words, ...(level ? { level } : {}) });
+      const reply = await press(row.id, act.verb, row.version, { ...values, [form.field]: words });
       setRefusal(reply.refusal ? ui("page.refused", { words: say(reply.refusal) }) : "");
       if (!reply.refusal) { setValues({}); toast("ok", ui("composer.sent", { act: say(act.label) })); }
     } catch { setRefusal(ui("page.refused", { words: ui("page.unreachable") })); }
@@ -53,7 +53,7 @@ export function Composer({ id }: { id: string }) {
           </>
         ) : null}
         <Box className="composer-send">
-          {form.urgent ? <ActButton act={form.urgent} primary={false} press={() => send(form.urgent, "now")} /> : null}
+          {form.urgent ? <ActButton act={form.urgent} primary={false} press={() => send(form.urgent)} /> : null}
           <ActButton act={form.send} primary press={() => send()} />
         </Box>
       </Box>

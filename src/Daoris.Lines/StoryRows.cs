@@ -16,16 +16,22 @@ internal static class StoryRows
         var agents = new Dictionary<int, string>();
         var tiers = new Dictionary<int, string>();
         var newest = facts.Select((f, n) => (f.Fact, n)).LastOrDefault(f => f.Fact is TurnEnded).n;   // the turn the owner reads whole; the earlier ones are one line each
+        // A word stands as it is now: taken back, it says so and never what it would have said; changed, it says what was told.
+        var taken = facts.Select(f => f.Fact).OfType<Withdrawn>().Select(w => w.Word).ToHashSet();
+        var now = new Dictionary<int, string>();
+        foreach (var r in facts.Select(f => f.Fact).OfType<Reworded>()) now[r.Word] = r.Words;
         for (var i = 0; i < facts.Count; i++)
         {
             var (at, fact) = facts[i];
             if (fact is PartOpened opened) agents[opened.Part] = opened.Agent;
             else if (fact is PartTier { Ran: not null } tier) tiers[tier.Part] = tier.Ran;
+            if (fact is Said said && taken.Contains(said.Word)) fact = new TakenBack();
+            else if (fact is Said changed && now.TryGetValue(changed.Word, out var words)) fact = changed with { Words = words };
             var (title, detail) = Entry(fact);
             if (title is null) continue;
             // An agent's words (or any other speaker's) name who spoke and the tier that ran; the owner's are the owner's; the rest of the story is steps and short lines.
             var turn = fact as TurnEnded;
-            var shape = fact switch { Said { By: "owner" } => Shape.SaidOwner, Said => Shape.SaidAgent, TurnEnded => Shape.SaidAgent, _ => Shape.Rule };
+            var shape = fact switch { Said { By: LinesOptions.Owner } => Shape.SaidOwner, Said => Shape.SaidAgent, TurnEnded => Shape.SaidAgent, _ => Shape.Rule };
             if (turn is not null && agents.TryGetValue(turn.Part, out var agent)) detail = Text.Written(agent);
             var number = i.ToString("D6", CultureInfo.InvariantCulture);
             var evidence = new Evidence("read", at, turn is not null ? tiers.GetValueOrDefault(turn.Part) : null);
@@ -52,13 +58,19 @@ internal static class StoryRows
         Stopped s => (Say(LinesWords.StoryStopped, ("why", s.Reason)), null),
         LandedOn l => (Say(LinesWords.StoryLanded, ("tip", l.Tip)), null),
         Closed c => (Say(LinesWords.StoryClosed, ("tip", c.Tip)), null),
+        TurnStopped => (Say(LinesWords.StoryTurnStopped), null),
+        Finishing => (Say(LinesWords.StoryFinishing), null),
+        TakenBack => (Say(LinesWords.StoryTakenBack), null),
         _ => (null, null),
     };
 
-    /// <summary>What a story entry is among its kind, which the window counts by: the owner's words, an agent's turn, a part's boundary, an outside effect, a failure, or a closing word.</summary>
+    /// <summary>A word the owner took back, as its story entry stands in for it.</summary>
+    sealed record TakenBack : LineFact;
+
+    /// <summary>What a story entry is among its kind, which the window counts by: the owner's words and acts, an agent's turn, a part's boundary, an outside effect, a failure, or a closing word.</summary>
     static string? Class(LineFact fact) => fact switch
     {
-        Said { By: "owner" } => "owner",
+        Said { By: LinesOptions.Owner } or TurnStopped or Finishing or TakenBack => "owner",
         Said => "said",
         TurnEnded => "turn",
         PartOpened or PartEnded { How: "Done" or "Cancelled" } => "part",
