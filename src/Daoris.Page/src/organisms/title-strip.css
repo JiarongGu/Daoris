@@ -10,15 +10,16 @@
 .title-strip-centre .button.search .text { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--ink-soft); }
 .title-strip-mark { display: flex; align-items: center; padding-right: var(--space-2); color: var(--ink); }
 .title-strip .button.square { width: var(--size-control-sm); min-height: var(--size-control-sm); }
+.title-strip .button.ghost:disabled { border-color: transparent; }
 /* The top edge resizes the window: the web view covers the frame's own, so a sliver asks the window for its size loop. A maximized window has no edge to drag. */
 .title-strip-sizer { position: absolute; inset: 0 0 auto 0; height: var(--space-1); z-index: var(--z-sticky); cursor: ns-resize; }
 .title-strip[data-maximized="yes"] .title-strip-sizer { display: none; }
 /* The caption buttons' room: kept, never drawn; the window cuts it out of the web view and paints its own buttons there. */
 .title-strip-room { display: flex; height: 100%; flex: none; margin-left: var(--space-2); }
 .title-strip-room > * { width: var(--size-caption); height: 100%; }
-.title-strip-waits { display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--size-control-sm); padding: 0 var(--space-2); border-radius: var(--radius-control); color: var(--ink-soft); font-size: var(--text-small); text-decoration: none; }
-.title-strip-waits:hover { background: var(--hover); color: var(--ink); }
+.title-strip-waits .link { display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--size-control-sm); padding: 0 var(--space-2); border-radius: var(--radius-control); color: var(--ink-soft); font-size: var(--text-small); }
+.title-strip-waits .link:hover { background: var(--hover); color: var(--ink); }
 .title-strip-waits .count { display: none; }
 /* Narrow: the waits' words leave for their count, and under 45rem the command centre is its glyph alone. */
-@media (max-width: 64rem) { .title-strip-waits .title-strip-words { display: none; } .title-strip-waits .count { display: inline-flex; } }
+@media (max-width: 64rem) { .title-strip-waits .title-strip-words { display: none; } .title-strip-waits .count { display: inline-flex; } .title-strip-waits[data-quiet] { display: none; } }
 @media (max-width: 45rem) { .title-strip-centre { flex: none; } .title-strip-centre .button.search { width: var(--size-control-sm); padding: 0; justify-content: center; } .title-strip-centre .button.search .text, .title-strip-centre .kbd { display: none; } }

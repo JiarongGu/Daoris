@@ -23,17 +23,19 @@ function Toggle({ id, glyph, shown, combo, onPress }: { id: string; glyph: Glyph
   return <Button size="square" variant="ghost" onClick={onPress} aria-pressed={shown} title={label} aria-label={label}><Icon name={glyph} /></Button>;
 }
 
-/// What waits on the owner, the one count in the window, as the core words it: its mark, its words (its count alone where the strip is narrow), and a press that
-/// goes where the row says.
+/// What waits on the owner, the one count in the window, as the core words it: its mark, its words (its count alone where the strip is narrow, and nothing there
+/// when the row carries no count), and a press that goes where the row says.
 function Waits() {
   const row = useRow("strip/waiting");
   if (!row) return null;
   const words = show(row.title);
   return (
-    <Link href={addressOf(row.opens ?? "home")} className="title-strip-waits" label={words}>
-      <StateMark state={row.state} quiet><Box className="title-strip-words"><Text>{words}</Text></Box></StateMark>
-      {row.detail ? <Count tone="you">{show(row.detail)}</Count> : null}
-    </Link>
+    <Box className="title-strip-waits" data-quiet={row.detail ? undefined : ""}>
+      <Link href={addressOf(row.opens ?? "home")} label={words}>
+        <StateMark state={row.state} quiet><Box className="title-strip-words"><Text>{words}</Text></Box></StateMark>
+        {row.detail ? <Count tone="you">{show(row.detail)}</Count> : null}
+      </Link>
+    </Box>
   );
 }
 
