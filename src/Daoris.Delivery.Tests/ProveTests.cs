@@ -168,14 +168,15 @@ public class ProveTests
         var (run, _) = await Submitted(rig);
         var looking = rig.Delivery.LookAsync(Bound);
         string? pid = null;
-        while (pid is null || !File.Exists(pid) || new FileInfo(pid).Length == 0)   // the gate writes its process id in the copy Prove took
+        int? id;
+        while ((id = GatePid.Read(pid)) is null)   // the gate writes its process id in the copy Prove took
         {
             // The copy's place is asked of git until it is known, then only its file is looked at: a git start for each look cost most of the
             // wait on a machine held by other runs.
             if (pid is null) try { pid = Path.Combine(rig.CopyPath($"prove/{run.Value}"), "pid.txt"); } catch (ArgumentOutOfRangeException) { }
             await Task.Delay(50, Bound);
         }
-        var process = System.Diagnostics.Process.GetProcessById(int.Parse(File.ReadAllText(pid)));
+        var process = System.Diagnostics.Process.GetProcessById(id.Value);
 
         await rig.Delivery.StopAsync(run, "no longer wanted", Bound);
         await looking;

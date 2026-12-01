@@ -378,6 +378,23 @@ sealed class FakeAnswerers : IAnswerers
     }
 }
 
+/// <summary>The process id a gate wrote in its copy, read only once the writer has let go and it parses: null until then. A read while the gate still
+/// holds the file open is not a failure but a not-yet (the file is opened sharing every access).</summary>
+static class GatePid
+{
+    public static int? Read(string? path)
+    {
+        if (path is null || !File.Exists(path)) return null;
+        try
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var reader = new StreamReader(stream);
+            return int.TryParse(reader.ReadToEnd().Trim(), out var id) ? id : null;
+        }
+        catch (IOException) { return null; }
+    }
+}
+
 static class ListExtensions
 {
     public static List<T> Add2<T>(this List<T> list, T item) { list.Add(item); return list; }
