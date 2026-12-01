@@ -112,5 +112,16 @@ Behaviours proved (tests first, `AccountRowsTests`, `UsageAndSignInTests`, `View
 3. The fleet reports Starting alone where the agent is signed in, and Browser then Checking where it asked for authentication (the stub holds `authenticate` while `login-hold` exists, for at most a minute, test-only).
 4. The account composer adds into a home of Daoris's own or the machine's, and the Studio draws each as an account.
 
+## Slice 12: set a repository up
+
+A repository's line in the Studio opens its set-up (`repository/<name>`, a place of the Studio's; `16-setup.md` holds the design). Its settings are rows the host publishes (`SetupRows`, kind `setup`), each with where its value comes from and *Clear* where it is not the default: the line and the push, the checks, the readers, the generated paths, the doctrine, and the builder, reader and supervisor at the repository's place. The plan is Delivery's (`Setup`), computed on each change of the owner's draft with nothing written: `daoris.json` before and after in a well, the doctrine's files from `daoris apply --plan`, the casting rows, what stops it and what the owner accepts. Apply is one held press; each step says done, refused with its reason, or skipped, and the repository's files land as one commit on its line.
+
+Behaviours proved (tests first, `SetupTests`, `CastTests`, `DoctrineTests`):
+1. A plan is computed and writes nothing.
+2. A checkout with uncommitted work stops the plan and refuses Apply.
+3. Apply writes exactly the plan and commits it once on the line.
+4. The casting rows land at the repository's place, beside the rows kept, and answer its roles.
+5. A value says where it comes from, and clearing it sets the default back.
+
 Then, one slice each: the launcher and the swap (versioned builds, a current pointer, a drain and the recovery path); Settings. `Daoris.Web` stays in the
 reference area; nothing of it is read.
