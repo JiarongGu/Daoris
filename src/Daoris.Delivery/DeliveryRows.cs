@@ -169,18 +169,18 @@ internal sealed class DeliveryRows : IRowSource
         return rows;
     }
 
-    /// <summary>One row per requirement (kind "requirement"): its outcome and what answered it, which gate ran or which agent read at which
-    /// tier, and when. A pass kept from an earlier candidate that still fits shows as it was given.</summary>
     /// <summary>The route call the run made last (kind `call`, class `route`, on its line's Calls card): the route, perform or state, and how its request
     /// ended, read from the bus.</summary>
     public static Row? Route(string runId, RunState run, Func<string, RequestState?> request) =>
         run.Routing is { Request: { } id } routed && request(id) is { } asked
             ? new Row($"{runId}/route/{id}", "call", 0, Text.Of(DeliveryWords.CallRoute, new Dictionary<string, string> { ["route"] = routed.Route, ["ask"] = routed.Ask }),
-                asked.End is { } end ? Text.Of(DeliveryWords.CallEnded, new Dictionary<string, string> { ["outcome"] = end.Outcome.ToString(), ["words"] = end.Words }) : null,
+                asked.End is { } end ? new Text(new Words(DeliveryWords.CallEnded, new Dictionary<string, string> { ["words"] = end.Words }, new Dictionary<string, Words> { ["outcome"] = end.Outcome.Worded() }), null) : null,
                 asked.End?.Outcome switch { null => RowState.Waiting, Outcome.Pass => RowState.Done, Outcome.Red or Outcome.Refused => RowState.Off, _ => RowState.Failed },
                 null, asked.Opened, asked.Asked.Deadline, [], new Evidence("read", asked.End?.At ?? asked.Opened, null), [], Shape.Line, run.Taken.Quest, Class: "route")
             : null;
 
+    /// <summary>One row per requirement (kind "requirement"): its outcome and what answered it, which gate ran or which agent read at which
+    /// tier, and when. A pass kept from an earlier candidate that still fits shows as it was given.</summary>
     public static IReadOnlyList<Row> Requirements(string runId, RunState run, IReadOnlyList<string> requirements) =>
     [
         .. requirements.Select(name =>

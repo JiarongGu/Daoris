@@ -22,6 +22,9 @@ public class QuestionTests
 
     static async Task<Row> TheRow(Work work, QuestionId id) => (await Rows.Of(work, "question", 1))[$"question/{id.Value}"];
 
+    /// <summary>What the one open request says the question waits on.</summary>
+    static async Task<Words> Waits(Work work) => (await Rows.Of(work, "request", 1)).Values.Single().WaitsOn!.Words!;
+
     static async Task<string> Refusal(Func<Task> act) => (await Assert.ThrowsAsync<WorkRefusedException>(act)).Reason.Key;
 
     /// <summary>A role question asked and its holder session started for it.</summary>
@@ -41,7 +44,7 @@ public class QuestionTests
 
         var id = await work.AskAsync(ToRole(), Ct);
         var row = await TheRow(work, id);
-        Assert.Equal((RowState.Waiting, "reader"), (row.State, row.WaitsOn!.Words!.Parts!["who"].Args!["role"]));
+        Assert.Equal((RowState.Waiting, "reader"), (row.State, (await Waits(work)).Parts!["who"].Args!["role"]));
         Assert.Empty(row.Acts);
         Assert.Equal(Shape.Card, row.Shape);   // a question is drawn as the decision card, said by its source
         Assert.Equal(ToRole().Subject, row.Subject);   // and names what it is about, so it stands on that line
@@ -62,7 +65,7 @@ public class QuestionTests
 
         var id = await work.AskAsync(ToRole(place: "/ws//repo"), Ct);
 
-        Assert.Equal("supervisor", (await TheRow(work, id)).WaitsOn!.Words!.Parts!["who"].Args!["role"]);
+        Assert.Equal("supervisor", (await Waits(work)).Parts!["who"].Args!["role"]);
         await work.BindAsync(id, "reader-1");
         await work.AnswerAsync(id, Outcome.Refused, "no", work.Holder(), Ct);
         Assert.Equal(work.Holder().Id, (await work.Answer(id)).By);
@@ -126,6 +129,7 @@ public class QuestionTests
         Assert.Equal((RowState.NeedsYou, Deadline), (row.State, row.Deadline));
         Assert.Equal(["yes", "no"], row.Acts.Select(a => a.Verb));
         Assert.Contains("it ships", row.Detail!.Words!.Args!["ifYes"]);
+        Assert.Equal("work.refused.owner-only", await Refusal(() => work.AnswerAsync(id, Outcome.Pass, "no", work.Holder(), Ct)));   // it takes the owner's channel alone
 
         var pressed = await work.Rows.Single(r => r.Kind == "question").PressAsync(new Press(row.Id, "yes", null), Ct);
         Assert.Equal(RowState.Done, pressed.Row!.State);
@@ -200,29 +204,10 @@ public class QuestionTests
 
         await work.AnswerAsync(id, Outcome.Pass, "fine", work.Holder(), Ct);
         Assert.Equal("work.refused.answered", await Refusal(() => work.AnswerAsync(id, Outcome.Red, "again", work.Holder(), Ct)));
-    }
 
-    [Fact]
-    public async Task A_maker_this_home_never_minted_cannot_be_checked_so_no_holder_answers_for_it()
-    {
-        using var s = new Scratch();
-        Cast(s, Row("reader", "machine"));
-        var work = s.Work();
-        var id = await work.AskAsync(ToRole() with { Makers = ["session-of-nobody"] }, Ct);
-        await work.BindAsync(id);
-
-        Assert.Equal("work.refused.own-work", await Refusal(() => work.AnswerAsync(id, Outcome.Pass, "x", work.Holder(), Ct)));
-    }
-
-    [Fact]
-    public async Task The_owners_question_takes_only_the_owners_channel()
-    {
-        using var s = new Scratch();
-        var work = s.Work();
-        var id = await work.AskAsync(ToOwner(), Ct);
-        Assert.Equal("work.refused.owner-only", await Refusal(() => work.AnswerAsync(id, Outcome.Pass, "no", work.Holder(), Ct)));
-        await work.AnswerAsync(id, Outcome.Refused, "no", work.Actors.Owner, Ct);
-        Assert.Equal(Outcome.Refused, (await work.Answer(id)).Outcome);
+        var unknown = await work.AskAsync(ToRole(asker: "builder-2") with { Makers = ["session-of-nobody"] }, Ct);   // a maker this home never minted cannot be checked
+        await work.BindAsync(unknown);
+        Assert.Equal("work.refused.own-work", await Refusal(() => work.AnswerAsync(unknown, Outcome.Pass, "x", work.Holder(), Ct)));
     }
 
     [Theory]
@@ -317,51 +302,26 @@ public class QuestionTests
         await bus;
     }
 
-    [Fact]
-    public async Task A_vacant_role_reaches_the_final_exit_at_the_questions_own_deadline_when_that_comes_before_its_vacancy_hours()
+    [Theory]
+    [InlineData(24, 10)]         // the question's own deadline comes before its vacancy hours
+    [InlineData(2, 24 * 60)]     // its vacancy hours come first, counted from when it became vacant
+    public async Task A_vacant_role_reaches_the_final_exit_at_its_vacancy_hours_or_the_questions_own_deadline_whichever_comes_first_and_a_restart_keeps_the_count(int hours, int deadline)
     {
         using var s = new Scratch();
-        File.WriteAllText(Path.Combine(s.Path, "casting.json"), """{"vacancyHours":24,"roles":[]}""");
+        File.WriteAllText(Path.Combine(s.Path, "casting.json"), $$"""{"vacancyHours":{{hours}},"roles":[]}""");
         var clock = new FakeClock();
         var work = s.Work(clock);
+        var exit = TimeSpan.FromMinutes(Math.Min(hours * 60, deadline));
 
-        var id = await work.AskAsync(ToRole() with { Deadline = clock.Now.AddMinutes(10) }, Ct);
-        clock.Now += TimeSpan.FromMinutes(9);
-        Assert.Equal(RowState.Waiting, (await TheRow(work, id)).State);
+        var id = await work.AskAsync(ToRole() with { Deadline = clock.Now.AddMinutes(deadline) }, Ct);
+        Assert.Empty((await TheRow(work, id)).Acts);
+        clock.Now += exit - TimeSpan.FromMinutes(1);
+        Assert.Equal(RowState.Waiting, (await TheRow(s.Work(clock), id)).State);   // vacant, after a restart too: a wait an agent holds, never the owner's yet
         clock.Now += TimeSpan.FromMinutes(2);
 
-        Assert.Equal(RowState.NeedsYou, (await TheRow(work, id)).State);
-    }
-
-    [Fact]
-    public async Task A_vacant_role_reaches_the_final_exit_only_after_its_vacancy_hours_counted_from_when_it_became_vacant_and_a_restart_keeps_the_count()
-    {
-        using var s = new Scratch();
-        File.WriteAllText(Path.Combine(s.Path, "casting.json"), """{"vacancyHours":2,"roles":[]}""");
-        var clock = new FakeClock();
-        var work = s.Work(clock);
-
-        var id = await work.AskAsync(ToRole(), Ct);
-        var row = await TheRow(work, id);
-        Assert.Equal(RowState.Waiting, row.State);   // vacant: a wait an agent holds, never the owner's yet
-        Assert.Empty(row.Acts);
-
-        clock.Now += TimeSpan.FromMinutes(119);
-        var restarted = s.Work(clock);   // a restart, still within the two hours
-        Assert.Equal(RowState.Waiting, (await TheRow(restarted, id)).State);
-        using var life = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-        var bus = restarted.Bus.RunAsync(life.Token);
-        var watched = restarted.Rows.Single(r => r.Kind == "question").Watch(life.Token).GetAsyncEnumerator(life.Token);
-        while (await watched.MoveNextAsync() && watched.Current is not Upserted { Row.State: RowState.Waiting }) { }
-        clock.Now += TimeSpan.FromMinutes(2);
-
-        while (await watched.MoveNextAsync() && watched.Current is not Upserted { Row.State: RowState.NeedsYou }) { }   // the vacancy's timer tells the watcher
-        Assert.Equal(RowState.NeedsYou, ((Upserted)watched.Current).Row.State);
-        life.Cancel();
-        await bus;
         foreach (var reader in new[] { work, s.Work(clock) })
         {
-            row = await TheRow(reader, id);
+            var row = await TheRow(reader, id);
             Assert.Equal((RowState.NeedsYou, "work.exit.detail"), (row.State, row.Detail!.Words!.Key));
             Assert.Equal(["yes", "no"], row.Acts.Select(a => a.Verb));
         }

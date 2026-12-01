@@ -17,5 +17,10 @@
   "actor.job.lines": { "en": "the lines unit", "zh": "开发线单元" },
   "actor.job.intake": { "en": "the intake", "zh": "接单环节" },
   "actor.plugin": { "en": "the {plugin} plugin", "zh": "{plugin} 插件" },
-  "actor.job.bus": { "en": "the bus", "zh": "总线" }
+  "actor.job.bus": { "en": "the bus", "zh": "总线" },
+  "outcome.pass": { "en": "yes", "zh": "通过" },
+  "outcome.red": { "en": "no", "zh": "不通过" },
+  "outcome.refused": { "en": "refused", "zh": "已拒绝" },
+  "outcome.timedout": { "en": "no answer in time", "zh": "未按时答复" },
+  "outcome.broken": { "en": "could not be answered", "zh": "无法答复" }
 }

@@ -87,17 +87,16 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
     static readonly IReadOnlyList<Kernel.Rows.Act> YesNo = [new Kernel.Rows.Act("yes", WorkWords.Say(WorkWords.ActYes), true), new Kernel.Rows.Act("no", WorkWords.Say(WorkWords.ActNo), true)];
 
     /// <summary>One wait is one row: the holder's (Waiting), the owner's or the final exit's (NeedsYou, with yes and no), then Done or
-    /// Failed by how it ended. A holder's wait names its request as the bus holds it: who answers, until its deadline, and who is next up the chain
-    /// (<paramref name="next"/>, else the owner). An agent's ask to a role (<paramref name="talk"/> says its asker is a line's agent) is agents' talk: one
-    /// folded line, the asker, who answered and the outcome, opening to what was put to the holder and the answer; one nobody could answer is the owner's card.</summary>
-    public static IReadOnlyList<Row> QuestionRows(IReadOnlyList<QuestionState> questions, DateTimeOffset now, Func<string?, Words> who,
-        Func<string, RequestState?> request, Func<QuestionState, Words?> next, Func<string?, bool> talk) =>
+    /// Failed by how it ended. The bus's requests it opened stand under it, after what was put to the holder; a wait at a holder is its open request's to say.
+    /// An agent's ask to a role (<paramref name="talk"/> says its asker is a line's agent) is agents' talk: one folded line, the asker, who answered and the
+    /// outcome, opening to what was put to the holder, its requests and the answer; one nobody could answer is the owner's card.</summary>
+    public static IReadOnlyList<Row> QuestionRows(IReadOnlyList<QuestionState> questions, DateTimeOffset now, Func<string?, Words> who, Func<string?, bool> talk) =>
         questions.SelectMany(q =>
         {
             var a = q.Asked;
             static Dictionary<string, string> args(params (string, string)[] pairs) => pairs.ToDictionary(p => p.Item1, p => p.Item2);
             Text detail = q.Answer is { } done
-                ? new Text(new Words(WorkWords.AnswerDetail, args(("outcome", done.Outcome.ToString()), ("words", done.Words)), new Dictionary<string, Words> { ["by"] = who(done.By) }), null)
+                ? new Text(new Words(WorkWords.AnswerDetail, args(("words", done.Words)), new Dictionary<string, Words> { ["outcome"] = done.Outcome.Worded(), ["by"] = who(done.By) }), null)
                 : q.Taken ? Text.Of(WorkWords.WithdrawnDetail)
                 : q.Held == "exit"
                     ? Text.Of(WorkWords.ExitDetail, args(("what", a.What), ("since", q.Since.ToString("u")), ("tried", string.Join("; ", q.Tried))))
@@ -108,39 +107,44 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
             var state = q.Answer is { } ended ? ended.Outcome is Kernel.Outcome.Pass or Kernel.Outcome.Refused ? RowState.Done : RowState.Failed
                 : q.Taken ? RowState.Off : q.Held is "role" or "vacant" ? RowState.Waiting : RowState.NeedsYou;
             var open = q is { Answer: null, Taken: false };
-            var holder = q.Holder is { } h ? Kernel.Actors.Worded(ActorKind.Agent, h.Role, null, h.Agent) : Kernel.Actors.Worded(ActorKind.Agent, a.Role);
-            var standing = open && q is { Held: "role", Request: { } r } ? request(r) : null;
-            var waits = !open ? null : q.Held == "role"
-                ? new Text(new Words(WorkWords.WaitsRequest, null, new Dictionary<string, Words> { ["who"] = holder, ["next"] = next(q) ?? Kernel.Actors.Worded(ActorKind.Owner) }), null)
-                : q.Held == "vacant" ? Text.Of(WorkWords.WaitsVacant, args(("role", a.Role ?? ""), ("until", q.VacantUntil?.ToString("u") ?? "")))
+            var waits = !open || q.Held == "role" ? null : q.Held == "vacant" ? Text.Of(WorkWords.WaitsVacant, args(("role", a.Role ?? ""), ("until", q.VacantUntil?.ToString("u") ?? "")))
                 : Text.Of(WorkWords.WaitsOwner);
             // What Daoris put to the holder is folded aside, a row of its own that the card opens on a press; the card says what was asked and what came back.
             var prompt = q.Prompt is null ? null : $"prompt/{q.Id}";
             var talking = a is { Role: not null, ToOwner: false, ActKind: null } && q.Held != "exit" && talk(a.AskerActor);   // at its exit it is the owner's decision card
             var said = talking && q.Answer is { } told ? new Row($"answer/{q.Id}", "answer", q.Version, Text.Written(told.Words), detail, state, null, q.Since, null, [], new Evidence("said", q.Since, told.Tier), [], Shape.Line, a.Subject) : null;
-            var title = !talking ? Text.Written(a.What) : new Text(new Words(q.Answer is null ? WorkWords.TalkAsking : WorkWords.TalkAsk, q.Answer is { } o ? args(("outcome", o.Outcome.ToString())) : null,
-                new Dictionary<string, Words> { ["asker"] = who(a.AskerActor), ["holder"] = q.Answer is { } by ? who(by.By) : holder }), null);
-            var card = new Row($"question/{q.Id}", "question", q.Version, title, talking ? null : detail, state, waits, q.Since, standing?.Asked.Deadline ?? a.Deadline,
-                open && q.Held is "owner" or "exit" ? YesNo : [], new Evidence("said", q.Since, q.Answer?.Tier), [.. new[] { prompt, said?.Id }.OfType<string>()], talking ? Shape.Fold : Shape.Card, a.Subject);
+            var parts = new Dictionary<string, Words> { ["asker"] = who(a.AskerActor), ["holder"] = q.Answer is { } by ? who(by.By) : q.Holder is { } h ? Kernel.Actors.Worded(ActorKind.Agent, h.Role, null, h.Agent) : Kernel.Actors.Worded(ActorKind.Agent, a.Role) };
+            if (q.Answer is { } o) parts["outcome"] = o.Outcome.Worded();
+            var title = talking ? new Text(new Words(q.Answer is null ? WorkWords.TalkAsking : WorkWords.TalkAsk, null, parts), null) : Text.Written(a.What);
+            var card = new Row($"question/{q.Id}", "question", q.Version, title, talking ? null : detail, state, waits, q.Since, a.Deadline, open && q.Held is "owner" or "exit" ? YesNo : [],
+                new Evidence("said", q.Since, q.Answer?.Tier), [.. new[] { prompt }.Concat((q.Requests ?? []).Select(r => $"request/{r}")).Append(said?.Id).OfType<string>()], talking ? Shape.Fold : Shape.Card, a.Subject);
             var rows = new List<Row> { card };
             if (prompt is not null) rows.Add(new Row(prompt, "prompt", q.Version, Text.Of(WorkWords.PromptTitle), Text.Written(q.Prompt!), RowState.Idle, null, q.Since, null, [], new Evidence("said", q.Since, null), [], Shape.Well, a.Subject));
             if (said is not null) rows.Add(said);
             return rows;
         }).ToList();
 
-    /// <summary>Each request the bus opened for a question (kind `request`, about the question's line or run): whom it asked, until when, and how it ended and by whom,
-    /// read from the bus, never re-derived; the rail's Calls card lists them, and one that ended is a step of the line's story where it was asked.</summary>
-    public static IReadOnlyList<Row> RequestRows(IReadOnlyList<QuestionState> questions, Func<string, RequestState?> request, Func<string?, Words> who) =>
-        [.. questions.SelectMany(q => (q.Requests ?? []).Select(request).OfType<RequestState>().Select(r =>
+    /// <summary>How many of a line's ended requests stay rows, the newest; its open ones always do.</summary>
+    const int EndedKept = 5;
+
+    /// <summary>Each request the bus opened for a question (kind `request`, about the question's line or run, under its question's row), read from the bus, never re-derived:
+    /// whom it asked; while open, who answers, then who is next (<paramref name="next"/>, else the owner) and until when; once ended, the outcome and who ended it. A line's
+    /// open requests and its newest ended ones are rows; the rail's Calls card and the line's story show them.</summary>
+    public static IReadOnlyList<Row> RequestRows(IReadOnlyList<QuestionState> questions, Func<string, RequestState?> request, Func<string?, Words> who, Func<QuestionState, Words?> next) =>
+        [.. questions.SelectMany(q => (q.Requests ?? []).Select(request).OfType<RequestState>().Select(r => (Q: q, R: r))).GroupBy(x => x.Q.Asked.Subject)
+            .SelectMany(line => line.Where(x => x.R.End is null).Concat(line.Where(x => x.R.End is not null).OrderByDescending(x => x.R.End!.At).Take(EndedKept))).Select(x =>
         {
+            var (q, r) = x;
             var role = r.Asked.Answerer.StartsWith("role:", StringComparison.Ordinal) ? r.Asked.Answerer["role:".Length..].Split('@')[0] : null;
-            var asked = new Words(WorkWords.RequestTitle, null, new Dictionary<string, Words> { ["who"] = Kernel.Actors.Worded(ActorKind.Agent, role) });
-            Text? ended = r.End is { } end ? new Text(new Words(WorkWords.RequestEnded, new Dictionary<string, string> { ["outcome"] = end.Outcome.ToString(), ["words"] = end.Words },
-                new Dictionary<string, Words> { ["by"] = who(end.By) }), null) : null;
+            var asked = Kernel.Actors.Worded(ActorKind.Agent, role);
+            var answers = q.Request == r.Id && q.Holder is { } h ? Kernel.Actors.Worded(ActorKind.Agent, h.Role, null, h.Agent) : asked;
+            Text? waits = r.End is null ? new Text(new Words(WorkWords.WaitsRequest, null, new Dictionary<string, Words> { ["who"] = answers, ["next"] = next(q) ?? Kernel.Actors.Worded(ActorKind.Owner) }), null) : null;
+            Text? ended = r.End is { } end ? new Text(new Words(WorkWords.RequestEnded, new Dictionary<string, string> { ["words"] = end.Words },
+                new Dictionary<string, Words> { ["outcome"] = end.Outcome.Worded(), ["by"] = who(end.By) }), null) : null;
             var state = r.End?.Outcome switch { null => RowState.Waiting, Kernel.Outcome.Pass or Kernel.Outcome.Red => RowState.Done, Kernel.Outcome.Refused => RowState.Off, _ => RowState.Failed };
-            return new Row($"request/{r.Id}", "request", q.Version * 2 + (r.End is null ? 0 : 1), new Text(asked, null), ended, state, null, r.Opened, r.Asked.Deadline, [],
-                new Evidence("read", r.End?.At ?? r.Opened, r.End?.Tier), [], Shape.Line, q.Asked.Subject, Class: "request");   // its end alone raises its version
-        }))];
+            return new Row($"request/{r.Id}", "request", q.Version * 2 + (r.End is null ? 0 : 1), new Text(new Words(WorkWords.RequestTitle, null, new Dictionary<string, Words> { ["who"] = asked }), null),
+                ended, state, waits, r.Opened, r.End is null ? r.Asked.Deadline : null, [], new Evidence("read", r.End?.At ?? r.Opened, r.End?.Tier), [], Shape.Line, q.Asked.Subject);   // its end alone raises its version
+        })];
 
     /// <summary>The short commit of a witness, which the ledger keeps as `line@tip`.</summary>
     static string Tip(string? witness)

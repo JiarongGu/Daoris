@@ -38,9 +38,8 @@ public sealed class Work : IWork, IDisposable
         self = actors.Mint(ActorKind.Job, null, false, new ActorScope("work"));   // what this unit writes on its own: a deadline's answer, a move up
         Bus = options.Bus;
         questions = new Questions(options.Home, clock, actors, Bus, self);
-        questionRows = new WorkRows("question", () => WorkRows.QuestionRows(questions.States(), clock.Now, actors.Describe, Bus.Request, Next,
-            id => actors.Get(id ?? "") is { Kind: ActorKind.Agent, Line: not null }), PressQuestion);
-        requests = new WorkRows("request", () => WorkRows.RequestRows(questions.States(), Bus.Request, actors.Describe));
+        questionRows = new WorkRows("question", () => WorkRows.QuestionRows(questions.States(), clock.Now, actors.Describe, id => actors.Get(id ?? "") is { Kind: ActorKind.Agent, Line: not null }), PressQuestion);
+        requests = new WorkRows("request", () => WorkRows.RequestRows(questions.States(), Bus.Request, actors.Describe, Next));
         holders = new WorkRows("holder", () => WorkRows.HolderRows(questions.States(), clock.Now));
         settings = new SettingRows(policy, questions.Casting, clock);
         policy.Changed += settings.Refresh;   // a verb of the policy, the console's or the window's, shows at once

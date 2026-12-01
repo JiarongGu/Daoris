@@ -360,7 +360,7 @@ public class HolderTests
         await work.Answer(id);
         var rows = await Rows.Of(work, "question", 2);
         var row = rows[$"question/{id.Value}"];
-        return (row, rows[Assert.Single(row.Children)], System.Text.Json.JsonSerializer.Serialize(row));
+        return (row, rows[row.Children[0]], System.Text.Json.JsonSerializer.Serialize(row));   // what was put to the holder stands first, its request after it
     }
 
     [Fact]

@@ -25,7 +25,7 @@ public class RouteTests
         await foreach (var change in rig.Delivery.Rows.Watch(Rig.Bound))   // the route call stands on its line's Calls card, with how its request ended
             if (change is Upserted { Row: { Kind: "call" } call })
             {
-                Assert.Equal(("route", "stub/land", "Pass", RowState.Done), (call.Class, call.Title.Words!.Args!["route"], call.Detail!.Words!.Args!["outcome"], call.State));
+                Assert.Equal(("route", "stub/land", "outcome.pass", RowState.Done), (call.Class, call.Title.Words!.Args!["route"], call.Detail!.Words!.Parts!["outcome"].Key, call.State));   // the outcome is the catalogue's word
                 break;
             }
 
