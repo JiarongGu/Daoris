@@ -11,7 +11,8 @@ using System.Text.Json.Nodes;
 // client sent to initialize, and a call opened by `stub:calling` stays open until `release` exists. A prompt holding `stub:<cue>`
 // makes it limit, sign out, answer as overloaded (`overloaded`), refuse, crash, ask permission (`allowkeys`, or `stub:ask <tool> <raw input>` on each line), say the words after `stub:say ` to the end of their line, build (`stub:build <file> <text>`
 // on a line: writes the file in its working directory and commits it on the current branch), start a
-// child (which holds a file open until it dies), go silent after speaking, hold a call open, answer only once `release` exists (`hold`), or wait for a cancel.
+// child (which holds a file open until it dies), go silent after speaking, hold a call open, answer only once `release` exists (`hold`), or wait for a cancel. Named as
+// Claude's program it answers Claude's usage read with `claude-usage.json`.
 Console.OutputEncoding = new UTF8Encoding(false);
 Console.InputEncoding = new UTF8Encoding(false);
 var home = Environment.GetEnvironmentVariable("DAORIS_STUB_HOME") ?? Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR") ?? Directory.GetCurrentDirectory();
@@ -30,6 +31,13 @@ switch (args.FirstOrDefault() ?? "acp")
         return 0;
     case "idle":
         using (new FileStream(args[1], FileMode.Create, FileAccess.ReadWrite, FileShare.None)) Thread.Sleep(Timeout.Infinite);
+        return 0;
+    case "--system-prompt-snapshot":
+        // Test-only: Claude's usage read (`-p --input-format stream-json`, the stub named as Claude's program), answered with `claude-usage.json` as one line where it exists.
+        var answer = Path.Combine(home, "claude-usage.json");
+        if (!File.Exists(answer)) return 2;
+        Console.In.ReadLine();
+        Console.WriteLine(File.ReadAllText(answer).ReplaceLineEndings(""));
         return 0;
     default:
         Console.Error.WriteLine("usage: stub acp|usage|idle");
