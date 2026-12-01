@@ -116,6 +116,38 @@ public class LandTests
         Assert.Equal("a.txt", rig.All(run).OfType<Blocked>().Last().Paths.Single());
     }
 
+    const string NoBad = "import fs from 'node:fs'; if (fs.existsSync('bad.txt')) { console.log('bad'); process.exit(1); }";
+
+    [Fact]
+    public async Task Only_conflicts_in_a_row_count_toward_the_rebases_and_a_restart_keeps_the_count()
+    {
+        using var rig = new Rig(Checks, files: [("gate.mjs", NoBad)]);
+        var (run, commit) = await rig.Build("work", "a.txt", "theirs\n");
+        rig.Repo.Commit("a.txt", "ours\n", "line edit");
+        var copy = rig.CopyPath("work");
+        async Task Submit(string commit, Delivery? at = null)
+        {
+            await rig.Delivery.SubmitAsync(run, commit, Bound);
+            await (at ?? rig.Delivery).LookAsync(Bound);
+        }
+
+        await Submit(commit);   // conflicts
+        await Submit(rig.Commit("work", "bad.txt", "x"));   // red on its gate, not a conflict: the count starts again
+        Repo.GitIn(copy, "rm", "-q", "bad.txt");
+        Repo.GitIn(copy, "commit", "-q", "-m", "fix");
+        await Submit(Repo.GitIn(copy, "rev-parse", "HEAD").Trim());   // conflicts
+        var again = rig.Open();   // a restart in the middle of the count
+        await Submit(rig.Commit("work", "a.txt", "theirs 2\n"), again);   // conflicts: the second in a row, still sent back
+
+        Assert.Equal(3, rig.All(run).OfType<Red>().Count(r => r.Requirement == "conflict"));
+        Assert.Empty(rig.All(run).OfType<Blocked>());
+        Assert.Empty(rig.Answerers.Asked);
+        Assert.Equal((Step.Build, "builder"), (again.Judge(run).Step, again.Judge(run).On));
+
+        await Submit(rig.Commit("work", "a.txt", "theirs 3\n"), again);   // the third in a row: out of tries
+        Assert.Equal((Step.Land, "conflict"), (again.Judge(run).Step, again.Judge(run).On));
+    }
+
     [Fact]
     public async Task A_generated_file_that_differs_does_not_block_or_conflict_and_the_line_keeps_its_copy()
     {

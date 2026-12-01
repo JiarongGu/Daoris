@@ -111,7 +111,7 @@ public sealed partial class Delivery
     /// again, until the tries are spent; then the run waits on the owner.</summary>
     void Conflicted(string id, string asked, string line, string tip, IReadOnlyList<string> paths)
     {
-        if (Log(id).Read().Count(e => e.Fact is Red { Requirement: "conflict" }) >= RebaseTries)
+        if (Fold(id).Conflicts >= RebaseTries)
         {
             Block(id, new Blocked(Step.Land, "conflict", $"the change still conflicts with '{line}'", paths));
             return;
