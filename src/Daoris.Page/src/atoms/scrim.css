@@ -1,1 +1,1 @@
-.scrim { position: fixed; inset: 0; z-index: var(--z-palette); display: grid; justify-items: center; align-content: start; padding: 12vh var(--space-4) var(--space-4); background: var(--scrim); }
+.scrim { position: fixed; inset: 0; z-index: var(--z-palette); display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: start; padding: 12vh var(--space-4) var(--space-4); background: var(--scrim); }
