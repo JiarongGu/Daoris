@@ -49,7 +49,11 @@ public sealed partial class Bus
         locks = new FileStore(folder);
         foreach (var p in Journal()) journaled.Add((p.Unit, p.Stream, p.Seq));
         due = new FactLog<DueFact>(folder, "due", clock);
-        Attach("bus", due);
+        due.Journal((seq, envelope) =>
+        {
+            if (seq > folded) Refresh();   // the fold holds a due fact before any subscriber hears of it
+            Record("bus", due.Stream, seq, envelope);
+        });
     }
 
     /// <summary>The journal after <paramref name="after"/>, in its one order.</summary>

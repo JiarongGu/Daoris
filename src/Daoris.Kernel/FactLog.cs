@@ -5,7 +5,7 @@ using System.Text.Json.Serialization;
 namespace Daoris.Kernel;
 
 /// <summary>One append-only JSON-lines file per stream. A state is always a fold of the facts, never stored. Writers of any
-/// process serialise on a lock file beside the stream; the sequence is read from the file at each append, never cached. A fact appended
+/// process serialise on a lock file beside the stream; the sequence is read from the file's tail at each append, never cached. A fact appended
 /// with an envelope carries it on its own line, and is told to the journal the bus attached, if any, after it is flushed.</summary>
 public sealed class FactLog<T>
 {
@@ -57,7 +57,7 @@ public sealed class FactLog<T>
             stream.Seek(-1, SeekOrigin.End);
             if (stream.ReadByte() != '\n') { stream.WriteByte((byte)'\n'); stream.Flush(); }
         }
-        var seq = Scan().Select(l => l.Seq).DefaultIfEmpty(0).Max() + 1;
+        var seq = LastSeq(stream) + 1;
         var bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new Line(seq, clock.Now, fact, envelope), Options) + "\n");
         stream.Seek(0, SeekOrigin.End);
         stream.Write(bytes);
@@ -72,6 +72,29 @@ public sealed class FactLog<T>
     public TState Fold<TState>(TState seed, Func<TState, T, TState> step) =>
         Read().Aggregate(seed, (state, entry) => step(state, entry.Fact));
 
+    /// <summary>The sequence of the last complete line that is a fact, read backwards from the end of a file that ends with a newline (or is
+    /// empty): the window doubles until it holds one or reaches the start. Nothing is cached, so another process's append is always seen.</summary>
+    static long LastSeq(FileStream stream)
+    {
+        for (long window = 4096; ; window *= 2)
+        {
+            var from = Math.Max(0, stream.Length - window);
+            var bytes = new byte[stream.Length - from];
+            stream.Seek(from, SeekOrigin.Begin);
+            stream.ReadExactly(bytes);
+            var lines = Encoding.UTF8.GetString(bytes).Split('\n');
+            for (var i = lines.Length - 2; i >= (from == 0 ? 0 : 1); i--)   // the first piece of a window past the start may be cut
+                if (Parse(lines[i]) is { } line) return line.Seq;
+            if (from == 0) return 0;
+        }
+    }
+
+    static Line? Parse(string text)
+    {
+        try { return JsonSerializer.Deserialize<Line>(text, Options); }
+        catch (JsonException) { return null; }
+    }
+
     /// <summary>Complete lines only: a last line with no newline is an append not yet finished and is not read.</summary>
     List<Line> Scan()
     {
@@ -85,12 +108,8 @@ public sealed class FactLog<T>
             var lines = text.Split('\n');
             for (var i = 0; i < lines.Length - 1; i++)
             {
-                try
-                {
-                    if (JsonSerializer.Deserialize<Line>(lines[i], Options) is { } line) facts.Add(line);
-                    else bad.Add(i + 1);
-                }
-                catch (JsonException) { bad.Add(i + 1); }
+                if (Parse(lines[i]) is { } line) facts.Add(line);
+                else bad.Add(i + 1);
             }
         }
         unreadable = bad;

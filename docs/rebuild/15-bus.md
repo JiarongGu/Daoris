@@ -19,6 +19,8 @@ steward's scratch. Budget about 2,000 production lines across the Kernel, a new 
   the bus writes `TimedOut`, and Work's chain names who is next. Every wait names a request or a timer.
 - **Timers.** Due times are facts in one file (`bus/due.jsonl`, a request's deadline among them); one waiter sleeps to the
   earliest; deadlines, retries (1, 2, 4, 8, 16 minutes) and account resets are timers.
+- **Growth.** An append reads only its log's tail for the next sequence, and `due.jsonl` is folded once in memory and carried
+  forward; compacting the journal and `due.jsonl` is later.
 - **Outside effects.** Intended under a key before sending, closed by an observed receipt; uncertain is reconciled by asking.
 - **Readers.** The window reads rows; local programs read `events --after <n> --once` on the anonymous pipe.
 
