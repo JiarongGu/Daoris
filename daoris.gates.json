@@ -1,7 +1,6 @@
 {
   "gates": [
-    { "name": "checks", "run": "node tools/rebuild-checks.ts" },
-    { "name": "land", "run": "node tools/land.ts <branch> --push" }
+    { "name": "checks", "run": "node tools/rebuild-checks.ts" }
   ],
 
   "sensitive": {
