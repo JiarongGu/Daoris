@@ -116,10 +116,10 @@ sealed class Home : IDisposable
         return Process.Start(info)!;
     }
 
-    /// <summary>`daoris-host serve` over this home, once it says it is serving.</summary>
-    public async Task<Server> ServeAsync(IDictionary<string, string>? env = null)
+    /// <summary>`daoris-host serve` over this home, once it says it is serving; the tests open the console seat (`--seat console`), which is off unless asked for.</summary>
+    public async Task<Server> ServeAsync(IDictionary<string, string>? env = null, bool consoleSeat = true)
     {
-        var process = Launch(["serve"], env);
+        var process = Launch(consoleSeat ? ["serve", "--seat", "console"] : ["serve"], env);
         lock (started) started.Add(process);
         var server = new Server(process);
         seat = server;

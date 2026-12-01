@@ -44,6 +44,33 @@ public class HostTests
     }
 
     [Fact]
+    public async Task A_host_served_without_the_console_seat_answers_a_press_on_its_input_that_it_has_no_seat_and_does_not_run_it()
+    {
+        using var home = new Home();
+        var repo = home.NewRepo();
+        await home.ServeAsync(consoleSeat: false);
+
+        var reply = await home.SeatAsync("repo", "add", "r", repo.Folder);
+
+        Assert.False(reply["ok"]!.GetValue<bool>());
+        Assert.Contains("no console seat", reply["text"]!.GetValue<string>());
+        Assert.DoesNotContain("repository r", (await home.RunAsync("rows")).Out);
+    }
+
+    [Fact]
+    public async Task A_stopped_runtime_refuses_a_press_with_words_and_has_let_the_home_go()
+    {
+        using var home = new Home();
+        var runtime = HostRuntime.Start(home.Folder, TimeSpan.FromSeconds(0.5));
+        await runtime.DisposeAsync();
+
+        var refused = await Assert.ThrowsAnyAsync<Exception>(() => runtime.PressAsync(["rows"], runtime.Seat.Owner, CancellationToken.None));
+
+        Assert.Contains("stopping", refused.Message);
+        await using var again = HostRuntime.Start(home.Folder, TimeSpan.FromSeconds(0.5));   // the lock was released
+    }
+
+    [Fact]
     public async Task A_second_host_on_the_same_home_refuses_and_names_the_first()
     {
         using var home = new Home();
