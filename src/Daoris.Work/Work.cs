@@ -14,6 +14,16 @@ public sealed class Work : IWork, IDisposable
     readonly Questions questions;
     readonly WorkRows asks, quests, questionRows;
     readonly IDisposable subscription;
+    readonly Actor self;
+
+    /// <summary>A read of the casting is due on the bus a moment after the file is touched (the events of one edit are one read, and a write still
+    /// under way is not read mid-way), and again a few times while it reads as unreadable.</summary>
+    const string CastingReadKind = "casting.read@1";
+    static readonly TimeSpan CastingSettles = TimeSpan.FromSeconds(2);
+    const int Rereads = 3;
+    readonly object castingGate = new();
+    bool readDue;
+    int rereads;
 
     public Work(WorkOptions options)
     {
@@ -23,13 +33,14 @@ public sealed class Work : IWork, IDisposable
         asks = new WorkRows("ask", () => WorkRows.AskRows(ledger.Asks(), ledger.Quests(), clock.Now));
         quests = new WorkRows("quest", () => WorkRows.QuestRows(ledger.Quests(), clock.Now));
         actors = options.Actors ?? new Actors(Path.Combine(options.Home, "actors"), clock);
-        var self = actors.Mint(ActorKind.Job, null, false, new ActorScope("work"));   // what this unit writes on its own: a deadline's answer, a move up
+        self = actors.Mint(ActorKind.Job, null, false, new ActorScope("work"));   // what this unit writes on its own: a deadline's answer, a move up
         Bus = options.Bus;
         questions = new Questions(options.Home, clock, actors, Bus, self);
         questionRows = new WorkRows("question", () => WorkRows.QuestionRows(questions.States(), clock.Now), PressQuestion);
-        subscription = Bus.Subscribe(new Subscriber("work", ["question.deadline", "question.vacancy", "request.ended"], async (told, ct) =>
+        subscription = Bus.Subscribe(new Subscriber("work", ["question.deadline", "question.vacancy", "request.ended", "casting.read"], async (told, ct) =>
         {
-            await questions.ChainAsync(told, ct);
+            if (told.Kind == CastingReadKind) await ReadCastingAsync(ct);
+            else await questions.ChainAsync(told, ct);
             questionRows.Refresh();   // a vacancy's deadline shows the exit, read from the clock
         }));
     }
@@ -74,14 +85,52 @@ public sealed class Work : IWork, IDisposable
     /// <summary>The questions a holder is yet to answer.</summary>
     internal IReadOnlyList<QuestionState> Unanswered() => [.. questions.States().Where(q => q.Answer is null && q.Held == "role" && q.Holder is not null)];
 
-    /// <summary>Looks again for a holder of each vacant role: the holder runner calls it at its start and when the casting changes.</summary>
+    /// <summary>Looks again for a holder of each vacant role: the holder runner calls it at its start, and each read of the casting a touch of the
+    /// file brought.</summary>
     internal async Task RevisitAsync(CancellationToken ct)
     {
         if (await questions.RevisitAsync(ct)) questionRows.Refresh();
     }
 
     /// <summary>Tells <paramref name="changed"/> each time the casting file changes, until disposed.</summary>
-    internal IDisposable WatchCasting(Action changed) => questions.Casting.Watch(changed);
+    internal IDisposable WatchCasting() => questions.Casting.Watch(CastingTouched);
+
+    /// <summary>The casting file was touched (or its watch erred): a read is due a moment later, unless one is already due.</summary>
+    internal void CastingTouched()
+    {
+        lock (castingGate)
+        {
+            rereads = 0;
+            if (readDue) return;
+            readDue = true;
+        }
+        ReadLater();
+    }
+
+    /// <summary>The read the bus timer brought: a holder cast since takes a vacant question; a file that reads as unreadable (an editor half way
+    /// through it) is read again a moment later, a few times.</summary>
+    async Task ReadCastingAsync(CancellationToken ct)
+    {
+        lock (castingGate) readDue = false;
+        await RevisitAsync(ct);
+        if (questions.Casting.Read().Readable) return;
+        lock (castingGate)
+        {
+            if (readDue || rereads >= Rereads) return;
+            rereads++;
+            readDue = true;
+        }
+        ReadLater();
+    }
+
+    void ReadLater()
+    {
+        try { Bus.Set(CastingReadKind, "casting", clock.Now + CastingSettles, self); }
+        catch (Exception e) when (e is IOException or TimeoutException)
+        {
+            lock (castingGate) readDue = false;   // the next touch sets it
+        }
+    }
 
     public Task AnswerAsync(QuestionId id, Outcome outcome, string words, Actor by, CancellationToken ct, string? tier = null) =>
         Changed(() => questions.AnswerAsync(id, outcome, words, by, tier, ct));

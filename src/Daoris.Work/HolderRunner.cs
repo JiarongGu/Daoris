@@ -8,8 +8,8 @@ public sealed record HolderOptions(Func<string, string> WorkingDirectoryOf);
 
 /// <summary>Runs the holders of role questions: each request Work opens to a role's holder is put to that holder's agent as one read-only
 /// inquiry until the request's deadline, the run's session is bound as the only one that may answer it, and the holder's last message beginning
-/// `YES` or `NO` is its answer. The runner is woken by the bus (a question asked, moved or answered, a request ended) and by a change of the
-/// casting, never on a beat. A holder that cannot start, runs out of time or is refused moves the question up its line. A runner started again
+/// `YES` or `NO` is its answer. The runner is woken by the bus (a question opened, moved or answered, a request ended), never on a beat; it
+/// watches the casting, whose touch Work reads on a bus timer. A holder that cannot start, runs out of time or is refused moves the question up its line. A runner started again
 /// over the same home inquires again for each request still open: a session bound by a process that died answers nothing. An attempt names the
 /// holder it started for, so a late bind or a late failure never touches a question that has moved on; and its run is ended as soon as its request
 /// ends by any other way.</summary>
@@ -29,7 +29,7 @@ public sealed partial class HolderRunner(Work work, IInquirer inquirer, IClock c
             Judge(told.Subject, ct);
             return Task.CompletedTask;
         })))
-        using (work.WatchCasting(() => _ = RevisitAsync(ct)))
+        using (work.WatchCasting())
         {
             await RevisitAsync(ct);
             foreach (var q in work.Unanswered()) Judge(q.Id, ct);

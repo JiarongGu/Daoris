@@ -61,7 +61,8 @@ ask's correlation, drawn as story rows.
    receipt) once it has acted on the answer, so a look cancelled mid-wait or a restart reads the answer it missed (Delivery's,
    Intake's and Lines' asks take what they read; a supervision ask reads none, so the next one takes the last unread); a
    question's deadline and vacancy are timers, and a holder cast while a question is vacant takes it through a watch on
-   `casting.json`.
+   `casting.json` (a touch, or an error of the watch, is one read on a bus timer two seconds later, read again a few times while
+   the file cannot be read).
 2. **Delivery and Lines off the look**, one obligation at a time; the Host's periodic look deleted with its last duty.
 3. **Plugins**: the unit, the manifest, install and grants, the process and wire, a stub plugin answering `route.perform` and
    subscribing; then the pull-request route for real.

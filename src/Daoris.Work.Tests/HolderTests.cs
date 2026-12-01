@@ -291,9 +291,35 @@ public class HolderTests
         var id = await work.AskAsync(rig.Ask(), Ct);   // nobody holds the reader: vacant
 
         rig.Recast("\"vacancyHours\":24", Cast("helper", "machine", "claude"), Cast("reader", "machine", "claude"));
+        await UntilAsync(() => work.Bus.Journal().Any(p => p.Kind == "timer.set@1" && p.Subject == "casting"), "the casting's read set");
+        rig.Clock.Now += TimeSpan.FromSeconds(3);   // the edit has settled
 
         var answered = await work.Answer(id);
         Assert.Equal((Outcome.Pass, "cast late"), (answered.Outcome, answered.Words));
+    }
+
+    [Fact]
+    public async Task A_casting_read_while_half_written_is_read_again_on_a_bus_timer_and_a_holder_it_casts_takes_the_vacant_question()
+    {
+        using var rig = new Rig();
+        rig.Recast("\"vacancyHours\":24");
+        var work = rig.Work();
+        using var life = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var bus = work.Bus.RunAsync(life.Token);
+        var id = await work.AskAsync(rig.Ask(), Ct);   // nobody holds the reader: vacant
+        bool Reads(int n) => work.Bus.Journal().Count(p => p.Kind == "timer.set@1" && p.Subject == "casting") >= n;
+
+        File.WriteAllText(System.IO.Path.Combine(rig.Scratch.Path, "casting.json"), "{\"vacancyHours\":24,\"roles\":[");   // the owner's editor, half way
+        work.CastingTouched();   // what the watch says of it
+        await UntilAsync(() => Reads(1), "the casting's read set");
+        rig.Clock.Now += TimeSpan.FromSeconds(3);
+        await UntilAsync(() => Reads(2), "the half-written casting read again");
+        rig.Recast("\"vacancyHours\":24", Cast("reader", "machine", "claude"));   // finished, with no watch to say so
+        rig.Clock.Now += TimeSpan.FromSeconds(3);
+
+        await UntilAsync(() => work.Unanswered().Any(q => q.Id == id.Value), "the reader cast takes the question");
+        life.Cancel();
+        await bus;
     }
 
     /// <summary>An inquirer that holds until its run is ended, and says so.</summary>

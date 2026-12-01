@@ -17,7 +17,8 @@ every question with five outcomes and a named next party, and ask the owner only
 - **The owner holds no role.** A role is a kind of answering (reader, intake, supervisor); its holder is an agent
   configuration. A role nobody holds is vacant and passes the question up its line (repository, then workspace, then
   machine supervisor). A question nobody could answer waits as vacant (a wait an agent holds, never the owner's; a holder cast
-  meanwhile takes it, seen by a watch on `casting.json`, which the owner edits by hand) for `vacancyHours` (the casting's, a day unless
+  meanwhile takes it, seen by a watch on `casting.json`, which the owner edits by hand; a touch of the file, or an error of the watch, is one
+  read on a bus timer two seconds later, read again a few times while it cannot be read) for `vacancyHours` (the casting's, a day unless
   it says), counted from when it became vacant and kept in the question's facts and as a timer on the bus, so a restart keeps the count. Only then it reaches the owner once, as the final exit: one notice with the
   whole story (what, who held it and how long, why each could not, the one answer needed), told once, kept by the home.
 - **An ask becomes quests without the owner's dispatch.** Where the casting holds an `intake` role, `Intake` puts the ask to it as a

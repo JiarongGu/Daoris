@@ -92,7 +92,8 @@ sealed class Casting(string home)
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return new([], false, HoursOf(path)); }
     }
 
-    /// <summary>Tells <paramref name="changed"/> each time the file is written, replaced or removed, until disposed.</summary>
+    /// <summary>Tells <paramref name="changed"/> each time the file is written, replaced or removed, and when the watch errs (it may have missed one),
+    /// until disposed.</summary>
     public IDisposable Watch(Action changed)
     {
         var watcher = new FileSystemWatcher(home, "casting.json") { NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.Size };
@@ -100,6 +101,7 @@ sealed class Casting(string home)
         watcher.Created += (_, _) => changed();
         watcher.Deleted += (_, _) => changed();
         watcher.Renamed += (_, _) => changed();
+        watcher.Error += (_, _) => changed();
         watcher.EnableRaisingEvents = true;
         return watcher;
     }
