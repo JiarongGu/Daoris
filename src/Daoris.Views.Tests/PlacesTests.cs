@@ -127,6 +127,24 @@ public class PlacesTests
     }
 
     [Fact]
+    public void Home_stands_get_started_first_while_a_step_is_to_do_and_the_empty_desk_offers_the_steps_left_as_its_starters()
+    {
+        IReadOnlyList<Row> steps = [Of("start/1", "start", RowState.Done), Of("start/2", "start", RowState.NeedsYou), Of("start/3", "start", RowState.Idle)];
+        IReadOnlyList<Row> rows = [.. Rows(), .. steps, Of("composer/desk", "composer", RowState.Idle, 0, Shape.Form)];
+
+        Assert.Equal(("section/get-started", (IReadOnlyList<string>)["start/1", "start/2", "start/3"]), Region(Places.Of("home", rows, Noon, Places.Tail), Places.Main).Sections.Select(s => (s.Id, s.Members)).First());
+        Assert.DoesNotContain(Region(Places.Of("home", [.. rows.Select(r => r.Kind == "start" ? r with { State = RowState.Done } : r)], Noon, Places.Tail), Places.Main).Sections, s => s.Id == "section/get-started");
+        Assert.Equal("side/desk", Region(Places.Of("home", rows, Noon, Places.Tail), Places.Side).Sections[0].Id);   // the front desk is pinned first
+
+        var desk = Places.Of("desk", rows, Noon, Places.Tail);
+        Assert.Equal(["composer/desk"], Region(desk, Places.Composer).Own);
+        Assert.Equal(["start/2", "start/3"], Sections(desk, Places.Main)["section/starters"]);
+        var spoken = Places.Of("desk", [.. rows, Of("desk/said/1", "desk", RowState.Idle, 1, Shape.SaidOwner)], Noon, Places.Tail);
+        Assert.Equal(["desk/said/1"], Sections(spoken, Places.Main)["section/desk"]);
+        Assert.DoesNotContain("section/starters", Sections(spoken, Places.Main).Keys);
+    }
+
+    [Fact]
     public void Home_greets_by_the_hour_of_the_day()
     {
         Assert.Equal("views.home.greeting.morning", Places.Greeting(new DateTimeOffset(2026, 12, 1, 8, 0, 0, TimeSpan.Zero), TimeSpan.Zero));

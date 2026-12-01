@@ -47,7 +47,8 @@ public class PaletteTests
         var ask = found.Rows[^1];
         Assert.Equal(("views.palette.ask", "oq"), (ask.Title.Words!.Key, ask.Title.Words.Args!["query"]));
         Assert.DoesNotContain("command/ask", Ids(Palette.Find(rows, DateTimeOffset.MinValue, "", "en", false, Noon, Words, Desk)));   // nothing typed, nothing to ask
-        Assert.DoesNotContain("command/ask", Ids(Palette.Find(rows, DateTimeOffset.MinValue, "oq", "en", false, Noon, Words)));   // no front desk exists yet (slice 8), so no row asks it
+        var route = found.Routes["command/ask"];   // its press puts the words typed to the front desk
+        Assert.Equal(("composer/desk", "say", "oq"), (route.RowId, route.Verb, route.Payload?.GetProperty("words").GetString()));
     }
 
     [Fact]
