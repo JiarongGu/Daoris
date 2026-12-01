@@ -3,9 +3,9 @@ using Daoris.Kernel.Rows;
 
 namespace Daoris.Work;
 
-/// <summary>Asks, quests, the one judge and the row sources. Every state is a fold of a fact log under the home. Its questions ride the bus
-/// (the composition's, else one of its own under the home): a question's deadline and vacancy are timers, a holder's turn a request.</summary>
-public sealed class Work : IWork
+/// <summary>Asks, quests, the one judge and the row sources. Every state is a fold of a fact log under the home. Its questions ride the
+/// composition's bus: a question's deadline and vacancy are timers, a holder's turn a request. Disposing it ends its subscription.</summary>
+public sealed class Work : IWork, IDisposable
 {
     readonly Ledger ledger;
     readonly Policy policy;
@@ -13,6 +13,7 @@ public sealed class Work : IWork
     readonly IActors actors;
     readonly Questions questions;
     readonly WorkRows asks, quests, questionRows;
+    readonly IDisposable subscription;
 
     public Work(WorkOptions options)
     {
@@ -23,15 +24,17 @@ public sealed class Work : IWork
         quests = new WorkRows("quest", () => WorkRows.QuestRows(ledger.Quests(), clock.Now));
         actors = options.Actors ?? new Actors(Path.Combine(options.Home, "actors"), clock);
         var self = actors.Mint(ActorKind.Job, null, false, new ActorScope("work"));   // what this unit writes on its own: a deadline's answer, a move up
-        Bus = options.Bus ?? new Bus(Path.Combine(options.Home, "bus"), clock, self);
+        Bus = options.Bus;
         questions = new Questions(options.Home, clock, actors, Bus, self);
         questionRows = new WorkRows("question", () => WorkRows.QuestionRows(questions.States(), clock.Now), PressQuestion);
-        Bus.Subscribe(new Subscriber("work", ["question.deadline", "question.vacancy", "request.ended"], async (told, ct) =>
+        subscription = Bus.Subscribe(new Subscriber("work", ["question.deadline", "question.vacancy", "request.ended"], async (told, ct) =>
         {
             await questions.ChainAsync(told, ct);
             questionRows.Refresh();   // a vacancy's deadline shows the exit, read from the clock
         }));
     }
+
+    public void Dispose() => subscription.Dispose();
 
     public IActors Actors => actors;
 

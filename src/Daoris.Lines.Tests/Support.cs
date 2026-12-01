@@ -159,7 +159,8 @@ sealed class World : IDisposable
         });
         Spy = new SpyAgents(Fleet);
         // The composition: Work answers Delivery's port (nobody holds a role here, and no policy makes a landing the owner's).
-        var work = new WorkUnit(new WorkOptions(Scratch.Sub("work"), Clock));
+        var actors = new Actors(Path.Combine(Scratch.Sub("work"), "actors"), Clock);
+        var work = new WorkUnit(new WorkOptions(Scratch.Sub("work"), new Bus(Path.Combine(Scratch.Sub("work"), "bus"), Clock, actors.Mint(ActorKind.Job, null, false, new ActorScope("bus"))), Clock, actors));
         Delivery = new WatchedDelivery(new DeliveryUnit(new DeliveryOptions(Copies, _ => Repo.Folder, Scratch.Sub("runs"),
             new Leases(new FileStore(Scratch.Sub("leases")), Clock), Clock) { Agents = Spy, BuilderFamily = _ => "stub", Answerers = new Daoris.Work.Answerers(work, clock: Clock) }));
         // Work's bus runs its timers, and its role holders are run by Agents' inquirer over the same fleet: the composition wires the port.

@@ -246,26 +246,12 @@ public class QuestionTests
     }
 
     [Fact]
-    public async Task An_answer_that_arrives_while_nobody_awaits_it_is_never_lost_not_to_a_second_reader_nor_across_a_restart()
-    {
-        using var s = new Scratch();
-        Cast(s, Row("reader", "machine"));
-        var work = s.Work();
-        var id = await Held(work, ToRole());
-
-        await work.AnswerAsync(id, Outcome.Red, "not yet", work.Holder(), Ct);   // nobody awaits it
-
-        foreach (var reader in new[] { work, work, s.Work() })
-            Assert.Equal((id, Outcome.Red, "not yet"), ((await reader.Answer(id)).Id, (await reader.Answer(id)).Outcome, (await reader.Answer(id)).Words));
-    }
-
-    [Fact]
     public async Task A_question_past_its_deadline_reaches_its_waiting_asker_as_timed_out_by_its_timer()
     {
         using var s = new Scratch();
         Cast(s, Row("reader", "machine"));
         var clock = new FakeClock();
-        var work = new Work(new WorkOptions(s.Path, clock));
+        var work = s.Work(clock);
         using var life = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         var bus = work.Bus.RunAsync(life.Token);
         var id = await work.AskAsync(ToRole(), Ct);

@@ -3,40 +3,6 @@ using Daoris.Kernel.Rows;
 
 namespace Daoris.Work.Tests;
 
-/// <summary>A clock a test sets: a wait until a time completes when the clock is set at or past it, so nothing sleeps.</summary>
-sealed class FakeClock : IClock
-{
-    readonly List<(DateTimeOffset At, TaskCompletionSource Due)> waits = [];
-    DateTimeOffset now = new(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
-
-    public DateTimeOffset Now
-    {
-        get { lock (waits) return now; }
-        set
-        {
-            List<TaskCompletionSource> due;
-            lock (waits)
-            {
-                now = value;
-                due = [.. waits.Where(w => w.At <= value).Select(w => w.Due)];
-                waits.RemoveAll(w => w.At <= value);
-            }
-            foreach (var d in due) d.TrySetResult();
-        }
-    }
-
-    public Task UntilAsync(DateTimeOffset at, CancellationToken ct)
-    {
-        lock (waits)
-        {
-            if (at <= now) return Task.CompletedTask;
-            var due = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            waits.Add((at, due));
-            return due.Task.WaitAsync(ct);
-        }
-    }
-}
-
 /// <summary>A folder under the worktree's ignored `_fixtures/`, never OS temp.</summary>
 sealed class Scratch : IDisposable
 {
@@ -50,7 +16,14 @@ sealed class Scratch : IDisposable
         Directory.CreateDirectory(Path);
     }
 
-    public Work Work(FakeClock? clock = null) => new(new WorkOptions(Path, clock ?? new FakeClock()));
+    /// <summary>A work unit over this home as the host composes one: its actors, and a bus of its own under the home.</summary>
+    public Work Work(FakeClock? clock = null)
+    {
+        clock ??= new FakeClock();
+        var actors = new Actors(System.IO.Path.Combine(Path, "actors"), clock);
+        var bus = new Bus(System.IO.Path.Combine(Path, "bus"), clock, actors.Mint(ActorKind.Job, null, false, new ActorScope("bus")));
+        return new(new WorkOptions(Path, bus, clock, actors));
+    }
 
     public void Dispose()
     {

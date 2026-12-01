@@ -14,7 +14,7 @@ public class HolderStaleTests
         File.WriteAllText(Path.Combine(s.Path, "casting.json"),
             """{"roles":[{"role":"reader","place":"machine/ws/repo","agent":"claude","account":"any"},{"role":"supervisor","place":"machine/ws","agent":"codex","account":"any"}]}""");
         var clock = new FakeClock();
-        var work = new Work(new WorkOptions(s.Path, clock));
+        var work = s.Work(clock);
         var id = await work.AskAsync(new Question("builder-1", "m", "reader", false, "Sound?", "", "", "", "", clock.Now + TimeSpan.FromHours(1), "run-1") { Place = "machine/ws/repo" }, Ct);
         var first = work.Unanswered().Single().Holder!;
 

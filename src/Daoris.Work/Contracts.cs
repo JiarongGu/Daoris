@@ -3,8 +3,8 @@ using Daoris.Kernel.Rows;
 
 namespace Daoris.Work;
 
-/// <summary>Where the home is (risk.json and the logs live under it, never in a repository), and the bus the composition shares, if any.</summary>
-public sealed record WorkOptions(string Home, IClock? Clock = null, IActors? Actors = null, Bus? Bus = null);
+/// <summary>Where the home is (risk.json and the logs live under it, never in a repository), and the bus the composition shares.</summary>
+public sealed record WorkOptions(string Home, Bus Bus, IClock? Clock = null, IActors? Actors = null);
 
 public sealed record AskId(string Value);
 /// <summary>The owner's words and what a done must show.</summary>

@@ -14,7 +14,9 @@
     <ProjectReference Include="..\Daoris.Agents.Stub\Daoris.Agents.Stub.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <!-- The stand-in agents are the Agents tests' own file, not a second copy. -->
+    <!-- The stand-in agents and the test clock are the Agents and Kernel tests' own files, not second copies. -->
     <Compile Include="..\Daoris.Agents.Tests\TestAgents.cs" Link="TestAgents.cs" />
+    <Compile Include="..\Daoris.Kernel.Tests\FakeClock.cs" Link="FakeClock.cs" />
+    <Using Include="Daoris.Kernel.Tests" />
   </ItemGroup>
 </Project>

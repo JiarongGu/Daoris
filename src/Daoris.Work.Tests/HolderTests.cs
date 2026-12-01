@@ -53,7 +53,7 @@ public class HolderTests
         public void Recast(string settings, params string[] cast) =>
             File.WriteAllText(System.IO.Path.Combine(Scratch.Path, "casting.json"), "{" + settings + ",\"roles\":[" + string.Join(",", cast) + "]}");
 
-        public Work Work() => new(new WorkOptions(Scratch.Path, Clock));
+        public Work Work() => Scratch.Work(Clock);
 
         public Question Ask(string what = "Is this change sound?", string place = "machine/ws/repo") =>
             new("builder-1", "sonnet", "reader", false, what, "", "", "", "", Deadline, "run-1") { Place = place };
