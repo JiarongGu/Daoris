@@ -21,8 +21,8 @@ const forms: Record<string, { pick?: { key: string; label: Key }; fields: { key:
 function Choice({ id, current, onPick }: { id: string; current: string | undefined; onPick: (value: string) => void }) {
   const row = useRow(id);
   if (!row) return null;
-  const picked = current === show(row.title);
-  return <Button kind={picked ? "primary" : "quiet"} aria-pressed={picked} onClick={() => onPick(show(row.title))}>{show(row.title)}</Button>;
+  const picked = current === id;   // the pick is the row's id; its title is only what is shown
+  return <Button kind={picked ? "primary" : "quiet"} aria-pressed={picked} onClick={() => onPick(id)}>{show(row.title)}</Button>;
 }
 
 /// A composer: a heading from its row, what to pick from, the words to write and the row's act, which sends them as the press's payload.
