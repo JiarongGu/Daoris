@@ -53,9 +53,15 @@ the command and each entry with its declaration (`routes/land`); a grant names t
   outcome, words }` and `emit { kind, subject }` from it. Each start mints a `Plugin` actor of a family of its own (scope
   `plugin:<id>`): what it emits is that actor's, its kind prefixed `<id>/` by the Host (never a core kind; a kind with a `/` is
   refused), and it ends only the requests delivered to it. It is started when something is due to it and ended after five minutes
-  with nothing open or delivered; its end, a crash among them, ends what it had open `Broken`, and a start ends `Broken` what a host
-  before it left open to a plugin. Its environment names its id and data folder (`DAORIS_PLUGIN_ID`, `DAORIS_PLUGIN_DATA`);
-  `${plugin}` and `${data}` in its command are its app and data folders.
+  with nothing open or delivered (a request the bus ended, at its deadline or otherwise, is no longer open); its end, a crash among
+  them, ends what it had open `Broken`, and a start ends `Broken` what a host before it left open to a plugin. Its environment is
+  made, never inherited: what starts a program (`SystemRoot`, `PATH`, `PATHEXT`, `ComSpec`), `TEMP` and `TMP` inside its data
+  folder, and its own names (`DAORIS_PLUGIN_ID`, `DAORIS_PLUGIN_DATA`, `DAORIS_PLUGIN_WIRE`), so no key, token or home of the Host's
+  reaches it; `${plugin}` and `${data}` in its command are its app and data folders.
+- **A bounded wire.** Frames to a plugin wait in a queue of its own (256) that one writer drains, each write within 30 seconds; a line
+  from it, on either stream, is at most 1 MiB; it emits, and writes lines to the Host's log, at most 200 times a second. Past any of
+  these it is ended `Broken`, so a plugin that stops reading or floods never holds the Host; its subscription's handler only queues,
+  so the bus's bound applies. A frame the Host cannot act on is logged and passed over, and the wire reads on.
 - **Routes.** `IRoutes` (a Kernel port) performs `<plugin>/<route>` as the bus request `route.perform@1` (answerer `plugin:<id>`, a
   deadline of five minutes) with the repository, branch, line and commit. A repository that declares `delivery.route` lands through
   it (`04-delivery.md`): `Landed` is written only where Copies finds the candidate on the line, never on the route's word.
@@ -122,7 +128,10 @@ ask's correlation, drawn as story rows.
    route request as a `Plugin` actor of a family of its own and hears a public kind; its crash ends its open request `Broken`; it
    cannot emit a core kind (its `delivery.wake@1` is journaled as `stub/delivery.wake@1`, its own actor's, whatever actor it names)
    nor end a request it was never sent; its data folder survives an update; Delivery lands through a route only where Copies finds
-   the candidate on the line. Then the pull-request route for real: the two plugins leave the old work wire (`apiVersion`, `hooks`
+   the candidate on the line. After the first review: a start while its row is read neither hangs nor shows it idle; a variable of the
+   Host's never reaches it; one that stops reading, writes a line without end or floods is ended `Broken` while the Host serves on; a
+   frame the Host cannot act on is passed over; a request timed out lets its idle end come; a start ends `Broken` what an earlier host
+   left open, and the ask again is answered. Then the pull-request route for real: the two plugins leave the old work wire (`apiVersion`, `hooks`
    on `work/perform` and `work/state`, `steps`) for wire 1 (`wire`, `command`, `routes`; `route.perform@1` opens or finds the pull
    request from the pushed branch, keyed by the request id); their token comes from their own sign-in kept in their data folder,
    not `DAORIS_HOST_TOKEN`; a `route.state@1` request at the run's recheck (merged with its commit, or abandoned) is the hint before

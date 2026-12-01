@@ -11,7 +11,7 @@ sealed class PluginRows(Plugins plugins, IClock clock) : IRowSource
 {
     readonly object gate = new();
     readonly List<Channel<RowChange>> watchers = [];
-    Dictionary<string, Row> shown = [];
+    Dictionary<string, (string Shows, Row Row)> shown = [];   // each row, and what it shows, which a refresh compares
     long version;
 
     public string Kind => "plugin";
@@ -23,7 +23,7 @@ sealed class PluginRows(Plugins plugins, IClock clock) : IRowSource
         lock (gate)
         {
             Refresh();
-            snapshot = [.. shown.Values];
+            snapshot = [.. shown.Values.Select(s => s.Row)];
             watchers.Add(channel);
         }
         try
@@ -41,24 +41,33 @@ sealed class PluginRows(Plugins plugins, IClock clock) : IRowSource
         {
             if (press.Verb is not ("on" or "off") || plugins.Get(id) is null) throw Manifest.Refuse($"no plugin row offers {press.Verb}");
             plugins.Switch(id, press.Verb == "on", press.By ?? Actor.Anonymous);
-            lock (gate) return Task.FromResult(new Answer(shown[press.RowId], null));
+            lock (gate) return Task.FromResult(new Answer(shown[press.RowId].Row, null));
         }
         catch (PluginRefusedException e) { return Task.FromResult(new Answer(null, new Words("plugins.refused", new Dictionary<string, string> { ["why"] = e.Message }))); }
     }
 
+    /// <summary>Reads every plugin again and tells the watchers each row whose state, version or act changed. It asks the plugins unit whether one runs
+    /// under this lock, so that unit never calls it under its own.</summary>
     public void Refresh()
     {
         lock (gate)
         {
-            var now = new Dictionary<string, Row>();
+            var now = new Dictionary<string, (string, Row)>();
+            var read = clock.Now;
             foreach (var p in plugins.List())
             {
                 var id = "plugin/" + p.Id;
                 var (state, act) = !p.On ? (RowState.Off, "on") : plugins.IsRunning(p.Id) ? (RowState.Working, "off") : (RowState.Idle, "off");
-                var row = new Row(id, Kind, 0, Text.Written(p.Id), Text.Of("plugins.version", new Dictionary<string, string> { ["version"] = p.Version }), state, null, null, null,
-                    [new Act(act, new Words("plugins.act." + act), act == "off")], new Evidence("read", clock.Now, null), [], Subject: p.Id);
-                now[id] = shown.TryGetValue(id, out var was) && was with { Version = 0, Evidence = row.Evidence } == row ? was : row with { Version = ++version };
-                if (!ReferenceEquals(now[id], was)) Send(new Upserted(now[id]));
+                var shows = $"{state} {act} {p.Version}";
+                if (shown.TryGetValue(id, out var was) && was.Shows == shows)
+                {
+                    now[id] = was;
+                    continue;
+                }
+                var row = new Row(id, Kind, ++version, Text.Written(p.Id), Text.Of("plugins.version", new Dictionary<string, string> { ["version"] = p.Version }), state, null, null, null,
+                    [new Act(act, new Words("plugins.act." + act), act == "off")], new Evidence("read", read, null), [], Subject: p.Id);
+                now[id] = (shows, row);
+                Send(new Upserted(row));
             }
             foreach (var gone in shown.Keys.Except(now.Keys)) Send(new Removed(gone, ++version));
             shown = now;

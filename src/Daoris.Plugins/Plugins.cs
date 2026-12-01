@@ -9,6 +9,12 @@ public sealed record PluginOptions(string Folder, Bus Bus, IActors Actors, HeldP
     public TimeSpan Idle { get; init; } = TimeSpan.FromMinutes(5);
     /// <summary>Told what a plugin did that was refused or could not be acted on, and what it wrote to its error stream.</summary>
     public Action<string> Log { get; init; } = _ => { };
+    /// <summary>How many emits, and how many lines to its error stream, a plugin may send in one second; past either it is ended Broken.</summary>
+    public int Rate { get; init; } = 200;
+    /// <summary>How many frames may wait to be written to a plugin; one that lets more pile up is not reading, and is ended Broken.</summary>
+    public int Queue { get; init; } = 256;
+    /// <summary>How long one frame's write may take; past it the plugin is not reading, and is ended Broken.</summary>
+    public TimeSpan WriteBound { get; init; } = TimeSpan.FromSeconds(30);
 }
 
 /// <summary>An installed plugin: its version, the folder it was added from, the surface digest the owner granted, and its one switch.</summary>

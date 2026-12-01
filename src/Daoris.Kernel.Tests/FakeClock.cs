@@ -32,7 +32,26 @@ sealed class FakeClock : IClock
             if (at <= now) return Task.CompletedTask;
             var due = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             waits.Add((at, due));
+            ct.Register(() => { lock (waits) waits.RemoveAll(w => w.Due == due); });   // a wait given up is no longer one
+            Interlocked.Exchange(ref added, new(TaskCreationOptions.RunContinuationsAsynchronously)).SetResult();
             return due.Task.WaitAsync(ct);
+        }
+    }
+
+    TaskCompletionSource added = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>Until something waits for <paramref name="at"/> or later: a test sets the clock past a wait only once the wait it means is there.</summary>
+    public async Task UntilWaiting(DateTimeOffset at, CancellationToken ct)
+    {
+        while (true)
+        {
+            Task next;
+            lock (waits)
+            {
+                if (waits.Any(w => w.At >= at)) return;
+                next = added.Task;
+            }
+            await next.WaitAsync(ct);
         }
     }
 }
