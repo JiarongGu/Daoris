@@ -17,6 +17,7 @@ public class PluginsTests
     [InlineData("speechless", "command")]
     [InlineData("outside", "outside its app folder")]
     [InlineData("reserved", "reserved")]
+    [InlineData("credential", "not a host name")]
     public async Task A_manifest_that_does_not_read_is_refused_and_nothing_runs(string fault, string reason)
     {
         await using var rig = new Rig();
@@ -27,6 +28,7 @@ public class PluginsTests
             "section" => Rig.Manifest("ok", extra: """, "panels": [ { "name": "board" } ]"""),
             "outside" => """{ "id": "stub", "version": "1.0.0", "wire": 1, "command": [ "${data}/run.exe" ], "routes": [ { "name": "land" } ] }""",
             "reserved" => Rig.Manifest("ok").Replace("\"id\": \"stub\"", "\"id\": \"held\""),   // the unit's own folder beside the plugins'
+            "credential" => Rig.Manifest("ok", extra: """, "credentials": [ "github.com:443" ]"""),   // a host's name alone, never a port or a user
             _ => """{ "id": "stub", "version": "1.0.0", "wire": 1, "routes": [ { "name": "land" } ] }""",
         };
         var refused = Assert.Throws<PluginRefusedException>(() => rig.Plugins.Add(rig.Source(manifest), rig.Owner));
@@ -98,7 +100,7 @@ public class PluginsTests
         rig.On(Rig.Manifest("ok"));
 
         var end = await rig.Land();
-        Assert.Equal((Outcome.Pass, "opened stub request 1 for work under run-1/c0ffee"), (end.Outcome, end.Words));   // the key the frame carried
+        Assert.Equal((Outcome.Pass, "opened stub request 1 for work at https://example.test/r.git under run-1/c0ffee"), (end.Outcome, end.Words));   // the remote and the key the frame carried
         var plugin = rig.Actors.Get(end.By)!;
         Assert.Equal(ActorKind.Plugin, plugin.Kind);
         Assert.False(rig.Actors.SameFamily(plugin, rig.Owner));
@@ -260,22 +262,42 @@ public class PluginsTests
         Assert.Equal(RowState.Working, ((Upserted)rows.Current).Row.State);   // its first change since the start
     }
 
-    [Fact]
-    public async Task A_plugin_inherits_nothing_of_the_hosts_environment_but_what_starts_a_program_and_its_own_names()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_plugin_inherits_nothing_of_the_hosts_environment_but_what_starts_a_program_its_own_names_and_for_a_granted_credential_its_profile(bool credential)
     {
         Environment.SetEnvironmentVariable("DAORIS_PLUGINS_TEST_SECRET", "a key of the host's");
+        var profile = OperatingSystem.IsWindows() ? "USERPROFILE" : "HOME";
         await using var rig = new Rig();
-        rig.On(Rig.Manifest("env"));
+        rig.On(Rig.Manifest("env", extra: credential ? """, "credentials": [ "github.com" ]""" : ""));
 
         var said = (await rig.Land()).Words.Split('\n');
 
         var data = rig.Plugins.DataOf("stub");
         Assert.DoesNotContain(said, v => v.StartsWith("DAORIS_PLUGINS_TEST_SECRET=", StringComparison.OrdinalIgnoreCase));
-        Assert.DoesNotContain(said, v => v.StartsWith("USERPROFILE=", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(credential, said.Contains($"{profile}={Environment.GetEnvironmentVariable(profile)}"));   // what `git credential fill` finds its helper by, only where granted
         Assert.Contains("DAORIS_PLUGIN_ID=stub", said);
         Assert.Contains($"DAORIS_PLUGIN_DATA={data}", said);
         Assert.Contains("DAORIS_PLUGIN_WIRE=1", said);
         Assert.Contains(said, v => v.StartsWith($"TEMP={data}{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase));
+        var named = (await rig.Row("stub")).Detail!.Words!;   // the switch the owner pressed names the credential it granted
+        Assert.Equal(credential ? ("plugins.version.credentials", "github.com") : ("plugins.version", null), (named.Key, named.Args!.GetValueOrDefault("hosts")));
+    }
+
+    [Theory]
+    [InlineData("open", Outcome.Pass, "stub request 1 is open")]
+    [InlineData("merged", Outcome.Pass, "stub request 1 merged as 0a1b2c3")]
+    [InlineData("abandoned", Outcome.Refused, "stub request 1 was closed without merging")]
+    public async Task A_routes_state_is_asked_apart_from_its_perform_under_the_same_key_and_its_answer_ends_the_request(string mode, Outcome outcome, string words)
+    {
+        await using var rig = new Rig();
+        rig.On(Rig.Manifest(mode));
+
+        Assert.Equal(Outcome.Pass, (await rig.Land()).Outcome);   // it performs as any
+        var state = await rig.Land(kind: RouteCall.State);
+
+        Assert.Equal((outcome, $"{words} under run-1/c0ffee"), (state.Outcome, state.Words));
     }
 
     [Theory]
@@ -442,13 +464,13 @@ sealed class Rig : IAsyncDisposable
         return source;
     }
 
-    public string Perform(string route = "stub/land") =>
-        Plugins.Ask(RouteCall.Perform, new RouteCall(route, "r", "work", "main", "c0ffee", "run-1/c0ffee"), "run-1", Owner, Clock.Now.AddMinutes(1));
+    public string Perform(string route = "stub/land", string kind = RouteCall.Perform) =>
+        Plugins.Ask(kind, new RouteCall(route, "r", "work", "main", "c0ffee", "run-1/c0ffee", "https://example.test/r.git"), "run-1", Owner, Clock.Now.AddMinutes(1));
 
-    /// <summary>The route performed, and how its request ended.</summary>
-    public async Task<RequestEnd> Land(string route = "stub/land")
+    /// <summary>The route asked (performed, unless another kind is named), and how its request ended.</summary>
+    public async Task<RequestEnd> Land(string route = "stub/land", string kind = RouteCall.Perform)
     {
-        var request = Perform(route);
+        var request = Perform(route, kind);
         await Bus.WaitAsync(new Wait(Request: request), Bound);
         return Bus.Request(request)!.End!;
     }

@@ -292,6 +292,7 @@ sealed class MovingCopies(ICopies inner, Action afterMergeResult) : ICopies
     }
     public Task<string> MergeToLineAsync(RepoId repo, string candidate, string line, CancellationToken ct, PathGlobs? generated = null, string? onTip = null) => inner.MergeToLineAsync(repo, candidate, line, ct, generated, onTip);
     public Task PushAsync(RepoId repo, string line, CancellationToken ct) => inner.PushAsync(repo, line, ct);
+    public Task<string> RemoteAsync(RepoId repo, CancellationToken ct) => inner.RemoteAsync(repo, ct);
     public Daoris.Kernel.Rows.IRowSource Rows => inner.Rows;
 }
 
