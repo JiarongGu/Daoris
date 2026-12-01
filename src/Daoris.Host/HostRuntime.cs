@@ -26,7 +26,7 @@ public sealed class HostRuntime : IAsyncDisposable
         try
         {
             var log = new HostLog(home.Sub("host.log"));
-            units = new Units(home, log.Write, profile);   // opening the units is the recovery: each line is looked at once
+            units = new Units(home, log.Write, life.Token, profile);   // opening the units is the recovery: each line is looked at once
             OwnerRows? owner = null;
             var setup = new SetupRows(home, units, new SystemClock(), log.Write);
             verbs = new Verbs(home, units, () => { owner?.Refresh(); _ = setup.RefreshAsync(life.Token); });

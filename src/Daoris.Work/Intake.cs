@@ -6,6 +6,9 @@ namespace Daoris.Work;
 /// <summary>A quest an ask became, and the repository it was published to.</summary>
 public sealed record Routed(RepoId Repo, QuestId Quest);
 
+/// <summary>What an intake's question routes by: the repository the owner named, and each registered repository by name with its path.</summary>
+public sealed record Routing(string Named, IReadOnlyDictionary<string, string> Registered);
+
 /// <summary>An ask becomes quests with no press of the owner's. Where the casting holds an `intake` role, the ask is put to it as one role question
 /// keyed by the ask, and the call returns at once: its agent reads the ask, splits it and names the registered repository each piece belongs to (its last
 /// message begins `YES` and one JSON array of `{repo, title, brief}`), and the question's answered fact publishes the quests here, each carrying the
@@ -43,29 +46,33 @@ public sealed class Intake : IDisposable
     {
         var ask = await work.AskAsync(words, requirements, ct);
         if (work.HolderOf(Role, "machine") is not { Role: Role }) return await PublishAsync(ask, words, requirements, [new Piece(named.Value, Titled(words), words)], ct);
-        var asker = work.Actors.Mint(ActorKind.Job, null, false, new ActorScope(Role));   // the intake's own actor, a job minted for this ask
+        var asker = work.Actors.Mint(ActorKind.Job, null, false, new ActorScope(Role));   // the intake's own actor, a job minted for this ask: it writes the receipt too
         var question = new Question($"intake:{ask.Value}", "none", Role, false, words, "", "", "", "", time.Now + patience, ask.Value)
-        { Detail = $"{Named}{named.Value}\n{Registered}\n" + string.Join("\n", registered.OrderBy(r => r.Key, StringComparer.Ordinal).Select(r => $"{r.Key}: {r.Value}")) };
+        {
+            Detail = $"{Named}{named.Value}\n{Registered}\n" + string.Join("\n", registered.OrderBy(r => r.Key, StringComparer.Ordinal).Select(r => $"{r.Key}: {r.Value}")),
+            Routing = new Routing(named.Value, registered),
+        };
         try { await work.AskAsync(question, asker, ct); }
-        finally { work.Actors.End(asker, "asked"); }
+        catch
+        {
+            work.Actors.End(asker, "not asked");
+            throw;
+        }
         return [];
     }
 
     /// <summary>An intake's question answered (or ended at its deadline): its pieces, else the one quest for the named repository, published and handed
-    /// on; then the receipt.</summary>
+    /// on; then the receipt, written by the actor that asked.</summary>
     async Task RouteAsync(string id, CancellationToken ct)
     {
-        if (work.QuestionOf(id) is not { Answer: { } answer, Taken: false, Asked: { Role: Role, Detail: { } detail } asked }) return;
+        if (work.QuestionOf(id) is not { Answer: { } answer, Taken: false, Asked: { Role: Role, Routing: { } routing, AskerActor: { } by } asked }) return;
         var ask = new AskId(asked.Subject);
-        var lines = detail.Split('\n');
-        var named = lines[0][Named.Length..];
-        var registered = lines.Skip(2).Select(l => l.Split(": ", 2)).Where(p => p.Length == 2).ToDictionary(p => p[0], p => p[1]);
-        var pieces = answer.Outcome == Outcome.Pass ? Read(answer.Words, registered) : [];
-        if (pieces.Count == 0) pieces = [new Piece(named, Titled(asked.What), asked.What)];
+        var pieces = answer.Outcome == Outcome.Pass ? Read(answer.Words, routing.Registered) : [];
+        if (pieces.Count == 0) pieces = [new Piece(routing.Named, Titled(asked.What), asked.What)];
         await PublishAsync(ask, asked.What, work.AskOf(ask).Ask?.Requirements ?? [], pieces, ct);
-        var taker = work.Actors.Mint(ActorKind.Job, null, false, new ActorScope(Role));
-        try { await work.TakeAnswerAsync(new QuestionId(id), taker, ct); }
-        finally { work.Actors.End(taker, "taken"); }
+        var asker = work.Actors.Get(by) ?? throw new InvalidOperationException($"{by} is not an actor of this home");
+        await work.TakeAnswerAsync(new QuestionId(id), asker, ct);
+        work.Actors.End(asker, "taken");
     }
 
     async Task<IReadOnlyList<Routed>> PublishAsync(AskId ask, string words, IReadOnlyList<Requirement> requirements, IReadOnlyList<Piece> pieces, CancellationToken ct)

@@ -53,9 +53,11 @@ public interface ILines
   the owner's acts, each recorded with their actor: `Finishing(word, by)` (Daoris's words to wrap up, held for the end of a turn, which it never starts) and
   `TurnStopped(part, by)` (the part's turn is cancelled and nothing is told: the line waits for the owner's next word, which goes on in the same conversation; a
   word of anyone else is held, and the stopped turn counts toward no streak). Daoris's words to an agent are never kept as the owner's.
-- **Start.** Work's `TakeAsync`; Delivery's `StartAsync` (its copy); the builder from the `build` role's casting (Work)
+- **Start.** Work's `TakeAsync` (as `lines`; taking again what it holds is told so); Delivery's `StartAsync` (its copy); the builder from the `build` role's casting (Work)
   and Agents' account choice; the first prompt is the standing words (the quest, its requirements, the copy's branch,
-  "commit your work on this branch and end your turn when it is ready", the maker's `Co-Authored-By` line) and the brief.
+  "commit your work on this branch and end your turn when it is ready", the maker's `Co-Authored-By` line) and the brief. A start heard again
+  is the line there is (or the start in flight), and one whose quest this unit took but whose line never began goes on; a start runs for the
+  unit's life, the caller's token ending only its own wait.
 - **Submit.** At each turn's end the line reads the copy's head (Copies gains `HeadOfAsync(copy)`); a commit beyond the
   last submitted is submitted to Delivery. A turn that ends with no new commit while the run waits on Build gets one
   ordinary word saying the run waits for a commit; after two such turns in a row the line asks the `build` role's

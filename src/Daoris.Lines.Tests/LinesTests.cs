@@ -137,6 +137,21 @@ public class LinesTests
     }
 
     [Fact]
+    public async Task A_start_heard_again_is_the_line_there_is_and_a_quest_this_unit_took_whose_line_never_began_starts_now()
+    {
+        using var world = new World();
+        var quest = await world.Quest("Add b", "stub:build b.txt feature");
+        Assert.True(await world.Work.TakeAsync(quest, "lines", Bound));   // a host that ended between its take and its line
+
+        var line = await world.Lines.StartAsync(quest, World.Id, Bound);
+        Assert.Equal(line, await world.Lines.StartAsync(quest, World.Id, Bound));   // heard again: nothing more starts
+        await world.Until(line, f => f.OfType<Submitted>().Any(), "the builder's commit");
+
+        Assert.Single(world.Facts(line).OfType<Started>());
+        Assert.Single(Directory.GetFiles(Path.Combine(world.Scratch.Sub("runs"), "runs"), "*.jsonl"));   // one run
+    }
+
+    [Fact]
     public async Task A_stopped_line_stops_its_run_returns_its_copy_and_declines_its_quest_with_the_reason()
     {
         using var world = new World(max: 1);

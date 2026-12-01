@@ -188,6 +188,10 @@ public sealed class Work : IWork, IDisposable
     /// <summary>The titles of every quest published: what a new title may not repeat.</summary>
     internal IReadOnlyList<string> QuestTitles() => [.. ledger.Quests().Select(q => q.Title)];
 
+    /// <summary>The quests <paramref name="taker"/> holds (taken and not closed), each with the repository it works in.</summary>
+    public IReadOnlyList<(QuestId Quest, RepoId Repo)> Held(string taker) =>
+        [.. ledger.Quests().Where(q => q.Phase == Phase.Taken && q.Taker == taker).Select(q => (new QuestId(q.Id), new RepoId(q.Repo)))];
+
     async Task<T> Changed<T>(Func<Task<T>> write)
     {
         var result = await write();

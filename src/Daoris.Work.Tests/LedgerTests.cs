@@ -42,7 +42,7 @@ public class LedgerTests
     }
 
     [Fact]
-    public async Task Of_two_takers_racing_one_wins()
+    public async Task Of_two_takers_racing_one_wins_and_the_winner_taking_again_is_told_it_holds_the_quest()
     {
         using var s = new Scratch();
         var (work, quest) = await Published(s);
@@ -50,6 +50,11 @@ public class LedgerTests
         var results = await Task.WhenAll(work.TakeAsync(quest, "a", Ct), work.TakeAsync(quest, "b", Ct));
 
         Assert.Single(results, true);
+        var winner = results[0] ? "a" : "b";
+        Assert.True(await work.TakeAsync(quest, winner, Ct));   // a start heard again goes on with what it holds
+        Assert.False(await work.TakeAsync(quest, winner == "a" ? "b" : "a", Ct));
+        Assert.Equal([(quest, Repo)], work.Held(winner));   // what a restart starts again where its start was cut short
+        Assert.Empty(work.Held(winner == "a" ? "b" : "a"));
         Assert.Equal(RowState.Working, (await Rows.Of(work, "quest", 1)).Values.Single().State);
     }
 

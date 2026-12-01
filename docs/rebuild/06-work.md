@@ -24,7 +24,8 @@ every question with five outcomes and a named next party, and ask the owner only
 - **An ask becomes quests without the owner's dispatch.** Where the casting holds an `intake` role, `Intake` puts the ask to it as a
   role question keyed by the ask, through the holder runner, and the press returns at once: the agent reads the ask, splits it and names
   the registered repository of each piece (its last message: `YES` and one JSON array of repo, title, brief); the question's answered
-  fact publishes a quest for each, carrying the ask's requirements, and the composition starts their lines; then the answer is taken. An
+  fact publishes a quest for each, carrying the ask's requirements, and the composition starts their lines outside the bus's handler, for the host's life; then the answer is taken by the actor that asked
+  (the routing it reads is the question's own field, never the words its holder is told). An
   ask that became quests publishes none again, so an answer heard twice starts only what the first left. Where none is held, or the
   intake settles nothing (`NO`, no answer by its deadline, no registered repository named), the ask is one quest for the repository the
   owner named. The `ask` verb and the window's ask press take this one path.

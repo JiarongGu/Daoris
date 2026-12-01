@@ -74,7 +74,39 @@ public class IntakeTests
         clock.Now += TimeSpan.FromMinutes(31);   // nobody answers it by its deadline
         var quests = await Rows.Of(work, "quest", 2);
         Assert.Contains(quests.Values, q => q.Title.Authored == "fix the docs");
-        Assert.Single(work.Bus.Journal(), p => p.Kind == "question.taken@1" && p.Subject == asked);   // the answer was taken once, after the pieces were published
+        var taken = Assert.Single(work.Bus.Journal(), p => p.Kind == "question.taken@1" && p.Subject == asked);   // the answer was taken once, after the pieces were published
+        Assert.Equal(work.Bus.Journal().Single(p => p.Kind == "question.asked@1" && p.Subject == asked).Actor, taken.Actor);   // by the asker's own actor
+        stop.Cancel();
+        await timers;
+    }
+
+    [Fact]
+    public async Task An_answer_heard_again_before_its_receipt_publishes_nothing_more_and_hands_on_the_quests_the_first_hearing_published()
+    {
+        using var s = Cast();
+        var clock = new FakeClock();
+        var work = s.Work(clock);
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        var timers = work.Bus.RunAsync(stop.Token);
+        var handed = new List<QuestId>();
+        var heard = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var intake = new Intake(work, clock, (routed, _) =>
+        {
+            lock (handed) handed.AddRange(routed.Select(r => r.Quest));
+            if (handed.Count == 1) throw new IOException("the first hearing ends before its receipt");   // as a host killed there would
+            heard.TrySetResult();
+            return Task.CompletedTask;
+        });
+        await intake.AskAsync("add a note", Requirements, new RepoId("r"), new Dictionary<string, string> { ["r"] = "/repos/first" }, Ct);
+        var asked = work.Bus.Journal().Single(p => p.Kind == "question.asked@1").Subject;
+        await work.AnswerAsync(new QuestionId(asked), Outcome.Pass, Pieces(("r", "Note in r")), work.Actors.Owner, Ct);
+
+        clock.Now += TimeSpan.FromMinutes(2);   // the bus delivers the parked answer again
+        await heard.Task.WaitAsync(stop.Token);
+
+        Assert.Single(work.QuestTitles());
+        Assert.Equal(2, handed.Count);
+        Assert.Single(handed.Distinct());
         stop.Cancel();
         await timers;
     }

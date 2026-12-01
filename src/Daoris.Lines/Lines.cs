@@ -103,10 +103,34 @@ public sealed class Lines : ILines, IDisposable
 
     internal void Changed() => rows.Refresh();
 
-    public async Task<LineId> StartAsync(QuestId quest, RepoId repo, CancellationToken ct)
+    /// <summary>Who a line takes its quest as: a quest Work says this taker holds with no line here is one whose start was cut short.</summary>
+    public const string Taker = "lines";
+
+    readonly Dictionary<string, Task<LineId>> starting = [];
+
+    /// <summary>A quest whose line this home holds, or is starting, is that line: a start heard again starts nothing more. One this unit took whose line
+    /// never began (a host that ended between) is started now.</summary>
+    public Task<LineId> StartAsync(QuestId quest, RepoId repo, CancellationToken ct)
+    {
+        lock (sync)
+        {
+            if (lines.ContainsKey(quest.Value)) return Task.FromResult(new LineId(quest.Value));
+            if (!starting.TryGetValue(quest.Value, out var begun)) starting[quest.Value] = begun = BeginAsync(quest, repo, Life.Token);   // for the unit's life: a caller's token ends its own wait
+            return begun.WaitAsync(ct);
+        }
+    }
+
+    async Task<LineId> BeginAsync(QuestId quest, RepoId repo, CancellationToken ct)
+    {
+        await Task.Yield();   // the caller has put this start in its place before it can end
+        try { return await StartNewAsync(quest, repo, ct); }
+        finally { lock (sync) starting.Remove(quest.Value); }
+    }
+
+    async Task<LineId> StartNewAsync(QuestId quest, RepoId repo, CancellationToken ct)
     {
         var (title, brief, ask) = await ReadQuestAsync(quest, ct);
-        if (!await Options.Work.TakeAsync(quest, "lines", ct)) throw new InvalidOperationException($"{quest.Value} is already taken");
+        if (!await Options.Work.TakeAsync(quest, Taker, ct)) throw new InvalidOperationException($"{quest.Value} is already taken");
         var run = await Options.Delivery.StartAsync(repo, quest.Value, quest.Value, ct);
         var taken = await TakenAsync(run, ct);
         var copy = new CopyLease(taken.CopyId, repo, quest.Value, taken.CopyPath);
@@ -117,12 +141,6 @@ public sealed class Lines : ILines, IDisposable
         line.Watch();
         await line.OpenFirstPartAsync(ct);
         return new LineId(quest.Value);
-    }
-
-    /// <summary>Whether this home holds a line for the quest.</summary>
-    public bool Holds(LineId line)
-    {
-        lock (sync) return lines.ContainsKey(line.Value);
     }
 
     public Task SayAsync(LineId line, string words, Level level, string by, CancellationToken ct) =>

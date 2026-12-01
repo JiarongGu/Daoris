@@ -39,7 +39,7 @@ sealed class Units : IDisposable
     public readonly Bus Bus;
     public readonly IReadOnlyList<IRowSource> Sources;
 
-    public Units(Home home, Action<string> log, string? profile = null)
+    public Units(Home home, Action<string> log, CancellationToken life, string? profile = null)
     {
         var clock = new SystemClock();
         var toolchain = new Toolchain(home.Folder);
@@ -74,14 +74,18 @@ sealed class Units : IDisposable
         });
         Holders = new HolderRunner(Work, new AgentInquirer(Fleet), clock, new HolderOptions(place =>
             home.Repositories().TryGetValue(place.Split('/').Last(), out var path) ? path : Directory.CreateDirectory(home.Sub("holders")).FullName));   // a holder reads the repository its place names, else a folder of its own
-        Intake = new Intake(Work, clock, async (routed, ct) =>
+        // The quests an ask became start their lines outside the bus's handler (a start may take minutes), for the host's life; a quest heard again is
+        // the line it already has.
+        Intake = new Intake(Work, clock, (routed, _) =>
         {
-            foreach (var (repo, quest) in routed.Where(r => !Lines.Holds(new LineId(r.Quest.Value))))   // heard again after a restart: what the first hearing started stays
-            {
-                try { await Lines.StartAsync(quest, repo, ct); }
-                catch (Exception e) when (e is not OperationCanceledException) { throw new InvalidOperationException($"quest {quest.Value} is published but its line did not start: {e.Message}", e); }
-            }
+            foreach (var (repo, quest) in routed) StartLine(quest, repo);
+            return Task.CompletedTask;
         });
+        void StartLine(QuestId quest, RepoId repo) => Lines.StartAsync(quest, repo, life).ContinueWith(started =>
+        {
+            if (started.IsFaulted) log($"quest {quest.Value} is published but its line did not start: {started.Exception!.GetBaseException().Message}");
+        }, TaskScheduler.Default);
+        foreach (var (quest, repo) in Work.Held(LinesUnit.Taker)) StartLine(quest, repo);   // a start a host's end cut short goes on; a line held is itself
         AccountRows = new AccountRows(Accounts, Fleet, clock);
         Setup = new Setup(new DoctrineCommand(new HeldProcesses(home.Sub("setup/held"), clock)), Copies.PushAsync, new Casts(Work, places));
         Sources = [AccountRows, Copies.Rows, .. Work.Rows, Delivery.Rows, Lines.Rows, new StalledRows(Bus)];   // the last: each subject the bus parked

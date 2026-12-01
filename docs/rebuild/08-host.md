@@ -23,7 +23,8 @@ programs and their installs, Agents'; the tests point a kind at the stub by writ
 
 `daoris-host serve`: takes `host.lock` (refuses naming the holder if held), composes Agents, Copies, Work, Delivery and
 Lines over the home with Work's implementations of the kernel's ports, recovers (Copies reconciles its slots, Lines
-reopens its lines and looks at each once, Delivery judges each open run once), runs the bus's waiter and Work's holder runner, and listens on a named pipe `daoris-<user>-<home hash>` (the user's name only keeps two homes' names apart;
+reopens its lines and looks at each once, Delivery judges each open run once, and each quest the lines took whose line never began, a
+start a host's end cut short, is started), runs the bus's waiter and Work's holder runner, and listens on a named pipe `daoris-<user>-<home hash>` (the user's name only keeps two homes' names apart;
 it limits nothing). There is no periodic look (D387): a fact, a holder's answer or a bus timer wakes the run or the line it makes due. A
 subject whose subscriber throws, or runs past its bound, is parked alone and shown as one `stalled` row (`rows stalled`) until the bus
 delivers it again. Each long-running task (the start's look at the runs, the pipe, the bus's waiter, the holder runner) is logged the moment
@@ -41,7 +42,7 @@ A write to `host.log` that fails is swallowed, counted and said on the error str
 | `repo add <name> <path>` | registers a repository (its git root; refuses a path that is not one) |
 | `account add <agent> <name> [--machine]` / `account sign-in <account>` | Agents' accounts: one of its own home under this home, whose sign-in runs the agent's ACP authentication (the owner completes it in the browser it opens), or with `--machine` one that uses the agent's own sign-in on this machine (its own folder, whose sign-in reads the agent's state there; refused for a kind signed in by a key). No two accounts keep one folder |
 | `agent update [kind] [--version v]` / `agent rollback [kind]` | installs the latest (or the named) version of an agent's adapter and switches to it after a handshake, or goes back to the previous one; the seat's only; the act `agent.version` is judged by Work (seed: none), and a verdict naming a role refuses the press saying so |
-| `ask <repo> "<words>"` | Work's ask: with an intake cast, put to it and answered at once (its answer publishes the quests and starts their lines); else one quest in that repository, and a line started on it |
+| `ask <repo> "<words>"` | Work's ask, answered at once: with an intake cast, put to it (its answer publishes the quests and starts their lines); else one quest in that repository, whose line starts after the press returns |
 | `answer <question> yes|no "<words>"` | Work's answer as the owner's actor (the seat's) |
 | `say <line> "<words>"` / `stop <line> "<why>"` / `hand-over <line> <agent>` | Lines' |
 | `rows [kind]` | every row source's current rows, printed as text (id, kind, state, waits on, since, deadline, title), children indented |

@@ -17,9 +17,11 @@ using WorkUnit = Daoris.Work.Work;
 namespace Daoris.Lines.Tests;
 
 /// <summary>A delivery that also lets a test say what a check answered, as the proof being built beside this unit will: every other call is
-/// the real one's.</summary>
-sealed class WatchedDelivery(IDelivery inner) : IDelivery
+/// the real one's. Disposing it is the host's end, which ends the acts it carries.</summary>
+sealed class WatchedDelivery(IDelivery inner) : IDelivery, IDisposable
 {
+    public void Dispose() => (inner as IDisposable)?.Dispose();
+
     readonly List<Channel<RunFact>> subscribers = [];
 
     public void Inject(RunFact fact)
@@ -215,6 +217,7 @@ sealed class World : IDisposable
     /// and the lines left behind write no more (their life is over), as a dead process writes nothing.</summary>
     public void Reopen()
     {
+        Delivery.Dispose();
         Lines.Life.Cancel();
         holders.Cancel();
         foreach (var record in Directory.GetFiles(Scratch.Sub("held")))

@@ -158,13 +158,8 @@ public class HostTests
         var host = await home.ServeAsync();
         await SetUp(home, repo);
         await home.OkAsync("ask", "r", "Add b.txt\nstub:hold\nstub:build b.txt feature");   // the builder holds until `release` exists
+        await home.UntilAsync("the builder's turn", rows => Regex.IsMatch(rows, @"^\s*line/\S+\tline\tWorking\t", RegexOptions.Multiline), "rows");   // the ask returns before its line starts
         var agents = Path.Combine(home.Folder, "agents");
-        var until = DateTime.UtcNow.AddSeconds(60);
-        while (!Directory.Exists(agents) || !Directory.GetFiles(agents, "*", SearchOption.AllDirectories).Any(f => Path.GetDirectoryName(f)!.EndsWith("conversations")))
-        {
-            Assert.True(DateTime.UtcNow < until, "the builder's turn never began");
-            await Task.Delay(100);
-        }
 
         host.Crash();
         foreach (var folder in Directory.GetDirectories(agents, "conversations", SearchOption.AllDirectories))
