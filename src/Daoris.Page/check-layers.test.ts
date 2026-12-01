@@ -60,6 +60,22 @@ export const Fine = () => { const [a] = useState<string>(""); const m = new Map<
   assert.ok(found.some((f) => f.includes("molecules/bad.tsx")) && found.some((f) => f.includes("molecules/dom.ts")));
 });
 
+test("a page file that judges a state, a wait or an act is a violation, and one that only draws is not", () => {
+  const root = page({
+    "places/state.tsx": `export const A = ({ row }: { row: Row }) => (row.state === "NeedsYou" ? 1 : 0);
+`,
+    "organisms/wait.tsx": `export const late = (row: Row) => new Date(row.deadline!).getTime() < Date.now();
+`,
+    "organisms/act.tsx": `export const stoppable = (row: Row) => row.acts.some((a) => a.verb === "stop");
+`,
+    "molecules/draws.tsx": `export const D = ({ row }: { row: Row }) => marks[row.state];
+`,
+  });
+  const found = violations(root);
+  assert.equal(found.length, 3);
+  assert.ok(["places/state.tsx", "organisms/wait.tsx", "organisms/act.tsx"].every((f) => found.some((m) => m.includes(f))));
+});
+
 test("the page as it stands has none", () => {
   assert.deepEqual(violations(join(import.meta.dirname, "src")), []);
 });

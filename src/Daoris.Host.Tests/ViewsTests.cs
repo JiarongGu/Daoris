@@ -1,5 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Daoris.Kernel;
+using Daoris.Kernel.Rows;
 using Daoris.Views;
 using Shenora.Core.Events;
 using Shenora.Core.Ipc;
@@ -52,7 +54,11 @@ public class ViewsTests
             return JsonSerializer.SerializeToNode((JsonElement)response.Data!)!;
         }
 
-        public Task<JsonNode> OpenAsync() => CallAsync("OPEN", new { place = "home" });
+        public Task<JsonNode> OpenAsync() => OpenAsync("home");
+
+        public Task<JsonNode> OpenAsync(string place) => CallAsync("OPEN", new { place });
+
+        public Task<JsonNode> PressAsync(string row, string verb, object payload) => CallAsync("PRESS", new { row, verb, payload });
 
         public Task<JsonNode> PressAsync(string row, string verb, long version) => CallAsync("PRESS", new { row, verb, version });
 
@@ -164,5 +170,89 @@ public class ViewsTests
         Assert.True((long)fresh["seq"]! > (long)first["seq"]!);
         Assert.Null(WaitingQuestion(fresh));
         Assert.Contains(fresh["rows"]!.AsArray(), r => (string?)r!["id"] == (string?)question["id"] && (string?)r["state"] == "Done");
+    }
+
+    static JsonNode? Row(JsonNode snapshot, Func<JsonNode, bool> where) => snapshot["rows"]!.AsArray().FirstOrDefault(r => where(r!));
+
+    static JsonNode? Row(JsonNode snapshot, string id) => Row(snapshot, r => (string?)r["id"] == id);
+
+    static bool Is(JsonNode? row, string kind) => (string?)row?["kind"] == kind;
+
+    [Fact]
+    public async Task A_repository_added_through_a_press_is_listed()
+    {
+        using var home = new Home();
+        await using var page = new Page(home);
+        var repo = home.NewRepo();
+        Assert.NotNull(Row(await page.OpenAsync("company"), "composer/repository"));
+
+        var reply = await page.PressAsync("composer/repository", "add", new { name = "r", path = repo.Folder });
+
+        Assert.Null(reply["refusal"]);
+        var listed = await page.OpenAsync("company");
+        Assert.Equal("r", (string?)Row(listed, "repository/r")!["title"]!["authored"]);
+        Assert.Contains("repository/r", Row(listed, "section/repositories")!["children"]!.AsArray().Select(c => (string?)c));
+    }
+
+    [Fact]
+    public async Task An_account_added_with_the_machines_sign_in_and_signed_in_is_Ready()
+    {
+        using var home = new Home();
+        await using var page = new Page(home);
+        await page.OpenAsync("company");
+
+        var added = await page.PressAsync("composer/account", "add", new { agent = "claude-code", name = "m" });
+        var account = Row(await page.OpenAsync("company"), r => Is(r, "account") && (string?)r["title"]!["authored"] == "m")!;
+
+        Assert.Null(added["refusal"]);
+        Assert.Contains(account["acts"]!.AsArray(), a => (string?)a!["verb"] == "sign-in");
+        var signed = await page.CallAsync("PRESS", new { row = (string)account["id"]!, verb = "sign-in" });
+        Assert.Equal("agents.account.detail.ready", (string?)signed["row"]!["detail"]!["words"]!["key"]);
+        Assert.DoesNotContain(signed["row"]!["acts"]!.AsArray(), a => (string?)a!["verb"] == "sign-in");
+    }
+
+    [Fact]
+    public async Task An_ask_pressed_for_a_repository_starts_a_quest_and_a_line_that_Sessions_lists_and_the_lines_panel_holds_its_parts()
+    {
+        using var home = new Home();
+        await using var page = new Page(home);
+        var repo = home.NewRepo();
+        foreach (var step in new[] { new[] { "repo", "add", "r", repo.Folder }, ["account", "add", "claude-code", "a"], ["account", "sign-in", "a"] })
+            await page.Runtime.PressAsync(step, page.Runtime.Seat.Owner, CancellationToken.None);
+        Assert.Null(Row(await page.OpenAsync("sessions"), r => Is(r, "line")));
+        Assert.Contains("repository/r", Row(await page.OpenAsync("asks"), "composer/ask")!["children"]!.AsArray().Select(c => (string?)c));
+        await page.OpenAsync("sessions");
+        var from = page.Changes.Count;
+
+        var reply = await page.PressAsync("composer/ask", "ask", new { repo = "r", words = "Add b.txt\nstub:build b.txt feature" });
+
+        Assert.Null(reply["refusal"]);
+        var change = await page.ChangeAsync("the line in Sessions", c => c["upsert"]!.AsArray().Any(r => Is(r, "line")), from);
+        var line = (string)change["upsert"]!.AsArray().First(r => Is(r, "line"))!["id"]!;
+        var panel = await page.OpenAsync("session/" + line.Replace("line/", ""));
+        Assert.Contains(line, Row(panel, "section/session")!["children"]!.AsArray().Select(c => (string?)c));
+        Assert.NotNull(Row(panel, r => Is(r, "part")));
+        Assert.NotEmpty(Row(panel, "section/story")!["children"]!.AsArray());
+        Assert.NotEmpty(Row(await page.OpenAsync("asks"), r => Is(r, "ask"))!["children"]!.AsArray());
+    }
+
+    [Fact]
+    public async Task A_press_from_the_anonymous_pipe_or_on_a_row_outside_the_open_place_is_refused()
+    {
+        using var home = new Home();
+        await using var page = new Page(home);
+        var repo = home.NewRepo();
+        await page.OpenAsync("company");
+        var payload = JsonSerializer.SerializeToElement(new { name = "x", path = repo.Folder });
+
+        var anonymous = await page.Runtime.Seat.Views.PressAsync(Actor.Anonymous, new Press("composer/repository", "add", payload), CancellationToken.None);
+        var pipe = await home.OwnerPressAsync("repo", "add", "x", repo.Folder);
+        await page.OpenAsync("asks");
+        var elsewhere = await page.PressAsync("composer/repository", "add", payload);
+
+        Assert.Equal("views.refused.channel", anonymous.Refusal!.Key);
+        Assert.False(pipe["ok"]!.GetValue<bool>());
+        Assert.Equal("views.refused.place", (string?)elsewhere["refusal"]!["key"]);
+        Assert.Null(Row(await page.OpenAsync("company"), "repository/x"));
     }
 }
