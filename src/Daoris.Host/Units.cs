@@ -53,7 +53,6 @@ sealed class Units : IDisposable
             Clock = clock,
             Supervision = new SupervisorQuestions(Work, clock: clock),
             Casting = new Casts(Work),
-            ConnectorFor = line => new Connector(McpServer.Name, Environment.ProcessPath!, ["connect", home.Folder, line]),
             Accounts = new FleetAccounts(Accounts),
             AccountName = id => Accounts.List().FirstOrDefault(a => a.Id == id)?.Name ?? id.Value,
         });

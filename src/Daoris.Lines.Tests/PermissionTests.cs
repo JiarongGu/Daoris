@@ -131,9 +131,11 @@ public class PermissionTests
     {
         using var world = new World();
         Cast(world, """{"role":"reviewer","place":"machine","agent":"stub","account":"any"}""");
-        var (line, _, _) = await Open(world);
+        await Open(world);
 
-        var answer = await world.Lines.AskAsync(line, "reviewer", $"is it sound? stub:say {said} fine", World.Bound).WaitAsync(TimeSpan.FromSeconds(60));
+        var ask = world.Spy.Started.Last().Tools.Single(t => t.Name == "ask");
+        Assert.Equal(["role", "words"], ask.Fields);   // no line, session or sender: the tool is served on this line's connection
+        var answer = await ask.Handler(new Dictionary<string, string> { ["role"] = "reviewer", ["words"] = $"is it sound? stub:say {said} fine" }, World.Bound).WaitAsync(TimeSpan.FromSeconds(60));
 
         Assert.StartsWith(expected, answer);
         Assert.Contains("fine", answer);
@@ -145,7 +147,9 @@ public class PermissionTests
         using var world = new World();
         var (line, _, _) = await Open(world);
 
-        await world.Lines.SayToSupervisorAsync(line, "I am stuck", World.Bound);
+        var say = world.Spy.Started.Last().Tools.Single(t => t.Name == "say");
+        Assert.Equal(["words"], say.Fields);
+        Assert.Equal("nobody supervises the build role", await say.Handler(new Dictionary<string, string> { ["words"] = "I am stuck" }, World.Bound));
 
         Assert.Contains(("build", line), world.Supervision.Asked);
     }

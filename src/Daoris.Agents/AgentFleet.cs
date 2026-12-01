@@ -144,7 +144,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
     IDoor Door(AgentAdapter adapter, StartRequest request, AccountFact fact, RunCore core) =>
         new AcpDoor(new DoorStart(held, core, adapter, o.Zone, () => LaunchEnvironment.Prepare(adapter, Input(adapter, fact, request.WorkingDirectory)),
             Owner(adapter, new AccountId(fact.Id)), request.WorkingDirectory, request.Model, request.Effort, request.ResumeConversation, request.AskPermission,
-            o.QuietEnd, o.QuietPoll, o.EndpointOf(new AccountId(fact.Id))?.Key, request.Mode switch { RunMode.Read => adapter.ReadModeId, RunMode.Full => adapter.FullModeId, _ => null }, request.Connectors, o.StatusWait));
+            o.QuietEnd, o.QuietPoll, o.EndpointOf(new AccountId(fact.Id))?.Key, request.Mode switch { RunMode.Read => adapter.ReadModeId, RunMode.Full => adapter.FullModeId, _ => null }, request.Tools, o.StatusWait));
 
     LaunchInput Input(AgentAdapter adapter, AccountFact fact, string cwd) =>
         new(fact.Folder, cwd, o.Inherited ?? LaunchEnvironment.Own(), o.Toolchain?.Cli(adapter.Id), o.EndpointOf(new AccountId(fact.Id)), ProgramOf(adapter));

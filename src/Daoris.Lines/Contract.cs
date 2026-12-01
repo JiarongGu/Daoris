@@ -21,11 +21,6 @@ public interface ILines
     /// <summary>The next part on another agent, briefed.</summary>
     Task HandOverAsync(LineId line, AgentId agent, string by, CancellationToken ct);
     Task StopAsync(LineId line, string reason, CancellationToken ct);
-    /// <summary>The builder's `ask`: a question to the role's holder about this line, up its line when vacant; the answer as words (`YES: ...`,
-    /// `NO: ...`, or why none came) once it comes or its deadline passes. It is the agent's channel: never an owner's answer.</summary>
-    Task<string> AskAsync(LineId line, string role, string words, CancellationToken ct);
-    /// <summary>The builder's `say`: a word to the line's supervisor; false when nobody supervises the build role.</summary>
-    Task<bool> SayToSupervisorAsync(LineId line, string words, CancellationToken ct);
     Task LookAsync(CancellationToken ct);
     /// <summary>Kind `line`, its parts as children (rows of kind `part`).</summary>
     IRowSource Rows { get; }
@@ -84,8 +79,6 @@ public sealed record LinesOptions(IWork Work, IDelivery Delivery, ICopies Copies
     public ICasting Casting { get; init; } = new NobodyCasts();
     /// <summary>How long a question put to a role or the owner may wait before its ask is denied.</summary>
     public TimeSpan AskWithin { get; init; } = TimeSpan.FromMinutes(10);
-    /// <summary>The door a builder asks through: the connector its start is given for a line; none when null.</summary>
-    public Func<string, Connector>? ConnectorFor { get; init; }
     /// <summary>What a brief may weigh (a Han, kana or Hangul character weighs 3).</summary>
     public int BriefBound { get; init; } = 40_000;
 }

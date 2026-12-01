@@ -72,9 +72,6 @@ public sealed class Lines : ILines, IDisposable
 
     public Task StopAsync(LineId line, string reason, CancellationToken ct) => Find(line).StopAsync(reason, ct);
 
-    public Task<string> AskAsync(LineId line, string role, string words, CancellationToken ct) => Find(line).AskRoleAsync(role, words, ct);
-
-    public Task<bool> SayToSupervisorAsync(LineId line, string words, CancellationToken ct) => Find(line).SayToSupervisorAsync(words, ct);
 
     /// <summary>Retries what a failure left undone: a turn's end not dealt with, a landing not closed, a stop not finished.</summary>
     public async Task LookAsync(CancellationToken ct)

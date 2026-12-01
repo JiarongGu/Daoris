@@ -99,13 +99,14 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
         return null;
     }
 
-    /// <summary>The session's place and the stdio servers the agent may call (a connector each: its name, program and arguments).</summary>
+    /// <summary>The session's place and the one server the agent may call: the caller's tools, served here over this connection (`type: acp`).</summary>
     JsonObject Cwd() => new()
     {
         ["cwd"] = s.WorkingDirectory,
-        ["mcpServers"] = new JsonArray([.. (s.Connectors ?? []).Select(c => (JsonNode)new JsonObject
-            { ["name"] = c.Name, ["command"] = c.Program, ["args"] = new JsonArray([.. c.Arguments.Select(a => (JsonNode)JsonValue.Create(a)!)]), ["env"] = new JsonArray() })]),
+        ["mcpServers"] = s.Tools is { Count: > 0 } ? new JsonArray(new JsonObject { ["type"] = "acp", ["name"] = ToolServer, ["serverId"] = ToolServer }) : new JsonArray(),
     };
+
+    const string ToolServer = "daoris";
 
     static JsonObject Hello() => new() { ["protocolVersion"] = 1, ["clientCapabilities"] = new JsonObject { ["sessionFailure"] = true } };
 
@@ -298,11 +299,62 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
             case "session/request_permission":
                 _ = Task.Run(() => Answer(message["id"]!.DeepClone(), p));
                 break;
+            case "mcp/message" when message["id"] is { } call:
+                _ = Task.Run(() => Serve(call.DeepClone(), p));
+                break;
             default:
                 if (message["id"] is { } id) Send(new JsonObject { ["id"] = id.DeepClone(), ["error"] = new JsonObject { ["code"] = -32601, ["message"] = "not supported" } });
                 break;
         }
     }
+
+    /// <summary>One MCP request of the agent for the tools this run serves (recorded in docs/rebuild/11-actors.md): the connection it came over is the
+    /// caller's identity, so no argument says who calls. The inner outcome rides a successful ACP response; a call is taken only with exactly the tool's fields.</summary>
+    async Task Serve(JsonNode id, JsonObject? p)
+    {
+        var tools = s.Tools ?? [];
+        var arguments = p?["params"]?["arguments"] as JsonObject;
+        var tool = Str(p?["method"]) == "tools/call" ? tools.FirstOrDefault(t => t.Name == Str(p?["params"]?["name"])) : null;
+        var outcome = (Str(p?["serverId"]), Str(p?["method"])) switch
+        {
+            (ToolServer, "server/discover") => Ok(new JsonObject
+            {
+                ["supportedVersions"] = new JsonArray("2026-07-28"), ["resultType"] = "complete", ["ttlMs"] = 0, ["cacheScope"] = "private",
+                ["capabilities"] = new JsonObject { ["tools"] = new JsonObject() }, ["serverInfo"] = new JsonObject { ["name"] = ToolServer, ["version"] = "1" },
+            }),
+            (ToolServer, "tools/list") => Ok(new JsonObject { ["tools"] = new JsonArray([.. tools.Select(t => (JsonNode)new JsonObject
+            {
+                ["name"] = t.Name, ["description"] = t.Description,
+                ["inputSchema"] = new JsonObject
+                {
+                    ["type"] = "object", ["additionalProperties"] = false,
+                    ["properties"] = new JsonObject(t.Fields.Select(f => KeyValuePair.Create(f, (JsonNode?)new JsonObject { ["type"] = "string" }))),
+                    ["required"] = new JsonArray([.. t.Fields.Select(f => (JsonNode)JsonValue.Create(f)!)]),
+                },
+            })]) }),
+            (ToolServer, "tools/call") when tool is null => Fail(-32602, "no such tool"),
+            (ToolServer, "tools/call") when arguments is null || !arguments.Select(a => a.Key).Order().SequenceEqual(tool!.Fields.Order()) || arguments.Any(a => Str(a.Value) is null)
+                => Fail(-32602, "the call takes exactly " + string.Join(", ", tool!.Fields) + ", each text"),
+            (ToolServer, "tools/call") => await Call(tool!, arguments!.ToDictionary(a => a.Key, a => Str(a.Value)!)),
+            _ => Fail(-32601, "method not found"),
+        };
+        try { Send(new JsonObject { ["id"] = id, ["result"] = outcome }); }
+        catch (IOException) { }
+    }
+
+    static async Task<JsonObject> Call(Tool tool, Dictionary<string, string> arguments)
+    {
+        try { return Ok(Content(await tool.Handler(arguments, CancellationToken.None), false)); }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException) { return Ok(Content(e.Message, true)); }
+        catch (Exception) { return Ok(Content("the tool failed", true)); }
+    }
+
+    static JsonObject Content(string text, bool failed) =>
+        new() { ["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = text }), ["isError"] = failed };
+
+    static JsonObject Ok(JsonObject result) => new() { ["result"] = result };
+
+    static JsonObject Fail(int code, string message) => new() { ["error"] = new JsonObject { ["code"] = code, ["message"] = message } };
 
     void Update(JsonObject update)
     {

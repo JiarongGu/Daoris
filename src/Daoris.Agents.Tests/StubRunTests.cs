@@ -21,18 +21,28 @@ public class StubRunTests : IDisposable
         Assert.Contains("openai-compatible", refused.Message);
     }
 
+    static Tool Ask(List<string> calls) => new("ask", "Ask a role a question.", ["role", "words"], (arguments, _) =>
+    {
+        calls.Add(arguments["role"] + "/" + arguments["words"]);
+        return Task.FromResult("YES " + arguments["words"]);
+    });
+
     [Fact]
-    public async Task A_connector_is_handed_to_the_agent_as_a_stdio_server_and_a_full_start_sets_the_no_ask_mode()
+    public async Task A_tool_is_served_over_the_runs_own_connection_and_a_call_that_names_a_field_it_has_not_is_refused()
     {
         await h.SignedIn(TestAgents.Stub, "a");
-        var request = h.Request("hello") with { Connectors = [new Connector("daoris", "tool.exe", ["connect", "home", "line-1"])], Mode = RunMode.Full };
-        var (run, facts) = await h.Start(request);
-        await facts.ThroughTurn();
+        var calls = new List<string>();
+        var (_, facts) = await h.Start(h.Request("stub:tool ask {\"role\":\"reviewer\",\"words\":\"may I\"}") with { Tools = [Ask(calls)], Mode = RunMode.Full });
+        Assert.Equal("tools [ask] discover ok: YES may I", One<Said>(await facts.ThroughTurn()).Text);
+        Assert.Equal(["reviewer/may I"], calls);
 
         var handed = JsonNode.Parse(File.ReadAllText(Directory.GetFiles(h.Dir.Path, "mcp-servers", SearchOption.AllDirectories).Single()))!.AsArray();
-        Assert.Equal(("daoris", "tool.exe", "connect|home|line-1"), (handed[0]!["name"]!.GetValue<string>(), handed[0]!["command"]!.GetValue<string>(),
-            string.Join('|', handed[0]!["args"]!.AsArray().Select(a => a!.GetValue<string>()))));
+        Assert.Equal("acp", handed.Single()!["type"]!.GetValue<string>());   // no program of ours is started for it
         Assert.Equal("bypassPermissions", File.ReadAllText(Directory.GetFiles(h.Dir.Path, "mode", SearchOption.AllDirectories).Single()));
+
+        var (_, again) = await h.Start(h.Request("stub:tool ask {\"role\":\"r\",\"words\":\"w\",\"line\":\"other\"}") with { Tools = [Ask(calls)] });
+        Assert.StartsWith("tools [ask] discover ok: error ", One<Said>(await again.ThroughTurn()).Text);
+        Assert.Single(calls);   // the handler never ran
     }
 
     [Fact]

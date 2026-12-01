@@ -41,6 +41,8 @@ static class Acp
     static string model = Models[0];
     static string? accessMode;
     static string conversation = "";
+    static string? toolServer;
+    static int toolCalls;
 
     public static int Run(string homeFolder)
     {
@@ -131,6 +133,7 @@ static class Acp
                 File.WriteAllText(Path.Combine(home, "mcp-servers"), p["mcpServers"]?.ToJsonString() ?? "null");   // what the client handed the agent to call
                 conversation = "stub-" + Guid.NewGuid().ToString("N")[..8];
                 CountTurns(conversation, 0);
+                toolServer = (p["mcpServers"] as JsonArray)?.OfType<JsonObject>().FirstOrDefault(s => s["type"]?.GetValue<string>() == "acp")?["serverId"]?.GetValue<string>();
                 return new JsonObject { ["sessionId"] = conversation, ["configOptions"] = ConfigOptions() };
             case "session/resume":
             case "session/load":
@@ -196,6 +199,21 @@ static class Acp
             Update("agent_message_chunk", "built " + name);
             return Stop("end_turn");
         }
+        if (text.Contains("stub:tool "))
+        {
+            // `stub:tool <name> <json arguments>` on a line: the way a real adapter serves its model an `acp` server's tool (recorded in 11-actors.md):
+            // `server/discover`, `tools/list`, then `tools/call`, each an `mcp/message` request to the client. It says what the call came to.
+            var cue = text[(text.IndexOf("stub:tool ", StringComparison.Ordinal) + "stub:tool ".Length)..].Split((char)10)[0].TrimEnd((char)13);
+            var cut = cue.IndexOf(' ');
+            var called = Mcp("server/discover", null);
+            var listed = Mcp("tools/list", null);
+            var back = Mcp("tools/call", new JsonObject { ["name"] = cue[..cut], ["arguments"] = JsonNode.Parse(cue[(cut + 1)..]) });
+            var tools = string.Join(",", (listed?["result"]?["tools"] as JsonArray ?? []).Select(t => t!["name"]!.GetValue<string>()));
+            var answer = back?["error"] is JsonObject e ? "error " + e["message"]
+                : (back?["result"]?["isError"]?.GetValue<bool>() == true ? "failed " : "") + back?["result"]?["content"]?[0]?["text"]?.GetValue<string>();
+            Update("agent_message_chunk", $"tools [{tools}] discover {(called?["result"]?["supportedVersions"] is null ? "bad" : "ok")}: {answer}");
+            return Stop("end_turn");
+        }
         if (text.Contains("stub:say "))
         {
             Update("agent_message_chunk", text[(text.IndexOf("stub:say ", StringComparison.Ordinal) + "stub:say ".Length)..].Split('\n')[0].TrimEnd('\r'));
@@ -251,6 +269,20 @@ static class Acp
     {
         while (Console.In.ReadLine() is { } line)
             if (JsonNode.Parse(line)?["method"]?.GetValue<string>() == "session/cancel") return Stop("cancelled");
+        throw new Exit(0);
+    }
+
+    // One MCP request to the client over the agent's connection; the inner outcome (`{ result }` or `{ error }`) comes back in the ACP response.
+    static JsonNode? Mcp(string method, JsonObject? parameters)
+    {
+        var id = 9100 + ++toolCalls;
+        Send(new JsonObject
+        {
+            ["id"] = id, ["method"] = "mcp/message",
+            ["params"] = new JsonObject { ["serverId"] = toolServer, ["requestId"] = "stub-" + id, ["method"] = method, ["params"] = parameters ?? new JsonObject() },
+        });
+        while (Console.In.ReadLine() is { } line)
+            if (JsonNode.Parse(line) is JsonObject m && m["id"]?.GetValue<int>() == id) return m["result"];
         throw new Exit(0);
     }
 

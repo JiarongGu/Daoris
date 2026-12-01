@@ -40,13 +40,6 @@ public class HostTests
         var owners = await home.OwnerPressAsync("rows");
         Assert.True(owners["ok"]!.GetValue<bool>(), owners.ToJsonString());
 
-        foreach (var verb in new[] { "rows", "answer", "policy" })
-        {
-            var agents = await home.AgentPressAsync(verb, "x");
-            Assert.False(agents["ok"]!.GetValue<bool>());
-            Assert.Contains("not the owner", agents["text"]!.GetValue<string>());
-        }
-
         Assert.Equal(0, (await home.RunAsync("rows")).Exit);
         var refused = await home.RunAsync("repo", "add", "x", home.Folder);   // not a git root: the client prints the words and exits 1
         Assert.Equal(1, refused.Exit);

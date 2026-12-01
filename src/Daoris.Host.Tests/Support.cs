@@ -190,9 +190,6 @@ sealed class Home : IDisposable
     /// <summary>A press on the owner's pipe as the owner's verbs take it: a verb and its arguments, nothing else.</summary>
     public Task<JsonObject> OwnerPressAsync(string verb, params string[] args) => LineAsync(Lock()["pipe"]!.GetValue<string>(), new { verb, args });
 
-    /// <summary>The same press on the agents' pipe.</summary>
-    public Task<JsonObject> AgentPressAsync(string verb, params string[] args) => LineAsync(Lock()["pipe"]!.GetValue<string>() + "-agents", new { verb, args });
-
     /// <summary>Waits for a client command's output to satisfy the test; a wait that never ends fails with the last output.</summary>
     public async Task<string> UntilAsync(string what, Func<string, bool> done, params string[] args)
     {

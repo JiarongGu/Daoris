@@ -9,7 +9,8 @@ public sealed record AgentId(string Value)
 
 public sealed record AccountId(string Value);
 
-public sealed record Connector(string Name, string Program, IReadOnlyList<string> Arguments);
+/// <summary>One tool the caller serves to the agent over the run's own connection: every field is a required string, nothing else is taken, and the handler's text is the model's answer.</summary>
+public sealed record Tool(string Name, string Description, IReadOnlyList<string> Fields, Func<IReadOnlyDictionary<string, string>, CancellationToken, Task<string>> Handler);
 
 public sealed record PermissionAsk(string Tool, string Detail);
 
@@ -27,7 +28,7 @@ public sealed record PermissionVerdict(VerdictKind Kind, string? Reason = null)
 public enum RunMode { Build, Read, Full }
 
 public sealed record StartRequest(AgentId Agent, AccountId? Account, string WorkingDirectory, string Prompt,
-    string? Model, string? Effort, string? ResumeConversation, IReadOnlyList<Connector> Connectors,
+    string? Model, string? Effort, string? ResumeConversation, IReadOnlyList<Tool> Tools,
     Func<PermissionAsk, CancellationToken, Task<PermissionVerdict>> AskPermission, RunMode Mode = RunMode.Build);
 
 /// <summary>An OpenAI-compatible API an account is held by. The key is sealed: it is handed only in its own variable and never printed.</summary>

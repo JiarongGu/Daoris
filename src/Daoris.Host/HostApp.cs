@@ -16,7 +16,6 @@ static class HostApp
         }
         try
         {
-            if (args[0] == "connect") return await ConnectAsync(args);
             return args[0] == "serve" && args.Length == 1 ? await ServeAsync(Home.Open()) : await ClientAsync(Home.Open(), args);
         }
         catch (Refusal e)
@@ -24,22 +23,6 @@ static class HostApp
             await Console.Error.WriteLineAsync("daoris-host: " + e.Message);
             return 1;
         }
-    }
-
-    /// <summary>`connect <home> <line>`: the connector an agent is handed, an MCP server on stdio whose two tools go to the agents' door.</summary>
-    static async Task<int> ConnectAsync(string[] args)
-    {
-        if (args.Length != 3) throw new Refusal("usage: daoris-host connect <home> <line>");
-        var home = new Home(args[1]);
-        using var stop = new CancellationTokenSource();
-        Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop.Cancel(); };
-        try
-        {
-            using var wait = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
-            await McpServer.RunAsync(args[2], Console.In, Console.Out, (verb, a, ct) => AgentDoor.SendAsync(home, verb, a, ct), wait.Token);
-        }
-        catch (OperationCanceledException) { }
-        return 0;
     }
 
     static async Task<int> ClientAsync(Home home, string[] args)
@@ -68,11 +51,10 @@ static class HostApp
 
         var ticking = looks.RunAsync(life.Token);
         var listening = ListenAsync(home.Pipe, verbs, log, life.Token);
-        var agents = AgentDoor.ListenAsync(AgentDoor.PipeOf(home), units.Lines, log, life.Token);
         var holding = units.Holders.RunAsync(life.Token).ContinueWith(t => { if (t.IsFaulted) log.Write($"holders: {t.Exception!.GetBaseException()}"); }, TaskScheduler.Default);
         Console.Out.WriteLine($"daoris-host serving pid={Environment.ProcessId} pipe={home.Pipe}");
         Console.Out.Flush();
-        await Task.WhenAll(ticking, listening, agents, holding);
+        await Task.WhenAll(ticking, listening, holding);
         return 0;
     }
 
