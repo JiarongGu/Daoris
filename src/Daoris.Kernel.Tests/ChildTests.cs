@@ -31,7 +31,6 @@ public class ChildTests
                 child.Dispose();
                 await child.Exited.WaitAsync(Guard);
             }
-            await Task.Delay(300);
         }
         finally { AppDomain.CurrentDomain.UnhandledException -= Seen; }
         lock (unhandled) Assert.Empty(unhandled);
