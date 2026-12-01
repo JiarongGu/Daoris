@@ -17,7 +17,7 @@ sheet, never back here as a row.
 | 1 | Kernel | 1 and 2 | Store, held processes, clock, the row types, the fact log and the lease queue landed (742 / 517); what is left comes as units need it | `02-agents.md`, `09-rows.md`, `03-copies.md` |
 | 9 | Window | contract in 1, built in 4 | The row contract is fixed and in the kernel; the account rows are its first source | `09-rows.md` |
 | 3 | Copies | 2 | Cut over 2026-12-01: local git in-process (LibGit2Sharp), the git program for the network, the proof of landing, slots with save, restore, link-safe removal, one keeper per repository, the copy rows (1,140 / 521); Delivery's land acts come in wave 3 | `03-copies.md` |
-| 10 | Doctrine CLI and devkit | 2 | Cut over 2026-12-01: eight commands (analyze, init, sync, check, upstream, status, reconcile, doctor), the old product's commands, keys and layouts deleted (5,945 / 2,889, from 15,980 / 9,300); D117's agents layout and D364's family commands retired with them | |
+| 10 | Doctrine | 2, rebuilt in 4b | Rebuilt 2026-12-01 in C# (D381): `daoris apply` and `daoris check`, a canon of ten rules and eight entries, one declaration `daoris.json` (501 / 281, from 5,930 / 2,889); the TypeScript CLI, the devkit, the packs and every copied entry left for the reference area | `12-doctrine.md` |
 | 4 | Delivery | 3 | M1 landed 2026-12-01: Build, Prove (gates and a reader of another family, in Prove's own clean copy, five outcomes), Land (one at a time per line, proved by content, pushed after the proof), Return; the run rows (1,029 / 718). Open: a release route, a hosted pull request route | `04-delivery.md` |
 | 5 | Lines | 3 | M1 landed 2026-12-01: start, submit, reds, words with two receipts, limits and moves, hand-over, crash recovery, the weighted brief (1,228 / 916). Open: carrying a conversation file across accounts, parking an idle line | `05-lines.md` |
 | 6 | Work and authority | 3 | M1 landed 2026-12-01: asks, quests, the risk judge that never loosens, questions with five outcomes, casting, vacancy, the final exit, answers bound to who may give them (877 / 632). Open: a runner that starts a role's holder; the shared host (wave 5) | `06-work.md` |
@@ -27,12 +27,16 @@ sheet, never back here as a row.
 
 ## Open beside the units
 
+- **TASKGROUP1** (kernel): no background task is started and forgotten (`_ = Task.Run`, in the ACP door, the Host's pipes, the
+  holder runner, a line's pump): a kernel task group gives each one an owner, a cancel, a deadline and a logged fault, and a
+  census of the forgotten ones only falls. In passing, where a slice touches that code.
+- **JOBOBJECT1** (kernel): the agents' processes sit in a job object of the Host, so a Host that dies takes their trees
+  with it instead of leaving them running on an account. In passing.
+- **TOOLSCS1** (tools): the land tool, the check runner and the censuses move to C#, so TypeScript only draws the window.
+  In passing, after the window's first slice.
 - **STOPTITLE1** (work, lines): a quest whose line the owner stopped stays `Off` and its title still blocks a new ask with the
   same words ("one title is one quest" holds for open quests only); stopping a line closes its quest with the stop's reason.
   Found at M1.5.
 - **READERWORDS1** (delivery): the reader is not told which gates already passed, so a reader that cannot run them in its
   read-only copy answers with no verdict word (Broken, asked again after a minute). Its prompt names the gates and their
   outcomes and says not to run them. Found at M1.5.
-- **CANONPRUNE1** (canon): the doctrine's packs and knowledge still carry the old product's content (desktop-app,
-  durable-jobs, family pins now a convention nothing checks, rooms read by a program that is gone); each pack and entry is
-  kept only if a served repository uses it, and what stays is reworded to the rebuilt product.

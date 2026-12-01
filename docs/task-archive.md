@@ -5,6 +5,12 @@ the per-task record. Entries preserve their original wording so the archive stay
 
 Rows finished before the rebuild (D379) are in the reference area's copy of this file (`local/reference/docs/task-archive.md`).
 
+- **The doctrine rebuilt in C#, CANONPRUNE1 with it (2026-12-01, doctrine; D381):** one executable with two commands
+  (`apply` writes the brief's block, the entries as the agent's skills and the lock; `check` covers the managed parts, private
+  names, links and the brief's budget), ten rules in about 300 words, eight entries, one declaration (`daoris.json`, with
+  `daoris.gates.json` folded in). The TypeScript CLI, the C# devkit, the packs, the old canon and every copied entry went to
+  the reference area: the repository fell from 45,626 to 26,669 lines, the unit from 5,930 / 2,889 to 501 / 281.
+
 - **PLACEFLAKE1, a Lines restart test that timed out under the whole solution's load (2026-12-01, lines tests):** the test host's
   restart copied the old host's account files without the lock their writer holds, so a copy that met `accounts.json` in the middle
   of its replace missed it, the restarted host had no account and the recovered line never tried a start. It reads them under that
