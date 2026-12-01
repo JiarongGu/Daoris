@@ -37,13 +37,13 @@ sealed class Units : IDisposable
     public readonly Bus Bus;
     public readonly IReadOnlyList<IRowSource> Sources;
 
-    public Units(Home home, Action<string> log)
+    public Units(Home home, Action<string> log, string? profile = null)
     {
         var clock = new SystemClock();
         var toolchain = new Toolchain(home.Folder);
         var tools = new HeldProcesses(home.Sub("agents/held"), clock);   // the agents' own records: an update keeps the version a running agent uses
         Updater = new ToolchainUpdater(toolchain, Knobs.Registry(log) is { } registry ? new FolderRegistry(registry) : new NpmInstaller(tools, log), tools, clock);
-        Accounts = new Accounts(new FileStore(home.Sub("agents/accounts")), clock);
+        Accounts = new Accounts(new FileStore(home.Sub("agents/accounts")), clock, profile);
         Fleet = new AgentFleet(Accounts, tools, clock, new AgentFleetOptions { Toolchain = toolchain });
         Func<RepoId, string> locate = repo => home.Repositories().TryGetValue(repo.Value, out var path) ? path : throw new ArgumentException($"no repository named {repo.Value}");
         Copies = new Slots(new CopiesOptions(locate, home.Sub("copies/slots"), home.Sub("copies/state"), clock));

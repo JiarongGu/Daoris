@@ -1,0 +1,182 @@
+using Daoris.Kernel;
+using Daoris.Kernel.Rows;
+using Xunit;
+
+namespace Daoris.Views.Tests;
+
+/// <summary>The palette: what it lists for a query, in the reader's language, ranked by Views (the page ranks and matches nothing), and how a press on one of its rows is routed.</summary>
+public class PaletteTests
+{
+    static readonly DateTimeOffset Noon = new(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
+
+    static Row Line(string key, string title, RowState state, int minutes) =>
+        new($"line/{key}", "line", 1, Text.Written(title), null, state, null, Noon.AddMinutes(minutes), null, [], new Evidence("read", Noon, null), [], Shape.Line, key);
+
+    static Row Question(string id, string subject, params Act[] acts) =>
+        new(id, "question", 1, Text.Written("Merge the orchard change?"), null, RowState.NeedsYou, null, Noon, null, acts, new Evidence("read", Noon, null), [], Shape.Card, subject);
+
+    static readonly Act Yes = new("yes", new Words("work.act.yes"), false), No = new("no", new Words("work.act.no"), false), Erase = new("erase", new Words("work.act.erase"), true), Name = new("name", new Words("work.act.name"), false, true);
+
+    static readonly Lexicon Words = Lexicon.Of([typeof(ViewService).Assembly]);
+
+    static bool Desk(string place) => place == Palette.Desk;
+
+    static IEnumerable<string> Ids(Palette.Found found) => found.Rows.Select(r => r.Id);
+
+    [Fact]
+    public void An_empty_query_lists_the_places_the_conversations_and_the_acts_a_row_offers_but_never_an_irreversible_one_or_one_that_needs_the_owners_words()
+    {
+        var rows = new[] { Line("a", "Orchard build", RowState.NeedsYou, 1), Line("b", "Weather outage", RowState.Working, 2), Question("question/1", "a", Yes, No, Erase, Name) };
+
+        var found = Palette.Find(rows, DateTimeOffset.MinValue, "", "en", false, Noon, Words);
+
+        Assert.Equal(["command/place/home", "command/place/asks", "command/place/studio", "command/entry/question/1", "command/entry/line/b", "command/act/question/1/yes", "command/act/question/1/no"], Ids(found));
+        Assert.All(found.Rows, r => Assert.Equal((Shape.Command, "command"), (r.Shape, r.Kind)));
+        Assert.Equal("session/a", found.Rows.Single(r => r.Id == "command/entry/question/1").Opens);
+        Assert.Equal("yes", found.Rows.Single(r => r.Id == "command/act/question/1/yes").Acts.Single().Verb);
+    }
+
+    [Fact]
+    public void A_query_keeps_what_matches_best_first_and_the_last_row_asks_the_front_desk_with_the_words()
+    {
+        var rows = new[] { Line("z", "zoo requests", RowState.Working, 1), Line("o", "open quest", RowState.Working, 2), Line("w", "weather", RowState.Working, 3) };
+
+        var found = Palette.Find(rows, DateTimeOffset.MinValue, "oq", "en", false, Noon, Words, Desk);
+
+        Assert.Equal(["command/entry/line/o", "command/entry/line/z", "command/ask"], Ids(found));   // initials beat a scatter; the weather has no q
+        var ask = found.Rows[^1];
+        Assert.Equal(("views.palette.ask", "oq"), (ask.Title.Words!.Key, ask.Title.Words.Args!["query"]));
+        Assert.DoesNotContain("command/ask", Ids(Palette.Find(rows, DateTimeOffset.MinValue, "", "en", false, Noon, Words, Desk)));   // nothing typed, nothing to ask
+        Assert.DoesNotContain("command/ask", Ids(Palette.Find(rows, DateTimeOffset.MinValue, "oq", "en", false, Noon, Words)));   // no front desk exists yet (slice 8), so no row asks it
+    }
+
+    [Fact]
+    public void Settings_are_found_by_name_in_the_readers_language_once_the_place_that_shows_them_exists()
+    {
+        var rows = Array.Empty<Row>();
+        static bool Anywhere(string place) => true;
+
+        Assert.Contains("command/setting/theme", Ids(Palette.Find(rows, DateTimeOffset.MinValue, "主题", "zh-Hans", false, Noon, Words, Anywhere)));
+        Assert.Contains("command/setting/theme", Ids(Palette.Find(rows, DateTimeOffset.MinValue, "theme", "en", false, Noon, Words, Anywhere)));
+        Assert.DoesNotContain("command/setting/theme", Ids(Palette.Find(rows, DateTimeOffset.MinValue, "主题", "en", false, Noon, Words, Anywhere)));   // the other language's name is not the reader's
+        Assert.DoesNotContain("command/setting/theme", Ids(Palette.Find(rows, DateTimeOffset.MinValue, "theme", "en", false, Noon, Words)));   // no place shows settings yet, so none is offered
+    }
+
+    [Fact]
+    public void The_sides_search_is_the_palette_filtered_to_the_sides_own_conversations()
+    {
+        var rows = new[] { Line("a", "Orchard build", RowState.Working, 1), Line("b", "Weather outage", RowState.Working, 2) };
+
+        Assert.Equal(["command/entry/line/a", "command/entry/line/b"], Ids(Palette.Find(rows, DateTimeOffset.MinValue, "", "en", true, Noon, Words)));
+        Assert.Equal(["command/entry/line/b"], Ids(Palette.Find(rows, DateTimeOffset.MinValue, "wea", "en", true, Noon, Words)));   // no places, no settings, no ask row
+    }
+
+    sealed class Clock(DateTimeOffset now) : IClock { public DateTimeOffset Now { get; set; } = now; }
+
+    /// <summary>A unit that holds one question and, once the test lets it, the same question as it later stands.</summary>
+    sealed class Questions(Row question, Row? later = null) : IRowSource
+    {
+        public List<Press> Pressed { get; } = [];
+        public TaskCompletionSource Change { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public string Kind => "question";
+        public async IAsyncEnumerable<RowChange> Watch([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
+        {
+            yield return new Upserted(question);
+            await Change.Task.WaitAsync(ct);
+            if (later is not null) yield return new Upserted(later);
+            await Task.Delay(Timeout.Infinite, ct);
+        }
+        public Task<Answer> PressAsync(Press press, CancellationToken ct) { Pressed.Add(press); return Task.FromResult(new Answer(question, null)); }
+    }
+
+    static string Root()
+    {
+        var root = AppContext.BaseDirectory;
+        while (!File.Exists(Path.Combine(root, "daoris.json"))) root = Path.GetDirectoryName(root) ?? throw new InvalidOperationException("no repository root above the tests");
+        return root;
+    }
+
+    /// <summary>A service over the unit whose palette has been asked until it lists `offered`.</summary>
+    static async Task<ViewService> Serving(Questions unit, Clock clock, string offered, CancellationToken ct)
+    {
+        var service = new ViewService([unit], Path.Combine(Root(), "_fixtures", "views-palette", Guid.NewGuid().ToString("N")[..8]), clock, () => { }, _ => { }, Words);
+        while (true)
+        {
+            var next = service.Changed();
+            if (service.Compose("palette", DateTimeOffset.MinValue, 50, "", "en").ContainsKey(offered)) return service;
+            await next.WaitAsync(ct);
+        }
+    }
+
+    static Actor Owner(Clock clock) => new Actors(Path.Combine(Root(), "_fixtures", "views-palette", Guid.NewGuid().ToString("N")[..8]), clock).Owner;
+
+    [Fact]
+    public async Task A_press_on_an_act_row_of_the_palette_goes_to_the_row_it_is_about_as_the_owner_with_the_version_listed_and_a_verb_the_row_does_not_offer_is_refused()
+    {
+        var unit = new Questions(Question("question/1", "a", Yes, No));
+        var clock = new Clock(Noon);
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        using var service = await Serving(unit, clock, "command/act/question/1/no", deadline.Token);
+
+        var answer = await service.PressAsync(Owner(clock), new Press("command/act/question/1/no", "no", null), CancellationToken.None);
+        var other = await service.PressAsync(Owner(clock), new Press("command/act/question/1/no", "erase", null), CancellationToken.None);
+
+        Assert.Equal("question/1", answer.Row!.Id);
+        Assert.Equal([new Press("question/1", "no", null, 1)], unit.Pressed);
+        Assert.Equal("views.refused.acts", other.Refusal!.Key);
+    }
+
+    [Fact]
+    public async Task A_listed_act_the_row_has_since_stopped_offering_is_refused_and_a_closed_palette_routes_nothing()
+    {
+        var question = Question("question/1", "a", Yes, No);
+        var unit = new Questions(question, question with { Version = 2, Acts = [Yes] });
+        var clock = new Clock(Noon);
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        using var service = await Serving(unit, clock, "command/act/question/1/no", deadline.Token);
+        var owner = Owner(clock);
+        var changed = service.Changed();
+        unit.Change.SetResult();
+        await changed.WaitAsync(deadline.Token);   // the row now stands without the act the palette last listed
+
+        var gone = await service.PressAsync(owner, new Press("command/act/question/1/no", "no", null), CancellationToken.None);
+        var still = await service.PressAsync(owner, new Press("command/act/question/1/yes", "yes", null), CancellationToken.None);
+        service.Shut("palette");
+        var closed = await service.PressAsync(owner, new Press("command/act/question/1/yes", "yes", null), CancellationToken.None);
+
+        Assert.Equal("views.refused.acts", gone.Refusal!.Key);
+        Assert.Equal("question/1", still.Row!.Id);
+        Assert.Equal([new Press("question/1", "yes", null, 1)], unit.Pressed);
+        Assert.Equal("views.refused.row", closed.Refusal!.Key);
+        Assert.False(service.Routed("command/act/question/1/yes"));
+    }
+
+    [Fact]
+    public async Task A_query_that_finds_nothing_is_said_by_the_core_in_the_palettes_root_and_a_found_one_is_not()
+    {
+        var unit = new Questions(Question("question/1", "a", Yes, No));
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        using var service = await Serving(unit, new Clock(Noon), "command/act/question/1/no", deadline.Token);
+
+        var none = service.Compose("palette", DateTimeOffset.MinValue, 50, "zzzz", "en")["palette"];
+        var some = service.Compose("palette", DateTimeOffset.MinValue, 50, "merge", "en")["palette"];
+
+        Assert.Equal(("views.palette.nothing", "zzzz"), (none.Detail!.Words!.Key, none.Detail.Words.Args!["query"]));
+        Assert.Null(some.Detail);
+        Assert.Equal("Nothing matches “zzzz”", Words.Say(none.Detail, "en"));
+    }
+
+    [Fact]
+    public void What_a_row_is_matched_on_is_said_once_for_its_version_and_again_when_the_row_changes()
+    {
+        var row = Line("a", "Orchard build", RowState.Working, 1);
+
+        var first = Words.Search(row, "en");
+
+        Assert.Same(first, Words.Search(row, "en"));
+        Assert.Equal("Orchard build ", first);
+        Assert.Equal("Orchard build done", Words.Search(row with { Version = 2, Detail = Text.Written("done") }, "en"));
+        Assert.Equal("Home ", Words.Search(row with { Version = 3, Title = Text.Of("views.place.home") }, "en"));
+        Assert.Equal("首页 ", Words.Search(row with { Version = 3, Title = Text.Of("views.place.home") }, "zh"));   // each language is its own entry
+    }
+}

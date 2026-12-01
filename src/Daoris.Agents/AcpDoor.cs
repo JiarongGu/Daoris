@@ -55,16 +55,19 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
     /// session while signed out, so a session says nothing), else whether it takes a session. Signed out, the agent's own `authenticate` runs with
     /// the first method it offered that is not an API key (the owner completes it where it opens), and the question is asked again. True when signed
     /// in, false when still not, null when the agent could not be asked. Nothing reaches the run's core.</summary>
-    public async Task<bool?> SignInAsync(CancellationToken ct)
+    public async Task<bool?> SignInAsync(Action<SignInPhase>? phase, CancellationToken ct)
     {
         if (Launch() is not null) return null;
+        phase?.Invoke(SignInPhase.Starting);
         try
         {
             var init = await Request("initialize", Hello(), ct);
             if (await SignedIn(init, ct)) return true;
             if (AcpShapes.OwnerMethod(init) is not { } method) return false;
+            phase?.Invoke(SignInPhase.Browser);
             try { await Request("authenticate", new JsonObject { ["methodId"] = method }, ct); }
             catch (AgentWords e) when (e.AuthRequired) { return false; }   // any other failure of the login leaves it unknown
+            phase?.Invoke(SignInPhase.Checking);
             return await SignedIn(init, ct);
         }
         catch (Exception e) when (e is AgentWords or IOException) { return null; }

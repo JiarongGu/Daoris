@@ -128,7 +128,7 @@ internal sealed class LineRows : IRowSource
             _ => (RowState.Waiting, Text.Of(LinesWords.WaitsRun)),
         };
         IReadOnlyList<Act> acts = state.Over ? [] :
-            [new Act("hand-over", LinesWords.Say(LinesWords.ActHandOver), false), new Act("stop", LinesWords.Say(LinesWords.ActStop), true)];
+            [new Act("hand-over", LinesWords.Say(LinesWords.ActHandOver), false, true), new Act("stop", LinesWords.Say(LinesWords.ActStop), true)];
         // What the owner says to a live line goes in a box of its own: saying is the form's send, not one of the line's other acts.
         var form = state.Over ? null : new FormSpec(new Act("say", LinesWords.Say(LinesWords.ActSay), false), "words", LinesWords.Say(LinesWords.FormWords), 3);
         var parts = state.Parts.Select(p => PartRow(line, p)).ToList();

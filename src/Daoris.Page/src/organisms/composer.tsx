@@ -1,4 +1,6 @@
 import { useState, type KeyboardEvent } from "react";
+import type { Act } from "../gen/contract.ts";
+import { composing } from "../core/keys.ts";
 import { say, show, ui } from "../core/translate.ts";
 import { useFolderPicker } from "../core/dialogs.ts";
 import { toast } from "../core/toasts.ts";
@@ -14,7 +16,7 @@ import "./composer.css";
 
 /// One box that takes the owner's words, laid out as the row's form says: the field its words fill (with its label and how many lines it grows to), a row under it
 /// with the one of the row's children to pick (named by the payload key it fills) as chips, a folder press where the row takes a folder, and the form's act as the
-/// send press. The row's unit judges every press; this only lays out where the owner's words are written. Enter sends and Shift+Enter breaks a line; a key pressed
+/// send press, and any other act the row offers beside it (the account form's second home) sent with the same words through the same press and the same note. The row's unit judges every press; this only lays out where the owner's words are written. Enter sends and Shift+Enter breaks a line; a key pressed
 /// while a composition (an input method's) is open never sends. A refusal is said under the box and the words stay; accepted, the box clears.
 export function Composer({ id }: { id: string }) {
   const row = useRow(id);
@@ -25,17 +27,18 @@ export function Composer({ id }: { id: string }) {
   const form = row?.form;
   if (!row || !form) return null;
   const set = (key: string, value: string) => setValues((was) => ({ ...was, [key]: value }));
-  const send = async () => {
+  // The one press of every act of this form, the send and the others alike: a refusal is the one note, and an accepted press clears the words and the old refusal.
+  const submit = async (act: Act) => {
     try {
-      const reply = await press(row.id, form.send.verb, row.version, values);
+      const reply = await press(row.id, act.verb, row.version, values);
       setRefusal(reply.refusal ? ui("page.refused", { words: say(reply.refusal) }) : "");
-      if (!reply.refusal) { setValues({}); toast("ok", ui("composer.sent", { act: say(form.send.label) })); }
+      if (!reply.refusal) { setValues({}); toast("ok", ui("composer.sent", { act: say(act.label) })); }
     } catch { setRefusal(ui("page.refused", { words: ui("page.unreachable") })); }
   };
   const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing || e.keyCode === 229) return;
+    if (e.key !== "Enter" || e.shiftKey || composing(e.nativeEvent)) return;
     e.preventDefault();
-    void send();
+    void submit(form.send);
   };
   const folder = form.folder;
   return (
@@ -49,8 +52,12 @@ export function Composer({ id }: { id: string }) {
             {values[folder] ? <Text tone="faint">{values[folder]}</Text> : null}
           </>
         ) : null}
-        <Box className="composer-send"><ActButton act={form.send} primary press={send} /></Box>
+        <Box className="composer-send">
+          {row.acts.map((act) => <ActButton key={act.verb} act={act} primary={false} press={() => submit(act)} />)}
+          <ActButton act={form.send} primary press={() => submit(form.send)} />
+        </Box>
       </Box>
+      {row.detail ? <Text tone="faint">{show(row.detail)}</Text> : null}
       <Note tone="fail">{refusal}</Note>
     </Box>
   );

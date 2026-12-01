@@ -7,6 +7,9 @@
   "views.home.greeting.afternoon": { "en": "Good afternoon", "zh": "下午好" },
   "views.home.greeting.evening": { "en": "Good evening", "zh": "晚上好" },
   "views.act.caught-up": { "en": "Caught up", "zh": "已看完" },
+  "views.side.conversations": { "en": "Conversations", "zh": "会话" },
+  "views.side.empty": { "en": "No conversations yet. Ask for something below.", "zh": "还没有会话。在下方提出你的请求。" },
+  "views.section.empty": { "en": "Nothing here", "zh": "这里没有内容" },
   "views.side.earlier": { "en": "Earlier", "zh": "更早" },
   "views.activity.count": { "en": "{count}", "zh": "{count}" },
   "views.status.waiting": { "en": "{count} waiting on you", "zh": "{count} 项等你处理" },
@@ -25,5 +28,13 @@
   "views.session.earlier": { "en": "{count} earlier entries not shown", "zh": "另有 {count} 条更早的记录未显示" },
   "views.asks.list": { "en": "Asks", "zh": "请求" },
   "views.studio.accounts": { "en": "Accounts", "zh": "账号" },
-  "views.studio.repositories": { "en": "Repositories", "zh": "仓库" }
+  "views.studio.repositories": { "en": "Repositories", "zh": "仓库" },
+  "views.palette.ask": { "en": "Ask the front desk: “{query}”", "zh": "问前台：“{query}”" },
+  "views.palette.nothing": { "en": "Nothing matches “{query}”", "zh": "没有匹配“{query}”的内容" },
+  "views.palette.settings": { "en": "Settings", "zh": "设置" },
+  "views.setting.theme": { "en": "Theme", "zh": "主题" },
+  "views.setting.language": { "en": "Language", "zh": "语言" },
+  "views.setting.risk": { "en": "Risk policy", "zh": "风险策略" },
+  "views.setting.updates": { "en": "Updates", "zh": "更新" },
+  "views.setting.about": { "en": "About", "zh": "关于" }
 }

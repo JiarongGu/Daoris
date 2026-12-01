@@ -18,8 +18,6 @@
   "status.label": "Status",
   "side.label": "Conversations",
   "side.new": "New ask",
-  "side.empty": "No conversations yet. Ask for something below.",
-  "home.empty": "Nothing here",
   "home.connecting": "Connecting to Daoris",
   "page.refused": "Refused: {words}",
   "page.unreachable": "the window could not reach Daoris",
@@ -32,5 +30,15 @@
   "toast.dismiss": "Dismiss",
   "composer.sent": "Sent: {act}",
   "composer.choose-folder": "Choose folder…",
-  "composer.nothing-to-pick": "Nothing to pick yet; add one first"
+  "composer.nothing-to-pick": "Nothing to pick yet; add one first",
+  "palette.label": "Search everything",
+  "palette.placeholder": "Search places, conversations, acts and settings",
+  "palette.hint": "↑ ↓ to move, Enter to choose, Esc to close",
+  "side.search": "Search conversations",
+  "keys.title": "Keyboard shortcuts",
+  "keys.palette": "Search everything",
+  "keys.keys": "Keyboard shortcuts",
+  "keys.close": "Close what floats",
+  "account.until": "until {time}",
+  "account.signing-in": "Signing in {name}"
 }

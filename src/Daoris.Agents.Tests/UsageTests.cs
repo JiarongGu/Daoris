@@ -137,6 +137,20 @@ public class UsageAndSignInTests : IDisposable
     }
 
     [Fact]
+    public async Task A_sign_in_reports_its_phases_the_start_alone_where_the_agent_is_signed_in_and_the_browser_then_the_check_where_it_asked_for_authentication()
+    {
+        var account = h.Accounts.Add(TestAgents.Stub, "p", h.Home("p"));
+        var seen = new List<SignInPhase>();
+        Assert.True(await h.Fleet.SignInAsync(account, CancellationToken.None, seen.Add));
+        Assert.Equal([SignInPhase.Starting], seen);
+
+        File.WriteAllText(Path.Combine(h.Home("p"), "signed-out"), "");
+        seen.Clear();
+        Assert.True(await h.Fleet.SignInAsync(account, CancellationToken.None, seen.Add));
+        Assert.Equal([SignInPhase.Starting, SignInPhase.Browser, SignInPhase.Checking], seen);
+    }
+
+    [Fact]
     public async Task An_agent_that_cannot_be_started_leaves_the_account_as_it_was_and_answers_null()
     {
         var account = h.Accounts.Add(AgentId.OpenAiCompatible, "d", h.Home("d"));

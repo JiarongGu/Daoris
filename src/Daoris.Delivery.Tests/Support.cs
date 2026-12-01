@@ -252,7 +252,7 @@ sealed class SpyAgents(IAgents inner) : IAgents
     public IReadOnlyList<AgentInfo> Known => inner.Known;
     public Task<Run> StartAsync(StartRequest request, CancellationToken ct) { Started.Add(request); return inner.StartAsync(request, ct); }
     public Task<Used?> ReadUsageAsync(AccountId account, CancellationToken ct) => inner.ReadUsageAsync(account, ct);
-    public Task<bool?> SignInAsync(AccountId account, CancellationToken ct) => inner.SignInAsync(account, ct);
+    public Task<bool?> SignInAsync(AccountId account, CancellationToken ct, Action<SignInPhase>? phase = null) => inner.SignInAsync(account, ct, phase);
     public Task<InquiryAnswer> InquireAsync(Inquiry inquiry, CancellationToken ct) => Inquiries.AskAsync(this, inquiry, ct);   // through this wrapper's own start
 }
 

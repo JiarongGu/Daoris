@@ -41,7 +41,10 @@ public sealed class ViewsModule : ModuleBase, IDisposable
         {
             case "OPEN":
                 var open = request.Payload?.Deserialize<OpenRequest>(Messages.Json) ?? throw new ShenoraException("VIEWS_NO_PLACE");
-                return await SnapshotAsync(open.Place, Math.Clamp(open.Tail ?? Places.Tail, 1, 5000), ct);
+                return Palette.Is(open.Place) ? await PaletteAsync(open, ct) : await SnapshotAsync(open.Place, Math.Clamp(open.Tail ?? Places.Tail, 1, 5000), ct);
+            case "SHUT":   // the palette closed: a press on one of its rows goes nowhere any more
+                seat.Views.Shut((request.Payload?.Deserialize<ShutRequest>(Messages.Json) ?? throw new ShenoraException("VIEWS_NO_PLACE")).Place);
+                return Element(new { });
             case "PRESS":
                 var press = request.Payload?.Deserialize<PressRequest>(Messages.Json) ?? throw new ShenoraException("VIEWS_BAD_PRESS");
                 if (!await ShownAsync(press.Row, ct)) return Element(new PressReply(null, new Words("views.refused.place")));   // a press acts on the place the window shows, nothing else
@@ -58,7 +61,19 @@ public sealed class ViewsModule : ModuleBase, IDisposable
     async Task<bool> ShownAsync(string row, CancellationToken ct)
     {
         await writing.WaitAsync(ct);
-        try { return sent.ContainsKey(row); }
+        try { return sent.ContainsKey(row) || seat.Views.Routed(row); }   // a row of the place shown, or of the palette shown: a press on that is the window's own
+        finally { writing.Release(); }
+    }
+
+    /// <summary>The palette's rows for the words typed. They are not the place shown: the open place, its rows sent and its changes pushed, is left as it is.</summary>
+    async Task<JsonElement> PaletteAsync(OpenRequest open, CancellationToken ct)
+    {
+        await writing.WaitAsync(ct);
+        try
+        {
+            var rows = seat.Views.Compose(open.Place, seat.Views.Since, 1, open.Query ?? "", open.Lang ?? "en");
+            return Element(new SnapshotMsg(open.Place, 0, [.. rows.Values]));
+        }
         finally { writing.Release(); }
     }
 
