@@ -44,6 +44,8 @@ src/Daoris.Views*/bin/
 src/Daoris.Views*/obj/
 src/Daoris.Desktop*/bin/
 src/Daoris.Desktop*/obj/
+src/Daoris.Plugins*/bin/
+src/Daoris.Plugins*/obj/
 # The page: built output and the contract and catalogues the desktop's type generator writes.
 src/Daoris.Page/dist/
 src/Daoris.Page/src/gen/

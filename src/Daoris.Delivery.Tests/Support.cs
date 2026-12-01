@@ -169,6 +169,9 @@ sealed class Rig : IDisposable
     /// <summary>What the delivery sees of the copies: a test wraps them to act between two of their calls.</summary>
     public Func<ICopies, ICopies> Wrap { get; set; } = copies => copies;
 
+    /// <summary>The routes a declared landing goes through; none by default.</summary>
+    public IRoutes? Routes { get; set; }
+
     public Leases Leases => new(new FileStore(Scratch.Sub("leases")), Clock);
 
     /// <summary>A delivery over the same folders: what a restart is. With a bus, the one before hears no timer more, as a process that ended.</summary>
@@ -179,7 +182,7 @@ sealed class Rig : IDisposable
         return Delivery = new Delivery(new DeliveryOptions(Wrap(Slots), _ => Repo.Folder, Scratch.Sub("state"), Leases, Clock)
         {
             Agents = Spy, Answerers = Answerers, Casting = Casting, HeavyPlaces = heavy, Minute = minute, BuilderFamily = _ => BuilderFamily, AccountsOf = agent => AccountsOf(agent),
-            Bus = Bus, Self = self,
+            Bus = Bus, Self = self, Routes = Routes,
         });
     }
 
