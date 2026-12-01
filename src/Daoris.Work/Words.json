@@ -1,5 +1,6 @@
 {
   "work.ask.progress": { "en": "{done} of {total} quests closed", "zh": "{total} 项任务中已结束 {done} 项" },
+  "work.holder.on": { "en": "Cast to {agent}, account {account}", "zh": "派给 {agent}，账号 {account}" },
   "work.waits.taker": { "en": "Waiting for someone to take it", "zh": "等待有人接手" },
   "work.refused.empty": { "en": "It needs words", "zh": "内容不能为空" },
   "work.refused.ask": { "en": "No such ask", "zh": "没有这个请求" },

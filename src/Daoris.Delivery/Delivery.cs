@@ -204,6 +204,23 @@ public sealed partial class Delivery : IDelivery
         return run.Candidate is not null && options.Answerers.NeedsOwner(new RepoId(run.Taken.Repo), run.Taken.Line, run.Paths) ? [.. declared, "owner"] : declared;
     }
 
+    /// <summary>What a gate gave, the end of the output kept in the run's folder, as a text that scrolls inside its own box; none for a requirement no gate answered.</summary>
+    Row? GateOutput(string run, Row requirement, string quest)
+    {
+        var name = requirement.Id[(run.Length + 1)..];
+        var keep = Path.Combine(folder, run);
+        if (!Directory.Exists(keep) || new DirectoryInfo(keep).EnumerateFiles($"{Uri.EscapeDataString(name)}.*.log").OrderByDescending(f => f.LastWriteTimeUtc).FirstOrDefault() is not { } log) return null;
+        var tail = new Queue<string>();
+        using (var stream = new FileStream(log.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+        using (var reader = new StreamReader(stream))
+            while (reader.ReadLine() is { } line)
+            {
+                tail.Enqueue(line);
+                if (tail.Count > FindingLines) tail.Dequeue();
+            }
+        return new Row($"{requirement.Id}/output", "output", 0, Text.Written(string.Join('\n', tail)), null, RowState.Idle, null, null, null, [], new Evidence("read", log.LastWriteTimeUtc, null), [], Shape.Well, quest);
+    }
+
     IReadOnlyList<Row> BuildRows()
     {
         var built = new List<Row>();
@@ -216,8 +233,12 @@ public sealed partial class Delivery : IDelivery
             var place = options.Leases.Of(LandKind(run.Taken.Repo, run.Taken.Line)).FirstOrDefault(v => v.Holder == id)?.Place ?? 0;
             var requirements = Requirements(run);
             var children = DeliveryRows.Requirements(id, run, requirements);
+            var outputs = children.Select(c => (c, Output: GateOutput(id, c, run.Taken.Quest))).ToList();
+            children = [.. outputs.Select(o => o.Output is null ? o.c : o.c with { Children = [o.Output.Id] })];
             built.Add(DeliveryRows.Describe(id, run, Judgement.Of(run, requirements), place, children));
             built.AddRange(children);
+            built.AddRange(outputs.Select(o => o.Output).OfType<Row>());
+            built.AddRange(DeliveryRows.Actors(id, run, requirements));
         }
         return built;
     }

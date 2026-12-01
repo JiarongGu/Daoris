@@ -20,6 +20,8 @@ internal sealed class CopyRows : IRowSource
     readonly Dictionary<string, (string Content, Row Row)> known = [];
     readonly Dictionary<string, long> high = [];   // the highest version each row id has had, kept after its removal
     readonly long start;
+    /// <summary>How often a watched held copy is read again: its work changes in its folder with no word to the keeper.</summary>
+    static readonly TimeSpan Poll = TimeSpan.FromSeconds(4);
 
     public CopyRows(Func<Task<IReadOnlyList<Keeper>>> started, Func<IReadOnlyList<Keeper>> keepers, IClock clock)
     {
@@ -42,12 +44,23 @@ internal sealed class CopyRows : IRowSource
             snapshot = [.. known.Values.Select(k => k.Row)];
             watchers.Add(channel);
         }
+        using var ticking = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        _ = Task.Run(async () =>
+        {
+            using var timer = new PeriodicTimer(Poll);
+            try { while (await timer.WaitForNextTickAsync(ticking.Token)) Refresh(); }
+            catch (OperationCanceledException) { }
+        });
         try
         {
             foreach (var row in snapshot) yield return new Upserted(row);
             await foreach (var change in channel.Reader.ReadAllAsync(ct)) yield return change;
         }
-        finally { lock (gate) watchers.Remove(channel); }
+        finally
+        {
+            ticking.Cancel();
+            lock (gate) watchers.Remove(channel);
+        }
     }
 
     public async Task<Answer> PressAsync(Press press, CancellationToken ct)
@@ -111,7 +124,18 @@ internal sealed class CopyRows : IRowSource
             if (s.Refused is not null)
                 yield return new Row(id, RowKind, 0, title, new Text(s.Refused, null), RowState.NeedsYou, s.Refused.Key == CopyWords.Stranger ? null : Text.Of(CopyWords.WaitsYou), s.Since, null, [], evidence, []);
             else if (s.Held)
-                yield return new Row(id, RowKind, 0, title, Text.Written(s.Branch ?? ""), RowState.Working, null, s.Since, null, [], evidence, []);
+            {
+                // A held copy is about its branch (the key a line is published under) and states where it is and what it holds against its base, for the session rail.
+                yield return new Row(id, RowKind, 0, title, Text.Written(s.Branch ?? ""), RowState.Working, null, s.Since, null, [], evidence, [], Subject: s.Branch);
+                yield return new Row($"{id}/folder", "fact", 0, Text.Of(CopyWords.FactFolder), Text.Written(s.Path), RowState.Idle, null, s.Since, null, [], evidence, [], Subject: s.Branch, Class: "folder");
+                var seen = keeper.ChangesOf(s);
+                foreach (var (sha, message, at) in seen.Commits)
+                    yield return new Row($"{id}/commit/{sha}", "change", 0, Text.Written(message), Text.Written(sha), RowState.Idle, null, at, null, [], new Evidence("read", at, null), [], Subject: s.Branch, Class: "commit");
+                foreach (var (path, added, removed) in seen.Files)
+                    yield return new Row($"{id}/file/{Uri.EscapeDataString(path)}", "change", 0, Text.Written(path),
+                        Text.Of(CopyWords.File, new Dictionary<string, string> { ["added"] = added.ToString(CultureInfo.InvariantCulture), ["removed"] = removed.ToString(CultureInfo.InvariantCulture) }),
+                        RowState.Idle, null, null, null, [], evidence, [], Subject: s.Branch, Class: "file");
+            }
             else
                 yield return new Row(id, RowKind, 0, title, Text.Of(CopyWords.SlotIdle), RowState.Idle, null, s.Since, null,
                     [new Act("remove", CopyWords.Say(CopyWords.ActRemove), true)], evidence, []);

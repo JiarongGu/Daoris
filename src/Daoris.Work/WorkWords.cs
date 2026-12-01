@@ -14,6 +14,7 @@ static class WorkWords
         RefusedQuestion = "work.refused.question", RefusedAnswered = "work.refused.answered", RefusedOwnerOnly = "work.refused.owner-only",
         RefusedOwnWork = "work.refused.own-work", RefusedUnbound = "work.refused.unbound", RefusedActor = "work.refused.actor",
         RefusedNotOwners = "work.refused.not-owners", RefusedMoved = "work.refused.moved", RefusedVersion = "work.refused.version";
+    public const string HolderOn = "work.holder.on";
     public const string WaitsHolder = "work.waits.holder", WaitsOwner = "work.waits.owner", ActYes = "work.act.yes", ActNo = "work.act.no",
         WaitsVacant = "work.waits.vacant", VacantDetail = "work.vacant.detail", QuestionDetail = "work.question.detail", ExitDetail = "work.exit.detail", AnswerDetail = "work.answer.detail";
 

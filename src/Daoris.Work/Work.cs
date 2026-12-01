@@ -12,7 +12,7 @@ public sealed class Work : IWork, IDisposable
     readonly IClock clock;
     readonly IActors actors;
     readonly Questions questions;
-    readonly WorkRows asks, quests, questionRows;
+    readonly WorkRows asks, quests, questionRows, holders;
     readonly IDisposable subscription;
     readonly Actor self;
 
@@ -37,22 +37,30 @@ public sealed class Work : IWork, IDisposable
         Bus = options.Bus;
         questions = new Questions(options.Home, clock, actors, Bus, self);
         questionRows = new WorkRows("question", () => WorkRows.QuestionRows(questions.States(), clock.Now), PressQuestion);
+        holders = new WorkRows("holder", () => WorkRows.HolderRows(questions.States(), clock.Now));
         subscription = Bus.Subscribe(new Subscriber("work", ["question.deadline", "question.vacancy", "request.ended", "casting.read"], async (told, ct) =>
         {
             if (told.Kind == CastingReadKind) await ReadCastingAsync(ct);
             else await questions.ChainAsync(told, ct);
-            questionRows.Refresh();   // a vacancy's deadline shows the exit, read from the clock
+            RefreshQuestions();   // a vacancy's deadline shows the exit, read from the clock
         }));
     }
 
     public void Dispose() => subscription.Dispose();
+
+    /// <summary>The questions and the holders they stand at are one fold, so they are read together.</summary>
+    void RefreshQuestions()
+    {
+        questionRows.Refresh();
+        holders.Refresh();
+    }
 
     public IActors Actors => actors;
 
     /// <summary>The bus this unit's questions ride; whoever composes it runs its waiter.</summary>
     public Bus Bus { get; }
 
-    public IReadOnlyList<IRowSource> Rows => [asks, quests, questionRows];
+    public IReadOnlyList<IRowSource> Rows => [asks, quests, questionRows, holders];
 
     public Task<AskId> AskAsync(string words, IReadOnlyList<Requirement> requirements, CancellationToken ct) =>
         Changed(() => ledger.Ask(words, requirements));
@@ -89,7 +97,7 @@ public sealed class Work : IWork, IDisposable
     /// file brought.</summary>
     internal async Task RevisitAsync(CancellationToken ct)
     {
-        if (await questions.RevisitAsync(ct)) questionRows.Refresh();
+        if (await questions.RevisitAsync(ct)) RefreshQuestions();
     }
 
     /// <summary>Tells <paramref name="changed"/> each time the casting file changes, until disposed.</summary>
@@ -170,7 +178,7 @@ public sealed class Work : IWork, IDisposable
         var result = await write();
         asks.Refresh();
         quests.Refresh();
-        questionRows.Refresh();
+        RefreshQuestions();
         return result;
     }
 

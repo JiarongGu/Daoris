@@ -172,6 +172,12 @@ internal sealed class LineRows : IRowSource
             yield return OutputRow(line, part, state);
         }
         foreach (var word in state.Queued) yield return WordRow(line, word, state);
+        // Where the line runs, for the rail: its repository, the access its builder has (from the part that last opened) and, once it has, where it landed.
+        Row Fact(string name, string key, Text detail) => new($"fact/{line}/{name}", "fact", 0, Text.Of(key), detail, RowState.Idle, null, null, null, [], new Evidence("read", state.Since, null), [], Shape.Line, line, Class: name);
+        yield return Fact("repo", LinesWords.FactRepo, Text.Written(state.Started.Repo));
+        if (state.Parts.LastOrDefault(p => p.Access is not null)?.Access is { } access)
+            yield return Fact("access", LinesWords.FactAccess, Text.Of(access == "full" ? LinesWords.AccessFull : LinesWords.AccessBuild));
+        if (state.Landing is { } landed) yield return Fact("landed", LinesWords.FactLanded, Text.Written(landed.Line));
     }
 
     /// <summary>A word the owner has queued, labelled with what it truly waits for: the turn's end, their next word after a stopped turn, or the line going on.</summary>

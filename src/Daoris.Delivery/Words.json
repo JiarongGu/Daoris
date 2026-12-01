@@ -14,6 +14,9 @@
   "delivery.evidence.holder": { "en": "Answered by the role's holder", "zh": "由角色持有者回答" },
   "delivery.run.title": { "en": "Delivery run · attempt {attempt}", "zh": "交付 · 第 {attempt} 次尝试" },
   "delivery.run.commit": { "en": "commit {commit}", "zh": "提交 {commit}" },
+  "delivery.process.running": { "en": "Gate process running", "zh": "检查进程运行中" },
+  "delivery.reader.reading": { "en": "Reading the change", "zh": "正在审阅这次改动" },
+  "delivery.reader.tier": { "en": "Read at tier {tier}", "zh": "以 {tier} 档审阅" },
   "delivery.act.stop": { "en": "Stop this run", "zh": "停止这次交付" },
   "delivery.refused.verb": { "en": "This row does not offer {verb}", "zh": "该行不提供“{verb}”操作" },
   "delivery.refused.row": { "en": "No run is shown as {id}", "zh": "没有名为 {id} 的交付" }

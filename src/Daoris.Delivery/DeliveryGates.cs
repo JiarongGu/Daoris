@@ -17,7 +17,7 @@ public sealed partial class Delivery
         var keep = Path.Combine(folder, id);
         Directory.CreateDirectory(keep);
         await using var process = held.Start(spec, $"gate:{id}:{gate.Name}");
-        await using var log = new StreamWriter(Path.Combine(keep, $"{Uri.EscapeDataString(gate.Name)}.{tree[..8]}.log"), false, new UTF8Encoding(false));
+        await using var log = new StreamWriter(Path.Combine(keep, $"{Uri.EscapeDataString(gate.Name)}.{tree[..8]}.log"), false, new UTF8Encoding(false)) { AutoFlush = true };
         var tail = new Queue<string>();
         var gateway = new object();
         async Task Pump(IAsyncEnumerable<string> lines)

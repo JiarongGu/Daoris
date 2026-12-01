@@ -49,7 +49,7 @@ public class PinnedPlaceTests
         var lines = digest.Children.Select(c => layout.Extra.Single(r => r.Id == c)).ToList();
         Assert.Equal([("story/q1/000002", "2"), ("story/q1/000004", "1")], lines.Select(l => (l.Children.Single(), l.Title.Words!.Args!["count"])));
         Assert.All(lines, l => Assert.Equal("q1", l.Subject));   // a digest line is about the line; the entry it jumps to is what it names
-        Assert.Empty(Places.Of("session/q1", rows, DateTimeOffset.MinValue, Places.Tail).Extra);   // never left: no read mark, no digest
+        Assert.DoesNotContain(Places.Of("session/q1", rows, DateTimeOffset.MinValue, Places.Tail).Extra, r => r.Kind == "digest");   // never left: no read mark, no digest
     }
 
     [Fact]

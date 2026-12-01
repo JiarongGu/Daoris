@@ -39,7 +39,7 @@ public abstract record LineFact;
 /// builder, never to a row. Base is the commit the copy stood on, which is not the builder's work.</summary>
 public sealed record Started(string Quest, string Repo, string Run, string Branch, string Title, string Brief, string AskWords, string Base,
     string CopyId, string CopyPath, string Agent) : LineFact;
-public sealed record PartOpened(int Part, string Agent, string Account, string AccountId, string Conversation, string Why, string? Actor = null) : LineFact;
+public sealed record PartOpened(int Part, string Agent, string Account, string AccountId, string Conversation, string Why, string? Actor = null, string? Access = null) : LineFact;
 /// <summary>A hand-over to this agent is asked for and waits for the turn that runs to end; a part opening clears it.</summary>
 public sealed record Handing(string Agent) : LineFact;
 /// <summary>Opening the next part failed; the line waits to place it, and the look tries again after a backoff counted from this fact.</summary>
@@ -86,7 +86,7 @@ public sealed record Closed(string Tip) : LineFact;
 public sealed record OwnerAsked(string Question) : LineFact;
 public sealed record OwnerAnswered(string Question) : LineFact;
 
-internal sealed record PartView(int Id, string Agent, string Account, string AccountId, string Conversation, string Why, DateTimeOffset At, string? Tier, string? Ended, DateTimeOffset EndedAt, string? Actor = null, string? EndedWords = null);
+internal sealed record PartView(int Id, string Agent, string Account, string AccountId, string Conversation, string Why, DateTimeOffset At, string? Tier, string? Ended, DateTimeOffset EndedAt, string? Actor = null, string? EndedWords = null, string? Access = null);
 internal enum Phase { Held, Sending, Delivered, Withdrawn }
 internal sealed record WordView(int Id, string Words, Level Level, string By, string? Key, Phase Phase);
 internal sealed record TurnView(int Part, string Last);
@@ -126,7 +126,7 @@ internal sealed record LineState(
             {
                 PartOpened p => state with
                 {
-                    Parts = [.. state.Parts, new PartView(p.Part, p.Agent, p.Account, p.AccountId, p.Conversation, p.Why, at, null, null, at, p.Actor)], Running = true, Waits = null, Failures = 0, FailedWhy = null, FailedAt = null, PlaceAsked = false, RetryAt = null,
+                    Parts = [.. state.Parts, new PartView(p.Part, p.Agent, p.Account, p.AccountId, p.Conversation, p.Why, at, null, null, at, p.Actor, null, p.Access)], Running = true, Waits = null, Failures = 0, FailedWhy = null, FailedAt = null, PlaceAsked = false, RetryAt = null,
                     HandingTo = state.HandingTo == p.Agent ? null : state.HandingTo, StoppedTurn = null, Woken = false,
                 },
                 OwnerAsked q => state with { OwnerAsks = [.. state.OwnerAsks, q.Question] },
