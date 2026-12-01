@@ -1,0 +1,5 @@
+.prose { display: flex; flex-direction: column; gap: var(--space-3); font-size: var(--text-read); line-height: var(--leading-read); overflow-wrap: anywhere; }
+.prose .prose-list { margin: 0; padding-left: var(--indent-list); list-style: disc; }
+.prose .prose-list.ordered { list-style: decimal; }
+.prose .prose-list li + li { margin-top: var(--space-0); }
+.prose .link { color: var(--accent-ink); text-decoration: underline; }

@@ -20,6 +20,7 @@
   "lines.refused.verb": { "en": "This row does not offer {verb}", "zh": "该行不提供“{verb}”操作" },
   "lines.refused.row": { "en": "No line is shown as {id}", "zh": "没有名为 {id} 的线" },
   "lines.refused.words": { "en": "Say needs words", "zh": "说话需要内容" },
+  "lines.form.words": { "en": "Say something to this line. Enter sends, Shift+Enter breaks a line.", "zh": "对这条线说点什么。回车发送，Shift+回车换行。" },
   "lines.story.started": { "en": "The line began: {title}", "zh": "这条线开始：{title}" },
   "lines.story.part-opened": { "en": "{agent} began a session on account {account}", "zh": "{agent} 在账号 {account} 上开启了会话" },
   "lines.story.said": { "en": "Said by {by}", "zh": "说话者：{by}" },

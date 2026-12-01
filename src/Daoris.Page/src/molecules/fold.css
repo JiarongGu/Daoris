@@ -1,0 +1,3 @@
+.fold { font-size: var(--text-small); }
+.fold .disclosure > summary { padding: var(--space-2) var(--space-3); }
+.fold .disclosed { display: flex; flex-direction: column; gap: var(--space-0); padding: var(--space-2) var(--space-3) var(--space-3); border-top: 1px solid var(--line); }

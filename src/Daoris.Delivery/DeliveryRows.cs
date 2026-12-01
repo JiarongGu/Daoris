@@ -122,8 +122,12 @@ internal sealed class DeliveryRows : IRowSource
             _ => Text.Of(DeliveryWords.WaitsCode),
         };
         IReadOnlyList<Act> acts = waiting.Step is Step.Done or Step.Stopped ? [] : [new Act("stop", DeliveryWords.Say(DeliveryWords.ActStop), true)];
-        return new Row(id, RowKind, 0, Text.Written(run.Taken.Quest), Text.Written(run.Taken.Branch), state, waits, waiting.Since, waiting.Deadline,
-            acts, new Evidence("read", waiting.Since, null), [.. requirements.Select(r => r.Id)]);
+        // The run is headed by its own words (which attempt, and the short commit it judges), names the quest it delivers by Subject, and keeps in Since the moment its first
+        // candidate was submitted (its taking, till there is one): what it waits on moves with each step, so where it stands in the line's story must not.
+        var title = Text.Of(DeliveryWords.RunTitle, new Dictionary<string, string> { ["attempt"] = Math.Max(1, run.Attempts).ToString(CultureInfo.InvariantCulture) });
+        Text? commit = run.Candidate is { } candidate ? Text.Of(DeliveryWords.RunCommit, new Dictionary<string, string> { ["commit"] = candidate.Commit[..Math.Min(7, candidate.Commit.Length)] }) : null;
+        return new Row(id, RowKind, 0, title, commit, state, waits, run.FirstSubmittedAt ?? run.TakenAt, waiting.Deadline,
+            acts, new Evidence("read", waiting.Since, null), [.. requirements.Select(r => r.Id)], Shape.Run, run.Taken.Quest);
     }
 
     /// <summary>One row per requirement (kind "requirement"): its outcome and what answered it, which gate ran or which agent read at which
@@ -152,7 +156,7 @@ internal sealed class DeliveryRows : IRowSource
                 "reader" => Text.Of(DeliveryWords.RequirementReader), "owner" => Text.Of(DeliveryWords.RequirementOwner), _ => Text.Written(name),
             };
             return new Row($"{runId}/{name}", RequirementKind, 0, title, detail, state, null, open is not null ? run.OpenAt : reply?.At, open?.Deadline, [],
-                new Evidence(how, reply?.At ?? run.CandidateAt, reply?.Tier), []);
+                new Evidence(how, reply?.At ?? run.CandidateAt, reply?.Tier), [], Shape.Requirement);
         }),
     ];
 }

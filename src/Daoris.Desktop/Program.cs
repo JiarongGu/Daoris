@@ -33,7 +33,9 @@ static class Program
         builder.Services.AddSingleton(_ => host!.Seat);
         builder.Services.AddIpcModule<ViewsModule>();
         builder.Services.AddIpcModule<FileDialogModule>();   // Shenora's dialogs: the page chooses a repository's folder through it
-        builder.Services.AddSingleton(sp => new WebViewEnvironmentOptions { UserDataFolder = sp.GetRequiredService<ShenoraPaths>().DataArea("webview2") });
+        // Development mode is Shenora's, from DOTNET_ENVIRONMENT or a `.dev` marker beside the app, and off in a release build: it turns the devtools and the debugging port
+        // on (the window's captures are taken through it) and serves the page from its dev server.
+        builder.Services.AddSingleton(sp => new WebViewEnvironmentOptions { UserDataFolder = sp.GetRequiredService<ShenoraPaths>().DataArea("webview2"), IsDevelopment = sp.GetRequiredService<ShenoraEnvironment>().IsDevelopment });
         builder.Services.AddSingleton(sp => new WebViewHostOptions
         {
             Environment = sp.GetRequiredService<WebViewEnvironmentOptions>(),

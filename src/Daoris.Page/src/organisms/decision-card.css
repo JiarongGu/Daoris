@@ -1,0 +1,6 @@
+.decision-card { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4) var(--space-5) var(--space-5); }
+.decision-card.settled[data-state] { border-color: var(--line); }
+.decision-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); font-size: var(--text-caption); }
+.decision-head .time { margin-left: auto; }
+.decision-card .paragraph { font-size: var(--text-body); line-height: var(--leading-body); }
+.decision-card .row-acts .button { min-height: var(--size-action); padding: 0 var(--space-4); }

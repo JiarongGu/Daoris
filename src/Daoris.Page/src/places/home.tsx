@@ -1,6 +1,24 @@
-import { Sections } from "../organisms/section.tsx";
+import { show, ui } from "../core/translate.ts";
+import { useRow } from "../core/views.tsx";
+import { Heading, Paragraph } from "../atoms/text.tsx";
+import { Bar } from "../molecules/bar.tsx";
+import { RowList } from "../organisms/row-list.tsx";
+import { SideList } from "../organisms/side-list.tsx";
+import { Reading } from "../templates/reading.tsx";
+import { Shell } from "../templates/shell.tsx";
 
-/// Home: the three sections the host chose and ordered, each a heading with its count over its rows; what waits on the owner is drawn as decision cards.
-export function Home() {
-  return <Sections root="place/home" card={["section/waiting"]} />;
+/// Home: the core's greeting, then what waits on the owner as decision cards and what moves and what finished as lines, with the composer docked under the column so
+/// the first thing the owner can do is type. The side panel holds the conversations; the bar is titled with the place's own row.
+export function Home({ place }: { place: string }) {
+  const root = useRow(`place/${place}`);
+  const main = useRow("region/main");
+  const dock = useRow("region/composer");
+  return (
+    <Shell place={place} side={<SideList region="region/side" place={place} />}>
+      <Reading bar={<Bar title={root ? show(root.title) : ui("home.connecting")} />} dock={(dock?.children ?? []).length > 0 ? <RowList parentId="region/composer" /> : undefined}>
+        {main ? <Heading level={1}>{show(main.title)}</Heading> : <Paragraph tone="faint">{ui("home.connecting")}</Paragraph>}
+        <RowList parentId="region/main" />
+      </Reading>
+    </Shell>
+  );
 }

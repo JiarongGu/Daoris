@@ -3,8 +3,8 @@
 Purpose: the owner sees and answers everything the product puts to them, in one window that judges nothing. C# drives: every
 state, wait, deadline and allowed act comes from the rows; the page only draws them and sends presses. Three units:
 **Views** (`src/Daoris.Views`, .NET; 2,000 / 1,400), **Desktop** (`src/Daoris.Desktop`, the Shenora app; 1,500 / 1,000, its
-entry and wiring about 600), **Page** (`src/Daoris.Page`, React and TypeScript; 8,000 / 3,000). The places: Home, Asks, Sessions,
-Studio, Settings (`09-window-pass.md` holds their screens; its Company is the Studio).
+entry and wiring about 600), **Page** (`src/Daoris.Page`, React and TypeScript; 8,000 / 3,000). The places: Home, Asks, Studio, Settings
+(`09-window-pass.md` holds their screens; its Company is the Studio); a line's transcript is `session/<line>`, a place of Home's, whose side lists the conversations.
 
 ## The desktop and the seat
 
@@ -27,7 +27,13 @@ Views computes no state, wait, deadline or act. The module is `VIEWS`: request `
 `PRESS { row, verb, payload, version }` answers `{ row }` or `{ refusal }` (the words), and the pushed event `CHANGE { seq, upsert, remove }`
 carries whole rows. A gap in `seq` is answered by another `OPEN`, which is always a fresh snapshot. A press gets its
 actor from the channel and goes to the unit that owns the row's kind; the unit refuses a stale version where it matters.
-Views' own state is the owner's seen mark (facts), which "finished since you left" reads.
+Views' own state is the owner's seen mark (facts, read once and kept in memory), which "finished since you left" reads.
+
+**The conversations** are one selection (`HomePlace.Select`) that the side list, Home's sections, the activity badge and the status counts all read, so they cannot
+disagree: the lines, each in its state, and the owner's decision cards (rows a unit shapes as Card that need the owner or ended). A question names its line (`Subject`)
+and stands on it: when the line waits on the owner too it is the same wait, so the card is the entry and the line is not a second one. A line's run and parts stand
+under it; copies, asks, accounts and a role's questions are not conversations. The sections that wait on the owner are in state NeedsYou while they hold anything, which
+is how the window colours them, and Home draws its waiting entries as decision cards.
 
 ## The page: atomic layers
 
@@ -35,12 +41,11 @@ React and TypeScript through `@shenora/react` (its bridge carries the snapshot r
 built by Vite; React and `@shenora/react` (pinned to the published version) are the page's runtime dependencies. `src/Daoris.Page/src/`:
 
 - `gen/` (ignored, built): the row contract's types generated from the .NET records, and the catalogue keys as a union.
-- `tokens.css`: colour, space, type, radius as custom properties; light and dark by `prefers-color-scheme`.
-- `atoms/`: the only components that render raw elements: text, icon, button, badge, time, field.
-- `molecules/`: state mark (colour + glyph + word), evidence line (how known, as of when, the tier), act button (held press
-  for an act marked irreversible), label with count.
-- `organisms/`: one row renderer by kind, the decision card (one anatomy for every owner item), a keyed list.
-- `templates/`: the rail and the list and detail panes.
+- `tokens.css`: the earlier window's palette, type scale, space, radius and motion as custom properties (D386); light and dark by `prefers-color-scheme`, or by `data-theme`; the only file that holds a value (`check-css.ts`, with the twins and the contrast table as tests). `base.css` holds the reset and the base rules; one stylesheet sits beside each component.
+- `atoms/`: the only components that render raw elements: box, text, icon (an in-house sprite), button, field, chip (chip, pill, count), rule, disclosure, time.
+- `molecules/`: state mark (colour + glyph + word), meta and evidence lines (how known, as of when, the tier), act button (a held press fills the button for a second, for an act marked irreversible), note, prose, fold, said head, side item, place button, pick, bar, toast, label with count.
+- `organisms/`: one row renderer by `Shape` (the kernel's row contract says how a row is drawn), the decision card, the run card, the transcript, the composer (one box with picks), the side list, the activity and status bars, toasts, a keyed list.
+- `templates/`: `shell` (activity bar, side panel, pane, status bar) and `reading` (bar, one scrolling column that follows the foot, the docked composer).
 - `places/`: Home first; each place composes organisms and a template, nothing else.
 - `core/`: the row store fed by the snapshot and the changes (`views.tsx` is the one place the page speaks to the module), the router, translate.
 
@@ -50,13 +55,13 @@ authored text is never translated; `Intl` formats numbers and dates.
 
 ## Slice 1: Home and the decision card, through the window
 
-The desktop starts the host's runtime and registers Views as its IPC module; Views serves Home (Waiting on you: NeedsYou rows; Moving now:
-Working and Waiting; Finished since you left: Done and Failed newer than the seen mark); the page draws it with the decision card; pressing
+The desktop starts the host's runtime and registers Views as its IPC module; Views serves Home (Waiting on you: what needs the owner; Moving now:
+Working and Waiting; Finished since you left: Done and Failed newer than the seen mark; all chosen from the conversations, below); the page draws it with the decision card; pressing
 yes or no on a question answers it as the owner.
 
 The desktop's build runs the type generator (`gen/contract.ts`, `gen/catalogue.ts`: each language a record of every key, the units' `Words.json`
 and the page's `locales/` merged), then the page's type check and its Vite build (a contract that moved, or a key one language lacks, fails the
-build here), and lays the page beside the app in `page/`. Home is a root row `place/home` whose children are the three section rows; `Press`
+build here), and lays the page beside the app in `page/`. Home is a root row `place/home` whose children are the region rows (slice 2); `Press`
 carries the version shown and a unit refuses a row that moved (`work.refused.version`). `OPEN` is answered by a snapshot each time, which is also
 how a gap is answered; a change that arrives before the snapshot it follows is kept and applied after it. An act marked irreversible takes a held
 press. The Shenora packages are the published ones (`ShenoraVersion` in `src/Rebuild.props`, `@shenora/react` in the page's `package.json`).
@@ -72,11 +77,10 @@ Behaviours proved (tests first, in .NET: Views' module in process over the host'
 ## Slice 2: Sessions, Asks and Studio, the places M2 needs
 
 Through the window alone the owner adds a repository, adds an agent's account that uses the machine's own sign-in and signs it in, asks in their own words for
-one repository, watches the line it starts, and answers on Home. Views' places are pure functions over the rows (`Places.cs`): `home`, `sessions` (the lines,
-newest first, each with its parts under it), `session/<line>` (one line's panel: the line row with its parts, a section holding the line's delivery run with its requirements (the checks and the reader, each with its state, findings and the tier that ran; Delivery titles a run with its quest, a line's id is its quest's), and a section holding its story in time order;
-`OPEN` carries `tail`, the number of newest entries, and the section's note says how many earlier ones are not shown), `asks` (the composer and the asks, each with
-its quests) and `studio` (the accounts and the repositories, each led by the composer that adds one). A line's story is rows of kind `story` that Lines
-publishes, one for each fact the owner reads, at the fact's time; a saying or a last message of more than 2,000 characters is cut with an ellipsis in its row, and the fact keeps the whole. The rail lists Home, Sessions, Asks and Studio; a press acts only on a row the place the
+one repository, watches the line it starts, and answers on Home. Views' places are pure functions over the rows (`Places.cs`): `home`, `session/<line>` (one line's panel: the line row with its parts, and a section holding its story in time order with the line's delivery run as one card among it, at the moment its first candidate came; the run's requirements (the checks and the reader, each with its state, findings and the tier that ran) stand under it;
+`OPEN` carries `tail`, the number of newest entries, and the section's note says how many earlier ones are not shown), `asks` (the asks, each with
+its quests, and the composer docked) and `studio` (the accounts and the repositories, each led by the composer that adds one). A line's story is rows of kind `story` that Lines
+publishes, one for each fact the owner reads, at the fact's time; a saying or a last message of more than 2,000 characters is cut with an ellipsis in its row, and the fact keeps the whole. The activity bar lists Home, Asks and Studio (the side panel of every place lists the conversations, and a line's transcript is `session/<line>`, which belongs to Home: its own place row says so by `Subject`); every place is a root row whose children are region rows (`region/side`, `region/main`, `region/composer`) beside `place/shell`, which carries the activities and the status items; a row carries a `Shape` its source sets, which the page draws by, a `Subject` (the key of what it is about: a line's own key is its quest's id, and a run and a question about it name the same key, so rows are joined by it and never by their words), an `Opens` (the place the window shows when it is opened, which Views sets for a conversation and an activity) and, for a row that takes words, a `Form` (the act that sends, the payload key and label of the field, the payload key and label of what to pick among its children, and the key a chosen folder fills), so the page keeps no table of its own; a press acts only on a row the place the
 module has open shows (`views.refused.place` otherwise), and only the seat's owner presses at all.
 
 The three composers are rows of kind `composer` (`composer/ask`, `composer/repository`, `composer/account`) published by the Host (`OwnerRows`), with the
@@ -94,7 +98,7 @@ Settings, the launcher and update.
 Behaviours proved (tests first, `src/Daoris.Host.Tests/ViewsTests.cs` and `check-layers.test.ts`):
 1. A repository added through a press is listed.
 2. An account added with the machine's sign-in and signed in is Ready.
-3. An ask pressed for a repository starts a quest and a line that Sessions lists, and the line's panel holds its parts and story.
+3. An ask pressed for a repository starts a quest and a line that Home lists, and the line's panel holds its parts and story.
 4. A press from the anonymous pipe, or on a row outside the open place, is refused.
 5. A page file that judges fails the layer check.
 

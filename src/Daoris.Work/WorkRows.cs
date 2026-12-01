@@ -90,7 +90,7 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
                 : q.Held == "vacant" ? Text.Of(WorkWords.WaitsVacant, args(("role", a.Role ?? ""), ("until", q.VacantUntil?.ToString("u") ?? "")))
                 : Text.Of(WorkWords.WaitsOwner);
             return new Row($"question/{q.Id}", "question", q.Version, Text.Written(a.What), detail, state, waits, q.Since, a.Deadline,
-                open && q.Held is "owner" or "exit" ? YesNo : [], new Evidence("said", q.Since, q.Answer?.Tier), []);
+                open && q.Held is "owner" or "exit" ? YesNo : [], new Evidence("said", q.Since, q.Answer?.Tier), [], Shape.Card, a.Subject);
         }).ToList();
 
     public static IReadOnlyList<Row> QuestRows(IReadOnlyList<QuestState> quests, DateTimeOffset now) =>

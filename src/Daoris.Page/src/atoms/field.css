@@ -1,0 +1,7 @@
+.field { width: 100%; min-height: var(--size-control); padding: var(--space-2) var(--space-3); border: 1px solid var(--line-strong); border-radius: var(--radius-control); background: var(--raised); color: var(--ink); font: inherit; font-size: var(--text-body); transition: border-color var(--duration-quick); }
+textarea.field { resize: none; field-sizing: content; max-height: var(--field-max); line-height: var(--leading-field); }
+.field::placeholder { color: var(--ink-faint); }
+.field:focus { outline: none; border-color: var(--accent); }
+.field[aria-invalid="true"] { border-color: var(--fail); }
+.field:disabled { color: var(--ink-disabled); border-color: var(--line); }
+.field.bare { padding: 0; border: 0; background: transparent; font-size: var(--text-read); min-height: var(--field-min); }

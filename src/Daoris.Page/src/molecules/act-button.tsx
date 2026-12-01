@@ -3,10 +3,10 @@ import type { Act } from "../gen/contract.ts";
 import { say, ui } from "../core/translate.ts";
 import { Button } from "../atoms/button.tsx";
 
-const holdMs = 900;
+const holdMs = 1000;   // the held press's duration, the same as `--duration-hold` that fills the button
 
-/// A row's act as a button. An act the row marks irreversible takes a held press (pointer or Space or Enter held for a moment, a ring filling), so a stray
-/// touch never answers; any other is one press. `press` runs once; the button waits until it settles.
+/// A row's act as a button. An act the row marks irreversible takes a held press (pointer or Space or Enter held for a second while the button fills; letting go
+/// early does nothing, and no dialog follows), so a stray touch never answers; any other is one press. `press` runs once; the button waits until it settles.
 export function ActButton({ act, primary, press }: { act: Act; primary: boolean; press: () => Promise<void> }) {
   const [sending, setSending] = useState(false);
   const [holding, setHolding] = useState(false);
@@ -36,5 +36,5 @@ export function ActButton({ act, primary, press }: { act: Act; primary: boolean;
         onKeyUp: (e: KeyboardEvent) => { if (e.key === " " || e.key === "Enter") stop(); },
       }
     : { onClick: () => void send() };
-  return <Button kind={primary ? "primary" : "quiet"} holding={holding} disabled={sending} title={sending ? ui("act.sending") : act.confirm ? ui("act.hold") : ""} {...held}>{say(act.label)}</Button>;
+  return <Button variant={primary ? "primary" : "default"} holding={holding} disabled={sending} title={sending ? ui("act.sending") : act.confirm ? ui("act.hold") : undefined} {...held}>{say(act.label)}</Button>;
 }

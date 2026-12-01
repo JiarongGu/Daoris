@@ -1,16 +1,10 @@
 import { useSyncExternalStore } from "react";
 
-/// The places the rail lists, each with one address (`#home`, `#sessions`, ...), so Back returns to it. A line's panel is `#session/` and the line's id, which the
-/// rail shows as Sessions.
-export const places = ["home", "sessions", "asks", "studio"] as const;
-export type RailPlace = (typeof places)[number];
-
-const panel = "session/";
-
+/// The place the address names (`#home`, `#asks`, `#session/` and the line's id), so Back returns to it; Home where it names none. Which places there are is the core's to say:
+/// the shell row lists the activities, a row says what it opens, and a name the core does not know is answered by going Home (`views.tsx`).
 function current(): string {
   const named = location.hash.replace(/^#\/?/, "");
-  if (named.startsWith(panel) && named.length > panel.length) return named;
-  return (places as readonly string[]).includes(named) ? named : "home";
+  return named === "" ? "home" : named;
 }
 
 function subscribe(listener: () => void): () => void {
@@ -18,17 +12,17 @@ function subscribe(listener: () => void): () => void {
   return () => removeEventListener("hashchange", listener);
 }
 
-/// The place the address names; Home where it names none.
+/// The place the address names.
 export function usePlace(): string {
   return useSyncExternalStore(subscribe, current);
 }
 
-/// The rail place a place belongs to.
-export function railOf(place: string): RailPlace {
-  return place.startsWith(panel) ? "sessions" : (places as readonly string[]).includes(place) ? (place as RailPlace) : "home";
+/// The address of a place, from the name a row says it opens.
+export function addressOf(opens: string): string {
+  return `#${opens}`;
 }
 
-/// The address of a line's panel, from the line row's id.
-export function panelOf(lineId: string): string {
-  return `#${panel}${lineId.replace(/^line\//, "")}`;
+/// Goes to a place by name.
+export function go(place: string): void {
+  location.hash = addressOf(place);
 }

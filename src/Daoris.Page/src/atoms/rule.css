@@ -1,0 +1,5 @@
+.rule { display: flex; align-items: center; gap: var(--space-3); color: var(--ink-faint); font-size: var(--text-caption); }
+.rule::before, .rule::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+.rule:not(:has(span))::after { display: none; }
+.rule.dashed::before, .rule.dashed::after { border-top-style: dashed; }
+.rule span { max-width: 80%; text-align: center; overflow-wrap: anywhere; }

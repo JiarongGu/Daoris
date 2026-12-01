@@ -2,32 +2,46 @@ using Daoris.Kernel.Rows;
 
 namespace Daoris.Views;
 
-/// <summary>Home as a pure function over the rows the units judged: which rows stand in which of three sections, in what order. It computes no
-/// state, wait, deadline or act; it only chooses and orders by the fields the rows already carry.</summary>
+/// <summary>The conversations as the one selection every part of the window reads (the side list, Home's sections, the activity badge and the status counts), so
+/// they cannot disagree: the lines, each in its state, and the owner's decision cards (rows a unit shapes as Card that wait on the owner or ended). A question names
+/// its line (`Subject`) and stands on it: when the line waits on the owner too it is the same wait, so the card is the entry and the line is not a second one. A
+/// line's run and parts stand under it, and copies, asks, accounts and a role's questions are not conversations. It computes no state, wait or deadline.</summary>
 public static class HomePlace
 {
-    public const string Waiting = "section/waiting", Moving = "section/moving", Finished = "section/finished";
+    public const string Waiting = "section/waiting", Moving = "section/moving", Finished = "section/finished", CaughtUpVerb = "caught-up";
+
+    public sealed record Chosen(IReadOnlyList<Row> Waiting, IReadOnlyList<Row> Moving, IReadOnlyList<Row> Finished, IReadOnlyList<Row> Earlier, IReadOnlyDictionary<string, string> Opens);
 
     /// <summary>A row's moment: when it began waiting or ended, else when it was last known.</summary>
     internal static DateTimeOffset At(Row row) => row.Since ?? row.Evidence.AsOf;
 
-    /// <summary>The ids of each section, top-level rows only (a row another names as its child stands under it, not on Home). Waiting on you is
-    /// every row that needs the owner, the oldest first; Moving now is what works or waits, the oldest first; Finished since you left is
-    /// what ended after `seen`, the newest first.</summary>
-    public static IReadOnlyDictionary<string, IReadOnlyList<string>> Sections(IEnumerable<Row> rows, DateTimeOffset seen)
+    /// <summary>The selection: Waiting is what needs the owner, the oldest first; Moving is what works or waits, the oldest first; Finished is what ended after `seen`,
+    /// the newest first; Earlier is what is idle or ended before it, the newest first. `Opens` maps each entry to the session of its line.</summary>
+    public static Chosen Select(IEnumerable<Row> rows, DateTimeOffset seen)
     {
         var all = rows.ToList();
-        var children = all.SelectMany(r => r.Children).ToHashSet();
-        var top = all.Where(r => !children.Contains(r.Id)).ToList();
-        IReadOnlyList<string> Ids(IEnumerable<Row> chosen) => [.. chosen.Select(r => r.Id)];
-        return new Dictionary<string, IReadOnlyList<string>>
+        var lines = all.Where(r => r.Kind == "line").ToList();
+        var runs = all.Where(r => r.Kind == "run").ToList();
+        // The line a row is about: the line whose key it names, or the line of the run whose id it names (a delivery question is about its run).
+        string? LineOf(Row row)
         {
-            [Waiting] = Ids(top.Where(r => r.State == RowState.NeedsYou).OrderBy(At).ThenBy(r => r.Id, StringComparer.Ordinal)),
-            [Moving] = Ids(top.Where(r => r.State is RowState.Working or RowState.Waiting).OrderBy(At).ThenBy(r => r.Id, StringComparer.Ordinal)),
-            [Finished] = Ids(top.Where(r => r.State is RowState.Done or RowState.Failed && At(r) > seen).OrderByDescending(At).ThenBy(r => r.Id, StringComparer.Ordinal)),
-        };
+            var key = row.Subject is { } named && runs.FirstOrDefault(r => r.Id == named)?.Subject is { } ofRun ? ofRun : row.Subject;
+            return key is not null && lines.Any(l => l.Subject == key) ? key : null;
+        }
+        var cards = all.Where(r => r.Shape == Shape.Card && r.State is RowState.NeedsYou or RowState.Done or RowState.Failed).ToList();
+        var standingOn = cards.Where(c => c.State == RowState.NeedsYou).Select(LineOf).OfType<string>().ToHashSet();
+        var entries = lines.Where(l => !(l.State == RowState.NeedsYou && l.Subject is { } s && standingOn.Contains(s))).Concat(cards).ToList();
+        bool Over(Row r) => r.State is RowState.Done or RowState.Failed;
+        IReadOnlyList<Row> Oldest(Func<Row, bool> where) => [.. entries.Where(where).OrderBy(At).ThenBy(r => r.Id, StringComparer.Ordinal)];
+        IReadOnlyList<Row> Newest(Func<Row, bool> where) => [.. entries.Where(where).OrderByDescending(At).ThenBy(r => r.Id, StringComparer.Ordinal)];
+        var opens = new Dictionary<string, string>();
+        foreach (var entry in entries)
+            if ((entry.Kind == "line" ? entry.Subject : LineOf(entry)) is { } line) opens[entry.Id] = $"session/{line}";
+        return new Chosen(
+            Oldest(r => r.State == RowState.NeedsYou),
+            Oldest(r => r.State is RowState.Working or RowState.Waiting),
+            Newest(r => Over(r) && At(r) > seen),
+            Newest(r => r.State == RowState.Idle || Over(r) && At(r) <= seen),
+            opens);
     }
-
-    public static readonly IReadOnlyList<(string Id, string Title)> Titles =
-        [(Waiting, "views.home.waiting"), (Moving, "views.home.moving"), (Finished, "views.home.finished")];
 }

@@ -1,0 +1,5 @@
+.note:empty { display: none; }
+.note { padding: var(--space-2) var(--space-3); border-left: var(--size-edge) solid var(--line-strong); border-radius: var(--radius-control); background: var(--sunken); font-size: var(--text-small); line-height: var(--leading-small); color: var(--ink-soft); }
+.note.you { border-left-color: var(--you); background: var(--you-soft); color: var(--you-ink); }
+.note.caution { border-left-color: var(--you); color: var(--ink); }
+.note.fail { border-left-color: var(--fail); background: var(--fail-soft); color: var(--fail-ink); }

@@ -222,7 +222,7 @@ public class ViewsTests
     }
 
     [Fact]
-    public async Task An_ask_pressed_for_a_repository_starts_a_quest_and_a_line_that_Sessions_lists_and_the_lines_panel_holds_its_parts()
+    public async Task An_ask_pressed_for_a_repository_starts_a_quest_and_a_line_that_Home_lists_and_the_lines_panel_holds_its_parts()
     {
         using var home = new Home();
         await using var page = new Page(home);
@@ -236,8 +236,8 @@ public class ViewsTests
         var reply = await page.PressAsync("composer/ask", "ask", new { repo = "repository/r", words = "Add b.txt\nstub:build b.txt feature" });
 
         Assert.True(reply["refusal"] is null, reply.ToJsonString());
-        var sessions = await page.OpenAsync("sessions");   // the line may be in the snapshot, or arrive as a change to the open place
-        var found = Row(sessions, r => Is(r, "line")) ?? (await page.ChangeAsync("the line in Sessions", c => c["upsert"]!.AsArray().Any(r => Is(r, "line")), from))["upsert"]!.AsArray().First(r => Is(r, "line"));
+        var sessions = await page.OpenAsync("home");   // the line may be in the snapshot, or arrive as a change to the open place
+        var found = Row(sessions, r => Is(r, "line")) ?? (await page.ChangeAsync("the line on Home", c => c["upsert"]!.AsArray().Any(r => Is(r, "line")), from))["upsert"]!.AsArray().First(r => Is(r, "line"));
         var line = (string)found!["id"]!;
         var place = "session/" + line.Replace("line/", "");
         from = page.Changes.Count;
@@ -251,6 +251,21 @@ public class ViewsTests
         Assert.NotNull(Row(panel, r => Is(r, "part")));
         Assert.NotEmpty(Row(panel, "section/story")!["children"]!.AsArray());
         Assert.NotEmpty(Row(await page.OpenShowingAsync("asks", "the ask", r => Is(r, "ask")), r => Is(r, "ask"))!["children"]!.AsArray());
+    }
+
+    [Fact]
+    public async Task Each_composer_states_the_form_it_takes_words_in_and_what_it_asks_the_owner_to_pick()
+    {
+        using var home = new Home();
+        await using var page = new Page(home);
+
+        var opened = await page.OpenShowingAsync("home", "composer/ask");
+
+        var ask = Row(opened, "composer/ask")!;
+        Assert.Equal(("Form", "ask", "words", "repo"), ((string?)ask["shape"], (string?)ask["form"]!["send"]!["verb"], (string?)ask["form"]!["field"], (string?)ask["form"]!["pick"]));
+        Assert.Empty(ask["acts"]!.AsArray());
+        var studio = await page.OpenShowingAsync("studio", "composer/repository");
+        Assert.Equal(("name", "path"), ((string?)Row(studio, "composer/repository")!["form"]!["field"], (string?)Row(studio, "composer/repository")!["form"]!["folder"]));
     }
 
     [Fact]

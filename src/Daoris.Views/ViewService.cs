@@ -17,6 +17,7 @@ public sealed class ViewService : IDisposable
     readonly object gate = new();
     readonly Dictionary<string, Row> known = [];
     readonly Dictionary<string, (string Signature, long Version)> made = [];
+    DateTimeOffset left;   // the seen mark, kept here: the log is read once, when the service starts, and MarkLeft moves it
     TaskCompletionSource pulse = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public ViewService(IReadOnlyList<IRowSource> sources, string folder, IClock clock, Action afterPress, Action<string> log)
@@ -27,6 +28,7 @@ public sealed class ViewService : IDisposable
         this.log = log;
         Directory.CreateDirectory(folder);
         seen = new FactLog<string>(folder, "seen", clock);
+        left = seen.Read().Select(e => e.At).DefaultIfEmpty(DateTimeOffset.MinValue).Max();
         foreach (var source in sources) _ = Task.Run(() => WatchAsync(source));
     }
 
@@ -41,14 +43,19 @@ public sealed class ViewService : IDisposable
                     if (change is Upserted u && (!known.TryGetValue(u.Row.Id, out var last) || last.Version < u.Row.Version)) known[u.Row.Id] = u.Row;
                     else if (change is Removed r && known.TryGetValue(r.Id, out var gone) && gone.Version <= r.Version) known.Remove(r.Id);
                     else continue;
-                    var done = pulse;
-                    pulse = new(TaskCreationOptions.RunContinuationsAsynchronously);
-                    done.SetResult();
+                    Pulse();
                 }
             }
         }
         catch (OperationCanceledException) { }
         catch (Exception e) { log($"views: {source.Kind} stopped watching: {e.Message}"); }
+    }
+
+    void Pulse()   // called with the gate held
+    {
+        var done = pulse;
+        pulse = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        done.SetResult();
     }
 
     /// <summary>Completes when some unit's rows next change.</summary>
@@ -68,20 +75,55 @@ public sealed class ViewService : IDisposable
                 rows[id] = row;
                 foreach (var child in row.Children) Take(child);
             }
-            Row Make(string id, string title, IReadOnlyList<string> children, string kind, Text? detail = null)
+            Row Make(string id, Text title, IReadOnlyList<string> children, string kind, Shape shape = Shape.Region, Text? detail = null, RowState state = RowState.Idle, IReadOnlyList<Act>? acts = null, string? opens = null, string? subject = null)
             {
-                var signature = string.Join('|', children) + "#" + System.Text.Json.JsonSerializer.Serialize(detail);
+                var signature = System.Text.Json.JsonSerializer.Serialize(new object?[] { children, title, detail, state, acts, opens, subject });   // everything the row holds: a changed count raises its version
                 var version = made.TryGetValue(id, out var last) ? last.Signature == signature ? last.Version : last.Version + 1 : 1;
                 made[id] = (signature, version);
-                return new Row(id, kind, version, Text.Of(title), detail, RowState.Idle, null, null, null, [], new Evidence("measured", clock.Now, null), children);
+                return new Row(id, kind, version, title, detail, state, null, null, null, acts ?? [], new Evidence("measured", clock.Now, null), children, shape, subject, opens);
             }
-            foreach (var section in layout.Sections)
+            var regions = new List<string>();
+            foreach (var region in layout.Regions)
             {
-                foreach (var member in section.Members) Take(member);
-                rows[section.Id] = Make(section.Id, section.Title, section.Members, "section", section.Detail);
+                var children = new List<string>();
+                foreach (var section in region.Sections)
+                {
+                    foreach (var member in section.Members)
+                    {
+                        Take(member);
+                        // A conversation opens its session, and the section that says how it is drawn here draws it so (a line that waits on the owner as a decision card).
+                        if (rows.TryGetValue(member, out var taken))
+                            rows[member] = taken with { Shape = section.Draw ?? taken.Shape, Opens = layout.Opens.GetValueOrDefault(member) ?? taken.Opens };
+                    }
+                    rows[section.Id] = Make(section.Id, Text.Of(section.Title), section.Members, "section", Shape.Region, section.Detail, section.State, section.Acts);
+                    children.Add(section.Id);
+                }
+                foreach (var own in region.Own) { Take(own); children.Add(own); }
+                // Home's main region is titled with its greeting for the hour of the day; no other region's title is read.
+                var title = region.Id == Places.Main && layout.Greeting is not null ? Places.Greeting(clock.Now, TimeZoneInfo.Local.GetUtcOffset(clock.Now)) : "views.region";
+                rows[region.Id] = Make(region.Id, Text.Of(title), children, "region");
+                regions.Add(region.Id);
             }
-            rows[layout.Root] = Make(layout.Root, layout.Title, [.. layout.Sections.Select(s => s.Id)], "place");
+            rows[layout.Root] = Make(layout.Root, Text.Of(layout.Title), regions, "place", subject: layout.Belongs);   // the activity the place belongs to: a line's transcript belongs to Home
+            rows["place/shell"] = Make("place/shell", Text.Of("views.region"), Shell(layout), "shell");
             return rows;
+
+            // The shell around every place: an activity for each place there is (Home wears what waits on the owner) and the status bar's items.
+            List<string> Shell(Layout around)
+            {
+                var items = new List<string>();
+                void Put(Row row) { rows[row.Id] = row; items.Add(row.Id); }
+                foreach (var name in Places.Rail)
+                    Put(Make($"activity/{name}", Text.Of($"views.place.{name}"), [], "activity", Shape.Activity,
+                        detail: name == "home" && around.Waiting > 0 ? Text.Of("views.activity.count", new Dictionary<string, string> { ["count"] = around.Waiting.ToString(System.Globalization.CultureInfo.InvariantCulture) }) : null,
+                        opens: name));
+                Row Count(string id, string words, int n, RowState state) =>
+                    Make(id, Text.Of(words, new Dictionary<string, string> { ["count"] = n.ToString(System.Globalization.CultureInfo.InvariantCulture) }), [], "status", Shape.Status, null, state);
+                Put(Count("status/waiting", "views.status.waiting", around.Waiting, around.Waiting > 0 ? RowState.NeedsYou : RowState.Idle));
+                Put(Count("status/moving", "views.status.moving", around.Moving, around.Moving > 0 ? RowState.Working : RowState.Idle));
+                Put(Count("status/accounts", "views.status.accounts", around.Accounts, RowState.Idle));
+                return items;
+            }
         }
     }
 
@@ -89,6 +131,12 @@ public sealed class ViewService : IDisposable
     public async Task<Answer> PressAsync(Actor by, Press press, CancellationToken ct)
     {
         if (by.Kind != ActorKind.Owner) return new Answer(null, new Words("views.refused.channel"));
+        if (press is { RowId: HomePlace.Finished, Verb: HomePlace.CaughtUpVerb })   // the one press Views answers itself: the seen mark moves to now
+        {
+            MarkLeft();
+            lock (gate) Pulse();
+            return new Answer(Compose("home", Since, Places.Tail)[HomePlace.Finished], null);
+        }
         Row? row;
         lock (gate) known.TryGetValue(press.RowId, out row);
         if (row is null) return new Answer(null, new Words("views.refused.row"));
@@ -100,10 +148,15 @@ public sealed class ViewService : IDisposable
     }
 
     /// <summary>The moment the owner's window last closed (the minimum when it never has): what "finished since you left" reads.</summary>
-    public DateTimeOffset Since => seen.Read().Select(e => e.At).DefaultIfEmpty(DateTimeOffset.MinValue).Max();
+    public DateTimeOffset Since { get { lock (gate) return left; } }
 
     /// <summary>The window closed: the seen mark moves to now.</summary>
-    public void MarkLeft() => seen.Append("left");
+    public void MarkLeft()
+    {
+        var now = clock.Now;
+        seen.Append("left");
+        lock (gate) left = now > left ? now : left;
+    }
 
     public void Dispose() => life.Cancel();
 }

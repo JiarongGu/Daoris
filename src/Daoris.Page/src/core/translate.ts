@@ -24,6 +24,13 @@ export function number(value: number): string {
   return new Intl.NumberFormat(lang).format(value);
 }
 
+/// A time for a list: the clock when it is today, else the day, as the language writes them. Reading the clock to format is the core's; a wait is never judged by it.
+export function short(iso: string): string {
+  const at = new Date(iso);
+  const today = at.toDateString() === new Date().toDateString();
+  return new Intl.DateTimeFormat(lang, today ? { timeStyle: "short" } : { month: "short", day: "numeric" }).format(at);
+}
+
 export function instant(iso: string): string {
   return new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
 }

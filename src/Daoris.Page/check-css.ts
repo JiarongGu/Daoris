@@ -1,0 +1,82 @@
+// The page's stylesheet check: only `tokens.css` holds a value (a colour, a face, a size, a length, a line height, a radius, a duration); every other stylesheet names a role.
+// A length outside it may be 0, a one-pixel hairline or a percentage.
+// `node src/Daoris.Page/check-css.ts` prints each violation and exits 1; the page's tests run it over the page as it stands.
+import { readdirSync, readFileSync } from "node:fs";
+import { join, relative } from "node:path";
+
+const rules: [RegExp, string][] = [
+  [/#[0-9a-fA-F]{3,8}\b|\b(?:rgb|rgba|hsl|hsla|hwb|oklch|oklab)\(/, "a colour"],
+  [/^font-family:(?!\s*var\()/, "a font face"],
+  [/^font-size:(?!\s*(?:var\(|inherit|100%))/, "a font size"],
+  [/^border(?:-[a-z]+)*-radius:(?!(?:\s*(?:var\([^)]*\)|0|50%))+\s*$)/, "a radius"],
+  [/^(?:transition|animation)(?:-duration)?:[^;]*(?<![\w-])\d*\.?\d+m?s\b/, "a duration"],
+  [/^line-height:(?!\s*(?:var\(|inherit|normal|initial|unset))/, "a line height"],
+];
+
+// A length: a number with a unit, other than the one-pixel hairline (0, a percentage and a share of the viewport carry no size of their own). A media query's breakpoint cannot name a role and is not read.
+const length = /(?<![\w.#-])-?\d*\.?\d+(?:px|rem|em|ch|ex|pt|cm|mm|in)\b/g;
+const holdsLength = (declaration: string) =>
+  /^-{0,2}[a-z][\w-]*\s*:/.test(declaration) && [...declaration.matchAll(length)].some((m) => m[0] !== "1px" && m[0] !== "-1px");
+
+function sheets(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true, recursive: true })
+    .filter((e) => e.isFile() && e.name.endsWith(".css"))
+    .map((e) => join(e.parentPath, e.name));
+}
+
+export function violations(src: string): string[] {
+  const found: string[] = [];
+  for (const file of sheets(src)) {
+    const name = relative(src, file).replaceAll("\\", "/");
+    if (name === "tokens.css") continue;
+    const text = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    for (const raw of text.split(/[;{}]/)) {
+      const declaration = raw.trim().replace(/\s+/g, " ");
+      const stripped = declaration.replace(/var\([^)]*\)/g, "var()");
+      const broken = rules.filter(([pattern]) => pattern.test(pattern.source.startsWith("#") ? declaration : stripped));
+      for (const [, what] of broken) found.push(`${name} holds ${what} (${declaration}): only tokens.css holds a value`);
+      if (broken.length === 0 && holdsLength(stripped)) found.push(`${name} holds a length (${declaration}): only tokens.css holds a value`);
+    }
+  }
+  return found;
+}
+
+type Palette = Record<string, string>;
+
+/// The palettes of tokens.css: light and dark by the system, and the two a person may choose, each as its custom properties.
+export function palettes(css: string): { light: Palette; dark: Palette; lightChosen: Palette; darkChosen: Palette } {
+  const blocks: { selector: string; props: Palette }[] = [];
+  for (const m of css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const props: Palette = {};
+    for (const d of m[2].split(";")) {
+      const i = d.indexOf(":");
+      if (i > 0 && d.trim().startsWith("--")) props[d.slice(0, i).trim().replace(/^--/, "")] = d.slice(i + 1).trim();
+    }
+    blocks.push({ selector: m[1].trim().replace(/\s+/g, " "), props });
+  }
+  const pick = (selector: string) => blocks.find((b) => b.selector === selector)?.props ?? {};
+  return {
+    light: blocks.find((b) => b.selector === ":root")?.props ?? {},
+    dark: pick(':root:not([data-theme="light"])'),
+    lightChosen: pick(':root[data-theme="light"]'),
+    darkChosen: pick(':root[data-theme="dark"]'),
+  };
+}
+
+function luminance(hex: string): number {
+  const v = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+}
+
+/// The WCAG contrast ratio of two `#rrggbb` colours.
+export function contrast(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+if (import.meta.main) {
+  const found = violations(join(import.meta.dirname, "src"));
+  for (const line of found) console.log(line);
+  console.log(found.length === 0 ? "css: ok" : `css: ${found.length} violation(s)`);
+  process.exit(found.length === 0 ? 0 : 1);
+}

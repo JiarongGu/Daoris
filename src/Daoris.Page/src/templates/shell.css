@@ -1,0 +1,8 @@
+.shell { display: grid; grid-template-columns: var(--size-activity) var(--size-side) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) var(--size-statusbar); grid-template-areas: "activity side pane" "status status status"; height: 100vh; background: var(--raised); }
+.shell > .activity-bar { grid-area: activity; }
+.shell-side { grid-area: side; min-height: 0; }
+.shell-pane { grid-area: pane; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.shell > .status-bar { grid-area: status; }
+/* Beside an editor the side panel narrows, and under a phone's width it goes: the transcript is the page. */
+@media (max-width: 64rem) { .shell { grid-template-columns: var(--size-activity) minmax(0, 1fr); grid-template-areas: "activity pane" "status status"; } .shell-side { display: none; } }
+@media (max-width: 45rem) { .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; grid-template-areas: "pane" "activity"; } .shell > .status-bar { display: none; } .shell > .activity-bar { flex-direction: row; justify-content: space-around; } }

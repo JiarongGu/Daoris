@@ -28,7 +28,7 @@ public class DeliveryTests
         Assert.Equal(commit, ((Landed)facts[2]).Witness);
         Assert.Equal(commit, ((Submitted)facts[1]).Candidate.Commit);
         var row = Assert.Single(await rig.Rows(1));
-        Assert.Equal((RowState.Done, "quest work"), (row.State, row.Title.Authored));
+        Assert.Equal((RowState.Done, "quest work"), (row.State, row.Subject));   // the run names its quest by Subject; its own words head the card
         await rig.Delivery.StartAsync(Rig.Id, "next", "next", Bound);   // the only copy this repository may hold was freed
     }
 
@@ -118,6 +118,21 @@ public class DeliveryTests
             Assert.Equal(rig.Repo.Git("rev-parse", "main").Trim(), Repo.GitIn(remote.Path, "rev-parse", "main").Trim());
         }
         finally { remote.Dispose(); }
+    }
+
+    [Fact]
+    public void A_run_row_is_headed_by_its_attempt_and_commit_names_its_quest_by_Subject_and_stays_where_it_began()
+    {
+        var t = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
+        var taken = new Taken("r", "quest", "work", "main", "c1", "p");
+        var first = new Candidate("abcdef0123", "tree", "change");
+        var run = RunState.Of([(t, taken), (t.AddMinutes(1), new Submitted(first)), (t.AddMinutes(5), new Submitted(first with { Commit = "fedcba9876" }))]);
+
+        var row = DeliveryRows.Describe("run-1", run, Judgement.Of(run, ["checks"]), 0, []);
+
+        Assert.Equal(("quest", "delivery.run.title", "2", "fedcba9"), (row.Subject, row.Title.Words!.Key, row.Title.Words.Args!["attempt"], row.Detail!.Words!.Args!["commit"]));
+        Assert.Equal(t.AddMinutes(1), row.Since);   // when its first candidate came: a step moves what it waits on, never where the run stands in the story
+        Assert.Equal(t.AddMinutes(5), row.Evidence.AsOf);
     }
 
     [Fact]

@@ -1,0 +1,78 @@
+using Daoris.Kernel.Rows;
+using Xunit;
+
+namespace Daoris.Views.Tests;
+
+public class PlacesTests
+{
+    static readonly DateTimeOffset Noon = new(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
+
+    static Row Of(string id, string kind, RowState state, int minutes = 0, Shape shape = Shape.Line, string? subject = null, params string[] children) =>
+        new(id, kind, 1, Text.Written(id), null, state, null, Noon.AddMinutes(minutes), null, [], new Evidence("read", Noon, null), children, shape, subject);
+
+    /// <summary>Lines in each state; the owner's question about line a (it waits on the same thing the line does); a question held by a role; and what stands under or
+    /// beside a line (its run and part, a copy slot, an ask, an account), none of which is a conversation.</summary>
+    static IReadOnlyList<Row> Rows() =>
+    [
+        Of("line/a", "line", RowState.NeedsYou, 1, subject: "a"), Of("line/b", "line", RowState.Working, 2, subject: "b"), Of("line/c", "line", RowState.Done, 3, subject: "c"),
+        Of("line/d", "line", RowState.Failed, -90, subject: "d"), Of("line/e", "line", RowState.NeedsYou, 5, subject: "e"),
+        Of("question/1", "question", RowState.NeedsYou, 4, Shape.Card, "a"), Of("question/2", "question", RowState.Waiting, 4, Shape.Card, "b"),
+        Of("run-b", "run", RowState.Working, 2, Shape.Run, "b"), Of("part/b/1", "part", RowState.Working, 2), Of("slot/1", "copy", RowState.Working, 2),
+        Of("ask/1", "ask", RowState.Working, 2), Of("acct", "account", RowState.Waiting), Of("composer/ask", "composer", RowState.Idle, 0, Shape.Form),
+    ];
+
+    static Region Region(Layout layout, string id) => layout.Regions.Single(r => r.Id == id);
+
+    static Dictionary<string, IReadOnlyList<string>> Sections(Layout layout, string region) => Region(layout, region).Sections.ToDictionary(s => s.Id, s => s.Members);
+
+    [Fact]
+    public void The_side_Homes_sections_and_the_shells_counts_come_from_one_selection_of_lines_and_the_owners_questions()
+    {
+        var home = Places.Of("home", Rows(), Noon, Places.Tail);
+
+        Assert.Equal(["region/side", "region/main", "region/composer"], home.Regions.Select(r => r.Id));
+        var side = Sections(home, "region/side");
+        var main = Sections(home, "region/main");
+        // The question names line a and stands on it, so that wait is one entry; line e waits with no question and stays; a role's question is its holder's, not the owner's.
+        Assert.Equal(["question/1", "line/e"], side["side/waiting"]);
+        Assert.Equal(["line/b"], side["side/moving"]);
+        Assert.Equal(["line/c"], side["side/finished"]);
+        Assert.Equal(["line/d"], side["side/earlier"]);
+        Assert.Equal(side["side/waiting"], main["section/waiting"]);
+        Assert.Equal(side["side/moving"], main["section/moving"]);
+        Assert.Equal(side["side/finished"], main["section/finished"]);
+        Assert.Equal((side["side/waiting"].Count, side["side/moving"].Count), (home.Waiting, home.Moving));
+        Assert.Equal(["composer/ask"], Region(home, "region/composer").Own);
+        Assert.Equal(1, home.Accounts);
+    }
+
+    [Fact]
+    public void The_waiting_sections_are_in_state_NeedsYou_and_Homes_waiting_entries_are_drawn_as_decision_cards()
+    {
+        var home = Places.Of("home", Rows(), Noon, Places.Tail);
+        var empty = Places.Of("home", [Of("line/b", "line", RowState.Working, 2, subject: "b")], Noon, Places.Tail);
+
+        Assert.All(new[] { "side/waiting", "section/waiting" }, id => Assert.Equal(RowState.NeedsYou, Region(home, id.StartsWith("side") ? "region/side" : "region/main").Sections.Single(s => s.Id == id).State));
+        Assert.DoesNotContain(Region(empty, "region/main").Sections, s => s.State == RowState.NeedsYou);   // nothing waits: no amber
+        Assert.Equal(Shape.Card, Region(home, "region/main").Sections.Single(s => s.Id == "section/waiting").Draw);
+        Assert.Null(Region(home, "region/main").Sections.Single(s => s.Id == "section/moving").Draw);
+    }
+
+    [Fact]
+    public void An_entry_opens_the_session_of_the_line_it_is_or_the_line_a_question_or_run_names()
+    {
+        var home = Places.Of("home", Rows(), Noon, Places.Tail);
+
+        Assert.Equal("session/a", home.Opens["question/1"]);
+        Assert.Equal("session/b", home.Opens["line/b"]);
+        Assert.DoesNotContain("ask/1", home.Opens.Keys);
+    }
+
+    [Fact]
+    public void Home_greets_by_the_hour_of_the_day()
+    {
+        Assert.Equal("views.home.greeting.morning", Places.Greeting(new DateTimeOffset(2026, 12, 1, 8, 0, 0, TimeSpan.Zero), TimeSpan.Zero));
+        Assert.Equal("views.home.greeting.afternoon", Places.Greeting(new DateTimeOffset(2026, 12, 1, 14, 0, 0, TimeSpan.Zero), TimeSpan.Zero));
+        Assert.Equal("views.home.greeting.evening", Places.Greeting(new DateTimeOffset(2026, 12, 1, 21, 0, 0, TimeSpan.Zero), TimeSpan.Zero));
+    }
+}

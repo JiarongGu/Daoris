@@ -44,8 +44,9 @@ internal sealed record RunState(
     Taken Taken, DateTimeOffset TakenAt, Candidate? Candidate, DateTimeOffset CandidateAt, IReadOnlyList<string> Paths,
     IReadOnlyDictionary<string, Reply> Kept, IReadOnlyList<Reply> History, Asked? Open, DateTimeOffset OpenAt, Red? Red, DateTimeOffset RedAt,
     Landed? Landed, DateTimeOffset LandedAt, bool Freed, DateTimeOffset FreedAt, Stopped? Stopped, DateTimeOffset StoppedAt,
-    Blocked? Block, DateTimeOffset BlockedAt, int Conflicts = 0, bool Conflicted = false)
+    Blocked? Block, DateTimeOffset BlockedAt, int Conflicts = 0, bool Conflicted = false, int Attempts = 0, DateTimeOffset? FirstSubmittedAt = null)
 {
+    // Attempts counts the candidates submitted (the run's card says which one it is on) and FirstSubmittedAt is when the first came: where the run's card stands in the line's story.
     // Conflicts is the landing conflicts in a row: each attempt (a submitted candidate) that ended in a conflict adds one, an attempt that
     // ended any other way starts the count again. Conflicted says whether the candidate now judged has conflicted.
 
@@ -69,7 +70,7 @@ internal sealed record RunState(
             if (fact is not Blocked) state = state with { Block = null };
             state = fact switch
             {
-                Submitted s => state with { Candidate = s.Candidate, CandidateAt = at, Paths = s.Paths ?? [], History = [], Open = null, Red = null, Conflicts = state.Conflicted ? state.Conflicts : 0, Conflicted = false },
+                Submitted s => state with { Attempts = state.Attempts + 1, FirstSubmittedAt = state.FirstSubmittedAt ?? at, Candidate = s.Candidate, CandidateAt = at, Paths = s.Paths ?? [], History = [], Open = null, Red = null, Conflicts = state.Conflicted ? state.Conflicts : 0, Conflicted = false },
                 Asked a when a.Commit == state.Candidate?.Commit => state with { Open = a, OpenAt = at },
                 Answered a => Answer(state, a, at),
                 Red r when r.Commit == state.Candidate?.Commit => state with { Red = r, RedAt = at, Conflicts = r.Requirement == "conflict" ? state.Conflicts + 1 : state.Conflicts, Conflicted = r.Requirement == "conflict" },

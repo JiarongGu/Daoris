@@ -1,28 +1,27 @@
 import "./tokens.css";
-import "./style.css";
+import "./base.css";
 import { createRoot } from "react-dom/client";
 import { lang } from "./core/translate.ts";
-import { railOf, usePlace } from "./core/router.ts";
+import { usePlace } from "./core/router.ts";
 import { ViewsProvider } from "./core/views.tsx";
 import { Asks } from "./places/asks.tsx";
-import { Studio } from "./places/studio.tsx";
 import { Home } from "./places/home.tsx";
-import { Session, Sessions } from "./places/sessions.tsx";
-import { Frame } from "./templates/frame.tsx";
+import { Session } from "./places/session.tsx";
+import { Studio } from "./places/studio.tsx";
+import { Toasts } from "./organisms/toasts.tsx";
 
 function Shown({ place }: { place: string }) {
   switch (place) {
-    case "sessions": return <Sessions />;
-    case "asks": return <Asks />;
-    case "studio": return <Studio />;
-    case "home": return <Home />;
+    case "asks": return <Asks place={place} />;
+    case "studio": return <Studio place={place} />;
+    case "home": return <Home place={place} />;
     default: return <Session place={place} />;
   }
 }
 
 function App() {
   const place = usePlace();
-  return <ViewsProvider place={place}><Frame current={railOf(place)}><Shown place={place} /></Frame></ViewsProvider>;
+  return <ViewsProvider place={place}><Shown place={place} /><Toasts /></ViewsProvider>;
 }
 
 document.documentElement.lang = lang;

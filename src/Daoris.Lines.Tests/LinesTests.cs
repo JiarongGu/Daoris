@@ -240,9 +240,26 @@ public class LinesTests
         Assert.IsNotType<Decision.Resume>(Decider.Decide(sent with { Running = false }, Trigger.TurnEnded));   // the uncertain word is not among what goes
         var row = LineRows.Describe("q", sent with { Running = false }).First();
         Assert.Equal((RowState.NeedsYou, "lines.waits.uncertain"), (row.State, row.WaitsOn!.Words!.Key));
+        Assert.Equal("q", row.Subject);   // the key a run and a question about the line name, so the window joins them by it
 
         Assert.Single(Of(open, said, new Sending(1), new Unsent(1)).Pending);   // saying it failed: held for the next turn's end
         Assert.Empty(Of(open, said, new Sending(1), new Delivered(1)).Uncertain);
+    }
+
+    [Fact]
+    public void A_live_line_states_the_form_it_takes_words_in_and_a_line_that_is_over_states_none()
+    {
+        var started = new Started("q", "r", "run", "q", "T", "B", "A", "base", "c", "p", "stub");
+        LineState Of(params LineFact[] facts) => LineState.Of(facts.Select(f => (DateTimeOffset.UnixEpoch, f)).Prepend((DateTimeOffset.UnixEpoch, (LineFact)started)));
+
+        var live = LineRows.Describe("q", Of()).First();
+        var over = LineRows.Describe("q", Of(new Stopped("done with it"))).First();
+
+        Assert.Equal(("say", "words"), (live.Form!.Send.Verb, live.Form.Field));
+        Assert.True(live.Offers("say") && live.Offers("stop"));
+        Assert.DoesNotContain(live.Acts, a => a.Verb == "say");   // the send is the form's, the window draws the other acts where it likes
+        Assert.Null(over.Form);
+        Assert.False(over.Offers("say"));
     }
 
     [Fact]
