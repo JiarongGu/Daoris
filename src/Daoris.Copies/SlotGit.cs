@@ -37,6 +37,30 @@ static class SlotGit
     internal static Commit Resolve(Repository repo, string spec) =>
         repo.Lookup<Commit>($"{spec}^{{commit}}") ?? throw CopyWords.Refuse($"'{spec}' names no commit", CopyWords.RefusedRef, ("name", spec));
 
+    /// <summary>The files git does not keep that the repository says every copy needs (`copies.carry` in `daoris.gates.json` at the main
+    /// checkout's head; a check's private list, say), copied from the main checkout. Only a path inside the repository that git ignores is
+    /// carried, so a carried file is never a change to save or land; one the main checkout lacks is skipped.</summary>
+    public static void Carry(string mainPath, string slotPath) => Guard(() =>
+    {
+        using var main = OpenMain(mainPath);
+        var declared = (main.Head.Tip?["daoris.gates.json"]?.Target as Blob)?.GetContentText();
+        if (declared is null) return 0;
+        List<string> paths;
+        try { paths = [.. (System.Text.Json.Nodes.JsonNode.Parse(declared)?["copies"]?["carry"]?.AsArray() ?? []).Select(n => n?.GetValue<string>()).OfType<string>()]; }
+        catch (Exception e) when (e is System.Text.Json.JsonException or InvalidOperationException or FormatException) { return 0; }
+        var root = Path.GetFullPath(main.Info.WorkingDirectory);
+        foreach (var path in paths)
+        {
+            var from = Path.GetFullPath(Path.Combine(root, path));
+            var relative = Path.GetRelativePath(root, from).Replace('\\', '/');
+            if (relative.StartsWith("..", StringComparison.Ordinal) || Path.IsPathRooted(relative) || !File.Exists(from) || !main.Ignore.IsPathIgnored(relative)) continue;
+            var to = Path.Combine(slotPath, relative);
+            Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+            File.Copy(from, to, true);
+        }
+        return 0;
+    });
+
     /// <summary>A worktree of the repository at a fixed path, detached at the base.</summary>
     public static void Make(string mainPath, string name, string path, string baseSpec) => Guard(() =>
     {

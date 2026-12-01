@@ -3,6 +3,11 @@
     { "name": "checks", "run": "node tools/rebuild-checks.ts" }
   ],
 
+  "copies": {
+    "_why": "The private-name scan's list is kept out of git on purpose; every copy that runs the checks needs it.",
+    "carry": ["local/sensitive-patterns.txt"]
+  },
+
   "delivery": {
     "_why": "A change is read by an agent of another family than its builder's before it lands, as the brief's two reviews ask.",
     "readers": { "families": ["openai", "anthropic"] }

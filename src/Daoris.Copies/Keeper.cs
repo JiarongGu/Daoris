@@ -201,6 +201,7 @@ internal sealed class Keeper : IDisposable
         try
         {
             pinned = SlotGit.Switch(PathOf(slot.N), request.Branch, request.Base, clock.Now);
+            SlotGit.Carry(main, PathOf(slot.N));
             SlotGit.Lock(main, NameOf(slot.N), SlotGit.LockReason);
         }
         catch

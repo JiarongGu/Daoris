@@ -1,10 +1,18 @@
 // Lands one branch on main in the main checkout. See docs/rebuild/00-loop-kit.md.
 import { spawnSync } from "node:child_process";
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { census, format } from "./size-census.ts";
 
 export type Options = { main: string; dryRun?: boolean; push?: boolean; checks?: string[]; waiveTestsFirst?: string };
+
+// The files every copy carries though git does not keep them (`copies.carry` in daoris.gates.json), inside the repository only.
+function carriedFiles(main: string): string[] {
+  const path = join(main, "daoris.gates.json");
+  if (!existsSync(path)) return [];
+  const carry: unknown = JSON.parse(readFileSync(path, "utf8")).copies?.carry;
+  return Array.isArray(carry) ? carry.filter((p): p is string => typeof p === "string" && !relative(main, resolve(main, p)).startsWith("..")) : [];
+}
 
 // Which files are a unit's production, from the main checkout's tools/units.json; none declared → no check.
 function productionOf(main: string): ((file: string) => boolean) | null {
@@ -77,11 +85,11 @@ export function land(branch: string, o: Options): { ok: boolean; message: string
 
   const checks = o.checks ?? [process.execPath, join(import.meta.dirname, "rebuild-checks.ts")];
   const verdicts = join(main, "local", "land", "verdicts.jsonl");
-  // The private-name scan reads the untracked pattern list; a worktree made by anything but worktree-setup lacks it.
-  const patterns = join("local", "sensitive-patterns.txt");
-  if (existsSync(join(main, patterns)) && !existsSync(join(tree, patterns))) {
-    mkdirSync(join(tree, "local"), { recursive: true });
-    copyFileSync(join(main, patterns), join(tree, patterns));
+  // The files git does not keep that the checks need (the private-name scan's list), as the repository declares them for every copy.
+  for (const carried of carriedFiles(main)) {
+    if (!existsSync(join(main, carried)) || existsSync(join(tree, carried))) continue;
+    mkdirSync(dirname(join(tree, carried)), { recursive: true });
+    copyFileSync(join(main, carried), join(tree, carried));
   }
   if (!run([...checks, "--dir", tree, "--verdicts", verdicts], main, 900_000).ok) return refuse(`checks are red; see ${logFile}`);
   if (o.dryRun) return { ok: true, message: "dry run: checks green, nothing landed" };
