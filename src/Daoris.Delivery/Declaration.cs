@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Daoris.Copies;
 using LibGit2Sharp;
 
 namespace Daoris.Delivery;
@@ -9,7 +10,7 @@ public sealed record OwnerCondition(IReadOnlyList<string> Paths, string? Why);
 
 /// <summary>What a repository's `daoris.json` says of its delivery. Where `delivery` is absent: the line `main`, no push, no
 /// readers, no condition that asks the owner and no generated paths (`delivery.generated`: globs that take the line's copy at a merge).</summary>
-public sealed record Declaration(string Line, bool Push, IReadOnlyList<Gate> Gates, Readers? Readers, IReadOnlyList<OwnerCondition> Owner, IReadOnlyList<string> Generated)
+public sealed record Declaration(string Line, bool Push, IReadOnlyList<Gate> Gates, Readers? Readers, IReadOnlyList<OwnerCondition> Owner, PathGlobs Generated)
 {
     public const string File = "daoris.json";
 
@@ -27,7 +28,7 @@ public sealed record Declaration(string Line, bool Push, IReadOnlyList<Gate> Gat
         var root = string.IsNullOrWhiteSpace(json) ? null : JsonSerializer.Deserialize<Root>(json, Options);
         var delivery = root?.Delivery;
         return new Declaration(string.IsNullOrWhiteSpace(delivery?.Line) ? "main" : delivery.Line, delivery?.Push ?? false, root?.Gates ?? [],
-            delivery?.Readers, delivery?.Owner ?? [], delivery?.Generated ?? []);
+            delivery?.Readers, delivery?.Owner ?? [], PathGlobs.Parse(delivery?.Generated ?? []));
     }
 
     /// <summary>The declaration at the head of the repository's main checkout.</summary>

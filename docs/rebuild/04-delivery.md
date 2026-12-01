@@ -68,8 +68,11 @@ The repository's `daoris.json` declares them; a variant is configuration, never 
 }
 ```
 
-`generated` lists globs of generated paths (a pattern with no `/` names a file at any depth; `*` stops at `/`, `**` does not). At a merge
-they take the line's copy: they never conflict, and neither the landing proof nor the proof of the merge result sees them differ.
+`generated` lists globs of generated paths, git's rules: a pattern with no `/` (a trailing one aside) names a path at any depth, one with a `/` in front or
+in the middle is anchored at the root, a trailing `/` names a folder and matches what is inside it, `*` stops at `/`, `**` does not and `**/` may be empty
+(`**/x` names a top-level `x` too); case is ignored on Windows. They are compiled once when the declaration is read, and an invalid pattern (empty, a
+backslash, a negation, a character class) is refused there with its words. At a merge they take the line's copy: they never conflict, neither the landing
+proof nor the proof of the merge result sees them differ, and a generated file the candidate adds that the line lacks is dropped.
 
 - **Checks**: each gate runs as a process in the run's copy (the kernel's held processes), a heavy gate under the
   machine lease kind `heavy`, each with its deadline. A verdict is keyed by the candidate's tree and the gate's name, so a

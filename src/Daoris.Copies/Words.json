@@ -23,5 +23,6 @@
   "copies.refused.conflict": { "en": "The change conflicts with the line in {paths}", "zh": "该改动与主线在 {paths} 处冲突" },
   "copies.refused.checkout": { "en": "The line's own checkout has work, an open operation or an ignored file in the way", "zh": "主线所在的检出里有未提交的工作、未完成的操作，或被忽略的文件挡路" },
   "copies.refused.line-held": { "en": "A copy has the line {line} checked out", "zh": "有副本检出了主线 {line}" },
+  "copies.refused.glob": { "en": "{pattern} is not a path pattern (no empty, backslash, negation or character class)", "zh": "{pattern} 不是有效的路径模式（不能为空，不能含反斜杠、取反或字符集）" },
   "copies.refused.name": { "en": "{name} is not usable as a repository name", "zh": "{name} 不能用作仓库名" }
 }

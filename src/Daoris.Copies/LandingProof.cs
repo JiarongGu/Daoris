@@ -8,7 +8,7 @@ namespace Daoris.Copies;
 /// library cannot be trusted with, and any fault, answers unknown with its reason; nothing escapes.</summary>
 static class LandingProof
 {
-    public static Proof Read(string path, string candidate, string line, IReadOnlyList<string> generated, DateTimeOffset now)
+    public static Proof Read(string path, string candidate, string line, PathGlobs generated, DateTimeOffset now)
     {
         var tip = "";
         try

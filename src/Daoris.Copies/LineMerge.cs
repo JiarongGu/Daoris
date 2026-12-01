@@ -9,7 +9,7 @@ static class LineMerge
 {
     /// <summary>What a merge would make, without moving the line: the commit (unreferenced where it is a new merge) and its tree, or the
     /// conflicting paths. The line's tip is what it was made against.</summary>
-    public static MergeResult Result(string mainPath, string candidate, string line, IReadOnlyList<string> generated, DateTimeOffset now) => SlotGit.Guard(() =>
+    public static MergeResult Result(string mainPath, string candidate, string line, PathGlobs generated, DateTimeOffset now) => SlotGit.Guard(() =>
     {
         using var repo = SlotGit.OpenMain(mainPath);
         var (tip, theirs) = Ends(repo, candidate, line, out _);
@@ -27,7 +27,7 @@ static class LineMerge
 
     /// <summary>The commit the line would stand at: the candidate on a fast-forward, the tip where the candidate is in it, else a merge
     /// commit; null with the conflicting paths where the two cannot be merged.</summary>
-    static (Commit? Result, List<string> Paths) Combine(Repository repo, Commit tip, Commit theirs, string line, IReadOnlyList<string> generated, DateTimeOffset now)
+    static (Commit? Result, List<string> Paths) Combine(Repository repo, Commit tip, Commit theirs, string line, PathGlobs generated, DateTimeOffset now)
     {
         var common = repo.ObjectDatabase.FindMergeBase(tip, theirs)?.Sha;
         if (common == theirs.Sha) return (tip, []);
@@ -38,7 +38,7 @@ static class LineMerge
         return (repo.ObjectDatabase.CreateCommit(who, who, $"merge {theirs.Sha[..8]} into {line}\n", merged.Tree, [tip, theirs], false), []);
     }
 
-    public static string Merge(string mainPath, string candidate, string line, IReadOnlyList<string> generated, DateTimeOffset now) => SlotGit.Guard(() =>
+    public static string Merge(string mainPath, string candidate, string line, PathGlobs generated, DateTimeOffset now) => SlotGit.Guard(() =>
     {
         using var repo = SlotGit.OpenMain(mainPath);
         var (tip, theirs) = Ends(repo, candidate, line, out var branch);
