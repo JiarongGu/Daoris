@@ -104,7 +104,7 @@ public class LinesTests
     }
 
     [Fact]
-    public async Task A_turns_end_is_recorded_first_and_a_failed_submit_is_a_wait_retried_at_the_next_look()
+    public async Task A_turns_end_is_recorded_first_and_a_failed_submit_is_a_wait_its_timer_retries_a_minute_later()
     {
         using var world = new World();
         world.Delivery.FailNextSubmit = true;
@@ -115,13 +115,13 @@ public class LinesTests
         Assert.Single(facts.OfType<TurnEnded>());
         Assert.False(facts.OfType<Submitted>().Any());
         Assert.NotEqual(RowState.Working, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "line")).State);   // the part is idle, the line says so
-        await world.Lines.LookAsync(Bound);
+        world.Clock.Now += TimeSpan.FromSeconds(61);   // only the clock moves: the fault's timer retries it, no look is asked for
         await world.Until(line, f => f.OfType<Submitted>().Any(), "the retried submit");
         Assert.Single(world.Facts(line).OfType<TurnEnded>());   // retried, not re-ended
     }
 
     [Fact]
-    public async Task A_failure_closing_the_quest_is_a_wait_retried_at_the_next_look_and_the_run_is_watched_on()
+    public async Task A_failure_closing_the_quest_is_a_wait_its_timer_retries_a_minute_later_and_the_run_is_watched_on()
     {
         using var world = new World();
         world.Work.FailNextClose = true;
@@ -132,7 +132,7 @@ public class LinesTests
         await world.Until(line, f => f.OfType<Waits>().Any(), "the close's wait");
         Assert.NotEqual(RowState.Done, (await World.RowWhere(world.WorkRows("quest"), r => r.Id == $"quest/{quest.Value}")).State);
 
-        await world.Lines.LookAsync(Bound);
+        world.Clock.Now += TimeSpan.FromSeconds(61);   // only the clock moves: the fault's timer closes the quest, no look is asked for
         await World.RowWhere(world.WorkRows("quest"), r => r.Id == $"quest/{quest.Value}" && r.State == RowState.Done);
     }
 

@@ -98,13 +98,15 @@ internal sealed record TurnView(int Part, string Last);
 
 /// <summary>A line as its facts leave it. Streak counts the turns that ended with no commit while nothing was ever submitted (the run waits on
 /// the build); a commit ends it, and so ends the ask made for it (`Asked`). StoppedTurn is the part whose turn the owner stopped, until a part opens;
-/// Woken that a word of theirs came after it. Since is the last fact's moment; StateSince the moment the line came to stand where it stands.</summary>
+/// Woken that a word of theirs came after it. Since is the last fact's moment; StateSince the moment the line came to stand where it stands. Faults
+/// counts the faults in a row since the line last moved on (a part opened, a turn settled, a word delivered, a commit submitted, the end), FaultAt the
+/// last one's moment: the fault's timer is read from them.</summary>
 internal sealed record LineState(
     Started Started, IReadOnlyList<PartView> Parts, IReadOnlyList<WordView> Words, IReadOnlyList<TurnView> Turns, bool Running,
     string? Submitted, int Streak, string? Asked, int? Unsettled, string? Waits, string? HandingTo, string? Stopped, bool Released, LandedOn? Landing, string? Tip,
     int Failures, string? FailedWhy, DateTimeOffset? FailedAt, bool PlaceAsked, IReadOnlyList<string> OwnerAsks,
     int Tries, DateTimeOffset? RetryAt, string? TransientAsk, DateTimeOffset Since, int? StoppedTurn = null, bool Woken = false, DateTimeOffset StateSince = default,
-    string? TransientQuestion = null)
+    string? TransientQuestion = null, int Faults = 0, DateTimeOffset? FaultAt = null)
 {
     public PartView? Open => Parts.LastOrDefault(p => p.Ended is null);
     public IReadOnlyList<WordView> Pending => [.. Words.Where(w => w.Phase == Phase.Held)];
@@ -163,6 +165,7 @@ internal sealed record LineState(
                 Retrying r => state with { Tries = r.Try, RetryAt = r.At, Waits = Line.RetryWait },
                 Asked a => state with { Asked = a.Supervised ? "supervisor" : "nobody" },
                 MoveFailed f => state with { Failures = state.Failures + 1, FailedWhy = f.Why, FailedAt = at },
+                Waits w when w.Why.StartsWith("fault:", StringComparison.Ordinal) => state with { Waits = w.Why, Faults = state.Faults + 1, FaultAt = at },
                 Waits w => state with { Waits = w.Why },
                 Handing h => state with { HandingTo = h.Agent },
                 Stopped s => state with { Stopped = s.Reason, Running = false },
@@ -171,6 +174,7 @@ internal sealed record LineState(
                 Closed c => state with { Tip = c.Tip, Waits = null },
                 _ => state,
             }) with { Since = at };
+            if (fact is PartOpened or Settled or Daoris.Lines.Submitted or Delivered or Closed or Daoris.Lines.Released) state = state with { Faults = 0 };   // the line moved on: a fault counts afresh
             if (state.Stand != stood) state = state with { StateSince = at };
         }
         return state ?? throw new InvalidOperationException("a line's log starts with the quest it took");

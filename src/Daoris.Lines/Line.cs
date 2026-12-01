@@ -12,8 +12,8 @@ using DeliveryStopped = Daoris.Delivery.Stopped;
 namespace Daoris.Lines;
 
 /// <summary>One line: its fact log, its open part and the run it watches. Every decision runs under one gate, so a word, a turn's end and a
-/// red are answered one at a time; a fact is written before anyone is told what it records. A failure is a `Waits` with its reason, and the
-/// next look retries what it left undone.</summary>
+/// red are answered one at a time; a fact is written before anyone is told what it records. A failure is a `Waits` with its reason, and its timer
+/// wakes the line to do again what it left undone, 1, 4 and 16 minutes after the fault, then every 16.</summary>
 internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, FactLog<LineFact> log)
 {
     const int LastCap = 4_000, FindingsCap = 4_000, TurnBudget = 28_000, FailureCap = 300;
@@ -76,7 +76,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
 
     // ---- parts ----
 
-    /// <summary>Opens the builder of a line that has no part; a failure is a wait the look retries, and is told to the caller too.</summary>
+    /// <summary>Opens the builder of a line that has no part; a failure is a wait its timer retries, and is told to the caller too.</summary>
     public Task OpenFirstPartAsync(CancellationToken ct) => WithGate(() => OpenFirstHeldAsync(true), ct);
 
     /// <summary>The same, the gate held; a line a look found part-less may have been given its part meanwhile.</summary>
@@ -177,12 +177,12 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
                 }
             }
         }
-        catch (Exception e) when (e is not OperationCanceledException) { Append(new Waits("fault:" + e.Message)); }
+        catch (Exception e) when (e is not OperationCanceledException) { Fault(e); }
         finally { part.Ended.TrySetResult(); }
     }
 
     /// <summary>Deals with the last turn's end: reads the copy's head (a commit beyond the last submitted is the builder's, and goes to
-    /// Delivery), then acts on the decision. Only then is the turn settled, so a failure anywhere leaves it to the next look.</summary>
+    /// Delivery), then acts on the decision. Only then is the turn settled, so a failure anywhere leaves it unsettled, for the fault's timer.</summary>
     async Task SettleAsync()
     {
         await gate.WaitAsync(Life);
@@ -343,7 +343,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         foreach (var word in words) Append(new Delivered(word));
     }
 
-    /// <summary>The conversation a stopped turn left goes on, on its own account, told the held words; a part that cannot be opened is a wait the look retries.</summary>
+    /// <summary>The conversation a stopped turn left goes on, on its own account, told the held words; a part that cannot be opened is a wait its timer retries.</summary>
     async Task ReopenAsync()
     {
         var state = State;
@@ -470,7 +470,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
 
     /// <summary>Opens the part a move says, the gate held. The turn's end is settled first (its head read and submitted), a part still running
     /// is ended, then the new part opens: the account the decision judged is the account opened. Its own account, ready again, goes on in its
-    /// own conversation told only why; anything else is briefed. A part that cannot be opened is a wait the look retries.</summary>
+    /// own conversation told only why; anything else is briefed. A part that cannot be opened is a wait its timer retries.</summary>
     async Task MoveAsync(Decision.Move move)
     {
         if (State.Unsettled is { } turn)
@@ -512,7 +512,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
             throw agent == AgentOf(state) ? Refused("same", $"the line is on {agent.Value} and its account already", ("agent", agent.Value)) : Refused("no-account", $"{agent.Value} has no account", ("agent", agent.Value));
         Append(new Handing(agent.Value));
         if (state.Open is not null || state.StoppedTurn is not null) await HandHeldAsync();
-        else if (state.Waits == PlaceWait) await PlaceHeldAsync();   // a line that waits to be placed goes now, not at the next look
+        else if (state.Waits == PlaceWait) await PlaceHeldAsync();   // a line that waits to be placed goes now, not at its timer
     }, ct);
 
     /// <summary>A hand-over that waits is asked again: it goes ahead when the part is idle and an account of the named agent is ready, else a while later.</summary>
@@ -589,7 +589,8 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
     // ---- the run ----
 
     /// <summary>Watches the run's facts for the run's own life: a red's findings become an ordinary word, a landing is recorded and closes the
-    /// quest, a stop of the run stops the line. A failure in one fact's handling is a wait; nothing ends the loop but the run's end.</summary>
+    /// quest, a stop of the run stops the line. A failure in one fact's handling is a fault, whose timer does it again; nothing ends the loop but the
+    /// run's end.</summary>
     public void Watch() => _ = Task.Run(async () =>
     {
         string? candidate = null, line = null;
@@ -620,10 +621,10 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
                         case Returned: return;
                     }
                 }
-                catch (Exception e) when (e is not OperationCanceledException) { Append(new Waits("fault:" + e.Message)); }
+                catch (Exception e) when (e is not OperationCanceledException) { Fault(e); }
             }
         }
-        catch (Exception e) when (e is not OperationCanceledException) { Append(new Waits("fault:" + e.Message)); }
+        catch (Exception e) when (e is not OperationCanceledException) { Fault(e); }
     });
 
     /// <summary>Closes the quest on the landed tip, bound to it by Copies' proof; then lets the builder's part go.</summary>
@@ -660,7 +661,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         }
         finally { gate.Release(); }
         if (part is { Ended.Task.IsCompleted: false }) await part.Run.CancelAsync();
-        await ReleaseAsync(ct);
+        await Guarded(() => ReleaseAsync(ct));   // the line is stopped; what its release could not do, the fault's timer does again
     }
 
     async Task ReleaseAsync(CancellationToken ct)
@@ -700,13 +701,19 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         if (current is { Ended.Task.IsCompleted: false } part) part.Run.CancelAsync().Wait(TimeSpan.FromSeconds(10));
     }
 
-    /// <summary>A failure the line cannot mend now is a fact the owner sees as a wait, never an exception into a pump.</summary>
+    /// <summary>A failure the line cannot mend now is a fault, never an exception into a pump.</summary>
     async Task Guarded(Func<Task> act)
     {
         try { await act(); }
-        catch (Exception e) when (e is not OperationCanceledException)
-        {
-            Append(new Waits("fault:" + e.Message));
-        }
+        catch (Exception e) when (e is not OperationCanceledException) { Fault(e); }
+    }
+
+    /// <summary>A fault is a fact the owner sees as a wait, and its timer wakes the line 1, 4 and 16 minutes after it, then every 16, counted from the
+    /// fault's own fact: the line's look does again what is left undone (a turn's end, a quest's close, a stopped line's release).</summary>
+    void Fault(Exception e)
+    {
+        if (Life.IsCancellationRequested) return;   // the host is ending: nothing is written
+        Append(new Waits("fault:" + e.Message));
+        if (State is { FaultAt: { } at, Faults: var faults }) owner.Due(id, at + Backoff(faults));
     }
 }

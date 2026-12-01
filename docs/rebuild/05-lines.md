@@ -79,7 +79,9 @@ public interface ILines
   held elsewhere waits for the person. A line whose start died before its first part gets its builder then.
 - **Failures.** A part that cannot be opened (a move, a restart, a hand-over, the first part) is a `MoveFailed` fact and a wait with its
   reason; its timer tries again after 1, 4, then 16 minutes counted from the last failure, and after the third the `build` supervisor is asked
-  once. A failure never leaves the line without a next attempt.
+  once. Any other failure (a turn's end that could not be settled, a submit, a quest's close, a stopped line's release) is a fault: a wait with
+  its reason whose timer looks at the line again 1, 4 and 16 minutes after the fault's own fact, then every 16 (the count starts again once the
+  line moves on), and the look does again what was left undone. A failure never leaves the line without a next attempt.
 - **Transient failures.** A part that ends `Transient` writes `Retrying(try, at)` (1, 2, 4, 8, 16 minutes after the end, the count reset by
   a turn that ends) and the line waits, Waiting with the time; its timer at `at` opens the next part in the same conversation, on
   its account, told that the request failed and every held word with it (a word said meanwhile is held, so none is lost). Only after the five
