@@ -47,15 +47,18 @@ public sealed partial class HolderRunner(Work work, IInquirer inquirer, IClock c
         catch (Exception e) when (e is OperationCanceledException or IOException or TimeoutException) { }   // the next change of the casting looks again
     }
 
-    /// <summary>Re-reads the question: one attempt runs for the open request it stands at, and none for anything else.</summary>
+    /// <summary>Re-reads the question under the lock, so the start's look and the bus's calls judge one after another: one attempt runs for the open
+    /// request it stands at, and none for anything else. An attempt whose own request is still open is never replaced by another request: that read
+    /// is older than it, or the move that ends it is not yet written, whose `request.ended` judges again.</summary>
     void Judge(string question, CancellationToken ct)
     {
-        var q = work.Unanswered().FirstOrDefault(o => o.Id == question);
-        var open = q?.Request is { } r && work.Bus.Request(r) is { End: null } ? r : null;
         lock (attempts)
         {
+            var q = work.Unanswered().FirstOrDefault(o => o.Id == question);
+            var open = q?.Request is { } r && work.Bus.Request(r) is { End: null } ? r : null;
             if (attempts.TryGetValue(question, out var running) && running.Request != open)
             {
+                if (open is not null && work.Bus.Request(running.Request) is { End: null }) return;
                 running.Stop.Cancel();
                 attempts.Remove(question);
             }
