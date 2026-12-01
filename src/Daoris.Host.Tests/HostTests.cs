@@ -144,7 +144,7 @@ public class HostTests
         // The stand-in agent answers the intake with the plan it is told to say: YES, then a quest for each repository.
         await home.OkAsync("ask", "r", """both repositories need a note stub:say YES [{"repo":"r","title":"Note in r","brief":"add the note to r"},{"repo":"s","title":"Note in s","brief":"add the note to s"}]""");
 
-        var quests = await home.UntilAsync("both quests published", t => Regex.Matches(t, @"(?m)^quest/[^	]+	quest	").Count == 2, "rows", "quest");   // the press returned at once: the answer publishes them
+        var quests = await home.UntilAsync("both quests published", t => Regex.Matches(t, @"(?m)^quest/[^\t]+\tquest\t").Count == 2, "rows", "quest");   // the press returned at once: the answer publishes them
         Assert.Equal(2, Regex.Matches(quests, @"(?m)^quest/[^\t]+\tquest\t").Count);
         Assert.Contains("Note in r", quests);
         Assert.Contains("Note in s", quests);
