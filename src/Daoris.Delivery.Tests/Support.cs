@@ -161,10 +161,14 @@ sealed class Rig : IDisposable
     public Leases Leases => new(new FileStore(Scratch.Sub("leases")), Clock);
 
     /// <summary>A delivery over the same folders: what a restart is.</summary>
-    public Delivery Open() => Delivery = new Delivery(new DeliveryOptions(Wrap(Slots), _ => Repo.Folder, Scratch.Sub("state"), Leases, Clock)
+    public Delivery Open()
     {
-        Agents = Spy, Answerers = Answerers, Casting = Casting, HeavyPlaces = heavy, Minute = minute, BuilderFamily = _ => BuilderFamily, AccountsOf = agent => AccountsOf(agent),
-    });
+        Answerers.Facts = id => All(new RunId(id));
+        return Delivery = new Delivery(new DeliveryOptions(Wrap(Slots), _ => Repo.Folder, Scratch.Sub("state"), Leases, Clock)
+        {
+            Agents = Spy, Answerers = Answerers, Casting = Casting, HeavyPlaces = heavy, Minute = minute, BuilderFamily = _ => BuilderFamily, AccountsOf = agent => AccountsOf(agent),
+        });
+    }
 
     public async Task<AccountId> SignIn(string name)
     {
@@ -180,6 +184,14 @@ sealed class Rig : IDisposable
     public FactLog<RunFact> Log(RunId run) => new(Path.Combine(Scratch.Sub("state"), "runs"), run.Value, Clock);
 
     public List<RunFact> All(RunId run) => [.. Log(run).Read().Select(e => e.Fact)];
+
+    /// <summary>Until the run's facts hold <paramref name="count"/> that match, read from its own log as it grows: no look is asked for and nothing sleeps.</summary>
+    public async Task UntilFact(RunId run, Func<RunFact, bool> match, int count = 1)
+    {
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(40));
+        var seen = 0;
+        await foreach (var fact in Delivery.Watch(run, stop.Token)) if (match(fact) && ++seen == count) return;
+    }
 
     public string CopyPath(string branch)
     {
@@ -263,23 +275,64 @@ sealed class CastOnce(string role, Casted row) : ICasting
     public Casted? Of(string asked, RepoId repo) => asked == role ? row : null;
 }
 
-/// <summary>The work unit's part, scripted: what the role's holder answers (null: nobody) and whether the owner is asked.</summary>
+/// <summary>The work unit's part, scripted: what the role's holder answers (null: nobody), a role whose answer comes later (Later, given by Give),
+/// and whether the owner is asked. Taken holds each receipt with the run's facts as they stood when it was written.</summary>
 sealed class FakeAnswerers : IAnswerers
 {
+    readonly Dictionary<string, TaskCompletionSource<HolderAnswer>> open = [];
+
     public HolderAnswer? Answer { get; set; }
     /// <summary>What a role answers where it is not the default: null is nobody holding it.</summary>
     public Dictionary<string, HolderAnswer?> Roles { get; } = [];
+    /// <summary>Roles held whose answer comes only when the test gives it.</summary>
+    public HashSet<string> Later { get; } = [];
     public bool Owner { get; set; }
     public List<string> Asked { get; } = [];
     public List<(string Why, string IfYes, string IfNo)> Words { get; } = [];
     public IReadOnlyList<string>? OwnerPaths { get; private set; }
+    public Func<string, IReadOnlyList<RunFact>> Facts { get; set; } = _ => [];
+    public List<(string Question, IReadOnlyList<RunFact> Facts)> Taken { get; } = [];
 
     public Task<HolderAnswer?> HolderAsync(RunId run, string requirement, string why, CancellationToken ct, string ifYes = "", string ifNo = "")
     {
         Asked.Add(requirement);
         Words.Add((why, ifYes, ifNo));
-        return Task.FromResult(Roles.TryGetValue(requirement, out var role) ? role : Answer);
+        var answer = Roles.TryGetValue(requirement, out var role) ? role : Answer;
+        if (answer is null && Later.Contains(requirement)) return Question(requirement).Task.WaitAsync(ct).ContinueWith(t => (HolderAnswer?)t.Result, ct);
+        return Task.FromResult(answer);
     }
+
+    /// <summary>The question asked of a role, the same one until its receipt is written.</summary>
+    TaskCompletionSource<HolderAnswer> Question(string role)
+    {
+        lock (open) return open.TryGetValue("q-" + role, out var q) ? q : open["q-" + role] = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
+
+    public Task<string?> AskAsync(RunId run, string role, string why, CancellationToken ct, string ifYes = "", string ifNo = "")
+    {
+        Asked.Add(role);
+        Words.Add((why, ifYes, ifNo));
+        var answer = Roles.TryGetValue(role, out var held) ? held : Answer;
+        if (answer is null && !Later.Contains(role)) return Task.FromResult<string?>(null);
+        var question = Question(role);
+        if (answer is not null) question.TrySetResult(answer);
+        return Task.FromResult<string?>("q-" + role);
+    }
+
+    public Task<HolderAnswer> AnsweredAsync(string question, CancellationToken ct) => Question(question[2..]).Task.WaitAsync(ct);
+
+    public Task TakeAsync(RunId run, string question, CancellationToken ct)
+    {
+        lock (open)
+        {
+            open.Remove(question);
+            Taken.Add((question, Facts(run.Value)));
+        }
+        return Task.CompletedTask;
+    }
+
+    /// <summary>The answer of a role in Later, given now.</summary>
+    public void Give(string role, HolderAnswer answer) => Question(role).TrySetResult(answer);
 
     public bool NeedsOwner(RepoId repo, string line, IReadOnlyList<string> paths)
     {

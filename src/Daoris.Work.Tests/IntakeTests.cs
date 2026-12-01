@@ -55,4 +55,27 @@ public class IntakeTests
         Assert.Equal(4, titles.Distinct().Count());
         Assert.Contains("fresh", titles);
     }
+    [Fact]
+    public async Task An_ask_returns_at_once_its_intakes_answer_publishes_the_pieces_once_and_one_left_unanswered_falls_back_to_its_repository_at_the_deadline()
+    {
+        using var s = Cast();
+        var clock = new FakeClock();
+        var work = s.Work(clock);
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        var timers = work.Bus.RunAsync(stop.Token);   // no holder runs: only the test answers
+        var registered = new Dictionary<string, string> { ["r"] = "/repos/first", ["s"] = "/repos/second" };
+
+        Assert.Empty(await new Intake(work, clock).AskAsync("add a note", Requirements, new RepoId("r"), registered, Ct).WaitAsync(TimeSpan.FromSeconds(20)));
+        var asked = work.Bus.Journal().Single(p => p.Kind == "question.asked@1").Subject;
+        await work.AnswerAsync(new QuestionId(asked), Outcome.Pass, Pieces(("s", "Note in s")), work.Actors.Owner, Ct);
+        Assert.Equal("Note in s", Assert.Single(await Rows.Of(work, "quest", 1)).Value.Title.Authored);
+
+        Assert.Empty(await new Intake(work, clock).AskAsync("fix the docs", Requirements, new RepoId("r"), registered, Ct).WaitAsync(TimeSpan.FromSeconds(20)));
+        clock.Now += TimeSpan.FromMinutes(31);   // nobody answers it by its deadline
+        var quests = await Rows.Of(work, "quest", 2);
+        Assert.Contains(quests.Values, q => q.Title.Authored == "fix the docs");
+        Assert.Single(work.Bus.Journal(), p => p.Kind == "question.taken@1" && p.Subject == asked);   // the answer was taken once, after the pieces were published
+        stop.Cancel();
+        await timers;
+    }
 }

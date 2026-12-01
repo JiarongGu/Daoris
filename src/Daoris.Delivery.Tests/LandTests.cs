@@ -126,18 +126,21 @@ public class LandTests
         for (var i = 0; i < 3; i++)
         {
             await rig.Delivery.SubmitAsync(run, i == 0 ? commit : rig.Commit("work", "a.txt", "theirs " + i + "\n"), Bound);
-            await rig.Delivery.LookAsync(Bound);
+            await rig.Delivery.LookAsync(Bound).WaitAsync(TimeSpan.FromSeconds(60));   // no look awaits the decision
         }
         return (run, edit);
     }
 
     [Fact]
-    public async Task The_supervisor_is_asked_after_the_rebases_with_what_yes_and_no_do_and_a_yes_gives_another_try()
+    public async Task The_supervisor_is_asked_after_the_rebases_with_what_yes_and_no_do_and_its_yes_given_later_wakes_the_run_for_another_try()
     {
         using var rig = new Rig();
-        rig.Answerers.Roles["supervisor"] = new HolderAnswer(Outcome.Pass, "one more");
+        rig.Answerers.Later.Add("supervisor");
         var (run, _) = await SpentRebases(rig);
+        Assert.Equal((Step.Land, "conflict"), (rig.Delivery.Judge(run).Step, rig.Delivery.Judge(run).On));
 
+        rig.Answerers.Give("supervisor", new HolderAnswer(Outcome.Pass, "one more"));   // the answer wakes the run: no look is asked for
+        await rig.UntilFact(run, f => f is Red { Requirement: "conflict" }, 3);
         Assert.Equal(["supervisor"], rig.Answerers.Asked);
         var (why, ifYes, ifNo) = Assert.Single(rig.Answerers.Words);
         Assert.Contains("a.txt", why);

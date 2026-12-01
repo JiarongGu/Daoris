@@ -88,9 +88,13 @@ sealed class FlakyAgents(Func<IAgents> inner) : IAgents
     public Task<InquiryAnswer> InquireAsync(Inquiry inquiry, CancellationToken ct) => Inquiries.AskAsync(this, inquiry, ct);
 }
 
+/// <summary>The build role's supervisor, scripted: nobody unless Held; a held supervisor's answer is what the test gives (Answer).</summary>
 sealed class RecordingSupervision : ISupervision
 {
     readonly List<(string Role, LineId Line)> asked = [];
+    readonly List<TaskCompletionSource<HolderAnswer>> open = [];
+
+    public bool Held { get; set; }
 
     /// <summary>What was asked so far, copied under the lock the asks are written under: a part's task may be asking as a test reads.</summary>
     public IReadOnlyList<(string Role, LineId Line)> Asked { get { lock (asked) return [.. asked]; } }
@@ -98,7 +102,13 @@ sealed class RecordingSupervision : ISupervision
     public Task<bool> AskAsync(string role, string line, string question, CancellationToken ct)
     {
         lock (asked) asked.Add((role, new LineId(line)));
-        return Task.FromResult(false);
+        return Task.FromResult(Held);
+    }
+
+    /// <summary>The supervisor answers the last question asked.</summary>
+    public void Answer(Outcome outcome, string words)
+    {
+        lock (asked) open.LastOrDefault()?.TrySetResult(new HolderAnswer(outcome, words));
     }
 }
 

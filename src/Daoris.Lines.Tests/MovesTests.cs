@@ -202,7 +202,7 @@ public class MovesTests
     }
 
     [Fact]
-    public async Task A_part_that_cannot_be_opened_is_a_wait_with_its_reason_tried_again_at_the_look_after_1_4_and_16_minutes_and_the_supervisor_is_asked_once()
+    public async Task A_part_that_cannot_be_opened_is_a_wait_with_its_reason_tried_again_by_its_timer_after_1_4_and_16_minutes_and_the_supervisor_is_asked_once()
     {
         using var world = new World();
         var line = await world.Start("Add w", "stub:hold");
@@ -212,19 +212,17 @@ public class MovesTests
 
         var row = await World.RowWhere(world.Lines.Rows, r => r.Kind == "line");
         Assert.Equal((RowState.Waiting, "lines.waits.retry"), (row.State, row.WaitsOn!.Words!.Key));
-        async Task<int> Failures(TimeSpan later)
+        async Task Failures(TimeSpan later, int count)   // only the clock moves: the bus's timer tries again, no look is asked for
         {
             world.Clock.Now += later;
-            await world.Lines.LookAsync(Bound);
-            return world.Facts(line).OfType<MoveFailed>().Count();
+            await world.Until(line, f => f.OfType<MoveFailed>().Count() == count, $"{count} failures");
         }
-        Assert.Equal(1, await Failures(TimeSpan.FromSeconds(30)));   // not before the minute
-        Assert.Equal(2, await Failures(TimeSpan.FromSeconds(31)));
-        Assert.Equal(2, await Failures(TimeSpan.FromMinutes(3)));   // nor before the four
-        Assert.Equal(3, await Failures(TimeSpan.FromMinutes(1)));
+        await Failures(TimeSpan.FromSeconds(30), 1);   // not before the minute
+        await Failures(TimeSpan.FromSeconds(31), 2);
+        await Failures(TimeSpan.FromMinutes(3), 2);   // nor before the four
+        await Failures(TimeSpan.FromMinutes(1), 3);
         Assert.Empty(world.Supervision.Asked);
         world.Clock.Now += TimeSpan.FromMinutes(16);
-        await world.Lines.LookAsync(Bound);
         await world.Until(line, f => f.OfType<PartOpened>().Count() == 2, "the part opened at last");
 
         Assert.Equal(("build", line), Assert.Single(world.Supervision.Asked));

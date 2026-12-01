@@ -3,6 +3,7 @@ using Daoris.Copies;
 using Daoris.Delivery;
 using Daoris.Kernel.Rows;
 using Xunit;
+using Outcome = Daoris.Kernel.Outcome;
 
 namespace Daoris.Lines.Tests;
 
@@ -20,7 +21,7 @@ public class TransientTests
     }
 
     [Fact]
-    public async Task A_part_that_ends_transient_is_retried_in_the_same_conversation_at_the_look_after_1_then_2_minutes_the_held_word_goes_with_it_and_nobody_is_asked()
+    public async Task A_part_that_ends_transient_is_retried_in_the_same_conversation_by_its_timer_after_1_then_2_minutes_the_held_word_goes_with_it_and_nobody_is_asked()
     {
         using var world = new World();
         var line = await world.Start("Add w", "stub:overloaded");   // the first turn meets the provider's failure
@@ -28,17 +29,16 @@ public class TransientTests
         await world.Lines.SayAsync(line, "remember the second file stub:overloaded", Level.Ordinary, "owner", Bound);   // held; the try that carries it fails once more
         Assert.Equal(RowState.Waiting, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "line")).State);
 
-        async Task<int> Parts(TimeSpan later)
+        async Task Parts(TimeSpan later, int count)   // only the clock moves: the bus's timer opens the try, no look is asked for
         {
             world.Clock.Now += later;
-            await world.Lines.LookAsync(Bound);
-            return world.Facts(line).OfType<PartOpened>().Count();
+            await world.Until(line, f => f.OfType<PartOpened>().Count() == count, $"{count} parts");
         }
-        Assert.Equal(1, await Parts(TimeSpan.FromSeconds(59)));   // not before the minute
-        Assert.Equal(2, await Parts(TimeSpan.FromSeconds(2)));
+        await Parts(TimeSpan.FromSeconds(59), 1);   // not before the minute
+        await Parts(TimeSpan.FromSeconds(2), 2);
         await world.Until(line, f => f.OfType<Retrying>().Count() == 2, "the word's try failing too, and its wait");
-        Assert.Equal(2, await Parts(TimeSpan.FromMinutes(1)));   // the second wait is two minutes
-        Assert.Equal(3, await Parts(TimeSpan.FromSeconds(61)));
+        await Parts(TimeSpan.FromMinutes(1), 2);   // the second wait is two minutes
+        await Parts(TimeSpan.FromSeconds(61), 3);
         await world.Until(line, f => f.OfType<TurnEnded>().Any(), "the turn that answers");
 
         var facts = world.Facts(line);
@@ -61,10 +61,11 @@ public class TransientTests
         return line;
     }
 
-    static async Task LookAfter(World world, TimeSpan later)
+    /// <summary>Only the clock moves: what is due then is the bus's timers' to wake, never a look's.</summary>
+    static Task LookAfter(World world, TimeSpan later)
     {
         world.Clock.Now += later;
-        await world.Lines.LookAsync(Bound);
+        return Task.CompletedTask;
     }
 
     [Fact]
@@ -151,31 +152,25 @@ public class TransientTests
     }
 
     [Fact]
-    public async Task Once_the_five_tries_are_spent_the_build_supervisor_is_asked_once_the_row_needs_the_owner_where_nobody_supervises_and_a_second_spent_episode_asks_again()
+    public async Task Once_the_five_tries_are_spent_the_build_supervisors_answer_is_read_a_yes_is_another_round_and_a_no_reaches_the_owner()
     {
         using var world = new World();
-        var down = Path.Combine(world.StubHome, "provider-down");
-        File.WriteAllText(down, "");   // the provider fails every request until the file is gone
+        world.Supervision.Held = true;
+        File.WriteAllText(Path.Combine(world.StubHome, "provider-down"), "");   // the provider fails every request until the file is gone
         var line = await world.Start("Add w", "Only think about it.");
         await world.Until(line, f => f.OfType<Retrying>().Any(), "the first wait");
         await SpendAsync(world, line);
-        await world.Until(line, f => f.OfType<Asked>().Any(), "the ask");
-        await world.Lines.LookAsync(Bound);
-        await world.Lines.LookAsync(Bound);
+        await world.Until(line, f => f.OfType<Asked>().Any(a => a.Role == "transient"), "the supervisor asked");
+        Assert.Equal(RowState.Waiting, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "line")).State);   // the supervisor has it, not the owner
 
-        Assert.Equal(5, world.Facts(line).OfType<Retrying>().Count());
-        Assert.Equal([("build", line)], world.Supervision.Asked);
-        Assert.Equal(RowState.NeedsYou, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "line")).State);
-
-        File.Delete(down);   // the provider is back: a word goes ahead of the spent wait, and its turn ends well
-        await world.Lines.SayAsync(line, "go on", Level.Ordinary, "owner", Bound);
-        await world.Lines.LookAsync(Bound);
-        await world.Until(line, f => f.OfType<TurnEnded>().Any(), "the turn that ends the episode");
-        File.WriteAllText(down, "");
-        await world.Lines.SayAsync(line, "and again", Level.Ordinary, "owner", Bound);
-        await world.Until(line, f => f.OfType<Retrying>().Count() > 5, "the second episode");
+        world.Supervision.Answer(Outcome.Pass, "try again");   // yes: another round of tries
+        await world.Until(line, f => f.OfType<Retrying>().Count() == 6, "the next round's first wait");
         await SpendAsync(world, line);
-        await world.Until(line, f => f.OfType<Asked>().Count(a => a.Role == "transient") == 2, "the second episode asking again");
+        await world.Until(line, f => f.OfType<Asked>().Count(a => a.Role == "transient") == 2, "the supervisor asked again");
+        world.Supervision.Answer(Outcome.Refused, "enough");   // no: the owner, the final exit
+
+        await World.RowWhere(world.Lines.Rows, r => r.Kind == "line" && r.State == RowState.NeedsYou);
+        Assert.Equal(10, world.Facts(line).OfType<Retrying>().Count());
         Assert.Equal(2, world.Supervision.Asked.Count);
     }
 }

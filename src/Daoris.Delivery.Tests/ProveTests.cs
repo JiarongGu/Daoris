@@ -287,18 +287,34 @@ public class ProveTests
     }
 
     [Fact]
-    public async Task A_landing_the_policy_makes_the_owners_waits_on_the_holder_of_that_role_and_gets_the_changed_paths()
+    public async Task A_landing_the_policy_makes_the_owners_waits_on_its_question_as_a_fact_the_look_returning_at_once_and_the_answer_moving_the_run_on()
     {
         using var rig = new Rig();
         rig.Answerers.Owner = true;
+        rig.Answerers.Later.Add("owner");
         var (run, _) = await Submitted(rig);
-        await rig.Delivery.LookAsync(Bound);
+        await rig.Delivery.LookAsync(Bound).WaitAsync(TimeSpan.FromSeconds(30));   // no look awaits a holder
         Assert.Equal((Step.Prove, "requirement:owner"), (rig.Delivery.Judge(run).Step, rig.Delivery.Judge(run).On));
         Assert.Equal(RowState.NeedsYou, Assert.Single(await rig.Rows(2), r => r.Kind == "run").State);
         Assert.Equal(["b.txt"], rig.Answerers.OwnerPaths);
 
-        rig.Answerers.Answer = new HolderAnswer(Outcome.Pass, null);
+        rig.Answerers.Give("owner", new HolderAnswer(Outcome.Pass, null));   // its answer wakes the run: no look is asked for
+        await rig.UntilFact(run, f => f is Returned);
+        Assert.Equal(Step.Done, rig.Delivery.Judge(run).Step);
+    }
+
+    [Fact]
+    public async Task A_holders_answer_is_recorded_in_the_runs_own_fact_before_its_receipt_so_a_kill_between_them_loses_nothing()
+    {
+        using var rig = new Rig();
+        rig.Answerers.Owner = true;
+        rig.Answerers.Answer = new HolderAnswer(Outcome.Pass, "fine");
+        var (run, _) = await Submitted(rig);
         await rig.Delivery.LookAsync(Bound);
+
+        var (question, facts) = Assert.Single(rig.Answerers.Taken);
+        Assert.Equal("q-owner", question);
+        Assert.Contains(facts, f => f is Answered { Requirement: "owner", Outcome: Outcome.Pass });   // written before the receipt
         Assert.Equal(Step.Done, rig.Delivery.Judge(run).Step);
     }
 }
