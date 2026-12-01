@@ -231,14 +231,19 @@ sealed class Server
     public Server(Process process)
     {
         Process = process;
-        process.OutputDataReceived += (_, e) => { if (e.Data is not null) lock (output) output.AppendLine(e.Data); };
+        process.OutputDataReceived += (_, e) =>
+        {
+            if (e.Data is null) return;
+            lock (output) output.AppendLine(e.Data);
+            if (e.Data.StartsWith("{\"ok\":", StringComparison.Ordinal)) { replies.Enqueue(e.Data); arrived.Release(); }   // an answer to a press at the seat
+        };
         process.ErrorDataReceived += (_, e) => { if (e.Data is not null) lock (error) error.AppendLine(e.Data); };
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
     }
 
-    readonly SemaphoreSlim typing = new(1, 1);
-    int answered;
+    readonly SemaphoreSlim typing = new(1, 1), arrived = new(0);
+    readonly System.Collections.Concurrent.ConcurrentQueue<string> replies = new();
 
     /// <summary>One press typed at the host's console, its one-line answer.</summary>
     public async Task<JsonObject> PressAsync(string[] press)
@@ -248,14 +253,9 @@ sealed class Server
         {
             await Process.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new { verb = press[0], args = press[1..] }));
             await Process.StandardInput.FlushAsync();
-            var until = DateTime.UtcNow.AddSeconds(90);
-            while (DateTime.UtcNow < until)
-            {
-                var replies = Output.Split((char)10).Select(l => l.Trim()).Where(l => l.StartsWith("{\"ok\":", StringComparison.Ordinal)).ToList();
-                if (replies.Count > answered) return JsonNode.Parse(replies[answered++])!.AsObject();
-                await Task.Delay(20);
-            }
-            throw new TimeoutException("the seat never answered: " + Output);
+            if (!await arrived.WaitAsync(TimeSpan.FromSeconds(90))) throw new TimeoutException("the seat never answered: " + Output);
+            replies.TryDequeue(out var line);
+            return JsonNode.Parse(line!)!.AsObject();
         }
         finally { typing.Release(); }
     }
