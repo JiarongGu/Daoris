@@ -6,17 +6,18 @@ namespace Daoris.Work;
 
 /// <summary>Held: `role` (a holder was cast), `vacant` (nobody is; the casting may fill the role until `Until`, then it is the exit), `owner`
 /// (the question was theirs) or `exit` (nobody could answer: the notice, whole, is the state). `holder` binds the session started for a role's
-/// question; `casting.unreadable` and `casting.restored` say the cast's state once. Request is the bus request open to the holder it stands at;
-/// Timer is the question's deadline on the bus.</summary>
+/// question; `taken` is its asker's receipt for the answer; `casting.unreadable` and `casting.restored` say the cast's state once. Request is the
+/// bus request open to the holder it stands at; Timer is the question's deadline on the bus.</summary>
 sealed record QuestionFact(string Type, string Id, string? Key = null, Question? Asked = null, string? Held = null, Holder? Holder = null,
     IReadOnlyList<string>? Tried = null, Outcome? Outcome = null, string? Words = null, string? By = null, string? Tier = null, DateTimeOffset? Until = null,
     string? Request = null, string? Timer = null);
 
 sealed record QuestionState(string Id, string Key, Question Asked, string Held, Holder? Holder, IReadOnlyList<string> Tried, QuestionAnswer? Answer,
-    long Version, DateTimeOffset Since, string? Session, DateTimeOffset? VacantUntil = null, string? Request = null, string? Timer = null);
+    long Version, DateTimeOffset Since, string? Session, DateTimeOffset? VacantUntil = null, string? Request = null, string? Timer = null, bool Taken = false);
 
 /// <summary>Questions as one fact log under the home, each fact enveloped for the bus; every state is a fold. A question is told to its party once:
-/// asking again for the same (asker, role, place, subject) while it waits returns the same question, so a restart never repeats a notice. The holder
+/// asking again for the same (asker, role, place, subject) returns the same question while it waits, and once answered until its asker takes the
+/// answer (`taken`, the receipt), so a restart never repeats a notice and an answer that came while nobody awaited it is read by the next ask. The holder
 /// a role's question stands at is sent a bus request for its turn (until the question's deadline, or the casting's `turnMinutes`); the question's
 /// deadline and a vacancy's are timers on the bus.</summary>
 sealed class Questions
@@ -62,6 +63,8 @@ sealed class Questions
                 states.Add(new QuestionState(f.Id, f.Key!, f.Asked!, f.Held!, f.Holder, f.Tried ?? [], null, seq, at, null, f.Until, f.Request, f.Timer));
             else if (f.Type == "answered" && i >= 0 && states[i].Answer is null)
                 states[i] = states[i] with { Answer = new QuestionAnswer(new QuestionId(f.Id), f.Outcome!.Value, f.Words!, f.By!, f.Tier!), Version = seq };
+            else if (f.Type == "taken" && i >= 0 && states[i].Answer is not null)
+                states[i] = states[i] with { Taken = true };
             else if (f.Type == "holder" && i >= 0 && states[i].Answer is null)
                 states[i] = states[i] with { Session = f.By, Version = seq };
             else if (f.Type == "moved" && i >= 0 && states[i].Answer is null)
@@ -92,7 +95,7 @@ sealed class Questions
         var place = Casting.Normalize(question.Place);
         using var _ = await locks.LockAsync("questions", Wait, ct);
         var key = Key(question, place);
-        if (States().LastOrDefault(q => q.Key == key) is { Answer: null } waiting) return new QuestionId(waiting.Id);
+        if (States().LastOrDefault(q => q.Key == key) is { } latest && (latest.Answer is null || !latest.Taken)) return new QuestionId(latest.Id);
 
         var id = "n-" + Guid.NewGuid().ToString("N")[..8];
         question = question with { Place = place, AskerActor = asker.Id };
@@ -188,6 +191,17 @@ sealed class Questions
                 await MoveUpAsync(new QuestionId(q.Id), q.Holder!, "no answer came within its turn", ct);
         }
         catch (WorkRefusedException) { }   // answered, or moved on, meanwhile
+    }
+
+    /// <summary>The asker's receipt, written by its own actor once it has acted on the answer: the next ask with the question's key is a new question.
+    /// True when this wrote it; false when the question has no answer yet or its answer was taken.</summary>
+    public async Task<bool> TakeAsync(QuestionId id, Actor by, CancellationToken ct)
+    {
+        var taker = actors.Get(by.Id) ?? throw WorkWords.Refuse($"{by.Id} is not an actor of this home", WorkWords.RefusedActor);
+        using var _ = await locks.LockAsync("questions", Wait, ct);
+        if (States().FirstOrDefault(s => s.Id == id.Value) is not { Answer: not null, Taken: false } q) return false;
+        Append(new QuestionFact("taken", q.Id), taker);
+        return true;
     }
 
     /// <summary>The session started for a question, if any: the one that may answer it.</summary>

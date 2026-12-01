@@ -55,6 +55,7 @@ public interface IWork
     Task<QuestionId> AskAsync(Question question, Actor asker, CancellationToken ct);   // to a role's holder, or the owner
     Task AnswerAsync(QuestionId id, Outcome outcome, string words, Actor by, CancellationToken ct, string? tier = null);
     Task<Answered> AnsweredAsync(QuestionId id, CancellationToken ct);         // read from its facts; TimedOut at its deadline
+    Task<bool> TakeAnswerAsync(QuestionId id, Actor asker, CancellationToken ct);   // the receipt: the next ask is a new question
     IRowSource Rows { get; }                                                     // kinds `ask`, `quest`, `question`
 }
 ```
@@ -71,7 +72,10 @@ its inquiry as its own family and must be the one bound to the question.
 - Asks, quests and questions are fact logs (the kernel's); every state is a fold. A take is a compare-and-set under the
   quest's lock. Question facts are enveloped for the bus (`15-bus.md`): a holder's turn is a request to it, until the question's
   deadline or the casting's `turnMinutes`, and one the bus ends `TimedOut` moves the question up its line; the question's deadline
-  and its vacancy are timers. An asker keeps the question's id and waits on the question's deadline timer, which every answer ends.
+  and its vacancy are timers. An asker waits on the question's deadline timer, which every answer ends. Asking again with the same
+  asker, role, place and subject returns the same question while it waits, and once answered until the asker writes `question.taken`
+  by its own actor (the receipt), once it has acted on the answer; so an asker whose wait was cancelled, or that restarted, reads the
+  answer it missed by asking again, and its next ask after the receipt is a new question.
 - The risk record is one file in the home (`risk.json`): rows of kind, place, class, role; the judge reads it on every
   call (no cache that outlives a change) and records `risk.judged` with the rule and revision for each verdict it gives a
   hold.
@@ -93,7 +97,8 @@ its inquiry as its own family and must be the one bound to the question.
 3. A question to a role reaches its holder; a vacant role passes up; nobody → one final-exit notice, never repeated after
    a restart.
 4. An owner question missing a field is refused at construction; one answered from its asker's family is refused.
-5. Each of the five outcomes reaches the asker through `AnsweredAsync`; one given while nobody waited is never lost.
+5. Each of the five outcomes reaches the asker through `AnsweredAsync`; one given while nobody waited is read by the asker's next
+   ask of the same question, until the asker takes it.
 
 ## Slices
 

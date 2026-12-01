@@ -52,9 +52,13 @@ public interface IWork
     /// <summary>The actor is the one the channel the answer came through was opened to, never named in the answer. The owner's questions take the owner;
     /// an answer from a family of the asker or of a maker of the work judged is refused as `own-work`. Tier is what the answering session ran on.</summary>
     Task AnswerAsync(QuestionId id, Daoris.Kernel.Outcome outcome, string words, Actor by, CancellationToken ct, string? tier = null);
-    /// <summary>The question's answer, one of the five outcomes, once it has one: read from its facts, so an answer given while nobody waited is never
-    /// lost, and `TimedOut` at its deadline. An asker that keeps the question's id waits on the same question after a restart.</summary>
+    /// <summary>The question's answer, one of the five outcomes, once it has one: read from its facts, and `TimedOut` at its deadline. Asking again
+    /// with the same asker, role, place and subject returns the same question until its asker takes the answer, so a wait that was cancelled or a
+    /// restart reads the answer that came while nobody awaited it.</summary>
     Task<QuestionAnswer> AnsweredAsync(QuestionId id, CancellationToken ct);
+    /// <summary>The asker's receipt, written by its own actor once it has acted on the answer; the next ask with the same key is a new question. True
+    /// when this wrote it; false when there is no answer yet or it was taken.</summary>
+    Task<bool> TakeAnswerAsync(QuestionId id, Actor asker, CancellationToken ct);
     /// <summary>Kinds `ask`, `quest` and `question`.</summary>
     IReadOnlyList<IRowSource> Rows { get; }
 }

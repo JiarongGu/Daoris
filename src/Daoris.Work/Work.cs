@@ -85,6 +85,8 @@ public sealed class Work : IWork
 
     public Task<QuestionAnswer> AnsweredAsync(QuestionId id, CancellationToken ct) => questions.AnsweredAsync(id, ct);
 
+    public Task<bool> TakeAnswerAsync(QuestionId id, Actor asker, CancellationToken ct) => questions.TakeAsync(id, asker, ct);
+
     public Verdict Judge(Act act) => policy.Judge(act);
 
     public Task<Proposal> ProposeAsync(IReadOnlyList<RiskRow> rows, CancellationToken ct) => Task.FromResult(policy.Propose(rows));

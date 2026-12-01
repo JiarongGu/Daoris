@@ -47,10 +47,12 @@ ask's correlation, drawn as story rows.
    kill between a fact and its journal line is repaired; delivery is serial per subject and parallel across, and a fact whose
    handler had not returned comes again after a restart; a kill before a due time keeps it; an unanswered request ends
    `TimedOut` and moves up the chain (a holder's turn: the question's deadline, or the casting's `turnMinutes`); a wait with
-   neither a request nor a timer is refused; an answer given while nobody waits is never lost (`AnsweredAsync` reads the
-   question's facts, and Delivery's and Intake's asks use it); a question's deadline and vacancy are timers, and a holder cast
-   while a question is vacant takes it through a watch on `casting.json`. Delivery and Intake keeping the question's id as a
-   fact of their own, so a restart awaits the same one, is slice 2's.
+   neither a request nor a timer is refused; an answer given while nobody waits is never lost: asking again with the same
+   asker, role, place and subject returns the same question, answered or not, until its asker writes `question.taken` (the
+   receipt) once it has acted on the answer, so a look cancelled mid-wait or a restart reads the answer it missed (Delivery's,
+   Intake's and Lines' asks take what they read; a supervision ask reads none, so the next one takes the last unread); a
+   question's deadline and vacancy are timers, and a holder cast while a question is vacant takes it through a watch on
+   `casting.json`.
 2. **Delivery and Lines off the look**, one obligation at a time; the Host's periodic look deleted with its last duty.
 3. **Plugins**: the unit, the manifest, install and grants, the process and wire, a stub plugin answering `route.perform` and
    subscribing; then the pull-request route for real.

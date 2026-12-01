@@ -31,6 +31,34 @@ public class PortTests
     }
 
     [Fact]
+    public async Task An_answer_given_after_deliverys_wait_was_cancelled_is_read_by_its_next_ask_and_once_taken_the_next_ask_is_a_new_question()
+    {
+        using var s = new Scratch();
+        Cast(s, "reader", "machine");
+        var work = s.Work();
+        var answerers = new Answerers(work, clock: new FakeClock());
+        using (var look = new CancellationTokenSource())
+        {
+            var asking = answerers.HolderAsync(new RunId("r1"), "reader", "no answerer is ready", look.Token);
+            var id = new QuestionId(Id((await Rows.Of(work, "question", 1)).Values.Single()));
+            look.Cancel();   // the look's stage bound ends the wait
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => asking);
+            await work.BindAsync(id);
+            await work.AnswerAsync(id, Outcome.Red, "a gap in the tests", work.Holder(), Ct);   // nobody awaits it
+        }
+
+        var again = await answerers.HolderAsync(new RunId("r1"), "reader", "no answerer is ready", Ct).WaitAsync(TimeSpan.FromSeconds(20));
+        Assert.Equal(new HolderAnswer(Outcome.Red, "a gap in the tests"), again);
+        Assert.Single(work.Bus.Journal(), p => p.Kind == "question.asked@1");
+
+        using var next = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        var asked = answerers.HolderAsync(new RunId("r1"), "reader", "asked again after the fix", next.Token);   // the answer was taken: a new question
+        await Rows.Of(work, "question", 2);
+        next.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => asked);
+    }
+
+    [Fact]
     public async Task Deliverys_question_is_asked_as_the_runs_own_actor_never_as_works_and_an_actor_this_home_never_minted_asks_nothing()
     {
         using var s = new Scratch();

@@ -50,7 +50,7 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
         };
     }
 
-    /// <summary>Puts a question to the role's holder (or the owner when no role) and waits for its answer. It is asked as the part whose connection
+    /// <summary>Puts a question to the role's holder (or the owner when no role), waits for its answer and takes it. It is asked as the part whose connection
     /// it came over; the actors of the line's parts made the work asked about, so none of their families answers it.</summary>
     async Task<(Outcome Outcome, string Words)> PutAsync(string? role, string? actKind, string place, string words, Actor askerActor, CancellationToken ct)
     {
@@ -65,6 +65,7 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
         try
         {
             var answered = await Options.Work.AnsweredAsync(id, ct);
+            await Options.Work.TakeAnswerAsync(id, askerActor, ct);
             return (answered.Outcome, answered.Words);
         }
         finally { if (role is null) append(new OwnerAnswered(id.Value)); }

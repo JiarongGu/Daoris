@@ -28,7 +28,9 @@ public sealed class Answerers(Work work, Places? places = null, IClock? clock = 
         var asker = runs.GetOrAdd(run.Value, r => work.Actors.Mint(ActorKind.Job, null, false, new ActorScope("delivery", r)));
         var question = new Question($"delivery:{run.Value}", "none", requirement, false, $"{requirement}: {why}", ifYes, ifNo, "", "", time.Now + (patience ?? TimeSpan.FromDays(1)), run.Value)
         { Place = place, Makers = where.Makers(run) };
-        var answered = await work.AnsweredAsync(await work.AskAsync(question, asker, ct), ct);
+        var id = await work.AskAsync(question, asker, ct);   // the one asked before, if a cancelled wait left its answer untaken
+        var answered = await work.AnsweredAsync(id, ct);
+        await work.TakeAnswerAsync(id, asker, ct);
         return new HolderAnswer(answered.Outcome, answered.Words);
     }
 
@@ -55,14 +57,16 @@ public sealed class SupervisorQuestions(Work work, Func<string, string>? placeOf
     readonly IClock time = clock ?? new SystemClock();
     readonly ConcurrentDictionary<string, Actor> lines = new();
 
-    /// <summary>True when a supervisor was asked; false when nobody supervises the role.</summary>
+    /// <summary>True when a supervisor was asked; false when nobody supervises the role. A line reads no answer to these: one an earlier ask got is
+    /// taken unread, and this one is asked anew.</summary>
     public async Task<bool> AskAsync(string role, string line, string question, CancellationToken ct)
     {
         var place = placeOf?.Invoke(line) ?? "machine";
         if (work.HolderOf("supervisor", place) is null) return false;
         var asker = lines.GetOrAdd(line, l => work.Actors.Mint(ActorKind.Job, null, false, new ActorScope("lines", l)));
-        await work.AskAsync(new Question($"line:{line}", "none", "supervisor", false, $"{role}: {question}", "", "", "", "", time.Now + TimeSpan.FromDays(1), line)
-        { Place = place, Makers = makersOf?.Invoke(line) ?? [] }, asker, ct);
+        var asked = new Question($"line:{line}", "none", "supervisor", false, $"{role}: {question}", "", "", "", "", time.Now + TimeSpan.FromDays(1), line)
+        { Place = place, Makers = makersOf?.Invoke(line) ?? [] };
+        if (await work.TakeAnswerAsync(await work.AskAsync(asked, asker, ct), asker, ct)) await work.AskAsync(asked, asker, ct);
         return true;
     }
 }

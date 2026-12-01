@@ -45,7 +45,9 @@ public sealed class Intake(Work work, IClock? clock = null, TimeSpan? patience =
         {
             var question = new Question($"intake:{ask.Value}", "none", Role, false, words, "", "", "", "", time.Now + (patience ?? TimeSpan.FromMinutes(30)), ask.Value)
             { Detail = "registered repositories (name: path):\n" + string.Join("\n", registered.OrderBy(r => r.Key, StringComparer.Ordinal).Select(r => $"{r.Key}: {r.Value}")) };
-            var answered = await work.AnsweredAsync(await work.AskAsync(question, asker, ct), ct);
+            var id = await work.AskAsync(question, asker, ct);
+            var answered = await work.AnsweredAsync(id, ct);
+            await work.TakeAnswerAsync(id, asker, ct);
             return answered.Outcome == Outcome.Pass ? Read(answered.Words, registered) : [];
         }
         finally { work.Actors.End(asker, "done"); }
