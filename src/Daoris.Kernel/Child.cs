@@ -17,6 +17,10 @@ sealed class Child
     readonly Process? plain;
     readonly SafeProcessHandle? handle;
     IntPtr thread;
+    readonly object sync = new();
+    readonly TaskCompletionSource<int> done = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    RegisteredWaitHandle? registration;
+    bool closed;
 
     Child(int id, DateTimeOffset started, Stream input, Stream output, Stream error, Process? plain, SafeProcessHandle? handle, IntPtr thread)
     {
@@ -134,16 +138,24 @@ sealed class Child
     {
         Resume();
         plain?.Dispose();
-        handle?.Dispose();
+        // The wait's callback reads the exit code under this lock, so it sees the handle open or sees it closed, never half-disposed.
+        lock (sync)
+        {
+            closed = true;
+            registration?.Unregister(null);
+            handle?.Dispose();
+        }
+        done.TrySetResult(-1);
     }
 
-    static Task<int> WaitFor(SafeProcessHandle process)
+    Task<int> WaitFor(SafeProcessHandle process)
     {
-        var done = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
         var signal = new ManualResetEvent(false) { SafeWaitHandle = new SafeWaitHandle(process.DangerousGetHandle(), ownsHandle: false) };
-        ThreadPool.RegisterWaitForSingleObject(signal, (_, _) =>
+        registration = ThreadPool.RegisterWaitForSingleObject(signal, (_, _) =>
         {
-            done.TrySetResult(GetExitCodeProcess(process, out var code) ? unchecked((int)code) : -1);
+            int code;
+            lock (sync) code = !closed && GetExitCodeProcess(process, out var exit) ? unchecked((int)exit) : -1;
+            done.TrySetResult(code);
             signal.Dispose();
         }, null, Timeout.Infinite, executeOnlyOnce: true);
         return done.Task;
