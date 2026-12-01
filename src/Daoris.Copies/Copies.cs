@@ -20,7 +20,7 @@ public sealed class Copies : ICopies, IDisposable
         clock = options.Clock ?? new SystemClock();
         runner = new Lazy<GitRunner>(() => new GitRunner(new HeldProcesses(Path.Combine(options.State, ".network", "held"), clock),
             new Leases(new FileStore(Path.Combine(options.State, ".network", "leases")), clock), TimeSpan.FromMinutes(2)));
-        rows = new CopyRows(StartAllAsync, Keepers, clock);
+        rows = new CopyRows(StartAllAsync, Keepers, clock, options.OpenFolder);
         foreach (var folder in new[] { options.Root, options.State }.Where(Directory.Exists).SelectMany(Directory.GetDirectories))
             if (Valid(Path.GetFileName(folder))) For(new RepoId(Path.GetFileName(folder)));
     }
@@ -83,7 +83,7 @@ public sealed class Copies : ICopies, IDisposable
         {
             if (keepers.TryGetValue(repo.Value, out var found)) return found;
             var keeper = new Keeper(repo, options, clock);
-            keeper.Changed += rows.Refresh;
+            keeper.Changed += rows.Poke;
             return keepers[repo.Value] = keeper;
         }
     }

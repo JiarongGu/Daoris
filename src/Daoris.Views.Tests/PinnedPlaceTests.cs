@@ -49,7 +49,7 @@ public class PinnedPlaceTests
         var lines = digest.Children.Select(c => layout.Extra.Single(r => r.Id == c)).ToList();
         Assert.Equal([("story/q1/000002", "2"), ("story/q1/000004", "1")], lines.Select(l => (l.Children.Single(), l.Title.Words!.Args!["count"])));
         Assert.All(lines, l => Assert.Equal("q1", l.Subject));   // a digest line is about the line; the entry it jumps to is what it names
-        Assert.Empty(Places.Of("session/q1", rows, DateTimeOffset.MinValue, Places.Tail).Extra);   // never left: no read mark, no digest
+        Assert.DoesNotContain(Places.Of("session/q1", rows, DateTimeOffset.MinValue, Places.Tail).Extra, r => r.Kind == "digest");   // never left: no read mark, no digest
     }
 
     [Fact]
@@ -60,9 +60,9 @@ public class PinnedPlaceTests
         var layout = Places.Of("session/q1", rows, Noon, Places.Tail);
 
         var rail = Region(layout, "region/rail");
-        Assert.Equal(["rail/agents"], rail.Sections.Select(s => s.Id));
-        Assert.Equal(["part/q1/1", "part/q1/2"], rail.Sections[0].Members);
-        Assert.Equal(Shape.Agent, rail.Sections[0].Draw);
+        Assert.Equal(["rail/environment", "rail/agents", "rail/progress", "rail/changes"], rail.Sections.Select(s => s.Id));
+        Assert.Equal(["part/q1/1", "part/q1/2"], rail.Sections[1].Members);
+        Assert.Equal(Shape.Agent, rail.Sections[1].Draw);
         Assert.DoesNotContain(Places.Of("home", rows, Noon, Places.Tail).Regions, r => r.Id == "region/rail");
     }
 }

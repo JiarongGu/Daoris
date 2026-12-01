@@ -44,7 +44,7 @@ way per job; React and `@shenora/react` are the only runtime dependencies; every
   Daoris runs a mix of agents, the rail shows what passes through Daoris's own interfaces, not one agent's view:
   | Card | Holds | Rows from |
   |---|---|---|
-  | **Environment** | repository and copy, access mode | Lines, Copies |
+  | **Environment** | repository, the copy (*Open folder*), access mode: what the line runs in, not its parts | Lines, Copies |
   | **Agents** | every actor working for this line (builder parts, readers, holders, panel members, plugins): agent, family and maker, account, the tier that ran, its state now (thinking, in a tool, waiting on a permission, limited until, ended), elapsed, *Open* its output, *Stop* where offered | Lines, Delivery, Work, Agents, Kernel's held processes |
   | **Progress** | the requirements as a checklist (mark, attempt, tier), gate runs with *Open* and *Stop* | Delivery |
   | **Changes** | commits, changed files with +/-, the checks line, landed where | Copies, Delivery |
@@ -80,7 +80,7 @@ Every place is a root row whose children are **region rows** (`…/side`, `…/m
 | **Session** `#session/<id>` | conversations | The transcript (below), the composer where the line takes words. |
 | **Front desk** `#desk` | conversations | The same transcript template: the assistant's conversation, its proposals as decision cards. |
 | **Asks** `#asks`, `#ask/<id>` | the asks, newest first | One ask: the owner's words, its requirements each with its evidence, a lane per repository with its quest and line (a press opens the session), what waits on what. |
-| **Studio** `#studio` | Accounts, Repositories as links to their sections, each with its count the core states (later Roles, Connectors) | Accounts: one card each (agent, name, state mark, limit and reset as the row words them, acts: sign in, switch off), the form that adds one standing first in its section (slice 5; rename comes later) and offering only the agents the window can sign in. Repositories: one line each (name, folder shown as a middle-cut path, state), *Add a repository* with the folder dialog; a repository's line opens its set-up (`#repository/<name>`, `16-setup.md`): its settings, the plan and what Apply did. *Ask the front desk* opens it in the rail. |
+| **Studio** `#studio` | Accounts, Repositories as links to their sections, each with its count the core states (later Roles, Connectors) | Accounts: one card each (agent, name, state mark, limit and reset as the row words them, acts: sign in, switch off), the form that adds one standing first in its section (slice 5; rename comes later) and offering only the agents the window can sign in. Repositories: one line each (name, state, and *Open folder*, which the desktop answers; no row carries a machine path), *Add a repository* with the folder dialog; a repository's line opens its set-up (`#repository/<name>`, `16-setup.md`): its settings, the plan and what Apply did. *Ask the front desk* opens it in the rail. |
 | **Settings** `#settings` | the domains (Appearance, Language, Risk policy, Updates, About) | One domain: setting rows (label, hint, control), each a row of kind `setting` whose acts carry the value. |
 
 **A session's transcript** reads like a conversation, in the core's time order, one renderer per shape:
@@ -165,7 +165,7 @@ One CSS file beside each component, in tokens only. A layer imports only the lay
 | `setting-row` (label, hint, control), `segmented`, `check`, `select` | rest, focus, disabled | `setting-row` built (slice 12) under the `setting` organism; the rest with slice 9 |
 | `passage` (a `well` under its caption; `Shape.Well`) | — | built (slice 12) |
 | `phase-list` (done with its time, now with time running, waits on you, failed with its sentence, to come) | — | built (slice 5) |
-| `middle-path` (a path cut in its middle) | — | new |
+| `middle-path` (a long unbroken text cut in its middle; no row carries a path now, so it cuts long names) | — | new (`cut`) |
 | `toast` | ok, error | new |
 
 **Organisms**
@@ -294,7 +294,7 @@ Each is small, visible in the window, tests first where it has a behaviour, and 
 | 4 | **Home and the composer.** One `composer` with `pick`; Home's sections, greeting, *Caught up*; `side-list` with the sections. | Open the window, type, follow | +450 |
 | 5 | **Studio and the account flow.** `account-card`, `sign-in`, `phase-list`, repository lines; Agents sends phase rows; a per-account switch (built). The account's plan, windows and *Read again* move to slice 15; rename and grouping by agent come later; the link and device code before Codex accounts. | Add an account in three steps and watch it sign in (its allowance reading is slice 15) | +850 |
 | 6 | **Palette, keys, search.** `palette`, `keys`; the `palette` place in Views; settings found in the palette; side search. | Ctrl+K reaches anything | +420 |
-| 7 | **The session rail and narrow.** The `rail` region with Environment, Progress and Changes, the chip; the drawer, the bottom tabs, the sheet; the inspector absorbed. The **Agents** card (slice 11) completed: it also lists Delivery's readers, Work's holders and the Kernel's held processes, with each agent's family and maker. | What a session is and has made, beside it; the window works beside an editor | +650 |
+| 7 | **The session rail and narrow.** The `rail` region with Environment, Progress and Changes, the chip; the drawer, the bottom tabs, the sheet; the inspector absorbed. The **Agents** card (slice 11) completed: it also lists Delivery's readers, Work's holders and the Kernel's held processes, with each agent's family and maker (built but for the family and maker, which wait for the units to state them; the held processes are a gate's). | What a session is and has made, beside it; the window works beside an editor | +650 |
 | 8 | **The front desk.** The agent and its tools in C#; proposal rows; `#desk`; *Get started*; the palette's *Ask* line; starters. | Set up by saying so, one press per act | +300 |
 | 9 | **Settings.** The controls beside `setting-row` (built in slice 12); Appearance, Language, the risk policy settable; the machine's and the owner's settings only. | Theme, language and policy chosen in the window | +450 |
 | 10 | **Asks.** The ask page: requirements with evidence, a lane per repository, the rail reused. | One ask across repositories | +450 |

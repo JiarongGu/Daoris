@@ -4,5 +4,14 @@
 .rail-card-head .label-count { flex: none; }
 .rail-card-head .heading { font-size: var(--text-small); }
 .rail-card-head .text { font-size: var(--text-caption); margin-left: auto; }
-.rail-output { display: flex; flex-direction: column; gap: var(--space-2); }
-.rail-output .icon { transform: rotate(180deg); }
+.rail-items { display: flex; flex-direction: column; gap: var(--space-1); }
+.rail-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: var(--space-1); }
+.rail-card { --requirement-pad-block: var(--space-1); --requirement-pad-inline: 0; }
+.rail-detail { display: flex; flex-direction: column; gap: var(--space-2); }
+.rail-detail-head { display: flex; align-items: center; gap: var(--space-2); }
+.rail-detail > .button .icon { transform: rotate(180deg); }
+.rail-close, .rail-chip { display: none; }
+.rail-chip .button { gap: var(--space-2); }
+.rail-chip .text + .text::before { content: "·"; margin-right: var(--space-2); }
+/* From 80rem the rail is a column the bar's press shows and hides; below it the bar wears the chip, which opens the rail over the pane. */
+@media not all and (min-width: 80rem) { .rail-toggle { display: none; } .rail-close { display: block; } .rail-chip { display: block; } }

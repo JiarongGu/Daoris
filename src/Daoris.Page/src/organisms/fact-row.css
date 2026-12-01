@@ -1,0 +1,4 @@
+.fact { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-3); min-width: 0; padding: var(--space-1) 0; font-size: var(--text-small); }
+.fact > .text:first-child { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.fact > .text + .text { flex: none; max-width: 100%; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.fact .row-acts { flex-basis: 100%; }

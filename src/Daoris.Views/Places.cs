@@ -139,6 +139,7 @@ public static class Places
                 var queued = rows.Where(r => r.Kind == "word" && r.Subject == line).OrderBy(r => r.Id, StringComparer.Ordinal).ToList();
                 var parts = Own($"line/{line}").SelectMany(id => rows.First(r => r.Id == id).Children).Where(c => rows.Any(r => r.Id == c && r.Kind == "part")).ToList();
                 var (members, digest) = Digested(line, told, seen);
+                var rail = SessionRail.Of(line, rows, parts);
                 return Place(place, "views.place.session",
                 [
                     new Section("section/session", "views.session.header", Own($"line/{line}")),
@@ -148,8 +149,7 @@ public static class Places
                 [
                     new Section("section/waits", "views.session.waits", Ids(waits), State: waits.Count > 0 ? RowState.NeedsYou : RowState.Idle, Draw: Shape.Card),
                     new Section("section/queued", "views.session.queued", Ids(queued)),
-                ], rail: new Region(Beside, [new Section("rail/agents", "views.rail.agents", parts,
-                    Text.Of("views.rail.working", new Dictionary<string, string> { ["count"] = rows.Count(r => parts.Contains(r.Id) && r.State == RowState.Working).ToString(System.Globalization.CultureInfo.InvariantCulture) }), Draw: Shape.Agent)], []), extra: digest);
+                ], rail: rail.Region, extra: [.. digest, .. rail.Extra]);
         }
     }
 

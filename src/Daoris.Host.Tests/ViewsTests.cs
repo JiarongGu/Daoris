@@ -17,6 +17,8 @@ public class ViewsTests
     sealed class Page : IAsyncDisposable
     {
         readonly List<JsonNode> changes = [];
+        /// <summary>The folders the desktop was asked to open.</summary>
+        public readonly List<string> Opened = [];
         readonly IDisposable subscription;
         TaskCompletionSource arrived = new(TaskCreationOptions.RunContinuationsAsynchronously);
         int n;
@@ -24,7 +26,7 @@ public class ViewsTests
         public Page(Home home)
         {
             Home = home;
-            Runtime = HostRuntime.Start(home.Folder, Profile(home));
+            Runtime = HostRuntime.Start(home.Folder, Profile(home), Opened.Add);
             var bus = new EventBus();
             subscription = bus.SubscribeToModule(ViewsModule.Name, message =>
             {
@@ -234,6 +236,10 @@ public class ViewsTests
         await page.ChangeAsync("the account", c => c["upsert"]!.AsArray().Any(r => Is(r, "account") && (string?)r!["title"]!["authored"] == "m"), from);
         var listed = await page.OpenAsync("studio");
         Assert.Equal("r", (string?)Row(listed, "repository/r")!["title"]!["authored"]);
+        Assert.Null(Row(listed, "repository/r")!["detail"]);   // a row carries no machine path: the folder is the owner's to open
+        Assert.Contains(Row(listed, "repository/r")!["acts"]!.AsArray(), a => (string?)a!["verb"] == "open-folder");
+        Assert.True((await page.CallAsync("PRESS", new { row = "repository/r", verb = "open-folder" }))["refusal"] is null);
+        Assert.Equal([repo.Folder], page.Opened);
         Assert.Contains("repository/r", Row(listed, "section/repositories")!["children"]!.AsArray().Select(c => (string?)c));
         var account = Row(listed, r => Is(r, "account") && (string?)r["title"]!["authored"] == "m")!;
         Assert.Contains(account["acts"]!.AsArray(), a => (string?)a!["verb"] == "sign-in");

@@ -51,7 +51,7 @@ internal static class StoryRows
     {
         Started s => (Say(LinesWords.StoryStarted, ("title", s.Title)), null),
         PartOpened p => (Say(LinesWords.StoryPartOpened, ("agent", p.Agent), ("account", p.Account)), null),
-        Said s => (Text.Written(Cut(s.Words)), Say(LinesWords.StorySaid, ("by", s.By))),
+        Said s => (Text.Written(Cut(s.Words)), s.By switch { "lines" => Say(LinesWords.StorySaidLines), "delivery" => Say(LinesWords.StorySaidDelivery), _ => Say(LinesWords.StorySaid, ("by", s.By)) }),
         TurnEnded t => (Text.Written(Cut(t.Last)), Say(LinesWords.StoryTurn, ("part", t.Part.ToString(CultureInfo.InvariantCulture)))),
         PartEnded e => (Say(LinesWords.StoryPartEnded, ("part", e.Part.ToString(CultureInfo.InvariantCulture)), ("how", e.How)), null),
         Submitted s => (Say(LinesWords.StorySubmitted, ("commit", s.Commit)), null),

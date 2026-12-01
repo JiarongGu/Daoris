@@ -122,7 +122,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
             ToolsOf(actor), (ask, _) => Asks.PermitAsync(ask, actor, Life),
             cast?.Access == "full" ? RunMode.Full : RunMode.Build), ct);
         var part = new Part(state.Parts.Count + 1, started, Options.AccountName(started.Account)) { Resumed = resume is not null, Sent = resume is null ? "" : prompt, Actor = actor };
-        Append(new PartOpened(part.Id, agent.Value, part.Name, started.Account.Value, started.Conversation, why, actor.Id));
+        Append(new PartOpened(part.Id, agent.Value, part.Name, started.Account.Value, started.Conversation, why, actor.Id, cast?.Access == "full" ? "full" : "restricted"));
         current = part;
         _ = Task.Run(() => PumpAsync(part));
     }

@@ -156,13 +156,13 @@ internal sealed class LineRows : IRowSource
             _ => (RowState.Waiting, Text.Of(LinesWords.WaitsRun), (DateTimeOffset?)null),
         };
         // Stopping the line is held to confirm; finishing it (Daoris tells the builder to wrap up at the turn's end) and stopping its turn (while one runs) are presses of their own.
-        Act[] goOn = limit?.Ready is { } ready ? [new Act("go-on", LinesWords.Say(LinesWords.ActGoOn, ("account", ready)), false)] : [];
-        Act[] finish = state.Finishing ? [] : [new Act("finish", LinesWords.Say(LinesWords.ActFinish), false)];
-        Act[] stopTurn = state.Running ? [new Act("stop-turn", LinesWords.Say(LinesWords.ActStopTurn), false)] : [];
-        IReadOnlyList<Act> acts = state.Over ? [] : [new Act("hand-over", LinesWords.Say(LinesWords.ActHandOver), false, true), .. goOn, .. finish, .. stopTurn, new Act("stop", LinesWords.Say(LinesWords.ActStop), true)];
+        Act[] goOn = limit?.Ready is { } ready ? [LinesWords.Do("go-on", LinesWords.ActGoOn, false, false, ("account", ready))] : [];
+        Act[] finish = state.Finishing ? [] : [LinesWords.Do("finish", LinesWords.ActFinish, false)];
+        Act[] stopTurn = state.Running ? [LinesWords.Do("stop-turn", LinesWords.ActStopTurn, false)] : [];
+        IReadOnlyList<Act> acts = state.Over ? [] : [LinesWords.Do("hand-over", LinesWords.ActHandOver, false, true), .. goOn, .. finish, .. stopTurn, LinesWords.Do("stop", LinesWords.ActStop, true)];
         // What the owner says to a live line goes in a box of its own: saying is the form's send (at the end of the turn) or its urgent send (now), not one of the line's other acts.
-        var form = state.Over ? null : new FormSpec(new Act("say", LinesWords.Say(LinesWords.ActSay), false), "words", LinesWords.Say(LinesWords.FormWords), 3,
-            Urgent: new Act("say-now", LinesWords.Say(LinesWords.ActSayNow), false));
+        var form = state.Over ? null : new FormSpec(LinesWords.Do("say", LinesWords.ActSay, false), "words", LinesWords.Say(LinesWords.FormWords), 3,
+            Urgent: LinesWords.Do("say-now", LinesWords.ActSayNow, false));
         var parts = state.Parts.Select(p => PartRow(line, p, state, limit)).ToList();
         yield return new Row(id, LineKind, 0, Text.Written(state.Started.Title), Text.Written(state.Started.Branch), rowState, waits, state.StateSince, deadline,
             acts, new Evidence("read", state.Since, null), [.. parts.Select(p => p.Id)], Subject: line, Form: form);   // a line is published under its quest's id: what a run and a question about it name
@@ -172,15 +172,21 @@ internal sealed class LineRows : IRowSource
             yield return OutputRow(line, part, state);
         }
         foreach (var word in state.Queued) yield return WordRow(line, word, state);
+        // Where the line runs, for the rail: its repository, the access its builder has (from the part that last opened) and, once it has, where it landed.
+        Row Fact(string name, string key, Text detail) => new($"fact/{line}/{name}", "fact", 0, Text.Of(key), detail, RowState.Idle, null, null, null, [], new Evidence("read", state.Since, null), [], Shape.Fact, line, Class: name);
+        yield return Fact("repo", LinesWords.FactRepo, Text.Written(state.Started.Repo));
+        if (state.Parts.LastOrDefault(p => p.Access is not null)?.Access is { } access)
+            yield return Fact("access", LinesWords.FactAccess, Text.Of(access == "full" ? LinesWords.AccessFull : LinesWords.AccessBuild));
+        if (state.Landing is { } landed) yield return Fact("landed", LinesWords.FactLanded, Text.Written(landed.Line));
     }
 
     /// <summary>A word the owner has queued, labelled with what it truly waits for: the turn's end, their next word after a stopped turn, or the line going on.</summary>
     static Row WordRow(string line, WordView word, LineState state) =>
         new($"{WordKind}/{line}/{word.Id.ToString(CultureInfo.InvariantCulture)}", WordKind, 0, Text.Written(word.Words),
             Text.Of(state.Running ? LinesWords.WordQueued : state.StoppedTurn is not null ? LinesWords.WordNextWord : LinesWords.WordHeld), RowState.Waiting, null, null, null,
-            [new Act("send-now", LinesWords.Say(LinesWords.ActSendNow), false), new Act("remove", LinesWords.Say(LinesWords.ActRemove), false)],
+            [LinesWords.Do("send-now", LinesWords.ActSendNow, false), LinesWords.Do("remove", LinesWords.ActRemove, false)],
             new Evidence("read", state.Since, null), [], Shape.Form, line,
-            Form: new FormSpec(new Act("edit", LinesWords.Say(LinesWords.ActEdit), false), "words", LinesWords.Say(LinesWords.FormWords), 3, Initial: word.Words));
+            Form: new FormSpec(LinesWords.Do("edit", LinesWords.ActEdit, false), "words", LinesWords.Say(LinesWords.FormWords), 3, Initial: word.Words));
 
     /// <summary>What a part gave, read from the facts: its last message of a turn, as a text that scrolls inside its own box.</summary>
     static Row OutputRow(string line, Row part, LineState state)
@@ -208,7 +214,7 @@ internal sealed class LineRows : IRowSource
             _ when atLimit => Text.Of(limit!.At is null ? LinesWords.PartLimitedUnknown : LinesWords.PartLimited),
             _ => null,
         };
-        Act[] stop = running ? [new Act("stop-turn", LinesWords.Say(LinesWords.ActStopTurn), false)] : [];
+        Act[] stop = running ? [LinesWords.Do("stop-turn", LinesWords.ActStopTurn, false)] : [];
         var number = part.Id.ToString(CultureInfo.InvariantCulture);
         return new Row($"{PartKind}/{line}/{number}", PartKind, 0, Text.Written(part.Agent), detail, rowState, now, part.At, atLimit ? limit!.At : null, stop,
             new Evidence("read", part.At, part.Tier), [$"{OutputKind}/{line}/{number}"], Shape.Agent, line);

@@ -4,7 +4,7 @@ using Daoris.Kernel.Rows;
 namespace Daoris.Copies;
 
 /// <summary>What a row shows of a slot or of a take waiting for one.</summary>
-internal sealed record SlotView(int N, string? Branch, bool Held, DateTimeOffset Since, Words? Refused);
+internal sealed record SlotView(int N, string? Branch, bool Held, DateTimeOffset Since, Words? Refused, string Path = "", string? Base = null);
 internal sealed record WaitView(long Id, string Branch, Words Reason, int Place, DateTimeOffset Since);
 
 /// <summary>The one keeper of a repository's slots: it takes, resets, saves, returns and removes, one act at a time (the gate). Its
@@ -22,6 +22,7 @@ internal sealed class Keeper : IDisposable
         public int N = n;
         public string? Lease;
         public string? Branch;
+        public string? Base;   // what the copy was cut from (null: not known, or the branch itself)
         public DateTimeOffset Since = since;
         public Words? Refused;
     }
@@ -68,9 +69,15 @@ internal sealed class Keeper : IDisposable
     public (IReadOnlyList<SlotView> Slots, IReadOnlyList<WaitView> Waits) View()
     {
         lock (sync)
-            return ([.. slots.Values.Select(s => new SlotView(s.N, s.Branch, s.Lease is not null, s.Since, s.Refused))],
+            return ([.. slots.Values.Select(s => new SlotView(s.N, s.Branch, s.Lease is not null, s.Since, s.Refused, PathOf(s.N), s.Base))],
                 [.. queue.Select((w, i) => new WaitView(w.Id, w.Request.Branch, w.Reason, i + 1, w.Since))]);
     }
+
+    /// <summary>What a held copy holds against its base (see <see cref="CopyChanges"/>), read from its folder; nothing where git cannot say.</summary>
+    public CopyChanges.Seen ChangesOf(SlotView slot) => CopyChanges.Read(slot.Path, main, slot.Base);
+
+    /// <summary>A slot's folder, for the desktop to open for the owner: it goes to the opener and never into a row.</summary>
+    public string FolderOf(int n) { lock (sync) return slots.ContainsKey(n) ? PathOf(n) : throw CopyWords.Refuse("no such copy", CopyWords.RefusedRow, ("id", NameOf(n))); }
 
     public Task StartAsync(CancellationToken ct) => Locked(() => 0, ct);
 
@@ -144,7 +151,7 @@ internal sealed class Keeper : IDisposable
             try { Settle(slot); }
             catch (CopyRefusedException e) { Refuse(slot, e); throw; }
             log.Append(new SlotFact("free", slot.N, SlotFact.End));
-            lock (sync) { slot.Lease = null; slot.Branch = null; slot.Refused = null; slot.Since = clock.Now; }
+            lock (sync) { slot.Lease = null; slot.Branch = null; slot.Base = null; slot.Refused = null; slot.Since = clock.Now; }
             return 0;
         }, ct);
         WakeAll();
@@ -210,7 +217,7 @@ internal sealed class Keeper : IDisposable
             throw;
         }
         log.Append(new SlotFact("take", slot.N, SlotFact.End, lease, request.Holder, request.Branch, pinned));   // pinned: what the branch held
-        lock (sync) { slot.Lease = lease; slot.Branch = request.Branch; slot.Since = clock.Now; slot.Refused = null; }
+        lock (sync) { slot.Lease = lease; slot.Branch = request.Branch; slot.Base = request.Base == request.Branch ? null : request.Base; slot.Since = clock.Now; slot.Refused = null; }
         return new CopyLease(lease, repo, request.Branch, PathOf(slot.N));
     }
 

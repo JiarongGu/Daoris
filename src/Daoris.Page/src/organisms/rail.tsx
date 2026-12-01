@@ -1,53 +1,126 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { counted, show, ui } from "../core/translate.ts";
-import { OpenOutput } from "../core/rail.ts";
+import { close, overlay } from "../core/overlay.ts";
+import { toggleRail, useSheetOpen } from "../core/rail.ts";
 import { useRow } from "../core/views.tsx";
 import { Box } from "../atoms/box.tsx";
 import { Button } from "../atoms/button.tsx";
 import { Icon } from "../atoms/icon.tsx";
-import { Text } from "../atoms/text.tsx";
-import { Well } from "../atoms/well.tsx";
+import { Heading, Text } from "../atoms/text.tsx";
 import { Card } from "../molecules/card.tsx";
+import { EvidenceLine } from "../molecules/evidence-line.tsx";
 import { LabelCount } from "../molecules/label-count.tsx";
-import { RowList } from "./row-list.tsx";
+import { StateMark } from "../molecules/state-mark.tsx";
+import { RowView } from "./row-view.tsx";
 import "./rail.css";
 
-/// One card of the rail: its title with how many stand in it, the figure its unit gave beside it, and its rows (an empty card says so).
-function RailCard({ id }: { id: string }) {
+/// A row of a card with the press that opens its detail over the cards. A fact has no more to say than its line, so it has no press.
+function Item({ id, open }: { id: string; open: (id: string) => void }) {
+  const row = useRow(id);
+  return (
+    <Box className="rail-item">
+      <RowView id={id} />
+      {row && row.shape !== "Fact" ? <Button size="square" variant="ghost" data-opener={id} onClick={() => open(id)} title={ui("rail.detail")} aria-label={ui("rail.detail")}><Icon name="chevron" /></Button> : null}
+    </Box>
+  );
+}
+
+/// One card of the rail: its title with how many stand in it, the figure its unit gave beside it, and its rows. A card with no rows says what its unit says (*not reported*,
+/// or the figure of a card that is only empty), else that nothing stands in it yet.
+function RailCard({ id, open }: { id: string; open: (id: string) => void }) {
   const card = useRow(id);
-  if (!card) return null;
+  if (!card || card.shape !== "Region") return null;
+  const empty = card.children.length === 0;
   return (
     <Card as="section" className="rail-card" data={id}>
       <Box className="rail-card-head">
         <LabelCount label={show(card.title)} count={counted(card.title)} state={card.state} />
-        {card.detail ? <Text tone="faint">{show(card.detail)}</Text> : null}
+        {card.detail && !empty ? <Text tone="faint">{show(card.detail)}</Text> : null}
       </Box>
-      {card.children.length > 0 ? <RowList parentId={id} tight /> : <Text tone="faint">{ui("rail.empty")}</Text>}
+      {empty ? <Text tone="faint">{card.detail ? show(card.detail) : ui("rail.empty")}</Text> : <Box className="rail-items">{card.children.map((child) => <Item key={child} id={child} open={open} />)}</Box>}
     </Card>
   );
 }
 
-/// What an agent gave, over the cards, with the press back to them.
-function Output({ id, back }: { id: string; back: () => void }) {
+/// A row's detail over the cards: what it is and how it is known in full, and the rows under it (an agent's or a gate's output, in a well that follows its end). The focus
+/// is on Back when it opens, and Esc goes back (before it closes the sheet: one thing at a time) unless the palette or the shortcuts sheet is over it.
+function Detail({ id, back }: { id: string; back: () => void }) {
   const row = useRow(id);
+  const box = useRef<HTMLElement>(null);
+  useEffect(() => { box.current?.querySelector("button")?.focus(); }, []);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const over = overlay()?.kind;
+      if (event.key !== "Escape" || over === "palette" || over === "keys") return;
+      event.preventDefault();
+      event.stopPropagation();
+      back();
+    };
+    addEventListener("keydown", onKey, true);
+    return () => removeEventListener("keydown", onKey, true);
+  }, [back]);
   return (
-    <Box className="rail-output">
+    <Box className="rail-detail" reference={box}>
       <Button size="sm" variant="ghost" onClick={back}><Icon name="chevron" />{ui("rail.back")}</Button>
-      <Well follow>{row ? show(row.title) : ""}</Well>
+      {row ? (
+        <>
+          <Box className="rail-detail-head"><StateMark state={row.state} /><Heading level={3}>{show(row.title)}</Heading></Box>
+          {row.detail ? <Text tone="soft">{show(row.detail)}</Text> : null}
+          {row.waitsOn ? <Text tone="faint">{show(row.waitsOn)}</Text> : null}
+          <EvidenceLine evidence={row.evidence} />
+          {row.children.map((child) => <RowView key={child} id={child} />)}
+        </>
+      ) : null}
     </Box>
   );
 }
 
-/// The right region beside a session: the cards the core sends under `region/rail`, and one agent's output opened over them.
+/// The right region beside a session: the cards the core sends under `region/rail`, and one row's detail opened over them. Until the core has sent them it says it is
+/// reading, which is not the same as having nothing to show.
 export function Rail() {
   const region = useRow("region/rail");
   const [opened, setOpened] = useState<string | null>(null);
-  if (!region) return null;
+  const [from, setFrom] = useState<string | null>(null);   // the card row whose press opened the detail: the focus goes back to it
+  const back = () => { setFrom(opened); setOpened(null); };
+  useEffect(() => {
+    if (opened !== null || from === null) return;
+    document.querySelector<HTMLElement>(`.rail [data-opener="${CSS.escape(from)}"]`)?.focus();
+    setFrom(null);
+  }, [opened, from]);
   return (
     <Box as="aside" className="rail" label={ui("rail.label")}>
-      <OpenOutput.Provider value={setOpened}>
-        {opened ? <Output id={opened} back={() => setOpened(null)} /> : region.children.map((id) => <RailCard key={id} id={id} />)}
-      </OpenOutput.Provider>
+      <Box className="rail-close"><Button size="sm" variant="ghost" onClick={close}><Icon name="close" />{ui("rail.close")}</Button></Box>
+      {!region ? <Text tone="faint">{ui("rail.loading")}</Text> : opened ? <Detail id={opened} back={back} /> : (
+        <>{region.children.map((id) => <RailCard key={id} id={id} open={setOpened} />)}</>
+      )}
     </Box>
   );
+}
+
+/// The rail's press in the bar, from 80rem.
+export function RailToggle() {
+  return <Box className="rail-toggle"><Button size="square" variant="ghost" onClick={toggleRail} title={ui("rail.toggle")} aria-label={ui("rail.toggle")}><Icon name="rail" /></Button></Box>;
+}
+
+function Piece({ id }: { id: string }) {
+  const piece = useRow(id);
+  return piece ? <Text>{show(piece.title)}</Text> : null;
+}
+
+function Chip({ id }: { id: string }) {
+  const chip = useRow(id);
+  const open = useSheetOpen();
+  if (!chip || chip.kind !== "chip") return null;
+  return (
+    <Button size="sm" variant="ghost" onClick={toggleRail} aria-expanded={open} title={show(chip.title)} aria-label={show(chip.title)}>
+      <StateMark state={chip.state} quiet />
+      {chip.children.map((piece) => <Piece key={piece} id={piece} />)}
+    </Button>
+  );
+}
+
+/// Below 80rem the bar wears one chip, worded by the core from the rail's own rows (*3 of 5 · +120 -30 · 2 at work*); a press opens the rail over the pane.
+export function RailChip() {
+  const region = useRow("region/rail");
+  return <Box className="rail-chip">{(region?.children ?? []).map((id) => <Chip key={id} id={id} />)}</Box>;
 }

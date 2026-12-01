@@ -143,10 +143,14 @@ the agent is ready. Story rows carry a `Class` (owner, turn, part, effect, failu
 says so and a changed one shows what was told; an ended turn but the newest is one folded line, and nothing else is folded. Where the owner left off (the window's
 one seen mark: a mark per session is not built) Views stands a *Since you left* row, counted by class with no model, each line about the line and naming the first
 entry of its class, which a press brings into view. `session/<line>` has a fourth region, `region/rail` (from 80rem, shown or hidden by a press in the bar or
-Ctrl+Alt+B), whose first card is *Agents*: each part of the line with its state now (thinking, between turns, waiting on a permission, at its limit until its reset,
-ended), account, the tier that ran and its age, *Open* for its last message in a `well` over the cards with a back press, and *Stop the turn* while it runs. Not
-yet: Delivery's readers, Work's holders and the Kernel's held processes in the card, an agent's family and maker, a part "in a tool" (the agents' doors report no
-tool state), the Environment, Progress and Changes cards and the narrow forms (slice 7).
+Ctrl+Alt+B, the choice kept for the window; below it the bar wears a chip, worded by Views from the rail's own rows, that opens the rail over the pane, and under 45rem as a
+full sheet), with four cards (`SessionRail` in Views, which chooses and counts the rows the units state about the line by `Subject`): *Environment* (the repository, which
+copy the line holds with *Open folder*, the access the builder runs with: facts, each a label and its value on one line with no state mark (`Shape.Fact`), no machine path among them), *Agents* (each part of the line with its state now, account, the tier that
+ran and its age, *Stop the turn* while it runs, and Delivery's readers and gate processes and Work's holders asked about the line), *Progress* (the delivery run's requirements as
+a checklist, the open gate offering *Stop*) and *Changes* (commits, changed files with `+2 −1` or *binary*, the gates line, which counts the gates alone, where the line landed). A press on any row but a fact opens its detail over
+the cards with a back press (an agent's last message or a gate's output in a `well`): the focus is on Back when it opens and returns to the press on going back, Esc goes back, and another place starts the rail afresh. A card nothing reports on says *not reported*, apart from one that is empty. Under 64rem
+the side panel is a drawer (a menu press in the bar, Esc closes); the drawer and the rail's sheet are overlays of the one store the palette is in (`core/overlay.ts`), so each is a dialog that holds the focus while it floats, one thing floats at a time, and the focus goes back to what opened it and the parts leave the bar; under 45rem the activity bar is the bottom tabs. Not yet: an agent's family and
+maker, the Kernel's held processes beyond a gate's, a part "in a tool" (the agents' doors report no tool state).
 
 ## Slice 12: set a repository up
 

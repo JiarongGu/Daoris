@@ -13,6 +13,12 @@ using Shenora.Windows;
 /// contract (the build runs it) and ends.</summary>
 static class Program
 {
+    /// <summary>The owner's *Open folder*: the folder in the machine's file manager. The host reads the path from its own records; no row or press names one.</summary>
+    static void OpenFolder(string folder)
+    {
+        if (Directory.Exists(folder)) System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo { FileName = folder, UseShellExecute = true })?.Dispose();
+    }
+
     [STAThread]
     static int Main(string[] args)
     {
@@ -24,7 +30,7 @@ static class Program
         HostRuntime? host = null;   // started after Shenora's single-instance gate: a second launch never takes the home
         var builder = ShenoraApplication.CreateBuilder(new ShenoraApplicationOptions { Args = args, ApplicationName = "Daoris" });
         // Off the window's thread both ways: the runtime's tasks must not run their continuations on a thread that waits for them.
-        builder.OnStarting(_ => host = Task.Run(() => HostRuntime.Start()).GetAwaiter().GetResult());
+        builder.OnStarting(_ => host = Task.Run(() => HostRuntime.Start(openFolder: OpenFolder)).GetAwaiter().GetResult());
         builder.OnStopping(_ =>
         {
             host?.Seat.Views.MarkLeft();   // the owner's seen mark: what ends from here on is "finished since you left"

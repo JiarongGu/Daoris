@@ -45,7 +45,7 @@ public interface ICopies
     Task ReturnAsync(CopyLease copy, CancellationToken ct);                   // saves first if anything is unsaved, then frees
     Task<CopyLease> RestoreAsync(SaveId save, string holder, CancellationToken ct);
     Task<Proof> IsOnAsync(RepoId repo, string candidate, string line, CancellationToken ct);
-    IRowSource Rows { get; }                                                  // kind `copy` (09-rows.md)
+    IRowSource Rows { get; }                                                  // kinds `copy`, `fact` and `change` (09-rows.md)
 }
 ```
 
@@ -108,7 +108,14 @@ every 30 seconds, as the drive may have freed. Creation is `CopiesOptions` (`Loc
 - **Accepted as designed.** File modes come from the head (Windows has no executable bit to keep); empty folders are not
   saved; ignored files stay with the slot between holders.
 - **Rows.** Kind `copy`, one per slot: Idle (free), Working (leased, Detail the branch), Waiting (a take queued: its
-  reason and place), NeedsYou (a save refused, with why); acts `remove` on a free slot (confirm). Words in
+  reason and place), NeedsYou (a save refused, with why); acts `remove` on a free slot (confirm). A leased slot is about its branch (`Subject`, the key a line
+  is published under) and states, for the session rail, `Fact` rows (a label and its value on one line, no state mark): class `folder` (which slot the copy is, `k-1`; a row carries no
+  machine path, and where the desktop gave the unit an opener (`CopiesOptions.OpenFolder`) the row offers *Open folder*, `open-folder`, which the desktop answers by opening the slot's folder)
+  and, read in-process from the copy against its base (what it was cut from where known, else the main checkout's head, from their merge base), one of class `commit` for each commit
+  beyond it, oldest first, and one of class `file` for each file that differs, committed or not, untracked ones too, with the lines added and removed (`copies.file`, `+2 −1`; `copies.file.binary`
+  for a file with no lines to count). The commits are read once for a head and a base and kept; the line counts are `PatchStats`, never a text patch. One timer for the source, not one
+  for each watcher, reads the held copies again every four seconds, since their work changes in their folders with no word to the keeper; a keeper's act asks for a refresh off its own
+  thread, and a reading is made outside the row lock. Words in
   `src/Daoris.Copies/Words.json`, English and Chinese.
 
 ## Behaviours to prove (tests first, through the contract, on scratch repositories under `_fixtures/`)

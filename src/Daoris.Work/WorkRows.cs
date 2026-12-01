@@ -5,7 +5,7 @@ using Daoris.Kernel.Rows;
 namespace Daoris.Work;
 
 /// <summary>One kind of this unit's rows. Rows are built from the ledger's folds; a change reaches watchers when the unit calls
-/// <see cref="Refresh"/> after a write. Nothing is ever removed, and no row offers an act in this slice.</summary>
+/// <see cref="Refresh"/> after a write. A row the build no longer holds (a holder whose question is answered) is removed; no row offers an act in this slice.</summary>
 sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Press, CancellationToken, Task<Words?>>? act = null) : IRowSource
 {
     readonly object gate = new();
@@ -46,13 +46,30 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
     public void Refresh()
     {
         lock (gate)
-            foreach (var row in build())
+        {
+            var built = build();
+            foreach (var row in built)
             {
                 if (known.TryGetValue(row.Id, out var last) && last.Version >= row.Version) continue;
                 known[row.Id] = row;
                 foreach (var watcher in watchers) watcher.Writer.TryWrite(new Upserted(row));
             }
+            foreach (var gone in known.Keys.Except(built.Select(b => b.Id)).ToList())
+            {
+                var version = known[gone].Version + 1;
+                known.Remove(gone);
+                foreach (var watcher in watchers) watcher.Writer.TryWrite(new Removed(gone, version));
+            }
+        }
     }
+
+    /// <summary>The holder of a role a question stands at is an actor of the line the question is about, for as long as it stands: its role, the agent and account it is cast to,
+    /// and since when. The row goes with the answer.</summary>
+    public static IReadOnlyList<Row> HolderRows(IReadOnlyList<QuestionState> questions, DateTimeOffset now) =>
+        questions.Where(q => q.Answer is null && q.Held == "role" && q.Holder is not null).Select(q =>
+            new Row($"holder/{q.Id}", "holder", q.Version, Text.Written(q.Holder!.Role),
+                Text.Of(WorkWords.HolderOn, new Dictionary<string, string> { ["agent"] = q.Holder.Agent, ["account"] = q.Holder.Account }), RowState.Working, null, q.Since, q.Asked.Deadline, [],
+                new Evidence("read", q.Since, q.Holder.Model), [], Shape.Agent, q.Asked.Subject)).ToList();
 
     public static IReadOnlyList<Row> AskRows(IReadOnlyList<AskState> asks, IReadOnlyList<QuestState> quests, DateTimeOffset now) =>
         asks.Select(a =>

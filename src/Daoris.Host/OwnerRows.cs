@@ -11,9 +11,9 @@ namespace Daoris.Host;
 /// kind `choice`). A press with its words as payload (a pick as the id of the choice row) runs the very verb of the command line (`ask`, `repo add`, `account add --machine`) through
 /// <see cref="Verbs"/> as the owner, so the host stays the one place each is judged; a refusal comes back as its words. Views has already refused any press that
 /// is not the owner's.</summary>
-sealed class OwnerRows(Home home, Units units, Verbs verbs, Daoris.Kernel.IClock clock) : IRowSource
+sealed class OwnerRows(Home home, Units units, Verbs verbs, Daoris.Kernel.IClock clock, Action<string>? openFolder = null) : IRowSource
 {
-    public const string ComposerKind = "composer";
+    public const string ComposerKind = "composer", OpenFolder = "open-folder";
 
     readonly object gate = new();
     readonly List<Channel<RowChange>> watchers = [];
@@ -51,6 +51,13 @@ sealed class OwnerRows(Home home, Units units, Verbs verbs, Daoris.Kernel.IClock
         }
         if (row is null) return Refuse("host.refused.row");
         if (!row.Offers(press.Verb)) return Refuse("host.refused.verb");
+        if (press.Verb == OpenFolder)
+        {
+            // The folder is the desktop's to open: the path is read here, from the home, and goes to the opener; it is never in a row.
+            if (!home.Repositories().TryGetValue(press.RowId["repository/".Length..], out var folder)) return Refuse("host.refused.row");
+            openFolder!(folder);
+            return new Answer(row, null);
+        }
         string? Field(string name) => press.Payload is { ValueKind: JsonValueKind.Object } p && p.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(v.GetString()) ? v.GetString() : null;
         // A pick is the id of one of the composer's own choices, never its display text.
         string? Picked(string name, string prefix) => Field(name) is { } id && id.StartsWith(prefix, StringComparison.Ordinal) && row.Children.Contains(id) ? id[prefix.Length..] : null;
@@ -82,7 +89,7 @@ sealed class OwnerRows(Home home, Units units, Verbs verbs, Daoris.Kernel.IClock
         lock (gate)
         {
             var repositories = home.Repositories().OrderBy(r => r.Key, StringComparer.Ordinal).Select(r =>
-                new Row($"repository/{r.Key}", "repository", 0, Text.Written(r.Key), Text.Written(r.Value), RowState.Idle, null, null, null, [], Seen("read"), [])).ToList();
+                new Row($"repository/{r.Key}", "repository", 0, Text.Written(r.Key), null, RowState.Idle, null, null, null, openFolder is null ? [] : [new Act(OpenFolder, new Words("host.act.open-folder"), false)], Seen("read"), [])).ToList();
             var agents = units.Fleet.Known.Where(a => !a.KeySigned).Select(a =>
                 new Row($"choice/agent/{a.Id.Value}", "choice", 0, Text.Written(a.Id.Value), null, RowState.Idle, null, null, null, [], Seen("read"), [])).ToList();
             // What each composer takes: the act that sends, the field the words fill, and the one of its children to pick (named by the payload key it fills).
