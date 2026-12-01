@@ -59,10 +59,8 @@ work and host fell from 6,480 to about 6,450 with it.
 
 ## Host: one entry
 
-- The owner's seat: the console that runs `daoris-host serve` takes one press a line on its standard input, in the command line's
-  words (`answer q1 yes "fine"`; double quotes keep spaces, `
-` is a new line inside a word), and answers each with one line
-  `{ ok, text }`. A press there is the owner's.
+- The owner's seat: the window's shell, started by `daoris-host serve` as its child with two anonymous pipes (`13-window.md`); a press
+  on them is the owner's. The console seat is gone.
 - The pipe serves `daoris-host <verb>` from any other process as `Anonymous`: it reads `rows`; every other verb, `agent update` and
   `rollback` among them, is refused as the seat's, so a builder cannot change the agents it runs under.
 - Every verb runs in one dispatcher (`Verbs`) with the actor of the channel it came through.

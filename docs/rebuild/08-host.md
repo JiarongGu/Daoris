@@ -1,8 +1,7 @@
 # Wave 4a, slice 1: the Host
 
 Purpose: one process that composes the units over one home, runs their looks, recovers what a crash left, and answers
-presses from the owner's seat (the console that runs it) and, anonymously, over a local pipe. It has no window: the shell (wave 4b) hosts it, and
-until then the owner's seat is its console. Ceiling 1,500 / 1,000 lines. There is no old code to read; the harvests of
+presses from the owner's seat (the window's shell, its child) and, anonymously, over a local pipe. It has no window of its own: it starts the shell. Ceiling 1,500 / 1,000 lines. There is no old code to read; the harvests of
 units 2, 5 and 6 hold what matters about recovery and the owner's channel. `11-actors.md` holds who acts.
 
 ## Projects
@@ -29,8 +28,7 @@ it limits nothing). A look never overlaps itself; a look that throws is logged w
 
 ## Presses
 
-Who pressed is the channel a press came through, never a word in it (D380). The **seat** is the console that runs `daoris-host serve`: each line on its standard input is one press in the command line's words (`answer q1 yes "fine"`; double quotes keep spaces, `
-` is a new line inside a word), answered by one line on its output, and a press there is the owner's actor (the window takes the seat at M2). The **pipe** carries `daoris-host <verb>` from any other process as one JSON line `{ verb, args }` and is anonymous: it reads `rows`, and every other verb is refused saying it is the seat's, so no agent's shell changes the agents it runs under. Nothing in it rests on the operating system's accounts or settings (the owner decided, 2026-12-01): no key, no signature, no per-user limit on the pipe, since agents run under the owner's own account and would pass any of them; an agent has no pipe, its tools ride its own ACP connection (`10-real.md`). Answers on either are one JSON line, `{ ok, text }`. A start opens a new epoch of the actors' record (`actors/`), which ends the previous one's live actors as interrupted. The pipe's
+Who pressed is the channel a press came through, never a word in it (D380). The **seat** is the window: `serve` starts the shell as its child with two anonymous pipes as the shell's standard input and output, and a press on them is the owner's actor (`13-window.md`; the tests' stand-in shell takes its place only with `DAORIS_HOST_TESTING=1` and `DAORIS_HOST_SHELL=<program>`). A typed press arrives there as `verb { n, words }` (the verb and its words, as the command line takes them) and is answered by `reply { n, ok, text }`; closing the window leaves the seat empty and the work goes on. The **pipe** carries `daoris-host <verb>` from any other process as one JSON line `{ verb, args }` and is anonymous: it reads `rows`, and every other verb is refused saying it is the seat's, so no agent's shell changes the agents it runs under. Nothing in it rests on the operating system's accounts or settings (the owner decided, 2026-12-01): no key, no signature, no per-user limit on the pipe, since agents run under the owner's own account and would pass any of them; an agent has no pipe, its tools ride its own ACP connection (`10-real.md`). Answers on either are one JSON line, `{ ok, text }`. A start opens a new epoch of the actors' record (`actors/`), which ends the previous one's live actors as interrupted. The pipe's
 name is `daoris-<user>-<first 12 hex of SHA-256 of the home's path>`. `DAORIS_HOST_LOOK_SECONDS` sets the look's period
 (15; a value that is not a positive number is ignored and said in `host.log`). Test knobs, honoured only with
 `DAORIS_HOST_TESTING=1` (else ignored and said): `DAORIS_HOST_FAULT=<stage>` makes that stage throw at each look

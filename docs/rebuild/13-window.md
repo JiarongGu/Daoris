@@ -53,6 +53,13 @@ you left: Done and Failed newer than the seen mark); the page draws it with the 
 question answers it as the owner. Built: the shell, the channel, Views for Home, the type generator, the page's core and the
 atoms, molecules and organisms Home needs, both catalogues for their keys, the layer check, the console seat removed.
 
+As built: the shell's build runs the type generator (`gen/contract.ts`, `gen/catalogue.ts`: each language a record of every key, the units'
+`Words.json` and the page's `locales/` merged), then `tsc`, and lays the page beside the shell; the Host's build lays the shell in `shell/`.
+Home is a root row `place/home` whose children are the three section rows; `Press` carries the version shown and a unit refuses a row that moved
+(`work.refused.version`). The page's `open` is answered by a snapshot each time, which is also how a gap is answered. A typed press (a verb and
+its words) is a message of its own, `verb { n, words }` answered by `reply { n, ok, text }`, the door the Asks composer will use. An act marked
+irreversible takes a held press. Not yet: typed arguments in the catalogues (all are text), the narrow layout, the other four places.
+
 Behaviours to prove (tests first, in .NET through the executable and the stand-in shell):
 1. The Host starts the shell; `open Home` gets a snapshot holding a question that needs the owner.
 2. A press of yes on it answers the question as the owner; the change that follows shows it answered.
