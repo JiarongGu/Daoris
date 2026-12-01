@@ -30,6 +30,7 @@ public class ViewsTests
             var bus = new EventBus();
             subscription = bus.SubscribeToModule(ViewsModule.Name, message =>
             {
+                if (message.Type != ViewsModule.ChangeEvent) return Task.CompletedTask;   // the page's other events (a toast's waits) are not changes of rows
                 TaskCompletionSource done;
                 lock (changes)
                 {
