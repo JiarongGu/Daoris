@@ -47,7 +47,8 @@ public interface ILines
 ## Inside
 
 - **Facts.** A fact log per line (the kernel's): `PartOpened(agent, account, conversation, why, access)`, `Said(words, level, by)`,
-  `Delivered(said)`, `TurnEnded(part)`, `PartEnded(part, kind)`, `Submitted(commit)`, `Moved(why)`, `Stopped(reason)`; for a queued word the owner takes back,
+  `Delivered(said)`, `TurnEnded(part, used)`, `PartEnded(part, kind, used)`, `Submitted(commit)`, `Moved(why)`, `Stopped(reason)` (`used` is what the agent
+  reported its turn spent, in Lines' own `Spent` record mapped at the part's pump, so a name changed in Agents never changes a stored fact); for a queued word the owner takes back,
   changes or sends now, `Withdrawn(word)`, `Reworded(word, words)` and `Hastened(word)` (one fact raises it to `now`, under the gate hold the decision runs in); and
   the owner's acts, each recorded with their actor: `Finishing(word, by)` (Daoris's words to wrap up, held for the end of a turn, which it never starts) and
   `TurnStopped(part, by)` (the part's turn is cancelled and nothing is told: the line waits for the owner's next word, which goes on in the same conversation; a

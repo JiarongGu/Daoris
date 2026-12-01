@@ -162,7 +162,7 @@ internal sealed class CopyRows : IRowSource
                 foreach (var (path, added, removed, binary) in seen.Files)
                     yield return new Row($"{id}/file/{Uri.EscapeDataString(path)}", "change", 0, Text.Written(path),
                         binary ? Text.Of(CopyWords.FileBinary) : Text.Of(CopyWords.File, new Dictionary<string, string> { ["added"] = added.ToString(CultureInfo.InvariantCulture), ["removed"] = removed.ToString(CultureInfo.InvariantCulture) }),
-                        RowState.Idle, null, null, null, [], evidence, [], Shape.Fact, s.Branch, Class: "file", Figures: new Dictionary<string, int> { ["added"] = added, ["removed"] = removed });
+                        RowState.Idle, null, null, null, [], evidence, [], Shape.Fact, s.Branch, Class: "file", Figures: new Dictionary<string, long> { ["added"] = added, ["removed"] = removed });
             }
             else
                 yield return new Row(id, RowKind, 0, title, Text.Of(CopyWords.SlotIdle), RowState.Idle, null, s.Since, null,

@@ -81,6 +81,7 @@
   "views.rail.card.usage": { "en": "Usage", "zh": "用量" },
   "views.rail.context": { "en": "{share}% used", "zh": "已用 {share}%" },
   "views.rail.mcp": { "en": "{count} given", "zh": "已提供 {count} 个" },
+  "views.rail.parts.earlier": { "en": "{count} earlier parts", "zh": "更早的会话 {count} 段" },
   "views.rail.mcp.own": { "en": "And the agent's own servers, which Daoris does not count", "zh": "另有智能体自己的服务，道衍不计数" },
   "views.rail.tokens": { "en": "{total} tokens", "zh": "{total} 词元" },
   "views.ring": { "en": "{share}% of the account's fullest window", "zh": "账号最满的窗口已用 {share}%" },

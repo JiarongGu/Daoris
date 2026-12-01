@@ -50,7 +50,7 @@ public sealed record Row(
     string Id, string Kind, long Version,
     Text Title, Text? Detail,
     RowState State, Text? WaitsOn, DateTimeOffset? Since, DateTimeOffset? Deadline,
-    IReadOnlyList<Act> Acts, Evidence Evidence, IReadOnlyList<string> Children, Shape Shape = Shape.Line, string? Subject = null, string? Opens = null, FormSpec? Form = null, string? Class = null, IReadOnlyDictionary<string, int>? Figures = null)
+    IReadOnlyList<Act> Acts, Evidence Evidence, IReadOnlyList<string> Children, Shape Shape = Shape.Line, string? Subject = null, string? Opens = null, FormSpec? Form = null, string? Class = null, IReadOnlyDictionary<string, long>? Figures = null)
 {
     /// <summary>Whether a press of this verb is one the row offers: one of its acts, or a send of its form.</summary>
     public bool Offers(string verb) => Acts.Any(a => a.Verb == verb) || Form?.Send.Verb == verb || Form?.Urgent?.Verb == verb;

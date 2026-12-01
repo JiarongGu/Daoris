@@ -30,27 +30,32 @@ public class RailFactsTests
         var started = new Started("q", "r", "run", "q", "T", "B", "A", "base", "c", "p", "stub");
         LineState Of(params LineFact[] facts) => LineState.Of(facts.Select(f => (DateTimeOffset.UnixEpoch, f)).Prepend((DateTimeOffset.UnixEpoch, (LineFact)started)));
         var (open, at) = (new PartOpened(1, "stub", "a", "a-id", "conv", "start", "actor-1", "full"), DateTimeOffset.UnixEpoch);
-        var calling = new RunFact[] { new ServerGiven(at, "daoris", false), new ContextNow(at, 250, 1000), new ToolCalled(at, "c1", "daoris", "ask", CallState.Open), new ToolCalled(at, "c2", "clock", "t", CallState.Done) }
-            .Aggregate(new PartFigures { Brief = 400, Tools = 40 }, (f, fact) => f.Take(fact));
-        Dictionary<string, Row> Rows(LineState state, PartFigures figures) =>
-            LineRows.Describe("q", state, null, new Dictionary<int, PartFigures> { [1] = figures }, _ => new Words("actor.agent")).ToDictionary(r => r.Id);
+        var calling = new RunFact[] { new ServerGiven(at, "daoris", false), new ServerGiven(at, "daoris", true), new ServerGiven(at, "files", false), new ContextNow(at, 250, 1000), new ToolCalled(at, "c1", "daoris", "ask", CallState.Open), new ToolCalled(at, "c2", "clock", "t", CallState.Done) }
+            .Aggregate(new PartFigures().Sent("brief", 0) with { Tools = 40 }, (f, fact) => f.Take(fact));
+        Dictionary<string, Row> Rows(LineState state, PartFigures figures, int part = 1) =>
+            LineRows.Describe("q", state, null, new Dictionary<int, PartFigures> { [part] = figures }, _ => new Words("actor.agent")).ToDictionary(r => r.Id);
 
         var during = Rows(Of(open), calling);
         Assert.Equal(("lines.part.tool", "actor.agent"), (during["part/q/1"].WaitsOn!.Words!.Key, during["part/q/1"].Detail!.Words!.Parts!["actor"].Key));
-        Assert.Equal((25, "lines.context.share"), (during["context/q/1"].Figures!["share"], during["context/q/1"].Detail!.Words!.Key));
+        Assert.Equal((25L, "lines.context.share", "1"), (during["context/q/1"].Figures!["share"], during["context/q/1"].Detail!.Words!.Key, during["context/q/1"].Title.Words!.Args!["part"]));   // named by its part
         Assert.Equal(["context/q/1/brief", "context/q/1/tools", "context/q/1/own"], during["context/q/1"].Children);   // Daoris's own estimates, then the agent's own
-        Assert.Equal(("lines.server.given", 0), (during["server/q/1/daoris"].Detail!.Words!.Key, during["server/q/1/daoris"].Figures!["calls"]));
-        Assert.DoesNotContain("server/q/1/clock", during.Keys);   // a server Daoris did not give is the agent's own
+        Assert.Equal(["server/q/1/daoris", "server/q/1/files"], during["mcp/q/1"].Children);   // a server Daoris did not give is the agent's own
+        Assert.Equal(("lines.server.connected", 0L), (during["server/q/1/daoris"].Detail!.Words!.Key, during["server/q/1/daoris"].Figures!["calls"]));
+        Assert.False(calling.Take(new Daoris.Agents.TurnEnded(at)).InTool);   // a turn's end closes the calls it left open
 
-        var turn = new TurnEnded(1, "x", new Tokens(10, 20, 3), new Dictionary<string, Tokens> { ["m"] = new(10, 20, 3) });
-        var after = Rows(Of(open, turn, turn), calling.Take(new ToolCalled(at, "c1", "daoris", "ask", CallState.Done)));
-        Assert.Equal("lines.part.idle", after["part/q/1"].WaitsOn!.Words!.Key);
-        Assert.Equal((RowState.Done, "lines.server.answered", 1), (after["server/q/1/daoris"].State, after["server/q/1/daoris"].Detail!.Words!.Key, after["server/q/1/daoris"].Figures!["calls"]));
-        Assert.Equal(new Dictionary<string, int> { ["input"] = 20, ["cached"] = 40, ["output"] = 6 }, after["usage/q/1"].Figures);
-        Assert.Equal(("usage/q/1/m", 40), (Assert.Single(after["usage/q/1"].Children), after["usage/q/1/m"].Figures!["cached"]));
+        // Calls count by call id; Daoris's own server is never red for a tool's own error, a server given is failed once every call through it failed.
+        var ended = new RunFact[] { new ToolCalled(at, "c1", "daoris", "ask", CallState.Failed), new ToolCalled(at, "c1", "daoris", "ask", CallState.Failed), new ToolCalled(at, "c3", "files", "x", CallState.Failed) };
+        var turn = new TurnEnded(1, "x", new Spent(3_000_000_000, 20, 3, new Dictionary<string, Spent> { ["m"] = new(10, 20, 3) }));
+        var after = Rows(Of(open, turn, turn, new PartEnded(1, "Done", null, new Spent(1, 1, 1))), ended.Aggregate(calling, (f, fact) => f.Take(fact)));
+        Assert.Equal((RowState.Done, "lines.server.answered", 1L), (after["server/q/1/daoris"].State, after["server/q/1/daoris"].Detail!.Words!.Key, after["server/q/1/daoris"].Figures!["calls"]));
+        Assert.Equal(RowState.Failed, after["server/q/1/files"].State);
+        Assert.Equal(new Dictionary<string, long> { ["input"] = 6_000_000_001, ["cached"] = 41, ["output"] = 7 }, after["usage/q/1"].Figures);   // a part's end says what its last turn spent, too
+        Assert.Equal(("usage/q/1/m", 40L), (Assert.Single(after["usage/q/1"].Children), after["usage/q/1/m"].Figures!["cached"]));
         Assert.Equal(["a-id"], after["fact/q/account/a-id"].Children);   // the account the part ran on, whose windows the usage card shows
 
         var none = Rows(Of(open), new PartFigures());
         Assert.Equal(("lines.not-reported", "lines.not-reported"), (none["context/q/1"].Detail!.Words!.Key, none["usage/q/1"].Detail!.Words!.Key));
+        var restarted = Rows(Of(open, turn, new PartOpened(2, "stub", "a", "a-id", "conv", "restart")), new PartFigures(), part: 2);   // part 1 opened before this host began
+        Assert.Equal(("lines.not-kept", "lines.not-kept", "lines.tokens"), (restarted["context/q/1"].Detail!.Words!.Key, restarted["mcp/q/1"].Detail!.Words!.Key, restarted["usage/q/1"].Detail!.Words!.Key));
     }
 }

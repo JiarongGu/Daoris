@@ -11,14 +11,14 @@ static class SessionRail
     static readonly string[] Environment = ["repo", "folder", "access"];
     static readonly string[] Actors = ["reader", "holder", "process"];
 
-    /// <summary>How many of a line's calls its card holds, the newest.</summary>
-    const int CallsShown = 50;
+    /// <summary>How many of a line's calls its card holds, the newest; and how many of its parts the Context, MCP and Usage cards hold, the newest.</summary>
+    const int CallsShown = 50, PartsShown = 10;
 
-    static string N(int n) => n.ToString(CultureInfo.InvariantCulture);
+    static string N(long n) => n.ToString(CultureInfo.InvariantCulture);
 
-    static Text Count(string key, params (string Name, int Value)[] args) => Text.Of(key, args.ToDictionary(a => a.Name, a => N(a.Value)));
+    static Text Count(string key, params (string Name, long Value)[] args) => Text.Of(key, args.ToDictionary(a => a.Name, a => N(a.Value)));
 
-    static int Figure(Row row, string name) => row.Figures is { } f && f.TryGetValue(name, out var n) ? n : 0;
+    static long Figure(Row row, string name) => row.Figures is { } f && f.TryGetValue(name, out var n) ? n : 0;
 
     static IEnumerable<string> Ids(IEnumerable<Row> rows) => rows.Select(r => r.Id);
 
@@ -26,7 +26,7 @@ static class SessionRail
 
     /// <summary>What one line stands at for the rail's Progress and Changes cards: its delivery run (the latest) standing for its requirements in the run's own order (the run card's rows,
     /// joined by Subject, never copied), the commits and files it changed and the gates line that counts the gates alone. The session's rail and an ask's, by repository, read it alike.</summary>
-    internal sealed record Standing(Row? Run, IReadOnlyList<Row> Requirements, int Done, bool Copy, IReadOnlyList<Row> Files, int Added, int Removed, Row? Checks, List<string> Changes);
+    internal sealed record Standing(Row? Run, IReadOnlyList<Row> Requirements, int Done, bool Copy, IReadOnlyList<Row> Files, long Added, long Removed, Row? Checks, List<string> Changes);
 
     internal static Standing Stand(string line, IReadOnlyCollection<Row> rows)
     {
@@ -90,20 +90,33 @@ static class SessionRail
         var earlier = before == 0 ? null : new Row($"rail/calls/earlier/{line}", "earlier", 1, Count("views.rail.calls.earlier", ("count", before)), null, RowState.Idle, null, null, null, [],
             new Evidence("measured", mine.Count == 0 ? DateTimeOffset.UnixEpoch : mine.Max(At), null), [], Shape.Fact, line);
 
-        // What each part's agent reports (Lines states the figures and words them; a card says *not reported* where its newest part has not reported): the context,
-        // the servers Daoris gave with one line for the agent's own, the tokens, and the windows of the accounts the line ran on (Agents' rows under each account).
+        // What each part's agent reports, a row a part (Lines states the figures and words them): the context, the servers Daoris gave (under each part's row) with
+        // one line for the agent's own, the tokens, and the windows of the accounts the line ran on (Agents' rows under each account, each account's line ahead of
+        // its windows). Each card holds the newest ten parts and says how many came before; where its newest part gives no figure, the card says what that row says.
         var asOf = new Evidence("measured", mine.Count == 0 ? DateTimeOffset.UnixEpoch : mine.Max(At), null);
-        var context = Kind("context").OrderBy(At).ThenBy(r => r.Id, StringComparer.Ordinal).ToList();
-        var servers = Kind("server").OrderBy(At).ThenBy(r => r.Id, StringComparer.Ordinal).ToList();
+        var extra = new List<Row>();
+        List<Row> Parts(string kind)
+        {
+            var all = Kind(kind).OrderBy(At).ThenBy(r => r.Id, StringComparer.Ordinal).ToList();
+            if (all.Count > PartsShown)
+                extra.Add(new Row($"rail/{kind}/earlier/{line}", "earlier", 1, Count("views.rail.parts.earlier", ("count", all.Count - PartsShown)), null, RowState.Idle, null, null, null, [], asOf, [], Shape.Fact, line));
+            return all;
+        }
+        IReadOnlyList<string> Held(string kind, IReadOnlyList<Row> all) =>
+            [.. all.Count > PartsShown ? new[] { $"rail/{kind}/earlier/{line}" } : [], .. Ids(all.TakeLast(PartsShown))];
+        Text Said(Row? newest, Text figure) => newest is null ? Text.Of("views.rail.not-reported") : newest.Figures is null ? newest.Detail ?? Text.Of("views.rail.not-reported") : figure;
+        var context = Parts("context");
+        var mcp = Parts("mcp");
+        var servers = Kind("server").Select(r => r.Title.Authored ?? r.Id).Distinct(StringComparer.Ordinal).Count();
         var own = new Row($"rail/mcp/own/{line}", "fact", 1, Text.Of("views.rail.mcp.own"), null, RowState.Idle, null, null, null, [], asOf, [], Shape.Fact, line);
-        var usage = Kind("usage").OrderBy(At).ThenBy(r => r.Id, StringComparer.Ordinal).ToList();
+        var usage = Parts("usage");
         var accounts = Kind("fact").Where(r => r.Class == "account").OrderBy(At).ThenBy(r => r.Id, StringComparer.Ordinal)
-            .Select(f => rows.FirstOrDefault(r => r.Id == f.Children.FirstOrDefault())).OfType<Row>().ToList();
+            .Select(f => (Fact: f, Account: rows.FirstOrDefault(r => r.Id == f.Children.FirstOrDefault()))).Where(a => a.Account is not null).ToList();
         IEnumerable<Row> Windows(Row account) => account.Children.Select(c => rows.FirstOrDefault(r => r.Id == c)).OfType<Row>().Where(r => r.Kind == "window");
-        var spent = usage.Sum(u => (long)Figure(u, "input") + Figure(u, "cached") + Figure(u, "output"));
-        var fullest = accounts.Count == 0 ? null : Windows(accounts[^1]).MaxBy(w => Figure(w, "share"));
+        var spent = usage.Sum(u => Figure(u, "input") + Figure(u, "cached") + Figure(u, "output"));
+        var fullest = accounts.Count == 0 ? null : Windows(accounts[^1].Account!).MaxBy(w => Figure(w, "share"));
         var ring = fullest is null ? null : new Row($"ring/{line}", "ring", 1, Count("views.ring", ("share", Figure(fullest, "share"))), fullest.Title, fullest.State, null, null, fullest.Deadline, [],
-            fullest.Evidence, ["rail/usage"], Shape.Line, line, Figures: new Dictionary<string, int> { ["share"] = Figure(fullest, "share") });
+            fullest.Evidence, ["rail/usage"], Shape.Line, line, Figures: new Dictionary<string, long> { ["share"] = Figure(fullest, "share") });
 
         var sections = new[]
         {
@@ -112,9 +125,9 @@ static class SessionRail
             new Section("rail/progress", "views.rail.card.progress", Ids(requirements).ToList(), run is null ? null : Count("views.rail.progress", ("done", done), ("total", requirements.Count)), Draw: Shape.Requirement),
             new Section("rail/changes", "views.rail.card.changes", changes, copy ? Count("views.rail.changes", ("added", added), ("removed", removed)) : Text.Of("views.rail.not-reported"), Draw: Shape.Fact),
             new Section("rail/calls", "views.rail.card.calls", [.. earlier is null ? [] : new[] { earlier.Id }, .. Ids(shown)], Count("views.rail.calls.open", ("count", calls.Count(c => c.State == RowState.Waiting)))),
-            new Section("rail/context", "views.rail.card.context", Ids(context).ToList(), context.LastOrDefault() is { Figures: { } f } && f.TryGetValue("share", out var share) ? Count("views.rail.context", ("share", share)) : Text.Of("views.rail.not-reported"), Draw: Shape.Fact),
-            new Section("rail/mcp", "views.rail.card.mcp", [.. Ids(servers), .. partRows.Count == 0 ? [] : new[] { own.Id }], partRows.Count == 0 ? Text.Of("views.rail.not-reported") : Count("views.rail.mcp", ("count", servers.Count)), Draw: Shape.Fact),
-            new Section("rail/usage", "views.rail.card.usage", [.. Ids(usage), .. Ids(accounts.SelectMany(Windows))], usage.Any(u => u.Figures is not null)
+            new Section("rail/context", "views.rail.card.context", Held("context", context), Said(context.LastOrDefault(), Count("views.rail.context", ("share", context.Count == 0 ? 0 : Figure(context[^1], "share")))), Draw: Shape.Fact),
+            new Section("rail/mcp", "views.rail.card.mcp", [.. Held("mcp", mcp), .. partRows.Count == 0 ? [] : new[] { own.Id }], Said(mcp.LastOrDefault(), Count("views.rail.mcp", ("count", servers))), Draw: Shape.Fact),
+            new Section("rail/usage", "views.rail.card.usage", [.. Held("usage", usage), .. accounts.SelectMany(a => Ids(Windows(a.Account!)).Prepend(a.Fact.Id))], usage.Any(u => u.Figures is not null)
                 ? Text.Of("views.rail.tokens", new Dictionary<string, string> { ["total"] = spent.ToString("N0", CultureInfo.InvariantCulture) }) : Text.Of("views.rail.not-reported"), Draw: Shape.Fact),
         };
 
@@ -127,6 +140,6 @@ static class SessionRail
         if (working > 0) Piece("agents", Count("views.rail.chip.agents", ("count", working)));
         var chip = new Row(chipId, "chip", 1, Text.Of("views.rail.chip"), null, working > 0 ? RowState.Working : RowState.Idle, null, null, null, [],
             new Evidence("measured", mine.Count == 0 ? DateTimeOffset.UnixEpoch : mine.Max(At), null), [.. Ids(pieces)], Shape.Line, line);
-        return (new Region(Places.Beside, sections, [chip.Id]), [.. (checks is null ? [] : new[] { checks }), .. (earlier is null ? [] : new[] { earlier }), chip, .. pieces, own, .. (ring is null ? [] : new[] { ring })]);
+        return (new Region(Places.Beside, sections, [chip.Id]), [.. (checks is null ? [] : new[] { checks }), .. (earlier is null ? [] : new[] { earlier }), chip, .. pieces, own, .. extra, .. (ring is null ? [] : new[] { ring })]);
     }
 }

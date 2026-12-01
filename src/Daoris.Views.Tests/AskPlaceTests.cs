@@ -10,7 +10,7 @@ public class AskPlaceTests
     static readonly DateTimeOffset Noon = new(2026, 12, 2, 12, 0, 0, TimeSpan.Zero);
 
     static Row R(string id, string kind, int minutes = 0, RowState state = RowState.Idle, Shape shape = Shape.Line, string? subject = null, string? @class = null, Text? title = null, Text? detail = null, Text? waits = null,
-        IReadOnlyDictionary<string, int>? figures = null, params string[] children) =>
+        IReadOnlyDictionary<string, long>? figures = null, params string[] children) =>
         new(id, kind, 1, title ?? Text.Written(id), detail, state, waits, Noon.AddMinutes(minutes), null, [], new Evidence("read", Noon.AddMinutes(minutes), null), children, shape, subject, null, null, @class, figures);
 
     static Row[] Rows() =>
@@ -29,7 +29,7 @@ public class AskPlaceTests
         R("run-2/wait", "wait", 7, RowState.Waiting, subject: "q2", @class: "q1"),
         R("run-3/wait", "wait", 8, RowState.Waiting, subject: "q2", @class: "q-elsewhere"),
         R("c1", "change", 5, subject: "q1", @class: "commit"),
-        R("f1", "change", 5, subject: "q1", @class: "file", figures: new Dictionary<string, int> { ["added"] = 3, ["removed"] = 1 }),
+        R("f1", "change", 5, subject: "q1", @class: "file", figures: new Dictionary<string, long> { ["added"] = 3, ["removed"] = 1 }),
         R("fact/q1/folder", "fact", subject: "q1", @class: "folder"),
     ];
 

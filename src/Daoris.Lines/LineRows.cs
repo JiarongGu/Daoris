@@ -170,7 +170,7 @@ internal sealed class LineRows : IRowSource
         // A line is published under its quest's id: what a run and a question about it name. It counts the calls its story no longer shows as rows.
         yield return new Row(id, LineKind, 0, Text.Written(state.Started.Title), Text.Written(state.Started.Branch), rowState, waits, state.StateSince, deadline,
             acts, new Evidence("read", state.Since, null), [.. parts.Select(p => p.Id)], Subject: line, Form: form,
-            Figures: state.Calls > StoryRows.CallsShown ? new Dictionary<string, int> { [CallsEarlier] = state.Calls - StoryRows.CallsShown } : null);
+            Figures: state.Calls > StoryRows.CallsShown ? new Dictionary<string, long> { [CallsEarlier] = state.Calls - StoryRows.CallsShown } : null);
         foreach (var part in parts)
         {
             yield return part;
@@ -207,47 +207,47 @@ internal sealed class LineRows : IRowSource
             new Evidence("read", part.Evidence.AsOf, null), [], Shape.Well, line);
     }
 
-    /// <summary>What a part's agent reports, for the rail's Context, MCP and Usage cards: its context now (opened: what Daoris sent it, by Daoris's own estimate,
-    /// and the rest the agent's own), its tokens summed over its turns (opened: by model), and each server Daoris gave its session with the calls through it.
-    /// Where the agent has reported nothing yet the figure is *not reported*, never a zero.</summary>
+    /// <summary>What a part's agent reports, for the rail's Context, MCP and Usage cards, a row of each named by its part: its context now (opened: what Daoris
+    /// sent it, by Daoris's own estimate, and the rest the agent's own), the servers Daoris gave its session (opened: each with the calls through it), and its
+    /// tokens summed over its turns (opened: by model). Where the agent has reported nothing yet a figure is *not reported*, never a zero; what is kept in memory
+    /// alone (the context, the servers) is *not kept across a restart* for a part opened before this host began (no figures), while its tokens are the facts'.</summary>
     static IEnumerable<Row> Reported(string line, PartView part, PartFigures? f)
     {
         var n = part.Id.ToString(CultureInfo.InvariantCulture);
         static string N(long v) => v.ToString("N0", CultureInfo.InvariantCulture);   // grouped, as both catalogues write a figure
-        static Dictionary<string, int> Counts(Tokens t) => new() { ["input"] = Int(t.Input), ["cached"] = Int(t.Cached), ["output"] = Int(t.Output) };
-        static Text Spent(Tokens t) => Text.Of(LinesWords.Tokens, Args(("input", N(t.Input)), ("cached", N(t.Cached)), ("output", N(t.Output))));
-        Row Fact(string id, string kind, Text title, Text? detail, Dictionary<string, int>? figures = null, IReadOnlyList<string>? children = null, RowState state = RowState.Idle) =>
+        static Dictionary<string, long> Counts(Spent t) => new() { ["input"] = t.Input, ["cached"] = t.Cached, ["output"] = t.Output };
+        static Text Tokens(Spent t) => Text.Of(LinesWords.Tokens, Args(("input", N(t.Input)), ("cached", N(t.Cached)), ("output", N(t.Output))));
+        var name = Text.Of(LinesWords.PartName, Args(("agent", part.Agent), ("part", n)));
+        Row Fact(string id, string kind, Text title, Text? detail, Dictionary<string, long>? figures = null, IReadOnlyList<string>? children = null, RowState state = RowState.Idle) =>
             new(id, kind, 0, title, detail, state, null, part.At, null, [], new Evidence("read", part.At, part.Tier), children ?? [], Shape.Fact, line, Figures: figures);
 
         var context = $"context/{line}/{n}";
-        var sent = new[] { (LinesWords.SentBrief, "brief", f?.Brief ?? 0), (LinesWords.SentTools, "tools", f?.Tools ?? 0), (LinesWords.SentWords, "words", f?.Words ?? 0) }
+        var sent = f is null ? new List<Row>() : new[] { (LinesWords.SentBrief, "brief", f.Daoris), (LinesWords.SentTools, "tools", f.Tools), (LinesWords.SentWords, "words", f.Owner) }
             .Where(s => s.Item3 > 0).Select(s => Fact($"{context}/{s.Item2}", "sent", Text.Of(s.Item1), Text.Of(LinesWords.SentEstimate, Args(("tokens", N(s.Item3))))))
             .Append(Fact($"{context}/own", "sent", Text.Of(LinesWords.SentOwn), null)).ToList();
-        var share = f is { Used: { } used, Size: { } size and > 0 } ? (int)Math.Round(100.0 * used / size) : (int?)null;
-        yield return Fact(context, "context", Text.Written(part.Agent), share is null ? Text.Of(LinesWords.NotReported)
-            : Text.Of(LinesWords.ContextShare, Args(("share", N(share.Value)), ("used", N(f!.Used!.Value)), ("size", N(f.Size!.Value)))), share is null ? null : new() { ["share"] = share.Value }, [.. sent.Select(s => s.Id)]);
+        var share = f is { Used: { } used, Size: { } size and > 0 } ? (long)Math.Round(100.0 * used / size) : (long?)null;
+        yield return Fact(context, "context", name, f is null ? Text.Of(LinesWords.NotKept) : share is null ? Text.Of(LinesWords.NotReported)
+            : Text.Of(LinesWords.ContextShare, Args(("share", N(share.Value)), ("used", N(f.Used!.Value)), ("size", N(f.Size!.Value)))), share is null ? null : new() { ["share"] = share.Value }, [.. sent.Select(s => s.Id)]);
         foreach (var s in sent) yield return s;
 
-        var usage = $"usage/{line}/{n}";
-        var models = (part.ByModel ?? new Dictionary<string, Tokens>()).OrderBy(m => m.Key, StringComparer.Ordinal)
-            .Select(m => Fact($"{usage}/{m.Key}", "model", Text.Written(m.Key), Spent(m.Value), Counts(m.Value))).ToList();
-        yield return Fact(usage, "usage", Text.Written(part.Agent), part.Tokens is { } t ? Spent(t) : Text.Of(LinesWords.NotReported), part.Tokens is { } c ? Counts(c) : null, [.. models.Select(m => m.Id)]);
-        foreach (var m in models) yield return m;
-
-        if (f is null) yield break;
-        foreach (var (name, server) in f.Servers)
+        // A server Daoris gave: *given* until a call through it ends, then *answered*, or *failed* once every call through it failed (Daoris's own server, which it
+        // saw reached, is never failed: a call's error there is its tool's); its figure counts the calls that ended, by call id.
+        var servers = f is null ? new List<Row>() : f.Servers.Select(s =>
         {
-            var (state, key) = server.Last switch
-            {
-                CallState.Done => (RowState.Done, LinesWords.ServerAnswered),
-                CallState.Failed => (RowState.Failed, LinesWords.ServerFailed),
-                _ => (RowState.Idle, server.Connected ? LinesWords.ServerConnected : LinesWords.ServerGiven),
-            };
-            yield return Fact($"server/{line}/{n}/{name}", "server", Text.Written(name), Text.Of(key, Args(("calls", N(server.Calls)))), new() { ["calls"] = server.Calls }, state: state);
-        }
-    }
+            var (state, key) = s.Value.Ended.Count == 0 ? (RowState.Idle, s.Value.Connected ? LinesWords.ServerConnected : LinesWords.ServerGiven)
+                : !s.Value.Connected && s.Value.Ended.Values.All(e => e == CallState.Failed) ? (RowState.Failed, LinesWords.ServerFailed) : (RowState.Done, LinesWords.ServerAnswered);
+            return Fact($"server/{line}/{n}/{s.Key}", "server", Text.Written(s.Key), Text.Of(key, Args(("calls", N(s.Value.Ended.Count)))), new() { ["calls"] = s.Value.Ended.Count }, state: state);
+        }).ToList();
+        yield return Fact($"mcp/{line}/{n}", "mcp", name, f is null ? Text.Of(LinesWords.NotKept) : Text.Of(LinesWords.McpGiven, Args(("count", N(servers.Count)))),
+            f is null ? null : new() { ["servers"] = servers.Count }, [.. servers.Select(s => s.Id)]);
+        foreach (var s in servers) yield return s;
 
-    static int Int(long value) => (int)Math.Min(value, int.MaxValue);
+        var usage = $"usage/{line}/{n}";
+        var models = (part.Used?.ByModel ?? new Dictionary<string, Spent>()).OrderBy(m => m.Key, StringComparer.Ordinal)
+            .Select(m => Fact($"{usage}/{m.Key}", "model", Text.Written(m.Key), Tokens(m.Value), Counts(m.Value))).ToList();
+        yield return Fact(usage, "usage", name, part.Used is { } t ? Tokens(t) : Text.Of(LinesWords.NotReported), part.Used is { } c ? Counts(c) : null, [.. models.Select(m => m.Id)]);
+        foreach (var m in models) yield return m;
+    }
 
     static Row PartRow(string line, PartView part, LineState state, LimitView? limit, PartFigures? figures, Func<string?, Words>? who)
     {
@@ -257,8 +257,8 @@ internal sealed class LineRows : IRowSource
         var detail = new Text(new Words(part.Ended is null ? LinesWords.PartRunning : LinesWords.PartEnded, args, who is null ? null : new Dictionary<string, Words> { ["actor"] = who(part.Actor) }), null);
         var running = part.Ended is null && state.Running;
         var rowState = part.Ended switch { null => running ? RowState.Working : RowState.Idle, "Done" or "Cancelled" => RowState.Done, _ => RowState.Failed };
-        // What the part does now: it asks the owner's leave, it thinks (the agents' doors report no more of a turn), it is between turns, it is at its limit (until the
-        // deadline, where a reset is known), or it has ended.
+        // What the part does now: it asks the owner's leave, it is in a tool (a call its agent reported is open in the turn), it thinks, it is between turns, it is at
+        // its limit (until the deadline, where a reset is known), or it has ended.
         var atLimit = part.Ended == "Limit" && limit is not null && state.Parts[^1].Id == part.Id;
         var now = part.Ended switch
         {
