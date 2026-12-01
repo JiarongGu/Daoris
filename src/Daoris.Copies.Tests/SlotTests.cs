@@ -78,6 +78,26 @@ public class SlotTests
     }
 
     [Fact]
+    public async Task A_copy_carries_the_untracked_files_the_repository_declares_from_its_main_checkout_and_nothing_else()
+    {
+        using var rig = new Rig();
+        rig.Repo.Commit("daoris.gates.json", """{ "copies": { "carry": ["dep/patterns.txt", "a.txt", "../outside.txt", "dep/absent.txt"] } }""", "declare");
+        Directory.CreateDirectory(Path.Combine(rig.Repo.Folder, "dep"));
+        File.WriteAllText(Path.Combine(rig.Repo.Folder, "dep", "patterns.txt"), "private");
+        File.WriteAllText(Path.Combine(rig.Repo.Folder, "a.txt"), "edited in main, not committed");
+        File.WriteAllText(Path.Combine(rig.Scratch.Sub(""), "outside.txt"), "beyond the repository");
+        var copies = rig.Open();
+
+        var a = await Take(copies, "work-a");
+
+        Assert.Equal("private", File.ReadAllText(In(a, "dep", "patterns.txt")));   // ignored in main, so carried
+        Assert.Equal("one\n", File.ReadAllText(In(a, "a.txt")));   // a tracked file is the branch's, never carried over it
+        Assert.False(File.Exists(Path.Combine(Path.GetDirectoryName(a.Path)!, "outside.txt")));
+        Assert.False(File.Exists(In(a, "dep", "absent.txt")));
+        Assert.Equal("", Repo.GitIn(a.Path, true, "status", "--porcelain").Trim());   // nothing carried shows as a change
+    }
+
+    [Fact]
     public async Task HeadOf_reads_the_commit_a_held_copy_stands_on_and_refuses_a_copy_that_was_returned()
     {
         using var rig = new Rig();
