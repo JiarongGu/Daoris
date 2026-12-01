@@ -118,7 +118,9 @@ Kind `run`, one per open run and one per run finished in the last day: Title the
 (Build, Prove, Land, Return under way), Waiting (a requirement's answer or a lease, with its place), NeedsYou (an owner
 requirement), Done, Failed (stopped); `WaitsOn`, `Since`, `Deadline` from the judge; acts `stop` (confirm). Children: one
 row per requirement (kind `requirement`), each with its outcome and evidence (which agent and tier read it, which gate
-ran, and when). Words in `src/Daoris.Delivery/Words.json`.
+ran, and when), and each names its quest by `Subject`; the requirement a gate runs for offers `stop` (the run's). Beside them stand what works for the run, as actors the
+session rail lists: a row of kind `process` for the gate that runs now and one of kind `reader` for the agent that reads (the tier that ran once it has answered); and, for
+each requirement a gate answered, a row of kind `output` (a `well` of the last forty lines of the output the run keeps, as its child). Words in `src/Daoris.Delivery/Words.json`.
 
 ## Behaviours to prove (tests first, through the contract, with the stub agent and scratch repositories)
 

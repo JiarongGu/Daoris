@@ -45,7 +45,7 @@ public interface ICopies
     Task ReturnAsync(CopyLease copy, CancellationToken ct);                   // saves first if anything is unsaved, then frees
     Task<CopyLease> RestoreAsync(SaveId save, string holder, CancellationToken ct);
     Task<Proof> IsOnAsync(RepoId repo, string candidate, string line, CancellationToken ct);
-    IRowSource Rows { get; }                                                  // kind `copy` (09-rows.md)
+    IRowSource Rows { get; }                                                  // kinds `copy`, `fact` and `change` (09-rows.md)
 }
 ```
 
@@ -108,7 +108,11 @@ every 30 seconds, as the drive may have freed. Creation is `CopiesOptions` (`Loc
 - **Accepted as designed.** File modes come from the head (Windows has no executable bit to keep); empty folders are not
   saved; ignored files stay with the slot between holders.
 - **Rows.** Kind `copy`, one per slot: Idle (free), Working (leased, Detail the branch), Waiting (a take queued: its
-  reason and place), NeedsYou (a save refused, with why); acts `remove` on a free slot (confirm). Words in
+  reason and place), NeedsYou (a save refused, with why); acts `remove` on a free slot (confirm). A leased slot is about its branch (`Subject`, the key a line
+  is published under) and states, for the session rail, a `fact` row of class `folder` (the copy's folder: the one place a row carries a path, shown on the desktop
+  and never exchanged) and `change` rows read in-process from the copy against its base (what it was cut from where known, else the main checkout's head, from their
+  merge base): one of class `commit` for each commit beyond it, oldest first, and one of class `file` for each file that differs, committed or not, with the lines
+  added and removed (`copies.file`). A watch reads a held copy again every four seconds, since its work changes in its folder with no word to the keeper. Words in
   `src/Daoris.Copies/Words.json`, English and Chinese.
 
 ## Behaviours to prove (tests first, through the contract, on scratch repositories under `_fixtures/`)
