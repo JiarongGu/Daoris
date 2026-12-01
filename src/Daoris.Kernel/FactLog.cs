@@ -1,22 +1,25 @@
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Daoris.Kernel;
 
 /// <summary>One append-only JSON-lines file per stream. A state is always a fold of the facts, never stored. Writers of any
-/// process serialise on a lock file beside the stream; the sequence is read from the file at each append, never cached.</summary>
+/// process serialise on a lock file beside the stream; the sequence is read from the file at each append, never cached. A fact appended
+/// with an envelope carries it on its own line, and is told to the journal the bus attached, if any, after it is flushed.</summary>
 public sealed class FactLog<T>
 {
     static readonly TimeSpan LockWait = TimeSpan.FromSeconds(30);
     static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
 
-    sealed record Line(long Seq, DateTimeOffset At, T Fact);
+    sealed record Line(long Seq, DateTimeOffset At, T Fact, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Envelope? Envelope = null);
 
     readonly string path;
     readonly string lockName;
     readonly FileStore locks;
     readonly IClock clock;
     IReadOnlyList<long> unreadable = [];
+    Action<long, Envelope>? journal;
 
     public FactLog(string folder, string stream, IClock clock)
     {
@@ -24,7 +27,19 @@ public sealed class FactLog<T>
         locks = new FileStore(folder);
         path = Path.Combine(folder, stream + ".jsonl");
         lockName = stream + "-log";
+        Stream = stream;
         this.clock = clock;
+    }
+
+    public string Stream { get; }
+
+    /// <summary>Tells <paramref name="tell"/> each enveloped fact the log holds, then each one appended from now on, under the stream's lock: a fact
+    /// whose journal line a kill lost is told again, and the journal keeps one line per fact.</summary>
+    public void Journal(Action<long, Envelope> tell)
+    {
+        using var _ = locks.Lock(lockName, LockWait);
+        foreach (var line in Scan()) if (line.Envelope is { } envelope) tell(line.Seq, envelope);
+        journal = tell;
     }
 
     /// <summary>The 1-based line numbers, at the last read, of complete lines that are not a fact (a torn append is one). They stay
@@ -32,7 +47,7 @@ public sealed class FactLog<T>
     public IReadOnlyList<long> Unreadable => unreadable;
 
     /// <summary>Written and flushed to disk before it returns; returns the fact's sequence, which starts at 1.</summary>
-    public long Append(T fact)
+    public long Append(T fact, Envelope? envelope = null)
     {
         using var _ = locks.Lock(lockName, LockWait);
         using var stream = new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete);
@@ -43,10 +58,11 @@ public sealed class FactLog<T>
             if (stream.ReadByte() != '\n') { stream.WriteByte((byte)'\n'); stream.Flush(); }
         }
         var seq = Scan().Select(l => l.Seq).DefaultIfEmpty(0).Max() + 1;
-        var bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new Line(seq, clock.Now, fact), Options) + "\n");
+        var bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new Line(seq, clock.Now, fact, envelope), Options) + "\n");
         stream.Seek(0, SeekOrigin.End);
         stream.Write(bytes);
         stream.Flush(true);
+        if (envelope is not null) journal?.Invoke(seq, envelope);
         return seq;
     }
 
