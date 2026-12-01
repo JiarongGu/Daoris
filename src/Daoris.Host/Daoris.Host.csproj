@@ -19,9 +19,10 @@
     <ProjectReference Include="..\Daoris.Views\Daoris.Views.csproj" />
   </ItemGroup>
   <!-- The doctrine command ships with Daoris: built first, and laid in `doctrine/` beside whatever runs the host (the desktop, the tests), where a set-up runs
-       `daoris apply`. Nothing here references its code. -->
+       `daoris apply`. Nothing here references its code. Private="false": none of its outputs is copied beside the host by the reference itself, since its
+       `daoris.deps.json` would land as the desktop's `Daoris.deps.json` (one name to Windows) and the desktop could then load none of its packages. -->
   <ItemGroup>
-    <ProjectReference Include="..\Daoris.Doctrine\Daoris.Doctrine.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\Daoris.Doctrine\Daoris.Doctrine.csproj" ReferenceOutputAssembly="false" Private="false" />
   </ItemGroup>
   <Target Name="CarryDoctrine" AfterTargets="ResolveProjectReferences">
     <ItemGroup>
