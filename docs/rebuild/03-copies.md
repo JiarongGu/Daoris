@@ -19,7 +19,7 @@ public sealed class FactLog<T>                          // one append-only JSON-
 public sealed class Leases                             // the machine queue: places of a kind, first asked first served
 {
     public Leases(FileStore store, IClock clock);
-    public Task<Lease> TakeAsync(string kind, int places, string holder, string reason, CancellationToken ct);
+    public Task<Lease> TakeAsync(string kind, int places, string holder, string reason, string token, CancellationToken ct, Action? queued = null);   // `queued` is called once when the caller must wait
     public IReadOnlyList<LeaseView> Of(string kind);    // held and waiting, each with holder, reason, since and place
 }
 public sealed class Lease : IAsyncDisposable { public string Kind { get; } public string Holder { get; } }
