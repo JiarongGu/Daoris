@@ -30,6 +30,13 @@ paths, production and tests apart. Prints one row a unit (lines against ceiling)
 `tools`. Exit 1 when a unit is over either ceiling. With `--cut-over <unit>` it also fails when the repository total is
 not below the last recorded cut-over's total, and on success appends the new cut-over to `tools/units.json`.
 
+## `tools/sleeps-census.ts`
+
+Counts `Task.Delay`, `Thread.Sleep` and real timers (`PeriodicTimer`, `System.Threading.Timer`, `System.Timers.Timer`) in the `.cs`
+files git tracks under each unit's test folders, and compares the count with `sleeps` in `tools/units.json`. Exit 1 when
+the count is above it or the ceiling is not recorded; the ceiling is lowered by hand when the count falls. A test waits on
+the event it means, never on time.
+
 ## `tools/rebuild-checks.ts`
 
 The check set for one landing, in order, stopping at the first red, each step's wall time printed, the whole under five
@@ -37,7 +44,7 @@ minutes:
 
 1. `dotnet build Daoris.Rebuild.slnx -warnaserror` when the solution exists;
 2. `dotnet test Daoris.Rebuild.slnx --no-build` when it holds a test project;
-3. `node tools/size-census.ts`;
+3. `node tools/size-census.ts`, `node tools/references-census.ts` and `node tools/sleeps-census.ts`;
 4. the private-name scan: `dotnet run --project src/Daoris.Devkit/Daoris.Devkit.Cli -- verify --universal-only`
    (its `sensitive` line must say nothing found);
 5. `node --test tools/rebuild/` (the kit's own tests).

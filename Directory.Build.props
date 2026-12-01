@@ -23,6 +23,9 @@
     half and five minutes for a Process half. A Process half's bound sits above the budget because a kill ends the whole half: a case of a few git
     starts took 133 s with the machine's cores held by other builds, and a bound at the budget turned that load into a crashed host. A half that runs under a run-settings
     file is a Process half (`dotnet test` passes the file as VSTestSetting). No dump is written: the run's log names the test it ended on.
+    The rebuilt test projects that start git, node or stub processes (Agents, Copies, Delivery, Lines, Host) set two minutes in their own
+    project file: eight whole-solution runs at once, as a landing's load looks, took a push case past a minute and the 60 s bound crashed
+    the host each time, while a hang is still found well inside the land's five-minute step.
   -->
   <PropertyGroup>
     <VSTestBlameHang>true</VSTestBlameHang>
