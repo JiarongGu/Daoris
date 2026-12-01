@@ -137,7 +137,8 @@ public class MovesTests
         Assert.Empty(world.Facts(line).OfType<Delivered>());
 
         world.Reopen();
-        await world.Until(line, f => f.OfType<TurnEnded>().Any(), "the resumed turn's end");
+        // The turn's end and the word's delivery are written by two tasks, in either order: the test waits for both.
+        await world.Until(line, f => f.OfType<TurnEnded>().Any() && f.OfType<Delivered>().Any(d => d.Word == 1), "the resumed turn's end and the held word's delivery");
 
         var facts = world.Facts(line);
         var parts = facts.OfType<PartOpened>().ToList();
@@ -192,7 +193,7 @@ public class MovesTests
         Assert.Single(parts.Select(p => p.AccountId).Distinct());
         Assert.NotEqual(first.Conversation, parts[2].Conversation);
         Assert.DoesNotContain(facts.OfType<Waits>(), w => w.Why.StartsWith("fault", StringComparison.Ordinal));
-        var told = facts.OfType<TurnEnded>().Single().Last;
+        var told = facts.OfType<TurnEnded>().First().Last;   // the briefed part's first turn; a nudge may end a second before the facts are read
         Assert.Contains("not your memory", told);
         Assert.Contains("remember the second file", told);
     }

@@ -89,11 +89,14 @@ sealed class FlakyAgents(Func<IAgents> inner) : IAgents
 
 sealed class RecordingSupervision : ISupervision
 {
-    public readonly List<(string Role, LineId Line)> Asked = [];
+    readonly List<(string Role, LineId Line)> asked = [];
+
+    /// <summary>What was asked so far, copied under the lock the asks are written under: a part's task may be asking as a test reads.</summary>
+    public IReadOnlyList<(string Role, LineId Line)> Asked { get { lock (asked) return [.. asked]; } }
 
     public Task<bool> AskAsync(string role, string line, string question, CancellationToken ct)
     {
-        lock (Asked) Asked.Add((role, new LineId(line)));
+        lock (asked) asked.Add((role, new LineId(line)));
         return Task.FromResult(false);
     }
 }
@@ -109,7 +112,8 @@ sealed class World : IDisposable
     public readonly FakeClock Clock = new();
     public readonly Repo Repo;
     public readonly RecordingSupervision Supervision = new();
-    public readonly Accounts Accounts;
+    public Accounts Accounts { get; private set; }
+    int hosts;
     public readonly AccountId A;
     public readonly AccountId? B;
     public readonly string StubHome;
@@ -184,9 +188,14 @@ sealed class World : IDisposable
             catch (Exception e) when (e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception or FormatException) { }
         }
         // The fleet that outlives the kill notes each death against its account, as a dead host would not: those strikes are not the crash's.
-        var until = DateTime.UtcNow.AddSeconds(5);
-        while (DateTime.UtcNow < until && !Accounts.List().Any(a => a.RetryAt is not null)) Thread.Sleep(20);
+        // The restarted host reads a copy of the accounts as the kill left them, cleared of strikes; a strike the old fleet notes later, however
+        // long a loaded machine takes to note it, lands in the folder nobody reads.
         Fleet.Dispose();
+        var last = Scratch.Sub(hosts == 0 ? "accounts" : "accounts-" + hosts);
+        var next = new FileStore(Scratch.Sub("accounts-" + ++hosts));
+        var from = new FileStore(last);
+        foreach (var name in from.Names()) next.Write(name, from.Read<System.Text.Json.JsonElement>(name));
+        Accounts = new Accounts(next, Clock, TestAgents.All);
         foreach (var account in Accounts.List()) Accounts.Switch(account.Id, true);
         Copies.Dispose();
         Open();

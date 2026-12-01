@@ -10,4 +10,9 @@
     <IsPackable>false</IsPackable>
     <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
   </PropertyGroup>
+  <!-- A test project runs at most three tests at once (xunit's default is one per core). A test here starts git and stub processes, and a
+       machine that holds eight such runs, as a landing's load does, turned a test of ten seconds into minutes and past the kill bound. -->
+  <ItemGroup Condition="'$(IsTestProject)' == 'true'">
+    <Content Include="$(MSBuildThisFileDirectory)xunit.runner.json" Link="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>
