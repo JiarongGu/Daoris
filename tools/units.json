@@ -79,6 +79,19 @@
       }
     },
     {
+      "id": "plugins",
+      "paths": [
+        "src/Daoris.Plugins/"
+      ],
+      "tests": [
+        "src/Daoris.Plugins.Tests/"
+      ],
+      "ceiling": {
+        "production": 1200,
+        "tests": 850
+      }
+    },
+    {
       "id": "exchange",
       "paths": [
         "src/Daoris.Exchange/"
