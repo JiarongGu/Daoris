@@ -48,13 +48,17 @@ public sealed class Accounts
     static readonly TimeSpan LockWait = TimeSpan.FromSeconds(10);
     static readonly TimeSpan[] Backoff = new[] { 1, 2, 4, 8, 16 }.Select(m => TimeSpan.FromMinutes(m)).ToArray();
 
-    /// <summary>Adds an account of an agent in a folder it owns. It is on and not yet known to be signed in.</summary>
     /// <summary>Where the agent keeps the machine's own sign-in, for an account that uses it; null for a kind signed in by a key.</summary>
-    public string? MachineHomeOf(AgentId agent) => Adapter(agent)?.MachineHome;
+    public string? MachineHomeOf(AgentId agent) => (Adapter(agent) ?? throw new ArgumentException($"unknown agent '{agent.Value}'; known: {Names()}", nameof(agent))).MachineHome;
 
+    /// <summary>Adds an account of an agent in a folder it owns, which no other account holds: two accounts on one folder are one sign-in and one
+    /// quota counted twice. It is on and not yet known to be signed in.</summary>
     public AccountId Add(AgentId agent, string name, string folder)
     {
         var adapter = Adapter(agent) ?? throw new ArgumentException($"unknown agent '{agent.Value}'; known: {Names()}", nameof(agent));
+        var full = Path.GetFullPath(folder);
+        if (Read().FirstOrDefault(a => string.Equals(Path.GetFullPath(a.Folder), full, StringComparison.OrdinalIgnoreCase)) is { } holder)
+            throw new ArgumentException($"account '{holder.Name}' already keeps its sign-in in that folder");
         var id = $"acct-{Guid.NewGuid().ToString("N")[..8]}";
         Change(list => list.Add(new AccountFact(id, adapter.AccountKey, name, folder, clock.Now, On: true, SignedIn: false, AllowExtra: false,
             FailCount: 0, RetryAt: null, Note: null, Windows: [])));

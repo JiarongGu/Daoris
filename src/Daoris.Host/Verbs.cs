@@ -61,7 +61,7 @@ sealed class Verbs(Home home, Units units, Action look)
     }
 
     /// <summary>An account of its own home under this home, signed in by `account sign-in`; with `--machine`, one that uses the agent's own sign-in on this
-    /// machine (its own folder), already signed in where the agent is.</summary>
+    /// machine (its own folder), whose `account sign-in` reads the agent's state there and opens a browser only where it is signed out.</summary>
     string AddAccount(string agent, string name, bool machine)
     {
         if (!Name.IsMatch(name)) throw new Refusal($"'{name}' is not an account name (lower-case letters, digits, '.', '_' and '-')");

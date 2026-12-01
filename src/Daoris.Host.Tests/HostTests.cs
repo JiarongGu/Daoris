@@ -33,11 +33,14 @@ public class HostTests
 
         await home.OkAsync("account", "add", "claude-code", "m", "--machine");
         var refused = await home.SeatAsync("account", "add", "openai-compatible", "k", "--machine");
+        var twice = await home.SeatAsync("account", "add", "claude-code", "m2", "--machine");   // one sign-in is one account
 
         var stored = File.ReadAllText(Path.Combine(home.Folder, "agents", "accounts", "accounts.json"));
         Assert.Contains(JsonSerializer.Serialize(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude")).Trim('"'), stored);
         Assert.False(refused["ok"]!.GetValue<bool>());
-        Assert.Contains("sign-in", refused["text"]!.GetValue<string>());
+        Assert.Contains("no sign-in of the machine's own", refused["text"]!.GetValue<string>());
+        Assert.False(twice["ok"]!.GetValue<bool>());
+        Assert.Contains("account 'm' already keeps its sign-in", twice["text"]!.GetValue<string>());
     }
 
     [Fact]
