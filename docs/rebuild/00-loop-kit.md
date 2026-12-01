@@ -73,5 +73,5 @@ conflict) on a scratch repository made under `_fixtures/`. No test waits on time
 
 ## Out of this slice
 
-Deleting the merge tool, the old gates and `daoris.gates.json`, and rewriting the brief's *This repository* section,
-land after Daoris's in-flight work on this repository is wound down, through this kit.
+Deleting the merge tool and the old gates, and rewriting the brief's *This repository* section, landed after Daoris's
+in-flight work on this repository was wound down; `daoris.gates.json` folded into `daoris.json` with the doctrine (D381).

@@ -126,8 +126,10 @@ sealed class Plan
             return 1;
         }
         foreach (var (path, text) in plan.Writes) Text.Write(path, text);
+        var skills = Path.GetFullPath(Path.Combine(root, ".claude", "skills")) + Path.DirectorySeparatorChar;
         foreach (var path in plan.Removes)
         {
+            if (!Path.GetFullPath(path).StartsWith(skills, StringComparison.OrdinalIgnoreCase)) continue;   // a lock names only entries it wrote
             File.Delete(path);
             if (!Directory.EnumerateFileSystemEntries(Path.GetDirectoryName(path)!).Any()) Directory.Delete(Path.GetDirectoryName(path)!);
         }
