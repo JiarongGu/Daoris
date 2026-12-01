@@ -8,6 +8,7 @@
   "views.home.greeting.evening": { "en": "Good evening", "zh": "晚上好" },
   "views.act.caught-up": { "en": "Caught up", "zh": "已看完" },
   "views.side.earlier": { "en": "Earlier", "zh": "更早" },
+  "views.activity.count": { "en": "{count}", "zh": "{count}" },
   "views.status.waiting": { "en": "{count} waiting on you", "zh": "{count} 项等你处理" },
   "views.status.moving": { "en": "{count} moving", "zh": "{count} 项进行中" },
   "views.status.accounts": { "en": "{count} accounts", "zh": "{count} 个账号" },

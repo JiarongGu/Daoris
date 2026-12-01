@@ -32,11 +32,13 @@ public sealed record Act(string Verb, Words Label, bool Confirm);
 /// <summary>How is one of read, said, measured, guessed. Tier is the model tier that ran, where a model ran.</summary>
 public sealed record Evidence(string How, DateTimeOffset AsOf, string? Tier);
 
+/// <summary>Subject is the key of what the row is about, set by the unit that publishes it (a line's own key is its quest's id; a run and a question name the same
+/// key), so the window joins rows by it and never by their words. Opens is the place the window shows when the row is opened, set by Views where the row can be.</summary>
 public sealed record Row(
     string Id, string Kind, long Version,
     Text Title, Text? Detail,
     RowState State, Text? WaitsOn, DateTimeOffset? Since, DateTimeOffset? Deadline,
-    IReadOnlyList<Act> Acts, Evidence Evidence, IReadOnlyList<string> Children, Shape Shape = Shape.Line);
+    IReadOnlyList<Act> Acts, Evidence Evidence, IReadOnlyList<string> Children, Shape Shape = Shape.Line, string? Subject = null, string? Opens = null);
 
 public abstract record RowChange;
 public sealed record Upserted(Row Row) : RowChange;

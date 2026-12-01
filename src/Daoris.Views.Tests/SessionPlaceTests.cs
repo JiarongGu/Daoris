@@ -7,26 +7,26 @@ public class SessionPlaceTests
 {
     static readonly DateTimeOffset Noon = new(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
 
-    static Row Of(string id, string kind, string title, int minutes = 0, params string[] children) =>
-        new(id, kind, 1, Text.Written(title), null, RowState.Working, null, Noon.AddMinutes(minutes), null, [], new Evidence("read", Noon.AddMinutes(minutes), "tier"), children);
+    static Row Of(string id, string kind, string title, int minutes = 0, string? subject = null, params string[] children) =>
+        new(id, kind, 1, Text.Written(title), null, RowState.Working, null, Noon.AddMinutes(minutes), null, [], new Evidence("read", Noon.AddMinutes(minutes), "tier"), children, Shape.Line, subject);
 
     static Section Story(Layout panel) => panel.Regions.Single(r => r.Id == "region/main").Sections.Single(s => s.Id == "section/story");
 
     [Fact]
-    public void A_lines_place_holds_its_run_as_one_card_row_among_its_story_in_time_order_and_no_other_lines_run()
+    public void A_lines_place_holds_its_run_as_one_card_row_where_it_began_among_its_story_and_no_other_lines_run()
     {
-        // A run's title is the quest it delivers, and a line's id is its quest's; its requirements stand under it as its children, never beside it.
+        // A run names its line by Subject, never by its words: a run titled anything joins the line its Subject is. Its requirements stand under it as its children.
         var rows = new[]
         {
-            Of("line/q1", "line", "Add b"), Of("line/q2", "line", "Add c"),
-            Of("story/q1/000000", "story", "began", 1), Of("story/q1/000001", "story", "said", 5), Of("story/q2/000000", "story", "other", 2),
-            Of("run-1", "run", "q1", 3, "run-1/checks", "run-1/reader"), Of("run-1/checks", "requirement", "checks", 3), Of("run-1/reader", "requirement", "reader", 3),
-            Of("run-2", "run", "q2", 3, "run-2/checks"), Of("run-2/checks", "requirement", "checks", 3),
+            Of("line/q1", "line", "Add b", subject: "q1"), Of("line/q2", "line", "Add c", subject: "q2"),
+            Of("story/q1/000000", "story", "began", 1), Of("story/q1/000001", "story", "submitted", 2), Of("story/q1/000002", "story", "said", 5), Of("story/q2/000000", "story", "other", 2),
+            Of("run-1", "run", "Delivery run, reworded", 3, "q1", "run-1/checks", "run-1/reader"), Of("run-1/checks", "requirement", "checks", 3), Of("run-1/reader", "requirement", "reader", 3),
+            Of("run-2", "run", "q1", 3, "q2", "run-2/checks"), Of("run-2/checks", "requirement", "checks", 3),
         };
 
         var panel = Places.Of("session/q1", rows, Noon, Places.Tail);
 
-        Assert.Equal(["story/q1/000000", "run-1", "story/q1/000001"], Story(panel).Members);
+        Assert.Equal(["story/q1/000000", "story/q1/000001", "run-1", "story/q1/000002"], Story(panel).Members);
         Assert.Empty(Story(Places.Of("session/q3", rows, Noon, Places.Tail)).Members);
     }
 
@@ -36,7 +36,7 @@ public class SessionPlaceTests
         var rows = new[]
         {
             Of("story/q1/000000", "story", "a", 1), Of("story/q1/000001", "story", "b", 2), Of("story/q1/000002", "story", "c", 4),
-            Of("run-1", "run", "q1", 0),
+            Of("run-1", "run", "t", 0, "q1"),
         };
 
         var story = Story(Places.Of("session/q1", rows, Noon, 2));

@@ -129,7 +129,7 @@ internal sealed class LineRows : IRowSource
             [new Act("say", LinesWords.Say(LinesWords.ActSay), false), new Act("hand-over", LinesWords.Say(LinesWords.ActHandOver), false), new Act("stop", LinesWords.Say(LinesWords.ActStop), true)];
         var parts = state.Parts.Select(p => PartRow(line, p)).ToList();
         yield return new Row(id, LineKind, 0, Text.Written(state.Started.Title), Text.Written(state.Started.Branch), rowState, waits, state.Since, null,
-            acts, new Evidence("read", state.Since, null), [.. parts.Select(p => p.Id)]);
+            acts, new Evidence("read", state.Since, null), [.. parts.Select(p => p.Id)], Subject: line);   // a line is published under its quest's id: what a run and a question about it name
         foreach (var part in parts) yield return part;
     }
 

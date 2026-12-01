@@ -219,7 +219,7 @@ public class ViewsTests
     }
 
     [Fact]
-    public async Task An_ask_pressed_for_a_repository_starts_a_quest_and_a_line_that_Sessions_lists_and_the_lines_panel_holds_its_parts()
+    public async Task An_ask_pressed_for_a_repository_starts_a_quest_and_a_line_that_Home_lists_and_the_lines_panel_holds_its_parts()
     {
         using var home = new Home();
         await using var page = new Page(home);
@@ -248,36 +248,6 @@ public class ViewsTests
         Assert.NotNull(Row(panel, r => Is(r, "part")));
         Assert.NotEmpty(Row(panel, "section/story")!["children"]!.AsArray());
         Assert.NotEmpty(Row(await page.OpenShowingAsync("asks", "the ask", r => Is(r, "ask")), r => Is(r, "ask"))!["children"]!.AsArray());
-    }
-
-    [Fact]
-    public async Task Home_stands_in_regions_and_the_shell_row_lists_the_activities_and_the_status_items()
-    {
-        using var home = new Home();
-        await using var page = new Page(home);
-
-        var opened = await page.OpenShowingAsync("home", "composer/ask");
-
-        var root = Row(opened, "place/home")!;
-        Assert.Equal(["region/side", "region/main", "region/composer"], root["children"]!.AsArray().Select(c => (string?)c));
-        Assert.Contains("composer/ask", Row(opened, "region/composer")!["children"]!.AsArray().Select(c => (string?)c));
-        var shell = Row(opened, "place/shell")!;
-        var items = shell["children"]!.AsArray().Select(c => Row(opened, (string)c!)!).ToList();
-        Assert.Equal(["activity/home", "activity/asks", "activity/studio"], items.Where(i => (string?)i["kind"] == "activity").Select(i => (string?)i["id"]));
-        Assert.All(items.Where(i => (string?)i["kind"] == "status"), i => Assert.Equal("Status", (string?)i["shape"]));
-        Assert.Equal("Form", (string?)Row(opened, "composer/ask")!["shape"]);
-    }
-
-    [Fact]
-    public async Task Pressing_Caught_up_on_Home_answers_with_the_section_and_is_not_refused()
-    {
-        using var home = new Home();
-        await using var page = new Page(home);
-        await page.OpenAsync();
-
-        var reply = await page.PressAsync("section/finished", "caught-up", 1L);
-
-        Assert.True(reply["refusal"] is null && reply["row"] is not null, reply.ToJsonString());
     }
 
     [Fact]

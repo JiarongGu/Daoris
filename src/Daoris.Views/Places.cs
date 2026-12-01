@@ -3,13 +3,15 @@ using Daoris.Kernel.Rows;
 namespace Daoris.Views;
 
 /// <summary>One section of a region: the rows chosen for it, in order, a note the section itself carries (how many are not shown) and the acts it offers.</summary>
-public sealed record Section(string Id, string Title, IReadOnlyList<string> Members, Text? Detail = null, IReadOnlyList<Act>? Acts = null);
+/// <summary>`State` is the section's own (the sections that wait on the owner are NeedsYou while they hold anything, so the window colours them without reading an id), and `Draw`, where set, is the shape its members are drawn in here.</summary>
+public sealed record Section(string Id, string Title, IReadOnlyList<string> Members, Text? Detail = null, IReadOnlyList<Act>? Acts = null, RowState State = RowState.Idle, Shape? Draw = null);
 
 /// <summary>A region of a place (`region/side`, `region/main`, `region/composer`): its sections, and rows that stand directly in it. The window's template maps a region to a slot.</summary>
 public sealed record Region(string Id, IReadOnlyList<Section> Sections, IReadOnlyList<string> Own);
 
-/// <summary>A place: its root row, its regions, and what the shell around every place says (what waits on the owner, what moves, how many accounts there are).</summary>
-public sealed record Layout(string Root, string Title, IReadOnlyList<Region> Regions, int Waiting, int Moving, int Accounts, string? Greeting = null);
+/// <summary>A place: its root row, its regions, what the shell around every place says (what waits on the owner, what moves, how many accounts there are) and, for the
+/// conversations it lists, the place each opens.</summary>
+public sealed record Layout(string Root, string Title, IReadOnlyList<Region> Regions, int Waiting, int Moving, int Accounts, IReadOnlyDictionary<string, string> Opens, string? Greeting = null);
 
 /// <summary>The places as pure functions over the rows the units judged: which rows stand in which region and section, in what order. Nothing here computes a
 /// state, a wait, a deadline or an act; it chooses, orders and counts by the fields the rows already carry. The places are `home`, `session/&lt;line&gt;` (one
@@ -46,35 +48,36 @@ public static class Places
 
     static readonly IReadOnlyList<Act> CaughtUp = [new Act(HomePlace.CaughtUpVerb, new Words("views.act.caught-up"), false)];
 
-    /// <summary>The conversations: the lines that need the owner, those moving, those that ended since the owner left, and the earlier ones.</summary>
-    static Region SideOf(IReadOnlyCollection<Row> rows, DateTimeOffset seen)
-    {
-        var lines = OfKind(rows, "line").ToList();
-        bool Over(Row r) => r.State is RowState.Done or RowState.Failed;
-        return new Region(Side,
-        [
-            new Section("side/waiting", "views.home.waiting", Ids(lines.Where(r => r.State == RowState.NeedsYou).OrderBy(At).ThenBy(r => r.Id, StringComparer.Ordinal))),
-            new Section("side/moving", "views.home.moving", Ids(lines.Where(r => r.State is RowState.Working or RowState.Waiting).OrderBy(At).ThenBy(r => r.Id, StringComparer.Ordinal))),
-            new Section("side/finished", "views.home.finished", Ids(Newest(lines.Where(r => Over(r) && At(r) > seen)))),
-            new Section(Earlier, "views.side.earlier", Ids(Newest(lines.Where(r => r.State == RowState.Idle || Over(r) && At(r) <= seen)))),
-        ], []);
-    }
+    static Section Of(string id, string title, IReadOnlyList<Row> rows, Shape? draw = null, bool waits = false) =>
+        new(id, title, Ids(rows), State: waits && rows.Count > 0 ? RowState.NeedsYou : RowState.Idle, Draw: draw);
+
+    /// <summary>The conversations, from the one selection Home reads too: what needs the owner, what moves, what ended since the owner left, and the earlier ones.</summary>
+    static Region SideOf(HomePlace.Chosen chosen) => new(Side,
+    [
+        Of("side/waiting", "views.home.waiting", chosen.Waiting, waits: true),
+        Of("side/moving", "views.home.moving", chosen.Moving),
+        Of("side/finished", "views.home.finished", chosen.Finished),
+        Of(Earlier, "views.side.earlier", chosen.Earlier),
+    ], []);
 
     /// <summary>The place's layout; `seen` is the owner's seen mark (Home's "finished since you left") and `tail` how many story entries a line's panel shows.</summary>
     public static Layout Of(string place, IReadOnlyCollection<Row> rows, DateTimeOffset seen, int tail)
     {
         IReadOnlyList<string> Own(string id) => Ids(rows.Where(r => r.Id == id));
-        var top = HomePlace.Sections(rows, seen);
-        var side = SideOf(rows, seen);
+        var chosen = HomePlace.Select(rows, seen);
+        var side = SideOf(chosen);
         Layout Place(string name, string title, IReadOnlyList<Section> main, IReadOnlyList<string> composer, string? greeting = null) =>
             new($"place/{name}", title, [side, new Region(Main, main, []), new Region(Composer, [], composer)],
-                top[HomePlace.Waiting].Count, top[HomePlace.Moving].Count, OfKind(rows, "account").Count(), greeting);
+                chosen.Waiting.Count, chosen.Moving.Count, OfKind(rows, "account").Count(), chosen.Opens, greeting);
         switch (place)
         {
             case "home":
                 return Place("home", "views.place.home",
                 [
-                    .. HomePlace.Titles.Select(t => new Section(t.Id, t.Title, top[t.Id], null, t.Id == HomePlace.Finished && top[t.Id].Count > 0 ? CaughtUp : null)),
+                    // What waits on the owner is drawn as decision cards, what moves and what finished as lines.
+                    Of(HomePlace.Waiting, "views.home.waiting", chosen.Waiting, Shape.Card, waits: true),
+                    Of(HomePlace.Moving, "views.home.moving", chosen.Moving),
+                    Of(HomePlace.Finished, "views.home.finished", chosen.Finished) with { Acts = chosen.Finished.Count > 0 ? CaughtUp : null },
                 ], Own("composer/ask"), "greeting");
             case "asks":
                 return Place("asks", "views.place.asks", [new Section("section/asks", "views.asks.list", Ids(Newest(OfKind(rows, "ask"))))], Own("composer/ask"));
@@ -88,9 +91,9 @@ public static class Places
                 var line = place[SessionPrefix.Length..];
                 var story = rows.Where(r => r.Kind == "story" && r.Id.StartsWith($"story/{line}/", StringComparison.Ordinal)).OrderBy(At).ThenBy(r => r.Id, StringComparer.Ordinal).ToList();
                 var earlier = Math.Max(0, story.Count - tail);
-                // The line's delivery run is one row among its story, at the time it began: Delivery titles a run with the quest it delivers, and a line's id is its
-                // quest's. Its requirements (the checks, the reader, each with state, findings and the tier that ran) stand under it as its children.
-                var told = story.Skip(earlier).Concat(OfKind(rows, "run").Where(r => r.Title.Authored == line)).OrderBy(At).ThenBy(r => r.Id, StringComparer.Ordinal);
+                // The line's delivery run is one row among its story, at the time it began (a run's Since is its start): it names its line by Subject, the key a line
+                // is published under, so no wording joins them. Its requirements (the checks, the reader, each with state, findings and the tier that ran) stand under it as its children.
+                var told = story.Skip(earlier).Concat(OfKind(rows, "run").Where(r => r.Subject == line)).OrderBy(At).ThenBy(r => r.Id, StringComparer.Ordinal);
                 return Place(place, "views.place.session",
                 [
                     new Section("section/session", "views.session.header", Own($"line/{line}")),

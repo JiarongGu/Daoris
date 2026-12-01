@@ -17,6 +17,7 @@ public sealed class ViewService : IDisposable
     readonly object gate = new();
     readonly Dictionary<string, Row> known = [];
     readonly Dictionary<string, (string Signature, long Version)> made = [];
+    DateTimeOffset left;   // the seen mark, kept here: the log is read once, when the service starts, and MarkLeft moves it
     TaskCompletionSource pulse = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public ViewService(IReadOnlyList<IRowSource> sources, string folder, IClock clock, Action afterPress, Action<string> log)
@@ -27,6 +28,7 @@ public sealed class ViewService : IDisposable
         this.log = log;
         Directory.CreateDirectory(folder);
         seen = new FactLog<string>(folder, "seen", clock);
+        left = seen.Read().Select(e => e.At).DefaultIfEmpty(DateTimeOffset.MinValue).Max();
         foreach (var source in sources) _ = Task.Run(() => WatchAsync(source));
     }
 
@@ -73,12 +75,12 @@ public sealed class ViewService : IDisposable
                 rows[id] = row;
                 foreach (var child in row.Children) Take(child);
             }
-            Row Make(string id, Text title, IReadOnlyList<string> children, string kind, Shape shape = Shape.Region, Text? detail = null, RowState state = RowState.Idle, IReadOnlyList<Act>? acts = null)
+            Row Make(string id, Text title, IReadOnlyList<string> children, string kind, Shape shape = Shape.Region, Text? detail = null, RowState state = RowState.Idle, IReadOnlyList<Act>? acts = null, string? opens = null)
             {
-                var signature = System.Text.Json.JsonSerializer.Serialize(new object?[] { children, title, detail, state, acts });   // everything the row holds: a changed count raises its version
+                var signature = System.Text.Json.JsonSerializer.Serialize(new object?[] { children, title, detail, state, acts, opens });   // everything the row holds: a changed count raises its version
                 var version = made.TryGetValue(id, out var last) ? last.Signature == signature ? last.Version : last.Version + 1 : 1;
                 made[id] = (signature, version);
-                return new Row(id, kind, version, title, detail, state, null, null, null, acts ?? [], new Evidence("measured", clock.Now, null), children, shape);
+                return new Row(id, kind, version, title, detail, state, null, null, null, acts ?? [], new Evidence("measured", clock.Now, null), children, shape, null, opens);
             }
             var regions = new List<string>();
             foreach (var region in layout.Regions)
@@ -86,8 +88,14 @@ public sealed class ViewService : IDisposable
                 var children = new List<string>();
                 foreach (var section in region.Sections)
                 {
-                    foreach (var member in section.Members) Take(member);
-                    rows[section.Id] = Make(section.Id, Text.Of(section.Title), section.Members, "section", Shape.Region, section.Detail, acts: section.Acts);
+                    foreach (var member in section.Members)
+                    {
+                        Take(member);
+                        // A conversation opens its session, and the section that says how it is drawn here draws it so (a line that waits on the owner as a decision card).
+                        if (rows.TryGetValue(member, out var taken))
+                            rows[member] = taken with { Shape = section.Draw ?? taken.Shape, Opens = layout.Opens.GetValueOrDefault(member) ?? taken.Opens };
+                    }
+                    rows[section.Id] = Make(section.Id, Text.Of(section.Title), section.Members, "section", Shape.Region, section.Detail, section.State, section.Acts);
                     children.Add(section.Id);
                 }
                 foreach (var own in region.Own) { Take(own); children.Add(own); }
@@ -106,8 +114,9 @@ public sealed class ViewService : IDisposable
                 var items = new List<string>();
                 void Put(Row row) { rows[row.Id] = row; items.Add(row.Id); }
                 foreach (var name in Places.Rail)
-                    Put(Make($"activity/{name}", Text.Of($"views.place.{name}"), [], "activity", Shape.Line,
-                        detail: name == "home" && around.Waiting > 0 ? Text.Written(around.Waiting.ToString(System.Globalization.CultureInfo.InvariantCulture)) : null));
+                    Put(Make($"activity/{name}", Text.Of($"views.place.{name}"), [], "activity", Shape.Activity,
+                        detail: name == "home" && around.Waiting > 0 ? Text.Of("views.activity.count", new Dictionary<string, string> { ["count"] = around.Waiting.ToString(System.Globalization.CultureInfo.InvariantCulture) }) : null,
+                        opens: name));
                 Row Count(string id, string words, int n, RowState state) =>
                     Make(id, Text.Of(words, new Dictionary<string, string> { ["count"] = n.ToString(System.Globalization.CultureInfo.InvariantCulture) }), [], "status", Shape.Status, null, state);
                 Put(Count("status/waiting", "views.status.waiting", around.Waiting, around.Waiting > 0 ? RowState.NeedsYou : RowState.Idle));
@@ -139,10 +148,15 @@ public sealed class ViewService : IDisposable
     }
 
     /// <summary>The moment the owner's window last closed (the minimum when it never has): what "finished since you left" reads.</summary>
-    public DateTimeOffset Since => seen.Read().Select(e => e.At).DefaultIfEmpty(DateTimeOffset.MinValue).Max();
+    public DateTimeOffset Since { get { lock (gate) return left; } }
 
     /// <summary>The window closed: the seen mark moves to now.</summary>
-    public void MarkLeft() => seen.Append("left");
+    public void MarkLeft()
+    {
+        var now = clock.Now;
+        seen.Append("left");
+        lock (gate) left = now > left ? now : left;
+    }
 
     public void Dispose() => life.Cancel();
 }

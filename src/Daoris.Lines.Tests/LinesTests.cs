@@ -240,6 +240,7 @@ public class LinesTests
         Assert.IsNotType<Decision.Resume>(Decider.Decide(sent with { Running = false }, Trigger.TurnEnded));   // the uncertain word is not among what goes
         var row = LineRows.Describe("q", sent with { Running = false }).First();
         Assert.Equal((RowState.NeedsYou, "lines.waits.uncertain"), (row.State, row.WaitsOn!.Words!.Key));
+        Assert.Equal("q", row.Subject);   // the key a run and a question about the line name, so the window joins them by it
 
         Assert.Single(Of(open, said, new Sending(1), new Unsent(1)).Pending);   // saying it failed: held for the next turn's end
         Assert.Empty(Of(open, said, new Sending(1), new Delivered(1)).Uncertain);

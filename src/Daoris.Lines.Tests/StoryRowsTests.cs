@@ -31,8 +31,8 @@ public class StoryRowsTests
             new Said(1, "please add b", Level.Ordinary, "owner", null), new Said(2, "keep going", Level.Ordinary, "lines", null),
             new TurnEnded(1, "done, b added"), new Submitted("abc"));
 
-        Assert.Equal([Shape.Rule, Shape.SaidOwner, Shape.Line, Shape.SaidAgent, Shape.Rule], rows.Select(r => r.Shape));
-        var turn = rows.Single(r => r.Shape == Shape.SaidAgent);
+        Assert.Equal([Shape.Rule, Shape.SaidOwner, Shape.SaidAgent, Shape.SaidAgent, Shape.Rule], rows.Select(r => r.Shape));
+        var turn = rows.Single(r => r.Shape == Shape.SaidAgent && r.Evidence.Tier is not null);   // what anyone but the owner said is an agent's entry, never a full row card
         Assert.Equal(("claude-code", "sonnet-4"), (turn.Detail!.Authored, turn.Evidence.Tier));
     }
 }

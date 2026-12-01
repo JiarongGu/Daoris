@@ -22,9 +22,9 @@ internal static class StoryRows
             else if (fact is PartTier { Ran: not null } tier) tiers[tier.Part] = tier.Ran;
             var (title, detail) = Entry(fact);
             if (title is null) continue;
-            // An agent's words name the agent and the tier that ran; the owner's are the owner's; the rest of the story is steps and short lines.
+            // An agent's words (or any other speaker's) name who spoke and the tier that ran; the owner's are the owner's; the rest of the story is steps and short lines.
             var turn = fact as TurnEnded;
-            var shape = fact switch { Said { By: "owner" } => Shape.SaidOwner, Said => Shape.Line, TurnEnded => Shape.SaidAgent, _ => Shape.Rule };
+            var shape = fact switch { Said { By: "owner" } => Shape.SaidOwner, Said => Shape.SaidAgent, TurnEnded => Shape.SaidAgent, _ => Shape.Rule };
             if (turn is not null && agents.TryGetValue(turn.Part, out var agent)) detail = Text.Written(agent);
             yield return new Row($"story/{line}/{i.ToString("D6", CultureInfo.InvariantCulture)}", StoryKind, 0, title, detail, RowState.Idle, null, at, null, [],
                 new Evidence("read", at, turn is not null ? tiers.GetValueOrDefault(turn.Part) : null), [], shape);
