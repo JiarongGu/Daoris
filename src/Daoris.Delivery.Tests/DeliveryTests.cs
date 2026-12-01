@@ -33,31 +33,6 @@ public class DeliveryTests
     }
 
     [Fact]
-    public async Task A_conflict_on_landing_waits_on_the_owner_with_the_paths_and_never_lands()
-    {
-        using var rig = new Rig();
-        var (run, commit) = await rig.Build("work", "a.txt", "theirs\n");
-        var edit = rig.Repo.Commit("a.txt", "ours\n", "line edit");
-        await rig.Delivery.SubmitAsync(run, commit, Bound);
-        await rig.Delivery.LookAsync(Bound);
-        var first = rig.Delivery.Judge(run);
-        rig.Clock.Now += TimeSpan.FromMinutes(5);
-        var leases = rig.Leases;
-        var other = await leases.TakeAsync("land.r.main", 1, "someone else", "landing", "other", Bound);
-        var looking = rig.Delivery.LookAsync(Bound);
-        while (leases.Of("land.r.main").Count < 2) await Task.Delay(50, Bound);   // a look that meets the lease held by another
-        await other.DisposeAsync();
-        await looking;
-
-        Assert.Equal((Step.Land, "conflict"), (first.Step, first.On));
-        Assert.Equal(first, rig.Delivery.Judge(run));   // neither look restarted the wait
-        Assert.Equal(edit, rig.Repo.Git("rev-parse", "main").Trim());
-        var row = Assert.Single(await rig.Rows(1));
-        Assert.Equal(RowState.NeedsYou, row.State);
-        Assert.Equal("a.txt", row.WaitsOn!.Words!.Args!["paths"]);
-    }
-
-    [Fact]
     public async Task A_restart_in_the_middle_of_landing_ends_with_one_landing_and_one_witness()
     {
         using var rig = new Rig();

@@ -1,0 +1,88 @@
+using Daoris.Copies;
+using Xunit;
+
+namespace Daoris.Delivery.Tests;
+
+[Trait("Category", "Process")]
+public class LandTests
+{
+    static CancellationToken Bound => Rig.Bound;
+
+    // A gate that fails only where both x.txt and y.txt are in the copy: two changes each green alone, red together.
+    const string Together = "import fs from 'node:fs'; if (fs.existsSync('x.txt') && fs.existsSync('y.txt')) { console.log('x and y together'); process.exit(1); }";
+    const string Checks = """{ "gates": [ { "name": "checks", "run": "node gate.mjs", "minutes": 1 } ] }""";
+
+    [Fact]
+    public async Task A_line_that_moved_gets_its_merge_proved_again_and_a_red_there_does_not_land()
+    {
+        using var rig = new Rig(Checks, files: [("gate.mjs", Together)]);
+        var (run, commit) = await rig.Build("work", "y.txt", "y\n");
+        var moved = rig.Repo.Commit("x.txt", "x\n", "the line moves on");
+        await rig.Delivery.SubmitAsync(run, commit, Bound);
+        await rig.Delivery.LookAsync(Bound);
+
+        var red = Assert.Single(rig.All(run).OfType<Red>());
+        Assert.Contains("x and y together", red.Findings);
+        Assert.Equal((Step.Build, "builder"), (rig.Delivery.Judge(run).Step, rig.Delivery.Judge(run).On));
+        Assert.Equal(moved, rig.Repo.Git("rev-parse", "main").Trim());
+        Assert.Empty(rig.All(run).OfType<Landed>());
+    }
+
+    [Fact]
+    public async Task A_conflict_goes_back_to_the_builder_with_its_paths_and_asks_no_owner()
+    {
+        using var rig = new Rig();
+        var (run, commit) = await rig.Build("work", "a.txt", "theirs\n");
+        var edit = rig.Repo.Commit("a.txt", "ours\n", "line edit");
+        await rig.Delivery.SubmitAsync(run, commit, Bound);
+        await rig.Delivery.LookAsync(Bound);
+
+        var red = Assert.Single(rig.All(run).OfType<Red>());
+        Assert.Contains("a.txt", red.Findings);
+        Assert.Contains(edit[..8], red.Findings);   // where the line stands now: what to rebase onto
+        Assert.Equal((Step.Build, "builder"), (rig.Delivery.Judge(run).Step, rig.Delivery.Judge(run).On));
+        Assert.Empty(rig.Answerers.Asked);
+
+        // The builder rebases and submits again: the run lands.
+        var copy = rig.CopyPath("work");
+        Repo.GitIn(copy, "merge", "-X", "theirs", "main");
+        await rig.Delivery.SubmitAsync(run, Repo.GitIn(copy, "rev-parse", "HEAD").Trim(), Bound);
+        await rig.Delivery.LookAsync(Bound);
+        Assert.Equal(Step.Done, rig.Delivery.Judge(run).Step);
+    }
+
+    [Fact]
+    public async Task A_conflict_still_there_after_the_rebases_waits_on_the_owner_with_the_paths_and_never_lands()
+    {
+        using var rig = new Rig();
+        var (run, commit) = await rig.Build("work", "a.txt", "theirs\n");
+        var edit = rig.Repo.Commit("a.txt", "ours\n", "line edit");
+        for (var i = 0; i < 3; i++)
+        {
+            await rig.Delivery.SubmitAsync(run, i == 0 ? commit : rig.Commit("work", "a.txt", "theirs " + i + "\n"), Bound);
+            await rig.Delivery.LookAsync(Bound);
+        }
+
+        Assert.Equal(2, rig.All(run).OfType<Red>().Count());
+        var waiting = rig.Delivery.Judge(run);
+        Assert.Equal((Step.Land, "conflict"), (waiting.Step, waiting.On));
+        Assert.Equal(edit, rig.Repo.Git("rev-parse", "main").Trim());
+        Assert.Equal("a.txt", rig.All(run).OfType<Blocked>().Last().Paths.Single());
+    }
+
+    [Fact]
+    public async Task A_generated_file_that_differs_does_not_block_or_conflict_and_the_line_keeps_its_copy()
+    {
+        using var rig = new Rig("""{ "delivery": { "generated": ["*.lock"] } }""", files: [("api.lock", "base\n")]);
+        var (run, _) = await rig.Build("work", "api.lock", "theirs\n");
+        var commit = rig.Commit("work", "b.txt", "feature\n");
+        rig.Repo.Commit("api.lock", "ours\n", "the line regenerates it");
+        await rig.Delivery.SubmitAsync(run, commit, Bound);
+        await rig.Delivery.LookAsync(Bound);
+
+        Assert.Equal(Step.Done, rig.Delivery.Judge(run).Step);
+        Assert.Empty(rig.All(run).OfType<Red>());
+        Assert.Equal("ours\n", File.ReadAllText(Path.Combine(rig.Repo.Folder, "api.lock")));
+        Assert.True(File.Exists(Path.Combine(rig.Repo.Folder, "b.txt")));
+    }
+}
