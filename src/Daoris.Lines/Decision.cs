@@ -27,7 +27,7 @@ internal abstract record Decision
     public sealed record Wait(string Why) : Decision;
     public sealed record Hold(string Why) : Decision;
     /// <summary>Open the next part on this agent and account: the part's own account, where it is ready again, goes on in its conversation;
-    /// any other is briefed. Why is `limit`, `restart` or `agent`.</summary>
+    /// any other is briefed. Why is `limit`, `restart`, `transient` or `agent`.</summary>
     public sealed record Move(AgentId Agent, AccountId Account, string Why) : Decision;
     /// <summary>No account is ready: wait for the earliest moment one is.</summary>
     public sealed record Park(DateTimeOffset Until) : Decision;
@@ -85,7 +85,7 @@ static class Decider
     {
         var last = line.Parts.LastOrDefault();
         var agent = new AgentId(last?.Agent ?? line.Started.Agent);
-        var why = last?.Ended == "Lost" ? "restart" : "limit";
+        var why = last?.Ended switch { "Lost" => "restart", "Transient" => "transient", _ => "limit" };
         var picked = reach.Picked is { } p && reach.Same.Any(a => a.Id == p) ? p : null;   // a pick of another agent's account does not bind this one
         IReadOnlyList<AccountReading> same = picked is { } pick ? [.. reach.Same.Where(a => a.Id == pick)] : reach.Same;
         IReadOnlyList<Candidate> next = picked is null ? reach.Next : [];

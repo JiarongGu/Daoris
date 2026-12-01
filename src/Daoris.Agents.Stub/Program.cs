@@ -198,7 +198,8 @@ static class Acp
         if (text.Contains("stub:leak")) { Console.Error.WriteLine($"key {Environment.GetEnvironmentVariable("DAORIS_API_KEY")} at https://user:hunter2@host.example/v1"); throw new Exit(3); }
         // Test only (this program is referenced by test projects alone and never ships): the words a provider's overload error carries,
         // so a test can see a part end as transient and be retried.
-        if (text.Contains("stub:overloaded")) throw new Refusal(-32000, "API Error: 529 overloaded_error");
+        // While a file named `provider-down` is in the account home, every prompt meets it, so a retry (which carries no cue) meets it too.
+        if (text.Contains("stub:overloaded") || File.Exists(Path.Combine(home, "provider-down"))) throw new Refusal(-32000, "API Error: 529 overloaded_error");
         if (text.Contains("stub:signout")) throw new Refusal(-32000, "authentication required");
         if (text.Contains("stub:refuse")) return Stop("refusal");
         if (text.Contains("stub:limit")) { Update("agent_message_chunk", "You've hit your session limit · resets 7am (UTC)"); return Stop("end_turn"); }
