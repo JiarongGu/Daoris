@@ -50,6 +50,7 @@ public class QuestionTests
         var row = await TheRow(work, id);
         Assert.Equal((RowState.Waiting, "reader"), (row.State, row.WaitsOn!.Words!.Args!["role"]));
         Assert.Empty(row.Acts);
+        Assert.Equal(Shape.Card, row.Shape);   // a question is drawn as the decision card, said by its source
 
         await work.BindAsync(id, "reader-1");
         await work.AnswerAsync(id, Outcome.Pass, "sound", work.Holder(), Ct, "sonnet-4");

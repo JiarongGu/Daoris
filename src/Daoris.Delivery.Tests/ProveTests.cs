@@ -141,6 +141,7 @@ public class ProveTests
         var rows = await rig.Rows(2);
         var child = Assert.Single(rows, r => r.Kind == "requirement");
         Assert.Equal([child.Id], rows.Single(r => r.Kind == "run").Children);
+        Assert.Equal((Shape.Run, Shape.Requirement), (rows.Single(r => r.Kind == "run").Shape, child.Shape));
         Assert.Equal((RowState.Failed, "agent:stub-quiet"), (child.State, child.Detail!.Words!.Args!["answerer"]));
         Assert.NotNull(child.Evidence.Tier);
     }

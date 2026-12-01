@@ -23,4 +23,16 @@ public class StoryRowsTests
         }
         Assert.Equal("short", rows[2].Title.Authored);
     }
+
+    [Fact]
+    public void Each_entry_says_its_shape_and_an_agents_turn_names_the_agent_and_the_tier_that_ran()
+    {
+        var rows = Rows(new PartOpened(1, "claude-code", "a", "acc", "c", "why"), new PartTier(1, "sonnet-4"),
+            new Said(1, "please add b", Level.Ordinary, "owner", null), new Said(2, "keep going", Level.Ordinary, "lines", null),
+            new TurnEnded(1, "done, b added"), new Submitted("abc"));
+
+        Assert.Equal([Shape.Rule, Shape.SaidOwner, Shape.Line, Shape.SaidAgent, Shape.Rule], rows.Select(r => r.Shape));
+        var turn = rows.Single(r => r.Shape == Shape.SaidAgent);
+        Assert.Equal(("claude-code", "sonnet-4"), (turn.Detail!.Authored, turn.Evidence.Tier));
+    }
 }

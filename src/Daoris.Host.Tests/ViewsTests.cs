@@ -233,8 +233,8 @@ public class ViewsTests
         var reply = await page.PressAsync("composer/ask", "ask", new { repo = "repository/r", words = "Add b.txt\nstub:build b.txt feature" });
 
         Assert.True(reply["refusal"] is null, reply.ToJsonString());
-        var sessions = await page.OpenAsync("sessions");   // the line may be in the snapshot, or arrive as a change to the open place
-        var found = Row(sessions, r => Is(r, "line")) ?? (await page.ChangeAsync("the line in Sessions", c => c["upsert"]!.AsArray().Any(r => Is(r, "line")), from))["upsert"]!.AsArray().First(r => Is(r, "line"));
+        var sessions = await page.OpenAsync("home");   // the line may be in the snapshot, or arrive as a change to the open place
+        var found = Row(sessions, r => Is(r, "line")) ?? (await page.ChangeAsync("the line on Home", c => c["upsert"]!.AsArray().Any(r => Is(r, "line")), from))["upsert"]!.AsArray().First(r => Is(r, "line"));
         var line = (string)found!["id"]!;
         var place = "session/" + line.Replace("line/", "");
         from = page.Changes.Count;
@@ -248,6 +248,36 @@ public class ViewsTests
         Assert.NotNull(Row(panel, r => Is(r, "part")));
         Assert.NotEmpty(Row(panel, "section/story")!["children"]!.AsArray());
         Assert.NotEmpty(Row(await page.OpenShowingAsync("asks", "the ask", r => Is(r, "ask")), r => Is(r, "ask"))!["children"]!.AsArray());
+    }
+
+    [Fact]
+    public async Task Home_stands_in_regions_and_the_shell_row_lists_the_activities_and_the_status_items()
+    {
+        using var home = new Home();
+        await using var page = new Page(home);
+
+        var opened = await page.OpenShowingAsync("home", "composer/ask");
+
+        var root = Row(opened, "place/home")!;
+        Assert.Equal(["region/side", "region/main", "region/composer"], root["children"]!.AsArray().Select(c => (string?)c));
+        Assert.Contains("composer/ask", Row(opened, "region/composer")!["children"]!.AsArray().Select(c => (string?)c));
+        var shell = Row(opened, "place/shell")!;
+        var items = shell["children"]!.AsArray().Select(c => Row(opened, (string)c!)!).ToList();
+        Assert.Equal(["activity/home", "activity/asks", "activity/studio"], items.Where(i => (string?)i["kind"] == "activity").Select(i => (string?)i["id"]));
+        Assert.All(items.Where(i => (string?)i["kind"] == "status"), i => Assert.Equal("Status", (string?)i["shape"]));
+        Assert.Equal("Form", (string?)Row(opened, "composer/ask")!["shape"]);
+    }
+
+    [Fact]
+    public async Task Pressing_Caught_up_on_Home_answers_with_the_section_and_is_not_refused()
+    {
+        using var home = new Home();
+        await using var page = new Page(home);
+        await page.OpenAsync();
+
+        var reply = await page.PressAsync("section/finished", "caught-up", 1L);
+
+        Assert.True(reply["refusal"] is null && reply["row"] is not null, reply.ToJsonString());
     }
 
     [Fact]
