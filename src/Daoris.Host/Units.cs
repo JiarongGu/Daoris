@@ -29,7 +29,7 @@ sealed class Units : IDisposable
     public readonly LinesUnit Lines;
     /// <summary>Runs the role holders Work's casting names (a read-only inquiry each), so a question to a role is answered by its agent.</summary>
     public readonly HolderRunner Holders;
-    /// <summary>Turns an ask into quests: through the intake role where one is cast, else one quest for the named repository.</summary>
+    /// <summary>Turns an ask into quests and starts their lines: through the intake role where one is cast (its answer does it), else one quest for the named repository.</summary>
     public readonly Intake Intake;
     /// <summary>Every actor of this home: the one place identities are minted.</summary>
     public readonly Actors Actors;
@@ -57,6 +57,8 @@ sealed class Units : IDisposable
             Answerers = new Answerers(Work, clock: clock),
             Casting = new Casts(Work),
             BuilderFamily = _ => "anthropic",
+            Bus = Bus,
+            Self = Actors.Mint(ActorKind.Job, null, false, new ActorScope("delivery")),
         });
         Lines = new LinesUnit(new LinesOptions(Work, Delivery, Copies, Fleet, home.Sub("lines"), Builder, Actors)
         {
@@ -65,18 +67,28 @@ sealed class Units : IDisposable
             Casting = new Casts(Work),
             Accounts = new FleetAccounts(Accounts),
             AccountName = id => Accounts.List().FirstOrDefault(a => a.Id == id)?.Name ?? id.Value,
+            Bus = Bus,
         });
         Holders = new HolderRunner(Work, new AgentInquirer(Fleet), clock, new HolderOptions(place =>
             home.Repositories().TryGetValue(place.Split('/').Last(), out var path) ? path : Directory.CreateDirectory(home.Sub("holders")).FullName));   // a holder reads the repository its place names, else a folder of its own
-        Intake = new Intake(Work, clock);
+        Intake = new Intake(Work, clock, async (routed, ct) =>
+        {
+            foreach (var (repo, quest) in routed.Where(r => !Lines.Holds(new LineId(r.Quest.Value))))   // heard again after a restart: what the first hearing started stays
+            {
+                try { await Lines.StartAsync(quest, repo, ct); }
+                catch (Exception e) when (e is not OperationCanceledException) { throw new InvalidOperationException($"quest {quest.Value} is published but its line did not start: {e.Message}", e); }
+            }
+        });
         AccountRows = new AccountRows(Accounts, Fleet, clock);
-        Sources = [AccountRows, Copies.Rows, .. Work.Rows, Delivery.Rows, Lines.Rows];
+        Sources = [AccountRows, Copies.Rows, .. Work.Rows, Delivery.Rows, Lines.Rows, new StalledRows(Bus)];   // the last: each subject the bus parked
     }
 
     /// <summary>Ends the lines' parts as the end of the process would, and lets go of what the units hold.</summary>
     public void Dispose()
     {
+        Intake.Dispose();
         Lines.Dispose();
+        Delivery.Dispose();
         Work.Dispose();
         Fleet.Dispose();
         Copies.Dispose();

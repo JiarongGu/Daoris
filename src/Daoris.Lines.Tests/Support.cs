@@ -99,11 +99,23 @@ sealed class RecordingSupervision : ISupervision
     /// <summary>What was asked so far, copied under the lock the asks are written under: a part's task may be asking as a test reads.</summary>
     public IReadOnlyList<(string Role, LineId Line)> Asked { get { lock (asked) return [.. asked]; } }
 
-    public Task<bool> AskAsync(string role, string line, string question, CancellationToken ct)
+    public Task<string?> AskAsync(string role, string line, string question, CancellationToken ct, string? about = null)
     {
-        lock (asked) asked.Add((role, new LineId(line)));
-        return Task.FromResult(Held);
+        lock (asked)
+        {
+            asked.Add((role, new LineId(line)));
+            if (!Held) return Task.FromResult<string?>(null);
+            open.Add(new(TaskCreationOptions.RunContinuationsAsynchronously));
+            return Task.FromResult<string?>("q" + (open.Count - 1));
+        }
     }
+
+    public Task<HolderAnswer> AnsweredAsync(string question, CancellationToken ct)
+    {
+        lock (asked) return open[int.Parse(question[1..], System.Globalization.CultureInfo.InvariantCulture)].Task.WaitAsync(ct);
+    }
+
+    public Task TakeAsync(string line, string question, CancellationToken ct) => Task.CompletedTask;
 
     /// <summary>The supervisor answers the last question asked.</summary>
     public void Answer(Outcome outcome, string words)
@@ -180,7 +192,7 @@ sealed class World : IDisposable
         Work = new FlakyWork(work);
         Lines = new Lines(new LinesOptions(Work, Delivery, Copies, Flaky, Scratch.Sub("lines-state"), TestAgents.Stub, work.Actors)
         {
-            Clock = Clock, Supervision = Supervision, Trailer = Trailer,
+            Clock = Clock, Supervision = Supervision, Trailer = Trailer, Bus = work.Bus,
             AccountName = id => Accounts.List().Single(a => a.Id == id).Name,
             Accounts = new FleetAccounts(Accounts, _ => Pick),
             Casting = new Daoris.Work.Casts(work),

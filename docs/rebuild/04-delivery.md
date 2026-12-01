@@ -38,13 +38,16 @@ public interface IDelivery
     Task StopAsync(RunId run, string reason, CancellationToken ct);                             // saves and returns
     Waiting Judge(RunId run);                                                                    // pure over the run's facts
     IAsyncEnumerable<RunFact> Watch(RunId run, CancellationToken ct);                           // for unit 5: a red's findings
-    Task LookAsync(CancellationToken ct);                                                       // acts where code is waited on
+    Task LookAsync(CancellationToken ct);                                                       // acts once at each run: the start's
     IRowSource Rows { get; }                                                                     // kind `run`
 }
 ```
 
-`LookAsync` is called by the host on a timer and after each fact; at each open run where code is the waited party it
-acts, or appends why it could not. Nothing waits silently.
+A run is acted on when something wakes it (D387): a submitted candidate (a bus timer due at once), a holder's answer (the question's
+answered fact, or its deadline), a bus timer (a broken answer's retry; a block code may get past later, looked at again after 1, 4 and 16
+minutes, then every 16), a stop, and the start, whose `LookAsync` judges each open run once. One act per run at a time; a wake while it
+acts acts once more after it. Where code is the waited party it acts, or appends why it could not. Nothing waits silently, and no look
+awaits a holder.
 
 ## Facts and the judge
 
@@ -87,7 +90,9 @@ proof nor the proof of the merge result sees them differ, and a generated file t
 Five outcomes, each with its next party: `Pass` → the next requirement; `Red` → Build, with the findings (unit 5 tells the
 builder); `Refused` and `TimedOut` → the same requirement asked once of another answerer (another account or agent of the
 allowed families), then of the role's holder (unit 6), then the run stops and returns its copy; `Broken` → asked again
-after 1, 4 and 16 minutes, then as `Refused`. After a restart, an ask with no live answerer is closed as `Broken`.
+after 1, 4 and 16 minutes, then as `Refused`. After a restart, an ask with no live answerer is closed as `Broken`; a holder's question
+outlives the restart, and the run reads the answer it got meanwhile. The holder's answer is recorded in the run's `Answered`, naming the
+question, before the run takes it.
 
 ## Land and Return
 
@@ -99,17 +104,18 @@ with the first line commit seen (a sticky witness).
 A line that moved since the gates ran is proved again as merged: where merging the candidate into the line makes a tree other than
 the candidate's (`MergeResultAsync`), each declared gate runs on that tree in a copy of its own (`prove/<run>`, held `<run>:merge`),
 its pass kept as `merge:<gate>` by the merge tree. A red there is a `Red` back to Build and nothing lands; a gate that gives no
-answer waits for the next look. Two changes each green alone never land untested together.
+answer is looked at again at the run's recheck. Two changes each green alone never land untested together.
 The merge lands only at the tip it was proved at (`MergeToLineAsync` with `onTip`): where the line moved in between, by a commit from outside
 Delivery, the merge refuses as moved and the run goes back to the re-proof, so no tree lands that no gate saw. One stop source covers a run’s whole act, Prove and Land: a stop ends the gates on a merge result as it ends the others, and
 the run is looked at once more, for a stop or a new candidate, right before the line is written.
 
 A proof of `Unknown` with conflict paths is never landed: the run goes back to Build as a `Red` naming the paths and the line's tip,
 so the builder rebases and submits again. After two such reds in a row (an attempt that ended any other way starts the count again; it is folded from the run’s facts, so a restart keeps it) the way out is spent. The land lease is let go and the run is `Blocked` on `conflict` with the paths, and the decision is asked through
-unit 6 (`IAnswerers.HolderAsync`, with its words for what yes and no do): the line’s `supervisor` first, then the `owner` as the final exit, each
-through the work unit’s question with its deadline. A yes is one more `Red` back to Build (the next conflict asks again); anything else is a
-`Stopped` with the conflict and the answer as its reason, and the copy returns. Where nobody holds either role the run keeps waiting as `conflict`
-and is asked again at the next look. An `Unknown` with no paths (a read git could not make) waits as `git`. Return asks Copies to save and free the copy; files nobody committed were told
+unit 6 (`IAnswerers.AskAsync`, with its words for what yes and no do): the line’s `supervisor` first, then the `owner` as the final exit, each
+through the work unit’s question with its deadline. The question is a fact the run waits on (`Deciding`), never a look: its answer wakes the run.
+A yes is one more `Red` back to Build (the next conflict asks again); anything else is a `Stopped` with the conflict and the answer as its reason,
+and the copy returns. Either fact names the question and is written before the run takes it (`question.taken`), so a kill between the two loses
+nothing. Where nobody holds either role the run keeps waiting as `conflict` and is asked again at its recheck. An `Unknown` with no paths (a read git could not make) waits as `git`. Return asks Copies to save and free the copy; files nobody committed were told
 once at Prove and are kept by the save.
 
 ## Rows

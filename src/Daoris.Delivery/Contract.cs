@@ -27,7 +27,8 @@ public interface IDelivery
     Waiting Judge(RunId run);
     /// <summary>The run's facts so far, then each new one, until cancelled.</summary>
     IAsyncEnumerable<RunFact> Watch(RunId run, CancellationToken ct);
-    /// <summary>Acts at each open run where code is the waited party, or appends why it could not.</summary>
+    /// <summary>Acts once at each open run where code is the waited party, or appends why it could not: the start's look. After it a run is acted on
+    /// when something wakes it (a candidate, a holder's answer, a bus timer, a stop).</summary>
     Task LookAsync(CancellationToken ct);
     /// <summary>Kind `run` (09-rows.md).</summary>
     IRowSource Rows { get; }

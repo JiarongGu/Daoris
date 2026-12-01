@@ -17,8 +17,8 @@ steward's scratch. Budget about 2,000 production lines across the Kernel, a new 
 - **Router.** A subscriber is a name, a set of kinds and a durable cursor; delivery in memory, serial per subject, parallel
   across subjects; the cursor is written after the handler returns. A handler re-reads its subject's facts; the pointer is a
   hint. A consuming fact keyed by its cause is the receipt, so a second delivery decides the same. A handler that throws, or runs
-  past two minutes, parks its subject alone: logged with the subject and why, listed (`Bus.Parked`, for a `stalled` row per
-  subject later), what follows on that subject held, and delivered again in order by a bus timer a minute later, then every five.
+  past two minutes, parks its subject alone: logged with the subject and why, listed (`Bus.Parked`, drawn by the Host as one `stalled`
+  row per subject), what follows on that subject held, and delivered again in order by a bus timer a minute later, then every five.
 - **Requests.** `request { answerer: actor | role, deadline, subject }`, answered by one of the five outcomes; at its deadline
   the bus writes `TimedOut`, and Work's chain names who is next. Every wait names a request or a timer, and may also name a
   fact about its subject that ends it sooner (an asker waits on `question.answered` and the question's deadline).
@@ -62,7 +62,15 @@ ask's correlation, drawn as story rows.
    question's deadline and vacancy are timers, and a holder cast while a question is vacant takes it through a watch on
    `casting.json` (a touch, or an error of the watch, is one read on a bus timer two seconds later, read again a few times while
    the file cannot be read).
-2. **Delivery and Lines off the look**, one obligation at a time; the Host's periodic look deleted with its last duty.
+2. **Delivery and Lines off the look**, one obligation at a time; the Host's periodic look deleted with its last duty. Proofs: no look awaits a
+   holder: Delivery's holder asks and its landing-conflict decision are work-unit questions the run waits on as facts, its act returning at
+   once and the answer waking the run, so no stage bound cancels them and Lines never waits behind Delivery; the run's own fact names the
+   question and is written before `question.taken`, so a kill between taking an answer and recording it loses nothing; the ask press returns
+   at once, the intake's question keyed by the ask, its answer publishing and starting the quests idempotently and its deadline falling back
+   to one quest for the named repository; after five transient tries the build supervisor's answer is read (yes: another round; no or
+   `TimedOut`: the owner); Lines' retries, waits on an account's reset and tries after a failed open are bus timers that a restart keeps;
+   a subject whose subscriber throws is one `stalled` row through the views. A run's other wakes (a submitted candidate, a broken answer's
+   retry, a block looked at again) are its bus timers; the start judges each open run and line once.
 3. **Plugins**: the unit, the manifest, install and grants, the process and wire, a stub plugin answering `route.perform` and
    subscribing; then the pull-request route for real.
 4. **The panel and the linked quest**; a plugin's rows in the Studio.

@@ -30,7 +30,7 @@ review of a design before it was built.
 |`rebuild/05-lines.md`|Lines: facts, decisions, moves, permissions
 |`rebuild/06-work.md`|Work: asks, quests, the risk judge, questions, casting
 |`rebuild/07-boundaries.md`|Boundaries between the units and the kernel's ports
-|`rebuild/08-host.md`|The Host: one process over a home, its looks and its presses
+|`rebuild/08-host.md`|The Host: one process over a home, its bus and its presses
 |`rebuild/09-rows.md`|Rows: what the window shows, judged by the units
 |`rebuild/10-real.md`|Real agents: the recorded shapes and the real set
 |`rebuild/11-actors.md`|Actors: who acted is known by the channel the core opened to it (D380)

@@ -46,9 +46,11 @@ public sealed partial class Delivery
         {
             var run = Fold(id);
             if (run.Stopped is not null || run.Landed is not null || run.Candidate is null) return;
-            if (run.Open is { Answerer: "holder" } held)   // the holder is asked again: nothing was lost but the wait
+            if (run.Open is { Answerer: "holder", Question: { } question } held)   // the holder's question: its answer wakes the run
             {
-                if (!await AskHolderAsync(id, run, held.Requirement, run.History.LastOrDefault(h => h.Requirement == held.Requirement), ct)) return;
+                if (await HeardAsync(id, question) is not { } heard) return;
+                Conclude(id, run.Candidate, held.Requirement, new Result(heard.Outcome, heard.Findings, null), question);
+                await TakeAsync(id, question);
                 continue;
             }
             if (run.Open is { } orphan)   // this look holds the run, so an ask still open belongs to a host that is gone
@@ -73,7 +75,11 @@ public sealed partial class Delivery
         Answerer? chosen = null;
         if (Judgement.RetryAt(mine) is { } at)
         {
-            if (clock.Now < at) return false;
+            if (clock.Now < at)
+            {
+                Due(id, at);
+                return false;
+            }
             chosen = all.FirstOrDefault(a => a.Id == last!.Answerer);
         }
         if (chosen is null)
@@ -87,17 +93,16 @@ public sealed partial class Delivery
     async Task<bool> AskHolderAsync(string id, RunState run, string requirement, Reply? last, CancellationToken ct)
     {
         var why = last is null ? "no answerer is ready" : $"{last.Outcome}{(last.Findings is null ? "" : ": " + last.Findings)}";
-        var answer = await options.Answerers.HolderAsync(new RunId(id), requirement, why, ct);
-        if (answer is null && requirement == "owner") return false;   // nobody has looked yet; the next look asks again
-        var key = RunState.KeyOf(requirement, run.Candidate!);
-        Append(id, new Asked(requirement, "holder", null, run.Candidate!.Commit));
-        if (answer is null)
+        var question = await options.Answerers.AskAsync(new RunId(id), requirement, why, ct);
+        if (question is null && requirement == "owner")   // nobody has looked yet: asked again at the run's recheck
         {
-            Append(id, new Answered(requirement, Outcome.Refused, "nobody holds the role that answers this", key, null, run.Candidate!.Commit));
-            Append(id, new Stopped($"{requirement}: {why}; nobody holds the role that could answer"));
-            return true;
+            Recheck(id);
+            return false;
         }
-        Conclude(id, run.Candidate!, requirement, new Result(answer.Outcome, answer.Findings, null));
+        Append(id, new Asked(requirement, "holder", null, run.Candidate!.Commit, question));
+        if (question is not null) return true;   // the open ask waits on its answer
+        Append(id, new Answered(requirement, Outcome.Refused, "nobody holds the role that answers this", RunState.KeyOf(requirement, run.Candidate!), null, run.Candidate!.Commit));
+        Append(id, new Stopped($"{requirement}: {why}; nobody holds the role that could answer"));
         return true;
     }
 
@@ -115,14 +120,15 @@ public sealed partial class Delivery
         return Conclude(id, run.Candidate!, requirement, result);
     }
 
-    /// <summary>Writes the answer, unless the run moved on while it was asked: then it was an answer for what no longer is.</summary>
-    bool Conclude(string id, Candidate asked, string requirement, Result result)
+    /// <summary>Writes the answer, naming the holder's question where one answered, unless the run moved on while it was asked: then it was an answer
+    /// for what no longer is.</summary>
+    bool Conclude(string id, Candidate asked, string requirement, Result result, string? question = null)
     {
         lock (sync)   // the check and the append are one step: a submit cannot come between them
         {
             var now = Fold(id);
             if (now.Stopped is not null || now.Candidate?.Commit != asked.Commit) return false;
-            Append(id, new Answered(requirement, result.Outcome, result.Findings, RunState.KeyOf(requirement, asked), result.Tier, asked.Commit));
+            Append(id, new Answered(requirement, result.Outcome, result.Findings, RunState.KeyOf(requirement, asked), result.Tier, asked.Commit, question));
             if (result.Outcome == Outcome.Red) Append(id, new Red(requirement, result.Findings ?? "", asked.Commit));
             return true;
         }

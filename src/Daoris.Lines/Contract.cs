@@ -37,7 +37,9 @@ public sealed class LineRefusedException(string reason, string message, IReadOnl
 /// <summary>The default: no role has a supervisor, so a line that must ask waits and says so.</summary>
 public sealed class NobodySupervises : ISupervision
 {
-    public Task<bool> AskAsync(string role, string line, string question, CancellationToken ct) => Task.FromResult(false);
+    public Task<string?> AskAsync(string role, string line, string question, CancellationToken ct, string? about = null) => Task.FromResult<string?>(null);
+    public Task<HolderAnswer> AnsweredAsync(string question, CancellationToken ct) => throw new InvalidOperationException("nobody was asked");
+    public Task TakeAsync(string line, string question, CancellationToken ct) => Task.CompletedTask;
 }
 
 /// <summary>An account of an agent as a line sees it now: whether a part can open on it, and where it is not ready, when it is believed to
@@ -89,4 +91,7 @@ public sealed record LinesOptions(IWork Work, IDelivery Delivery, ICopies Copies
     public TimeSpan AskWithin { get; init; } = TimeSpan.FromMinutes(10);
     /// <summary>What a brief may weigh (a Han, kana or Hangul character weighs 3).</summary>
     public int BriefBound { get; init; } = 40_000;
+    /// <summary>The bus whose timers wake a line when what it waits for is due (a retry, an account's reset, a try after a failed open); with none, a line
+    /// is looked at only when asked (`LookAsync`).</summary>
+    public Bus? Bus { get; init; }
 }

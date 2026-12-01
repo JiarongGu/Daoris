@@ -1,6 +1,6 @@
 # Wave 4a, slice 1: the Host
 
-Purpose: one process that composes the units over one home, runs their looks, recovers what a crash left, and answers
+Purpose: one process that composes the units over one home, runs their bus, recovers what a crash left, and answers
 presses from the owner's seat and, anonymously, over a local pipe. It has no window of its own: `Daoris.Desktop`, a Shenora app (D383), runs its composition (`HostRuntime`) in process and shows the page, and `daoris-host serve` is the same composition headless. Ceiling 1,500 / 1,000 lines. There is no old code to read; the harvests of
 units 2, 5 and 6 hold what matters about recovery and the owner's channel. `11-actors.md` holds who acts.
 
@@ -15,7 +15,7 @@ references Host.
 `actors/` (the Kernel's record of every actor), `bus/` (the bus's journal, the due times of its requests and timers, and its subscribers'
 cursors, D387), `host.lock` (one host per home, held for its life, naming the holder), each unit's folder (`agents/`, `copies/`, `work/`, `delivery/`,
 `lines/`), `repositories.json` (each registered repository: a name and its path), `risk.json` and `casting.json` (Work's), `host.log`
-(a line for each look that threw, `look <stage>: <words>`, and each line npm printed) and `toolchain.json` with `toolchain/` (the agents'
+(a line for each subject the bus parked, each long-running task that ended with a fault, and each line npm printed) and `toolchain.json` with `toolchain/` (the agents'
 programs and their installs, Agents'; the tests point a kind at the stub by writing the record).
 `host.lock` holds `{ pid, pipe, since }` and stays readable to others while held.
 
@@ -23,19 +23,17 @@ programs and their installs, Agents'; the tests point a kind at the stub by writ
 
 `daoris-host serve`: takes `host.lock` (refuses naming the holder if held), composes Agents, Copies, Work, Delivery and
 Lines over the home with Work's implementations of the kernel's ports, recovers (Copies reconciles its slots, Lines
-reopens its lines, Delivery's look resumes its runs), runs one look every 15 seconds and after every fact a press writes
-(Delivery's then Lines'), runs the bus's waiter and Work's holder runner, and listens on a named pipe `daoris-<user>-<home hash>` (the user's name only keeps two homes' names apart;
-it limits nothing). A look never overlaps itself; a look that throws is logged with its stage and the next look runs. Each
-long-running task (the looks, the pipe, the bus's waiter, the holder runner) is logged the moment it ends with a fault.
+reopens its lines and looks at each once, Delivery judges each open run once), runs the bus's waiter and Work's holder runner, and listens on a named pipe `daoris-<user>-<home hash>` (the user's name only keeps two homes' names apart;
+it limits nothing). There is no periodic look (D387): a fact, a holder's answer or a bus timer wakes the run or the line it makes due. A
+subject whose subscriber throws, or runs past its bound, is parked alone and shown as one `stalled` row (`rows stalled`) until the bus
+delivers it again. Each long-running task (the start's look at the runs, the pipe, the bus's waiter, the holder runner) is logged the moment
+it ends with a fault.
 
 ## Presses
 
 Who pressed is the channel a press came through, never a word in it (D380). The **seat** is the window's own page: Views is an IPC module of the desktop app, only the page the app loaded reaches it, and a press through it is the owner's actor (`13-window.md`). The headless `serve` has no window and no seat unless it is started as `serve --seat console` (D384): then each line on its standard input is one press in the command line's words (`answer q1 yes "fine"`), answered by one line `{ ok, text }`, the owner's because the host opened that channel to its own console, which belongs to whoever launched the process; without the flag a line there is answered that the host has no console seat. A press that arrives while the runtime stops is refused ("the host is stopping"); stopping lets go of the units and the home's lock even when a task faulted. Closing the window leaves the seat empty and the work goes on. The **pipe** carries `daoris-host <verb>` from any other process as one JSON line `{ verb, args }` and is anonymous: it reads `rows`, and every other verb is refused saying it is the seat's, so no agent's shell changes the agents it runs under. Nothing in it rests on the operating system's accounts or settings (the owner decided, 2026-12-01): no key, no signature, no per-user limit on the pipe, since agents run under the owner's own account and would pass any of them; an agent has no pipe, its tools ride its own ACP connection (`10-real.md`). Answers on either are one JSON line, `{ ok, text }`. A start opens a new epoch of the actors' record (`actors/`), which ends the previous one's live actors as interrupted. The pipe's
-name is `daoris-<user>-<first 12 hex of SHA-256 of the home's path>`. `DAORIS_HOST_LOOK_SECONDS` sets the look's period
-(15; a value that is not a positive number is ignored and said in `host.log`). Test knobs, honoured only with
-`DAORIS_HOST_TESTING=1` (else ignored and said): `DAORIS_HOST_FAULT=<stage>` makes that stage throw at each look
-(`delivery`, `lines`; `<stage>:hang` makes it never end) and `DAORIS_HOST_STAGE_SECONDS` sets the bound after which a stage is
-cancelled and logged (300), and `DAORIS_HOST_REGISTRY=<folder>` makes `agent update` install from a folder standing for a registry, not from npm.
+name is `daoris-<user>-<first 12 hex of SHA-256 of the home's path>`. A test knob, honoured only with `DAORIS_HOST_TESTING=1`
+(else ignored and said): `DAORIS_HOST_REGISTRY=<folder>` makes `agent update` install from a folder standing for a registry, not from npm.
 A write to `host.log` that fails is swallowed, counted and said on the error stream.
 
 | Verb | Does |
@@ -43,7 +41,7 @@ A write to `host.log` that fails is swallowed, counted and said on the error str
 | `repo add <name> <path>` | registers a repository (its git root; refuses a path that is not one) |
 | `account add <agent> <name> [--machine]` / `account sign-in <account>` | Agents' accounts: one of its own home under this home, whose sign-in runs the agent's ACP authentication (the owner completes it in the browser it opens), or with `--machine` one that uses the agent's own sign-in on this machine (its own folder, whose sign-in reads the agent's state there; refused for a kind signed in by a key). No two accounts keep one folder |
 | `agent update [kind] [--version v]` / `agent rollback [kind]` | installs the latest (or the named) version of an agent's adapter and switches to it after a handshake, or goes back to the previous one; the seat's only; the act `agent.version` is judged by Work (seed: none), and a verdict naming a role refuses the press saying so |
-| `ask <repo> "<words>"` | Work's ask, published as one quest in that repository, and a line started on it |
+| `ask <repo> "<words>"` | Work's ask: with an intake cast, put to it and answered at once (its answer publishes the quests and starts their lines); else one quest in that repository, and a line started on it |
 | `answer <question> yes|no "<words>"` | Work's answer as the owner's actor (the seat's) |
 | `say <line> "<words>"` / `stop <line> "<why>"` / `hand-over <line> <agent>` | Lines' |
 | `rows [kind]` | every row source's current rows, printed as text (id, kind, state, waits on, since, deadline, title), children indented |
@@ -57,10 +55,10 @@ A write to `host.log` that fails is swallowed, counted and said on the error str
 2. A verb typed at the seat is the owner's; the same verb through the command line from another process is anonymous, and an owner's verb there is refused as the seat's.
 3. `repo add`, `ask` and `rows` take M1's path end to end through the host: the quest lands and `rows` shows it Done.
 4. A host killed in the middle of a run and served again recovers the run and the line, and the run lands once.
-5. A look that throws is logged and the next look runs.
+5. A fact its subscriber cannot take is one `stalled` row, and the host serves on.
 
 ## Slices
 
-1. The home, the lock, composition, recovery, the look timer, the pipe and the presses: behaviours 1 to 5.
+1. The home, the lock, composition, recovery, the pipe and the presses: behaviours 1 to 5 (the look timer it had is gone with bus slice 2).
 2. Later, with the desktop: the views service in place of `rows`' direct read; the update swap (a running host handing
    over to the next build).

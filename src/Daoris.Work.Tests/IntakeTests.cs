@@ -29,6 +29,7 @@ public class IntakeTests
 
         await new Intake(work, clock).AskAsync("add a note", Requirements, new RepoId("r"),
             new Dictionary<string, string> { ["s"] = "/repos/second", ["r"] = "/repos/first" }, Ct);
+        await Rows.Of(work, "quest", 1);   // the intake's answer published its piece
 
         var prompt = Assert.Single(inquirer.Asked).Prompt;
         Assert.Contains("r: /repos/first\ns: /repos/second", prompt);
@@ -47,10 +48,9 @@ public class IntakeTests
         var earlier = await work.AskAsync("earlier", Requirements, Ct);
         await work.PublishAsync(earlier, new RepoId("r"), "add the note", "an open quest of the same title", Ct);
 
-        var routed = await new Intake(work, clock).AskAsync("add a note", Requirements, new RepoId("r"),
+        await new Intake(work, clock).AskAsync("add a note", Requirements, new RepoId("r"),
             new Dictionary<string, string> { ["r"] = "/repos/first", ["s"] = "/repos/second" }, Ct);
 
-        Assert.Equal(3, routed.Count);
         var titles = (await Rows.Of(work, "quest", 4)).Values.Select(r => r.Title.Authored!.Trim().ToLowerInvariant()).ToList();
         Assert.Equal(4, titles.Distinct().Count());
         Assert.Contains("fresh", titles);

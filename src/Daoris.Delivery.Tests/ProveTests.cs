@@ -170,16 +170,17 @@ public class ProveTests
     }
 
     [Fact]
-    public async Task A_restart_during_a_holder_ask_asks_the_holder_again()
+    public async Task A_restart_during_a_holder_ask_reads_the_answer_its_question_got_meanwhile_and_asks_nothing_again()
     {
         using var rig = new Rig(Gates(), files: Files);
-        rig.Answerers.Answer = new HolderAnswer(Outcome.Pass, null);
         var (run, commit) = await Submitted(rig);
-        rig.Log(run).Append(new Asked("checks", "holder", null, commit));
+        rig.Log(run).Append(new Asked("checks", "holder", null, commit, "q-checks"));
+        rig.Answerers.Give("checks", new HolderAnswer(Outcome.Pass, null));   // answered while no host waited
 
         var again = rig.Open();
         await again.LookAsync(Bound);
-        Assert.Equal(["checks"], rig.Answerers.Asked);
+        Assert.Empty(rig.Answerers.Asked);
+        Assert.Equal("q-checks", Assert.Single(rig.Answerers.Taken).Question);
         Assert.DoesNotContain(rig.All(run).OfType<Answered>(), a => a.Outcome == Outcome.Broken);
         Assert.Equal(Step.Done, again.Judge(run).Step);
     }

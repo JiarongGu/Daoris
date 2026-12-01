@@ -7,9 +7,9 @@ using Outcome = Daoris.Kernel.Outcome;
 
 namespace Daoris.Host;
 
-/// <summary>What the owner's verified presses do: each verb over the composed units, on the owner's channel. A verb that writes facts
-/// asks for a look when it is done; one that is refused says why.</summary>
-sealed class Verbs(Home home, Units units, Action look)
+/// <summary>What the owner's verified presses do: each verb over the composed units, on the owner's channel; the facts a verb writes wake what they
+/// make due. One that is refused says why; <paramref name="pressed"/> is told after each verb that is not a read.</summary>
+sealed class Verbs(Home home, Units units, Action pressed)
 {
     // The one rule for a repository's or an account's name, and the name a folder's own becomes under it.
     static readonly Regex Name = new("^[a-z0-9][a-z0-9._-]*$"), Unnamed = new("[^a-z0-9._-]+");
@@ -43,7 +43,7 @@ sealed class Verbs(Home home, Units units, Action look)
                 ("policy", ["accept", var id, var digest]) => await Done(units.Work.AcceptAsync(id, digest, by, ct), "accepted"),
                 _ => throw new Refusal($"not a verb of the host: {verb} {string.Join(' ', args)}; the verbs are repo add, account add|sign-in, agent update|rollback, ask, answer, say, stop, hand-over, rows, policy propose|accept"),
             };
-            if (verb != "rows") look();
+            if (verb != "rows") pressed();
             return text;
         }
         catch (WorkRefusedException e) { throw new Refusal(e.Message); }
@@ -111,15 +111,11 @@ sealed class Verbs(Home home, Units units, Action look)
     async Task<string> AskAsync(string repo, string words, CancellationToken ct)
     {
         if (!home.Repositories().ContainsKey(repo)) throw new Refusal($"no repository named {repo}");
-        // The one path of an ask: the intake role splits and routes it where one is cast, else it is one quest for the repository named.
+        // The one path of an ask: the intake role splits and routes it where one is cast (its answer publishes the quests and starts their lines, so
+        // the press returns at once), else it is one quest for the repository named, started now. A line's id is its quest's.
         var routed = await units.Intake.AskAsync(words, [new Requirement(words, null)], new RepoId(repo), home.Repositories(), ct);
-        var started = new List<string>();
-        foreach (var (where, quest) in routed)
-        {
-            try { started.Add($"quest {quest.Value} line {(await units.Lines.StartAsync(quest, where, ct)).Value}"); }
-            catch (Exception e) when (e is not OperationCanceledException) { throw new Refusal($"quest {quest.Value} is published but its line did not start: {e.Message}"); }
-        }
-        return string.Join('\n', started);
+        return routed.Count == 0 ? "asked the intake: its answer publishes the quests and starts their lines"
+            : string.Join('\n', routed.Select(r => $"quest {r.Quest.Value} line {r.Quest.Value}"));
     }
 
     async Task<string> AnswerAsync(string question, string yesNo, string words, Actor by, CancellationToken ct)

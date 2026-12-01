@@ -27,6 +27,7 @@ namespace Daoris.Lines;
 [JsonDerivedType(typeof(Asked), "asked")]
 [JsonDerivedType(typeof(Waits), "waits")]
 [JsonDerivedType(typeof(Retrying), "retrying")]
+[JsonDerivedType(typeof(Decided), "decided")]
 [JsonDerivedType(typeof(Stopped), "stopped")]
 [JsonDerivedType(typeof(Released), "released")]
 [JsonDerivedType(typeof(LandedOn), "landed-on")]
@@ -70,7 +71,11 @@ public sealed record Settled(int Part) : LineFact;
 public sealed record PartEnded(int Part, string How, string? Words = null) : LineFact;
 public sealed record Submitted(string Commit) : LineFact;
 /// <summary>The role's supervisor was asked about this streak of commitless turns (a new commit ends the streak); false when nobody supervises it.</summary>
-public sealed record Asked(string Role, bool Supervised) : LineFact;
+/// <summary>Question is the supervisor's question where the line reads its answer (`transient`).</summary>
+public sealed record Asked(string Role, bool Supervised, string? Question = null) : LineFact;
+/// <summary>The supervisor's answer to the line's question, written before the line takes it: after the transient tries, a yes is another round
+/// and anything else (a no, no answer by its deadline) leaves the line to the owner.</summary>
+public sealed record Decided(string Role, string Question, Daoris.Kernel.Outcome Outcome, string Words) : LineFact;
 /// <summary>Why the line waits on someone: `ended:&lt;kind&gt;` or `fault:&lt;why&gt;`. Cleared when a turn begins.</summary>
 public sealed record Waits(string Why) : LineFact;
 /// <summary>A part ended on a provider failure that passes: the try numbered Try (from one) goes in this conversation at At. A turn that ends ends the count.</summary>
@@ -98,7 +103,8 @@ internal sealed record LineState(
     Started Started, IReadOnlyList<PartView> Parts, IReadOnlyList<WordView> Words, IReadOnlyList<TurnView> Turns, bool Running,
     string? Submitted, int Streak, string? Asked, int? Unsettled, string? Waits, string? HandingTo, string? Stopped, bool Released, LandedOn? Landing, string? Tip,
     int Failures, string? FailedWhy, DateTimeOffset? FailedAt, bool PlaceAsked, IReadOnlyList<string> OwnerAsks,
-    int Tries, DateTimeOffset? RetryAt, string? TransientAsk, DateTimeOffset Since, int? StoppedTurn = null, bool Woken = false, DateTimeOffset StateSince = default)
+    int Tries, DateTimeOffset? RetryAt, string? TransientAsk, DateTimeOffset Since, int? StoppedTurn = null, bool Woken = false, DateTimeOffset StateSince = default,
+    string? TransientQuestion = null)
 {
     public PartView? Open => Parts.LastOrDefault(p => p.Ended is null);
     public IReadOnlyList<WordView> Pending => [.. Words.Where(w => w.Phase == Phase.Held)];
@@ -144,14 +150,16 @@ internal sealed record LineState(
                 TurnEnded t when t.Part == state.StoppedTurn => state,   // the end of a turn the owner stopped: it counts toward nothing
                 TurnEnded t => state with
                 {
-                    Running = false, Turns = [.. state.Turns, new TurnView(t.Part, t.Last)], Unsettled = t.Part, Tries = 0, RetryAt = null, TransientAsk = null,
+                    Running = false, Turns = [.. state.Turns, new TurnView(t.Part, t.Last)], Unsettled = t.Part, Tries = 0, RetryAt = null, TransientAsk = null, TransientQuestion = null,
                     Streak = state.Submitted is null ? state.Streak + 1 : state.Streak,
                 },
                 Settled => state with { Unsettled = null, Waits = null },
                 PartEnded e => state with { Running = false, OwnerAsks = [], Parts = [.. state.Parts.Select(p => p.Id == e.Part ? p with { Ended = e.How, EndedAt = at, EndedWords = e.Words } : p)] },
                 Submitted s => state with { Submitted = s.Commit, Streak = 0, Asked = null },
                 Asked { Role: "place" } => state with { PlaceAsked = true },
-                Asked { Role: "transient" } a => state with { TransientAsk = a.Supervised ? "supervisor" : "nobody" },
+                Asked { Role: "transient" } a => state with { TransientAsk = a.Supervised ? "supervisor" : "nobody", TransientQuestion = a.Question },
+                Decided { Role: "transient" } d => d.Outcome == Daoris.Kernel.Outcome.Pass ? state with { Tries = 0, RetryAt = null, TransientAsk = null, TransientQuestion = null }
+                    : state with { TransientAsk = "owner", TransientQuestion = null },
                 Retrying r => state with { Tries = r.Try, RetryAt = r.At, Waits = Line.RetryWait },
                 Asked a => state with { Asked = a.Supervised ? "supervisor" : "nobody" },
                 MoveFailed f => state with { Failures = state.Failures + 1, FailedWhy = f.Why, FailedAt = at },

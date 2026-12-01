@@ -62,13 +62,13 @@ public class HostTests
     public async Task A_stopped_runtime_refuses_a_press_with_words_and_has_let_the_home_go()
     {
         using var home = new Home();
-        var runtime = HostRuntime.Start(home.Folder, TimeSpan.FromSeconds(0.5));
+        var runtime = HostRuntime.Start(home.Folder);
         await runtime.DisposeAsync();
 
         var refused = await Assert.ThrowsAnyAsync<Exception>(() => runtime.PressAsync(["rows"], runtime.Seat.Owner, CancellationToken.None));
 
         Assert.Contains("stopping", refused.Message);
-        await using var again = HostRuntime.Start(home.Folder, TimeSpan.FromSeconds(0.5));   // the lock was released
+        await using var again = HostRuntime.Start(home.Folder);   // the lock was released
     }
 
     [Fact]
@@ -144,7 +144,7 @@ public class HostTests
         // The stand-in agent answers the intake with the plan it is told to say: YES, then a quest for each repository.
         await home.OkAsync("ask", "r", """both repositories need a note stub:say YES [{"repo":"r","title":"Note in r","brief":"add the note to r"},{"repo":"s","title":"Note in s","brief":"add the note to s"}]""");
 
-        var quests = await home.OkAsync("rows", "quest");
+        var quests = await home.UntilAsync("both quests published", t => Regex.Matches(t, @"(?m)^quest/[^	]+	quest	").Count == 2, "rows", "quest");   // the press returned at once: the answer publishes them
         Assert.Equal(2, Regex.Matches(quests, @"(?m)^quest/[^\t]+\tquest\t").Count);
         Assert.Contains("Note in r", quests);
         Assert.Contains("Note in s", quests);

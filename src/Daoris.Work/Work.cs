@@ -137,6 +137,20 @@ public sealed class Work : IWork, IDisposable
 
     public Task<QuestionAnswer> AnsweredAsync(QuestionId id, CancellationToken ct) => questions.AnsweredAsync(id, ct);
 
+    /// <summary>A question's answer as the kernel's ports give it.</summary>
+    internal async Task<HolderAnswer> HolderAnswerAsync(string question, CancellationToken ct)
+    {
+        var answered = await AnsweredAsync(new QuestionId(question), ct);
+        return new HolderAnswer(answered.Outcome, answered.Words);
+    }
+
+    /// <summary>A question as its facts leave it, else null.</summary>
+    internal QuestionState? QuestionOf(string id) => questions.States().FirstOrDefault(q => q.Id == id);
+
+    /// <summary>An ask's words and requirements, and the quests it became so far.</summary>
+    internal (AskState? Ask, IReadOnlyList<QuestState> Quests) AskOf(AskId ask) =>
+        (ledger.Asks().FirstOrDefault(a => a.Id == ask.Value), [.. ledger.Quests().Where(q => q.Ask == ask.Value)]);
+
     public Task<bool> TakeAnswerAsync(QuestionId id, Actor asker, CancellationToken ct) => questions.TakeAsync(id, asker, ct);
 
     public Verdict Judge(Act act) => policy.Judge(act);

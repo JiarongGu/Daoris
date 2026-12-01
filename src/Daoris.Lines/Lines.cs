@@ -18,6 +18,11 @@ public sealed class Lines : ILines, IDisposable
     readonly LineRows rows;
     readonly object sync = new();
     readonly Dictionary<string, Line> lines = [];
+    /// <summary>The bus timer that wakes a line, its subject the line.</summary>
+    const string DueKind = "line.due@1";
+    readonly Actor? self;
+    readonly IDisposable? woken;
+    readonly HashSet<(string, DateTimeOffset)> due = [];
 
     public Lines(LinesOptions options)
     {
@@ -25,7 +30,24 @@ public sealed class Lines : ILines, IDisposable
         Clock = options.Clock ?? new SystemClock();
         Folder = Path.Combine(options.State, "lines");
         rows = new LineRows(() => [.. Open().Select(l => { var facts = l.Timed(); return (l.Id, LineState.Of(facts), facts); })], new Deeds(this), Clock);
+        self = options.Bus is null ? null : options.Actors.Mint(ActorKind.Job, null, false, new ActorScope("lines"));
         Restore();
+        // A line's timer wakes it: what it does then runs on its own (opening a part may take a minute). A timer for a line this home does not hold parks its subject.
+        woken = options.Bus?.Subscribe(new Subscriber("lines", [DueKind[..DueKind.IndexOf('@')]], (told, _) =>
+        {
+            Wake(Find(new LineId(told.Subject)));
+            return Task.CompletedTask;
+        }));
+    }
+
+    internal void Wake(Line line) => _ = line.LookAsync(Life.Token);
+
+    /// <summary>The line is looked at again at the time, on the bus's timer (kept across a restart); none without a bus.</summary>
+    internal void Due(string line, DateTimeOffset at)
+    {
+        if (Options.Bus is not { } bus || self is null) return;
+        lock (sync) if (!due.Add((line, at))) return;
+        bus.Set(DueKind, line, at, self);
     }
 
     /// <summary>The lines this home already holds: each is read from its facts, watches its run again, and where its part's process is gone
@@ -91,6 +113,12 @@ public sealed class Lines : ILines, IDisposable
         return new LineId(quest.Value);
     }
 
+    /// <summary>Whether this home holds a line for the quest.</summary>
+    public bool Holds(LineId line)
+    {
+        lock (sync) return lines.ContainsKey(line.Value);
+    }
+
     public Task SayAsync(LineId line, string words, Level level, string by, CancellationToken ct) =>
         Find(line).SayAsync(words, by, by == LinesOptions.Owner ? level : Level.Ordinary, ct);
 
@@ -99,7 +127,8 @@ public sealed class Lines : ILines, IDisposable
     public Task StopAsync(LineId line, string reason, CancellationToken ct) => Find(line).StopAsync(reason, ct);
 
 
-    /// <summary>Retries what a failure left undone: a turn's end not dealt with, a landing not closed, a stop not finished.</summary>
+    /// <summary>Looks at each line once, as a line's timer does for one: what a failure left undone (a turn's end not dealt with, a landing not
+    /// closed, a stop not finished) and what is due.</summary>
     public async Task LookAsync(CancellationToken ct)
     {
         foreach (var line in Open()) await line.LookAsync(ct);
@@ -109,6 +138,7 @@ public sealed class Lines : ILines, IDisposable
     /// <summary>Ends the parts still open, as the end of the process would.</summary>
     public void Dispose()
     {
+        woken?.Dispose();
         Life.Cancel();
         foreach (var line in Open()) line.Release();
     }

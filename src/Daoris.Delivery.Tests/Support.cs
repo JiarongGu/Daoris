@@ -293,15 +293,6 @@ sealed class FakeAnswerers : IAnswerers
     public Func<string, IReadOnlyList<RunFact>> Facts { get; set; } = _ => [];
     public List<(string Question, IReadOnlyList<RunFact> Facts)> Taken { get; } = [];
 
-    public Task<HolderAnswer?> HolderAsync(RunId run, string requirement, string why, CancellationToken ct, string ifYes = "", string ifNo = "")
-    {
-        Asked.Add(requirement);
-        Words.Add((why, ifYes, ifNo));
-        var answer = Roles.TryGetValue(requirement, out var role) ? role : Answer;
-        if (answer is null && Later.Contains(requirement)) return Question(requirement).Task.WaitAsync(ct).ContinueWith(t => (HolderAnswer?)t.Result, ct);
-        return Task.FromResult(answer);
-    }
-
     /// <summary>The question asked of a role, the same one until its receipt is written.</summary>
     TaskCompletionSource<HolderAnswer> Question(string role)
     {

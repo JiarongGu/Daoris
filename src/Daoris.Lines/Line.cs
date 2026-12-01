@@ -56,7 +56,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         new("ask", "Ask the holder of a role a question about your work and wait for its YES or NO and its words.", ["role", "words"],
             (a, ct) => Asks.AskRoleAsync(a["role"], a["words"], actor, ct)),
         new("say", "Tell your line's supervisor something it should know; nothing is returned but that it was told.", ["words"],
-            async (a, ct) => await Options.Supervision.AskAsync(Decider.BuildRole, id, a["words"], ct) ? "told" : "nobody supervises the build role"),
+            async (a, ct) => await Options.Supervision.AskAsync(Decider.BuildRole, id, a["words"], ct) is not null ? "told" : "nobody supervises the build role"),
     ];
 
     LinesOptions Options => owner.Options;
@@ -91,12 +91,17 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         }
     }
 
-    /// <summary>Opening a part failed: the line waits to be placed with the reason, and the look tries again after a backoff.</summary>
+    /// <summary>Opening a part failed: the line waits to be placed with the reason, and its timer tries again after a backoff.</summary>
     void Failed(Exception e)
     {
         Append(new MoveFailed(e.Message));
-        if (State.Waits != PlaceWait) Append(new Waits(PlaceWait));
+        var state = State;
+        if (state.Waits != PlaceWait) Append(new Waits(PlaceWait));
+        if (state.FailedAt is { } failed) owner.Due(id, failed + Backoff(state.Failures));   // from the failure's own time, as the look reads it
     }
+
+    /// <summary>When a line that waits with nothing known to wake it (no account's reset, a hand-over's agent with none ready) is looked at again.</summary>
+    static readonly TimeSpan Recheck = TimeSpan.FromMinutes(5);
 
     /// <summary>What a part with no memory of the line is told first: the standing words and the brief, the brief in a file where it is long.</summary>
     string BriefedPrompt(LineState state) =>
@@ -315,8 +320,8 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
                 await TellAsync(text => current!.Run.SayAsync(text, Life));
                 break;
             case Decision.Ask ask:
-                var supervised = await Options.Supervision.AskAsync(ask.Role, id,AskedOfSupervisor, Life);
-                Append(new Asked(ask.Role, supervised));
+                var supervised = await Options.Supervision.AskAsync(ask.Role, id, AskedOfSupervisor, Life);
+                Append(new Asked(ask.Role, supervised is not null));
                 break;
         }
     }
@@ -359,7 +364,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
     // ---- moves ----
 
     /// <summary>The part ended with a limit, or its process is gone: where the line goes next is read from the accounts once and decided once;
-    /// when nothing is ready the line waits, and each look asks again, so the wake is the look itself.</summary>
+    /// when nothing is ready the line waits, woken by its timer at the earliest reset (or, none known, a while later) to decide again.</summary>
     Task PlaceAsync() => WithGate(PlaceHeldAsync);
 
     /// <summary>The same, the gate held.</summary>
@@ -367,34 +372,71 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
     {
         var state = State;
         if (state.Over || state.Open is not null || state.Parts.Count == 0) return;
-        if (Decider.Decide(state, Trigger.Place, ReachOf(state)) is Decision.Move move) await MoveAsync(move);
-        else if (state.Waits != PlaceWait) Append(new Waits(PlaceWait));
+        var decision = Decider.Decide(state, Trigger.Place, ReachOf(state));
+        if (decision is Decision.Move move)
+        {
+            await MoveAsync(move);
+            return;
+        }
+        if (state.Waits != PlaceWait) Append(new Waits(PlaceWait));
+        owner.Due(id, decision is Decision.Park park ? park.Until : owner.Clock.Now + Recheck);
     }
 
-    /// <summary>A provider failure that passes, read from the part that ended and nothing else: the next try is written with its time, and the look
-    /// makes it. Once the five are spent the line waits on the build supervisor, asked once; the owner is the exit only where nobody supervises.</summary>
+    /// <summary>A provider failure that passes, read from the part that ended and nothing else: the next try is written with its time, and its timer
+    /// makes it. Once the five are spent the line waits on the build supervisor's answer, asked once; the owner is the exit where nobody supervises.</summary>
     Task TransientAsync() => WithGate(TransientHeldAsync);
 
     async Task TransientHeldAsync()
     {
         var state = State;
         if (state.Over || state.TransientEnd is not { } end || state.RetryAt is not null) return;
-        if (Decider.RetryDelay(state.Tries) is { } delay) Append(new Retrying(end.Id, state.Tries + 1, owner.Clock.Now + delay));
+        if (Decider.RetryDelay(state.Tries) is { } delay)
+        {
+            var at = owner.Clock.Now + delay;   // one reading of the clock: the fact's time and the timer's are the same
+            Append(new Retrying(end.Id, state.Tries + 1, at));
+            owner.Due(id, at);
+        }
         else
         {
             if (state.Waits != "ended:" + EndKind.Transient) Append(new Waits("ended:" + EndKind.Transient));
-            if (state.TransientAsk is null)   // bus slice 1: the supervisor's answer is read and acted on there
-                Append(new Asked("transient", await Options.Supervision.AskAsync(Decider.BuildRole, id, $"The provider kept failing after {state.Tries} tries in the conversation.", Life)));
+            if (state.TransientAsk is null)
+            {
+                var question = await Options.Supervision.AskAsync(Decider.BuildRole, id, $"The provider kept failing after {state.Tries} tries in the conversation.", Life, "transient");
+                Append(new Asked("transient", question is not null, question));
+            }
+            if (State.TransientQuestion is { } asked) _ = Heard(asked);   // its answer wakes the line
         }
     }
 
+    Task<HolderAnswer>? heard;
+    string? heardOf;
+
+    /// <summary>The supervisor's answer to the line's question, waited on once (the gate held); its coming wakes the line.</summary>
+    Task<HolderAnswer> Heard(string question)
+    {
+        if (heardOf == question && heard is not null) return heard;
+        heardOf = question;
+        heard = Options.Supervision.AnsweredAsync(question, Life);
+        _ = heard.ContinueWith(_ => owner.Wake(this), TaskScheduler.Default);   // also where it came already: it is read by the look it wakes
+        return heard;
+    }
+
     /// <summary>A part that ended transient, looked at: its try is written if the end's own call did not, and made when its time has come (or, the
-    /// five spent, when a word is held).</summary>
+    /// five spent, when a word is held); the five spent, the supervisor's answer is recorded in the line's fact, then taken: a yes is another round.</summary>
     Task TransientLookAsync() => WithGate(async () =>
     {
         await TransientHeldAsync();
         var state = State;
         if (state.Over || state.TransientEnd is not { } end) return;
+        if (state.TransientQuestion is { } question && Heard(question) is { IsCompleted: true } answer)
+        {
+            var said = answer.IsCompletedSuccessfully ? answer.Result : new HolderAnswer(Outcome.Broken, answer.Exception?.GetBaseException().Message);
+            Append(new Decided("transient", question, said.Outcome, said.Findings ?? ""));
+            await Options.Supervision.TakeAsync(id, question, Life);
+            await TransientHeldAsync();   // a yes writes the next round's first try
+            return;
+        }
+        if (state.RetryAt is { } due && due > owner.Clock.Now) owner.Due(id, due);   // kept across a restart: the bus holds the timer, and this one is its twin
         if (state.RetryAt is { } at ? at > owner.Clock.Now : state.Pending.Count == 0) return;
         if (state.HandingTo is not null) { await PlaceHeldAsync(); return; }   // a hand-over asked for during the wait goes first, as anywhere the line is placed
         try
@@ -473,12 +515,14 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         else if (state.Waits == PlaceWait) await PlaceHeldAsync();   // a line that waits to be placed goes now, not at the next look
     }, ct);
 
-    /// <summary>A hand-over that waits is asked again: it goes ahead when the part is idle and an account of the named agent is ready.</summary>
+    /// <summary>A hand-over that waits is asked again: it goes ahead when the part is idle and an account of the named agent is ready, else a while later.</summary>
     async Task HandHeldAsync()
     {
         var state = State;
         if (state.HandingTo is null || state.Running) return;
-        await ActAsync(Decider.Decide(state, Trigger.HandOver, ReachOf(state)));
+        var decision = Decider.Decide(state, Trigger.HandOver, ReachOf(state));
+        if (decision is Decision.Wait { Why: "account" }) owner.Due(id, owner.Clock.Now + Recheck);
+        await ActAsync(decision);
     }
 
     /// <summary>A host that ended took its copies' leases with it: Copies saved and freed the slot, and the branch keeps the commits. The line
@@ -520,11 +564,15 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         }
         state = State;
         if (state.Over || state.Landing is not null) return;
-        if (state.FailedAt is { } failed && owner.Clock.Now < failed + Backoff(state.Failures)) return;
+        if (state.FailedAt is { } failed && owner.Clock.Now < failed + Backoff(state.Failures))
+        {
+            owner.Due(id, failed + Backoff(state.Failures));
+            return;
+        }
         if (state.Failures >= 3 && !state.PlaceAsked)
         {
-            var supervised = await Options.Supervision.AskAsync(Decider.BuildRole, id,$"The next part of the line could not be opened: {state.FailedWhy}", Life);
-            Append(new Asked("place", supervised));
+            var supervised = await Options.Supervision.AskAsync(Decider.BuildRole, id, $"The next part of the line could not be opened: {state.FailedWhy}", Life);
+            Append(new Asked("place", supervised is not null));
         }
         if (state.Parts.Count == 0) await OpenFirstHeldAsync(false);
         else if (state.Waits == PlaceWait && state.Open is null) await PlaceHeldAsync();
@@ -639,11 +687,11 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         else if (state.HandingTo is not null) await WithGate(HandHeldAsync);   // a hand-over that waits for an account
     });
 
-    /// <summary>A line found on disk: its run is watched again and a part this host did not start is dealt with.</summary>
+    /// <summary>A line found on disk: its run is watched again and it is looked at once (a part this host did not start, a try or a reset due).</summary>
     public void Resume()
     {
         if (!State.Over) Watch();
-        _ = RecoverAsync();
+        _ = LookAsync(Life);
     }
 
     /// <summary>Lets go of the part still open, as the end of the process would.</summary>
