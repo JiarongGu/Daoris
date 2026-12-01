@@ -30,7 +30,7 @@ public class TransientTests
     {
         using var world = new World();
         var line = await world.Start("Add w", "stub:overloaded");   // the first turn meets the provider's failure
-        await world.Until(line, f => f.OfType<PartEnded>().Any(e => e.How == "Transient"), "the transient end");
+        await world.Until(line, f => f.OfType<Retrying>().Any(), "the transient end and its first wait");
         await world.Lines.SayAsync(line, "remember the second file stub:overloaded", Level.Ordinary, "owner", Bound);   // held; the try that carries it fails once more
         Assert.Equal(RowState.Waiting, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "line")).State);
 
@@ -42,7 +42,7 @@ public class TransientTests
         }
         Assert.Equal(1, await Parts(TimeSpan.FromSeconds(59)));   // not before the minute
         Assert.Equal(2, await Parts(TimeSpan.FromSeconds(2)));
-        await world.Until(line, f => f.OfType<PartEnded>().Count() == 2, "the word's try failing too");
+        await world.Until(line, f => f.OfType<Retrying>().Count() == 2, "the word's try failing too, and its wait");
         Assert.Equal(2, await Parts(TimeSpan.FromMinutes(1)));   // the second wait is two minutes
         Assert.Equal(3, await Parts(TimeSpan.FromSeconds(61)));
         await world.Until(line, f => f.OfType<TurnEnded>().Any(), "the turn that answers");
