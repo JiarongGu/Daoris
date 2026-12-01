@@ -43,11 +43,15 @@ public class ChildTests
         if (!OperatingSystem.IsWindows()) return;
         using var stop = new CancellationTokenSource();
         var others = new List<Child>();
-        var hammer = Task.Run(() =>
+        var hammer = Task.Run(async () =>
         {
+            // At most 24 alive at once: enough starts to meet the child's, few enough to spare the machine.
+            var alive = new Queue<Child>();
             while (!stop.IsCancellationRequested)
             {
+                if (alive.Count == 24) await alive.Dequeue().Exited;
                 var other = Child.Start(new ProcessStartInfo("ping", "-n 4 127.0.0.1") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true });
+                alive.Enqueue(other);
                 lock (others) others.Add(other);
             }
         });
