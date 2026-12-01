@@ -5,7 +5,7 @@ import type { Key } from "../gen/contract.ts";
 import { Box } from "../atoms/box.tsx";
 import { Nav } from "../atoms/button.tsx";
 
-const names: Record<RailPlace, Key> = { home: "rail.home", sessions: "rail.sessions", asks: "rail.asks", company: "rail.company" };
+const names: Record<RailPlace, Key> = { home: "rail.home", sessions: "rail.sessions", asks: "rail.asks", studio: "rail.studio" };
 
 /// The window's frame: a rail of the places and one pane for the place shown. The rail holds only the places there are.
 export function Frame({ current, children }: { current: RailPlace; children: ReactNode }) {

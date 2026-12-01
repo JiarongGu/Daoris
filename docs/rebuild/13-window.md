@@ -4,7 +4,7 @@ Purpose: the owner sees and answers everything the product puts to them, in one 
 state, wait, deadline and allowed act comes from the rows; the page only draws them and sends presses. Three units:
 **Views** (`src/Daoris.Views`, .NET; 2,000 / 1,400), **Desktop** (`src/Daoris.Desktop`, the Shenora app; 1,500 / 1,000, its
 entry and wiring about 600), **Page** (`src/Daoris.Page`, React and TypeScript; 8,000 / 3,000). The places: Home, Asks, Sessions,
-Company, Settings (`09-window-pass.md` holds their screens).
+Studio, Settings (`09-window-pass.md` holds their screens; its Company is the Studio).
 
 ## The desktop and the seat
 
@@ -69,14 +69,14 @@ Behaviours proved (tests first, in .NET: Views' module in process over the host'
 4. A change after a gap is answered by a fresh snapshot.
 5. The layer check fails an upward import and a raw element outside the atoms (`src/Daoris.Page/check-layers.test.ts`).
 
-## Slice 2: Sessions, Asks and Company, the places M2 needs
+## Slice 2: Sessions, Asks and Studio, the places M2 needs
 
 Through the window alone the owner adds a repository, adds an agent's account that uses the machine's own sign-in and signs it in, asks in their own words for
 one repository, watches the line it starts, and answers on Home. Views' places are pure functions over the rows (`Places.cs`): `home`, `sessions` (the lines,
 newest first, each with its parts under it), `session/<line>` (one line's panel: the line row with its parts, a section holding the line's delivery run with its requirements (the checks and the reader, each with its state, findings and the tier that ran; Delivery titles a run with its quest, a line's id is its quest's), and a section holding its story in time order;
 `OPEN` carries `tail`, the number of newest entries, and the section's note says how many earlier ones are not shown), `asks` (the composer and the asks, each with
-its quests) and `company` (the accounts and the repositories, each led by the composer that adds one). A line's story is rows of kind `story` that Lines
-publishes, one for each fact the owner reads, at the fact's time; a saying or a last message of more than 2,000 characters is cut with an ellipsis in its row, and the fact keeps the whole. The rail lists Home, Sessions, Asks and Company; a press acts only on a row the place the
+its quests) and `studio` (the accounts and the repositories, each led by the composer that adds one). A line's story is rows of kind `story` that Lines
+publishes, one for each fact the owner reads, at the fact's time; a saying or a last message of more than 2,000 characters is cut with an ellipsis in its row, and the fact keeps the whole. The rail lists Home, Sessions, Asks and Studio; a press acts only on a row the place the
 module has open shows (`views.refused.place` otherwise), and only the seat's owner presses at all.
 
 The three composers are rows of kind `composer` (`composer/ask`, `composer/repository`, `composer/account`) published by the Host (`OwnerRows`), with the

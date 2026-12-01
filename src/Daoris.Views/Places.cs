@@ -10,14 +10,14 @@ public sealed record Layout(string Root, string Title, IReadOnlyList<Section> Se
 
 /// <summary>The places as pure functions over the rows the units judged: which rows stand in which section, in what order. Nothing here computes a state,
 /// a wait, a deadline or an act; it chooses and orders by the fields the rows already carry. The places are `home`, `sessions`, `session/&lt;line&gt;` (one line's
-/// panel: the line, its delivery run, its story), `asks` and `company`.</summary>
+/// panel: the line, its delivery run, its story), `asks` and `studio`.</summary>
 public static class Places
 {
     /// <summary>How many of a line's story entries its panel shows, the newest; the page asks for more.</summary>
     public const int Tail = 50;
     const string SessionPrefix = "session/";
 
-    public static readonly IReadOnlyList<string> Rail = ["home", "sessions", "asks", "company"];
+    public static readonly IReadOnlyList<string> Rail = ["home", "sessions", "asks", "studio"];
 
     public static bool Exists(string place) => Rail.Contains(place) || place.StartsWith(SessionPrefix, StringComparison.Ordinal) && place.Length > SessionPrefix.Length;
 
@@ -48,11 +48,11 @@ public static class Places
                     new Section("section/composer", "views.asks.composer", Ids(Own("composer/ask"))),
                     new Section("section/asks", "views.asks.list", Ids(Newest(OfKind(rows, "ask")))),
                 ]);
-            case "company":
-                return new Layout("place/company", "views.place.company",
+            case "studio":
+                return new Layout("place/studio", "views.place.studio",
                 [
-                    new Section("section/accounts", "views.company.accounts", [.. Ids(Own("composer/account")), .. Ids(ByTitle(OfKind(rows, "account")))]),
-                    new Section("section/repositories", "views.company.repositories", [.. Ids(Own("composer/repository")), .. Ids(ByTitle(OfKind(rows, "repository")))]),
+                    new Section("section/accounts", "views.studio.accounts", [.. Ids(Own("composer/account")), .. Ids(ByTitle(OfKind(rows, "account")))]),
+                    new Section("section/repositories", "views.studio.repositories", [.. Ids(Own("composer/repository")), .. Ids(ByTitle(OfKind(rows, "repository")))]),
                 ]);
             default:
                 var line = place[SessionPrefix.Length..];

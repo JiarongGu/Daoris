@@ -10,7 +10,7 @@
   "views.place.sessions": { "en": "Sessions", "zh": "会话" },
   "views.place.session": { "en": "Session", "zh": "会话" },
   "views.place.asks": { "en": "Asks", "zh": "请求" },
-  "views.place.company": { "en": "Company", "zh": "公司" },
+  "views.place.studio": { "en": "Studio", "zh": "工作室" },
   "views.sessions.lines": { "en": "Lines", "zh": "工作线" },
   "views.session.header": { "en": "This line", "zh": "这条线" },
   "views.session.run": { "en": "Delivery: checks and reader", "zh": "交付：检查与审阅" },
@@ -18,6 +18,6 @@
   "views.session.earlier": { "en": "{count} earlier entries not shown", "zh": "另有 {count} 条更早的记录未显示" },
   "views.asks.composer": { "en": "Ask for work", "zh": "提出请求" },
   "views.asks.list": { "en": "Asks", "zh": "请求" },
-  "views.company.accounts": { "en": "Accounts", "zh": "账号" },
-  "views.company.repositories": { "en": "Repositories", "zh": "仓库" }
+  "views.studio.accounts": { "en": "Accounts", "zh": "账号" },
+  "views.studio.repositories": { "en": "Repositories", "zh": "仓库" }
 }

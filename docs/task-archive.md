@@ -5,6 +5,12 @@ the per-task record. Entries preserve their original wording so the archive stay
 
 Rows finished before the rebuild (D379) are in the reference area's copy of this file (`local/reference/docs/task-archive.md`).
 
+- **The window's second slice: Sessions, Asks and the Studio (2026-12-01, views, page, host, agents, lines):** a line's panel shows
+  its header, its delivery run with the checks and the reader of another family (state, findings, the tier that ran) and its story
+  (texts over 2,000 characters cut in the row); the Asks composer sends an ask for a repository; the Studio adds an account that
+  uses the machine's sign-in, signs it in (one verdict, a second sign-in in flight refused) and adds a repository through
+  Shenora's folder dialog. Each press runs the Host's own verb as the owner. The place first called Company is the Studio.
+
 - **The window's first slice, on Shenora (2026-12-01, views, desktop, page, host; D382, D383, D384):** the desktop is a Shenora
   app that runs the Host's units in process; Views is its IPC module and the owner's seat (the page pinned to its own origin),
   Home draws the waiting, moving and finished rows with the decision card in React atomic layers held by a layer check, and the

@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 
 /// The places the rail lists, each with one address (`#home`, `#sessions`, ...), so Back returns to it. A line's panel is `#session/` and the line's id, which the
 /// rail shows as Sessions.
-export const places = ["home", "sessions", "asks", "company"] as const;
+export const places = ["home", "sessions", "asks", "studio"] as const;
 export type RailPlace = (typeof places)[number];
 
 const panel = "session/";

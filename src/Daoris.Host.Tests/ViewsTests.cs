@@ -196,8 +196,8 @@ public class ViewsTests
         using var home = new Home();
         await using var page = new Page(home);
         var repo = home.NewRepo();
-        await page.OpenShowingAsync("company", "composer/repository");
-        await page.OpenShowingAsync("company", "composer/account");
+        await page.OpenShowingAsync("studio", "composer/repository");
+        await page.OpenShowingAsync("studio", "composer/account");
         var from = page.Changes.Count;
 
         var reply = await page.PressAsync("composer/repository", "add", new { name = "r", path = repo.Folder });
@@ -206,7 +206,7 @@ public class ViewsTests
         Assert.True(reply["refusal"] is null && added["refusal"] is null, reply.ToJsonString() + added.ToJsonString());
         await page.ChangeAsync("the repository", c => c["upsert"]!.AsArray().Any(r => (string?)r!["id"] == "repository/r"), from);
         await page.ChangeAsync("the account", c => c["upsert"]!.AsArray().Any(r => Is(r, "account") && (string?)r!["title"]!["authored"] == "m"), from);
-        var listed = await page.OpenAsync("company");
+        var listed = await page.OpenAsync("studio");
         Assert.Equal("r", (string?)Row(listed, "repository/r")!["title"]!["authored"]);
         Assert.Contains("repository/r", Row(listed, "section/repositories")!["children"]!.AsArray().Select(c => (string?)c));
         var account = Row(listed, r => Is(r, "account") && (string?)r["title"]!["authored"] == "m")!;
@@ -256,7 +256,7 @@ public class ViewsTests
         using var home = new Home();
         await using var page = new Page(home);
         var repo = home.NewRepo();
-        await page.OpenShowingAsync("company", "composer/repository");
+        await page.OpenShowingAsync("studio", "composer/repository");
         var payload = JsonSerializer.SerializeToElement(new { name = "x", path = repo.Folder });
 
         var anonymous = await page.Runtime.Seat.Views.PressAsync(Actor.Anonymous, new Press("composer/repository", "add", payload), CancellationToken.None);
@@ -267,6 +267,6 @@ public class ViewsTests
         Assert.Equal("views.refused.channel", anonymous.Refusal!.Key);
         Assert.False(pipe["ok"]!.GetValue<bool>());
         Assert.Equal("views.refused.place", (string?)elsewhere["refusal"]!["key"]);
-        Assert.Null(Row(await page.OpenAsync("company"), "repository/x"));
+        Assert.Null(Row(await page.OpenAsync("studio"), "repository/x"));
     }
 }

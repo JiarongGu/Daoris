@@ -112,7 +112,7 @@ harvest sheet cites the reference.
 ## The window
 
 The window shows, translates and sends presses; it judges nothing. Its places: Home (waiting on you, moving now, finished
-since you left), Asks, Sessions, Company (accounts, roles, a repository's delivery rows, connectors, the install),
+since you left), Asks, Sessions, Studio (accounts, roles, a repository's delivery rows, connectors, the install),
 Knowledge, Settings. Notifications, the map, quests, overview and projects stop being places, and the ten-node drawing
 becomes four steps.
 

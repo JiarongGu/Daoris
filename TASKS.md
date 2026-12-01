@@ -15,7 +15,7 @@ sheet, never back here as a row.
 | 11 | Tools | 0 | The kit landed (land, the check set, the census); the old tools, gates and CI are deleted | `00-loop-kit.md` |
 | 2 | Agents | 1, the pilot | Cut over 2026-12-01: contract, tables, accounts, the ACP door, the stub, runs, usage, resume and the account rows landed (1,550 production / 1,618 test lines against 7,000 / 5,000); the old Agents tree and its tests are deleted | `02-agents.md` |
 | 1 | Kernel | 1 and 2 | Store, held processes, clock, the row types, the fact log and the lease queue landed (742 / 517); what is left comes as units need it | `02-agents.md`, `09-rows.md`, `03-copies.md` |
-| 9 | Window | 4b | Slice 1 landed 2026-12-01 on Shenora (D383, D384): the desktop app runs the Host's units in process, Views is its IPC module and the owner's seat, Home draws the waiting, moving and finished rows with the decision card in React atomic layers; a real press in the window answered a question as the owner. Next: Sessions, Asks, Company, Settings | `13-window.md` |
+| 9 | Window | 4b | Slice 1 landed 2026-12-01 on Shenora (D383, D384): the desktop app runs the Host's units in process, Views is its IPC module and the owner's seat, Home draws the waiting, moving and finished rows with the decision card in React atomic layers; a real press in the window answered a question as the owner. Slice 2 landed the same day: Sessions (a line's panel with its run, the checks and the reader), Asks (the composer) and the Studio (accounts with the machine's sign-in, repositories by the folder dialog). Next: Settings, the narrow layout, then M2 with the owner | `13-window.md` |
 | 3 | Copies | 2 | Cut over 2026-12-01: local git in-process (LibGit2Sharp), the git program for the network, the proof of landing, slots with save, restore, link-safe removal, one keeper per repository, the copy rows (1,140 / 521); Delivery's land acts come in wave 3 | `03-copies.md` |
 | 10 | Doctrine | 2, rebuilt in 4b | Rebuilt 2026-12-01 in C# (D381): `daoris apply` and `daoris check`, a canon of ten rules and eight entries, one declaration `daoris.json` (501 / 281, from 5,930 / 2,889); the TypeScript CLI, the devkit, the packs and every copied entry left for the reference area | `12-doctrine.md` |
 | 4 | Delivery | 3 | M1 landed 2026-12-01: Build, Prove (gates and a reader of another family, in Prove's own clean copy, five outcomes), Land (one at a time per line, proved by content, pushed after the proof), Return; the run rows (1,029 / 718). Open: a release route, a hosted pull request route | `04-delivery.md` |
@@ -31,6 +31,8 @@ sheet, never back here as a row.
   under the whole solution's load (2026-12-01) and passed alone in 4 s. Find what the rows client waits on there before calling it load.
 - **SHENORAORIGIN1** (Shenora): its WebView2 bridge takes a web message from any document in the view; the desktop pins
   navigation itself (`MainForm.Pin`), and Shenora gets a navigation policy and a source check in its own repository.
+- **RUNJOIN1** (views, lines): a line's panel finds its delivery run by the run's title being the line's quest; the line row names
+  its run instead, so the join is a link and not a convention.
 - **TASKGROUP1** (kernel): no background task is started and forgotten (`_ = Task.Run`, in the ACP door, the Host's pipes, the
   holder runner, a line's pump): a kernel task group gives each one an owner, a cancel, a deadline and a logged fault, and a
   census of the forgotten ones only falls. In passing, where a slice touches that code.
