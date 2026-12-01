@@ -273,9 +273,13 @@ allows, which write no fact and are one counted row a kind (*Pushing to a remote
 the run's line); and the run's last route call with its outcome (Delivery's). It holds the newest fifty and a row that says how many came before them; a line publishes
 its newest fifty calls and its row counts the rest (`Figures`). Outcomes, verdicts and what a call was told are catalogue words (`outcome.*` in the Kernel's), never
 English built in C#. Panels wait for the bus's slice 4. A plugin's `rows` entries are served: switched on, each entry is asked `rows.read@1` and its
-answer's `rows` (title, state, shape of `Line`, `Item`, `Fact` or `Well`, acts with a verb and a label) stand as rows of kind `plugin-row` in the Studio's
-*From plugins* section, their words as written, the detail saying whose they are and the evidence when they were asked; a press on an act returns to the plugin as a
-`rows.press@1` request asked as the presser (the owner, from the seat), and its rows are asked again once it ends. No new shape was needed.
+answer's `rows` stand as rows of kind `plugin-row` in the Studio's *From plugins* section and never in the palette, each under the id it named
+(`plugin-row/<plugin>/<entry>/<id>`), in the order the entry gave (a `plugin-entry` row's children), their words as written, the detail saying from which plugin and
+the evidence when they were asked. A plugin draws a row as a `Line`, an `Item` or a `Well` and sets only Idle, Working, Done or Failed: what waits on the owner, and the
+owner's colour, are the core's. An answer past the bounds (50 rows, 3 acts a row, 200 characters a title), or with a row a plugin may not set, is refused whole and
+logged. A press on an act, at the version the owner read, returns to the plugin as a `rows.press@1` request asked as the presser (the owner, from the seat), and its rows
+are asked again once it ends; an entry an accepted update removes, or a plugin switched off, takes its rows with it, and a request about rows that ended unanswered is
+let go. No new shape was needed.
 
 ## Slice 16: the title strip
 

@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
 using System.Threading.Channels;
@@ -94,17 +93,23 @@ sealed class PluginRows(Plugins plugins, IClock clock) : IRowSource
     }
 }
 
-/// <summary>Kind `plugin-row`: what each entry of a switched-on plugin's `rows` section shows, as its last answer to `rows.read@1` gave it (id
-/// `plugin-row/&lt;plugin&gt;/&lt;entry&gt;/&lt;n&gt;`, in its order). Its words are the plugin's, as written and never translated (an act's label too, through
-/// `plugins.row.act`, which says only the label); the detail says whose the row is, the evidence when it was asked. A row draws as a shape of the closed set
-/// (`Line`, `Item`, `Fact`, `Well`; a line where it names none), in a state it names (idle where none). A press on an act it offers returns to the plugin.</summary>
+/// <summary>Kind `plugin-row`: what each entry of a switched-on plugin's `rows` section shows, as its last answer to `rows.read@1` gave it, each row under the id
+/// it named (`plugin-row/&lt;plugin&gt;/&lt;entry&gt;/&lt;its id&gt;`), and one `plugin-entry` row an entry whose children are its rows in the order given. Its
+/// words are the plugin's, as written and never translated (an act's label too, through `plugins.row.act`, which says only the label); the detail says from which
+/// plugin, the evidence when it was asked. A plugin draws a row as a `Line`, an `Item` or a `Well` (a line where it names none) and sets only Idle, Working, Done
+/// or Failed (idle where it names none): what waits on the owner, and the owner's colour, are the core's. An answer is bounded: at most 50 rows, 3 acts a row
+/// and 200 characters a title. A press on an act, at the version the presser read, returns to the plugin.</summary>
 sealed class ServedRows(Plugins plugins, Func<string?, Words> describe) : IRowSource
 {
-    static readonly Shape[] Drawn = [Shape.Line, Shape.Item, Shape.Fact, Shape.Well];
+    const int MostRows = 50, MostActs = 3, MostTitle = 200;
+    static readonly Shape[] Drawn = [Shape.Line, Shape.Item, Shape.Well];
+    static readonly RowState[] Set = [RowState.Idle, RowState.Working, RowState.Done, RowState.Failed];
+
+    sealed record Entry(Row Row, IReadOnlyList<(Row Row, string Own)> Rows);
 
     readonly object gate = new();
     readonly List<Channel<RowChange>> watchers = [];
-    readonly Dictionary<(string Plugin, string Entry), List<(Row Row, string Own)>> held = [];
+    readonly Dictionary<(string Plugin, string Entry), Entry> held = [];
     long version;
 
     public string Kind => "plugin-row";
@@ -115,7 +120,7 @@ sealed class ServedRows(Plugins plugins, Func<string?, Words> describe) : IRowSo
         List<Row> snapshot;
         lock (gate)
         {
-            snapshot = [.. held.Values.SelectMany(e => e.Select(r => r.Row))];
+            snapshot = [.. held.Values.SelectMany(e => e.Rows.Select(r => r.Row).Append(e.Row))];
             watchers.Add(channel);
         }
         try
@@ -128,54 +133,67 @@ sealed class ServedRows(Plugins plugins, Func<string?, Words> describe) : IRowSo
 
     public Task<Answer> PressAsync(Press press, CancellationToken ct)
     {
-        (Row Row, string Own) found;
-        lock (gate) found = held.Values.SelectMany(e => e).FirstOrDefault(r => r.Row.Id == press.RowId);
-        var parts = press.RowId.Split('/');
+        (string Plugin, string Entry, Row Row, string Own) found;
+        lock (gate) found = held.SelectMany(e => e.Value.Rows.Select(r => (e.Key.Plugin, e.Key.Entry, r.Row, r.Own))).FirstOrDefault(r => r.Row.Id == press.RowId);
         try
         {
-            if (found.Row is null || !found.Row.Offers(press.Verb) || parts.Length != 4) throw Manifest.Refuse($"no plugin row offers {press.Verb}");
-            plugins.PressRow(parts[1], parts[2], found.Own, press.Verb, press.By ?? Actor.Anonymous);
+            if (found.Row is null || !found.Row.Offers(press.Verb)) throw Manifest.Refuse($"no plugin row offers {press.Verb}");
+            if (press.Version is { } seen && seen != found.Row.Version) return Task.FromResult(new Answer(null, new Words("plugins.row.moved")));
+            plugins.PressRow(found.Plugin, found.Entry, found.Own, press.Verb, press.By ?? Actor.Anonymous);
             return Task.FromResult(new Answer(found.Row, null));
         }
         catch (PluginRefusedException e) { return Task.FromResult(new Answer(null, new Words("plugins.refused", new Dictionary<string, string> { ["why"] = e.Message }))); }
     }
 
-    /// <summary>The entry's rows become those the plugin's answer gave; a row with no title is passed over.</summary>
-    public void Take(string plugin, string entry, JsonArray given, Actor by, DateTimeOffset asked)
+    /// <summary>The entry's rows become those the plugin's answer gave; an answer past the bounds, or with a row this unit does not draw, changes nothing and is
+    /// refused whole: why, for the caller to log.</summary>
+    public string? Take(string plugin, string entry, JsonArray given, Actor by, DateTimeOffset asked)
     {
+        if (given.Count > MostRows) return $"it gave {given.Count} rows, more than {MostRows}";
         var whose = new Text(new Words("plugins.row.whose", null, new Dictionary<string, Words> { ["plugin"] = describe(by.Id) }), null);
+        var taken = new List<(string Own, Text Title, RowState State, Shape Shape, IReadOnlyList<Act> Acts)>();
+        foreach (var node in given)
+        {
+            if (node is not JsonObject o || LinePeer.Text(o["id"]) is not { } own || !own.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_') || own.Length is 0 or > 64)
+                return "a row has no id of its own (letters, digits, - and _)";
+            if (taken.Any(t => t.Own == own)) return $"two rows are named {own}";
+            if (LinePeer.Text(o["title"]) is not { Length: > 0 and <= MostTitle } title) return $"row {own} has no title, or one past {MostTitle} characters";
+            var shape = LinePeer.Text(o["shape"]) is { } drawn ? Enum.TryParse<Shape>(drawn, out var s) && Drawn.Contains(s) ? s : (Shape?)null : Shape.Line;
+            var state = LinePeer.Text(o["state"]) is { } named ? Enum.TryParse<RowState>(named, out var st) && Set.Contains(st) ? st : (RowState?)null : RowState.Idle;
+            if (shape is null || state is null) return $"row {own} names a shape or a state a plugin may not set";
+            var acts = (o["acts"] as JsonArray ?? []).OfType<JsonObject>().Select(a => (Verb: LinePeer.Text(a["verb"]), Label: LinePeer.Text(a["label"]))).Where(a => a.Verb is not null && a.Label is not null)
+                .Select(a => new Act(a.Verb!, new Words("plugins.row.act", new Dictionary<string, string> { ["label"] = a.Label! }), false)).ToList();
+            if (acts.Count > MostActs) return $"row {own} offers {acts.Count} acts, more than {MostActs}";
+            taken.Add((own, Text.Written(title), state.Value, shape.Value, acts));
+        }
         lock (gate)
         {
-            var rows = new List<(Row, string)>();
-            foreach (var (node, n) in given.Select((g, n) => (g, n)))
-            {
-                if (node is not JsonObject o || LinePeer.Text(o["title"]) is not { } title) continue;
-                var shape = Enum.TryParse<Shape>(LinePeer.Text(o["shape"]), out var s) && Drawn.Contains(s) ? s : Shape.Line;
-                var state = Enum.TryParse<RowState>(LinePeer.Text(o["state"]), out var st) && Enum.IsDefined(st) ? st : RowState.Idle;
-                var acts = (o["acts"] as JsonArray ?? []).OfType<JsonObject>().Select(a => (Verb: LinePeer.Text(a["verb"]), Label: LinePeer.Text(a["label"])))
-                    .Where(a => a.Verb is not null && a.Label is not null)
-                    .Select(a => new Act(a.Verb!, new Words("plugins.row.act", new Dictionary<string, string> { ["label"] = a.Label! }), false)).ToList();
-                var id = $"plugin-row/{plugin}/{entry}/{n.ToString("D3", CultureInfo.InvariantCulture)}";
-                rows.Add((new Row(id, Kind, ++version, Text.Written(title), whose, state, null, asked, null, acts, new Evidence("said", asked, null), [], shape, plugin),
-                    LinePeer.Text(o["id"]) ?? n.ToString(CultureInfo.InvariantCulture)));
-            }
-            Replace((plugin, entry), rows);
+            var rows = taken.Select(t => (new Row($"plugin-row/{plugin}/{entry}/{t.Own}", Kind, ++version, t.Title, whose, t.State, null, asked, null, t.Acts, new Evidence("said", asked, null), [], t.Shape, plugin), t.Own)).ToList();
+            Replace((plugin, entry), rows, asked);
         }
+        return null;
     }
 
-    /// <summary>A plugin switched off shows no rows.</summary>
-    public void Drop(string plugin)
+    /// <summary>Only the entries the plugin serves now show rows: an entry an update removed, or every entry of a plugin switched off, shows none.</summary>
+    public void Keep(string plugin, IReadOnlyList<string> entries)
     {
-        lock (gate) foreach (var key in held.Keys.Where(k => k.Plugin == plugin).ToList()) Replace(key, []);
+        lock (gate) foreach (var key in held.Keys.Where(k => k.Plugin == plugin && !entries.Contains(k.Entry)).ToList()) Replace(key, [], default);
     }
 
-    void Replace((string, string) key, List<(Row Row, string Own)> rows)
+    void Replace((string Plugin, string Entry) key, List<(Row Row, string Own)> rows, DateTimeOffset asked)
     {
-        var was = held.GetValueOrDefault(key) ?? [];
-        foreach (var gone in was.Select(w => w.Row.Id).Except(rows.Select(r => r.Row.Id))) Send(new Removed(gone, ++version));
+        var was = held.GetValueOrDefault(key);
+        foreach (var gone in (was?.Rows ?? []).Select(w => w.Row.Id).Except(rows.Select(r => r.Row.Id))) Send(new Removed(gone, ++version));
         foreach (var (row, _) in rows) Send(new Upserted(row));
-        if (rows.Count == 0) held.Remove(key);
-        else held[key] = rows;
+        var id = $"plugin-entry/{key.Plugin}/{key.Entry}";
+        if (rows.Count == 0)
+        {
+            if (held.Remove(key)) Send(new Removed(id, ++version));
+            return;
+        }
+        var entry = new Row(id, "plugin-entry", ++version, Text.Written(key.Entry), null, RowState.Idle, null, asked, null, [], new Evidence("said", asked, null), [.. rows.Select(r => r.Row.Id)], Shape.Line, key.Plugin);
+        held[key] = new Entry(entry, rows);
+        Send(new Upserted(entry));
     }
 
     void Send(RowChange change)

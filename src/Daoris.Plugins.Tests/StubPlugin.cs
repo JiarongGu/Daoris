@@ -23,7 +23,7 @@ static class StubPlugin
             var subject = (string?)p["subject"] ?? "";
             if ((string?)p["kind"] is "rows.read@1" or "rows.press@1")
             {
-                Rows(p, data, request);
+                Rows(p, data, request, mode);
                 continue;
             }
             switch (mode)
@@ -52,15 +52,18 @@ static class StubPlugin
         return 0;
     }
 
-    /// <summary>Its rows (`rows.read@1`): a status line with one act and a well; a press (`rows.press@1`) is kept in its data folder with the actor it came as.</summary>
-    static void Rows(JsonNode p, string data, string? request)
+    /// <summary>Its rows (`rows.read@1`): those its data folder's `rows.json` holds where it has one, else a status line with one act and a well; a press
+    /// (`rows.press@1`) is kept in its data folder with the row and the actor it came as. Silent, it answers none.</summary>
+    static void Rows(JsonNode p, string data, string? request, string mode)
     {
+        if (mode == "silent") return;
         var pressed = Path.Combine(data, "pressed.txt");
-        if ((string?)p["kind"] == "rows.press@1") File.WriteAllText(pressed, $"{(string?)p["body"]?["verb"]} by {(string?)p["actor"]}");
+        if ((string?)p["kind"] == "rows.press@1") File.WriteAllText(pressed, $"{(string?)p["body"]?["verb"]} on {(string?)p["body"]?["row"]} by {(string?)p["actor"]}");
         var status = File.Exists(pressed) ? File.ReadAllText(pressed) : "ready";
-        Send("answer", new JsonObject { ["request"] = request, ["outcome"] = "Pass", ["words"] = "rows", ["rows"] = new JsonArray(
-            new JsonObject { ["title"] = $"Stub status: {status}", ["state"] = "Idle", ["acts"] = new JsonArray(new JsonObject { ["verb"] = "refresh", ["label"] = "Refresh now" }) },
-            new JsonObject { ["title"] = "stub log line 1\nstub log line 2", ["shape"] = "Well" }) });
+        var given = File.Exists(Path.Combine(data, "rows.json")) ? JsonNode.Parse(File.ReadAllText(Path.Combine(data, "rows.json")))! : new JsonArray(
+            new JsonObject { ["id"] = "status", ["title"] = $"Stub status: {status}", ["state"] = "Idle", ["acts"] = new JsonArray(new JsonObject { ["verb"] = "refresh", ["label"] = "Refresh now" }) },
+            new JsonObject { ["id"] = "log", ["title"] = "stub log line 1\nstub log line 2", ["shape"] = "Well" });
+        Send("answer", new JsonObject { ["request"] = request, ["outcome"] = "Pass", ["words"] = "rows", ["rows"] = given });
     }
 
     static void Send(string method, JsonObject parameters) =>

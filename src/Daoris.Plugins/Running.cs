@@ -53,6 +53,12 @@ public sealed partial class Plugins
     readonly Dictionary<string, (string Id, string Entry)> rowsAsked = [];   // each open request about a plugin's rows, and the entry it asks about
     readonly CancellationTokenSource life = new();
 
+    /// <summary>How many requests about plugins' rows this unit holds open, each with the entry it asks about.</summary>
+    internal int RowsAsked
+    {
+        get { lock (gate) return rowsAsked.Count; }
+    }
+
     /// <summary>Whether the plugin's process runs now.</summary>
     internal bool IsRunning(string id)
     {
@@ -76,12 +82,14 @@ public sealed partial class Plugins
         return request;
     }
 
-    /// <summary>Asks each entry of its `rows` section for what it shows now, as this unit; where it is off or not granted, nothing is asked.</summary>
+    /// <summary>Asks each entry of its `rows` section for what it shows now, as this unit; only those entries show rows, so where it is off or not granted, or an
+    /// update removed an entry, nothing more is shown of it and nothing is asked.</summary>
     void AskRows(string id)
     {
         IReadOnlyList<string> entries;
         try { entries = Serving(id).Of("rows"); }
-        catch (PluginRefusedException) { return; }
+        catch (PluginRefusedException) { entries = []; }
+        served.Keep(id, entries);
         foreach (var entry in entries) OpenRows(id, entry, RowsRead, new JsonObject { ["name"] = entry }, self);
     }
 
@@ -98,7 +106,14 @@ public sealed partial class Plugins
     {
         var subject = "plugin/" + id;
         var request = options.Bus.Open(new Request(Answerer + id, options.Clock.Now + RowsDeadline, subject), asker);
-        lock (gate) rowsAsked[request] = (id, entry);
+        string[] asked;
+        lock (gate) asked = [.. rowsAsked.Keys];
+        var ended = asked.Where(a => options.Bus.Request(a)?.End is not null).ToList();   // one the bus ended unanswered (its deadline, the plugin's end) is let go
+        lock (gate)
+        {
+            foreach (var gone in ended) rowsAsked.Remove(gone);
+            rowsAsked[request] = (id, entry);
+        }
         try { Deliver(id, new JsonObject { ["request"] = request, ["kind"] = kind, ["subject"] = subject, ["actor"] = asker.Id, ["body"] = body }, request); }
         catch (Exception e) when (e is IOException or InvalidOperationException or System.ComponentModel.Win32Exception)
         {
@@ -222,13 +237,18 @@ public sealed partial class Plugins
         if (method == "answer" && request is not null)
         {
             bool open;
-            lock (gate) open = r.Open.Remove(request);
+            (string Id, string Entry) asked;
+            lock (gate)
+            {
+                open = r.Open.Remove(request);
+                if (!rowsAsked.Remove(request, out asked)) asked = default;
+            }
+            // The rows it answered with stand before its request ends, so whoever waits on the request reads them; an answer the bounds refuse changes nothing.
+            if (open && asked is { Id: { } plugin, Entry: { } entry } && plugin == r.Id && p?["rows"] is JsonArray given && served.Take(plugin, entry, given, r.Actor, options.Bus.Request(request)?.Opened ?? options.Clock.Now) is { } refused)
+                options.Log($"plugin {r.Id}: refused its rows for {entry}: {refused}");
             var outcome = Enum.TryParse<Outcome>(LinePeer.Text(p?["outcome"]), out var o) && Enum.IsDefined(o) ? o : Outcome.Broken;
             if (open) options.Bus.End(request, outcome, LinePeer.Text(p?["words"]) ?? "", r.Actor);
             else options.Log($"plugin {r.Id}: refused its answer to {request}, which is not open to it");
-            (string Id, string Entry) asked;
-            lock (gate) if (!rowsAsked.Remove(request, out asked)) asked = default;
-            if (open && asked is { Id: { } plugin, Entry: { } entry } && plugin == r.Id && p?["rows"] is JsonArray given) served.Take(plugin, entry, given, r.Actor, options.Bus.Request(request)?.Opened ?? options.Clock.Now);
             Rest(r);
         }
         else if (method == "emit" && kind is not null && subject is not null && !kind.Contains('/') && kind.IndexOf('@') > 0 && !kind.EndsWith('@'))

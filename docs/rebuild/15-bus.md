@@ -80,7 +80,8 @@ names the surface's digest.
 - **Subscriptions.** A switched-on plugin's `subscribes` are kind names, read through a subscriber of its own (`plugin.<id>`) from
   its durable cursor; a delivery is a wake, never evidence.
 - **Rows.** A switched-on plugin's `rows` entries are asked `rows.read@1` (answerer `plugin:<id>`, subject `plugin/<id>`, a minute), and the `rows` its answer
-  carries are served through Views (the Studio's, `13-window.md`); a press on one is a `rows.press@1` request asked as the presser, with the row and the verb.
+  carries are served through Views (the Studio's, `13-window.md`, bounded and refused whole past the bounds); a press on one is a `rows.press@1` request asked as the
+  presser, with the row's own id and the verb.
 - **Read and granted, served later:** `agents`, `servers` and `tools`. The two pull-request plugins become routes; the event
   relay ends; the in-app browser waits for a desktop browser window.
 

@@ -96,11 +96,7 @@ public sealed partial class Plugins : IRoutes, IAsyncDisposable
         if (on && digest != plugin.Granted) throw Manifest.Refuse($"{id} goes on with the digest of what it declares, as `plugin on {id}` shows it");
         if (plugin.On == on) return;
         facts.Append(new PluginFact("switched", id, by.Id, On: on));
-        if (!on)
-        {
-            Stop(id, "switched off");
-            served.Drop(id);
-        }
+        if (!on) Stop(id, "switched off");
         Attach(id);
     }
 

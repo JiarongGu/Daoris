@@ -3,6 +3,7 @@
   "plugins.act.on": { "en": "Switch on", "zh": "开启" },
   "plugins.act.off": { "en": "Switch off", "zh": "关闭" },
   "plugins.row.whose": { "en": "From {plugin}", "zh": "来自{plugin}" },
+  "plugins.row.moved": { "en": "The row changed since you read it: read it again", "zh": "该行在你读取后已变化：请重新读取" },
   "plugins.row.act": { "en": "{label}", "zh": "{label}" },
   "plugins.refused": { "en": "Refused: {why}", "zh": "已拒绝：{why}" }
 }

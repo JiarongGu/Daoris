@@ -109,20 +109,67 @@ public class PluginsTests
     }
 
     [Fact]
-    public async Task A_plugins_rows_are_served_as_written_with_whose_they_are_and_when_asked_and_a_press_returns_to_it_as_a_request_of_the_owners()
+    public async Task A_plugins_rows_are_served_as_written_under_their_own_ids_in_its_order_with_whose_they_are_and_a_press_at_the_version_shown_returns_to_it_as_the_owners()
     {
         await using var rig = new Rig();
         rig.On(Rig.Manifest("ok", extra: """, "rows": [ { "name": "status" } ]"""));
 
-        var row = await rig.Served(r => r.Id == "plugin-row/stub/status/000");
+        var row = await rig.Served(r => r.Id == "plugin-row/stub/status/status");
         Assert.Equal(("Stub status: ready", "plugins.row.whose", "actor.plugin", Shape.Line), (row.Title.Authored, row.Detail!.Words!.Key, row.Detail.Words.Parts!["plugin"].Key, row.Shape));
         Assert.Equal((rig.Clock.Now, "refresh", "Refresh now"), (row.Evidence.AsOf, row.Acts.Single().Verb, row.Acts.Single().Label.Args!["label"]));   // its words as written
-        Assert.Equal(Shape.Well, (await rig.Served(r => r.Id == "plugin-row/stub/status/001")).Shape);
+        Assert.Equal(Shape.Well, (await rig.Served(r => r.Id == "plugin-row/stub/status/log")).Shape);
+        Assert.Equal(["plugin-row/stub/status/status", "plugin-row/stub/status/log"], (await rig.Served(r => r.Id == "plugin-entry/stub/status")).Children);   // the order it gave
 
         Assert.NotNull((await rig.Plugins.Served.PressAsync(new Press(row.Id, "delete", null, row.Version, rig.Owner), Rig.Bound)).Refusal);   // a verb the row never offered
+        Assert.NotNull((await rig.Plugins.Served.PressAsync(new Press(row.Id, "refresh", null, row.Version - 1, rig.Owner), Rig.Bound)).Refusal);   // a row read before it moved
         Assert.Null((await rig.Plugins.Served.PressAsync(new Press(row.Id, "refresh", null, row.Version, rig.Owner), Rig.Bound)).Refusal);
-        await rig.Served(r => r.Title.Authored == $"Stub status: refresh by {rig.Owner.Id}");   // it heard the press as the owner's, and its rows were asked again
+        await rig.Served(r => r.Title.Authored == $"Stub status: refresh on status by {rig.Owner.Id}");   // it heard the press on its own row as the owner's, and its rows were asked again
         Assert.Contains(rig.Bus.Journal(), p => p.Kind == "request.opened@1" && p.Subject == "plugin/stub" && p.Actor == rig.Owner.Id);
+    }
+
+    [Theory]
+    [InlineData("many", "more than 50")]
+    [InlineData("""[ { "id": "a", "title": "t", "acts": [ { "verb": "a", "label": "a" }, { "verb": "b", "label": "b" }, { "verb": "c", "label": "c" }, { "verb": "d", "label": "d" } ] } ]""", "more than 3")]
+    [InlineData("long", "title")]
+    [InlineData("""[ { "id": "a", "title": "t", "state": "NeedsYou" } ]""", "may not set")]
+    [InlineData("""[ { "id": "a", "title": "t", "shape": "Fact" } ]""", "may not set")]
+    [InlineData("""[ { "title": "t" } ]""", "id")]
+    public async Task An_answer_past_the_bounds_or_with_a_row_a_plugin_may_not_set_is_refused_whole_and_logged(string rows, string why)
+    {
+        await using var rig = new Rig();
+        rows = rows switch
+        {
+            "many" => new System.Text.Json.Nodes.JsonArray([.. Enumerable.Range(0, 51).Select(i => new System.Text.Json.Nodes.JsonObject { ["id"] = $"r{i}", ["title"] = "t" })]).ToJsonString(),
+            "long" => $$"""[ { "id": "a", "title": "{{new string('x', 201)}}" } ]""",
+            _ => rows,
+        };
+        File.WriteAllText(Path.Combine(rig.Plugins.DataOf("stub"), "rows.json"), rows);
+        rig.On(Rig.Manifest("ok", extra: """, "rows": [ { "name": "status" } ]"""));
+
+        await rig.Land();   // answered after its rows, which were heard first
+
+        Assert.Contains(rig.Logged, l => l.Contains("refused its rows for status") && l.Contains(why));
+        Assert.Empty(rig.Snapshot(rig.Plugins.Served));
+    }
+
+    [Fact]
+    public async Task An_entry_an_accepted_update_removes_takes_its_rows_from_the_studio_and_a_rows_request_that_ended_unanswered_is_let_go()
+    {
+        await using var rig = new Rig();
+        var source = rig.On(Rig.Manifest("ok", extra: """, "rows": [ { "name": "status" } ]"""));
+        await using var watched = rig.Plugins.Served.Watch(Rig.Bound).GetAsyncEnumerator();
+        while (await watched.MoveNextAsync() && watched.Current is not Upserted { Row.Id: "plugin-row/stub/status/status" }) { }
+
+        File.WriteAllText(Path.Combine(source, "plugin.json"), Rig.Manifest("silent", "2.0.0", extra: """, "rows": [ { "name": "other" } ]"""));
+        rig.Plugins.Accept("stub", rig.Plugins.Update("stub", rig.Owner).Digest, rig.Owner);
+
+        while (await watched.MoveNextAsync() && watched.Current is not Removed { Id: "plugin-row/stub/status/status" }) { }   // the entry it no longer declares shows nothing
+        var unanswered = rig.Bus.Unended().Single(r => r.Asked.Subject == "plugin/stub").Id;
+        rig.Clock.Now += TimeSpan.FromMinutes(2);   // the silent plugin's rows request times out
+        await rig.Bus.WaitAsync(new Wait(Request: unanswered), Rig.Bound);
+        rig.Plugins.Switch("stub", false, rig.Owner);
+        rig.Plugins.Switch("stub", true, rig.Owner, rig.Plugins.Installed("stub").Digest);
+        Assert.Equal(1, rig.Plugins.RowsAsked);   // the one just asked: the one that ended unanswered is let go
     }
 
     [Fact]
@@ -427,6 +474,17 @@ sealed class Rig : IAsyncDisposable
         await foreach (var change in Plugins.Rows.Watch(Bound))
             if (change is Upserted { Row: var row } && row.Id == "plugin/" + id) return row;
         throw new InvalidOperationException($"no row for {id}");
+    }
+
+    /// <summary>The rows a source holds now: its watch's snapshot, read until the watch would wait for a change.</summary>
+    public List<Row> Snapshot(IRowSource source)
+    {
+        using var stop = new CancellationTokenSource();
+        var rows = new List<Row>();
+        var watched = source.Watch(stop.Token).GetAsyncEnumerator();
+        for (var next = watched.MoveNextAsync(); next.IsCompleted && next.Result; next = watched.MoveNextAsync()) rows.Add(((Upserted)watched.Current).Row);
+        stop.Cancel();
+        return rows;
     }
 
     /// <summary>The first row the plugins serve that matches, as a watch begun now reads it.</summary>
