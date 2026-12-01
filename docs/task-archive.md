@@ -5,6 +5,13 @@ the per-task record. Entries preserve their original wording so the archive stay
 
 Rows finished before the rebuild (D379) are in the reference area's copy of this file (`local/reference/docs/task-archive.md`).
 
+- **M1.5, a real ask on this repository lands through the product, headless (2026-12-01, host, copies, delivery; D379, D380):**
+  typed at the Host's seat on a clone: Claude through ACP built (one turn, 16 s), the checks passed in a clean copy carrying
+  the private-name list (70 s), Codex `gpt-6.2-sol` read it RED for a commit message without a scope, the builder fixed it in
+  10 s, the reader's next answer had no verdict word and its retry a minute later passed; landed in 5 min 37 s from the ask.
+  Fixed on the way: `account add --machine` (the agent's own sign-in), `copies.carry` (untracked files a copy needs), the land
+  step no longer declared as a gate, a reader of another family declared for this repository.
+
 - [x] **RESTARTFLAKE1 — the lines tests wait on the facts they mean, and the tests' load is bounded and counted** (lines, tests, tools; 2026-12-01): eight whole-solution runs at once failed the restart, refused-resume and supervisor-say cases of the lines tests and crashed the Delivery test host at its 60 s kill bound. Causes: the restart cases waited for a turn's end though the held word's delivery is written by another task (they wait for both now); the refused-resume case read one turn end though a nudge may end a second; the restart's wait for the old fleet's strikes was a 5 s poll, so a loaded machine noted them after the reset and held the account back (the restarted host now reads its own copy of the accounts, which the old fleet never writes to); the supervisor list was read unlocked. The one production race: `ToolchainUpdater.ShakeHandsAsync` wrote `initialize` to a program that had already exited and threw an IOException instead of the refusal's reason (from 2d2dd12). A test project runs three tests at once (`src/xunit.runner.json`), the Delivery and Lines tests copy one scratch repository built per process, the process-starting projects are killed at two minutes, and `tools/sleeps-census.ts` fails the check set when the sleeps and real timers in the tests rise above `sleeps` in `tools/units.json` (22 today). Under eight runs at once the lines, agents, copies, host and work tests pass in all eight; the Delivery push and stop cases still run past two minutes there (each starts dozens of git processes), so that load is not yet green.
 
 - **M1, the rebuilt product's first end-to-end run, headless (2026-12-01, delivery, lines, work; D379):** an ask becomes a

@@ -29,6 +29,12 @@ their later amendments.
   the middle of Prove landed once. Six units hold about 6,800 production lines; the repository about 22 thousand. Not yet
   proved: a real agent building, a process that hosts the units, the risk judge on a builder's acts, a runner for role
   holders, any door for the owner. The whole-product pass at M1 replanned what follows (below).
+- M1.5 was reached on 2026-12-01, headless and real: an ask typed at the Host's seat on a clone of this repository was built
+  by Claude through ACP (`claude-opus-5-5`, the machine's own sign-in), proved in a clean copy by the declared checks and read
+  by Codex (`gpt-6.2-sol`), and landed in 5 minutes 37 seconds. The reader's first answer was a real red (a commit message
+  without its scope), which the builder fixed in 10 seconds; its second gave no verdict word and its retry passed. The first
+  attempt found two defects, both fixed before the second: a proving copy lacked the untracked private-name list the checks
+  need (`copies.carry`), and the declaration listed landing as a gate. The commit it landed is on main.
 
 ## The units
 

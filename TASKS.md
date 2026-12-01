@@ -21,13 +21,18 @@ sheet, never back here as a row.
 | 4 | Delivery | 3 | M1 landed 2026-12-01: Build, Prove (gates and a reader of another family, in Prove's own clean copy, five outcomes), Land (one at a time per line, proved by content, pushed after the proof), Return; the run rows (1,029 / 718). Open: a release route, a hosted pull request route | `04-delivery.md` |
 | 5 | Lines | 3 | M1 landed 2026-12-01: start, submit, reds, words with two receipts, limits and moves, hand-over, crash recovery, the weighted brief (1,228 / 916). Open: carrying a conversation file across accounts, parking an idle line | `05-lines.md` |
 | 6 | Work and authority | 3 | M1 landed 2026-12-01: asks, quests, the risk judge that never loosens, questions with five outcomes, casting, vacancy, the final exit, answers bound to who may give them (877 / 632). Open: a runner that starts a role's holder; the shared host (wave 5) | `06-work.md` |
+| 8a | Host | 4a | M1.5 reached 2026-12-01: one process over a home (looks, recovery, a lock), the owner's seat and an anonymous pipe, actors minted by the core (D380), the agents' toolchain verbs, machine accounts; a real ask on this repository landed through it | `08-host.md`, `11-actors.md`, `10-real.md` |
 | 8 | Shell and install | 4 | Not started | |
 | 7 | Knowledge | 5 | Not started | |
 
 ## Open beside the units
 
-- **KITCENSUS1** (tools): the census walks the filesystem, so a checkout's untracked files count; it counts tracked files
-  only (`git ls-files`), which also makes it fast in a cold worktree.
+- **STOPTITLE1** (work, lines): a quest whose line the owner stopped stays `Off` and its title still blocks a new ask with the
+  same words ("one title is one quest" holds for open quests only); stopping a line closes its quest with the stop's reason.
+  Found at M1.5.
+- **READERWORDS1** (delivery): the reader is not told which gates already passed, so a reader that cannot run them in its
+  read-only copy answers with no verdict word (Broken, asked again after a minute). Its prompt names the gates and their
+  outcomes and says not to run them. Found at M1.5.
 - **CANONPRUNE1** (canon): the doctrine's packs and knowledge still carry the old product's content (desktop-app,
   durable-jobs, family pins now a convention nothing checks, rooms read by a program that is gone); each pack and entry is
   kept only if a served repository uses it, and what stays is reworded to the rebuilt product.
