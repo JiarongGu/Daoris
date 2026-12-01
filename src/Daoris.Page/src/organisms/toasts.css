@@ -1,0 +1,2 @@
+.toasts { position: fixed; right: var(--space-4); bottom: calc(var(--size-statusbar) + var(--space-3)); z-index: var(--z-toast); display: flex; flex-direction: column; gap: var(--space-2); align-items: flex-end; pointer-events: none; }
+.toasts > * { pointer-events: auto; }

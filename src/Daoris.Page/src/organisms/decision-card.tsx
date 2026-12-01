@@ -1,24 +1,35 @@
+import { useState } from "react";
 import type { Row } from "../gen/contract.ts";
-import { show } from "../core/translate.ts";
+import { say, show, ui } from "../core/translate.ts";
+import { toast } from "../core/toasts.ts";
 import type { Press } from "../core/views.tsx";
 import { Box } from "../atoms/box.tsx";
 import { Heading, Paragraph, Text } from "../atoms/text.tsx";
 import { Time } from "../atoms/time.tsx";
 import { EvidenceLine } from "../molecules/evidence-line.tsx";
+import { Note } from "../molecules/note.tsx";
 import { RowActs } from "../molecules/row-acts.tsx";
 import { StateMark } from "../molecules/state-mark.tsx";
+import "./decision-card.css";
 
-/// The one anatomy of everything that needs the owner: what is asked, what each answer does and where to look (the row's detail, as its unit wrote it), who
-/// waits and since when, how it is known, and the acts the row offers, each a button named for its verb. A refusal is said beside the buttons.
+/// The one anatomy of everything that needs the owner: who waits and since when, what is asked, what each answer does and where to look (the row's detail, as its
+/// unit wrote it), how it is known, and the acts the row offers, each a button named for its verb. One press answers; the card then settles to what was answered
+/// and leaves its section when the core removes it. A row that moved under the press is refused with its words and the card is drawn as it now stands.
 export function DecisionCard({ row, press }: { row: Row; press: Press }) {
+  const [answered, setAnswered] = useState<string | null>(null);
   return (
-    <Box as="section" className="decision-card" label={show(row.title)}>
-      <Box as="header" className="card-head"><StateMark state={row.state} />{row.since ? <Time iso={row.since} /> : null}</Box>
+    <Box as="section" className={answered ? "decision-card settled" : "decision-card"} label={show(row.title)} data-state={row.state}>
+      <Box as="header" className="decision-head">
+        <StateMark state={row.state} />
+        {row.waitsOn ? <Text tone="soft">{show(row.waitsOn)}</Text> : null}
+        {row.since ? <Time iso={row.since} brief /> : null}
+      </Box>
       <Heading level={3}>{show(row.title)}</Heading>
-      {row.detail ? <Paragraph>{show(row.detail)}</Paragraph> : null}
-      {row.waitsOn ? <Text tone="muted">{show(row.waitsOn)}</Text> : null}
+      {row.detail ? <Paragraph lines>{show(row.detail)}</Paragraph> : null}
       <EvidenceLine evidence={row.evidence} />
-      <RowActs row={row} press={press} />
+      {answered ? <Note>{ui("decision.answered", { act: answered })}</Note> : (
+        <RowActs row={row} press={press} done={(_, act) => { setAnswered(say(act.label)); toast("ok", ui("decision.sent", { act: say(act.label) })); }} />
+      )}
     </Box>
   );
 }

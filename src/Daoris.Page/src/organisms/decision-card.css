@@ -1,0 +1,7 @@
+.decision-card { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4) var(--space-5) var(--space-5); border: 1px solid var(--line); border-radius: var(--radius-overlay); background: var(--raised); transition: border-color var(--duration-move), background var(--duration-move); }
+.decision-card[data-state="NeedsYou"] { border-color: var(--you); }
+.decision-card.settled { border-color: var(--line); }
+.decision-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); font-size: var(--text-caption); }
+.decision-head .time { margin-left: auto; }
+.decision-card .paragraph { font-size: var(--text-body); line-height: 1.55; }
+.decision-card .row-acts .button { min-height: 2.25rem; padding: 0 var(--space-4); }
