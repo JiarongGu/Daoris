@@ -38,7 +38,7 @@ static class StubPlugin
                     break;
             }
             if (request is null) Send("emit", new JsonObject { ["kind"] = "heard@1", ["subject"] = subject });
-            else Send("answer", new JsonObject { ["request"] = request, ["outcome"] = "Pass", ["words"] = $"opened stub request 1 for {(string?)p["body"]?["branch"]}{(p["key"] is { } key ? $" under {key}" : "")}" });
+            else Send("answer", new JsonObject { ["request"] = request, ["outcome"] = "Pass", ["words"] = $"opened stub request 1 for {(string?)p["body"]?["branch"]} under {(string?)p["key"]}" });
         }
         return 0;
     }

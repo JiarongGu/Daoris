@@ -71,7 +71,22 @@ public sealed partial record Manifest(string Id, string Version, int Wire, IRead
         }
         if (command.Count == 0 && Spoken.Any(s => surface.Keys.Any(k => k.StartsWith(s + "/", StringComparison.Ordinal))))
             throw Refuse("it declares what its own process serves but no command that starts it");
-        return new Manifest(id, version, wire, command, surface);
+        var manifest = new Manifest(id, version, wire, command, surface);
+        if (command.Count > 0) manifest.Program(folder);   // its folder stands for the app folder it is copied to
+        return manifest;
+    }
+
+    /// <summary>The program its command starts: a path the manifest declares absolute, as written (the owner saw it in the surface), else a file of its
+    /// app folder, resolved there. One that leads out of the app folder, its data folder among them, is refused: nothing a plugin wrote into its data
+    /// can be started as it.</summary>
+    public string Program(string app)
+    {
+        var word = Command[0];
+        if (Path.IsPathFullyQualified(word)) return word;
+        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(app)) + Path.DirectorySeparatorChar;
+        var full = Path.GetFullPath(word.Replace("${plugin}", root), root);
+        return !word.Contains("${data}") && full.StartsWith(root, StringComparison.OrdinalIgnoreCase) ? full
+            : throw Refuse($"its command '{word}' starts a program outside its app folder: name one in it, or one by its full path");
     }
 
     /// <summary>What a surface gains (`+`), loses (`-`) and declares anew (`~`) against the one granted, in order.</summary>

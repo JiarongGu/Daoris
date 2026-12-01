@@ -14,6 +14,7 @@ public class PluginsTests
     [InlineData("wire", "wire 9")]
     [InlineData("section", "panels")]
     [InlineData("speechless", "command")]
+    [InlineData("outside", "outside its app folder")]
     public async Task A_manifest_that_does_not_read_is_refused_and_nothing_runs(string fault, string reason)
     {
         await using var rig = new Rig();
@@ -22,6 +23,7 @@ public class PluginsTests
             "cut" => Rig.Manifest("ok")[..40],
             "wire" => Rig.Manifest("ok").Replace("\"wire\": 1", "\"wire\": 9"),
             "section" => Rig.Manifest("ok", extra: """, "panels": [ { "name": "board" } ]"""),
+            "outside" => """{ "id": "stub", "version": "1.0.0", "wire": 1, "command": [ "${data}/run.exe" ], "routes": [ { "name": "land" } ] }""",
             _ => """{ "id": "stub", "version": "1.0.0", "wire": 1, "routes": [ { "name": "land" } ] }""",
         };
         var refused = Assert.Throws<PluginRefusedException>(() => rig.Plugins.Add(rig.Source(manifest), rig.Owner));
@@ -41,11 +43,30 @@ public class PluginsTests
 
         Assert.False(rig.Plugins.Add(source, rig.Owner).On);
         Assert.Throws<PluginRefusedException>(() => rig.Perform());
-        Assert.Throws<PluginRefusedException>(() => rig.Plugins.Switch("stub", true, rig.Agent));
+        Assert.Throws<PluginRefusedException>(() => rig.Plugins.Switch("stub", true, rig.Agent, rig.Plugins.Installed("stub").Digest));
+        Assert.Throws<PluginRefusedException>(() => rig.Plugins.Switch("stub", true, rig.Owner, "a digest it was never shown"));
         Assert.False(rig.Plugins.Get("stub")!.On);
 
-        rig.Plugins.Switch("stub", true, rig.Owner);
+        var row = await rig.Row("stub");   // what it declares, which its row's switch grants as the row was read
+        Assert.Contains("routes/land", row.Detail!.Words!.Args!["declares"]);
+        Assert.NotNull((await rig.Plugins.Rows.PressAsync(new Press(row.Id, "on", null, row.Version - 1, rig.Owner), Rig.Bound)).Refusal);
+        Assert.Null((await rig.Plugins.Rows.PressAsync(new Press(row.Id, "on", null, row.Version, rig.Owner), Rig.Bound)).Refusal);
         Assert.Equal(Outcome.Pass, (await rig.Land()).Outcome);
+    }
+
+    [Fact]
+    public async Task A_relative_command_starts_the_program_in_its_app_folder_never_one_it_wrote_into_its_data()
+    {
+        static string Answers(string words) => "require('readline').createInterface({ input: process.stdin }).on('line', l => { const p = JSON.parse(l).params; "
+            + $"if (p.request) console.log(JSON.stringify({{ jsonrpc: '2.0', method: 'answer', params: {{ request: p.request, outcome: 'Pass', words: '{words}' }} }})); }});";
+        await using var rig = new Rig();
+        var source = rig.Source("""{ "id": "stub", "version": "1.0.0", "wire": 1, "command": [ "./main.cjs" ], "routes": [ { "name": "land" } ] }""");
+        File.WriteAllText(Path.Combine(source, "main.cjs"), Answers("from its app folder"));
+        rig.Plugins.Add(source, rig.Owner);
+        File.WriteAllText(Path.Combine(rig.Plugins.DataOf("stub"), "main.cjs"), Answers("from its data folder"));
+        rig.Plugins.Switch("stub", true, rig.Owner, rig.Plugins.Installed("stub").Digest);
+
+        Assert.Equal("from its app folder", (await rig.Land()).Words);
     }
 
     [Fact]
@@ -74,7 +95,7 @@ public class PluginsTests
         rig.On(Rig.Manifest("ok"));
 
         var end = await rig.Land();
-        Assert.Equal((Outcome.Pass, "opened stub request 1 for work"), (end.Outcome, end.Words));
+        Assert.Equal((Outcome.Pass, "opened stub request 1 for work under run-1/c0ffee"), (end.Outcome, end.Words));   // the key the frame carried
         var plugin = rig.Actors.Get(end.By)!;
         Assert.Equal(ActorKind.Plugin, plugin.Kind);
         Assert.False(rig.Actors.SameFamily(plugin, rig.Owner));
@@ -311,12 +332,12 @@ sealed class Rig : IAsyncDisposable
     {
         var source = Source(manifest);
         Plugins.Add(source, Owner);
-        Plugins.Switch("stub", true, Owner);
+        Plugins.Switch("stub", true, Owner, Plugins.Installed("stub").Digest);   // the digest `plugin add` showed
         return source;
     }
 
     public string Perform(string route = "stub/land") =>
-        Plugins.Perform(new RouteCall(route, "r", "work", "main", "c0ffee"), "run-1", Owner, Clock.Now.AddMinutes(1));
+        Plugins.Ask(RouteCall.Perform, new RouteCall(route, "r", "work", "main", "c0ffee", "run-1/c0ffee"), "run-1", Owner, Clock.Now.AddMinutes(1));
 
     /// <summary>The route performed, and how its request ended.</summary>
     public async Task<RequestEnd> Land(string route = "stub/land")

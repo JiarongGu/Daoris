@@ -39,8 +39,12 @@ sealed class PluginRows(Plugins plugins, IClock clock) : IRowSource
         var id = press.RowId.StartsWith("plugin/", StringComparison.Ordinal) ? press.RowId["plugin/".Length..] : "";
         try
         {
-            if (press.Verb is not ("on" or "off") || plugins.Get(id) is null) throw Manifest.Refuse($"no plugin row offers {press.Verb}");
-            plugins.Switch(id, press.Verb == "on", press.By ?? Actor.Anonymous);
+            if (press.Verb is not ("on" or "off") || plugins.Get(id) is not { } plugin) throw Manifest.Refuse($"no plugin row offers {press.Verb}");
+            var on = press.Verb == "on";
+            lock (gate)
+                if (on && press.Version != shown.GetValueOrDefault(press.RowId).Row?.Version)   // on grants what the row the owner read declares
+                    throw Manifest.Refuse($"{id} changed since its row was read: read what it declares again");
+            plugins.Switch(id, on, press.By ?? Actor.Anonymous, on ? plugin.Granted : null);
             lock (gate) return Task.FromResult(new Answer(shown[press.RowId].Row, null));
         }
         catch (PluginRefusedException e) { return Task.FromResult(new Answer(null, new Words("plugins.refused", new Dictionary<string, string> { ["why"] = e.Message }))); }
@@ -58,13 +62,14 @@ sealed class PluginRows(Plugins plugins, IClock clock) : IRowSource
             {
                 var id = "plugin/" + p.Id;
                 var (state, act) = !p.On ? (RowState.Off, "on") : plugins.IsRunning(p.Id) ? (RowState.Working, "off") : (RowState.Idle, "off");
-                var shows = $"{state} {act} {p.Version}";
+                var shows = $"{state} {act} {p.Version} {p.Granted}";
                 if (shown.TryGetValue(id, out var was) && was.Shows == shows)
                 {
                     now[id] = was;
                     continue;
                 }
-                var row = new Row(id, Kind, ++version, Text.Written(p.Id), Text.Of("plugins.version", new Dictionary<string, string> { ["version"] = p.Version }), state, null, null, null,
+                var detail = Text.Of("plugins.version", new Dictionary<string, string> { ["version"] = p.Version, ["declares"] = Declares(p.Id) });
+                var row = new Row(id, Kind, ++version, Text.Written(p.Id), detail, state, null, null, null,
                     [new Act(act, new Words("plugins.act." + act), act == "off")], new Evidence("read", read, null), [], Subject: p.Id);
                 now[id] = (shows, row);
                 Send(new Upserted(row));
@@ -72,6 +77,13 @@ sealed class PluginRows(Plugins plugins, IClock clock) : IRowSource
             foreach (var gone in shown.Keys.Except(now.Keys)) Send(new Removed(gone, ++version));
             shown = now;
         }
+    }
+
+    /// <summary>What the plugin declares, as its row names it: the entries of its surface (`routes/land`), which switching it on grants.</summary>
+    string Declares(string id)
+    {
+        try { return string.Join(", ", plugins.Installed(id).Surface.Keys.Order(StringComparer.Ordinal)); }
+        catch (PluginRefusedException e) { return e.Message; }
     }
 
     void Send(RowChange change)

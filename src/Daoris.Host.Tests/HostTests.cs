@@ -45,6 +45,20 @@ public class HostTests
     }
 
     [Fact]
+    public async Task A_plugin_added_at_the_seat_shows_what_it_declares_and_goes_on_only_with_the_digest_shown()
+    {
+        using var home = new Home();
+        var source = Directory.CreateDirectory(Path.Combine(home.Folder, "..", "plugin")).FullName;
+        File.WriteAllText(Path.Combine(source, "plugin.json"), """{ "id": "p", "version": "1.0.0", "wire": 1, "agents": [ { "name": "x" } ] }""");
+        await home.ServeAsync();
+
+        var added = await home.OkAsync("plugin", "add", source);
+        Assert.Contains("""agents/x {"name":"x"}""", added);
+        Assert.False((await home.SeatAsync("plugin", "on", "p", "0000"))["ok"]!.GetValue<bool>());
+        Assert.Contains("plugin p 1.0.0, on", await home.OkAsync("plugin", "on", "p", added.Split(' ')[^1]));
+    }
+
+    [Fact]
     public async Task A_host_served_without_the_console_seat_answers_a_press_on_its_input_that_it_has_no_seat_and_does_not_run_it()
     {
         using var home = new Home();

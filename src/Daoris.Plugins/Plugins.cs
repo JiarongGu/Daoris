@@ -78,11 +78,14 @@ public sealed partial class Plugins : IRoutes, IAsyncDisposable
         return Get(manifest.Id)!;
     }
 
-    /// <summary>The plugin's one switch, the owner's; off ends its process, and what it had open ends Broken.</summary>
-    public void Switch(string id, bool on, Actor by)
+    /// <summary>The plugin's one switch, the owner's. On takes the digest of the surface the owner was shown (`plugin add` and `plugin on` show it, and
+    /// its row names what it declares), so nothing is switched on unseen; off ends its process, and what it had open ends Broken.</summary>
+    public void Switch(string id, bool on, Actor by, string? digest = null)
     {
         Seat(by, on ? "switch a plugin on" : "switch a plugin off");
-        if (Known(id).On == on) return;
+        var plugin = Known(id);
+        if (on && digest != plugin.Granted) throw Manifest.Refuse($"{id} goes on with the digest of what it declares, as `plugin on {id}` shows it");
+        if (plugin.On == on) return;
         facts.Append(new PluginFact("switched", id, by.Id, On: on));
         if (!on) Stop(id, "switched off");
         Attach(id);
@@ -138,8 +141,8 @@ public sealed partial class Plugins : IRoutes, IAsyncDisposable
         foreach (var folder in Directory.GetDirectories(from)) Copy(folder, Path.Combine(to, Path.GetFileName(folder)));
     }
 
-    /// <summary>The manifest installed now.</summary>
-    Manifest Installed(string id) => Manifest.Read(AppOf(id));
+    /// <summary>The manifest installed now: what the plugin declares, and its digest.</summary>
+    public Manifest Installed(string id) => Manifest.Read(AppOf(id));
 
     /// <summary>What a plugin may serve now: installed, switched on, and the surface installed is the one granted.</summary>
     Manifest Served(string id)

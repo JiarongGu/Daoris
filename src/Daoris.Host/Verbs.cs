@@ -48,8 +48,10 @@ sealed class Verbs(Home home, Units units, Action pressed)
                 ("hand-over", [var line, var agent]) => await Done(units.Lines.HandOverAsync(new LineId(line), new AgentId(agent), LinesOptions.Owner, ct), "handed over"),
                 ("policy", ["propose", .. var rows]) when rows.Length > 0 => await ProposeAsync(rows, ct),
                 ("policy", ["accept", var id, var digest]) => await Done(units.Work.AcceptAsync(id, digest, by, ct), "accepted"),
-                ("plugin", ["add", var folder]) => Said(units.Plugins.Add(folder, by)),
-                ("plugin", [var how and ("on" or "off"), var id]) => Switched(id, how == "on", by),
+                ("plugin", ["add", var folder]) => Declared(units.Plugins.Add(folder, by)),
+                ("plugin", ["on", var id]) => Declared(units.Plugins.Get(id) ?? throw new Refusal($"no plugin named {id} is installed")),
+                ("plugin", ["on", var id, var digest]) => Switched(id, true, by, digest),
+                ("plugin", ["off", var id]) => Switched(id, false, by),
                 ("plugin", ["update", var id]) => Offered(id, units.Plugins.Update(id, by)),
                 ("plugin", ["accept", var id, var digest]) => Said(units.Plugins.Accept(id, digest, by)),
                 _ => throw new Refusal($"not a verb of the host: {verb} {string.Join(' ', args)}; the verbs are repo add, account add|sign-in, agent update|rollback, ask, answer, say, stop, hand-over, rows, policy propose|accept, plugin add|on|off|update|accept"),
@@ -69,9 +71,18 @@ sealed class Verbs(Home home, Units units, Action pressed)
 
     static string Said(Daoris.Plugins.PluginState p) => $"plugin {p.Id} {p.Version}, {(p.On ? "on" : "off")}";
 
-    string Switched(string id, bool on, Actor by)
+    /// <summary>What `plugin add` and `plugin on` show: the plugin, what it declares (its command and each section's entries, with their declarations) and
+    /// the digest that switches it on, so the owner grants only a surface they saw.</summary>
+    string Declared(Daoris.Plugins.PluginState p)
     {
-        units.Plugins.Switch(id, on, by);
+        var declared = units.Plugins.Installed(p.Id);
+        return string.Join('\n', [$"{Said(p)}; it declares:", .. declared.Surface.OrderBy(e => e.Key, StringComparer.Ordinal).Select(e => $"  {e.Key} {e.Value}"),
+            $"switch it on with: plugin on {p.Id} {declared.Digest}"]);
+    }
+
+    string Switched(string id, bool on, Actor by, string? digest = null)
+    {
+        units.Plugins.Switch(id, on, by, digest);
         return Said(units.Plugins.Get(id)!);
     }
 

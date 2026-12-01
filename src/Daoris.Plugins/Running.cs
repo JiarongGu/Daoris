@@ -5,8 +5,8 @@ using Daoris.Kernel;
 
 namespace Daoris.Plugins;
 
-/// <summary>A plugin that speaks runs beside the Host on the one line peer (wire 1): `deliver` to it (a request with its id, the plugin's idempotency key,
-/// or a fact it subscribes to, as its pointer: ids and codes only), `answer` and `emit` from it. Each start mints a `Plugin` actor of a family of its own,
+/// <summary>A plugin that speaks runs beside the Host on the one line peer (wire 1): `deliver` to it (a request with its id, the key it performs under,
+/// its kind and body; or a fact it subscribes to, as its pointer: ids and codes only), `answer` and `emit` from it. Each start mints a `Plugin` actor of a family of its own,
 /// bound to that process: what it emits is that actor's, its kinds prefixed `&lt;id&gt;/` (so never a core kind), and it ends only requests delivered
 /// to it. It is started when something is due to it and ended when idle; its end, a crash among them, ends what it had open `Broken`. Its wire is
 /// bounded: a plugin that lets its queue fill or a write overrun, writes a line past its bound, or sends too much in a second is ended `Broken`, and
@@ -55,14 +55,16 @@ public sealed partial class Plugins
         lock (gate) return running.ContainsKey(id);
     }
 
-    public string Perform(RouteCall call, string subject, Actor asker, DateTimeOffset deadline)
+    public string Ask(string kind, RouteCall call, string subject, Actor asker, DateTimeOffset deadline)
     {
+        if (kind is not (RouteCall.Perform or RouteCall.State)) throw Manifest.Refuse($"'{kind}' is not a route's request");
         var slash = call.Route.IndexOf('/');
         if (slash <= 0) throw Manifest.Refuse($"'{call.Route}' is not <plugin>/<route>");
         var id = call.Route[..slash];
         if (!Served(id).Surface.ContainsKey("routes/" + call.Route[(slash + 1)..])) throw Manifest.Refuse($"the plugin {id} declares no route '{call.Route[(slash + 1)..]}'");
         var request = options.Bus.Open(new Request(Answerer + id, deadline, subject), asker);
-        try { Deliver(id, new JsonObject { ["request"] = request, ["kind"] = "route.perform@1", ["subject"] = subject, ["body"] = JsonSerializer.SerializeToNode(call, Web) }, request); }
+        var frame = new JsonObject { ["request"] = request, ["key"] = call.Key, ["kind"] = kind, ["subject"] = subject, ["body"] = JsonSerializer.SerializeToNode(call, Web) };
+        try { Deliver(id, frame, request); }
         catch (Exception e) when (e is IOException or InvalidOperationException or System.ComponentModel.Win32Exception)
         {
             options.Bus.End(request, Outcome.Broken, $"the plugin {id} could not be started: {e.Message}", self);
@@ -121,7 +123,7 @@ public sealed partial class Plugins
             ["TEMP"] = temp, ["TMP"] = temp, ["DAORIS_PLUGIN_ID"] = id, ["DAORIS_PLUGIN_DATA"] = data, ["DAORIS_PLUGIN_WIRE"] = $"{Manifest.SpokenWire}",
         };
         foreach (var name in Kept) if (Environment.GetEnvironmentVariable(name) is { } value) environment[name] = value;
-        var spec = new ProcessSpec(Fill(manifest.Command[0]), [.. manifest.Command.Skip(1).Select(Fill)], data, environment, true, null) { MaxLine = MaxLine };
+        var spec = new ProcessSpec(manifest.Program(app), [.. manifest.Command.Skip(1).Select(Fill)], data, environment, true, null) { MaxLine = MaxLine };
         var actor = options.Actors.Mint(ActorKind.Plugin, self, false, new ActorScope(Answerer + id));
         HeldProcess process;
         try { process = options.Held.Start(spec, Answerer + id); }

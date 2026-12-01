@@ -98,9 +98,11 @@ public sealed partial class Delivery
     /// <summary>How long a route's plugin has to answer that it performed the landing.</summary>
     static readonly TimeSpan RouteDeadline = TimeSpan.FromMinutes(5);
 
-    /// <summary>Lands through the route the declaration names (a plugin's, D387): the branch pushed where the declaration says push, the route asked to
-    /// perform under a bus request whose id is its idempotency key, and `Landed` written only where Copies finds the candidate on the line. Until then the
-    /// run waits on `route`: the request's end wakes it, its recheck looks at the line again, and an answer that was not a pass is asked again there.</summary>
+    /// <summary>Lands through the route the declaration names (a plugin's, D387), under the key `&lt;run&gt;/&lt;commit&gt;`: the branch pushed where the
+    /// declaration says push, the perform written as intended before it is sent (an outside effect, D387.2), and `Landed` written only where Copies finds
+    /// the candidate on the line. Until then the run waits on `route`, woken by each request's end. A pass (the perform's, or the state's that it was
+    /// done) waits on the line; a perform refused is told, then performed again at the recheck; an uncertain one (no answer recorded, broken, timed out)
+    /// is reconciled by asking the key's state before any new attempt, and a state that says nothing was done is performed now.</summary>
     async Task RouteAsync(string id, RunState run, Declaration declaration, string route, CancellationToken ct)
     {
         var (repo, commit) = (new RepoId(run.Taken.Repo), run.Candidate!.Commit);
@@ -115,25 +117,39 @@ public sealed partial class Delivery
             Block(id, new Blocked(Step.Land, "route", $"nothing here serves the route '{route}'", []));
             return;
         }
-        if (run.Routing is { } asked && bus.Request(asked.Request) is { } request)
+        var kind = RouteCall.Perform;
+        if (run.Routing is { } at)
         {
-            if (request.End is not { } end)
+            var asked = at.Request is { } open ? bus.Request(open) : null;
+            if (asked is { End: null })
             {
-                WakeAtEnd(id, asked.Request);
+                WakeAtEnd(id, asked.Id);
                 return;
             }
-            var why = end.Outcome == Outcome.Pass ? $"{route}: {end.Words}; the line does not hold the candidate yet" : $"{route} answered {end.Outcome}: {end.Words}";
-            if (end.Outcome == Outcome.Pass || run.Block?.Why != why)   // a pass waits on the line; another end is told, then asked again at the recheck
+            var said = asked?.End;
+            if (said?.Outcome == Outcome.Pass)
+            {
+                Block(id, new Blocked(Step.Land, "route", $"{route}: {said.Words}; the line does not hold the candidate yet", []));
+                return;
+            }
+            var nothingDone = said?.Outcome == Outcome.Red;   // a perform it refused, or a state that says nothing was done under the key
+            kind = nothingDone ? RouteCall.Perform : RouteCall.State;
+            var why = said is null ? $"{route}: what it did under {id}/{commit} is not known" : $"{route} answered {said.Outcome}: {said.Words}";
+            if ((at.Ask == RouteCall.Perform) == nothingDone && run.Block?.Why != why)   // a refusal, or a state with no answer: told, asked again at the recheck
             {
                 Block(id, new Blocked(Step.Land, "route", why, []));
                 return;
             }
         }
-        if (declaration.Push) await options.Copies.PushAsync(repo, run.Taken.Branch, ct);
-        var opened = routes.Perform(new RouteCall(route, repo.Value, run.Taken.Branch, run.Taken.Line, commit), id, self, clock.Now + RouteDeadline);
-        Append(id, new Routed(route, opened, commit));
-        Block(id, new Blocked(Step.Land, "route", $"asked {route} to land it", []));
-        WakeAtEnd(id, opened);
+        if (kind == RouteCall.Perform)
+        {
+            if (declaration.Push) await options.Copies.PushAsync(repo, run.Taken.Branch, ct);
+            Append(id, new Routed(route, commit, kind));
+        }
+        var request = routes.Ask(kind, new RouteCall(route, repo.Value, run.Taken.Branch, run.Taken.Line, commit, $"{id}/{commit}"), id, self, clock.Now + RouteDeadline);
+        Append(id, new Routed(route, commit, kind, request));
+        Block(id, new Blocked(Step.Land, "route", kind == RouteCall.Perform ? $"asked {route} to land it" : $"asked {route} what it did under {id}/{commit}", []));
+        WakeAtEnd(id, request);
     }
 
     /// <summary>The route's request ending wakes the run, waited on once per request.</summary>
