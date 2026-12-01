@@ -19,14 +19,14 @@ public sealed class HostRuntime : IAsyncDisposable
     readonly Task ticking, listening, holding;
     int stopping;
 
-    HostRuntime(Home home, TimeSpan? period)
+    HostRuntime(Home home, TimeSpan? period, string? profile)
     {
         Home = home;
         held = home.TakeLock();
         try
         {
             var log = new HostLog(home.Sub("host.log"));
-            units = new Units(home, log.Write);   // opening the units is the recovery
+            units = new Units(home, log.Write, profile);   // opening the units is the recovery
             var looks = new Looks(
             [
                 ("delivery", Knobs.Faulty("delivery", units.Delivery.LookAsync, log.Write)),
@@ -37,7 +37,7 @@ public sealed class HostRuntime : IAsyncDisposable
             ticking = looks.RunAsync(life.Token);
             listening = ListenAsync(home.Pipe, verbs, log, life.Token);
             owner = new OwnerRows(home, units, verbs, new SystemClock());
-            views = new ViewService([.. units.Sources, owner], home.Sub("views"), new SystemClock(), () => _ = looks.Once(life.Token), log.Write);
+            views = new ViewService([.. units.Sources, owner], home.Sub("views"), new SystemClock(), () => _ = looks.Once(life.Token), log.Write, Catalogues());
             holding = units.Holders.RunAsync(life.Token).ContinueWith(t => { if (t.IsFaulted) log.Write($"holders: {t.Exception!.GetBaseException()}"); }, TaskScheduler.Default);
             Seat = new Seat(views, units.Actors.Owner);
         }
@@ -50,6 +50,10 @@ public sealed class HostRuntime : IAsyncDisposable
         }
     }
 
+    /// <summary>The words of every unit this host is made of, read once for the views to match what the owner types.</summary>
+    static Lexicon Catalogues() =>
+        Lexicon.Of(typeof(HostRuntime).Assembly.GetReferencedAssemblies().Where(a => a.Name!.StartsWith("Daoris.", StringComparison.Ordinal)).Select(System.Reflection.Assembly.Load).Prepend(typeof(HostRuntime).Assembly));
+
     internal Home Home { get; }
 
     /// <summary>The views and the owner: what the owner's own window is given. A press through it is the owner's.</summary>
@@ -58,8 +62,8 @@ public sealed class HostRuntime : IAsyncDisposable
     /// <summary>The name of the command line's pipe.</summary>
     public string Pipe => Home.Pipe;
 
-    /// <summary>Starts the host over `folder` (`DAORIS_HOME`, else the machine's default when null). `period` is the looks' pace where a caller sets it, else the knob's or the default.</summary>
-    public static HostRuntime Start(string? folder = null, TimeSpan? period = null) => new(folder is null ? Home.Open() : new Home(folder), period);
+    /// <summary>Starts the host over `folder` (`DAORIS_HOME`, else the machine's default when null). `period` is the looks' pace where a caller sets it, else the knob's or the default; `profile` is where the agents' own sign-ins of this machine are kept (the user's profile folder when null).</summary>
+    public static HostRuntime Start(string? folder = null, TimeSpan? period = null, string? profile = null) => new(folder is null ? Home.Open() : new Home(folder), period, profile);
 
     /// <summary>A press as `by` (a verb and its words); what it came to, or the refusal's words as an exception.</summary>
     public Task<string> PressAsync(string[] words, Actor by, CancellationToken ct) =>

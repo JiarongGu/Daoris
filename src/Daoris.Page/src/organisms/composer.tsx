@@ -1,5 +1,6 @@
 import { useState, type KeyboardEvent } from "react";
 import type { Act } from "../gen/contract.ts";
+import { composing } from "../core/keys.ts";
 import { say, show, ui } from "../core/translate.ts";
 import { useFolderPicker } from "../core/dialogs.ts";
 import { toast } from "../core/toasts.ts";
@@ -9,14 +10,13 @@ import { Button } from "../atoms/button.tsx";
 import { Field } from "../atoms/field.tsx";
 import { Text } from "../atoms/text.tsx";
 import { ActButton } from "../molecules/act-button.tsx";
-import { RowActs } from "../molecules/row-acts.tsx";
 import { Note } from "../molecules/note.tsx";
 import { Pick } from "../molecules/pick.tsx";
 import "./composer.css";
 
 /// One box that takes the owner's words, laid out as the row's form says: the field its words fill (with its label and how many lines it grows to), a row under it
 /// with the one of the row's children to pick (named by the payload key it fills) as chips, a folder press where the row takes a folder, and the form's act as the
-/// send press. The row's unit judges every press; this only lays out where the owner's words are written. Enter sends and Shift+Enter breaks a line; a key pressed
+/// send press, and any other act the row offers beside it (the account form's second home) sent with the same words through the same press and the same note. The row's unit judges every press; this only lays out where the owner's words are written. Enter sends and Shift+Enter breaks a line; a key pressed
 /// while a composition (an input method's) is open never sends. A refusal is said under the box and the words stay; accepted, the box clears.
 export function Composer({ id }: { id: string }) {
   const row = useRow(id);
@@ -28,17 +28,19 @@ export function Composer({ id }: { id: string }) {
   if (!row || !form) return null;
   const set = (key: string, value: string) => setValues((was) => ({ ...was, [key]: value }));
   const words = values[form.field] ?? form.initial ?? "";
-  const send = async (act: Act = form.send) => {
+  // The one press of every act of this form, the send and the others alike: a refusal is the one note. An act that takes the owner's words (the send, the urgent send, an account's second home) carries them and, accepted, clears them with the old refusal; any other act of the row (finish, stop) carries none and leaves them.
+  const submit = async (act: Act) => {
+    const takes = act.needs || act === form.send || act === form.urgent;
     try {
-      const reply = await press(row.id, act.verb, row.version, { ...values, [form.field]: words });
+      const reply = await press(row.id, act.verb, row.version, takes ? { ...values, [form.field]: words } : undefined);
       setRefusal(reply.refusal ? ui("page.refused", { words: say(reply.refusal) }) : "");
-      if (!reply.refusal) { setValues({}); toast("ok", ui("composer.sent", { act: say(act.label) })); }
+      if (!reply.refusal && takes) { setValues({}); toast("ok", ui("composer.sent", { act: say(act.label) })); }
     } catch { setRefusal(ui("page.refused", { words: ui("page.unreachable") })); }
   };
   const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing || e.keyCode === 229) return;
+    if (e.key !== "Enter" || e.shiftKey || composing(e.nativeEvent)) return;
     e.preventDefault();
-    void send();
+    void submit(form.send);
   };
   const folder = form.folder;
   return (
@@ -53,11 +55,12 @@ export function Composer({ id }: { id: string }) {
           </>
         ) : null}
         <Box className="composer-send">
-          {form.urgent ? <ActButton act={form.urgent} primary={false} press={() => send(form.urgent)} /> : null}
-          <ActButton act={form.send} primary press={() => send()} />
+          {row.acts.map((act) => <ActButton key={act.verb} act={act} primary={false} press={() => submit(act)} />)}
+          {form.urgent ? <ActButton act={form.urgent} primary={false} press={() => submit(form.urgent!)} /> : null}
+          <ActButton act={form.send} primary press={() => submit(form.send)} />
         </Box>
       </Box>
-      <RowActs row={row} press={press} primary={false} />
+      {row.detail ? <Text tone="faint">{show(row.detail)}</Text> : null}
       <Note tone="fail">{refusal}</Note>
     </Box>
   );

@@ -41,7 +41,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
     readonly Dictionary<string, (int Fails, DateTimeOffset Until)> failures = [];
     readonly Dictionary<string, DateTimeOffset> afterTurn = [];
 
-    public IReadOnlyList<AgentInfo> Known => [.. accounts.Adapters.Select(a => new AgentInfo(a.Id, a.Models))];
+    public IReadOnlyList<AgentInfo> Known => [.. accounts.Adapters.Select(a => new AgentInfo(a.Id, a.Models, a.ChecksKey))];
 
     public void Dispose() => life.Cancel();
 
@@ -129,14 +129,19 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
 
     public Task<InquiryAnswer> InquireAsync(Inquiry inquiry, CancellationToken ct) => Inquiries.AskAsync(this, inquiry, ct);
 
-    public async Task<bool?> SignInAsync(AccountId account, CancellationToken ct)
+    public async Task<bool?> SignInAsync(AccountId account, CancellationToken ct, Action<SignInPhase>? phase = null)
     {
         var fact = accounts.Fact(account);
         var adapter = accounts.AdapterOf(fact);
-        if (adapter.ChecksKey && o.EndpointOf(account) is { } endpoint && await KeyCheck.AcceptedAsync(endpoint, ct) == false)
+        if (adapter.ChecksKey && o.EndpointOf(account) is { } endpoint)
         {
-            accounts.Record(account, new SignedOut(clock.Now, "the endpoint refused the key"));
-            return false;
+            phase?.Invoke(SignInPhase.Starting);   // the key is checked before any agent starts, so the check is reported as the step this kind has
+            phase?.Invoke(SignInPhase.Checking);
+            if (await KeyCheck.AcceptedAsync(endpoint, ct) == false)
+            {
+                accounts.Record(account, new SignedOut(clock.Now, "the endpoint refused the key"));
+                return false;
+            }
         }
         var door = new AcpDoor(new DoorStart(held, new RunCore(accounts, account, clock, _ => Task.FromResult<Used?>(null)), adapter, o.Zone,
             () => LaunchEnvironment.Prepare(adapter, Input(adapter, fact, fact.Folder)), Owner(adapter, account), fact.Folder, null, null, null,
@@ -144,7 +149,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(o.SignInTimeout);
         bool? signedIn;
-        try { signedIn = await door.SignInAsync(limit.Token); }
+        try { signedIn = await door.SignInAsync(phase, limit.Token); }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { signedIn = null; }   // the door reaps its own process
         if (signedIn is { } known) accounts.Record(account, known ? new SignedIn(clock.Now) : new SignedOut(clock.Now, "the agent asked for authentication"));
         return signedIn;

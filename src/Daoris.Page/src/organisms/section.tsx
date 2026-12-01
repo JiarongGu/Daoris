@@ -1,4 +1,4 @@
-import { show, ui } from "../core/translate.ts";
+import { counted, show } from "../core/translate.ts";
 import { usePress, useRow } from "../core/views.tsx";
 import { Box } from "../atoms/box.tsx";
 import { Text } from "../atoms/text.tsx";
@@ -16,10 +16,11 @@ export function Section({ id }: { id: string }) {
   return (
     <Box as="section" className="section" data={id}>
       <Box className="section-head">
-        <LabelCount label={show(row.title)} count={row.children.length} state={row.state} />
+        <LabelCount label={show(row.title)} count={counted(row.title)} state={row.state} />
         <RowActs row={row} press={press} primary={false} />
       </Box>
-      {row.children.length > 0 ? <RowList parentId={id} /> : <Text tone="faint">{ui("home.empty")}</Text>}
+      {row.children.length > 0 ? <RowList parentId={id} /> : null}
+      {row.detail ? <Text tone="faint">{show(row.detail)}</Text> : null}
     </Box>
   );
 }

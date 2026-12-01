@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { show, ui } from "../core/translate.ts";
+import { counted, show, ui } from "../core/translate.ts";
 import { OpenOutput } from "../core/rail.ts";
 import { useRow } from "../core/views.tsx";
 import { Box } from "../atoms/box.tsx";
@@ -19,7 +19,7 @@ function RailCard({ id }: { id: string }) {
   return (
     <Card as="section" className="rail-card" data={id}>
       <Box className="rail-card-head">
-        <LabelCount label={show(card.title)} count={card.children.length} state={card.state} />
+        <LabelCount label={show(card.title)} count={counted(card.title)} state={card.state} />
         {card.detail ? <Text tone="faint">{show(card.detail)}</Text> : null}
       </Box>
       {card.children.length > 0 ? <RowList parentId={id} tight /> : <Text tone="faint">{ui("rail.empty")}</Text>}

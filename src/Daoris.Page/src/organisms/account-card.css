@@ -1,0 +1,4 @@
+.account-card { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) var(--space-4); }
+.account-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.account-head .heading { font-size: var(--text-body); min-width: 0; overflow-wrap: anywhere; }
+.account-card .phase-list { padding: var(--space-2) 0; border-top: 1px solid var(--line-subtle); }

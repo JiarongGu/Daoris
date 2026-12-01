@@ -159,7 +159,7 @@ internal sealed class LineRows : IRowSource
         Act[] goOn = limit?.Ready is { } ready ? [new Act("go-on", LinesWords.Say(LinesWords.ActGoOn, ("account", ready)), false)] : [];
         Act[] finish = state.Finishing ? [] : [new Act("finish", LinesWords.Say(LinesWords.ActFinish), false)];
         Act[] stopTurn = state.Running ? [new Act("stop-turn", LinesWords.Say(LinesWords.ActStopTurn), false)] : [];
-        IReadOnlyList<Act> acts = state.Over ? [] : [new Act("hand-over", LinesWords.Say(LinesWords.ActHandOver), false), .. goOn, .. finish, .. stopTurn, new Act("stop", LinesWords.Say(LinesWords.ActStop), true)];
+        IReadOnlyList<Act> acts = state.Over ? [] : [new Act("hand-over", LinesWords.Say(LinesWords.ActHandOver), false, true), .. goOn, .. finish, .. stopTurn, new Act("stop", LinesWords.Say(LinesWords.ActStop), true)];
         // What the owner says to a live line goes in a box of its own: saying is the form's send (at the end of the turn) or its urgent send (now), not one of the line's other acts.
         var form = state.Over ? null : new FormSpec(new Act("say", LinesWords.Say(LinesWords.ActSay), false), "words", LinesWords.Say(LinesWords.FormWords), 3,
             Urgent: new Act("say-now", LinesWords.Say(LinesWords.ActSayNow), false));

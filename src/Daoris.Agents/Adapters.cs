@@ -18,7 +18,12 @@ internal sealed record Failure(EndKind Kind, string? Family, DateTimeOffset? Res
 /// sentences recorded from that agent.</summary>
 internal abstract class AgentAdapter
 {
-    static readonly AgentAdapter[] All = [new ClaudeAdapter(), new CodexAdapter(), new OpenAiAdapter()];
+    static readonly AgentAdapter[] All = [.. In(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile))];
+
+    /// <summary>The shipped agents with the machine's own sign-ins kept under `profile` (the user's profile folder), so a test can keep them under its scratch.</summary>
+    public static IReadOnlyList<AgentAdapter> ShippedIn(string profile) => In(profile);
+
+    static AgentAdapter[] In(string profile) => [new ClaudeAdapter(profile), new CodexAdapter(profile), new OpenAiAdapter()];
 
     /// <summary>The agents Daoris ships. A fleet and its accounts may be given more (the tests register their stand-in).</summary>
     public static IReadOnlyList<AgentAdapter> Shipped => All;
@@ -81,7 +86,7 @@ internal sealed record UsageProbe(Command Command, IReadOnlyList<string> Input, 
 
 /// <summary>Claude, run as its ACP adapter. Its usage read is Claude's own CLI (the `claude` program, or the configured
 /// executable), the only use of Claude's native pipe.</summary>
-internal sealed class ClaudeAdapter : AgentAdapter
+internal sealed class ClaudeAdapter(string profile) : AgentAdapter
 {
     public const string Cli = "claude";
 
@@ -92,7 +97,7 @@ internal sealed class ClaudeAdapter : AgentAdapter
     public override AgentId Id => AgentId.ClaudeCode;
     public override string AccountKey => AgentId.ClaudeCode.Value;
     public override string? HomeVariable => "CLAUDE_CONFIG_DIR";
-    public override string? MachineHome => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude");
+    public override string? MachineHome => Path.Combine(profile, ".claude");
     public override string Program => "claude-code-acp";
     public override string? CredentialFile => ".credentials.json";
     public override string Package => "@agentclientprotocol/claude-agent-acp";
@@ -141,7 +146,7 @@ internal sealed class ClaudeAdapter : AgentAdapter
     }
 }
 
-internal sealed class CodexAdapter : AgentAdapter
+internal sealed class CodexAdapter(string profile) : AgentAdapter
 {
     static readonly Regex Hit = new(@"you(?:'|’)ve hit your usage limit(?: for (?<family>[^.]+?))?\.(?:\s*try again at (?<clause>.+?)\.?|\s*try again later\.?)?\s*$",
         RegexOptions.IgnoreCase | RegexOptions.Singleline);
@@ -149,7 +154,7 @@ internal sealed class CodexAdapter : AgentAdapter
     public override AgentId Id => AgentId.CodexAcp;
     public override string AccountKey => "codex";
     public override string? HomeVariable => "CODEX_HOME";
-    public override string? MachineHome => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".codex");
+    public override string? MachineHome => Path.Combine(profile, ".codex");
     public override string Program => "codex-acp";
     public override string Package => "@agentclientprotocol/codex-acp";
     public override string CliName => "codex";

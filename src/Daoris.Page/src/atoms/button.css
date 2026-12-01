@@ -7,6 +7,9 @@
 .button.ghost { border-color: transparent; background: transparent; color: var(--ink-soft); }
 .button.ghost:hover { background: var(--hover); color: var(--ink); }
 .button.danger { border-color: var(--fail); color: var(--fail-ink); }
+/* The search field of the side panel: a press that opens the palette, drawn as the field it stands for. */
+.button.search { width: 100%; justify-content: flex-start; background: var(--sunken); color: var(--ink-faint); }
+.button.search .text { flex: 1; text-align: left; }
 .button:disabled { color: var(--ink-disabled); border-color: var(--line); background: transparent; cursor: default; filter: none; }
 .button > * { position: relative; }
 /* A held press fills the button over the hold's duration, linear; letting go early empties it at once. */

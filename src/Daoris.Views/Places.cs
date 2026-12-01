@@ -3,8 +3,10 @@ using Daoris.Kernel.Rows;
 namespace Daoris.Views;
 
 /// <summary>One section of a region: the rows chosen for it, in order, a note the section itself carries (how many are not shown) and the acts it offers.</summary>
-/// <summary>`State` is the section's own (the sections that wait on the owner are NeedsYou while they hold anything, so the window colours them without reading an id), and `Draw`, where set, is the shape its members are drawn in here.</summary>
-public sealed record Section(string Id, string Title, IReadOnlyList<string> Members, Text? Detail = null, IReadOnlyList<Act>? Acts = null, RowState State = RowState.Idle, Shape? Draw = null);
+/// <summary>`State` is the section's own (the sections that wait on the owner are NeedsYou while they hold anything, so the window colours them without reading an id), and `Draw`, where set, is the shape its members are drawn in here.
+/// `Lead` is the rows that stand first in the section and are none of its members (the composer that adds one), so the count the section states is its members'.
+/// A section with an `Opens` is a link to that place: it states its count and draws no rows.</summary>
+public sealed record Section(string Id, string Title, IReadOnlyList<string> Members, Text? Detail = null, IReadOnlyList<Act>? Acts = null, RowState State = RowState.Idle, Shape? Draw = null, IReadOnlyList<string>? Lead = null, string? Opens = null);
 
 /// <summary>A region of a place (`region/side`, `region/main`, `region/composer`): its sections, and rows that stand directly in it. The window's template maps a region to a slot.</summary>
 public sealed record Region(string Id, IReadOnlyList<Section> Sections, IReadOnlyList<string> Own);
@@ -19,7 +21,8 @@ public sealed record Layout(string Root, string Title, IReadOnlyList<Region> Reg
 
 /// <summary>The places as pure functions over the rows the units judged: which rows stand in which region and section, in what order. Nothing here computes a
 /// state, a wait, a deadline or an act; it chooses, orders and counts by the fields the rows already carry. The places are `home`, `session/&lt;line&gt;` (one
-/// line's transcript), `asks` and `studio`; every place has the same side, the conversations: the lines by where each stands.</summary>
+/// line's transcript), `asks` and `studio`. Home, a line's transcript and the asks list the conversations in their side (the lines by where each stands); the Studio's
+/// side links to its own sections.</summary>
 public static class Places
 {
     /// <summary>How many of a line's story entries its panel shows, the newest; the page asks for more.</summary>
@@ -55,13 +58,25 @@ public static class Places
     static Section Of(string id, string title, IReadOnlyList<Row> rows, Shape? draw = null, bool waits = false) =>
         new(id, title, Ids(rows), State: waits && rows.Count > 0 ? RowState.NeedsYou : RowState.Idle, Draw: draw);
 
-    /// <summary>The conversations, from the one selection Home reads too: what needs the owner, what moves, what ended since the owner left, and the earlier ones.</summary>
-    static Region SideOf(HomePlace.Chosen chosen) => new(Side,
+    /// <summary>The conversations, from the one selection Home reads too: what needs the owner, what moves, what ended since the owner left, and the earlier ones;
+    /// only the sections that hold something, and where none does one section that says there is no conversation yet.</summary>
+    static Region SideOf(HomePlace.Chosen chosen)
+    {
+        var held = new[]
+        {
+            Of("side/waiting", "views.home.waiting", chosen.Waiting, waits: true),
+            Of("side/moving", "views.home.moving", chosen.Moving),
+            Of("side/finished", "views.home.finished", chosen.Finished),
+            Of(Earlier, "views.side.earlier", chosen.Earlier),
+        }.Where(s => s.Members.Count > 0).ToList();
+        return new(Side, held.Count > 0 ? held : [new Section("side/none", "views.side.conversations", [], Detail: Text.Of("views.side.empty"))], []);
+    }
+
+    /// <summary>The Studio's side: a link to each of its sections, with how many each holds.</summary>
+    static Region StudioSideOf(IReadOnlyList<Row> accounts, IReadOnlyList<Row> repositories) => new(Side,
     [
-        Of("side/waiting", "views.home.waiting", chosen.Waiting, waits: true),
-        Of("side/moving", "views.home.moving", chosen.Moving),
-        Of("side/finished", "views.home.finished", chosen.Finished),
-        Of(Earlier, "views.side.earlier", chosen.Earlier),
+        new Section("side/accounts", "views.studio.accounts", Ids(accounts), Opens: "studio"),
+        new Section("side/repositories", "views.studio.repositories", Ids(repositories), Opens: "studio"),
     ], []);
 
     /// <summary>The place's layout; `seen` is the owner's seen mark (Home's "finished since you left") and `tail` how many story entries a line's panel shows.</summary>
@@ -69,9 +84,8 @@ public static class Places
     {
         IReadOnlyList<string> Own(string id) => Ids(rows.Where(r => r.Id == id));
         var chosen = HomePlace.Select(rows, seen);
-        var side = SideOf(chosen);
-        Layout Place(string name, string title, IReadOnlyList<Section> main, IReadOnlyList<string> composer, string? greeting = null, IReadOnlyList<Section>? pinned = null, Region? rail = null, IReadOnlyList<Row>? extra = null) =>
-            new($"place/{name}", title, [side, new Region(Main, main, []), new Region(Composer, pinned ?? [], composer), .. rail is null ? [] : new[] { rail }],
+        Layout Place(string name, string title, IReadOnlyList<Section> main, IReadOnlyList<string> composer, string? greeting = null, IReadOnlyList<Section>? pinned = null, Region? rail = null, IReadOnlyList<Row>? extra = null, Region? side = null) =>
+            new($"place/{name}", title, [side ?? SideOf(chosen), new Region(Main, main, []), new Region(Composer, pinned ?? [], composer), .. rail is null ? [] : new[] { rail }],
                 chosen.Waiting.Count, chosen.Moving.Count, OfKind(rows, "account").Count(), chosen.Opens, name.StartsWith(SessionPrefix, StringComparison.Ordinal) ? "home" : name, greeting) { Extra = extra ?? [] };
         switch (place)
         {
@@ -86,11 +100,13 @@ public static class Places
             case "asks":
                 return Place("asks", "views.place.asks", [new Section("section/asks", "views.asks.list", Ids(Newest(OfKind(rows, "ask"))))], Own("composer/ask"));
             case "studio":
+                var accounts = ByTitle(OfKind(rows, "account")).ToList();
+                var repositories = ByTitle(OfKind(rows, "repository")).ToList();
                 return Place("studio", "views.place.studio",
                 [
-                    new Section("section/accounts", "views.studio.accounts", [.. Own("composer/account"), .. Ids(ByTitle(OfKind(rows, "account")))]),
-                    new Section("section/repositories", "views.studio.repositories", [.. Own("composer/repository"), .. Ids(ByTitle(OfKind(rows, "repository")))]),
-                ], []);
+                    new Section("section/accounts", "views.studio.accounts", Ids(accounts), Lead: Own("composer/account")),
+                    new Section("section/repositories", "views.studio.repositories", Ids(repositories), Lead: Own("composer/repository")),
+                ], [], side: StudioSideOf(accounts, repositories));
             default:
                 var line = place[SessionPrefix.Length..];
                 var story = rows.Where(r => r.Kind == "story" && r.Id.StartsWith($"story/{line}/", StringComparison.Ordinal)).OrderBy(At).ThenBy(r => r.Id, StringComparer.Ordinal).ToList();
