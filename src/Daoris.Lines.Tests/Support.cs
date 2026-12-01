@@ -68,7 +68,7 @@ sealed class FlakyWork(IWork inner) : IWork
     public Task<bool> TakeAsync(QuestId quest, string taker, CancellationToken ct) => inner.TakeAsync(quest, taker, ct);
     public Task<QuestionId> AskAsync(Question question, CancellationToken ct) => inner.AskAsync(question, ct);
     public Task AnswerAsync(QuestionId id, Daoris.Kernel.Outcome outcome, string words, Actor by, CancellationToken ct, string? tier = null) => inner.AnswerAsync(id, outcome, words, by, ct, tier);
-    public IAsyncEnumerable<QuestionAnswer> Answers(string asker, CancellationToken ct) => inner.Answers(asker, ct);
+    public Task<QuestionAnswer> AnsweredAsync(QuestionId id, CancellationToken ct) => inner.AnsweredAsync(id, ct);
     public Verdict Judge(Daoris.Work.Act act) => inner.Judge(act);
     public Task<Proposal> ProposeAsync(IReadOnlyList<RiskRow> rows, CancellationToken ct) => inner.ProposeAsync(rows, ct);
     public Task AcceptAsync(string proposalId, string digest, Actor by, CancellationToken ct) => inner.AcceptAsync(proposalId, digest, by, ct);
@@ -161,9 +161,9 @@ sealed class World : IDisposable
         var work = new WorkUnit(new WorkOptions(Scratch.Sub("work"), Clock));
         Delivery = new WatchedDelivery(new DeliveryUnit(new DeliveryOptions(Copies, _ => Repo.Folder, Scratch.Sub("runs"),
             new Leases(new FileStore(Scratch.Sub("leases")), Clock), Clock) { Agents = Spy, BuilderFamily = _ => "stub", Answerers = new Daoris.Work.Answerers(work, clock: Clock) }));
-        // Work's role holders are run by Agents' inquirer over the same fleet: the composition wires the port.
+        // Work's bus runs its timers, and its role holders are run by Agents' inquirer over the same fleet: the composition wires the port.
         holders = new CancellationTokenSource();
-        _ = new HolderRunner(work, new AgentInquirer(Spy), Clock, new HolderOptions(_ => Repo.Folder)).RunAsync(holders.Token).ContinueWith(_ => { }, TaskScheduler.Default);
+        _ = Task.WhenAll(work.Bus.RunAsync(holders.Token), new HolderRunner(work, new AgentInquirer(Spy), Clock, new HolderOptions(_ => Repo.Folder)).RunAsync(holders.Token)).ContinueWith(_ => { }, TaskScheduler.Default);
         Actors = work.Actors;
         Work = new FlakyWork(work);
         Lines = new Lines(new LinesOptions(Work, Delivery, Copies, Flaky, Scratch.Sub("lines-state"), TestAgents.Stub, work.Actors)

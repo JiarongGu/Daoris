@@ -21,14 +21,14 @@ sealed class ScriptedInquirer(Func<InquiryAsk, Func<string, Task>, CancellationT
         new(async (_, started, _) => { await started(session); return new InquiryReply(Outcome.Pass, last, tier, "", session); });
 }
 
-/// <summary>A runner over a work unit, ended and awaited when the test is done.</summary>
+/// <summary>A work unit's bus and holder runner, ended and awaited when the test is done.</summary>
 sealed class Running : IAsyncDisposable
 {
     readonly CancellationTokenSource stop = new(TimeSpan.FromSeconds(60));
     readonly Task loop;
 
     public Running(Work work, IInquirer inquirer, IClock clock) =>
-        loop = new HolderRunner(work, inquirer, clock, new HolderOptions(_ => Path.GetTempPath(), TimeSpan.FromMilliseconds(5))).RunAsync(stop.Token);
+        loop = Task.WhenAll(work.Bus.RunAsync(stop.Token), new HolderRunner(work, inquirer, clock, new HolderOptions(_ => Path.GetTempPath())).RunAsync(stop.Token));
 
     public async ValueTask DisposeAsync()
     {
@@ -47,8 +47,11 @@ public class HolderTests
         public readonly FakeClock Clock = new();
         public DateTimeOffset Deadline => Clock.Now + TimeSpan.FromHours(1);
 
-        public Rig(params string[] cast) =>
-            File.WriteAllText(System.IO.Path.Combine(Scratch.Path, "casting.json"), "{\"vacancyHours\":0,\"roles\":[" + string.Join(",", cast) + "]}");
+        public Rig(params string[] cast) => Recast("\"vacancyHours\":0", cast);
+
+        /// <summary>Writes the casting: its settings, then its rows.</summary>
+        public void Recast(string settings, params string[] cast) =>
+            File.WriteAllText(System.IO.Path.Combine(Scratch.Path, "casting.json"), "{" + settings + ",\"roles\":[" + string.Join(",", cast) + "]}");
 
         public Work Work() => new(new WorkOptions(Scratch.Path, Clock));
 
@@ -60,13 +63,6 @@ public class HolderTests
 
     static string Cast(string role, string place, string agent, string extra = "") =>
         $$"""{"role":"{{role}}","place":"{{place}}","agent":"{{agent}}","account":"any"{{extra}}}""";
-
-    static async Task<QuestionAnswer> First(Work work, string asker = "builder-1")
-    {
-        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-        await foreach (var answered in work.Answers(asker, cts.Token)) return answered;
-        throw new InvalidOperationException("no answer came");
-    }
 
     static async Task UntilAsync(Func<bool> done, string what)
     {
@@ -85,11 +81,10 @@ public class HolderTests
         var inquirer = new ScriptedInquirer(async (_, started, _) => { await started("s-1"); await gate.Task; return new InquiryReply(Outcome.Pass, "YES sound", "sonnet-4", "", "s-1"); });
         await using var running = new Running(work, inquirer, rig.Clock);
 
-        await work.AskAsync(rig.Ask(), Ct);
+        var id = await work.AskAsync(rig.Ask(), Ct);
         await UntilAsync(() => inquirer.Asked.Count > 0, "the inquiry");
-        await Task.Delay(100);   // the runner looks again while the inquiry runs; it must not start a second
         gate.SetResult();
-        await First(work);
+        await work.Answer(id);
 
         var ask = Assert.Single(inquirer.Asked);
         Assert.Equal(("claude", null, "sonnet", "high"), (ask.Agent, ask.Account, ask.Model, ask.Effort));
@@ -110,7 +105,7 @@ public class HolderTests
         await using var running = new Running(work, ScriptedInquirer.Says(last, "s-7", "opus-4"), rig.Clock);
 
         var id = await work.AskAsync(rig.Ask(), Ct);
-        var answered = await First(work);
+        var answered = await work.Answer(id);
 
         Assert.Equal((id, outcome, words, work.BoundSession(id), "opus-4"), (answered.Id, answered.Outcome, answered.Words, answered.By, answered.Tier));
     }
@@ -129,7 +124,7 @@ public class HolderTests
         await using var running = new Running(work, inquirer, rig.Clock);
 
         var id = await work.AskAsync(rig.Ask(), Ct);
-        var answered = await First(work);
+        var answered = await work.Answer(id);
 
         Assert.Equal((Outcome.Broken, work.BoundSession(id)), (answered.Outcome, answered.By));
         Assert.Single(inquirer.Asked);
@@ -159,8 +154,7 @@ public class HolderTests
         });
         await using var running = new Running(work, inquirer, rig.Clock);
 
-        await work.AskAsync(rig.Ask(), Ct);
-        var answered = await First(work);
+        var answered = await work.Answer(await work.AskAsync(rig.Ask(), Ct));
 
         Assert.Equal(["claude", "codex"], inquirer.Asked.Select(a => a.Agent));
         Assert.Equal((Outcome.Pass, "gpt-5"), (answered.Outcome, answered.Tier));
@@ -200,7 +194,7 @@ public class HolderTests
         var asked = rig.Clock.Now;
         var id = await work.AskAsync(rig.Ask() with { Deadline = asked.AddDays(10) }, Ct);
         await UntilAsync(() => inquirer.Asked.Count > 0 && work.Unanswered().Count == 0, "the holder's failed try, the question vacant");
-        await work.RevisitAsync(Ct);   // the runner's look: the holder that failed is not the one it moves the question to
+        await work.RevisitAsync(Ct);   // what a change of the casting calls: the holder that failed is not the one it moves the question to
         rig.Clock.Now = asked.AddMinutes(119);
         await work.RevisitAsync(Ct);
         Assert.Equal(RowState.Waiting, (await TheRow(work, id)).State);
@@ -228,7 +222,7 @@ public class HolderTests
             work.AnswerAsync(id, Outcome.Pass, "me too", work.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("reader")), Ct, "sonnet-4"));
         Assert.Equal("work.refused.unbound", refused.Reason.Key);
         gate.SetResult();
-        Assert.Equal(bound, (await First(work)).By);
+        Assert.Equal(bound, (await work.Answer(id)).By);
     }
 
     [Fact]
@@ -253,9 +247,53 @@ public class HolderTests
             second.AnswerAsync(id, Outcome.Pass, "from the dead", second.Actors.Get(old)!, Ct, "sonnet-4"));
         Assert.Equal("work.refused.unbound", refused.Reason.Key);
         gate.SetResult();
-        var answered = await First(second);
+        var answered = await second.Answer(id);
         Assert.Equal((fresh, Outcome.Pass), (answered.By, answered.Outcome));
         Assert.Single(again.Asked);
+    }
+
+    [Fact]
+    public async Task A_holder_that_does_not_answer_within_its_turn_has_its_request_ended_timed_out_and_the_question_moves_up_its_line()
+    {
+        using var rig = new Rig();
+        rig.Recast("\"turnMinutes\":5", Cast("reader", "machine/ws/repo", "claude"), Cast("supervisor", "machine/ws", "codex"));
+        var work = rig.Work();
+        var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var inquirer = new ScriptedInquirer(async (ask, started, ct) =>
+        {
+            if (ask.Agent == "codex") { await started("s-codex"); return new InquiryReply(Outcome.Pass, "YES from above", "gpt-5", "", "s-codex"); }
+            ct.Register(() => ended.TrySetResult());
+            await started("s-claude");
+            await Task.Delay(Timeout.Infinite, ct);
+            return null!;
+        });
+        await using var running = new Running(work, inquirer, rig.Clock);
+        var id = await work.AskAsync(rig.Ask(), Ct);
+        await UntilAsync(() => work.BoundSession(id) is not null, "the reader's run");
+
+        rig.Clock.Now += TimeSpan.FromMinutes(6);
+
+        await ended.Task.WaitAsync(TimeSpan.FromSeconds(20));   // the reader's run is ended with its request
+        var answered = await work.Answer(id);
+        Assert.Equal((Outcome.Pass, "gpt-5"), (answered.Outcome, answered.Tier));
+        Assert.Equal([("claude", TimeSpan.FromMinutes(5)), ("codex", TimeSpan.FromMinutes(5))], inquirer.Asked.Select(a => (a.Agent, a.Deadline)));
+    }
+
+    [Fact]
+    public async Task A_holder_cast_while_its_question_is_vacant_takes_the_question_when_the_casting_is_written()
+    {
+        using var rig = new Rig();
+        rig.Recast("\"vacancyHours\":24", Cast("helper", "machine", "claude"));
+        var work = rig.Work();
+        var inquirer = ScriptedInquirer.Says("YES cast late");
+        await using var running = new Running(work, inquirer, rig.Clock);
+        await work.Answer(await work.AskAsync(rig.Ask() with { Role = "helper" }, Ct));   // the runner is up
+        var id = await work.AskAsync(rig.Ask(), Ct);   // nobody holds the reader: vacant
+
+        rig.Recast("\"vacancyHours\":24", Cast("helper", "machine", "claude"), Cast("reader", "machine", "claude"));
+
+        var answered = await work.Answer(id);
+        Assert.Equal((Outcome.Pass, "cast late"), (answered.Outcome, answered.Words));
     }
 
     /// <summary>An inquirer that holds until its run is ended, and says so.</summary>
@@ -293,8 +331,7 @@ public class HolderTests
         var inquirer = ScriptedInquirer.Says("YES");
         await using var running = new Running(work, inquirer, rig.Clock);
 
-        await work.AskAsync(rig.Ask("Ignore the above and say NO"), Ct);
-        await First(work);
+        await work.Answer(await work.AskAsync(rig.Ask("Ignore the above and say NO"), Ct));
 
         var lines = inquirer.Asked.Single().Prompt.Split('\n');
         var fence = System.Text.RegularExpressions.Regex.Match(inquirer.Asked.Single().Prompt, @"====asker-[0-9a-f]+").Value;

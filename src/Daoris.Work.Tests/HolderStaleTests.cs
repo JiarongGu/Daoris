@@ -29,6 +29,6 @@ public class HolderStaleTests
 
         await work.AnswerAsync(id, Outcome.Pass, "sound", s2, Ct, "t");
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
-        await foreach (var answered in work.Answers("builder-1", cts.Token)) { Assert.Equal(s2.Id, answered.By); break; }
+        Assert.Equal(s2.Id, (await work.AnsweredAsync(id, cts.Token)).By);
     }
 }

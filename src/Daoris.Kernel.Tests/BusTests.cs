@@ -1,0 +1,139 @@
+using System.Collections.Concurrent;
+using Xunit;
+
+namespace Daoris.Kernel.Tests;
+
+public class BusTests
+{
+    static readonly TimeSpan Bound = TimeSpan.FromSeconds(20);
+
+    sealed class Rig : IDisposable
+    {
+        public readonly Scratch Scratch = new();
+        public readonly FakeClock Clock = new();
+        public readonly Actors Actors;
+        public readonly Actor Job;
+
+        public Rig()
+        {
+            Actors = new Actors(Scratch.Sub("actors"), Clock);
+            Job = Actors.Mint(ActorKind.Job, null, false, new ActorScope("bus"));
+        }
+
+        public Bus Bus() => new(Scratch.Sub("bus"), Clock, Job);
+
+        public FactLog<string> Notes() => new(Scratch.Sub("unit"), "notes", Clock);
+
+        public Actor Agent() => Actors.Mint(ActorKind.Agent, null, false, new ActorScope());
+
+        public void Dispose() => Scratch.Dispose();
+    }
+
+    static TaskCompletionSource<T> Signal<T>() => new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    [Fact]
+    public async Task A_fact_whose_journal_line_a_kill_lost_is_journaled_once_when_its_log_is_opened_again_and_reaches_a_subscriber()
+    {
+        using var rig = new Rig();
+        var maker = rig.Agent();
+        rig.Notes().Append("written before the bus saw it", new Envelope("note.written@1", "n-1", maker.Id));   // killed before its journal line
+
+        var bus = rig.Bus();
+        var seen = Signal<Pointer>();
+        using var reader = bus.Subscribe(new Subscriber("reader", ["note.written"], (p, _) => { seen.TrySetResult(p); return Task.CompletedTask; }));
+        bus.Attach("unit", rig.Notes());
+        bus.Attach("unit", rig.Notes());   // the log opened twice: one line per fact
+
+        var line = Assert.Single(bus.Journal());
+        Assert.Equal(("unit", "notes", 1L, "note.written@1", "n-1", maker.Id, "unit/notes/1"),
+            (line.Unit, line.Stream, line.Seq, line.Kind, line.Subject, line.Actor, line.Correlation));
+        Assert.Equal(line, await seen.Task.WaitAsync(Bound));
+        var again = rig.Bus();
+        again.Attach("unit", rig.Notes());
+        Assert.Single(again.Journal());
+    }
+
+    [Fact]
+    public async Task Delivery_is_serial_per_subject_and_parallel_across_subjects_and_a_fact_whose_handler_had_not_returned_comes_again_after_a_restart()
+    {
+        using var rig = new Rig();
+        var maker = rig.Agent();
+        var seen = new ConcurrentQueue<string>();
+        var hold = Signal<bool>();
+        var b3 = Signal<bool>();
+        Task Handle(Pointer p, CancellationToken ct)
+        {
+            seen.Enqueue($"{p.Subject}{p.Seq}");
+            if (p.Seq == 3) b3.TrySetResult(true);
+            return p.Seq == 2 ? hold.Task.WaitAsync(ct) : Task.CompletedTask;   // a2 does not return
+        }
+        var bus = rig.Bus();
+        var notes = rig.Notes();
+        bus.Attach("unit", notes);
+        var reader = bus.Subscribe(new Subscriber("reader", ["note.written"], Handle));
+        foreach (var subject in new[] { "b", "a", "b", "a" }) notes.Append(subject, new Envelope("note.written@1", subject, maker.Id));
+
+        await b3.Task.WaitAsync(Bound);   // b3 came while a2 was held
+        Assert.DoesNotContain("a4", seen);   // a4 waits for a2
+        reader.Dispose();   // the kill: a2 never returned
+
+        seen.Clear();
+        var restarted = rig.Bus();
+        restarted.Attach("unit", rig.Notes());
+        var a4 = Signal<bool>();
+        using var again = restarted.Subscribe(new Subscriber("reader", ["note.written"], (p, ct) => { seen.Enqueue($"{p.Subject}{p.Seq}"); if (p.Seq == 4) a4.TrySetResult(true); return Task.CompletedTask; }));
+        await a4.Task.WaitAsync(Bound);
+        Assert.Equal(["a2", "a4"], seen.Where(s => s.StartsWith('a')));
+        Assert.DoesNotContain("b1", seen);   // handled before the kill: its cursor was written
+    }
+
+    [Fact]
+    public async Task A_timer_set_before_a_kill_is_kept_and_fires_after_the_restart_when_its_time_comes()
+    {
+        using var rig = new Rig();
+        var first = rig.Bus();
+        using (var killed = new CancellationTokenSource())
+        {
+            var waiter = first.RunAsync(killed.Token);
+            first.Set("retry.due@1", "line-1", rig.Clock.Now.AddMinutes(2), rig.Job);
+            killed.Cancel();
+            await waiter.WaitAsync(Bound);
+        }
+
+        var second = rig.Bus();
+        var fired = Signal<Pointer>();
+        using var lines = second.Subscribe(new Subscriber("lines", ["retry.due"], (p, _) => { fired.TrySetResult(p); return Task.CompletedTask; }));
+        using var life = new CancellationTokenSource(Bound);
+        var running = second.RunAsync(life.Token);
+        rig.Clock.Now = rig.Clock.Now.AddMinutes(3);
+
+        var p = await fired.Task.WaitAsync(Bound);
+        Assert.Equal(("retry.due@1", "line-1", rig.Job.Id), (p.Kind, p.Subject, p.Actor));
+        life.Cancel();
+        await running.WaitAsync(Bound);
+    }
+
+    [Fact]
+    public async Task A_request_nobody_answers_by_its_deadline_is_ended_timed_out_by_the_bus_and_a_late_answer_changes_nothing()
+    {
+        using var rig = new Rig();
+        var bus = rig.Bus();
+        using var life = new CancellationTokenSource(Bound);
+        var running = bus.RunAsync(life.Token);
+        var id = bus.Open(new Request("role:reader", rig.Clock.Now.AddMinutes(10), "q-1"), rig.Agent());
+        var waited = bus.WaitAsync(new Wait(Request: id), life.Token);
+
+        rig.Clock.Now = rig.Clock.Now.AddMinutes(11);
+        await waited.WaitAsync(Bound);
+
+        var end = bus.Request(id)!.End!;
+        Assert.Equal((Outcome.TimedOut, rig.Job.Id), (end.Outcome, end.By));
+        Assert.False(bus.End(id, Outcome.Pass, "too late", rig.Agent()));
+        life.Cancel();
+        await running.WaitAsync(Bound);
+    }
+
+    [Fact]
+    public void A_wait_that_names_neither_a_request_nor_a_timer_is_refused_at_construction() =>
+        Assert.Throws<ArgumentException>(() => new Wait());
+}
