@@ -202,10 +202,10 @@ says so and a changed one shows what was told; an ended turn but the newest is o
 one seen mark: a mark per session is not built) Views stands a *Since you left* row, counted by class with no model, each line about the line and naming the first
 entry of its class, which a press brings into view. `session/<line>` has a fourth region, `region/rail` (from 80rem, shown or hidden by a press in the bar or
 Ctrl+Alt+B, the choice kept for the window; below it the bar wears a chip, worded by Views from the rail's own rows, that opens the rail over the pane, and under 45rem as a
-full sheet), with four cards (`SessionRail` in Views, which chooses and counts the rows the units state about the line by `Subject`): *Environment* (the repository, which
+full sheet), with five cards (`SessionRail` in Views, which chooses and counts the rows the units state about the line by `Subject`): *Environment* (the repository, which
 copy the line holds with *Open folder*, the access the builder runs with: facts, each a label and its value on one line with no state mark (`Shape.Fact`), no machine path among them), *Agents* (each part of the line with its state now, account, the tier that
 ran and its age, *Stop the turn* while it runs, and Delivery's readers and gate processes and Work's holders asked about the line), *Progress* (the delivery run's requirements as
-a checklist, the open gate offering *Stop*) and *Changes* (commits, changed files with `+2 −1` or *binary*, the gates line, which counts the gates alone, where the line landed). A press on any row but a fact opens its detail over
+a checklist, the open gate offering *Stop*) and *Changes* (commits, changed files with `+2 −1` or *binary*, the gates line, which counts the gates alone, where the line landed) and *Calls* (slice 14, below). A press on any row but a fact opens its detail over
 the cards with a back press (an agent's last message or a gate's output in a `well`): the focus is on Back when it opens and returns to the press on going back, Esc goes back, and another place starts the rail afresh. A card nothing reports on says *not reported*, apart from one that is empty. Under 64rem
 the side panel is a drawer (the strip's sidebar toggle, Esc closes); the drawer and the rail's sheet are overlays of the one store the palette is in (`core/overlay.ts`), so each is a dialog that holds the focus while it floats, one thing floats at a time, and the focus goes back to what opened it and the parts leave the bar; under 45rem the activity bar is the bottom tabs. Not yet: an agent's family and
 maker, the Kernel's held processes beyond a gate's, a part "in a tool" (the agents' doors report no tool state).
@@ -256,6 +256,21 @@ Behaviours proved (tests first, `Views.Tests/AnnounceTests`, `Page/src/core/sile
 5. Through the module: a wait while the window is behind is noticed by the desktop and is a row of the shell the page hears by `CHANGE`, a window drawn again keeps it, and a click on the notice opens it.
 6. A wait shown is never a toast again, however the owner moves or the window turns; after a restart a wait the owner had seen raises no notice and none is raised before the window is known; a fault the page catches is written to the host's log.
 7. A request unanswered past the limit with nothing heard is silence that says when the host last spoke; events heard keep a slow host from being called silent, and a request the bridge gave up on no longer waits; a page's fault is said on one line.
+
+## Slice 14: requests, talk, plugin rows
+
+Every wait names its request. A question that stands at a role's holder says, as its wait, who answers (the holder as `Actors.Worded` says it), until when (the
+row's `Deadline` is the bus request's, the holder's turn) and who is next (the holder above it up its line as the casting reads now, else the owner, its exit),
+read from `Bus.Request`, never re-derived; the bus keeps when each request was opened and when it ended. Each request a question opened is a row of kind `request`
+(Work's), about the question's line or run: whom it asked, until when, and its outcome with who ended it. The rail's fifth card, **Calls**, holds Daoris's own calls on
+the line, oldest first, and counts those open: the tools served to the builder (`ask`, `say`; `quest` is not served yet) with their answers and the permission asks
+with the judge's verdict (the policy allows it, or puts it to a role's holder or the owner) and who settled them (Lines' `call` rows), the requests (Work's, a run's
+questions joined by the run's line), and the run's last route call with its outcome (Delivery's). A request that ended stands in the story where it was asked. An
+agent's ask to a role is agents' talk: one folded line (the asker, who answered, the outcome, the tier that ran) that opens to what was put to the holder and the
+answer, never a decision card. Panels wait for the bus's slice 4. A plugin's `rows` entries are served: switched on, each entry is asked `rows.read@1` and its
+answer's `rows` (title, state, shape of `Line`, `Item`, `Fact` or `Well`, acts with a verb and a label) stand as rows of kind `plugin-row` in the Studio's
+*From plugins* section, their words as written, the detail saying whose they are and the evidence when they were asked; a press on an act returns to the plugin as a
+`rows.press@1` request asked as the presser (the owner, from the seat), and its rows are asked again once it ends. No new shape was needed.
 
 ## Slice 16: the title strip
 

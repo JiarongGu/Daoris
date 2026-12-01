@@ -13,10 +13,10 @@ sealed record QuestionFact(string Type, string Id, string? Key = null, Question?
     IReadOnlyList<string>? Tried = null, Outcome? Outcome = null, string? Words = null, string? By = null, string? Tier = null, DateTimeOffset? Until = null,
     string? Request = null, string? Timer = null);
 
-/// <summary>Last is the sequence of the question's latest fact, which the next one cites.</summary>
+/// <summary>Last is the sequence of the question's latest fact, which the next one cites; Requests are those the bus opened for it, in order.</summary>
 sealed record QuestionState(string Id, string Key, Question Asked, string Held, Holder? Holder, IReadOnlyList<string> Tried, QuestionAnswer? Answer,
     long Version, DateTimeOffset Since, string? Session, DateTimeOffset? VacantUntil = null, string? Request = null, string? Timer = null, bool Taken = false,
-    long Last = 0, bool Opened = false, string? Prompt = null);
+    long Last = 0, bool Opened = false, string? Prompt = null, IReadOnlyList<string>? Requests = null);
 
 /// <summary>Questions as one fact log under the home, each fact enveloped for the bus; every state is a fold. A question is told to its party once:
 /// asking again for the same (asker, role, place, subject) returns the same question while it waits, and once answered until its asker takes the
@@ -69,7 +69,7 @@ sealed class Questions
             if (f.Type == "asked" && i < 0)
                 states.Add(new QuestionState(f.Id, f.Key!, f.Asked!, f.Held!, f.Holder, f.Tried ?? [], null, seq, at, null, Last: seq));
             else if (f.Type == "opened" && i >= 0 && !states[i].Opened)
-                states[i] = states[i] with { VacantUntil = f.Until, Request = f.Request, Timer = f.Timer, Opened = true, Version = seq, Last = seq };
+                states[i] = states[i] with { VacantUntil = f.Until, Request = f.Request, Timer = f.Timer, Opened = true, Version = seq, Last = seq, Requests = With(states[i].Requests, f.Request) };
             else if (f.Type == "answered" && i >= 0 && states[i].Answer is null)
                 states[i] = states[i] with { Answer = new QuestionAnswer(new QuestionId(f.Id), f.Outcome!.Value, f.Words!, f.By!, f.Tier!), Version = seq, Last = seq };
             else if (f.Type == "taken" && i >= 0 && !states[i].Taken)
@@ -77,10 +77,12 @@ sealed class Questions
             else if (f.Type == "holder" && i >= 0 && states[i].Answer is null)
                 states[i] = states[i] with { Session = f.By, Prompt = f.Words ?? states[i].Prompt, Version = seq, Last = seq };
             else if (f.Type == "moved" && i >= 0 && states[i].Answer is null)
-                states[i] = states[i] with { Held = f.Held!, Holder = f.Holder, Tried = f.Tried ?? [], Session = null, Prompt = null, Version = seq, VacantUntil = f.Until, Request = f.Request, Last = seq };
+                states[i] = states[i] with { Held = f.Held!, Holder = f.Holder, Tried = f.Tried ?? [], Session = null, Prompt = null, Version = seq, VacantUntil = f.Until, Request = f.Request, Last = seq, Requests = With(states[i].Requests, f.Request) };
         }
         return [.. states.Where(q => q.Opened)];
     }
+
+    static IReadOnlyList<string> With(IReadOnlyList<string>? requests, string? opened) => opened is null ? requests ?? [] : [.. requests ?? [], opened];
 
     /// <summary>Written and journaled citing <paramref name="causes"/>; its sequence.</summary>
     long Append(QuestionFact fact, Actor by, IReadOnlyList<string>? causes = null) =>

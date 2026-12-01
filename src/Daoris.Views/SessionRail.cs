@@ -4,7 +4,7 @@ using Daoris.Kernel.Rows;
 namespace Daoris.Views;
 
 /// <summary>The cards of a session's rail, chosen and counted from the rows the units published about the line (they name it by Subject): its environment (repository, copy,
-/// access, the parts, each again as a line of its own), the actors at work for it, the requirements its delivery run judges, and what it has changed, with the chip the bar wears below the rail's width, worded
+/// access, the parts, each again as a line of its own), the actors at work for it, the requirements its delivery run judges, what it has changed and Daoris's own calls, with the chip the bar wears below the rail's width, worded
 /// from the same rows. Nothing here judges: a count is of rows' states and figures they carry, and a card nothing reports on says so apart from one that is empty.</summary>
 static class SessionRail
 {
@@ -39,6 +39,11 @@ static class SessionRail
         var done = requirements.Count(r => r.State == RowState.Done);
         var gates = requirements.Where(r => r.Class == "gate").ToList();
 
+        // Daoris's own calls on this line, oldest first: the tools it served and the permission asks (Lines), the requests its questions opened (Work; a run's
+        // questions name the run), the route calls (Delivery). The card counts those still open.
+        var runs = Kind("run").Select(r => r.Id).ToHashSet();
+        var calls = rows.Where(r => r.Kind is "call" or "request" && (r.Subject == line || r.Subject is { } s && runs.Contains(s))).OrderBy(At).ThenBy(r => r.Id, StringComparer.Ordinal).ToList();
+
         var copy = Class("fact", "folder").Any();
         var files = Class("change", "file").OrderBy(r => r.Title.Authored, StringComparer.Ordinal).ThenBy(r => r.Id, StringComparer.Ordinal).ToList();
         var added = files.Sum(f => Figure(f, "added"));
@@ -55,6 +60,7 @@ static class SessionRail
             new Section("rail/agents", "views.rail.agents", [.. partRows.Select(p => p.Id), .. Ids(actors)], Count("views.rail.working", ("count", working)), Draw: Shape.Agent),
             new Section("rail/progress", "views.rail.card.progress", Ids(requirements).ToList(), run is null ? null : Count("views.rail.progress", ("done", done), ("total", requirements.Count)), Draw: Shape.Requirement),
             new Section("rail/changes", "views.rail.card.changes", changes, copy ? Count("views.rail.changes", ("added", added), ("removed", removed)) : Text.Of("views.rail.not-reported"), Draw: Shape.Fact),
+            new Section("rail/calls", "views.rail.card.calls", Ids(calls).ToList(), Count("views.rail.calls.open", ("count", calls.Count(c => c.State == RowState.Waiting)))),
         };
 
         // The chip: one piece for each card that has something to say, so the bar can word a card's figure where the rail is closed.

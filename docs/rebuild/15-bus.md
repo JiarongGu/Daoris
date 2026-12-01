@@ -55,8 +55,8 @@ names the surface's digest.
   Plugins section.
 - **The process and the wire.** A plugin that speaks runs beside the Host on the Kernel's one line peer (`LinePeer`: JSON-RPC lines
   over stdio, moved out of the ACP door, which speaks it too), wire 1: `deliver` to it (a request with its id, the key it
-  performs under, its kind and body; or a fact it subscribes to, as its journal pointer: ids and codes only), `answer { request,
-  outcome, words }` and `emit { kind, subject }` from it. Each start mints a `Plugin` actor of a family of its own (scope
+  performs under (a route's), its kind and body, and the actor that asked; or a fact it subscribes to, as its journal pointer: ids and codes only),
+  `answer { request, outcome, words }` (and `rows` where it answers `rows.read@1`) and `emit { kind, subject }` from it. Each start mints a `Plugin` actor of a family of its own (scope
   `plugin:<id>`): what it emits is that actor's, its kind prefixed `<id>/` by the Host (never a core kind; a kind with a `/` is
   refused), and it ends only the requests delivered to it. It is started when something is due to it and ended after five minutes
   with nothing open or delivered (a request the bus ended, at its deadline or otherwise, is no longer open); its end, a crash among
@@ -79,7 +79,9 @@ names the surface's digest.
   never on the route's word.
 - **Subscriptions.** A switched-on plugin's `subscribes` are kind names, read through a subscriber of its own (`plugin.<id>`) from
   its durable cursor; a delivery is a wake, never evidence.
-- **Read and granted, served later:** `agents`, `servers`, `tools` and `rows`. The two pull-request plugins become routes; the event
+- **Rows.** A switched-on plugin's `rows` entries are asked `rows.read@1` (answerer `plugin:<id>`, subject `plugin/<id>`, a minute), and the `rows` its answer
+  carries are served through Views (the Studio's, `13-window.md`); a press on one is a `rows.press@1` request asked as the presser, with the row and the verb.
+- **Read and granted, served later:** `agents`, `servers` and `tools`. The two pull-request plugins become routes; the event
   relay ends; the in-app browser waits for a desktop browser window.
 
 What the owner settled for plugins:
@@ -151,4 +153,4 @@ ask's correlation, drawn as story rows.
    request from the pushed branch, keyed by `<run>/<commit>`); their token comes from their own sign-in kept in their data folder,
    not `DAORIS_HOST_TOKEN`; a `route.state@1` request at the run's recheck (merged with its commit, or abandoned) is the hint before
    Copies' proof; the declaration's `push` reaches the remote the plugin reads; each is renamed `daoris-<host>`.
-4. **The panel and the linked quest**; a plugin's rows in the Studio.
+4. **The panel and the linked quest** (a plugin's rows in the Studio are built: window slice 14).

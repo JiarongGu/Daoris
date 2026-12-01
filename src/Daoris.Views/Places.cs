@@ -193,6 +193,7 @@ public static class Places
                     new Section("section/accounts", "views.studio.accounts", Ids(accounts), Lead: Own("composer/account")),
                     new Section("section/repositories", "views.studio.repositories", Ids(repositories), Lead: Own("composer/repository")),
                     new Section("section/plugins", "views.studio.plugins", Ids(ByTitle(OfKind(rows, "plugin")))),   // added at the seat (`plugin add`), each with its switch
+                    new Section("section/plugin-rows", "views.studio.plugin-rows", Ids(OfKind(rows, "plugin-row").OrderBy(r => r.Id, StringComparer.Ordinal))),   // what each plugin says, in its own order
                 ], [], side: StudioSideOf(accounts, repositories, rows), opens: repositories.ToDictionary(r => r.Id, r => $"{RepositoryPrefix}{r.Id["repository/".Length..]}"));   // a repository's line opens its set-up
             default:
                 var line = place[SessionPrefix.Length..];
@@ -203,7 +204,9 @@ public static class Places
                 // What waited on the owner and is settled stands where it arose; what still waits is pinned above the composer, the oldest first.
                 var mine = chosen.Opens.Where(o => o.Value == place).Select(o => o.Key).ToHashSet();
                 var cards = rows.Where(r => r.Shape == Shape.Card && mine.Contains(r.Id)).ToList();
-                var told = story.Skip(earlier).Concat(OfKind(rows, "run").Where(r => r.Subject == line)).Concat(cards.Where(c => c.State != RowState.NeedsYou)).OrderBy(At).ThenBy(r => r.Id, StringComparer.Ordinal).ToList();
+                // A request that ended (its answer, a turn timed out, a move) and an agent's ask folded with its answer are steps of the story where they were asked.
+                var talk = rows.Where(r => r.Subject == line && (r.Kind == "request" && r.State != RowState.Waiting || r.Kind == "question" && r.Shape == Shape.Fold));
+                var told = story.Skip(earlier).Concat(OfKind(rows, "run").Where(r => r.Subject == line)).Concat(cards.Where(c => c.State != RowState.NeedsYou)).Concat(talk).OrderBy(At).ThenBy(r => r.Id, StringComparer.Ordinal).ToList();
                 var waits = cards.Where(c => c.State == RowState.NeedsYou).OrderBy(At).ThenBy(r => r.Id, StringComparer.Ordinal).ToList();
                 var queued = rows.Where(r => r.Kind == "word" && r.Subject == line).OrderBy(r => r.Id, StringComparer.Ordinal).ToList();
                 var parts = Own($"line/{line}").SelectMany(id => rows.First(r => r.Id == id).Children).Where(c => rows.Any(r => r.Id == c && r.Kind == "part")).ToList();

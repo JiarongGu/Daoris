@@ -14,14 +14,16 @@ internal sealed class LineRows : IRowSource
 
     readonly Func<IReadOnlyList<(string Id, LineState State, IReadOnlyList<(DateTimeOffset At, LineFact Fact)> Facts)>> states;
     readonly ILineDeeds deeds;
+    readonly Func<string?, Words> who;
     readonly object gate = new();
     readonly List<Channel<RowChange>> watchers = [];
     readonly Dictionary<string, (string Content, Row Row)> known = [];
     readonly Dictionary<string, long> high = [];
     readonly long start;
 
-    public LineRows(Func<IReadOnlyList<(string Id, LineState State, IReadOnlyList<(DateTimeOffset At, LineFact Fact)> Facts)>> states, ILineDeeds deeds, IClock clock)
+    public LineRows(Func<IReadOnlyList<(string Id, LineState State, IReadOnlyList<(DateTimeOffset At, LineFact Fact)> Facts)>> states, ILineDeeds deeds, IClock clock, Func<string?, Words> who)
     {
+        this.who = who;
         this.states = states;
         this.deeds = deeds;
         start = clock.Now.ToUnixTimeMilliseconds();
@@ -100,7 +102,7 @@ internal sealed class LineRows : IRowSource
     {
         lock (gate)
         {
-            var current = states().SelectMany(s => Describe(s.Id, s.State, deeds.Limit(s.Id, s.State)).Concat(StoryRows.Of(s.Id, s.Facts))).ToList();
+            var current = states().SelectMany(s => Describe(s.Id, s.State, deeds.Limit(s.Id, s.State)).Concat(StoryRows.Of(s.Id, s.Facts)).Concat(StoryRows.Calls(s.Id, s.Facts, who))).ToList();
             foreach (var fresh in current)
             {
                 var content = JsonSerializer.Serialize(fresh);

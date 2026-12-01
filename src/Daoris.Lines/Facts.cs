@@ -34,6 +34,7 @@ namespace Daoris.Lines;
 [JsonDerivedType(typeof(Closed), "closed")]
 [JsonDerivedType(typeof(OwnerAsked), "owner-asked")]
 [JsonDerivedType(typeof(OwnerAnswered), "owner-answered")]
+[JsonDerivedType(typeof(Called), "called")]
 public abstract record LineFact;
 
 /// <summary>The quest as taken (its title, brief and the ask's words as written), the run, and the copy the run took: its path goes to the
@@ -71,6 +72,10 @@ public sealed record Settled(int Part) : LineFact;
 public sealed record PartEnded(int Part, string How, string? Words = null) : LineFact;
 public sealed record Submitted(string Commit) : LineFact;
 /// <summary>The role's supervisor was asked about this streak of commitless turns (a new commit ends the streak); false when nobody supervises it.</summary>
+/// <summary>A call Daoris served the line's builder: a tool over its connection (`ask`, `say`) with its answer, or a permission ask with the judge's
+/// verdict (`allowed`, `role:&lt;role&gt;` or `owner`) and whether it was allowed in the end. By is the actor that settled it, where one answered; Tier
+/// the tier that ran for it.</summary>
+public sealed record Called(string Tool, string Asked, string Answer, bool Allowed = true, string? Verdict = null, string? By = null, string? Tier = null) : LineFact;
 /// <summary>Question is the supervisor's question where the line reads its answer (`transient`).</summary>
 public sealed record Asked(string Role, bool Supervised, string? Question = null) : LineFact;
 /// <summary>The supervisor's answer to the line's question, written before the line takes it: after the transient tries, a yes is another round

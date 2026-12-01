@@ -56,7 +56,12 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         new("ask", "Ask the holder of a role a question about your work and wait for its YES or NO and its words.", ["role", "words"],
             (a, ct) => Asks.AskRoleAsync(a["role"], a["words"], actor, ct)),
         new("say", "Tell your line's supervisor something it should know; nothing is returned but that it was told.", ["words"],
-            async (a, ct) => await Options.Supervision.AskAsync(Decider.BuildRole, id, a["words"], ct) is not null ? "told" : "nobody supervises the build role"),
+            async (a, ct) =>
+            {
+                var told = await Options.Supervision.AskAsync(Decider.BuildRole, id, a["words"], ct) is not null ? "told" : "nobody supervises the build role";
+                Append(new Called("say", a["words"], told));
+                return told;
+            }),
     ];
 
     LinesOptions Options => owner.Options;

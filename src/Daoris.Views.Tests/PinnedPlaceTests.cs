@@ -60,7 +60,7 @@ public class PinnedPlaceTests
         var layout = Places.Of("session/q1", rows, Noon, Places.Tail);
 
         var rail = Region(layout, "region/rail");
-        Assert.Equal(["rail/environment", "rail/agents", "rail/progress", "rail/changes"], rail.Sections.Select(s => s.Id));
+        Assert.Equal(["rail/environment", "rail/agents", "rail/progress", "rail/changes", "rail/calls"], rail.Sections.Select(s => s.Id));
         Assert.Equal(["part/q1/1", "part/q1/2"], rail.Sections[1].Members);
         Assert.Equal(Shape.Agent, rail.Sections[1].Draw);
         Assert.DoesNotContain(Places.Of("home", rows, Noon, Places.Tail).Regions, r => r.Id == "region/rail");

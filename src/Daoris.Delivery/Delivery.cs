@@ -365,6 +365,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
             built.AddRange(children);
             built.AddRange(outputs.Select(o => o.Output).OfType<Row>());
             built.AddRange(DeliveryRows.Actors(id, run, requirements));
+            if (options.Bus is { } bus && DeliveryRows.Route(id, run, bus.Request) is { } call) built.Add(call);
         }
         return built;
     }

@@ -16,5 +16,6 @@
   "actor.job.delivery": { "en": "the delivery unit", "zh": "交付单元" },
   "actor.job.lines": { "en": "the lines unit", "zh": "开发线单元" },
   "actor.job.intake": { "en": "the intake", "zh": "接单环节" },
+  "actor.plugin": { "en": "the {plugin} plugin", "zh": "{plugin} 插件" },
   "actor.job.bus": { "en": "the bus", "zh": "总线" }
 }

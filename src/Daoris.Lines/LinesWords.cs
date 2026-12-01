@@ -9,6 +9,7 @@ internal static class LinesWords
     public const string WaitsRun = "lines.waits.run", WaitsNobody = "lines.waits.nobody", WaitsSupervisor = "lines.waits.supervisor",
         WaitsEnded = "lines.waits.ended", WaitsFault = "lines.waits.fault", WaitsUncertain = "lines.waits.uncertain", WaitsPlace = "lines.waits.place", WaitsRetry = "lines.waits.retry", WaitsTransient = "lines.waits.transient", WaitsTransientSpent = "lines.waits.transient-spent", WaitsPermission = "lines.waits.permission", WaitsLimit = "lines.waits.limit",
         WaitsLimitUnknown = "lines.waits.limit-unknown", WaitsStopped = "lines.waits.stopped";
+    public const string CallTool = "lines.call.tool", CallPermission = "lines.call.permission", CallByPolicy = "lines.call.by-policy", VerdictRole = "lines.verdict.role", VerdictAllowed = "lines.verdict.allowed", VerdictOwner = "lines.verdict.owner";
     public const string FactRepo = "lines.fact.repo", FactAccess = "lines.fact.access", FactLanded = "lines.fact.landed", AccessFull = "lines.access.full", AccessBuild = "lines.access.build";
     public const string PartRunning = "lines.part.running", PartEnded = "lines.part.ended", PartThinking = "lines.part.thinking", PartIdle = "lines.part.idle", PartPermission = "lines.part.permission", PartLimited = "lines.part.limited",
         PartLimitedUnknown = "lines.part.limited-unknown", PartSilent = "lines.part.silent", WordQueued = "lines.word.queued", WordNextWord = "lines.word.next-word", WordHeld = "lines.word.held";

@@ -37,6 +37,7 @@ public sealed partial class Plugins : IRoutes, IAsyncDisposable
     readonly Actor self;
     readonly object gate = new();
     readonly PluginRows rows;
+    readonly ServedRows served;
 
     /// <summary>The records of the plugins' processes while they live.</summary>
     internal HeldProcesses Held { get; }
@@ -49,6 +50,7 @@ public sealed partial class Plugins : IRoutes, IAsyncDisposable
         facts = new FactLog<PluginFact>(options.Folder, "plugins", options.Clock);
         self = options.Actors.Mint(ActorKind.Job, null, false, new ActorScope("plugins"));
         rows = new PluginRows(this, options.Clock);
+        served = new ServedRows(this, options.Actors.Describe);
         foreach (var open in options.Bus.Unended().Where(r => r.Asked.Answerer.StartsWith(Answerer, StringComparison.Ordinal)))
             options.Bus.End(open.Id, Outcome.Broken, "the plugin's process ended with the host before it answered", self);   // its process was the last host's
         foreach (var plugin in List()) Attach(plugin.Id);
@@ -56,6 +58,9 @@ public sealed partial class Plugins : IRoutes, IAsyncDisposable
 
     /// <summary>Kind `plugin`: one row each, switched on and off by its act (the Studio's).</summary>
     public IRowSource Rows => rows;
+
+    /// <summary>Kind `plugin-row`: the rows the switched-on plugins serve for the entries of their `rows` section (the Studio's), each a press away from its plugin.</summary>
+    public IRowSource Served => served;
 
     public IReadOnlyList<PluginState> List() => [.. Fold().Values.OrderBy(p => p.Id, StringComparer.Ordinal)];
 
@@ -91,7 +96,11 @@ public sealed partial class Plugins : IRoutes, IAsyncDisposable
         if (on && digest != plugin.Granted) throw Manifest.Refuse($"{id} goes on with the digest of what it declares, as `plugin on {id}` shows it");
         if (plugin.On == on) return;
         facts.Append(new PluginFact("switched", id, by.Id, On: on));
-        if (!on) Stop(id, "switched off");
+        if (!on)
+        {
+            Stop(id, "switched off");
+            served.Drop(id);
+        }
         Attach(id);
     }
 
@@ -166,7 +175,7 @@ public sealed partial class Plugins : IRoutes, IAsyncDisposable
     public Manifest Installed(string id) => Manifest.Read(AppOf(id));
 
     /// <summary>What a plugin may serve now: installed, switched on, and the surface installed is the one granted.</summary>
-    Manifest Served(string id)
+    Manifest Serving(string id)
     {
         var plugin = Known(id);
         if (!plugin.On) throw Manifest.Refuse($"the plugin {id} is off: the owner switches it on");

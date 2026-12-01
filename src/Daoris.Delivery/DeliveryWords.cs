@@ -5,6 +5,7 @@ namespace Daoris.Delivery;
 /// <summary>Every catalogue key this unit emits; Words.json holds each in English and Chinese.</summary>
 internal static class DeliveryWords
 {
+    public const string CallRoute = "delivery.call.route", CallEnded = "delivery.call.ended";
     public const string WaitsBuilder = "delivery.waits.builder", WaitsRequirement = "delivery.waits.requirement", WaitsCode = "delivery.waits.code",
         WaitsLease = "delivery.waits.lease", WaitsConflict = "delivery.waits.conflict", WaitsGit = "delivery.waits.git", WaitsFault = "delivery.waits.fault",
         WaitsPush = "delivery.waits.push", WaitsRoute = "delivery.waits.route";

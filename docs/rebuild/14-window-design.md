@@ -330,7 +330,7 @@ Each is small, visible in the window, tests first where it has a behaviour, and 
 | 11 | **The session, pinned and caught up.** The state line (state, cause, age); open waits pinned above the composer; *Since you left*; never-folded rules; stop, finish and *Send now* apart; the limit wait line; the rail's **Agents** card (every actor on the line and its state). | What is true now stays in view; coming back reads in ten seconds | +490 |
 | 12 | **Set a repository up** (built; `16-setup.md`). Choices, the plan, Apply, outcome per step; a setting on its thing (`board`). | A repository ready for work without a file edited by hand | +400 |
 | 13 | **Announce and survive.** An OS notice, a taskbar count, a toast that stays while a wait is unshown; *page stopped*, *host not answering*. Built but for the OS notice and the taskbar count, which wait for Shenora's release. | A wait reaches the owner as a toast that stays, and a stopped page or host is said | +370 |
-| 14 | **Requests, talk, plugin rows.** Every wait names its request (who answers, until when, who is next); the rail's **Calls** card; agents' asks and panels as story rows; a plugin's rows. | Who answers what, and Daoris's own calls, in view | +350 |
+| 14 | **Requests, talk, plugin rows** (built but for the panel card, which waits for the bus's slice 4, and the `quest` tool, not served yet; `13-window.md`). Every wait names its request (who answers, until when, who is next); the rail's **Calls** card; agents' asks and panels as story rows; a plugin's rows. | Who answers what, and Daoris's own calls, in view | +350 |
 | 15 | **What each agent holds.** The rail's Context, MCP and Usage cards and the ring under the composer, after measuring what each ACP adapter reports; the Agents card's *in a tool*, where an adapter reports a tool state. | Context share, servers and tokens per agent part | +200 |
 | 16 | **Title strip.** The desktop on Shenora's frameless chrome with the window's own caption buttons; `title-strip` with the mark, back and forward, the command centre, the waits, the toggles and the caption room; the strip's rows in `place/shell`. | The window's own title bar: drag, double-click, Snap Layouts, light and dark | +380 |
 
@@ -342,7 +342,7 @@ would pass its budget redraws its note. Order toward M2: 5, then 12, with 11 bes
 ## 8. Left out
 
 - Window zoom, a second window, a tray; a menu bar in the strip (the palette is the way to every act).
-- The canvas, the workflow and map views, roles, connectors, knowledge, plugins, sync, logs, terminals, a diff viewer (a changed
+- The canvas, the workflow and map views, roles, connectors, knowledge, plugins beyond their rows in the Studio, sync, logs, terminals, a diff viewer (a changed
   file shows its counts and opens in the owner's editor until a slice needs more).
 - Attachments and `@` files in the composer; editing a proposal's fields (say what to change, and a new proposal comes).
 - Tables and images in `prose`; syntax colouring in code blocks.

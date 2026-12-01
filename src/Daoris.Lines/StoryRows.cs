@@ -48,6 +48,21 @@ internal static class StoryRows
         }
     }
 
+    /// <summary>The calls Daoris served the line's builder (kind `call`, the rail's Calls card, class `tool` or `permission`, id `call/&lt;line&gt;/&lt;n&gt;`): the
+    /// tool and its answer, or the permission ask with the judge's verdict, and who settled it, the policy where no one answered; what was asked is its detail.</summary>
+    public static IEnumerable<Row> Calls(string line, IReadOnlyList<(DateTimeOffset At, LineFact Fact)> facts, Func<string?, Words> who) =>
+        facts.Select((f, n) => (f.At, Call: f.Fact as Called, n)).Where(c => c.Call is not null).Select(c =>
+        {
+            var call = c.Call!;
+            var by = call.By is null ? new Words(LinesWords.CallByPolicy) : who(call.By);
+            var parts = new Dictionary<string, Words> { ["by"] = by };
+            if (call.Verdict is { } verdict)
+                parts["verdict"] = verdict.StartsWith("role:", StringComparison.Ordinal) ? new Words(LinesWords.VerdictRole, new Dictionary<string, string> { ["role"] = verdict[5..] }) : new Words(verdict == "owner" ? LinesWords.VerdictOwner : LinesWords.VerdictAllowed);
+            var title = new Words(call.Verdict is null ? LinesWords.CallTool : LinesWords.CallPermission, new Dictionary<string, string> { ["tool"] = call.Tool, ["answer"] = FirstLine(call.Answer) }, parts);
+            return new Row($"call/{line}/{c.n.ToString("D6", CultureInfo.InvariantCulture)}", "call", 0, new Text(title, null), Text.Written(Cut(call.Asked)), call.Allowed ? RowState.Done : RowState.Failed,
+                null, c.At, null, [], new Evidence("said", c.At, call.Tier), [], Shape.Line, line, Class: call.Verdict is null ? "tool" : "permission");
+        });
+
     static (Text? Title, Text? Detail) Entry(string line, LineFact fact) => fact switch
     {
         Started s => (Say(LinesWords.StoryStarted, ("title", s.Title)), null),

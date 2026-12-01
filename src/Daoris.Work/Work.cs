@@ -12,7 +12,7 @@ public sealed class Work : IWork, IDisposable
     readonly IClock clock;
     readonly IActors actors;
     readonly Questions questions;
-    readonly WorkRows asks, quests, questionRows, holders;
+    readonly WorkRows asks, quests, questionRows, holders, requests;
     readonly SettingRows settings;
     readonly IDisposable subscription;
     readonly Actor self;
@@ -37,7 +37,9 @@ public sealed class Work : IWork, IDisposable
         self = actors.Mint(ActorKind.Job, null, false, new ActorScope("work"));   // what this unit writes on its own: a deadline's answer, a move up
         Bus = options.Bus;
         questions = new Questions(options.Home, clock, actors, Bus, self);
-        questionRows = new WorkRows("question", () => WorkRows.QuestionRows(questions.States(), clock.Now, actors.Describe), PressQuestion);
+        questionRows = new WorkRows("question", () => WorkRows.QuestionRows(questions.States(), clock.Now, actors.Describe, Bus.Request, Next,
+            id => actors.Get(id ?? "") is { Kind: ActorKind.Agent, Line: not null }), PressQuestion);
+        requests = new WorkRows("request", () => WorkRows.RequestRows(questions.States(), Bus.Request, actors.Describe));
         holders = new WorkRows("holder", () => WorkRows.HolderRows(questions.States(), clock.Now));
         settings = new SettingRows(policy, questions.Casting, clock);
         policy.Changed += settings.Refresh;   // a verb of the policy, the console's or the window's, shows at once
@@ -56,6 +58,7 @@ public sealed class Work : IWork, IDisposable
     {
         questionRows.Refresh();
         holders.Refresh();
+        requests.Refresh();
         settings.Refresh();   // a casting read or a bus event: the machine's settings and the record are read again
     }
 
@@ -64,7 +67,11 @@ public sealed class Work : IWork, IDisposable
     /// <summary>The bus this unit's questions ride; whoever composes it runs its waiter.</summary>
     public Bus Bus { get; }
 
-    public IReadOnlyList<IRowSource> Rows => [asks, quests, questionRows, holders, settings.Source];
+    public IReadOnlyList<IRowSource> Rows => [asks, quests, questionRows, holders, requests, settings.Source];
+
+    /// <summary>Who a holder's question goes to next: the holder above it up its line as the casting reads now; none where the owner is (its exit).</summary>
+    Words? Next(QuestionState q) => q.Holder is { } h && questions.Casting.Read().Above(h, Casting.Normalize(q.Asked.Place)).Holder is { } up
+        ? Kernel.Actors.Worded(ActorKind.Agent, up.Role, null, up.Agent) : null;
 
     /// <summary>Whether the owner has asked for anything in this home (the front desk's last step of *Get started*).</summary>
     public bool Asked => ledger.Asks().Count > 0;

@@ -1,3 +1,4 @@
+using Daoris.Kernel.Rows;
 using Daoris.Kernel;
 using Xunit;
 
@@ -21,6 +22,12 @@ public class RouteTests
         Assert.Equal(new RouteCall("stub/land", Rig.Id.Value, "work", "main", commit, $"{run.Value}/{commit}"), routes.Called);
         Assert.Empty(rig.All(run).OfType<Landed>());
         Assert.Equal((Step.Land, "route"), (rig.Delivery.Judge(run).Step, rig.Delivery.Judge(run).On));
+        await foreach (var change in rig.Delivery.Rows.Watch(Rig.Bound))   // the route call stands on its line's Calls card, with how its request ended
+            if (change is Upserted { Row: { Kind: "call" } call })
+            {
+                Assert.Equal(("route", "stub/land", "Pass", RowState.Done), (call.Class, call.Title.Words!.Args!["route"], call.Detail!.Words!.Args!["outcome"], call.State));
+                break;
+            }
 
         rig.Repo.Git("merge", "--no-ff", "-m", "the pull request merged", commit);   // the host merged the request
         await rig.Delivery.LookAsync(Rig.Bound);

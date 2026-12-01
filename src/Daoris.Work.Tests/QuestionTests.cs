@@ -41,7 +41,7 @@ public class QuestionTests
 
         var id = await work.AskAsync(ToRole(), Ct);
         var row = await TheRow(work, id);
-        Assert.Equal((RowState.Waiting, "reader"), (row.State, row.WaitsOn!.Words!.Args!["role"]));
+        Assert.Equal((RowState.Waiting, "reader"), (row.State, row.WaitsOn!.Words!.Parts!["who"].Args!["role"]));
         Assert.Empty(row.Acts);
         Assert.Equal(Shape.Card, row.Shape);   // a question is drawn as the decision card, said by its source
         Assert.Equal(ToRole().Subject, row.Subject);   // and names what it is about, so it stands on that line
@@ -62,7 +62,7 @@ public class QuestionTests
 
         var id = await work.AskAsync(ToRole(place: "/ws//repo"), Ct);
 
-        Assert.Equal("supervisor", (await TheRow(work, id)).WaitsOn!.Words!.Args!["role"]);
+        Assert.Equal("supervisor", (await TheRow(work, id)).WaitsOn!.Words!.Parts!["who"].Args!["role"]);
         await work.BindAsync(id, "reader-1");
         await work.AnswerAsync(id, Outcome.Refused, "no", work.Holder(), Ct);
         Assert.Equal(work.Holder().Id, (await work.Answer(id)).By);

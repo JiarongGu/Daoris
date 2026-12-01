@@ -3,10 +3,11 @@ namespace Daoris.Kernel;
 /// <summary>An obligation that always ends: who answers it (`actor:id` or `role:name`), by when, and what it is about.</summary>
 public sealed record Request(string Answerer, DateTimeOffset Deadline, string Subject);
 
-/// <summary>How a request ended: one of the five outcomes, the words, the actor that ended it and the tier that ran, where one did.</summary>
-public sealed record RequestEnd(Outcome Outcome, string Words, string By, string? Tier);
+/// <summary>How a request ended: one of the five outcomes, the words, the actor that ended it, the tier that ran, where one did, and when.</summary>
+public sealed record RequestEnd(Outcome Outcome, string Words, string By, string? Tier, DateTimeOffset At = default);
 
-public sealed record RequestState(string Id, Request Asked, string Asker, RequestEnd? End);
+/// <summary>A request as the bus holds it: what was asked, by whom and when, and its end once it came.</summary>
+public sealed record RequestState(string Id, Request Asked, string Asker, RequestEnd? End, DateTimeOffset Opened = default);
 
 /// <summary>What a waiter waits on: a request's end or a timer's time, whichever comes first, and sooner a fact of a kind (by name, any version)
 /// about a subject, where it names one. A wait that names neither a request nor a timer is refused here, so every wait ends.</summary>
@@ -190,16 +191,16 @@ public sealed partial class Bus
     void Refresh()
     {
         lock (dueGate)
-            foreach (var (seq, _, f) in due.Read(folded))
+            foreach (var (seq, written, f) in due.Read(folded))
             {
                 folded = seq;
                 switch (f)
                 {
                     case { Type: "opened", Id: { } id, Answerer: { } answerer, Due: { } deadline, Subject: { } subject, By: { } by }:
-                        requests.TryAdd(id, new(new RequestState(id, new Request(answerer, deadline, subject), by, null), seq));
+                        requests.TryAdd(id, new(new RequestState(id, new Request(answerer, deadline, subject), by, null, written), seq));
                         break;
                     case { Type: "ended", Id: { } id, Outcome: { } outcome, Words: { } words, By: { } by }:
-                        if (requests.GetValueOrDefault(id) is { State.End: null } r) requests[id] = r with { State = r.State with { End = new RequestEnd(outcome, words, by, f.Tier) } };
+                        if (requests.GetValueOrDefault(id) is { State.End: null } r) requests[id] = r with { State = r.State with { End = new RequestEnd(outcome, words, by, f.Tier, written) } };
                         break;
                     case { Type: "set", Id: { } id, Kind: { } kind, Subject: { } subject, Due: { } at }:
                         timers.TryAdd(id, new Timer(id, kind, subject, at, seq, false));

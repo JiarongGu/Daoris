@@ -15,6 +15,9 @@ public sealed partial class Plugins
 {
     /// <summary>A request's answerer when a plugin answers it: `plugin:&lt;id&gt;`.</summary>
     public const string Answerer = "plugin:";
+    /// <summary>The requests about a plugin's rows: what an entry of its `rows` section shows now (its answer carries `rows`), and a press on one of them.</summary>
+    public const string RowsRead = "rows.read@1", RowsPress = "rows.press@1";
+    static readonly TimeSpan RowsDeadline = TimeSpan.FromMinutes(1);
 
     /// <summary>The longest line a plugin may write, on either stream.</summary>
     const int MaxLine = 1 << 20;
@@ -47,6 +50,7 @@ public sealed partial class Plugins
     readonly Dictionary<string, Running> running = [];
     readonly Dictionary<string, FactLog<Emitted>> emitted = [];
     readonly Dictionary<string, IDisposable> heard = [];
+    readonly Dictionary<string, (string Id, string Entry)> rowsAsked = [];   // each open request about a plugin's rows, and the entry it asks about
     readonly CancellationTokenSource life = new();
 
     /// <summary>Whether the plugin's process runs now.</summary>
@@ -61,10 +65,41 @@ public sealed partial class Plugins
         var slash = call.Route.IndexOf('/');
         if (slash <= 0) throw Manifest.Refuse($"'{call.Route}' is not <plugin>/<route>");
         var id = call.Route[..slash];
-        if (!Served(id).Surface.ContainsKey("routes/" + call.Route[(slash + 1)..])) throw Manifest.Refuse($"the plugin {id} declares no route '{call.Route[(slash + 1)..]}'");
+        if (!Serving(id).Surface.ContainsKey("routes/" + call.Route[(slash + 1)..])) throw Manifest.Refuse($"the plugin {id} declares no route '{call.Route[(slash + 1)..]}'");
         var request = options.Bus.Open(new Request(Answerer + id, deadline, subject), asker);
-        var frame = new JsonObject { ["request"] = request, ["key"] = call.Key, ["kind"] = kind, ["subject"] = subject, ["body"] = JsonSerializer.SerializeToNode(call, Web) };
+        var frame = new JsonObject { ["request"] = request, ["key"] = call.Key, ["kind"] = kind, ["subject"] = subject, ["actor"] = asker.Id, ["body"] = JsonSerializer.SerializeToNode(call, Web) };
         try { Deliver(id, frame, request); }
+        catch (Exception e) when (e is IOException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            options.Bus.End(request, Outcome.Broken, $"the plugin {id} could not be started: {e.Message}", self);
+        }
+        return request;
+    }
+
+    /// <summary>Asks each entry of its `rows` section for what it shows now, as this unit; where it is off or not granted, nothing is asked.</summary>
+    void AskRows(string id)
+    {
+        IReadOnlyList<string> entries;
+        try { entries = Serving(id).Of("rows"); }
+        catch (PluginRefusedException) { return; }
+        foreach (var entry in entries) OpenRows(id, entry, RowsRead, new JsonObject { ["name"] = entry }, self);
+    }
+
+    /// <summary>A press on one of its rows returns to the plugin as a request asked by the presser (the owner's actor, from the seat), with the row and the verb;
+    /// its rows are asked again once the request ends, however it ends.</summary>
+    internal void PressRow(string id, string entry, string row, string verb, Actor by)
+    {
+        Serving(id);
+        var request = OpenRows(id, entry, RowsPress, new JsonObject { ["name"] = entry, ["row"] = row, ["verb"] = verb }, by);
+        _ = options.Bus.WaitAsync(new Wait(Request: request), life.Token).ContinueWith(t => { if (t.IsCompletedSuccessfully) AskRows(id); }, TaskScheduler.Default);
+    }
+
+    string OpenRows(string id, string entry, string kind, JsonObject body, Actor asker)
+    {
+        var subject = "plugin/" + id;
+        var request = options.Bus.Open(new Request(Answerer + id, options.Clock.Now + RowsDeadline, subject), asker);
+        lock (gate) rowsAsked[request] = (id, entry);
+        try { Deliver(id, new JsonObject { ["request"] = request, ["kind"] = kind, ["subject"] = subject, ["actor"] = asker.Id, ["body"] = body }, request); }
         catch (Exception e) when (e is IOException or InvalidOperationException or System.ComponentModel.Win32Exception)
         {
             options.Bus.End(request, Outcome.Broken, $"the plugin {id} could not be started: {e.Message}", self);
@@ -81,16 +116,17 @@ public sealed partial class Plugins
             if (!emitted.ContainsKey(id)) options.Bus.Attach("plugins", emitted[id] = new FactLog<Emitted>(Path.Combine(options.Folder, "emitted"), id, options.Clock));
             if (heard.Remove(id, out var was)) was.Dispose();
             IReadOnlyList<string> kinds;
-            try { kinds = Served(id).Of("subscribes"); }
+            try { kinds = Serving(id).Of("subscribes"); }
             catch (PluginRefusedException) { kinds = []; }
             if (kinds.Count > 0)
                 heard[id] = options.Bus.Subscribe(new Subscriber("plugin." + id, kinds, (p, _) => Task.Run(() =>
                 {
-                    Served(id);
+                    Serving(id);
                     Deliver(id, (JsonObject)JsonSerializer.SerializeToNode(p, Web)!, null);
                 })));
         }
         rows.Refresh();
+        AskRows(id);
     }
 
     /// <summary>One frame queued to the plugin's writer, its process started first where none runs. The rows are told after the lock, never under it: a
@@ -114,7 +150,7 @@ public sealed partial class Plugins
 
     Running Start(string id)
     {
-        var manifest = Served(id);
+        var manifest = Serving(id);
         var (app, data) = (AppOf(id), DataOf(id));
         string Fill(string word) => word.Replace("${plugin}", app).Replace("${data}", data);
         var temp = Directory.CreateDirectory(Path.Combine(data, "temp")).FullName;
@@ -190,6 +226,9 @@ public sealed partial class Plugins
             var outcome = Enum.TryParse<Outcome>(LinePeer.Text(p?["outcome"]), out var o) && Enum.IsDefined(o) ? o : Outcome.Broken;
             if (open) options.Bus.End(request, outcome, LinePeer.Text(p?["words"]) ?? "", r.Actor);
             else options.Log($"plugin {r.Id}: refused its answer to {request}, which is not open to it");
+            (string Id, string Entry) asked;
+            lock (gate) if (!rowsAsked.Remove(request, out asked)) asked = default;
+            if (open && asked is { Id: { } plugin, Entry: { } entry } && plugin == r.Id && p?["rows"] is JsonArray given) served.Take(plugin, entry, given, r.Actor, options.Bus.Request(request)?.Opened ?? options.Clock.Now);
             Rest(r);
         }
         else if (method == "emit" && kind is not null && subject is not null && !kind.Contains('/') && kind.IndexOf('@') > 0 && !kind.EndsWith('@'))
