@@ -123,7 +123,24 @@ is unit 6's (the request's `AskPermission`). This unit reports facts and never d
   `auth/status` is asked for a session instead, refused as needing authentication (-32000, Codex's `session/new`). Signed
   out, `authenticate` runs with the first `authMethods` entry that is not an API key (Codex lists `api-key` first, then
   `chat-gpt`; Claude lists none, its login is its own). A `SignedOut` fact and the account's state follow, in a run and in
-  `SignInAsync`. No agent status command runs (`auth status`, `login status` are gone).
+  `SignInAsync`. No agent status command runs (`auth status`, `login status` are gone). The OpenAI-compatible kind has no agent to
+  ask first: its key is checked by `GET {base}/models` (200 accepted, 401 refused, anything else no reading: 403 and a redirect, which is never followed, so the key goes to the endpoint alone), a refused one
+  recorded as `SignedOut` without the key in its words and returned false before any process starts.
+- **The stored sign-in is guarded** (CREDRACE1, SIGNOUTRACE1, SIGNOUTSHARED1, SIGNOUTSEEN1). Claude's refresh token is single-use, so
+  sessions started together on one account each refresh it and the refused ones empty the file (`.credentials.json`, a silent
+  sign-out). The file is read for its shape alone (each token there or not, the expiry; never a value), and both tokens empty reads as
+  cleared. A start on an account whose access token expires within ten minutes waits its turn under that account's lock and renews it
+  once, by the usage question (a renewal's refresh is its own); where that did not renew it, starts on the account go one at a time,
+  `RefreshStagger` (10 s) apart, for as long as it is still expiring. A usage read never runs on such an account, and where a read left
+  the file cleared the bytes seen just before it (parsed and kept from one read) are put back through a copy in the file's folder,
+  renamed over it only after the file is read again and still reads cleared, never over a sign-in made meanwhile and never over a
+  credential file that is a link (the account is then recorded signed out, saying so). A copy a killed put left is removed at the next
+  read's start. A file that holds no stored sign-in is a sign-out only where tokens were held before the read (then the account is
+  recorded signed out). Only Claude names a credential file (`AgentAdapter.CredentialFile`). **The limit:** the guard's lock covers this
+  product's starts only. A Daoris-owned account home (signed in through ACP, which is the only way Daoris reaches an agent) is covered
+  whole by the lock, since no other program shares it; only a `--machine` account shares its folder with programs outside Daoris, the
+  owner's own Claude Code, which may still renew the token meanwhile (the re-read before the move is the whole defence there). A
+  renewal's own refresh has no restore, so a refresh the agent is refused leaves the file cleared and the account signed out.
 - **Adapters, one per agent** (the three kinds; the tests register a stub): its launch (program, arguments, home
   variable, the variables it needs), its failure table (limit, access, transient, fatal by recorded words; unread is
   fatal), its usage read. Each table is tested on recorded messages from the harvest sheet. The
@@ -153,7 +170,7 @@ is unit 6's (the request's `AskPermission`). This unit reports facts and never d
 - **Usage reads** pull one per account at a time, with a timeout, only for accounts in use or asked about, with backoff
   on failure; a failed read keeps the old value with its age; unknown is not full. Claude by `get_usage` over
   stream-json (`--system-prompt-snapshot off`), Codex by the app-server's rate-limits read. A read never runs on a look,
-  and never on an account at its limit. The read many callers wait on runs under the fleet's own token and each caller
+  and never on an account at its limit or whose sign-in is near expiry. The read many callers wait on runs under the fleet's own token and each caller
   waits with its own, so one caller's cancel never fails another's.
 - **Limits** push: a recorded limit message makes the window full until its reset (reset plus two minutes; fifteen
   minutes of grace for a date-only reset; nothing past eight days; else sixty minutes). A model family's limit holds
@@ -235,8 +252,9 @@ Slice 2 as built (`AgentFleet : IAgents`, `AcpDoor`, `Daoris.Agents.Stub`):
   two). Models of the three kinds are not listed (empty means any); the stub offers two.
 - The stub is not in the shipped adapter list: the tests register it (with a variant whose turn can say no end and one that
   offers no model list and plays back a recording from `replay.json`).
-- The job object is attached right after the process starts: `Process.Start` cannot start suspended, so a child made in
-  that gap is outside the job and is found by the tree kill instead.
+- On Windows a process starts suspended, joins its job and only then runs (`Child` in the kernel, from the old `HeldChild`), so no
+  child it makes is outside the job; its three streams are the host's own pipes. Elsewhere there is no job and the process starts as
+  the platform starts it.
 - `StartRequest.Mode` is Build or Read; a Read start of an agent with no read-only mode is refused with its reason. A run also hands on
   `MessageEnded` when the agent's message is cut by a call, so a starter can read its last message alone.
 

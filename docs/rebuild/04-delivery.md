@@ -19,7 +19,8 @@ revert is new work, never an un-landing.
 | Land | code | `Landed(witness)`: Copies' proof says the candidate is on the line |
 | Return | code | `Returned(save)`: the copy saved and freed |
 
-A red, a refusal or a timeout in Prove sends the run back to Build or to the next party; nothing else is a step.
+A red, a refusal or a timeout in Prove sends the run back to Build or to the next party, as does a red of the gates on the merge
+result or a conflict at Land; nothing else is a step.
 
 ## The contract
 
@@ -61,10 +62,17 @@ The repository's `daoris.json` declares them; a variant is configuration, never 
   "gates": [ { "name": "checks", "run": "node tools/rebuild-checks.ts", "heavy": true, "minutes": 15 } ],
   "delivery": {
     "line": "main", "push": true,
+    "generated": ["*.lock", "docs/index/**"],
     "readers": { "families": ["openai", "anthropic"], "minutes": 20 }
   }
 }
 ```
+
+`generated` lists globs of generated paths, git's rules: a pattern with no `/` (a trailing one aside) names a path at any depth, one with a `/` in front or
+in the middle is anchored at the root, a trailing `/` names a folder and matches what is inside it, `*` stops at `/`, `**` does not and `**/` may be empty
+(`**/x` names a top-level `x` too); case is ignored on Windows. They are compiled once when the declaration is read, and an invalid pattern (empty, a
+backslash, a negation, a character class) is refused there with its words. At a merge they take the line's copy: they never conflict, neither the landing
+proof nor the proof of the merge result sees them differ, and a generated file the candidate adds that the line lacks is dropped.
 
 - **Checks**: each gate runs as a process in the run's copy (the kernel's held processes), a heavy gate under the
   machine lease kind `heavy`, each with its deadline. A verdict is keyed by the candidate's tree and the gate's name, so a
@@ -86,8 +94,22 @@ after 1, 4 and 16 minutes, then as `Refused`. After a restart, an ask with no li
 Landing on a line is one at a time: a lease kind `land:<repo>:<line>` with one place. Code merges the candidate into the
 line through Copies (new members: `MergeToLineAsync` makes a merge commit, or fast-forwards when the line is an ancestor;
 `PushAsync` runs the network git when the declaration says `push`), then asks Copies' proof. `Landed` is written once,
-with the first line commit seen (a sticky witness). A proof of `Unknown` is never landed: the run waits on the owner
-through unit 6 with the conflict paths. Return asks Copies to save and free the copy; files nobody committed were told
+with the first line commit seen (a sticky witness).
+
+A line that moved since the gates ran is proved again as merged: where merging the candidate into the line makes a tree other than
+the candidate's (`MergeResultAsync`), each declared gate runs on that tree in a copy of its own (`prove/<run>`, held `<run>:merge`),
+its pass kept as `merge:<gate>` by the merge tree. A red there is a `Red` back to Build and nothing lands; a gate that gives no
+answer waits for the next look. Two changes each green alone never land untested together.
+The merge lands only at the tip it was proved at (`MergeToLineAsync` with `onTip`): where the line moved in between, by a commit from outside
+Delivery, the merge refuses as moved and the run goes back to the re-proof, so no tree lands that no gate saw. One stop source covers a run’s whole act, Prove and Land: a stop ends the gates on a merge result as it ends the others, and
+the run is looked at once more, for a stop or a new candidate, right before the line is written.
+
+A proof of `Unknown` with conflict paths is never landed: the run goes back to Build as a `Red` naming the paths and the line's tip,
+so the builder rebases and submits again. After two such reds in a row (an attempt that ended any other way starts the count again; it is folded from the run’s facts, so a restart keeps it) the way out is spent. The land lease is let go and the run is `Blocked` on `conflict` with the paths, and the decision is asked through
+unit 6 (`IAnswerers.HolderAsync`, with its words for what yes and no do): the line’s `supervisor` first, then the `owner` as the final exit, each
+through the work unit’s question with its deadline. A yes is one more `Red` back to Build (the next conflict asks again); anything else is a
+`Stopped` with the conflict and the answer as its reason, and the copy returns. Where nobody holds either role the run keeps waiting as `conflict`
+and is asked again at the next look. An `Unknown` with no paths (a read git could not make) waits as `git`. Return asks Copies to save and free the copy; files nobody committed were told
 once at Prove and are kept by the save.
 
 ## Rows
@@ -105,7 +127,9 @@ ran, and when). Words in `src/Daoris.Delivery/Words.json`.
    same tree reuses the verdict.
 3. A reader's `RED` returns findings; a refusal is asked of another answerer once, then of the role's holder, then stops.
 4. A clean replay on a moved line keeps the reading; a changed patch is read again.
-5. A conflict on landing waits on the owner with the paths and never lands.
+5. A conflict on landing goes back to the builder with the paths and asks no owner; once two rebases in a row are spent the supervisor, then the
+   owner, is asked with what yes and no do: a yes gives another try, a no stops the run; nothing lands. A line that moved gets its merge proved again, and a red there does not land. A generated
+   file that differs neither blocks nor conflicts.
 6. A restart in Prove closes the open ask as broken and asks again; a restart in Land ends with one landing and one
    witness.
 7. Two runs on one line land one at a time; each waiting row shows its place.

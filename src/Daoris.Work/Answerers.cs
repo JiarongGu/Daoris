@@ -18,12 +18,12 @@ public sealed class Answerers(Work work, Places? places = null, IClock? clock = 
     readonly Places where = places ?? new();
     readonly IClock time = clock ?? new SystemClock();
 
-    public async Task<HolderAnswer?> HolderAsync(RunId run, string requirement, string why, CancellationToken ct)
+    public async Task<HolderAnswer?> HolderAsync(RunId run, string requirement, string why, CancellationToken ct, string ifYes = "", string ifNo = "")
     {
         var place = where.Of(run);
         if (work.HolderOf(requirement, place) is null) return null;
         var asker = $"delivery:{run.Value}";
-        var question = new Question(asker, "none", requirement, false, $"{requirement}: {why}", "", "", "", "", time.Now + (patience ?? TimeSpan.FromDays(1)), run.Value)
+        var question = new Question(asker, "none", requirement, false, $"{requirement}: {why}", ifYes, ifNo, "", "", time.Now + (patience ?? TimeSpan.FromDays(1)), run.Value)
         { Place = place, Makers = where.Makers(run) };
         var id = await work.AskAsync(question, ct);
         await foreach (var answered in work.Answers(asker, ct))

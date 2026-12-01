@@ -17,12 +17,14 @@ Console.InputEncoding = new UTF8Encoding(false);
 var home = Environment.GetEnvironmentVariable("DAORIS_STUB_HOME") ?? Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR") ?? Directory.GetCurrentDirectory();
 Directory.CreateDirectory(Path.Combine(home, "conversations"));
 
+if (args.FirstOrDefault() is null or "acp" or "usage") Credentials.Refresh(home);
 switch (args.FirstOrDefault() ?? "acp")
 {
     case "acp": return Acp.Run(home);
     case "usage":
         File.AppendAllText(Path.Combine(home, "usage-reads"), "read\n");
         while (File.Exists(Path.Combine(home, "usage-hold"))) Thread.Sleep(20);
+        if (File.Exists(Path.Combine(home, "usage-empties"))) Credentials.Write(home, "", "", 0);
         var file = Path.Combine(home, "usage.json");
         Console.WriteLine(File.Exists(file) ? File.ReadAllText(file).ReplaceLineEndings("") : "{\"windows\":[{\"window\":\"five_hour\",\"used\":0.25,\"resetsAt\":null}]}");
         return 0;
@@ -32,6 +34,33 @@ switch (args.FirstOrDefault() ?? "acp")
     default:
         Console.Error.WriteLine("usage: stub acp|usage|idle");
         return 2;
+}
+
+// The stored sign-in is Claude's (.credentials.json, claudeAiOauth: accessToken, refreshToken, expiresAt in ms). A start or a read that finds it
+// expired refreshes it, which takes a moment and spends the refresh token once: each refresh is counted in `refreshes`, and a second one on a
+// spent token is refused and empties both tokens, as Claude's agent does. `usage-empties` makes a usage read empty the file, whatever its state.
+static class Credentials
+{
+    public static void Refresh(string home)
+    {
+        var path = Path.Combine(home, ".credentials.json");
+        if (!File.Exists(path) || JsonNode.Parse(File.ReadAllText(path))?["claudeAiOauth"] is not JsonObject oauth) return;
+        var token = oauth["refreshToken"]?.GetValue<string>() ?? "";
+        if (token == "" || (oauth["expiresAt"]?.GetValue<long>() ?? 0) > DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()) return;
+        Thread.Sleep(600);
+        try { using (new FileStream(Path.Combine(home, "spent-" + Convert.ToHexString(Encoding.UTF8.GetBytes(token))), FileMode.CreateNew)) { } }
+        catch (IOException) { Write(home, "", "", 0); return; }
+        File.AppendAllText(Path.Combine(home, "refreshes"), "refresh\n");
+        Write(home, "access-" + Guid.NewGuid().ToString("N"), "refresh-" + Guid.NewGuid().ToString("N"), DateTimeOffset.UtcNow.AddHours(8).ToUnixTimeMilliseconds());
+    }
+
+    public static void Write(string home, string access, string refresh, long expires)
+    {
+        var path = Path.Combine(home, ".credentials.json");
+        var temp = path + ".tmp." + Guid.NewGuid().ToString("N")[..8];
+        File.WriteAllText(temp, new JsonObject { ["claudeAiOauth"] = new JsonObject { ["accessToken"] = access, ["refreshToken"] = refresh, ["expiresAt"] = expires } }.ToJsonString());
+        File.Move(temp, path, overwrite: true);
+    }
 }
 
 static class Acp

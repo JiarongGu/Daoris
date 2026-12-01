@@ -241,6 +241,20 @@ public class HeldProcessesTests : IDisposable
     }
 
     [Fact]
+    public async Task A_child_of_a_started_process_is_in_the_job_and_ends_with_it()
+    {
+        if (!OperatingSystem.IsWindows()) return;   // elsewhere there is no job: the tree is ended by its process group as before
+        var p = Start(Node("const c=require('child_process').spawn(process.execPath,['-e','setInterval(()=>{},1000)'],{stdio:'ignore'});console.log(c.pid);setInterval(()=>{},1000)"));
+        var child = int.Parse(await First(p.Lines));
+        Assert.True(p.Holds(p.Id));
+        Assert.True(p.Holds(child));
+
+        await p.EndTreeAsync();
+        await Task.Delay(500);
+        Assert.Throws<ArgumentException>(() => Process.GetProcessById(child));
+    }
+
+    [Fact]
     public void A_process_without_a_record_is_never_touched()
     {
         using var unrecorded = Idler();
