@@ -15,7 +15,9 @@ way per job; React and `@shenora/react` are the only runtime dependencies; every
 ## 1. Layout
 
 ```
-┌────┬───────────────┬──────────────────────────────────────────┬─────────────┐
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ Title strip: mark ‹ ›     [⌕ where you are        Ctrl+K]    ◆ 2  ◧ ◨  – ▢ ✕ │
+├────┬───────────────┬──────────────────────────────────────────┬─────────────┤
 │ A  │ Sidebar       │ Bar: title · state · parts               │ Session rail│
 │ c  │ search/palette│──────────────────────────────────────────│ (cards: env,│
 │ t  │ Front desk    │ Reading column, 72ch / 720px, centred    │ agents,     │
@@ -24,13 +26,34 @@ way per job; React and `@shenora/react` are the only runtime dependencies; every
 │ i  │ Finished …    │──────────────────────────────────────────│ calls, ...) │
 │ ty │               │ Composer, docked, same column            │             │
 ├────┴───────────────┴──────────────────────────────────────────┴─────────────┤
-│ Status bar: host · waits on you · moving · accounts · language · version    │
+│ Status bar: host · moving · accounts · language · version                   │
 └─────────────────────────────────────────────────────────────────────────────┘
 ```
 
+- **Title strip** (40px, the `page` ground, a hairline under it): the window's own title bar, in place of the system's. The desktop is
+  Shenora's frameless `OptimizedForm` with `NativeCaptionButtons`; nothing of the frame is made again in Daoris. Three groups on one line,
+  the outer two growing alike so the middle is centred on the strip while both fit, and narrowing first when they do not (the earlier
+  window's app strip, D56):
+  - **Left**: the Daoris mark, then Back and Forward through the places visited (the window's history; Alt+Left and Alt+Right),
+    each greyed where there is nowhere to go.
+  - **Centre**: the command centre, a bounded field-like press (VS Code's) that says where the owner is (the place's title, or the
+    session's own title) and prints Ctrl+K; it opens the palette.
+  - **Right**: what waits on the owner (◆ and its words in amber, a press that goes Home; *Nothing waits on you* quiet), the sidebar
+    toggle (Ctrl+B: from 64rem it shows or hides the side panel, kept per window; below, it opens the drawer), the rail toggle
+    (Ctrl+Alt+B, where the place has a rail), then the room for the caption buttons. The window paints minimize, maximize and close
+    there itself: the page reserves three slots, reports their rectangles and colours them from its tokens, so the maximize button is
+    the system's and offers Snap Layouts.
+  - **It is the caption**: the strip's own space (never a control) drags the window once a press travels past 4px, a still click does
+    nothing, a double-click maximizes or restores, a right-click opens the system menu, and a 4px sliver on its top edge resizes. The
+    caption buttons and the frame's edge follow the theme, light or dark.
+  - **Narrow**: under 64rem the waits' words leave for their count; under 45rem the command centre is its glyph alone.
+  - **What it takes over** (one way per job): the bar's rail toggle and its menu press (the drawer) move up into it, and what waits on
+    the owner leaves the status bar and Home's activity: the strip's is the one count in the window. Its words are rows of
+    `place/shell` (`shell/strip`: the title, the count, the toggles the place offers); the page draws them, and keeps per window only
+    whether a region is shown, as it keeps the rail's.
 - **Activity bar** (48px, the `sunken` ground): Home, Asks, Studio at the top; Settings at the foot. An icon with a tip and an
-  accessible name; the current place has an accent rule. Home wears the one count in the window: what waits on the owner, in
-  amber. The places are rows the core sends (`place/shell`), so the page lists only the places there are.
+  accessible name; the current place has an accent rule. The places are rows the core sends (`place/shell`), so the page lists only
+  the places there are.
 - **Sidebar** (300px, the `page` ground): each place's list. Home's is the conversations: the palette's field, *Front desk*
   pinned first, then the sections the core sends (Waiting on you, Moving now, Finished since you left, Earlier), each item a
   mark, a title, one line of where and what, a time. **Sessions is not an activity**: its list is Home's sidebar, the way the
@@ -55,18 +78,18 @@ way per job; React and `@shenora/react` are the only runtime dependencies; every
 
   It absorbs the earlier session panel (Passage, Running, Made) and the inspector: a press on a finding, a file, a
   requirement or a call opens its detail over the cards with a back press, and the front desk stands there on Studio and
-  Settings. Shown from 80rem, by a press in the bar or Ctrl+Alt+B, kept per window; below that the bar wears one chip from
+  Settings. Shown from 80rem, by the strip's rail toggle or Ctrl+Alt+B, kept per window; below that the bar wears one chip from
   the same rows (*3 of 5 · +120 -30 · 2 agents running*) that opens it over the pane. A ring under the composer shows the
   account's fullest window and opens Usage. Home has no rail (no selection); the Asks page reuses it grouped by repository.
   What the plan pulls in from the old window, and why, is in the steward's scratch (`window-design/pull-in.md`).
-- **Status bar** (24px): rows of kind `status` from the core, drawn as items: host state, waits on you, moving, accounts in a
-  sentence, the language, the version. An item with an act is a press; the page computes none of the numbers.
+- **Status bar** (24px): rows of kind `status` from the core, drawn as items: host state, moving, accounts in a sentence, the
+  language, the version (what waits on the owner is the strip's). An item with an act is a press; the page computes none of the numbers.
 - **Palette** (Ctrl+K, also the sidebar's field): a box over a scrim, 640px. The core answers `OPEN { place: "palette", query }`
   with rows of kind `command` (places, sessions, the acts a row offers that one press takes, settings, and *Ask the front desk: "…"* last, once words are typed and the front desk exists); arrows
   move, Enter opens the row's place or presses its first act. Views ranks and matches (a subsequence, a word's start first) in the reader's language; the page ranks
   and matches nothing. The sidebar's field opens it filtered to the side's own conversations.
-- **Narrow**: under 64rem the sidebar is a drawer over the pane (a menu press in the bar, Esc closes) and the parts leave the
-  bar; under 45rem the activity bar becomes the bottom tabs, the status bar goes (its count is the Home tab's), the rail
+- **Narrow**: under 64rem the sidebar is a drawer over the pane (the strip's sidebar toggle, Esc closes) and the parts leave the
+  bar; under 45rem the activity bar becomes the bottom tabs, the status bar goes, the rail
   is a full sheet, the decision card's answers stack, and the side gutter is 16px. No horizontal scroll at any width.
 
 ## 2. The places
@@ -115,7 +138,7 @@ properties. Components name roles, never a value; only `tokens.css` holds one.
   `ink-faint` (each 4.5:1), `ink-disabled`; **one accent** `accent` #2f5bd3 / #5f86f2 with `accent-ink`, `on-accent`,
   `accent-soft`: what can be pressed, the focus ring, what moves; **the owner's amber** `you` #b27400 / #f0b03a with `you-ink`,
   `you-soft`, `on-you`: what waits on the owner and nothing else; `fail` (crimson) for a failure alone; `ok` (green) for an
-  outcome, never a large fill. No neutral state colour: waiting, idle, off and ended are told by the mark's shape in `ink-soft`.
+  outcome, never a large fill; `close` (Windows' red, both themes) for the close button under the pointer alone. No neutral state colour: waiting, idle, off and ended are told by the mark's shape in `ink-soft`.
 - **State is colour, glyph and word**: NeedsYou ◆ amber, Working ● accent (pulses three times on arriving, then still),
   Waiting ◷ soft ink, Done ✓ green, Failed ▲ crimson, Idle ○ and Off ⊘ faint ink.
 - **Type**: `font-ui` "Segoe UI Variable Text", "Segoe UI", system-ui, "Microsoft YaHei UI", "PingFang SC", "Noto Sans SC";
@@ -125,7 +148,7 @@ properties. Components name roles, never a value; only `tokens.css` holds one.
   are full width; authored text carries its own `lang`. `font-synthesis-style: none` (an ideograph has no italic). Emphasis by
   weight (400, 600). Measure 72ch.
 - **Space**: a 4px grid, `space-1…8` = 4, 8, 12, 16, 24, 32, 48, 64. Named sizes: control 32, control-sm 28, row 32, row-2 44,
-  statusbar 24, activity 48, side 300, rail 400, palette 640.
+  statusbar 24, activity 48, side 300, rail 400, palette 640, strip 40, caption 46 (one caption button's width, as Windows draws it).
 - **Radius**: control 6, card 8, overlay and composer 12, pill 999 (the earlier 4 / 6 / 8, each one step rounder; rows have none).
 - **Elevation**: borders, not shadows; a shadow only on what floats (palette, menu, toast).
 - **Motion**: quick 120ms (hover, press), move 180ms (expand, a drawer, a card settling), sheet 240ms, hold 1000ms (the held
@@ -181,10 +204,11 @@ One CSS file beside each component, in tokens only. A layer imports only the lay
 | `side-list` (sections of side-items) | empty, loading | new |
 | `palette` and `shortcuts`, each in a `dialog` (the floating box over a scrim) | closed, open, no match | built (slice 6) |
 | `status-bar`, `activity-bar` | — | new; replace the rail in `frame` |
+| `title-strip` (mark, back and forward, the command centre, the waits, the toggles, the caption room) | rest, maximized, narrow; a toggle pressed or not | new; the earlier `AppStrip` and `CommandCenter` |
 | `rail` (cards as sections, a detail over them with a back press, the chip) | closed, open, sheet, chip; a card empty, loading, not reported | new; absorbs the inspector |
 | `toasts` | — | new |
 
-**Templates**: `shell` (activity bar, sidebar, pane, rail, status bar, the narrow forms; replaces `frame`), `reading`
+**Templates**: `shell` (title strip, activity bar, sidebar, pane, rail, status bar, the narrow forms; replaces `frame`), `reading`
 (bar, scrolling column, docked composer), `board` (bar and sections, for Studio, a repository's set-up, Settings and Asks: the `reading` template with no composer docked).
 **Places**: `home`, `session` (also the front desk), `asks`, `studio`, `settings`; each composes one template and organisms.
 **Core**: `store`, `views`, `translate`, `dialogs` reused; `router` reads the places from `place/shell` and adds `#desk`, `#ask/`,
@@ -233,7 +257,10 @@ component's CSS in tokens. Nothing is imported from the reference area, and noth
   path, status) inside `fold`; `SessionRow`'s anatomy as `side-item` and `SessionList`'s group heads as `side-list`;
   `Composer`'s box, its queued-words row and its rule that finish and stop are never one button; `InlineConfirm`'s contract
   (an act hears done or refused, the refusal is said whole where pressed, focus returns) into `row-acts`; `frame.tsx`'s
-  activity bar and status bar item anatomy; `RightDock` and the session panel (Passage, Running, Made) as `rail`; the palette's box and keys; `GetStarted`'s ordered
+  activity bar and status bar item anatomy, and its app strip as `title-strip` (three groups with the middle centred, the mark alone
+  with no name, the caption room the window paints, the caption press: a drag only past 4px so a double-click arrives, a top
+  sliver, the system menu), `CommandCenter` (where you are, the shortcut printed, the glyph alone when narrow) and `LayoutToggles`
+  (pressed is shown); `RightDock` and the session panel (Passage, Running, Made) as `rail`; the palette's box and keys; `GetStarted`'s ordered
   steps; Ask Daoris's place in the dock, its starters and the palette's *Ask: "…"* line, as the front desk; `SettingsView` and
   `DomainList`'s list-and-page layout, `AppearanceDomain`.
 - **The account flow, ported in what the owner sees; slice 5 built the steps and the card, and the rest has a place**: `AddAccount`'s three steps (signing back in? use its row; the
@@ -246,8 +273,8 @@ component's CSS in tokens. Nothing is imported from the reference area, and noth
   does it in C# and sends phase rows. Likewise `groups.ts`, `useSessionGroups`, `attention.ts`, `AttentionRow`,
   `AttentionBand`, `person/Confirmations` (about 2,800 lines choosing what needs the owner and wording it by kind): Home's
   sections and the one decision card over rows. `useCommands` and the menus (the page knowing what is true now): the core's
-  command rows. `useWords`, `useBoxWords`, `conversation.ts` (the page holding a conversation's state): story rows. The custom
-  title strip and its drag: the OS title bar. `AgentsView`, `AgentPage`, roles, setup places, workflow, map, knowledge,
+  command rows. `useWords`, `useBoxWords`, `conversation.ts` (the page holding a conversation's state): story rows. The strip's
+  application menus, its workspace scope and its bell: the palette, one repository list and the strip's count. `AgentsView`, `AgentPage`, roles, setup places, workflow, map, knowledge,
   plugins, sync, sweep, logs, the browser, the monitor window, terminals, the diff pane: not ported now (§8).
 
 **Catalogues** (`src/locales/en`, `zh`; 113 files each, about 11,700 lines)
@@ -278,7 +305,8 @@ component's CSS in tokens. Nothing is imported from the reference area, and noth
   the system dialog; no: nothing changes) and *Sign in a Codex account?* (yes: the tool's own sign-in starts and your browser
   opens; no: nothing changes). One press each. The sign-in's phases then run in the card as a `phase-list`; done, a story row
   says *Signed in as …* and the account is Ready in the Studio. Declining is a press too, and the assistant hears it.
-- **Keys.** Ctrl+K palette; Ctrl+/ the shortcuts sheet; Ctrl+1…3 the places; Esc closes what floats (Ctrl+N new ask and Ctrl+B the sidebar come with the slices that need them); Tab order follows
+- **Keys.** Ctrl+K palette; Ctrl+/ the shortcuts sheet; Ctrl+1…3 the places; Ctrl+B the sidebar and Ctrl+Alt+B the rail (the
+  strip's toggles); Alt+Left and Alt+Right back and forward; Esc closes what floats (Ctrl+N new ask comes with the slice that needs it); Tab order follows
   reading order; every press has a focus ring.
 
 ## 7. Slices
@@ -303,6 +331,7 @@ Each is small, visible in the window, tests first where it has a behaviour, and 
 | 13 | **Announce and survive.** An OS notice, a taskbar count, a toast that stays while a wait is unshown; *page stopped*, *host not answering*. | A wait reaches the owner outside the window | +120 |
 | 14 | **Requests, talk, plugin rows.** Every wait names its request (who answers, until when, who is next); the rail's **Calls** card; agents' asks and panels as story rows; a plugin's rows. | Who answers what, and Daoris's own calls, in view | +350 |
 | 15 | **What each agent holds.** The rail's Context, MCP and Usage cards and the ring under the composer, after measuring what each ACP adapter reports; the Agents card's *in a tool*, where an adapter reports a tool state. | Context share, servers and tokens per agent part | +200 |
+| 16 | **Title strip.** The desktop on Shenora's frameless chrome with the window's own caption buttons; `title-strip` with the mark, back and forward, the command centre, the waits, the toggles and the caption room; the strip's rows in `place/shell`. | The window's own title bar: drag, double-click, Snap Layouts, light and dark | +380 |
 
 Total about +4,700 for slices 5 to 15, near 6,350 with the page at slice 4; the rest of 8,000 stays in reserve. A slice that
 would pass its budget redraws its note. Order toward M2: 5, then 12, with 11 beside 5 and 6 beside both (three open at most);
@@ -311,7 +340,7 @@ would pass its budget redraws its note. Order toward M2: 5, then 12, with 11 bes
 
 ## 8. Left out
 
-- A custom title strip, window zoom, a second window, a tray: the OS frame until the launcher slice.
+- Window zoom, a second window, a tray; a menu bar in the strip (the palette is the way to every act).
 - The canvas, the workflow and map views, roles, connectors, knowledge, plugins, sync, logs, terminals, a diff viewer (a changed
   file shows its counts and opens in the owner's editor until a slice needs more).
 - Attachments and `@` files in the composer; editing a proposal's fields (say what to change, and a new proposal comes).
