@@ -1,0 +1,291 @@
+# Wave 4b: the window's design (D386)
+
+The design the window is built to, from the purpose and from the earlier window's good parts (ported, not redrawn).
+Written by the designer (Fable) on 2026-12-01; the steward's choices on its open questions are in D386. Each slice of
+`13-window.md` builds a part of this; when a slice lands, the parts it built are stated there in the present tense.
+
+
+A plan to build from, with `assets/14-window-mockup.html` beside it (the main screen: a line's transcript, its delivery run, a decision card;
+light and dark, wide and phone). It refines what `docs/rebuild/13-window.md` built and **ports the good parts of the earlier
+window** (`local/reference/src/Daoris.Web`, read-only) toward two references: the reading experience of Claude's desktop app
+(a calm sidebar of conversations, one reading column, a docked composer) inside the frame of VS Code (activity bar, side
+panel, status bar, palette). The rules that do not move: C# judges, the page draws rows and sends presses; atomic layers, one
+way per job; React and `@shenora/react` are the only runtime dependencies; every word of chrome is in both catalogues.
+
+## 1. Layout
+
+```
+┌────┬───────────────┬──────────────────────────────────────────┬─────────────┐
+│ A  │ Sidebar       │ Bar: title · state · parts               │ Inspector   │
+│ c  │ search/palette│──────────────────────────────────────────│ (optional:  │
+│ t  │ Front desk    │ Reading column, 72ch / 720px, centred    │ a row's     │
+│ i  │ Waiting on you│   transcript or the place's sections     │ detail, or  │
+│ v  │ Moving now    │                                          │ the front   │
+│ i  │ Finished …    │──────────────────────────────────────────│ desk)       │
+│ ty │               │ Composer, docked, same column            │             │
+├────┴───────────────┴──────────────────────────────────────────┴─────────────┤
+│ Status bar: host · waits on you · moving · accounts · language · version    │
+└─────────────────────────────────────────────────────────────────────────────┘
+```
+
+- **Activity bar** (48px, the `sunken` ground): Home, Asks, Studio at the top; Settings at the foot. An icon with a tip and an
+  accessible name; the current place has an accent rule. Home wears the one count in the window: what waits on the owner, in
+  amber. The places are rows the core sends (`place/shell`), so the page lists only the places there are.
+- **Sidebar** (300px, the `page` ground): each place's list. Home's is the conversations: the palette's field, *Front desk*
+  pinned first, then the sections the core sends (Waiting on you, Moving now, Finished since you left, Earlier), each item a
+  mark, a title, one line of where and what, a time. **Sessions is not an activity**: its list is Home's sidebar, the way the
+  Claude app keeps conversations beside the conversation; a line's address stays `#session/<id>`.
+- **Main pane** (the `raised` ground): a bar (title, state mark with its word, the parts as chips), a scroll area with one
+  reading column, and the composer docked under it where the place has a composer row.
+- **Composer**: one box, rounded, its edge turning accent on focus; a row under the words with the picks as chips (the
+  repository, or who it goes to) and the send press. Enter sends, Shift+Enter breaks a line (IME composition never sends).
+- **Inspector** (400px, right, closed by default): what a press on a finding, a changed file or a requirement opens; also where
+  the front desk stands when called from Studio or Settings. One occupant at a time, with a close press.
+- **Status bar** (24px): rows of kind `status` from the core, drawn as items: host state, waits on you, moving, accounts in a
+  sentence, the language, the version. An item with an act is a press; the page computes none of the numbers.
+- **Palette** (Ctrl+K, also the sidebar's field): a box over a scrim, 640px. The core answers `OPEN { place: "palette", query }`
+  with rows of kind `command` (places, sessions, acts, settings, and *Ask the front desk: "…"* last); arrows move, Enter presses
+  the row's first act. The page ranks and matches nothing.
+- **Narrow**: under 64rem the sidebar is a drawer over the pane (a menu press in the bar, Esc closes) and the parts leave the
+  bar; under 45rem the activity bar becomes the bottom tabs, the status bar goes (its count is the Home tab's), the inspector
+  is a full sheet, the decision card's answers stack, and the side gutter is 16px. No horizontal scroll at any width.
+
+## 2. The places
+
+Every place is a root row whose children are **region rows** (`…/side`, `…/main`, `…/composer`), and every snapshot also carries
+`place/shell` (the activity places, the status items). The templates map a region to a slot; that is layout, not judgement.
+
+| Place | Sidebar | Main pane |
+|---|---|---|
+| **Home** `#home` | conversations | A greeting line, then *Waiting on you* as decision cards, *Moving now* and *Finished since you left* as lines (a *Caught up* press moves the seen mark). The composer is docked: its picks are the repositories and *Front desk*, so the first thing the owner can do is type. With nothing set up, the *Get started* section stands first (below). |
+| **Session** `#session/<id>` | conversations | The transcript (below), the composer where the line takes words. |
+| **Front desk** `#desk` | conversations | The same transcript template: the assistant's conversation, its proposals as decision cards. |
+| **Asks** `#asks`, `#ask/<id>` | the asks, newest first | One ask: the owner's words, its requirements each with its evidence, a lane per repository with its quest and line (a press opens the session), what waits on what. |
+| **Studio** `#studio` | Accounts, Repositories (later Roles, Connectors) | Accounts: one card each (agent, name, state mark, limit and reset as the row words them, acts: sign in, switch off, rename), *Add an account* opening the three-step flow in place. Repositories: one line each (name, folder shown as a middle-cut path, state), *Add a repository* with the folder dialog. *Ask the front desk* opens the inspector. |
+| **Settings** `#settings` | the domains (Appearance, Language, Risk policy, Updates, About) | One domain: setting rows (label, hint, control), each a row of kind `setting` whose acts carry the value. |
+
+**A session's transcript** reads like a conversation, in the core's time order, one renderer per shape:
+- the owner's words: a bubble on the `sunken` ground, right-aligned, authored text as written;
+- an agent's words: no bubble, a small head (role, agent, **the tier that ran**, time) and prose at the reading size;
+- a burst of tool runs: one folded line that counts them (*Worked for 9 min · 14 tool runs · 6 files changed*), opening in place
+  to one mono line per run;
+- a step rule: a labelled hairline where the workflow moved (build, review, land);
+- **the delivery run, inline**: a card with one line per requirement (gates, the wide review, the close review, the reader, the
+  landing, what is the owner's), each with its mark, its words, the agent and tier that ran, and its findings opening under it;
+  the head carries the evidence line (measured here, when, on which commit). A new attempt is a new card; older ones fold;
+- a decision: the decision card, in place, where the story reached it; it is also on Home;
+- the read mark: a dashed rule before the first entry after the seen mark; *Earlier entries* asks for more (`tail`).
+
+**The front desk** is an agent with tools, in C#: its tools are the same verbs the window presses (`repo add`, `account add`,
+`account sign-in`, a setting's set), and a tool call does nothing by itself: it publishes a **proposal row** (state NeedsYou,
+its detail saying what it is, what yes does, what no does and where to look, acts `confirm` and `decline`). The page draws it
+with the decision card, so the assistant adds no component. Confirm runs the verb through `Verbs` as the owner, where it is
+judged as any press; the outcome returns to the conversation as a story row. The Studio's own forms stay: they are the path
+that needs no model (the first account cannot be added by an assistant that needs an account), and the assistant's head
+always says which tier ran. *Get started* is the earlier window's guide: the ordered steps (add an account, sign it in, add a
+repository, ask) as rows with their states, each opening its screen, and *Set up with the front desk* handing the steps not
+yet done to the conversation. It orders screens that exist and sets nothing itself.
+
+## 3. Tokens
+
+Ported from the earlier window's `tokens.css` (roles and values, with the contrast table that came with them), as plain custom
+properties. Components name roles, never a value; only `tokens.css` holds one.
+
+- **Colour roles** (light / dark): surfaces `page` #f6f7f8 / #111316, `raised` #fff / #191b1f, `sunken` #eeeff1 / #0b0c0e,
+  `overlay`, `hover`, `scrim`; lines `line-subtle`, `line`, `line-strong` (a control's edge, 3:1); ink `ink`, `ink-soft`,
+  `ink-faint` (each 4.5:1), `ink-disabled`; **one accent** `accent` #2f5bd3 / #5f86f2 with `accent-ink`, `on-accent`,
+  `accent-soft`: what can be pressed, the focus ring, what moves; **the owner's amber** `you` #b27400 / #f0b03a with `you-ink`,
+  `you-soft`, `on-you`: what waits on the owner and nothing else; `fail` (crimson) for a failure alone; `ok` (green) for an
+  outcome, never a large fill. No neutral state colour: waiting, idle, off and ended are told by the mark's shape in `ink-soft`.
+- **State is colour, glyph and word**: NeedsYou ◆ amber, Working ● accent (pulses three times on arriving, then still),
+  Waiting ◷ soft ink, Done ✓ green, Failed ▲ crimson, Idle ○ and Off ⊘ faint ink.
+- **Type**: `font-ui` "Segoe UI Variable Text", "Segoe UI", system-ui, "Microsoft YaHei UI", "PingFang SC", "Noto Sans SC";
+  `font-mono` "Cascadia Mono", Consolas, "Sarasa Mono SC". Scale in rem: caption 12, small 13 (rows, menus, controls), body 14,
+  **read 15 (new: the transcript's prose, leading 1.7)**, heading 16, display 20. Nothing under 12px. `:lang(zh)` resets each
+  step's leading taller, sets `line-break: strict`, and leads with the Han punctuation alias so quotes, ellipsis and dashes
+  are full width; authored text carries its own `lang`. `font-synthesis-style: none` (an ideograph has no italic). Emphasis by
+  weight (400, 600). Measure 72ch.
+- **Space**: a 4px grid, `space-1…8` = 4, 8, 12, 16, 24, 32, 48, 64. Named sizes: control 32, control-sm 28, row 32, row-2 44,
+  statusbar 24, activity 48, side 300, inspector 400, palette 640.
+- **Radius**: control 6, card 8, overlay and composer 12, pill 999 (the earlier 4 / 6 / 8, each one step rounder; rows have none).
+- **Elevation**: borders, not shadows; a shadow only on what floats (palette, menu, toast).
+- **Motion**: quick 120ms (hover, press), move 180ms (expand, a drawer, a card settling), sheet 240ms, hold 1000ms (the held
+  press's fill, linear); `ease-enter`, `ease-exit`; every duration 0 under reduced motion. Motion only where a state changes.
+- **Layers and breakpoints**: z sticky, sheet, palette, popover, toast, tooltip; narrow 45rem, mid 64rem, wide 80rem.
+- **Theme**: system, light or dark; `data-theme` on the root when chosen, the two copies of each palette held equal by a test.
+
+## 4. Components, by layer
+
+One CSS file beside each component, in tokens only. A layer imports only the layers below. *Now* names what the page has today.
+
+**Atoms** (the only files with raw elements)
+| Component | States | Now |
+|---|---|---|
+| `box`, `text` (heading, paragraph, text; tones ink, soft, faint, mono), `time` | — | reused |
+| `button` (primary, default, ghost, danger; sizes control, control-sm, icon) | rest, hover, pressed, focus, disabled, sending, holding | replaces `button` (keeps `Link`; `Nav` moves into `place-button`) |
+| `icon` (an in-house sprite of about 24 glyphs and the 7 state shapes) | — | replaces `icon` |
+| `field` (one line, many lines growing to 8, search) | rest, focus, disabled, invalid | extends `field` |
+| `chip`, `pill` (tones neutral, accent, you, ok, fail), `count` | — | replaces `badge` |
+| `kbd`, `rule` (plain, labelled, dashed), `scrim`, `well` (mono text, scrolls inside) | — | new |
+
+**Molecules**
+| Component | States | Now |
+|---|---|---|
+| `state-mark` (glyph + word; word hidden where the control names it) | the 7 states | reused, restyled |
+| `meta-line` (items joined by a middle dot) and `evidence-line` (a meta-line of how, when, tier) | — | `evidence-line` reused over the new `meta-line` |
+| `act-button` (one press, or a held press for `Confirm`) | rest, holding, sending | reused; the fill replaces the 3px bar |
+| `row-acts` (a row's acts, the refusal said where pressed, focus returned) | rest, sending, refused | reused; the refusal becomes a `note` |
+| `note` (tones plain, you, caution, fail) | — | new; replaces the `refusal` paragraph |
+| `label-count` | — | reused |
+| `prose` (authored text: paragraphs, lists, inline code, code blocks, links, bold) | — | new |
+| `fold` (a summary line that opens in place) | closed, open | new |
+| `said-head` (role, agent, tier, time) | — | new |
+| `side-item` (mark, title, one sub line, time) | rest, hover, current, unread | new; replaces `row-line` in lists |
+| `place-button` (icon, tip, count) | rest, hover, current | new; replaces `Nav` |
+| `pick` (chips that choose one of a row's children; a combobox past six) | rest, open, picked, none to pick | replaces `Choice` in `composer` |
+| `setting-row` (label, hint, control), `segmented`, `check`, `select` | rest, focus, disabled | new |
+| `phase-list` (done with its time, now with time running, waits on you, failed with its sentence, to come) | — | new |
+| `middle-path` (a path cut in its middle) | — | new |
+| `toast` | ok, error | new |
+
+**Organisms**
+| Component | States | Now |
+|---|---|---|
+| `row-view` (the one renderer: a row's shape picks its organism) | — | reused; the `card` flag goes |
+| `row-list`, `section` | empty, loading, with earlier entries | reused |
+| `decision-card` (mark and who asks, title, what each answer does and where to look, evidence, acts) | waiting, sending, refused, settled, withdrawn | reused, restyled; also draws a proposal |
+| `transcript` (said-owner, said-agent, tool fold, step rule, read mark) | empty, live, ended | new; replaces the story's `row-line`s |
+| `run-card` (a delivery run: head, one line per requirement, findings under it) | running, passed, failed, waits on you, older attempt folded | new |
+| `composer` (words, picks, send; a folder press for a repository) | empty, typing, sending, refused, nothing to pick, queued words | replaces `composer` and its `forms` table: the row's children say what to pick |
+| `account-card` (state, limits, acts) and `sign-in` (the three steps, the phases, link and code, the tool's own output) | signed out, signing in (each phase), ready, at a limit, off, failed | new; replaces the account `row-line` |
+| `side-list` (sections of side-items) | empty, loading | new |
+| `palette` | closed, open, no match | new |
+| `status-bar`, `activity-bar` | — | new; replace the rail in `frame` |
+| `inspector` | closed, open, sheet | new |
+| `toasts` | — | new |
+
+**Templates**: `shell` (activity bar, sidebar, pane, inspector, status bar, the narrow forms; replaces `frame`), `reading`
+(bar, scrolling column, docked composer), `board` (bar and sections, for Studio, Settings and Asks).
+**Places**: `home`, `session` (also the front desk), `asks`, `studio`, `settings`; each composes one template and organisms.
+**Core**: `store`, `views`, `translate`, `dialogs` reused; `router` reads the places from `place/shell` and adds `#desk`, `#ask/`,
+`#settings`; new `keys` (shortcuts) and `theme` (applies the theme row).
+
+**What the core must send that it does not yet** (requests to Views and the units, same repository):
+1. `Row.Shape` (line, card, said-owner, said-agent, fold, rule, run, requirement, form, command, status, setting, phase): how a
+   row is drawn is said by its source, so the page never reads a kind or a state to choose. The fallback with no contract
+   change is one kind-to-shape table in `row-view`; the field is better because a new unit then needs no page change.
+2. Region rows and `place/shell`; the `palette` place with `query`; `status`, `command`, `setting` and `phase` rows; story rows
+   split into owner's words, agent's words, tool runs and step rules; the seen mark's position in a story.
+3. A sign-in's link and code as fields of its phase row (read from the tool's output in C#, never by the page).
+
+## 5. Reuse: what is ported from the earlier window, and what is replaced
+
+*Ported* means moved in by a builder, adapted to the row contract and the layer rules, its Tailwind classes rewritten as the
+component's CSS in tokens. Nothing is imported from the reference area, and nothing below was copied by this plan.
+
+**Tokens** (`src/tokens.css`)
+- Ported: every colour role and value in both themes; the contrast rules (4.5:1 text, 3:1 marks and edges) as a test; the type
+  scale, the `:lang(zh)` leading and the Han punctuation `@font-face`; the font stacks; durations, eases, z layers; the named
+  sizes, containers and breakpoints; the base rules (focus ring, selection, the thin scrollbar, no native search clear button,
+  `font-synthesis-style`); the three-times pulse; the test that holds the theme twins equal.
+- Replaced: `@import "tailwindcss"` and `@theme inline` (no Tailwind: one more build dependency and a second way to style);
+  `live` (the accent under a second name); the amber aliases `st-open`, `warn` (a migration that ended); `ident-*` (plugins are
+  out); `frame-held` (zoom is out). The page's present `tokens.css` goes: its waits-on-you and failed are one red.
+
+**Atoms** (`src/design/atoms`, `src/design`)
+- Ported: `Button` (variants, the rule that a button is `type="button"` unless it says it submits); `Dot` / `DotMark` (shape by
+  tone, the word is the name) into `state-mark`; `MetaLine`; `MonoWell` as `well`; `MiddlePath`; `Pill`, `Chip` (the drawing
+  alone); `Card`'s frame and edges (wait, failed), `CardHeader`, `Prose` / `Inline` / `CodeText` into `prose`; `Note`;
+  `EmptyState`; `Drawer` (its focus trap, for the narrow sidebar and the inspector sheet); `Tip`, `CountBadge`; `Segmented`,
+  `CheckField`, `SelectField`; `SettingList` / `SettingRow` / `FormField`; `ChipCombobox` (cut to what `pick` needs); `Toasts`;
+  `Mark` (the seal) for the sidebar's head; `PhaseList` / `Elapsed`; `ExternalLink`; `theme.ts`'s three-state apply.
+- Replaced: `Icon`'s Lucide roster (a dependency; an in-house sprite keeps the names); `Pill.tsx`'s tone tables and
+  `shownState`, `limitedOr`, `answeredPark` (the page deriving a state: the row's state is the state); `Tile`, `PageHeader`
+  (no dashboards); `Menu` (not needed until a row offers more than three acts); the canvas, `RankedFlow` and flow files
+  (left out, §8); Storybook stories (a dependency; a state is proved by its row in a .NET test).
+
+**Molecules and organisms** (`src/work`, `src/person`, `src/agents`, `src/settings`, `src/help`, `src/app`)
+- Ported: `StoryStream`'s reading (the owner's words on the sunken ground, the agent named with maker and model, a burst as
+  one counted line, labelled step rules, the dashed read mark) as `transcript`; `ToolCard`'s line anatomy (kind glyph, title,
+  path, status) inside `fold`; `SessionRow`'s anatomy as `side-item` and `SessionList`'s group heads as `side-list`;
+  `Composer`'s box, its queued-words row and its rule that finish and stop are never one button; `InlineConfirm`'s contract
+  (an act hears done or refused, the refusal is said whole where pressed, focus returns) into `row-acts`; `frame.tsx`'s
+  activity bar and status bar item anatomy; `RightDock` as `inspector`; the palette's box and keys; `GetStarted`'s ordered
+  steps; Ask Daoris's place in the dock, its starters and the palette's *Ask: "…"* line, as the front desk; `SettingsView` and
+  `DomainList`'s list-and-page layout, `AppearanceDomain`.
+- **The account flow, ported whole in what the owner sees**: `AddAccount`'s three steps (signing back in? use its row; the
+  tool's own sign-in; *Signed in as …, its name, Done*), `SignInSteps` (the phases *Starting*, *Waiting on your browser*,
+  *Checking who signed in*, *Joining the lists*; copy link, the device code and its expiry, the code box, *Try again*, *Use a
+  device code*, the tool's own output one disclosure away), `AccountRow`'s card and its allowance bar (thin, square, never
+  wider than the share).
+- Replaced, and this is where the old flow's complexity was: `agents.ts`, `harnessRuns.tsx`, `SignIn.tsx`'s console hook and
+  the reading of link, code and prompt "from the tool's lines by their shape" (about 1,100 lines of page judgement): Agents
+  does it in C# and sends phase rows. Likewise `groups.ts`, `useSessionGroups`, `attention.ts`, `AttentionRow`,
+  `AttentionBand`, `person/Confirmations` (about 2,800 lines choosing what needs the owner and wording it by kind): Home's
+  sections and the one decision card over rows. `useCommands` and the menus (the page knowing what is true now): the core's
+  command rows. `useWords`, `useBoxWords`, `conversation.ts` (the page holding a conversation's state): story rows. The custom
+  title strip and its drag: the OS title bar. `AgentsView`, `AgentPage`, roles, setup places, workflow, map, knowledge,
+  plugins, sync, sweep, logs, the browser, the monitor window, terminals, the diff pane: not ported now (§8).
+
+**Catalogues** (`src/locales/en`, `zh`; 113 files each, about 11,700 lines)
+- Ported, both languages together, keys renamed to the page's prefixes and the arguments to the page's `translate`: `nav.*`
+  for the places (总览 becomes 首页; 会话, 设置; `nav.waiting`, `nav.underWay`), `palette.*`, `status.*`, `common.*`, `time.*` and
+  `duration.*` with `format.ts`'s relative times, `phase.state.*`, `sessionState.*` for the state words, the composer's
+  placeholders and endings from `work.composer.*`, `signin.*` (all 28), `agents.add.*` and the account acts and state words
+  from `agents.json`, the appearance and language entries of `settings.json`, and `glossary.json` as the authority for each
+  term's Chinese (工作室 for the Studio is added there).
+- Replaced: words for anything C# judges live in their unit's `Words.json` (the sign-in phases are Agents'), so those entries
+  are ported **there**, not into the page; entries for surfaces not built are not ported; `react-i18next` is not used.
+
+## 6. Key interactions
+
+- **Asking.** Home's composer has focus when the window opens. The owner picks a repository chip (the last used is picked),
+  types, presses Enter. The press carries `{ repo, words }` on the composer row; a refusal is said under the box and the words
+  stay. Accepted, the box clears, a new item arrives at the top of *Moving now* and the window goes to its session.
+- **Following a line.** A press on a sidebar item opens `#session/<id>` at its newest entry; while the owner is at the foot the
+  transcript follows new rows, and once they scroll up it holds its place and a *Newest* press appears. Tool bursts stay
+  folded. The delivery run updates in place, one requirement line at a time. Back returns to the place and scroll before.
+- **Answering.** A decision card says what it is, what each answer does and where to look; each act is a button named for its
+  verb, the first primary. One press answers. An act the row marks `Confirm` (irreversible) reads *Hold to …*: pointer or
+  Space or Enter held for one second while the button fills; letting go early does nothing; no dialog follows. The card then
+  settles to *You answered: …* and leaves *Waiting on you* when the core removes it. A row that moved under the press is
+  refused with its words (`work.refused.version`) and the card redraws. A stale question withdraws itself with a line why.
+- **The front desk proposing.** The owner types *add the orchard-api folder and sign Codex in*. The assistant answers in the
+  transcript and two proposal cards arrive: *Add the repository orchard-api?* (yes: registers the folder the owner picks in
+  the system dialog; no: nothing changes) and *Sign in a Codex account?* (yes: the tool's own sign-in starts and your browser
+  opens; no: nothing changes). One press each. The sign-in's phases then run in the card as a `phase-list`; done, a story row
+  says *Signed in as …* and the account is Ready in the Studio. Declining is a press too, and the assistant hears it.
+- **Keys.** Ctrl+K palette; Ctrl+N new ask; Ctrl+1…4 the places; Ctrl+B the sidebar; Esc closes what floats; Tab order follows
+  reading order; every press has a focus ring.
+
+## 7. Slices
+
+Each is small, visible in the window, tests first where it has a behaviour, and lands with its area sentences. The page is
+1,183 lines today; the ceiling is 8,000. Budgets are production lines added net of what the slice deletes.
+
+| # | Slice | What the owner sees | Net lines |
+|---|---|---|---|
+| 1 | **Tokens and shell.** Port the tokens and base rules; atoms restyled; `shell` with the activity bar, the sidebar and the status bar from `place/shell` and region rows; theme by `data-theme`. The CSS check: no value outside `tokens.css`. | The new frame, light and dark, the same places inside it | +700 |
+| 2 | **Transcript.** Shapes for story rows; `prose`, `fold`, `said-head`, `transcript`, `run-card`; follow-the-foot scrolling; `reading` template. | A session reads as a conversation with its run inline | +800 |
+| 3 | **Decision card and acts.** Restyle; the held press's fill; `note`, `toasts`; settled and withdrawn states. | Answering feels finished, on Home and in a session | +300 |
+| 4 | **Home and the composer.** One `composer` with `pick`; Home's sections, greeting, *Caught up*; `side-list` with the sections. | Open the window, type, follow | +450 |
+| 5 | **Studio and the account flow.** `account-card`, `sign-in`, `phase-list`, repository lines; Agents sends phase rows. | Add an account in three steps and watch it sign in | +800 |
+| 6 | **Palette and keys.** `palette`, `keys`; the `palette` place in Views. | Ctrl+K reaches anything | +400 |
+| 7 | **Narrow and the inspector.** The drawer, the bottom tabs, the sheet; findings open in the inspector. | The window works beside an editor | +450 |
+| 8 | **The front desk.** The agent and its tools in C#; proposal rows; `#desk`; *Get started*; the palette's *Ask* line. | Set up by saying so, one press per act | +250 |
+| 9 | **Settings.** `board` template, `setting-row` and controls; Appearance, Language, the risk policy read-only first. | Theme and language chosen in the window | +450 |
+| 10 | **Asks.** The ask page: requirements with evidence, a lane per repository. | One ask across repositories | +500 |
+
+Total +5,100, about 6,300 with today's page; 1,700 lines stay in reserve. A slice that would pass its budget redraws its note.
+Slices 1 to 4 are the main experience and go first, in order; 5 and 6 can run beside each other; 8 needs 5.
+
+## 8. Left out
+
+- A custom title strip, window zoom, a second window, a tray: the OS frame until the launcher slice.
+- The canvas, the workflow and map views, roles, connectors, knowledge, plugins, sync, logs, terminals, a diff viewer (a changed
+  file shows its counts and opens in the owner's editor until a slice needs more).
+- Attachments and `@` files in the composer; editing a proposal's fields (say what to change, and a new proposal comes).
+- Tables and images in `prose`; syntax colouring in code blocks.
+- Two densities: one density (row 32) until use asks for a second.
+- A web font, an icon library, a styling library, a component library, Storybook: none.
+- Any page-side grouping, sorting by rule, counting, state naming or clock reading: the layer check and the review hold it.

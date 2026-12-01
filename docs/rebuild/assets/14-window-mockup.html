@@ -1,0 +1,559 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Daoris Window Mockup</title>
+<style>
+/* Layout: a 48px activity bar, a 272px sidebar of conversations, one reading column of 720px with the composer docked under it, a 24px status bar.
+   Narrow: the sidebar becomes a drawer; at phone width the activity bar becomes the bottom tabs and the status bar goes. */
+
+/* ---------- tokens ---------- */
+:root {
+  /* The ported palette (the earlier window's roles and values, its contrast table with them). Cool near-neutral greys, so the
+     only warm thing in the window is the owner's amber.
+     Surfaces: the chrome bars (sunken), the sidebar (page), the reading pane and cards (raised), a row under the pointer. */
+  --page: #f6f7f8;
+  --raised: #ffffff;
+  --sunken: #eeeff1;
+  --hover: #e9eaed;
+  --scrim: rgb(15 17 20 / 0.4);
+  /* lines: a card's edge, a control's edge (3:1) */
+  --line: #d9dbdf;
+  --line-strong: #7b7f88;
+  /* ink: text, secondary, metadata (each 4.5:1) */
+  --ink: #17191c;
+  --ink-soft: #4d5158;
+  --ink-faint: #62666e;
+  /* the one accent: what can be pressed, and what moves */
+  --accent: #2f5bd3;
+  --accent-ink: #2346a8;
+  --on-accent: #ffffff;
+  --accent-soft: #e1eafc;
+  /* the owner's alone: what waits on them, and nothing else */
+  --you: #b27400;
+  --you-ink: #875000;
+  --you-soft: #fff3d6;
+  --on-you: #0e1014;
+  /* a failure alone; an outcome */
+  --fail-ink: #a81d2f;
+  --ok-ink: #19683f;
+  --popover-shadow: 0 12px 48px rgb(15 17 20 / 0.22);
+
+  --font-ui: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif;
+  --font-mono: "Cascadia Mono", Consolas, "Sarasa Mono SC", ui-monospace, monospace;
+  --text-caption: 0.75rem;   /* 12 */
+  --text-small: 0.8125rem;   /* 13: rows, menus, controls */
+  --text-body: 0.875rem;     /* 14 */
+  --text-read: 0.9375rem;    /* 15: new, the transcript's running text */
+  --text-heading: 1rem;      /* 16 */
+  --leading-body: 1.45;
+  --leading-read: 1.7;
+
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px;
+  --radius-control: 6px; --radius-card: 8px; --radius-overlay: 12px; --radius-pill: 999px;
+  --duration-quick: 120ms; --duration-move: 180ms; --duration-hold: 1000ms;
+  --gl: max(16px, env(safe-area-inset-left, 0px));
+  --gr: max(16px, env(safe-area-inset-right, 0px));
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --page: #111316; --raised: #191b1f; --sunken: #0b0c0e; --hover: #292c32; --scrim: rgb(0 0 0 / 0.55);
+    --line: #30333a; --line-strong: #787c86;
+    --ink: #eaecef; --ink-soft: #b1b5bd; --ink-faint: #959aa3;
+    --accent: #5f86f2; --accent-ink: #93aef8; --on-accent: #0e1014; --accent-soft: #1c2a4d;
+    --you: #f0b03a; --you-ink: #f6c567; --you-soft: #36280b; --on-you: #0e1014;
+    --fail-ink: #ff9aa3; --ok-ink: #7ad3a0;
+    --popover-shadow: 0 12px 48px rgb(0 0 0 / 0.6);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --page: #111316; --raised: #191b1f; --sunken: #0b0c0e; --hover: #292c32; --scrim: rgb(0 0 0 / 0.55);
+  --line: #30333a; --line-strong: #787c86;
+  --ink: #eaecef; --ink-soft: #b1b5bd; --ink-faint: #959aa3;
+  --accent: #5f86f2; --accent-ink: #93aef8; --on-accent: #0e1014; --accent-soft: #1c2a4d;
+  --you: #f0b03a; --you-ink: #f6c567; --you-soft: #36280b; --on-you: #0e1014;
+  --fail-ink: #ff9aa3; --ok-ink: #7ad3a0;
+  --popover-shadow: 0 12px 48px rgb(0 0 0 / 0.6);
+  color-scheme: dark;
+}
+@media (prefers-reduced-motion: reduce) { :root { --duration-quick: 0ms; --duration-move: 0ms; } }
+
+/* ---------- base ---------- */
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { margin: 0; font-synthesis-style: none; background: var(--raised); color: var(--ink); font: var(--text-body) / var(--leading-body) var(--font-ui); overflow: hidden; -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---------- atoms ---------- */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); min-height: 32px; padding: 0 var(--s3); border: 1px solid var(--line-strong); border-radius: var(--radius-control); background: var(--raised); cursor: pointer; transition: background var(--duration-quick), border-color var(--duration-quick); }
+.btn:hover { background: var(--hover); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn.ghost { border-color: transparent; background: transparent; color: var(--ink-soft); padding: 0 var(--s2); }
+.btn.ghost:hover { background: var(--hover); color: var(--ink); }
+.btn.icon { width: 32px; padding: 0; }
+.kbd { font: var(--text-caption) var(--font-mono); color: var(--ink-faint); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; background: var(--raised); }
+.chip { display: inline-flex; align-items: center; gap: var(--s1); padding: 1px var(--s2); border: 1px solid var(--line); border-radius: var(--radius-pill); font-size: var(--text-caption); color: var(--ink-soft); white-space: nowrap; }
+.muted { color: var(--ink-soft); }
+.small { font-size: var(--text-caption); }
+.num { font-variant-numeric: tabular-nums; }
+code { font: 0.92em var(--font-mono); background: var(--sunken); border-radius: 4px; padding: 1px 5px; overflow-wrap: anywhere; }
+
+/* ---------- molecules ---------- */
+/* state mark: colour + glyph + word */
+.mark { display: inline-flex; align-items: center; gap: var(--s1); font-size: var(--text-caption); font-weight: 600; white-space: nowrap; }
+.mark.working { color: var(--accent-ink); } .mark.needs { color: var(--you-ink); } .mark.waiting { color: var(--ink-soft); }
+.mark.done { color: var(--ok-ink); } .mark.failed { color: var(--fail-ink); } .mark.idle { color: var(--ink-faint); }
+.mark.glyph-only span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* a mark at rest is still: it pulses three times as it arrives and settles (the earlier window's measured rule) */
+.mark.working svg { animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) 3; }
+@keyframes pulse { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .mark.working svg { animation: none; } }
+/* evidence line: how known, as of when, the tier */
+.evidence { display: flex; flex-wrap: wrap; gap: 0 var(--s2); font-size: var(--text-caption); color: var(--ink-faint); }
+.evidence > * + *::before { content: "·"; margin-right: var(--s2); }
+/* held press */
+.btn.hold { position: relative; overflow: hidden; touch-action: none; user-select: none; }
+.btn.hold::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 0; background: var(--on-accent); opacity: 0.28; }
+.btn.hold.holding::before { width: 100%; transition: width var(--duration-hold) linear; }
+.btn.hold > * { position: relative; }
+
+/* ---------- templates: the shell ---------- */
+.app { display: grid; grid-template-columns: 48px 300px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 24px; grid-template-areas: "activity side main" "status status status"; height: 100%; }
+
+.activity { grid-area: activity; display: flex; flex-direction: column; align-items: center; gap: var(--s1); padding: var(--s2) 0; background: var(--sunken); }
+.activity .spacer { flex: 1; }
+.place { position: relative; display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--ink-soft); cursor: pointer; }
+.place svg.i { width: 18px; height: 18px; }
+.place:hover { color: var(--ink); background: var(--hover); }
+.place[aria-current="page"] { color: var(--ink); background: var(--raised); }
+.place[aria-current="page"]::before { content: ""; position: absolute; left: -6px; top: 8px; bottom: 8px; width: 2px; border-radius: 2px; background: var(--accent); }
+.place .count { position: absolute; top: 2px; right: 2px; min-width: 15px; height: 15px; padding: 0 4px; border-radius: var(--radius-pill); background: var(--you); color: var(--on-you); font: 600 10px/15px var(--font-ui); text-align: center; }
+
+.side { grid-area: side; display: flex; flex-direction: column; min-height: 0; background: var(--page); border-right: 1px solid var(--line); }
+.side-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); padding: var(--s3) var(--s3) var(--s2) var(--s4); }
+.wordmark { font-weight: 650; font-size: var(--text-body); letter-spacing: 0.01em; }
+.wordmark span { color: var(--ink-faint); font-weight: 400; margin-left: var(--s1); }
+.search { display: flex; align-items: center; gap: var(--s2); margin: 0 var(--s3) var(--s2); padding: 0 var(--s2); min-height: 30px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--raised); color: var(--ink-faint); font-size: var(--text-small); cursor: pointer; text-align: left; }
+.search span { flex: 1; }
+.side-list { flex: 1; overflow-y: auto; padding: var(--s1) var(--s2) var(--s4); }
+.group { margin: var(--s4) var(--s2) var(--s1); font-size: var(--text-caption); color: var(--ink-faint); display: flex; justify-content: space-between; }
+.item { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; column-gap: var(--s2); align-items: start; width: 100%; padding: 7px var(--s2); border: 0; border-radius: var(--radius-control); background: transparent; text-align: left; cursor: pointer; }
+.item:hover { background: var(--hover); }
+.item[aria-current="true"] { background: var(--raised); box-shadow: inset 0 0 0 1px var(--line); }
+.item .mark { margin-top: 2px; }
+.item-title { font-size: var(--text-small); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item-sub { grid-column: 2; font-size: var(--text-caption); color: var(--ink-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item time { font-size: var(--text-caption); color: var(--ink-faint); }
+
+.main { grid-area: main; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.bar { display: flex; align-items: center; gap: var(--s3); min-height: 48px; padding: var(--s2) var(--gr) var(--s2) var(--gl); border-bottom: 1px solid var(--line); }
+.bar-title { flex: 1; min-width: 0; }
+.bar-title h1 { margin: 0; font-size: var(--text-body); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bar-title p { margin: 0; font-size: var(--text-caption); color: var(--ink-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bar .parts { display: flex; gap: var(--s1); }
+.menu { display: none; }
+.scroll { flex: 1; overflow-y: auto; min-height: 0; }
+.col { max-width: 752px; margin: 0 auto; padding-block: var(--s5) var(--s6); padding-left: var(--gl); padding-right: var(--gr); display: flex; flex-direction: column; gap: var(--s5); }
+
+.status { grid-area: status; display: flex; align-items: center; gap: var(--s4); padding: 0 var(--s3); background: var(--sunken); border-top: 1px solid var(--line); font-size: var(--text-caption); color: var(--ink-soft); white-space: nowrap; overflow: hidden; }
+.status .spacer { flex: 1; }
+.status b { font-weight: 600; color: var(--you-ink); }
+
+/* ---------- organisms: the transcript ---------- */
+.day { align-self: center; font-size: var(--text-caption); color: var(--ink-faint); }
+.said-owner { align-self: flex-end; max-width: 85%; padding: var(--s3) var(--s4); border-radius: var(--radius-overlay); background: var(--sunken); font-size: var(--text-read); line-height: var(--leading-read); overflow-wrap: anywhere; }
+.said { display: flex; flex-direction: column; gap: var(--s2); min-width: 0; }
+.who { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s2); font-size: var(--text-caption); color: var(--ink-faint); }
+.who strong { color: var(--ink); font-size: var(--text-small); }
+.prose { font-size: var(--text-read); line-height: var(--leading-read); overflow-wrap: anywhere; }
+.prose p { margin: 0 0 var(--s3); } .prose p:last-child { margin-bottom: 0; }
+.prose ol { margin: 0 0 var(--s3); padding-left: 1.4em; } .prose li { margin-bottom: 2px; }
+
+.fold { border: 1px solid var(--line); border-radius: var(--radius-card); font-size: var(--text-small); }
+.fold summary { display: flex; align-items: center; gap: var(--s2); padding: var(--s2) var(--s3); cursor: pointer; color: var(--ink-soft); list-style: none; }
+.fold summary::-webkit-details-marker { display: none; }
+.fold summary .chev { transition: transform var(--duration-quick); }
+.fold[open] summary .chev { transform: rotate(90deg); }
+.fold ul { margin: 0; padding: var(--s2) var(--s3) var(--s3); list-style: none; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 3px; }
+.fold li { display: flex; gap: var(--s2); font: var(--text-caption) / 1.6 var(--font-mono); color: var(--ink-soft); min-width: 0; }
+.fold li span:last-child { overflow-wrap: anywhere; min-width: 0; }
+.fold li .verb { color: var(--ink-faint); flex: none; width: 3.5em; }
+
+/* the delivery run, inline: one requirement per line */
+.run { border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--raised); }
+.run-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); padding: var(--s3) var(--s4); border-bottom: 1px solid var(--line); }
+.run-head h2 { margin: 0; font-size: var(--text-small); font-weight: 600; flex: 1; min-width: 10em; }
+.req { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 2px var(--s3); align-items: start; padding: var(--s2) var(--s4); }
+.req + .req { border-top: 1px solid var(--line); }
+.req .mark { margin-top: 3px; }
+.req-title { font-size: var(--text-small); font-weight: 600; }
+.req-title span { font-weight: 400; color: var(--ink-soft); }
+.req-tier { font-size: var(--text-caption); color: var(--ink-faint); text-align: right; white-space: nowrap; }
+.req-more { grid-column: 2 / -1; font-size: var(--text-caption); color: var(--ink-soft); }
+.req-more ul { margin: var(--s1) 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
+.req-more li { display: flex; gap: var(--s2); align-items: baseline; }
+.req-more li .mark { flex: none; }
+
+/* the decision card: one anatomy for every owner item */
+.decision { border: 1px solid var(--you); border-radius: var(--radius-overlay); background: var(--raised); padding: var(--s4) var(--s5) var(--s5); display: flex; flex-direction: column; gap: var(--s3); }
+.decision .needs-mark { padding: 1px var(--s2); border-radius: var(--radius-pill); background: var(--you-soft); }
+.decision-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2); }
+.decision h2 { margin: 0; font-size: var(--text-heading); font-weight: 600; line-height: 1.35; text-wrap: balance; }
+.answers { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--s2) var(--s4); font-size: var(--text-body); line-height: 1.55; }
+.answers dt { color: var(--ink-faint); font-size: var(--text-small); padding-top: 1px; }
+.answers dd { margin: 0; }
+.acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); margin-top: var(--s1); }
+.acts .btn { min-height: 36px; padding: 0 var(--s4); }
+.acts .hint { font-size: var(--text-caption); color: var(--ink-faint); }
+.decision.settled { border-color: var(--line); }
+.decision.settled .acts, .decision.settled .needs-mark { display: none; }
+.settled-line { display: none; }
+.decision.settled .settled-line { display: flex; }
+
+/* the composer, docked */
+.dock { padding: 0 var(--gr) var(--s3) var(--gl); }
+.composer { max-width: 720px; margin: 0 auto; border: 1px solid var(--line); border-radius: var(--radius-overlay); background: var(--raised); padding: var(--s3) var(--s3) var(--s2) var(--s4); display: flex; flex-direction: column; gap: var(--s2); transition: border-color var(--duration-quick); }
+.composer:focus-within { border-color: var(--accent); }
+.composer textarea { width: 100%; border: 0; outline: 0; resize: none; background: transparent; color: var(--ink); font: var(--text-read) / 1.6 var(--font-ui); min-height: 2.6em; padding: 0; }
+.composer textarea::placeholder { color: var(--ink-faint); }
+.composer-row { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
+.composer-row .spacer { flex: 1; }
+.composer-row .chip { overflow: hidden; text-overflow: ellipsis; }
+.send { width: 32px; height: 32px; border-radius: var(--radius-pill); padding: 0; flex: none; }
+.dock-note { max-width: 720px; margin: var(--s1) auto 0; text-align: center; font-size: var(--text-caption); color: var(--ink-faint); }
+
+/* the palette */
+.scrim { position: fixed; inset: 0; background: var(--scrim); display: grid; justify-items: center; align-items: start; padding: 12vh var(--gr) 0 var(--gl); z-index: 20; }
+.palette { width: min(560px, 100%); box-shadow: var(--popover-shadow); border: 1px solid var(--line); border-radius: var(--radius-overlay); background: var(--raised); overflow: hidden; }
+.palette input { width: 100%; border: 0; outline: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--ink); font: var(--text-read) var(--font-ui); padding: var(--s3) var(--s4); }
+.palette ul { margin: 0; padding: var(--s1); list-style: none; }
+.palette li { display: flex; align-items: center; gap: var(--s3); padding: var(--s2) var(--s3); border-radius: var(--radius-control); font-size: var(--text-small); }
+.palette li[aria-selected="true"] { background: var(--accent-soft); }
+.palette li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.palette li small { color: var(--ink-faint); white-space: nowrap; }
+
+/* ---------- narrow ---------- */
+.drawer-scrim { display: none; }
+@media (max-width: 980px) {
+  .app { grid-template-columns: 48px minmax(0, 1fr); grid-template-areas: "activity main" "status status"; }
+  .side { position: fixed; top: 0; bottom: 24px; left: 48px; width: min(300px, calc(100vw - 96px)); z-index: 12; transform: translateX(calc(-100% - 48px)); transition: transform var(--duration-move) ease-out; visibility: hidden; }
+  .app.drawer .side { transform: none; visibility: visible; }
+  .app.drawer .drawer-scrim { display: block; position: fixed; inset: 0 0 24px 48px; background: var(--scrim); z-index: 11; }
+  .menu { display: inline-flex; }
+  .bar .parts { display: none; }
+}
+@media (max-width: 600px) {
+  .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; grid-template-areas: "main" "activity"; }
+  .status { display: none; }
+  .activity { flex-direction: row; justify-content: space-around; padding: var(--s1) var(--gr) calc(var(--s1) + env(safe-area-inset-bottom, 0px)) var(--gl); border-top: 1px solid var(--line); }
+  .activity .spacer { display: none; }
+  .place[aria-current="page"]::before { left: 8px; right: 8px; top: -5px; bottom: auto; width: auto; height: 2px; }
+  .side { left: 0; bottom: 0; width: min(320px, calc(100vw - 48px)); transform: translateX(-100%); }
+  .app.drawer .drawer-scrim { inset: 0; }
+  .said-owner { max-width: 94%; }
+  .decision { padding: var(--s4); }
+  .answers { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .answers dt { margin-top: var(--s2); }
+  .req { grid-template-columns: 16px minmax(0, 1fr); }
+  .req-tier { grid-column: 2; text-align: left; }
+  .dock-note { display: none; }
+}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-home" viewBox="0 0 16 16"><path d="M2.5 7.5 8 3l5.5 4.5V13H10V9.5H6V13H2.5z"/></symbol>
+    <symbol id="i-asks" viewBox="0 0 16 16"><path d="M3 3.5h10v7H7.5L4.5 13v-2.5H3z"/></symbol>
+    <symbol id="i-studio" viewBox="0 0 16 16"><path d="M2.5 13V5.5L8 3l5.5 2.5V13M2.5 13h11M6.5 13V9h3v4"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2"/><path d="M8 2v1.6M8 12.4V14M2 8h1.6M12.4 8H14M3.8 3.8l1.1 1.1M11.1 11.1l1.1 1.1M3.8 12.2l1.1-1.1M11.1 4.9l1.1-1.1"/></symbol>
+    <symbol id="i-theme" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5"/><path d="M8 3v10" /><path d="M8 3a5 5 0 0 1 0 10z" fill="currentColor"/></symbol>
+    <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4"/><path d="m10 10 3.5 3.5"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3.5v9M3.5 8h9"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 16 16"><path d="M3 4.5h10M3 8h10M3 11.5h10"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 16 16"><path d="m6 4 4 4-4 4"/></symbol>
+    <symbol id="i-send" viewBox="0 0 16 16"><path d="M8 12.5v-9M4.5 7 8 3.5 11.5 7"/></symbol>
+    <symbol id="i-desk" viewBox="0 0 16 16"><path d="M2.5 11.5h11M4 11.5V8a4 4 0 0 1 8 0v3.5M8 4V2.8"/></symbol>
+    <!-- state glyphs -->
+    <symbol id="s-needs" viewBox="0 0 16 16"><path d="M8 2.5 13.5 8 8 13.5 2.5 8z" fill="currentColor"/></symbol>
+    <symbol id="s-working" viewBox="0 0 16 16"><circle cx="8" cy="8" r="4" fill="currentColor"/></symbol>
+    <symbol id="s-waiting" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5"/><path d="M8 5.2V8l1.8 1.3"/></symbol>
+    <symbol id="s-done" viewBox="0 0 16 16"><path d="m3.5 8.5 3 3 6-7"/></symbol>
+    <symbol id="s-failed" viewBox="0 0 16 16"><path d="M8 3 13.5 12.5h-11z" fill="currentColor"/></symbol>
+    <symbol id="s-idle" viewBox="0 0 16 16"><circle cx="8" cy="8" r="4.5"/></symbol>
+  </defs>
+</svg>
+
+<div class="app" id="app">
+
+  <nav class="activity" aria-label="Places">
+    <button class="place" aria-current="page" aria-label="Home" title="Home"><svg class="i"><use href="#i-home"/></svg><span class="count num" aria-label="1 waits on you">1</span></button>
+    <button class="place" aria-label="Asks" title="Asks"><svg class="i"><use href="#i-asks"/></svg></button>
+    <button class="place" aria-label="Studio" title="Studio · 工作室"><svg class="i"><use href="#i-studio"/></svg></button>
+    <span class="spacer"></span>
+    <button class="place" id="theme" aria-label="Theme: system" title="Theme: system"><svg class="i"><use href="#i-theme"/></svg></button>
+    <button class="place" aria-label="Settings" title="Settings"><svg class="i"><use href="#i-gear"/></svg></button>
+  </nav>
+
+  <aside class="side" id="side" aria-label="Conversations">
+    <div class="side-head">
+      <div class="wordmark">Daoris<span>道衍</span></div>
+      <button class="btn ghost icon" aria-label="New ask" title="New ask"><svg class="i"><use href="#i-plus"/></svg></button>
+    </div>
+    <button class="search" id="open-palette"><svg class="i"><use href="#i-search"/></svg><span>Search or run a command</span><kbd class="kbd">Ctrl K</kbd></button>
+    <div class="side-list">
+      <button class="item">
+        <span class="mark idle glyph-only"><svg class="i"><use href="#i-desk"/></svg><span>Front desk</span></span>
+        <span class="item-title">Front desk</span><time></time>
+        <span class="item-sub">Set up repositories, accounts, settings</span>
+      </button>
+
+      <div class="group"><span>Waiting on you</span><span class="num">1</span></div>
+      <button class="item" aria-current="true">
+        <span class="mark needs glyph-only"><svg class="i"><use href="#s-needs"/></svg><span>Needs you</span></span>
+        <span class="item-title">Add CSV export to the reports list</span><time class="num">13:41</time>
+        <span class="item-sub">orchard-web · release to approve</span>
+      </button>
+
+      <div class="group"><span>Moving now</span><span class="num">3</span></div>
+      <button class="item">
+        <span class="mark working glyph-only"><svg class="i"><use href="#s-working"/></svg><span>Working</span></span>
+        <span class="item-title">修复导入时的时区偏移</span><time class="num">13:47</time>
+        <span class="item-sub">orchard-api · 构建中 · Claude</span>
+      </button>
+      <button class="item">
+        <span class="mark working glyph-only"><svg class="i"><use href="#s-working"/></svg><span>Working</span></span>
+        <span class="item-title">Paginate the audit log endpoint</span><time class="num">13:20</time>
+        <span class="item-sub">orchard-api · close review · Codex</span>
+      </button>
+      <button class="item">
+        <span class="mark waiting glyph-only"><svg class="i"><use href="#s-waiting"/></svg><span>Waiting</span></span>
+        <span class="item-title">Dark theme for the charts</span><time class="num">12:58</time>
+        <span class="item-sub">orchard-web · waits on a limit until 16:00</span>
+      </button>
+
+      <div class="group"><span>Finished since you left</span><span class="num">2</span></div>
+      <button class="item">
+        <span class="mark done glyph-only"><svg class="i"><use href="#s-done"/></svg><span>Done</span></span>
+        <span class="item-title">Rename the billing settings route</span><time class="num">11:06</time>
+        <span class="item-sub">orchard-web · landed</span>
+      </button>
+      <button class="item">
+        <span class="mark failed glyph-only"><svg class="i"><use href="#s-failed"/></svg><span>Gave up</span></span>
+        <span class="item-title">升级图表库到新主版本</span><time class="num">10:31</time>
+        <span class="item-sub">orchard-web · 放弃：三次尝试后测试仍失败</span>
+      </button>
+    </div>
+  </aside>
+  <div class="drawer-scrim" id="drawer-scrim"></div>
+
+  <main class="main">
+    <header class="bar">
+      <button class="btn ghost icon menu" id="menu" aria-label="Conversations"><svg class="i"><use href="#i-menu"/></svg></button>
+      <div class="bar-title">
+        <h1>Add CSV export to the reports list</h1>
+        <p>orchard-web · line/export-csv · started 13:12</p>
+      </div>
+      <span class="mark needs"><svg class="i"><use href="#s-needs"/></svg><span>Needs you</span></span>
+      <div class="parts"><span class="chip">Builder · Claude</span><span class="chip">Reviewer · Codex</span></div>
+    </header>
+
+    <div class="scroll" id="scroll">
+      <div class="col">
+        <div class="day">Today</div>
+
+        <div class="said-owner">Add a CSV export to the reports list. It should respect the current filters, and stream, so a 50,000-row export doesn't time out.</div>
+
+        <article class="said">
+          <div class="who"><strong>Builder</strong><span>Claude · opus</span><time class="num">13:13</time></div>
+          <div class="prose">
+            <p>I read the reports list and its filter state. The plan:</p>
+            <ol>
+              <li>An endpoint <code>GET /reports/export.csv</code> that takes the same filter query as the list.</li>
+              <li>Rows written to the response as they are read, 1,000 at a time, so memory stays flat.</li>
+              <li>An Export button beside the filter bar that passes the current filters through.</li>
+            </ol>
+            <p>Three requirements go to the reader: filters respected, 50,000 rows without a timeout, and the file opens in a spreadsheet with the right column order.</p>
+          </div>
+        </article>
+
+        <details class="fold">
+          <summary><svg class="i chev"><use href="#i-chev"/></svg><span>Worked for 9 min · 14 tool runs · 6 files changed</span></summary>
+          <ul>
+            <li><span class="verb">read</span><span>src/reports/list.tsx, src/reports/filters.ts</span></li>
+            <li><span class="verb">write</span><span>server/reports/export.ts (new, 84 lines)</span></li>
+            <li><span class="verb">write</span><span>server/reports/export.test.ts (new, 3 tests)</span></li>
+            <li><span class="verb">edit</span><span>src/reports/filter-bar.tsx (+18 −2)</span></li>
+            <li><span class="verb">run</span><span>npm test -- reports (17 passed)</span></li>
+          </ul>
+        </details>
+
+        <article class="said">
+          <div class="who"><strong>Builder</strong><span>Claude · opus</span><time class="num">13:24</time></div>
+          <div class="prose">
+            <p>The export is built. The wide review found that the first attempt quoted fields only when they held a comma, so a value with a line break split a row. Attempt 2 quotes every text field; the test <code>export_quotes_multiline</code> covers it.</p>
+          </div>
+        </article>
+
+        <section class="run" aria-label="Delivery run">
+          <div class="run-head">
+            <h2>Delivery run · attempt 2</h2>
+            <div class="evidence"><span>measured here</span><span class="num">13:39</span><span>commit 4c1e9a2</span></div>
+          </div>
+          <div class="req">
+            <span class="mark done glyph-only"><svg class="i"><use href="#s-done"/></svg><span>Passed</span></span>
+            <div class="req-title">Build and tests <span>· 214 passed, 0 failed</span></div>
+            <div class="req-tier">gate</div>
+          </div>
+          <div class="req">
+            <span class="mark done glyph-only"><svg class="i"><use href="#s-done"/></svg><span>Passed</span></span>
+            <div class="req-title">Wide review <span>· 1 finding, fixed in attempt 2</span></div>
+            <div class="req-tier">Codex · high</div>
+            <div class="req-more">Finding: a field with a line break splits a row. Answered by the test <code>export_quotes_multiline</code>.</div>
+          </div>
+          <div class="req">
+            <span class="mark done glyph-only"><svg class="i"><use href="#s-done"/></svg><span>Passed</span></span>
+            <div class="req-title">Close review <span>· no findings</span></div>
+            <div class="req-tier">Claude · sonnet</div>
+          </div>
+          <div class="req">
+            <span class="mark done glyph-only"><svg class="i"><use href="#s-done"/></svg><span>Passed</span></span>
+            <div class="req-title">Reader <span>· 3 of 3 requirements met</span></div>
+            <div class="req-tier">Claude · sonnet</div>
+            <div class="req-more">
+              <ul>
+                <li><span class="mark done glyph-only"><svg class="i"><use href="#s-done"/></svg><span>Met</span></span><span>The export respects the current filters. Read from <code>export_respects_filters</code>.</span></li>
+                <li><span class="mark done glyph-only"><svg class="i"><use href="#s-done"/></svg><span>Met</span></span><span>50,000 rows export without a timeout. Measured: 4.1 s, 38 MB peak.</span></li>
+                <li><span class="mark done glyph-only"><svg class="i"><use href="#s-done"/></svg><span>Met</span></span><span>Columns keep the list's order. Read from <code>export_column_order</code>.</span></li>
+              </ul>
+            </div>
+          </div>
+          <div class="req">
+            <span class="mark done glyph-only"><svg class="i"><use href="#s-done"/></svg><span>Done</span></span>
+            <div class="req-title">Landed on main <span>· 4c1e9a2</span></div>
+            <div class="req-tier">gate</div>
+          </div>
+          <div class="req">
+            <span class="mark needs glyph-only"><svg class="i"><use href="#s-needs"/></svg><span>Needs you</span></span>
+            <div class="req-title">Release 2.4.0 <span>· waits on your answer below</span></div>
+            <div class="req-tier">yours</div>
+          </div>
+        </section>
+
+        <section class="decision" id="decision" aria-label="Decision: publish orchard-web 2.4.0">
+          <div class="decision-head">
+            <span class="mark needs needs-mark"><svg class="i"><use href="#s-needs"/></svg><span>Needs you · a marked release</span></span>
+            <span class="mark done settled-line"><svg class="i"><use href="#s-done"/></svg><span>You answered: Publish</span></span>
+            <span class="small muted num">asked 13:41 by the release step</span>
+          </div>
+          <h2>Publish orchard-web 2.4.0 to the public registry?</h2>
+          <dl class="answers">
+            <dt>Publish</dt><dd>Version 2.4.0 is published from main at <code>4c1e9a2</code>. A published version cannot be taken back.</dd>
+            <dt>Not now</dt><dd>Nothing is published. The work stays landed on main and this line finishes.</dd>
+            <dt>Where to look</dt><dd>The changelog entry for 2.4.0, and the delivery run above.</dd>
+          </dl>
+          <div class="evidence"><span>checks measured here</span><span class="num">13:39</span><span>your policy puts marked releases to you</span></div>
+          <div class="acts">
+            <button class="btn primary hold" id="hold"><span>Hold to publish</span></button>
+            <button class="btn" id="not-now">Not now</button>
+            <span class="hint" id="hint">Hold for one second. This cannot be undone.</span>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <div class="dock">
+      <div class="composer">
+        <textarea id="say" rows="1" aria-label="Say something to this line" placeholder="Say something to this line"></textarea>
+        <div class="composer-row">
+          <span class="chip">orchard-web</span>
+          <span class="chip">to Builder</span>
+          <span class="spacer"></span>
+          <button class="btn primary send" aria-label="Send"><svg class="i"><use href="#i-send"/></svg></button>
+        </div>
+      </div>
+      <p class="dock-note">Enter sends · Shift + Enter for a new line</p>
+    </div>
+  </main>
+
+  <footer class="status">
+    <span class="mark done"><svg class="i"><use href="#s-done"/></svg><span>Host running</span></span>
+    <span><b class="num">1</b> waits on you</span>
+    <span class="num">3 moving</span>
+    <span>Accounts: 2 ready, 1 at its limit until 16:00</span>
+    <span class="spacer"></span>
+    <span>English · 中文</span>
+    <span class="num">0.4.0</span>
+  </footer>
+</div>
+
+<div class="scrim" id="palette" hidden>
+  <div class="palette" role="dialog" aria-label="Command palette">
+    <input id="palette-input" type="text" placeholder="Search sessions, places and commands" aria-label="Search sessions, places and commands">
+    <ul role="listbox">
+      <li role="option" aria-selected="true"><svg class="i"><use href="#i-plus"/></svg><span>New ask</span><small>Command</small></li>
+      <li role="option"><svg class="i"><use href="#i-desk"/></svg><span>Front desk: add a repository</span><small>Command</small></li>
+      <li role="option"><svg class="i"><use href="#i-studio"/></svg><span>Go to Studio</span><small>Place</small></li>
+      <li role="option"><svg class="i"><use href="#s-working"/></svg><span>修复导入时的时区偏移</span><small>Session · orchard-api</small></li>
+      <li role="option"><svg class="i"><use href="#i-theme"/></svg><span>Theme: light, dark or system</span><small>Setting</small></li>
+    </ul>
+  </div>
+</div>
+
+<script>
+(function () {
+  var root = document.documentElement, app = document.getElementById("app");
+
+  // Theme: system, light, dark, in turn.
+  var themes = ["system", "light", "dark"], at = 0, themeBtn = document.getElementById("theme");
+  themeBtn.addEventListener("click", function () {
+    at = (at + 1) % themes.length;
+    if (themes[at] === "system") root.removeAttribute("data-theme"); else root.setAttribute("data-theme", themes[at]);
+    themeBtn.title = "Theme: " + themes[at];
+    themeBtn.setAttribute("aria-label", "Theme: " + themes[at]);
+  });
+
+  // The sidebar as a drawer in a narrow window.
+  function drawer(open) { app.classList.toggle("drawer", open); }
+  document.getElementById("menu").addEventListener("click", function () { drawer(!app.classList.contains("drawer")); });
+  document.getElementById("drawer-scrim").addEventListener("click", function () { drawer(false); });
+
+  // The palette.
+  var palette = document.getElementById("palette");
+  function showPalette(open) { palette.hidden = !open; if (open) document.getElementById("palette-input").focus(); }
+  document.getElementById("open-palette").addEventListener("click", function () { drawer(false); showPalette(true); });
+  palette.addEventListener("click", function (e) { if (e.target === palette) showPalette(false); });
+  document.addEventListener("keydown", function (e) {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); showPalette(palette.hidden); }
+    if (e.key === "Escape") { showPalette(false); drawer(false); }
+  });
+
+  // The held press: the act runs only when the hold completes; letting go early does nothing.
+  var hold = document.getElementById("hold"), card = document.getElementById("decision"), hint = document.getElementById("hint"), timer;
+  function start() {
+    if (timer) return;
+    hold.classList.add("holding");
+    timer = setTimeout(function () { stop(); card.classList.add("settled"); }, 1000);
+  }
+  function stop() { clearTimeout(timer); timer = undefined; hold.classList.remove("holding"); }
+  hold.addEventListener("pointerdown", start);
+  ["pointerup", "pointerleave", "pointercancel", "blur"].forEach(function (n) { hold.addEventListener(n, stop); });
+  hold.addEventListener("keydown", function (e) { if (e.key === " " || e.key === "Enter") { e.preventDefault(); if (!e.repeat) start(); } });
+  hold.addEventListener("keyup", function (e) { if (e.key === " " || e.key === "Enter") stop(); });
+  document.getElementById("not-now").addEventListener("click", function () { hint.textContent = "In the product, this answers no in one press."; });
+
+  // Open at the newest entry, as a transcript does.
+  var scroll = document.getElementById("scroll");
+  scroll.scrollTop = scroll.scrollHeight;
+})();
+</script>
+</body>
+</html>
