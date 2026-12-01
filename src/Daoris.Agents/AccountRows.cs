@@ -23,6 +23,7 @@ internal static class AccountWords
         RefusedUnread = "agents.account.refused.unread", RefusedSignIn = "agents.account.refused.sign-in",
         RefusedSignInLate = "agents.account.refused.sign-in-late", RefusedSignInBusy = "agents.account.refused.sign-in-busy", DoneSignIn = "agents.account.done.sign-in";
     public const string ActSignIn = "agents.account.act.sign-in";
+    public const string PhaseStart = "agents.signin.phase.start", PhaseBrowser = "agents.signin.phase.browser", PhaseCheck = "agents.signin.phase.check";
 }
 
 /// <summary>What a sign-in came to: signed in or not, said in catalogue words.</summary>
@@ -43,6 +44,7 @@ public sealed class AccountRows : IRowSource
     // The highest version each id has had, a removal's included, so a row that comes back is newer than anything the page saw.
     readonly Dictionary<string, long> high = [];
     readonly HashSet<string> signingIn = [];
+    readonly Dictionary<string, List<PhaseFact>> phases = [];
     readonly long start;
 
     public AccountRows(Accounts accounts, IAgents agents, IClock clock)
@@ -161,17 +163,22 @@ public sealed class AccountRows : IRowSource
         var name = accounts.List().FirstOrDefault(a => a.Id == id)?.Name ?? throw new KeyNotFoundException(id.Value);
         var who = ("account", name);
         lock (gate)
+        {
             if (!signingIn.Add(id.Value)) return new(false, Say(AccountWords.RefusedSignInBusy, who));
+            phases[id.Value] = [.. Enum.GetValues<SignInPhase>().Select(p => new PhaseFact(p, p == SignInPhase.Starting ? RowState.Working : RowState.Idle, clock.Now))];
+            Refresh();
+        }
+        var verdict = new SignInVerdict(false, Say(AccountWords.RefusedSignInLate, who));   // what a sign-in that was cut short comes to
         try
         {
-            return await agents.SignInAsync(id, ct) switch
+            return verdict = await agents.SignInAsync(id, ct, phase => Reach(id, phase)) switch
             {
                 true => new(true, Say(AccountWords.DoneSignIn, who)),
                 false => new(false, Say(AccountWords.RefusedSignIn, who)),
-                null => new(false, Say(AccountWords.RefusedSignInLate, who)),
+                null => verdict,
             };
         }
-        finally { lock (gate) signingIn.Remove(id.Value); }
+        finally { Settle(id, verdict); }
     }
 
     static Answer Gone(Press press) => Refuse(AccountWords.RefusedRow, ("id", press.RowId));
@@ -187,7 +194,13 @@ public sealed class AccountRows : IRowSource
     {
         lock (gate)
         {
-            var current = accounts.List().Select(a => Build(a)).ToList();
+            var current = new List<Row>();
+            foreach (var account in accounts.List())
+            {
+                var steps = PhaseRows(account).ToList();
+                current.Add(Build(account) with { Children = [.. steps.Select(s => s.Id)] });
+                current.AddRange(steps);
+            }
             foreach (var fresh in current)
             {
                 var content = JsonSerializer.Serialize(fresh);
@@ -247,6 +260,44 @@ public sealed class AccountRows : IRowSource
         return new Row(a.Id.Value, RowKind, 0, Text.Written(a.Name), new Text(detail, null), state,
             waits is null ? null : Text.Of(waits), waiting ? newest?.ObservedAt : null,
             a.State == AccountState.Limited ? a.LimitedUntil : null, acts,
-            newest is null ? new Evidence("guessed", a.Added, null) : new Evidence(newest.Source == "readout" ? "read" : "said", newest.ObservedAt, null), []);
+            newest is null ? new Evidence("guessed", a.Added, null) : new Evidence(newest.Source == "readout" ? "read" : "said", newest.ObservedAt, null), [], Shape.Account);
+    }
+
+    // One sign-in's step, as it stands: the sign-in that is in flight, or the one that failed (its in-flight step Failed, with the sentence).
+    sealed record PhaseFact(SignInPhase Phase, RowState State, DateTimeOffset At, Words? Detail = null);
+
+    static string KeyOf(SignInPhase phase) => phase switch { SignInPhase.Starting => "start", SignInPhase.Browser => "browser", _ => "check" };
+
+    /// <summary>The phase rows of an account's sign-in, in their order: done ones, the one in flight (a wait for the owner's browser is a wait on them), the failed one, and those to come.</summary>
+    IEnumerable<Row> PhaseRows(AccountView a)
+    {
+        if (!phases.TryGetValue(a.Id.Value, out var list)) return [];
+        return list.Select(f => new Row($"{a.Id.Value}/phase/{KeyOf(f.Phase)}", "phase", 0, Text.Of(f.Phase switch { SignInPhase.Starting => AccountWords.PhaseStart, SignInPhase.Browser => AccountWords.PhaseBrowser, _ => AccountWords.PhaseCheck }, new Dictionary<string, string> { ["agent"] = a.Agent.Value }),
+            f.Detail is null ? null : new Text(f.Detail, null), f.State, null, f.State is RowState.Working or RowState.NeedsYou ? f.At : null, null, [],
+            new Evidence("measured", f.At, null), [], Shape.Phase));
+    }
+
+    // Each step before `reached` is done and `reached` is in flight; a step already failed or done is left as it is.
+    void Reach(AccountId id, SignInPhase reached)
+    {
+        lock (gate)
+        {
+            if (!phases.TryGetValue(id.Value, out var list)) return;
+            phases[id.Value] = [.. list.Select(f => f.Phase < reached && f.State != RowState.Done ? f with { State = RowState.Done, At = clock.Now }
+                : f.Phase == reached && f.State is RowState.Idle ? f with { State = reached == SignInPhase.Browser ? RowState.NeedsYou : RowState.Working, At = clock.Now } : f)];
+            Refresh();
+        }
+    }
+
+    // A sign-in over: signed in, its steps leave; not, the step in flight is the one that failed, and the steps stay until the next try.
+    void Settle(AccountId id, SignInVerdict verdict)
+    {
+        lock (gate)
+        {
+            signingIn.Remove(id.Value);
+            if (verdict.SignedIn || !phases.TryGetValue(id.Value, out var list)) phases.Remove(id.Value);
+            else phases[id.Value] = [.. list.Select(f => f.State is RowState.Working or RowState.NeedsYou ? f with { State = RowState.Failed, At = clock.Now, Detail = verdict.Words } : f)];
+            Refresh();
+        }
     }
 }

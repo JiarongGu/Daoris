@@ -47,11 +47,15 @@ public interface IAgents
     /// <summary>Signs the account in through the agent's own ACP door: true when the agent takes a session (signed in), false when it still
     /// refuses one for want of authentication, null when it could not be asked. A refusal makes the agent's `authenticate` run with the method it
     /// offers, which may open the owner's browser; the owner completes it there.</summary>
-    Task<bool?> SignInAsync(AccountId account, CancellationToken ct);
+    /// <paramref name="phase"/> hears each step as the sign-in reaches it, in order.
+    Task<bool?> SignInAsync(AccountId account, CancellationToken ct, Action<SignInPhase>? phase = null);
     /// <summary>The one way to ask an agent a question: a Read-mode run, every permission ask denied, ended at the deadline (TimedOut); a limit,
     /// sign-out or refusal is Refused, a crash Broken, a clean end Pass with the last message as said. It never reads the words.</summary>
     Task<InquiryAnswer> InquireAsync(Inquiry inquiry, CancellationToken ct);
 }
+
+/// <summary>The steps of a sign-in the owner can see: the agent starting, the owner completing the agent's own authentication (a browser it opens), and the check of who signed in.</summary>
+public enum SignInPhase { Starting, Browser, Checking }
 
 public enum EndKind { Done, Limit, Access, Transient, Fatal, Cancelled }
 

@@ -233,8 +233,7 @@ public class AccountRowsTests : IDisposable
         Assert.Equal(AccountWords.RefusedSignIn, refused.Refusal!.Key);
         var failed = await mirror.Until(m => Phases(m, id) == "start:Done browser:Failed check:Idle");
         Assert.Equal(AccountWords.RefusedSignIn, failed[id.Value + "/phase/browser"].Detail!.Words!.Key);
-        agents.SignInPhased = phase => { phase!(SignInPhase.Starting); return Task.FromResult<bool?>(true); };
-        accounts.Record(id, new SignedIn(clock.Now));
+        agents.SignInPhased = phase => { phase!(SignInPhase.Starting); accounts.Record(id, new SignedIn(clock.Now)); return Task.FromResult<bool?>(true); };
         Assert.Null((await rows.PressAsync(Press(row, "sign-in"), Guard())).Refusal);
         await mirror.Until(m => m[id.Value].Children.Count == 0);
     }

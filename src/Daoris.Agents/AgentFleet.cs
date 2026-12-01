@@ -129,7 +129,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
 
     public Task<InquiryAnswer> InquireAsync(Inquiry inquiry, CancellationToken ct) => Inquiries.AskAsync(this, inquiry, ct);
 
-    public async Task<bool?> SignInAsync(AccountId account, CancellationToken ct)
+    public async Task<bool?> SignInAsync(AccountId account, CancellationToken ct, Action<SignInPhase>? phase = null)
     {
         var fact = accounts.Fact(account);
         var adapter = accounts.AdapterOf(fact);
@@ -144,7 +144,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(o.SignInTimeout);
         bool? signedIn;
-        try { signedIn = await door.SignInAsync(limit.Token); }
+        try { signedIn = await door.SignInAsync(phase, limit.Token); }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { signedIn = null; }   // the door reaps its own process
         if (signedIn is { } known) accounts.Record(account, known ? new SignedIn(clock.Now) : new SignedOut(clock.Now, "the agent asked for authentication"));
         return signedIn;

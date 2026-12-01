@@ -58,7 +58,8 @@ sealed class OwnerRows(Home home, Units units, Verbs verbs, Daoris.Kernel.IClock
         {
             "composer/ask" when Picked("repo", "repository/") is { } repo && Field("words") is { } said => ["ask", repo, said],
             "composer/repository" when Field("path") is { } path => ["repo", "add", Field("name") ?? Verbs.NameOf(path), path],
-            "composer/account" when Picked("agent", "choice/agent/") is { } agent && Field("name") is { } name => ["account", "add", agent, name, "--machine"],
+            "composer/account" when Picked("agent", "choice/agent/") is { } agent && Field("name") is { } name =>
+                press.Verb == "add-machine" ? ["account", "add", agent, name, "--machine"] : ["account", "add", agent, name],
             _ => null,
         };
         if (words is null) return Refuse("host.refused.payload");
@@ -80,13 +81,14 @@ sealed class OwnerRows(Home home, Units units, Verbs verbs, Daoris.Kernel.IClock
         {
             var repositories = home.Repositories().OrderBy(r => r.Key, StringComparer.Ordinal).Select(r =>
                 new Row($"repository/{r.Key}", "repository", 0, Text.Written(r.Key), Text.Written(r.Value), RowState.Idle, null, null, null, [], Seen("read"), [])).ToList();
-            var agents = units.Fleet.Known.Where(a => units.Accounts.MachineHomeOf(a.Id) is not null).Select(a =>
+            var agents = units.Fleet.Known.Select(a =>
                 new Row($"choice/agent/{a.Id.Value}", "choice", 0, Text.Written(a.Id.Value), null, RowState.Idle, null, null, null, [], Seen("read"), [])).ToList();
             // What each composer takes: the act that sends, the field the words fill, and the one of its children to pick (named by the payload key it fills).
-            Row Composer(string id, string verb, IReadOnlyList<Row> children, string field, int lines, string? pick = null, bool folder = false) =>
-                new($"composer/{id}", ComposerKind, 0, Text.Of($"host.composer.{id}"), null, RowState.Idle, null, null, null, [], Seen("measured"), [.. children.Select(c => c.Id)], Shape.Form,
+            // The account composer's other act sends the same words into the machine's own sign-in instead of a home of Daoris's own.
+            Row Composer(string id, string verb, IReadOnlyList<Row> children, string field, int lines, string? pick = null, bool folder = false, IReadOnlyList<Act>? acts = null) =>
+                new($"composer/{id}", ComposerKind, 0, Text.Of($"host.composer.{id}"), null, RowState.Idle, null, null, null, acts ?? [], Seen("measured"), [.. children.Select(c => c.Id)], Shape.Form,
                     Form: new FormSpec(new Act(verb, new Words($"host.act.{id}"), false), field, new Words($"host.form.{field}"), lines, pick, pick is null ? null : new Words($"host.form.pick.{pick}"), folder ? "path" : null));
-            foreach (var fresh in new[] { Composer("ask", "ask", repositories, "words", 3, "repo"), Composer("repository", "add", [], "name", 1, folder: true), Composer("account", "add", agents, "name", 1, "agent") }.Concat(repositories).Concat(agents))
+            foreach (var fresh in new[] { Composer("ask", "ask", repositories, "words", 3, "repo"), Composer("repository", "add", [], "name", 1, folder: true), Composer("account", "add", agents, "name", 1, "agent", acts: [new Act("add-machine", new Words("host.act.account-machine"), false)]) }.Concat(repositories).Concat(agents))
             {
                 var content = JsonSerializer.Serialize(fresh);
                 if (known.TryGetValue(fresh.Id, out var last) && last.Content == content) continue;

@@ -84,11 +84,11 @@ publishes, one for each fact the owner reads, at the fact's time; a saying or a 
 module has open shows (`views.refused.place` otherwise), and only the seat's owner presses at all.
 
 The three composers are rows of kind `composer` (`composer/ask`, `composer/repository`, `composer/account`) published by the Host (`OwnerRows`), with the
-registered repositories (kind `repository`, read from `repositories.json`) and the agents that have a sign-in of the machine's own (kind `choice`) as children. A
+registered repositories (kind `repository`, read from `repositories.json`) and the agents (kind `choice`) as children. A
 press carries the owner's words as its payload (`{ repo, words }`, `{ path, name? }`, `{ agent, name }`; a pick, `repo` or `agent`, is the id of the choice row, never its title, and the Host reads it among the composer's own children) and runs the verb of the command line (`ask`, `repo
-add`, `account add --machine`) through `Verbs` as the owner, so each is judged where it was; a refusal comes back as its words. The folder is chosen in
+add`, `account add`) through `Verbs` as the owner, so each is judged where it was; a refusal comes back as its words. The account composer sends `add` into a home of Daoris's own and offers `add-machine` (`account add --machine`, the agent's own sign-in on this machine; refused in words for a kind signed in by a key). The folder is chosen in
 Shenora's folder dialog (its `FileDialogModule` is registered and the shell offers the folder picker). Signing in is the act `sign-in` of a signed-out account's
-row, which runs the agent's own authentication through the same call the verb `account sign-in` makes: Agents judges and words it (`AccountRows.SignInAsync`), and a second sign-in for an account while one is in flight is refused with words. The page draws all of it (`organisms/composer`,
+row, which runs the agent's own authentication through the same call the verb `account sign-in` makes: Agents judges and words it (`AccountRows.SignInAsync`), and a second sign-in for an account while one is in flight is refused with words. An account row is drawn as `Shape.Account`; while its sign-in runs it names phase rows (`Shape.Phase`: Starting, Waiting on your browser, Checking who signed in, each Done, in flight, Failed with the refusal's words, or Idle to come) as children, which leave when it is signed in and stay, the failed one marked, after a sign-in that did not come to pass. The page draws all of it (`organisms/composer`,
 `section`, `places/`); the layer check also fails a page file outside `core` that judges: a state compared with a state's name, a clock read for a wait or a
 deadline, an act looked for among a row's acts. That rule is a net of known shapes, not a proof: a page file can judge in a shape the check does not name, so the review reads the page for judgement, and the check is not taken as having read it.
 

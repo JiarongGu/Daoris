@@ -22,5 +22,8 @@
   "agents.account.refused.sign-in": { "en": "{account} is signed out: the agent asked for authentication and it was not completed", "zh": "{account}尚未登录：智能体要求认证，而认证没有完成" },
   "agents.account.refused.sign-in-late": { "en": "{account}: the sign-in did not finish in time", "zh": "{account}：登录没有及时完成" },
   "agents.account.refused.sign-in-busy": { "en": "{account} is already being signed in", "zh": "{account}正在登录" },
+  "agents.signin.phase.start": { "en": "Starting {agent}", "zh": "正在启动 {agent}" },
+  "agents.signin.phase.browser": { "en": "Waiting on your browser", "zh": "等你在浏览器中完成" },
+  "agents.signin.phase.check": { "en": "Checking who signed in", "zh": "正在确认登录的是谁" },
   "agents.account.done.sign-in": { "en": "{account} is signed in", "zh": "{account}已登录" }
 }
