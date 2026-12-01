@@ -199,6 +199,7 @@ public static class Places
                 [
                     new Section("section/accounts", "views.studio.accounts", Ids(accounts), Lead: Own("composer/account")),
                     new Section("section/repositories", "views.studio.repositories", Ids(repositories), Lead: Own("composer/repository")),
+                    new Section("section/plugins", "views.studio.plugins", Ids(ByTitle(OfKind(rows, "plugin")))),   // added at the seat (`plugin add`), each with its switch
                 ], [], side: StudioSideOf(accounts, repositories, rows), opens: repositories.ToDictionary(r => r.Id, r => $"{RepositoryPrefix}{r.Id["repository/".Length..]}"));   // a repository's line opens its set-up
             default:
                 var line = place[SessionPrefix.Length..];

@@ -30,6 +30,8 @@ public sealed record DeliveryOptions(ICopies Copies, Func<RepoId, string> Locate
     /// sets them; with none, a run is acted on only when asked (`LookAsync`) or when a holder's answer comes.</summary>
     public Bus? Bus { get; init; }
     public Actor? Self { get; init; }
+    /// <summary>The routes plugins serve, for a repository whose declaration lands through one (`delivery.route`); with none, such a run waits on `route`.</summary>
+    public IRoutes? Routes { get; init; }
 }
 
 static class Families
@@ -65,6 +67,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
     readonly Dictionary<string, Acting> acting = [];   // the runs an act is carrying out now
     readonly Dictionary<string, Task<HolderAnswer>> answers = [];   // each holder's question waited on, by its id
     readonly HashSet<string> taken = [];   // the questions this process wrote the receipt of
+    readonly HashSet<string> routing = [];   // each route request whose end is waited on
     readonly Dictionary<string, int> rechecks = [];   // the looks again in a row at a run's block
     readonly Dictionary<string, List<Channel<(long Seq, RunFact Fact)>>> watchers = [];
     readonly CancellationTokenSource life = new();

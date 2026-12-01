@@ -73,7 +73,7 @@ public sealed class HeldProcesses
             child.Dispose();
             throw;
         }
-        return new HeldProcess(child, job, () => records.Delete(child.Id.ToString()));
+        return new HeldProcess(child, job, () => records.Delete(child.Id.ToString()), spec.MaxLine);
     }
 
     /// <summary>Ends each recorded process that is older than <paramref name="olderThan"/> and whose owner is gone. A record whose
@@ -140,11 +140,13 @@ public sealed class HeldProcess : IAsyncDisposable
 {
     readonly Child child;
     readonly JobObject? job;
+    readonly int maxLine;
 
-    internal HeldProcess(Child child, JobObject? job, Action dropRecord)
+    internal HeldProcess(Child child, JobObject? job, Action dropRecord, int maxLine)
     {
         this.child = child;
         this.job = job;
+        this.maxLine = maxLine;
         Id = child.Id;
         Exited = Task.Run(async () =>
         {
@@ -157,8 +159,8 @@ public sealed class HeldProcess : IAsyncDisposable
 
     public int Id { get; }
     public StreamWriter Input => child.Input;
-    public IAsyncEnumerable<string> Lines => ReadLines(child.Output);
-    public IAsyncEnumerable<string> ErrorLines => ReadLines(child.Error);
+    public IAsyncEnumerable<string> Lines => ReadLines(child.Output, maxLine);
+    public IAsyncEnumerable<string> ErrorLines => ReadLines(child.Error, maxLine);
     public Task<int> Exited { get; }
 
     /// <summary>Whether the process is in this one's job (always false where there is none).</summary>
@@ -180,8 +182,27 @@ public sealed class HeldProcess : IAsyncDisposable
         child.Dispose();
     }
 
-    static async IAsyncEnumerable<string> ReadLines(StreamReader reader, [EnumeratorCancellation] CancellationToken ct = default)
+    /// <summary>Each line, ended as a reader's line is (`\n`, `\r` or `\r\n`); a line that runs past <paramref name="max"/> characters ends the read with
+    /// an InvalidDataException, so a writer that never ends its line cannot fill the reader's memory.</summary>
+    static async IAsyncEnumerable<string> ReadLines(StreamReader reader, int max, [EnumeratorCancellation] CancellationToken ct = default)
     {
-        while (await reader.ReadLineAsync(ct) is { } line) yield return line;
+        var line = new StringBuilder();
+        var buffer = new char[4096];
+        var afterReturn = false;
+        for (int read; (read = await reader.ReadAsync(buffer, ct)) > 0;)
+            for (var at = 0; at < read; at++)
+            {
+                var c = buffer[at];
+                if (afterReturn && c == '\n') { afterReturn = false; continue; }
+                afterReturn = c == '\r';
+                if (c is '\r' or '\n')
+                {
+                    yield return line.ToString();
+                    line.Clear();
+                }
+                else if (line.Length == max) throw new InvalidDataException($"a line ran past {max} characters");
+                else line.Append(c);
+            }
+        if (line.Length > 0) yield return line.ToString();
     }
 }

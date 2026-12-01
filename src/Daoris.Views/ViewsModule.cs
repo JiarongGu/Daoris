@@ -15,7 +15,7 @@ public sealed record Seat(ViewService Views, Actor Owner);
 /// stands or the refusal's words, and each change of the place is pushed as the event `CHANGE`. It judges nothing: the rows are the units'.</summary>
 public sealed class ViewsModule : ModuleBase, IDisposable
 {
-    public const string Name = "VIEWS", ChangeEvent = "CHANGE";
+    public const string Name = "VIEWS", ChangeEvent = "CHANGE", GotoEvent = "GOTO";
 
     readonly Seat seat;
     readonly IEventBus bus;
@@ -42,6 +42,12 @@ public sealed class ViewsModule : ModuleBase, IDisposable
             case "OPEN":
                 var open = request.Payload?.Deserialize<OpenRequest>(Messages.Json) ?? throw new ShenoraException("VIEWS_NO_PLACE");
                 return Palette.Is(open.Place) ? await PaletteAsync(open, ct) : await SnapshotAsync(open.Place, Math.Clamp(open.Tail ?? Places.Tail, 1, 5000), ct);
+            case "LOOK":   // the page's heartbeat: the answer is its proof that the host hears it; it says nothing of the window, which the desktop knows
+                return Element(new { });
+            case "FAULT":   // the page stopped: the host writes what it says to its log
+                var fault = request.Payload?.Deserialize<FaultRequest>(Messages.Json) ?? throw new ShenoraException("VIEWS_BAD_FAULT");
+                seat.Views.Fault(fault.Message, fault.Stack);
+                return Element(new { });
             case "SHUT":   // the palette closed: a press on one of its rows goes nowhere any more
                 seat.Views.Shut((request.Payload?.Deserialize<ShutRequest>(Messages.Json) ?? throw new ShenoraException("VIEWS_NO_PLACE")).Place);
                 return Element(new { });
@@ -80,12 +86,14 @@ public sealed class ViewsModule : ModuleBase, IDisposable
     async Task<JsonElement> SnapshotAsync(string name, int tail, CancellationToken ct)
     {
         if (!Places.Exists(name)) throw new ShenoraException("VIEWS_NO_PLACE", "place", name);
+        seat.Views.Announce();   // the waits not yet shown are rows of the shell, judged as the window stands now
         await writing.WaitAsync(ct);
         try
         {
             this.tail = tail;
             var rows = seat.Views.Compose(name, seat.Views.Since, tail);
             place = name;
+            seat.Views.Viewing(name);
             sent.Clear();
             foreach (var row in rows.Values) sent[row.Id] = row.Version;
             return Element(new SnapshotMsg(name, ++seq, [.. rows.Values]));
@@ -101,6 +109,7 @@ public sealed class ViewsModule : ModuleBase, IDisposable
             while (!ct.IsCancellationRequested)
             {
                 var next = seat.Views.Changed();   // taken before the rows are read, so a change during the read is not missed
+                seat.Views.Announce();
                 await writing.WaitAsync(ct);
                 try
                 {
@@ -118,10 +127,17 @@ public sealed class ViewsModule : ModuleBase, IDisposable
                     }
                 }
                 finally { writing.Release(); }
+                await GoAsync();
                 await next.WaitAsync(ct);
             }
         }
         catch (OperationCanceledException) { }
+    }
+
+    /// <summary>The places a click on a notice asked to open, told once each.</summary>
+    async Task GoAsync()
+    {
+        foreach (var go in seat.Views.TakeGoes()) await bus.EmitAsync(Name, GotoEvent, Element(new GotoMsg(go)));
     }
 
     /// <summary>Ends the push loop. It does not wait for it: the window's thread disposes the module, and the loop's continuations may be waiting for that thread.</summary>

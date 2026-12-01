@@ -60,12 +60,13 @@ public class LandTests
         await rig.Delivery.SubmitAsync(run, commit, Bound);
         var looking = rig.Delivery.LookAsync(Bound);
         string? pid = null;
-        while (pid is null || !File.Exists(pid) || new FileInfo(pid).Length == 0)   // the gate writes its process id in the copy the merge result is proved in
+        int? id;
+        while ((id = GatePid.Read(pid)) is null)   // the gate writes its process id in the copy the merge result is proved in
         {
             if (pid is null) try { pid = Path.Combine(rig.CopyPath($"prove/{run.Value}"), "pid.txt"); } catch (ArgumentOutOfRangeException) { }
             await Task.Delay(50, Bound);
         }
-        var process = System.Diagnostics.Process.GetProcessById(int.Parse(File.ReadAllText(pid)));
+        var process = System.Diagnostics.Process.GetProcessById(id.Value);
 
         await rig.Delivery.StopAsync(run, "no longer wanted", Bound);
         await looking;

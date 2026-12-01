@@ -28,6 +28,12 @@ public sealed record Gone(string Id, long Version);
 /// <summary>Event `CHANGE`: whole rows upserted, ids removed; `Seq` follows the one before it by one.</summary>
 public sealed record ChangeMsg(long Seq, IReadOnlyList<Row> Upsert, IReadOnlyList<Gone> Remove);
 
+/// <summary>Request `FAULT`: the page stopped (a render fault its boundary caught); the host writes the message and the component stack to its log.</summary>
+public sealed record FaultRequest(string Message, string Stack);
+
+/// <summary>Event `GOTO`: a click on a notice outside the window asks it to open `Place`.</summary>
+public sealed record GotoMsg(string Place);
+
 public static class Messages
 {
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
@@ -37,8 +43,8 @@ public static class Messages
     };
 
     /// <summary>What the page may send and what it may receive: the type generator's whole input, beside the kernel's rows.</summary>
-    public static readonly IReadOnlyList<Type> ToHost = [typeof(OpenRequest), typeof(ShutRequest), typeof(PressRequest)];
-    public static readonly IReadOnlyList<Type> FromHost = [typeof(SnapshotMsg), typeof(ChangeMsg), typeof(PressReply)];
+    public static readonly IReadOnlyList<Type> ToHost = [typeof(OpenRequest), typeof(ShutRequest), typeof(PressRequest), typeof(FaultRequest)];
+    public static readonly IReadOnlyList<Type> FromHost = [typeof(SnapshotMsg), typeof(ChangeMsg), typeof(PressReply), typeof(GotoMsg)];
     public static readonly IReadOnlyList<Type> Parts = [typeof(Words), typeof(Text), typeof(Act), typeof(Evidence), typeof(FormSpec), typeof(Row), typeof(Gone)];
     public static readonly IReadOnlyList<Type> Enums = [typeof(RowState), typeof(Shape)];
 }

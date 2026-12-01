@@ -2,7 +2,7 @@ using Daoris.Kernel.Rows;
 
 namespace Daoris.Kernel;
 
-public enum ActorKind { Owner, Agent, Job, Anonymous }
+public enum ActorKind { Owner, Agent, Job, Anonymous, Plugin }
 
 /// <summary>Where an actor works, given at its start and never changed by itself; Agent is the kind of agent behind it, where one is.</summary>
 public sealed record ActorScope(string? Role = null, string? Line = null, string? Repository = null, string? Agent = null);

@@ -76,6 +76,27 @@ public sealed class NobodyCasts : ICasting
     public Casted? Of(string role, RepoId repo) => null;
 }
 
+/// <summary>What a landing through a route asks (D387): the run's repository, the branch the Host pushed, the line and the commit to bring onto it, and
+/// the key the plugin performs it under (`&lt;run&gt;/&lt;commit&gt;`), the same for every ask about that candidate, so asking again finds what was done.</summary>
+public sealed record RouteCall(string Route, string Repository, string Branch, string Line, string Commit, string Key)
+{
+    /// <summary>Perform the landing under the key: open the pull request, or find the one opened under it.</summary>
+    public const string Perform = "route.perform@1";
+    /// <summary>What was done under the key: a pass where the landing was performed (its words say what), red where nothing was.</summary>
+    public const string State = "route.state@1";
+}
+
+/// <summary>The routes plugins declare (`<plugin>/<route>`): a landing performed outside the Host, a pull request opened or found. The plugin's answer
+/// is the request's end on the bus; `Landed` is still written only where Copies finds the candidate on the line. The plugins unit implements it; the
+/// composition wires it into Delivery.</summary>
+public interface IRoutes
+{
+    /// <summary>Opens the request of <paramref name="kind"/> (<see cref="RouteCall.Perform"/> or <see cref="RouteCall.State"/>) about
+    /// <paramref name="subject"/> to the plugin that declares the route, switched on and granted, and delivers it with the call's key; returns the
+    /// request's id. Refused (an InvalidOperationException) where none serves it.</summary>
+    string Ask(string kind, RouteCall call, string subject, Actor asker, DateTimeOffset deadline);
+}
+
 /// <summary>The roles a casting row names, the one list: a repository's set-up casts them and the Settings page offers them to the risk policy.</summary>
 public static class CastRoles
 {

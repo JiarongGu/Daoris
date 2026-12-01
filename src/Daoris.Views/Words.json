@@ -47,6 +47,7 @@
   "views.asks.list": { "en": "Asks", "zh": "请求" },
   "views.studio.accounts": { "en": "Accounts", "zh": "账号" },
   "views.studio.repositories": { "en": "Repositories", "zh": "仓库" },
+  "views.studio.plugins": { "en": "Plugins", "zh": "插件" },
   "views.palette.ask": { "en": "Ask the front desk: “{query}”", "zh": "问前台：“{query}”" },
   "views.palette.nothing": { "en": "Nothing matches “{query}”", "zh": "没有匹配“{query}”的内容" },
   "views.palette.settings": { "en": "Settings", "zh": "设置" },
@@ -104,5 +105,7 @@
   "views.settings.proposal": { "en": "Waiting on you", "zh": "等你接受" },
   "views.settings.risk.owner": { "en": "Acts that are the owner’s", "zh": "归所有者的操作" },
   "views.settings.risk.role": { "en": "Acts a role answers", "zh": "由角色回答的操作" },
-  "views.settings.risk.none": { "en": "Acts nothing is asked for", "zh": "无需询问的操作" }
+  "views.settings.risk.none": { "en": "Acts nothing is asked for", "zh": "无需询问的操作" },
+  "views.announce.headline": { "en": "Daoris needs you", "zh": "Daoris 需要你" },
+  "views.announce.waits": { "en": "Waiting on you: {title}", "zh": "等你处理：{title}" }
 }

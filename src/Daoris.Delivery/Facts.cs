@@ -15,6 +15,7 @@ namespace Daoris.Delivery;
 [JsonDerivedType(typeof(Returned), "returned")]
 [JsonDerivedType(typeof(Stopped), "stopped")]
 [JsonDerivedType(typeof(Deciding), "deciding")]
+[JsonDerivedType(typeof(Routed), "routed")]
 public abstract record RunFact;
 
 /// <summary>The copy the run took; its path goes to the builder, never to a row.</summary>
@@ -41,6 +42,10 @@ public sealed record Stopped(string Reason, string? Question = null) : RunFact;
 /// waits on its answer, with the conflict it was asked about.</summary>
 public sealed record Deciding(string Role, string Question, string Commit, string Line, string Tip, IReadOnlyList<string> Paths) : RunFact;
 
+/// <summary>The candidate put to the declared route: an <c>Ask</c> (perform, or what was done) under the key `&lt;run&gt;/&lt;commit&gt;`. A perform is
+/// written as intended, with no request, before it is sent, then with the bus request that carries it, whose end wakes the run.</summary>
+public sealed record Routed(string Route, string Commit, string Ask, string? Request = null) : RunFact;
+
 /// <summary>An answer as the fold keeps it, with who gave it and when.</summary>
 internal sealed record Reply(string Requirement, string Answerer, Outcome Outcome, string? Findings, string Key, string? Tier, DateTimeOffset At);
 
@@ -51,7 +56,7 @@ internal sealed record RunState(
     IReadOnlyDictionary<string, Reply> Kept, IReadOnlyList<Reply> History, Asked? Open, DateTimeOffset OpenAt, Red? Red, DateTimeOffset RedAt,
     Landed? Landed, DateTimeOffset LandedAt, bool Freed, DateTimeOffset FreedAt, Stopped? Stopped, DateTimeOffset StoppedAt,
     Blocked? Block, DateTimeOffset BlockedAt, int Conflicts = 0, bool Conflicted = false, int Attempts = 0, DateTimeOffset? FirstSubmittedAt = null,
-    Deciding? Deciding = null, IReadOnlyList<string>? Asks = null)
+    Deciding? Deciding = null, IReadOnlyList<string>? Asks = null, Routed? Routing = null)
 {
     // Attempts counts the candidates submitted (the run's card says which one it is on) and FirstSubmittedAt is when the first came: where the run's card stands in the line's story.
     // Conflicts is the landing conflicts in a row: each attempt (a submitted candidate) that ended in a conflict adds one, an attempt that
@@ -85,7 +90,8 @@ internal sealed record RunState(
                 state = state with { Asks = [.. state.Asks ?? [], asked] };
             state = fact switch
             {
-                Submitted s => state with { Attempts = state.Attempts + 1, FirstSubmittedAt = state.FirstSubmittedAt ?? at, Candidate = s.Candidate, CandidateAt = at, Paths = s.Paths ?? [], History = [], Open = null, Red = null, Conflicts = state.Conflicted ? state.Conflicts : 0, Conflicted = false, Deciding = null },
+                Submitted s => state with { Attempts = state.Attempts + 1, FirstSubmittedAt = state.FirstSubmittedAt ?? at, Candidate = s.Candidate, CandidateAt = at, Paths = s.Paths ?? [], History = [], Open = null, Red = null, Conflicts = state.Conflicted ? state.Conflicts : 0, Conflicted = false, Deciding = null, Routing = null },
+                Routed r when r.Commit == state.Candidate?.Commit => state with { Routing = r },
                 Daoris.Delivery.Deciding d when d.Commit == state.Candidate?.Commit => state with { Deciding = d },
                 Asked a when a.Commit == state.Candidate?.Commit => state with { Open = a, OpenAt = at },
                 Answered a => Answer(state, a, at),

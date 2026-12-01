@@ -1,0 +1,85 @@
+using Daoris.Kernel;
+using Xunit;
+
+namespace Daoris.Delivery.Tests;
+
+[Trait("Category", "Process")]
+public class RouteTests
+{
+    [Fact]
+    public async Task A_landing_through_a_route_is_believed_only_where_the_line_holds_the_candidate()
+    {
+        using var rig = new Rig("""{ "delivery": { "route": "stub/land" } }""", bus: true);
+        var routes = new AnsweringRoutes(rig.Bus!);
+        rig.Routes = routes;
+        rig.Open();
+        var (run, commit) = await rig.Build("work", "y.txt", "y\n");
+
+        await rig.Delivery.SubmitAsync(run, commit, Rig.Bound);
+        await rig.UntilFact(run, f => f is Blocked { On: "route" } b && b.Why.Contains("opened pull request 7"));
+
+        Assert.Equal(new RouteCall("stub/land", Rig.Id.Value, "work", "main", commit, $"{run.Value}/{commit}"), routes.Called);
+        Assert.Empty(rig.All(run).OfType<Landed>());
+        Assert.Equal((Step.Land, "route"), (rig.Delivery.Judge(run).Step, rig.Delivery.Judge(run).On));
+
+        rig.Repo.Git("merge", "--no-ff", "-m", "the pull request merged", commit);   // the host merged the request
+        await rig.Delivery.LookAsync(Rig.Bound);
+
+        Assert.Equal(rig.Repo.Git("rev-parse", "main").Trim(), Assert.Single(rig.All(run).OfType<Landed>()).Witness);
+        Assert.Equal(Step.Done, rig.Delivery.Judge(run).Step);
+    }
+
+    [Fact]
+    public async Task A_host_that_died_between_asking_the_route_and_its_answer_asks_what_was_done_and_never_performs_twice()
+    {
+        using var rig = new Rig("""{ "delivery": { "route": "stub/land" } }""", bus: true);
+        var routes = new KeyedRoutes(rig.Bus!);
+        rig.Routes = routes;
+        rig.Open();
+        var (run, commit) = await rig.Build("work", "y.txt", "y\n");
+        await rig.Delivery.SubmitAsync(run, commit, Rig.Bound);
+        await rig.UntilFact(run, f => f is Blocked { On: "route" } b && b.Why.StartsWith("asked", StringComparison.Ordinal));   // performed; no answer yet
+
+        rig.Bus!.End(routes.Asked[0].Request, Outcome.Broken, "the plugin's process ended with the host before it answered", Actor.Anonymous);   // as the next start ends it
+        rig.Open();
+        await rig.Delivery.LookAsync(Rig.Bound);
+        await rig.UntilFact(run, f => f is Blocked { On: "route" } b && b.Why.Contains("pull request 7 is open"));
+
+        var key = $"{run.Value}/{commit}";
+        Assert.Equal([(RouteCall.Perform, key), (RouteCall.State, key)], routes.Asked.Select(a => (a.Kind, a.Call.Key)));
+        Assert.Empty(rig.All(run).OfType<Landed>());   // the line is still the proof
+    }
+}
+
+/// <summary>A route whose plugin answers at once that it opened the pull request, as the request's end on the bus.</summary>
+sealed class AnsweringRoutes(Bus bus) : IRoutes
+{
+    public RouteCall? Called;
+
+    public string Ask(string kind, RouteCall call, string subject, Actor asker, DateTimeOffset deadline)
+    {
+        Called = call;
+        var request = bus.Open(new Request("plugin:stub", deadline, subject), asker);
+        bus.End(request, Outcome.Pass, "opened pull request 7", asker);
+        return request;
+    }
+}
+
+/// <summary>A route whose plugin performs under a key and never answers it (its host dies first); asked the key's state, it says what was done.</summary>
+sealed class KeyedRoutes(Bus bus) : IRoutes
+{
+    public readonly List<(string Kind, RouteCall Call, string Request)> Asked = [];
+
+    public string Ask(string kind, RouteCall call, string subject, Actor asker, DateTimeOffset deadline)
+    {
+        var request = bus.Open(new Request("plugin:stub", deadline, subject), asker);
+        bool performed;
+        lock (Asked)
+        {
+            performed = Asked.Any(a => a.Kind == RouteCall.Perform && a.Call.Key == call.Key);
+            Asked.Add((kind, call, request));
+        }
+        if (kind == RouteCall.State) bus.End(request, performed ? Outcome.Pass : Outcome.Red, performed ? "pull request 7 is open" : "nothing was done under it", asker);
+        return request;
+    }
+}

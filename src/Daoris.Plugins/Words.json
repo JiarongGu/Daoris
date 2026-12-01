@@ -1,0 +1,6 @@
+{
+  "plugins.version": { "en": "Version {version}; it declares {declares}", "zh": "版本 {version}；声明：{declares}" },
+  "plugins.act.on": { "en": "Switch on", "zh": "开启" },
+  "plugins.act.off": { "en": "Switch off", "zh": "关闭" },
+  "plugins.refused": { "en": "Refused: {why}", "zh": "已拒绝：{why}" }
+}

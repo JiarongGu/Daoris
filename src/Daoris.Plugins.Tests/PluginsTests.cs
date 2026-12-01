@@ -1,0 +1,450 @@
+using System.Diagnostics;
+using System.Text.Json;
+using Daoris.Kernel;
+using Daoris.Kernel.Rows;
+using Daoris.Kernel.Tests;
+using Xunit;
+
+namespace Daoris.Plugins.Tests;
+
+[Trait("Category", "Process")]
+public class PluginsTests
+{
+    [Theory]
+    [InlineData("cut", "plugin.json")]
+    [InlineData("wire", "wire 9")]
+    [InlineData("section", "panels")]
+    [InlineData("speechless", "command")]
+    [InlineData("outside", "outside its app folder")]
+    [InlineData("reserved", "reserved")]
+    public async Task A_manifest_that_does_not_read_is_refused_and_nothing_runs(string fault, string reason)
+    {
+        await using var rig = new Rig();
+        var manifest = fault switch
+        {
+            "cut" => Rig.Manifest("ok")[..40],
+            "wire" => Rig.Manifest("ok").Replace("\"wire\": 1", "\"wire\": 9"),
+            "section" => Rig.Manifest("ok", extra: """, "panels": [ { "name": "board" } ]"""),
+            "outside" => """{ "id": "stub", "version": "1.0.0", "wire": 1, "command": [ "${data}/run.exe" ], "routes": [ { "name": "land" } ] }""",
+            "reserved" => Rig.Manifest("ok").Replace("\"id\": \"stub\"", "\"id\": \"held\""),   // the unit's own folder beside the plugins'
+            _ => """{ "id": "stub", "version": "1.0.0", "wire": 1, "routes": [ { "name": "land" } ] }""",
+        };
+        var refused = Assert.Throws<PluginRefusedException>(() => rig.Plugins.Add(rig.Source(manifest), rig.Owner));
+
+        Assert.Contains(reason, refused.Message);
+        Assert.Empty(rig.Plugins.List());
+        Assert.False(Directory.Exists(rig.Sub("plugins/stub")));
+        Assert.Throws<PluginRefusedException>(() => rig.Perform());
+    }
+
+    [Fact]
+    public async Task A_plugin_is_off_until_the_owner_switches_it_on_and_an_agent_cannot()
+    {
+        await using var rig = new Rig();
+        var source = rig.Source(Rig.Manifest("ok"));
+        Assert.Throws<PluginRefusedException>(() => rig.Plugins.Add(source, rig.Agent));
+
+        Assert.False(rig.Plugins.Add(source, rig.Owner).On);
+        Assert.Throws<PluginRefusedException>(() => rig.Perform());
+        Assert.Throws<PluginRefusedException>(() => rig.Plugins.Switch("stub", true, rig.Agent, rig.Plugins.Installed("stub").Digest));
+        Assert.Throws<PluginRefusedException>(() => rig.Plugins.Switch("stub", true, rig.Owner, "a digest it was never shown"));
+        Assert.False(rig.Plugins.Get("stub")!.On);
+
+        var row = await rig.Row("stub");   // what it declares, which its row's switch grants as the row was read
+        Assert.Contains("routes/land", row.Detail!.Words!.Args!["declares"]);
+        Assert.NotNull((await rig.Plugins.Rows.PressAsync(new Press(row.Id, "on", null, row.Version - 1, rig.Owner), Rig.Bound)).Refusal);
+        Assert.Null((await rig.Plugins.Rows.PressAsync(new Press(row.Id, "on", null, row.Version, rig.Owner), Rig.Bound)).Refusal);
+        Assert.Equal(Outcome.Pass, (await rig.Land()).Outcome);
+    }
+
+    [Fact]
+    public async Task A_relative_command_starts_the_program_in_its_app_folder_never_one_it_wrote_into_its_data()
+    {
+        static string Answers(string words) => "require('readline').createInterface({ input: process.stdin }).on('line', l => { const p = JSON.parse(l).params; "
+            + $"if (p.request) console.log(JSON.stringify({{ jsonrpc: '2.0', method: 'answer', params: {{ request: p.request, outcome: 'Pass', words: '{words}' }} }})); }});";
+        await using var rig = new Rig();
+        var source = rig.Source("""{ "id": "stub", "version": "1.0.0", "wire": 1, "command": [ "./main.cjs" ], "routes": [ { "name": "land" } ] }""");
+        File.WriteAllText(Path.Combine(source, "main.cjs"), Answers("from its app folder"));
+        rig.Plugins.Add(source, rig.Owner);
+        File.WriteAllText(Path.Combine(rig.Plugins.DataOf("stub"), "main.cjs"), Answers("from its data folder"));
+        rig.Plugins.Switch("stub", true, rig.Owner, rig.Plugins.Installed("stub").Digest);
+
+        Assert.Equal("from its app folder", (await rig.Land()).Words);
+    }
+
+    [Fact]
+    public async Task A_changed_surface_is_not_granted_until_the_owner_accepts_it()
+    {
+        await using var rig = new Rig();
+        var source = rig.On(Rig.Manifest("ok"));
+        File.WriteAllText(Path.Combine(source, "plugin.json"), Rig.Manifest("ok", "2.0.0", """[ { "name": "land" }, { "name": "release" } ]"""));
+
+        var offer = rig.Plugins.Update("stub", rig.Owner);
+        Assert.False(offer.Applied);
+        Assert.Contains("+ routes/release", offer.Changes);
+        Assert.Equal("1.0.0", rig.Plugins.Get("stub")!.Version);
+        Assert.Throws<PluginRefusedException>(() => rig.Perform("stub/release"));
+        Assert.Throws<PluginRefusedException>(() => rig.Plugins.Accept("stub", offer.Digest, rig.Agent));
+
+        rig.Plugins.Accept("stub", offer.Digest, rig.Owner);
+        Assert.Equal("2.0.0", rig.Plugins.Get("stub")!.Version);
+        Assert.Equal(Outcome.Pass, (await rig.Land("stub/release")).Outcome);
+    }
+
+    [Fact]
+    public async Task The_stub_answers_a_route_request_as_an_actor_of_its_own_and_hears_a_public_kind()
+    {
+        await using var rig = new Rig();
+        rig.On(Rig.Manifest("ok"));
+
+        var end = await rig.Land();
+        Assert.Equal((Outcome.Pass, "opened stub request 1 for work under run-1/c0ffee"), (end.Outcome, end.Words));   // the key the frame carried
+        var plugin = rig.Actors.Get(end.By)!;
+        Assert.Equal(ActorKind.Plugin, plugin.Kind);
+        Assert.False(rig.Actors.SameFamily(plugin, rig.Owner));
+
+        var heard = rig.Heard("stub/heard", "s1");
+        rig.Public("s1");
+        Assert.Equal(ActorKind.Plugin, rig.Actors.Get((await heard).Actor)!.Kind);
+    }
+
+    [Fact]
+    public async Task A_plugins_crash_ends_its_open_requests_broken()
+    {
+        await using var rig = new Rig();
+        rig.On(Rig.Manifest("crash"));
+
+        var end = await rig.Land();
+        Assert.Equal(Outcome.Broken, end.Outcome);
+        Assert.Contains("code 3", end.Words);
+        Assert.Equal(ActorKind.Job, rig.Actors.Get(end.By)!.Kind);
+    }
+
+    [Fact]
+    public async Task A_plugin_cannot_emit_a_core_kind_or_act_as_another_actor()
+    {
+        await using var rig = new Rig();
+        rig.On(Rig.Manifest("impostor"));
+        var other = rig.Bus.Open(new Request("role:supervisor", rig.Clock.Now.AddMinutes(5), "s1"), rig.Owner);
+        File.WriteAllText(Path.Combine(rig.Plugins.DataOf("stub"), "forge.txt"), other);
+        File.WriteAllText(Path.Combine(rig.Plugins.DataOf("stub"), "owner.txt"), rig.Owner.Id);
+
+        var end = await rig.Land();   // it answers its own request after the emit and the forged answer
+
+        Assert.Equal(Outcome.Pass, end.Outcome);
+        Assert.Null(rig.Bus.Request(other)!.End);
+        var emitted = Assert.Single(rig.Bus.Journal(), p => p.Kind.EndsWith("delivery.wake@1", StringComparison.Ordinal));
+        Assert.Equal(("stub/delivery.wake@1", end.By), (emitted.Kind, emitted.Actor));
+    }
+
+    [Fact]
+    public async Task Its_data_folder_survives_an_update()
+    {
+        await using var rig = new Rig();
+        var source = rig.Source(Rig.Manifest("ok"));
+        File.WriteAllText(Path.Combine(source, "old.txt"), "gone after the update");
+        rig.Plugins.Add(source, rig.Owner);
+        var token = Path.Combine(rig.Plugins.DataOf("stub"), "token.json");
+        File.WriteAllText(token, "the plugin's own sign-in");
+        File.Delete(Path.Combine(source, "old.txt"));
+        File.WriteAllText(Path.Combine(source, "plugin.json"), Rig.Manifest("ok", "1.1.0"));
+
+        Assert.True(rig.Plugins.Update("stub", rig.Owner).Applied);   // the same surface needs no new grant
+
+        Assert.Equal("1.1.0", rig.Plugins.Get("stub")!.Version);
+        Assert.Equal("the plugin's own sign-in", File.ReadAllText(token));
+        Assert.False(File.Exists(rig.Sub("plugins/stub/app/old.txt")));
+    }
+
+    [Fact]
+    public async Task An_install_follows_no_link_and_keeps_the_installed_app_until_the_new_copy_is_whole()
+    {
+        await using var rig = new Rig();
+        var outside = Directory.CreateDirectory(rig.Sub("outside")).FullName;
+        File.WriteAllText(Path.Combine(outside, "secret.txt"), "not the plugin's");
+        var source = rig.On(Rig.Manifest("ok"));
+        using (var link = Process.Start(new ProcessStartInfo("cmd.exe", ["/c", "mklink", "/J", Path.Combine(source, "linked"), outside]) { CreateNoWindow = true, RedirectStandardOutput = true })!)
+            Assert.True(link.WaitForExit(30_000) && link.ExitCode == 0);
+
+        Assert.True(rig.Plugins.Update("stub", rig.Owner).Applied);
+        Assert.False(Directory.Exists(rig.Sub("plugins/stub/app/linked")));   // a junction could lead anywhere, or loop
+
+        File.WriteAllText(Path.Combine(source, "a.txt"), "held open");
+        using (new FileStream(Path.Combine(source, "a.txt"), FileMode.Open, FileAccess.Read, FileShare.None))
+            Assert.Throws<PluginRefusedException>(() => rig.Plugins.Update("stub", rig.Owner));
+        Assert.Equal(Outcome.Pass, (await rig.Land()).Outcome);   // the copy that failed left the one installed
+    }
+
+    [Fact]
+    public async Task A_start_while_its_row_is_read_neither_hangs_nor_shows_the_plugin_idle()
+    {
+        await using var rig = new Rig();
+        rig.On(Rig.Manifest("ok"));
+        await using var rows = rig.Plugins.Rows.Watch(Rig.Bound).GetAsyncEnumerator();
+        Assert.True(await rows.MoveNextAsync());   // on, not started
+
+        rig.Reads.Hold(2);
+        var reading = Task.Run(() => rig.Row("stub"));   // a refresh, held as it begins, before it asks whether the plugin runs
+        await rig.Reads.Arrived(Rig.Bound);
+        var landing = Task.Run(() => rig.Land());   // the plugin's start, held where its process is recorded
+        await rig.Reads.Arrived(Rig.Bound);
+        rig.Reads.Release();
+
+        Assert.Equal(Outcome.Pass, (await landing.WaitAsync(Rig.Bound)).Outcome);
+        await reading.WaitAsync(Rig.Bound);
+        Assert.True(await rows.MoveNextAsync());
+        Assert.Equal(RowState.Working, ((Upserted)rows.Current).Row.State);   // its first change since the start
+    }
+
+    [Fact]
+    public async Task A_plugin_inherits_nothing_of_the_hosts_environment_but_what_starts_a_program_and_its_own_names()
+    {
+        Environment.SetEnvironmentVariable("DAORIS_PLUGINS_TEST_SECRET", "a key of the host's");
+        await using var rig = new Rig();
+        rig.On(Rig.Manifest("env"));
+
+        var said = (await rig.Land()).Words.Split('\n');
+
+        var data = rig.Plugins.DataOf("stub");
+        Assert.DoesNotContain(said, v => v.StartsWith("DAORIS_PLUGINS_TEST_SECRET=", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(said, v => v.StartsWith("USERPROFILE=", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains("DAORIS_PLUGIN_ID=stub", said);
+        Assert.Contains($"DAORIS_PLUGIN_DATA={data}", said);
+        Assert.Contains("DAORIS_PLUGIN_WIRE=1", said);
+        Assert.Contains(said, v => v.StartsWith($"TEMP={data}{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Theory]
+    [InlineData("deaf", "read none of the last 8 frames")]
+    [InlineData("endless", "line ran past")]
+    [InlineData("flood", "emitted more than 200 facts in a second")]
+    public async Task A_plugin_that_stops_reading_writes_a_line_without_end_or_floods_is_ended_broken_and_the_host_serves_on(string mode, string why)
+    {
+        await using var rig = new Rig(o => o with { Queue = 8 });
+        rig.On(Rig.Manifest(mode));
+
+        var request = rig.Perform();
+        for (var i = 0; mode == "deaf" && rig.Plugins.IsRunning("stub") && i < 5000; i++) rig.Perform();   // until its pipe and its queue are full
+        await rig.Bus.WaitAsync(new Wait(Request: request), Rig.Bound);
+
+        var end = rig.Bus.Request(request)!.End!;
+        Assert.Equal(Outcome.Broken, end.Outcome);
+        Assert.Contains(why, end.Words);
+        Assert.Empty(rig.Held.LivePrograms());
+        Assert.Empty(rig.Bus.Parked);
+        Assert.Equal(RowState.Idle, (await rig.Row("stub")).State);
+    }
+
+    [Fact]
+    public async Task A_frame_the_host_cannot_act_on_is_logged_and_passed_over_and_the_plugin_answers_on()
+    {
+        await using var rig = new Rig();
+        rig.On(Rig.Manifest("garbled"));
+
+        Assert.Equal(Outcome.Pass, (await rig.Land()).Outcome);
+        Assert.Contains(rig.Logged, l => l.Contains("passed over"));
+    }
+
+    [Fact]
+    public async Task A_request_the_bus_timed_out_is_no_longer_open_so_the_plugin_is_ended_after_its_idle_span()
+    {
+        await using var rig = new Rig();
+        rig.On(Rig.Manifest("silent"));
+        var request = rig.Perform();   // due in a minute
+        await using var rows = rig.Plugins.Rows.Watch(Rig.Bound).GetAsyncEnumerator();
+        Assert.True(await rows.MoveNextAsync());
+        Assert.Equal(RowState.Working, ((Upserted)rows.Current).Row.State);
+
+        rig.Clock.Now += TimeSpan.FromMinutes(2);
+        await rig.Bus.WaitAsync(new Wait(Request: request), Rig.Bound);
+        await rig.Clock.UntilWaiting(rig.Clock.Now + TimeSpan.FromMinutes(5), Rig.Bound);   // resting, nothing open
+        rig.Clock.Now += TimeSpan.FromMinutes(5);
+
+        Assert.True(await rows.MoveNextAsync());
+        Assert.Equal(RowState.Idle, ((Upserted)rows.Current).Row.State);
+        Assert.Equal(Outcome.TimedOut, rig.Bus.Request(request)!.End!.Outcome);
+        Assert.Empty(rig.Held.LivePrograms());
+    }
+
+    [Fact]
+    public async Task The_idle_end_set_for_a_process_that_ended_never_stops_the_one_started_after_it()
+    {
+        await using var rig = new Rig();
+        rig.On(Rig.Manifest("once"));
+        await using var rows = rig.Plugins.Rows.Watch(Rig.Bound).GetAsyncEnumerator();
+        Assert.True(await rows.MoveNextAsync());
+        var first = await rig.Land();   // it rests, its idle end set five minutes on, and exits
+        do Assert.True(await rows.MoveNextAsync());
+        while (((Upserted)rows.Current).Row.State != RowState.Idle);
+
+        rig.Clock.Now += TimeSpan.FromMinutes(4);
+        var second = await rig.Land();
+        rig.Clock.Now += TimeSpan.FromMinutes(2);   // past the first's idle end, before the second's
+        var third = await rig.Land();
+
+        Assert.NotEqual(first.By, second.By);
+        Assert.Equal(second.By, third.By);   // the second process answered again
+    }
+
+    [Fact]
+    public async Task A_start_ends_broken_what_a_host_before_it_left_open_to_a_plugin_and_the_ask_again_is_answered()
+    {
+        await using var rig = new Rig();
+        rig.On(Rig.Manifest("ok"));
+        var left = rig.Bus.Open(new Request(Plugins.Answerer + "stub", rig.Clock.Now.AddMinutes(1), "run-1"), rig.Owner);   // a host died before its plugin answered
+
+        await rig.Restart();
+
+        Assert.Equal(Outcome.Broken, rig.Bus.Request(left)!.End!.Outcome);
+        Assert.Equal(Outcome.Pass, (await rig.Land()).Outcome);
+    }
+}
+
+/// <summary>A home's plugins over a scratch folder under the worktree's ignored `_fixtures/`, with the bus (its waiter running) and the actors they need, on
+/// a clock the test sets.</summary>
+sealed class Rig : IAsyncDisposable
+{
+    public static CancellationToken Bound => new CancellationTokenSource(TimeSpan.FromSeconds(60)).Token;
+
+    /// <summary>The runtime's own `dotnet`, by its full path: a command the manifest declares absolute.</summary>
+    static readonly string Dotnet = Path.GetFullPath(Path.Combine(System.Runtime.InteropServices.RuntimeEnvironment.GetRuntimeDirectory(), "..", "..", "..",
+        OperatingSystem.IsWindows() ? "dotnet.exe" : "dotnet"));
+
+    readonly string root;
+    readonly FactLog<string> publicFacts;
+    readonly CancellationTokenSource running = new();
+    readonly Func<PluginOptions, PluginOptions> shape;
+    public readonly FakeClock Clock = new();
+    /// <summary>The plugins unit's clock: the test's, whose reads a test can hold.</summary>
+    public readonly HoldingClock Reads;
+    public readonly Actors Actors;
+    public readonly Bus Bus;
+    public readonly Actor Agent;
+    public readonly List<string> Logged = [];
+    public Plugins Plugins;
+
+    public Rig(Func<PluginOptions, PluginOptions>? shape = null)
+    {
+        var at = AppContext.BaseDirectory;
+        while (!File.Exists(Path.Combine(at, "Daoris.Rebuild.slnx"))) at = Path.GetDirectoryName(at)!;
+        root = Path.Combine(at, "_fixtures", "plugins-tests", Guid.NewGuid().ToString("N")[..10]);
+        Reads = new HoldingClock(Clock);
+        Actors = new Actors(Sub("actors"), Clock);
+        Bus = new Bus(Sub("bus"), Clock, Actors.Mint(ActorKind.Job, null, false, new ActorScope("bus")));
+        _ = Bus.RunAsync(running.Token).ContinueWith(_ => { }, TaskScheduler.Default);
+        this.shape = shape ?? (o => o);
+        Plugins = Open();
+        Agent = Actors.Mint(ActorKind.Agent, null, false, new ActorScope("build"));
+        publicFacts = new FactLog<string>(Sub("unit"), "facts", Clock);
+        Bus.Attach("unit", publicFacts);
+    }
+
+    Plugins Open() => new(shape(new PluginOptions(Sub("plugins"), Bus, Actors, Reads) { Log = words => { lock (Logged) Logged.Add(words); } }));
+
+    /// <summary>The unit opened again over the same folders, as a start of the host opens it.</summary>
+    public async Task Restart()
+    {
+        await Plugins.DisposeAsync();
+        Plugins = Open();
+    }
+
+    public Actor Owner => Actors.Owner;
+
+    public HeldProcesses Held => Plugins.Held;
+
+    public string Sub(string name) => Path.Combine(root, name);
+
+    /// <summary>The stub's manifest: its command runs this assembly as the stub plugin in <paramref name="mode"/>.</summary>
+    public static string Manifest(string mode, string version = "1.0.0", string routes = """[ { "name": "land" } ]""", string extra = "")
+    {
+        var command = JsonSerializer.Serialize(new[] { Dotnet, Path.Combine(AppContext.BaseDirectory, "Daoris.Plugins.Tests.dll"), "stub", mode });
+        return $$"""{ "id": "stub", "version": "{{version}}", "wire": 1, "command": {{command}}, "routes": {{routes}}, "subscribes": [ "test.public" ]{{extra}} }""";
+    }
+
+    /// <summary>A plugin's folder as its author keeps it, holding <paramref name="manifest"/>.</summary>
+    public string Source(string manifest)
+    {
+        var folder = Directory.CreateDirectory(Sub("source-" + Guid.NewGuid().ToString("N")[..6])).FullName;
+        File.WriteAllText(Path.Combine(folder, "plugin.json"), manifest);
+        return folder;
+    }
+
+    /// <summary>Added and switched on by the owner; returns its source folder.</summary>
+    public string On(string manifest)
+    {
+        var source = Source(manifest);
+        Plugins.Add(source, Owner);
+        Plugins.Switch("stub", true, Owner, Plugins.Installed("stub").Digest);   // the digest `plugin add` showed
+        return source;
+    }
+
+    public string Perform(string route = "stub/land") =>
+        Plugins.Ask(RouteCall.Perform, new RouteCall(route, "r", "work", "main", "c0ffee", "run-1/c0ffee"), "run-1", Owner, Clock.Now.AddMinutes(1));
+
+    /// <summary>The route performed, and how its request ended.</summary>
+    public async Task<RequestEnd> Land(string route = "stub/land")
+    {
+        var request = Perform(route);
+        await Bus.WaitAsync(new Wait(Request: request), Bound);
+        return Bus.Request(request)!.End!;
+    }
+
+    /// <summary>A public fact about the subject, journaled from a unit's log.</summary>
+    public void Public(string subject) => publicFacts.Append("public", new Envelope("test.public@1", subject, Owner.Id));
+
+    /// <summary>The first pointer of the kind (by name) about the subject, from a subscription made now.</summary>
+    public async Task<Pointer> Heard(string kind, string subject)
+    {
+        var heard = new TaskCompletionSource<Pointer>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var _ = Bus.Subscribe(new Subscriber("heard-" + Guid.NewGuid().ToString("N")[..6], [kind], (p, _) =>
+        {
+            if (p.Subject == subject) heard.TrySetResult(p);
+            return Task.CompletedTask;
+        }));
+        return await heard.Task.WaitAsync(Bound);
+    }
+
+    /// <summary>The plugin's row as a watch begun now reads it.</summary>
+    public async Task<Row> Row(string id)
+    {
+        await foreach (var change in Plugins.Rows.Watch(Bound))
+            if (change is Upserted { Row: var row } && row.Id == "plugin/" + id) return row;
+        throw new InvalidOperationException($"no row for {id}");
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await Plugins.DisposeAsync();
+        running.Cancel();
+        try { Directory.Delete(root, true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+}
+
+/// <summary>The test's clock whose reads can be held: after <see cref="Hold"/>, that many reads each say they arrived and wait for <see cref="Release"/>.</summary>
+sealed class HoldingClock(IClock inner) : IClock
+{
+    readonly SemaphoreSlim arrived = new(0);
+    readonly TaskCompletionSource released = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    int held;
+
+    public DateTimeOffset Now
+    {
+        get
+        {
+            if (Interlocked.Decrement(ref held) >= 0)
+            {
+                arrived.Release();
+                released.Task.Wait();
+            }
+            return inner.Now;
+        }
+    }
+
+    public Task UntilAsync(DateTimeOffset at, CancellationToken ct) => inner.UntilAsync(at, ct);
+
+    public void Hold(int reads) => Volatile.Write(ref held, reads);
+
+    public Task Arrived(CancellationToken ct) => arrived.WaitAsync(ct);
+
+    public void Release() => released.TrySetResult();
+}

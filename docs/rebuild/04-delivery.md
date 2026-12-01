@@ -123,6 +123,14 @@ and the copy returns. Either fact names the question and is written before the r
 nothing. An `Unknown` with no paths (a read git could not make) waits as `git`. Return asks Copies to save and free the copy; files nobody committed were told
 once at Prove and are kept by the save.
 
+A repository may land through a plugin's route instead (`delivery.route`, `<plugin>/<route>`, `15-bus.md`): no merge of Delivery's own and no land lease.
+Copies' proof is read first; then the run's branch is pushed where `push` is declared and the route is asked through `IRoutes` to perform under the key
+`<run>/<commit>`: a `Routed` fact records the perform as intended before it is sent, and again with the bus request that carries it. The run waits on
+`route`: each request's end wakes it, and until Copies finds the candidate on the line its recheck looks again (1, 4, 16 minutes, then every 16). A pass
+waits on the line; a refusal is told, then performed again at the recheck; an uncertain perform (no request recorded, broken, timed out: a host that died
+before the answer among them) is reconciled by asking the key's state (`route.state@1`) before any new attempt, and performed again only where the
+state says nothing was done. `Landed` is written on Copies' proof alone, never on the route's word.
+
 ## Rows
 
 Kind `run`, one per open run and one per run finished in the last day: Title the quest (authored); State Working

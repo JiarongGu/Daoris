@@ -107,6 +107,23 @@ public class SettingsTests
     }
 
     [Fact]
+    public async Task A_proposal_card_lists_each_change_in_words_the_reader_translates_with_no_id()
+    {
+        using var s = new Scratch();
+        using var work = s.Work();
+        var settings = work.Rows.Single(r => r.Kind == "setting");
+
+        var card = await Picked(settings);
+
+        var change = await Shown(settings, Assert.Single(card.Children));
+        Assert.Equal(Shape.Line, change.Shape);
+        var words = change.Title.Words!;
+        Assert.Equal("work.policy.change", words.Key);
+        Assert.Equal(("work.kind.spend.money", "work.setting.option.owner"), (words.Parts!["kind"].Key, words.Parts["value"].Key));   // one level of parts: the act and the class are said in the reader's language
+        Assert.Null(words.Args);
+    }
+
+    [Fact]
     public async Task A_proposal_is_kept_in_the_log_so_a_restart_and_a_console_proposal_show_in_the_window_and_decline_closes_it()
     {
         using var s = new Scratch();
@@ -119,7 +136,7 @@ public class SettingsTests
         var again = work.Rows.Single(r => r.Kind == "setting");
         var card = await Shown(again, "proposal/policy");
         Assert.Equal(RowState.NeedsYou, card.State);
-        Assert.Equal(["changes"], card.Detail!.Words!.Args!.Keys);   // its words carry no digest and no proposal id
+        Assert.Null(card.Detail!.Words!.Args);   // its words carry no digest and no proposal id
 
         var declined = await again.PressAsync(new Press(card.Id, "decline", null, card.Version, work.Actors.Owner), Ct);
         Assert.Null(declined.Refusal);
@@ -147,8 +164,7 @@ public class SettingsTests
         await work.AcceptAsync(other.Id, other.Digest, work.Actors.Owner, Ct);
 
         var card = await Shown(settings, "proposal/policy");
-        Assert.Contains("spend.money", card.Detail!.Words!.Args!["changes"]);
-        Assert.DoesNotContain("release.start", card.Detail.Words.Args["changes"]);   // only the owner's pick is what the card changes
+        Assert.Equal(["proposal/policy/spend.money/machine"], card.Children);   // only the owner's pick is what the card changes
         await settings.PressAsync(new Press(card.Id, "accept", null, card.Version, work.Actors.Owner), Ct);
 
         Assert.Equal(Class.Owner, work.Judge(new Act("spend.money", "machine/ws/repo", "a", [])).Class);

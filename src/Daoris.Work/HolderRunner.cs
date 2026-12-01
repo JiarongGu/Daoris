@@ -3,13 +3,16 @@ using Daoris.Kernel;
 
 namespace Daoris.Work;
 
-/// <summary>Where a holder reads, by the question's place.</summary>
-public sealed record HolderOptions(Func<string, string> WorkingDirectoryOf);
+/// <summary>Where a holder reads, by the question's place, and where a failed attempt is told.</summary>
+public sealed record HolderOptions(Func<string, string> WorkingDirectoryOf)
+{
+    public Action<string> Log { get; init; } = _ => { };
+}
 
 /// <summary>Runs the holders of role questions: each request Work opens to a role's holder is put to that holder's agent as one read-only
 /// inquiry until the request's deadline, the run's session is bound as the only one that may answer it, and the holder's last message beginning
 /// `YES` or `NO` is its answer. The runner is woken by the bus (a question opened, moved or answered, a request ended), never on a beat; it
-/// watches the casting, whose touch Work reads on a bus timer. A holder that cannot start, runs out of time or is refused moves the question up its line. A runner started again
+/// watches the casting, whose touch Work reads on a bus timer. A holder that cannot start, runs out of time, is refused or fails in any other way moves the question up its line. A runner started again
 /// over the same home inquires again for each request still open: a session bound by a process that died answers nothing. An attempt names the
 /// holder it started for, so a late bind or a late failure never touches a question that has moved on; and its run is ended as soon as its request
 /// ends by any other way.</summary>
@@ -94,10 +97,12 @@ public sealed partial class HolderRunner(Work work, IInquirer inquirer, IClock c
         }
         catch (OperationCanceledException) { }
         catch (WorkRefusedException) { }   // answered by someone else, or moved on, while this one ran
-        catch (Exception e) when (e is InvalidOperationException or ArgumentException or IOException)
+        catch (Exception e)   // any other failure, of any type, moves the question up and says what it was, so no attempt faults unseen
         {
-            try { await work.MoveUpAsync(id, holder, e.Message, CancellationToken.None); }
+            options.Log($"holder of question {q.Id}: {e.GetType().Name}: {e.Message}");
+            try { await work.MoveUpAsync(id, holder, $"{e.GetType().Name}: {e.Message}", CancellationToken.None); }
             catch (WorkRefusedException) { }
+            catch (Exception again) when (again is not OperationCanceledException) { options.Log($"holder of question {q.Id}: not moved up: {again.GetType().Name}: {again.Message}"); }
         }
         finally
         {

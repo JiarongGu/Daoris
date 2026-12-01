@@ -34,12 +34,64 @@ steward's scratch. Budget about 2,000 production lines across the Kernel, a new 
 
 ## Plugins (`Daoris.Plugins`, referencing the Kernel only)
 
-A folder with `plugin.json`: `id`, `version`, `wire` (an integer), the command that starts it, and its sections (`agents`,
-`servers`, `tools`, `routes`, `subscribes`, `rows`), all read before anything runs. A plugin that speaks runs beside the Host
-on JSON lines over stdio (the line peer of the ACP door, moved to the Kernel): `deliver` to it, `answer` and `emit` from it.
-Each start mints a `Plugin` actor; its kinds are prefixed with its id. Installed from a folder at the seat (`plugin add`), off
-until switched on, its source recorded, its declared surface granted by digest; its data folder survives updates. The two
-pull-request plugins become routes; the event relay ends; the in-app browser waits for a desktop browser window.
+A folder with `plugin.json`: `id` (lower-case letters, digits and `-`; never `held` or `emitted`, the unit's own folders beside the
+plugins', its processes' records and what they emit), `version`, `wire` (an integer; this build speaks 1), the
+`command` that starts it where it speaks, and its sections (`agents`, `servers`, `tools`, `routes`, `subscribes`, `rows`), all read
+before anything runs: a part it does not know, a wire it does not speak, an entry with no plain name, a section its own process
+serves (`tools`, `routes`, `subscribes`, `rows`) with no command, or a command whose program lies outside its own folder is refused
+with its reason, and nothing is installed. Its surface is the command and each entry with its declaration (`routes/land`); a grant
+names the surface's digest.
+
+- **Install and grants.** `plugin add <folder>` is the seat's, and the unit refuses any actor but the owner whatever the channel: the
+  folder is copied to the home's `plugins/<id>/app` (whole beside it first, then swapped in, so a copy that fails leaves what was
+  installed; a link or junction in it is never followed), its source recorded, the surface it declares granted, and it starts off; the
+  seat shows what it declares (the command, each section's entries with their declarations) and the digest. `plugin on <id> <digest>`
+  switches it on with the digest the owner was shown (`plugin on <id>` shows it again), its row's act with the row the owner read (the
+  row names what it declares, and a press carries its version); `plugin off <id>` (or the row's act) switches it off; all the owner's
+  alone. `plugin update <id>` reads the source again: the same
+  surface is installed at once; a changed one changes nothing and shows its change (`+`, `-`, `~` per entry) with its digest, which
+  `plugin accept <id> <digest>` installs (refused where the source changed since). A plugin runs only while the surface installed is
+  the one granted. `plugins/<id>/data` is its own and survives every update. A plugin is a row of kind `plugin`, in the Studio's
+  Plugins section.
+- **The process and the wire.** A plugin that speaks runs beside the Host on the Kernel's one line peer (`LinePeer`: JSON-RPC lines
+  over stdio, moved out of the ACP door, which speaks it too), wire 1: `deliver` to it (a request with its id, the key it
+  performs under, its kind and body; or a fact it subscribes to, as its journal pointer: ids and codes only), `answer { request,
+  outcome, words }` and `emit { kind, subject }` from it. Each start mints a `Plugin` actor of a family of its own (scope
+  `plugin:<id>`): what it emits is that actor's, its kind prefixed `<id>/` by the Host (never a core kind; a kind with a `/` is
+  refused), and it ends only the requests delivered to it. It is started when something is due to it and ended after five minutes
+  with nothing open or delivered (a request the bus ended, at its deadline or otherwise, is no longer open); its end, a crash among
+  them, ends what it had open `Broken`, and a start ends `Broken` what a host before it left open to a plugin. Its environment is
+  made, never inherited: what starts a program (`SystemRoot`, `PATH`, `PATHEXT`, `ComSpec`), `TEMP` and `TMP` inside its data
+  folder, and its own names (`DAORIS_PLUGIN_ID`, `DAORIS_PLUGIN_DATA`, `DAORIS_PLUGIN_WIRE`), so no key, token or home of the Host's
+  reaches it. The program its command starts is a file of its app folder (a relative path is resolved there, never in its data
+  folder or the Host's) or a path the manifest declares absolute, which the owner saw in its surface; `${plugin}` and `${data}` in its
+  command are its app and data folders, and a program in its data folder is refused, so nothing it wrote there runs as it.
+- **A bounded wire.** Frames to a plugin wait in a queue of its own (256) that one writer drains, each write within 30 seconds; a line
+  from it, on either stream, is at most 1 MiB; it emits, and writes lines to the Host's log, at most 200 times a second. Past any of
+  these it is ended `Broken`, so a plugin that stops reading or floods never holds the Host; its subscription's handler starts it and
+  queues on a task of its own, which the bus's bound applies to. A frame the Host cannot act on is logged and passed over, and the wire reads on.
+- **Routes.** `IRoutes` (a Kernel port) asks `<plugin>/<route>` as a bus request (answerer `plugin:<id>`, a deadline of five
+  minutes) with the repository, branch, line and commit, under the key `<run>/<commit>`, the same for every ask about that
+  candidate: `route.perform@1` performs the landing under it (opens the pull request, or finds the one opened under it), and
+  `route.state@1` says what was done under it (a pass with what, red where nothing was). A repository that declares
+  `delivery.route` lands through it (`04-delivery.md`): the perform is written as intended before it is sent, an uncertain one is
+  reconciled by asking its state before any new attempt, and `Landed` is written only where Copies finds the candidate on the line,
+  never on the route's word.
+- **Subscriptions.** A switched-on plugin's `subscribes` are kind names, read through a subscriber of its own (`plugin.<id>`) from
+  its durable cursor; a delivery is a wake, never evidence.
+- **Read and granted, served later:** `agents`, `servers`, `tools` and `rows`. The two pull-request plugins become routes; the event
+  relay ends; the in-app browser waits for a desktop browser window.
+
+What the owner settled for plugins:
+
+- A plugin's credential is its own, never a git identity's token: the plugin runs its own sign-in, and Daoris gives it the means (its
+  own commands, private storage in its data folder, prompts at the seat and in the window; the data folder is built).
+- Daoris holds no knowledge of any particular plugin: everything a plugin offers is contributed through its manifest, and a missing
+  capability extends the plugin framework, never a special case in the core.
+- Daoris's own plugins are named `daoris-<name>` (`daoris-azure-devops`: the whole host integration, not only pull requests).
+- For a workspace whose work is released (the work workspace), an ask is complete only when every repository's release has succeeded
+  in the ask's order (schema owner, then API, then UI); a merged pull request is not done. Production release targets are confirmed
+  with the owner before they are declared.
 
 ## Agents' talk (Work, Lines, Agents)
 
@@ -82,5 +134,21 @@ ask's correlation, drawn as story rows.
    finds rather than adds to; a run's act runs for the unit's life whoever woke it, and a cancellation that is not the unit's end is a block
    looked at again; the start judges each open run and line once.
 3. **Plugins**: the unit, the manifest, install and grants, the process and wire, a stub plugin answering `route.perform` and
-   subscribing; then the pull-request route for real.
+   subscribing, and Delivery's landing through a declared route. Proofs: a manifest that does not read is refused with its reason
+   and nothing is installed; a plugin is off until the owner switches it on, and an agent's add or switch is refused; a changed
+   surface is shown and not granted until the owner accepts its digest; the stub (the test assembly run as `stub <mode>`) answers a
+   route request as a `Plugin` actor of a family of its own and hears a public kind; its crash ends its open request `Broken`; it
+   cannot emit a core kind (its `delivery.wake@1` is journaled as `stub/delivery.wake@1`, its own actor's, whatever actor it names)
+   nor end a request it was never sent; its data folder survives an update; Delivery lands through a route only where Copies finds
+   the candidate on the line. After the first review: a start while its row is read neither hangs nor shows it idle; a variable of the
+   Host's never reaches it; one that stops reading, writes a line without end or floods is ended `Broken` while the Host serves on; a
+   frame the Host cannot act on is passed over; a request timed out lets its idle end come; a start ends `Broken` what an earlier host
+   left open, and the ask again is answered; a host that died between a perform and its answer asks the key's state and never performs
+   twice; the seat shows what a plugin declares and switches it on only with the digest shown, its row only as it was read; a relative
+   command starts the program of its app folder, never one it wrote into its data; an install follows no link and keeps the installed
+   app until the new copy is whole; the unit's own folder names are no plugin's id. Then the pull-request route for real: the two plugins leave the old work wire (`apiVersion`, `hooks`
+   on `work/perform` and `work/state`, `steps`) for wire 1 (`wire`, `command`, `routes`; `route.perform@1` opens or finds the pull
+   request from the pushed branch, keyed by `<run>/<commit>`); their token comes from their own sign-in kept in their data folder,
+   not `DAORIS_HOST_TOKEN`; a `route.state@1` request at the run's recheck (merged with its commit, or abandoned) is the hint before
+   Copies' proof; the declaration's `push` reaches the remote the plugin reads; each is renamed `daoris-<host>`.
 4. **The panel and the linked quest**; a plugin's rows in the Studio.

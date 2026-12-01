@@ -28,7 +28,10 @@ public sealed class FileStore            // one JSON document per file, written 
 }
 
 public sealed record ProcessSpec(string Program, IReadOnlyList<string> Arguments, string WorkingDirectory,
-    IReadOnlyDictionary<string, string?> Environment, bool ClearInherited, string? Stdin);
+    IReadOnlyDictionary<string, string?> Environment, bool ClearInherited, string? Stdin)
+{
+    public int MaxLine { get; init; } = int.MaxValue;   // a longer line ends that stream's read with an InvalidDataException
+}
 
 public sealed class HeldProcesses
 {
@@ -40,7 +43,7 @@ public sealed class HeldProcess : IAsyncDisposable
 {
     public int Id { get; }
     public StreamWriter Input { get; }                     // UTF-8, no BOM
-    public IAsyncEnumerable<string> Lines { get; }         // stdout lines, UTF-8
+    public IAsyncEnumerable<string> Lines { get; }         // stdout lines, UTF-8, each at most the spec's MaxLine
     public IAsyncEnumerable<string> ErrorLines { get; }
     public Task<int> Exited { get; }
     public Task EndTreeAsync();                            // the whole tree (a Windows job object), then the record goes

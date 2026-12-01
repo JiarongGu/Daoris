@@ -11,7 +11,7 @@ static class HostApp
     {
         if (args.Length == 0)
         {
-            await Console.Error.WriteLineAsync("usage: daoris-host serve [--seat console] | <verb> [args] (repo add, account add|sign-in, agent update|rollback, ask, answer, say, stop, hand-over, rows, policy propose|accept)");
+            await Console.Error.WriteLineAsync("usage: daoris-host serve [--seat console] | <verb> [args] (repo add, account add|sign-in, agent update|rollback, ask, answer, say, stop, hand-over, rows, policy propose|accept, plugin add|on|off|update|accept)");
             return 2;
         }
         try

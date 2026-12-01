@@ -41,9 +41,11 @@ export function DecisionCard({ row, press }: { row: Row; press: Press }) {
   );
 }
 
-/// A child well of the card, folded: its title is the summary, its detail the text it holds. A child of any other shape is not the card's to fold.
+/// A child line of the card, drawn as its words (a policy proposal's changes, each said in the reader's language), or a child well, folded: its title is the summary, its
+/// detail the text it holds. A child of any other shape is not the card's.
 function Held({ id }: { id: string }) {
   const child = useRow(id);
+  if (child?.shape === "Line") return <Paragraph>{show(child.title)}</Paragraph>;
   if (!child || child.shape !== "Well" || !child.detail) return null;
   return <Fold summary={show(child.title)}><Passage text={show(child.detail)} data={id} /></Fold>;
 }

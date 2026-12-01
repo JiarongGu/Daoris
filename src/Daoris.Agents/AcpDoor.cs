@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Text.Json.Nodes;
 using Daoris.Kernel;
 using static Daoris.Agents.Json;
@@ -11,15 +10,13 @@ namespace Daoris.Agents;
 /// a sign-out that begins it.</summary>
 internal sealed class AcpDoor(DoorStart s) : IDoor
 {
-    readonly ConcurrentDictionary<long, TaskCompletionSource<JsonNode?>> pending = new();
     readonly HashSet<string> allowedForRun = [];
-    readonly object write = new();
     readonly object turn = new();
     readonly System.Text.StringBuilder lastMessage = new();
     readonly HashSet<string> openCalls = [];
     HeldProcess? process;
+    LinePeer? peer;
     Stderr? stderr;
-    long next;
     string conversation = s.Resume ?? "";
     string? acknowledged;
     volatile bool replaying;
@@ -39,7 +36,7 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
         {
             await Open(ct);
         }
-        catch (Exception e) when (e is AgentWords or IOException)
+        catch (Exception e) when (e is PeerError or IOException)
         {
             await Failed(await Reading(e));
             return conversation;
@@ -66,11 +63,11 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
             if (AcpShapes.OwnerMethod(init) is not { } method) return false;
             phase?.Invoke(SignInPhase.Browser);
             try { await Request("authenticate", new JsonObject { ["methodId"] = method }, ct); }
-            catch (AgentWords e) when (e.AuthRequired) { return false; }   // any other failure of the login leaves it unknown
+            catch (PeerError e) when (e.Code == AuthRequired) { return false; }   // any other failure of the login leaves it unknown
             phase?.Invoke(SignInPhase.Checking);
             return await SignedIn(init, ct);
         }
-        catch (Exception e) when (e is AgentWords or IOException) { return null; }
+        catch (Exception e) when (e is PeerError or IOException) { return null; }
         finally { await ReapAsync(); }
     }
 
@@ -82,7 +79,7 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
         while (true)
         {
             if (AcpShapes.Authenticated(await Request("auth/status", new JsonObject(), ct)) is { } known) return known;
-            if (waited.Elapsed >= s.StatusWait) throw new AgentWords("the agent kept answering auth/status with unknown");
+            if (waited.Elapsed >= s.StatusWait) throw new PeerError("the agent kept answering auth/status with unknown");
             await Task.Delay(100, ct);
         }
     }
@@ -90,7 +87,7 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
     async Task<bool> Takes(CancellationToken ct)
     {
         try { await Request("session/new", Cwd(), ct); return true; }
-        catch (AgentWords e) when (e.AuthRequired) { return false; }
+        catch (PeerError e) when (e.Code == AuthRequired) { return false; }
     }
 
     Exception? Launch()
@@ -98,7 +95,7 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
         try { process = s.Held.Start(s.Spec(), s.Owner); }
         catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception or InvalidOperationException) { return e; }
         stderr = new Stderr(process);
-        _ = Task.Run(ReadLoop);
+        peer = new LinePeer(process, Incoming);
         return null;
     }
 
@@ -111,7 +108,8 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
 
     const string ToolServer = "daoris";
 
-    static JsonObject Hello() => new() { ["protocolVersion"] = 1, ["clientCapabilities"] = new JsonObject { ["sessionFailure"] = true } };
+    /// <summary>The `initialize` this client sends: the door's, and the toolchain's handshake's.</summary>
+    internal static JsonObject Hello() => new() { ["protocolVersion"] = 1, ["clientCapabilities"] = new JsonObject { ["sessionFailure"] = true } };
 
     /// <summary>Cancelled when the run is reaped: a tool call still waiting ends with the run it came over.</summary>
     readonly CancellationTokenSource gone = new();
@@ -131,13 +129,13 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
         if (s.Resume is null)
         {
             opened = await Request("session/new", cwd, ct);
-            conversation = Str(opened?["sessionId"]) ?? throw new AgentWords("session/new named no conversation");
+            conversation = Str(opened?["sessionId"]) ?? throw new PeerError("session/new named no conversation");
         }
         else
         {
             var resume = capabilities?["sessionCapabilities"]?["resume"] is not null;
             var load = capabilities?["loadSession"] is JsonValue flag && flag.TryGetValue<bool>(out var offered) && offered;
-            if (!resume && !load) throw new AgentWords("the agent can neither resume nor load a conversation");
+            if (!resume && !load) throw new PeerError("the agent can neither resume nor load a conversation");
             cwd["sessionId"] = s.Resume;
             replaying = !resume;
             opened = await Request(resume ? "session/resume" : "session/load", cwd, ct);
@@ -154,7 +152,7 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
                 var set = await Request("session/set_config_option", new JsonObject { ["sessionId"] = conversation, ["configId"] = id, ["value"] = value }, ct);
                 if (category == AcpShapes.ModelCategory) acknowledged = AcpShapes.CurrentValue(set, id);
             }
-            catch (AgentWords e) when (!e.FromExit) { /* refused: the run goes on, and the tier is asked but not acknowledged */ }
+            catch (PeerError e) when (!e.FromExit) { /* refused: the run goes on, and the tier is asked but not acknowledged */ }
         }
     }
 
@@ -180,7 +178,7 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
                 }, CancellationToken.None);
                 if (Settle(id)) await Stopped(Str(result?["stopReason"]) ?? "", AcpShapes.ModelThatRan(result));
             }
-            catch (Exception e) when (e is AgentWords or IOException)
+            catch (Exception e) when (e is PeerError or IOException)
             {
                 if (Settle(id)) await Failed(await Reading(e));
             }
@@ -246,54 +244,26 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
 
     // Refused for want of authentication is a sign-out whatever the words; anything else is read from them.
     async Task<Failure> Reading(Exception e) =>
-        e is AgentWords { AuthRequired: true } ? new Failure(EndKind.Access, null, null, s.Clean(e.Message)) : s.Read(await Words(e));
+        e is PeerError { Code: AuthRequired } ? new Failure(EndKind.Access, null, null, s.Clean(e.Message)) : s.Read(await Words(e));
 
     // The words an agent that died or refused left: its error, else what it wrote to its error stream.
     async Task<string> Words(Exception e)
     {
-        if (e is AgentWords { FromExit: true } && stderr is not null && await stderr.TailAsync() is { Length: > 0 } tail) return tail;
+        if (e is PeerError { FromExit: true } && stderr is not null && await stderr.TailAsync() is { Length: > 0 } tail) return tail;
         return e.Message;
     }
 
     async Task<JsonNode?> Request(string method, JsonObject parameters, CancellationToken ct)
     {
-        var id = Interlocked.Increment(ref next);
-        var reply = new TaskCompletionSource<JsonNode?>(TaskCreationOptions.RunContinuationsAsynchronously);
-        pending[id] = reply;
-        try
-        {
-            Send(new JsonObject { ["id"] = id, ["method"] = method, ["params"] = parameters });
-            return await reply.Task.WaitAsync(ct);
-        }
-        catch (AgentWords e) when (method is not ("session/new" or "authenticate"))
+        try { return await peer!.RequestAsync(method, parameters, ct); }
+        catch (PeerError e) when (method is not ("session/new" or "authenticate"))
         {
             e.Code = null;   // the auth code means a sign-out only where the protocol says so, never mid-turn
             throw;
         }
-        finally { pending.TryRemove(id, out _); }
     }
 
-    void Send(JsonObject message)
-    {
-        message["jsonrpc"] = "2.0";
-        lock (write) process!.Input.WriteLine(message.ToJsonString());
-    }
-
-    async Task ReadLoop()
-    {
-        await foreach (var line in process!.Lines)
-        {
-            if (Parse(line) is not { } message) continue;
-            if (Str(message["method"]) is { } method) Incoming(method, message);
-            else if (message["id"] is JsonValue id && id.TryGetValue<long>(out var key) && pending.TryRemove(key, out var reply))
-            {
-                if (message["error"] is JsonObject error) reply.TrySetException(new AgentWords(Str(error["message"]) ?? "the agent answered with an error", code: (long?)Number(error["code"])));
-                else reply.TrySetResult(message["result"]);
-            }
-        }
-        var code = await process.Exited;
-        foreach (var reply in pending.Values) reply.TrySetException(new AgentWords($"the agent exited with code {code}", fromExit: true));
-    }
+    void Send(JsonObject message) => peer!.Send(message);
 
     void Incoming(string method, JsonObject message)
     {
@@ -428,11 +398,6 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
         catch (IOException) { }
     }
 
-    sealed class AgentWords(string words, bool fromExit = false, long? code = null) : Exception(words)
-    {
-        public bool FromExit { get; } = fromExit;
-        /// <summary>The protocol's own code for a session refused until the owner signs in.</summary>
-        public long? Code { get; set; } = code;
-        public bool AuthRequired => Code == -32000;
-    }
+    /// <summary>The protocol's own code for a session refused until the owner signs in.</summary>
+    const long AuthRequired = -32000;
 }

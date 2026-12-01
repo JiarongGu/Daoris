@@ -161,17 +161,6 @@ public class ProveTests
         Assert.DoesNotContain("gate:", System.Text.Json.JsonSerializer.Serialize(child));
     }
 
-    static bool TryRead(string file, out int id)
-    {
-        id = 0;
-        try
-        {
-            using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            return int.TryParse(new StreamReader(stream).ReadToEnd().Trim(), out id);
-        }
-        catch (IOException) { return false; }
-    }
-
     [Fact]
     public async Task A_stop_ends_the_gate_process_the_run_holds_and_returns_its_copy()
     {
@@ -179,15 +168,15 @@ public class ProveTests
         var (run, _) = await Submitted(rig);
         var looking = rig.Delivery.LookAsync(Bound);
         string? pid = null;
-        var id = 0;
-        while (pid is null || !TryRead(pid, out id))   // the gate writes its process id in the copy Prove took; a read while it writes is read again
+        int? id;
+        while ((id = GatePid.Read(pid)) is null)   // the gate writes its process id in the copy Prove took
         {
             // The copy's place is asked of git until it is known, then only its file is looked at: a git start for each look cost most of the
             // wait on a machine held by other runs.
             if (pid is null) try { pid = Path.Combine(rig.CopyPath($"prove/{run.Value}"), "pid.txt"); } catch (ArgumentOutOfRangeException) { }
             await Task.Delay(50, Bound);
         }
-        var process = System.Diagnostics.Process.GetProcessById(id);
+        var process = System.Diagnostics.Process.GetProcessById(id.Value);
 
         await rig.Delivery.StopAsync(run, "no longer wanted", Bound);
         await looking;

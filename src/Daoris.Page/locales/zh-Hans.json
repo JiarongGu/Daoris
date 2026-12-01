@@ -51,5 +51,11 @@
   "rail.loading": "正在读取这条线的内容…",
   "rail.detail": "打开详情",
   "rail.close": "关闭",
-  "rail.back": "返回卡片"
+  "rail.back": "返回卡片",
+  "announce.open": "打开",
+  "silent.words": "主机没有响应；你看到的是它最后说的内容（{time}）。尚未发送的文字仍保留在输入框中。",
+  "silent.never": "主机没有响应，也尚未收到过它的任何消息。尚未发送的文字仍保留在输入框中。",
+  "boundary.headline": "页面已停止",
+  "boundary.behind": "只有这个页面停止了；主机和其中的会话仍在后台运行。重新加载页面即可继续。",
+  "boundary.reload": "重新加载页面"
 }

@@ -44,7 +44,12 @@ sealed class SettingRows
         else
         {
             foreach (var kind in Policy.Settable) rows.AddRange(RiskRows(kind, record));
-            if (policy.Open() is { } open) rows.Add(Made(ProposalRow(open), open.Proposal.Digest));
+            if (policy.Open() is { } open)
+            {
+                var (card, changes) = ProposalRow(open);
+                rows.AddRange(changes.Select(c => Made(c)));
+                rows.Add(Made(card, open.Proposal.Digest));
+            }
         }
         foreach (var (name, fallback, _, _) in Casting.Numbers) rows.Add(NumberRow(name, fallback));
         return rows;
@@ -93,13 +98,22 @@ sealed class SettingRows
     }
 
     /// <summary>The standing proposal as a decision card: what it changes at the machine, what yes and no do, and where to look. It names no digest and no id.</summary>
-    static Row ProposalRow(OpenProposal open)
+    static (Row Card, IReadOnlyList<Row> Changes) ProposalRow(OpenProposal open)
     {
-        var changes = open.Picks.OrderBy(p => p.Kind, StringComparer.Ordinal).ThenBy(p => p.Place, StringComparer.Ordinal)
-            .Select(p => $"{p.Kind}{(p.Place == Machine ? "" : $" ({p.Place})")}: {(p.Row is null ? "cleared" : Value(p.Row))}").ToList();
-        return new Row(ProposalId, "proposal", 0, Text.Of("work.policy.proposal", new Dictionary<string, string> { ["count"] = changes.Count.ToString(CultureInfo.InvariantCulture) }),
-            Text.Of("work.policy.proposal.detail", new Dictionary<string, string> { ["changes"] = string.Join("; ", changes) }), RowState.NeedsYou, null, open.At, null,
-            [new RowAct("accept", Say("work.policy.act.accept"), true), new RowAct("decline", Say("work.policy.act.decline"), false)], new Evidence("said", open.At, null), [], Shape.Card, "risk");
+        var evidence = new Evidence("said", open.At, null);
+        // Each change is a line of its own whose words carry the act and the class as parts, so the reader's language says both (one level of parts); a place other than the machine is authored.
+        var changes = open.Picks.OrderBy(p => p.Kind, StringComparer.Ordinal).ThenBy(p => p.Place, StringComparer.Ordinal).Select(p =>
+        {
+            var value = p.Row is null ? new Words("work.policy.change.cleared") : Value(p.Row) is var v && v.StartsWith("role:", StringComparison.Ordinal)
+                ? new Words("work.setting.option.role", new Dictionary<string, string> { ["role"] = v[5..] }) : new Words($"work.setting.option.{v}");
+            var parts = new Dictionary<string, Words> { ["kind"] = new($"work.kind.{p.Kind}"), ["value"] = value };
+            var words = p.Place == Machine ? new Words("work.policy.change", null, parts) : new Words("work.policy.change.at", new Dictionary<string, string> { ["place"] = p.Place }, parts);
+            return new Row($"{ProposalId}/{p.Kind}/{p.Place}", "proposal-change", 0, new Text(words, null), null, RowState.Idle, null, null, null, [], evidence, [], Shape.Line, "risk");
+        }).ToList();
+        var card = new Row(ProposalId, "proposal", 0, Text.Of("work.policy.proposal", new Dictionary<string, string> { ["count"] = changes.Count.ToString(CultureInfo.InvariantCulture) }),
+            Text.Of("work.policy.proposal.detail"), RowState.NeedsYou, null, open.At, null,
+            [new RowAct("accept", Say("work.policy.act.accept"), true), new RowAct("decline", Say("work.policy.act.decline"), false)], evidence, [.. changes.Select(c => c.Id)], Shape.Card, "risk");
+        return (card, changes);
     }
 
     Row NumberRow(string name, double fallback)

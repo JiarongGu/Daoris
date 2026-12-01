@@ -69,6 +69,12 @@ public sealed partial class Bus
 
     public RequestState? Request(string id) => RequestOf(id)?.State;
 
+    /// <summary>Every request not yet ended: what a start reads to end the ones whose answerer died with the process before it.</summary>
+    public IReadOnlyList<RequestState> Unended()
+    {
+        lock (dueGate) return [.. requests.Values.Where(h => h.State.End is null).Select(h => h.State)];
+    }
+
     /// <summary>A timer of <paramref name="kind"/> (`name@version`): at its time a fact of that kind about the subject is written. It cites the facts
     /// that caused it, whose correlation it carries.</summary>
     public string Set(string kind, string subject, DateTimeOffset at, Actor by, IReadOnlyList<string>? causes = null)

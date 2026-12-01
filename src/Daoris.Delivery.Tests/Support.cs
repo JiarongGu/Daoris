@@ -169,6 +169,9 @@ sealed class Rig : IDisposable
     /// <summary>What the delivery sees of the copies: a test wraps them to act between two of their calls.</summary>
     public Func<ICopies, ICopies> Wrap { get; set; } = copies => copies;
 
+    /// <summary>The routes a declared landing goes through; none by default.</summary>
+    public IRoutes? Routes { get; set; }
+
     public Leases Leases => new(new FileStore(Scratch.Sub("leases")), Clock);
 
     /// <summary>A delivery over the same folders: what a restart is. With a bus, the one before hears no timer more, as a process that ended.</summary>
@@ -179,7 +182,7 @@ sealed class Rig : IDisposable
         return Delivery = new Delivery(new DeliveryOptions(Wrap(Slots), _ => Repo.Folder, Scratch.Sub("state"), Leases, Clock)
         {
             Agents = Spy, Answerers = Answerers, Casting = Casting, HeavyPlaces = heavy, Minute = minute, BuilderFamily = _ => BuilderFamily, AccountsOf = agent => AccountsOf(agent),
-            Bus = Bus, Self = self,
+            Bus = Bus, Self = self, Routes = Routes,
         });
     }
 
@@ -372,6 +375,23 @@ sealed class FakeAnswerers : IAnswerers
     {
         OwnerPaths = paths;
         return Owner;
+    }
+}
+
+/// <summary>The process id a gate wrote in its copy, read only once the writer has let go and it parses: null until then. A read while the gate still
+/// holds the file open is not a failure but a not-yet (the file is opened sharing every access).</summary>
+static class GatePid
+{
+    public static int? Read(string? path)
+    {
+        if (path is null || !File.Exists(path)) return null;
+        try
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var reader = new StreamReader(stream);
+            return int.TryParse(reader.ReadToEnd().Trim(), out var id) ? id : null;
+        }
+        catch (IOException) { return null; }
     }
 }
 
