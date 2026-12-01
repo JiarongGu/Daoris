@@ -1,0 +1,2 @@
+.row-list { display: flex; flex-direction: column; gap: var(--space-3); }
+.row-list.tight { gap: var(--space-1); }

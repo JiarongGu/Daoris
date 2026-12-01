@@ -84,11 +84,6 @@ public sealed class ViewService : IDisposable
             foreach (var region in layout.Regions)
             {
                 var children = new List<string>();
-                if (region.Id == Places.Main && layout.Greeting is not null)
-                {
-                    rows["home/greeting"] = Make("home/greeting", Text.Of(Places.Greeting(clock.Now, TimeZoneInfo.Local.GetUtcOffset(clock.Now))), [], "greeting", Shape.Line);
-                    children.Add("home/greeting");
-                }
                 foreach (var section in region.Sections)
                 {
                     foreach (var member in section.Members) Take(member);
@@ -96,7 +91,9 @@ public sealed class ViewService : IDisposable
                     children.Add(section.Id);
                 }
                 foreach (var own in region.Own) { Take(own); children.Add(own); }
-                rows[region.Id] = Make(region.Id, Text.Of("views.region"), children, "region");
+                // Home's main region is titled with its greeting for the hour of the day; no other region's title is read.
+                var title = region.Id == Places.Main && layout.Greeting is not null ? Places.Greeting(clock.Now, TimeZoneInfo.Local.GetUtcOffset(clock.Now)) : "views.region";
+                rows[region.Id] = Make(region.Id, Text.Of(title), children, "region");
                 regions.Add(region.Id);
             }
             rows[layout.Root] = Make(layout.Root, Text.Of(layout.Title), regions, "place");
