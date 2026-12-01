@@ -23,7 +23,7 @@ sheet, never back here as a row.
 | 6 | Work and authority | 3 | M1 landed 2026-12-01: asks, quests, the risk judge that never loosens, questions with five outcomes, casting, vacancy, the final exit, answers bound to who may give them (877 / 632). Open: a runner that starts a role's holder; the shared host (wave 5) | `06-work.md` |
 | 8a | Host | 4a | M1.5 reached 2026-12-01: one process over a home (looks, recovery, a lock), the owner's seat and an anonymous pipe, actors minted by the core (D380), the agents' toolchain verbs, machine accounts; a real ask on this repository landed through it | `08-host.md`, `11-actors.md`, `10-real.md` |
 | 8 | Shell and install | 4 | Not started | |
-| 7 | Knowledge | 5 | Not started | |
+| 7 | Knowledge | — | Decided 2026-12-01 to need no code (D385): documents in git, the agents' own search, checks already in `daoris check` | |
 
 ## Open beside the units
 

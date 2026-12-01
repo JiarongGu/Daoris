@@ -50,7 +50,7 @@ account design does in about 1,400 lines what 21,000 do today.
 | 4 | Delivery | One piece of work from taken to on the line: Build, Prove, Land, Return; a fact log per run, one pure judge, requirement rows, checks, the second reading, the one landing engine. | Driver Workflows, Review, Departments; Workplace's landing; the merge tool | ~108k | 12k / 9k |
 | 5 | Lines | A line of work across parts: start, go on, move, hand over, what a new part is told; the one look and the course. | Driver Loop, Course, Participants, Context | ~64k | 10k / 8k |
 | 6 | Work and authority | Asks, quests, channels, helpers and opinions as one ask with five outcomes; roles and the risk policy; the shared host that exchanges permitted records. | Driver WorkOrders, Roles, Service; Service.Core and Http | ~87k | 12k / 9k |
-| 7 | Knowledge | What a repository knows about itself, searchable, proposed by agents, appearing when work lands; the long memory groups are Lyntai's. | Driver Knowledge, Help; Service's knowledge and help; Service.Mcp; Assistant | ~38k | 7k / 5k |
+| 7 | Knowledge | No code of its own (D385): the repository's documents in git, found by the agents' own search through the brief and area documents, kept true by the same-commit rule and the review; `daoris check` and the decisions index hold the mechanical part. | Driver Knowledge, Help; Service's knowledge and help; Service.Mcp; Assistant | ~38k | 0 |
 | 8 | Shell and install | The process, windows, the browser, home, publish and swap, one settings store, the plugin manifest and one door. | Desktop.App, Launcher, the small exes; Modules Browser, Update, Windows; Driver Install, Setup, Settings, Plugins | ~54k | 8k / 5k |
 | 9 | Window | A views service serving judged rows, and the page that draws them. | Daoris.Web; Modules Bridge and Loop | ~182k | 36k / 12k |
 | 10 | Doctrine | The canon (rules and entries), `daoris apply` and `daoris check` in C# (D381). | Daoris.Cli, Daoris.Devkit | ~13k | 1.5k / 0.8k |
@@ -75,7 +75,7 @@ network process with its own trust rule.
 | Lines | 1,228 | 3,000 / 2,100 |
 | Work | 877 | 2,500 / 1,750 |
 | Exchange | 0 | 2,500 / 1,750 |
-| Knowledge | 0 | 3,000 / 2,100 |
+| Knowledge | 0 | none (D385) |
 | Host | 0 | 1,500 / 1,000 |
 | Desktop (a Shenora app) | 85 | 1,500 / 1,000 (D383) |
 | Views | 0 | 2,000 / 1,400 |
@@ -85,7 +85,7 @@ network process with its own trust rule.
 
 The total ceiling is about 36,500 production and 23,800 test lines since D381 and D382 cut the doctrine, the window and the page;
 Desktop and Page are recomputed after their first slice. The order of what is left follows the old sizes: the window (about
-182,000 lines before) and the doctrine first, then Shell, Knowledge and Exchange. C# drives; TypeScript only draws the window.
+182,000 lines before) and the doctrine first, then Shell and Exchange; Knowledge needs no code (D385). C# drives; TypeScript only draws the window.
 Two boundaries are corrected before the next slices build on them: Work stands on the kernel alone (the ports it
 implements move into the kernel, as `Outcome` did), and asking an agent a question is one mechanism (a read-mode run with
 a deadline and a verdict from its last message) that Delivery's reader and the role-holder runner both call.
