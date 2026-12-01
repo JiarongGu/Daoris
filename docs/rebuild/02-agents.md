@@ -74,7 +74,7 @@ public interface IAgents
     Task<Run> StartAsync(StartRequest request, CancellationToken ct);  // refuses an unknown agent, a model not offered, an account of another agent or one off, naming what exists;
                                                            // refuses a resume under an account other than the conversation's, naming both (a conversation lives in its account's home)
     Task<Used?> ReadUsageAsync(AccountId account, CancellationToken ct);  // no model turn; one per account at a time, timed out, never at its limit; null when nothing was read
-    Task<bool?> SignInAsync(AccountId account, CancellationToken ct);      // through ACP: a session the agent takes is signed in; refused for want of authentication, it runs `authenticate`
+    Task<bool?> SignInAsync(AccountId account, CancellationToken ct, Action<SignInPhase>? phase = null);   // through ACP: a session the agent takes is signed in; refused for want of authentication, it runs `authenticate`; `phase` hears Starting, then (only where `authenticate` runs) Browser and Checking
                                                            // with the method `initialize` offered (the owner completes it in their browser), then asks again; records SignedIn or SignedOut; null: could not be asked
 }
 

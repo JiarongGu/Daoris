@@ -30,7 +30,7 @@ static class TestAgents
 
 sealed class StubAdapter(AgentId id, bool quiet, bool models = true) : AgentAdapter
 {
-    readonly ClaudeAdapter words = new();
+    readonly ClaudeAdapter words = new(Path.GetTempPath());   // only its failure words are read
 
     public override AgentId Id { get; } = id;
     public override IReadOnlyList<string> Models => models ? ["stub-small", "stub-large"] : [];

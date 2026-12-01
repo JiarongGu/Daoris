@@ -97,6 +97,7 @@ public sealed class ViewService : IDisposable
                 var children = new List<string>();
                 foreach (var section in region.Sections)
                 {
+                    foreach (var lead in section.Lead ?? []) Take(lead);
                     foreach (var member in section.Members)
                     {
                         Take(member);
@@ -104,7 +105,11 @@ public sealed class ViewService : IDisposable
                         if (rows.TryGetValue(member, out var taken))
                             rows[member] = taken with { Shape = section.Draw ?? taken.Shape, Opens = layout.Opens.GetValueOrDefault(member) ?? taken.Opens };
                     }
-                    rows[section.Id] = Make(section.Id, Text.Of(section.Title), section.Members, "section", Shape.Region, section.Detail, section.State, section.Acts);
+                    // The section states how many it holds as an argument of its title, so no page counts; one that holds none says so.
+                    var count = new Dictionary<string, string> { ["count"] = section.Members.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) };
+                    var drawn = section.Opens is null ? [.. section.Lead ?? [], .. section.Members] : (IReadOnlyList<string>)[];   // a link to a place draws no rows
+                    var empty = section.Detail ?? (section.Members.Count == 0 && section.Opens is null ? Text.Of("views.section.empty") : null);
+                    rows[section.Id] = Make(section.Id, Text.Of(section.Title, count), drawn, "section", Shape.Region, empty, section.State, section.Acts, section.Opens);
                     children.Add(section.Id);
                 }
                 foreach (var own in region.Own) { Take(own); children.Add(own); }

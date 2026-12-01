@@ -6,8 +6,8 @@ import { SideList } from "../organisms/side-list.tsx";
 import { Reading } from "../templates/reading.tsx";
 import { Shell } from "../templates/shell.tsx";
 
-/// Studio: the accounts, with the form that adds one that uses the machine's sign-in and the act that signs one in, and the repositories, with the form that adds
-/// one by its folder.
+/// Studio: the accounts (a card each, with the form that adds one in a home of Daoris's own or the machine's) and the repositories (a line each, with the form that
+/// adds one by its folder). Its side is its own two sections as links, which the core sends.
 export function Studio({ place }: { place: string }) {
   const root = useRow(`place/${place}`);
   return (

@@ -17,7 +17,8 @@ public sealed class Accounts
     readonly FileStore store;
     readonly IClock clock;
 
-    public Accounts(FileStore store, IClock clock) : this(store, clock, AgentAdapter.Shipped) { }
+    /// <summary>`profile` is where the machine's own sign-ins are kept (the user's profile folder when none is given).</summary>
+    public Accounts(FileStore store, IClock clock, string? profile = null) : this(store, clock, profile is null ? AgentAdapter.Shipped : AgentAdapter.ShippedIn(profile)) { }
 
     internal Accounts(FileStore store, IClock clock, IReadOnlyList<AgentAdapter> adapters)
     {

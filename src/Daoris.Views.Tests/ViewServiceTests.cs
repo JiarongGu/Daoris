@@ -45,6 +45,25 @@ public class ViewServiceTests
     }
 
     [Fact]
+    public async Task A_section_sends_how_many_it_holds_as_an_argument_of_its_title_with_its_lead_apart_and_an_empty_one_says_so()
+    {
+        var clock = new Clock(Noon);
+        Row Of(string id, string kind) => new(id, kind, 1, Text.Written(id), null, RowState.Idle, null, null, null, [], new Evidence("read", Noon, null), [], kind == "composer" ? Shape.Form : Shape.Account);
+        using var service = await Started(clock, Of("acct-a", "account"), Of("acct-b", "account"), Of("composer/account", "composer"), Line("line/z", RowState.Working, 1));   // the last, which Home shows, tells that every row has arrived
+
+        var rows = service.Compose("studio", service.Since, 50);
+
+        var accounts = rows["section/accounts"];
+        Assert.Equal("2", accounts.Title.Words!.Args!["count"]);   // two accounts, though the section's children are three with the composer
+        Assert.Equal(["composer/account", "acct-a", "acct-b"], accounts.Children);
+        Assert.Equal("0", rows["section/repositories"].Title.Words!.Args!["count"]);
+        Assert.Equal("views.section.empty", rows["section/repositories"].Detail!.Words!.Key);
+        Assert.Null(accounts.Detail);
+        var link = rows["side/accounts"];   // the Studio's side links to its sections: it states the count and holds no rows
+        Assert.Equal(("studio", "2", 0), (link.Opens, link.Title.Words!.Args!["count"], link.Children.Count));
+    }
+
+    [Fact]
     public async Task Home_and_the_shell_say_what_they_hold_in_rows_the_page_only_draws()
     {
         var clock = new Clock(Noon);

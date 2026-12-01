@@ -8,4 +8,8 @@
 .side-group { display: flex; flex-direction: column; gap: var(--space-0); margin-top: var(--space-4); }
 .side-group > .label-count { margin: 0 var(--space-2) var(--space-1); }
 .side-group .heading { font-size: var(--text-caption); font-weight: 400; color: var(--ink-faint); }
-.side-groups > .text { display: block; margin: var(--space-4) var(--space-2); font-size: var(--text-small); }
+.side-link { display: block; margin-top: var(--space-4); padding: var(--space-1) var(--space-2); border-radius: var(--radius-control); color: var(--ink); text-decoration: none; }
+.side-link:hover { background: var(--hover); }
+.side-link[aria-current="page"] { background: var(--raised); }
+.side-link .heading { font-size: var(--text-small); font-weight: 400; }
+.side-group > .text { margin: 0 var(--space-2); font-size: var(--text-small); }

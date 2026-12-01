@@ -1,5 +1,5 @@
 import { show as open } from "../core/overlay.ts";
-import { show, ui } from "../core/translate.ts";
+import { counted, show, ui } from "../core/translate.ts";
 import { comboOf } from "../core/keys.ts";
 import { addressOf } from "../core/router.ts";
 import { useRow } from "../core/views.tsx";
@@ -18,22 +18,25 @@ function Conversation({ id, place }: { id: string; place: string }) {
   return <SideItem href={row.opens ? addressOf(row.opens) : undefined} state={row.state} title={show(row.title)} sub={[row.detail ? show(row.detail) : "", row.waitsOn ? show(row.waitsOn) : ""].filter(Boolean).join(" · ")} iso={row.since ?? row.evidence.asOf} current={row.opens === place} />;
 }
 
+/// One section of the side as the core sent it: a link to a place (the Studio's side) with its count, or a titled list of conversations, or the sentence the core
+/// gave an empty side.
 function Group({ id, place }: { id: string; place: string }) {
   const row = useRow(id);
-  if (!row || row.children.length === 0) return null;
+  if (!row) return null;
+  const head = <LabelCount label={show(row.title)} count={counted(row.title)} state={row.state} />;
+  if (row.opens) return <Link href={addressOf(row.opens)} className="side-link" current={row.opens === place}>{head}</Link>;
   return (
     <Box as="section" className="side-group" data={id}>
-      <LabelCount label={show(row.title)} count={row.children.length} state={row.state} />
+      {row.detail ? <Text tone="faint">{show(row.detail)}</Text> : head}
       {row.children.map((child) => <Conversation key={child} id={child} place={place} />)}
     </Box>
   );
 }
 
-/// The side panel's conversations: the wordmark with the press that starts a new ask, then the sections the core sends (waiting on you, moving now, finished since
-/// you left, earlier), each item a mark, a title, one line of where and what, and a time.
+/// The side panel: the wordmark with the press that starts a new ask, then what the place's side holds as the core sends it (Home's conversations by where each
+/// stands, the Studio's sections as links); the page decides nothing about what is empty.
 export function SideList({ region, place }: { region: string; place: string }) {
   const side = useRow(region);
-  const empty = (side?.children ?? []).length === 0;
   return (
     <Box as="aside" className="side-list" label={ui("side.label")}>
       <Box className="side-head">
@@ -43,7 +46,6 @@ export function SideList({ region, place }: { region: string; place: string }) {
       <Box className="side-search"><Button variant="search" onClick={() => open({ kind: "palette", side: true })}><Icon name="search" /><Text>{ui("side.search")}</Text><Kbd>{comboOf("palette") ?? ""}</Kbd></Button></Box>
       <Box className="side-groups">
         {(side?.children ?? []).map((id) => <Group key={id} id={id} place={place} />)}
-        {empty ? <Text tone="faint">{ui("side.empty")}</Text> : null}
       </Box>
     </Box>
   );

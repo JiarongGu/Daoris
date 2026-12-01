@@ -68,6 +68,47 @@ public class PlacesTests
         Assert.DoesNotContain("ask/1", home.Opens.Keys);
     }
 
+    static readonly IReadOnlyList<Row> Studio =
+    [
+        Of("acct-a", "account", RowState.Idle, 0, Shape.Account), Of("acct-b", "account", RowState.Idle, 0, Shape.Account), Of("repository/r", "repository", RowState.Idle),
+        Of("composer/account", "composer", RowState.Idle, 0, Shape.Form), Of("composer/repository", "composer", RowState.Idle, 0, Shape.Form), Of("line/b", "line", RowState.Working, 2, subject: "b"),
+    ];
+
+    [Fact]
+    public void A_sections_composer_stands_in_a_lead_slot_of_its_own_and_not_among_its_members()
+    {
+        var studio = Places.Of("studio", Studio, Noon, Places.Tail);
+
+        var accounts = Region(studio, "region/main").Sections.Single(s => s.Id == "section/accounts");
+        Assert.Equal(["composer/account"], accounts.Lead);
+        Assert.Equal(["acct-a", "acct-b"], accounts.Members);
+        Assert.Equal(["composer/repository"], Region(studio, "region/main").Sections.Single(s => s.Id == "section/repositories").Lead);
+    }
+
+    [Fact]
+    public void Each_place_has_its_own_side_Homes_and_a_lines_the_conversations_and_the_Studios_its_sections_as_links_to_them()
+    {
+        var studio = Region(Places.Of("studio", Studio, Noon, Places.Tail), "region/side").Sections;
+        var home = Region(Places.Of("home", Studio, Noon, Places.Tail), "region/side").Sections;
+        var session = Region(Places.Of("session/b", Studio, Noon, Places.Tail), "region/side").Sections;
+
+        Assert.Equal(["side/accounts", "side/repositories"], studio.Select(s => s.Id));
+        Assert.All(studio, s => Assert.Equal("studio", s.Opens));
+        Assert.Equal(["acct-a", "acct-b"], studio[0].Members);   // the count a link states is its section's members
+        Assert.Equal(["side/moving"], home.Select(s => s.Id));
+        Assert.Equal(home.Select(s => s.Id), session.Select(s => s.Id));
+    }
+
+    [Fact]
+    public void A_side_with_no_conversation_says_so_in_one_section_and_a_side_lists_only_the_sections_that_hold_something()
+    {
+        var fresh = Region(Places.Of("home", [], Noon, Places.Tail), "region/side").Sections;
+
+        var none = Assert.Single(fresh);
+        Assert.Equal(("side/none", "views.side.empty"), (none.Id, none.Detail!.Words!.Key));
+        Assert.Empty(none.Members);
+    }
+
     [Fact]
     public void Home_greets_by_the_hour_of_the_day()
     {
