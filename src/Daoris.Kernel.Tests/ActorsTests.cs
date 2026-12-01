@@ -23,6 +23,25 @@ public class ActorsTests
     }
 
     [Fact]
+    public void An_actor_is_worded_by_its_kind_role_and_agent_and_never_by_its_id()
+    {
+        using var dir = new Scratch();
+        var actors = new Actors(dir.Path, new FakeClock());
+        var holder = actors.Mint(ActorKind.Agent, null, false, new ActorScope("permissions", Agent: "claude-code"));
+        var builder = actors.Mint(ActorKind.Agent, null, false, new ActorScope("build", "line-1", "r", "codex"));
+        var job = actors.Mint(ActorKind.Job, null, false, new ActorScope("delivery"));
+
+        string Say(string? id) { var w = actors.Describe(id); return w.Key + string.Concat((w.Args ?? new Dictionary<string, string>()).OrderBy(a => a.Key).Select(a => $" {a.Key}={a.Value}")); }
+
+        Assert.Equal("actor.holder agent=claude-code role=permissions", Say(holder.Id));
+        Assert.Equal("actor.agent agent=codex role=build", Say(builder.Id));
+        Assert.Equal("actor.job role=delivery", Say(job.Id));
+        Assert.Equal("actor.owner", Say(actors.Owner.Id));
+        Assert.Equal("actor.anonymous", Say(Actor.Anonymous.Id));
+        Assert.Equal("actor.unknown", Say("actor-0123456789ab"));
+    }
+
+    [Fact]
     public void A_new_epoch_ends_the_previous_epochs_live_actors_as_interrupted_and_a_continuation_keeps_the_family()
     {
         using var dir = new Scratch();

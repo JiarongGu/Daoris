@@ -57,7 +57,9 @@ public class ChildTests
         });
         try
         {
-            for (var round = 0; round < 40; round++)
+            // As many rounds as fit in ten seconds (at least five): a loaded machine runs fewer, and never overruns the test host's hang watch.
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            for (var round = 0; round < 5 || clock.Elapsed < TimeSpan.FromSeconds(10); round++)
             {
                 using var job = JobObject.Create()!;
                 var info = new ProcessStartInfo(Environment.GetEnvironmentVariable("ComSpec") ?? "cmd.exe") { UseShellExecute = false };

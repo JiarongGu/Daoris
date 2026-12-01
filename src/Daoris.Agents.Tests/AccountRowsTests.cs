@@ -204,14 +204,14 @@ public class AccountRowsTests : IDisposable
         var row = (await mirror.Until(m => m.ContainsKey(id.Value)))[id.Value];
 
         var pressing = rows.PressAsync(Press(row, "sign-in"), Guard());
-        var started = await mirror.Until(m => Phases(m, id) == "start:Working browser:Idle check:Idle");
+        var started = await mirror.Until(m => Phases(m, id) == "start:Working browser:Todo check:Todo");
         Assert.Equal(("phase", Shape.Phase), (started[id.Value + "/phase/browser"].Kind, started[id.Value + "/phase/browser"].Shape));
         // The account itself reads as working with no wait and no second sign-in to press (a reload or a second window sees the same).
         var working = started[id.Value];
         Assert.Equal((RowState.Working, null, AccountWords.DetailSigningIn), (working.State, working.WaitsOn, working.Detail!.Words!.Key));
         Assert.DoesNotContain(working.Acts, a => a.Verb == "sign-in");
         report!(SignInPhase.Browser);
-        await mirror.Until(m => Phases(m, id) == "start:Done browser:NeedsYou check:Idle");
+        await mirror.Until(m => Phases(m, id) == "start:Done browser:NeedsYou check:Todo");
         report(SignInPhase.Checking);
         var checking = await mirror.Until(m => Phases(m, id) == "start:Done browser:Done check:Working");
         Assert.NotNull(checking[id.Value + "/phase/start"].Since);   // a finished step shows its time too
@@ -238,7 +238,7 @@ public class AccountRowsTests : IDisposable
         // The sentence is said once, in the failed step; the press is not refused with it again, and the account says in a word that the sign-in failed.
         Assert.Null(answer.Refusal);
         Assert.Equal(AccountWords.DetailSignInFailed, answer.Row!.Detail!.Words!.Key);
-        var failed = await mirror.Until(m => Phases(m, id) == "start:Done browser:Failed check:Idle");
+        var failed = await mirror.Until(m => Phases(m, id) == "start:Done browser:Failed check:Todo");
         Assert.Equal(AccountWords.RefusedSignIn, failed[id.Value + "/phase/browser"].Detail!.Words!.Key);
         Assert.NotNull(failed[id.Value + "/phase/browser"].Since);
         Assert.Contains(failed[id.Value].Acts, a => a.Verb == "sign-in");

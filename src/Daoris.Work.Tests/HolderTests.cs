@@ -350,6 +350,30 @@ public class HolderTests
     }
 
     [Fact]
+    public async Task A_holder_whose_reply_is_the_prompt_itself_shows_the_questions_words_and_its_answer_with_the_prompt_folded_aside_and_no_row_names_an_actor_by_its_id()
+    {
+        using var rig = new Rig(Cast("reader", "machine", "claude"));
+        var work = rig.Work();
+        var inquirer = new ScriptedInquirer(async (ask, started, _) => { await started("s-1"); return new InquiryReply(Outcome.Pass, ask.Prompt, "sonnet-4", "", "s-1"); });
+        await using var running = new Running(work, inquirer, rig.Clock);
+
+        var id = await work.AskAsync(rig.Ask("Is this change sound?"), Ct);
+        await work.Answer(id);
+        var rows = await Rows.Of(work, "question", 2);
+
+        var row = rows[$"question/{id.Value}"];
+        var prompt = rows[Assert.Single(row.Children)];
+        var said = System.Text.Json.JsonSerializer.Serialize(row);
+        Assert.Equal("Is this change sound?", row.Title.Authored);
+        Assert.Equal(("work.answer.detail", "actor.holder", "reader", "claude"), (row.Detail!.Words!.Key, row.Detail.Words.Parts!["by"].Key, row.Detail.Words.Parts["by"].Args!["role"], row.Detail.Words.Parts["by"].Args["agent"]));
+        Assert.DoesNotContain("====asker", said);
+        Assert.DoesNotContain("You hold the role", said);
+        Assert.DoesNotMatch("actor-[0-9a-f]{6}", said);
+        Assert.Equal(("prompt", Shape.Well), (prompt.Kind, prompt.Shape));
+        Assert.Contains("You hold the role", prompt.Title.Authored);
+    }
+
+    [Fact]
     public async Task The_prompt_fences_the_askers_words_and_place_and_states_the_answer_form_outside_the_fence()
     {
         using var rig = new Rig(Cast("reader", "machine", "claude"));

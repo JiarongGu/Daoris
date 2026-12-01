@@ -184,6 +184,7 @@ public sealed class DeskTests : IDisposable
         var signed = await Seen(r => r.Id == "start/1" && r.State != RowState.NeedsYou);
         Assert.Equal((RowState.Done, h.Clock.Now), (signed.State, signed.Evidence.AsOf));   // as of the reading that found it
         Assert.Equal(RowState.NeedsYou, (await Seen(r => r.Id == "start/2")).State);
+        Assert.Equal(RowState.Todo, (await Seen(r => r.Id == "start/3")).State);   // not done and not yet the owner's turn: to do, never idle
 
         machine = new(["orchard"], ["orchard"], ["orchard"], false);
         desk.Refresh();
