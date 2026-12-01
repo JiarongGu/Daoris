@@ -100,9 +100,6 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         if (state.FailedAt is { } failed) owner.Due(id, failed + Backoff(state.Failures));   // from the failure's own time, as the look reads it
     }
 
-    /// <summary>When a line that waits with nothing known to wake it (no account's reset, a hand-over's agent with none ready) is looked at again.</summary>
-    static readonly TimeSpan Recheck = TimeSpan.FromMinutes(5);
-
     /// <summary>What a part with no memory of the line is told first: the standing words and the brief, the brief in a file where it is long.</summary>
     string BriefedPrompt(LineState state) =>
         Brief.Prompt(Brief.Standing(state.Started, Options.Trailer), Brief.Of(state, Options.BriefBound), brief => Spill("brief")(brief));
@@ -364,7 +361,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
     // ---- moves ----
 
     /// <summary>The part ended with a limit, or its process is gone: where the line goes next is read from the accounts once and decided once;
-    /// when nothing is ready the line waits, woken by its timer at the earliest reset (or, none known, a while later) to decide again.</summary>
+    /// when nothing is ready the line waits, woken by its timer at the earliest reset, or by a change of an account, to decide again.</summary>
     Task PlaceAsync() => WithGate(PlaceHeldAsync);
 
     /// <summary>The same, the gate held.</summary>
@@ -379,7 +376,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
             return;
         }
         if (state.Waits != PlaceWait) Append(new Waits(PlaceWait));
-        owner.Due(id, decision is Decision.Park park ? park.Until : owner.Clock.Now + Recheck);
+        if (decision is Decision.Park park) owner.Due(id, park.Until);
     }
 
     /// <summary>A provider failure that passes, read from the part that ended and nothing else: the next try is written with its time, and its timer
@@ -515,14 +512,13 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         else if (state.Waits == PlaceWait) await PlaceHeldAsync();   // a line that waits to be placed goes now, not at its timer
     }, ct);
 
-    /// <summary>A hand-over that waits is asked again: it goes ahead when the part is idle and an account of the named agent is ready, else a while later.</summary>
+    /// <summary>A hand-over that waits is asked again: it goes ahead when the part is idle and an account of the named agent is ready, else when an
+    /// account changes.</summary>
     async Task HandHeldAsync()
     {
         var state = State;
         if (state.HandingTo is null || state.Running) return;
-        var decision = Decider.Decide(state, Trigger.HandOver, ReachOf(state));
-        if (decision is Decision.Wait { Why: "account" }) owner.Due(id, owner.Clock.Now + Recheck);
-        await ActAsync(decision);
+        await ActAsync(Decider.Decide(state, Trigger.HandOver, ReachOf(state)));
     }
 
     /// <summary>A host that ended took its copies' leases with it: Copies saved and freed the slot, and the branch keeps the commits. The line

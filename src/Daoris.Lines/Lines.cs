@@ -37,7 +37,15 @@ public sealed class Lines : ILines, IDisposable
             Wake(Find(new LineId(told.Subject)));
             return Task.CompletedTask;
         }));
+        options.Accounts.Changed += AccountsChanged;
     }
+
+    /// <summary>An account changed: each line that waits to be placed, or to be handed over, is looked at again (outside the writer's call).</summary>
+    void AccountsChanged() => _ = Task.Run(() =>
+    {
+        foreach (var line in Open())
+            if (line.State is { Over: false } state && (state.Waits == Line.PlaceWait || state.HandingTo is not null)) Wake(line);
+    });
 
     internal void Wake(Line line) => _ = line.LookAsync(Life.Token);
 
@@ -136,6 +144,7 @@ public sealed class Lines : ILines, IDisposable
     /// <summary>Ends the parts still open, as the end of the process would.</summary>
     public void Dispose()
     {
+        Options.Accounts.Changed -= AccountsChanged;
         woken?.Dispose();
         Life.Cancel();
         foreach (var line in Open()) line.Release();

@@ -29,16 +29,15 @@ public class TransientTests
         await world.Lines.SayAsync(line, "remember the second file stub:overloaded", Level.Ordinary, "owner", Bound);   // held; the try that carries it fails once more
         Assert.Equal(RowState.Waiting, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "line")).State);
 
-        async Task Parts(TimeSpan later, int count)   // only the clock moves: the bus's timer opens the try, no look is asked for
+        async Task Parts(TimeSpan wait, int count)   // only the clock moves: the bus's timer opens the try, no look is asked for
         {
-            world.Clock.Now += later;
+            await world.UntilDue(line, world.Clock.Now + wait);   // not before the wait is out
+            world.Clock.Now += wait;
             await world.Until(line, f => f.OfType<PartOpened>().Count() == count, $"{count} parts");
         }
-        await Parts(TimeSpan.FromSeconds(59), 1);   // not before the minute
-        await Parts(TimeSpan.FromSeconds(2), 2);
+        await Parts(TimeSpan.FromMinutes(1), 2);
         await world.Until(line, f => f.OfType<Retrying>().Count() == 2, "the word's try failing too, and its wait");
-        await Parts(TimeSpan.FromMinutes(1), 2);   // the second wait is two minutes
-        await Parts(TimeSpan.FromSeconds(61), 3);
+        await Parts(TimeSpan.FromMinutes(2), 3);   // the second wait is two minutes
         await world.Until(line, f => f.OfType<TurnEnded>().Any(), "the turn that answers");
 
         var facts = world.Facts(line);
@@ -61,20 +60,13 @@ public class TransientTests
         return line;
     }
 
-    /// <summary>Only the clock moves: what is due then is the bus's timers' to wake, never a look's.</summary>
-    static Task LookAfter(World world, TimeSpan later)
-    {
-        world.Clock.Now += later;
-        return Task.CompletedTask;
-    }
-
     [Fact]
     public async Task A_retry_due_is_read_from_the_part_that_ended_not_from_the_wait_so_a_fact_that_cleared_the_wait_and_a_restart_do_not_lose_it()
     {
         using var world = new World();
         var line = await FailedAndReopened(world, "stub:overloaded", log => log.Append(new Waits("fault:something else")));   // the wait is overwritten, as a Sending or a fault does
 
-        await LookAfter(world, TimeSpan.FromSeconds(61));
+        world.Clock.Now += TimeSpan.FromSeconds(61);   // only the clock moves: the bus's timer wakes the line
         await world.Until(line, f => f.OfType<PartOpened>().Count() == 2, "the try after the restart");
 
         Assert.Equal("transient", world.Facts(line).OfType<PartOpened>().Last().Why);
@@ -97,7 +89,7 @@ public class TransientTests
         world.Reopen();
         var line = new LineId(quest.Value);
 
-        await LookAfter(world, TimeSpan.FromSeconds(61));
+        world.Clock.Now += TimeSpan.FromSeconds(61);   // only the clock moves: the bus's timer wakes the line
         await world.Until(line, f => f.OfType<TurnEnded>().Any(), "the briefed part's turn");
 
         var opened = world.Facts(line).OfType<PartOpened>().Last();
@@ -115,7 +107,7 @@ public class TransientTests
         var line = await FailedAndReopened(world, "stub:overloaded");
         await world.Lines.HandOverAsync(line, TestAgents.StubQuiet, "owner", Bound);
 
-        await LookAfter(world, TimeSpan.FromSeconds(61));
+        world.Clock.Now += TimeSpan.FromSeconds(61);   // only the clock moves: the bus's timer wakes the line
         await world.Until(line, f => f.OfType<PartOpened>().Count() == 2, "the part after the wait");
 
         Assert.Equal("stub-quiet", world.Facts(line).OfType<PartOpened>().Last().Agent);
@@ -127,10 +119,10 @@ public class TransientTests
         using var world = new World();
         var line = await FailedAndReopened(world, "stub:overloaded");
         world.Flaky.Fail = 1;
-        await LookAfter(world, TimeSpan.FromSeconds(61));
+        world.Clock.Now += TimeSpan.FromSeconds(61);   // only the clock moves: the bus's timer wakes the line
         await world.Until(line, f => f.OfType<MoveFailed>().Any(), "the failed open");
 
-        await LookAfter(world, TimeSpan.FromMinutes(2));
+        world.Clock.Now += TimeSpan.FromMinutes(2);
         await world.Until(line, f => f.OfType<TurnEnded>().Any(), "the turn after the second try");
 
         Assert.Equal("transient", world.Facts(line).OfType<PartOpened>().Last().Why);
@@ -145,7 +137,7 @@ public class TransientTests
         foreach (var minutes in new[] { 1, 2, 4, 8, 16 })
         {
             var ended = world.Facts(line).OfType<PartEnded>().Count(e => e.How == "Transient");
-            await LookAfter(world, TimeSpan.FromMinutes(minutes) + TimeSpan.FromSeconds(1));
+            world.Clock.Now += TimeSpan.FromMinutes(minutes) + TimeSpan.FromSeconds(1);
             await world.Until(line, f => f.OfType<PartEnded>().Count(e => e.How == "Transient") > ended, "the try ending again");
             await world.Until(line, f => f.Last() is Retrying or Asked or Waits { Why: "ended:Transient" }, "its Retrying, or the spent wait");
         }

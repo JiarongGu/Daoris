@@ -47,11 +47,13 @@ public sealed class NobodySupervises : ISupervision
 public sealed record AccountReading(AccountId Id, bool Ready, DateTimeOffset? ReadyAt);
 
 /// <summary>What a line reads of accounts when a part must go somewhere: the accounts of an agent in the order to try them, and the one the
-/// owner picked for a line, if any (a line is never moved off it).</summary>
+/// owner picked for a line, if any (a line is never moved off it). Changed is raised after each change of an account: a line that waits for one is
+/// looked at again then, never on a period.</summary>
 public interface ILineAccounts
 {
     IReadOnlyList<AccountReading> Of(AgentId agent);
     AccountId? PickedFor(LineId line);
+    event Action? Changed;
 }
 
 /// <summary>The default: no account is known, so a part that must go elsewhere holds with its reason.</summary>
@@ -59,6 +61,7 @@ public sealed class NoAccounts : ILineAccounts
 {
     public IReadOnlyList<AccountReading> Of(AgentId agent) => [];
     public AccountId? PickedFor(LineId line) => null;
+    public event Action? Changed { add { } remove { } }
 }
 
 /// <summary>Agents' accounts as lines read them; the owner's picks are given by <paramref name="picked"/>.</summary>
@@ -68,6 +71,12 @@ public sealed class FleetAccounts(Accounts accounts, Func<LineId, AccountId?>? p
         [.. accounts.Of(agent).Select(a => new AccountReading(a.Id, a.State is AccountState.Ready or AccountState.NearLimit, a.State == AccountState.Limited ? a.LimitedUntil : null))];
 
     public AccountId? PickedFor(LineId line) => picked?.Invoke(line);
+
+    public event Action? Changed
+    {
+        add => accounts.Changed += value;
+        remove => accounts.Changed -= value;
+    }
 }
 
 /// <summary>What the lines work with. State is where each line keeps its fact log; Builder is the agent the `build` role casts.</summary>

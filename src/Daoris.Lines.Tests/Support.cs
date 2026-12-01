@@ -265,6 +265,10 @@ sealed class World : IDisposable
         }
     }
 
+    /// <summary>Until the line's one timer on the bus is due at <paramref name="at"/>: what a "not before" asks, read where it is kept.</summary>
+    public Task UntilDue(LineId line, DateTimeOffset at) =>
+        Until(line, _ => Lines.Options.Bus!.Pending("line.due@1", line.Value) is [var due] && due == at, $"the line's timer due at {at:u}");
+
     /// <summary>The first row of a kind that satisfies the test, from the snapshot or a later change.</summary>
     public static async Task<Row> RowWhere(IRowSource source, Func<Row, bool> match)
     {

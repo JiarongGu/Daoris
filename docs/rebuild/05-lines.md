@@ -64,10 +64,10 @@ public interface ILines
   is resumed with them at once.
 - **Limits and moves.** A part that ends limited (Agents' `Ended(Limit)`) gets the next part on another ready account of
   the same agent, briefed (carrying the conversation file across accounts is a later member of Agents); none ready → the
-  role's next agent, briefed; none → wait for the earliest reset.
+  role's next agent, briefed; none → wait for the earliest reset (its timer), or for an account to change (Agents tells the lines of each change).
 - **Hand-over.** The next part on the named agent, briefed, the same copy; a turn that runs finishes first and its end is settled (head
   read, commit submitted) before the part opens. Refused for the same agent and account, a closed quest, a stopped line, an agent with no
-  account. Where no account of the agent is ready the hand-over waits like a limit (computed earliest reset, woken by its timer then; none known, looked at again five minutes later) and held
+  account. Where no account of the agent is ready the hand-over waits like a limit (woken by its timer at the computed earliest reset, or by any change of an account) and held
   words go to the current part meanwhile; a hand-over asked while a limit ends the turn, or while the line waits to be placed, is honoured
   when the next part opens, which is at once where an account of the named agent is ready (the owner's *Go on now with…* is such a hand-over), and a line whose
   turn the owner stopped is handed over at once. An account the owner picked is never left by a limit or a restart, nor by an agent's ask for a hand-over; the

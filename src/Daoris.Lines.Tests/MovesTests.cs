@@ -212,16 +212,16 @@ public class MovesTests
 
         var row = await World.RowWhere(world.Lines.Rows, r => r.Kind == "line");
         Assert.Equal((RowState.Waiting, "lines.waits.retry"), (row.State, row.WaitsOn!.Words!.Key));
-        async Task Failures(TimeSpan later, int count)   // only the clock moves: the bus's timer tries again, no look is asked for
+        async Task Failures(TimeSpan backoff, int count)   // only the clock moves: the bus's timer tries again, no look is asked for
         {
-            world.Clock.Now += later;
+            await world.UntilDue(line, world.Clock.Now + backoff);   // counted from the last failure, not before
+            world.Clock.Now += backoff;
             await world.Until(line, f => f.OfType<MoveFailed>().Count() == count, $"{count} failures");
         }
-        await Failures(TimeSpan.FromSeconds(30), 1);   // not before the minute
-        await Failures(TimeSpan.FromSeconds(31), 2);
-        await Failures(TimeSpan.FromMinutes(3), 2);   // nor before the four
-        await Failures(TimeSpan.FromMinutes(1), 3);
+        await Failures(TimeSpan.FromMinutes(1), 2);
+        await Failures(TimeSpan.FromMinutes(4), 3);
         Assert.Empty(world.Supervision.Asked);
+        await world.UntilDue(line, world.Clock.Now + TimeSpan.FromMinutes(16));
         world.Clock.Now += TimeSpan.FromMinutes(16);
         await world.Until(line, f => f.OfType<PartOpened>().Count() == 2, "the part opened at last");
 
@@ -230,7 +230,23 @@ public class MovesTests
     }
 
     [Fact]
-    public async Task A_hand_over_to_an_agent_with_no_ready_account_waits_the_words_still_go_to_the_current_part_and_the_look_hands_over_when_one_is_ready()
+    public async Task A_line_at_its_limit_with_no_ready_account_parks_until_the_reset_and_its_timer_goes_on_in_the_conversation_then()
+    {
+        using var world = new World();
+        var line = await world.Start("Think", "stub:limit");   // the first turn ends at the only account's limit
+        await world.Until(line, f => f.OfType<Waits>().Any(w => w.Why == Line.PlaceWait), "the wait for a place");
+        var reset = world.Accounts.Of(TestAgents.Stub).Single().LimitedUntil!.Value;
+
+        await world.UntilDue(line, reset);   // nothing sooner: no recheck polls the accounts
+        world.Clock.Now = reset;
+        await world.Until(line, f => f.OfType<PartOpened>().Count() == 2, "the part at the reset");
+
+        var parts = world.Facts(line).OfType<PartOpened>().ToList();
+        Assert.Equal(("limit", parts[0].Conversation), (parts[1].Why, parts[1].Conversation));
+    }
+
+    [Fact]
+    public async Task A_hand_over_to_an_agent_with_no_ready_account_waits_the_words_still_go_to_the_current_part_and_an_account_that_becomes_ready_hands_it_over()
     {
         using var world = new World();
         var line = await world.Start("Think", "Only think about it.");
@@ -242,8 +258,7 @@ public class MovesTests
 
         Assert.Equal([1, 2], world.Facts(line).OfType<Delivered>().Select(d => d.Word));
         Assert.Single(world.Facts(line).OfType<PartOpened>());
-        world.Accounts.Switch(world.A, true);
-        await world.Lines.LookAsync(Bound);
+        world.Accounts.Switch(world.A, true);   // the change wakes the line: neither the clock nor a look moves
         await world.Until(line, f => f.OfType<PartOpened>().Count() == 2, "the hand-over");
         Assert.Equal(("stub-quiet", "agent"), (world.Facts(line).OfType<PartOpened>().Last().Agent, world.Facts(line).OfType<PartOpened>().Last().Why));
     }
