@@ -187,6 +187,24 @@ public class ViewsTests
         Assert.Contains(fresh["rows"]!.AsArray(), r => (string?)r!["id"] == (string?)question["id"] && (string?)r["state"] == "Done");
     }
 
+    [Fact]
+    public async Task A_question_is_answered_from_the_palette_as_the_owner_while_the_place_the_window_shows_stays_open()
+    {
+        using var home = new Home();
+        await using var page = new Page(home);
+        var id = (string)WaitingQuestion(await AskedAsync(page))!["id"]!;
+        var from = page.Changes.Count;
+
+        var palette = await page.CallAsync("OPEN", new { place = "palette", query = "", lang = "en" });
+        var command = Row(palette, $"command/act/{id}/yes")!;
+        var reply = await page.PressAsync((string)command["id"]!, "yes", (long)command["version"]!);
+
+        Assert.Equal("palette", (string?)palette["place"]);
+        Assert.Equal("Command", (string?)command["shape"]);
+        Assert.Null(reply["refusal"]);
+        await page.ChangeAsync("the question answered in a change to Home", c => c["upsert"]!.AsArray().Any(r => (string?)r!["id"] == id && (string?)r["state"] == "Done"), from);
+    }
+
     static JsonNode? Row(JsonNode snapshot, Func<JsonNode, bool> where) => snapshot["rows"]!.AsArray().FirstOrDefault(r => where(r!));
 
     static JsonNode? Row(JsonNode snapshot, string id) => Row(snapshot, r => (string?)r["id"] == id);
