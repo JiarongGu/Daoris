@@ -344,6 +344,14 @@ public sealed partial class Delivery : IDelivery, IDisposable
         return new Row($"{requirement.Id}/output", "output", 0, Text.Written(string.Join('\n', tail)), null, RowState.Idle, null, null, null, [], new Evidence("read", log.LastWriteTimeUtc, null), [], Shape.Well, quest);
     }
 
+    /// <summary>The quest a run delivers, or null where the holder of a lease is no run of this unit.</summary>
+    string? QuestOf(string? run)
+    {
+        if (run is null) return null;
+        try { return Fold(run).Taken.Quest; }
+        catch (InvalidOperationException) { return null; }
+    }
+
     IReadOnlyList<Row> BuildRows()
     {
         var built = new List<Row>();
@@ -361,7 +369,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
             children = [.. outputs.Select(o => o.Output is null ? o.c : o.c with { Children = [o.Output.Id] })];
             var judged = Judgement.Of(run, requirements);
             built.Add(DeliveryRows.Describe(id, run, judged, place, children));
-            if (DeliveryRows.Wait(id, run, judged, queue.FirstOrDefault(v => v.Place == 0), place) is { } wait) built.Add(wait);
+            if (DeliveryRows.Wait(id, run, judged, place > 0 ? QuestOf(queue.FirstOrDefault(v => v.Place == place - 1)?.Holder) : null, place) is { } wait) built.Add(wait);
             built.AddRange(children);
             built.AddRange(outputs.Select(o => o.Output).OfType<Row>());
             built.AddRange(DeliveryRows.Actors(id, run, requirements));

@@ -4,21 +4,31 @@ using Xunit;
 
 namespace Daoris.Delivery.Tests;
 
-/// <summary>What a run that waits for its line's landing tells an ask's page: the quest it waits for, read from the lease queue.</summary>
+/// <summary>What a run that waits for its line's landing tells an ask's page: the quest of the run ahead of it in the lease queue, from the moment it queues.</summary>
 public class WaitRowsTests
 {
     [Fact]
-    public void A_run_queued_for_the_landing_lease_names_the_quest_that_holds_it_and_one_that_holds_it_or_is_not_queued_names_none()
+    public async Task A_run_queued_for_its_lines_landing_has_a_wait_row_naming_the_quest_of_the_run_ahead_once_it_is_queued_and_it_is_gone_when_the_run_lands()
     {
-        var t = new DateTimeOffset(2026, 12, 2, 9, 0, 0, TimeSpan.Zero);
-        var run = RunState.Of([(t, new Taken("r", "quest-b", "work", "main", "c1", "p"))]);
-        var waiting = new Waiting(Step.Land, "lease", t.AddMinutes(2), null, null);
-        var held = new LeaseView("run-a", "quest-a", t.AddMinutes(1), 0);
+        using var rig = new Rig();
+        var ahead = await rig.Build("ahead", "a.txt", "1\n");
+        var behind = await rig.Build("behind", "b.txt", "2\n");
+        await rig.Delivery.SubmitAsync(behind.Run, behind.Commit, Bound);
+        var holder = await rig.Leases.TakeAsync("land.r.main", 1, ahead.Run.Value, "landing", "other", Bound);   // the run ahead holds the line
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        await using var changes = rig.Delivery.Rows.Watch(stop.Token).GetAsyncEnumerator();
 
-        var row = DeliveryRows.Wait("run-b", run, waiting, held, 2)!;
+        var looking = rig.Delivery.LookAsync(Bound);
+        Row? wait = null;
+        while (wait is null && await changes.MoveNextAsync()) wait = (changes.Current as Upserted)?.Row is { Kind: "wait" } row ? row : null;
 
-        Assert.Equal(("run-b/wait", "wait", "quest-b", "quest-a", RowState.Waiting, "read", t.AddMinutes(2)), (row.Id, row.Kind, row.Subject, row.Class, row.State, row.Evidence.How, row.Since));
-        Assert.Null(DeliveryRows.Wait("run-a", run, waiting, held, 0));
-        Assert.Null(DeliveryRows.Wait("run-b", run, waiting, null, 2));
+        Assert.Equal(("quest behind", "quest ahead", RowState.Waiting), (wait!.Subject, wait.Class, wait.State));
+        await holder.DisposeAsync();
+        await looking;
+        var gone = false;
+        while (!gone && await changes.MoveNextAsync()) gone = changes.Current is Removed r && r.Id == wait.Id;
+        Assert.True(gone);
     }
+
+    static CancellationToken Bound => Rig.Bound;
 }

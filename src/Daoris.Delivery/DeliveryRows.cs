@@ -130,11 +130,11 @@ internal sealed class DeliveryRows : IRowSource
             acts, new Evidence("read", waiting.Since, null), [.. requirements.Select(r => r.Id)], Shape.Run, run.Taken.Quest);
     }
 
-    /// <summary>A run queued for its line's landing lease says which quest holds it (kind "wait", about the waiting run's quest, its Class the quest it waits for), so an ask's page can tell
-    /// what waits on what across its lanes. None for a run that holds it, is not queued, or whose holder is not known.</summary>
-    public static Row? Wait(string runId, RunState run, Waiting waiting, LeaseView? held, int place) =>
-        place == 0 || held is null || held.Holder == runId ? null
-            : new Row($"{runId}/wait", "wait", 0, Text.Of(DeliveryWords.WaitsLanding), null, RowState.Waiting, null, waiting.Since, null, [], new Evidence("read", waiting.Since, null), [], Shape.Item, run.Taken.Quest, Class: held.Reason);
+    /// <summary>A run queued for its line's landing lease names the quest of the run ahead of it (kind "wait", about the waiting run's quest, its Class the quest of the run ahead: the
+    /// holder at place 1, the one before it after), so an ask's page can tell what waits on what across its lanes. None for a run that holds it, is not queued, or whose run ahead is not known.</summary>
+    public static Row? Wait(string runId, RunState run, Waiting waiting, string? aheadQuest, int place) =>
+        place == 0 || aheadQuest is null ? null
+            : new Row($"{runId}/wait", "wait", 0, Text.Of(DeliveryWords.WaitsLanding), null, RowState.Waiting, null, waiting.Since, null, [], new Evidence("read", waiting.Since, null), [], Shape.Item, run.Taken.Quest, Class: aheadQuest);
 
     /// <summary>The ask open for a requirement, only while the run is open: a stopped, landed or freed run has no one at work, whatever its last ask was.</summary>
     static Asked? OpenFor(RunState run, string name) => run.Stopped is null && run.Landed is null && !run.Freed && run.Open?.Requirement == name ? run.Open : null;
