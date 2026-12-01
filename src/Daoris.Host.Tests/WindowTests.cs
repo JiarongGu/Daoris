@@ -16,14 +16,11 @@ public class WindowTests
         await home.OkAsync("account", "add", "claude-code", "a");
         await home.OkAsync("account", "sign-in", "a");
         await home.OkAsync("ask", "r", "Needs a review\nstub:tool ask {\"role\":\"reviewer\",\"words\":\"may I\"}");
-        var until = DateTime.UtcNow.AddSeconds(90);
-        while (DateTime.UtcNow < until)
-        {
-            var snapshot = await home.Window.OpenAsync();
-            if (WaitingQuestion(snapshot) is { } question) return snapshot;
-            await Task.Delay(300);
-        }
-        throw new TimeoutException("no question ever needed the owner");
+        var opened = await home.Window.OpenAsync();
+        if (WaitingQuestion(opened) is null)   // not asked yet: the host tells the open window when the question's row arrives
+            await home.Window.WaitAsync("a question that needs the owner", m => (string?)m["type"] == "change"
+                && m["upsert"]!.AsArray().Any(r => (string?)r!["kind"] == "question" && (string?)r["state"] == "NeedsYou"), home.Window.Received.ToList().IndexOf(opened));
+        return await home.Window.OpenAsync();
     }
 
     static JsonObject? WaitingQuestion(JsonObject snapshot) =>

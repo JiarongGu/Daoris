@@ -12,6 +12,7 @@ sealed class Window : IDisposable
     readonly NamedPipeClientStream pipe;
     readonly StreamWriter writer;
     readonly List<JsonObject> received = [];
+    TaskCompletionSource arrived = new(TaskCreationOptions.RunContinuationsAsynchronously);
     int n;
 
     Window(NamedPipeClientStream pipe)
@@ -24,7 +25,16 @@ sealed class Window : IDisposable
             {
                 var reader = new StreamReader(pipe, Encoding.UTF8);
                 while (await reader.ReadLineAsync() is { } line)
-                    lock (received) received.Add(JsonNode.Parse(line)!.AsObject());
+                {
+                    TaskCompletionSource done;
+                    lock (received)
+                    {
+                        received.Add(JsonNode.Parse(line)!.AsObject());
+                        done = arrived;
+                        arrived = new(TaskCreationOptions.RunContinuationsAsynchronously);
+                    }
+                    done.SetResult();
+                }
             }
             catch (IOException) { }
             catch (ObjectDisposedException) { }
@@ -47,12 +57,18 @@ sealed class Window : IDisposable
     /// <summary>The first message after the first `from` ones that the test accepts; a wait that never ends fails with what arrived.</summary>
     public async Task<JsonObject> WaitAsync(string what, Func<JsonObject, bool> accept, int from = 0)
     {
-        var until = DateTime.UtcNow.AddSeconds(60);
-        while (DateTime.UtcNow < until)
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(90));
+        try
         {
-            if (Received.Skip(from).FirstOrDefault(accept) is { } found) return found;
-            await Task.Delay(50);
+            while (true)
+            {
+                Task next;
+                lock (received) next = arrived.Task;   // taken before the look, so a message that arrives during it is not missed
+                if (Received.Skip(from).FirstOrDefault(accept) is { } found) return found;
+                await next.WaitAsync(stop.Token);
+            }
         }
+        catch (OperationCanceledException) { }
         throw new TimeoutException("the window never saw: " + what + "; it saw: " + string.Join("\n", Received.Select(m => m.ToJsonString())));
     }
 
