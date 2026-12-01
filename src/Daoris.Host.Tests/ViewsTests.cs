@@ -24,7 +24,7 @@ public class ViewsTests
         public Page(Home home)
         {
             Home = home;
-            Runtime = HostRuntime.Start(home.Folder, TimeSpan.FromSeconds(0.5));
+            Runtime = HostRuntime.Start(home.Folder, TimeSpan.FromSeconds(0.5), Profile(home));
             var bus = new EventBus();
             subscription = bus.SubscribeToModule(ViewsModule.Name, message =>
             {
@@ -40,6 +40,9 @@ public class ViewsTests
             });
             Module = new ViewsModule(Runtime.Seat, bus);
         }
+
+        /// <summary>The machine's own sign-ins live beside the home under the scratch folder, never in the user's real profile.</summary>
+        public static string Profile(Home home) => Path.Combine(Path.GetDirectoryName(home.Folder)!, "profile");
 
         public Home Home { get; }
         public HostRuntime Runtime { get; }
@@ -241,6 +244,23 @@ public class ViewsTests
             .ToDictionary(a => (string)a!["name"]!, a => (string)a!["folder"]!);
         Assert.StartsWith(home.Folder, folders["own"]);
         Assert.DoesNotContain(home.Folder, folders["mine"]);
+        Assert.Equal(Path.Combine(Page.Profile(home), ".claude"), folders["mine"]);   // the scratch profile's, not the user's own
+    }
+
+    [Fact]
+    public async Task The_account_composer_offers_only_the_agents_the_window_signs_in_and_one_signed_in_by_a_key_is_refused_in_words()
+    {
+        using var home = new Home();
+        await using var page = new Page(home);
+        var composer = Row(await page.OpenShowingAsync("studio", "composer/account"), "composer/account")!;
+        var offered = composer["children"]!.AsArray().Select(c => (string?)c).ToList();
+        Assert.Contains("choice/agent/claude-code", offered);
+        Assert.DoesNotContain("choice/agent/openai-compatible", offered);   // its key is not something the window takes
+
+        var refused = await page.PressAsync("composer/account", "add", new { agent = "choice/agent/openai-compatible", name = "k" });
+
+        Assert.Equal("host.refused.key", (string?)refused["refusal"]!["key"]);
+        Assert.Null(Row(await page.OpenAsync("studio"), r => Is(r, "account") && (string?)r["title"]!["authored"] == "k"));
     }
 
     [Fact]

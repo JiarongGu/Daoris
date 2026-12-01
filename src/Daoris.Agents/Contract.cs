@@ -37,7 +37,8 @@ public sealed record ApiEndpoint(string BaseUrl, string Model, string Key)
     public override string ToString() => $"ApiEndpoint({BaseUrl}, {Model})";
 }
 
-public sealed record AgentInfo(AgentId Id, IReadOnlyList<string> Models);
+/// <summary>`KeySigned` is true for a kind signed in by a key, which no sign-in of the agent's own completes.</summary>
+public sealed record AgentInfo(AgentId Id, IReadOnlyList<string> Models, bool KeySigned = false);
 
 public interface IAgents
 {

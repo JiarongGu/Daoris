@@ -7,7 +7,7 @@ using Daoris.Kernel.Rows;
 namespace Daoris.Host;
 
 /// <summary>The owner's three composers and what they pick from, as rows: `composer/ask` (children: the registered repositories, kind `repository`, which this
-/// source also publishes from `repositories.json`), `composer/repository` and `composer/account` (children: the agents that have a sign-in of the machine's own,
+/// source also publishes from `repositories.json`), `composer/repository` and `composer/account` (children: the agents the window can sign in (not a kind signed in by a key),
 /// kind `choice`). A press with its words as payload (a pick as the id of the choice row) runs the very verb of the command line (`ask`, `repo add`, `account add --machine`) through
 /// <see cref="Verbs"/> as the owner, so the host stays the one place each is judged; a refusal comes back as its words. Views has already refused any press that
 /// is not the owner's.</summary>
@@ -62,6 +62,8 @@ sealed class OwnerRows(Home home, Units units, Verbs verbs, Daoris.Kernel.IClock
                 press.Verb == "add-machine" ? ["account", "add", agent, name, "--machine"] : ["account", "add", agent, name],
             _ => null,
         };
+        // A kind signed in by a key is not offered, and one named all the same is refused in words: the window takes no key.
+        if (row.Id == "composer/account" && Field("agent") is { } named && units.Fleet.Known.Any(a => a.KeySigned && $"choice/agent/{a.Id.Value}" == named)) return Refuse("host.refused.key");
         if (words is null) return Refuse("host.refused.payload");
         try { await verbs.RunAsync(words[0], words[1..], units.Actors.Owner, ct); }
         catch (Refusal e) { return new Answer(null, new Words("host.refused", new Dictionary<string, string> { ["why"] = e.Message })); }
@@ -81,7 +83,7 @@ sealed class OwnerRows(Home home, Units units, Verbs verbs, Daoris.Kernel.IClock
         {
             var repositories = home.Repositories().OrderBy(r => r.Key, StringComparer.Ordinal).Select(r =>
                 new Row($"repository/{r.Key}", "repository", 0, Text.Written(r.Key), Text.Written(r.Value), RowState.Idle, null, null, null, [], Seen("read"), [])).ToList();
-            var agents = units.Fleet.Known.Select(a =>
+            var agents = units.Fleet.Known.Where(a => !a.KeySigned).Select(a =>
                 new Row($"choice/agent/{a.Id.Value}", "choice", 0, Text.Written(a.Id.Value), null, RowState.Idle, null, null, null, [], Seen("read"), [])).ToList();
             // What each composer takes: the act that sends, the field the words fill, and the one of its children to pick (named by the payload key it fills).
             // The account composer's other act sends the same words into the machine's own sign-in instead of a home of Daoris's own.

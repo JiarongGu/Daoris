@@ -12,6 +12,7 @@
   "host.act.account-machine": { "en": "Add with this machine's sign-in", "zh": "添加，使用本机的登录" },
   "host.refused": { "en": "{why}", "zh": "{why}" },
   "host.refused.row": { "en": "No such composer", "zh": "没有这个表单" },
+  "host.refused.key": { "en": "This agent is signed in by a key, which the window cannot take yet", "zh": "该智能体使用密钥登录，窗口暂时无法接收密钥" },
   "host.refused.verb": { "en": "This composer does not offer that act", "zh": "该表单不提供此操作" },
   "host.refused.payload": { "en": "Fill in everything the act asks for", "zh": "请填写该操作所需的全部内容" }
 }
