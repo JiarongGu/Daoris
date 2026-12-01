@@ -89,7 +89,8 @@ proof nor the proof of the merge result sees them differ, and a generated file t
 
 Five outcomes, each with its next party: `Pass` → the next requirement; `Red` → Build, with the findings (unit 5 tells the
 builder); `Refused` and `TimedOut` → the same requirement asked once of another answerer (another account or agent of the
-allowed families), then of the role's holder (unit 6), then the run stops and returns its copy; `Broken` → asked again
+allowed families), then of the role's holder (unit 6; a role nobody holds is asked all the same, its question waiting vacant until its exit
+reaches the owner), whose refusal stops the run and returns its copy; `Broken` → asked again
 after 1, 4 and 16 minutes, then as `Refused`. After a restart, an ask with no live answerer is closed as `Broken`; a holder's question
 outlives the restart, and the run reads the answer it got meanwhile. The holder's answer is recorded in the run's `Answered`, naming the
 question, before the run takes it. A question is about one candidate (its subject the run and the commit): a new candidate's is its own, and
@@ -113,11 +114,11 @@ the run is looked at once more, for a stop or a new candidate, right before the 
 
 A proof of `Unknown` with conflict paths is never landed: the run goes back to Build as a `Red` naming the paths and the line's tip,
 so the builder rebases and submits again. After two such reds in a row (an attempt that ended any other way starts the count again; it is folded from the run’s facts, so a restart keeps it) the way out is spent. The land lease is let go and the run is `Blocked` on `conflict` with the paths, and the decision is asked through
-unit 6 (`IAnswerers.AskAsync`, with its words for what yes and no do): the line’s `supervisor` first, then the `owner` as the final exit, each
-through the work unit’s question with its deadline. The question is a fact the run waits on (`Deciding`), never a look: its answer wakes the run.
+unit 6 (`IAnswerers.AskAsync`, with its words for what yes and no do): the line’s `supervisor`, through the work unit’s question with its deadline;
+where nobody supervises, the question waits vacant and its exit reaches the `owner`, the final exit. The question is a fact the run waits on (`Deciding`), never a look: its answer wakes the run.
 A yes is one more `Red` back to Build (the next conflict asks again); anything else is a `Stopped` with the conflict and the answer as its reason,
 and the copy returns. Either fact names the question and is written before the run takes it (`question.taken`), so a kill between the two loses
-nothing. Where nobody holds either role the run keeps waiting as `conflict` and is asked again at its recheck. An `Unknown` with no paths (a read git could not make) waits as `git`. Return asks Copies to save and free the copy; files nobody committed were told
+nothing. An `Unknown` with no paths (a read git could not make) waits as `git`. Return asks Copies to save and free the copy; files nobody committed were told
 once at Prove and are kept by the save.
 
 ## Rows
@@ -135,8 +136,8 @@ ran, and when). Words in `src/Daoris.Delivery/Words.json`.
    same tree reuses the verdict.
 3. A reader's `RED` returns findings; a refusal is asked of another answerer once, then of the role's holder, then stops.
 4. A clean replay on a moved line keeps the reading; a changed patch is read again.
-5. A conflict on landing goes back to the builder with the paths and asks no owner; once two rebases in a row are spent the supervisor, then the
-   owner, is asked with what yes and no do: a yes gives another try, a no stops the run; nothing lands. A line that moved gets its merge proved again, and a red there does not land. A generated
+5. A conflict on landing goes back to the builder with the paths and asks no owner; once two rebases in a row are spent the supervisor (the owner at its
+   question's exit) is asked with what yes and no do: a yes gives another try, a no stops the run; nothing lands. A line that moved gets its merge proved again, and a red there does not land. A generated
    file that differs neither blocks nor conflicts.
 6. A restart in Prove closes the open ask as broken and asks again; a restart in Land ends with one landing and one
    witness.

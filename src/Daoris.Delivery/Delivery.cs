@@ -224,7 +224,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
         if (options.Bus is { } bus && options.Self is { } self) bus.Wake(WakeKind, id, at, self);
     }
 
-    /// <summary>A block code may get past later (a fault, git, a push, a role nobody holds) is looked at again after 1, 4 and 16 minutes, then every 16;
+    /// <summary>A block code may get past later (a fault, git, a push) is looked at again after 1, 4 and 16 minutes, then every 16;
     /// a new candidate starts the count again.</summary>
     void Recheck(string id)
     {

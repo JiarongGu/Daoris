@@ -13,7 +13,7 @@ public sealed record Places(Func<RunId, string>? OfRun = null, Func<RepoId, stri
 }
 
 /// <summary>Delivery's port, answered by this unit: a question to the holder of the role that answers a requirement (through the cast and up the
-/// line), its answer read from the question's facts, the run's receipt, and whether the risk policy makes a landing the owner's. A run's questions
+/// line; vacant where nobody holds it, until its exit reaches the owner), its answer read from the question's facts, the run's receipt, and whether the risk policy makes a landing the owner's. A run's questions
 /// are asked as the run's own actor, a job scoped to Delivery and the run, minted once per run in this process, each about one candidate (its subject is
 /// `run/commit`), so an answer about one candidate is never read for the next.</summary>
 public sealed class Answerers(Work work, Places? places = null, IClock? clock = null, TimeSpan? patience = null) : IAnswerers
@@ -26,8 +26,7 @@ public sealed class Answerers(Work work, Places? places = null, IClock? clock = 
 
     public async Task<string?> AskAsync(RunId run, string commit, string role, string why, CancellationToken ct, string ifYes = "", string ifNo = "")
     {
-        var place = where.Of(run);
-        if (work.HolderOf(role, place) is null) return null;
+        var place = where.Of(run);   // asked whoever holds the role: one nobody holds waits vacant, and its exit reaches the owner
         var question = new Question($"delivery:{run.Value}", "none", role, false, $"{role}: {why}", ifYes, ifNo, "", "", time.Now + (patience ?? TimeSpan.FromDays(1)), $"{run.Value}/{commit}")
         { Place = place, Makers = where.Makers(run) };
         return (await work.AskAsync(question, Asker(run), ct)).Value;   // the one asked before while its answer is untaken

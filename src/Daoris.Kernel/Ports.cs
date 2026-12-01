@@ -11,8 +11,9 @@ public sealed record HolderAnswer(Outcome Outcome, string? Findings);
 public interface IAnswerers
 {
     /// <summary>Puts a requirement on the run's candidate (its <paramref name="commit"/>) to the holder of the role that answers it, after the machine's
-    /// answerers have not: the question's id (the one asked before about that candidate while it is untaken), or null when nobody holds the role.
-    /// IfYes and IfNo, where given, say what a yes and a no do.</summary>
+    /// answerers have not: the question's id (the one asked before about that candidate while it is untaken). A role nobody holds is asked all the
+    /// same: its question waits vacant and reaches the owner at its exit. Null only where no work unit answers. IfYes and IfNo, where given, say what
+    /// a yes and a no do.</summary>
     Task<string?> AskAsync(RunId run, string commit, string role, string why, CancellationToken ct, string ifYes = "", string ifNo = "");
     /// <summary>The question's answer, once it has one: a pass is a yes, any other outcome a no.</summary>
     Task<HolderAnswer> AnsweredAsync(string question, CancellationToken ct);

@@ -13,13 +13,14 @@ public class PortTests
     static string Id(Daoris.Kernel.Rows.Row row) => row.Id["question/".Length..];
 
     [Fact]
-    public async Task Deliverys_requirement_reaches_the_holder_of_its_role_and_nobody_holding_it_is_null()
+    public async Task Deliverys_requirement_reaches_the_holder_of_its_role_and_one_nobody_holds_waits_vacant_for_its_exit()
     {
         using var s = new Scratch();
         var work = s.Work();
         var answerers = new Answerers(work, clock: new FakeClock());
         Cast(s, "permissions", "machine");   // a casting that names no reader (a fresh home casts one)
-        Assert.Null(await answerers.AskAsync(new RunId("r1"), "c1", "reader", "no answerer is ready", Ct));
+        var vacant = await answerers.AskAsync(new RunId("r1"), "c0", "reader", "no answerer is ready", Ct);   // asked all the same: the vacancy carries it
+        Assert.Equal("work.waits.vacant", (await Rows.Of(work, "question", 1))[$"question/{vacant}"].WaitsOn!.Words!.Key);
 
         Cast(s, "reader", "machine");
         var id = new QuestionId((await answerers.AskAsync(new RunId("r1"), "c1", "reader", "no answerer is ready", Ct))!);

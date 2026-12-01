@@ -93,16 +93,11 @@ public sealed partial class Delivery
     async Task<bool> AskHolderAsync(string id, RunState run, string requirement, Reply? last, CancellationToken ct)
     {
         var why = last is null ? "no answerer is ready" : $"{last.Outcome}{(last.Findings is null ? "" : ": " + last.Findings)}";
-        var question = await options.Answerers.AskAsync(new RunId(id), run.Candidate!.Commit, requirement, why, ct);
-        if (question is null && requirement == "owner")   // nobody has looked yet: asked again at the run's recheck
-        {
-            Recheck(id);
-            return false;
-        }
+        var question = await options.Answerers.AskAsync(new RunId(id), run.Candidate!.Commit, requirement, why, ct);   // the vacancy carries one nobody holds
         Append(id, new Asked(requirement, "holder", null, run.Candidate!.Commit, question));
         if (question is not null) return true;   // the open ask waits on its answer
-        Append(id, new Answered(requirement, Outcome.Refused, "nobody holds the role that answers this", RunState.KeyOf(requirement, run.Candidate!), null, run.Candidate!.Commit));
-        Append(id, new Stopped($"{requirement}: {why}; nobody holds the role that could answer"));
+        Append(id, new Answered(requirement, Outcome.Refused, "no work unit answers for the role", RunState.KeyOf(requirement, run.Candidate!), null, run.Candidate!.Commit));
+        Append(id, new Stopped($"{requirement}: {why}; no work unit answers for the role"));
         return true;
     }
 

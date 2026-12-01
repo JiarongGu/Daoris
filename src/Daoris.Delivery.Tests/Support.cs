@@ -183,6 +183,19 @@ sealed class Rig : IDisposable
         });
     }
 
+    /// <summary>Until the run's one wake on the bus is due at <paramref name="at"/>: what a "not before" asks, read again as the bus tells of each timer set.</summary>
+    public async Task UntilDue(RunId run, DateTimeOffset at)
+    {
+        using var set = new SemaphoreSlim(0);
+        using var told = Bus!.Subscribe(new Subscriber("due-" + Guid.NewGuid().ToString("N")[..8], ["timer.set"], (p, _) =>
+        {
+            if (p.Subject == run.Value) set.Release();
+            return Task.CompletedTask;
+        }));
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(40));
+        while (Bus.Pending("delivery.wake@1", run.Value) is not [var due] || due != at) await set.WaitAsync(stop.Token);
+    }
+
     /// <summary>The timers set to wake the run that have neither fired nor been cancelled, as the bus's journal tells them.</summary>
     public int Pending(RunId run)
     {
@@ -297,8 +310,8 @@ sealed class CastOnce(string role, Casted row) : ICasting
     public Casted? Of(string asked, RepoId repo) => asked == role ? row : null;
 }
 
-/// <summary>The work unit's part, scripted: what the role's holder answers (null: nobody), a role whose answer comes later (Later, given by Give),
-/// and whether the owner is asked. A question is about one candidate, as Work's are. Taken holds each receipt with the run's facts as they stood when
+/// <summary>The work unit's part, scripted: what the role's holder answers at once (null: only when the test gives it, as a role nobody holds
+/// waits vacant), and whether the owner is asked. A question is about one candidate, as Work's are. Taken holds each receipt with the run's facts as they stood when
 /// it was written; one taken before its answer is withdrawn, which a wait on it reads as refused.</summary>
 sealed class FakeAnswerers : IAnswerers
 {
@@ -306,10 +319,8 @@ sealed class FakeAnswerers : IAnswerers
     readonly Dictionary<string, string> last = [];   // each role's question asked last
 
     public HolderAnswer? Answer { get; set; }
-    /// <summary>What a role answers where it is not the default: null is nobody holding it.</summary>
+    /// <summary>What a role answers at once where it is not the default.</summary>
     public Dictionary<string, HolderAnswer?> Roles { get; } = [];
-    /// <summary>Roles held whose answer comes only when the test gives it.</summary>
-    public HashSet<string> Later { get; } = [];
     public bool Owner { get; set; }
     public List<string> Asked { get; } = [];
     public List<(string Why, string IfYes, string IfNo)> Words { get; } = [];
@@ -331,7 +342,6 @@ sealed class FakeAnswerers : IAnswerers
         Asked.Add(role);
         Words.Add((why, ifYes, ifNo));
         var answer = Roles.TryGetValue(role, out var held) ? held : Answer;
-        if (answer is null && !Later.Contains(role)) return Task.FromResult<string?>(null);
         var id = Id(role, commit);
         lock (open) last[role] = id;
         if (answer is not null) Question(id).TrySetResult(answer);
@@ -350,7 +360,7 @@ sealed class FakeAnswerers : IAnswerers
         return Task.CompletedTask;
     }
 
-    /// <summary>The answer of a role in Later, given now, to its question about the candidate named, else to the one it was asked last.</summary>
+    /// <summary>The answer of a role, given now, to its question about the candidate named, else to the one it was asked last.</summary>
     public void Give(string role, HolderAnswer answer, string? commit = null)
     {
         string id;
