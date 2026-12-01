@@ -60,8 +60,7 @@ build here), and lays the page beside the app in `page/`. Home is a root row `pl
 carries the version shown and a unit refuses a row that moved (`work.refused.version`). `OPEN` is answered by a snapshot each time, which is also
 how a gap is answered; a change that arrives before the snapshot it follows is kept and applied after it. An act marked irreversible takes a held
 press. The Shenora packages are the published ones (`ShenoraVersion` in `src/Rebuild.props`, `@shenora/react` in the page's `package.json`).
-Not yet: the typed press for the Asks composer, typed arguments in the catalogues (all are text), the narrow layout, the other four places,
-Shenora's launcher and update.
+Not yet: typed arguments in the catalogues (all are text), the narrow layout, Shenora's launcher and update.
 
 Behaviours proved (tests first, in .NET: Views' module in process over the host's runtime, no window; `src/Daoris.Host.Tests/ViewsTests.cs`):
 1. Opening Home answers a snapshot holding a question that needs the owner.
@@ -70,6 +69,34 @@ Behaviours proved (tests first, in .NET: Views' module in process over the host'
 4. A change after a gap is answered by a fresh snapshot.
 5. The layer check fails an upward import and a raw element outside the atoms (`src/Daoris.Page/check-layers.test.ts`).
 
-Then, one slice each: Sessions (a line's header, steps, its story tail-paged); Asks (the composer for one repository);
-Company (accounts with sign-in, the install row); the launcher and the swap (versioned builds, a current pointer, a drain and
-the recovery path); Settings. `Daoris.Web` stays in the reference area; nothing of it is read.
+## Slice 2: Sessions, Asks and Company, the places M2 needs
+
+Through the window alone the owner adds a repository, adds an agent's account that uses the machine's own sign-in and signs it in, asks in their own words for
+one repository, watches the line it starts, and answers on Home. Views' places are pure functions over the rows (`Places.cs`): `home`, `sessions` (the lines,
+newest first, each with its parts under it), `session/<line>` (one line's panel: the line row with its parts, and a section holding its story in time order;
+`OPEN` carries `tail`, the number of newest entries, and the section's note says how many earlier ones are not shown), `asks` (the composer and the asks, each with
+its quests) and `company` (the accounts and the repositories, each led by the composer that adds one). A line's story is rows of kind `story` that Lines
+publishes, one for each fact the owner reads, at the fact's time. The rail lists Home, Sessions, Asks and Company; a press acts only on a row the place the
+module has open shows (`views.refused.place` otherwise), and only the seat's owner presses at all.
+
+The three composers are rows of kind `composer` (`composer/ask`, `composer/repository`, `composer/account`) published by the Host (`OwnerRows`), with the
+registered repositories (kind `repository`, read from `repositories.json`) and the agents that have a sign-in of the machine's own (kind `choice`) as children. A
+press carries the owner's words as its payload (`{ repo, words }`, `{ path, name? }`, `{ agent, name }`) and runs the verb of the command line (`ask`, `repo
+add`, `account add --machine`) through `Verbs` as the owner, so each is judged where it was; a refusal comes back as its words. The folder is chosen in
+Shenora's folder dialog (its `FileDialogModule` is registered and the shell offers the folder picker). Signing in is the act `sign-in` of a signed-out account's
+row, which runs the agent's own authentication through the same fleet call the verb `account sign-in` makes. The page draws all of it (`organisms/composer`,
+`section`, `places/`); the layer check also fails a page file outside `core` that judges: a state compared with a state's name, a clock read for a wait or a
+deadline, an act looked for among a row's acts.
+
+Not yet: the typed arguments in the catalogues, the narrow layout, a workflow's steps beyond a line's parts, per-account limits and costs, the install row,
+Settings, the launcher and update.
+
+Behaviours proved (tests first, `src/Daoris.Host.Tests/ViewsTests.cs` and `check-layers.test.ts`):
+1. A repository added through a press is listed.
+2. An account added with the machine's sign-in and signed in is Ready.
+3. An ask pressed for a repository starts a quest and a line that Sessions lists, and the line's panel holds its parts and story.
+4. A press from the anonymous pipe, or on a row outside the open place, is refused.
+5. A page file that judges fails the layer check.
+
+Then, one slice each: the launcher and the swap (versioned builds, a current pointer, a drain and the recovery path); Settings. `Daoris.Web` stays in the
+reference area; nothing of it is read.

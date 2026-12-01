@@ -20,7 +20,8 @@ internal static class AccountWords
         ActReadUsage = "agents.account.act.read-usage", ActAllowExtra = "agents.account.act.allow-extra",
         ActForbidExtra = "agents.account.act.forbid-extra";
     public const string RefusedVerb = "agents.account.refused.verb", RefusedRow = "agents.account.refused.row",
-        RefusedUnread = "agents.account.refused.unread";
+        RefusedUnread = "agents.account.refused.unread", RefusedSignIn = "agents.account.refused.sign-in";
+    public const string ActSignIn = "agents.account.act.sign-in";
 }
 
 /// <summary>The accounts as rows (kind "account"), one per account. State, wait and deadline are judged here from the account's
@@ -107,6 +108,12 @@ public sealed class AccountRows : IRowSource
             {
                 if (Check(press) is { } no) return no;
                 if (await agents.ReadUsageAsync(id, ct) is null) return Refuse(AccountWords.RefusedUnread);
+            }
+            else if (press.Verb == "sign-in")
+            {
+                // The agent's own authentication, the one the host's `account sign-in` runs; where it needs the owner it opens a browser.
+                if (Check(press) is { } no) return no;
+                if (await agents.SignInAsync(id, ct) is not true) return Refuse(AccountWords.RefusedSignIn);
             }
             else
                 lock (gate)   // offered and done under one hold, so no refresh slips between
@@ -208,6 +215,7 @@ public sealed class AccountRows : IRowSource
         if (canRead) acts.Add(new("read-usage", Say(AccountWords.ActReadUsage), false));
         acts.Add(a.AllowExtra ? new("forbid-extra", Say(AccountWords.ActForbidExtra), true) : new("allow-extra", Say(AccountWords.ActAllowExtra), true));
         if (!a.On) acts.RemoveAll(x => x.Verb is "allow-extra" or "forbid-extra" or "read-usage");
+        else if (a.State == AccountState.SignedOut) acts.Insert(0, new("sign-in", Say(AccountWords.ActSignIn), false));
 
         return new Row(a.Id.Value, RowKind, 0, Text.Written(a.Name), new Text(detail, null), state,
             waits is null ? null : Text.Of(waits), waiting ? newest?.ObservedAt : null,

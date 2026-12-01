@@ -24,6 +24,7 @@ public sealed class ViewsModule : ModuleBase, IDisposable
     readonly Dictionary<string, long> sent = [];
     readonly CancellationTokenSource stop = new();
     string? place;
+    int tail = Places.Tail;
     long seq;
 
     public ViewsModule(Seat seat, IEventBus bus) : base(events: bus)
@@ -41,9 +42,11 @@ public sealed class ViewsModule : ModuleBase, IDisposable
         switch (request.Type)
         {
             case "OPEN":
-                return await SnapshotAsync(PayloadHelper.GetRequiredValue<string>(request.Payload, "place"), ct);
+                var open = request.Payload?.Deserialize<OpenRequest>(Messages.Json) ?? throw new ShenoraException("VIEWS_NO_PLACE");
+                return await SnapshotAsync(open.Place, Math.Clamp(open.Tail ?? Places.Tail, 1, 5000), ct);
             case "PRESS":
                 var press = request.Payload?.Deserialize<PressRequest>(Messages.Json) ?? throw new ShenoraException("VIEWS_BAD_PRESS");
+                if (!await ShownAsync(press.Row, ct)) return Element(new PressReply(null, new Words("views.refused.place")));   // a press acts on the place the window shows, nothing else
                 var answer = await seat.Views.PressAsync(seat.Owner, new Press(press.Row, press.Verb, press.Payload, press.Version), ct);
                 return Element(new PressReply(answer.Row, answer.Refusal));
             default:
@@ -54,13 +57,21 @@ public sealed class ViewsModule : ModuleBase, IDisposable
     /// <summary>Serialised as the contract says, so the wire's names and enums are the page's types and not the framework's defaults.</summary>
     static JsonElement Element<T>(T value) => JsonSerializer.SerializeToElement(value, Messages.Json);
 
-    async Task<JsonElement> SnapshotAsync(string name, CancellationToken ct)
+    async Task<bool> ShownAsync(string row, CancellationToken ct)
     {
-        if (name != "home") throw new ShenoraException("VIEWS_NO_PLACE", "place", name);
+        await writing.WaitAsync(ct);
+        try { return sent.ContainsKey(row); }
+        finally { writing.Release(); }
+    }
+
+    async Task<JsonElement> SnapshotAsync(string name, int tail, CancellationToken ct)
+    {
+        if (!Places.Exists(name)) throw new ShenoraException("VIEWS_NO_PLACE", "place", name);
         await writing.WaitAsync(ct);
         try
         {
-            var rows = seat.Views.Compose(name, since);
+            this.tail = tail;
+            var rows = seat.Views.Compose(name, since, tail);
             place = name;
             sent.Clear();
             foreach (var row in rows.Values) sent[row.Id] = row.Version;
@@ -82,7 +93,7 @@ public sealed class ViewsModule : ModuleBase, IDisposable
                 {
                     if (place is not null)
                     {
-                        var rows = seat.Views.Compose(place, since);
+                        var rows = seat.Views.Compose(place, since, tail);
                         var upsert = rows.Values.Where(r => !sent.TryGetValue(r.Id, out var v) || v < r.Version).ToList();
                         var remove = sent.Where(s => !rows.ContainsKey(s.Key)).Select(s => new Gone(s.Key, s.Value + 1)).ToList();
                         if (upsert.Count > 0 || remove.Count > 0)

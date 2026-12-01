@@ -58,6 +58,18 @@ public class ViewsTests
 
         public Task<JsonNode> OpenAsync(string place) => CallAsync("OPEN", new { place });
 
+        /// <summary>The place once it shows `row`: the units' first rows reach the views a moment after the host starts, as changes to the open place.</summary>
+        public Task<JsonNode> OpenShowingAsync(string place, string row) => OpenShowingAsync(place, row, r => (string?)r["id"] == row);
+
+        public async Task<JsonNode> OpenShowingAsync(string place, string what, Func<JsonNode, bool> shows)
+        {
+            var from = Changes.Count;
+            var snapshot = await OpenAsync(place);
+            if (snapshot["rows"]!.AsArray().Any(r => shows(r!))) return snapshot;
+            await ChangeAsync(what, c => c["upsert"]!.AsArray().Any(r => shows(r!)), from);
+            return await OpenAsync(place);
+        }
+
         public Task<JsonNode> PressAsync(string row, string verb, object payload) => CallAsync("PRESS", new { row, verb, payload });
 
         public Task<JsonNode> PressAsync(string row, string verb, long version) => CallAsync("PRESS", new { row, verb, version });
@@ -184,11 +196,13 @@ public class ViewsTests
         using var home = new Home();
         await using var page = new Page(home);
         var repo = home.NewRepo();
-        Assert.NotNull(Row(await page.OpenAsync("company"), "composer/repository"));
+        await page.OpenShowingAsync("company", "composer/repository");
+        var from = page.Changes.Count;
 
         var reply = await page.PressAsync("composer/repository", "add", new { name = "r", path = repo.Folder });
 
-        Assert.Null(reply["refusal"]);
+        Assert.True(reply["refusal"] is null, reply.ToJsonString());
+        await page.ChangeAsync("the repository", c => c["upsert"]!.AsArray().Any(r => (string?)r!["id"] == "repository/r"), from);
         var listed = await page.OpenAsync("company");
         Assert.Equal("r", (string?)Row(listed, "repository/r")!["title"]!["authored"]);
         Assert.Contains("repository/r", Row(listed, "section/repositories")!["children"]!.AsArray().Select(c => (string?)c));
@@ -199,14 +213,17 @@ public class ViewsTests
     {
         using var home = new Home();
         await using var page = new Page(home);
-        await page.OpenAsync("company");
+        await page.OpenShowingAsync("company", "composer/account");
+        var from = page.Changes.Count;
 
         var added = await page.PressAsync("composer/account", "add", new { agent = "claude-code", name = "m" });
-        var account = Row(await page.OpenAsync("company"), r => Is(r, "account") && (string?)r["title"]!["authored"] == "m")!;
+        Assert.True(added["refusal"] is null, added.ToJsonString());
+        var account = (await page.ChangeAsync("the account", c => c["upsert"]!.AsArray().Any(r => Is(r, "account") && (string?)r!["title"]!["authored"] == "m"), from))["upsert"]!.AsArray()
+            .First(r => Is(r, "account"))!;
 
-        Assert.Null(added["refusal"]);
         Assert.Contains(account["acts"]!.AsArray(), a => (string?)a!["verb"] == "sign-in");
         var signed = await page.CallAsync("PRESS", new { row = (string)account["id"]!, verb = "sign-in" });
+        Assert.True(signed["row"] is not null, signed.ToJsonString());
         Assert.Equal("agents.account.detail.ready", (string?)signed["row"]!["detail"]!["words"]!["key"]);
         Assert.DoesNotContain(signed["row"]!["acts"]!.AsArray(), a => (string?)a!["verb"] == "sign-in");
     }
@@ -217,23 +234,30 @@ public class ViewsTests
         using var home = new Home();
         await using var page = new Page(home);
         var repo = home.NewRepo();
+        await page.OpenShowingAsync("asks", "composer/ask");
         foreach (var step in new[] { new[] { "repo", "add", "r", repo.Folder }, ["account", "add", "claude-code", "a"], ["account", "sign-in", "a"] })
             await page.Runtime.PressAsync(step, page.Runtime.Seat.Owner, CancellationToken.None);
-        Assert.Null(Row(await page.OpenAsync("sessions"), r => Is(r, "line")));
-        Assert.Contains("repository/r", Row(await page.OpenAsync("asks"), "composer/ask")!["children"]!.AsArray().Select(c => (string?)c));
-        await page.OpenAsync("sessions");
+        await page.ChangeAsync("the repository among the composer's choices", c => c["upsert"]!.AsArray().Any(r => (string?)r!["id"] == "composer/ask" && r["children"]!.AsArray().Any(k => (string?)k == "repository/r")));
         var from = page.Changes.Count;
 
         var reply = await page.PressAsync("composer/ask", "ask", new { repo = "r", words = "Add b.txt\nstub:build b.txt feature" });
 
-        Assert.Null(reply["refusal"]);
-        var change = await page.ChangeAsync("the line in Sessions", c => c["upsert"]!.AsArray().Any(r => Is(r, "line")), from);
-        var line = (string)change["upsert"]!.AsArray().First(r => Is(r, "line"))!["id"]!;
-        var panel = await page.OpenAsync("session/" + line.Replace("line/", ""));
+        Assert.True(reply["refusal"] is null, reply.ToJsonString());
+        var sessions = await page.OpenAsync("sessions");   // the line may be in the snapshot, or arrive as a change to the open place
+        var found = Row(sessions, r => Is(r, "line")) ?? (await page.ChangeAsync("the line in Sessions", c => c["upsert"]!.AsArray().Any(r => Is(r, "line")), from))["upsert"]!.AsArray().First(r => Is(r, "line"));
+        var line = (string)found!["id"]!;
+        var place = "session/" + line.Replace("line/", "");
+        from = page.Changes.Count;
+        var panel = await page.OpenAsync(place);
+        if (Row(panel, "section/story")!["children"]!.AsArray().Count == 0)   // the story's rows come after the line's
+        {
+            await page.ChangeAsync("the line's story", c => c["upsert"]!.AsArray().Any(r => Is(r, "story")), from);
+            panel = await page.OpenAsync(place);
+        }
         Assert.Contains(line, Row(panel, "section/session")!["children"]!.AsArray().Select(c => (string?)c));
         Assert.NotNull(Row(panel, r => Is(r, "part")));
         Assert.NotEmpty(Row(panel, "section/story")!["children"]!.AsArray());
-        Assert.NotEmpty(Row(await page.OpenAsync("asks"), r => Is(r, "ask"))!["children"]!.AsArray());
+        Assert.NotEmpty(Row(await page.OpenShowingAsync("asks", "the ask", r => Is(r, "ask")), r => Is(r, "ask"))!["children"]!.AsArray());
     }
 
     [Fact]
@@ -242,12 +266,12 @@ public class ViewsTests
         using var home = new Home();
         await using var page = new Page(home);
         var repo = home.NewRepo();
-        await page.OpenAsync("company");
+        await page.OpenShowingAsync("company", "composer/repository");
         var payload = JsonSerializer.SerializeToElement(new { name = "x", path = repo.Folder });
 
         var anonymous = await page.Runtime.Seat.Views.PressAsync(Actor.Anonymous, new Press("composer/repository", "add", payload), CancellationToken.None);
         var pipe = await home.OwnerPressAsync("repo", "add", "x", repo.Folder);
-        await page.OpenAsync("asks");
+        await page.OpenShowingAsync("asks", "composer/ask");
         var elsewhere = await page.PressAsync("composer/repository", "add", payload);
 
         Assert.Equal("views.refused.channel", anonymous.Refusal!.Key);

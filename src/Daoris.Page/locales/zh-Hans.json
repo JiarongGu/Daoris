@@ -19,5 +19,15 @@
   "home.empty": "这里没有内容",
   "home.connecting": "正在连接 Daoris",
   "page.refused": "已拒绝：{words}",
-  "page.unreachable": "窗口无法连接到 Daoris"
+  "page.unreachable": "窗口无法连接到 Daoris",
+  "page.more": "显示更早的记录",
+  "rail.sessions": "会话",
+  "rail.asks": "请求",
+  "rail.company": "公司",
+  "composer.repository": "仓库",
+  "composer.words": "你想让它做什么？",
+  "composer.name": "名称",
+  "composer.agent": "智能体",
+  "composer.choose-folder": "选择文件夹…",
+  "composer.nothing-to-pick": "还没有可选项，请先添加"
 }

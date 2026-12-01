@@ -7,6 +7,9 @@
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Words.json" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\Daoris.Kernel\Daoris.Kernel.csproj" />
     <ProjectReference Include="..\Daoris.Agents\Daoris.Agents.csproj" />
     <ProjectReference Include="..\Daoris.Copies\Daoris.Copies.csproj" />

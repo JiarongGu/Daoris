@@ -6,5 +6,17 @@
   "views.refused.channel": { "en": "Only the owner's own window presses", "zh": "只有所有者本人的窗口才能操作" },
   "views.refused.row": { "en": "No such row", "zh": "没有这一行" },
   "views.refused.acts": { "en": "This row offers no action", "zh": "该行不提供操作" },
-  "views.refused.place": { "en": "No such place", "zh": "没有这个页面" }
+  "views.refused.place": { "en": "That row is not on the place the window shows", "zh": "该行不在窗口当前显示的页面上" },
+  "views.place.sessions": { "en": "Sessions", "zh": "会话" },
+  "views.place.session": { "en": "Session", "zh": "会话" },
+  "views.place.asks": { "en": "Asks", "zh": "请求" },
+  "views.place.company": { "en": "Company", "zh": "公司" },
+  "views.sessions.lines": { "en": "Lines", "zh": "工作线" },
+  "views.session.header": { "en": "This line", "zh": "这条线" },
+  "views.session.story": { "en": "Story", "zh": "经过" },
+  "views.session.earlier": { "en": "{count} earlier entries not shown", "zh": "另有 {count} 条更早的记录未显示" },
+  "views.asks.composer": { "en": "Ask for work", "zh": "提出请求" },
+  "views.asks.list": { "en": "Asks", "zh": "请求" },
+  "views.company.accounts": { "en": "Accounts", "zh": "账号" },
+  "views.company.repositories": { "en": "Repositories", "zh": "仓库" }
 }

@@ -4,6 +4,7 @@ using Daoris.Views;
 using Microsoft.Extensions.DependencyInjection;
 using Shenora;
 using Shenora.Core.Ipc;
+using Shenora.Modules.FileDialog;
 using Shenora.Core.Shell;
 using Shenora.Core.WebView;
 using Shenora.Windows;
@@ -31,6 +32,7 @@ static class Program
         });
         builder.Services.AddSingleton(_ => host!.Seat);
         builder.Services.AddIpcModule<ViewsModule>();
+        builder.Services.AddIpcModule<FileDialogModule>();   // Shenora's dialogs: the page chooses a repository's folder through it
         builder.Services.AddSingleton(sp => new WebViewEnvironmentOptions { UserDataFolder = sp.GetRequiredService<ShenoraPaths>().DataArea("webview2") });
         builder.Services.AddSingleton(sp => new WebViewHostOptions
         {

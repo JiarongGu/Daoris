@@ -1,0 +1,39 @@
+using System.Globalization;
+using Daoris.Kernel.Rows;
+
+namespace Daoris.Lines;
+
+/// <summary>A line's story as rows (kind `story`, id `story/&lt;line&gt;/&lt;n&gt;`, `n` the fact's place in the log, so an id never moves): one row for each fact the owner
+/// reads, at the moment the fact was written, Idle (nothing in a story is waited on). Which stand under a line and in what order is the window's to choose.</summary>
+internal static class StoryRows
+{
+    public const string StoryKind = "story";
+
+    public static IEnumerable<Row> Of(string line, IReadOnlyList<(DateTimeOffset At, LineFact Fact)> facts)
+    {
+        for (var i = 0; i < facts.Count; i++)
+        {
+            var (at, fact) = facts[i];
+            var (title, detail) = Entry(fact);
+            if (title is null) continue;
+            yield return new Row($"story/{line}/{i.ToString("D6", CultureInfo.InvariantCulture)}", StoryKind, 0, title, detail, RowState.Idle, null, at, null, [],
+                new Evidence("read", at, null), []);
+        }
+    }
+
+    static (Text? Title, Text? Detail) Entry(LineFact fact) => fact switch
+    {
+        Started s => (Say(LinesWords.StoryStarted, ("title", s.Title)), null),
+        PartOpened p => (Say(LinesWords.StoryPartOpened, ("agent", p.Agent), ("account", p.Account)), null),
+        Said s => (Text.Written(s.Words), Say(LinesWords.StorySaid, ("by", s.By))),
+        TurnEnded t => (Text.Written(t.Last), Say(LinesWords.StoryTurn, ("part", t.Part.ToString(CultureInfo.InvariantCulture)))),
+        PartEnded e => (Say(LinesWords.StoryPartEnded, ("part", e.Part.ToString(CultureInfo.InvariantCulture)), ("how", e.How)), null),
+        Submitted s => (Say(LinesWords.StorySubmitted, ("commit", s.Commit)), null),
+        Stopped s => (Say(LinesWords.StoryStopped, ("why", s.Reason)), null),
+        LandedOn l => (Say(LinesWords.StoryLanded, ("tip", l.Tip)), null),
+        Closed c => (Say(LinesWords.StoryClosed, ("tip", c.Tip)), null),
+        _ => (null, null),
+    };
+
+    static Text Say(string key, params (string, string)[] args) => Text.Of(key, args.ToDictionary(a => a.Item1, a => a.Item2));
+}

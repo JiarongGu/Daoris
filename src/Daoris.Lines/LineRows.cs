@@ -12,7 +12,7 @@ internal sealed class LineRows : IRowSource
 {
     public const string LineKind = "line", PartKind = "part";
 
-    readonly Func<IReadOnlyList<(string Id, LineState State)>> states;
+    readonly Func<IReadOnlyList<(string Id, LineState State, IReadOnlyList<(DateTimeOffset At, LineFact Fact)> Facts)>> states;
     readonly Func<string, string, Level, CancellationToken, Task> say;
     readonly Func<string, CancellationToken, Task> stop;
     readonly Func<string, string, CancellationToken, Task> handOver;
@@ -22,7 +22,7 @@ internal sealed class LineRows : IRowSource
     readonly Dictionary<string, long> high = [];
     readonly long start;
 
-    public LineRows(Func<IReadOnlyList<(string Id, LineState State)>> states, Func<string, string, Level, CancellationToken, Task> say,
+    public LineRows(Func<IReadOnlyList<(string Id, LineState State, IReadOnlyList<(DateTimeOffset At, LineFact Fact)> Facts)>> states, Func<string, string, Level, CancellationToken, Task> say,
         Func<string, CancellationToken, Task> stop, Func<string, string, CancellationToken, Task> handOver, IClock clock)
     {
         this.states = states;
@@ -89,7 +89,7 @@ internal sealed class LineRows : IRowSource
     {
         lock (gate)
         {
-            var current = states().SelectMany(s => Describe(s.Id, s.State)).ToList();
+            var current = states().SelectMany(s => Describe(s.Id, s.State).Concat(StoryRows.Of(s.Id, s.Facts))).ToList();
             foreach (var fresh in current)
             {
                 var content = JsonSerializer.Serialize(fresh);

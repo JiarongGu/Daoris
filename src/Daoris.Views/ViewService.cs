@@ -56,11 +56,11 @@ public sealed class ViewService : IDisposable
 
     /// <summary>The place as rows by id: a root, its sections, the rows chosen for them and what those name as children. A row Views makes
     /// takes a version that rises whenever what it holds changes.</summary>
-    internal Dictionary<string, Row> Compose(string place, DateTimeOffset since)
+    internal Dictionary<string, Row> Compose(string place, DateTimeOffset since, int tail)
     {
         lock (gate)
         {
-            var sections = HomePlace.Sections(known.Values, since);
+            var layout = Places.Of(place, known.Values, since, tail);
             var rows = new Dictionary<string, Row>();
             void Take(string id)
             {
@@ -68,19 +68,19 @@ public sealed class ViewService : IDisposable
                 rows[id] = row;
                 foreach (var child in row.Children) Take(child);
             }
-            Row Make(string id, string title, IReadOnlyList<string> children, string kind)
+            Row Make(string id, string title, IReadOnlyList<string> children, string kind, Text? detail = null)
             {
-                var signature = string.Join('|', children);
+                var signature = string.Join('|', children) + "#" + System.Text.Json.JsonSerializer.Serialize(detail);
                 var version = made.TryGetValue(id, out var last) ? last.Signature == signature ? last.Version : last.Version + 1 : 1;
                 made[id] = (signature, version);
-                return new Row(id, kind, version, Text.Of(title), null, RowState.Idle, null, null, null, [], new Evidence("measured", clock.Now, null), children);
+                return new Row(id, kind, version, Text.Of(title), detail, RowState.Idle, null, null, null, [], new Evidence("measured", clock.Now, null), children);
             }
-            foreach (var (id, title) in HomePlace.Titles)
+            foreach (var section in layout.Sections)
             {
-                foreach (var member in sections[id]) Take(member);
-                rows[id] = Make(id, title, sections[id], "section");
+                foreach (var member in section.Members) Take(member);
+                rows[section.Id] = Make(section.Id, section.Title, section.Members, "section", section.Detail);
             }
-            rows["place/home"] = Make("place/home", "views.place.home", [.. HomePlace.Titles.Select(t => t.Id)], "place");
+            rows[layout.Root] = Make(layout.Root, layout.Title, [.. layout.Sections.Select(s => s.Id)], "place");
             return rows;
         }
     }

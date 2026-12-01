@@ -1,0 +1,106 @@
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Threading.Channels;
+using Daoris.Agents;
+using Daoris.Kernel.Rows;
+
+namespace Daoris.Host;
+
+/// <summary>The owner's three composers and what they pick from, as rows: `composer/ask` (children: the registered repositories, kind `repository`, which this
+/// source also publishes from `repositories.json`), `composer/repository` and `composer/account` (children: the agents that have a sign-in of the machine's own,
+/// kind `choice`). A press with its words as payload runs the very verb of the command line (`ask`, `repo add`, `account add --machine`) through
+/// <see cref="Verbs"/> as the owner, so the host stays the one place each is judged; a refusal comes back as its words. Views has already refused any press that
+/// is not the owner's.</summary>
+sealed partial class OwnerRows(Home home, Units units, Verbs verbs, Daoris.Kernel.IClock clock) : IRowSource
+{
+    public const string ComposerKind = "composer";
+
+    readonly object gate = new();
+    readonly List<Channel<RowChange>> watchers = [];
+    readonly Dictionary<string, (string Content, Row Row)> known = [];
+    readonly Dictionary<string, long> high = [];
+    readonly DateTimeOffset start = clock.Now;
+
+    public string Kind => ComposerKind;
+
+    [GeneratedRegex("[^a-z0-9._-]+")]
+    private static partial Regex Unnamed();
+
+    public async IAsyncEnumerable<RowChange> Watch([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
+    {
+        var channel = Channel.CreateUnbounded<RowChange>();
+        List<Row> snapshot;
+        lock (gate)
+        {
+            Refresh();
+            snapshot = [.. known.Values.Select(k => k.Row)];
+            watchers.Add(channel);
+        }
+        try
+        {
+            foreach (var row in snapshot) yield return new Upserted(row);
+            await foreach (var change in channel.Reader.ReadAllAsync(ct)) yield return change;
+        }
+        finally { lock (gate) watchers.Remove(channel); }
+    }
+
+    public async Task<Answer> PressAsync(Daoris.Kernel.Rows.Press press, CancellationToken ct)
+    {
+        Row? row;
+        lock (gate)
+        {
+            Refresh();
+            row = known.TryGetValue(press.RowId, out var found) ? found.Row : null;
+        }
+        if (row is null) return Refuse("host.refused.row");
+        if (row.Acts.All(a => a.Verb != press.Verb)) return Refuse("host.refused.verb");
+        string? Field(string name) => press.Payload is { ValueKind: JsonValueKind.Object } p && p.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(v.GetString()) ? v.GetString() : null;
+        string[]? words = row.Id switch
+        {
+            "composer/ask" when Field("repo") is { } repo && Field("words") is { } said => ["ask", repo, said],
+            "composer/repository" when Field("path") is { } path => ["repo", "add", Field("name") ?? NameOf(path), path],
+            "composer/account" when Field("agent") is { } agent && Field("name") is { } name => ["account", "add", agent, name, "--machine"],
+            _ => null,
+        };
+        if (words is null) return Refuse("host.refused.payload");
+        try { await verbs.RunAsync(words[0], words[1..], units.Actors.Owner, ct); }
+        catch (Refusal e) { return new Answer(null, new Words("host.refused", new Dictionary<string, string> { ["why"] = e.Message })); }
+        lock (gate)
+        {
+            Refresh();
+            return new Answer(known[row.Id].Row, null);
+        }
+    }
+
+    /// <summary>A repository's name from its folder's: lower-case letters, digits, '.', '_' and '-'.</summary>
+    static string NameOf(string path) => Unnamed().Replace(Path.GetFileName(path.TrimEnd('\\', '/')).ToLowerInvariant(), "-").Trim('-', '.', '_');
+
+    static Answer Refuse(string key) => new(null, new Words(key));
+
+    /// <summary>Reads the repositories and the agents again and sends each row that differs from the last sent, with a higher version.</summary>
+    public void Refresh()
+    {
+        lock (gate)
+        {
+            var repositories = home.Repositories().OrderBy(r => r.Key, StringComparer.Ordinal).Select(r =>
+                new Row($"repository/{r.Key}", "repository", 0, Text.Written(r.Key), Text.Written(r.Value), RowState.Idle, null, null, null, [], Seen("read"), [])).ToList();
+            var agents = units.Fleet.Known.Where(a => units.Accounts.MachineHomeOf(a.Id) is not null).Select(a =>
+                new Row($"choice/agent/{a.Id.Value}", "choice", 0, Text.Written(a.Id.Value), null, RowState.Idle, null, null, null, [], Seen("read"), [])).ToList();
+            Row Composer(string id, string verb, IReadOnlyList<Row> children) =>
+                new($"composer/{id}", ComposerKind, 0, Text.Of($"host.composer.{id}"), null, RowState.Idle, null, null, null,
+                    [new Act(verb, new Words($"host.act.{id}"), false)], Seen("measured"), [.. children.Select(c => c.Id)]);
+            foreach (var fresh in new[] { Composer("ask", "ask", repositories), Composer("repository", "add", []), Composer("account", "add", agents) }.Concat(repositories).Concat(agents))
+            {
+                var content = JsonSerializer.Serialize(fresh);
+                if (known.TryGetValue(fresh.Id, out var last) && last.Content == content) continue;
+                var version = high.TryGetValue(fresh.Id, out var seen) ? seen + 1 : start.ToUnixTimeMilliseconds();
+                high[fresh.Id] = version;
+                var row = fresh with { Version = version };
+                known[row.Id] = (content, row);
+                foreach (var watcher in watchers) watcher.Writer.TryWrite(new Upserted(row));
+            }
+        }
+    }
+
+    Evidence Seen(string how) => new(how, start, null);
+}

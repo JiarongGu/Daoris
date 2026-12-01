@@ -1,0 +1,12 @@
+{
+  "host.composer.ask": { "en": "Ask for work on one repository", "zh": "就一个仓库提出请求" },
+  "host.composer.repository": { "en": "Add a repository", "zh": "添加仓库" },
+  "host.composer.account": { "en": "Add an account that uses the machine's own sign-in", "zh": "添加使用本机登录的账号" },
+  "host.act.ask": { "en": "Send the ask", "zh": "发送请求" },
+  "host.act.repository": { "en": "Add the repository", "zh": "添加仓库" },
+  "host.act.account": { "en": "Add the account", "zh": "添加账号" },
+  "host.refused": { "en": "{why}", "zh": "{why}" },
+  "host.refused.row": { "en": "No such composer", "zh": "没有这个表单" },
+  "host.refused.verb": { "en": "This composer does not offer that act", "zh": "该表单不提供此操作" },
+  "host.refused.payload": { "en": "Fill in everything the act asks for", "zh": "请填写该操作所需的全部内容" }
+}

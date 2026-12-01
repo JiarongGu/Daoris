@@ -24,7 +24,7 @@ public sealed class Lines : ILines, IDisposable
         Options = options;
         Clock = options.Clock ?? new SystemClock();
         Folder = Path.Combine(options.State, "lines");
-        rows = new LineRows(() => [.. Open().Select(l => (l.Id, l.State))], (id, words, level, ct) => SayAsync(new LineId(id), words, level, LinesOptions.Owner, ct),
+        rows = new LineRows(() => [.. Open().Select(l => { var facts = l.Timed(); return (l.Id, LineState.Of(facts), facts); })], (id, words, level, ct) => SayAsync(new LineId(id), words, level, LinesOptions.Owner, ct),
             (id, ct) => StopAsync(new LineId(id), "stopped from the window", ct), (id, agent, ct) => HandOverAsync(new LineId(id), new AgentId(agent), LinesOptions.Owner, ct), Clock);
         Restore();
     }

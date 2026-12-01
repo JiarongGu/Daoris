@@ -55,7 +55,8 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
     CancellationToken Life => owner.Life.Token;
 
     public string Id => id;
-    public LineState State => LineState.Of(log.Read().Select(e => (e.At, e.Fact)));
+    public LineState State => LineState.Of(Timed());
+    internal IReadOnlyList<(DateTimeOffset At, LineFact Fact)> Timed() => [.. log.Read().Select(e => (e.At, e.Fact))];
     public IReadOnlyList<LineFact> Facts() => [.. log.Read().Select(e => e.Fact)];
 
     public void Append(LineFact fact)

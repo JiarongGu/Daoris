@@ -17,5 +17,7 @@
   "agents.account.act.forbid-extra": { "en": "Forbid extra usage", "zh": "禁止额外用量" },
   "agents.account.refused.verb": { "en": "This account does not offer \"{verb}\" now", "zh": "这个账号现在不能执行“{verb}”" },
   "agents.account.refused.row": { "en": "No account \"{id}\" is shown", "zh": "没有找到账号“{id}”" },
-  "agents.account.refused.unread": { "en": "The agent gave no usage to read", "zh": "没有读到该账号的用量" }
+  "agents.account.refused.unread": { "en": "The agent gave no usage to read", "zh": "没有读到该账号的用量" },
+  "agents.account.act.sign-in": { "en": "Sign in", "zh": "登录" },
+  "agents.account.refused.sign-in": { "en": "The account is not signed in: the agent still asks for authentication, or did not answer in time", "zh": "账号尚未登录：智能体仍要求认证，或没有及时响应" }
 }

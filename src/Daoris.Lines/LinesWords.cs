@@ -10,6 +10,8 @@ internal static class LinesWords
         WaitsEnded = "lines.waits.ended", WaitsFault = "lines.waits.fault", WaitsUncertain = "lines.waits.uncertain", WaitsPlace = "lines.waits.place", WaitsRetry = "lines.waits.retry", WaitsPermission = "lines.waits.permission";
     public const string PartRunning = "lines.part.running", PartEnded = "lines.part.ended";
     public const string ActSay = "lines.act.say", ActStop = "lines.act.stop", ActHandOver = "lines.act.hand-over";
+    public const string StoryStarted = "lines.story.started", StoryPartOpened = "lines.story.part-opened", StorySaid = "lines.story.said", StoryTurn = "lines.story.turn",
+        StoryPartEnded = "lines.story.part-ended", StorySubmitted = "lines.story.submitted", StoryStopped = "lines.story.stopped", StoryLanded = "lines.story.landed", StoryClosed = "lines.story.closed";
     public const string RefusedVerb = "lines.refused.verb", RefusedRow = "lines.refused.row", RefusedWords = "lines.refused.words", RefusedAgent = "lines.refused.agent", RefusedHandOver = "lines.refused.hand-over";
 
     public static Words Say(string key, params (string Name, string Value)[] args) =>

@@ -73,7 +73,7 @@ public class AccountRowsTests : IDisposable
     [InlineData("near", RowState.Idle, "switch-off,read-usage,allow-extra", false, false)]
     [InlineData("limited", RowState.Waiting, "switch-off,allow-extra", true, true)]
     [InlineData("unclear", RowState.Waiting, "switch-off,read-usage,allow-extra", true, false)]
-    [InlineData("signed-out", RowState.NeedsYou, "switch-off,allow-extra", true, false)]
+    [InlineData("signed-out", RowState.NeedsYou, "sign-in,switch-off,allow-extra", true, false)]
     [InlineData("extra", RowState.NeedsYou, "switch-off,read-usage,allow-extra", true, false)]
     [InlineData("off", RowState.Off, "switch-on", false, false)]
     public async Task An_account_state_shows_as_a_row_state_with_the_acts_it_offers_what_it_waits_on_and_its_deadline(

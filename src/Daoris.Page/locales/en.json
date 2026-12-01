@@ -19,5 +19,15 @@
   "home.empty": "Nothing here",
   "home.connecting": "Connecting to Daoris",
   "page.refused": "Refused: {words}",
-  "page.unreachable": "the window could not reach Daoris"
+  "page.unreachable": "the window could not reach Daoris",
+  "page.more": "Show earlier entries",
+  "rail.sessions": "Sessions",
+  "rail.asks": "Asks",
+  "rail.company": "Company",
+  "composer.repository": "Repository",
+  "composer.words": "What do you want done?",
+  "composer.name": "Name",
+  "composer.agent": "Agent",
+  "composer.choose-folder": "Choose folder…",
+  "composer.nothing-to-pick": "Nothing to pick yet; add one first"
 }

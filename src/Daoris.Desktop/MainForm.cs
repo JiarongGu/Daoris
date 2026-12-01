@@ -32,7 +32,7 @@ sealed class MainForm : Form
         {
             Dispatcher = dispatcher,
             EventBus = events,
-            Shell = new ShellInfo { Name = "winforms", Capabilities = [] },
+            Shell = new ShellInfo { Name = "winforms", Capabilities = [ShellCapability.FolderPicker] },   // the one dialog the page uses: choosing a repository's folder
         });
         host = new WebViewHost(view, options);
         Load += async (_, _) => await StartAsync();

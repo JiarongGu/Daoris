@@ -5,6 +5,11 @@ export function Button({ kind = "quiet", holding = false, children, ...rest }: {
   return <button type="button" className={`button ${kind}${holding ? " holding" : ""}`} {...rest}>{children}</button>;
 }
 
+/// An address the window goes to (another place); never leaves it.
+export function Link({ href, children }: { href: string; children: ReactNode }) {
+  return <a className="link" href={href}>{children}</a>;
+}
+
 export function Nav({ label, current, href }: { label: string; current: boolean; href: string }) {
   return <a className={current ? "nav current" : "nav"} href={href} aria-current={current ? "page" : undefined}>{label}</a>;
 }
