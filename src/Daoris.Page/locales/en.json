@@ -32,5 +32,10 @@
   "toast.dismiss": "Dismiss",
   "composer.sent": "Sent: {act}",
   "composer.choose-folder": "Choose folder…",
-  "composer.nothing-to-pick": "Nothing to pick yet; add one first"
+  "composer.nothing-to-pick": "Nothing to pick yet; add one first",
+  "rail.label": "Session rail",
+  "rail.toggle": "Show or hide the rail (Ctrl+Alt+B)",
+  "rail.empty": "Nothing at work for this line yet",
+  "rail.open": "Open",
+  "rail.back": "Back to the cards"
 }

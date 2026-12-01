@@ -1,0 +1,4 @@
+.state-line { display: flex; align-items: baseline; gap: var(--space-2); min-width: 0; font-size: var(--text-caption); }
+.state-line .text.soft { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.state-line .time { flex: none; color: var(--ink-faint); }
+.state-line .time::before { content: "·"; margin-right: var(--space-2); }

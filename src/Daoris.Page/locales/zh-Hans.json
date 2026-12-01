@@ -32,5 +32,10 @@
   "toast.dismiss": "忽略",
   "composer.sent": "已发送：{act}",
   "composer.choose-folder": "选择文件夹…",
-  "composer.nothing-to-pick": "还没有可选项，请先添加"
+  "composer.nothing-to-pick": "还没有可选项，请先添加",
+  "rail.label": "会话侧栏",
+  "rail.toggle": "显示或隐藏侧栏（Ctrl+Alt+B）",
+  "rail.empty": "这条线还没有智能体在工作",
+  "rail.open": "打开",
+  "rail.back": "返回卡片"
 }

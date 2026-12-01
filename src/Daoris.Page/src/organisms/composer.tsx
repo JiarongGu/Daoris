@@ -1,4 +1,5 @@
 import { useState, type KeyboardEvent } from "react";
+import type { Act } from "../gen/contract.ts";
 import { say, show, ui } from "../core/translate.ts";
 import { useFolderPicker } from "../core/dialogs.ts";
 import { toast } from "../core/toasts.ts";
@@ -8,6 +9,7 @@ import { Button } from "../atoms/button.tsx";
 import { Field } from "../atoms/field.tsx";
 import { Text } from "../atoms/text.tsx";
 import { ActButton } from "../molecules/act-button.tsx";
+import { RowActs } from "../molecules/row-acts.tsx";
 import { Note } from "../molecules/note.tsx";
 import { Pick } from "../molecules/pick.tsx";
 import "./composer.css";
@@ -25,11 +27,12 @@ export function Composer({ id }: { id: string }) {
   const form = row?.form;
   if (!row || !form) return null;
   const set = (key: string, value: string) => setValues((was) => ({ ...was, [key]: value }));
-  const send = async () => {
+  const words = values[form.field] ?? form.initial ?? "";
+  const send = async (act: Act = form.send, level?: string) => {
     try {
-      const reply = await press(row.id, form.send.verb, row.version, values);
+      const reply = await press(row.id, act.verb, row.version, { ...values, [form.field]: words, ...(level ? { level } : {}) });
       setRefusal(reply.refusal ? ui("page.refused", { words: say(reply.refusal) }) : "");
-      if (!reply.refusal) { setValues({}); toast("ok", ui("composer.sent", { act: say(form.send.label) })); }
+      if (!reply.refusal) { setValues({}); toast("ok", ui("composer.sent", { act: say(act.label) })); }
     } catch { setRefusal(ui("page.refused", { words: ui("page.unreachable") })); }
   };
   const onKeyDown = (e: KeyboardEvent) => {
@@ -40,7 +43,7 @@ export function Composer({ id }: { id: string }) {
   const folder = form.folder;
   return (
     <Box as="section" className="composer" label={show(row.title)}>
-      <Field bare label={say(form.fieldLabel)} value={values[form.field] ?? ""} lines={form.lines} onChange={(v) => set(form.field, v)} onKeyDown={onKeyDown} />
+      <Field bare label={say(form.fieldLabel)} value={words} lines={form.lines} onChange={(v) => set(form.field, v)} onKeyDown={onKeyDown} />
       <Box className="composer-row">
         {form.pick && form.pickLabel ? <Pick label={say(form.pickLabel)} ids={row.children} picked={values[form.pick]} onPick={(v) => set(form.pick!, v)} /> : null}
         {folder && folders.can ? (
@@ -49,8 +52,12 @@ export function Composer({ id }: { id: string }) {
             {values[folder] ? <Text tone="faint">{values[folder]}</Text> : null}
           </>
         ) : null}
-        <Box className="composer-send"><ActButton act={form.send} primary press={send} /></Box>
+        <Box className="composer-send">
+          {form.urgent ? <ActButton act={form.urgent} primary={false} press={() => send(form.urgent, "now")} /> : null}
+          <ActButton act={form.send} primary press={() => send()} />
+        </Box>
       </Box>
+      <RowActs row={row} press={press} primary={false} />
       <Note tone="fail">{refusal}</Note>
     </Box>
   );

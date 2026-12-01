@@ -1,0 +1,7 @@
+.rail { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); }
+.rail-card { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); }
+.rail-card-head { display: flex; align-items: center; gap: var(--space-2); }
+.rail-card-head .heading { font-size: var(--text-small); flex: none; }
+.rail-card-head .text { font-size: var(--text-caption); margin-left: auto; }
+.rail-output { display: flex; flex-direction: column; gap: var(--space-2); }
+.rail-output .icon { transform: rotate(180deg); }
