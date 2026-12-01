@@ -45,6 +45,7 @@ public sealed record Question
         var missing = new List<(string Name, string? Value)> { ("asker", Asker), ("what", What) };
         if (ToOwner) missing.AddRange([("model", Model), ("if yes", IfYes), ("if no", IfNo), ("where to look", WhereToLook), ("how known", HowKnown)]);
         else if (string.IsNullOrWhiteSpace(Role)) missing.Add(("role", Role));
+        if (Deadline == default) missing.Add(("deadline", null));   // every wait names a timer: a question's is its deadline
         foreach (var (name, value) in missing)
             if (string.IsNullOrWhiteSpace(value)) throw WorkWords.Refuse($"a question needs its {name}", WorkWords.RefusedField, ("field", name));
     }

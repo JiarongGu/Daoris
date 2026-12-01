@@ -3,7 +3,8 @@ using Daoris.Kernel.Rows;
 
 namespace Daoris.Work;
 
-/// <summary>Asks, quests, the one judge and the row sources. Every state is a fold of a fact log under the home.</summary>
+/// <summary>Asks, quests, the one judge and the row sources. Every state is a fold of a fact log under the home. Its questions ride the bus
+/// (the composition's, else one of its own under the home): a question's deadline and vacancy are timers, a holder's turn a request.</summary>
 public sealed class Work : IWork
 {
     readonly Ledger ledger;
@@ -21,11 +22,21 @@ public sealed class Work : IWork
         asks = new WorkRows("ask", () => WorkRows.AskRows(ledger.Asks(), ledger.Quests(), clock.Now));
         quests = new WorkRows("quest", () => WorkRows.QuestRows(ledger.Quests(), clock.Now));
         actors = options.Actors ?? new Actors(Path.Combine(options.Home, "actors"), clock);
-        questions = new Questions(options.Home, clock, actors);
+        var self = actors.Mint(ActorKind.Job, null, false, new ActorScope("work"));   // what this unit writes on its own: a deadline's answer, a move up
+        Bus = options.Bus ?? new Bus(Path.Combine(options.Home, "bus"), clock, self);
+        questions = new Questions(options.Home, clock, actors, Bus, self);
         questionRows = new WorkRows("question", () => WorkRows.QuestionRows(questions.States(), clock.Now), PressQuestion);
+        Bus.Subscribe(new Subscriber("work", ["question.deadline", "question.vacancy", "request.ended"], async (told, ct) =>
+        {
+            await questions.ChainAsync(told, ct);
+            questionRows.Refresh();   // a vacancy's deadline shows the exit, read from the clock
+        }));
     }
 
     public IActors Actors => actors;
+
+    /// <summary>The bus this unit's questions ride; whoever composes it runs its waiter.</summary>
+    public Bus Bus { get; }
 
     public IReadOnlyList<IRowSource> Rows => [asks, quests, questionRows];
 
@@ -57,21 +68,22 @@ public sealed class Work : IWork
 
     internal string? BoundSession(QuestionId id) => questions.BoundSession(id);
 
-    /// <summary>The questions a holder is yet to answer, and what to wait on for the next change.</summary>
+    /// <summary>The questions a holder is yet to answer.</summary>
     internal IReadOnlyList<QuestionState> Unanswered() => [.. questions.States().Where(q => q.Answer is null && q.Held == "role" && q.Holder is not null)];
 
-    internal Task QuestionsChanged => questions.Changes;
-
-    /// <summary>Looks again for a holder of each vacant role, and says a vacancy that reached its deadline; the holder runner calls it on each turn of its loop.</summary>
+    /// <summary>Looks again for a holder of each vacant role: the holder runner calls it at its start and when the casting changes.</summary>
     internal async Task RevisitAsync(CancellationToken ct)
     {
         if (await questions.RevisitAsync(ct)) questionRows.Refresh();
     }
 
+    /// <summary>Tells <paramref name="changed"/> each time the casting file changes, until disposed.</summary>
+    internal IDisposable WatchCasting(Action changed) => questions.Casting.Watch(changed);
+
     public Task AnswerAsync(QuestionId id, Outcome outcome, string words, Actor by, CancellationToken ct, string? tier = null) =>
         Changed(() => questions.AnswerAsync(id, outcome, words, by, tier, ct));
 
-    public IAsyncEnumerable<QuestionAnswer> Answers(string asker, CancellationToken ct) => questions.Answers(asker, ct);
+    public Task<QuestionAnswer> AnsweredAsync(QuestionId id, CancellationToken ct) => questions.AnsweredAsync(id, ct);
 
     public Verdict Judge(Act act) => policy.Judge(act);
 

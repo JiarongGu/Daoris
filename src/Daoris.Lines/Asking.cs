@@ -6,8 +6,8 @@ using Outcome = Daoris.Kernel.Outcome;
 namespace Daoris.Lines;
 
 /// <summary>What a line asks of others: its builder's permission asks, judged by Work and put to a role's holder or the owner, and the
-/// builder's own `ask` to a role. The wait is on Work's answers within the ask's deadline, never under the line's gate; a question to the
-/// owner is a fact of the line while it stands, so its row says it needs them.</summary>
+/// builder's own `ask` to a role. The wait is on the question's answer, woken by its fact and ended by its deadline, never under the line's gate;
+/// a question to the owner is a fact of the line while it stands, so its row says it needs them.</summary>
 internal sealed class Asking(Lines owner, string line, Func<LineState> state, Action<LineFact> append, Func<string> copy)
 {
     const int DetailCap = 1_000;
@@ -55,7 +55,7 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
     async Task<(Outcome Outcome, string Words)> PutAsync(string? role, string? actKind, string place, string words, Actor askerActor, CancellationToken ct)
     {
         var s = state();
-        var asker = $"line:{line}:ask-{Guid.NewGuid().ToString("N")[..8]}";   // each ask reads its own answers: one cursor is one reader's
+        var asker = $"line:{line}:ask-{Guid.NewGuid().ToString("N")[..8]}";   // each ask is its own question
         var agent = s.Parts.LastOrDefault()?.Agent ?? s.Started.Agent;
         var question = new Question(asker, agent, role, role is null, words, "the builder goes on with it", "the builder is refused and goes on without it",
             $"line/{line}", "the builder asked through its agent's permission door", owner.Clock.Now + Options.AskWithin, line)
@@ -64,11 +64,9 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
         if (role is null) append(new OwnerAsked(id.Value));
         try
         {
-            await foreach (var answered in Options.Work.Answers(asker, ct))
-                if (answered.Id == id) return (answered.Outcome, answered.Words);
+            var answered = await Options.Work.AnsweredAsync(id, ct);
+            return (answered.Outcome, answered.Words);
         }
         finally { if (role is null) append(new OwnerAnswered(id.Value)); }
-        ct.ThrowIfCancellationRequested();
-        return (Outcome.Broken, "the answers ended");
     }
 }

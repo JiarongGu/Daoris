@@ -3,8 +3,8 @@ using Daoris.Kernel.Rows;
 
 namespace Daoris.Work;
 
-/// <summary>Where the home is (risk.json and the logs live under it, never in a repository).</summary>
-public sealed record WorkOptions(string Home, IClock? Clock = null, IActors? Actors = null);
+/// <summary>Where the home is (risk.json and the logs live under it, never in a repository), and the bus the composition shares, if any.</summary>
+public sealed record WorkOptions(string Home, IClock? Clock = null, IActors? Actors = null, Bus? Bus = null);
 
 public sealed record AskId(string Value);
 /// <summary>The owner's words and what a done must show.</summary>
@@ -51,8 +51,9 @@ public interface IWork
     /// <summary>The actor is the one the channel the answer came through was opened to, never named in the answer. The owner's questions take the owner;
     /// an answer from a family of the asker or of a maker of the work judged is refused as `own-work`. Tier is what the answering session ran on.</summary>
     Task AnswerAsync(QuestionId id, Daoris.Kernel.Outcome outcome, string words, Actor by, CancellationToken ct, string? tier = null);
-    /// <summary>Every answer to this asker's questions, those already given first, then each as it comes; ends with the token.</summary>
-    IAsyncEnumerable<QuestionAnswer> Answers(string asker, CancellationToken ct);
+    /// <summary>The question's answer, one of the five outcomes, once it has one: read from its facts, so an answer given while nobody waited is never
+    /// lost, and `TimedOut` at its deadline. An asker that keeps the question's id waits on the same question after a restart.</summary>
+    Task<QuestionAnswer> AnsweredAsync(QuestionId id, CancellationToken ct);
     /// <summary>Kinds `ask`, `quest` and `question`.</summary>
     IReadOnlyList<IRowSource> Rows { get; }
 }

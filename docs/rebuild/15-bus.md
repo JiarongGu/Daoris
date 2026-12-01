@@ -17,8 +17,8 @@ steward's scratch. Budget about 2,000 production lines across the Kernel, a new 
   hint. A consuming fact keyed by its cause is the receipt, so a second delivery decides the same.
 - **Requests.** `request { answerer: actor | role, deadline, subject }`, answered by one of the five outcomes; at its deadline
   the bus writes `TimedOut`, and Work's chain names who is next. Every wait names a request or a timer.
-- **Timers.** Due times are facts in one file; one waiter sleeps to the earliest; deadlines, retries (1, 2, 4, 8, 16 minutes)
-  and account resets are timers.
+- **Timers.** Due times are facts in one file (`bus/due.jsonl`, a request's deadline among them); one waiter sleeps to the
+  earliest; deadlines, retries (1, 2, 4, 8, 16 minutes) and account resets are timers.
 - **Outside effects.** Intended under a key before sending, closed by an observed receipt; uncertain is reconciled by asking.
 - **Readers.** The window reads rows; local programs read `events --after <n> --once` on the anonymous pipe.
 
@@ -44,8 +44,13 @@ ask's correlation, drawn as story rows.
 
 1. **The bus's core and the first path off polling.** Envelope, journal, router, timers and requests in the Kernel; a builder's
    ask to a role's holder travels as a request, Work's 250 ms polling of holders and answers deleted on that path. Proofs: a
-   kill between a fact and its journal line is repaired; a kill before a due time keeps it; an unanswered request ends
-   `TimedOut` and moves up the chain; a wait with neither a request nor a timer is refused.
+   kill between a fact and its journal line is repaired; delivery is serial per subject and parallel across, and a fact whose
+   handler had not returned comes again after a restart; a kill before a due time keeps it; an unanswered request ends
+   `TimedOut` and moves up the chain (a holder's turn: the question's deadline, or the casting's `turnMinutes`); a wait with
+   neither a request nor a timer is refused; an answer given while nobody waits is never lost (`AnsweredAsync` reads the
+   question's facts, and Delivery's and Intake's asks use it); a question's deadline and vacancy are timers, and a holder cast
+   while a question is vacant takes it through a watch on `casting.json`. Delivery and Intake keeping the question's id as a
+   fact of their own, so a restart awaits the same one, is slice 2's.
 2. **Delivery and Lines off the look**, one obligation at a time; the Host's periodic look deleted with its last duty.
 3. **Plugins**: the unit, the manifest, install and grants, the process and wire, a stub plugin answering `route.perform` and
    subscribing; then the pull-request route for real.

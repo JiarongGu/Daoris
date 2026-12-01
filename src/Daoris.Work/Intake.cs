@@ -42,11 +42,8 @@ public sealed class Intake(Work work, IClock? clock = null, TimeSpan? patience =
         var asker = $"intake:{ask.Value}";
         var question = new Question(asker, "none", Role, false, words, "", "", "", "", time.Now + (patience ?? TimeSpan.FromMinutes(30)), ask.Value)
         { Detail = "registered repositories (name: path):\n" + string.Join("\n", registered.OrderBy(r => r.Key, StringComparer.Ordinal).Select(r => $"{r.Key}: {r.Value}")) };
-        var id = await work.AskAsync(question, ct);
-        await foreach (var answered in work.Answers(asker, ct))
-            if (answered.Id == id) return answered.Outcome == Outcome.Pass ? Read(answered.Words, registered) : [];
-        ct.ThrowIfCancellationRequested();
-        return [];
+        var answered = await work.AnsweredAsync(await work.AskAsync(question, ct), ct);
+        return answered.Outcome == Outcome.Pass ? Read(answered.Words, registered) : [];
     }
 
     /// <summary>The array in the intake's words, its pieces for registered repositories with a title; pieces for any other are dropped.</summary>

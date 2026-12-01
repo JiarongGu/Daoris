@@ -25,11 +25,8 @@ public sealed class Answerers(Work work, Places? places = null, IClock? clock = 
         var asker = $"delivery:{run.Value}";
         var question = new Question(asker, "none", requirement, false, $"{requirement}: {why}", ifYes, ifNo, "", "", time.Now + (patience ?? TimeSpan.FromDays(1)), run.Value)
         { Place = place, Makers = where.Makers(run) };
-        var id = await work.AskAsync(question, ct);
-        await foreach (var answered in work.Answers(asker, ct))
-            if (answered.Id == id) return new HolderAnswer(answered.Outcome, answered.Words);
-        ct.ThrowIfCancellationRequested();
-        return null;
+        var answered = await work.AnsweredAsync(await work.AskAsync(question, ct), ct);
+        return new HolderAnswer(answered.Outcome, answered.Words);
     }
 
     public bool NeedsOwner(RepoId repo, string line, IReadOnlyList<string> paths) =>

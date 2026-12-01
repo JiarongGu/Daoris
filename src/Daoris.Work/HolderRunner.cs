@@ -3,57 +3,79 @@ using Daoris.Kernel;
 
 namespace Daoris.Work;
 
-/// <summary>Where a holder reads (by the question's place), and how often the runner looks when nothing told it of a change.</summary>
-public sealed record HolderOptions(Func<string, string> WorkingDirectoryOf, TimeSpan? Poll = null);
+/// <summary>Where a holder reads, by the question's place.</summary>
+public sealed record HolderOptions(Func<string, string> WorkingDirectoryOf);
 
-/// <summary>Runs the holders of role questions: each question whose casting names a holder is put to that holder's agent as one read-only
-/// inquiry, the run's session is bound as the only one that may answer it, and the holder's last message beginning `YES` or `NO` is its
-/// answer. A holder that cannot start, runs out of time or is refused moves the question up its line. A runner started again over the same
-/// home inquires again for each question still open: a session bound by a process that died answers nothing. An attempt names the holder
-/// it started for, so a late bind or a late failure never touches a question that has moved on; and its run is ended as soon as its
-/// question leaves open by any other way.</summary>
+/// <summary>Runs the holders of role questions: each request Work opens to a role's holder is put to that holder's agent as one read-only
+/// inquiry until the request's deadline, the run's session is bound as the only one that may answer it, and the holder's last message beginning
+/// `YES` or `NO` is its answer. The runner is woken by the bus (a question asked, moved or answered, a request ended) and by a change of the
+/// casting, never on a beat. A holder that cannot start, runs out of time or is refused moves the question up its line. A runner started again
+/// over the same home inquires again for each request still open: a session bound by a process that died answers nothing. An attempt names the
+/// holder it started for, so a late bind or a late failure never touches a question that has moved on; and its run is ended as soon as its request
+/// ends by any other way.</summary>
 public sealed partial class HolderRunner(Work work, IInquirer inquirer, IClock clock, HolderOptions options)
 {
-    static readonly TimeSpan NoDeadline = TimeSpan.FromMinutes(30);
-
     [GeneratedRegex(@"^(?<word>YES|NO)(?![A-Za-z0-9_])[\s:,.;\-–—]*(?<rest>[\s\S]*)$")]
     private static partial Regex Verdict();
 
-    TimeSpan Poll => options.Poll ?? TimeSpan.FromMilliseconds(250);
+    readonly Dictionary<string, (string Request, CancellationTokenSource Stop)> attempts = [];
+    readonly List<Task> runs = [];
 
     /// <summary>Until the token ends; the inquiries still running are ended with it, and answer nothing.</summary>
     public async Task RunAsync(CancellationToken ct)
     {
-        var attempts = new Dictionary<(string Id, Holder Holder), Task>();
-        try
+        using (work.Bus.Subscribe(new Subscriber("holders", ["question.asked", "question.moved", "question.answered", "request.ended"], (told, _) =>
         {
-            while (!ct.IsCancellationRequested)
-            {
-                try { await work.RevisitAsync(ct); }
-                catch (OperationCanceledException) { break; }
-                var signal = work.QuestionsChanged;
-                var open = work.Unanswered();
-                foreach (var q in open)
-                    if (!attempts.ContainsKey((q.Id, q.Holder!))) attempts[(q.Id, q.Holder!)] = Task.Run(() => HoldAsync(q, ct), CancellationToken.None);
-                foreach (var done in attempts.Keys.Where(k => open.All(q => q.Id != k.Id)).ToList()) attempts.Remove(done);
-                try { await Task.WhenAny(signal, Task.Delay(Poll, ct)); }
-                catch (OperationCanceledException) { break; }
-            }
+            Judge(told.Subject, ct);
+            return Task.CompletedTask;
+        })))
+        using (work.WatchCasting(() => _ = RevisitAsync(ct)))
+        {
+            await RevisitAsync(ct);
+            foreach (var q in work.Unanswered()) Judge(q.Id, ct);
+            try { await Task.Delay(Timeout.Infinite, ct); }
+            catch (OperationCanceledException) { }
         }
-        finally { await Task.WhenAll(attempts.Values); }
+        Task[] running;
+        lock (attempts) running = [.. runs];
+        await Task.WhenAll(running);
     }
 
-    async Task HoldAsync(QuestionState q, CancellationToken ct)
+    async Task RevisitAsync(CancellationToken ct)
+    {
+        try { await work.RevisitAsync(ct); }
+        catch (Exception e) when (e is OperationCanceledException or IOException or TimeoutException) { }   // the next change of the casting looks again
+    }
+
+    /// <summary>Re-reads the question: one attempt runs for the open request it stands at, and none for anything else.</summary>
+    void Judge(string question, CancellationToken ct)
+    {
+        var q = work.Unanswered().FirstOrDefault(o => o.Id == question);
+        var open = q?.Request is { } r && work.Bus.Request(r) is { End: null } ? r : null;
+        lock (attempts)
+        {
+            if (attempts.TryGetValue(question, out var running) && running.Request != open)
+            {
+                running.Stop.Cancel();
+                attempts.Remove(question);
+            }
+            if (open is null || attempts.ContainsKey(question) || ct.IsCancellationRequested) return;
+            var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            attempts[question] = (open, stop);
+            runs.RemoveAll(t => t.IsCompleted);
+            runs.Add(Task.Run(() => HoldAsync(q!, open, stop), CancellationToken.None));
+        }
+    }
+
+    async Task HoldAsync(QuestionState q, string request, CancellationTokenSource own)
     {
         var id = new QuestionId(q.Id);
         var holder = q.Holder!;
-        var left = q.Asked.Deadline == default ? NoDeadline : q.Asked.Deadline - clock.Now;
-        if (left <= TimeSpan.Zero) return;   // the question's own deadline answers it
+        var left = (work.Bus.Request(request)?.Asked.Deadline ?? clock.Now) - clock.Now;
+        if (left <= TimeSpan.Zero) return;   // the request's own deadline ends it
 
-        using var own = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var ask = new InquiryAsk(holder.Agent, holder.Account == "any" ? null : holder.Account, holder.Model, holder.Effort,
             options.WorkingDirectoryOf(q.Asked.Place ?? "machine"), Prompt(q, holder), left);
-        var watching = WatchAsync(q, own);
         var actor = work.Actors.Mint(ActorKind.Agent, null, false, new ActorScope(holder.Role));   // a holder is its own family: the question's asker and makers are not
         try
         {
@@ -75,21 +97,7 @@ public sealed partial class HolderRunner(Work work, IInquirer inquirer, IClock c
         finally
         {
             work.Actors.End(actor, "done");
-            own.Cancel();   // the run is ended with the attempt, and so is the watch
-            await watching;
-        }
-    }
-
-    /// <summary>Ends the attempt's token as soon as its question is no longer open at this holder or its deadline has passed.</summary>
-    async Task WatchAsync(QuestionState q, CancellationTokenSource own)
-    {
-        while (!own.IsCancellationRequested)
-        {
-            var signal = work.QuestionsChanged;
-            var late = q.Asked.Deadline > default(DateTimeOffset) && q.Asked.Deadline <= clock.Now;
-            if (late || !work.Unanswered().Any(o => o.Id == q.Id && o.Holder == q.Holder)) { own.Cancel(); return; }
-            try { await Task.WhenAny(signal, Task.Delay(Poll, own.Token)); }
-            catch (OperationCanceledException) { return; }
+            own.Cancel();   // the run is ended with the attempt
         }
     }
 

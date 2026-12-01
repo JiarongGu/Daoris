@@ -12,7 +12,8 @@ references Host.
 ## The home
 
 `DAORIS_HOME`, else `%LOCALAPPDATA%\Daoris`. A clean start (D379): nothing is read from the old install's home. Inside:
-`actors/` (the Kernel's record of every actor), `host.lock` (one host per home, held for its life, naming the holder), each unit's folder (`agents/`, `copies/`, `work/`, `delivery/`,
+`actors/` (the Kernel's record of every actor), `bus/` (the bus's journal, the due times of its requests and timers, and its subscribers'
+cursors, D387), `host.lock` (one host per home, held for its life, naming the holder), each unit's folder (`agents/`, `copies/`, `work/`, `delivery/`,
 `lines/`), `repositories.json` (each registered repository: a name and its path), `risk.json` and `casting.json` (Work's), `host.log`
 (a line for each look that threw, `look <stage>: <words>`, and each line npm printed) and `toolchain.json` with `toolchain/` (the agents'
 programs and their installs, Agents'; the tests point a kind at the stub by writing the record).
@@ -23,7 +24,7 @@ programs and their installs, Agents'; the tests point a kind at the stub by writ
 `daoris-host serve`: takes `host.lock` (refuses naming the holder if held), composes Agents, Copies, Work, Delivery and
 Lines over the home with Work's implementations of the kernel's ports, recovers (Copies reconciles its slots, Lines
 reopens its lines, Delivery's look resumes its runs), runs one look every 15 seconds and after every fact a press writes
-(Delivery's then Lines'), and listens on a named pipe `daoris-<user>-<home hash>` (the user's name only keeps two homes' names apart;
+(Delivery's then Lines'), runs the bus's waiter and Work's holder runner, and listens on a named pipe `daoris-<user>-<home hash>` (the user's name only keeps two homes' names apart;
 it limits nothing). A look never overlaps itself; a look that throws is logged with its stage and the next look runs.
 
 ## Presses
