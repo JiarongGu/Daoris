@@ -87,6 +87,55 @@ public class BusTests
         Assert.DoesNotContain("b1", seen);   // handled before the kill: its cursor was written
     }
 
+    [Theory]
+    [InlineData("throws")]
+    [InlineData("overruns")]
+    public async Task A_handler_that_throws_or_overruns_parks_its_subject_alone_logged_and_shown_and_a_minute_later_its_facts_come_again_in_order(string how)
+    {
+        using var rig = new Rig();
+        var maker = rig.Agent();
+        var parked = Signal<string>();
+        var bus = rig.Bus(line => { if (line.Contains("parked")) parked.TrySetResult(line); });
+        var notes = rig.Notes();
+        bus.Attach("unit", notes);
+        var entered = Signal<bool>();
+        var a3 = Signal<bool>();
+        var seen = new ConcurrentQueue<string>();
+        var first = 1;
+        async Task Handle(Pointer p, CancellationToken ct)
+        {
+            if (p.Subject == "a" && Interlocked.Exchange(ref first, 0) == 1)
+            {
+                if (how == "throws") throw new InvalidOperationException("a broken handler");
+                entered.TrySetResult(true);
+                await Task.Delay(Timeout.Infinite, ct);
+            }
+            seen.Enqueue($"{p.Subject}{p.Seq}");
+            if (p.Seq == 3) a3.TrySetResult(true);
+        }
+        using var reader = bus.Subscribe(new Subscriber("reader", ["note.written"], Handle));
+        using var life = new CancellationTokenSource(Bound);
+        var running = bus.RunAsync(life.Token);
+        foreach (var subject in new[] { "a", "b", "a" }) notes.Append(subject, new Envelope("note.written@1", subject, maker.Id));
+
+        if (how == "overruns")
+        {
+            await entered.Task.WaitAsync(Bound);
+            rig.Clock.Now += TimeSpan.FromMinutes(3);   // past a handler's bound
+        }
+        var said = await parked.Task.WaitAsync(Bound);
+        Assert.Contains(how == "throws" ? "a broken handler" : "overran", said);
+        Assert.Equal(("reader", "a", 1L), bus.Parked.Select(p => (p.Subscriber, p.Subject, p.N)).Single());
+        rig.Clock.Now += TimeSpan.FromSeconds(61);   // the retry's timer
+
+        await a3.Task.WaitAsync(Bound);
+        Assert.Equal(["a1", "a3"], seen.Where(s => s.StartsWith('a')));
+        Assert.Contains("b2", seen);
+        Assert.Empty(bus.Parked);
+        life.Cancel();
+        await running.WaitAsync(Bound);
+    }
+
     [Fact]
     public async Task A_timer_set_before_a_kill_is_kept_and_fires_after_the_restart_when_its_time_comes()
     {
