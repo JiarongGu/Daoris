@@ -1,11 +1,11 @@
 import { getBridge, useShenoraEvent } from "@shenora/react";
+import { ask, heard, module } from "./host.ts";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { ChangeMsg, OpenRequest, PressReply, PressRequest, Row, ShutRequest, SnapshotMsg, Text } from "../gen/contract.ts";
 import { go } from "./router.ts";
 import { Store } from "./store.ts";
 import { lang } from "./translate.ts";
 
-const module = "VIEWS";
 const Views = createContext<Store | null>(null);
 const More = createContext<() => void>(() => {});
 const page = 50;   // how many more of a story's entries one request for earlier ones asks for
@@ -24,7 +24,7 @@ export function ViewsProvider({ place, children }: { place: string; children: Re
   const open = useCallback(async () => {
     const mine = ++asking.current;
     let snapshot: SnapshotMsg;
-    try { snapshot = await getBridge().invoke<SnapshotMsg, OpenRequest>(module, "OPEN", { payload: { place, tail } }); }
+    try { snapshot = await ask<SnapshotMsg, OpenRequest>("OPEN", { place, tail }); }
     catch { if (mine === asking.current && place !== "home") go("home"); return; }   // a place the core does not know: Home
     if (mine !== asking.current) return;
     store.snapshot(snapshot.place, snapshot.seq, snapshot.rows);
@@ -38,6 +38,7 @@ export function ViewsProvider({ place, children }: { place: string; children: Re
   }, [open]);
 
   useShenoraEvent<ChangeMsg>(module, "CHANGE", (change) => {
+    heard();
     if (store.place === "") early.current.push(change);
     else if (!store.change(change.seq, change.upsert, change.remove)) void open();
   });
@@ -79,19 +80,19 @@ export function usePalette(scope: "palette" | "palette/side", query: string): Fo
   const [found, setFound] = useState<Found>();
   useEffect(() => {
     let live = true;
-    getBridge().invoke<SnapshotMsg, OpenRequest>(module, "OPEN", { payload: { place: scope, query, lang } }).then((snapshot) => {
+    ask<SnapshotMsg, OpenRequest>("OPEN", { place: scope, query, lang }).then((snapshot) => {
       const byId = new Map(snapshot.rows.map((row) => [row.id, row]));
       const root = byId.get(scope);
       if (live) setFound({ rows: (root?.children ?? []).flatMap((id) => byId.get(id) ?? []), nothing: root?.detail });
     }, () => {});
     return () => { live = false; };
   }, [scope, query]);
-  useEffect(() => () => { void getBridge().invoke<unknown, ShutRequest>(module, "SHUT", { payload: { place: scope } }).catch(() => {}); }, [scope]);
+  useEffect(() => () => { void ask<unknown, ShutRequest>("SHUT", { place: scope }).catch(() => {}); }, [scope]);
   return found;
 }
 
 /// A press on a row's act, with the version shown and, for an act that takes the owner's words, its payload; resolves with the row as it now stands or the
 /// refusal's words.
 export function usePress(): Press {
-  return useCallback((row, verb, version, payload) => getBridge().invoke<PressReply, PressRequest>(module, "PRESS", { payload: { row, verb, version, payload } }), []);
+  return useCallback((row, verb, version, payload) => ask<PressReply, PressRequest>("PRESS", { row, verb, version, payload }), []);
 }

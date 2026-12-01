@@ -12,6 +12,8 @@ public sealed class ViewService : IDisposable
     readonly FactLog<string> seen;
     readonly IClock clock;
     readonly Lexicon words;
+    readonly Announcer announcer;
+    readonly Queue<string> goes = [];   // the places a click on a notice asked the window to open
     internal readonly Action<string> log;
     readonly CancellationTokenSource life = new();
     readonly object gate = new();
@@ -25,6 +27,7 @@ public sealed class ViewService : IDisposable
     public ViewService(IReadOnlyList<IRowSource> sources, string folder, IClock clock, Action<string> log, Lexicon words)
     {
         this.words = words;
+        announcer = new Announcer(words);
         this.sources = [.. sources, new Preferences(folder, clock)];   // the owner's window preferences are this unit's own
         this.clock = clock;
         this.log = log;
@@ -62,6 +65,39 @@ public sealed class ViewService : IDisposable
 
     /// <summary>Completes when some unit's rows next change.</summary>
     internal Task Changed() { lock (gate) return pulse.Task; }
+
+    /// <summary>What shows the owner a wait outside the window: the desktop's notice and taskbar count. None in a host without a window.</summary>
+    public IOutside? Outside { get; set; }
+
+    /// <summary>The window came in front or went behind (the page says, as its focus moves).</summary>
+    public void Front(bool front) { lock (gate) { announcer.Front(front); Pulse(); } }
+
+    /// <summary>The place the window shows now.</summary>
+    public void Viewing(string place) { lock (gate) { announcer.Viewing(place); Pulse(); } }
+
+    /// <summary>The desktop's answer to a click on a notice: the window is asked to open the place, which its module pushes once.</summary>
+    public void Go(string place) { lock (gate) { goes.Enqueue(place); Pulse(); } }
+
+    internal IReadOnlyList<string> TakeGoes() { lock (gate) { var taken = goes.ToArray(); goes.Clear(); return taken; } }
+
+    /// <summary>Judges the waits on the owner against the window as it is: raises the notice of each new wait while the window is behind, tells the taskbar the count when
+    /// it moved, and answers the waits not yet shown.</summary>
+    public Announced Announce()
+    {
+        (Announced Said, IReadOnlyList<Notice> Notices, string? Count) step;
+        lock (gate) step = announcer.Step(HomePlace.Select(known.Values, left), Language());
+        if (Outside is { } outside)
+            try
+            {
+                foreach (var notice in step.Notices) outside.Notice(notice);
+                if (step.Count is { } count) outside.Count(step.Said.Waits.Count, count);
+            }
+            catch (Exception e) { log($"views: the desktop did not show a notice: {e.Message}"); }
+        return step.Said;
+    }
+
+    /// <summary>The language of what the window says outside itself: the owner's choice, else the system's. Called with the gate held.</summary>
+    string Language() => known.TryGetValue(Preferences.Language, out var row) && row.Class is "en" or "zh-Hans" ? row.Class : System.Globalization.CultureInfo.CurrentUICulture.Name;
 
     /// <summary>The palette `place` closed: a press on one of its rows goes nowhere any more.</summary>
     internal void Shut(string place) { lock (gate) routes.Remove(place); }

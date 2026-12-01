@@ -164,8 +164,7 @@ public class SettingsTests
         await work.AcceptAsync(other.Id, other.Digest, work.Actors.Owner, Ct);
 
         var card = await Shown(settings, "proposal/policy");
-        Assert.Contains("spend.money", card.Detail!.Words!.Args!["changes"]);
-        Assert.DoesNotContain("release.start", card.Detail.Words.Args["changes"]);   // only the owner's pick is what the card changes
+        Assert.Equal(["proposal/policy/spend.money/machine"], card.Children);   // only the owner's pick is what the card changes
         await settings.PressAsync(new Press(card.Id, "accept", null, card.Version, work.Actors.Owner), Ct);
 
         Assert.Equal(Class.Owner, work.Judge(new Act("spend.money", "machine/ws/repo", "a", [])).Class);

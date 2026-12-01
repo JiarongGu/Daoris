@@ -16,7 +16,7 @@ public class ViewsTests
 {
     sealed class Page : IAsyncDisposable
     {
-        readonly List<JsonNode> changes = [];
+        readonly List<JsonNode> changes = [], told = [];   // the module's CHANGE events, and its other events (ANNOUNCE, GOTO)
         /// <summary>The folders the desktop was asked to open.</summary>
         public readonly List<string> Opened = [];
         readonly IDisposable subscription;
@@ -33,7 +33,7 @@ public class ViewsTests
                 TaskCompletionSource done;
                 lock (changes)
                 {
-                    changes.Add(JsonSerializer.SerializeToNode((JsonElement)message.Payload!)!);
+                    (message.Type == ViewsModule.ChangeEvent ? changes : told).Add(JsonSerializer.SerializeToNode((JsonElement)message.Payload!)!);
                     done = arrived;
                     arrived = new(TaskCreationOptions.RunContinuationsAsynchronously);
                 }
@@ -51,6 +51,8 @@ public class ViewsTests
         ViewsModule Module { get; }
 
         public IReadOnlyList<JsonNode> Changes { get { lock (changes) return [.. changes]; } }
+
+        public IReadOnlyList<JsonNode> Told { get { lock (changes) return [.. told]; } }
 
         public async Task<JsonNode> CallAsync(string type, object payload)
         {
@@ -80,16 +82,17 @@ public class ViewsTests
         public Task<JsonNode> PressAsync(string row, string verb, long version) => CallAsync("PRESS", new { row, verb, version });
 
         /// <summary>The first pushed change after the first `from` ones that the test accepts; a wait that never ends fails with what arrived.</summary>
-        public async Task<JsonNode> ChangeAsync(string what, Func<JsonNode, bool> accept, int from = 0)
+        public async Task<JsonNode> ChangeAsync(string what, Func<JsonNode, bool> accept, int from = 0, bool other = false)
         {
             using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(90));
             while (true)
             {
                 Task next;
                 lock (changes) next = arrived.Task;   // taken before the look, so a change that arrives during it is not missed
-                if (Changes.Skip(from).FirstOrDefault(accept) is { } found) return found;
+                var seen = other ? Told : Changes;
+                if (seen.Skip(from).FirstOrDefault(accept) is { } found) return found;
                 try { await next.WaitAsync(stop.Token); }
-                catch (OperationCanceledException) { throw new TimeoutException("the page never saw: " + what + "; it saw: " + string.Join("\n", Changes.Select(c => c.ToJsonString()))); }
+                catch (OperationCanceledException) { throw new TimeoutException("the page never saw: " + what + "; it saw: " + string.Join("\n", seen.Select(c => c.ToJsonString()))); }
             }
         }
 
@@ -195,14 +198,14 @@ public class ViewsTests
 
         var notice = await desktop.Noticed.Task.WaitAsync(TimeSpan.FromSeconds(90));
         Assert.StartsWith("session/", notice.Opens);
-        var told = await page.ChangeAsync("the waits not yet shown", c => c["waits"]?.AsArray().Count == 1);
+        var told = await page.ChangeAsync("the waits not yet shown", c => c["waits"]?.AsArray().Count == 1, other: true);
         Assert.Equal(notice.Opens, (string?)told["waits"]![0]!["opens"]);
         Assert.Equal(1, desktop.Counted);
-        var from = page.Changes.Count;
+        var from = page.Told.Count;
 
         page.Runtime.Seat.Views.Go(notice.Opens);   // the desktop's answer to a click on the notice
 
-        var opened = await page.ChangeAsync("the wait opened", c => (string?)c["place"] == notice.Opens, from);
+        var opened = await page.ChangeAsync("the wait opened", c => (string?)c["place"] == notice.Opens, from, other: true);
         Assert.Null(opened["seq"]);   // a place to go to, not rows
     }
 

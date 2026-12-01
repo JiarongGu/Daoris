@@ -74,7 +74,10 @@
   "work.setting.refused.number": { "en": "That is not a number this setting takes", "zh": "这不是该设置可用的数值" },
   "work.setting.refused.unreadable": { "en": "The casting file cannot be read; mend it first", "zh": "角色分配文件无法读取，请先修复" },
   "work.policy.proposal": { "en": "Policy change waiting: {count}", "zh": "策略变更待你接受：{count} 项" },
-  "work.policy.proposal.detail": { "en": "Changes at this machine: {changes}. Accept applies them as the policy and only you can; decline drops them. Look at the acts listed under Risk policy.", "zh": "本机的变更：{changes}。接受后即成为策略，只有你能接受；拒绝则丢弃。请查看“风险策略”中列出的操作。" },
+  "work.policy.proposal.detail": { "en": "The changes are listed below. Accept applies them as the policy and only you can; decline drops them. Look at the acts listed under Risk policy.", "zh": "变更列在下方。接受后即成为策略，只有你能接受；拒绝则丢弃。请查看“风险策略”中列出的操作。" },
+  "work.policy.change": { "en": "{kind}: {value}", "zh": "{kind}：{value}" },
+  "work.policy.change.at": { "en": "{kind} ({place}): {value}", "zh": "{kind}（{place}）：{value}" },
+  "work.policy.change.cleared": { "en": "back to the default", "zh": "恢复默认" },
   "work.policy.act.accept": { "en": "Hold to accept", "zh": "按住以接受" },
   "work.policy.act.decline": { "en": "Decline", "zh": "拒绝" }
 }

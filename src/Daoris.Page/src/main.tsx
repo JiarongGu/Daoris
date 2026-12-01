@@ -2,6 +2,7 @@ import "./tokens.css";
 import "./base.css";
 import { createRoot } from "react-dom/client";
 import { useAppearance } from "./core/appearance.ts";
+import { useLook } from "./core/host.ts";
 import { useKeys } from "./core/use-keys.ts";
 import { usePlace } from "./core/router.ts";
 import { ViewsProvider } from "./core/views.tsx";
@@ -13,6 +14,8 @@ import { Session } from "./places/session.tsx";
 import { Palette } from "./organisms/palette.tsx";
 import { Shortcuts } from "./organisms/shortcuts.tsx";
 import { Frame } from "./templates/frame.tsx";
+import { Boundary } from "./organisms/boundary.tsx";
+import { Silent } from "./organisms/silent.tsx";
 import { Toasts } from "./organisms/toasts.tsx";
 
 function Shown({ place }: { place: string }) {
@@ -28,7 +31,8 @@ function Shown({ place }: { place: string }) {
 
 function Chrome({ place }: { place: string }) {
   useKeys();
-  return <><Frame><Shown place={place} /></Frame><Palette /><Shortcuts /><Toasts /></>;
+  useLook();
+  return <><Frame><Shown place={place} /></Frame><Palette /><Shortcuts /><Toasts /><Silent /></>;
 }
 
 /// The window under the owner's theme and language: a language chosen draws everything again, so no word of the old one stays.
@@ -41,4 +45,4 @@ function App() {
   return <ViewsProvider place={place}><Window place={place} /></ViewsProvider>;
 }
 
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(<Boundary><App /></Boundary>);

@@ -1,0 +1,1 @@
+.silent { position: fixed; top: var(--size-strip); left: 50%; transform: translateX(-50%); z-index: var(--z-toast); max-width: var(--size-toast); box-shadow: var(--shadow-popover); }
