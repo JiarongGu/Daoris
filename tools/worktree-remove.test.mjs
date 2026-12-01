@@ -129,8 +129,7 @@ test('a worktree holding a path past 260 characters is removed whole, its link a
   mkdirSync(long(deep), { recursive: true });
   writeFileSync(long(join(deep, 'leaf.txt')), 'leaf');
   const result = removeWorktree(repo, tree, { force: true });
-  assert.equal(result.ok, true, result.why);
-  assert.equal(result.links.length, 1);
+  assert.deepEqual([result.ok, result.links.length], [true, 1], result.why);
   assert.equal(existsSync(tree), false);
   assert.deepEqual(readdirSync(shared).sort(), ['a.txt', 'deep']);
   assert.equal(existsSync(join(shared, 'deep', 'b.txt')), true);
@@ -138,13 +137,13 @@ test('a worktree holding a path past 260 characters is removed whole, its link a
   assert.doesNotMatch(git(repo, 'worktree', 'list'), /case\d+\/tree/);
 });
 
-test('a worktree with changes is kept unless forced', () => {
+test('a worktree with changes is kept unless forced, and a path that is none of the repository\'s worktrees is refused naming those there are', () => {
   const { repo, tree } = fixture();
+  const stray = removeWorktree(repo, join(repo, 'side'));   // a branch's name where a worktree's path belongs
+  assert.ok(!stray.ok && /case\d+[\\/]tree/.test(stray.why), stray.why);
   writeFileSync(join(tree, 'tracked.txt'), 'changed\n');
   const refused = removeWorktree(repo, tree);
-  assert.equal(refused.ok, false);
-  assert.equal(existsSync(tree), true);
+  assert.deepEqual([refused.ok, existsSync(tree)], [false, true]);
   const forced = removeWorktree(repo, tree, { force: true });
-  assert.equal(forced.ok, true, forced.why);
-  assert.equal(existsSync(tree), false);
+  assert.deepEqual([forced.ok, existsSync(tree)], [true, false], forced.why);
 });

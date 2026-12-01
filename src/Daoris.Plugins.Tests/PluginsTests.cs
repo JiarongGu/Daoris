@@ -46,13 +46,14 @@ public class PluginsTests
 
         Assert.False(rig.Plugins.Add(source, rig.Owner).On);
         Assert.Throws<PluginRefusedException>(() => rig.Perform());
-        Assert.Throws<PluginRefusedException>(() => rig.Plugins.Switch("stub", true, rig.Agent, rig.Plugins.Installed("stub").Digest));
+        Assert.Equal("plugins.refused.owner", Assert.Throws<PluginRefusedException>(() => rig.Plugins.Switch("stub", true, rig.Agent, rig.Plugins.Installed("stub").Digest)).Reason.Key);
         Assert.Throws<PluginRefusedException>(() => rig.Plugins.Switch("stub", true, rig.Owner, "a digest it was never shown"));
         Assert.False(rig.Plugins.Get("stub")!.On);
 
         var row = await rig.Row("stub");   // what it declares, which its row's switch grants as the row was read
         Assert.Contains("routes/land", row.Detail!.Words!.Args!["declares"]);
-        Assert.NotNull((await rig.Plugins.Rows.PressAsync(new Press(row.Id, "on", null, row.Version - 1, rig.Owner), Rig.Bound)).Refusal);
+        var stale = (await rig.Plugins.Rows.PressAsync(new Press(row.Id, "on", null, row.Version - 1, rig.Owner), Rig.Bound)).Refusal!;
+        Assert.Equal(("plugins.refused.changed", "stub"), (stale.Key, stale.Args!["plugin"]));   // a refusal is the catalogue's words, never English made here
         Assert.Null((await rig.Plugins.Rows.PressAsync(new Press(row.Id, "on", null, row.Version, rig.Owner), Rig.Bound)).Refusal);
         Assert.Equal(Outcome.Pass, (await rig.Land()).Outcome);
     }

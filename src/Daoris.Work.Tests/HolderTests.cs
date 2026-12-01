@@ -134,7 +134,7 @@ public class HolderTests
         var id = await work.AskAsync(rig.Ask(), Ct);
         var answered = await work.Answer(id);
 
-        Assert.Equal((Outcome.Broken, work.BoundSession(id)), (answered.Outcome, answered.By));
+        Assert.Equal((Outcome.Broken, work.BoundSession(id), "unreadable"), (answered.Outcome, answered.By, answered.Reason));   // the reading is Daoris's, said by its reason
         Assert.Single(inquirer.Asked);
     }
 
@@ -197,7 +197,7 @@ public class HolderTests
 
         var row = await TheRow(work, id);
         Assert.Equal((RowState.NeedsYou, "work.exit.detail"), (row.State, row.Detail!.Words!.Key));
-        Assert.Contains("no account is ready", row.Detail.Words.Args!["tried"]);
+        Assert.Contains((await Rows.Of(work, "question", 2)).Values, r => r.Title.Words?.Key == "work.tried.refused");
         Assert.Single(inquirer.Asked);
     }
 
@@ -311,8 +311,8 @@ public class HolderTests
         var row = rows[$"question/{id.Value}"];
         var (prompt, said) = (rows[row.Children[0]], System.Text.Json.JsonSerializer.Serialize(row));   // what was put to the holder stands first, its request after it
 
-        Assert.Equal(("prompt", Shape.Well, "work.prompt"), (prompt.Kind, prompt.Shape, prompt.Title.Words?.Key));
-        Assert.Contains("You hold the role", prompt.Detail!.Authored);
+        Assert.Equal(("prompt", Shape.Well, "work.prompt"), (prompt.Kind, prompt.Shape, prompt.Detail?.Words?.Key));   // the caption names the well; the prompt is in it
+        Assert.Contains("You hold the role", prompt.Title.Authored);
         Assert.Equal(("work.answer.detail", "actor.holder", "reader", "claude"), (row.Detail!.Words!.Key, row.Detail.Words.Parts!["by"].Key, row.Detail.Words.Parts["by"].Args!["role"], row.Detail.Words.Parts["by"].Args!["agent"]));
         Assert.Equal("Is this change sound?", row.Title.Authored);
         Assert.DoesNotContain("You hold the role", said);
@@ -334,5 +334,30 @@ public class HolderTests
         Assert.True(prompt.Detail!.Authored!.Length <= 2001);
         var log = string.Concat(Directory.EnumerateFiles(rig.Scratch.Path, "*", SearchOption.AllDirectories).Where(p => p.Contains("question")).Select(File.ReadAllText));
         Assert.Single(System.Text.RegularExpressions.Regex.Matches(log, "You hold the role"));
+    }
+
+    [Fact]
+    public async Task A_late_bind_and_a_late_failure_of_a_holder_the_question_has_moved_past_change_nothing_and_the_new_holders_session_still_answers()
+    {
+        using var s = new Scratch();
+        File.WriteAllText(Path.Combine(s.Path, "casting.json"),
+            """{"roles":[{"role":"reader","place":"machine/ws/repo","agent":"claude","account":"any"},{"role":"supervisor","place":"machine/ws","agent":"codex","account":"any"}]}""");
+        var clock = new FakeClock();
+        var work = s.Work(clock);
+        var id = await work.AskAsync(new Question("builder-1", "m", "reader", false, "Sound?", "", "", "", "", clock.Now + TimeSpan.FromHours(1), "run-1") { Place = "machine/ws/repo" }, Ct);
+        var first = work.Unanswered().Single().Holder!;
+
+        await work.MoveUpAsync(id, first, "the first holder was refused", Ct);   // runner B moves it
+        var second = work.Unanswered().Single().Holder!;
+        var s2 = work.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("reader"));
+        await work.BindHolderAsync(id, s2.Id, second, Ct);
+
+        Assert.Equal("work.refused.moved", (await Assert.ThrowsAsync<WorkRefusedException>(() => work.BindHolderAsync(id, "s-1", first, Ct))).Reason.Key);   // runner A, late
+        Assert.Equal("work.refused.moved", (await Assert.ThrowsAsync<WorkRefusedException>(() => work.MoveUpAsync(id, first, "late failure", Ct))).Reason.Key);
+        Assert.Equal((s2.Id, second), (work.BoundSession(id), work.Unanswered().Single().Holder));
+
+        await work.AnswerAsync(id, Outcome.Pass, "sound", s2, Ct, "t");
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        Assert.Equal(s2.Id, (await work.AnsweredAsync(id, cts.Token)).By);
     }
 }

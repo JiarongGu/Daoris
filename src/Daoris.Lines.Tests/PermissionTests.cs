@@ -23,7 +23,12 @@ public class PermissionTests
         return (line, copy, ask => request.AskPermission(ask, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(60)));
     }
 
-    static Task<Row> QuestionAbout(World world, string words) => World.RowWhere(world.WorkRows("question"), r => r.Title.Authored?.Contains(words) == true);
+    /// <summary>The question whose evidence (what the builder asked to run, as the owner's card shows it) holds the words.</summary>
+    static async Task<Row> QuestionAbout(World world, string words)
+    {
+        var seen = await World.RowWhere(world.WorkRows("question"), r => r.Kind == "evidence" && r.Title.Authored?.Contains(words) == true);
+        return await World.RowWhere(world.WorkRows("question"), r => r.Id == "question/" + seen.Id["evidence/".Length..]);
+    }
 
     static async Task Propose(World world, params RiskRow[] rows)
     {
@@ -58,6 +63,7 @@ public class PermissionTests
         var asking = ask(new PermissionAsk(tool, detail));
         var question = await QuestionAbout(world, detail);
         Assert.Equal(RowState.NeedsYou, question.State);
+        Assert.Equal((true, false), (question.Title.Words!.Key.StartsWith("work.kind.", StringComparison.Ordinal), System.Text.Json.JsonSerializer.Serialize(question).Contains("YES")));   // the owner's card speaks the policy's words; YES and NO are the holder's
         await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.State == RowState.NeedsYou);
         Assert.False(asking.IsCompleted);
 

@@ -72,6 +72,12 @@ public class QuestionTests
         var id = await work.AskAsync(ToRole(place: "/ws//repo"), Ct);
 
         Assert.Equal("supervisor", (await Waits(work)).Parts!["who"].Args!["role"]);
+        using var bound = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        var watched = work.Rows.Single(r => r.Kind == "request").Watch(bound.Token).GetAsyncEnumerator(bound.Token);
+        Assert.True(await watched.MoveNextAsync());   // its request, the machine's supervisor next
+        Cast(s, Row("supervisor", "ws/", "a")); await work.RevisitAsync(Ct);
+        Assert.True(await watched.MoveNextAsync());
+        Assert.Equal("actor.owner", ((Upserted)watched.Current).Row.WaitsOn!.Words!.Parts!["next"].Key);   // a change of the casting alone says again who is next
         await work.BindAsync(id, "reader-1");
         await work.AnswerAsync(id, Outcome.Refused, "no", work.Holder(), Ct);
         Assert.Equal(work.Holder().Id, (await work.Answer(id)).By);
@@ -87,8 +93,8 @@ public class QuestionTests
         var id = await work.AskAsync(ToRole(), Ct);
         var row = await TheRow(work, id);
         Assert.Equal((RowState.NeedsYou, "work.exit.detail"), (row.State, row.Detail!.Words!.Key));
-        var tried = row.Detail.Words.Args!["tried"];
-        Assert.All(new[] { "reader at machine/ws/repo", "supervisor at machine/ws", "supervisor at machine" }, step => Assert.Contains(step, tried));
+        var tried = (await Rows.Of(work, "question", 5)).Values.Where(r => r.Kind == "tried").Select(r => (r.Title.Words!.Key, r.Title.Words.Args!["role"], r.Title.Words.Args["place"]));
+        Assert.Equal([("work.tried.unset", "reader", "machine/ws/repo"), ("work.tried.unset", "supervisor", "machine/ws/repo"), ("work.tried.unset", "supervisor", "machine/ws"), ("work.tried.unset", "supervisor", "machine")], tried);
         Assert.Equal(["yes", "no"], row.Acts.Select(a => a.Verb));
 
         Assert.Equal(id, await s.Work().AskAsync(ToRole(what: "the same wait, said otherwise"), Ct));
@@ -105,7 +111,7 @@ public class QuestionTests
         var row = await TheRow(s.Work(), await s.Work().AskAsync(ToRole(), Ct));
 
         Assert.Equal(RowState.NeedsYou, row.State);
-        Assert.Contains("cannot be read", row.Detail!.Words!.Args!["tried"]);
+        Assert.Contains((await Rows.Of(s.Work(), "question", 2)).Values, r => r.Title.Words?.Key == "work.tried.unreadable");
     }
 
     [Theory]
@@ -171,23 +177,14 @@ public class QuestionTests
         var work = fresh.Work();
         var held = await work.AskAsync(ToRole("permissions"), Ct);
         Assert.Equal(RowState.Waiting, (await TheRow(work, held)).State);   // the machine's Claude holds it: nothing waits on the owner
+        var codex = new Casting(fresh.Path).Read().Rows.Where(r => r.Agent == "codex-acp").ToList();
+        Assert.True(codex.Count > 0 && codex.All(r => r.Model == "gpt-6.2-sol"));   // every codex row of a fresh home names the sol model
 
         using var bare = new Scratch();
         Cast(bare, Row("reader", "machine"));
         var other = bare.Work();
         var exit = await other.AskAsync(ToRole("permissions"), Ct);
         Assert.Equal(RowState.NeedsYou, (await TheRow(other, exit)).State);   // no holder and no supervisor: the exit
-    }
-
-    [Fact]
-    public void A_fresh_homes_casting_names_the_sol_model_for_every_codex_row()
-    {
-        using var fresh = new Scratch();
-
-        var rows = new Casting(fresh.Path).Read().Rows.Where(r => r.Agent == "codex-acp").ToList();
-
-        Assert.NotEmpty(rows);
-        Assert.All(rows, r => Assert.Equal("gpt-6.2-sol", r.Model));
     }
 
     [Fact]
@@ -287,9 +284,14 @@ public class QuestionTests
         var id = await work.AskAsync(ToRole() with { Deadline = clock.Now.AddMinutes(deadline) }, Ct);
         Assert.Empty((await TheRow(work, id)).Acts);
         clock.Now += exit - TimeSpan.FromMinutes(1);
-        Assert.Equal(RowState.Waiting, (await TheRow(s.Work(clock), id)).State);   // vacant, after a restart too: a wait an agent holds, never the owner's yet
+        var restarted = s.Work(clock);
+        Assert.Equal(RowState.Waiting, (await TheRow(restarted, id)).State);   // vacant, after a restart too: a wait an agent holds, never the owner's yet
+        using var life = new CancellationTokenSource(TimeSpan.FromSeconds(30)); var bus = restarted.Bus.RunAsync(life.Token);
+        var watched = restarted.Rows.Single(r => r.Kind == "question").Watch(life.Token).GetAsyncEnumerator(life.Token);
+        while (await watched.MoveNextAsync() && watched.Current is not Upserted { Row.State: RowState.Waiting }) { }
         clock.Now += TimeSpan.FromMinutes(2);
-
+        while (await watched.MoveNextAsync() && watched.Current is not Upserted { Row.State: RowState.NeedsYou }) { }   // the vacancy's timer tells the watcher
+        life.Cancel(); await bus;
         foreach (var reader in new[] { work, s.Work(clock) })
         {
             var row = await TheRow(reader, id);
@@ -301,5 +303,28 @@ public class QuestionTests
         var answered = (await TheRow(work, id)).Version;
         await work.TakeAnswerAsync(id, work.Asker(), Ct);
         Assert.True(exited < answered && answered < (await TheRow(work, id)).Version);   // a view never takes the taken row for an older one
+    }
+
+    [Fact]
+    public void Casting_rows_written_at_a_repository_land_beside_the_rows_kept_and_answer_its_roles()
+    {
+        using var scratch = new Scratch();
+        var casts = new Casts(scratch.Work(), new Places(OfRepo: r => $"machine/{r.Value}"));
+        var repo = new RepoId("r");
+        Assert.True(casts.Seat("reader", repo) is { Own: null, Fresh: true, Wider.Holder.Agent: "codex-acp" });   // a fresh home's default covers it
+        Assert.Null(casts.Seat("builder", repo).Holder);
+
+        Assert.True(casts.Write(repo, [("builder", new Casted("claude-code", "acc-1", null, null)), ("supervisor", new Casted("codex-acp", "any", "m", null))]));
+
+        Assert.Equal(new Casted("claude-code", "acc-1", null, null), casts.Of("builder", repo));
+        Assert.True(casts.Seat("supervisor", repo) is { Own.Holder: { Account: "any", Model: "m" } });
+        Assert.True(casts.Seat("reader", repo) is { Own: null, Fresh: false, Wider.Holder.Model: "gpt-6.2-sol" });   // the fresh rows were kept in the file
+        Assert.True(casts.Write(repo, [("builder", null)]));
+        Assert.Null(casts.Of("builder", repo));
+        Assert.True(casts.Write(repo, [("panel", new Casted("claude-code", "any", null, null))]) && casts.Write(repo, [("panel", new Casted("codex-acp", "any", null, null))]));
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Count(File.ReadAllText(Path.Combine(scratch.Path, "casting.json")), "\"panel\""));   // a panel is a row an agent: casting one keeps the other
+        File.WriteAllText(Path.Combine(scratch.Path, "casting.json"), "{ not json");
+        Assert.False(casts.Write(repo, [("builder", new Casted("claude-code", "any", null, null))]));   // a cast that cannot be read is left for its owner to mend
+        Assert.Equal("{ not json", File.ReadAllText(Path.Combine(scratch.Path, "casting.json")));
     }
 }

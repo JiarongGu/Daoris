@@ -27,10 +27,11 @@ public class StoryRowsTests
     [Fact]
     public void A_word_Daoris_said_itself_is_worded_and_never_named_by_its_raw_author()
     {
-        var rows = Rows(new Said(1, "carry on", Level.Ordinary, "lines", null), new Said(2, "gate is red", Level.Ordinary, "delivery", null), new Said(3, "hi", Level.Ordinary, "reviewer", null));
+        var rows = Rows(new Said(1, "carry on", Level.Ordinary, "lines", Line.NudgeKey), new Said(2, "gate is red", Level.Ordinary, "delivery", null), new Said(3, "hi", Level.Ordinary, "reviewer", null));
 
-        Assert.Equal(["lines.story.said-lines", "lines.story.said-delivery", "lines.story.said"], rows.Select(r => r.Detail!.Words!.Key));
-        Assert.Equal(("actor.agent.alone", "reviewer"), (rows[2].Detail!.Words!.Parts!["by"].Key, rows[2].Detail!.Words!.Parts!["by"].Args!["role"]));
+        Assert.Equal((Shape.Fold, "lines.story.nudge.commit", "carry on"), (rows[0].Shape, rows[0].Title.Words!.Key, rows.Single(r => r.Id == rows[0].Children.Single()).Title.Authored));   // what Daoris reminded the builder of, the words it was told under it as written
+        Assert.Equal(["lines.story.said-lines", "lines.story.said-delivery", "lines.story.said"], rows.Skip(1).Select(r => r.Detail!.Words!.Key));
+        Assert.Equal(("actor.agent.alone", "reviewer"), (rows[^1].Detail!.Words!.Parts!["by"].Key, rows[^1].Detail!.Words!.Parts!["by"].Args!["role"]));
     }
 
     [Fact]
