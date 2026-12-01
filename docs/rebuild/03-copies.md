@@ -77,7 +77,7 @@ every 30 seconds, as the drive may have freed. Creation is `CopiesOptions` (`Loc
 - **What a copy carries.** At each take, the files the repository declares under `copies.carry` in `daoris.gates.json` (at the
   main checkout's head) are copied from the main checkout into the slot: files git does not keep that the checks need, such as a
   private-name list. Only a path inside the repository that git ignores is carried, so a carried file is never a change to save or
-  land; one the main checkout lacks is skipped. The land tool reads the same list for its worktrees.
+  land; one the main checkout lacks is skipped. The land tool and the worktree setup carry the same list by the same rule (`tools/worktree-setup.mjs`), and a carried file stays in a free slot until the next take writes it again.
 - **Save.** `refs/daoris/saves/<id>` names a commit, made with no hook, whose parent is the head (so the ref pins the head) and
   whose tree is the head's with every tracked change and untracked file not ignored written into it. The tree is built apart in
   memory (`TreeDefinition`), which is the private index: the slot's own index and files are untouched. The commit's message names

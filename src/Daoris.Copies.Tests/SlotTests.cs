@@ -98,6 +98,27 @@ public class SlotTests
     }
 
     [Fact]
+    public async Task A_declared_file_reached_through_a_link_or_tracked_though_ignored_is_never_carried()
+    {
+        using var rig = new Rig();
+        var outside = rig.Scratch.Sub("outside");
+        Directory.CreateDirectory(outside);
+        File.WriteAllText(Path.Combine(outside, "secret.txt"), "beyond the repository");
+        Directory.CreateDirectory(Path.Combine(rig.Repo.Folder, "dep"));
+        File.WriteAllText(Path.Combine(rig.Repo.Folder, "dep", "kept.txt"), "tracked");
+        rig.Repo.Git("add", "-f", "dep/kept.txt");   // tracked though the ignore rules match it
+        rig.Repo.Commit("daoris.gates.json", """{ "copies": { "carry": ["dep/link/secret.txt", "dep/kept.txt"] } }""", "declare");
+        Junction(Path.Combine(rig.Repo.Folder, "dep", "link"), outside);
+        File.WriteAllText(Path.Combine(rig.Repo.Folder, "dep", "kept.txt"), "edited in main");
+        var copies = rig.Open();
+
+        var a = await Take(copies, "work-a");
+
+        Assert.False(File.Exists(In(a, "dep", "link", "secret.txt")));
+        Assert.Equal("tracked", File.ReadAllText(In(a, "dep", "kept.txt")));
+    }
+
+    [Fact]
     public async Task HeadOf_reads_the_commit_a_held_copy_stands_on_and_refuses_a_copy_that_was_returned()
     {
         using var rig = new Rig();

@@ -6,15 +6,16 @@
  *
  * - **Dependencies.** The root `node_modules` is installed with `npm ci` where it is missing. A `node_modules` that is a link
  *   is refused: git and an install follow a link and empty what it names.
- * - **Private names.** `local/sensitive-patterns.txt` is copied from the main checkout as a file, never linked; a `local/` that is a
- *   link is refused.
+ * - **Carried files.** The files the repository declares under `copies.carry` in `daoris.gates.json` (the private-names list) are
+ *   copied from the main checkout as files, by the rule the product's copies keep: inside the repository, through no link, ignored and
+ *   untracked in the tree.
  * - **Restore.** `dotnet restore Daoris.Rebuild.slnx`; `--build` also builds it.
  *
  * `--plan` says what would run and runs nothing. Every step has a timeout. Exit codes: 0 done, 1 a step failed or a refusal.
  */
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, lstatSync, mkdirSync, realpathSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync } from 'node:fs';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { isMain } from './fsx.mjs';
 
 const STEP_TIMEOUT_MS = 600_000;
@@ -44,19 +45,43 @@ export function homeOf(tree) {
   return realpathSync(dirname(common.stdout.trim()));
 }
 
-/** The one local file the checks read: the private-names pattern list, copied as a file from the main checkout (never linked). */
-export const PATTERNS_FILE = 'local/sensitive-patterns.txt';
+/** The files every copy carries though git does not keep them: `copies.carry` in the main checkout's `daoris.gates.json`. */
+export function carriedFiles(home) {
+  const path = join(home, 'daoris.gates.json');
+  if (!existsSync(path)) return [];
+  let carry;
+  try { carry = JSON.parse(readFileSync(path, 'utf8')).copies?.carry; } catch { return []; }
+  return Array.isArray(carry) ? carry.filter((p) => typeof p === 'string') : [];
+}
 
-export function copyPatterns(home, tree) {
-  const from = join(home, PATTERNS_FILE);
-  const to = join(tree, PATTERNS_FILE);
-  if (existsSync(join(tree, 'local')) && lstatSync(join(tree, 'local')).isSymbolicLink()) {
-    throw new Error('local is a link: remove the link (as a link, never its contents) and run the setup again');
+const git = (tree, args) => spawnSync('git', args, { cwd: tree, timeout: 60_000, windowsHide: true, stdio: 'ignore' }).status === 0;
+
+/** Whether a link (a junction is one to node) stands anywhere on the path from the root to the file. */
+function throughLink(root, path) {
+  let at = root;
+  for (const part of path.split('/')) {
+    at = join(at, part);
+    if (!existsSync(at)) return false;
+    if (lstatSync(at).isSymbolicLink()) return true;
   }
-  if (!existsSync(from)) return `${PATTERNS_FILE} is not in the main checkout: the private-names check will say so`;
-  mkdirSync(dirname(to), { recursive: true });
-  copyFileSync(from, to);
-  return `copied ${PATTERNS_FILE}`;
+  return false;
+}
+
+/** Copies each carried file from the main checkout into the tree, by the rule the product's copies keep (`docs/rebuild/03-copies.md`):
+ * inside the repository, through no link on either side, ignored and untracked in the tree, so a carried file is never a change. */
+export function copyCarried(home, tree) {
+  const said = [];
+  for (const declared of carriedFiles(home)) {
+    const path = relative(home, resolve(home, declared)).replaceAll('\\', '/');
+    if (path === '..' || path.startsWith('../') || isAbsolute(path)) { said.push(`${declared}: outside the repository, not carried`); continue; }
+    if (!existsSync(join(home, path))) { said.push(`${path} is not in the main checkout: a check that needs it will say so`); continue; }
+    if (throughLink(home, path) || throughLink(tree, path)) { said.push(`${path}: a link on its way, not carried`); continue; }
+    if (!git(tree, ['check-ignore', '-q', '--no-index', path]) || git(tree, ['ls-files', '--error-unmatch', path])) { said.push(`${path}: not ignored, or tracked, in this tree; not carried`); continue; }
+    mkdirSync(dirname(join(tree, path)), { recursive: true });
+    copyFileSync(join(home, path), join(tree, path));
+    said.push(`carried ${path}`);
+  }
+  return said.join('\n') || 'nothing to carry';
 }
 
 function main(argv) {
@@ -64,7 +89,7 @@ function main(argv) {
   const home = homeOf(tree);
   refuseHome(home, tree);
   const commands = setupCommands(tree, { build: argv.includes('--build') });
-  if (!argv.includes('--plan')) console.log(copyPatterns(home, tree));
+  if (!argv.includes('--plan')) console.log(copyCarried(home, tree));
   for (const each of commands) {
     console.log(`${each.label}: ${each.command}`);
     if (argv.includes('--plan')) continue;

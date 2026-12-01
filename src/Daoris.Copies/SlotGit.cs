@@ -38,8 +38,9 @@ static class SlotGit
         repo.Lookup<Commit>($"{spec}^{{commit}}") ?? throw CopyWords.Refuse($"'{spec}' names no commit", CopyWords.RefusedRef, ("name", spec));
 
     /// <summary>The files git does not keep that the repository says every copy needs (`copies.carry` in `daoris.gates.json` at the main
-    /// checkout's head; a check's private list, say), copied from the main checkout. Only a path inside the repository that git ignores is
-    /// carried, so a carried file is never a change to save or land; one the main checkout lacks is skipped.</summary>
+    /// checkout's head; a check's private list, say), copied from the main checkout. A path is carried only inside the repository, through no
+    /// link on either side, where the slot's own rules ignore it and the slot tracks nothing at it, so a carried file is never a change to save
+    /// or land. One the main checkout lacks, or that cannot be read or written, is skipped: a check that needs it says so itself.</summary>
     public static void Carry(string mainPath, string slotPath) => Guard(() =>
     {
         using var main = OpenMain(mainPath);
@@ -49,17 +50,37 @@ static class SlotGit
         try { paths = [.. (System.Text.Json.Nodes.JsonNode.Parse(declared)?["copies"]?["carry"]?.AsArray() ?? []).Select(n => n?.GetValue<string>()).OfType<string>()]; }
         catch (Exception e) when (e is System.Text.Json.JsonException or InvalidOperationException or FormatException) { return 0; }
         var root = Path.GetFullPath(main.Info.WorkingDirectory);
+        using var slot = new Repository(slotPath);
         foreach (var path in paths)
         {
             var from = Path.GetFullPath(Path.Combine(root, path));
             var relative = Path.GetRelativePath(root, from).Replace('\\', '/');
-            if (relative.StartsWith("..", StringComparison.Ordinal) || Path.IsPathRooted(relative) || !File.Exists(from) || !main.Ignore.IsPathIgnored(relative)) continue;
+            if (relative == ".." || relative.StartsWith("../", StringComparison.Ordinal) || Path.IsPathRooted(relative)) continue;
+            if (ThroughLink(root, relative) || ThroughLink(slotPath, relative) || !File.Exists(from)) continue;
+            if (!slot.Ignore.IsPathIgnored(relative) || slot.Index[relative] is not null) continue;
             var to = Path.Combine(slotPath, relative);
-            Directory.CreateDirectory(Path.GetDirectoryName(to)!);
-            File.Copy(from, to, true);
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+                File.Copy(from, to, true);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         }
         return 0;
     });
+
+    /// <summary>Whether a link (junction or symbolic link) stands anywhere on the path from the root to the file.</summary>
+    static bool ThroughLink(string root, string relative)
+    {
+        var at = root;
+        foreach (var part in relative.Split('/'))
+        {
+            at = Path.Combine(at, part);
+            if (!Path.Exists(at)) return false;
+            if (File.GetAttributes(at).HasFlag(FileAttributes.ReparsePoint)) return true;
+        }
+        return false;
+    }
 
     /// <summary>A worktree of the repository at a fixed path, detached at the base.</summary>
     public static void Make(string mainPath, string name, string path, string baseSpec) => Guard(() =>
