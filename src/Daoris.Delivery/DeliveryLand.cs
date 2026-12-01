@@ -16,7 +16,20 @@ public sealed partial class Delivery
     /// <summary>The key a gate's pass on a merge result is kept under, apart from its pass on the candidate: a pass on one never stands for the other.</summary>
     const string MergedGate = "merge:";
 
+    /// <summary>A landing conflict: the candidate, the line and where it stands, and the paths.</summary>
+    sealed record Conflict(string Candidate, string Line, string Tip, IReadOnlyList<string> Paths);
+
+    /// <summary>What proving a merge result came to: the result proved, or the conflict that made no result; both null where nothing may land now.</summary>
+    sealed record Merged(MergeResult? Proved, Conflict? Conflict = null);
+
     async Task LandAsync(string id, RunState run, CancellationToken ct)
+    {
+        var conflict = await LandOnLineAsync(id, run, ct);
+        if (conflict is not null) await DecideAsync(id, conflict, ct);   // after the lease is let go: the answer may take a day
+    }
+
+    /// <summary>Lands under the line's lease; returns the conflict where the tries are spent and someone must decide.</summary>
+    async Task<Conflict?> LandOnLineAsync(string id, RunState run, CancellationToken ct)
     {
         var repo = new RepoId(run.Taken.Repo);
         var line = run.Taken.Line;
@@ -27,22 +40,24 @@ public sealed partial class Delivery
 
         // What a restart, a stop or a new submit did while this look waited: only the candidate that was judged ready goes on.
         run = Fold(id);
-        if (run.Candidate?.Commit != asked || Judgement.Of(run, Requirements(run)).Step != Step.Land) return;
+        if (run.Candidate?.Commit != asked || Judgement.Of(run, Requirements(run)).Step != Step.Land) return null;
         var declaration = Declaration.At(options.Locate(repo));
         var generated = declaration.Generated;
         Proof proof;
         for (var tries = 1; ; tries++)
         {
+            run = Fold(id);
             proof = await options.Copies.IsOnAsync(repo, asked, line, ct, generated);
             if (proof.Answer == Landing.Unknown)
             {
-                if (proof.ConflictPaths.Count == 0) Block(id, new Blocked(Step.Land, "git", proof.How, []));
-                else Conflicted(id, asked, line, proof.LineTip, proof.ConflictPaths);
-                return;
+                if (proof.ConflictPaths.Count > 0) return Conflicted(id, asked, line, proof.LineTip, proof.ConflictPaths);
+                Block(id, new Blocked(Step.Land, "git", proof.How, []));
+                return null;
             }
             if (proof.Answer == Landing.Landed) break;
-            if (await ProvedAsMergedAsync(id, run, declaration, ct) is not { } proved) return;
-            if (!Standing(id, asked)) return;   // the last look before the line is written: a stop or a new submit since the gates ended
+            var merged = await ProvedAsMergedAsync(id, run, declaration, ct);
+            if (merged.Proved is not { } proved) return merged.Conflict;
+            if (!Standing(id, asked)) return null;   // the last look before the line is written: a stop or a new submit since the gates ended
             try { await options.Copies.MergeToLineAsync(repo, asked, line, CancellationToken.None, generated, proved.LineTip); }   // only the tree the gates saw: a moved line is proved again
             catch (CopyRefusedException e) when (e.Reason.Key == CopyRefusedException.Moved && tries < MovedTries)
             {
@@ -52,7 +67,7 @@ public sealed partial class Delivery
             if (proof.Answer != Landing.Landed)
             {
                 Block(id, new Blocked(Step.Land, "git", $"the line does not hold the candidate after the merge ({proof.How})", []));
-                return;
+                return null;
             }
             break;
         }
@@ -62,10 +77,11 @@ public sealed partial class Delivery
             catch (CopyRefusedException e)
             {
                 Block(id, new Blocked(Step.Land, "push", e.Message, []));
-                return;
+                return null;
             }
         }
         Append(id, new Landed(proof.LineTip));
+        return null;
     }
 
     /// <summary>Whether the run still stands at the candidate that was judged ready: not stopped, no other candidate submitted.</summary>
@@ -73,14 +89,15 @@ public sealed partial class Delivery
 
     /// <summary>Whether the candidate may land: the gates passed on its own tree, and where the line moved so that the merge makes another tree,
     /// they pass on that tree too, in a copy of its own. A red there sends the run back to Build; a gate that gives no answer waits for the next look.
-    /// Returns the merge result proved, whose line tip is the one it must land on; null where nothing may land now.</summary>
-    async Task<MergeResult?> ProvedAsMergedAsync(string id, RunState run, Declaration declaration, CancellationToken ct)
+    /// Returns the merge result proved, whose line tip is the one it must land on, or the conflict;
+    /// neither where nothing may land now.</summary>
+    async Task<Merged> ProvedAsMergedAsync(string id, RunState run, Declaration declaration, CancellationToken ct)
     {
         var repo = new RepoId(run.Taken.Repo);
         var asked = run.Candidate!;
         var merged = await options.Copies.MergeResultAsync(repo, asked.Commit, run.Taken.Line, ct, declaration.Generated);
-        if (merged.Commit.Length == 0) { Conflicted(id, asked.Commit, run.Taken.Line, merged.LineTip, merged.ConflictPaths); return null; }
-        if (merged.Tree == asked.Tree) return merged;   // the line's moves are in the candidate already, or the candidate is on its tip
+        if (merged.Commit.Length == 0) return new Merged(null, Conflicted(id, asked.Commit, run.Taken.Line, merged.LineTip, merged.ConflictPaths));
+        if (merged.Tree == asked.Tree) return new Merged(merged);   // the line's moves are in the candidate already, or the candidate is on its tip
 
         await using var copy = new ProveCopy(options.Copies, repo, "prove/" + id, id + ":merge");
         foreach (var gate in declaration.Gates)
@@ -95,28 +112,53 @@ public sealed partial class Delivery
             lock (sync)   // the check and the append are one step: a stop or a submit cannot come between them
             {
                 var now = Fold(id);
-                if (now.Stopped is not null || now.Candidate?.Commit != asked.Commit) return null;
+                if (now.Stopped is not null || now.Candidate?.Commit != asked.Commit) return new Merged(null);
                 if (result.Outcome == Outcome.Pass) Append(id, new Answered(MergedGate + gate.Name, Outcome.Pass, null, merged.Tree, null, asked.Commit));
                 else if (result.Outcome == Outcome.Red)
                     Append(id, new Red(gate.Name, $"{gate.Name} fails on the merge with '{run.Taken.Line}' (at {merged.LineTip[..8]}), though it passed on the change alone:\n{result.Findings}", asked.Commit));
                 else Block(id, new Blocked(Step.Land, "fault", $"{gate.Name} gave no answer on the merge with '{run.Taken.Line}': {result.Outcome}", []));
             }
-            if (result.Outcome != Outcome.Pass) return null;
+            if (result.Outcome != Outcome.Pass) return new Merged(null);
             run = Fold(id);
         }
-        return merged;
+        return new Merged(merged);
     }
 
     /// <summary>A landing conflict: sent back to the builder as a red naming the paths and where the line stands, to rebase onto and submit
-    /// again, until the tries are spent; then the run waits on the owner.</summary>
-    void Conflicted(string id, string asked, string line, string tip, IReadOnlyList<string> paths)
+    /// again, until the tries in a row are spent; then it is returned, the run waits as `conflict` and someone decides.</summary>
+    Conflict? Conflicted(string id, string asked, string line, string tip, IReadOnlyList<string> paths)
     {
         if (Fold(id).Conflicts >= RebaseTries)
         {
             Block(id, new Blocked(Step.Land, "conflict", $"the change still conflicts with '{line}'", paths));
+            return new Conflict(asked, line, tip, paths);
+        }
+        Append(id, new Red("conflict", $"The change conflicts with '{line}' in {Files(paths)}. The line is at {Short(tip)} now: rebase your work onto it, resolve these files and submit again.", asked));
+        return null;
+    }
+
+    static string Files(IReadOnlyList<string> paths) => string.Join(", ", paths.Select(p => $"`{p}`"));
+
+    static string Short(string sha) => sha[..Math.Min(8, sha.Length)];
+
+    /// <summary>The way out once the rebases are spent: the line's supervisor is asked first, through the work unit's question with its
+    /// deadline, and the owner only where nobody supervises (the final exit); where nobody can be asked the run waits as `conflict`
+    /// and is asked again at the next look. Yes sends the builder back for one more rebase; anything else stops the run with the answer.</summary>
+    async Task DecideAsync(string id, Conflict conflict, CancellationToken ct)
+    {
+        var why = $"the change to '{conflict.Line}' still conflicts with it in {Files(conflict.Paths)} after {RebaseTries} rebases in a row (the line is at {Short(conflict.Tip)})";
+        const string ifYes = "the builder is sent back to rebase onto the line once more and submit again";
+        const string ifNo = "the run stops with this conflict as its reason, and its copy is saved and freed";
+        foreach (var role in new[] { "supervisor", "owner" })
+        {
+            var answer = await options.Answerers.HolderAsync(new RunId(id), role, why, ct, ifYes, ifNo);
+            if (answer is null) continue;
+            if (!Standing(id, conflict.Candidate)) return;   // the run moved on while the answer was awaited
+            var said = string.IsNullOrWhiteSpace(answer.Findings) ? "" : $": {answer.Findings}";
+            if (answer.Outcome == Outcome.Pass)
+                Append(id, new Red("conflict", $"The change conflicts with '{conflict.Line}' in {Files(conflict.Paths)}, and the {role} allowed one more rebase{said}. The line is at {Short(conflict.Tip)} now: rebase your work onto it, resolve these files and submit again.", conflict.Candidate));
+            else Append(id, new Stopped($"the change conflicts with '{conflict.Line}' in {string.Join(", ", conflict.Paths)}, and the {role} said no{said}"));
             return;
         }
-        var files = string.Join(", ", paths.Select(p => $"`{p}`"));
-        Append(id, new Red("conflict", $"The change conflicts with '{line}' in {files}. The line is at {tip[..Math.Min(8, tip.Length)]} now: rebase your work onto it, resolve these files and submit again.", asked));
     }
 }

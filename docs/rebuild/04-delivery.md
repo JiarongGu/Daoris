@@ -105,8 +105,11 @@ Delivery, the merge refuses as moved and the run goes back to the re-proof, so n
 the run is looked at once more, for a stop or a new candidate, right before the line is written.
 
 A proof of `Unknown` with conflict paths is never landed: the run goes back to Build as a `Red` naming the paths and the line's tip,
-so the builder rebases and submits again. After two such reds in a row (an attempt that ended any other way starts the count again; it is folded from the run’s facts, so a restart keeps it) the way out is spent and the run waits on the owner through unit 6
-with the paths (`Blocked` on `conflict`). An `Unknown` with no paths (a read git could not make) waits as `git`. Return asks Copies to save and free the copy; files nobody committed were told
+so the builder rebases and submits again. After two such reds in a row (an attempt that ended any other way starts the count again; it is folded from the run’s facts, so a restart keeps it) the way out is spent. The land lease is let go and the run is `Blocked` on `conflict` with the paths, and the decision is asked through
+unit 6 (`IAnswerers.HolderAsync`, with its words for what yes and no do): the line’s `supervisor` first, then the `owner` as the final exit, each
+through the work unit’s question with its deadline. A yes is one more `Red` back to Build (the next conflict asks again); anything else is a
+`Stopped` with the conflict and the answer as its reason, and the copy returns. Where nobody holds either role the run keeps waiting as `conflict`
+and is asked again at the next look. An `Unknown` with no paths (a read git could not make) waits as `git`. Return asks Copies to save and free the copy; files nobody committed were told
 once at Prove and are kept by the save.
 
 ## Rows
@@ -124,8 +127,8 @@ ran, and when). Words in `src/Daoris.Delivery/Words.json`.
    same tree reuses the verdict.
 3. A reader's `RED` returns findings; a refusal is asked of another answerer once, then of the role's holder, then stops.
 4. A clean replay on a moved line keeps the reading; a changed patch is read again.
-5. A conflict on landing goes back to the builder with the paths and asks no owner; once two rebases in a row are spent it waits on
-   the owner and never lands. A line that moved gets its merge proved again, and a red there does not land. A generated
+5. A conflict on landing goes back to the builder with the paths and asks no owner; once two rebases in a row are spent the supervisor, then the
+   owner, is asked with what yes and no do: a yes gives another try, a no stops the run; nothing lands. A line that moved gets its merge proved again, and a red there does not land. A generated
    file that differs neither blocks nor conflicts.
 6. A restart in Prove closes the open ask as broken and asks again; a restart in Land ends with one landing and one
    witness.

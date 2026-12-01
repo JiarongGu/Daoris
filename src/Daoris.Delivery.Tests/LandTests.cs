@@ -1,4 +1,5 @@
 using Daoris.Copies;
+using Daoris.Kernel;
 using Xunit;
 
 namespace Daoris.Delivery.Tests;
@@ -114,6 +115,58 @@ public class LandTests
         Assert.Equal((Step.Land, "conflict"), (waiting.Step, waiting.On));
         Assert.Equal(edit, rig.Repo.Git("rev-parse", "main").Trim());
         Assert.Equal("a.txt", rig.All(run).OfType<Blocked>().Last().Paths.Single());
+        Assert.Equal(["supervisor", "owner"], rig.Answerers.Asked);   // the line's supervisor first, the owner as the final exit; neither held, so it waits
+    }
+
+    /// <summary>A run whose first two submits conflicted and a third that does too: the tries are spent and the decision is asked.</summary>
+    static async Task<(RunId Run, string Edit)> SpentRebases(Rig rig)
+    {
+        var (run, commit) = await rig.Build("work", "a.txt", "theirs\n");
+        var edit = rig.Repo.Commit("a.txt", "ours\n", "line edit");
+        for (var i = 0; i < 3; i++)
+        {
+            await rig.Delivery.SubmitAsync(run, i == 0 ? commit : rig.Commit("work", "a.txt", "theirs " + i + "\n"), Bound);
+            await rig.Delivery.LookAsync(Bound);
+        }
+        return (run, edit);
+    }
+
+    [Fact]
+    public async Task The_supervisor_is_asked_after_the_rebases_with_what_yes_and_no_do_and_a_yes_gives_another_try()
+    {
+        using var rig = new Rig();
+        rig.Answerers.Roles["supervisor"] = new HolderAnswer(Outcome.Pass, "one more");
+        var (run, _) = await SpentRebases(rig);
+
+        Assert.Equal(["supervisor"], rig.Answerers.Asked);
+        var (why, ifYes, ifNo) = Assert.Single(rig.Answerers.Words);
+        Assert.Contains("a.txt", why);
+        Assert.Contains("rebase", ifYes);
+        Assert.Contains("stops", ifNo);
+        Assert.Equal(3, rig.All(run).OfType<Red>().Count(r => r.Requirement == "conflict"));
+        Assert.Equal((Step.Build, "builder"), (rig.Delivery.Judge(run).Step, rig.Delivery.Judge(run).On));
+
+        var copy = rig.CopyPath("work");   // the builder rebases this time
+        Repo.GitIn(copy, "merge", "-X", "theirs", "main");
+        await rig.Delivery.SubmitAsync(run, Repo.GitIn(copy, "rev-parse", "HEAD").Trim(), Bound);
+        await rig.Delivery.LookAsync(Bound);
+        Assert.Equal(Step.Done, rig.Delivery.Judge(run).Step);
+    }
+
+    [Fact]
+    public async Task A_no_from_the_supervisor_stops_the_run_with_the_reason_and_lands_nothing()
+    {
+        using var rig = new Rig();
+        rig.Answerers.Roles["supervisor"] = new HolderAnswer(Outcome.Red, "not worth another round");
+        var (run, edit) = await SpentRebases(rig);
+
+        Assert.Equal(["supervisor"], rig.Answerers.Asked);   // the owner is the final exit, not asked while the supervisor answers
+        var stopped = Assert.Single(rig.All(run).OfType<Stopped>());
+        Assert.Contains("a.txt", stopped.Reason);
+        Assert.Contains("not worth another round", stopped.Reason);
+        Assert.Equal(Step.Stopped, rig.Delivery.Judge(run).Step);
+        Assert.Empty(rig.All(run).OfType<Landed>());
+        Assert.Equal(edit, rig.Repo.Git("rev-parse", "main").Trim());
     }
 
     const string NoBad = "import fs from 'node:fs'; if (fs.existsSync('bad.txt')) { console.log('bad'); process.exit(1); }";

@@ -272,14 +272,18 @@ sealed class CastOnce(string role, Casted row) : ICasting
 sealed class FakeAnswerers : IAnswerers
 {
     public HolderAnswer? Answer { get; set; }
+    /// <summary>What a role answers where it is not the default: null is nobody holding it.</summary>
+    public Dictionary<string, HolderAnswer?> Roles { get; } = [];
     public bool Owner { get; set; }
     public List<string> Asked { get; } = [];
+    public List<(string Why, string IfYes, string IfNo)> Words { get; } = [];
     public IReadOnlyList<string>? OwnerPaths { get; private set; }
 
-    public Task<HolderAnswer?> HolderAsync(RunId run, string requirement, string why, CancellationToken ct)
+    public Task<HolderAnswer?> HolderAsync(RunId run, string requirement, string why, CancellationToken ct, string ifYes = "", string ifNo = "")
     {
         Asked.Add(requirement);
-        return Task.FromResult(Answer);
+        Words.Add((why, ifYes, ifNo));
+        return Task.FromResult(Roles.TryGetValue(requirement, out var role) ? role : Answer);
     }
 
     public bool NeedsOwner(RepoId repo, string line, IReadOnlyList<string> paths)
