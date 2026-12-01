@@ -30,6 +30,8 @@ public sealed record CopyRequest(RepoId Repo, string Branch, string Base, string
 public sealed record CopyLease(string Id, RepoId Repo, string Branch, string Path);
 public sealed record SaveId(string Value);
 public sealed record Proof(Landing Answer, string How, string LineTip, IReadOnlyList<string> ConflictPaths);
+/// <summary>What merging a candidate into a line makes: the commit and its tree, empty where the two conflict (then the paths), and the tip it was made against.</summary>
+public sealed record MergeResult(string Commit, string Tree, string LineTip, IReadOnlyList<string> ConflictPaths);
 
 public interface ICopies
 {
@@ -41,11 +43,14 @@ public interface ICopies
     /// <summary>Saves first if anything is unsaved, then frees.</summary>
     Task ReturnAsync(CopyLease copy, CancellationToken ct);
     Task<CopyLease> RestoreAsync(SaveId save, string holder, CancellationToken ct);
-    Task<Proof> IsOnAsync(RepoId repo, string candidate, string line, CancellationToken ct);
+    /// <summary>Generated is the repository's generated path globs: at a merge they take the line's copy, so they neither conflict nor differ.</summary>
+    Task<Proof> IsOnAsync(RepoId repo, string candidate, string line, CancellationToken ct, IReadOnlyList<string>? generated = null);
+    /// <summary>The commit and tree a merge of the candidate into the line would make, without moving the line: what a landing is proved on.</summary>
+    Task<MergeResult> MergeResultAsync(RepoId repo, string candidate, string line, CancellationToken ct, IReadOnlyList<string>? generated = null);
     /// <summary>Makes the candidate part of the line on the repository's main checkout, in-process: a fast-forward when the line is an
     /// ancestor, else a merge commit; nothing when the candidate is already an ancestor. Returns the line's tip. Refuses, changing nothing,
     /// on a conflict (its paths in the words), on uncommitted work in the checkout that holds the line, or when a copy holds the line.</summary>
-    Task<string> MergeToLineAsync(RepoId repo, string candidate, string line, CancellationToken ct);
+    Task<string> MergeToLineAsync(RepoId repo, string candidate, string line, CancellationToken ct, IReadOnlyList<string>? generated = null);
     /// <summary>Sends the line to the repository's `origin` through the network git; only a caller that was told to push calls it.</summary>
     Task PushAsync(RepoId repo, string line, CancellationToken ct);
     /// <summary>Kind `copy` (09-rows.md).</summary>

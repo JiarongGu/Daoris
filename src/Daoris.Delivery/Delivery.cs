@@ -155,46 +155,6 @@ public sealed partial class Delivery : IDelivery
         }
     }
 
-    async Task LandAsync(string id, RunState run, CancellationToken ct)
-    {
-        var repo = new RepoId(run.Taken.Repo);
-        var line = run.Taken.Line;
-        var kind = LandKind(repo.Value, line);
-        var asked = run.Candidate!.Commit;
-        if (run.Block is null && options.Leases.Of(kind).Count > 0) Block(id, new Blocked(Step.Land, "lease", "", []));   // when the wait begins
-        await using var lease = await options.Leases.TakeAsync(kind, 1, id, run.Taken.Quest, id, ct);
-
-        // What a restart, a stop or a new submit did while this look waited: only the candidate that was judged ready goes on.
-        run = Fold(id);
-        if (run.Candidate?.Commit != asked || Judgement.Of(run, Requirements(run)).Step != Step.Land) return;
-        var proof = await options.Copies.IsOnAsync(repo, asked, line, ct);
-        if (proof.Answer == Landing.Unknown)
-        {
-            Block(id, new Blocked(Step.Land, "conflict", proof.How, proof.ConflictPaths));
-            return;
-        }
-        if (proof.Answer == Landing.NotLanded)
-        {
-            await options.Copies.MergeToLineAsync(repo, asked, line, ct);
-            proof = await options.Copies.IsOnAsync(repo, asked, line, ct);
-            if (proof.Answer != Landing.Landed)
-            {
-                Block(id, new Blocked(Step.Land, "git", $"the line does not hold the candidate after the merge ({proof.How})", []));
-                return;
-            }
-        }
-        if (Declaration.At(options.Locate(repo)).Push)   // only after the proof; a landing cut off before its push pushes now
-        {
-            try { await options.Copies.PushAsync(repo, line, ct); }
-            catch (CopyRefusedException e)
-            {
-                Block(id, new Blocked(Step.Land, "push", e.Message, []));
-                return;
-            }
-        }
-        Append(id, new Landed(proof.LineTip));
-    }
-
     async Task ReturnAsync(string id, RunState run, CancellationToken ct)
     {
         var copy = new CopyLease(run.Taken.CopyId, new RepoId(run.Taken.Repo), run.Taken.Branch, run.Taken.CopyPath);

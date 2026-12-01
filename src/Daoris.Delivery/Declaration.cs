@@ -8,15 +8,15 @@ public sealed record Readers(IReadOnlyList<string> Families, int? Minutes);
 public sealed record OwnerCondition(IReadOnlyList<string> Paths, string? Why);
 
 /// <summary>What a repository's `daoris.json` says of its delivery. Where `delivery` is absent: the line `main`, no push, no
-/// readers and no condition that asks the owner.</summary>
-public sealed record Declaration(string Line, bool Push, IReadOnlyList<Gate> Gates, Readers? Readers, IReadOnlyList<OwnerCondition> Owner)
+/// readers, no condition that asks the owner and no generated paths (`delivery.generated`: globs that take the line's copy at a merge).</summary>
+public sealed record Declaration(string Line, bool Push, IReadOnlyList<Gate> Gates, Readers? Readers, IReadOnlyList<OwnerCondition> Owner, IReadOnlyList<string> Generated)
 {
     public const string File = "daoris.json";
 
     static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
 
     sealed record Root(IReadOnlyList<Gate>? Gates, Section? Delivery);
-    sealed record Section(string? Line, bool Push, Readers? Readers, IReadOnlyList<OwnerCondition>? Owner);
+    sealed record Section(string? Line, bool Push, Readers? Readers, IReadOnlyList<OwnerCondition>? Owner, IReadOnlyList<string>? Generated);
 
     /// <summary>The requirements a candidate must pass, by name: each gate, then the reader where readers are declared. The owner is
     /// a requirement only when a condition matches the change, which is judged where the change is known.</summary>
@@ -27,7 +27,7 @@ public sealed record Declaration(string Line, bool Push, IReadOnlyList<Gate> Gat
         var root = string.IsNullOrWhiteSpace(json) ? null : JsonSerializer.Deserialize<Root>(json, Options);
         var delivery = root?.Delivery;
         return new Declaration(string.IsNullOrWhiteSpace(delivery?.Line) ? "main" : delivery.Line, delivery?.Push ?? false, root?.Gates ?? [],
-            delivery?.Readers, delivery?.Owner ?? []);
+            delivery?.Readers, delivery?.Owner ?? [], delivery?.Generated ?? []);
     }
 
     /// <summary>The declaration at the head of the repository's main checkout.</summary>

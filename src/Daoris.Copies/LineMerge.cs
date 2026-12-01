@@ -7,29 +7,50 @@ namespace Daoris.Copies;
 /// line a copy holds, is refused and left as found.</summary>
 static class LineMerge
 {
-    public static string Merge(string mainPath, string candidate, string line, DateTimeOffset now) => SlotGit.Guard(() =>
+    /// <summary>What a merge would make, without moving the line: the commit (unreferenced where it is a new merge) and its tree, or the
+    /// conflicting paths. The line's tip is what it was made against.</summary>
+    public static MergeResult Result(string mainPath, string candidate, string line, IReadOnlyList<string> generated, DateTimeOffset now) => SlotGit.Guard(() =>
     {
         using var repo = SlotGit.OpenMain(mainPath);
-        if (repo.Branches[line] is not { IsRemote: false } branch)
+        var (tip, theirs) = Ends(repo, candidate, line, out _);
+        var (result, paths) = Combine(repo, tip, theirs, line, generated, now);
+        return result is null ? new MergeResult("", "", tip.Sha, paths) : new MergeResult(result.Sha, result.Tree.Sha, tip.Sha, []);
+    });
+
+    static (Commit Tip, Commit Theirs) Ends(Repository repo, string candidate, string line, out Branch branch)
+    {
+        if (repo.Branches[line] is not { IsRemote: false } found)
             throw CopyWords.Refuse($"'{line}' is not a branch of the repository", CopyWords.RefusedRef, ("name", line));
-        var tip = branch.Tip;
-        var theirs = SlotGit.Resolve(repo, candidate);
+        branch = found;
+        return (found.Tip, SlotGit.Resolve(repo, candidate));
+    }
+
+    /// <summary>The commit the line would stand at: the candidate on a fast-forward, the tip where the candidate is in it, else a merge
+    /// commit; null with the conflicting paths where the two cannot be merged.</summary>
+    static (Commit? Result, List<string> Paths) Combine(Repository repo, Commit tip, Commit theirs, string line, IReadOnlyList<string> generated, DateTimeOffset now)
+    {
         var common = repo.ObjectDatabase.FindMergeBase(tip, theirs)?.Sha;
-        if (common == theirs.Sha) return tip.Sha;
+        if (common == theirs.Sha) return (tip, []);
+        if (common == tip.Sha) return (theirs, []);
+        var merged = Generated.Merge(repo, tip, theirs, generated, now);
+        if (merged.Status == MergeTreeStatus.Conflicts) return (null, Generated.ConflictPaths(merged));
+        var who = new Signature("Daoris", "daoris@daoris.invalid", now);
+        return (repo.ObjectDatabase.CreateCommit(who, who, $"merge {theirs.Sha[..8]} into {line}\n", merged.Tree, [tip, theirs], false), []);
+    }
+
+    public static string Merge(string mainPath, string candidate, string line, IReadOnlyList<string> generated, DateTimeOffset now) => SlotGit.Guard(() =>
+    {
+        using var repo = SlotGit.OpenMain(mainPath);
+        var (tip, theirs) = Ends(repo, candidate, line, out var branch);
+        if (repo.ObjectDatabase.FindMergeBase(tip, theirs)?.Sha == theirs.Sha) return tip.Sha;
         if (HeldByACopy(repo, branch.CanonicalName))
             throw CopyWords.Refuse($"a copy has '{line}' checked out", CopyWords.RefusedLineHeld, ("line", line));
 
-        var result = theirs;
-        if (common != tip.Sha)
+        var (result, conflicts) = Combine(repo, tip, theirs, line, generated, now);
+        if (result is null)
         {
-            var merged = repo.ObjectDatabase.MergeCommits(tip, theirs, new MergeTreeOptions { FindRenames = true });
-            if (merged.Status == MergeTreeStatus.Conflicts)
-            {
-                var paths = string.Join(", ", merged.Conflicts.Select(c => (c.Ancestor ?? c.Ours ?? c.Theirs).Path).Distinct().Order());
-                throw CopyWords.Refuse($"the change conflicts with '{line}' in {paths}", CopyWords.RefusedConflict, ("paths", paths));
-            }
-            var who = new Signature("Daoris", "daoris@daoris.invalid", now);
-            result = repo.ObjectDatabase.CreateCommit(who, who, $"merge {theirs.Sha[..8]} into {line}\n", merged.Tree, [tip, theirs], false);
+            var paths = string.Join(", ", conflicts);
+            throw CopyWords.Refuse($"the change conflicts with '{line}' in {paths}", CopyWords.RefusedConflict, ("paths", paths));
         }
 
         if (repo.Info.IsBare || repo.Head.CanonicalName != branch.CanonicalName) repo.Refs.UpdateTarget(repo.Refs[branch.CanonicalName], result.Id);

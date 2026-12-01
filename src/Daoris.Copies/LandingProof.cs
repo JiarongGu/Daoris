@@ -4,11 +4,11 @@ using LibGit2Sharp;
 namespace Daoris.Copies;
 
 /// <summary>Is a change on a line, by content: ancestry first, then a merge of the candidate into the line in memory. Landed when
-/// the result is the line's own tree, not landed when it differs, unknown (with the conflict paths) on a conflict. A repository the
+/// the result is the line's own tree (generated paths taking the line's copy), not landed when it differs, unknown (with the conflict paths) on a conflict. A repository the
 /// library cannot be trusted with, and any fault, answers unknown with its reason; nothing escapes.</summary>
 static class LandingProof
 {
-    public static Proof Read(string path, string candidate, string line)
+    public static Proof Read(string path, string candidate, string line, IReadOnlyList<string> generated, DateTimeOffset now)
     {
         var tip = "";
         try
@@ -23,10 +23,10 @@ static class LandingProof
             if (repo.ObjectDatabase.FindMergeBase(lineCommit, candidateCommit)?.Sha == candidateCommit.Sha)
                 return new Proof(Landing.Landed, "ancestor", tip, []);
 
-            var merged = repo.ObjectDatabase.MergeCommits(lineCommit, candidateCommit, new MergeTreeOptions { FindRenames = true });
+            var merged = Generated.Merge(repo, lineCommit, candidateCommit, generated, now);
             if (merged.Status == MergeTreeStatus.Conflicts)
             {
-                var paths = merged.Conflicts.Select(c => (c.Ancestor ?? c.Ours ?? c.Theirs).Path).Distinct().Order().ToList();
+                var paths = Generated.ConflictPaths(merged);
                 return new Proof(Landing.Unknown, "conflict", tip, paths);
             }
             return merged.Tree.Sha == lineCommit.Tree.Sha
