@@ -140,6 +140,28 @@ public class AccountRowsTests : IDisposable
     }
 
     [Fact]
+    public async Task A_second_sign_in_for_an_account_while_one_is_in_flight_is_refused_with_words_and_the_first_runs()
+    {
+        var id = accounts.Add(AgentId.ClaudeCode, "a", dir.Sub("home-a"));
+        accounts.Record(id, new SignedOut(clock.Now, "x"));
+        var release = new TaskCompletionSource<bool?>();
+        var asked = 0;
+        agents.SignIn = () => { asked++; return release.Task; };
+        var row = await RowOf(id);
+
+        var first = rows.PressAsync(Press(row, "sign-in"), Guard());
+        var second = await rows.PressAsync(Press(row, "sign-in"), Guard());
+        Assert.Equal("agents.account.refused.sign-in-busy", second.Refusal!.Key);
+        release.SetResult(true);
+        Assert.Null((await first).Refusal);
+        Assert.Equal(1, asked);
+
+        agents.SignIn = () => Task.FromResult<bool?>(null);
+        accounts.Record(id, new SignedOut(clock.Now, "x"));
+        Assert.Equal("agents.account.refused.sign-in-late", (await rows.PressAsync(Press(await RowOf(id), "sign-in"), Guard())).Refusal!.Key);
+    }
+
+    [Fact]
     public async Task A_verb_the_row_does_not_offer_now_is_refused_and_changes_nothing()
     {
         var id = Ready("a");
@@ -258,7 +280,8 @@ public class AccountRowsTests : IDisposable
         public IReadOnlyList<AgentInfo> Known => [];
         public Task<Run> StartAsync(StartRequest request, CancellationToken ct) => throw new NotSupportedException();
         public Task<InquiryAnswer> InquireAsync(Inquiry inquiry, CancellationToken ct) => throw new NotSupportedException();
-        public Task<bool?> SignInAsync(AccountId account, CancellationToken ct) => throw new NotSupportedException();
+        public Func<Task<bool?>>? SignIn;
+        public Task<bool?> SignInAsync(AccountId account, CancellationToken ct) => SignIn?.Invoke() ?? throw new NotSupportedException();
 
         public Task<Used?> ReadUsageAsync(AccountId account, CancellationToken ct)
         {
