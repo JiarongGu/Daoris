@@ -98,8 +98,9 @@ public sealed partial class Delivery : IDelivery, IDisposable
 
     public async Task<RunId> StartAsync(RepoId repo, string quest, string branch, CancellationToken ct)
     {
+        var id = new RunId("run-" + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(quest)))[..12]);
+        if (Log(id.Value).Read().FirstOrDefault().Fact is Taken) return id;
         var declaration = Declaration.At(options.Locate(repo));
-        var id = new RunId("run-" + Guid.NewGuid().ToString("N")[..12]);
         var copy = await options.Copies.TakeAsync(new CopyRequest(repo, branch, declaration.Line, id.Value), ct);
         Append(id.Value, new Taken(repo.Value, quest, branch, declaration.Line, copy.Id, copy.Path));
         return id;

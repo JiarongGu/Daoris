@@ -266,7 +266,7 @@ when it ended. A row line draws a row's `Deadline` by the until molecule. Delive
 yet. An ask stands once in the story, where it was asked: settled, as its question with its requests under it; while its question waits, each of its requests on its
 own (who answers, then who, until when). An agent's ask to a role is agents' talk: one folded line (the asker, who answered, the outcome, the tier that ran) that
 opens to what was put to the holder, its requests and the answer; it is the owner's decision card only once nobody could answer it (its exit). The rail's fifth card,
-**Calls**, holds Daoris's own calls on the line, oldest first, and counts those open: the tools served to the builder (`ask`, `say`; `quest` is not served yet) with
+**Calls**, holds Daoris's own calls on the line, oldest first, and counts those open: the tools served to the builder (`ask`, a panel's round among them, `say` and `quest`) with
 the words they were given and their answers, and the permission asks the judge put to a role's holder or the owner, as their kind and the places they name relative to
 the copy (never their raw arguments), with the verdict and who settled them (Lines' `call` rows, each holding the requests its question opened); the asks the policy
 allows, which write no fact and are one counted row a kind (*Pushing to a remote ×37*, kept in memory); the requests no call holds (Work's, a run's questions joined by

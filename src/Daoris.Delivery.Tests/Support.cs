@@ -340,7 +340,7 @@ sealed class FakeAnswerers : IAnswerers
         lock (open) return open.TryGetValue(id, out var q) ? q : open[id] = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
-    public Task<string?> AskAsync(RunId run, string commit, string role, string why, CancellationToken ct, string ifYes = "", string ifNo = "")
+    public Task<string?> AskAsync(RunId run, RepoId repo, string commit, string role, string why, CancellationToken ct, string ifYes = "", string ifNo = "")
     {
         Asked.Add(role);
         Words.Add((why, ifYes, ifNo));

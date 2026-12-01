@@ -17,7 +17,8 @@ public sealed record Waiting(Step Step, string On, DateTimeOffset Since, DateTim
 
 public interface IDelivery
 {
-    /// <summary>Takes a copy (waiting in Copies' queue) on the declared line, then opens the run.</summary>
+    /// <summary>Takes a copy (waiting in Copies' queue) on the declared line, then opens the run. A run's id is its quest's, so a start heard again
+    /// (a host that ended between this and the line it starts) is the run there is, and no second copy is taken.</summary>
     Task<RunId> StartAsync(RepoId repo, string quest, string branch, CancellationToken ct);
     /// <summary>The builder's commit: the only way a candidate arrives.</summary>
     Task SubmitAsync(RunId run, string commit, CancellationToken ct);

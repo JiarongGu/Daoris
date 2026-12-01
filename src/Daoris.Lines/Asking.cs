@@ -51,11 +51,18 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
         };
     }
 
-    /// <summary>The builder's `ask` to a role: the holder's words with YES or NO, or why no answer came.</summary>
+    /// <summary>The builder's `ask` to a role: the holder's words with YES or NO, or why no answer came. An ask of the `panel` is one round of
+    /// Work's brainstorm, its synthesis (or the list as it came, or why there is none) the words.</summary>
     public async Task<string> AskRoleAsync(string role, string words, Actor asker, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(role) || string.IsNullOrWhiteSpace(words)) throw new ArgumentException("an ask names its role and its words");
         var place = Options.Casting.PlaceOf(new RepoId(state().Started.Repo));
+        if (role == "panel")
+        {
+            var round = await Options.Work.PanelAsync(Asked(role, null, place, $"Line {line}'s builder asks: {words}"), asker, ct);
+            append(new Called("ask", words, round.Requests.Count == 0 ? null : round.Outcome, round.By is null ? null : round.Words, By: round.By, Tier: round.Tier, Requests: round.Requests));   // a round nothing was asked in is no answer
+            return round.Words;
+        }
         var answered = await PutAsync(role, null, place, $"Line {line}'s builder asks: {words}", asker, ct);
         append(new Called("ask", words, answered.Outcome, Own(answered), By: answered.By, Tier: answered.Tier, Requests: answered.Requests));
         return answered.Outcome switch   // what the builder reads; the row says the outcome in the reader's language
@@ -67,19 +74,52 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
         };
     }
 
+    /// <summary>The builder's linked `quest`: work for another repository the home knows, judged as `quest.publish` (its actor the builder) and, passed
+    /// or answered yes, published as a lane of the line's own ask and handed to the composition to start.</summary>
+    public async Task<string> QuestAsync(string repository, string title, string brief, Actor asker, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(repository) || string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(brief)) throw new ArgumentException("a quest names its repository, its title and its brief");
+        var asked = $"{repository}: {title}";
+        var refused = repository == state().Started.Repo ? $"{repository} is this line's own repository: its work is yours"
+            : !Options.Known(repository) ? $"{repository} is not a repository this home knows" : null;
+        if (refused is not null) { append(new Called("quest", asked)); return "not published: " + refused; }   // nothing was asked
+        var place = Options.Casting.PlaceOf(new RepoId(repository));
+        var verdict = Options.Work.Judge(new Act(Publish, place, asker.Id, []));
+        var answered = verdict.Class == Class.None ? null
+            : await PutAsync(verdict.Class == Class.Role ? verdict.Role : null, Publish, place, $"Line {line}'s builder asks to publish a quest for {repository}: {title}\n{brief}", asker, ct);
+        if (answered is { Outcome: not Outcome.Pass })
+        {
+            append(new Called("quest", asked, answered.Outcome, Own(answered), By: answered.By, Tier: answered.Tier, Requests: answered.Requests));
+            return $"not published: {answered.Outcome}: {answered.Words}";
+        }
+        var quest = await Options.Work.LinkAsync(new QuestId(line), new RepoId(repository), title, brief, ct);
+        append(new Called("quest", asked, Outcome.Pass, answered is null ? null : Own(answered), By: answered?.By, Tier: answered?.Tier, Requests: answered?.Requests));
+        await Options.StartQuest(quest, new RepoId(repository));
+        return $"published as quest {quest.Value} for {repository}; its line starts";
+    }
+
+    const string Publish = "quest.publish";
+
     /// <summary>The answer's words where they are its answerer's own (an agent's or a plugin's); the owner's press and a unit's job are said by the outcome alone.</summary>
     string? Own(QuestionAnswer answered) => Options.Actors.Get(answered.By)?.Kind is ActorKind.Agent or ActorKind.Plugin ? answered.Words : null;
 
-    /// <summary>Puts a question to the role's holder (or the owner when no role), waits for its answer and takes it. It is asked as the part whose connection
-    /// it came over; the actors of the line's parts made the work asked about, so none of their families answers it.</summary>
-    async Task<QuestionAnswer> PutAsync(string? role, string? actKind, string place, string words, Actor askerActor, CancellationToken ct)
+    /// <summary>A question of the line's builder to a role or (no role) the owner: each ask its own, asked from the line's place and by its deadline; the
+    /// actors of the line's parts made the work asked about, so none of their families answers it.</summary>
+    Question Asked(string? role, string? actKind, string place, string words)
     {
         var s = state();
         var asker = $"line:{line}:ask-{Guid.NewGuid().ToString("N")[..8]}";   // each ask is its own question
         var agent = s.Parts.LastOrDefault()?.Agent ?? s.Started.Agent;
-        var question = new Question(asker, agent, role, role is null, words, "the builder goes on with it", "the builder is refused and goes on without it",
+        return new Question(asker, agent, role, role is null, words, "the builder goes on with it", "the builder is refused and goes on without it",
             $"line/{line}", "the builder asked through its agent's permission door", owner.Clock.Now + Options.AskWithin, line)
         { Place = place, ActKind = actKind, Makers = [.. s.Parts.Select(p => p.Actor).OfType<string>()] };
+    }
+
+    /// <summary>Puts a question to the role's holder (or the owner when no role), waits for its answer and takes it. It is asked as the part whose connection
+    /// it came over.</summary>
+    async Task<QuestionAnswer> PutAsync(string? role, string? actKind, string place, string words, Actor askerActor, CancellationToken ct)
+    {
+        var question = Asked(role, actKind, place, words);
         var id = await Options.Work.AskAsync(question, askerActor, ct);
         if (role is null) append(new OwnerAsked(id.Value));
         try

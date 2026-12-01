@@ -5,15 +5,14 @@ namespace Daoris.Work;
 
 /// <summary>Where a run or a repository sits ("machine/workspace/repository"; the machine when the composition names no more), and
 /// whose sessions made a run's work (they never answer a question about it).</summary>
-public sealed record Places(Func<RunId, string>? OfRun = null, Func<RepoId, string>? OfRepo = null, Func<RunId, IReadOnlyList<string>>? MakersOfRun = null)
+public sealed record Places(Func<RepoId, string>? OfRepo = null, Func<RunId, IReadOnlyList<string>>? MakersOfRun = null)
 {
-    public string Of(RunId run) => OfRun?.Invoke(run) ?? "machine";
     public string Of(RepoId repo) => OfRepo?.Invoke(repo) ?? "machine";
     public IReadOnlyList<string> Makers(RunId run) => MakersOfRun?.Invoke(run) ?? [];
 }
 
 /// <summary>Delivery's port, answered by this unit: a question to the holder of the role that answers a requirement (through the cast and up the
-/// line; vacant where nobody holds it, until its exit reaches the owner), its answer read from the question's facts, the run's receipt, and whether the risk policy makes a landing the owner's. A run's questions
+/// line; vacant where nobody holds it, until its exit reaches the owner; the `owner` requirement theirs at once), at the place of the run's repository, its answer read from the question's facts, the run's receipt, and whether the risk policy makes a landing the owner's. A run's questions
 /// are asked as the run's own actor, a job scoped to Delivery and the run, minted once per run in this process, each about one candidate (its subject is
 /// `run/commit`), so an answer about one candidate is never read for the next.</summary>
 public sealed class Answerers(Work work, Places? places = null, IClock? clock = null, TimeSpan? patience = null) : IAnswerers
@@ -24,11 +23,14 @@ public sealed class Answerers(Work work, Places? places = null, IClock? clock = 
 
     Actor Asker(RunId run) => runs.GetOrAdd(run.Value, r => work.Actors.Mint(ActorKind.Job, null, false, new ActorScope("delivery", r)));
 
-    public async Task<string?> AskAsync(RunId run, string commit, string role, string why, CancellationToken ct, string ifYes = "", string ifNo = "")
+    public async Task<string?> AskAsync(RunId run, RepoId repo, string commit, string role, string why, CancellationToken ct, string ifYes = "", string ifNo = "")
     {
-        var place = where.Of(run);   // asked whoever holds the role: one nobody holds waits vacant, and its exit reaches the owner
-        var question = new Question($"delivery:{run.Value}", "none", role, false, $"{role}: {why}", ifYes, ifNo, "", "", time.Now + (patience ?? TimeSpan.FromDays(1)), $"{run.Value}/{commit}")
-        { Place = place, Makers = where.Makers(run) };
+        var (place, deadline, subject) = (where.Of(repo), time.Now + (patience ?? TimeSpan.FromDays(1)), $"{run.Value}/{commit}");   // asked whoever holds the role: one nobody holds waits vacant, and its exit reaches the owner
+        var question = role == "owner"   // the policy made landing these paths the owner's: theirs at once, never a role's vacancy first
+            ? new Question($"delivery:{run.Value}", "none", null, true, $"Land {repo.Value}'s change {commit[..Math.Min(7, commit.Length)]} on its line? {why}", "the change lands on the line",
+                "the change does not land and the run stops", $"the run {run.Value} on the Runs page", "the risk policy makes landing these paths the owner's", deadline, subject) { ActKind = "line.land" }
+            : new Question($"delivery:{run.Value}", "none", role, false, $"{role}: {why}", ifYes, ifNo, "", "", deadline, subject);
+        question = question with { Place = place, Makers = where.Makers(run) };
         return (await work.AskAsync(question, Asker(run), ct)).Value;   // the one asked before while its answer is untaken
     }
 

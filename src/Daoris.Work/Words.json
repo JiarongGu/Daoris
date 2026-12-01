@@ -72,6 +72,7 @@
   "work.kind.history.rewrite": { "en": "Rewriting history", "zh": "改写历史" },
   "work.kind.data.delete": { "en": "Deleting data", "zh": "删除数据" },
   "work.kind.unclassed": { "en": "An ask nobody could class", "zh": "无法归类的请求" },
+  "work.kind.quest.publish": { "en": "A quest is published for another repository", "zh": "为另一个仓库发布任务" },
   "work.setting.option.none": { "en": "Nothing asked", "zh": "无需询问" },
   "work.setting.option.owner": { "en": "Owner", "zh": "所有者" },
   "work.setting.option.role": { "en": "Role {role}", "zh": "角色 {role}" },

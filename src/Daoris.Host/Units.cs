@@ -77,6 +77,8 @@ sealed class Units : IDisposable
             Accounts = new FleetAccounts(Accounts),
             AccountName = id => Accounts.List().FirstOrDefault(a => a.Id == id)?.Name ?? id.Value,
             Bus = Bus,
+            Known = name => home.Repositories().ContainsKey(name),
+            StartQuest = (quest, repo) => { StartLine(quest, repo); return Task.CompletedTask; },   // a builder's linked quest starts as the intake's do
         });
         Holders = new HolderRunner(Work, new AgentInquirer(Fleet), clock, new HolderOptions(place =>
             home.Repositories().TryGetValue(place.Split('/').Last(), out var path) ? path : Directory.CreateDirectory(home.Sub("holders")).FullName) { Log = log });   // a holder reads the repository its place names, else a folder of its own
@@ -86,8 +88,8 @@ sealed class Units : IDisposable
         {
             foreach (var (repo, quest) in routed) StartLine(quest, repo);
             return Task.CompletedTask;
-        });
-        void StartLine(QuestId quest, RepoId repo) => Lines.StartAsync(quest, repo, life).ContinueWith(started =>
+        }, places: places);   // a piece routed elsewhere is judged at its repository's place
+        void StartLine(QuestId quest, RepoId repo) => Lines!.StartAsync(quest, repo, life).ContinueWith(started =>   // the lines exist before any of them can publish
         {
             if (started.IsFaulted) log($"quest {quest.Value} is published but its line did not start: {started.Exception!.GetBaseException().Message}");
         }, TaskScheduler.Default);

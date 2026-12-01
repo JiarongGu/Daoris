@@ -38,7 +38,7 @@ internal static partial class Acts
     public static Classed Classify(string tool, string detail, string copy)
     {
         var json = Parse(detail);
-        if (tool.StartsWith("mcp__daoris__", StringComparison.OrdinalIgnoreCase) && tool["mcp__daoris__".Length..] is "ask" or "say") return new(null, []);
+        if (tool.StartsWith("mcp__daoris__", StringComparison.OrdinalIgnoreCase) && tool["mcp__daoris__".Length..] is "ask" or "say" or "quest") return new(null, []);
         if (Shell.Contains(tool)) return Command(json is null ? detail : Text(json, "command", "cmd") ?? detail, copy);
         var root = Real(copy);
         var paths = Named(json).Select(p => Real(Path.GetFullPath(p, copy))).ToList();

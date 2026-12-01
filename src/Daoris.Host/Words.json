@@ -28,6 +28,8 @@
   "host.setup.key.cast.builder": { "en": "Builder", "zh": "构建者" },
   "host.setup.key.cast.reader": { "en": "Reader", "zh": "审阅者" },
   "host.setup.key.cast.supervisor": { "en": "Supervisor", "zh": "主管" },
+  "host.setup.key.cast.permissions": { "en": "Permissions", "zh": "权限审核者" },
+  "host.setup.key.cast.panel": { "en": "Panel", "zh": "头脑风暴小组" },
   "host.setup.source.declared": { "en": "From the repository’s daoris.json", "zh": "来自仓库的 daoris.json" },
   "host.setup.source.adopted": { "en": "Adopted: the repository holds a daoris.lock", "zh": "已采用：仓库中有 daoris.lock" },
   "host.setup.source.default": { "en": "Daoris’s default", "zh": "Daoris 的默认值" },

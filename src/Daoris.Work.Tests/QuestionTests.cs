@@ -296,10 +296,10 @@ public class QuestionTests
             Assert.Equal((RowState.NeedsYou, "work.exit.detail"), (row.State, row.Detail!.Words!.Key));
             Assert.Equal(["yes", "no"], row.Acts.Select(a => a.Verb));
         }
-        var exit = (await TheRow(work, id)).Version;
+        var exited = (await TheRow(work, id)).Version;
         await work.AnswerAsync(id, Outcome.Pass, "fine", work.Actors.Owner, Ct);
         var answered = (await TheRow(work, id)).Version;
         await work.TakeAnswerAsync(id, work.Asker(), Ct);
-        Assert.True(exit < answered && answered < (await TheRow(work, id)).Version);   // a view never takes the taken row for an older one
+        Assert.True(exited < answered && answered < (await TheRow(work, id)).Version);   // a view never takes the taken row for an older one
     }
 }

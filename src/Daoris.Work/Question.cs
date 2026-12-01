@@ -43,6 +43,8 @@ public sealed record Question
     public string? AskerActor { get; internal init; }
     /// <summary>The actors that made the work asked about; none of their families answers.</summary>
     public IReadOnlyList<string>? Makers { get; init; }
+    /// <summary>The agent kind of the one row of its role it is put to (a panel's question): its holder's failure is its answer, never a move up its line.</summary>
+    public string? Agent { get; init; }
 
     /// <summary>Also run when a question is asked, so a copy made with `with` is held to the same words.</summary>
     internal void Check()

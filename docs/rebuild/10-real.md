@@ -40,9 +40,9 @@ headless. Tests first by shape in each (the land tool enforces it).
 - A home with no `casting.json` casts the machine's Claude (through ACP) as the `permissions` holder and the machine's Codex,
   on model `gpt-6.2-sol`, as the `reader`, so a fresh home
   is usable and nothing waits on the owner unless the policy makes it theirs. The Host runs the holders.
-- The line serves its builder two tools over the builder's own ACP connection (`StartRequest.Tools`, an `acp` server in `session/new`,
-  answered to `mcp/message`; shapes in `11-actors.md`): `ask { role, words }` (a question to a role, the answer returned) and
-  `say { words }` (a word to its line's supervisor). Neither takes a line or a sender: the connection is the caller, and a call that
+- The line serves its builder three tools over the builder's own ACP connection (`StartRequest.Tools`, an `acp` server in `session/new`,
+  answered to `mcp/message`; shapes in `11-actors.md`): `ask { role, words }` (a question to a role, the answer returned; the role
+  `panel` a brainstorm, `15-bus.md`), `quest { repository, title, brief }` (a linked quest, judged as `quest.publish`) and `say { words }` (a word to its line's supervisor). None takes a line or a sender: the connection is the caller, and a call that
   names a field the tool has not is refused. No tool lets an agent answer, close, approve or land.
 
 ## Slice 4, Work: the role-holder runner

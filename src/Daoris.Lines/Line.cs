@@ -50,11 +50,16 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
     Asking? asking;
     Asking Asks => asking ??= new Asking(owner, id, () => State, Append, () => copy.Path);
 
-    /// <summary>The two tools one part's builder is served over its own connection: `ask` to a role and `say` to the line's supervisor. They speak as
-    /// that part's actor from this line: neither takes a line, a session or a sender, so nothing in a call says who calls.</summary>
+    /// <summary>The tools one part's builder is served over its own connection: `ask` to a role (the `panel` a brainstorm), `quest` for another
+    /// repository and `say` to the line's supervisor. They speak as that part's actor from this line: none takes a line, a session or a sender, so
+    /// nothing in a call says who calls.</summary>
     IReadOnlyList<Tool> ToolsOf(Actor actor) => [
-        new("ask", "Ask the holder of a role a question about your work and wait for its YES or NO and its words.", ["role", "words"],
+        new("ask", "Ask the holder of a role a question about your work and wait for its YES or NO and its words; the role `panel` brainstorms it, "
+            + "each panel holder listing proposals on its own and the supervisor synthesising them.", ["role", "words"],
             (a, ct) => Asks.AskRoleAsync(a["role"], a["words"], actor, ct)),
+        new("quest", "Publish a quest for another repository this home knows, as a lane of your own ask: its title and its brief, which its builder "
+            + "starts from. It is judged first, and its line starts once it is published.", ["repository", "title", "brief"],
+            (a, ct) => Asks.QuestAsync(a["repository"], a["title"], a["brief"], actor, ct)),
         new("say", "Tell your line's supervisor something it should know; nothing is returned but that it was told.", ["words"],
             async (a, ct) =>
             {
@@ -71,7 +76,24 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
     CancellationToken Life => owner.Life.Token;
 
     public string Id => id;
-    public LineState State => LineState.Of(Timed());
+
+    /// <summary>The line's facts folded once a change: a fact written meanwhile leaves the fold it began on unkept, so a look never keeps an older one.</summary>
+    public LineState State
+    {
+        get
+        {
+            long seen;
+            lock (folded) { if (state is { } kept) return kept; seen = appended; }
+            var now = LineState.Of(Timed());
+            lock (folded) if (appended == seen) state = now;
+            return now;
+        }
+    }
+
+    readonly object folded = new();
+    LineState? state;
+    long appended;
+
     internal IReadOnlyList<(DateTimeOffset At, LineFact Fact)> Timed() => [.. log.Read().Select(e => (e.At, e.Fact))];
     public IReadOnlyList<LineFact> Facts() => [.. log.Read().Select(e => e.Fact)];
 
@@ -79,6 +101,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
     {
         if (Life.IsCancellationRequested) return;   // the host is ending: what a dead process cannot write is not written
         log.Append(fact);
+        lock (folded) { appended++; state = null; }
         owner.Changed();
     }
 

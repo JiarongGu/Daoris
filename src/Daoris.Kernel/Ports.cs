@@ -11,10 +11,10 @@ public sealed record HolderAnswer(Outcome Outcome, string? Findings);
 public interface IAnswerers
 {
     /// <summary>Puts a requirement on the run's candidate (its <paramref name="commit"/>) to the holder of the role that answers it, after the machine's
-    /// answerers have not: the question's id (the one asked before about that candidate while it is untaken). A role nobody holds is asked all the
-    /// same: its question waits vacant and reaches the owner at its exit. Null only where no work unit answers. IfYes and IfNo, where given, say what
-    /// a yes and a no do.</summary>
-    Task<string?> AskAsync(RunId run, string commit, string role, string why, CancellationToken ct, string ifYes = "", string ifNo = "");
+    /// answerers have not, at the place of the run's <paramref name="repo"/>: the question's id (the one asked before about that candidate while it is
+    /// untaken). A role nobody holds waits vacant until its exit; `owner` is the owner's question at once. Null only where no work unit answers. IfYes
+    /// and IfNo, where given, say what a yes and a no do.</summary>
+    Task<string?> AskAsync(RunId run, RepoId repo, string commit, string role, string why, CancellationToken ct, string ifYes = "", string ifNo = "");
     /// <summary>The question's answer, once it has one: a pass is a yes, any other outcome a no.</summary>
     Task<HolderAnswer> AnsweredAsync(string question, CancellationToken ct);
     /// <summary>The run's receipt: the next ask about the same candidate is a new question. Taken before its answer, the question is withdrawn.</summary>
@@ -100,5 +100,5 @@ public interface IRoutes
 /// <summary>The roles a casting row names, the one list: a repository's set-up casts them and the Settings page offers them to the risk policy.</summary>
 public static class CastRoles
 {
-    public static readonly IReadOnlyList<string> All = ["builder", "reader", "permissions", "supervisor"];
+    public static readonly IReadOnlyList<string> All = ["builder", "reader", "permissions", "supervisor", "panel"];
 }

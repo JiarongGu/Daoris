@@ -81,7 +81,7 @@ public class IntakeTests
         using var s = Cast();
         var clock = new FakeClock();
         var work = s.Work(clock);
-        var inquirer = ScriptedInquirer.Says(Pieces(("r", "Add the note"), ("s", "Add the note"), ("r", "Fresh")));
+        var inquirer = ScriptedInquirer.Says(Pieces(("r", "Add the note"), ("r", "Add the note"), ("r", "Fresh")));
         await using var running = new Running(work, inquirer, clock);
         var earlier = await work.AskAsync("earlier", Requirements, Ct);
         await work.PublishAsync(earlier, new RepoId("r"), "add the note", "an open quest of the same title", Ct);
@@ -105,8 +105,8 @@ public class IntakeTests
 
         Assert.Empty(await new Intake(work, clock).AskAsync("add a note", Requirements, new RepoId("r"), registered, Ct).WaitAsync(TimeSpan.FromSeconds(20)));
         var asked = work.Bus.Journal().Single(p => p.Kind == "question.asked@1").Subject;
-        await work.AnswerAsync(new QuestionId(asked), Outcome.Pass, Pieces(("s", "Note in s")), work.Actors.Owner, Ct);
-        Assert.Equal("Note in s", Assert.Single(await Rows.Of(work, "quest", 1)).Value.Title.Authored);
+        await work.AnswerAsync(new QuestionId(asked), Outcome.Pass, Pieces(("r", "Note in r")), work.Actors.Owner, Ct);
+        Assert.Equal("Note in r", Assert.Single(await Rows.Of(work, "quest", 1)).Value.Title.Authored);
 
         Assert.Empty(await new Intake(work, clock).AskAsync("fix the docs", Requirements, new RepoId("r"), registered, Ct).WaitAsync(TimeSpan.FromSeconds(20)));
         clock.Now += TimeSpan.FromMinutes(31);   // nobody answers it by its deadline

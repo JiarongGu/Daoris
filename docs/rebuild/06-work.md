@@ -25,8 +25,9 @@ every question with five outcomes and a named next party, and ask the owner only
   role question keyed by the ask, through the holder runner, and the press returns at once: the agent reads the ask, splits it and names
   the registered repository of each piece (its last message: `YES` and one JSON array of repo, title, brief); the question's answered
   fact publishes a quest for each, carrying the ask's requirements, and the composition starts their lines outside the bus's handler, for the host's life; then the answer is taken by the actor that asked
-  (the routing it reads is the question's own field, never the words its holder is told). An
-  ask that became quests publishes none again, so an answer heard twice starts only what the first left. Where none is held, or the
+  (the routing it reads is the question's own field, never the words its holder is told). A piece for a repository the owner did not name is the act
+  `quest.publish` of the holder that routed it: published with the rest where the policy passes it, else put to the party it names, whose yes publishes it. A
+  repository that has a quest of the ask is published to no more, so an answer heard twice starts only what the first left. Where none is held, or the
   intake settles nothing (`NO`, no answer by its deadline, no registered repository named), the ask is one quest for the repository the
   owner named. The `ask` verb and the window's ask press take this one path.
 - **An agent's word never closes work.** A quest is Done only on code's proof (Delivery's landed witness), Declined only

@@ -38,6 +38,11 @@ public interface IWork
     /// <summary>The owner's words, verbatim.</summary>
     Task<AskId> AskAsync(string words, IReadOnlyList<Requirement> requirements, CancellationToken ct);
     Task<QuestId> PublishAsync(AskId ask, RepoId repo, string title, string brief, CancellationToken ct);
+    /// <summary>A quest published under the ask of <paramref name="from"/>: a lane of that ask in another repository.</summary>
+    Task<QuestId> LinkAsync(QuestId from, RepoId repo, string title, string brief, CancellationToken ct);
+    /// <summary>A brainstorm: the question to each agent cast to the `panel` role at its place in one round, then the supervisor's synthesis of
+    /// their lists; asked as <paramref name="asker"/>, its questions taken once read.</summary>
+    Task<PanelAnswer> PanelAsync(Question question, Actor asker, CancellationToken ct);
     /// <summary>Atomic: of two takers one wins; the other gets false. The winner taking again is told it holds the quest (true).</summary>
     Task<bool> TakeAsync(QuestId quest, string taker, CancellationToken ct);
     Task CloseAsync(QuestId quest, Closing closing, CancellationToken ct);

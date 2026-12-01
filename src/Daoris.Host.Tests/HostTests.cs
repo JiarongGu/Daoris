@@ -144,18 +144,18 @@ public class HostTests
     }
 
     [Fact]
-    public async Task With_an_intake_role_cast_one_ask_about_two_repositories_publishes_two_quests_and_the_owner_dispatches_nothing()
+    public async Task With_an_intake_role_cast_one_ask_about_two_repositories_publishes_two_quests_the_unnamed_ones_on_the_supervisors_yes_and_the_owner_dispatches_nothing()
     {
         using var home = new Home();
         var first = home.NewRepo("r");
         Directory.CreateDirectory(Path.Combine(home.Folder, "work"));
-        File.WriteAllText(Path.Combine(home.Folder, "work", "casting.json"), """{"roles":[{"role":"intake","place":"machine","agent":"claude-code","account":"any"}]}""");
+        File.WriteAllText(Path.Combine(home.Folder, "work", "casting.json"), """{"roles":[{"role":"intake","place":"machine","agent":"claude-code","account":"any"},{"role":"supervisor","place":"machine","agent":"claude-code","account":"any"}]}""");
         await home.ServeAsync();
         await SetUp(home, first);
         await home.OkAsync("repo", "add", "s", home.NewRepo("s").Folder);
 
         // The stand-in agent answers the intake with the plan it is told to say: YES, then a quest for each repository.
-        await home.OkAsync("ask", "r", """both repositories need a note stub:say YES [{"repo":"r","title":"Note in r","brief":"add the note to r"},{"repo":"s","title":"Note in s","brief":"add the note to s"}]""");
+        await home.OkAsync("ask", "r", """both repositories need a note stub:say YES [{"repo":"r","title":"Note in r","brief":"add the note to r"},{"repo":"s","title":"Note in s","brief":"add the note to s stub:say YES it belongs there"}]""");
 
         var quests = await home.UntilAsync("both quests published", t => Regex.Matches(t, @"(?m)^quest/[^\t]+\tquest\t").Count == 2, "rows", "quest");   // the press returned at once: the answer publishes them
         Assert.Equal(2, Regex.Matches(quests, @"(?m)^quest/[^\t]+\tquest\t").Count);

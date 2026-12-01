@@ -15,9 +15,14 @@ sealed record CastFile(IReadOnlyList<CastRow>? Roles, double? VacancyHours = nul
 sealed record CastTable(IReadOnlyList<Holder> Rows, bool Readable, double VacancyHours = Casting.DefaultVacancyHours, double TurnMinutes = Casting.DefaultTurnMinutes)
 {
     /// <summary>The holder of a role at a place: the narrowest row that covers the place.</summary>
-    public Holder? Find(string role, string place) =>
-        Rows.Where(r => r.Role == role && (place == r.Place || place.StartsWith(r.Place + "/", StringComparison.Ordinal)))
-            .OrderByDescending(r => r.Place.Split('/').Length).FirstOrDefault();
+    public Holder? Find(string role, string place) => Covering(role, place).FirstOrDefault();
+
+    /// <summary>Every holder of a role at a place, one an agent kind: of each kind's rows that cover the place, the narrowest (a panel's holders).</summary>
+    public IReadOnlyList<Holder> All(string role, string place) => [.. Covering(role, place).GroupBy(r => r.Agent).Select(g => g.First())];
+
+    /// <summary>The rows of a role that cover the place, the narrowest first, the table's order kept among equals.</summary>
+    IEnumerable<Holder> Covering(string role, string place) =>
+        Rows.Where(r => r.Role == role && (place == r.Place || place.StartsWith(r.Place + "/", StringComparison.Ordinal))).OrderByDescending(r => r.Place.Split('/').Length);
 
     /// <summary>Who answers after the holder failed: the supervisor at the question's place and each level above it, or, when the failed holder
     /// was a supervisor, the levels above its own; null at the end of the line. What was tried goes with the miss.</summary>
@@ -36,11 +41,13 @@ sealed record CastTable(IReadOnlyList<Holder> Rows, bool Readable, double Vacanc
     }
 
     /// <summary>The holder of the question's role, else the supervisor of its repository, its workspace, then the machine; what was
-    /// tried, and why each could not, goes with a miss. A normalized place always ends at the machine.</summary>
-    public (Holder? Holder, IReadOnlyList<string> Tried) Walk(string role, string place)
+    /// tried, and why each could not, goes with a miss. A normalized place always ends at the machine. A question put to one agent's row
+    /// (<paramref name="agent"/>) stands there or nowhere.</summary>
+    public (Holder? Holder, IReadOnlyList<string> Tried) Walk(string role, string place, string? agent = null)
     {
         var tried = new List<string>();
         var why = Readable ? "nobody is cast" : "the casting table cannot be read";
+        if (agent is not null) return All(role, place).FirstOrDefault(h => h.Agent == agent) is { } own ? (own, tried) : (null, [$"{role} of {agent} at {place}: {why}"]);
         if (Find(role, place) is { } direct) return (direct, tried);
         tried.Add($"{role} at {place}: {why}");
         if (role == "supervisor") return (null, tried);

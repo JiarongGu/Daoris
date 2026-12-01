@@ -28,15 +28,16 @@ sealed class Policy
     {
         "work.done", "work.accept", "task.approve", "work.recover", "line.land", "remote.push", "release.start", "publish.outside",
         "spend.money", "direction.set", "check.narrow", "agent.version", "reach.widen", "command.change", "history.rewrite",
-        "data.delete", "unclassed", PolicyChange,
+        "data.delete", "unclassed", "quest.publish", PolicyChange,
     };
 
-    /// <summary>`unclassed` is what a builder's ask is when Lines' table cannot class it: the `permissions` role's, a permission-reviewing agent, until a row says otherwise. Only history, deletion and the policy itself are the owner's.</summary>
+    /// <summary>`unclassed` is what a builder's ask is when Lines' table cannot class it: the `permissions` role's, a permission-reviewing agent, until a row says otherwise; publishing a quest for another repository is the `supervisor` role's (agents review agents). Only history, deletion and the policy itself are the owner's.</summary>
     static readonly IReadOnlyList<RiskRow> Seed =
     [
         new("history.rewrite", "machine", "owner", null),
         new("data.delete", "machine", "owner", null),
         new("unclassed", "machine", "role", "permissions"),
+        new("quest.publish", "machine", "role", "supervisor"),
     ];
 
     readonly string folder;

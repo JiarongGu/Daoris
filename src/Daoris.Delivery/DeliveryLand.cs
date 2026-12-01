@@ -229,7 +229,7 @@ public sealed partial class Delivery
         const string ifYes = "the builder is sent back to rebase onto the line once more and submit again";
         const string ifNo = "the run stops with this conflict as its reason, and its copy is saved and freed";
         const string role = "supervisor";
-        if (await options.Answerers.AskAsync(new RunId(id), conflict.Candidate, role, why, ct, ifYes, ifNo) is not { } question)
+        if (await options.Answerers.AskAsync(new RunId(id), new RepoId(Fold(id).Taken.Repo), conflict.Candidate, role, why, ct, ifYes, ifNo) is not { } question)
         {
             Append(id, new Stopped($"{why}; no work unit answers who decides"));
             return;

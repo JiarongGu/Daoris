@@ -12,6 +12,7 @@ public sealed class Work : IWork, IDisposable
     readonly IClock clock;
     readonly IActors actors;
     readonly Questions questions;
+    readonly Panel panel;
     readonly WorkRows asks, quests, needs, questionRows, holders, requests;
     readonly SettingRows settings;
     readonly IDisposable subscription;
@@ -38,6 +39,7 @@ public sealed class Work : IWork, IDisposable
         self = actors.Mint(ActorKind.Job, null, false, new ActorScope("work"));   // what this unit writes on its own: a deadline's answer, a move up
         Bus = options.Bus;
         questions = new Questions(options.Home, clock, actors, Bus, self);
+        panel = new Panel(this, questions.Casting, clock);
         questionRows = new WorkRows("question", () => WorkRows.QuestionRows(questions.States(), clock.Now, actors.Describe, Own, id => actors.Get(id ?? "") is { Kind: ActorKind.Agent, Line: not null }), PressQuestion);
         requests = new WorkRows("request", () => WorkRows.RequestRows(questions.States(), Bus.Request, actors.Describe, Own, Next));
         holders = new WorkRows("holder", () => WorkRows.HolderRows(questions.States(), clock.Now));
@@ -84,6 +86,12 @@ public sealed class Work : IWork, IDisposable
 
     public Task<QuestId> PublishAsync(AskId ask, RepoId repo, string title, string brief, CancellationToken ct) =>
         Changed(() => ledger.PublishAsync(ask, repo.Value, title, brief, ct));
+
+    public Task<QuestId> LinkAsync(QuestId from, RepoId repo, string title, string brief, CancellationToken ct) =>
+        ledger.Quests().FirstOrDefault(q => q.Id == from.Value) is { } quest ? PublishAsync(new AskId(quest.Ask), repo, title, brief, ct)
+            : throw WorkWords.Refuse($"no quest {from.Value}", WorkWords.RefusedQuest);
+
+    public Task<PanelAnswer> PanelAsync(Question question, Actor asker, CancellationToken ct) => panel.AskAsync(question, asker, ct);
 
     public Task<bool> TakeAsync(QuestId quest, string taker, CancellationToken ct) => Changed(() => ledger.TakeAsync(quest, taker, ct));
 

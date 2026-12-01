@@ -19,7 +19,7 @@ sealed record QuestionState(string Id, string Key, Question Asked, string Held, 
     long Last = 0, bool Opened = false, string? Prompt = null, IReadOnlyList<string>? Requests = null);
 
 /// <summary>Questions as one fact log under the home, each fact enveloped for the bus; every state is a fold. A question is told to its party once:
-/// asking again for the same (asker, role, place, subject) returns the same question while it waits, and once answered until its asker takes the
+/// asking again for the same (asker, role, place, subject, and agent where it names one) returns the same question while it waits, and once answered until its asker takes the
 /// answer (`taken`, the receipt), so a restart never repeats a notice and an answer that came while nobody awaited it is read by the next ask. Taken
 /// before it is answered, a question is withdrawn: the request it stands at ends, its deadline is cancelled and nobody may answer it. The holder
 /// a role's question stands at is sent a bus request for its turn (the casting's `turnMinutes`, 30 unless it says, never past the question's deadline); the question's
@@ -116,7 +116,7 @@ sealed class Questions
         var id = "n-" + Guid.NewGuid().ToString("N")[..8];
         question = question with { Place = place, AskerActor = asker.Id };
         var table = question.ToOwner ? null : Cast();
-        var (holder, tried) = table?.Walk(question.Role!, place) ?? (null, []);
+        var (holder, tried) = table?.Walk(question.Role!, place, question.Agent) ?? (null, []);
         var cause = Cite(Append(new QuestionFact("asked", id, key, question, table is null ? "owner" : holder is null ? "vacant" : "role", holder, tried), asker));
         var timer = bus.Set(DeadlineKind, id, question.Deadline, self, cause);
         var (request, until) = table is null ? (null, null) : Next(table, question, id, holder, null, asker, cause);
@@ -168,11 +168,13 @@ sealed class Questions
 
     /// <summary>The holder of a role's question could not answer (it could not start, ran out of time or was refused): its request ends, and the
     /// question goes to the next up the line, or waits vacant until its exit when there is none. Why is kept in what was tried. Refused when the
-    /// question was answered or no longer stands at the holder that failed. The move cites the bus fact that caused it, else the question's last.</summary>
+    /// question was answered or no longer stands at the holder that failed. The move cites the bus fact that caused it, else the question's last. A
+    /// question put to one agent's row is answered `Refused` with why instead: nobody stands in for that holder.</summary>
     public async Task MoveUpAsync(QuestionId id, Holder failed, string why, CancellationToken ct, string[]? cause = null)
     {
         using var _ = await locks.LockAsync("questions", Wait, ct);
         var q = Standing(id, failed);
+        if (q.Asked.Agent is not null) { Settle(q, Outcome.Refused, why, self, "none", cause ?? Cite(q.Last)); return; }
         var table = Cast();
         var (next, tried) = table.Above(failed, Casting.Normalize(q.Asked.Place));
         cause ??= Cite(q.Last);
@@ -191,7 +193,7 @@ sealed class Questions
         var changed = false;
         foreach (var q in Fold().Where(q => q is { Answer: null, Taken: false, Held: "vacant" } && q.VacantUntil > clock.Now))
         {
-            var (holder, _) = table.Walk(q.Asked.Role!, Casting.Normalize(q.Asked.Place));
+            var (holder, _) = table.Walk(q.Asked.Role!, Casting.Normalize(q.Asked.Place), q.Asked.Agent);
             if (holder is null || q.Tried.Any(t => t.StartsWith($"{holder.Role} at {holder.Place}:", StringComparison.Ordinal))) continue;   // a holder that failed is not the one it moves to
             var (request, until) = Next(table, q.Asked, q.Id, holder, q.VacantUntil, self, Cite(q.Last));   // the first vacancy keeps its deadline
             Append(new QuestionFact("moved", q.Id, Held: "role", Holder: holder, Tried: q.Tried, Until: until, Request: request), self, Cite(q.Last));
@@ -284,5 +286,5 @@ sealed class Questions
     }
 
     static string Key(Question q, string place) =>
-        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{q.Asker}\n{q.Role}\n{q.ToOwner}\n{place}\n{q.Subject}")))[..16];
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{q.Asker}\n{q.Role}\n{q.ToOwner}\n{place}\n{q.Subject}" + (q.Agent is null ? "" : $"\n{q.Agent}"))))[..16];
 }
