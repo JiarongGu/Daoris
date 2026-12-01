@@ -96,12 +96,14 @@ public sealed class Desk : IRowSource, IDisposable
     DeskSeat? seat;
     string? conversation, tier;
     bool turning;
+    IReadOnlyList<Row> started;   // the steps as last read: read again on a refresh, never on each word the agent says
     int turnStart;
 
     public Desk(Accounts accounts, IAgents agents, IClock clock, DeskOptions options)
     {
         (this.accounts, this.agents, this.clock, o) = (accounts, agents, clock, options);
         begun = clock.Now;
+        started = [.. Started()];
         accounts.Changed += () => _ = Task.Run(Refresh);   // never inside the writer's call
     }
 
@@ -133,6 +135,7 @@ public sealed class Desk : IRowSource, IDisposable
         lock (gate)
         {
             foreach (var p in proposals.Values.Where(p => p.State == Standing.Open && Moved(p))) Settle(p, Standing.Stale, "went stale, as what it is about moved");
+            started = [.. Started()];
             Publish();
         }
     }
@@ -312,7 +315,7 @@ public sealed class Desk : IRowSource, IDisposable
     {
         var composer = new Row(Composer, "composer", 0, Text.Of(DeskWords.Composer), turning ? Text.Of(DeskWords.Answering) : null, turning ? RowState.Working : RowState.Idle,
             null, null, null, [], new Evidence("measured", begun, null), [], Shape.Form, Form: new FormSpec(new Act("say", new Words(DeskWords.ActSay), false), "words", new Words(DeskWords.FormWords), 3));
-        foreach (var fresh in story.Select(r => proposals.TryGetValue(r.Id, out var p) ? Proposed(r, p) : r).Concat(Started()).Prepend(composer))
+        foreach (var fresh in story.Select(r => proposals.TryGetValue(r.Id, out var p) ? Proposed(r, p) : r).Concat(started).Prepend(composer))
         {
             var content = JsonSerializer.Serialize(fresh);
             if (known.TryGetValue(fresh.Id, out var last) && last.Content == content) continue;
