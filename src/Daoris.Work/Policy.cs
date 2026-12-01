@@ -63,9 +63,8 @@ sealed class Policy
             return Hold(act, new Verdict(Class.Owner, null, "unknown-kind", $"'{act.Kind}' is not a kind the policy knows, so the owner's"), file.Revision);
 
         // The narrowest place wins; at one place an exact kind beats `*`; at equal precision the stricter class wins.
-        var rows = Seed.Concat(file.Rows ?? []).Where(r => Covers(r, act)).ToList();
-        if (rows.Count == 0) return new Verdict(Class.None, null, "default", $"nothing restricts {act.Kind} here (revision {file.Revision})");
-        var row = rows.OrderByDescending(r => (Depth(r.Place), r.Kind == act.Kind, Rank(r))).First();
+        var row = Effective(file.Rows ?? [], act.Kind, act.Place);
+        if (row is null) return new Verdict(Class.None, null, "default", $"nothing restricts {act.Kind} here (revision {file.Revision})");
         var rule = $"{row.Place} {row.Kind}";
         var verdict = Rank(row) switch
         {
@@ -75,6 +74,22 @@ sealed class Policy
         };
         return Hold(act, verdict, file.Revision);
     }
+
+    /// <summary>The row that decides `kind` at `place` over the seed and these rows, or none: the one rule of the walk above, which the Settings page reads too.</summary>
+    internal static RiskRow? Effective(IEnumerable<RiskRow> rows, string kind, string place) =>
+        Seed.Concat(rows).Where(r => Covers(r, kind, place)).OrderByDescending(r => (Depth(r.Place), r.Kind == kind, Rank(r))).FirstOrDefault();
+
+    /// <summary>The acts the owner may set, in order (the policy change is fixed).</summary>
+    internal static IReadOnlyList<string> Settable => [.. Kinds.Where(k => k != PolicyChange).OrderBy(k => k, StringComparer.Ordinal)];
+
+    /// <summary>The record as the file holds it, with whether it can be read.</summary>
+    internal (int Revision, IReadOnlyList<RiskRow> Rows, bool Readable) Standing()
+    {
+        var (file, readable) = Load();
+        return (file.Revision, file.Rows ?? [], readable);
+    }
+
+    internal static bool Seeded(RiskRow row) => Seed.Contains(row);
 
     static int Rank(RiskRow row) => row.Class switch { "none" => 0, "role" => 1, _ => 2 };
 
@@ -136,8 +151,8 @@ sealed class Policy
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return (empty, false); }
     }
 
-    static bool Covers(RiskRow row, Act act) =>
-        (row.Kind == act.Kind || row.Kind == "*") && (act.Place == row.Place || act.Place.StartsWith(row.Place + "/", StringComparison.Ordinal));
+    static bool Covers(RiskRow row, string kind, string place) =>
+        (row.Kind == kind || row.Kind == "*") && (place == row.Place || place.StartsWith(row.Place + "/", StringComparison.Ordinal));
 
     static int Depth(string place) => place.Split('/').Length;
 }

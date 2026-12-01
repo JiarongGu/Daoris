@@ -41,7 +41,7 @@ public class SettingsTests
 
         Assert.Equal(("dark", "preference/theme/dark"), (answer.Row!.Class, answer.Row.Form!.Initial));
         Assert.Equal("dark", (await Shown(new Preferences(folder, new Clock()), "preference/theme")).Class);   // a new start reads what was kept
-        Assert.Equal("host.refused.payload", (await first.PressAsync(new Press(theme.Id, "set", Said("preference/theme/purple"), null), CancellationToken.None)).Refusal!.Key);
+        Assert.Equal("views.refused.payload", (await first.PressAsync(new Press(theme.Id, "set", Said("preference/theme/purple"), null), CancellationToken.None)).Refusal!.Key);
     }
 
     [Fact]
@@ -63,8 +63,14 @@ public class SettingsTests
         var answer = await service.PressAsync(owner, new Press("preference/language", "set", Said("preference/language/zh-Hans"), rows["preference/language"].Version), CancellationToken.None);
 
         Assert.Equal("zh-Hans", answer.Row!.Class);
-        var again = service.Compose("settings/language", service.Since, 50);
-        Assert.Equal("zh-Hans", again["preference/language"].Class);
+        Dictionary<string, Row> again;
+        while (true)   // the change reaches the service through its watch
+        {
+            var next = service.Changed();
+            again = service.Compose("settings/language", service.Since, 50);
+            if (again["preference/language"].Class == "zh-Hans") break;
+            await next.WaitAsync(deadline.Token);
+        }
         Assert.Contains("preference/language", again["shell/preferences"].Children);   // every place carries them, so the page switches before it draws
         Assert.Contains("preference/language", again["region/main"].Children.SelectMany(c => again[c].Children));
         Assert.Contains("activity/settings", again["place/shell"].Children);

@@ -7,7 +7,7 @@ import { PlaceButton } from "../molecules/place-button.tsx";
 import "./activity-bar.css";
 
 /// Which glyph draws each place the core may name (a drawing, not a judgement; a place with none is drawn with Home's).
-const glyphs: Record<string, Glyph> = { home: "home", asks: "asks", studio: "studio" };
+const glyphs: Record<string, Glyph> = { home: "home", asks: "asks", studio: "studio", settings: "gear" };
 
 function Activity({ id, place }: { id: string; place: string }) {
   const row = useRow(id);

@@ -6,10 +6,10 @@ import { SideList } from "../organisms/side-list.tsx";
 import { Reading } from "../templates/reading.tsx";
 import { Shell } from "../templates/shell.tsx";
 
-/// Studio: the accounts (a card each, with the form that adds one in a home of Daoris's own or the machine's) and the repositories (a line each, with the form that
-/// adds one by its folder, opening its set-up). A repository's set-up is drawn here too: its settings, its plan and what Apply did. Each is the board (the bar over
-/// the sections the core sends, with no composer docked), and its side is the Studio's two sections as links.
-export function Studio({ place }: { place: string }) {
+/// The board places, each the bar over the sections the core sends with no composer docked, and the side the core gives it: the Studio (the accounts, a card each with the form
+/// that adds one; the repositories, a line each; a repository's set-up with its settings, its plan and what Apply did) and Settings (the list of domains at the side, one domain
+/// as the page).
+export function Board({ place }: { place: string }) {
   const root = useRow(`place/${place}`);
   return (
     <Shell place={place} side={<SideList region="region/side" place={place} />}>

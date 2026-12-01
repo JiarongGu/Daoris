@@ -109,16 +109,38 @@ sealed class Casting(string home)
     /// first takes the fresh home's rows, so what it cast stays cast. A table that cannot be read is left alone (false): it is mended first.</summary>
     public bool Write(string place, IReadOnlyList<(string Role, Casted? Holder)> rows)
     {
-        var path = Path.Combine(home, "casting.json");
         var at = Normalize(place);
+        return Edit(file =>
+        {
+            if (file["roles"] is not JsonArray roles) file["roles"] = roles = [];
+            foreach (var (role, holder) in rows)
+            {
+                foreach (var old in roles.Where(r => r?["role"]?.GetValue<string>() == role && Normalize(r?["place"]?.GetValue<string>()) == at).ToList()) roles.Remove(old);
+                if (holder is not null) roles.Add(Node(new Holder(role, at, holder.Agent, holder.Account, holder.Model, holder.Effort, holder.Access)));
+            }
+        });
+    }
+
+    /// <summary>The number the file itself holds under a top-level name (`vacancyHours`, `turnMinutes`), or null where it holds none or cannot be read.</summary>
+    public double? Setting(string name)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(home, "casting.json")));
+            return doc.RootElement.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : null;
+        }
+        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException or InvalidOperationException) { return null; }
+    }
+
+    /// <summary>Sets the number under a top-level name, or removes it (null) so the default stands; every other key stays. False where the table cannot be read.</summary>
+    public bool WriteSetting(string name, double? value) => Edit(file => { if (value is { } v) file[name] = v; else file.Remove(name); });
+
+    bool Edit(Action<JsonObject> change)
+    {
+        var path = Path.Combine(home, "casting.json");
         if (File.Exists(path) && !Read().Readable) return false;
         var file = File.Exists(path) ? JsonNode.Parse(File.ReadAllText(path))!.AsObject() : new JsonObject { ["roles"] = new JsonArray([.. Fresh.Select(Node)]) };
-        if (file["roles"] is not JsonArray roles) file["roles"] = roles = [];
-        foreach (var (role, holder) in rows)
-        {
-            foreach (var old in roles.Where(r => r?["role"]?.GetValue<string>() == role && Normalize(r?["place"]?.GetValue<string>()) == at).ToList()) roles.Remove(old);
-            if (holder is not null) roles.Add(Node(new Holder(role, at, holder.Agent, holder.Account, holder.Model, holder.Effort, holder.Access)));
-        }
+        change(file);
         Directory.CreateDirectory(home);
         File.WriteAllText(path + ".tmp", file.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
         File.Move(path + ".tmp", path, true);

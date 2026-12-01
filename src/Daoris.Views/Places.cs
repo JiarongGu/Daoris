@@ -5,8 +5,9 @@ namespace Daoris.Views;
 /// <summary>One section of a region: the rows chosen for it, in order, a note the section itself carries (how many are not shown) and the acts it offers.</summary>
 /// <summary>`State` is the section's own (the sections that wait on the owner are NeedsYou while they hold anything, so the window colours them without reading an id), and `Draw`, where set, is the shape its members are drawn in here.
 /// `Lead` is the rows that stand first in the section and are none of its members (the composer that adds one), so the count the section states is its members'.
-/// A section with an `Opens` is a link to that place: it states its count and draws no rows.</summary>
-public sealed record Section(string Id, string Title, IReadOnlyList<string> Members, Text? Detail = null, IReadOnlyList<Act>? Acts = null, RowState State = RowState.Idle, Shape? Draw = null, IReadOnlyList<string>? Lead = null, string? Opens = null);
+/// A section with an `Opens` is a link to that place: it states its count and draws no rows. A section with a `Fold` (`fold` closed, `fold-open` open) is drawn as a fold whose
+/// line shows its members' values; the section row carries it as its `Class`.</summary>
+public sealed record Section(string Id, string Title, IReadOnlyList<string> Members, Text? Detail = null, IReadOnlyList<Act>? Acts = null, RowState State = RowState.Idle, Shape? Draw = null, IReadOnlyList<string>? Lead = null, string? Opens = null, string? Fold = null);
 
 /// <summary>A region of a place (`region/side`, `region/main`, `region/composer`): its sections, and rows that stand directly in it. The window's template maps a region to a slot.</summary>
 public sealed record Region(string Id, IReadOnlyList<Section> Sections, IReadOnlyList<string> Own);
@@ -33,9 +34,19 @@ public static class Places
     public const string Side = "region/side", Main = "region/main", Composer = "region/composer", Beside = "region/rail", Earlier = "side/earlier";
 
     /// <summary>The activities, in the activity bar's order.</summary>
-    public static readonly IReadOnlyList<string> Rail = ["home", "asks", "studio"];
+    public static readonly IReadOnlyList<string> Rail = ["home", "asks", "studio", "settings"];
 
-    public static bool Exists(string place) => Rail.Contains(place) || place == Desk || new[] { SessionPrefix, RepositoryPrefix }.Any(p => place.StartsWith(p, StringComparison.Ordinal) && place.Length > p.Length);
+    /// <summary>The Settings place is a list and a page: its domains, in the list's order, each a page of its own (the first is the place itself).</summary>
+    public static readonly IReadOnlyList<string> Domains = ["appearance", "language", "risk", "machine"];
+
+    /// <summary>The place that shows a domain, which the list and the palette open.</summary>
+    public static string DomainPlace(string domain) => domain == Domains[0] ? "settings" : $"settings/{domain}";
+
+    static string DomainTitle(string domain) => domain == Domains[0] ? "views.settings.appearance" : $"views.setting.{domain}";
+
+    static string? DomainOf(string place) => Domains.FirstOrDefault(d => DomainPlace(d) == place);
+
+    public static bool Exists(string place) => Rail.Contains(place) || place == Desk || DomainOf(place) is not null || new[] { SessionPrefix, RepositoryPrefix }.Any(p => place.StartsWith(p, StringComparison.Ordinal) && place.Length > p.Length);
 
     static DateTimeOffset At(Row row) => HomePlace.At(row);
 
@@ -91,6 +102,32 @@ public static class Places
         new Section("side/repositories", "views.studio.repositories", Ids(repositories), Opens: "studio"),
     ], []);
 
+    /// <summary>The settings a domain holds, by the domain each names as its subject, in their order; what a unit proposes to change in them (a card) stands apart.</summary>
+    static List<Row> SettingsOf(IReadOnlyCollection<Row> rows, string domain) =>
+        [.. rows.Where(r => r.Shape == Shape.Setting && r.Subject == domain).OrderBy(r => r.Id, StringComparer.Ordinal)];
+
+    /// <summary>Settings, a list and a page: the side lists the domains as links with how many settings each holds, and the page is one domain. The risk policy's acts stand in
+    /// folds by the class each holds (the owner's open, the others closed) under what is proposed and waits; the machine's settings in one open fold. Each fold line shows its values.</summary>
+    static (Region Side, IReadOnlyList<Section> Main) SettingsPlace(string domain, IReadOnlyCollection<Row> rows)
+    {
+        var mine = SettingsOf(rows, domain);
+        var side = new Region(Side, [.. DeskPin(rows) is { } pin ? [pin] : Array.Empty<Section>(), .. Domains.Select(d => new Section($"side/settings/{d}", DomainTitle(d), Ids(SettingsOf(rows, d)), Opens: DomainPlace(d)))], []);
+        var proposals = rows.Where(r => r.Kind == "proposal" && r.Subject == domain).OrderBy(r => r.Id, StringComparer.Ordinal).ToList();
+        IReadOnlyList<Section> sections = domain switch
+        {
+            "risk" =>
+            [
+                .. proposals.Count > 0 ? [new Section("section/settings-proposal", "views.settings.proposal", Ids(proposals), State: RowState.NeedsYou, Draw: Shape.Card)] : Array.Empty<Section>(),
+                new Section("section/settings-owner", "views.settings.risk.owner", Ids(mine.Where(r => r.Class == "owner")), Fold: "fold-open"),
+                new Section("section/settings-role", "views.settings.risk.role", Ids(mine.Where(r => r.Class?.StartsWith("role:", StringComparison.Ordinal) == true)), Fold: "fold"),
+                new Section("section/settings-none", "views.settings.risk.none", Ids(mine.Where(r => r.Class == "none")), Fold: "fold"),
+            ],
+            "machine" => [new Section("section/settings-machine", DomainTitle(domain), Ids(mine), Fold: "fold-open")],
+            _ => [new Section($"section/settings-{domain}", DomainTitle(domain), Ids(mine))],
+        };
+        return (side, sections);
+    }
+
     /// <summary>The place's layout; `seen` is the owner's seen mark (Home's "finished since you left") and `tail` how many story entries a line's panel shows.</summary>
     public static Layout Of(string place, IReadOnlyCollection<Row> rows, DateTimeOffset seen, int tail)
     {
@@ -101,6 +138,11 @@ public static class Places
                 chosen.Waiting.Count, chosen.Moving.Count, OfKind(rows, "account").Count(), opens ?? chosen.Opens, belongs ?? (name.StartsWith(SessionPrefix, StringComparison.Ordinal) ? "home" : name), greeting) { Extra = extra ?? [] };
         var accounts = ByTitle(OfKind(rows, "account")).ToList();
         var repositories = ByTitle(OfKind(rows, "repository")).ToList();
+        if (DomainOf(place) is { } domain)
+        {
+            var (settingsSide, settingsMain) = SettingsPlace(domain, rows);
+            return Place(place, "views.place.settings", settingsMain, [], side: settingsSide, belongs: "settings");
+        }
         if (place.StartsWith(RepositoryPrefix, StringComparison.Ordinal))
         {
             // A repository's set-up: its settings in the order its source gives them, the plan (the row that applies it, then its changes), what stops it, what
