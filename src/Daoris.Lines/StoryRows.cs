@@ -8,6 +8,8 @@ namespace Daoris.Lines;
 internal static class StoryRows
 {
     public const string StoryKind = "story";
+    /// <summary>The most characters of a saying or a last message a row holds; the fact keeps the whole.</summary>
+    public const int Cap = 2000;
 
     public static IEnumerable<Row> Of(string line, IReadOnlyList<(DateTimeOffset At, LineFact Fact)> facts)
     {
@@ -25,8 +27,8 @@ internal static class StoryRows
     {
         Started s => (Say(LinesWords.StoryStarted, ("title", s.Title)), null),
         PartOpened p => (Say(LinesWords.StoryPartOpened, ("agent", p.Agent), ("account", p.Account)), null),
-        Said s => (Text.Written(s.Words), Say(LinesWords.StorySaid, ("by", s.By))),
-        TurnEnded t => (Text.Written(t.Last), Say(LinesWords.StoryTurn, ("part", t.Part.ToString(CultureInfo.InvariantCulture)))),
+        Said s => (Text.Written(Cut(s.Words)), Say(LinesWords.StorySaid, ("by", s.By))),
+        TurnEnded t => (Text.Written(Cut(t.Last)), Say(LinesWords.StoryTurn, ("part", t.Part.ToString(CultureInfo.InvariantCulture)))),
         PartEnded e => (Say(LinesWords.StoryPartEnded, ("part", e.Part.ToString(CultureInfo.InvariantCulture)), ("how", e.How)), null),
         Submitted s => (Say(LinesWords.StorySubmitted, ("commit", s.Commit)), null),
         Stopped s => (Say(LinesWords.StoryStopped, ("why", s.Reason)), null),
@@ -34,6 +36,8 @@ internal static class StoryRows
         Closed c => (Say(LinesWords.StoryClosed, ("tip", c.Tip)), null),
         _ => (null, null),
     };
+
+    static string Cut(string text) => text.Length <= Cap ? text : string.Concat(text.AsSpan(0, char.IsHighSurrogate(text[Cap - 1]) ? Cap - 1 : Cap), "…");   // never inside a surrogate pair
 
     static Text Say(string key, params (string, string)[] args) => Text.Of(key, args.ToDictionary(a => a.Item1, a => a.Item2));
 }

@@ -13,12 +13,12 @@ public class StoryRowsTests
     [Fact]
     public void A_saying_and_a_last_message_longer_than_the_cap_are_cut_with_an_ellipsis_and_a_short_one_stays_whole()
     {
-        var long_ = new string('x', 2000 + 500);
+        var long_ = new string('x', StoryRows.Cap + 500);
         var rows = Rows(new Said(1, long_, Level.Ordinary, "owner", null), new TurnEnded(1, long_), new Said(2, "short", Level.Ordinary, "owner", null));
 
         foreach (var cut in rows.Take(2))
         {
-            Assert.Equal(2000 + 1, cut.Title.Authored!.Length);
+            Assert.Equal(StoryRows.Cap + 1, cut.Title.Authored!.Length);
             Assert.EndsWith("…", cut.Title.Authored);
         }
         Assert.Equal("short", rows[2].Title.Authored);
