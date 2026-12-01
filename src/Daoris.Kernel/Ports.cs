@@ -7,8 +7,9 @@ public sealed record HolderAnswer(Outcome Outcome, string? Findings);
 /// Work implements it; the composition wires it into Delivery.</summary>
 public interface IAnswerers
 {
-    /// <summary>Puts a requirement to the holder of the role that answers it, after the machine's answerers have not; null when nobody holds it.</summary>
-    Task<HolderAnswer?> HolderAsync(RunId run, string requirement, string why, CancellationToken ct);
+    /// <summary>Puts a requirement to the holder of the role that answers it, after the machine's answerers have not; null when nobody holds it.
+    /// IfYes and IfNo, where given, say what a yes and a no do: the question tells them to whoever answers. A pass is a yes, any other outcome a no.</summary>
+    Task<HolderAnswer?> HolderAsync(RunId run, string requirement, string why, CancellationToken ct, string ifYes = "", string ifNo = "");
     /// <summary>Whether the risk policy makes landing these paths on the line the owner's to allow.</summary>
     bool NeedsOwner(RepoId repo, string line, IReadOnlyList<string> paths);
 }

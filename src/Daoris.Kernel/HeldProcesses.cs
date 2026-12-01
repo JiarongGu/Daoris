@@ -45,27 +45,35 @@ public sealed class HeldProcesses
         info.FileName = file;
         foreach (var argument in arguments) info.ArgumentList.Add(argument);
 
-        var process = Process.Start(info) ?? throw new InvalidOperationException($"'{spec.Program}' did not start");
+        // On Windows the program starts suspended, joins its job and only then runs, so nothing it starts can be outside the job.
         var job = JobObject.Create();
+        Child child;
+        try { child = OperatingSystem.IsWindows() && job is not null ? Child.StartIn(job, info) : Child.Start(info); }
+        catch
+        {
+            job?.Dispose();
+            throw;
+        }
         try
         {
-            job?.Add(process);
-            Record(process, spec, owner);
+            Record(child, spec, owner);
+            child.Resume();
             if (spec.Stdin is not null)
             {
-                process.StandardInput.Write(spec.Stdin);
-                process.StandardInput.Close();
+                child.Input.Write(spec.Stdin);
+                child.Input.Close();
             }
         }
         catch
         {
-            End(process, job);
+            job?.Terminate();
+            child.Kill();
             job?.Dispose();
-            records.Delete(process.Id.ToString());
-            process.Dispose();
+            records.Delete(child.Id.ToString());
+            child.Dispose();
             throw;
         }
-        return new HeldProcess(process, job, () => records.Delete(process.Id.ToString()));
+        return new HeldProcess(child, job, () => records.Delete(child.Id.ToString()));
     }
 
     /// <summary>Ends each recorded process that is older than <paramref name="olderThan"/> and whose owner is gone. A record whose
@@ -95,10 +103,10 @@ public sealed class HeldProcesses
     public IReadOnlyList<string> LivePrograms() =>
         [.. records.Names().Select(name => records.Read<ProcessRecord>(name)).OfType<ProcessRecord>().Where(r => IsRunning(r.Pid, r.ProcessStart)).Select(r => r.Program)];
 
-    void Record(Process process, ProcessSpec spec, string owner)
+    void Record(Child child, ProcessSpec spec, string owner)
     {
         using var self = Process.GetCurrentProcess();
-        records.Write(process.Id.ToString(), new ProcessRecord(process.Id, new DateTimeOffset(process.StartTime), owner,
+        records.Write(child.Id.ToString(), new ProcessRecord(child.Id, child.Started, owner,
             self.Id, new DateTimeOffset(self.StartTime), clock.Now, spec.Program));
     }
 
@@ -130,18 +138,17 @@ public sealed class HeldProcesses
 
 public sealed class HeldProcess : IAsyncDisposable
 {
-    readonly Process process;
+    readonly Child child;
     readonly JobObject? job;
 
-    internal HeldProcess(Process process, JobObject? job, Action dropRecord)
+    internal HeldProcess(Child child, JobObject? job, Action dropRecord)
     {
-        this.process = process;
+        this.child = child;
         this.job = job;
-        Id = process.Id;
+        Id = child.Id;
         Exited = Task.Run(async () =>
         {
-            await process.WaitForExitAsync();
-            var code = process.ExitCode;
+            var code = await child.Exited;
             job?.Dispose();
             dropRecord();
             return code;
@@ -149,21 +156,28 @@ public sealed class HeldProcess : IAsyncDisposable
     }
 
     public int Id { get; }
-    public StreamWriter Input => process.StandardInput;
-    public IAsyncEnumerable<string> Lines => ReadLines(process.StandardOutput);
-    public IAsyncEnumerable<string> ErrorLines => ReadLines(process.StandardError);
+    public StreamWriter Input => child.Input;
+    public IAsyncEnumerable<string> Lines => ReadLines(child.Output);
+    public IAsyncEnumerable<string> ErrorLines => ReadLines(child.Error);
     public Task<int> Exited { get; }
+
+    /// <summary>Whether the process is in this one's job (always false where there is none).</summary>
+    internal bool Holds(int pid) => job?.Holds(pid) ?? false;
 
     public async Task EndTreeAsync()
     {
-        if (!Exited.IsCompleted) HeldProcesses.End(process, job);
+        if (!Exited.IsCompleted)
+        {
+            job?.Terminate();
+            child.Kill();
+        }
         await Exited;
     }
 
     public async ValueTask DisposeAsync()
     {
         await EndTreeAsync();
-        process.Dispose();
+        child.Dispose();
     }
 
     static async IAsyncEnumerable<string> ReadLines(StreamReader reader, [EnumeratorCancellation] CancellationToken ct = default)

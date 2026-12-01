@@ -21,6 +21,8 @@ public sealed record AgentFleetOptions
     public TimeSpan QuietEnd { get; init; } = TimeSpan.FromSeconds(60);
     /// <summary>How often that quiet is looked for.</summary>
     public TimeSpan QuietPoll { get; init; } = TimeSpan.FromSeconds(2);
+    /// <summary>How far apart starts on one account go while its sign-in is near expiry and could not be renewed first.</summary>
+    public TimeSpan RefreshStagger { get; init; } = TimeSpan.FromSeconds(10);
     public TimeZoneInfo Zone { get; init; } = TimeZoneInfo.Local;
 }
 
@@ -31,6 +33,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
     static readonly TimeSpan AfterTurnEvery = TimeSpan.FromMinutes(5);
 
     readonly AgentFleetOptions o = options ?? new();
+    readonly SignInGuard guard = new(clock, (options ?? new()).RefreshStagger);
     readonly object gate = new();
     // The fleet's own token: a read many callers wait on is not one caller's to cancel.
     readonly CancellationTokenSource life = new();
@@ -61,6 +64,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
         if (fact.Agent != adapter.AccountKey) throw new ArgumentException($"account '{fact.Name}' belongs to {fact.Agent}, not {request.Agent.Value}", nameof(request));
         if (!fact.On) throw new InvalidOperationException($"account '{fact.Name}' is switched off");
 
+        await guard.BeforeStartAsync(adapter, fact, () => ReadOnce(account, renewal: true), ct);
         var core = new RunCore(accounts, account, clock, token => ReadAfterTurn(account, token));
         var door = Door(adapter, request, fact, core);
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -129,6 +133,11 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
     {
         var fact = accounts.Fact(account);
         var adapter = accounts.AdapterOf(fact);
+        if (adapter.ChecksKey && o.EndpointOf(account) is { } endpoint && await KeyCheck.AcceptedAsync(endpoint, ct) == false)
+        {
+            accounts.Record(account, new SignedOut(clock.Now, "the endpoint refused the key"));
+            return false;
+        }
         var door = new AcpDoor(new DoorStart(held, new RunCore(accounts, account, clock, _ => Task.FromResult<Used?>(null)), adapter, o.Zone,
             () => LaunchEnvironment.Prepare(adapter, Input(adapter, fact, fact.Folder)), Owner(adapter, account), fact.Folder, null, null, null,
             (_, _) => Task.FromResult(PermissionVerdict.Deny("a sign-in asks for nothing")), o.QuietEnd, o.QuietPoll, StatusWait: o.StatusWait));
@@ -155,21 +164,32 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
 
     string NameOf(AccountId id) => accounts.List().FirstOrDefault(a => a.Id == id)?.Name ?? id.Value;
 
-    async Task<Used?> ReadOnce(AccountId account)
+    // A read asks nothing that would make the agent refresh a near-expiry sign-in (a start renews it first, under the guard: `renewal`, whose
+    // refresh is its own); and a sign-in file the agent emptied meanwhile is put back from the bytes seen before.
+    async Task<Used?> ReadOnce(AccountId account, bool renewal = false)
     {
         var ct = life.Token;
         var fact = accounts.Fact(account);
         var now = clock.Now;
         if (accounts.AdapterOf(fact) is not { Usage: { } probe } adapter) return null;
         if (AccountJudge.State(fact, now) == AccountState.Limited) return null;
+        if (!renewal && guard.Expiring(adapter, fact)) return null;
         lock (gate) if (failures.TryGetValue(account.Value, out var failed) && now < failed.Until) return null;
 
         IReadOnlyList<WindowUse>? windows = null;
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(o.ReadTimeout);
+        var before = renewal || adapter.CredentialFile is not { } file ? null : StoredSignIn.Held(fact.Folder, file);
+        var held = renewal || before is not null;   // a renewal runs only on a sign-in that holds tokens (the guard saw them expiring)
+        PutResult? restored = null;
         try { windows = await Probe(adapter, fact, probe, limit.Token); }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { }
         catch (Exception e) when (e is IOException or Win32Exception or InvalidOperationException) { }
+        finally { restored = SignInGuard.Restore(adapter, fact, before); }
+        // A file that holds no stored sign-in is a sign-out only where tokens were held before the read.
+        if (held && adapter.CredentialFile is { } emptied && StoredSignIn.Read(fact.Folder, emptied) is { Cleared: true })
+            accounts.Record(account, new SignedOut(clock.Now, restored == PutResult.Refused
+                ? "the stored sign-in is empty, and its file is a link, so it was not put back" : "the stored sign-in is empty"));
 
         lock (gate)
         {
