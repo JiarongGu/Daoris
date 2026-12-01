@@ -16,12 +16,12 @@ way per job; React and `@shenora/react` are the only runtime dependencies; every
 
 ```
 ┌────┬───────────────┬──────────────────────────────────────────┬─────────────┐
-│ A  │ Sidebar       │ Bar: title · state · parts               │ Inspector   │
-│ c  │ search/palette│──────────────────────────────────────────│ (optional:  │
-│ t  │ Front desk    │ Reading column, 72ch / 720px, centred    │ a row's     │
-│ i  │ Waiting on you│   transcript or the place's sections     │ detail, or  │
-│ v  │ Moving now    │                                          │ the front   │
-│ i  │ Finished …    │──────────────────────────────────────────│ desk)       │
+│ A  │ Sidebar       │ Bar: title · state · parts               │ Session rail│
+│ c  │ search/palette│──────────────────────────────────────────│ (cards: env,│
+│ t  │ Front desk    │ Reading column, 72ch / 720px, centred    │ agents,     │
+│ i  │ Waiting on you│   transcript or the place's sections     │ progress,   │
+│ v  │ Moving now    │                                          │ changes,    │
+│ i  │ Finished …    │──────────────────────────────────────────│ calls, ...) │
 │ ty │               │ Composer, docked, same column            │             │
 ├────┴───────────────┴──────────────────────────────────────────┴─────────────┤
 │ Status bar: host · waits on you · moving · accounts · language · version    │
@@ -39,15 +39,33 @@ way per job; React and `@shenora/react` are the only runtime dependencies; every
   reading column, and the composer docked under it where the place has a composer row.
 - **Composer**: one box, rounded, its edge turning accent on focus; a row under the words with the picks as chips (the
   repository, or who it goes to) and the send press. Enter sends, Shift+Enter breaks a line (IME composition never sends).
-- **Inspector** (400px, right, closed by default): what a press on a finding, a changed file or a requirement opens; also where
-  the front desk stands when called from Studio or Settings. One occupant at a time, with a close press.
+- **Session rail** (400px, right; the reference is the session rail of Claude Code's desktop app): one right region of cards
+  beside a session, each a section row under `region/rail` whose header carries its figure and which opens in place. Because
+  Daoris runs a mix of agents, the rail shows what passes through Daoris's own interfaces, not one agent's view:
+  | Card | Holds | Rows from |
+  |---|---|---|
+  | **Environment** | repository and copy, access mode | Lines, Copies |
+  | **Agents** | every actor working for this line (builder parts, readers, holders, panel members, plugins): agent, family and maker, account, the tier that ran, its state now (thinking, in a tool, waiting on a permission, limited until, ended), elapsed, *Open* its output, *Stop* where offered | Lines, Delivery, Work, Agents, Kernel's held processes |
+  | **Progress** | the requirements as a checklist (mark, attempt, tier), gate runs with *Open* and *Stop* | Delivery |
+  | **Changes** | commits, changed files with +/-, the checks line, landed where | Copies, Delivery |
+  | **Calls** | Daoris's internal calls on this line: the tools served over ACP (`ask`, `say`, `quest`) with their answers, permission asks with the judge's verdict and who settled them, requests with answerer, deadline and outcome (D387), plugin tool calls | Lines, Work, the bus |
+  | **Context** | per agent part, a share where the agent reports one; opened, what Daoris sent it (the brief, tools served, plugin servers, the owner's words), the rest as *the agent's own*; *not reported* where an agent gives no figure | Agents, Lines |
+  | **MCP** | the servers and tools served to each part, connected or failed | Agents |
+  | **Usage** | each account's windows with resets, this line's tokens per part | Agents |
+
+  It absorbs the earlier session panel (Passage, Running, Made) and the inspector: a press on a finding, a file, a
+  requirement or a call opens its detail over the cards with a back press, and the front desk stands there on Studio and
+  Settings. Shown from 80rem, by a press in the bar or Ctrl+Alt+B, kept per window; below that the bar wears one chip from
+  the same rows (*3 of 5 · +120 -30 · 2 agents running*) that opens it over the pane. A ring under the composer shows the
+  account's fullest window and opens Usage. Home has no rail (no selection); the Asks page reuses it grouped by repository.
+  What the plan pulls in from the old window, and why, is in the steward's scratch (`window-design/pull-in.md`).
 - **Status bar** (24px): rows of kind `status` from the core, drawn as items: host state, waits on you, moving, accounts in a
   sentence, the language, the version. An item with an act is a press; the page computes none of the numbers.
 - **Palette** (Ctrl+K, also the sidebar's field): a box over a scrim, 640px. The core answers `OPEN { place: "palette", query }`
   with rows of kind `command` (places, sessions, acts, settings, and *Ask the front desk: "…"* last); arrows move, Enter presses
   the row's first act. The page ranks and matches nothing.
 - **Narrow**: under 64rem the sidebar is a drawer over the pane (a menu press in the bar, Esc closes) and the parts leave the
-  bar; under 45rem the activity bar becomes the bottom tabs, the status bar goes (its count is the Home tab's), the inspector
+  bar; under 45rem the activity bar becomes the bottom tabs, the status bar goes (its count is the Home tab's), the rail
   is a full sheet, the decision card's answers stack, and the side gutter is 16px. No horizontal scroll at any width.
 
 ## 2. The places
@@ -61,7 +79,7 @@ Every place is a root row whose children are **region rows** (`…/side`, `…/m
 | **Session** `#session/<id>` | conversations | The transcript (below), the composer where the line takes words. |
 | **Front desk** `#desk` | conversations | The same transcript template: the assistant's conversation, its proposals as decision cards. |
 | **Asks** `#asks`, `#ask/<id>` | the asks, newest first | One ask: the owner's words, its requirements each with its evidence, a lane per repository with its quest and line (a press opens the session), what waits on what. |
-| **Studio** `#studio` | Accounts, Repositories (later Roles, Connectors) | Accounts: one card each (agent, name, state mark, limit and reset as the row words them, acts: sign in, switch off, rename), *Add an account* opening the three-step flow in place. Repositories: one line each (name, folder shown as a middle-cut path, state), *Add a repository* with the folder dialog. *Ask the front desk* opens the inspector. |
+| **Studio** `#studio` | Accounts, Repositories (later Roles, Connectors) | Accounts: one card each (agent, name, state mark, limit and reset as the row words them, acts: sign in, switch off, rename), *Add an account* opening the three-step flow in place. Repositories: one line each (name, folder shown as a middle-cut path, state), *Add a repository* with the folder dialog. *Ask the front desk* opens it in the rail. |
 | **Settings** `#settings` | the domains (Appearance, Language, Risk policy, Updates, About) | One domain: setting rows (label, hint, control), each a row of kind `setting` whose acts carry the value. |
 
 **A session's transcript** reads like a conversation, in the core's time order, one renderer per shape:
@@ -106,7 +124,7 @@ properties. Components name roles, never a value; only `tokens.css` holds one.
   are full width; authored text carries its own `lang`. `font-synthesis-style: none` (an ideograph has no italic). Emphasis by
   weight (400, 600). Measure 72ch.
 - **Space**: a 4px grid, `space-1…8` = 4, 8, 12, 16, 24, 32, 48, 64. Named sizes: control 32, control-sm 28, row 32, row-2 44,
-  statusbar 24, activity 48, side 300, inspector 400, palette 640.
+  statusbar 24, activity 48, side 300, rail 400, palette 640.
 - **Radius**: control 6, card 8, overlay and composer 12, pill 999 (the earlier 4 / 6 / 8, each one step rounder; rows have none).
 - **Elevation**: borders, not shadows; a shadow only on what floats (palette, menu, toast).
 - **Motion**: quick 120ms (hover, press), move 180ms (expand, a drawer, a card settling), sheet 240ms, hold 1000ms (the held
@@ -161,10 +179,10 @@ One CSS file beside each component, in tokens only. A layer imports only the lay
 | `side-list` (sections of side-items) | empty, loading | new |
 | `palette` | closed, open, no match | new |
 | `status-bar`, `activity-bar` | — | new; replace the rail in `frame` |
-| `inspector` | closed, open, sheet | new |
+| `rail` (cards as sections, a detail over them with a back press, the chip) | closed, open, sheet, chip; a card empty, loading, not reported | new; absorbs the inspector |
 | `toasts` | — | new |
 
-**Templates**: `shell` (activity bar, sidebar, pane, inspector, status bar, the narrow forms; replaces `frame`), `reading`
+**Templates**: `shell` (activity bar, sidebar, pane, rail, status bar, the narrow forms; replaces `frame`), `reading`
 (bar, scrolling column, docked composer), `board` (bar and sections, for Studio, Settings and Asks).
 **Places**: `home`, `session` (also the front desk), `asks`, `studio`, `settings`; each composes one template and organisms.
 **Core**: `store`, `views`, `translate`, `dialogs` reused; `router` reads the places from `place/shell` and adds `#desk`, `#ask/`,
@@ -199,7 +217,7 @@ component's CSS in tokens. Nothing is imported from the reference area, and noth
 - Ported: `Button` (variants, the rule that a button is `type="button"` unless it says it submits); `Dot` / `DotMark` (shape by
   tone, the word is the name) into `state-mark`; `MetaLine`; `MonoWell` as `well`; `MiddlePath`; `Pill`, `Chip` (the drawing
   alone); `Card`'s frame and edges (wait, failed), `CardHeader`, `Prose` / `Inline` / `CodeText` into `prose`; `Note`;
-  `EmptyState`; `Drawer` (its focus trap, for the narrow sidebar and the inspector sheet); `Tip`, `CountBadge`; `Segmented`,
+  `EmptyState`; `Drawer` (its focus trap, for the narrow sidebar and the rail sheet); `Tip`, `CountBadge`; `Segmented`,
   `CheckField`, `SelectField`; `SettingList` / `SettingRow` / `FormField`; `ChipCombobox` (cut to what `pick` needs); `Toasts`;
   `Mark` (the seal) for the sidebar's head; `PhaseList` / `Elapsed`; `ExternalLink`; `theme.ts`'s three-state apply.
 - Replaced: `Icon`'s Lucide roster (a dependency; an in-house sprite keeps the names); `Pill.tsx`'s tone tables and
@@ -213,7 +231,7 @@ component's CSS in tokens. Nothing is imported from the reference area, and noth
   path, status) inside `fold`; `SessionRow`'s anatomy as `side-item` and `SessionList`'s group heads as `side-list`;
   `Composer`'s box, its queued-words row and its rule that finish and stop are never one button; `InlineConfirm`'s contract
   (an act hears done or refused, the refusal is said whole where pressed, focus returns) into `row-acts`; `frame.tsx`'s
-  activity bar and status bar item anatomy; `RightDock` as `inspector`; the palette's box and keys; `GetStarted`'s ordered
+  activity bar and status bar item anatomy; `RightDock` and the session panel (Passage, Running, Made) as `rail`; the palette's box and keys; `GetStarted`'s ordered
   steps; Ask Daoris's place in the dock, its starters and the palette's *Ask: "…"* line, as the front desk; `SettingsView` and
   `DomainList`'s list-and-page layout, `AppearanceDomain`.
 - **The account flow, ported whole in what the owner sees**: `AddAccount`'s three steps (signing back in? use its row; the
@@ -272,15 +290,22 @@ Each is small, visible in the window, tests first where it has a behaviour, and 
 | 2 | **Transcript.** Shapes for story rows; `prose`, `fold`, `said-head`, `transcript`, `run-card`; follow-the-foot scrolling; `reading` template. | A session reads as a conversation with its run inline | +800 |
 | 3 | **Decision card and acts.** Restyle; the held press's fill; `note`, `toasts`; settled and withdrawn states. | Answering feels finished, on Home and in a session | +300 |
 | 4 | **Home and the composer.** One `composer` with `pick`; Home's sections, greeting, *Caught up*; `side-list` with the sections. | Open the window, type, follow | +450 |
-| 5 | **Studio and the account flow.** `account-card`, `sign-in`, `phase-list`, repository lines; Agents sends phase rows. | Add an account in three steps and watch it sign in | +800 |
-| 6 | **Palette and keys.** `palette`, `keys`; the `palette` place in Views. | Ctrl+K reaches anything | +400 |
-| 7 | **Narrow and the inspector.** The drawer, the bottom tabs, the sheet; findings open in the inspector. | The window works beside an editor | +450 |
-| 8 | **The front desk.** The agent and its tools in C#; proposal rows; `#desk`; *Get started*; the palette's *Ask* line. | Set up by saying so, one press per act | +250 |
-| 9 | **Settings.** `board` template, `setting-row` and controls; Appearance, Language, the risk policy read-only first. | Theme and language chosen in the window | +450 |
-| 10 | **Asks.** The ask page: requirements with evidence, a lane per repository. | One ask across repositories | +500 |
+| 5 | **Studio and the account flow.** `account-card`, `sign-in`, `phase-list`, repository lines; Agents sends phase rows; an account's plan, windows and *Read again* (never probed on a timer); a per-account switch. | Add an account in three steps, watch it sign in, read its allowance | +850 |
+| 6 | **Palette, keys, search.** `palette`, `keys`; the `palette` place in Views; settings found in the palette; side search. | Ctrl+K reaches anything | +420 |
+| 7 | **The session rail and narrow.** The `rail` region with Environment, Progress and Changes, the chip; the drawer, the bottom tabs, the sheet; the inspector absorbed. | What a session is and has made, beside it; the window works beside an editor | +650 |
+| 8 | **The front desk.** The agent and its tools in C#; proposal rows; `#desk`; *Get started*; the palette's *Ask* line; starters. | Set up by saying so, one press per act | +300 |
+| 9 | **Settings.** `setting-row` and controls; Appearance, Language, the risk policy settable; the machine's and the owner's settings only. | Theme, language and policy chosen in the window | +450 |
+| 10 | **Asks.** The ask page: requirements with evidence, a lane per repository, the rail reused. | One ask across repositories | +450 |
+| 11 | **The session, pinned and caught up.** The state line (state, cause, age); open waits pinned above the composer; *Since you left*; never-folded rules; stop, finish and *Send now* apart; the limit wait line; the rail's **Agents** card (every actor on the line and its state). | What is true now stays in view; coming back reads in ten seconds | +490 |
+| 12 | **Set a repository up.** Choices, the plan, Apply, outcome per step; a setting on its thing (`board`). | A repository ready for work without a file edited by hand | +400 |
+| 13 | **Announce and survive.** An OS notice, a taskbar count, a toast that stays while a wait is unshown; *page stopped*, *host not answering*. | A wait reaches the owner outside the window | +120 |
+| 14 | **Requests, talk, plugin rows.** Every wait names its request (who answers, until when, who is next); the rail's **Calls** card; agents' asks and panels as story rows; a plugin's rows. | Who answers what, and Daoris's own calls, in view | +350 |
+| 15 | **What each agent holds.** The rail's Context, MCP and Usage cards and the ring under the composer, after measuring what each ACP adapter reports. | Context share, servers and tokens per agent part | +200 |
 
-Total +5,100, about 6,300 with today's page; 1,700 lines stay in reserve. A slice that would pass its budget redraws its note.
-Slices 1 to 4 are the main experience and go first, in order; 5 and 6 can run beside each other; 8 needs 5.
+Total about +4,700 for slices 5 to 15, near 6,350 with the page at slice 4; the rest of 8,000 stays in reserve. A slice that
+would pass its budget redraws its note. Order toward M2: 5, then 12, with 11 beside 5 and 6 beside both (three open at most);
+7 follows 11; 8 needs 5 and 7; 9 needs 12; 10 needs 7; 13 runs beside anything; 14 follows the bus's first path; 15 follows
+7 and starts with the adapters' measurement.
 
 ## 8. Left out
 
