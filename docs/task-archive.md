@@ -5,6 +5,12 @@ the per-task record. Entries preserve their original wording so the archive stay
 
 Rows finished before the rebuild (D379) are in the reference area's copy of this file (`local/reference/docs/task-archive.md`).
 
+- **The window's first slice, on Shenora (2026-12-01, views, desktop, page, host; D382, D383, D384):** the desktop is a Shenora
+  app that runs the Host's units in process; Views is its IPC module and the owner's seat (the page pinned to its own origin),
+  Home draws the waiting, moving and finished rows with the decision card in React atomic layers held by a layer check, and the
+  headless host opens a console seat only with `--seat console`. The owner pressed Yes in the real window and the question was
+  answered by the owner's actor. Desktop 212, views 287, page 481 production lines.
+
 - **The doctrine rebuilt in C#, CANONPRUNE1 with it (2026-12-01, doctrine; D381):** one executable with two commands
   (`apply` writes the brief's block, the entries as the agent's skills and the lock; `check` covers the managed parts, private
   names, links and the brief's budget), ten rules in about 300 words, eight entries, one declaration (`daoris.json`, with
