@@ -6,9 +6,7 @@
 .rail-card-head .text { font-size: var(--text-caption); margin-left: auto; }
 .rail-items { display: flex; flex-direction: column; gap: var(--space-1); }
 .rail-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: var(--space-1); }
-.rail-card .card { border: 0; background: none; }
-.rail-card .agent-row, .rail-card .row-line { padding: var(--space-1) 0; }
-.rail-card .requirement { padding: var(--space-1) 0; }
+.rail-card { --requirement-pad-block: var(--space-1); --requirement-pad-inline: 0; }
 .rail-detail { display: flex; flex-direction: column; gap: var(--space-2); }
 .rail-detail-head { display: flex; align-items: center; gap: var(--space-2); }
 .rail-detail > .button .icon { transform: rotate(180deg); }

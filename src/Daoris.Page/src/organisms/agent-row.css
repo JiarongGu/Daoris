@@ -1,4 +1,4 @@
-.agent-row { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-3); }
+.agent-row { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-1) 0; }
 .agent-main { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
 .agent-main .time { margin-left: auto; font-size: var(--text-caption); color: var(--ink-faint); }
 .agent-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-1); }

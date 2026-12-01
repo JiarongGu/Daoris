@@ -40,13 +40,13 @@ public interface ILines
     Task HandOverAsync(LineId line, AgentId agent, string by, CancellationToken ct);   // the next part on another agent, briefed
     Task StopAsync(LineId line, string reason, CancellationToken ct);
     Task LookAsync(CancellationToken ct);
-    IRowSource Rows { get; }                                                       // kind `line`, its parts as children
+    IRowSource Rows { get; }                                                       // kind `line`, its parts as children, and kind `fact` rows about it
 }
 ```
 
 ## Inside
 
-- **Facts.** A fact log per line (the kernel's): `PartOpened(agent, account, conversation, why)`, `Said(words, level, by)`,
+- **Facts.** A fact log per line (the kernel's): `PartOpened(agent, account, conversation, why, access)`, `Said(words, level, by)`,
   `Delivered(said)`, `TurnEnded(part)`, `PartEnded(part, kind)`, `Submitted(commit)`, `Moved(why)`, `Stopped(reason)`; for a queued word the owner takes back,
   changes or sends now, `Withdrawn(word)`, `Reworded(word, words)` and `Hastened(word)` (one fact raises it to `now`, under the gate hold the decision runs in); and
   the owner's acts, each recorded with their actor: `Finishing(word, by)` (Daoris's words to wrap up, held for the end of a turn, which it never starts) and
@@ -92,7 +92,9 @@ public interface ILines
   `part` row each (agent, tier ran, account by its name, started, ended with its kind; what it does now as WaitsOn: thinking, between turns, a permission, at
   its limit; `stop-turn` while it runs; its last message as an `output` row), and beside them a `word` row for each word the owner has queued (their own,
   ordinary, held: `send-now`, `remove`, `edit`), labelled with what it waits for; Delivery's findings and Daoris's own words are never offered. In the story a
-  word taken back says so, a changed word shows what was told, and the owner's presses are window words. Words in `src/Daoris.Lines/Words.json`.
+  word taken back says so, a changed word shows what was told, and the owner's presses are window words. Beside them stand `Fact` rows (kind `fact`, about the line by `Subject`, no state mark) for the session rail: the repository, the access the builder
+  runs with (from the part that last opened) and, once it has landed, where. Each act is a short word with its sentence as the tip (`lines.act.<verb>` and `.tip`), and a
+  word Daoris said itself (a nudge, a red gate it passed on) is worded in the story, not named by its raw author. Words in `src/Daoris.Lines/Words.json`.
 
 ## Behaviours to prove (with the stub agent, scratch repositories, and Work, Delivery and Copies wired)
 

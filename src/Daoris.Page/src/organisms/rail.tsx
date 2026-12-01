@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { counted, show, ui } from "../core/translate.ts";
-import { closeFloats, toggleRail, useSheetOpen } from "../core/rail.ts";
+import { close, overlay } from "../core/overlay.ts";
+import { toggleRail, useSheetOpen } from "../core/rail.ts";
 import { useRow } from "../core/views.tsx";
 import { Box } from "../atoms/box.tsx";
 import { Button } from "../atoms/button.tsx";
@@ -13,12 +14,13 @@ import { StateMark } from "../molecules/state-mark.tsx";
 import { RowView } from "./row-view.tsx";
 import "./rail.css";
 
-/// A row of a card with the press that opens its detail over the cards.
+/// A row of a card with the press that opens its detail over the cards. A fact has no more to say than its line, so it has no press.
 function Item({ id, open }: { id: string; open: (id: string) => void }) {
+  const row = useRow(id);
   return (
     <Box className="rail-item">
       <RowView id={id} />
-      <Button size="square" variant="ghost" onClick={() => open(id)} title={ui("rail.detail")} aria-label={ui("rail.detail")}><Icon name="chevron" /></Button>
+      {row && row.shape !== "Fact" ? <Button size="square" variant="ghost" data-opener={id} onClick={() => open(id)} title={ui("rail.detail")} aria-label={ui("rail.detail")}><Icon name="chevron" /></Button> : null}
     </Box>
   );
 }
@@ -40,11 +42,25 @@ function RailCard({ id, open }: { id: string; open: (id: string) => void }) {
   );
 }
 
-/// A row's detail over the cards: what it is and how it is known in full, and the rows under it (an agent's or a gate's output, in a well that follows its end).
+/// A row's detail over the cards: what it is and how it is known in full, and the rows under it (an agent's or a gate's output, in a well that follows its end). The focus
+/// is on Back when it opens, and Esc goes back (before it closes the sheet: one thing at a time) unless the palette or the shortcuts sheet is over it.
 function Detail({ id, back }: { id: string; back: () => void }) {
   const row = useRow(id);
+  const box = useRef<HTMLElement>(null);
+  useEffect(() => { box.current?.querySelector("button")?.focus(); }, []);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const over = overlay()?.kind;
+      if (event.key !== "Escape" || over === "palette" || over === "keys") return;
+      event.preventDefault();
+      event.stopPropagation();
+      back();
+    };
+    addEventListener("keydown", onKey, true);
+    return () => removeEventListener("keydown", onKey, true);
+  }, [back]);
   return (
-    <Box className="rail-detail">
+    <Box className="rail-detail" reference={box}>
       <Button size="sm" variant="ghost" onClick={back}><Icon name="chevron" />{ui("rail.back")}</Button>
       {row ? (
         <>
@@ -64,10 +80,17 @@ function Detail({ id, back }: { id: string; back: () => void }) {
 export function Rail() {
   const region = useRow("region/rail");
   const [opened, setOpened] = useState<string | null>(null);
+  const [from, setFrom] = useState<string | null>(null);   // the card row whose press opened the detail: the focus goes back to it
+  const back = () => { setFrom(opened); setOpened(null); };
+  useEffect(() => {
+    if (opened !== null || from === null) return;
+    document.querySelector<HTMLElement>(`.rail [data-opener="${CSS.escape(from)}"]`)?.focus();
+    setFrom(null);
+  }, [opened, from]);
   return (
     <Box as="aside" className="rail" label={ui("rail.label")}>
-      <Box className="rail-close"><Button size="sm" variant="ghost" onClick={closeFloats}><Icon name="close" />{ui("rail.close")}</Button></Box>
-      {!region ? <Text tone="faint">{ui("rail.loading")}</Text> : opened ? <Detail id={opened} back={() => setOpened(null)} /> : (
+      <Box className="rail-close"><Button size="sm" variant="ghost" onClick={close}><Icon name="close" />{ui("rail.close")}</Button></Box>
+      {!region ? <Text tone="faint">{ui("rail.loading")}</Text> : opened ? <Detail id={opened} back={back} /> : (
         <>{region.children.map((id) => <RailCard key={id} id={id} open={setOpened} />)}</>
       )}
     </Box>

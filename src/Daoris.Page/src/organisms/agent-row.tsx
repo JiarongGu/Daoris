@@ -4,7 +4,6 @@ import type { Press } from "../core/views.tsx";
 import { Box } from "../atoms/box.tsx";
 import { Text } from "../atoms/text.tsx";
 import { Age } from "../atoms/time.tsx";
-import { Card } from "../molecules/card.tsx";
 import { MetaLine } from "../molecules/meta-line.tsx";
 import { RowActs } from "../molecules/row-acts.tsx";
 import { StateMark } from "../molecules/state-mark.tsx";
@@ -15,7 +14,7 @@ import "./agent-row.css";
 /// tier that ran, how long it has been at it, and the acts the unit offers (*Stop the turn*).
 export function AgentRow({ row, press }: { row: Row; press: Press }) {
   return (
-    <Card className="agent-row" data={row.id} state={row.state}>
+    <Box as="article" className="agent-row" data-row={row.id} data-state={row.state}>
       <Box className="agent-main">
         <StateMark state={row.state} quiet />
         <Text tone="strong">{show(row.title)}</Text>
@@ -26,6 +25,6 @@ export function AgentRow({ row, press }: { row: Row; press: Press }) {
       <Box className="agent-acts">
         <RowActs row={row} press={press} primary={false} />
       </Box>
-    </Card>
+    </Box>
   );
 }

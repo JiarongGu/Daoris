@@ -44,7 +44,7 @@ way per job; React and `@shenora/react` are the only runtime dependencies; every
   Daoris runs a mix of agents, the rail shows what passes through Daoris's own interfaces, not one agent's view:
   | Card | Holds | Rows from |
   |---|---|---|
-  | **Environment** | repository and copy, access mode | Lines, Copies |
+  | **Environment** | repository, the copy (*Open folder*), access mode: what the line runs in, not its parts | Lines, Copies |
   | **Agents** | every actor working for this line (builder parts, readers, holders, panel members, plugins): agent, family and maker, account, the tier that ran, its state now (thinking, in a tool, waiting on a permission, limited until, ended), elapsed, *Open* its output, *Stop* where offered | Lines, Delivery, Work, Agents, Kernel's held processes |
   | **Progress** | the requirements as a checklist (mark, attempt, tier), gate runs with *Open* and *Stop* | Delivery |
   | **Changes** | commits, changed files with +/-, the checks line, landed where | Copies, Delivery |
@@ -80,7 +80,7 @@ Every place is a root row whose children are **region rows** (`…/side`, `…/m
 | **Session** `#session/<id>` | conversations | The transcript (below), the composer where the line takes words. |
 | **Front desk** `#desk` | conversations | The same transcript template: the assistant's conversation, its proposals as decision cards. |
 | **Asks** `#asks`, `#ask/<id>` | the asks, newest first | One ask: the owner's words, its requirements each with its evidence, a lane per repository with its quest and line (a press opens the session), what waits on what. |
-| **Studio** `#studio` | Accounts, Repositories as links to their sections, each with its count the core states (later Roles, Connectors) | Accounts: one card each (agent, name, state mark, limit and reset as the row words them, acts: sign in, switch off), the form that adds one standing first in its section (slice 5; rename comes later) and offering only the agents the window can sign in. Repositories: one line each (name, folder shown as a middle-cut path, state), *Add a repository* with the folder dialog; a repository's line opens its set-up (`#repository/<name>`, `16-setup.md`): its settings, the plan and what Apply did. *Ask the front desk* opens it in the rail. |
+| **Studio** `#studio` | Accounts, Repositories as links to their sections, each with its count the core states (later Roles, Connectors) | Accounts: one card each (agent, name, state mark, limit and reset as the row words them, acts: sign in, switch off), the form that adds one standing first in its section (slice 5; rename comes later) and offering only the agents the window can sign in. Repositories: one line each (name, state, and *Open folder*, which the desktop answers; no row carries a machine path), *Add a repository* with the folder dialog; a repository's line opens its set-up (`#repository/<name>`, `16-setup.md`): its settings, the plan and what Apply did. *Ask the front desk* opens it in the rail. |
 | **Settings** `#settings` | the domains (Appearance, Language, Risk policy, Updates, About) | One domain: setting rows (label, hint, control), each a row of kind `setting` whose acts carry the value. |
 
 **A session's transcript** reads like a conversation, in the core's time order, one renderer per shape:
@@ -165,7 +165,7 @@ One CSS file beside each component, in tokens only. A layer imports only the lay
 | `setting-row` (label, hint, control), `segmented`, `check`, `select` | rest, focus, disabled | `setting-row` built (slice 12) under the `setting` organism; the rest with slice 9 |
 | `passage` (a `well` under its caption; `Shape.Well`) | — | built (slice 12) |
 | `phase-list` (done with its time, now with time running, waits on you, failed with its sentence, to come) | — | built (slice 5) |
-| `middle-path` (a path cut in its middle) | — | new |
+| `middle-path` (a long unbroken text cut in its middle; no row carries a path now, so it cuts long names) | — | new (`cut`) |
 | `toast` | ok, error | new |
 
 **Organisms**

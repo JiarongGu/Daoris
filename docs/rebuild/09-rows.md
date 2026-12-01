@@ -14,14 +14,15 @@ public sealed record Text(Words? Words, string? Authored);   // exactly one, enf
 
 public enum RowState { Idle, Working, Waiting, NeedsYou, Done, Failed, Off }
 
-public sealed record Act(string Verb, Words Label, bool Confirm);   // a press the row offers; the page shows only these
+public sealed record Act(string Verb, Words Label, bool Confirm, bool Needs = false, Words? Tip = null);   // a press the row offers; the page shows only these: a short label, the sentence that says what it does as its tip
 public sealed record Evidence(string How, DateTimeOffset AsOf, string? Tier);   // How: read, said, measured, guessed
 
 public sealed record Row(
     string Id, string Kind, long Version,
     Text Title, Text? Detail,
     RowState State, Text? WaitsOn, DateTimeOffset? Since, DateTimeOffset? Deadline,
-    IReadOnlyList<Act> Acts, Evidence Evidence, IReadOnlyList<string> Children);
+    IReadOnlyList<Act> Acts, Evidence Evidence, IReadOnlyList<string> Children,
+    /* Shape, Subject, Opens, Form, Class as 13-window.md names them, and */ IReadOnlyDictionary<string, int>? Figures = null);   // Figures: numbers a place sums, never read back out of words
 
 public abstract record RowChange;
 public sealed record Upserted(Row Row) : RowChange;
@@ -47,7 +48,8 @@ public interface IRowSource
   highest version each id has had, a removal's included, so a row that comes back is above all of them.
 - **Acts are the only buttons.** A press names a verb the row offered; anything else is refused with its words.
 - **No machine path, credential or account secret in any field.** A shared host may relay rows; a row is safe to show
-  anyone the owner shows the window to.
+  anyone the owner shows the window to. A folder is the owner's to open, so a row names the slot or the repository and offers the act `open-folder`, which the
+  desktop answers by opening the folder it reads from its own records.
 - **Evidence is honest.** `How` says whether the value was read from the agent, said by it, measured here or guessed;
   `AsOf` is when; `Tier` is the model tier that ran, where a model ran.
 - **Words are keys.** Every `Words.Key` exists in the English and Chinese catalogues (`src/Daoris.Page/locales/`, made in

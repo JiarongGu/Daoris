@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from "react";
 
-/// What floats over the window now: the palette (`side` when it is the side panel's own search) or the shortcuts sheet; nothing when neither.
-export type Overlay = { kind: "palette"; side: boolean } | { kind: "keys" } | null;
+/// What floats over the window now: the palette (`side` when it is the side panel's own search), the shortcuts sheet, the side panel as a drawer (under 64rem) or the
+/// session rail as a sheet (under 80rem); nothing when none. One thing at a time: Esc closes it, and the focus goes back to where it was.
+export type Overlay = { kind: "palette"; side: boolean } | { kind: "keys" } | { kind: "drawer" } | { kind: "sheet" } | null;
 
 let shown: Overlay = null;
 let back: HTMLElement | null = null;   // where the focus was, so closing returns it there
@@ -28,6 +29,12 @@ export function show(next: NonNullable<Overlay>): void {
   for (const listener of [...listeners]) listener();
 }
 
+/// Opens an overlay of this kind, or closes it where it is the one open (a press that opens a thing opens it again to put it away).
+export function toggle(next: NonNullable<Overlay>): void {
+  if (shown?.kind === next.kind) close();
+  else show(next);
+}
+
 /// Closes what floats and returns the focus to where it was.
 export function close(): void {
   if (!shown) return;
@@ -35,4 +42,9 @@ export function close(): void {
   for (const listener of [...listeners]) listener();
   back?.focus();
   back = null;
+}
+
+/// Closes the drawer or the rail's sheet where one is open (a place was entered), and nothing else: a palette that is open stays.
+export function closeAside(): void {
+  if (shown?.kind === "drawer" || shown?.kind === "sheet") close();
 }

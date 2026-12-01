@@ -19,7 +19,7 @@ function Shown({ place }: { place: string }) {
     case "asks": return <Asks place={place} />;
     case "studio": return <Studio place={place} />;
     case "home": return <Home place={place} />;
-    default: return <Session place={place} />;
+    default: return <Session key={place} place={place} />;   // a new place starts its rail afresh: no detail of the last line stays open
   }
 }
 

@@ -36,5 +36,5 @@ export function ActButton({ act, primary, press }: { act: Act; primary: boolean;
         onKeyUp: (e: KeyboardEvent) => { if (e.key === " " || e.key === "Enter") stop(); },
       }
     : { onClick: () => void send() };
-  return <Button variant={primary ? "primary" : "default"} holding={holding} disabled={sending} title={sending ? ui("act.sending") : act.confirm ? ui("act.hold") : undefined} {...held}>{say(act.label)}</Button>;
+  return <Button variant={primary ? "primary" : "default"} holding={holding} disabled={sending} title={sending ? ui("act.sending") : act.confirm ? ui("act.hold") : act.tip ? say(act.tip) : undefined} {...held}>{say(act.label)}</Button>;
 }
