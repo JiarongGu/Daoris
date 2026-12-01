@@ -121,7 +121,7 @@ Ctrl+K (or the side panel's field) opens a 640px box over a scrim. Its rows are 
 Behaviours proved (tests first: `PaletteTests.cs`, `ViewsTests.cs`, `core/keys.test.ts`):
 1. An empty query lists the places, the conversations and the acts a row offers, never an irreversible one or one that needs the owner's words.
 2. A query keeps what matches, best first, and its last row puts the words to the front desk.
-3. Settings are found by name in the reader's language, once the place that shows them exists.
+3. Settings (theme, language, risk policy, machine settings) are found by name in the reader's language and open their domain's page (`settings`, `settings/<domain>`).
 4. The side's search is the palette filtered to the side's own conversations.
 5. A press on an act row goes to the row it is about with the version listed, as the owner; a verb the row does not offer, an act the row has stopped offering and a row of a closed palette are refused.
 6. An account is signed in from the palette through the module while the open place stays open.
@@ -171,7 +171,7 @@ Behaviours proved (tests first, `DeskTests` over the stub agent, `ViewsTests`, `
 7. *Get started* advances as the machine's facts change, each step as of its reading, and with no agent the desk points at the form.
 8. Home stands *Get started* first while a step is to do, the empty desk offers the steps left, and the palette's last row presses the desk with the words.
 
-Not yet: the desk in the rail of the Studio and Settings (Settings is slice 9), *Set up with the front desk* on *Get started*, a desk kept across a restart, a
+Not yet: the desk in the rail of the Studio and Settings (Settings is built, slice 9), *Set up with the front desk* on *Get started*, a desk kept across a restart, a
 sign-in's phases inside its proposal's card, the focus chip.
 
 ## Slice 11: the session, pinned and caught up
@@ -234,5 +234,5 @@ Behaviours proved (tests first, `ViewServiceTests`, `caption.test.ts`, `keys.tes
 2. What waits on the owner is counted once, on the strip, and goes Home.
 3. A press on the strip drags only past the drag distance, so a still click is nothing and a double click arrives; Ctrl+B is the sidebar and Ctrl+Alt+B the rail. A lone Alt does not take the keyboard into the system menu (the form answers `SC_KEYMENU`, an interim until Shenora does; Alt+Space still opens the menu).
 
-Then, one slice each: the launcher and the swap (versioned builds, a current pointer, a drain and the recovery path); Settings. `Daoris.Web` stays in the
+Then, one slice each: the launcher and the swap (versioned builds, a current pointer, a drain and the recovery path). `Daoris.Web` stays in the
 reference area; nothing of it is read.
