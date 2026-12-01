@@ -247,6 +247,22 @@ public class LinesTests
     }
 
     [Fact]
+    public void A_live_line_states_the_form_it_takes_words_in_and_a_line_that_is_over_states_none()
+    {
+        var started = new Started("q", "r", "run", "q", "T", "B", "A", "base", "c", "p", "stub");
+        LineState Of(params LineFact[] facts) => LineState.Of(facts.Select(f => (DateTimeOffset.UnixEpoch, f)).Prepend((DateTimeOffset.UnixEpoch, (LineFact)started)));
+
+        var live = LineRows.Describe("q", Of()).First();
+        var over = LineRows.Describe("q", Of(new Stopped("done with it"))).First();
+
+        Assert.Equal(("say", "words"), (live.Form!.Send.Verb, live.Form.Field));
+        Assert.True(live.Offers("say") && live.Offers("stop"));
+        Assert.DoesNotContain(live.Acts, a => a.Verb == "say");   // the send is the form's, the window draws the other acts where it likes
+        Assert.Null(over.Form);
+        Assert.False(over.Offers("say"));
+    }
+
+    [Fact]
     public void What_is_told_at_one_turn_and_in_a_first_prompt_never_passes_the_limit()
     {
         WordView Word(int id, int length) => new(id, new string('w', length), Level.Ordinary, "owner", null, Phase.Held);

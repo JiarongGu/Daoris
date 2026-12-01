@@ -61,7 +61,7 @@ internal sealed class LineRows : IRowSource
             row = known.GetValueOrDefault(press.RowId).Row;
         }
         if (row is null) return Refuse(LinesWords.RefusedRow, ("id", press.RowId));
-        if (row.Acts.All(a => a.Verb != press.Verb)) return Refuse(LinesWords.RefusedVerb, ("verb", press.Verb));
+        if (!row.Offers(press.Verb)) return Refuse(LinesWords.RefusedVerb, ("verb", press.Verb));
         var line = press.RowId[(LineKind.Length + 1)..];
         if (press.Verb == "stop") await stop(line, ct);
         else if (press.Verb == "hand-over")
@@ -126,10 +126,12 @@ internal sealed class LineRows : IRowSource
             _ => (RowState.Waiting, Text.Of(LinesWords.WaitsRun)),
         };
         IReadOnlyList<Act> acts = state.Over ? [] :
-            [new Act("say", LinesWords.Say(LinesWords.ActSay), false), new Act("hand-over", LinesWords.Say(LinesWords.ActHandOver), false), new Act("stop", LinesWords.Say(LinesWords.ActStop), true)];
+            [new Act("hand-over", LinesWords.Say(LinesWords.ActHandOver), false), new Act("stop", LinesWords.Say(LinesWords.ActStop), true)];
+        // What the owner says to a live line goes in a box of its own: saying is the form's send, not one of the line's other acts.
+        var form = state.Over ? null : new FormSpec(new Act("say", LinesWords.Say(LinesWords.ActSay), false), "words", LinesWords.Say(LinesWords.FormWords), 3);
         var parts = state.Parts.Select(p => PartRow(line, p)).ToList();
         yield return new Row(id, LineKind, 0, Text.Written(state.Started.Title), Text.Written(state.Started.Branch), rowState, waits, state.Since, null,
-            acts, new Evidence("read", state.Since, null), [.. parts.Select(p => p.Id)], Subject: line);   // a line is published under its quest's id: what a run and a question about it name
+            acts, new Evidence("read", state.Since, null), [.. parts.Select(p => p.Id)], Subject: line, Form: form);   // a line is published under its quest's id: what a run and a question about it name
         foreach (var part in parts) yield return part;
     }
 

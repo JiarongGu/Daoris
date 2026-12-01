@@ -251,6 +251,21 @@ public class ViewsTests
     }
 
     [Fact]
+    public async Task Each_composer_states_the_form_it_takes_words_in_and_what_it_asks_the_owner_to_pick()
+    {
+        using var home = new Home();
+        await using var page = new Page(home);
+
+        var opened = await page.OpenShowingAsync("home", "composer/ask");
+
+        var ask = Row(opened, "composer/ask")!;
+        Assert.Equal(("Form", "ask", "words", "repo"), ((string?)ask["shape"], (string?)ask["form"]!["send"]!["verb"], (string?)ask["form"]!["field"], (string?)ask["form"]!["pick"]));
+        Assert.Empty(ask["acts"]!.AsArray());
+        var studio = await page.OpenShowingAsync("studio", "composer/repository");
+        Assert.Equal(("name", "path"), ((string?)Row(studio, "composer/repository")!["form"]!["field"], (string?)Row(studio, "composer/repository")!["form"]!["folder"]));
+    }
+
+    [Fact]
     public async Task A_press_from_the_anonymous_pipe_or_on_a_row_outside_the_open_place_is_refused()
     {
         using var home = new Home();

@@ -50,7 +50,7 @@ sealed class OwnerRows(Home home, Units units, Verbs verbs, Daoris.Kernel.IClock
             row = known.TryGetValue(press.RowId, out var found) ? found.Row : null;
         }
         if (row is null) return Refuse("host.refused.row");
-        if (row.Acts.All(a => a.Verb != press.Verb)) return Refuse("host.refused.verb");
+        if (!row.Offers(press.Verb)) return Refuse("host.refused.verb");
         string? Field(string name) => press.Payload is { ValueKind: JsonValueKind.Object } p && p.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(v.GetString()) ? v.GetString() : null;
         // A pick is the id of one of the composer's own choices, never its display text.
         string? Picked(string name, string prefix) => Field(name) is { } id && id.StartsWith(prefix, StringComparison.Ordinal) && row.Children.Contains(id) ? id[prefix.Length..] : null;
@@ -82,10 +82,11 @@ sealed class OwnerRows(Home home, Units units, Verbs verbs, Daoris.Kernel.IClock
                 new Row($"repository/{r.Key}", "repository", 0, Text.Written(r.Key), Text.Written(r.Value), RowState.Idle, null, null, null, [], Seen("read"), [])).ToList();
             var agents = units.Fleet.Known.Where(a => units.Accounts.MachineHomeOf(a.Id) is not null).Select(a =>
                 new Row($"choice/agent/{a.Id.Value}", "choice", 0, Text.Written(a.Id.Value), null, RowState.Idle, null, null, null, [], Seen("read"), [])).ToList();
-            Row Composer(string id, string verb, IReadOnlyList<Row> children) =>
-                new($"composer/{id}", ComposerKind, 0, Text.Of($"host.composer.{id}"), null, RowState.Idle, null, null, null,
-                    [new Act(verb, new Words($"host.act.{id}"), false)], Seen("measured"), [.. children.Select(c => c.Id)], Shape.Form);
-            foreach (var fresh in new[] { Composer("ask", "ask", repositories), Composer("repository", "add", []), Composer("account", "add", agents) }.Concat(repositories).Concat(agents))
+            // What each composer takes: the act that sends, the field the words fill, and the one of its children to pick (named by the payload key it fills).
+            Row Composer(string id, string verb, IReadOnlyList<Row> children, string field, int lines, string? pick = null, bool folder = false) =>
+                new($"composer/{id}", ComposerKind, 0, Text.Of($"host.composer.{id}"), null, RowState.Idle, null, null, null, [], Seen("measured"), [.. children.Select(c => c.Id)], Shape.Form,
+                    Form: new FormSpec(new Act(verb, new Words($"host.act.{id}"), false), field, new Words($"host.form.{field}"), lines, pick, pick is null ? null : new Words($"host.form.pick.{pick}"), folder ? "path" : null));
+            foreach (var fresh in new[] { Composer("ask", "ask", repositories, "words", 3, "repo"), Composer("repository", "add", [], "name", 1, folder: true), Composer("account", "add", agents, "name", 1, "agent") }.Concat(repositories).Concat(agents))
             {
                 var content = JsonSerializer.Serialize(fresh);
                 if (known.TryGetValue(fresh.Id, out var last) && last.Content == content) continue;
