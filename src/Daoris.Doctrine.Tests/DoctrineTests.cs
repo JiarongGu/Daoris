@@ -114,6 +114,24 @@ public sealed class DoctrineTests
     }
 
     [Fact]
+    public void Apply_with_plan_names_each_file_apply_then_writes_and_writes_nothing()
+    {
+        using var scratch = new Scratch();
+        var canon = CanonIn(scratch, "canon", ("alpha", "you split a task", "Steps."));
+        var before = scratch.Snapshot();
+
+        var planned = Run(scratch, canon, "apply", "--plan");
+
+        Assert.Equal(0, planned.Code);
+        Assert.Equal(before, scratch.Snapshot());
+        var lines = planned.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        Assert.Equal(["write AGENTS.md", "write .claude/skills/alpha/SKILL.md", "write daoris.lock"], lines);
+        Assert.Equal(0, Run(scratch, canon, "apply").Code);
+        Assert.All(lines, line => Assert.True(File.Exists(scratch.At(line["write ".Length..]))));
+        Assert.Equal("", Run(scratch, canon, "apply", "--plan").Output);   // nothing is left to write
+    }
+
+    [Fact]
     public void Text_outside_the_markers_survives_byte_for_byte_and_a_dropped_rule_is_absent()
     {
         using var scratch = new Scratch();
