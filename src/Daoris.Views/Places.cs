@@ -95,7 +95,7 @@ public static class Places
             return Place(place, "views.place.repository",
             [
                 new Section("section/setup-choices", "views.repository.choices", settings),
-                new Section("section/setup-plan", "views.repository.plan", Mine("plan"), Lead: Own($"setup/{name}/apply")),
+                new Section("section/setup-plan", "views.repository.plan", Mine("plan"), Text.Of("views.repository.plan.detail"), Lead: Own($"setup/{name}/apply")),
                 .. steps.Count > 0 ? [new Section("section/setup-steps", "views.repository.steps", steps)] : Array.Empty<Section>(),
             ], [], side: StudioSideOf(accounts, repositories), belongs: "studio") with { TitleArgs = new Dictionary<string, string> { ["name"] = name } };
         }

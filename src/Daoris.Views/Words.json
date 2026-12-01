@@ -32,5 +32,6 @@
   "views.place.repository": { "en": "Set up {name}", "zh": "配置 {name}" },
   "views.repository.choices": { "en": "Choices", "zh": "选项" },
   "views.repository.plan": { "en": "The plan", "zh": "计划" },
-  "views.repository.steps": { "en": "What Apply did", "zh": "应用的结果" }
+  "views.repository.steps": { "en": "What Apply did", "zh": "应用的结果" },
+  "views.repository.plan.detail": { "en": "Nothing is written until you hold Apply.", "zh": "在你按住“应用”之前，什么都不会写入。" }
 }

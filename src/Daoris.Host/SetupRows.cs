@@ -244,22 +244,27 @@ sealed class SetupRows(Home home, Units units, IClock clock) : IRowSource
             acts: ready ? [new Act("apply", new Words("host.setup.act.apply"), true)] : []));
         var n = 0;
         string Next() => $"plan/{repo}/{n++:D3}";
-        foreach (var file in plan.Files)
+        foreach (var file in plan.Files.Where(f => f.After is not null))
         {
             var id = Next();
-            if (file.After is null) { rows.Add(Make(id, "plan", repo, Say("host.setup.file.doctrine", ("path", file.Path)))); continue; }
             var texts = new List<Row>();
             if (file.Before is { } was) texts.Add(Make($"{id}/before", "plan", repo, Text.Written(was), Say("host.setup.before"), shape: Shape.Well));
-            texts.Add(Make($"{id}/after", "plan", repo, Text.Written(file.After), Say("host.setup.after"), shape: Shape.Well));
+            texts.Add(Make($"{id}/after", "plan", repo, Text.Written(file.After!), Say("host.setup.after"), shape: Shape.Well));
             rows.AddRange(texts);
             rows.Add(Make(id, "plan", repo, Say(file.Before is null ? "host.setup.file.new" : "host.setup.file.changed", ("path", file.Path)), children: [.. texts.Select(t => t.Id)], shape: Shape.Fold));
+        }
+        if (plan.Files.Where(f => f.After is null).Select(f => f.Path).ToList() is { Count: > 0 } written)   // the doctrine's files, as one list
+        {
+            var id = Next();
+            rows.Add(Make($"{id}/files", "plan", repo, Text.Written(string.Join('\n', written)), shape: Shape.Well));
+            rows.Add(Make(id, "plan", repo, Say("host.setup.file.doctrine", ("count", written.Count.ToString(CultureInfo.InvariantCulture))), children: [$"{id}/files"], shape: Shape.Fold));
         }
         foreach (var (role, before, after) in casts)
             rows.Add(Make(Next(), "plan", repo, Say("host.setup.cast.row", ("role", role), ("place", Place(repo)), ("before", Holder(before)), ("after", Holder(after)))));
         foreach (var stop in plan.Stops) rows.Add(Make(Next(), "plan", repo, new Text(stop, null), state: RowState.Failed));
         if (ready)
         {
-            if (plan.Files.Count > 0) rows.Add(Make(Next(), "plan", repo, Say("host.setup.accept.commit", ("line", plan.Line), ("message", Setup.Message))));
+            if (plan.Files.Count > 0) rows.Add(Make(Next(), "plan", repo, Say("host.setup.accept.commit", ("line", plan.Line)), Text.Written(Setup.Message)));
             if (plan.Files.Count > 0 && plan.Push) rows.Add(Make(Next(), "plan", repo, Say("host.setup.accept.push", ("line", plan.Line))));
             if (plan.Files.Any(f => f.After is null)) rows.Add(Make(Next(), "plan", repo, Say("host.setup.accept.doctrine")));
             if (casts.Count > 0) rows.Add(Make(Next(), "plan", repo, Say("host.setup.accept.casting")));
