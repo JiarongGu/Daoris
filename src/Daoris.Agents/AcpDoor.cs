@@ -108,7 +108,8 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
 
     const string ToolServer = "daoris";
 
-    static JsonObject Hello() => new() { ["protocolVersion"] = 1, ["clientCapabilities"] = new JsonObject { ["sessionFailure"] = true } };
+    /// <summary>The `initialize` this client sends: the door's, and the toolchain's handshake's.</summary>
+    internal static JsonObject Hello() => new() { ["protocolVersion"] = 1, ["clientCapabilities"] = new JsonObject { ["sessionFailure"] = true } };
 
     /// <summary>Cancelled when the run is reaped: a tool call still waiting ends with the run it came over.</summary>
     readonly CancellationTokenSource gone = new();

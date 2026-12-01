@@ -1,7 +1,6 @@
 using System.ComponentModel;
 using System.Text.Json.Nodes;
 using Daoris.Kernel;
-using static Daoris.Agents.Json;
 
 namespace Daoris.Agents;
 
@@ -114,30 +113,24 @@ public sealed class ToolchainUpdater(Toolchain toolchain, IToolInstaller install
         catch (Exception e) when (e is IOException or Win32Exception or InvalidOperationException) { return $"it could not be started: {e.Message}"; }
         await using var _ = process;
         var stderr = new Stderr(process);
-        try
-        {
-            process.Input.WriteLine("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":1,\"clientCapabilities\":{\"sessionFailure\":true}}}");
-            process.Input.Flush();
-        }
-        catch (IOException) { }   // a program that ended before it was written to closed its pipe: the read below ends at once and says what it printed
-
+        var peer = new LinePeer(process, (_, _) => { });   // the one way JSON-RPC is spoken; what the agent asks of the handshake is not answered
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(bound);
         try
         {
-            await foreach (var line in process.Lines.WithCancellation(limit.Token))
-            {
-                if (Parse(line) is not { } message || Number(message["id"]) != 1) continue;
-                if (message["error"] is { } error) return $"it refused initialize: {Str(error["message"]) ?? error.ToJsonString()}";
-                return message["result"] is JsonObject result && (result["agentCapabilities"] is not null || result["protocolVersion"] is not null) ? null
-                    : "its answer to initialize named no protocol version or capabilities";
-            }
+            return await peer.RequestAsync("initialize", AcpDoor.Hello(), limit.Token) is JsonObject result
+                && (result["agentCapabilities"] is not null || result["protocolVersion"] is not null) ? null
+                : "its answer to initialize named no protocol version or capabilities";
+        }
+        catch (PeerError e) when (!e.FromExit) { return $"it refused initialize: {e.Message}"; }
+        catch (Exception e) when (e is PeerError or IOException)   // its exit, or a pipe it closed before it was written to
+        {
+            return "it ended before it answered initialize" + Said(await stderr.TailAsync());
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
             return $"it did not answer initialize within {bound.TotalSeconds:0} s" + Said(await stderr.TailAsync());
         }
-        return "it ended before it answered initialize" + Said(await stderr.TailAsync());
     }
 
     static string Said(string words) => words.Length == 0 ? "" : ": " + words;
