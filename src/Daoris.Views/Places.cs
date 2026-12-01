@@ -54,7 +54,7 @@ public static class Places
 
     static IEnumerable<Row> OfKind(IEnumerable<Row> rows, string kind) => rows.Where(r => r.Kind == kind);
 
-    static IEnumerable<Row> Newest(IEnumerable<Row> rows) => rows.OrderByDescending(At).ThenBy(r => r.Id, StringComparer.Ordinal);
+    internal static IEnumerable<Row> Newest(IEnumerable<Row> rows) => rows.OrderByDescending(At).ThenBy(r => r.Id, StringComparer.Ordinal);
 
     static IEnumerable<Row> ByTitle(IEnumerable<Row> rows) => rows.OrderBy(r => r.Title.Authored ?? "", StringComparer.Ordinal).ThenBy(r => r.Id, StringComparer.Ordinal);
 

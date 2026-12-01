@@ -15,14 +15,15 @@ public class AskPlaceTests
 
     static Row[] Rows() =>
     [
-        R("ask/a1", "ask", 0, RowState.Working, title: Text.Written("export it and say so"), detail: Text.Of("work.ask.progress"), children: ["quest/q1", "quest/q2"]),
+        R("ask/a1", "ask", 0, RowState.Working, title: Text.Written("export it and say so"), detail: Text.Of("work.ask.progress"), children: ["quest/q1", "quest/q2", "quest/q3"]),
         R("ask/a0", "ask", -60, RowState.Done, title: Text.Written("an older ask")),
         R("quest/q1", "quest", 1, RowState.Working, @class: "api", title: Text.Written("Add export")),
         R("quest/q2", "quest", 2, RowState.Waiting, @class: "docs", title: Text.Written("Add docs"), waits: Text.Of("work.waits.taker")),
+        R("quest/q3", "quest", -10, RowState.Working, @class: "api", title: Text.Written("Add tests")),   // published last, moved first
         R("line/q1", "line", 3, RowState.Working, subject: "q1", detail: Text.Of("line.detail")),
         R("run-1", "run", 4, RowState.Waiting, Shape.Run, "q1", title: Text.Of("delivery.run.title"), detail: Text.Of("delivery.run.commit"), waits: Text.Of("delivery.waits.lease"), children: ["run-1/checks"]),
         R("run-1/checks", "requirement", 4, RowState.Done, Shape.Requirement, "q1", "gate"),
-        R("need/a1/0", "need", 0, RowState.Working, Shape.Requirement, "a1", children: ["proof/a1/0/q1", "proof/a1/0/q2"]),
+        R("need/a1/0", "need", 0, RowState.Working, Shape.Need, "a1", children: ["proof/a1/0/q1", "proof/a1/0/q2"]),
         R("proof/a1/0/q1", "proof", 5, RowState.Done, subject: "q1", @class: "api"),
         R("proof/a1/0/q2", "proof", 6, RowState.Waiting, subject: "q2", @class: "docs"),
         R("run-2/wait", "wait", 7, RowState.Waiting, subject: "q2", @class: "q1"),
@@ -58,11 +59,13 @@ public class AskPlaceTests
 
         Assert.Equal(["lane-group/a1/api", "lane-group/a1/docs"], Section(page, "section/lanes").Members);
         var group = Extra(page, "lane-group/a1/api");
-        Assert.Equal((Shape.Region, "api", "lane/q1"), (group.Shape, group.Title.Authored, string.Join(",", group.Children)));
+        Assert.Equal((Shape.Region, "api", "lane/q1,lane/q3"), (group.Shape, group.Title.Authored, string.Join(",", group.Children)));   // in the order the quests were published
         var lane = Extra(page, "lane/q1");
-        Assert.Equal(("Add export", RowState.Working, "session/q1", "lane/q1/run", "line.detail"), (lane.Title.Authored, lane.State, lane.Opens, string.Join(",", lane.Children), lane.Detail!.Words!.Key));
-        var run = Extra(page, "lane/q1/run");
-        Assert.Equal((RowState.Waiting, "delivery.run.title", "delivery.waits.lease"), (run.State, run.Title.Words!.Key, run.WaitsOn!.Words!.Key));
+        Assert.Equal(("Add export", RowState.Working, "session/q1", "run-1", "line.detail", Noon.AddMinutes(3)), (lane.Title.Authored, lane.State, lane.Opens, string.Join(",", lane.Children), lane.Detail!.Words!.Key, lane.Since));   // the run is named, not copied; the moment is the line's
+        Assert.DoesNotContain(page.Extra, r => r.Id == "lane/q1/run");
+        var closed = Places.Of("ask/a1", Rows().Select(r => r.Id == "quest/q1" ? r with { State = RowState.Done } : r).ToArray(), Noon, Places.Tail);
+        var over = Extra(closed, "lane/q1");   // a closed lane drops the line's detail and evidence and takes the quest's
+        Assert.Equal((RowState.Done, null, null, Noon.AddMinutes(1), "session/q1"), (over.State, over.Detail, over.WaitsOn, over.Since, over.Opens));
         var bare = Extra(page, "lane/q2");   // no line yet: the quest's own state and wait, nothing to open, no run
         Assert.Equal((RowState.Waiting, "work.waits.taker", null, 0), (bare.State, bare.WaitsOn!.Words!.Key, bare.Opens, bare.Children.Count));
     }
@@ -77,6 +80,15 @@ public class AskPlaceTests
         Assert.Equal(("views.ask.waits-on", "Add docs", "Add export", RowState.Waiting, "read", Noon.AddMinutes(7)), (edge.Title.Words!.Key, edge.Title.Words.Args!["lane"], edge.Title.Words.Args["on"], edge.State, edge.Evidence.How, edge.Evidence.AsOf));
         var none = Page(Rows().Where(r => r.Kind != "wait").ToArray());
         Assert.Equal("views.ask.waits.none", Section(none, "section/waits").Detail!.Words!.Key);
+    }
+
+    [Fact]
+    public void An_ask_that_is_not_there_says_so_and_holds_nothing_else()
+    {
+        var page = Places.Of("ask/nothing", Rows(), Noon, Places.Tail);
+
+        var main = page.Regions.Single(r => r.Id == "region/main").Sections;
+        Assert.Equal(("section/ask", "views.ask.none", 1), (main[0].Id, main[0].Detail!.Words!.Key, main.Count));
     }
 
     [Fact]
