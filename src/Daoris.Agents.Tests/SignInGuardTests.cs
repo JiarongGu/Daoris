@@ -69,8 +69,10 @@ public class SignInGuardTests : IDisposable
         using var keyed = new Harness(endpointOf: _ => new ApiEndpoint(api.Url, "m", "sk-wrong-key"));
         var account = keyed.Accounts.Add(AgentId.OpenAiCompatible, "k", keyed.Home("k"));
 
-        Assert.False(await keyed.Fleet.SignInAsync(account, CancellationToken.None));
+        var phases = new List<SignInPhase>();
+        Assert.False(await keyed.Fleet.SignInAsync(account, CancellationToken.None, phases.Add));
 
+        Assert.Equal([SignInPhase.Starting, SignInPhase.Checking], phases);   // the refusal is reported at a step, so the window's list shows where it stopped
         Assert.Equal(["GET /models Bearer sk-wrong-key"], api.Seen);
         var view = keyed.Accounts.List().Single();
         Assert.Equal(AccountState.SignedOut, view.State);

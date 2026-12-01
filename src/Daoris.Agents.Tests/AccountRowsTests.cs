@@ -206,10 +206,15 @@ public class AccountRowsTests : IDisposable
         var pressing = rows.PressAsync(Press(row, "sign-in"), Guard());
         var started = await mirror.Until(m => Phases(m, id) == "start:Working browser:Idle check:Idle");
         Assert.Equal(("phase", Shape.Phase), (started[id.Value + "/phase/browser"].Kind, started[id.Value + "/phase/browser"].Shape));
+        // The account itself reads as working with no wait and no second sign-in to press (a reload or a second window sees the same).
+        var working = started[id.Value];
+        Assert.Equal((RowState.Working, null, AccountWords.DetailSigningIn), (working.State, working.WaitsOn, working.Detail!.Words!.Key));
+        Assert.DoesNotContain(working.Acts, a => a.Verb == "sign-in");
         report!(SignInPhase.Browser);
         await mirror.Until(m => Phases(m, id) == "start:Done browser:NeedsYou check:Idle");
         report(SignInPhase.Checking);
-        await mirror.Until(m => Phases(m, id) == "start:Done browser:Done check:Working");
+        var checking = await mirror.Until(m => Phases(m, id) == "start:Done browser:Done check:Working");
+        Assert.NotNull(checking[id.Value + "/phase/start"].Since);   // a finished step shows its time too
 
         accounts.Record(id, new SignedIn(clock.Now));
         release.SetResult(true);
@@ -228,11 +233,15 @@ public class AccountRowsTests : IDisposable
         await using var mirror = new Mirror(rows);
         var row = (await mirror.Until(m => m.ContainsKey(id.Value)))[id.Value];
 
-        var refused = await rows.PressAsync(Press(row, "sign-in"), Guard());
+        var answer = await rows.PressAsync(Press(row, "sign-in"), Guard());
 
-        Assert.Equal(AccountWords.RefusedSignIn, refused.Refusal!.Key);
+        // The sentence is said once, in the failed step; the press is not refused with it again, and the account says in a word that the sign-in failed.
+        Assert.Null(answer.Refusal);
+        Assert.Equal(AccountWords.DetailSignInFailed, answer.Row!.Detail!.Words!.Key);
         var failed = await mirror.Until(m => Phases(m, id) == "start:Done browser:Failed check:Idle");
         Assert.Equal(AccountWords.RefusedSignIn, failed[id.Value + "/phase/browser"].Detail!.Words!.Key);
+        Assert.NotNull(failed[id.Value + "/phase/browser"].Since);
+        Assert.Contains(failed[id.Value].Acts, a => a.Verb == "sign-in");
         agents.SignInPhased = phase => { phase!(SignInPhase.Starting); accounts.Record(id, new SignedIn(clock.Now)); return Task.FromResult<bool?>(true); };
         Assert.Null((await rows.PressAsync(Press(row, "sign-in"), Guard())).Refusal);
         await mirror.Until(m => m[id.Value].Children.Count == 0);
@@ -249,15 +258,16 @@ public class AccountRowsTests : IDisposable
         var row = await RowOf(id);
 
         var first = rows.PressAsync(Press(row, "sign-in"), Guard());
-        var second = await rows.PressAsync(Press(row, "sign-in"), Guard());
-        Assert.Equal(AccountWords.RefusedSignInBusy, second.Refusal!.Key);
+        var second = await rows.SignInAsync(id, CancellationToken.None);   // the host's verb reaches it past the row
+        Assert.Equal(AccountWords.RefusedSignInBusy, second.Words.Key);
+        Assert.Equal(AccountWords.RefusedVerb, (await rows.PressAsync(Press(row, "sign-in"), Guard())).Refusal!.Key);   // the row no longer offers it
         release.SetResult(true);
         Assert.Null((await first).Refusal);
         Assert.Equal(1, asked);
 
         agents.SignIn = () => Task.FromResult<bool?>(null);
         accounts.Record(id, new SignedOut(clock.Now, "x"));
-        Assert.Equal(AccountWords.RefusedSignInLate, (await rows.PressAsync(Press(await RowOf(id), "sign-in"), Guard())).Refusal!.Key);
+        Assert.Equal(AccountWords.RefusedSignInUnasked, (await rows.SignInAsync(id, CancellationToken.None)).Words.Key);
     }
 
     [Fact]

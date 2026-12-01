@@ -152,7 +152,8 @@ static class Acp
                     },
                 };
             case "authenticate":
-                while (File.Exists(Path.Combine(home, "login-hold"))) Thread.Sleep(20);   // test-only: the owner's browser, which a capture holds open to show the sign-in's phases
+                // Test-only: the owner's browser, which a capture holds open to show the sign-in's phases. It lets go after a minute whatever the file says, so no stub outlives its run.
+                for (var held = System.Diagnostics.Stopwatch.StartNew(); File.Exists(Path.Combine(home, "login-hold")) && held.Elapsed < TimeSpan.FromMinutes(1);) Thread.Sleep(20);
                 if (File.Exists(Path.Combine(home, "login-refused"))) throw new Refusal(-32000, "login not completed");
                 if (File.Exists(Path.Combine(home, "login-crashed"))) throw new Refusal(-32603, "browser flow cancelled");
                 File.WriteAllText(Path.Combine(home, "authenticated"), p["methodId"]!.GetValue<string>());

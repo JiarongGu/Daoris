@@ -133,10 +133,15 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
     {
         var fact = accounts.Fact(account);
         var adapter = accounts.AdapterOf(fact);
-        if (adapter.ChecksKey && o.EndpointOf(account) is { } endpoint && await KeyCheck.AcceptedAsync(endpoint, ct) == false)
+        if (adapter.ChecksKey && o.EndpointOf(account) is { } endpoint)
         {
-            accounts.Record(account, new SignedOut(clock.Now, "the endpoint refused the key"));
-            return false;
+            phase?.Invoke(SignInPhase.Starting);   // the key is checked before any agent starts, so the check is reported as the step this kind has
+            phase?.Invoke(SignInPhase.Checking);
+            if (await KeyCheck.AcceptedAsync(endpoint, ct) == false)
+            {
+                accounts.Record(account, new SignedOut(clock.Now, "the endpoint refused the key"));
+                return false;
+            }
         }
         var door = new AcpDoor(new DoorStart(held, new RunCore(accounts, account, clock, _ => Task.FromResult<Used?>(null)), adapter, o.Zone,
             () => LaunchEnvironment.Prepare(adapter, Input(adapter, fact, fact.Folder)), Owner(adapter, account), fact.Folder, null, null, null,

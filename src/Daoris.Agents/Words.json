@@ -19,11 +19,13 @@
   "agents.account.refused.row": { "en": "No account \"{id}\" is shown", "zh": "没有找到账号“{id}”" },
   "agents.account.refused.unread": { "en": "The agent gave no usage to read", "zh": "没有读到该账号的用量" },
   "agents.account.act.sign-in": { "en": "Sign in", "zh": "登录" },
+  "agents.account.detail.signing-in": { "en": "Signing in to {agent}", "zh": "正在登录 {agent}" },
+  "agents.account.detail.sign-in-failed": { "en": "The sign-in to {agent} did not come to pass; the step that stopped says why", "zh": "登录 {agent} 没有成功；停下的那一步说明了原因" },
   "agents.account.refused.sign-in": { "en": "{account} is signed out: the agent asked for authentication and it was not completed", "zh": "{account}尚未登录：智能体要求认证，而认证没有完成" },
-  "agents.account.refused.sign-in-late": { "en": "{account}: the sign-in did not finish in time", "zh": "{account}：登录没有及时完成" },
+  "agents.account.refused.sign-in-unasked": { "en": "{account}: the agent could not be asked whether it is signed in", "zh": "{account}：无法向智能体确认是否已登录" },
   "agents.account.refused.sign-in-busy": { "en": "{account} is already being signed in", "zh": "{account}正在登录" },
   "agents.signin.phase.start": { "en": "Starting {agent}", "zh": "正在启动 {agent}" },
   "agents.signin.phase.browser": { "en": "Waiting on your browser", "zh": "等你在浏览器中完成" },
-  "agents.signin.phase.check": { "en": "Checking who signed in", "zh": "正在确认登录的是谁" },
+  "agents.signin.phase.check": { "en": "Checking the sign-in", "zh": "正在确认登录结果" },
   "agents.account.done.sign-in": { "en": "{account} is signed in", "zh": "{account}已登录" }
 }
