@@ -38,10 +38,14 @@ static class LineMerge
         return (repo.ObjectDatabase.CreateCommit(who, who, $"merge {theirs.Sha[..8]} into {line}\n", merged.Tree, [tip, theirs], false), []);
     }
 
-    public static string Merge(string mainPath, string candidate, string line, PathGlobs generated, DateTimeOffset now) => SlotGit.Guard(() =>
+    /// <summary>Makes the candidate part of the line. OnTip, where given, is the tip the caller proved the result at: the line standing
+    /// elsewhere refuses as moved and changes nothing. The check is the last read before the line is written.</summary>
+    public static string Merge(string mainPath, string candidate, string line, PathGlobs generated, DateTimeOffset now, string? onTip = null) => SlotGit.Guard(() =>
     {
         using var repo = SlotGit.OpenMain(mainPath);
         var (tip, theirs) = Ends(repo, candidate, line, out var branch);
+        if (onTip is not null && tip.Sha != onTip)
+            throw CopyWords.Refuse($"'{line}' moved to {tip.Sha[..8]} since it was proved", CopyWords.RefusedMoved, ("line", line));
         if (repo.ObjectDatabase.FindMergeBase(tip, theirs)?.Sha == theirs.Sha) return tip.Sha;
         if (HeldByACopy(repo, branch.CanonicalName))
             throw CopyWords.Refuse($"a copy has '{line}' checked out", CopyWords.RefusedLineHeld, ("line", line));

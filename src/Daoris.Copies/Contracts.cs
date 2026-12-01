@@ -22,6 +22,9 @@ public sealed class CopyRefusedException(Words reason, string message) : Excepti
     /// <summary>The reason's key when a lease names a copy that is not held (already returned, say).</summary>
     public const string NotHeld = "copies.refused.held";
 
+    /// <summary>The reason's key when the line was not at the tip a merge was proved at.</summary>
+    public const string Moved = "copies.refused.moved";
+
     public Words Reason { get; } = reason;
 }
 
@@ -48,9 +51,10 @@ public interface ICopies
     /// <summary>The commit and tree a merge of the candidate into the line would make, without moving the line: what a landing is proved on.</summary>
     Task<MergeResult> MergeResultAsync(RepoId repo, string candidate, string line, CancellationToken ct, PathGlobs? generated = null);
     /// <summary>Makes the candidate part of the line on the repository's main checkout, in-process: a fast-forward when the line is an
-    /// ancestor, else a merge commit; nothing when the candidate is already an ancestor. Returns the line's tip. Refuses, changing nothing,
+    /// ancestor, else a merge commit; nothing when the candidate is already an ancestor. Returns the line's tip. OnTip is the tip a merge result
+    /// was proved at: where the line stands elsewhere, nothing is changed and it refuses as moved, so only the proved tree lands. Refuses, changing nothing,
     /// on a conflict (its paths in the words), on uncommitted work in the checkout that holds the line, or when a copy holds the line.</summary>
-    Task<string> MergeToLineAsync(RepoId repo, string candidate, string line, CancellationToken ct, PathGlobs? generated = null);
+    Task<string> MergeToLineAsync(RepoId repo, string candidate, string line, CancellationToken ct, PathGlobs? generated = null, string? onTip = null);
     /// <summary>Sends the line to the repository's `origin` through the network git; only a caller that was told to push calls it.</summary>
     Task PushAsync(RepoId repo, string line, CancellationToken ct);
     /// <summary>Kind `copy` (09-rows.md).</summary>

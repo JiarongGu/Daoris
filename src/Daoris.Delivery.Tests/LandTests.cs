@@ -29,6 +29,25 @@ public class LandTests
     }
 
     [Fact]
+    public async Task A_line_that_moves_after_the_re_proof_is_proved_again_and_only_the_proved_tree_lands()
+    {
+        using var rig = new Rig(Checks, files: [("gate.mjs", "console.log('ok');")]);
+        var moves = 0;
+        rig.Wrap = inner => new MovingCopies(inner, () => { if (moves++ == 0) rig.Repo.Commit("z.txt", "z\n", "a commit from outside, between the proof and the land"); });
+        rig.Open();
+        var (run, commit) = await rig.Build("work", "y.txt", "y\n");
+        rig.Repo.Commit("x.txt", "x\n", "the line moves on");
+        await rig.Delivery.SubmitAsync(run, commit, Bound);
+        await rig.Delivery.LookAsync(Bound);
+
+        Assert.Equal(Step.Done, rig.Delivery.Judge(run).Step);
+        var proved = rig.All(run).OfType<Answered>().Where(a => a.Requirement == "merge:checks").Select(a => a.Key).ToList();
+        Assert.Equal(2, proved.Count);   // the first proof, then the one for the line as the outside commit left it
+        Assert.Equal(rig.Repo.Git("rev-parse", "main^{tree}").Trim(), proved[^1]);
+        Assert.True(File.Exists(Path.Combine(rig.Repo.Folder, "z.txt")) && File.Exists(Path.Combine(rig.Repo.Folder, "y.txt")));
+    }
+
+    [Fact]
     public async Task A_conflict_goes_back_to_the_builder_with_its_paths_and_asks_no_owner()
     {
         using var rig = new Rig();

@@ -51,6 +51,23 @@ public class MergeToLineTests
     }
 
     [Fact]
+    public async Task A_line_that_is_not_at_the_proved_tip_refuses_as_moved_and_is_left_as_found()
+    {
+        using var scratch = new Scratch();
+        var (repo, feature) = Fork(scratch);
+        var proved = repo.Git("rev-parse", "main").Trim();
+        var moved = repo.Commit("c.txt", "later\n", "a commit from outside");
+        var copies = Open(scratch, repo);
+        var refused = await Assert.ThrowsAsync<CopyRefusedException>(() => copies.MergeToLineAsync(Id, feature, "main", Bound, null, proved));
+        Assert.Equal(CopyRefusedException.Moved, refused.Reason.Key);
+        Assert.Equal(moved, repo.Git("rev-parse", "main").Trim());
+        Assert.False(File.Exists(Path.Combine(repo.Folder, "b.txt")));
+
+        await copies.MergeToLineAsync(Id, feature, "main", Bound, null, moved);   // at the tip it was proved at: lands
+        Assert.True(File.Exists(Path.Combine(repo.Folder, "b.txt")));
+    }
+
+    [Fact]
     public async Task A_conflict_or_work_in_the_checkout_refuses_and_leaves_the_line_and_the_files_as_found()
     {
         using var scratch = new Scratch();

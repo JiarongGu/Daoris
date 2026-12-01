@@ -39,8 +39,8 @@ public sealed class Copies : ICopies, IDisposable
     public Task<MergeResult> MergeResultAsync(RepoId repo, string candidate, string line, CancellationToken ct, PathGlobs? generated = null) =>
         Task.Run(() => LineMerge.Result(Located(repo), candidate, line, generated ?? PathGlobs.None, clock.Now), ct);
 
-    public Task<string> MergeToLineAsync(RepoId repo, string candidate, string line, CancellationToken ct, PathGlobs? generated = null) =>
-        Task.Run(() => LineMerge.Merge(Located(repo), candidate, line, generated ?? PathGlobs.None, clock.Now), ct);
+    public Task<string> MergeToLineAsync(RepoId repo, string candidate, string line, CancellationToken ct, PathGlobs? generated = null, string? onTip = null) =>
+        Task.Run(() => LineMerge.Merge(Located(repo), candidate, line, generated ?? PathGlobs.None, clock.Now, onTip), ct);
 
     /// <summary>The network git, which the unit starts only here: the refspec names the branch in full, so a line is never read as an option.</summary>
     public async Task PushAsync(RepoId repo, string line, CancellationToken ct)

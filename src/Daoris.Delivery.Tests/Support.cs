@@ -160,10 +160,13 @@ sealed class Rig : IDisposable
     /// <summary>Who the reader role is cast to; nobody by default.</summary>
     public ICasting Casting { get; set; } = new NobodyCasts();
 
+    /// <summary>What the delivery sees of the copies: a test wraps them to act between two of their calls.</summary>
+    public Func<ICopies, ICopies> Wrap { get; set; } = copies => copies;
+
     public Leases Leases => new(new FileStore(Scratch.Sub("leases")), Clock);
 
     /// <summary>A delivery over the same folders: what a restart is.</summary>
-    public Delivery Open() => Delivery = new Delivery(new DeliveryOptions(Slots, _ => Repo.Folder, Scratch.Sub("state"), Leases, Clock)
+    public Delivery Open() => Delivery = new Delivery(new DeliveryOptions(Wrap(Slots), _ => Repo.Folder, Scratch.Sub("state"), Leases, Clock)
     {
         Agents = Spy, Answerers = Answerers, Casting = Casting, HeavyPlaces = heavy, Minute = minute, BuilderFamily = _ => BuilderFamily, AccountsOf = agent => AccountsOf(agent),
     });
@@ -225,6 +228,26 @@ sealed class Rig : IDisposable
         Slots.Dispose();
         Scratch.Dispose();
     }
+}
+
+/// <summary>The copies, with something done right after each merge result is read: the line moving under a landing.</summary>
+sealed class MovingCopies(ICopies inner, Action afterMergeResult) : ICopies
+{
+    public Task<CopyLease> TakeAsync(CopyRequest request, CancellationToken ct) => inner.TakeAsync(request, ct);
+    public Task<SaveId> SaveAsync(CopyLease copy, CancellationToken ct) => inner.SaveAsync(copy, ct);
+    public Task<string> HeadOfAsync(CopyLease copy, CancellationToken ct) => inner.HeadOfAsync(copy, ct);
+    public Task ReturnAsync(CopyLease copy, CancellationToken ct) => inner.ReturnAsync(copy, ct);
+    public Task<CopyLease> RestoreAsync(SaveId save, string holder, CancellationToken ct) => inner.RestoreAsync(save, holder, ct);
+    public Task<Proof> IsOnAsync(RepoId repo, string candidate, string line, CancellationToken ct, PathGlobs? generated = null) => inner.IsOnAsync(repo, candidate, line, ct, generated);
+    public async Task<MergeResult> MergeResultAsync(RepoId repo, string candidate, string line, CancellationToken ct, PathGlobs? generated = null)
+    {
+        var result = await inner.MergeResultAsync(repo, candidate, line, ct, generated);
+        afterMergeResult();
+        return result;
+    }
+    public Task<string> MergeToLineAsync(RepoId repo, string candidate, string line, CancellationToken ct, PathGlobs? generated = null, string? onTip = null) => inner.MergeToLineAsync(repo, candidate, line, ct, generated, onTip);
+    public Task PushAsync(RepoId repo, string line, CancellationToken ct) => inner.PushAsync(repo, line, ct);
+    public Daoris.Kernel.Rows.IRowSource Rows => inner.Rows;
 }
 
 /// <summary>The real fleet over the stub, noting each start so a test can see what the reader was given.</summary>
