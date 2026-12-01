@@ -193,7 +193,10 @@ public class MovesTests
         Assert.Single(parts.Select(p => p.AccountId).Distinct());
         Assert.NotEqual(first.Conversation, parts[2].Conversation);
         Assert.DoesNotContain(facts.OfType<Waits>(), w => w.Why.StartsWith("fault", StringComparison.Ordinal));
-        var told = facts.OfType<TurnEnded>().First().Last;   // the briefed part's first turn; a nudge may end a second before the facts are read
+        // The briefed part's first turn. A nudge may end a second turn before the facts are read; any turn beyond the first is a nudge's.
+        var ends = facts.OfType<TurnEnded>().ToList();
+        Assert.InRange(ends.Count, 1, 1 + facts.OfType<Said>().Count(s => s.Words == Line.NudgeWords));
+        var told = ends[0].Last;
         Assert.Contains("not your memory", told);
         Assert.Contains("remember the second file", told);
     }

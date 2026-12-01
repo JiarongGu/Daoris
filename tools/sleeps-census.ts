@@ -5,7 +5,8 @@ import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { loadConfig } from "./size-census.ts";
 
-const waits = /\bTask\.Delay\s*\(|\bThread\.Sleep\s*\(|\bnew\s+PeriodicTimer\b|\bnew\s+(System\.Threading\.|System\.Timers\.)?Timer\s*\(/g;
+// A wait for cancellation alone (`Task.Delay(Timeout.Infinite, ct)`) is not a sleep and is not counted.
+const waits = /\bTask\.Delay\s*\((?!\s*Timeout\.Infinite)|\bThread\.Sleep\s*\(|\bnew\s+PeriodicTimer\b|\bnew\s+(System\.Threading\.|System\.Timers\.)?Timer\s*\(/g;
 
 const under = (file: string, dir: string) => (dir.endsWith("/") ? file.startsWith(dir) : file === dir || file.startsWith(dir + "/"));
 
