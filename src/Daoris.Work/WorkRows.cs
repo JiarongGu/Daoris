@@ -38,9 +38,9 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
         lock (gate) { Refresh(); known.TryGetValue(press.RowId, out row); }
         if (row is null) return new Answer(null, WorkWords.Say(WorkWords.RefusedRow));
         if (press.Version is { } seen && seen != row.Version) return new Answer(null, WorkWords.Say(WorkWords.RefusedVersion));
-        if (act is null || row.Acts.All(a => a.Verb != press.Verb)) return new Answer(null, WorkWords.Say(WorkWords.RefusedVerb));
+        if (act is null || !row.Offers(press.Verb)) return new Answer(null, WorkWords.Say(WorkWords.RefusedVerb));
         if (await act(row, press, ct) is { } refusal) return new Answer(null, refusal);
-        lock (gate) { Refresh(); return new Answer(known[press.RowId], null); }
+        lock (gate) { Refresh(); return new Answer(known.GetValueOrDefault(press.RowId) ?? row, null); }   // a row the press settled may be gone: it is answered as it was pressed
     }
 
     public void Refresh()
@@ -76,7 +76,8 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
         {
             var mine = quests.Where(q => q.Ask == a.Id).ToList();
             var closed = mine.Count(q => q.Phase is Phase.Done or Phase.Declined);
-            var state = mine.Count == 0 ? RowState.Idle : closed == mine.Count ? RowState.Done : RowState.Working;
+            var state = mine.Count == 0 ? RowState.Waiting :   // the intake is still routing it
+                closed == mine.Count ? RowState.Done : RowState.Working;
             var detail = Text.Of(WorkWords.AskProgress, new Dictionary<string, string> { ["done"] = closed.ToString(), ["total"] = mine.Count.ToString() });
             return new Row($"ask/{a.Id}", "ask", a.Version, Text.Written(a.Words), detail, state, null, null, null, [],
                 new Evidence("read", now, null), [.. mine.Select(q => $"quest/{q.Id}")]);
@@ -86,20 +87,20 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
 
     /// <summary>One wait is one row: the holder's (Waiting), the owner's or the final exit's (NeedsYou, with yes and no), then Done or
     /// Failed by how it ended.</summary>
-    public static IReadOnlyList<Row> QuestionRows(IReadOnlyList<QuestionState> questions, DateTimeOffset now) =>
-        questions.Select(q =>
+    public static IReadOnlyList<Row> QuestionRows(IReadOnlyList<QuestionState> questions, DateTimeOffset now, Func<string?, Words> who) =>
+        questions.SelectMany(q =>
         {
             var a = q.Asked;
             static Dictionary<string, string> args(params (string, string)[] pairs) => pairs.ToDictionary(p => p.Item1, p => p.Item2);
             Text detail = q.Answer is { } done
-                ? Text.Of(WorkWords.AnswerDetail, args(("outcome", done.Outcome.ToString()), ("by", done.By), ("words", done.Words)))
+                ? new Text(new Words(WorkWords.AnswerDetail, args(("outcome", done.Outcome.ToString()), ("words", done.Words)), new Dictionary<string, Words> { ["by"] = who(done.By) }), null)
                 : q.Taken ? Text.Of(WorkWords.WithdrawnDetail)
                 : q.Held == "exit"
                     ? Text.Of(WorkWords.ExitDetail, args(("what", a.What), ("since", q.Since.ToString("u")), ("tried", string.Join("; ", q.Tried))))
                     : q.Held == "vacant"
                     ? Text.Of(WorkWords.VacantDetail, args(("what", a.What), ("tried", string.Join("; ", q.Tried)), ("until", q.VacantUntil?.ToString("u") ?? "")))
-                    : Text.Of(WorkWords.QuestionDetail, args(("ifYes", a.IfYes), ("ifNo", a.IfNo), ("where", a.WhereToLook), ("how", a.HowKnown),
-                        ("asker", a.Asker), ("model", a.Model)));
+                    : new Text(new Words(WorkWords.QuestionDetail, args(("ifYes", a.IfYes), ("ifNo", a.IfNo), ("where", a.WhereToLook), ("how", a.HowKnown), ("model", a.Model)),
+                        new Dictionary<string, Words> { ["asker"] = who(a.AskerActor) }), null);
             var state = q.Answer is { } ended ? ended.Outcome is Kernel.Outcome.Pass or Kernel.Outcome.Refused ? RowState.Done : RowState.Failed
                 : q.Taken ? RowState.Off : q.Held is "role" or "vacant" ? RowState.Waiting : RowState.NeedsYou;
             var open = q is { Answer: null, Taken: false };
@@ -107,8 +108,11 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
                 ? Text.Of(WorkWords.WaitsHolder, args(("role", q.Holder!.Role)))
                 : q.Held == "vacant" ? Text.Of(WorkWords.WaitsVacant, args(("role", a.Role ?? ""), ("until", q.VacantUntil?.ToString("u") ?? "")))
                 : Text.Of(WorkWords.WaitsOwner);
-            return new Row($"question/{q.Id}", "question", q.Version, Text.Written(a.What), detail, state, waits, q.Since, a.Deadline,
-                open && q.Held is "owner" or "exit" ? YesNo : [], new Evidence("said", q.Since, q.Answer?.Tier), [], Shape.Card, a.Subject);
+            // What Daoris put to the holder is folded aside, a row of its own that the card opens on a press; the card says what was asked and what came back.
+            var prompt = q.Prompt is null ? null : $"prompt/{q.Id}";
+            var card = new Row($"question/{q.Id}", "question", q.Version, Text.Written(a.What), detail, state, waits, q.Since, a.Deadline,
+                open && q.Held is "owner" or "exit" ? YesNo : [], new Evidence("said", q.Since, q.Answer?.Tier), prompt is null ? [] : [prompt], Shape.Card, a.Subject);
+            return prompt is null ? new[] { card } : new[] { card, new Row(prompt, "prompt", q.Version, Text.Of(WorkWords.PromptTitle), Text.Written(q.Prompt!), RowState.Idle, null, q.Since, null, [], new Evidence("said", q.Since, null), [], Shape.Well, a.Subject) };
         }).ToList();
 
     public static IReadOnlyList<Row> QuestRows(IReadOnlyList<QuestState> quests, DateTimeOffset now) =>

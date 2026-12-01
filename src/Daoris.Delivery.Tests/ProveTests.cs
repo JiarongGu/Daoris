@@ -144,8 +144,21 @@ public class ProveTests
         var child = Assert.Single(rows, r => r.Kind == "requirement");
         Assert.Equal([child.Id], rows.Single(r => r.Kind == "run").Children);
         Assert.Equal((Shape.Run, Shape.Requirement), (rows.Single(r => r.Kind == "run").Shape, child.Shape));
-        Assert.Equal((RowState.Failed, "agent:stub-quiet"), (child.State, child.Detail!.Words!.Args!["answerer"]));
+        var by = child.Detail!.Words!.Parts!["by"];
+        Assert.Equal((RowState.Failed, "delivery.evidence.agent", "actor.holder", "reader", "stub-quiet"), (child.State, child.Detail.Words.Key, by.Key, by.Args!["role"], by.Args["agent"]));
         Assert.NotNull(child.Evidence.Tier);
+    }
+
+    [Fact]
+    public async Task A_gates_requirement_row_says_the_delivery_unit_checked_it_in_words_and_never_the_internal_answerer_id()
+    {
+        using var rig = new Rig(Gates(), max: 2, files: Bad);
+        await Submitted(rig);
+        await rig.Delivery.LookAsync(Bound);
+
+        var child = Assert.Single(await rig.Rows(2), r => r.Kind == "requirement");
+        Assert.Equal(("delivery.evidence.gate", "actor.job.delivery"), (child.Detail!.Words!.Key, child.Detail.Words.Parts!["by"].Key));
+        Assert.DoesNotContain("gate:", System.Text.Json.JsonSerializer.Serialize(child));
     }
 
     [Fact]

@@ -96,3 +96,9 @@ public interface IRoutes
     /// request's id. Refused (an InvalidOperationException) where none serves it.</summary>
     string Ask(string kind, RouteCall call, string subject, Actor asker, DateTimeOffset deadline);
 }
+
+/// <summary>The roles a casting row names, the one list: a repository's set-up casts them and the Settings page offers them to the risk policy.</summary>
+public static class CastRoles
+{
+    public static readonly IReadOnlyList<string> All = ["builder", "reader", "permissions", "supervisor"];
+}

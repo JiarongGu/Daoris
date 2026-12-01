@@ -176,14 +176,14 @@ internal sealed class DeliveryRows : IRowSource
             {
                 Outcome.Pass => RowState.Done,
                 Outcome.Broken => run.Stopped is null ? RowState.Waiting : RowState.Failed,
-                null => RowState.Idle,
+                null => RowState.Todo,
                 _ => RowState.Failed,
             };
             var how = answerer.StartsWith("gate:", StringComparison.Ordinal) ? "measured" : answerer.Length > 0 ? "said" : "read";
-            Text? detail = answerer.Length == 0 ? null : Text.Of(
-                answerer.StartsWith("gate:", StringComparison.Ordinal) ? DeliveryWords.EvidenceGate
-                : answerer == "holder" ? DeliveryWords.EvidenceHolder : DeliveryWords.EvidenceAgent,
-                new Dictionary<string, string> { ["answerer"] = answerer });
+            // Who answered is worded by the one wording of an actor: a gate is run by this unit's job, a reader is the role's holder on the agent that read ("agent:{id}[:{account}]").
+            Text? detail = answerer.Length == 0 ? null : answerer == "holder" ? Text.Of(DeliveryWords.EvidenceHolder)
+                : answerer.StartsWith("gate:", StringComparison.Ordinal) ? new Text(new Words(DeliveryWords.EvidenceGate, null, new Dictionary<string, Words> { ["by"] = Kernel.Actors.Worded(ActorKind.Job, "delivery") }), null)
+                : new Text(new Words(DeliveryWords.EvidenceAgent, null, new Dictionary<string, Words> { ["by"] = Kernel.Actors.Worded(ActorKind.Agent, "reader", null, answerer.Split(':')[1]) }), null);
             var title = name switch
             {
                 "reader" => Text.Of(DeliveryWords.RequirementReader), "owner" => Text.Of(DeliveryWords.RequirementOwner), _ => Text.Written(name),

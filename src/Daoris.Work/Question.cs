@@ -34,6 +34,8 @@ public sealed record Question
     public string? ActKind { get; init; }
     /// <summary>What the holder is also told, set apart from the asker's words (the repositories an intake may route to).</summary>
     public string? Detail { get; init; }
+    /// <summary>Detail as a row may show it, where Detail holds what a row may not (a machine path): the holder is told Detail, the owner reads this; Detail itself when null.</summary>
+    public string? Shown { get; init; }
     /// <summary>What an intake routes its answer by; its holder is told it in Detail.</summary>
     public Routing? Routing { get; init; }
     /// <summary>The actor that asked, recorded from the one the question was asked as: no actor of its family answers.</summary>

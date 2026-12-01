@@ -8,6 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="Words.json" />
+    <InternalsVisibleTo Include="Daoris.Host.Tests" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Daoris.Kernel\Daoris.Kernel.csproj" />

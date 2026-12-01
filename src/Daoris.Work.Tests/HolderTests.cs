@@ -351,6 +351,65 @@ public class HolderTests
         await ended.Task.WaitAsync(TimeSpan.FromSeconds(20));
     }
 
+    static async Task<(Row Row, Row Prompt, string Said)> PromptReply(Rig rig)
+    {
+        var work = rig.Work();
+        var inquirer = new ScriptedInquirer(async (ask, started, _) => { await started("s-1"); return new InquiryReply(Outcome.Pass, ask.Prompt, "sonnet-4", "", "s-1"); });
+        await using var running = new Running(work, inquirer, rig.Clock);
+        var id = await work.AskAsync(rig.Ask("Is this change sound?"), Ct);
+        await work.Answer(id);
+        var rows = await Rows.Of(work, "question", 2);
+        var row = rows[$"question/{id.Value}"];
+        return (row, rows[Assert.Single(row.Children)], System.Text.Json.JsonSerializer.Serialize(row));
+    }
+
+    [Fact]
+    public async Task What_a_holder_was_told_is_a_well_row_under_the_card_that_names_itself_in_words_and_carries_the_prompt_as_written()
+    {
+        using var rig = new Rig(Cast("reader", "machine", "claude"));
+        var (_, prompt, _) = await PromptReply(rig);
+
+        Assert.Equal(("prompt", Shape.Well, "work.prompt"), (prompt.Kind, prompt.Shape, prompt.Title.Words?.Key));
+        Assert.Contains("You hold the role", prompt.Detail!.Authored);
+    }
+
+    [Fact]
+    public async Task The_card_of_a_holders_answer_says_who_answered_as_the_holder_and_its_agent()
+    {
+        using var rig = new Rig(Cast("reader", "machine", "claude"));
+        var (row, _, _) = await PromptReply(rig);
+
+        Assert.Equal(("work.answer.detail", "actor.holder", "reader", "claude"), (row.Detail!.Words!.Key, row.Detail.Words.Parts!["by"].Key, row.Detail.Words.Parts["by"].Args!["role"], row.Detail.Words.Parts["by"].Args!["agent"]));
+    }
+
+    [Fact]
+    public async Task The_card_itself_holds_neither_the_prompt_nor_an_actor_id()
+    {
+        using var rig = new Rig(Cast("reader", "machine", "claude"));
+        var (row, _, said) = await PromptReply(rig);
+
+        Assert.Equal("Is this change sound?", row.Title.Authored);
+        Assert.DoesNotContain("You hold the role", said);
+        Assert.DoesNotMatch("actor-[0-9a-f]{6}", said);
+    }
+
+    [Fact]
+    public async Task A_prompt_row_is_cut_at_two_thousand_characters_and_a_rebind_of_the_same_prompt_writes_it_to_the_question_log_no_more_than_once()
+    {
+        using var rig = new Rig(Cast("reader", "machine", "claude"));
+        var work = rig.Work();
+        var long_ = new string('w', 5000);
+        var inquirer = new ScriptedInquirer(async (_, started, _) => { await started("s-1"); await started("s-2"); return new InquiryReply(Outcome.Pass, "YES", "sonnet-4", "", "s-1"); });
+        await using var running = new Running(work, inquirer, rig.Clock);
+        var id = await work.AskAsync(rig.Ask(long_), Ct);
+        await work.Answer(id);
+        var prompt = Assert.Single((await Rows.Of(work, "question", 2)).Values, r => r.Kind == "prompt");
+
+        Assert.True(prompt.Detail!.Authored!.Length <= 2001);
+        var log = string.Concat(Directory.EnumerateFiles(rig.Scratch.Path, "*", SearchOption.AllDirectories).Where(p => p.Contains("question")).Select(File.ReadAllText));
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(log, "You hold the role"));
+    }
+
     [Fact]
     public async Task The_prompt_fences_the_askers_words_and_place_and_states_the_answer_form_outside_the_fence()
     {

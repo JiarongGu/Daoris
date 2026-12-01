@@ -1,18 +1,29 @@
 import type { Key, Text, Words } from "../gen/contract.ts";
 import { en, zh } from "../gen/catalogue.ts";
 
-/// The window's language: Simplified Chinese where the system asks for it, else English. Authored text is never translated.
-export const lang = navigator.language.toLowerCase().startsWith("zh") ? "zh-Hans" : "en";
-const catalogue: Record<Key, string> = lang === "zh-Hans" ? zh : en;
+const system = navigator.language.toLowerCase().startsWith("zh") ? "zh-Hans" : "en";
+
+/// The window's language: the owner's choice (`setLanguage`, from the preference row every place carries), else Simplified Chinese where the system asks for it and English
+/// otherwise. Authored text is never translated.
+export let lang: "en" | "zh-Hans" = system;
+let catalogue: Record<Key, string> = lang === "zh-Hans" ? zh : en;
+
+/// Takes the language the owner chose (`en`, `zh-Hans` or `system`); the page draws again under a new key where it moves.
+export function setLanguage(choice: string): void {
+  lang = choice === "en" || choice === "zh-Hans" ? choice : system;
+  catalogue = lang === "zh-Hans" ? zh : en;
+  document.documentElement.lang = lang;
+}
 
 /// A catalogue key with its arguments: `{name}` in the sentence is replaced by the argument of that name.
-export function ui(key: Key, args: Record<string, string> = {}): string {
+export function ui(key: Key, args: Record<string, string> = {}, parts: Record<string, Words> = {}): string {
   const sentence = catalogue[key] ?? key;   // a key a unit sent that no catalogue holds shows as itself
-  return sentence.replace(/\{(\w+)\}/g, (whole, name: string) => args[name] ?? whole);
+  // One pass, as the core's lexicon: a place takes its part said in its own sentence (a part has no parts), else its argument; what was put in is never read for places again.
+  return sentence.replace(/\{(\w+)\}/g, (whole, name: string) => parts[name] ? ui(parts[name].key, parts[name].args) : args[name] ?? whole);
 }
 
 export function say(words: Words): string {
-  return ui(words.key, words.args);
+  return ui(words.key, words.args, words.parts);
 }
 
 /// A row's text: authored content as written, chrome as its words.

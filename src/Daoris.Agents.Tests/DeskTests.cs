@@ -153,6 +153,7 @@ public sealed class DeskTests : IDisposable
         Assert.Contains("declined", said.Title.Authored);
         Assert.Contains("no room", said.Title.Authored);
         Assert.Equal((null, "agents.desk.who.untold"), (said.Evidence.Tier, said.Detail?.Words?.Key));   // the turn ended naming no model that ran: none is said
+        Assert.Equal("actor.desk", said.Detail!.Words!.Parts!["by"].Key);   // who spoke is the front desk through the one wording of an actor
         Assert.Contains($"declined by the owner {actors.Owner.Id}", Assert.Single(recorded));
     }
 
@@ -184,6 +185,7 @@ public sealed class DeskTests : IDisposable
         var signed = await Seen(r => r.Id == "start/1" && r.State != RowState.NeedsYou);
         Assert.Equal((RowState.Done, h.Clock.Now), (signed.State, signed.Evidence.AsOf));   // as of the reading that found it
         Assert.Equal(RowState.NeedsYou, (await Seen(r => r.Id == "start/2")).State);
+        Assert.Equal(RowState.Todo, latest["start/3"].State);   // not done and not yet the owner's turn: to do, never idle
 
         machine = new(["orchard"], ["orchard"], ["orchard"], false);
         desk.Refresh();

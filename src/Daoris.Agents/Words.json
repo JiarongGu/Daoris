@@ -32,8 +32,8 @@
   "agents.desk.act.say": { "en": "Send", "zh": "发送" },
   "agents.desk.form.words": { "en": "Tell the front desk what to add, set up or change", "zh": "告诉前台要添加、配置或更改什么" },
   "agents.desk.answering": { "en": "The front desk is answering", "zh": "前台正在回答" },
-  "agents.desk.who": { "en": "{agent} at the front desk", "zh": "前台的 {agent}" },
-  "agents.desk.who.untold": { "en": "{agent} at the front desk · its tier not reported", "zh": "前台的 {agent} · 未报告所用档位" },
+  "agents.desk.who": { "en": "Said by {by}", "zh": "发言：{by}" },
+  "agents.desk.who.untold": { "en": "Said by {by} · its tier not reported", "zh": "发言：{by} · 未报告所用档位" },
   "agents.desk.failed": { "en": "The front desk’s agent stopped: {why}", "zh": "前台的智能体停止了：{why}" },
   "agents.desk.waits": { "en": "Proposed by {agent} at the front desk, on {tier}", "zh": "前台的 {agent} 提议，所用档位 {tier}" },
   "agents.desk.waits.untold": { "en": "Proposed by {agent} at the front desk · its tier not reported", "zh": "前台的 {agent} 提议 · 未报告所用档位" },
@@ -57,8 +57,8 @@
   "agents.desk.start.repository.when": { "en": "Done when a repository is registered.", "zh": "注册了一个仓库时即完成。" },
   "agents.desk.start.setup": { "en": "Set the repository up", "zh": "配置仓库" },
   "agents.desk.start.setup.when": { "en": "Done when each repository holds its declaration (daoris.json), which its set-up’s Apply writes.", "zh": "每个仓库都有自己的声明（daoris.json）时即完成，由其配置页的「应用」写入。" },
-  "agents.desk.start.roles": { "en": "Cast the roles", "zh": "指派角色" },
-  "agents.desk.start.roles.when": { "en": "Done when each repository has a builder cast in this machine’s casting; its set-up picks who drives.", "zh": "每个仓库都在本机的角色指派中有构建者时即完成；在它的配置页选择由谁驱动。" },
+  "agents.desk.start.roles": { "en": "Cast the roles", "zh": "分配角色" },
+  "agents.desk.start.roles.when": { "en": "Done when each repository has a builder cast in this machine’s casting; its set-up picks who drives.", "zh": "每个仓库都在本机的角色分配中有构建者时即完成；在它的配置页选择由谁驱动。" },
   "agents.desk.start.ask": { "en": "Ask for some work", "zh": "提出一项请求" },
   "agents.desk.start.ask.when": { "en": "Done once you have asked for something on Home.", "zh": "在首页提出过请求后即完成。" }
 }

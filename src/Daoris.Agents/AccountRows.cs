@@ -166,7 +166,7 @@ public sealed class AccountRows : IRowSource
         lock (gate)
         {
             if (!signingIn.Add(id.Value)) return new(false, Say(AccountWords.RefusedSignInBusy, who), Busy: true);
-            phases[id.Value] = [.. Enum.GetValues<SignInPhase>().Select(p => new PhaseFact(p, p == SignInPhase.Starting ? RowState.Working : RowState.Idle, clock.Now))];
+            phases[id.Value] = [.. Enum.GetValues<SignInPhase>().Select(p => new PhaseFact(p, p == SignInPhase.Starting ? RowState.Working : RowState.Todo, clock.Now))];
             Refresh();
         }
         var verdict = new SignInVerdict(false, Say(AccountWords.RefusedSignInUnasked, who));   // what a sign-in that was cut short comes to
@@ -279,7 +279,7 @@ public sealed class AccountRows : IRowSource
     {
         if (!phases.TryGetValue(a.Id.Value, out var list)) return [];
         return list.Select(f => new Row($"{a.Id.Value}/phase/{KeyOf(f.Phase)}", "phase", 0, Text.Of(f.Phase switch { SignInPhase.Starting => AccountWords.PhaseStart, SignInPhase.Browser => AccountWords.PhaseBrowser, _ => AccountWords.PhaseCheck }, new Dictionary<string, string> { ["agent"] = a.Agent.Value }),
-            f.Detail is null ? null : new Text(f.Detail, null), f.State, null, f.State is RowState.Idle ? null : f.At, null, [],
+            f.Detail is null ? null : new Text(f.Detail, null), f.State, null, f.State is RowState.Todo ? null : f.At, null, [],
             new Evidence("measured", f.At, null), [], Shape.Phase));
     }
 
@@ -290,7 +290,7 @@ public sealed class AccountRows : IRowSource
         {
             if (!phases.TryGetValue(id.Value, out var list)) return;
             phases[id.Value] = [.. list.Select(f => f.Phase < reached && f.State != RowState.Done ? f with { State = RowState.Done, At = clock.Now }
-                : f.Phase == reached && f.State is RowState.Idle ? f with { State = reached == SignInPhase.Browser ? RowState.NeedsYou : RowState.Working, At = clock.Now } : f)];
+                : f.Phase == reached && f.State is RowState.Todo ? f with { State = reached == SignInPhase.Browser ? RowState.NeedsYou : RowState.Working, At = clock.Now } : f)];
             Refresh();
         }
     }

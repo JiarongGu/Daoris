@@ -200,7 +200,7 @@ public sealed class Desk : IRowSource, IDisposable
         if (turning) return Refuse(DeskWords.RefusedBusy);
         var who = seat ?? Choose();
         if (who is null) return Refuse(DeskWords.RefusedNone);   // the first account is the Studio form's: no agent can propose it
-        var actor = speaker ??= o.Actors.Mint(ActorKind.Agent, by, false, new ActorScope(Role: "desk"));
+        var actor = speaker ??= o.Actors.Mint(ActorKind.Agent, by, false, new ActorScope(Role: "desk", Agent: who.Agent.Value));
         (turning, tier, turnStart) = (true, null, story.Count);   // a new turn's rows carry no tier until this turn's is reported
         story.Add(Said(Shape.SaidOwner, Text.Written(words), null, "owner"));
         var told = string.Join('\n', heard.Select(h => $"Since your last turn: your proposal {h}."));
@@ -238,7 +238,7 @@ public sealed class Desk : IRowSource, IDisposable
                                 {
                                     if (proposals.TryGetValue(story[i].Id, out var p)) p.Tier = tier;
                                     if (story[i].Shape is Shape.SaidAgent or Shape.Card)
-                                        story[i] = story[i] with { Evidence = story[i].Evidence with { Tier = tier }, Detail = story[i].Detail is { Words: { Key: DeskWords.WhoUntold } w } ? Text.Of(DeskWords.Who, w.Args) : story[i].Detail };
+                                        story[i] = story[i] with { Evidence = story[i].Evidence with { Tier = tier }, Detail = story[i].Detail is { Words: { Key: DeskWords.WhoUntold } w } ? new Text(new Words(DeskWords.Who, w.Args, w.Parts), null) : story[i].Detail };
                                 }
                                 Publish();
                             }
@@ -322,7 +322,7 @@ public sealed class Desk : IRowSource, IDisposable
     }
 
     Row Said(Shape shape, Text words, DeskSeat? who, string @class) =>
-        new($"desk/{story.Count + 1:D4}", RowKind, 0, words, who is null ? null : Text.Of(tier is null ? DeskWords.WhoUntold : DeskWords.Who, new Dictionary<string, string> { ["agent"] = who.Agent.Value }),
+        new($"desk/{story.Count + 1:D4}", RowKind, 0, words, who is null ? null : new Text(new Words(tier is null ? DeskWords.WhoUntold : DeskWords.Who, null, new Dictionary<string, Words> { ["by"] = Actors.Worded(ActorKind.Agent, "desk", null, who.Agent.Value) }), null),
             RowState.Idle, null, clock.Now, null, [], new Evidence("said", clock.Now, shape == Shape.SaidAgent ? tier : null), [], shape, Class: @class);
 
     /// <summary>The steps in order, as of this reading: each done, the first not done the next (it needs the owner), the rest to come; each opens the screen that does it.</summary>
@@ -335,7 +335,7 @@ public sealed class Desk : IRowSource, IDisposable
         string[] opens = ["studio", "studio", m.NotSetUp.FirstOrDefault() is { } s ? $"repository/{s}" : "studio", m.Uncast.FirstOrDefault() is { } u ? $"repository/{u}" : "studio", "home"];
         var next = Array.IndexOf(done, false);
         return Steps.Select((step, i) => new Row($"start/{i + 1}", StartKind, 0, Text.Of(step), Text.Of(Whens[i]),
-            done[i] ? RowState.Done : i == next ? RowState.NeedsYou : RowState.Idle, null, null, null, [], new Evidence("read", now, null), [], Shape.Line, Opens: opens[i]));
+            done[i] ? RowState.Done : i == next ? RowState.NeedsYou : RowState.Todo, null, null, null, [], new Evidence("read", now, null), [], Shape.Line, Opens: opens[i]));
     }
 
     /// <summary>A card as its proposal stands: open, being done, or settled to what came of it (an answer is Done, a stale one Off); its line names who proposed it

@@ -346,7 +346,7 @@ public class ViewsTests
         await page.OpenShowingAsync("studio", "composer/repository");
         var payload = JsonSerializer.SerializeToElement(new { name = "x", path = repo.Folder });
 
-        var anonymous = await page.Runtime.Seat.Views.PressAsync(Actor.Anonymous, new Press("composer/repository", "add", payload), CancellationToken.None);
+        var anonymous = await page.Runtime.Seat.Views.PressAsync(Actor.Anonymous, new Kernel.Rows.Press("composer/repository", "add", payload), CancellationToken.None);
         var pipe = await home.OwnerPressAsync("repo", "add", "x", repo.Folder);
         await page.OpenShowingAsync("asks", "composer/ask");
         var elsewhere = await page.PressAsync("composer/repository", "add", payload);
@@ -396,5 +396,9 @@ public class ViewsTests
         await Yes((await Call("propose_cast", new { repository = "r", role = "builder", agent = "claude-code" })).Card!);
         var setUp = await page.OpenShowingAsync("repository/r", "the builder cast", r => (string?)r["id"] == "setup/r/cast/builder" && (string?)r["form"]?["initial"] != "");
         Assert.Equal(("setup/r/push/yes", "setup/r/cast/builder/claude-code/any"), (Initial(setUp, "setup/r/push"), Initial(setUp, "setup/r/cast/builder")));
+        var steps = setUp["rows"]!.AsArray().Where(r => (string?)r!["kind"] == "plan" && (string?)r["class"] is "change" or "accept").ToList();
+        Assert.NotEmpty(steps);
+        Assert.All(steps, r => Assert.Equal("Todo", (string?)r!["state"]));   // a change to be made is a step to do; a setting, an option or a region is not
+        Assert.All(setUp["rows"]!.AsArray().Where(r => (string?)r!["shape"] is "Setting" or "Region"), r => Assert.Equal("Idle", (string?)r!["state"]));
     }
 }

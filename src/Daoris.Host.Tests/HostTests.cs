@@ -224,4 +224,12 @@ public class HostTests
         Assert.Contains("log write failed", host.Error);
         Assert.Equal(0, (await home.RunAsync("rows")).Exit);
     }
+
+    [Fact]
+    public void The_rows_verb_prints_a_part_of_words_once_in_its_place_and_never_fills_a_value_that_looks_like_one()
+    {
+        var words = new Kernel.Rows.Words("k", new Dictionary<string, string> { ["role"] = "{by}" }, new Dictionary<string, Kernel.Rows.Words> { ["by"] = new("actor.agent", new Dictionary<string, string> { ["role"] = "build" }) });
+
+        Assert.Equal("k role={by} by=(actor.agent role=build)", RowsText.Say(words));
+    }
 }

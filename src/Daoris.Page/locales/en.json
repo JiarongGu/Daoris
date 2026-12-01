@@ -1,5 +1,6 @@
 {
   "state.idle": "Idle",
+  "state.todo": "To do",
   "state.working": "Working",
   "state.waiting": "Waiting",
   "state.needs-you": "Needs you",

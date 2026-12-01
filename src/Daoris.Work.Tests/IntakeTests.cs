@@ -1,4 +1,5 @@
 using Daoris.Kernel;
+using Daoris.Kernel.Rows;
 using Xunit;
 
 namespace Daoris.Work.Tests;
@@ -35,6 +36,38 @@ public class IntakeTests
         Assert.Contains("r: /repos/first\ns: /repos/second", prompt);
         var asker = work.Actors.Get(work.Bus.Journal().Single(p => p.Kind == "question.asked@1").Actor)!;
         Assert.Equal((ActorKind.Job, Intake.Role), (asker.Kind, asker.Role));   // the intake's own actor, never Work's
+    }
+
+    [Fact]
+    public async Task The_intakes_prompt_row_names_the_repositories_and_holds_no_path_while_the_agent_is_still_told_the_paths()
+    {
+        using var s = Cast();
+        var clock = new FakeClock();
+        var work = s.Work(clock);
+        var inquirer = ScriptedInquirer.Says(Pieces(("r", "Note in r")));
+        await using var running = new Running(work, inquirer, clock);
+
+        await new Intake(work, clock).AskAsync("add a note", Requirements, new RepoId("r"),
+            new Dictionary<string, string> { ["s"] = "/repos/second", ["r"] = "/repos/first" }, Ct);
+        await Rows.Of(work, "quest", 1);
+        var rows = await Rows.Of(work, "question", 2);
+
+        var said = System.Text.Json.JsonSerializer.Serialize(rows.Values);
+        Assert.DoesNotContain("/repos/", said);
+        Assert.Contains("/repos/first", Assert.Single(inquirer.Asked).Prompt);
+        Assert.Contains("registered repositories", rows.Values.Single(r => r.Kind == "prompt").Detail!.Authored);
+        Assert.Contains("s", rows.Values.Single(r => r.Kind == "prompt").Detail!.Authored);
+    }
+
+    [Fact]
+    public async Task An_ask_the_intake_is_still_routing_is_waiting_and_not_a_step_to_do()
+    {
+        using var s = Cast();
+        var work = s.Work(new FakeClock());
+
+        await new Intake(work, new FakeClock()).AskAsync("add a note", Requirements, new RepoId("r"), new Dictionary<string, string> { ["r"] = "/repos/first" }, Ct);
+
+        Assert.Equal(RowState.Waiting, (await Rows.Of(work, "ask", 1)).Values.Single().State);
     }
 
     [Fact]

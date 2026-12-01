@@ -228,31 +228,31 @@ sealed class SetupRows(Home home, Units units, IClock clock, Action<string> log)
             if (file.Before is { } was) rows.Add(Make($"{id}/before", "plan", repo, Text.Written(was), Say("host.setup.before"), shape: Shape.Well));
             rows.Add(Make($"{id}/after", "plan", repo, Text.Written(file.After!), Say("host.setup.after"), shape: Shape.Well));
             changes.Add(Make(id, "plan", repo, Say(file.Before is null ? "host.setup.file.new" : "host.setup.file.changed", ("path", file.Path)),
-                children: file.Before is null ? [$"{id}/after"] : [$"{id}/before", $"{id}/after"], shape: Shape.Fold, @class: "change"));
+                children: file.Before is null ? [$"{id}/after"] : [$"{id}/before", $"{id}/after"], shape: Shape.Fold, state: RowState.Todo, @class: "change"));
         }
         if (plan.Files.Where(f => f.After is null).Select(f => f.Path).ToList() is { Count: > 0 } written)   // the doctrine's files, as one list
         {
             var id = Next();
             rows.Add(Make($"{id}/files", "plan", repo, Text.Written(string.Join('\n', written)), shape: Shape.Well));
-            changes.Add(Make(id, "plan", repo, Say("host.setup.file.doctrine", ("count", written.Count.ToString(CultureInfo.InvariantCulture))), children: [$"{id}/files"], shape: Shape.Fold, @class: "change"));
+            changes.Add(Make(id, "plan", repo, Say("host.setup.file.doctrine", ("count", written.Count.ToString(CultureInfo.InvariantCulture))), children: [$"{id}/files"], shape: Shape.Fold, state: RowState.Todo, @class: "change"));
         }
         foreach (var change in plan.Casts)
-            changes.Add(Make(Next(), "plan", repo, Holder($"host.setup.cast.to", change.After, ("role", change.Role), ("place", plan.Place)), Holder("host.setup.cast.was", change.Before), shape: Shape.Item, @class: "change"));
+            changes.Add(Make(Next(), "plan", repo, Holder($"host.setup.cast.to", change.After, ("role", change.Role), ("place", plan.Place)), Holder("host.setup.cast.was", change.Before), shape: Shape.Item, state: RowState.Todo, @class: "change"));
         rows.AddRange(changes);
         foreach (var stop in plan.Stops) rows.Add(Make(Next(), "plan", repo, new Text(stop, null), state: RowState.Failed, shape: Shape.Item, @class: "stop"));
         if (plan.Ready)
         {
-            if (plan.Files.Count > 0) rows.Add(Make(Next(), "plan", repo, Say("host.setup.accept.commit", ("line", plan.Line)), Text.Written(Setup.Message), shape: Shape.Item, @class: "accept"));
-            if (plan.Files.Count > 0 && plan.Push) rows.Add(Make(Next(), "plan", repo, Say("host.setup.accept.push", ("line", plan.Line)), shape: Shape.Item, @class: "accept"));
-            if (plan.Files.Any(f => f.After is null)) rows.Add(Make(Next(), "plan", repo, Say("host.setup.accept.doctrine"), shape: Shape.Item, @class: "accept"));
-            if (plan.Casts.Count > 0) rows.Add(Make(Next(), "plan", repo, Say("host.setup.accept.casting"), shape: Shape.Item, @class: "accept"));
+            if (plan.Files.Count > 0) rows.Add(Make(Next(), "plan", repo, Say("host.setup.accept.commit", ("line", plan.Line)), Text.Written(Setup.Message), shape: Shape.Item, state: RowState.Todo, @class: "accept"));
+            if (plan.Files.Count > 0 && plan.Push) rows.Add(Make(Next(), "plan", repo, Say("host.setup.accept.push", ("line", plan.Line)), shape: Shape.Item, state: RowState.Todo, @class: "accept"));
+            if (plan.Files.Any(f => f.After is null)) rows.Add(Make(Next(), "plan", repo, Say("host.setup.accept.doctrine"), shape: Shape.Item, state: RowState.Todo, @class: "accept"));
+            if (plan.Casts.Count > 0) rows.Add(Make(Next(), "plan", repo, Say("host.setup.accept.casting"), shape: Shape.Item, state: RowState.Todo, @class: "accept"));
         }
         // The row that applies it, counting the changes as the plan's section does.
         var count = changes.Count.ToString(CultureInfo.InvariantCulture);
         rows.Add(Make($"setup/{repo}/apply", SetupKind, repo,
             plan.Stops.Count > 0 ? Say("host.setup.plan.stopped", ("count", count), ("stops", plan.Stops.Count.ToString(CultureInfo.InvariantCulture)))
                 : changes.Count == 0 ? Say("host.setup.plan.nothing") : Say("host.setup.plan.ready", ("count", count)),
-            state: plan.Stops.Count > 0 ? RowState.Failed : changes.Count == 0 ? RowState.Done : RowState.Idle, shape: Shape.Item,
+            state: plan.Stops.Count > 0 ? RowState.Failed : changes.Count == 0 ? RowState.Done : RowState.Todo, shape: Shape.Item,
             acts: plan.Ready ? [new Act("apply", new Words("host.setup.act.apply"), true)] : []));
 
         // What the last Apply did, a step a line, and the files it left as they were.

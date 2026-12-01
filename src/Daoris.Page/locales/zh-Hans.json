@@ -1,5 +1,6 @@
 {
   "state.idle": "空闲",
+  "state.todo": "待办",
   "state.working": "工作中",
   "state.waiting": "等待中",
   "state.needs-you": "等你处理",

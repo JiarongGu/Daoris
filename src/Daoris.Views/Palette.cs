@@ -11,7 +11,7 @@ public static class Palette
     public const string Place = "palette", Side = "palette/side", Settings = "settings", Desk = "desk", Ask = "command/ask";
 
     /// <summary>The settings the palette finds, each by its catalogue name; they open the place that shows them, which is offered only once it exists.</summary>
-    static readonly string[] Named = ["theme", "language", "risk", "updates", "about"];
+    static readonly string[] Named = ["theme", "language", "risk", "machine"];
 
     const int Shown = 40;
 
@@ -61,7 +61,7 @@ public static class Palette
                 Add("command/caught-up", Text.Of("views.act.caught-up"), null, RowState.Idle, [new Act(HomePlace.CaughtUpVerb, new Words("views.act.caught-up"), false)], null, Say(Text.Of("views.act.caught-up")));
             }
             if (exists(Settings))
-                foreach (var name in Named) Add($"command/setting/{name}", Text.Of($"views.setting.{name}"), Text.Of("views.palette.settings"), RowState.Idle, [], Settings, $"{Say(Text.Of($"views.setting.{name}"))} {Say(Text.Of("views.palette.settings"))} {name}");
+                foreach (var name in Named) Add($"command/setting/{name}", Text.Of($"views.setting.{name}"), Text.Of("views.palette.settings"), RowState.Idle, [], Places.DomainPlace(name == "theme" ? "appearance" : name), $"{Say(Text.Of($"views.setting.{name}"))} {Say(Text.Of("views.palette.settings"))} {name}");
         }
 
         var needle = query.Trim().ToLowerInvariant();
