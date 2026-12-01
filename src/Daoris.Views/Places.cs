@@ -6,8 +6,8 @@ namespace Daoris.Views;
 /// <summary>`State` is the section's own (the sections that wait on the owner are NeedsYou while they hold anything, so the window colours them without reading an id), and `Draw`, where set, is the shape its members are drawn in here.
 /// `Lead` is the rows that stand first in the section and are none of its members (the composer that adds one), so the count the section states is its members'.
 /// A section with an `Opens` is a link to that place: it states its count and draws no rows. A section with a `Fold` (`fold` closed, `fold-open` open) is drawn as a fold whose
-/// line shows its members' values; the section row carries it as its `Class`.</summary>
-public sealed record Section(string Id, string Title, IReadOnlyList<string> Members, Text? Detail = null, IReadOnlyList<Act>? Acts = null, RowState State = RowState.Idle, Shape? Draw = null, IReadOnlyList<string>? Lead = null, string? Opens = null, string? Fold = null);
+/// line shows its members' values; the section row carries it as its `Class`. `Args` are the arguments its title takes beside its count (the repository a rail card is about).</summary>
+public sealed record Section(string Id, string Title, IReadOnlyList<string> Members, Text? Detail = null, IReadOnlyList<Act>? Acts = null, RowState State = RowState.Idle, Shape? Draw = null, IReadOnlyList<string>? Lead = null, string? Opens = null, string? Fold = null, IReadOnlyDictionary<string, string>? Args = null);
 
 /// <summary>A region of a place (`region/side`, `region/main`, `region/composer`): its sections, and rows that stand directly in it. The window's template maps a region to a slot.</summary>
 public sealed record Region(string Id, IReadOnlyList<Section> Sections, IReadOnlyList<string> Own);
@@ -46,15 +46,15 @@ public static class Places
 
     static string? DomainOf(string place) => Domains.FirstOrDefault(d => DomainPlace(d) == place);
 
-    public static bool Exists(string place) => Rail.Contains(place) || place == Desk || DomainOf(place) is not null || new[] { SessionPrefix, RepositoryPrefix }.Any(p => place.StartsWith(p, StringComparison.Ordinal) && place.Length > p.Length);
+    public static bool Exists(string place) => Rail.Contains(place) || place == Desk || DomainOf(place) is not null || new[] { SessionPrefix, RepositoryPrefix, AskPage.Prefix }.Any(p => place.StartsWith(p, StringComparison.Ordinal) && place.Length > p.Length);
 
     static DateTimeOffset At(Row row) => HomePlace.At(row);
 
-    static IReadOnlyList<string> Ids(IEnumerable<Row> rows) => [.. rows.Select(r => r.Id)];
+    internal static IReadOnlyList<string> Ids(IEnumerable<Row> rows) => [.. rows.Select(r => r.Id)];
 
     static IEnumerable<Row> OfKind(IEnumerable<Row> rows, string kind) => rows.Where(r => r.Kind == kind);
 
-    static IEnumerable<Row> Newest(IEnumerable<Row> rows) => rows.OrderByDescending(At).ThenBy(r => r.Id, StringComparer.Ordinal);
+    internal static IEnumerable<Row> Newest(IEnumerable<Row> rows) => rows.OrderByDescending(At).ThenBy(r => r.Id, StringComparer.Ordinal);
 
     static IEnumerable<Row> ByTitle(IEnumerable<Row> rows) => rows.OrderBy(r => r.Title.Authored ?? "", StringComparer.Ordinal).ThenBy(r => r.Id, StringComparer.Ordinal);
 
@@ -147,6 +147,12 @@ public static class Places
             var (settingsSide, settingsMain) = SettingsPlace(domain, rows);
             return Place(place, "views.place.settings", settingsMain, [], side: settingsSide, belongs: "settings");
         }
+        if (place.StartsWith(AskPage.Prefix, StringComparison.Ordinal))   // one ask: its words, requirements, a lane for each repository, what waits on what, and the rail by repository
+        {
+            var (askSide, askOpens) = AskPage.Side(rows);
+            var page = AskPage.Of(place, rows);
+            return Place(place, "views.place.ask", page.Main, [], side: askSide, rail: page.Rail, extra: page.Extra, opens: askOpens, belongs: "asks");
+        }
         if (place.StartsWith(RepositoryPrefix, StringComparison.Ordinal))
         {
             // A repository's set-up: its settings in the order its source gives them, the plan (the row that applies it, then its changes), what stops it, what
@@ -186,7 +192,8 @@ public static class Places
                     Of(HomePlace.Finished, "views.home.finished", chosen.Finished) with { Acts = chosen.Finished.Count > 0 ? CaughtUp : null },
                 ], Own("composer/ask"), "greeting");
             case "asks":
-                return Place("asks", "views.place.asks", [new Section("section/asks", "views.asks.list", Ids(Newest(OfKind(rows, "ask"))))], Own("composer/ask"));
+                var (asksSide, asksOpens) = AskPage.Side(rows);
+                return Place("asks", "views.place.asks", [new Section("section/asks", "views.asks.list", Ids(Newest(OfKind(rows, "ask"))))], Own("composer/ask"), side: asksSide, opens: asksOpens);
             case "studio":
                 return Place("studio", "views.place.studio",
                 [

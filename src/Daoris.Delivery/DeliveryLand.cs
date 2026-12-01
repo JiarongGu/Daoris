@@ -47,7 +47,7 @@ public sealed partial class Delivery
         var kind = LandKind(repo.Value, line);
         var asked = run.Candidate!.Commit;
         if (run.Block is null && options.Leases.Of(kind).Count > 0) Block(id, new Blocked(Step.Land, "lease", "", []));   // when the wait begins
-        await using var lease = await options.Leases.TakeAsync(kind, 1, id, run.Taken.Quest, id, ct);
+        await using var lease = await options.Leases.TakeAsync(kind, 1, id, run.Taken.Quest, id, ct, queued: rows.Refresh);   // the wait row stands once the run is in the queue
 
         // What a restart, a stop or a new submit did while this look waited: only the candidate that was judged ready goes on.
         run = Fold(id);

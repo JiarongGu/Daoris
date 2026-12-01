@@ -151,6 +151,7 @@ public sealed class ViewService : IDisposable
                 made[extra.Id] = (signature, version);
                 rows[extra.Id] = extra with { Version = version };
             }
+            foreach (var child in layout.Extra.SelectMany(e => e.Children)) Take(child);   // what a made row names by id (a lane's run) stands in the place as its unit published it
             var regions = new List<string>();
             foreach (var region in layout.Regions)
             {
@@ -169,7 +170,7 @@ public sealed class ViewService : IDisposable
                     var count = section.Members.Count == 0 ? null : Counted(section.Members.Count);
                     var drawn = section.Opens is null ? [.. section.Lead ?? [], .. section.Members] : (IReadOnlyList<string>)[];   // a link to a place draws no rows
                     var empty = section.Detail ?? (section.Members.Count == 0 && section.Opens is null ? Text.Of("views.section.empty") : null);
-                    rows[section.Id] = Make(section.Id, Text.Of(section.Title, count), drawn, "section", Shape.Region, empty, section.State, section.Acts, section.Opens, @class: section.Fold);
+                    rows[section.Id] = Make(section.Id, Text.Of(section.Title, section.Args is null ? count : count is null ? section.Args : count.Concat(section.Args).ToDictionary(p => p.Key, p => p.Value)), drawn, "section", Shape.Region, empty, section.State, section.Acts, section.Opens, @class: section.Fold);
                     children.Add(section.Id);
                 }
                 foreach (var own in region.Own) { Take(own); children.Add(own); }

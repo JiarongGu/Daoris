@@ -1,6 +1,6 @@
 ---
 name: test-worth
-description: you write, change, cut or quarantine a test, write the test of a fix, or review a change whose tests grew faster than its code
+description: you write, change, cut or quarantine a test, write the test of a fix, review a change whose tests grew faster than its code, or find a test that passes alone and fails beside others
 ---
 # A test earns its place, and says what it guards
 
@@ -32,6 +32,15 @@ it: it measures the machine. It trains readers to rerun red until green, which i
   - give a wait that must end a bound the test's own timeout holds: its failure is a hang, not an assertion.
 - **A fix's test fails without the fix.** Run it against the code before the fix and see it fail for the bug's reason; a
   test never seen red proves only that it passes.
+- **Beside work that goes on, assert only what has already happened.** A process, a background loop or an earlier
+  instance runs in any order on a loaded machine, so a test that passes alone and fails beside others asserted early:
+  - wait for the fact you assert from whoever writes it last: one part finishing its step says nothing of the record
+    another writes after it;
+  - assert an absence only once nothing can still add to it: what could add has stopped, or a fact closes it;
+  - stop the old instance before changing what a restart reads; one still running reacts too;
+  - read a file another process writes sharing every access, and take an unreadable or unparsable read as not yet;
+  - bound repeated rounds by time as well as count, so a loaded machine runs fewer rather than passing the hang bound.
+  A sleep, a retry of the assertion or a longer bound leaves the race in place.
 - **Cutting or quarantining tests is a change of its own.** List each test removed, skipped or marked flaky, with why it
   guarded nothing or what now guards it. A deletion folded into a feature, or a skip with no owner and no date, is a
   loss nobody reviewed.

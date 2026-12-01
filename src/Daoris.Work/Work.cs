@@ -12,7 +12,7 @@ public sealed class Work : IWork, IDisposable
     readonly IClock clock;
     readonly IActors actors;
     readonly Questions questions;
-    readonly WorkRows asks, quests, questionRows, holders, requests;
+    readonly WorkRows asks, quests, needs, questionRows, holders, requests;
     readonly SettingRows settings;
     readonly IDisposable subscription;
     readonly Actor self;
@@ -31,8 +31,9 @@ public sealed class Work : IWork, IDisposable
         clock = options.Clock ?? new SystemClock();
         ledger = new Ledger(options.Home, clock);
         policy = new Policy(options.Home, clock);
-        asks = new WorkRows("ask", () => WorkRows.AskRows(ledger.Asks(), ledger.Quests(), clock.Now));
-        quests = new WorkRows("quest", () => WorkRows.QuestRows(ledger.Quests(), clock.Now));
+        asks = new WorkRows("ask", () => WorkRows.AskRows(Folded().Asks, Folded().Quests, clock.Now));
+        quests = new WorkRows("quest", () => WorkRows.QuestRows(Folded().Quests, clock.Now));
+        needs = new WorkRows("need", () => WorkRows.NeedRows(Folded().Asks, Folded().Quests, clock.Now));
         actors = options.Actors ?? new Actors(Path.Combine(options.Home, "actors"), clock);
         self = actors.Mint(ActorKind.Job, null, false, new ActorScope("work"));   // what this unit writes on its own: a deadline's answer, a move up
         Bus = options.Bus;
@@ -67,7 +68,7 @@ public sealed class Work : IWork, IDisposable
     /// <summary>The bus this unit's questions ride; whoever composes it runs its waiter.</summary>
     public Bus Bus { get; }
 
-    public IReadOnlyList<IRowSource> Rows => [asks, quests, questionRows, holders, requests, settings.Source];
+    public IReadOnlyList<IRowSource> Rows => [asks, quests, needs, questionRows, holders, requests, settings.Source];
 
     /// <summary>Who a holder's question goes to next: the holder above it up its line as the casting reads now; none where the owner is (its exit).</summary>
     Words? Next(QuestionState q) => q.Holder is { } h && questions.Casting.Read().Above(h, Casting.Normalize(q.Asked.Place)).Holder is { } up
@@ -93,14 +94,14 @@ public sealed class Work : IWork, IDisposable
         if (question.ToOwner && (string.IsNullOrWhiteSpace(question.ActKind)
             || Judge(new Act(question.ActKind, Casting.Normalize(question.Place), question.Asker, [])) is not { Class: Class.Owner, Rule: not "unknown-kind" }))
             throw WorkWords.Refuse("the policy does not make this the owner's", WorkWords.RefusedNotOwners);
-        return Changed(() => questions.AskAsync(question, asker, ct));
+        return Moved(() => questions.AskAsync(question, asker, ct));
     }
 
     /// <summary>Written when a holder is started for a role's question: only that session may answer it.</summary>
-    public Task BindHolderAsync(QuestionId id, string session, Holder holder, CancellationToken ct, string? prompt = null) => Changed(() => questions.BindHolderAsync(id, session, holder, ct, prompt));
+    public Task BindHolderAsync(QuestionId id, string session, Holder holder, CancellationToken ct, string? prompt = null) => Moved(() => questions.BindHolderAsync(id, session, holder, ct, prompt));
 
     /// <summary>The holder could not answer: the question moves up its line, or is the final exit.</summary>
-    internal Task MoveUpAsync(QuestionId id, Holder failed, string why, CancellationToken ct) => Changed(() => questions.MoveUpAsync(id, failed, why, ct));
+    internal Task MoveUpAsync(QuestionId id, Holder failed, string why, CancellationToken ct) => Moved(() => questions.MoveUpAsync(id, failed, why, ct));
 
     internal string? BoundSession(QuestionId id) => questions.BoundSession(id);
 
@@ -155,7 +156,7 @@ public sealed class Work : IWork, IDisposable
     }
 
     public Task AnswerAsync(QuestionId id, Outcome outcome, string words, Actor by, CancellationToken ct, string? tier = null) =>
-        Changed(() => questions.AnswerAsync(id, outcome, words, by, tier, ct));
+        Moved(() => questions.AnswerAsync(id, outcome, words, by, tier, ct));
 
     public Task<QuestionAnswer> AnsweredAsync(QuestionId id, CancellationToken ct) => questions.AnsweredAsync(id, ct);
 
@@ -173,7 +174,7 @@ public sealed class Work : IWork, IDisposable
     internal (AskState? Ask, IReadOnlyList<QuestState> Quests) AskOf(AskId ask) =>
         (ledger.Asks().FirstOrDefault(a => a.Id == ask.Value), [.. ledger.Quests().Where(q => q.Ask == ask.Value)]);
 
-    public Task<bool> TakeAnswerAsync(QuestionId id, Actor asker, CancellationToken ct) => Changed(() => questions.TakeAsync(id, asker, ct));
+    public Task<bool> TakeAnswerAsync(QuestionId id, Actor asker, CancellationToken ct) => Moved(() => questions.TakeAsync(id, asker, ct));
 
     /// <summary>A role at a place as a set-up reads it.</summary>
     internal CastSeat Seat(string role, string place) => questions.Casting.Seat(role, place);
@@ -214,11 +215,23 @@ public sealed class Work : IWork, IDisposable
     public IReadOnlyList<(QuestId Quest, RepoId Repo)> Held(string taker) =>
         [.. ledger.Quests().Where(q => q.Phase == Phase.Taken && q.Taker == taker).Select(q => (new QuestId(q.Id), new RepoId(q.Repo)))];
 
+    /// <summary>The ledger's asks and quests, read once per change and shared by the three kinds of rows built from them.</summary>
+    (IReadOnlyList<AskState> Asks, IReadOnlyList<QuestState> Quests) Folded()
+    {
+        lock (foldGate) return folded ??= ledger.Read();
+    }
+
+    readonly object foldGate = new();
+    (IReadOnlyList<AskState> Asks, IReadOnlyList<QuestState> Quests)? folded;
+
+    /// <summary>A write to the ledger: the asks, quests and requirements are read again, once, and the questions with them.</summary>
     async Task<T> Changed<T>(Func<Task<T>> write)
     {
         var result = await write();
+        lock (foldGate) folded = null;
         asks.Refresh();
         quests.Refresh();
+        needs.Refresh();
         RefreshQuestions();
         return result;
     }
@@ -226,4 +239,14 @@ public sealed class Work : IWork, IDisposable
     Task<T> Changed<T>(Func<T> write) => Changed(() => Task.FromResult(write()));
 
     async Task Changed(Func<Task> write) => await Changed<object?>(async () => { await write(); return null; });
+
+    /// <summary>A write to the questions alone: the asks, quests and requirements stand as they were.</summary>
+    async Task<T> Moved<T>(Func<Task<T>> write)
+    {
+        var result = await write();
+        RefreshQuestions();
+        return result;
+    }
+
+    async Task Moved(Func<Task> write) => await Moved<object?>(async () => { await write(); return null; });
 }

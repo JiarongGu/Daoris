@@ -26,11 +26,13 @@ public sealed class Leases
     }
 
     /// <param name="token">Names the caller across restarts: a wait left by a dead process is taken back only by its own token.</param>
-    public async Task<Lease> TakeAsync(string kind, int places, string holder, string reason, string token, CancellationToken ct)
+    /// <param name="queued">Called once, when the caller stands in the queue and must wait for its place (not when it was served at once).</param>
+    public async Task<Lease> TakeAsync(string kind, int places, string holder, string reason, string token, CancellationToken ct, Action? queued = null)
     {
         using var self = System.Diagnostics.Process.GetCurrentProcess();
         var selfStart = new DateTimeOffset(self.StartTime);
         var id = "";
+        var told = false;
         try
         {
             while (true)
@@ -59,6 +61,7 @@ public sealed class Leases
                     }
                     if (dirty) store.Write(Name(kind), queue);
                 }
+                if (!told) { told = true; queued?.Invoke(); }
                 await Task.Delay(Poll, ct);
             }
         }

@@ -64,6 +64,20 @@ public class ViewServiceTests
     }
 
     [Fact]
+    public async Task An_asks_lane_names_its_run_by_id_and_the_run_the_unit_published_stands_in_the_place()
+    {
+        Row Of(string id, string kind, Shape shape, string? subject = null, params string[] children) =>
+            new(id, kind, 1, Text.Written(id), null, RowState.Working, null, Noon, null, [], new Evidence("read", Noon, null), children, shape, subject);
+        using var service = await Started(new Clock(Noon), Of("ask/a1", "ask", Shape.Line, null, "quest/q1") , Of("quest/q1", "quest", Shape.Line) with { Class = "api" }, Of("run-1", "run", Shape.Run, "q1", "run-1/checks"), Of("run-1/checks", "requirement", Shape.Requirement, "q1"), Line("line/z", RowState.Working, 1));
+
+        var rows = service.Compose("ask/a1", service.Since, 50);
+
+        Assert.Equal(["run-1"], rows["lane/q1"].Children);
+        Assert.Equal(Shape.Run, rows["run-1"].Shape);
+        Assert.Contains("run-1/checks", rows.Keys);
+    }
+
+    [Fact]
     public async Task Home_and_the_shell_say_what_they_hold_in_rows_the_page_only_draws()
     {
         var clock = new Clock(Noon);
