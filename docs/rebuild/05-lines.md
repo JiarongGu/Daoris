@@ -47,7 +47,7 @@ public interface ILines
 ## Inside
 
 - **Facts.** A fact log per line (the kernel's): `PartOpened(agent, account, conversation, why)`, `Said(words, level, by)`,
-  `Delivered(said)`, `TurnEnded(part)`, `PartEnded(part, kind)`, `Submitted(commit)`, `Moved(why)`, `Stopped(reason)`.
+  `Delivered(said)`, `TurnEnded(part)`, `PartEnded(part, kind)`, `Submitted(commit)`, `Moved(why)`, `Stopped(reason)`, and for a queued word the owner takes back or changes, `Withdrawn(word)` and `Reworded(word, words)`.
 - **Start.** Work's `TakeAsync`; Delivery's `StartAsync` (its copy); the builder from the `build` role's casting (Work)
   and Agents' account choice; the first prompt is the standing words (the quest, its requirements, the copy's branch,
   "commit your work on this branch and end your turn when it is ready", the maker's `Co-Authored-By` line) and the brief.
@@ -80,8 +80,8 @@ public interface ILines
   tries are spent does the line wait on the `build` supervisor, asked once; where nobody supervises, the owner sees it (NeedsYou), the
   final exit. A word said after that tries once more.
 - **Rows.** Kind `line`: Title the quest; State Working (a turn runs), Waiting (on a turn's end, an account's reset, the
-  run's next step, with its deadline), NeedsYou (a question of the owner's), Done, Failed; acts `say`, `hand-over`, `stop`
-  (confirm). Children: one `part` row each (agent, tier ran, account by its name, started, ended with its kind). Words in
+  run's next step, with its deadline), NeedsYou (a question of the owner's), Done, Failed; acts `hand-over`, `finish` (a word for the turn's end), `stop-turn` (a word that stops the turn), `stop`
+  (confirm) and, where the line waits at an account's limit and another is ready, `go-on`; the form sends `say` at the turn's end or, as its urgent send, now. Children: one `part` row each (agent, tier ran, account by its name, started, ended with its kind; what it does now as WaitsOn; `stop-turn` while it runs; its last message as an `output` row), and beside them a `word` row for each queued word (`send-now`, `remove`, `edit`). Words in
   `src/Daoris.Lines/Words.json`.
 
 ## Behaviours to prove (with the stub agent, scratch repositories, and Work, Delivery and Copies wired)
