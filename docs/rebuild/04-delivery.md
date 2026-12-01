@@ -46,7 +46,9 @@ public interface IDelivery
 A run is acted on when something wakes it (D387): a submitted candidate (a bus timer due at once), a holder's answer (the question's
 answered fact, or its deadline), a bus timer (a broken answer's retry; a block code may get past later, looked at again after 1, 4 and 16
 minutes, then every 16), a stop, and the start, whose `LookAsync` judges each open run once. One act per run at a time; a wake while it
-acts acts once more after it. Where code is the waited party it acts, or appends why it could not. Nothing waits silently, and no look
+acts acts once more after it. An act runs for the unit's life whoever woke it (a caller's token ends only its own wait), and a
+cancellation that is not the unit's end is a block like any fault. A run has one wake on the bus at a time, the sooner standing. Where code
+is the waited party it acts, or appends why it could not. Nothing waits silently, and no look
 awaits a holder.
 
 ## Facts and the judge

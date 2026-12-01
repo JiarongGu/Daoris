@@ -147,9 +147,10 @@ public sealed partial class Delivery : IDelivery, IDisposable
     // ---- acts ----
 
     /// <summary>A wake of one run: its act runs on its own, or once more after the one in flight.</summary>
-    void Wake(string id) => _ = ActAsync(id, life.Token).ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
+    void Wake(string id) => _ = ActAsync(id, life.Token).ContinueWith(t => _ = t.Exception, TaskContinuationOptions.NotOnRanToCompletion);
 
-    /// <summary>The run's act, or the one in flight, which then acts once more: it ends when nothing woke the run while it acted.</summary>
+    /// <summary>The run's act, or the one in flight, which then acts once more: it ends when nothing woke the run while it acted. It acts for the unit's
+    /// life whoever woke it: the caller's token ends only the caller's wait for it.</summary>
     Task ActAsync(string id, CancellationToken ct)
     {
         lock (sync)
@@ -157,7 +158,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
             if (acting.TryGetValue(id, out var now))
             {
                 now.Again = true;
-                return now.Loop;
+                return now.Loop.WaitAsync(ct);
             }
             var act = acting[id] = new Acting();
             act.Loop = Task.Run(async () =>
@@ -166,17 +167,17 @@ public sealed partial class Delivery : IDelivery, IDisposable
                 {
                     while (true)
                     {
-                        await ActOnceAsync(id, ct);
+                        await ActOnceAsync(id, life.Token);
                         lock (sync)
                         {
-                            if (!act.Again || ct.IsCancellationRequested) { acting.Remove(id); return; }
+                            if (!act.Again || life.IsCancellationRequested) { acting.Remove(id); return; }
                             act.Again = false;
                         }
                     }
                 }
                 catch { lock (sync) acting.Remove(id); throw; }
             }, CancellationToken.None);
-            return act.Loop;
+            return act.Loop.WaitAsync(ct);
         }
     }
 
@@ -209,7 +210,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
             step = state.Stopped is null ? Step.Return : Step.Stopped;
             await ReturnAsync(id, state, ct);
         }
-        catch (Exception e) when (e is not OperationCanceledException)
+        catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)   // a cancellation not of the unit's end is a fault too
         {
             Block(id, new Blocked(step, e is CopyRefusedException ? "git" : "fault", e.Message, []));
         }
