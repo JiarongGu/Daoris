@@ -25,7 +25,8 @@ programs and their installs, Agents'; the tests point a kind at the stub by writ
 Lines over the home with Work's implementations of the kernel's ports, recovers (Copies reconciles its slots, Lines
 reopens its lines, Delivery's look resumes its runs), runs one look every 15 seconds and after every fact a press writes
 (Delivery's then Lines'), runs the bus's waiter and Work's holder runner, and listens on a named pipe `daoris-<user>-<home hash>` (the user's name only keeps two homes' names apart;
-it limits nothing). A look never overlaps itself; a look that throws is logged with its stage and the next look runs.
+it limits nothing). A look never overlaps itself; a look that throws is logged with its stage and the next look runs. Each
+long-running task (the looks, the pipe, the bus's waiter, the holder runner) is logged the moment it ends with a fault.
 
 ## Presses
 

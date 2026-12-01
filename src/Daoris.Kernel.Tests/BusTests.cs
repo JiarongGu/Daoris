@@ -20,7 +20,7 @@ public class BusTests
             Job = Actors.Mint(ActorKind.Job, null, false, new ActorScope("bus"));
         }
 
-        public Bus Bus() => new(Scratch.Sub("bus"), Clock, Job);
+        public Bus Bus(Action<string>? log = null) => new(Scratch.Sub("bus"), Clock, Job, log);
 
         public FactLog<string> Notes() => new(Scratch.Sub("unit"), "notes", Clock);
 
@@ -109,6 +109,58 @@ public class BusTests
 
         var p = await fired.Task.WaitAsync(Bound);
         Assert.Equal(("retry.due@1", "line-1", rig.Job.Id), (p.Kind, p.Subject, p.Actor));
+        life.Cancel();
+        await running.WaitAsync(Bound);
+    }
+
+    [Fact]
+    public async Task A_due_item_that_cannot_be_acted_on_is_logged_and_the_waiter_goes_on_to_fire_the_next()
+    {
+        using var rig = new Rig();
+        Directory.CreateDirectory(rig.Scratch.Sub("bus"));
+        var at = rig.Clock.Now.ToString("O");
+        File.WriteAllText(Path.Combine(rig.Scratch.Sub("bus"), "due.jsonl"),   // a timer whose kind is no kind, as a damaged file holds one
+            $$$"""{"seq":1,"at":"{{{at}}}","fact":{"type":"set","id":"tm-damaged","due":"{{{at}}}","subject":"s","kind":"no-version"}}""" + "\n");
+        var said = new ConcurrentQueue<string>();
+        var bus = rig.Bus(said.Enqueue);
+        var fired = Signal<Pointer>();
+        using var reader = bus.Subscribe(new Subscriber("reader", ["retry.due"], (p, _) => { fired.TrySetResult(p); return Task.CompletedTask; }));
+        using var life = new CancellationTokenSource(Bound);
+        var running = bus.RunAsync(life.Token);
+
+        bus.Set("retry.due@1", "line-1", rig.Clock.Now.AddMinutes(1), rig.Job);
+        rig.Clock.Now = rig.Clock.Now.AddMinutes(2);
+
+        Assert.Equal("line-1", (await fired.Task.WaitAsync(Bound)).Subject);
+        Assert.Contains(said, line => line.Contains("tm-damaged"));
+        life.Cancel();
+        await running.WaitAsync(Bound);
+    }
+
+    /// <summary>A clock whose waits never end by themselves, as a machine that slept: it says what time the waiter asked to wake at.</summary>
+    sealed class SleepingClock(DateTimeOffset now, TaskCompletionSource<DateTimeOffset> asked) : IClock
+    {
+        public DateTimeOffset Now => now;
+
+        public Task UntilAsync(DateTimeOffset at, CancellationToken ct)
+        {
+            asked.TrySetResult(at);
+            return Task.Delay(Timeout.Infinite, ct);
+        }
+    }
+
+    [Fact]
+    public async Task The_waiter_never_sleeps_past_a_minute_so_a_clock_that_jumped_or_a_machine_that_slept_delays_a_due_time_by_at_most_one()
+    {
+        using var rig = new Rig();
+        var asked = Signal<DateTimeOffset>();
+        var bus = new Bus(rig.Scratch.Sub("bus"), new SleepingClock(rig.Clock.Now, asked), rig.Job);
+        bus.Set("retry.due@1", "line-1", rig.Clock.Now.AddHours(1), rig.Job);
+        using var life = new CancellationTokenSource(Bound);
+
+        var running = bus.RunAsync(life.Token);
+
+        Assert.InRange(await asked.Task.WaitAsync(Bound), rig.Clock.Now, rig.Clock.Now.AddMinutes(1));
         life.Cancel();
         await running.WaitAsync(Bound);
     }

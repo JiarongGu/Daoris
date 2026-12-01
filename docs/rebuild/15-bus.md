@@ -18,7 +18,8 @@ steward's scratch. Budget about 2,000 production lines across the Kernel, a new 
 - **Requests.** `request { answerer: actor | role, deadline, subject }`, answered by one of the five outcomes; at its deadline
   the bus writes `TimedOut`, and Work's chain names who is next. Every wait names a request or a timer.
 - **Timers.** Due times are facts in one file (`bus/due.jsonl`, a request's deadline among them); one waiter sleeps to the
-  earliest; deadlines, retries (1, 2, 4, 8, 16 minutes) and account resets are timers.
+  earliest, a minute at most (a clock that jumped or a machine that slept is read again within one), and an item it cannot read
+  or act on is logged and passed over; deadlines, retries (1, 2, 4, 8, 16 minutes) and account resets are timers.
 - **Growth.** An append reads only its log's tail for the next sequence, and `due.jsonl` is folded once in memory and carried
   forward; compacting the journal and `due.jsonl` is later.
 - **Outside effects.** Intended under a key before sending, closed by an observed receipt; uncertain is reconciled by asking.

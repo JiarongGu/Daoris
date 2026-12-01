@@ -35,15 +35,18 @@ public sealed partial class Bus
     readonly FileStore cursors;
     readonly IClock clock;
     readonly Actor self;
+    readonly Action<string> log;
     readonly object gate = new();
     readonly HashSet<(string Unit, string Stream, long Seq)> journaled = [];
     readonly List<Route> routes = [];
 
-    public Bus(string folder, IClock clock, Actor self)
+    /// <summary><paramref name="log"/> is told what went wrong that the bus went on past: a due item that could not be read or acted on.</summary>
+    public Bus(string folder, IClock clock, Actor self, Action<string>? log = null)
     {
         Directory.CreateDirectory(folder);
         this.clock = clock;
         this.self = self;
+        this.log = log ?? (_ => { });
         journal = new FactLog<Pointer>(folder, "journal", clock);
         cursors = new FileStore(Path.Combine(folder, "cursors"));
         locks = new FileStore(folder);

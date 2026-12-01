@@ -99,29 +99,43 @@ public sealed partial class Bus
         }
     }
 
-    /// <summary>The one waiter, until the token ends: sleeps to the earliest due time, ends each request past its deadline `TimedOut` as the bus, and
-    /// fires each timer whose time has come.</summary>
+    /// <summary>The longest the waiter sleeps, so a clock that jumped or a machine that slept delays a due time by at most this.</summary>
+    static readonly TimeSpan Nap = TimeSpan.FromMinutes(1);
+
+    /// <summary>The one waiter, until the token ends: sleeps to the earliest due time (a minute at most), ends each request past its deadline
+    /// `TimedOut` as the bus, and fires each timer whose time has come. An item that cannot be acted on is logged once and passed over; the waiter
+    /// goes on.</summary>
     public async Task RunAsync(CancellationToken ct)
     {
+        var failed = new HashSet<string>();
         while (!ct.IsCancellationRequested)
         {
             var signal = changed.Task;
             var now = clock.Now;
+            var wake = now + Nap;
             List<Held> late;
             List<Timer> come;
-            DateTimeOffset next;
             lock (dueGate)
             {
                 late = [.. requests.Values.Where(h => h.State.End is null && h.State.Asked.Deadline <= now)];
                 come = [.. timers.Values.Where(t => !t.Over && t.Due <= now)];
-                next = requests.Values.Where(h => h.State.End is null).Select(h => h.State.Asked.Deadline)
-                    .Concat(timers.Values.Where(t => !t.Over).Select(t => t.Due)).Where(at => at > now).DefaultIfEmpty(DateTimeOffset.MaxValue).Min();
+                foreach (var at in requests.Values.Where(h => h.State.End is null).Select(h => h.State.Asked.Deadline).Concat(timers.Values.Where(t => !t.Over).Select(t => t.Due)))
+                    if (at > now && at < wake) wake = at;
             }
-            foreach (var held in late) End(held.State.Id, Outcome.TimedOut, "no answer came by its deadline", self);
-            foreach (var timer in come) Close(timer.Id, "fired", self);
+            foreach (var held in late) Try(held.State.Id, () => End(held.State.Id, Outcome.TimedOut, "no answer came by its deadline", self));
+            foreach (var timer in come) Try(timer.Id, () => Close(timer.Id, "fired", self));
             using var nap = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            await Task.WhenAny(signal, next == DateTimeOffset.MaxValue ? Task.Delay(Timeout.Infinite, nap.Token) : clock.UntilAsync(next, nap.Token));
+            await Task.WhenAny(signal, clock.UntilAsync(wake, nap.Token));
             nap.Cancel();
+        }
+
+        void Try(string item, Action act)
+        {
+            try { act(); }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                if (failed.Add(item)) log($"bus: {item} could not be acted on and is passed over: {e.Message}");
+            }
         }
     }
 
@@ -142,18 +156,31 @@ public sealed partial class Bus
         lock (dueGate) return timers.GetValueOrDefault(id);
     }
 
-    /// <summary>Folds in the facts after the last one folded.</summary>
+    /// <summary>Folds in the facts after the last one folded; one that lacks what its type needs is logged and passed over.</summary>
     void Refresh()
     {
         lock (dueGate)
             foreach (var (seq, _, f) in due.Read(folded))
             {
                 folded = seq;
-                if (f.Type == "opened") requests.TryAdd(f.Id, new(new RequestState(f.Id, new Request(f.Answerer!, f.Due!.Value, f.Subject!), f.By!, null), seq));
-                else if (f.Type == "ended" && requests.GetValueOrDefault(f.Id) is { State.End: null } r)
-                    requests[f.Id] = r with { State = r.State with { End = new RequestEnd(f.Outcome!.Value, f.Words!, f.By!, f.Tier) } };
-                else if (f.Type == "set") timers.TryAdd(f.Id, new Timer(f.Id, f.Kind!, f.Subject!, f.Due!.Value, seq, false));
-                else if (f.Type is "fired" or "cancelled" && timers.GetValueOrDefault(f.Id) is { } t) timers[f.Id] = t with { Over = true };
+                switch (f)
+                {
+                    case { Type: "opened", Id: { } id, Answerer: { } answerer, Due: { } deadline, Subject: { } subject, By: { } by }:
+                        requests.TryAdd(id, new(new RequestState(id, new Request(answerer, deadline, subject), by, null), seq));
+                        break;
+                    case { Type: "ended", Id: { } id, Outcome: { } outcome, Words: { } words, By: { } by }:
+                        if (requests.GetValueOrDefault(id) is { State.End: null } r) requests[id] = r with { State = r.State with { End = new RequestEnd(outcome, words, by, f.Tier) } };
+                        break;
+                    case { Type: "set", Id: { } id, Kind: { } kind, Subject: { } subject, Due: { } at }:
+                        timers.TryAdd(id, new Timer(id, kind, subject, at, seq, false));
+                        break;
+                    case { Type: "fired" or "cancelled", Id: { } id }:
+                        if (timers.GetValueOrDefault(id) is { } t) timers[id] = t with { Over = true };
+                        break;
+                    default:
+                        log($"bus: due fact {seq} cannot be read and is passed over");
+                        break;
+                }
             }
     }
 }
