@@ -126,8 +126,8 @@
         "src/Daoris.Shell.Tests/"
       ],
       "ceiling": {
-        "production": 4000,
-        "tests": 2500
+        "production": 1500,
+        "tests": 1000
       }
     },
     {
@@ -152,8 +152,8 @@
         "src/Daoris.Page.Tests/"
       ],
       "ceiling": {
-        "production": 12000,
-        "tests": 4000
+        "production": 8000,
+        "tests": 3000
       }
     },
     {

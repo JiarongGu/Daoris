@@ -77,13 +77,15 @@ network process with its own trust rule.
 | Exchange | 0 | 2,500 / 1,750 |
 | Knowledge | 0 | 3,000 / 2,100 |
 | Host | 0 | 1,500 / 1,000 |
-| Shell and install | 0 | 4,000 / 2,500 |
+| Shell and install | 0 | 1,500 / 1,000 (D382) |
 | Views | 0 | 2,000 / 1,400 |
-| Page | 0 | 12,000 / 4,000 |
-| Doctrine CLI and devkit | 5,945 | 6,500 / 3,500 |
+| Page | 0 | 8,000 / 3,000 (D382) |
+| Doctrine (rebuilt in C#, D381) | 5,945 | 1,500 / 800 |
 | Tools | 221 | 1,500 / 800 |
 
-The total ceiling is about 47,500 production and 29,000 test lines; Shell and Page are recomputed after their first slice.
+The total ceiling is about 36,500 production and 23,800 test lines since D381 and D382 cut the doctrine, the shell and the page;
+Shell and Page are recomputed after their first slice. The order of what is left follows the old sizes: the window (about
+182,000 lines before) and the doctrine first, then Shell, Knowledge and Exchange. C# drives; TypeScript only draws the window.
 Two boundaries are corrected before the next slices build on them: Work stands on the kernel alone (the ports it
 implements move into the kernel, as `Outcome` did), and asking an agent a question is one mechanism (a read-mode run with
 a deadline and a verdict from its last message) that Delivery's reader and the role-holder runner both call.
