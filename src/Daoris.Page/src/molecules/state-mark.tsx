@@ -20,5 +20,5 @@ const marks: Record<RowState, { glyph: Glyph; tone: string; word: Key }> = {
 /// state already (it stays for assistive tools). What follows as `children` is drawn in the mark's own tone.
 export function StateMark({ state, quiet = false, children }: { state: RowState; quiet?: boolean; children?: ReactNode }) {
   const mark = marks[state];
-  return <Box className={`state-mark ${mark.tone}${quiet ? " quiet" : ""}`}><Icon name={mark.glyph} /><Text>{ui(mark.word)}</Text>{children}</Box>;
+  return <Box className={`state-mark ${mark.tone}${quiet ? " quiet" : ""}`}><Icon name={mark.glyph} /><Box className="state-word"><Text>{ui(mark.word)}</Text></Box>{children}</Box>;
 }

@@ -7,4 +7,5 @@
 .state-mark.idle, .state-mark.off { color: var(--ink-faint); }
 /* A mark at rest is still: the working mark pulses three times as it arrives and settles. */
 .state-mark.working .icon { animation: var(--pulse); }
-.state-mark.quiet .text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* The word alone is hidden when quiet; whatever follows the mark as children stays. */
+.state-mark.quiet .state-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
