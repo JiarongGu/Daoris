@@ -1,3 +1,4 @@
+using Daoris.Kernel;
 using System.IO.Pipes;
 using System.Text;
 using System.Text.Json;
@@ -46,11 +47,12 @@ static class HostApp
         [
             ("delivery", Knobs.Faulty("delivery", units.Delivery.LookAsync, log.Write)),
             ("lines", Knobs.Faulty("lines", units.Lines.LookAsync, log.Write)),
-        ], Knobs.Period(log.Write), Knobs.Bound(log.Write), log.Write);
+        ], Knobs.Period(log.Write), Knobs.Bound(log.Write), log.Write, units.Actors);
         var verbs = new Verbs(home, units, () => _ = looks.Once(life.Token));
 
         var ticking = looks.RunAsync(life.Token);
         var listening = ListenAsync(home.Pipe, verbs, log, life.Token);
+        _ = Task.Run(() => SeatAsync(verbs, units.Actors.Owner, life.Token), CancellationToken.None);   // a blocking read of the console: not awaited, it ends with the process
         var holding = units.Holders.RunAsync(life.Token).ContinueWith(t => { if (t.IsFaulted) log.Write($"holders: {t.Exception!.GetBaseException()}"); }, TaskScheduler.Default);
         Console.Out.WriteLine($"daoris-host serving pid={Environment.ProcessId} pipe={home.Pipe}");
         Console.Out.Flush();
@@ -58,7 +60,30 @@ static class HostApp
         return 0;
     }
 
-    /// <summary>The owner's pipe: a press through it is the owner's, by the door alone; each press one line in, one line out.</summary>
+    /// <summary>The owner's seat: the console that runs the host. Each line on its standard input is one press (`{ verb, args }`), answered by one line (`{ ok, text }`);
+    /// a press there is the owner's because the host opened that channel to its own console and to nobody else. Where nothing is attached the seat is empty.</summary>
+    static async Task SeatAsync(Verbs verbs, Actor owner, CancellationToken ct)
+    {
+        try
+        {
+            while (!ct.IsCancellationRequested && Console.In.ReadLine() is { } line)
+            {
+                Reply reply;
+                try
+                {
+                    var press = JsonSerializer.Deserialize<Press>(line, Wire.Json);
+                    reply = press?.Args is null || press.Verb is null ? new(false, "refused: not a press") : new(true, await verbs.RunAsync(press.Verb, press.Args, owner, ct));
+                }
+                catch (Refusal e) { reply = new(false, e.Message); }
+                catch (JsonException e) { reply = new(false, "refused: the press could not be read: " + e.Message); }
+                await Console.Out.WriteLineAsync(JsonSerializer.Serialize(reply, Wire.Json).AsMemory(), ct);
+                await Console.Out.FlushAsync(ct);
+            }
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    /// <summary>The command line's pipe: whoever connects is anonymous (reads rows and does what the policy lets anyone); each press one line in, one line out.</summary>
     static async Task ListenAsync(string name, Verbs verbs, HostLog log, CancellationToken ct)
     {
         try
@@ -85,7 +110,7 @@ static class HostApp
             var line = await new StreamReader(pipe, Encoding.UTF8, false, 4096, true).ReadLineAsync(read.Token);
             var press = line is null ? null : JsonSerializer.Deserialize<Press>(line, Wire.Json);
             if (press is null || press.Args is null || press.Verb is null) reply = new(false, "refused: not a press");
-            else reply = new(true, await verbs.RunAsync(press.Verb, press.Args, ct));
+            else reply = new(true, await verbs.RunAsync(press.Verb, press.Args, Actor.Anonymous, ct));
         }
         catch (Refusal e) { reply = new(false, e.Message); }
         catch (Exception e) when (e is JsonException or OperationCanceledException or IOException)

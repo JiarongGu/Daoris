@@ -108,7 +108,7 @@ sealed class Home : IDisposable
 
     Process Launch(IEnumerable<string> args, IDictionary<string, string>? env)
     {
-        var info = new ProcessStartInfo(Exe) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
+        var info = new ProcessStartInfo(Exe) { RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = args.FirstOrDefault() == "serve", UseShellExecute = false, CreateNoWindow = true };
         foreach (var a in args) info.ArgumentList.Add(a);
         info.Environment["DAORIS_HOME"] = Folder;
         info.Environment["DAORIS_HOST_LOOK_SECONDS"] = "0.5";   // the looks' pace; the real one is 15 seconds
@@ -122,6 +122,7 @@ sealed class Home : IDisposable
         var process = Launch(["serve"], env);
         lock (started) started.Add(process);
         var server = new Server(process);
+        seat = server;
         var until = DateTime.UtcNow.AddSeconds(60);
         while (!server.Output.Contains("serving") && !process.HasExited && DateTime.UtcNow < until) await Task.Delay(50);
         if (!server.Output.Contains("serving")) throw new TimeoutException("the host never served: " + server.Output + server.Error);
@@ -140,12 +141,16 @@ sealed class Home : IDisposable
         return new Ran(process.ExitCode, await output, await error);
     }
 
-    /// <summary>A client command that must succeed.</summary>
-    public async Task<string> OkAsync(params string[] args)
+    Server? seat;
+
+    /// <summary>A press typed at the console of the host this home last served: the owner's.</summary>
+    public Task<JsonObject> SeatAsync(params string[] press) => (seat ?? throw new InvalidOperationException("no host is served")).PressAsync(press);
+
+    /// <summary>A press at the seat that must succeed; its words.</summary>
+    public async Task<string> OkAsync(params string[] press)
     {
-        var ran = await RunAsync(args);
-        if (ran.Exit != 0) throw new InvalidOperationException($"daoris-host {string.Join(' ', args)} exited {ran.Exit}: {ran.Out}{ran.Error}");
-        return ran.Out;
+        var reply = await SeatAsync(press);
+        return reply["ok"]!.GetValue<bool>() ? reply["text"]!.GetValue<string>() : throw new InvalidOperationException($"the seat refused {string.Join(' ', press)}: {reply["text"]}");
     }
 
     /// <summary>What `host.log` holds now ("" before it exists); it is read while the host may be writing.</summary>
@@ -230,6 +235,29 @@ sealed class Server
         process.ErrorDataReceived += (_, e) => { if (e.Data is not null) lock (error) error.AppendLine(e.Data); };
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
+    }
+
+    readonly SemaphoreSlim typing = new(1, 1);
+    int answered;
+
+    /// <summary>One press typed at the host's console, its one-line answer.</summary>
+    public async Task<JsonObject> PressAsync(string[] press)
+    {
+        await typing.WaitAsync();
+        try
+        {
+            await Process.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new { verb = press[0], args = press[1..] }));
+            await Process.StandardInput.FlushAsync();
+            var until = DateTime.UtcNow.AddSeconds(90);
+            while (DateTime.UtcNow < until)
+            {
+                var replies = Output.Split((char)10).Select(l => l.Trim()).Where(l => l.StartsWith("{\"ok\":", StringComparison.Ordinal)).ToList();
+                if (replies.Count > answered) return JsonNode.Parse(replies[answered++])!.AsObject();
+                await Task.Delay(20);
+            }
+            throw new TimeoutException("the seat never answered: " + Output);
+        }
+        finally { typing.Release(); }
     }
 
     public string Output { get { lock (output) return output.ToString(); } }

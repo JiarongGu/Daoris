@@ -15,6 +15,13 @@ public class HostTests
         await home.OkAsync("account", "sign-in", "a");
     }
 
+    /// <summary>The actors' facts of the home, each as the log keeps it (a kind is its number: 0 owner, 1 agent, 2 job).</summary>
+    static List<System.Text.Json.Nodes.JsonNode> ActorFacts(Home home)
+    {
+        using var stream = new FileStream(Path.Combine(home.Folder, "actors", "actors.jsonl"), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        return [.. new StreamReader(stream).ReadToEnd().Split((char)10, StringSplitOptions.RemoveEmptyEntries).Select(l => System.Text.Json.Nodes.JsonNode.Parse(l)!["fact"]!)];
+    }
+
     static bool QuestDone(string rows) => Regex.IsMatch(rows, @"^\s*quest/[^\t]+\tquest\tDone\t", RegexOptions.Multiline);
 
     [Fact]
@@ -32,18 +39,28 @@ public class HostTests
     }
 
     [Fact]
-    public async Task A_press_with_no_mac_on_the_owners_pipe_is_accepted_as_the_owners_and_an_owner_press_on_the_agents_door_is_refused()
+    public async Task A_verb_typed_at_the_seat_is_the_owners_and_the_same_verb_from_another_process_is_anonymous_and_refused_the_owners()
     {
         using var home = new Home();
+        var repo = home.NewRepo();
         await home.ServeAsync();
 
-        var owners = await home.OwnerPressAsync("rows");
-        Assert.True(owners["ok"]!.GetValue<bool>(), owners.ToJsonString());
+        var typed = await home.SeatAsync("repo", "add", "r", repo.Folder);
+        Assert.True(typed["ok"]!.GetValue<bool>(), typed.ToJsonString());
 
-        Assert.Equal(0, (await home.RunAsync("rows")).Exit);
-        var refused = await home.RunAsync("repo", "add", "x", home.Folder);   // not a git root: the client prints the words and exits 1
-        Assert.Equal(1, refused.Exit);
-        Assert.NotEmpty(refused.Error + refused.Out);
+        var elsewhere = await home.RunAsync("repo", "add", "x", repo.Folder);   // the same verb, from the command line
+        Assert.Equal(1, elsewhere.Exit);
+        Assert.Contains("seat", elsewhere.Error);
+        Assert.DoesNotContain("x at", await home.OkAsync("rows") + (await home.OkAsync("repo", "add", "y", repo.Folder)));
+        foreach (var verb in new[] { new[] { "answer", "q", "yes", "ok" }, ["policy", "accept", "p", "d"], ["ask", "r", "words"], ["stop", "l", "why"] })
+        {
+            var refused = await home.RunAsync(verb);
+            Assert.Equal(1, refused.Exit);
+            Assert.Contains("seat", refused.Error);
+        }
+        var anonymousPipe = await home.OwnerPressAsync("policy", "propose", "work.done:machine:owner");
+        Assert.False(anonymousPipe["ok"]!.GetValue<bool>());   // the pipe is no owner's door whatever it says
+        Assert.Equal(0, (await home.RunAsync("rows")).Exit);   // reads are anonymous's
     }
 
     [Fact]
@@ -60,6 +77,11 @@ public class HostTests
         Assert.Matches(@"(?m)^line/[^\t]+\tline\t", rows);
         Assert.Matches(@"(?m)^  part/[^\t]+\tpart\t", rows);   // a line's parts are its children, indented
         Assert.Equal("feature", File.ReadAllText(Path.Combine(repo.Folder, "b.txt")));
+        var facts = ActorFacts(home);   // a look and a landing each act as a job: the stages of every look are minted and ended
+        Assert.Contains(facts, f => f["type"]!.GetValue<string>() == "minted" && f["kind"]!.GetValue<int>() == 2 && f["role"]?.GetValue<string>() == "delivery");
+        Assert.Contains(facts, f => f["type"]!.GetValue<string>() == "minted" && f["kind"]!.GetValue<int>() == 2 && f["role"]?.GetValue<string>() == "lines");
+        Assert.Contains(facts, f => f["type"]!.GetValue<string>() == "ended" && f["why"]?.GetValue<string>() == "done");
+        Assert.Equal(1, facts.Count(f => f["type"]!.GetValue<string>() == "minted" && f["role"]?.GetValue<string>() == "build" && f["kind"]!.GetValue<int>() == 1));   // one builder, an agent
         Assert.Contains("quest", (await home.OkAsync("rows", "quest")));
         Assert.DoesNotContain("\tline\t", await home.OkAsync("rows", "quest"));   // a kind narrows the rows
     }
@@ -93,6 +115,12 @@ public class HostTests
         await home.UntilAsync("the quest done after recovery", QuestDone, "rows");
         Assert.Equal("feature", File.ReadAllText(Path.Combine(repo.Folder, "b.txt")));
         Assert.Single(repo.Git("log", "--format=%s", "main", "--", "b.txt").Split('\n', StringSplitOptions.RemoveEmptyEntries));   // landed once
+        var facts = ActorFacts(home);   // the crash ended the first epoch's builder as interrupted; the part that went on is minted of its family
+        var builders = facts.Where(f => f["type"]!.GetValue<string>() == "minted" && f["role"]?.GetValue<string>() == "build").ToList();
+        Assert.True(builders.Count >= 2);   // the resume that was refused and the briefed part after it are each minted
+        Assert.Contains(facts, f => f["type"]!.GetValue<string>() == "ended" && f["id"]!.GetValue<string>() == builders[0]["id"]!.GetValue<string>() && f["why"]!.GetValue<string>() == "interrupted");
+        Assert.All(builders, b => Assert.Equal(builders[0]["family"]!.GetValue<string>(), b["family"]!.GetValue<string>()));
+        Assert.NotEqual(builders[0]["epoch"]!.GetValue<string>(), builders[^1]["epoch"]!.GetValue<string>());
     }
 
     [Fact]

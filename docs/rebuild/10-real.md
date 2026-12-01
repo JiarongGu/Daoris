@@ -40,11 +40,10 @@ headless. Tests first by shape in each (the land tool enforces it).
 - A home with no `casting.json` casts the machine's Claude (through ACP) as the `permissions` holder and the machine's Codex,
   on model `gpt-6.2-sol`, as the `reader`, so a fresh home
   is usable and nothing waits on the owner unless the policy makes it theirs. The Host runs the holders.
-- A connector gives the builder two tools: `ask` (a question to a role, the answer returned) and `say` (a word to its
-  line's supervisor). It is a stdio MCP server (`daoris-host connect <home> <line>`) handed to the agent at its start; its
-  calls go over a second pipe of the Host, the agents' door, which shares no verb, code or channel with the owner's: an
-  answer, a policy or any owner's press sent there is refused as not the owner's. No tool lets an agent close, approve or
-  land.
+- The line serves its builder two tools over the builder's own ACP connection (`StartRequest.Tools`, an `acp` server in `session/new`,
+  answered to `mcp/message`; shapes in `11-actors.md`): `ask { role, words }` (a question to a role, the answer returned) and
+  `say { words }` (a word to its line's supervisor). Neither takes a line or a sender: the connection is the caller, and a call that
+  names a field the tool has not is refused. No tool lets an agent answer, close, approve or land.
 
 ## Slice 4, Work: the role-holder runner
 

@@ -58,7 +58,7 @@ public sealed record AgentId(string Value);              // claude-code (Claude'
 public sealed record AccountId(string Value);
 
 public sealed record StartRequest(AgentId Agent, AccountId? Account, string WorkingDirectory, string Prompt,
-    string? Model, string? Effort, string? ResumeConversation, IReadOnlyList<Connector> Connectors,
+    string? Model, string? Effort, string? ResumeConversation, IReadOnlyList<Tool> Tools,
     Func<PermissionAsk, CancellationToken, Task<PermissionVerdict>> AskPermission, RunMode Mode = RunMode.Build);
 
 // Read puts the agent in its own read-only mode before the prompt (`session/set_mode`: Claude's `plan`, Codex's `read-only`); an agent with

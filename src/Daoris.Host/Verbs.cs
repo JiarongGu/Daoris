@@ -12,10 +12,12 @@ namespace Daoris.Host;
 sealed class Verbs(Home home, Units units, Action look)
 {
     static readonly Regex Name = new("^[a-z0-9][a-z0-9._-]*$");
-    static readonly Daoris.Work.Channel Owner = new(Door.Owner, LinesOptions.Owner);
-
-    public async Task<string> RunAsync(string verb, string[] args, CancellationToken ct)
+    /// <summary>One verb for one actor, the one the channel it came through was opened to: the owner's seat, or the anonymous pipe. An anonymous
+    /// caller reads rows and updates the agents where the policy lets anyone; every other verb is the seat's.</summary>
+    public async Task<string> RunAsync(string verb, string[] args, Actor by, CancellationToken ct)
     {
+        if (by.Kind != ActorKind.Owner && verb is not ("rows" or "agent"))
+            throw new Refusal($"refused: {verb} is the seat's: type it at the console that runs the host; a caller of the command line is anonymous and may read rows");
         try
         {
             var text = (verb, args) switch
@@ -24,15 +26,15 @@ sealed class Verbs(Home home, Units units, Action look)
                 ("repo", ["add", var name, var path]) => AddRepository(name, path),
                 ("account", ["add", var agent, var name]) => AddAccount(agent, name),
                 ("account", ["sign-in", var account]) => await SignInAsync(account, ct),
-                ("agent", ["update", .. var rest]) => await UpdateAgentsAsync(rest, ct),
-                ("agent", ["rollback", .. var rest]) when rest.Length <= 1 => await RollBackAgentsAsync(rest, ct),
+                ("agent", ["update", .. var rest]) => await UpdateAgentsAsync(rest, by, ct),
+                ("agent", ["rollback", .. var rest]) when rest.Length <= 1 => await RollBackAgentsAsync(rest, by, ct),
                 ("ask", [var repo, var words]) => await AskAsync(repo, words, ct),
-                ("answer", [var question, var yesNo, var words]) => await AnswerAsync(question, yesNo, words, ct),
+                ("answer", [var question, var yesNo, var words]) => await AnswerAsync(question, yesNo, words, by, ct),
                 ("say", [var line, var words]) => await Done(units.Lines.SayAsync(new LineId(line), words, Level.Ordinary, LinesOptions.Owner, ct), "said"),
                 ("stop", [var line, var why]) => await Done(units.Lines.StopAsync(new LineId(line), why, ct), "stopped"),
                 ("hand-over", [var line, var agent]) => await Done(units.Lines.HandOverAsync(new LineId(line), new AgentId(agent), LinesOptions.Owner, ct), "handed over"),
                 ("policy", ["propose", .. var rows]) when rows.Length > 0 => await ProposeAsync(rows, ct),
-                ("policy", ["accept", var id, var digest]) => await Done(units.Work.AcceptAsync(id, digest, Owner, ct), "accepted"),
+                ("policy", ["accept", var id, var digest]) => await Done(units.Work.AcceptAsync(id, digest, by, ct), "accepted"),
                 _ => throw new Refusal($"not a verb of the host: {verb} {string.Join(' ', args)}; the verbs are repo add, account add|sign-in, agent update|rollback, ask, answer, say, stop, hand-over, rows, policy propose|accept"),
             };
             if (verb != "rows") look();
@@ -78,25 +80,26 @@ sealed class Verbs(Home home, Units units, Action look)
 
     /// <summary>`agent update [kind] [--version v]`. A new version of an agent is the act `agent.version`, judged by Work: the owner's press
     /// answers a verdict of none or owner; one that names a role waits for that role, so the press is refused saying so.</summary>
-    async Task<string> UpdateAgentsAsync(string[] rest, CancellationToken ct)
+    async Task<string> UpdateAgentsAsync(string[] rest, Actor by, CancellationToken ct)
     {
         var version = rest is [.., "--version", var named] ? named : null;
         var kinds = (version is null ? rest : rest[..^2]).ToArray();
         if (kinds.Length > 1 || kinds.Any(k => k.StartsWith("--")) || version is null && rest.Contains("--version"))
             throw new Refusal("agent update [kind] [--version <version>]");
-        Judge(kinds.FirstOrDefault() ?? "agents");
+        Judge(kinds.FirstOrDefault() ?? "agents", by);
         return await units.Updater.UpdateAsync(kinds.Length == 1 ? new AgentId(kinds[0]) : null, version, ct);
     }
 
-    async Task<string> RollBackAgentsAsync(string[] rest, CancellationToken ct)
+    async Task<string> RollBackAgentsAsync(string[] rest, Actor by, CancellationToken ct)
     {
-        Judge(rest.FirstOrDefault() ?? "agents");
+        Judge(rest.FirstOrDefault() ?? "agents", by);
         return await units.Updater.RollbackAsync(rest.Length == 1 ? new AgentId(rest[0]) : null, ct);
     }
 
-    void Judge(string place)
+    void Judge(string place, Actor by)
     {
-        var verdict = units.Work.Judge(new Act("agent.version", $"machine/{place}", LinesOptions.Owner, []));
+        var verdict = units.Work.Judge(new Act("agent.version", $"machine/{place}", by.Id, []));
+        if (verdict.Class == Class.Owner && by.Kind != ActorKind.Owner) throw new Refusal("a new agent version is the owner's by the policy: type it at the console that runs the host");
         if (verdict.Class == Class.Role) throw new Refusal($"a new agent version waits for {verdict.Role} to answer first ({verdict.Rule}: {verdict.Reason})");
     }
 
@@ -110,10 +113,10 @@ sealed class Verbs(Home home, Units units, Action look)
         catch (Exception e) when (e is not OperationCanceledException) { throw new Refusal($"quest {quest.Value} is published but its line did not start: {e.Message}"); }
     }
 
-    async Task<string> AnswerAsync(string question, string yesNo, string words, CancellationToken ct)
+    async Task<string> AnswerAsync(string question, string yesNo, string words, Actor by, CancellationToken ct)
     {
         var outcome = yesNo switch { "yes" => Outcome.Pass, "no" => Outcome.Refused, _ => throw new Refusal("answer yes or no") };
-        await units.Work.AnswerAsync(new QuestionId(question), outcome, words, Owner, ct);
+        await units.Work.AnswerAsync(new QuestionId(question), outcome, words, by, ct);
         return "answered";
     }
 

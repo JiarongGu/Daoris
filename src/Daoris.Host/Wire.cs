@@ -4,7 +4,7 @@ using System.Text.Json;
 
 namespace Daoris.Host;
 
-/// <summary>One press as either pipe carries it: one JSON line. A press is the owner's by the pipe it came through, never by what it says.</summary>
+/// <summary>One press as the seat or the pipe carries it: one JSON line. Who pressed is the channel it came through, never what it says.</summary>
 sealed record Press(string Verb, string[] Args);
 
 /// <summary>The answer: one JSON line.</summary>

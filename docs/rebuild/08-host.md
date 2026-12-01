@@ -1,9 +1,9 @@
 # Wave 4a, slice 1: the Host
 
 Purpose: one process that composes the units over one home, runs their looks, recovers what a crash left, and answers
-the owner's presses over a local pipe, a press's proof being the pipe it came through. It has no window: the shell (wave 4b) hosts it, and
-until then the owner's door is a command line. Ceiling 1,500 / 1,000 lines. There is no old code to read; the harvests of
-units 2, 5 and 6 hold what matters about recovery and the owner's channel.
+presses from the owner's seat (the console that runs it) and, anonymously, over a local pipe. It has no window: the shell (wave 4b) hosts it, and
+until then the owner's seat is its console. Ceiling 1,500 / 1,000 lines. There is no old code to read; the harvests of
+units 2, 5 and 6 hold what matters about recovery and the owner's channel. `11-actors.md` holds who acts.
 
 ## Projects
 
@@ -13,7 +13,7 @@ references Host.
 ## The home
 
 `DAORIS_HOME`, else `%LOCALAPPDATA%\Daoris`. A clean start (D379): nothing is read from the old install's home. Inside:
-`host.lock` (one host per home, held for its life, naming the holder), each unit's folder (`agents/`, `copies/`, `work/`, `delivery/`,
+`actors/` (the Kernel's record of every actor), `host.lock` (one host per home, held for its life, naming the holder), each unit's folder (`agents/`, `copies/`, `work/`, `delivery/`,
 `lines/`), `repositories.json` (each registered repository: a name and its path), `risk.json` and `casting.json` (Work's), `host.log`
 (a line for each look that threw, `look <stage>: <words>`, and each line npm printed) and `toolchain.json` with `toolchain/` (the agents'
 programs and their installs, Agents'; the tests point a kind at the stub by writing the record).
@@ -29,8 +29,7 @@ it limits nothing). A look never overlaps itself; a look that throws is logged w
 
 ## Presses
 
-A press over the owner's pipe is one JSON line: `{ verb, args }`. That pipe is the owner's door: a press through its verbs is the owner's channel (Work's `Channel` for the owner). Nothing in it rests on the operating system's accounts or settings (the owner decided, 2026-12-01): no key, no signature, no per-user limit on the pipe, since agents run under the owner's own account and would pass any of them; the agents' door is a separate pipe (`<pipe>-agents`) whose presses are never the owner's. Answers
-are one JSON line back, `{ ok, text }`. The pipe's
+A press is one JSON line, `{ verb, args }`, and who pressed is the channel it came through, never a word in it (D380). The **seat** is the console that runs `daoris-host serve`: each line on its standard input is a press, answered by one line on its output, and a press there is the owner's actor (the window takes the seat at M2). The **pipe** is for `daoris-host <verb>` from any other process and is anonymous: `rows`, and `agent update|rollback` where the policy lets anyone (the act `agent.version`); every other verb is refused saying it is the seat's. Nothing in it rests on the operating system's accounts or settings (the owner decided, 2026-12-01): no key, no signature, no per-user limit on the pipe, since agents run under the owner's own account and would pass any of them; an agent has no pipe, its tools ride its own ACP connection (`10-real.md`). Answers on either are one JSON line, `{ ok, text }`. Each stage of a look runs as a `Job` actor, minted and ended in `actors/`, and a start mints a new epoch that ends the previous one's live actors as interrupted. The pipe's
 name is `daoris-<user>-<first 12 hex of SHA-256 of the home's path>`. `DAORIS_HOST_LOOK_SECONDS` sets the look's period
 (15; a value that is not a positive number is ignored and said in `host.log`). Test knobs, honoured only with
 `DAORIS_HOST_TESTING=1` (else ignored and said): `DAORIS_HOST_FAULT=<stage>` makes that stage throw at each look
@@ -44,17 +43,17 @@ A write to `host.log` that fails is swallowed, counted and said on the error str
 | `account add <agent> <name>` / `account sign-in <account>` | Agents' accounts; sign-in runs the agent's ACP authentication (the owner completes it in the browser it opens) |
 | `agent update [kind] [--version v]` / `agent rollback [kind]` | installs the latest (or the named) version of an agent's adapter and switches to it after a handshake, or goes back to the previous one; the act `agent.version` is judged by Work (seed: none), and a verdict naming a role refuses the press saying so |
 | `ask <repo> "<words>"` | Work's ask, published as one quest in that repository, and a line started on it |
-| `answer <question> yes|no "<words>"` | Work's answer on the owner's channel |
+| `answer <question> yes|no "<words>"` | Work's answer as the owner's actor (the seat's) |
 | `say <line> "<words>"` / `stop <line> "<why>"` / `hand-over <line> <agent>` | Lines' |
 | `rows [kind]` | every row source's current rows, printed as text (id, kind, state, waits on, since, deadline, title), children indented |
-| `policy propose|accept …` | Work's policy change on the owner's channel |
+| `policy propose|accept …` | Work's policy change as the owner's actor (the seat's) |
 
-`daoris-host <verb> …` run while a host serves is the client: it sends the press, prints the answer, exits 0 on success and 1 on a refusal with its words.
+`daoris-host <verb> …` run while a host serves is the anonymous client: it sends the press over the pipe, prints the answer, exits 0 on success and 1 on a refusal with its words.
 
-## Behaviours to prove (tests first, through the executable's entry and the pipe, with the stub agent)
+## Behaviours to prove (tests first, through the executable's entry, its seat and the pipe, with the stub agent)
 
 1. A second host on the same home refuses, naming the first.
-2. A press with no proof but the pipe is accepted as the owner's; an owner's press on the agents' door is refused.
+2. A verb typed at the seat is the owner's; the same verb through the command line from another process is anonymous, and an owner's verb there is refused as the seat's.
 3. `repo add`, `ask` and `rows` take M1's path end to end through the host: the quest lands and `rows` shows it Done.
 4. A host killed in the middle of a run and served again recovers the run and the line, and the run lands once.
 5. A look that throws is logged and the next look runs.

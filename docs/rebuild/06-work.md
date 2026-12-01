@@ -6,9 +6,9 @@ every question with five outcomes and a named next party, and ask the owner only
 
 ## What stays from the settled rules (D354, D356, D32, D336; the harvest has the sources)
 
-- **One judge for every yes.** An act (its kind, from the door it uses, never from anyone's words), at a place (machine,
+- **One judge for every yes.** An act (its kind, from the actor and channel it comes through, never from anyone's words), at a place (machine,
   workspace, repository; the narrowest row wins) is classed `none` (passes, recorded), `role` (a role answers, never the
-  act's author or anyone in its lineage) or `owner`. Nothing configured means nothing restricted. The seed: every kind
+  act's author or anyone of its family) or `owner`. Nothing configured means nothing restricted. The seed: every kind
   `none`, except `history.rewrite` and `data.delete` (owner) and `policy.change` (owner, and fixed). An unreadable record
   classes every act `owner` and says so once; an unknown class reads `owner`. The record lives in the home, never in a
   repository: a branch cannot loosen it.
@@ -46,15 +46,16 @@ public interface IWork
     Task CloseAsync(QuestId quest, Closing closing, CancellationToken ct);     // Done(witness) | Declined(reason)
     Verdict Judge(Act act);                                                      // pure, no model
     Task<QuestionId> AskAsync(Question question, CancellationToken ct);          // to a role's holder, or the owner
-    Task AnswerAsync(QuestionId id, Outcome outcome, string words, Channel channel, CancellationToken ct);
+    Task AnswerAsync(QuestionId id, Outcome outcome, string words, Actor by, CancellationToken ct, string? tier = null);
     IAsyncEnumerable<Answered> Answers(string asker, CancellationToken ct);
     IRowSource Rows { get; }                                                     // kinds `ask`, `quest`, `question`
 }
 ```
 
-`Outcome` is Delivery's five (pass, red, refused, timed out, broken). A `Channel` is proved by the door it came through
-(the window or the Host's owner pipe for the owner; the agents' door for an agent), never by the words; an answer by the
-question's author or its lineage is refused as `own-work`.
+`Outcome` is Delivery's five (pass, red, refused, timed out, broken). The `Actor` (Kernel, D380) is the one the channel an
+answer came through was opened to (the owner's seat, a holder's or a builder's session), never named in the words. One predicate decides independence: an
+answer by an actor of the family of the question's asker, or of a maker of the work judged, is refused as `own-work`; a holder is minted for
+its inquiry as its own family and must be the one bound to the question.
 
 ## Inside
 
@@ -66,7 +67,7 @@ question's author or its lineage is refused as `own-work`.
 - A question to a role goes to its holder: Delivery's reader requirement and an intake agent both ask through here; the
   holder is resolved from the workspace's casting (a small declared table: role → agent kind and account rule), vacant
   when none, then up the line, then the final exit.
-- The owner answers through `AnswerAsync` with the owner's channel; for M1 that is a press through the Host's owner pipe
+- The owner answers through `AnswerAsync` as the owner's actor; for M1 that is a press typed at the seat, the console that runs the Host
   (the shell's window comes in wave 4).
 - Rows: `ask` (the owner's words, its quests as children), `quest` (state, its run's row as a child), `question` (Waiting
   on its role's holder, or NeedsYou when the owner's, with its deadline and the acts `yes` / `no`). Words in
@@ -77,15 +78,15 @@ question's author or its lineage is refused as `own-work`.
 1. An ask keeps the owner's words; publishing it makes a quest; two takers race and one wins; a close by an agent's word
    is refused, a close with a landed witness is Done.
 2. The judge: the seed, the narrowest place winning, an unreadable record giving `owner`, a policy change refused unless
-   it came through the owner's channel with the proposal's digest.
+   it came from the owner's actor with the proposal's digest.
 3. A question to a role reaches its holder; a vacant role passes up; nobody → one final-exit notice, never repeated after
    a restart.
-4. An owner question missing a field is refused at construction; one answered by its own asker's lineage is refused.
+4. An owner question missing a field is refused at construction; one answered from its asker's family is refused.
 5. Each of the five outcomes reaches the asker through `Answers`.
 
 ## Slices
 
 1. Asks, quests, the judge, the risk record, rows: behaviours 1 and 2.
-2. Questions, casting, vacancy, the final exit, answering by channel: behaviours 3, 4, 5.
+2. Questions, casting, vacancy, the final exit, answering by actor: behaviours 3, 4, 5.
 3. Later (wave 5): the shared host that exchanges quests, records and disclosed knowledge between machines; it serves no
    window and answers no machine path.
