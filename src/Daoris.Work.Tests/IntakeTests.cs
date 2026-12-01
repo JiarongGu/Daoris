@@ -20,7 +20,7 @@ public class IntakeTests
         "YES [" + string.Join(",", pieces.Select(p => $$"""{"repo":"{{p.Repo}}","title":"{{p.Title}}","brief":"do it in {{p.Repo}}"}""")) + "]";
 
     [Fact]
-    public async Task The_intake_is_told_each_registered_repository_with_its_path_so_it_can_read_its_declaration()
+    public async Task The_intake_is_told_each_registered_repository_with_its_path_and_its_prompt_row_names_them_with_no_path()
     {
         using var s = Cast();
         var clock = new FakeClock();
@@ -31,32 +31,37 @@ public class IntakeTests
         await new Intake(work, clock).AskAsync("add a note", Requirements, new RepoId("r"),
             new Dictionary<string, string> { ["s"] = "/repos/second", ["r"] = "/repos/first" }, Ct);
         await Rows.Of(work, "quest", 1);   // the intake's answer published its piece
+        var rows = await Rows.Of(work, "question", 2);
 
-        var prompt = Assert.Single(inquirer.Asked).Prompt;
-        Assert.Contains("r: /repos/first\ns: /repos/second", prompt);
+        Assert.Contains("r: /repos/first\ns: /repos/second", Assert.Single(inquirer.Asked).Prompt);
         var asker = work.Actors.Get(work.Bus.Journal().Single(p => p.Kind == "question.asked@1").Actor)!;
         Assert.Equal((ActorKind.Job, Intake.Role), (asker.Kind, asker.Role));   // the intake's own actor, never Work's
+        Assert.DoesNotContain("/repos/", System.Text.Json.JsonSerializer.Serialize(rows.Values));
+        Assert.Contains("registered repositories:\nr\ns", rows.Values.Single(r => r.Kind == "prompt").Detail!.Authored);
     }
 
     [Fact]
-    public async Task The_intakes_prompt_row_names_the_repositories_and_holds_no_path_while_the_agent_is_still_told_the_paths()
+    public async Task A_piece_routed_to_a_repository_the_owner_did_not_name_is_judged_as_publishing_with_its_router_as_actor_and_published_on_its_yes()
     {
         using var s = Cast();
         var clock = new FakeClock();
         var work = s.Work(clock);
-        var inquirer = ScriptedInquirer.Says(Pieces(("r", "Note in r")));
-        await using var running = new Running(work, inquirer, clock);
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        var timers = work.Bus.RunAsync(stop.Token);   // no holder runs: only the test answers
+        await new Intake(work, clock).AskAsync("add a note", Requirements, new RepoId("r"), new Dictionary<string, string> { ["r"] = "/repos/first", ["s"] = "/repos/second" }, Ct);
+        var routing = new QuestionId(work.Bus.Journal().Single(p => p.Kind == "question.asked@1").Subject);
+        await work.BindAsync(routing);
 
-        await new Intake(work, clock).AskAsync("add a note", Requirements, new RepoId("r"),
-            new Dictionary<string, string> { ["s"] = "/repos/second", ["r"] = "/repos/first" }, Ct);
-        await Rows.Of(work, "quest", 1);
-        var rows = await Rows.Of(work, "question", 2);
+        await work.AnswerAsync(routing, Outcome.Pass, Pieces(("r", "Note in r"), ("s", "Note in s")), work.Holder(), Ct);
+        Assert.Equal("Note in r", Assert.Single(await Rows.Of(work, "quest", 1)).Value.Title.Authored);   // the named repository's piece at once
 
-        var said = System.Text.Json.JsonSerializer.Serialize(rows.Values);
-        Assert.DoesNotContain("/repos/", said);
-        Assert.Contains("/repos/first", Assert.Single(inquirer.Asked).Prompt);
-        Assert.Contains("registered repositories", rows.Values.Single(r => r.Kind == "prompt").Detail!.Authored);
-        Assert.Contains("s", rows.Values.Single(r => r.Kind == "prompt").Detail!.Authored);
+        var judged = work.QuestionOf(work.Bus.Journal().Last(p => p.Kind == "question.asked@1").Subject)!;
+        Assert.Equal(("supervisor", "quest.publish"), (judged.Asked.Role, judged.Asked.ActKind));   // the seed classes publishing to the supervisor
+        Assert.Equal([work.Holder().Id], judged.Asked.Makers);   // the holder that routed it is the act's actor, and never answers for it
+        await work.AnswerAsync(new QuestionId(judged.Id), Outcome.Pass, "yes", work.Actors.Owner, Ct);
+        Assert.Contains((await Rows.Of(work, "quest", 2)).Values, q => q.Title.Authored == "Note in s");
+        stop.Cancel();
+        await timers;
     }
 
     [Fact]

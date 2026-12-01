@@ -35,8 +35,13 @@ public class QuestionTests
         return id;
     }
 
-    [Fact]
-    public async Task A_question_to_a_role_reaches_its_holder_and_the_answer_reaches_the_asker_with_the_tier_its_session_reports()
+    [Theory]
+    [InlineData(Outcome.Pass)]
+    [InlineData(Outcome.Red)]
+    [InlineData(Outcome.Refused)]
+    [InlineData(Outcome.TimedOut)]
+    [InlineData(Outcome.Broken)]
+    public async Task A_question_to_a_role_reaches_its_holder_and_each_of_the_five_outcomes_reaches_the_asker_with_the_tier_its_session_reports(Outcome outcome)
     {
         using var s = new Scratch();
         Cast(s, Row("reader", "machine", "claude-sonnet"));
@@ -50,10 +55,11 @@ public class QuestionTests
         Assert.Equal(ToRole().Subject, row.Subject);   // and names what it is about, so it stands on that line
 
         await work.BindAsync(id, "reader-1");
-        await work.AnswerAsync(id, Outcome.Pass, "sound", work.Holder(), Ct, "sonnet-4");
+        await work.AnswerAsync(await Held(work, ToRole(asker: "builder-2")), Outcome.Pass, "x", work.Holder(), Ct);   // another question's answer is its own
+        await work.AnswerAsync(id, outcome, "sound", work.Holder(), Ct, "sonnet-4");
         var answered = await work.Answer(id);
-        Assert.Equal((id, Outcome.Pass, "sound", work.Holder().Id, "sonnet-4"), (answered.Id, answered.Outcome, answered.Words, answered.By, answered.Tier));
-        Assert.Equal(RowState.Done, (await TheRow(work, id)).State);
+        Assert.Equal((id, outcome, "sound", work.Holder().Id, "sonnet-4"), (answered.Id, answered.Outcome, answered.Words, answered.By, answered.Tier));
+        Assert.NotEqual(RowState.Waiting, (await TheRow(work, id)).State);
     }
 
     [Fact]
@@ -210,26 +216,6 @@ public class QuestionTests
         Assert.Equal("work.refused.own-work", await Refusal(() => work.AnswerAsync(unknown, Outcome.Pass, "x", work.Holder(), Ct)));
     }
 
-    [Theory]
-    [InlineData(Outcome.Pass)]
-    [InlineData(Outcome.Red)]
-    [InlineData(Outcome.Refused)]
-    [InlineData(Outcome.TimedOut)]
-    [InlineData(Outcome.Broken)]
-    public async Task Each_of_the_five_outcomes_reaches_the_asker_of_that_question(Outcome outcome)
-    {
-        using var s = new Scratch();
-        Cast(s, Row("reader", "machine"));
-        var work = s.Work();
-        var id = await Held(work, ToRole());
-        var other = await Held(work, ToRole(asker: "builder-2"));
-
-        await work.AnswerAsync(id, outcome, "because", work.Holder(), Ct);
-        await work.AnswerAsync(other, Outcome.Pass, "x", work.Holder(), Ct);
-
-        Assert.Equal((id, outcome, "because"), ((await work.Answer(id)).Id, (await work.Answer(id)).Outcome, (await work.Answer(id)).Words));
-    }
-
     [Fact]
     public async Task A_questions_facts_and_the_bus_items_opened_for_it_carry_one_correlation_its_asked_facts_own()
     {
@@ -265,21 +251,6 @@ public class QuestionTests
         Assert.Equal(Outcome.Refused, (await work.AnsweredAsync(id, Ct).WaitAsync(TimeSpan.FromSeconds(10))).Outcome);   // a wait on it ends
         Assert.Equal((RowState.Off, null), ((await TheRow(work, id)).State, (await TheRow(work, id)).WaitsOn));
         Assert.NotEqual(id, await work.AskAsync(ToRole(), Ct));
-    }
-
-    [Fact]
-    public async Task An_exit_questions_row_version_only_rises_as_it_is_answered_and_its_answer_taken()
-    {
-        using var s = new Scratch();
-        Cast(s);   // nobody holds the role and nothing is waited: the exit at once
-        var work = s.Work();
-        var id = await work.AskAsync(ToRole(), Ct);
-        var asked = (await TheRow(work, id)).Version;
-        await work.AnswerAsync(id, Outcome.Pass, "fine", work.Actors.Owner, Ct);
-        var answered = (await TheRow(work, id)).Version;
-        await work.TakeAnswerAsync(id, work.Asker(), Ct);
-
-        Assert.True(asked < answered && answered < (await TheRow(work, id)).Version);   // a view never takes the taken row for an older one
     }
 
     [Fact]
@@ -325,5 +296,10 @@ public class QuestionTests
             Assert.Equal((RowState.NeedsYou, "work.exit.detail"), (row.State, row.Detail!.Words!.Key));
             Assert.Equal(["yes", "no"], row.Acts.Select(a => a.Verb));
         }
+        var exit = (await TheRow(work, id)).Version;
+        await work.AnswerAsync(id, Outcome.Pass, "fine", work.Actors.Owner, Ct);
+        var answered = (await TheRow(work, id)).Version;
+        await work.TakeAnswerAsync(id, work.Asker(), Ct);
+        Assert.True(exit < answered && answered < (await TheRow(work, id)).Version);   // a view never takes the taken row for an older one
     }
 }

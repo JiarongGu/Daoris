@@ -137,11 +137,13 @@ public class HolderTests
     [InlineData("throws")]
     [InlineData("throws-timeout")]   // any failure but a cancellation moves it up, a lock not had in time among them
     [InlineData("no-session")]   // a run that reports no conversation is a failed start, never a made-up id
+    [InlineData("turn")]   // no answer within its turn: its request ends timed out, and its run with it
     public async Task A_holder_that_cannot_start_times_out_or_is_refused_moves_the_question_up_its_line(string failure)
     {
-        using var rig = new Rig(Cast("reader", "machine/ws/repo", "claude"), Cast("supervisor", "machine/ws", "codex"));
+        using var rig = new Rig();
+        rig.Recast("\"turnMinutes\":5", Cast("reader", "machine/ws/repo", "claude"), Cast("supervisor", "machine/ws", "codex"));
         var work = rig.Work();
-        var inquirer = new ScriptedInquirer(async (ask, started, _) =>
+        var inquirer = new ScriptedInquirer(async (ask, started, ct) =>
         {
             if (ask.Agent == "codex") { await started("s-codex"); return new InquiryReply(Outcome.Pass, "YES from above", "gpt-5", "", "s-codex"); }
             switch (failure)
@@ -151,41 +153,24 @@ public class HolderTests
                 case "throws": throw new InvalidOperationException("the agent would not start");
                 case "throws-timeout": throw new TimeoutException("a lock was not had in 30 seconds");
                 case "timed-out": await started("s-claude"); return new InquiryReply(Outcome.TimedOut, "", "sonnet-4", "no answer in time", "s-claude");
+                case "turn": await started("s-claude"); await Task.Delay(Timeout.Infinite, ct); return null!;
                 default: await started("s-claude"); return new InquiryReply(Outcome.Refused, "", "sonnet-4", "a limit", "s-claude");
             }
         });
         await using var running = new Running(work, inquirer, rig.Clock);
+        var id = await work.AskAsync(rig.Ask(), Ct);
+        if (failure == "turn") await UntilAsync(() => work.BoundSession(id) is not null, "the reader's run");
+        if (failure == "turn") rig.Clock.Now += TimeSpan.FromMinutes(6);
 
-        var answered = await work.Answer(await work.AskAsync(rig.Ask(), Ct));
+        var answered = await work.Answer(id);
 
-        Assert.Equal(["claude", "codex"], inquirer.Asked.Select(a => a.Agent));
+        Assert.Equal([("claude", TimeSpan.FromMinutes(5)), ("codex", TimeSpan.FromMinutes(5))], inquirer.Asked.Select(a => (a.Agent, a.Deadline)));   // the casting's turn
         Assert.Equal((Outcome.Pass, "gpt-5"), (answered.Outcome, answered.Tier));
         Assert.StartsWith("actor-", answered.By);   // the holder's actor, minted by the runner
     }
 
     [Fact]
-    public async Task When_every_holder_up_the_line_has_failed_the_question_is_the_one_final_exit_notice_that_says_why()
-    {
-        using var rig = new Rig(Cast("reader", "machine/ws/repo", "claude"));
-        var work = rig.Work();
-        var inquirer = new ScriptedInquirer((_, _, _) => Task.FromResult(new InquiryReply(Outcome.Refused, "", null, "a limit", null)));
-        await using var running = new Running(work, inquirer, rig.Clock);
-
-        var id = await work.AskAsync(rig.Ask(), Ct);
-        var row = await TheRow(work, id);
-        for (var i = 0; i < 300 && row.State != RowState.NeedsYou; i++)
-        {
-            await Task.Delay(10);
-            row = await TheRow(work, id);
-        }
-
-        Assert.Equal((RowState.NeedsYou, "work.exit.detail"), (row.State, row.Detail!.Words!.Key));
-        Assert.Contains("a limit", row.Detail.Words.Args!["tried"]);
-        Assert.Single(inquirer.Asked);
-    }
-
-    [Fact]
-    public async Task A_holder_that_failed_is_not_asked_again_while_the_question_is_vacant_and_the_first_vacancys_deadline_is_the_exit()
+    public async Task A_holder_that_failed_is_not_asked_again_while_the_question_is_vacant_and_the_first_vacancys_deadline_is_the_one_exit_notice_that_says_why()
     {
         using var rig = new Rig(Cast("reader", "machine", "claude"));
         File.WriteAllText(System.IO.Path.Combine(rig.Scratch.Path, "casting.json"), "{\"vacancyHours\":2,\"roles\":[" + Cast("reader", "machine", "claude") + "]}");
@@ -204,6 +189,7 @@ public class HolderTests
 
         var row = await TheRow(work, id);
         Assert.Equal((RowState.NeedsYou, "work.exit.detail"), (row.State, row.Detail!.Words!.Key));
+        Assert.Contains("no account is ready", row.Detail.Words.Args!["tried"]);
         Assert.Single(inquirer.Asked);
     }
 
@@ -252,33 +238,6 @@ public class HolderTests
         var answered = await second.Answer(id);
         Assert.Equal((fresh, Outcome.Pass), (answered.By, answered.Outcome));
         Assert.Single(again.Asked);
-    }
-
-    [Fact]
-    public async Task A_holder_that_does_not_answer_within_its_turn_has_its_request_ended_timed_out_and_the_question_moves_up_its_line()
-    {
-        using var rig = new Rig();
-        rig.Recast("\"turnMinutes\":5", Cast("reader", "machine/ws/repo", "claude"), Cast("supervisor", "machine/ws", "codex"));
-        var work = rig.Work();
-        var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var inquirer = new ScriptedInquirer(async (ask, started, ct) =>
-        {
-            if (ask.Agent == "codex") { await started("s-codex"); return new InquiryReply(Outcome.Pass, "YES from above", "gpt-5", "", "s-codex"); }
-            ct.Register(() => ended.TrySetResult());
-            await started("s-claude");
-            await Task.Delay(Timeout.Infinite, ct);
-            return null!;
-        });
-        await using var running = new Running(work, inquirer, rig.Clock);
-        var id = await work.AskAsync(rig.Ask(), Ct);
-        await UntilAsync(() => work.BoundSession(id) is not null, "the reader's run");
-
-        rig.Clock.Now += TimeSpan.FromMinutes(6);
-
-        await ended.Task.WaitAsync(TimeSpan.FromSeconds(20));   // the reader's run is ended with its request
-        var answered = await work.Answer(id);
-        Assert.Equal((Outcome.Pass, "gpt-5"), (answered.Outcome, answered.Tier));
-        Assert.Equal([("claude", TimeSpan.FromMinutes(5)), ("codex", TimeSpan.FromMinutes(5))], inquirer.Asked.Select(a => (a.Agent, a.Deadline)));
     }
 
     [Fact]
@@ -351,8 +310,10 @@ public class HolderTests
         await ended.Task.WaitAsync(TimeSpan.FromSeconds(20));
     }
 
-    static async Task<(Row Row, Row Prompt, string Said)> PromptReply(Rig rig)
+    [Fact]
+    public async Task What_a_holder_was_told_is_a_well_row_under_its_card_which_says_who_answered_and_holds_neither_the_prompt_nor_an_actor_id()
     {
+        using var rig = new Rig(Cast("reader", "machine", "claude"));
         var work = rig.Work();
         var inquirer = new ScriptedInquirer(async (ask, started, _) => { await started("s-1"); return new InquiryReply(Outcome.Pass, ask.Prompt, "sonnet-4", "", "s-1"); });
         await using var running = new Running(work, inquirer, rig.Clock);
@@ -360,34 +321,11 @@ public class HolderTests
         await work.Answer(id);
         var rows = await Rows.Of(work, "question", 2);
         var row = rows[$"question/{id.Value}"];
-        return (row, rows[row.Children[0]], System.Text.Json.JsonSerializer.Serialize(row));   // what was put to the holder stands first, its request after it
-    }
-
-    [Fact]
-    public async Task What_a_holder_was_told_is_a_well_row_under_the_card_that_names_itself_in_words_and_carries_the_prompt_as_written()
-    {
-        using var rig = new Rig(Cast("reader", "machine", "claude"));
-        var (_, prompt, _) = await PromptReply(rig);
+        var (prompt, said) = (rows[row.Children[0]], System.Text.Json.JsonSerializer.Serialize(row));   // what was put to the holder stands first, its request after it
 
         Assert.Equal(("prompt", Shape.Well, "work.prompt"), (prompt.Kind, prompt.Shape, prompt.Title.Words?.Key));
         Assert.Contains("You hold the role", prompt.Detail!.Authored);
-    }
-
-    [Fact]
-    public async Task The_card_of_a_holders_answer_says_who_answered_as_the_holder_and_its_agent()
-    {
-        using var rig = new Rig(Cast("reader", "machine", "claude"));
-        var (row, _, _) = await PromptReply(rig);
-
         Assert.Equal(("work.answer.detail", "actor.holder", "reader", "claude"), (row.Detail!.Words!.Key, row.Detail.Words.Parts!["by"].Key, row.Detail.Words.Parts["by"].Args!["role"], row.Detail.Words.Parts["by"].Args!["agent"]));
-    }
-
-    [Fact]
-    public async Task The_card_itself_holds_neither_the_prompt_nor_an_actor_id()
-    {
-        using var rig = new Rig(Cast("reader", "machine", "claude"));
-        var (row, _, said) = await PromptReply(rig);
-
         Assert.Equal("Is this change sound?", row.Title.Authored);
         Assert.DoesNotContain("You hold the role", said);
         Assert.DoesNotMatch("actor-[0-9a-f]{6}", said);

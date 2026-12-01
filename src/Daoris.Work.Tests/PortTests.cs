@@ -19,11 +19,11 @@ public class PortTests
         var work = s.Work();
         var answerers = new Answerers(work, clock: new FakeClock());
         Cast(s, "permissions", "machine");   // a casting that names no reader (a fresh home casts one)
-        var vacant = await answerers.AskAsync(new RunId("r1"), "c0", "reader", "no answerer is ready", Ct);   // asked all the same: the vacancy carries it
+        var vacant = await answerers.AskAsync(new RunId("r1"), new RepoId("r"), "c0", "reader", "no answerer is ready", Ct);   // asked all the same: the vacancy carries it
         Assert.Equal("work.waits.vacant", (await Rows.Of(work, "question", 1))[$"question/{vacant}"].WaitsOn!.Words!.Key);
 
         Cast(s, "reader", "machine");
-        var id = new QuestionId((await answerers.AskAsync(new RunId("r1"), "c1", "reader", "no answerer is ready", Ct))!);
+        var id = new QuestionId((await answerers.AskAsync(new RunId("r1"), new RepoId("r"), "c1", "reader", "no answerer is ready", Ct))!);
         var asked = answerers.AnsweredAsync(id.Value, Ct);
         await work.BindAsync(id);
         await work.AnswerAsync(id, Outcome.Red, "a gap in the tests", work.Holder(), Ct);
@@ -38,15 +38,15 @@ public class PortTests
         Cast(s, "reader", "machine");
         var work = s.Work();
         var answerers = new Answerers(work, clock: new FakeClock());
-        var first = (await answerers.AskAsync(new RunId("r1"), "c1", "reader", "no answerer is ready", Ct))!;
+        var first = (await answerers.AskAsync(new RunId("r1"), new RepoId("r"), "c1", "reader", "no answerer is ready", Ct))!;
         await work.BindAsync(new QuestionId(first));
         await work.AnswerAsync(new QuestionId(first), Outcome.Red, "a gap in the tests", work.Holder(), Ct);   // nobody awaits it
 
-        Assert.Equal(first, await answerers.AskAsync(new RunId("r1"), "c1", "reader", "no answerer is ready", Ct));
-        Assert.NotEqual(first, await answerers.AskAsync(new RunId("r1"), "c2", "reader", "no answerer is ready", Ct));   // the next candidate's is its own
+        Assert.Equal(first, await answerers.AskAsync(new RunId("r1"), new RepoId("r"), "c1", "reader", "no answerer is ready", Ct));
+        Assert.NotEqual(first, await answerers.AskAsync(new RunId("r1"), new RepoId("r"), "c2", "reader", "no answerer is ready", Ct));   // the next candidate's is its own
         Assert.Equal(new HolderAnswer(Outcome.Red, "a gap in the tests"), await answerers.AnsweredAsync(first, Ct));
         await answerers.TakeAsync(new RunId("r1"), first, Ct);
-        Assert.NotEqual(first, await answerers.AskAsync(new RunId("r1"), "c1", "reader", "asked again after the fix", Ct));   // the answer was taken: a new question
+        Assert.NotEqual(first, await answerers.AskAsync(new RunId("r1"), new RepoId("r"), "c1", "reader", "asked again after the fix", Ct));   // the answer was taken: a new question
     }
 
     [Fact]
@@ -55,7 +55,7 @@ public class PortTests
         using var s = new Scratch();
         Cast(s, "reader", "machine");
         var work = s.Work();
-        await new Answerers(work, clock: new FakeClock()).AskAsync(new RunId("r1"), "c1", "reader", "no answerer is ready", Ct);
+        await new Answerers(work, clock: new FakeClock()).AskAsync(new RunId("r1"), new RepoId("r"), "c1", "reader", "no answerer is ready", Ct);
 
         var asker = work.Actors.Get(work.Bus.Journal().Single(p => p.Kind == "question.asked@1").Actor)!;
         Assert.Equal((ActorKind.Job, "delivery", "r1"), (asker.Kind, asker.Role, asker.Line));
@@ -65,7 +65,7 @@ public class PortTests
     }
 
     [Fact]
-    public async Task A_landing_is_the_owners_where_the_policy_says_so_and_only_there()
+    public async Task A_landing_is_the_owners_where_the_policy_says_so_and_only_there_and_their_requirement_is_put_to_them_at_once()
     {
         using var s = new Scratch();
         var work = s.Work();
@@ -77,6 +77,8 @@ public class PortTests
 
         Assert.True(answerers.NeedsOwner(new RepoId("alpha"), "main", ["a.cs"]));
         Assert.False(answerers.NeedsOwner(new RepoId("beta"), "main", ["a.cs"]));
+        var asked = work.QuestionOf((await answerers.AskAsync(new RunId("r1"), new RepoId("alpha"), "c0ffee1", "owner", "no answerer is ready", Ct))!)!;
+        Assert.Equal(("owner", true, "line.land", "machine/ws/alpha"), (asked.Held, asked.Asked.ToOwner, asked.Asked.ActKind, asked.Asked.Place));   // never vacant for a day first
     }
 
     [Fact]

@@ -18,6 +18,7 @@ public class JudgeTests
     [InlineData("history.rewrite", Class.Owner)]
     [InlineData("data.delete", Class.Owner)]
     [InlineData("policy.change", Class.Owner)]
+    [InlineData("quest.publish", Class.Role)]   // the supervisor's: agents review agents
     public void The_seed_with_nothing_configured(string kind, Class expected)
     {
         using var s = new Scratch();
@@ -44,22 +45,6 @@ public class JudgeTests
         Assert.Equal(Class.Owner, Judged(work, "spend.money", "machine/else"));
         Assert.Equal(Class.None, Judged(work, "history.rewrite", "machine/ws/repo"));
         Assert.Equal(Class.Owner, Judged(work, "history.rewrite", "machine/ws/other"));   // the seed beyond the row's place
-    }
-
-    [Fact]
-    public void An_unreadable_record_classes_every_act_owner_and_says_so_once_and_an_unknown_class_reads_owner()
-    {
-        using var s = new Scratch();
-        var work = s.Work();
-        File.WriteAllText(Path.Combine(s.Path, "risk.json"), "{ not json");
-
-        Assert.Equal(Class.Owner, Judged(work, "work.done"));
-        Assert.Equal(Class.Owner, Judged(work, "line.land"));
-        Assert.Equal(1, Said(s, "risk.unreadable"));
-
-        File.WriteAllText(Path.Combine(s.Path, "risk.json"), """{"revision":3,"rows":[{"kind":"work.done","place":"machine","class":"sometimes"}]}""");
-        Assert.Equal(Class.Owner, Judged(work, "work.done", "machine"));
-        Assert.Equal(1, Said(s, "risk.unreadable"));
     }
 
     [Fact]
@@ -97,22 +82,16 @@ public class JudgeTests
     [InlineData("""{"revision":1,"rows":[{"kind":"work.done","place":"machine","class":"sometimes"}]}""")]
     [InlineData("""{"revision":1,"rows":[{"kind":"nonsense","place":"machine","class":"none"}]}""")]
     [InlineData("null")]
-    public void A_malformed_record_is_unreadable_and_never_an_exception(string text)
-    {
-        using var s = new Scratch();
-        File.WriteAllText(Path.Combine(s.Path, "risk.json"), text);
-        var work = s.Work();
-        Assert.Equal(Class.Owner, Judged(work, "work.done"));
-        Assert.Equal(1, Said(s, "risk.unreadable"));
-    }
-
-    [Fact]
-    public void An_unreadable_record_never_falls_back_to_its_spare()
+    [InlineData("{ not json")]
+    public void A_malformed_record_classes_every_act_owner_says_so_once_never_throws_and_never_falls_back_to_its_spare(string text)
     {
         using var s = new Scratch();
         File.WriteAllText(Path.Combine(s.Path, "risk.json.spare"), """{"revision":1,"rows":[]}""");
-        File.WriteAllText(Path.Combine(s.Path, "risk.json"), "{ torn");
-        Assert.Equal(Class.Owner, Judged(s.Work(), "work.done"));
+        File.WriteAllText(Path.Combine(s.Path, "risk.json"), text);
+        var work = s.Work();
+        Assert.Equal(Class.Owner, Judged(work, "work.done"));
+        Assert.Equal(Class.Owner, Judged(work, "line.land"));
+        Assert.Equal(1, Said(s, "risk.unreadable"));
         File.Delete(Path.Combine(s.Path, "risk.json"));
         Assert.Equal(Class.Owner, Judged(s.Work(), "work.done"));   // a spare without its record is not the record either
     }

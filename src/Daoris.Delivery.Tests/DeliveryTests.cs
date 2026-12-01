@@ -33,6 +33,17 @@ public class DeliveryTests
     }
 
     [Fact]
+    public async Task A_start_heard_again_for_its_quest_is_the_run_there_is_so_a_host_killed_mid_start_leaves_no_orphan()
+    {
+        using var rig = new Rig(max: 1);
+        var run = await rig.Delivery.StartAsync(Rig.Id, "q1", "q1", Bound);
+        using var quick = new CancellationTokenSource(TimeSpan.FromSeconds(10));   // a second run would wait for the one copy
+
+        Assert.Equal(run, await rig.Delivery.StartAsync(Rig.Id, "q1", "q1", quick.Token));
+        Assert.IsType<Taken>(Assert.Single(await rig.Facts(run, 1)));
+    }
+
+    [Fact]
     public async Task A_restart_in_the_middle_of_landing_ends_with_one_landing_and_one_witness()
     {
         using var rig = new Rig();
