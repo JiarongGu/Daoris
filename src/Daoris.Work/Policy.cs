@@ -56,7 +56,7 @@ sealed class Policy
     /// any: the record's first write writes them out. No seed is the owner's: what no rule matches is theirs.</summary>
     static readonly IReadOnlyList<AskRule> Seeds = [.. new[]
     {
-        "Edit {repo}/**", "Write {repo}/**", "MultiEdit {repo}/**", "NotebookEdit {repo}/**", "Read {repo}/**", "Grep {repo}/**", "Glob {repo}/**", "mcp__daoris__ask *", "mcp__daoris__quest *", "mcp__daoris__say *",
+        "Edit {repo}/**", "Write {repo}/**", "MultiEdit {repo}/**", "NotebookEdit {repo}/**", "Read {repo}/**", "Grep {repo}/**", "Glob {repo}/**", "mcp__daoris__ask *", "mcp__daoris__quest *", "mcp__daoris__say *", "mcp__daoris__git_status *", "mcp__daoris__git_diff *", "mcp__daoris__git_log *", "mcp__daoris__run_check *", "mcp__daoris__commit *", "mcp__daoris__run_script *",
     }.Select(p => new AskRule(CastRoles.Builder, "machine", p, Allow, default, Seeded))];
 
     readonly string folder;

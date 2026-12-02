@@ -343,7 +343,7 @@ would pass its budget redraws its note. Order toward M2: 5, then 12, with 11 bes
 - Window zoom, a second window, a tray; a menu bar in the strip (the palette is the way to every act).
 - The canvas, the workflow and map views, roles, connectors, knowledge, plugins beyond their rows in the Studio, sync, logs, terminals, a diff viewer (a changed
   file shows its counts and opens in the owner's editor until a slice needs more).
-- Attachments and `@` files in the composer; editing a proposal's fields (say what to change, and a new proposal comes).
+- Attachments and `@` files in the composer.
 - Tables and images in `prose`; syntax colouring in code blocks.
 - Two densities: one density (row 32) until use asks for a second.
 - A web font, an icon library, a styling library, a component library, Storybook: none.
