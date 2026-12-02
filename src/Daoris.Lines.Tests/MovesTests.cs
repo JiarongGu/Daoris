@@ -226,7 +226,7 @@ public class MovesTests
         world.Clock.Now += TimeSpan.FromMinutes(16);
         await world.Until(line, f => f.OfType<PartOpened>().Count() == 2, "the part opened at last");
 
-        Assert.Equal(("build", line), Assert.Single(world.Supervision.Asked));
+        Assert.Equal(("builder", line), Assert.Single(world.Supervision.Asked));
         Assert.Equal("restart", world.Facts(line).OfType<PartOpened>().Last().Why);
     }
 

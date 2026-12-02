@@ -84,7 +84,7 @@ public class LinesTests
         var facts = world.Facts(line);
         Assert.Equal((2, 1), (facts.OfType<TurnEnded>().Count(), facts.OfType<Delivered>().Count()));
         Assert.Equal(Line.NudgeKey, facts.OfType<Said>().Single(s => s.By == "lines").Key);   // one nudge, which its story line words by what it reminded of
-        Assert.Equal(("build", line), Assert.Single(world.Supervision.Asked));
+        Assert.Equal(("builder", line), Assert.Single(world.Supervision.Asked));
         Assert.False(facts.OfType<Asked>().Single().Supervised);
         Assert.Equal("2", world.Turns(line));   // nothing went on silently after the ask
 
@@ -252,8 +252,8 @@ public class LinesTests
         Assert.IsType<Decision.Resume>(Decider.Decide(Of([open, new Said(1, "w", Level.Ordinary, "owner", null), .. ended()]), Trigger.TurnEnded));   // words go before a nudge
         Assert.IsType<Decision.Wait>(Decider.Decide(Of([open, .. ended(), new Submitted("c")]), Trigger.TurnEnded));   // a commit: the run no longer waits on the build
         Assert.IsType<Decision.Nudge>(Decider.Decide(Of([open, .. ended()]), Trigger.TurnEnded));
-        Assert.Equal(new Decision.Ask("build"), Decider.Decide(Of([open, .. ended(), .. ended()]), Trigger.TurnEnded));
-        Assert.IsType<Decision.Wait>(Decider.Decide(Of([open, .. ended(), .. ended(), new Asked("build", false), .. ended()]), Trigger.TurnEnded));   // asked once for the streak
+        Assert.Equal(new Decision.Ask("builder"), Decider.Decide(Of([open, .. ended(), .. ended()]), Trigger.TurnEnded));
+        Assert.IsType<Decision.Wait>(Decider.Decide(Of([open, .. ended(), .. ended(), new Asked("builder", false), .. ended()]), Trigger.TurnEnded));   // asked once for the streak
         LineFact[] red(string about) => [new Said(1, "red", Level.Ordinary, "delivery", "red:1", Commit: about), new Sending(1), new Delivered(1), .. ended()];
         Assert.IsType<Decision.Nudge>(Decider.Decide(Of([open, new Submitted("c1"), .. red("c1")]), Trigger.TurnEnded));   // a red said: the run waits on the build again
         Assert.IsType<Decision.Wait>(Decider.Decide(Of([open, new Submitted("c1"), new Submitted("c2"), .. red("c1")]), Trigger.TurnEnded));   // a stale red marks nothing of the next candidate

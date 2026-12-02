@@ -77,6 +77,23 @@ public class SettingsTests
         Assert.Equal((Casting.DefaultVacancyHours, Casting.DefaultTurnMinutes), (table.VacancyHours, table.TurnMinutes));
     }
 
+    [Fact]
+    public async Task Each_cast_role_offers_its_mode_own_by_default_and_a_pick_writes_it_to_its_casting_row_own_never_written()
+    {
+        using var s = new Scratch();
+        File.WriteAllText(System.IO.Path.Combine(s.Path, "casting.json"), """{"roles":[{"role":"builder","place":"machine/r","agent":"claude-code","account":"any","model":"m"}]}""");
+        using var work = s.Work();
+        var settings = work.Rows.Single(r => r.Kind == "setting");
+        var mode = await Shown(settings, "mode/machine/r/builder");
+        Assert.Equal(("own", "role.builder", 3), (mode.Class, mode.Title.Words!.Parts!["role"].Key, mode.Children.Count));
+
+        var set = await settings.PressAsync(new Press(mode.Id, "set", Said("mode/machine/r/builder/ask"), mode.Version), Ct);
+        Assert.Equal("ask", set.Row!.Class);
+        Assert.Equal(("ask", "m"), (new Casting(s.Path).Read().Rows.Single().Mode, new Casting(s.Path).Read().Rows.Single().Model));
+        await settings.PressAsync(new Press(mode.Id, "set", Said("mode/machine/r/builder/own"), null), Ct);
+        Assert.DoesNotContain("\"mode\"", File.ReadAllText(System.IO.Path.Combine(s.Path, "casting.json")));
+    }
+
     /// <summary>Holds a pick on <c>spend.money</c> (owner) as the window's standing proposal and returns its card.</summary>
     static async Task<Row> Picked(IRowSource settings, string kind = "spend.money", string option = "owner")
     {
@@ -155,12 +172,12 @@ public class SettingsTests
         var clock = new FakeClock();
         using var work = s.Work(clock);
         File.WriteAllText(System.IO.Path.Combine(s.Path, "casting.json"), """{"roles":[{"role":"supervisor","place":"machine","agent":"stub","account":"any"}]}""");
-        Verdict Asked(string command, string place = "machine/ws/repo") => work.Permit(new PermissionAct("build", place, "line:l", [p => p == command || p.EndsWith(" *") && (command + " ").StartsWith(p[..^1])]));
+        Verdict Asked(string command, string place = "machine/ws/repo") => work.Permit(new PermissionAct("builder", place, "line:l", [p => p == command || p.EndsWith(" *") && (command + " ").StartsWith(p[..^1])]));
         var questions = work.Rows.Single(r => r.Kind == "question");
         async Task<Row> Always(string verb, string pattern, params string[] suggested)
         {
             var id = await work.AskAsync(new Question("line:l:" + verb, "m", null, true, "w", "y", "n", "l", "h", clock.Now.AddHours(1), "l")
-                { Place = "machine/ws/repo", ActKind = PermissionAct.Kind, Suggestion = new("build", suggested is [] ? ["npm test *"] : suggested) }, Ct);
+                { Place = "machine/ws/repo", ActKind = PermissionAct.Kind, Suggestion = new("builder", suggested is [] ? ["npm test *"] : suggested) }, Ct);
             var card = await Shown(questions, $"question/{id.Value}");
             Assert.Equal((suggested is [] ? "npm test *" : string.Join('\n', suggested), "pattern"), (card.Form!.Initial, card.Form.Field));   // the narrow suggestions, a line each, which the owner may widen
             Assert.Equal("work.refused.channel", (await questions.PressAsync(new Press(card.Id, verb, Said(pattern, "pattern"), card.Version, work.Holder()), Ct)).Refusal!.Key);   // the owner's channel alone
@@ -173,7 +190,7 @@ public class SettingsTests
         await Always("always-repository", "", "make docs *", "make lint *");   // a compound's always: a rule a part, the suggestions kept where the field says none
         Assert.Equal((Class.None, Class.None), (Asked("make docs html").Class, Asked("make lint").Class));
         var many = await Shown(questions, "question/" + (await work.AskAsync(new Question("line:l:many", "m", null, true, "w", "y", "n", "l", "h", clock.Now.AddHours(1), "l")
-            { Place = "machine/ws/repo", ActKind = PermissionAct.Kind, Suggestion = new("build", ["npm test *"]) }, Ct)).Value);
+            { Place = "machine/ws/repo", ActKind = PermissionAct.Kind, Suggestion = new("builder", ["npm test *"]) }, Ct)).Value);
         var six = new Press(many.Id, "always-repository", Said("a\nb\nc\nd\ne\nf", "pattern"), many.Version, work.Actors.Owner);
         Assert.Equal("work.rule.refused.many", (await questions.PressAsync(six, Ct)).Refusal!.Key);   // never cut short in silence
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
@@ -193,7 +210,7 @@ public class SettingsTests
             Assert.Equal(Class.None, Asked("npm run lint").Class);   // from memory: an ask reads no file while the record is as it was
         Assert.All(new[] { Asked("npm run build", "machine/else"), Asked("curl x") }, verdict => Assert.Equal(Class.Owner, verdict.Class));   // nothing matches here: the owner
         JsonNode Stored(string pattern = "npm *") => JsonNode.Parse(File.ReadAllText(System.IO.Path.Combine(s.Path, "risk.json")))!["rules"]!.AsArray().Single(r => (string)r!["pattern"]! == pattern)!;
-        Assert.Equal(("build", "machine/ws", "allow", work.Actors.Owner.Id, clock.Now, 0), ((string)Stored()["role"]!, (string)Stored()["place"]!, (string)Stored()["answer"]!, (string)Stored()["by"]!, (DateTimeOffset)Stored()["made"]!, (int)Stored()["uses"]!));
+        Assert.Equal(("builder", "machine/ws", "allow", work.Actors.Owner.Id, clock.Now, 0), ((string)Stored()["role"]!, (string)Stored()["place"]!, (string)Stored()["answer"]!, (string)Stored()["by"]!, (DateTimeOffset)Stored()["made"]!, (int)Stored()["uses"]!));
         clock.Now += TimeSpan.FromMinutes(1);
         using (new FileStore(s.Path).Lock("risk-write", TimeSpan.Zero))   // held elsewhere: the use is counted and its write waits for the next, never for the lock
             Assert.Equal(Class.None, await Task.Run(() => Asked("npm run docs").Class).WaitAsync(TimeSpan.FromSeconds(10)));

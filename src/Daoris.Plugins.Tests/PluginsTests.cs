@@ -512,7 +512,7 @@ sealed class Rig : IAsyncDisposable
         _ = Bus.RunAsync(running.Token).ContinueWith(_ => { }, TaskScheduler.Default);
         this.shape = shape ?? (o => o);
         Plugins = Open();
-        Agent = Actors.Mint(ActorKind.Agent, null, false, new ActorScope("build"));
+        Agent = Actors.Mint(ActorKind.Agent, null, false, new ActorScope("builder"));
         publicFacts = new FactLog<string>(Sub("unit"), "facts", Clock);
         Bus.Attach("unit", publicFacts);
     }

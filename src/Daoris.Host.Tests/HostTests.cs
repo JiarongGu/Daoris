@@ -138,7 +138,7 @@ public class HostTests
         Assert.Matches(@"(?m)^  part/[^\t]+\tpart\t", rows);   // a line's parts are its children, indented
         Assert.Equal("feature", File.ReadAllText(Path.Combine(repo.Folder, "b.txt")));
         var facts = ActorFacts(home);
-        Assert.Equal(1, facts.Count(f => f["type"]!.GetValue<string>() == "minted" && f["role"]?.GetValue<string>() == "build" && f["kind"]!.GetValue<int>() == 1));   // one builder, an agent
+        Assert.Equal(1, facts.Count(f => f["type"]!.GetValue<string>() == "minted" && f["role"]?.GetValue<string>() == "builder" && f["kind"]!.GetValue<int>() == 1));   // one builder, an agent
         Assert.Contains("quest", (await home.OkAsync("rows", "quest")));
         Assert.DoesNotContain("\tline\t", await home.OkAsync("rows", "quest"));   // a kind narrows the rows
     }
@@ -204,7 +204,7 @@ public class HostTests
         Assert.Equal("feature", File.ReadAllText(Path.Combine(repo.Folder, "b.txt")));
         Assert.Single(repo.Git("log", "--format=%s", "main", "--", "b.txt").Split('\n', StringSplitOptions.RemoveEmptyEntries));   // landed once
         var facts = ActorFacts(home);   // the crash ended the first epoch's builder as interrupted; the part that went on is minted of its family
-        var builders = facts.Where(f => f["type"]!.GetValue<string>() == "minted" && f["role"]?.GetValue<string>() == "build").ToList();
+        var builders = facts.Where(f => f["type"]!.GetValue<string>() == "minted" && f["role"]?.GetValue<string>() == "builder").ToList();
         Assert.True(builders.Count >= 2);   // the resume that was refused and the briefed part after it are each minted
         Assert.Contains(facts, f => f["type"]!.GetValue<string>() == "ended" && f["id"]!.GetValue<string>() == builders[0]["id"]!.GetValue<string>() && f["why"]!.GetValue<string>() == "interrupted");
         Assert.All(builders, b => Assert.Equal(builders[0]["family"]!.GetValue<string>(), b["family"]!.GetValue<string>()));
@@ -244,7 +244,7 @@ public class HostTests
     [Fact]
     public void The_rows_verb_prints_a_part_of_words_once_in_its_place_and_never_fills_a_value_that_looks_like_one()
     {
-        var words = new Kernel.Rows.Words("k", new Dictionary<string, string> { ["role"] = "{by}" }, new Dictionary<string, Kernel.Rows.Words> { ["by"] = new("actor.agent", new Dictionary<string, string> { ["role"] = "build" }) });
+        var words = new Kernel.Rows.Words("k", new Dictionary<string, string> { ["role"] = "{by}" }, new Dictionary<string, Kernel.Rows.Words> { ["by"] = new("actor.agent", new Dictionary<string, string> { ["role"] = "builder" }) });
 
         Assert.Equal("k role={by} by=(actor.agent role=build)", RowsText.Say(words));
     }

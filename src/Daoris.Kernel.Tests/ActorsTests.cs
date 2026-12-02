@@ -11,7 +11,7 @@ public class ActorsTests
     {
         using var dir = new Scratch();
         var actors = new Actors(dir.Path, new FakeClock());
-        var builder = actors.Mint(ActorKind.Agent, null, false, new ActorScope("build", "line-1", "r"));
+        var builder = actors.Mint(ActorKind.Agent, null, false, new ActorScope("builder", "line-1", "r"));
         var helper = actors.Mint(ActorKind.Agent, builder, true, new ActorScope("helper"));
         var holder = actors.Mint(ActorKind.Agent, builder, false, new ActorScope("reviewer"));
 
@@ -29,7 +29,7 @@ public class ActorsTests
         using var dir = new Scratch();
         var actors = new Actors(dir.Path, new FakeClock());
         var holder = actors.Mint(ActorKind.Agent, null, false, new ActorScope("permissions", Agent: "claude-code"));
-        var builder = actors.Mint(ActorKind.Agent, null, false, new ActorScope("build", "line-1", "r", "codex"));
+        var builder = actors.Mint(ActorKind.Agent, null, false, new ActorScope("builder", "line-1", "r", "codex"));
         var job = actors.Mint(ActorKind.Job, null, false, new ActorScope("delivery"));
 
         // A role is a part of the actor's words: the catalogue's word where Daoris names the role, the name as written where a workspace configured it.
@@ -53,12 +53,12 @@ public class ActorsTests
     {
         using var dir = new Scratch();
         var first = new Actors(dir.Path, new FakeClock());
-        var before = first.Mint(ActorKind.Agent, null, false, new ActorScope("build", "line-1", "r"));
+        var before = first.Mint(ActorKind.Agent, null, false, new ActorScope("builder", "line-1", "r"));
         var finished = first.Mint(ActorKind.Job, null, false, new ActorScope());
         first.End(finished, "done");
 
         var second = new Actors(dir.Path, new FakeClock());
-        var after = second.Mint(ActorKind.Agent, before, true, new ActorScope("build", "line-1", "r"));
+        var after = second.Mint(ActorKind.Agent, before, true, new ActorScope("builder", "line-1", "r"));
 
         Assert.NotEqual(first.Epoch, second.Epoch);
         Assert.Equal("interrupted", second.Get(before.Id)!.Ended);

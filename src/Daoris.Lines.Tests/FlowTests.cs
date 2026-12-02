@@ -1,0 +1,79 @@
+using Daoris.Agents;
+using Daoris.Delivery;
+using Daoris.Kernel.Rows;
+using Xunit;
+
+namespace Daoris.Lines.Tests;
+
+/// <summary>How a line ends: the owner's stop of its run, an ask that changes nothing, a part once its line is Done, and what a stopped line leaves.</summary>
+[Trait("Category", "Process")]
+public class FlowTests
+{
+    static CancellationToken Bound => World.Bound;
+
+    static async Task<Answer> Press(World world, IRowSource rows, string id, string verb)
+    {
+        var row = await World.RowWhere(rows, r => r.Id == id && r.Acts.Any(a => a.Verb == verb));
+        return await rows.PressAsync(new Press(row.Id, verb, null, row.Version, world.Actors.Owner), Bound);
+    }
+
+    [Fact]
+    public async Task The_owner_stopping_a_run_sends_its_line_back_to_the_builder_who_submits_again_and_a_stopped_lines_tidy_keeps_its_unlanded_branch_and_drops_its_proof()
+    {
+        using var world = new World(declaration: """{ "delivery": { "readers": { "families": ["nobody"] } } }""");   // a reader nobody answers: the run waits on it
+        var line = await world.Start("Add b", "stub:build b.txt feature");
+        var run = world.RunOf(line);
+        await world.Until(line, f => f.OfType<Submitted>().Any(), "the commit submitted");
+        await world.Delivery.LookAsync(Bound);
+        Assert.Null((await Press(world, world.Delivery.Rows, run.Value, "stop")).Refusal);
+
+        await world.Until(line, f => f.OfType<Said>().Any(s => s.By == "delivery"), "the stop told to the builder");
+        Assert.Equal((Step.Build, 0), (world.Delivery.Judge(run).Step, world.Facts(line).OfType<Stopped>().Count()));   // the line goes on
+        await World.RowWhere(world.Lines.Rows, r => r.Kind == "story" && r.Title.Words?.Key == "lines.story.red.stopped");   // said in the catalogue's words
+        await world.Lines.SayAsync(line, "stub:build c.txt again", Level.Ordinary, LinesOptions.Owner, Bound);
+        await world.Until(line, f => f.OfType<Submitted>().Count() == 2, "the builder submitted again");
+
+        world.Repo.Git("branch", "prove/" + run.Value, world.Facts(line).OfType<Submitted>().Last().Commit);   // the proof copy's branch a gate leaves, its tip unlanded
+        Assert.Null((await Press(world, world.Lines.Rows, $"line/{line.Value}", "stop")).Refusal);
+        await world.Until(line, f => f.OfType<Tidied>().Any(), "the stopped line tidied");
+
+        Assert.Equal(("", line.Value), (world.Repo.Git("branch", "--list", "prove/" + run.Value).Trim(), world.Repo.Git("branch", "--list", line.Value).Trim(' ', '*', '+')));   // its proof goes, its work stays
+        Assert.Equal(line.Value, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "fact" && r.Title.Words?.Key == "lines.fact.kept")).Title.Words!.Args!["branch"]);
+        Assert.Equal("lines.stopped.owner", (await World.RowWhere(world.Lines.Rows, r => r.Kind == "story" && r.Title.Words?.Key == "lines.story.stopped")).Title.Words!.Parts!["why"].Key);
+    }
+
+    [Fact]
+    public async Task A_builder_that_says_its_ask_changes_nothing_is_nudged_no_more_and_Finish_ends_the_line_done_with_nothing_to_land()
+    {
+        using var world = new World();
+        var line = await world.Start("Look", "Say what main holds and change nothing. stub:hold");   // the first turn is held until `release` exists
+        var done = world.Spy.Started.Last(r => r.Prompt.Contains("stub:hold")).Tools.Single(t => t.Name == "done");
+        Assert.StartsWith("Noted", await done.Handler(new Dictionary<string, string> { ["why"] = "it asks for a report only" }, Bound));
+        File.WriteAllText(Path.Combine(world.StubHome, "release"), "");
+        await world.Until(line, f => f.OfType<Settled>().Any(), "the turn's end");
+
+        Assert.DoesNotContain(world.Facts(line).OfType<Said>(), s => s.Key == Line.NudgeKey);   // it said it is done: no word asks it to commit
+        Assert.Null((await Press(world, world.Lines.Rows, $"line/{line.Value}", "finish")).Refusal);
+        await World.RowWhere(world.WorkRows("quest"), r => r.State == RowState.Done);
+        await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.State == RowState.Done);
+        await World.RowWhere(world.Lines.Rows, r => r.Kind == "story" && r.Title.Words?.Key == "lines.story.unchanged");
+        Assert.Empty(world.Supervision.Asked);
+    }
+
+    [Fact]
+    public async Task A_part_ends_when_its_line_lands_and_an_ask_it_left_open_is_withdrawn_and_none_is_raised_after()
+    {
+        using var world = new World();
+        var line = await world.Start("Add b", "stub:build b.txt feature");
+        await world.Until(line, f => f.OfType<Settled>().Any(), "the first turn's end");
+        await world.Lines.SayAsync(line, """stub:ask Bash {"command":"rm -rf out"}""", Level.Ordinary, LinesOptions.Owner, Bound);
+        var card = await World.RowWhere(world.WorkRows("question"), r => r.Kind == "question" && r.State == RowState.NeedsYou);
+
+        await world.Delivery.LookAsync(Bound);   // the run lands the commit while the ask waits
+        await World.RowWhere(world.WorkRows("question"), r => r.Id == card.Id && r.State == RowState.Off);   // withdrawn
+        await world.Until(line, f => f.OfType<PartEnded>().Any(), "the part ended");
+        var later = await world.Spy.Started.Last().AskPermission(new PermissionAsk("Bash", """{"command":"ls"}"""), Bound);
+        Assert.Equal(VerdictKind.Deny, later.Kind);
+        Assert.DoesNotContain(world.Facts(line).OfType<TurnEnded>(), t => t.Part > 1);
+    }
+}
