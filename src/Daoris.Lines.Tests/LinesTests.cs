@@ -19,6 +19,19 @@ public class LinesTests
         LineState.Of(facts.Select(f => (DateTimeOffset.UnixEpoch, f)).Prepend((DateTimeOffset.UnixEpoch, (LineFact)new Started("q", "r", "run", "q", "T", "B", "A", "base", "c", "p", "stub"))));
 
     [Fact]
+    public async Task A_line_builds_with_the_agent_the_builder_row_casts_and_with_the_default_builder_where_no_row_covers_it()
+    {
+        using var world = new World(max: 2);
+        var quiet = world.SignInQuiet();
+        var plain = await world.Lines.StartAsync(await world.Quest("Add a", "stub:say done"), World.Id, Bound);
+        world.BuilderCast = new Casted("stub-quiet", "any", null, null);
+        var cast = await world.Lines.StartAsync(await world.Quest("Add b", "stub:say done"), World.Id, Bound);
+
+        Assert.Equal("stub", world.Facts(plain).OfType<Started>().Single().Agent);
+        Assert.Equal(("stub-quiet", quiet.Value), (world.Facts(cast).OfType<Started>().Single().Agent, world.Facts(cast).OfType<PartOpened>().First().AccountId));
+    }
+
+    [Fact]
     public async Task An_ask_becomes_a_quest_and_a_line_the_builder_commits_the_run_lands_it_returns_the_copy_and_the_quest_is_done()
     {
         using var world = new World(max: 1);

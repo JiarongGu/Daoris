@@ -173,6 +173,14 @@ sealed class World : IDisposable
     public readonly List<(QuestId Quest, RepoId Repo)> Linked = [];
     /// <summary>The account the owner picked for every line, if any.</summary>
     public AccountId? Pick { get; set; }
+    /// <summary>What the builder role is cast to, wherever a repository sits; none: what the work unit's casting says.</summary>
+    public Casted? BuilderCast { get; set; }
+    /// <summary>An account of the quiet stub, the second stub agent, signed in.</summary>
+    public AccountId SignInQuiet()
+    {
+        var account = Accounts.Add(TestAgents.StubQuiet, "q", Scratch.Sub("quiet-home"));
+        return Fleet.SignInAsync(account, Bound).Result == true ? account : throw new InvalidOperationException("the quiet stub would not sign in");
+    }
     readonly int max;
     CancellationTokenSource holders = null!;
 
@@ -218,7 +226,7 @@ sealed class World : IDisposable
             Clock = Clock, Supervision = Supervision, Trailer = Trailer, Bus = work.Bus, Turn = () => work.Turn,
             AccountName = id => Accounts.List().Single(a => a.Id == id).Name,
             Accounts = new FleetAccounts(Accounts, _ => Pick),
-            Casting = new Daoris.Work.Casts(work),
+            Casting = new BuilderCastOver(() => BuilderCast, new Daoris.Work.Casts(work)),
             Known = name => name == "other", StartQuest = (quest, repo) => { lock (Linked) Linked.Add((quest, repo)); return Task.CompletedTask; },
         });
     }
@@ -313,4 +321,11 @@ sealed class World : IDisposable
         Copies.Dispose();
         Scratch.Dispose();
     }
+}
+
+/// <summary>The builder role cast to what a test sets; every other role as the casting under it says.</summary>
+sealed class BuilderCastOver(Func<Casted?> builder, ICasting inner) : ICasting
+{
+    public string PlaceOf(RepoId repo) => inner.PlaceOf(repo);
+    public Casted? Of(string role, RepoId repo) => role == CastRoles.Builder && builder() is { } row ? row : inner.Of(role, repo);
 }
