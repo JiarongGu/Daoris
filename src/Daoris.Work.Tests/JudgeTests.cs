@@ -71,6 +71,7 @@ public class JudgeTests
         await Set(new RiskRow("line.land", "machine/ws/repo", "owner", null, ["*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*b"]));
         Assert.Equal(Class.Owner, Land(new string('a', 60)));   // a glob that overruns its time applies, as Patterns' do
         Assert.Equal(Class.Owner, work.Judge(new Act("line.land", "machine/other", "a", ["canon/x.md"])).Class);
+        await Set(new RiskRow("line.land", "machine/other", "none", null, ["*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*b"])); Assert.Equal(Class.Owner, work.Judge(new Act("line.land", "machine/other", "a", [new string('a', 60)])).Class);   // a none row whose glob overruns does not apply: what cannot be read is not a loosening
         var refused = await Assert.ThrowsAsync<WorkRefusedException>(() => work.ProposeAsync([new RiskRow("work.done", "machine", "owner", null, ["a"])], Ct));
         Assert.Equal("work.refused.paths", refused.Reason.Key);   // only a landing's row carries paths
     }
