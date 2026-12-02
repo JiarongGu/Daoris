@@ -1,6 +1,6 @@
-# The assistant, slice B: an actor that changes configuration alone (D393)
+# The assistant, slice B: a role that changes configuration alone (D393)
 
-The owner: the Daoris assistant is an owner-like actor, "in the same state as the steward": it decides and acts alone
+The owner: the Daoris assistant is owner-like, "in the same state as the steward": it decides and acts alone
 within what the owner's settings give it, and asks the owner only what the risk record puts to them. Today's front desk
 (`13-window.md`, slice 8) is an agent whose served tools only propose: every call is a card the owner confirms. This
 slice keeps the conversation, its cards and *Get started*, and changes three things: who it is, what its tools do, and
@@ -9,12 +9,15 @@ this note is the part that is built now.
 
 ## Who it is
 
-`ActorKind.Assistant`, beside the owner, agents, jobs, plugins and the anonymous. The desk mints its speaker as one when
-the owner's words start a turn (`Desk.Say`), scoped to the agent that runs it, and worded "the Daoris assistant" in the
-catalogues (`actor.assistant`; the desk's `actor.desk` wording goes). It is no role: no casting row, question, quest,
-route or served tool of a line reaches it, and only the owner's words start its turns (as today). The agent that runs it
-is still the one the machine's `desk` casting row holds; that row is not reachable through set-up, so the assistant
-cannot recast itself. The window's words for the place and its card say "Daoris assistant" (Daoris 助手) where they said
+The assistant is a role, `assistant`, cast at the machine and outside every repository, as the steward of this repository
+is: the agent the machine's `assistant` casting row holds (else the first agent with a ready account) runs it, with the
+account, model and `mode` (`own`, `full`, `ask`) that row says, as the builder's row says its own. It is not in
+`CastRoles.All`, so set-up never casts it per repository and it cannot recast itself through its tools. The desk mints its
+speaker as an `Agent` actor of that role when the owner's words start a turn (`Desk.Say`); no casting row, question,
+quest, route or served tool of a line reaches it, and only the owner's words start its turns (as today). It has no logic
+of its own anywhere: the judge, the ruler, the mode and the casting read treat it as any role, and the only code that
+names it is the desk's read of its own row. The role was `desk`; no reader keeps an old `desk` row (with none the desk
+falls back as above). The window's words for the place and its card say "Daoris assistant" (Daoris 助手) where they said
 "front desk"; the code's name `Desk` and the place `#desk` stay until a slice that rewrites those files anyway.
 
 ## What its tools do
@@ -42,30 +45,32 @@ The tools call the owning writers directly (`Verbs.AddRepository`, `Verbs.AddAcc
 set-up rows' press), each with its own checks, from the Host, where the judge is asked. The console and pipe's channel
 rule is unchanged: a press over them that is not the owner's still reads rows only.
 
-Every act done, alone or on the owner's yes, is one fact in the desk's own log naming the assistant, the kind and place,
-what it acted on, the value before and after (for `apply_setup`, the plan's changes), the rule that let it, and the owner
-when the owner confirmed it. It replaces the desk's text line. The feed that shows these facts, and their undo, are
-slice C.
+The desk's text record line (`Desk.Settle`) stays the only trace: it names who proposed an act and, for one done alone, that the assistant did it.
+
 
 ## Its own asks
 
-Its harness asks are no longer all denied (that made it stricter than its own harness). Each becomes a card in its
-conversation, worded as a builder's permission card is: yes allows that once, no denies it, and the turn's end or the
-owner's stop takes the card back unanswered (denied).
+Whether the assistant must confirm anything is a setting, never a card of its own. Its harness runs in the mode its row
+says (default `own`; today the desk ignores the row). A permission ask that reaches Daoris goes through the one ruler and
+rules of a builder's ask (D391), for the role `assistant` at the machine: a matching rule answers (allow, or a role
+reviews); with none it is the owner's question with the same once / always answers, an *always* writing a rule. Lines owns
+the ruler, so it serves the ask of a role outside any line (`RoleAsk`), and the Host hands the desk that callback.
 
 ## Behaviours (one test each)
 
-1. A tool whose kind has no row is done at once as the assistant; the agent hears it was done; the fact names the
-   assistant with the value before and after.
+1. A tool whose kind has no row is done at once as the assistant; the agent hears it was done.
 2. With an `owner` row for the kind, the same call is a card that performs nothing until yes; yes performs it as the
-   owner and the fact names both; a target that moved refuses yes as stale.
+   owner; a target that moved refuses yes as stale.
 3. `set_setting` and `cast` change only the draft; `apply_setup` applies it under the plan's digest, and a card for an
    apply whose plan changed is stale.
-4. The assistant's harness ask is a card; yes allows once, no denies, and a turn that ends takes it back denied.
+4. Her ask is answered by a matching rule without the owner; with none it is the owner's question; and her row's mode
+   is the mode her harness runs in.
 5. Settings offers a risk row for each of the three kinds.
 
 ## Rejected
 
+- A new kind of actor: she is a role cast at the machine, outside every repository; her acts are judged as that role's.
+- A card of her own for every harness ask: whether she asks is the owner's setting.
 - A risk class `assistant` beside `none`: only the owner and the assistant reach a configuration act, so `none` already
   means the assistant does it alone. A class comes when someone else can answer for the assistant.
 - Opening the console and pipe's channel to the assistant: its typed tools are its channel, judged in the Host.
@@ -74,6 +79,6 @@ owner's stop takes the card back unanswered (denied).
 
 ## Not yet (slice C and after)
 
-The feed of its acts with undo; the mark on acts taken after a turn read repository, agent or plugin text, and the guard
+The mark on acts taken after a turn read repository, agent or plugin text, and the guard
 the owner can switch on; a configuration file changed outside Daoris shown on Home with *Revert*; its memory and board;
 a role holder answering its acts; questions the owner classes to it; delegates (the steward's door, v4-v5).
