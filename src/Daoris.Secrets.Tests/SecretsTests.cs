@@ -25,7 +25,7 @@ public class SecretsTests
         }
 
         /// <summary>The store over the rig's folder, as a start of the host opens it; the stub plugin is granted github-token.</summary>
-        public Secrets Open() => new(new SecretOptions(Path.Combine(Root, "secrets"), Clock) { GrantedTo = name => name == "github-token" ? ["stub, for opening pull requests"] : [] });
+        public Secrets Open() => new(new SecretOptions(Path.Combine(Root, "secrets"), Clock) { GrantedTo = name => name == "github-token" ? ["stub (opening pull requests)"] : [] });
 
         public Task<Answer> Press(string row, string verb, object? payload, Actor by) =>
             Secrets.Rows.PressAsync(new Press(row, verb, payload is null ? null : JsonSerializer.SerializeToElement(payload), By: by), Bound);
@@ -44,7 +44,7 @@ public class SecretsTests
 
         var row = Scratch.Snapshot(rig.Secrets.Rows).Single(r => r.Id == "secret/github-token");
         Assert.Equal("github-token", row.Title.Authored);
-        Assert.Equal("stub, for opening pull requests", row.Detail!.Words!.Args!["granted"]);
+        Assert.Equal("stub (opening pull requests)", row.Detail!.Words!.Args!["granted"]);
         Assert.Equal(rig.Clock.Now, row.Since);
         Assert.DoesNotContain("a-known-value", JsonSerializer.Serialize(row));
         Assert.True(row.Form!.Secret is "value" && row.Acts.Single(a => a.Verb == "forget").Confirm);   // replaced through a masked field; forgotten by a held press

@@ -4,4 +4,5 @@ textarea.field { resize: none; field-sizing: content; max-height: var(--field-ma
 .field:focus { outline: none; border-color: var(--accent); }
 .field[aria-invalid="true"] { border-color: var(--fail); }
 .field:disabled { color: var(--ink-disabled); border-color: var(--line); }
+.field[type="password"]::-ms-reveal { display: none; }   /* a secret is never shown again, not even by the browser's own eye */
 .field.bare { padding: 0; border: 0; background: transparent; font-size: var(--text-read); min-height: var(--field-min); }

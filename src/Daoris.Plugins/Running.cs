@@ -10,7 +10,9 @@ namespace Daoris.Plugins;
 /// bound to that process: what it emits is that actor's, its kinds prefixed `&lt;id&gt;/` (so never a core kind), and it ends only requests delivered
 /// to it. It is started when something is due to it and ended when idle; its end, a crash among them, ends what it had open `Broken`. Its wire is
 /// bounded: a plugin that lets its queue fill or a write overrun, writes a line past its bound, or sends too much in a second is ended `Broken`, and
-/// nothing it does holds the Host.</summary>
+/// nothing it does holds the Host. A secret its granted surface asks for is handed to it alone, as the reply to its `secret.read@1` request over its stdio,
+/// never in its arguments, its environment or the journal (D389); every value handed out is known here, in memory alone, and whatever the plugin sends
+/// (its answers' words, its rows, what it emits, its error stream) has each replaced by its marker (`[secret github-token]`) before anything reads it.</summary>
 public sealed partial class Plugins
 {
     /// <summary>A request's answerer when a plugin answers it: `plugin:&lt;id&gt;`.</summary>
@@ -24,6 +26,10 @@ public sealed partial class Plugins
 
     /// <summary>All a plugin inherits of the Host's environment: what Windows needs to start a program. Never a key, a token or a home.</summary>
     static readonly string[] Kept = ["SystemRoot", "PATH", "PATHEXT", "ComSpec"];
+    /// <summary>What a host CLI needs to find the owner's own login (`gh auth login`, `az login`), given to a plugin whose granted surface names one in `cli`.</summary>
+    static readonly string[] Profile = ["USERPROFILE", "HOMEDRIVE", "HOMEPATH", "APPDATA", "LOCALAPPDATA", "HOME"];
+    /// <summary>A plugin's request for a secret by name, answered by its id with the value or a refusal that says why.</summary>
+    public const string SecretRead = "secret.read@1";
 
     sealed record Emitted(string Kind, string Subject);
 
@@ -33,7 +39,7 @@ public sealed partial class Plugins
         public readonly Actor Actor = actor;
         public readonly HeldProcess Process = process;
         public readonly HashSet<string> Open = [];
-        /// <summary>The frames its writer sends, in order.</summary>
+        /// <summary>The messages its writer sends, in order: what is delivered to it, and the replies to its requests.</summary>
         public readonly Channel<JsonObject> Outbox = Channel.CreateBounded<JsonObject>(new BoundedChannelOptions(queue) { SingleReader = true });
         public LinePeer? Peer;
         /// <summary>Its end, once what it had open has ended.</summary>
@@ -51,6 +57,7 @@ public sealed partial class Plugins
     readonly Dictionary<string, FactLog<Emitted>> emitted = [];
     readonly Dictionary<string, IDisposable> heard = [];
     readonly Dictionary<string, (string Id, string Entry)> rowsAsked = [];   // each open request about a plugin's rows, and the entry it asks about
+    readonly Dictionary<string, string> handed = new(StringComparer.Ordinal);   // each secret's value handed to a plugin, and its name: in memory, never logged
     readonly CancellationTokenSource life = new();
 
     /// <summary>How many requests about plugins' rows this unit holds open, each with the entry it asks about.</summary>
@@ -141,6 +148,7 @@ public sealed partial class Plugins
                 })));
         }
         rows.Refresh();
+        options.Granted();
         AskRows(id);
     }
 
@@ -159,8 +167,13 @@ public sealed partial class Plugins
         }
         if (started) rows.Refresh();
         if (request is not null) Drop(r, request);
-        if (!r.Outbox.Writer.TryWrite(frame)) Break(r, $"it read none of the last {options.Queue} frames it was sent");
+        Send(r, new JsonObject { ["method"] = "deliver", ["params"] = frame });
         Rest(r);
+    }
+
+    void Send(Running r, JsonObject message)
+    {
+        if (!r.Outbox.Writer.TryWrite(message)) Break(r, $"it read none of the last {options.Queue} frames it was sent");
     }
 
     Running Start(string id)
@@ -173,7 +186,7 @@ public sealed partial class Plugins
         {
             ["TEMP"] = temp, ["TMP"] = temp, ["DAORIS_PLUGIN_ID"] = id, ["DAORIS_PLUGIN_DATA"] = data, ["DAORIS_PLUGIN_WIRE"] = $"{Manifest.SpokenWire}",
         };
-        foreach (var name in Kept) if (Environment.GetEnvironmentVariable(name) is { } value) environment[name] = value;
+        foreach (var name in manifest.Of("cli").Count > 0 ? [.. Kept, .. Profile] : Kept) if (Environment.GetEnvironmentVariable(name) is { } value) environment[name] = value;
         var spec = new ProcessSpec(manifest.Program(app), [.. manifest.Command.Skip(1).Select(Fill)], data, environment, true, null) { MaxLine = MaxLine };
         var actor = options.Actors.Mint(ActorKind.Plugin, self, false, new ActorScope(Answerer + id));
         HeldProcess process;
@@ -184,7 +197,7 @@ public sealed partial class Plugins
             throw;
         }
         var r = new Running(id, actor, process, options.Queue);
-        r.Peer = new LinePeer(process, (method, message) => Heard(r, method, message), options.Log);
+        r.Peer = new LinePeer(process, (method, message) => Heard(r, method, message), words => options.Log(Scrub(words)));
         r.Done = r.Peer.Ended.ContinueWith(read => EndedAsync(r, read), TaskScheduler.Default).Unwrap();
         _ = Task.Run(() => WriteAsync(r));
         _ = Task.Run(async () =>
@@ -194,7 +207,7 @@ public sealed partial class Plugins
                 await foreach (var line in process.ErrorLines)
                 {
                     if (!Within(ref r.Said)) { Break(r, $"it wrote more than {options.Rate} lines to its error stream in a second"); return; }
-                    options.Log($"plugin {id}: {line}");
+                    options.Log($"plugin {id}: {Scrub(line)}");
                 }
             }
             catch (InvalidDataException e) { Break(r, $"its error stream: {e.Message}"); }
@@ -207,7 +220,7 @@ public sealed partial class Plugins
     {
         await foreach (var frame in r.Outbox.Reader.ReadAllAsync())
         {
-            var write = Task.Run(() => r.Peer!.Notify("deliver", frame));
+            var write = Task.Run(() => r.Peer!.Send(frame));
             using var bound = new CancellationTokenSource();
             var finished = await Task.WhenAny(write, options.Clock.UntilAsync(options.Clock.Now + options.WriteBound, bound.Token));
             bound.Cancel();
@@ -232,7 +245,20 @@ public sealed partial class Plugins
     void Heard(Running r, string method, JsonObject message)
     {
         lock (gate) if (r.Why is not null) return;
+        message = (JsonObject)Scrubbed(message)!;
         var p = message["params"] as JsonObject;
+        if (method == SecretRead && message["id"] is JsonValue id)
+        {
+            var reply = new JsonObject { ["id"] = id.DeepClone() };
+            try { reply["result"] = new JsonObject { ["value"] = Hand(r, LinePeer.Text(p?["name"]) ?? "") }; }
+            catch (PluginRefusedException e)
+            {
+                reply["error"] = new JsonObject { ["code"] = -32001, ["message"] = e.Message };
+                options.Log($"plugin {r.Id}: refused a secret: {e.Message}");
+            }
+            Send(r, reply);
+            return;
+        }
         var (request, kind, subject) = (LinePeer.Text(p?["request"]), LinePeer.Text(p?["kind"]), LinePeer.Text(p?["subject"]));
         if (method == "answer" && request is not null)
         {
@@ -258,6 +284,32 @@ public sealed partial class Plugins
         }
         else options.Log($"plugin {r.Id}: refused a frame it may not send: {method} {kind}");
     }
+
+    /// <summary>The secret's value for the plugin whose surface, switched on and granted, asks for it by name; refused, saying why, where it does not or none is set.</summary>
+    string Hand(Running r, string name)
+    {
+        if (!Serving(r.Id).Surface.ContainsKey("secrets/" + name)) throw Manifest.Refuse($"the plugin {r.Id} was not granted the secret {name}: its manifest does not ask for it");
+        var value = options.Secrets?.Read(name) ?? throw Manifest.Refuse($"the secret {name} that the plugin {r.Id} asks for is not set: keep it in the Studio's Secrets");
+        lock (gate) handed[value] = name;
+        return value;
+    }
+
+    /// <summary>The words with each value handed out replaced by its secret's marker, the longest first.</summary>
+    string Scrub(string words)
+    {
+        lock (gate)
+            foreach (var (value, name) in handed.OrderByDescending(h => h.Key.Length)) words = words.Replace(value, $"[secret {name}]", StringComparison.Ordinal);
+        return words;
+    }
+
+    /// <summary>A copy of what the plugin sent with every string in it scrubbed.</summary>
+    JsonNode? Scrubbed(JsonNode? node) => node switch
+    {
+        JsonObject o => new JsonObject(o.Select(p => KeyValuePair.Create(p.Key, Scrubbed(p.Value)))),
+        JsonArray a => new JsonArray([.. a.Select(Scrubbed)]),
+        JsonValue v when v.TryGetValue<string>(out var text) => JsonValue.Create(Scrub(text)),
+        _ => node?.DeepClone(),
+    };
 
     /// <summary>A request the bus ended by any way, its deadline among them, is no longer open to the plugin, so its idle end can come.</summary>
     void Drop(Running r, string request) => options.Bus.WaitAsync(new Wait(Request: request), life.Token).ContinueWith(t =>

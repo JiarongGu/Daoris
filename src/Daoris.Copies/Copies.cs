@@ -59,8 +59,14 @@ public sealed class Copies : ICopies, IDisposable
         GitResult result;
         try { result = await runner.Value.RunAsync(folder, arguments, GitUse.Write, $"{arguments[0]} {line}", ct); }
         catch (FileNotFoundException e) { throw CopyWords.Refuse(e.Message, CopyWords.RefusedGit); }
-        if (result.ExitCode != 0) throw CopyWords.Refuse($"git {arguments[0]} failed: {(result.TimedOut ? "timed out" : result.Error.Trim())}", CopyWords.RefusedGit);
+        if (result.ExitCode != 0) throw CopyWords.Refuse($"git {arguments[0]} failed: {(result.TimedOut ? "timed out" : WithoutUserInfo(result.Error.Trim()))}", CopyWords.RefusedGit);
     }
+
+    static readonly System.Text.RegularExpressions.Regex UserInfo = new(@"\b([A-Za-z][A-Za-z0-9+.-]*://)[^\s/@'""]+@");
+
+    /// <summary>Git's words, or a host's it relays, with the user-info of every address in them cut (`https://user:token@host/x` is said `https://host/x`)
+    /// before they become a refusal that a row, a log or an agent reads (D389).</summary>
+    static string WithoutUserInfo(string words) => UserInfo.Replace(words, "$1");
 
     public Task<string> RemoteAsync(RepoId repo, CancellationToken ct) => Task.Run(() =>
     {
@@ -77,7 +83,7 @@ public sealed class Copies : ICopies, IDisposable
             using var git = new LibGit2Sharp.Repository(Located(repo));
             return git.Network.Remotes["origin"]?.PushUrl;
         }
-        catch (LibGit2Sharp.LibGit2SharpException e) { throw CopyWords.Refuse($"the push remote of {repo.Value} cannot be read: {e.Message}", CopyWords.RefusedGit); }
+        catch (LibGit2Sharp.LibGit2SharpException e) { throw CopyWords.Refuse($"the push remote of {repo.Value} cannot be read: {WithoutUserInfo(e.Message)}", CopyWords.RefusedGit); }
     }
 
     /// <summary>A remote's address with its user-info, query and fragment left out (`https://user:token@host/x?t=1` is `https://host/x`, `git@host:x` is

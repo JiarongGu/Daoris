@@ -293,7 +293,7 @@ public class PluginsTests
         var grants = (await rig.Row("stub")).Detail!.Words!.Parts!["grants"];
 
         Assert.NotEqual(plain, rig.Plugins.Installed("stub").Digest);
-        Assert.Equal(("plugins.grants.both", "github-token, for opening pull requests", "gh"), (grants.Key, grants.Args!["secrets"], grants.Args["cli"]));
+        Assert.Equal(("plugins.grants.both", "github-token (opening pull requests)", "gh"), (grants.Key, grants.Args!["secrets"], grants.Args["cli"]));
     }
 
     [Fact]

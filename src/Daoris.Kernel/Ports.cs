@@ -100,6 +100,14 @@ public interface IRoutes
     string Ask(string kind, RouteCall call, string subject, Actor asker, DateTimeOffset deadline);
 }
 
+/// <summary>The owner's secrets (D389): kept on this desktop alone, each read only to hand it to what the owner granted it to, never to an agent. The secrets
+/// unit implements it; the composition wires it into the plugins.</summary>
+public interface ISecrets
+{
+    /// <summary>The value set under the name, or null where none is.</summary>
+    string? Read(string name);
+}
+
 /// <summary>The roles a casting row names, the one list: a repository's set-up casts them and the Settings page offers them to the risk policy.</summary>
 public static class CastRoles
 {
