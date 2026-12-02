@@ -66,7 +66,7 @@ public sealed partial class Plugins : IRoutes, IAsyncDisposable
 
     public PluginState? Get(string id) => Fold().GetValueOrDefault(id);
 
-    /// <summary>The plugin's own folder for what it keeps (its sign-in among them), kept across updates.</summary>
+    /// <summary>The plugin's own folder for what it keeps, kept across updates; never its sign-in, which comes from slice S (D388).</summary>
     public string DataOf(string id) => Directory.CreateDirectory(Path.Combine(options.Folder, id, "data")).FullName;
 
     string AppOf(string id) => Path.Combine(options.Folder, id, "app");

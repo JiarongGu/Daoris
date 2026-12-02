@@ -94,9 +94,10 @@ names the surface's digest.
 
 What the owner settled for plugins:
 
-- A plugin's sign-in comes from Daoris's secret store (slice S, D388): the owner enters a secret in the window through a masked
-  field, and it is handed only to a plugin whose manifest's `secrets` asks for it and which the owner granted, never to an agent;
-  a plugin keeps no copy of its own, and a secret refused by its host is said on that plugin's row.
+- A plugin's sign-in comes from slice S (D388), in one of two ways: a secret the owner enters in the window through a masked field,
+  handed only to a plugin whose manifest's `secrets` asks for it and which the owner granted; or a host CLI's own login (`gh`,
+  `az`) that the manifest declares and the owner grants, which gives the plugin's process the profile variables that CLI needs. Never
+  to an agent; a plugin keeps no copy of its own, and a sign-in refused by its host is said on that plugin's row.
 - Daoris holds no knowledge of any particular plugin: everything a plugin offers is contributed through its manifest, and a missing
   capability extends the plugin framework, never a special case in the core.
 - Daoris's own plugins are named `daoris-<name>` (`daoris-azure-devops`: the whole host integration, not only pull requests).
@@ -171,10 +172,12 @@ correlation, drawn as story rows.
      why, a repository with none, one that is a path on this machine (a `git` block, nothing pushed or performed) or one that keeps an
      `@`; every red Delivery writes reaches the builder (a gate's on the merge result, a landing conflict's, a decision's yes), Lines
      reading the run's `Red` facts alone; the stub answers a state apart from a perform under the same key.
-   - **S, secrets**: a desktop-local store of Daoris's own behind a Kernel port; the owner enters a secret in the window through a
-     masked field and its row says only that it is set; a plugin's manifest asks for one by `secrets` (part of the digest, so the
-     owner's switch names it), and the Host hands it to that plugin's process alone, never to an agent, which a sweep of a known secret
-     through a run proves; a secret its host refused is said on the plugin's row.
+   - **S, the sign-in**, both of its ways: a desktop-local store of Daoris's own behind a Kernel port, the owner entering a secret in
+     the window through a masked field and its row saying only that it is set; a plugin's manifest asks for one by `secrets` (part of
+     the digest, so the owner's switch names it), and the Host hands it to that plugin's process alone, never to an agent, which a sweep
+     of a known secret through a run proves. Or a host CLI's own login (`gh`, `az`) that a manifest declares (in the digest too) and
+     the owner grants, which adds to the plugin's made environment the profile variables that CLI needs to find its login, and to no
+     agent's. A sign-in its host refused is said on the plugin's row.
    - **P2, `plugins/daoris-github`**: TypeScript run by the toolchain's Node, no build step and no packages; wire 1, perform (find or
      open the pull request from the pushed branch, keyed by `<run>/<commit>`) and state under the key; its token from S, a refused
      one said; tests with `node --test` against a fake GitHub in the test itself, run by the checks. The old work wire (`apiVersion`,
