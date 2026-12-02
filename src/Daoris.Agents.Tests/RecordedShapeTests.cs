@@ -79,26 +79,41 @@ public class RecordedShapeTests : IDisposable
         Assert.Equal(AccountState.SignedOut, h.Accounts.List().Single().State);
     }
 
-    // A Build start puts the harness in its own ask mode and reads back the mode the adapter reports (Claude 0.114.0: `config_option_update` before
-    // set_mode answers); the recorded turn's `rm` and `git commit` then reach AskPermission, the judge's door, and a call of a tool the run serves (Claude asks
-    // for it too) is Daoris's own: the door allows it and the judge never hears it. Every mode Daoris sets is one the adapter offers.
+    // An ask start puts the harness in its own ask mode and reads back the mode the adapter reports (Claude 0.114.0: `config_option_update` before
+    // set_mode answers), its allow rules read where the adapter reads them (the repository's own here); the recorded turn's `rm` and `git commit` then reach
+    // AskPermission, the judge's door. A call of a tool the run serves (Claude asks for it too) is Daoris's own: the door allows it and the judge never hears
+    // it, on Claude where the ask says the session was given the server (`source: dynamic`), on Codex by `rawInput {server, tool}` (as its recorded MCP call
+    // names one); a server of that name the agent configured itself, or a tool the run does not serve, still reaches the judge. Every mode set is offered.
     [Theory]
     [MemberData(nameof(Recording.Each), MemberType = typeof(Recording))]
-    public async Task A_build_start_runs_in_the_harness_ask_mode_it_reports_and_the_recorded_rm_reaches_the_judge(string adapter)
+    public async Task An_ask_start_runs_in_the_harness_ask_mode_it_reports_the_recorded_rm_reaches_the_judge_and_only_the_runs_own_served_tool_passes_unasked(string adapter)
     {
         var r = Recording.Load(adapter);
         var shipped = AgentAdapter.For(adapter == "claude-acp" ? AgentId.ClaudeCode : AgentId.CodexAcp)!;
         var offered = r.At("signedIn.sessionNew.result.modes.availableModes").AsArray().Select(m => m!["id"]!.GetValue<string>()).ToList();
         Assert.All(new[] { shipped.AskModeId, shipped.FullModeId, shipped.ReadModeId }, mode => Assert.Contains(mode, offered));
+        var own = shipped.Ran(r.Text("signedIn.sessionNew.result.modes.currentModeId"), h.Dir.Path, h.Dir.Path).Asking;   // the mode a session opens in: Claude's `auto` decides alone,
+        Assert.Equal(adapter == "codex-acp" ? Asking.Review : Asking.Own, own);                                          // Codex's `agent` asks only what its own review finds unsafe
         if (r.Root["askMode"] is null) return;   // recorded of Claude only
         var account = await SignedIn(r);
-        Replay(h.Home("a"), SignedState(r, "signedIn").With("session/new", Ok(r.At("askMode.sessionNew.result")))
-            .With("session/set_mode", r.At("askMode.setMode").DeepClone().AsObject()).With("session/prompt", Then(r.At("askMode.prompt").DeepClone().AsObject(), r.At("askMode.served").DeepClone().AsObject())));
-        File.WriteAllText(Path.Combine(h.Home("a"), "settings.json"), """{"permissions":{"allow":["Bash(npm test:*)"]}}""");   // the owner's own allow rules, honoured
+        JsonObject Served(Action<JsonObject> change)
+        {
+            var turn = r.At("askMode.served").DeepClone().AsObject();
+            change(turn["updates"]!.AsArray().Single(u => u!["ask"] is not null)!["ask"]!["toolCall"]!.AsObject());
+            return turn;
+        }
+        var codex = Recording.Load("codex-acp").At("turns").AsArray().SelectMany(t => t!["updates"]!.AsArray()).First(u => u!["_meta"]?["is_mcp_tool_call"] is not null)!.DeepClone().AsObject();
+        codex["rawInput"]!["server"] = "daoris";
+        codex["rawInput"]!["tool"] = "say";
+        Replay(h.Home("a"), SignedState(r, "signedIn").With("session/new", Ok(r.At("askMode.sessionNew.result"))).With("session/set_mode", r.At("askMode.setMode").DeepClone().AsObject())
+            .With("session/prompt", Then(r.At("askMode.prompt").DeepClone().AsObject(), Served(_ => { }), Served(c => c["_meta"]!["claudeCode"]!["mcpServer"]!["source"] = "project"),
+                Served(c => c["_meta"]!["claudeCode"]!["toolName"] = "mcp__daoris__push"), Served(c => { c.Clear(); foreach (var (k, v) in codex) c[k] = v?.DeepClone(); }))));
+        Directory.CreateDirectory(Path.Combine(h.Dir.Path, ".claude"));
+        File.WriteAllText(Path.Combine(h.Dir.Path, ".claude", "settings.local.json"), """{"permissions":{"allow":["Bash(npm test:*)"]}}""");   // the repository's own allow rules, honoured
         var asks = new List<PermissionAsk>();
 
         var (run, facts) = await h.Start(h.Request("rm", TestAgents.StubReplay, account: account, ask: (ask, _) => { lock (asks) asks.Add(ask); return Task.FromResult(PermissionVerdict.AllowOnce); })
-            with { Tools = [new Tool("say", "Say.", ["words"], (_, _) => Task.FromResult("said"))] });
+            with { Mode = RunMode.Ask, Tools = [new Tool("say", "Say.", ["words"], (_, _) => Task.FromResult("said"))] });
         await facts.ThroughTurn();
 
         var reported = r.At("askMode.setMode.updates")[0]!["configOptions"]!.AsArray().Single(o => o!["category"]!.GetValue<string>() == "mode")!["currentValue"]!.GetValue<string>();
@@ -106,11 +121,29 @@ public class RecordedShapeTests : IDisposable
         Assert.Equal((shipped.AskModeId, new ModeRan(reported, Asking.Asks, PreAllowed: true)), (set, run.Mode));
         var recorded = r.At("askMode.prompt.updates").AsArray().Where(u => u!["ask"] is not null).Select(u => u!["ask"]!["toolCall"]!["rawInput"]!["command"]!.GetValue<string>());
         Assert.Equal(recorded, asks.Select(a => JsonNode.Parse(a.Detail)!["command"]!.GetValue<string>()));
-        Assert.All(asks, a => Assert.Equal("Bash", a.Tool));
-        await run.SayAsync("say", CancellationToken.None);
-        await facts.ThroughTurn();
-        Assert.Equal((2, "allow-once allow-once allow-once"), (asks.Count, string.Join(' ', File.ReadAllLines(Path.Combine(h.Home("a"), "answers")))));
+        for (var turn = 0; turn < 4; turn++)
+        {
+            await run.SayAsync("say", CancellationToken.None);
+            await facts.ThroughTurn();
+        }
+        Assert.Equal(["Bash", "Bash", "mcp__daoris__say", "mcp__daoris__push"], asks.Select(a => a.Tool));
+        Assert.Equal(Enumerable.Repeat("allow-once", 6), File.ReadAllLines(Path.Combine(h.Home("a"), "answers")));
         await run.CancelAsync();
+    }
+
+    // The mode a session runs in is the one set where the agent answers it and no update says otherwise (Codex opens in `agent` and was not seen to send one), and
+    // an open that fails says none.
+    [Fact]
+    public async Task The_mode_set_is_the_mode_said_unless_an_update_says_otherwise_and_an_open_that_fails_says_none()
+    {
+        var r = Recording.Load("codex-acp");
+        var account = await SignedIn(r);
+        Replay(h.Home("a"), SignedState(r, "signedIn").With("session/set_mode", Ok(new JsonObject())));
+        Assert.Equal("default", (await h.Start(h.Request("hello", TestAgents.StubReplay, account: account) with { Mode = RunMode.Ask })).Run.Mode?.Id);
+
+        Replay(h.Home("a"), SignedState(r, "signedIn").With("session/set_mode", Refused(r.At("badModel.error"))));
+        var (failed, facts) = await h.Start(h.Request("hello", TestAgents.StubReplay, account: account) with { Mode = RunMode.Ask });
+        Assert.Equal((null, EndKind.Fatal), (failed.Mode, (await facts.ThroughEnd()).OfType<Ended>().Single().Kind));
     }
 
     [Theory]

@@ -25,6 +25,8 @@ public class ActsTests
         { "Write", """{"file_path":".GIT/config"}""", "unclassed" },
         { "Edit", $$"""{"file_path":{{Inside(".git/hooks/post-merge")}}}""", "unclassed" },
         { "Write", """{"file_path":"sub/.git/hooks/x"}""", "unclassed" },
+        { "Write", """{"file_path":".claude/settings.local.json"}""", "unclassed" },   // the agent's own settings and servers: in ask mode it could switch its asks off
+        { "Edit", $$"""{"file_path":{{Inside(".mcp.json")}}}""", "unclassed" },
         { "Read", """{"file_path":"a.txt"}""", null },
         { "Grep", """{"pattern":"x"}""", null },
         { "Read", """{"file_path":"/outside/a.txt"}""", "reach.widen" },

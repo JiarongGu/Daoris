@@ -42,7 +42,9 @@ public class PermissionTests
     public async Task A_write_inside_the_lines_copy_is_allowed_for_the_run_and_asks_nobody()
     {
         using var world = new World();
-        var (_, copy, ask) = await Open(world);
+        var (line, copy, ask) = await Open(world);
+        var opened = world.Facts(line).OfType<PartOpened>().Single();   // no cast row names a mode: none is set, and the part keeps the one its agent reported
+        Assert.Equal((RunMode.Own, false, "own", "auto"), (world.Spy.Started.First(r => r.WorkingDirectory == copy).Mode, File.Exists(Path.Combine(world.StubHome, "mode")), opened.Access, opened.Mode));
 
         var relative = await ask(new PermissionAsk("Write", """{"file_path":"notes.txt","content":"x"}"""));
         var absolute = await ask(new PermissionAsk("Edit", $$"""{"file_path":{{System.Text.Json.JsonSerializer.Serialize(Path.Combine(copy, "sub", "a.txt"))}}}"""));
@@ -279,7 +281,7 @@ public class PermissionTests
         var refused = await Assert.ThrowsAsync<ArgumentException>(() => world.Fleet.StartAsync(
             new StartRequest(AgentId.OpenAiCompatible, null, world.Scratch.Sub("x"), "hi", null, null, null, [], (_, _) => Task.FromResult(PermissionVerdict.AllowOnce), RunMode.Full), World.Bound));
         Assert.Contains("no-ask mode", refused.Message);
-        Cast(world, """{"role":"build","place":"machine","agent":"stub","account":"any","access":"full"}""");
+        Cast(world, """{"role":"build","place":"machine","agent":"stub","account":"any","mode":"full"}""");
         var line = await world.Start("Ask", "stub:allowkeys");
 
         await world.Until(line, f => f.OfType<TurnEnded>().Any(), "the turn's end");
@@ -298,16 +300,19 @@ public class PermissionTests
     }
 
     [Fact]
-    public async Task A_builder_is_restricted_unless_casting_says_full_so_its_ask_reaches_the_judge()
+    public async Task A_builder_cast_to_ask_runs_in_the_harness_ask_mode_its_ask_reaches_the_judge_and_the_mode_it_reports_is_kept_as_it_moves()
     {
         using var world = new World();
-        Cast(world, """{"role":"build","place":"machine","agent":"stub","account":"any"}""");   // no access named: restricted
+        Cast(world, """{"role":"build","place":"machine","agent":"stub","account":"any","mode":"ask"}""");
 
-        var line = await world.Start("Ask", "stub:allowkeys");
+        var line = await world.Start("Ask", "stub:mode bypassPermissions\nstub:allowkeys");
         var question = await QuestionAbout(world, "Write");   // the stub's ask names no place: unclassed, the permissions role's; nobody holds it here, so it is the final exit
 
         Assert.Equal(RowState.NeedsYou, question.State);
-        Assert.Equal(RunMode.Build, world.Spy.Started.First(r => r.Prompt.Contains("stub:allowkeys")).Mode);
+        Assert.Equal(RunMode.Ask, world.Spy.Started.First(r => r.Prompt.Contains("stub:allowkeys")).Mode);
         Assert.Equal("default", File.ReadAllText(Path.Combine(world.StubHome, "mode")));   // the harness's own ask mode, set before the prompt
+        await world.Until(line, f => f.OfType<PartMode>().Any(), "the mode the agent reported next");
+        var opened = world.Facts(line).OfType<PartOpened>().Single();   // what the agent reported once open, kept by what its asks come to, then what it reported later
+        Assert.Equal((("asks", "default"), new PartMode(1, "full", "bypassPermissions", false)), ((opened.Access, opened.Mode), world.Facts(line).OfType<PartMode>().Single()));
     }
 }

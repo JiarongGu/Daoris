@@ -41,11 +41,20 @@ public class StubRunTests : IDisposable
     }
 
     [Fact]
+    public async Task A_mode_the_agent_reports_after_the_open_is_a_fact_of_the_run()
+    {
+        await h.SignedIn(TestAgents.Stub, "a");
+        var (run, facts) = await h.Start(h.Request("stub:mode bypassPermissions") with { Mode = RunMode.Ask });
+        Assert.Equal((new ModeRan("default", Asking.Asks, false), new ModeRan("bypassPermissions", Asking.Full, false)), (run.Mode, One<ModeChanged>(await facts.ThroughTurn()).Mode));
+    }
+
+    [Fact]
     public async Task A_start_says_names_its_tier_ends_its_turn_then_hands_on_the_usage_it_read_and_finishes_done()
     {
         var account = await h.SignedIn(TestAgents.Stub, "a");
         var (run, facts) = await h.Start(h.Request("hello", model: "stub-large"));
         Assert.Equal(account, run.Account);
+        Assert.Equal((new ModeRan("auto", Asking.Own, false), false), (run.Mode, File.Exists(Path.Combine(h.Home("a"), "mode"))));   // no mode is set: the agent's own, as it reports
         Assert.Throws<InvalidOperationException>(() => run.Facts);   // the starter read them once
         Assert.StartsWith("stub-", run.Conversation);
 
@@ -152,10 +161,11 @@ public class StubRunTests : IDisposable
     }
 
     [Fact]
-    public async Task An_unknown_agent_a_model_not_offered_a_foreign_account_an_off_account_and_a_read_start_on_an_agent_with_no_read_only_mode_are_refused_by_name()
+    public async Task An_unknown_agent_a_model_not_offered_a_foreign_account_an_off_account_and_a_start_in_a_mode_the_agent_has_not_are_refused_by_name()
     {
         var account = await h.SignedIn(TestAgents.Stub, "a");
-        Assert.Contains("openai-compatible", (await Assert.ThrowsAsync<ArgumentException>(() => h.Fleet.StartAsync(h.Request("x", agent: AgentId.OpenAiCompatible) with { Mode = RunMode.Read }, CancellationToken.None))).Message);
+        foreach (var mode in new[] { RunMode.Read, RunMode.Ask, RunMode.Full })
+            Assert.Contains("openai-compatible", (await Assert.ThrowsAsync<ArgumentException>(() => h.Fleet.StartAsync(h.Request("x", agent: AgentId.OpenAiCompatible) with { Mode = mode }, CancellationToken.None))).Message);
         var unknown = await Assert.ThrowsAsync<ArgumentException>(() => h.Fleet.StartAsync(h.Request("x", new AgentId("nope")), CancellationToken.None));
         Assert.Contains("stub", unknown.Message);
         Assert.Contains("claude-code", unknown.Message);
@@ -316,7 +326,7 @@ public class StubRunTests : IDisposable
 
         Assert.Equal(new bool?[] { true, true }, await Task.WhenAll(fleet.Fleet.SignInAsync(a, CancellationToken.None, Heard), fleet.Fleet.SignInAsync(b, CancellationToken.None, Heard)));
         Assert.Equal((1, "Installing Installing Starting Starting"), (installs, string.Join(" ", phases)));
-        install = (_, _) => throw new InvalidOperationException("npm view failed: E404");
+        install = (_, _) => throw new System.Net.Http.HttpRequestException("npm view failed: E404");   // whatever the installer throws keeps its cause
         var failed = await Assert.ThrowsAsync<AgentUnstarted>(() => fleet.Fleet.SignInAsync(fleet.Accounts.Add(AgentId.CodexAcp, "c", fleet.Home("c")), CancellationToken.None));
         Assert.Equal((UnstartedKind.InstallFailed, "npm view failed: E404", true), (failed.Kind, failed.Why, log.Any(l => l.Contains("installed claude-code")) && log.Any(l => l.Contains("E404"))));   // and logged
 

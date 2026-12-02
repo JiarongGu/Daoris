@@ -325,6 +325,33 @@ public class ToolchainTests : IDisposable
         Assert.Equal("npm", NpmInstaller.Locate([dir.Sub("empty")]));
     }
 
+    // An installer that holds each install until it is let go.
+    sealed class Holding(IToolInstaller inner) : IToolInstaller
+    {
+        public readonly TaskCompletionSource Go = new();
+        public int Entered;
+        public Task<string> LatestAsync(string package, CancellationToken ct) => inner.LatestAsync(package, ct);
+        public async Task<string> InstallAsync(string package, string version, string folder, CancellationToken ct)
+        {
+            Interlocked.Increment(ref Entered);
+            await Go.Task.WaitAsync(ct);
+            return await inner.InstallAsync(package, version, folder, ct);
+        }
+    }
+
+    // A console `agent update` and a sign-in's install of one kind never race: they go one at a time, and the second finds the first's version recorded.
+    [Fact]
+    public async Task Two_updates_of_one_kind_go_one_at_a_time()
+    {
+        registry.Version(Published.Claude, "1.0.0");
+        var installer = new Holding(new FolderRegistry(dir.Sub("registry")));
+        var updater = new ToolchainUpdater(toolchain, installer, held, new FakeClock(), TimeSpan.FromSeconds(30));
+        var both = new[] { updater.UpdateAsync(Claude, null, CancellationToken.None), updater.UpdateAsync(Claude, null, CancellationToken.None) };
+        var entered = installer.Entered;
+        installer.Go.SetResult();
+        Assert.Equal((1, "claude-code is already at 1.0.0"), (entered, (await Task.WhenAll(both))[1]));
+    }
+
     [Fact]
     public async Task A_packaged_kind_with_no_record_ends_its_start_fatal_naming_the_update_that_installs_it()
     {

@@ -21,6 +21,7 @@ public class RailFactsTests
         Assert.Equal("r", facts["repo"].Detail!.Authored);
         Assert.Equal(("lines.access.full", "bypassPermissions"), (facts["access"].Detail!.Words!.Key, facts["access"].Detail!.Words!.Args!["mode"]));   // the mode that ran, as reported
         Assert.Equal("lines.access.asks-allowed", LineRows.Describe("q", Of(open with { Access = "asks", Mode = "default", PreAllowed = true })).Single(r => r.Class == "access").Detail!.Words!.Key);
+        Assert.Equal(("lines.access.review", "agent"), LineRows.Describe("q", Of(open, new PartMode(1, "review", "agent", false))).Single(r => r.Class == "access").Detail!.Words! is var w ? (w.Key, w.Args!["mode"]) : default);   // the mode it reported later; Codex's own
         Assert.Equal("main", facts["landed"].Detail!.Authored);
         Assert.Equal(["repo"], before);   // no part has opened and nothing has landed: only what is known is stated
     }

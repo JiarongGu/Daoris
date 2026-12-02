@@ -8,7 +8,8 @@ using System.Text.Json.Nodes;
 // records the method it was given in `authenticated`, and waits first while `login-hold` exists; it refuses with the auth code while `login-refused` exists and with another while `login-crashed` does; `stub:internal` refuses a prompt with the auth code and other words; `stub:leak` writes its key and a URL with userinfo to its error stream and dies), `usage.json` is what a usage read prints (each read is
 // counted in `usage-reads`, and waits while `usage-hold` exists) and `load-only`
 // makes it offer session/load instead of session/resume, `reject-model` makes it refuse a model, `initialize.json` is what the
-// client sent to initialize, and a call opened by `stub:calling` stays open until `release` exists. A prompt holding `stub:<cue>`
+// client sent to initialize, and a call opened by `stub:calling` stays open until `release` exists. Each open reports the mode it runs in, as Claude does (`auto`
+// until one is set), and `stub:mode <id>` on a line of a prompt reports another first (it asks as before). A prompt holding `stub:<cue>`
 // makes it limit, sign out, answer as overloaded (`overloaded`), refuse, crash, ask permission (`allowkeys`, or `stub:ask <tool> <raw input>` on each line), say the words after `stub:say ` to the end of their line, build (`stub:build <file> <text>`
 // on a line: writes the file in its working directory and commits it on the current branch), start a
 // child (which holds a file open until it dies), go silent after speaking, hold a call open, answer only once `release` exists (`hold`), or wait for a cancel. Named as
@@ -144,6 +145,8 @@ static class Acp
         Option("model", "model", model, Models),
         Option("effort", "thought_level", "default", ["default", "low", "medium", "high"]));
 
+    static JsonObject Modes() => new() { ["currentModeId"] = accessMode ?? "auto" };
+
     static JsonObject Option(string id, string category, string current, string[] values) => new()
     {
         ["id"] = id, ["category"] = category, ["type"] = "select", ["currentValue"] = current,
@@ -181,14 +184,14 @@ static class Acp
                 conversation = "stub-" + Guid.NewGuid().ToString("N")[..8];
                 CountTurns(conversation, 0);
                 toolServer = (p["mcpServers"] as JsonArray)?.OfType<JsonObject>().FirstOrDefault(s => s["type"]?.GetValue<string>() == "acp")?["serverId"]?.GetValue<string>();
-                return new JsonObject { ["sessionId"] = conversation, ["configOptions"] = ConfigOptions() };
+                return new JsonObject { ["sessionId"] = conversation, ["configOptions"] = ConfigOptions(), ["modes"] = Modes() };
             case "session/resume":
             case "session/load":
                 conversation = p["sessionId"]!.GetValue<string>();
                 if (!File.Exists(Turns(conversation))) throw new Refusal(-32002, "unknown conversation " + conversation);
                 toolServer = (p["mcpServers"] as JsonArray)?.OfType<JsonObject>().FirstOrDefault(s => s["type"]?.GetValue<string>() == "acp")?["serverId"]?.GetValue<string>();   // a resumed session is served too
                 if (method == "session/load") Update("agent_message_chunk", "replayed from before");
-                return new JsonObject { ["configOptions"] = ConfigOptions() };
+                return new JsonObject { ["configOptions"] = ConfigOptions(), ["modes"] = Modes() };
             case "session/set_mode":
                 File.WriteAllText(Path.Combine(home, "mode"), accessMode = p["modeId"]!.GetValue<string>());
                 Send(new JsonObject { ["method"] = "session/update", ["params"] = new JsonObject   // the mode it runs in now, as the protocol says it
@@ -214,6 +217,8 @@ static class Acp
         if (Environment.GetEnvironmentVariable("STUB_RECORD") is { Length: > 0 } record) File.AppendAllText(Path.Combine(record, $"prompts-{Environment.ProcessId}.txt"), text + "\n");
         var turns = int.Parse(File.ReadAllText(Turns(conversation))) + 1;
         CountTurns(conversation, turns);
+        if (text.Contains("stub:mode ")) Send(new JsonObject { ["method"] = "session/update", ["params"] = new JsonObject { ["sessionId"] = conversation, ["update"] = new JsonObject
+            { ["sessionUpdate"] = "current_mode_update", ["currentModeId"] = text[(text.IndexOf("stub:mode ", StringComparison.Ordinal) + "stub:mode ".Length)..].Split('\n')[0].TrimEnd('\r') } } });
         if (text.Contains("stub:hold")) while (!File.Exists(Path.Combine(home, "release"))) Thread.Sleep(10);
         if (text.Contains("stub:crash")) { Console.Error.WriteLine("stub crashed"); throw new Exit(3); }
         if (text.Contains("stub:internal")) throw new Refusal(-32000, "internal error");

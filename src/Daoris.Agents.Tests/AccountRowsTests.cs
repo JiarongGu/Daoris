@@ -255,7 +255,7 @@ public class AccountRowsTests : IDisposable
         var row = (await mirror.Until(m => m.ContainsKey(id.Value)))[id.Value];
         Assert.Null((await rows.PressAsync(Press(row, "sign-in"), Guard())).Refusal);   // the cause is said on the step it stopped at
         var unstarted = (await mirror.Until(m => Phases(m, id) == "install:Failed start:Todo browser:Todo check:Todo"))[id.Value + "/phase/install"].Detail!.Words!;
-        Assert.Equal((AccountWords.RefusedInstallFailed, "E404"), (unstarted.Key, unstarted.Args!["why"]));
+        Assert.Equal((AccountWords.RefusedInstallFailed, false), (unstarted.Key, unstarted.Args!.Values.Any(v => v.Contains("E404"))));   // a short cause; the whole text is the log's
         agents.SignInPhased = phase => { phase!(SignInPhase.Starting); phase(SignInPhase.Browser); return Task.FromResult<bool?>(false); };
 
         var answer = await rows.PressAsync(Press(row, "sign-in"), Guard());
