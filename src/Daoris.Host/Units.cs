@@ -43,8 +43,6 @@ sealed class Units : IDisposable
     public readonly Bus Bus;
     /// <summary>The home's plugins: their install, grants and switches, the processes of those that speak, and the routes Delivery lands through.</summary>
     public readonly PluginsUnit Plugins;
-    /// <summary>The owner's secrets, each handed to the plugins granted it and to nothing else (D389); what it is granted to is read from the plugins.</summary>
-    public readonly Daoris.Secrets.Secrets Secrets;
     public readonly IReadOnlyList<IRowSource> Sources;
 
     public Units(Home home, Action<string> log, CancellationToken life, string? profile = null, Action<string>? openFolder = null)
@@ -61,12 +59,7 @@ sealed class Units : IDisposable
         Actors = new Actors(home.Sub("actors"), clock);   // a new epoch: the actors of the one before are ended as interrupted
         Bus = new Bus(home.Sub("bus"), clock, Actors.Mint(ActorKind.Job, null, false, new ActorScope("bus")), log);
         Work = new WorkUnit(new WorkOptions(home.Sub("work"), Bus, clock, Actors) { Gone = run => Delivery?.Gone(run) == true });   // a run's ended questions leave with its row
-        Secrets = new Daoris.Secrets.Secrets(new Daoris.Secrets.SecretOptions(home.Sub("secrets"), clock)
-        {
-            GrantedTo = name => Plugins?.GrantedTo(name) ?? [],
-            Changed = name => Plugins?.SecretChanged(name),   // a running plugin that names it is ended, and asks again
-        });
-        Plugins = new PluginsUnit(new PluginOptions(home.Sub("plugins"), Bus, Actors, clock) { Log = log, Secrets = Secrets, Granted = Secrets.Refresh });
+        Plugins = new PluginsUnit(new PluginOptions(home.Sub("plugins"), Bus, Actors, clock) { Log = log });
         Delivery = new DeliveryUnit(new DeliveryOptions(Copies, locate, home.Sub("delivery/runs"), new Leases(new FileStore(home.Sub("delivery/leases")), clock), clock)
         {
             Agents = Fleet,
@@ -105,7 +98,7 @@ sealed class Units : IDisposable
         foreach (var (quest, repo) in Work.Held(LinesUnit.Taker)) StartLine(quest, repo);   // a start a host's end cut short goes on; a line held is itself
         AccountRows = new AccountRows(Accounts, Fleet, clock);
         Setup = new Setup(new DoctrineCommand(new HeldProcesses(home.Sub("setup/held"), clock)), Copies.PushAsync, new Casts(Work, places), _ => BuildersFamily);
-        Sources = [AccountRows, Copies.Rows, .. Work.Rows, Delivery.Rows, Lines.Rows, Plugins.Rows, Plugins.Served, Secrets.Rows, new StalledRows(Bus)];   // the last: each subject the bus parked
+        Sources = [AccountRows, Copies.Rows, .. Work.Rows, Delivery.Rows, Lines.Rows, Plugins.Rows, Plugins.Served, new StalledRows(Bus)];   // the last: each subject the bus parked
     }
 
     /// <summary>Ends the lines' parts as the end of the process would, and lets go of what the units hold.</summary>

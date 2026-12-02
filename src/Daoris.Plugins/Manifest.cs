@@ -16,17 +16,17 @@ public sealed class PluginRefusedException(string message, Daoris.Kernel.Rows.Wo
 /// <summary>A plugin's `plugin.json` (D64, D387), read whole before anything runs: its id, its version, the wire it speaks, the command that starts it where
 /// it speaks, and its sections (`agents`, `servers`, `tools`, `routes`, `subscribes`, `rows`). Surface is what the owner grants: the command and each section's
 /// entries (`routes/land`), each with its declaration; a grant names the surface's digest, so a changed surface needs a new grant and a new version alone
-/// does not. Daoris knows no plugin by name: what one offers is what its manifest declares. Its sign-in is in its surface too (D389): `secrets`, each a secret of
-/// the owner's it asks for by name with what it is for, handed to its process alone on its request; `cli`, each a host CLI whose own login it uses.</summary>
+/// does not. Daoris knows no plugin by name: what one offers is what its manifest declares. The access it asks of the owner is in its surface too: `cli`, each
+/// a host CLI whose own login it uses through the user's profile environment (D390).</summary>
 public sealed partial record Manifest(string Id, string Version, int Wire, IReadOnlyList<string> Command, IReadOnlyDictionary<string, string> Surface)
 {
     public const string File = "plugin.json";
     /// <summary>The one wire this build speaks: `deliver` to the plugin, `answer` and `emit` from it, JSON-RPC notifications on its stdio.</summary>
     public const int SpokenWire = 1;
 
-    static readonly string[] Sections = ["agents", "servers", "tools", "routes", "subscribes", "rows", "secrets", "cli"];
+    static readonly string[] Sections = ["agents", "servers", "tools", "routes", "subscribes", "rows", "cli"];
     /// <summary>The sections a plugin serves or uses through its own process, so a manifest that declares one names the command that starts it.</summary>
-    static readonly string[] Spoken = ["tools", "routes", "subscribes", "rows", "secrets", "cli"];
+    static readonly string[] Spoken = ["tools", "routes", "subscribes", "rows", "cli"];
 
     [GeneratedRegex("^[a-z0-9][a-z0-9-]*$")]
     private static partial Regex Named();
@@ -36,9 +36,6 @@ public sealed partial record Manifest(string Id, string Version, int Wire, IRead
 
     /// <summary>The entries' names of one section.</summary>
     public IReadOnlyList<string> Of(string section) => [.. Surface.Keys.Where(k => k.StartsWith(section + "/", StringComparison.Ordinal)).Select(k => k[(section.Length + 1)..])];
-
-    /// <summary>The secrets it asks for, each with what it is for, as the owner's switch names them.</summary>
-    public IReadOnlyList<(string Name, string For)> Asks() => [.. Of("secrets").Select(name => (name, JsonDocument.Parse(Surface["secrets/" + name]).RootElement.GetProperty("for").GetString()!))];
 
     /// <summary>The manifest in <paramref name="folder"/>; refused, with its reason, where any part of it does not read.</summary>
     public static Manifest Read(string folder)
@@ -76,8 +73,6 @@ public sealed partial record Manifest(string Id, string Version, int Wire, IRead
             {
                 var name = section is "subscribes" or "cli" ? (entry.ValueKind == JsonValueKind.String ? entry.GetString() : null) : Text(entry, "name");
                 if (string.IsNullOrEmpty(name) || name.Contains('/') || name.Contains('@')) throw Refuse($"an entry of its '{section}' has no plain name", "plugins.refused.entry", ("section", section));
-                if (section == "secrets" && !ISecrets.Named(name)) throw Refuse($"its secret '{name}' is not a secret's name: letters, digits, '-', '_' and '.'", "plugins.refused.secret-name", ("name", name));
-                if (section == "secrets" && string.IsNullOrWhiteSpace(Text(entry, "for"))) throw Refuse($"its secret {name} does not say what it is for", "plugins.refused.for", ("name", name));
                 if (!surface.TryAdd($"{section}/{name}", JsonSerializer.Serialize(entry))) throw Refuse($"its '{section}' names {name} twice", "plugins.refused.twice", ("section", section), ("name", name));
             }
         }

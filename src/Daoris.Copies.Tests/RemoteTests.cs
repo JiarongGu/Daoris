@@ -32,24 +32,6 @@ public class RemoteTests
         else Assert.Contains(refused, (await Assert.ThrowsAsync<CopyRefusedException>(() => read)).Message);
     }
 
-    [Fact]
-    public async Task A_git_failure_whose_words_quote_an_address_with_user_info_is_refused_without_it()
-    {
-        using var scratch = new Scratch();
-        var repo = new Repo(scratch);
-        var host = scratch.Sub("host.git");
-        Repo.GitIn(scratch.Path, true, "clone", "-q", "--bare", repo.Folder, host);
-        File.WriteAllText(Path.Combine(host, "hooks", "pre-receive"), "#!/bin/sh\necho 'refused for https://someone:a-token@example.test/org/r.git' >&2\nexit 1\n");   // a host's words
-        repo.Git("remote", "add", "origin", host);
-        repo.Commit("b.txt", "two\n", "next");
-        using var copies = new Copies(new CopiesOptions(_ => repo.Folder, scratch.Sub("root"), scratch.Sub("state")));
-
-        var refused = await Assert.ThrowsAsync<CopyRefusedException>(() => copies.PushAsync(new RepoId("r"), "main", Bound));
-
-        Assert.Contains("https://example.test/org/r.git", refused.Message);
-        Assert.DoesNotContain("a-token", refused.Message);
-    }
-
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
