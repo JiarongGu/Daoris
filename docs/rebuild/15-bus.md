@@ -179,7 +179,7 @@ correlation, drawn as story rows.
      resource is (a token, an account number, an image). A token is a resource behind its plugin's wall: the plugin serves its own
      settings row through `rows.read@1`, a row of its answer may be a form (`form { verb, label, field, prompt, confidential }`, its
      words as written), and the owner gives it there. The press reaches the plugin as `rows.press@1` with its payload whole, whatever it
-     holds, in the frame to the plugin alone: the request names the row and the verb, and Daoris writes no part of a payload into a
+     holds, in the frame to the plugin alone: the frame names the row and the verb, and Daoris writes no part of a payload into a
      fact, the journal, a log or a row. The plugin keeps what it was given in its own data folder, which only its process is pointed to
      and whose path no agent or row is handed. `FormSpec.Confidential` is a property of any field: drawn masked (the browser's own eye
      shows it to the owner typing), starting empty (never its `Initial`) and emptied however the send ends. Or `cli: ["gh"]` (or `az`),

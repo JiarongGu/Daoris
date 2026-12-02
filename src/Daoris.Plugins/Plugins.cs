@@ -66,7 +66,7 @@ public sealed partial class Plugins : IRoutes, IAsyncDisposable
 
     public PluginState? Get(string id) => Fold().GetValueOrDefault(id);
 
-    /// <summary>The plugin's own folder for what it keeps, kept across updates, a token the owner gave its own row among it: only its process reaches it, and
+    /// <summary>The plugin's own folder for what it keeps, kept across updates, a token the owner gave its own row among it: only its process is pointed to it, and
     /// its path is handed to no agent and no row (D390).</summary>
     public string DataOf(string id) => Directory.CreateDirectory(Path.Combine(options.Folder, id, "data")).FullName;
 
