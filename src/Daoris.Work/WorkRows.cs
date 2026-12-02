@@ -119,8 +119,8 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
     /// <summary>One wait is one row: the holder's (Waiting), the owner's or the final exit's (NeedsYou, with yes and no), then Done or
     /// Failed by how it ended. Under it stand, while nobody can answer it, each holder tried and why (its detail ends naming them), what was put to the holder (a well under its
     /// caption), what the asker asked to run (a well under its caption, where the question carries it) and the bus's requests it opened; a wait at a holder is its open request's to say.
-    /// A question that names an act kind is said in the policy's words: the kind as its title and, as its detail, what yes and no do (a landing's, a publishing's, else
-    /// the places a permission ask names); its <see cref="Question.What"/> and the asker's English (what yes and no do, where to look, how it is known) are its holder's prompt's,
+    /// A question that names an act kind is said in the policy's words: the kind as its title (a landing's decision a title of its own) and, as its detail, what yes and no do (a
+    /// landing's, a decision's, a review's, a publishing's, else the places a permission ask names); its <see cref="Question.What"/> and the asker's English (what yes and no do, where to look, how it is known) are its holder's prompt's,
     /// never a row's. An agent's ask to a role (<paramref name="talk"/> says its asker is a line's agent) is agents' talk: one folded line, the asker, who answered and the
     /// outcome, opening to what was put to the holder, its requests and the answer, whose words stand there once, and only where they are an agent's or a plugin's own;
     /// one nobody could answer is the owner's card.</summary>
@@ -131,14 +131,18 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
             static Dictionary<string, string> args(params (string, string)[] pairs) => pairs.ToDictionary(p => p.Item1, p => p.Item2);
             var asker = new Dictionary<string, Words> { ["asker"] = who(a.AskerActor) };
             var kinded = a.ActKind is not null;
-            var decision = a is { ActKind: Answerers.Land, ToOwner: false };   // Delivery's, put to a role: it says what yes and no do wherever it is held
-            var does = a.ActKind switch { Answerers.Land => decision ? WorkWords.LandDecideDetail : WorkWords.LandDetail, Intake.Publish => WorkWords.PublishDetail, _ => a.Places is { Length: > 0 } ? WorkWords.PermissionDetail : WorkWords.PermissionDetailBare };
+            // Delivery's, put to a role (a landing it could not decide, a requirement passed up as a review): it says what yes and no do wherever it is held, and at an exit or
+            // a vacancy leads with since or until and ends naming what was tried, as any question does there.
+            string[]? decided = a.ActKind == Answerers.Review ? [WorkWords.ReviewDetail, WorkWords.ReviewExit, WorkWords.ReviewVacant]
+                : a is { ActKind: Answerers.Land, ToOwner: false } ? [WorkWords.LandDecideDetail, WorkWords.LandDecideExit, WorkWords.LandDecideVacant] : null;
+            var held = q.Held switch { "exit" => args(("since", q.Since.ToString("u"))), "vacant" => args(("until", q.VacantUntil?.ToString("u") ?? "")), _ => null };
+            var does = decided is { } keys ? keys[q.Held switch { "exit" => 1, "vacant" => 2, _ => 0 }]
+                : a.ActKind switch { Answerers.Land => WorkWords.LandDetail, Intake.Publish => WorkWords.PublishDetail, _ => a.Places is { Length: > 0 } ? WorkWords.PermissionDetail : WorkWords.PermissionDetailBare };
             var talking = a is { Role: not null, ToOwner: false, ActKind: null } && q.Held != "exit" && talk(a.AskerActor);   // at its exit it is the owner's decision card
             Text detail = q.Answer is { } done ? Answered(done, who, own(done.By))
                 : q.Taken ? Text.Of(WorkWords.WithdrawnDetail)
-                : q.Held == "exit" && !decision ? Text.Of(WorkWords.ExitDetail, args(("since", q.Since.ToString("u"))))
-                : q.Held == "vacant" && !decision ? Text.Of(WorkWords.VacantDetail, args(("until", q.VacantUntil?.ToString("u") ?? "")))
-                : new Text(new Words(kinded ? does : WorkWords.QuestionDetail, does == WorkWords.PermissionDetail && kinded ? args(("places", a.Places!)) : null, asker), null);
+                : decided is null && q.Held is "exit" or "vacant" ? Text.Of(q.Held == "exit" ? WorkWords.ExitDetail : WorkWords.VacantDetail, held)
+                : new Text(new Words(kinded ? does : WorkWords.QuestionDetail, decided is not null ? held : does == WorkWords.PermissionDetail && kinded ? args(("places", a.Places!)) : null, asker), null);
             var state = q.Answer is { } ended ? ended.Outcome is Kernel.Outcome.Pass or Kernel.Outcome.Refused ? RowState.Done : RowState.Failed
                 : q.Taken ? RowState.Off : q.Held is "role" or "vacant" ? RowState.Waiting : RowState.NeedsYou;
             var open = q is { Answer: null, Taken: false };
@@ -154,7 +158,7 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
             static string n(int count) => count.ToString(System.Globalization.CultureInfo.InvariantCulture);
             if (a.Evidence is { } evidence)   // whole, or past its bound saying how long it was; captioned by what is decided on: a commit to land, a piece, else what was asked to run
                 rows.Add(Well($"evidence/{q.Id}", "evidence", evidence, new Text(a.EvidenceLength is { } whole ? new Words(WorkWords.EvidenceCut, args(("length", n(whole)), ("shown", n(evidence.Length))), asker)
-                    : a.ActKind switch { Answerers.Land => new Words(WorkWords.EvidenceLand), Intake.Publish => new Words(WorkWords.EvidencePiece), _ => new Words(WorkWords.Evidence, null, asker) }, null)));
+                    : a.ActKind switch { Answerers.Land or Answerers.Review => new Words(WorkWords.EvidenceLand), Intake.Publish => new Words(WorkWords.EvidencePiece), _ => new Words(WorkWords.Evidence, null, asker) }, null)));
             var requests = (q.Requests ?? []).Select(r => $"request/{r}").ToList();
             if (talking && q.Answer is { } told)   // the answer's words stand here once, where they are its answerer's own, the row saying who answered beneath them; else the row says it
             {
@@ -165,7 +169,7 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
             var parts = new Dictionary<string, Words> { ["asker"] = who(a.AskerActor), ["holder"] = q.Answer is { } by ? who(by.By) : q.Holder is { } h ? Kernel.Actors.Worded(ActorKind.Agent, h.Role, null, h.Agent) : Kernel.Actors.Worded(ActorKind.Agent, a.Role) };
             if (q.Answer is { } o) parts["outcome"] = o.Outcome.Worded();
             var title = talking ? new Text(new Words(q.Answer is null ? WorkWords.TalkAsking : WorkWords.TalkAsk, null, parts), null)
-                : kinded ? Text.Of(WorkWords.Kind + a.ActKind) : Text.Written(a.What);
+                : a is { ActKind: Answerers.Land, ToOwner: false } ? Text.Of(WorkWords.LandDecide) : kinded ? Text.Of(WorkWords.Kind + a.ActKind) : Text.Written(a.What);   // a landing's decision has a title of its own
             var children = rows.Where(r => r.Kind is not "answer").Select(r => r.Id).Concat(requests).Concat(rows.Where(r => r.Kind is "answer").Select(r => r.Id));
             var card = new Row($"question/{q.Id}", "question", q.Version, title, talking ? null : detail, state, waits, q.Since, a.Deadline, open && q.Held is "owner" or "exit" ? YesNo : [],
                 new Evidence("said", q.Since, q.Answer?.Tier), [.. children], talking ? Shape.Fold : Shape.Card, a.Subject);

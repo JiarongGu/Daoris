@@ -52,11 +52,14 @@ public sealed record PlannedFile(string Path, string? Before, string? After, str
 /// row is removed (the wider one then covers it) rather than written.</summary>
 public sealed record PlannedCast(string Role, Casted? Before, Casted? After, bool Removes);
 
+/// <summary>What a plan warns of: a short title, and why, with where it leads.</summary>
+public sealed record SetupWarning(Words Title, Words Why);
+
 /// <summary>The plan of one repository's set-up: the values, the files and the casting rows it writes, what stops it, the tip it was read at and the
 /// repository's place; what it warns of (it never stops it: the owner decides) and the message of the commit it makes. `Digest` binds an Apply to the plan it
 /// was shown: the line's tip, each file's text after, each casting row.</summary>
 public sealed record SetupPlan(string Line, bool Push, bool Adopt, IReadOnlyList<Choice> Choices, IReadOnlyList<PlannedFile> Files, IReadOnlyList<PlannedCast> Casts,
-    IReadOnlyList<Words> Stops, string? Head, string Place, IReadOnlyList<Words> Warnings, string Message)
+    IReadOnlyList<Words> Stops, string? Head, string Place, IReadOnlyList<SetupWarning> Warnings, string Message)
 {
     /// <summary>Apply is offered only when something changes and nothing stops it.</summary>
     public bool Ready => Stops.Count == 0 && Files.Count + Casts.Count > 0;
@@ -67,8 +70,8 @@ public sealed record SetupPlan(string Line, bool Push, bool Adopt, IReadOnlyList
 
 /// <summary>A repository's set-up (`docs/rebuild/16-setup.md`): the choices of how its work lands read from its `daoris.json` and who drives it from the
 /// machine's casting, over the owner's draft; the plan of what changes (computed, nothing written); and Apply's steps: the declaration, the doctrine, one
-/// commit on the line, the push where chosen, and the casting rows through its port.</summary>
-public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationToken, Task> push, ICastSetup cast)
+/// commit on the line, the push where chosen, and the casting rows through its port. The builder's family is the one the composition builds with (null: none known).</summary>
+public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationToken, Task> push, ICastSetup cast, Func<RepoId, string?>? builderFamily = null)
 {
     public static readonly IReadOnlyList<string> Keys = ["line", "push", "gates", "readers", "generated", "doctrine"];
     public static readonly IReadOnlyList<string> Steps = ["check", "declaration", "doctrine", "commit", "push", "casting"];
@@ -151,22 +154,22 @@ public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationT
                 else files.AddRange(said.Files.Where(f => f.Path != Declaration.File).Select(f => new PlannedFile(f.Path, null, null, f.Sha)));
             }
             if (files.Count > 0) stops.AddRange(Blocks(git, main, Of("line"), files));   // a plan of casting rows alone changes no file of the repository
-            return new SetupPlan(Of("line"), Of("push") == "yes", Of("doctrine") == "yes", choices, files, casts, stops, head, place, Unread(Of("readers"), choices),
+            return new SetupPlan(Of("line"), Of("push") == "yes", Of("doctrine") == "yes", choices, files, casts, stops, head, place, Unread(repo, Of("readers"), choices),
                 MessageOf(before is null, files.Any(f => f.After is null), changed));
         }
     }
 
-    /// <summary>What would leave the reader requirement with no answerer, said and never a stop (the owner decides): a reader is never of the builder's family, so
-    /// a reader family that is the builder's never reads, and a reader role cast to an agent of the builder's family never answers.</summary>
-    static List<Words> Unread(string readers, List<Choice> choices)
+    /// <summary>What keeps the reader requirement from the readers named, said and never a stop (the owner decides), each a title and why: a reader family that is the
+    /// builder's never reads its work, and a reader role cast to an agent of the builder's family reads it, since the holder the requirement reaches next is passed over for
+    /// no family. Each says where the requirement goes: the reader role's holder, then the supervisor, then the owner. The builder's family is the composition's one source.</summary>
+    List<SetupWarning> Unread(RepoId repo, string readers, List<Choice> choices)
     {
-        string? Agent(string role) => choices.First(c => c.Key == $"cast/{role}").Value.Split('/')[0] is { Length: > 0 } agent ? agent : null;
         var named = readers.Split(", ", StringSplitOptions.RemoveEmptyEntries);
-        if (named.Length == 0 || Agent("builder") is not { } builder) return [];
-        var (family, warned) = (Families.Of(new Daoris.Agents.AgentId(builder)), new List<Words>());
-        if (named.Contains(family, StringComparer.OrdinalIgnoreCase)) warned.Add(Say(DeliveryWords.SetupWarnFamily, ("family", family), ("agent", builder)));
-        if (Agent("reader") is { } reader && string.Equals(Families.Of(new Daoris.Agents.AgentId(reader)), family, StringComparison.OrdinalIgnoreCase))
-            warned.Add(Say(DeliveryWords.SetupWarnCast, ("agent", reader), ("family", family)));
+        if (named.Length == 0 || builderFamily?.Invoke(repo) is not { } family) return [];
+        var warned = new List<SetupWarning>();
+        if (named.Contains(family, StringComparer.OrdinalIgnoreCase)) warned.Add(new(Say(DeliveryWords.SetupWarnFamily, ("family", family)), Say(DeliveryWords.SetupWarnFamilyWhy, ("family", family))));
+        if (choices.First(c => c.Key == "cast/reader").Value.Split('/')[0] is { Length: > 0 } reader && string.Equals(Families.Of(new Daoris.Agents.AgentId(reader)), family, StringComparison.OrdinalIgnoreCase))
+            warned.Add(new(Say(DeliveryWords.SetupWarnCast, ("agent", reader)), Say(DeliveryWords.SetupWarnCastWhy, ("agent", reader), ("family", family))));
         return warned;
     }
 

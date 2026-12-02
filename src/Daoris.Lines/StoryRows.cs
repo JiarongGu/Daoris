@@ -92,7 +92,7 @@ internal static class StoryRows
         TurnEnded t => (Text.Written(Cut(t.Last)), Say(LinesWords.StoryTurn, ("part", t.Part.ToString(CultureInfo.InvariantCulture)))),
         PartEnded e => (new Text(new Words(LinesWords.StoryPartEnded, new Dictionary<string, string> { ["part"] = e.Part.ToString(CultureInfo.InvariantCulture) }, new Dictionary<string, Words> { ["how"] = LinesWords.Ended(e.How) }), null), null),
         Submitted s => (Say(LinesWords.StorySubmitted, ("commit", s.Commit)), null),
-        Stopped s => (Say(LinesWords.StoryStopped, ("why", s.Reason)), null),
+        Stopped s => (s.Said is { } why ? new Text(new Words(LinesWords.StoryStopped, null, new Dictionary<string, Words> { ["why"] = why }), null) : Say(LinesWords.StoryStopped, ("why", s.Reason)), null),   // a run's stop in its own words
         LandedOn l => (Say(LinesWords.StoryLanded, ("tip", l.Tip)), null),
         Closed c => (Say(LinesWords.StoryClosed, ("tip", c.Tip)), null),
         TurnStopped => (Say(LinesWords.StoryTurnStopped), null),

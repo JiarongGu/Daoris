@@ -106,7 +106,7 @@ sealed class SettingRows
     static (Row Card, IReadOnlyList<Row> Changes) ProposalRow(OpenProposal open)
     {
         var evidence = new Evidence("said", open.At, null);
-        // Each change is a line of its own whose words carry the act and the class as parts, so the reader's language says both (one level of parts); a place other than the machine is authored.
+        // Each change is a line of its own whose words carry the act, the class and a place other than the machine as parts (a role in the class one level down), so the reader's language says them all.
         var changes = open.Picks.OrderBy(p => p.Kind, StringComparer.Ordinal).ThenBy(p => p.Place, StringComparer.Ordinal).Select(p =>
         {
             var parts = new Dictionary<string, Words> { ["kind"] = new($"work.kind.{p.Kind}"), ["value"] = p.Row is null ? new Words("work.policy.change.cleared") : Option(Value(p.Row)) };

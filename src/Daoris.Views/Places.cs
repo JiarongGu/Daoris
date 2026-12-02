@@ -194,8 +194,8 @@ public static class Places
                 return Place("home", "views.place.home",
                 [
                     .. started.Any(s => s.State != RowState.Done) ? [new Section("section/get-started", "views.home.get-started", Ids(started))] : Array.Empty<Section>(),
-                    // What waits on the owner is drawn as decision cards, what moves and what finished as lines.
-                    Of(HomePlace.Waiting, "views.home.waiting", chosen.Waiting, Shape.Card, waits: true),
+                    // What waits on the owner (a Get started step that does among it, as the strip counts) is drawn as decision cards, what moves and what finished as lines.
+                    Of(HomePlace.Waiting, "views.home.waiting", chosen.Owing, Shape.Card, waits: true),
                     Of(HomePlace.Moving, "views.home.moving", chosen.Moving),
                     Of(HomePlace.Finished, "views.home.finished", chosen.Finished) with { Acts = chosen.Finished.Count > 0 ? CaughtUp : null },
                 ], Own("composer/ask"), "greeting");

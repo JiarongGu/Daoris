@@ -247,9 +247,9 @@ public sealed partial class Delivery
     /// question as a fact (`Deciding`); where no work unit answers, the run stops with why.</summary>
     async Task DecideAsync(string id, Deciding asking, string why, string ifYes, string ifNo, CancellationToken ct)
     {
-        if (await options.Answerers.AskAsync(new RunId(id), new RepoId(Fold(id).Taken.Repo), asking.Commit, asking.Role, why, ct, ifYes, ifNo) is not { } question)
+        if (await options.Answerers.AskAsync(new RunId(id), new RepoId(Fold(id).Taken.Repo), asking.Commit, asking.Role, why, ct, ifYes, ifNo, IAnswerers.Land) is not { } question)
         {
-            Append(id, new Stopped($"{why}; no work unit answers who decides"));
+            Append(id, new Stopped($"{why}; no work unit answers who decides", Said: DeliveryWords.Say(DeliveryWords.StopUndecided)));
             return;
         }
         if (!Standing(id, asking.Commit))   // the run moved on while it was asked: the question is about what no longer is
@@ -273,10 +273,11 @@ public sealed partial class Delivery
             var yes = answer.Outcome == Outcome.Pass;
             if (asked.Abandoned is { } gone)
                 Append(id, yes ? new Red("route", $"{gone}, and the {asked.Role} allowed another try{said}. Revise the change and submit it again.", asked.Commit, asked.Question)
-                    : new Stopped($"{gone}, and the {asked.Role} said no{said}", asked.Question));
+                    : new Stopped($"{gone}, and the {asked.Role} said no{said}", asked.Question, DeliveryWords.Say(DeliveryWords.StopAbandoned, ("why", gone))));
             else if (yes)
                 Append(id, new Red("conflict", $"The change conflicts with '{asked.Line}' in {Files(asked.Paths)}, and the {asked.Role} allowed one more rebase{said}. The line is at {Short(asked.Tip)} now: rebase your work onto it, resolve these files and submit again.", asked.Commit, asked.Question));
-            else Append(id, new Stopped($"the change conflicts with '{asked.Line}' in {string.Join(", ", asked.Paths)}, and the {asked.Role} said no{said}", asked.Question));
+            else Append(id, new Stopped($"the change conflicts with '{asked.Line}' in {string.Join(", ", asked.Paths)}, and the {asked.Role} said no{said}", asked.Question,
+                DeliveryWords.Say(DeliveryWords.StopConflict, ("line", asked.Line), ("paths", string.Join(", ", asked.Paths)))));
         }
         await TakeAsync(id, asked.Question);
     }

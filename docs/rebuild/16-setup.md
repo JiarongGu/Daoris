@@ -36,8 +36,11 @@ its `daoris.json` or `daoris.lock`, or the casting of its roles moved; Apply rea
   and where the plan changes files (a plan of casting rows alone changes none), uncommitted work in the checkout, a line
   that does not exist, a main checkout on another branch, a repository that names no git identity to commit as, and a
   planned path the repository ignores (named, with the shallowest part of it git ignores; nothing is force-added).
-- **What it warns of**, never a stop (the owner decides): a reader family that is the builder's, and a reader role cast to an agent of the builder's family,
-  each said in words with why the reader requirement would have no answer from it. The readers row and the reader role's row each name the other.
+- **What it warns of**, never a stop (the owner decides): a reader family that is the builder's (it never reads its builder's work), and a reader role cast to
+  an agent of the builder's family (the holder path passes over no family, so that agent would read its own family's work), each a short title and a detail
+  that says where the reader requirement goes when no family named can read: the reader role's holder, then the supervisor, then the owner. The builder's family
+  is one source the composition wires into Setup and Delivery alike: the family of the agent every line builds with (`Units.Builder`); a builder chosen per run
+  after a hand-over is a follow-up. The readers row and the reader role's row each name the other.
 - **What the owner accepts**: one commit on the line with its message (the first set-up's where the repository had no declaration, else what changes: *set
   the syntax gate*); the push where chosen; the doctrine's managed block
   and skills; the rows written to this machine's casting.
@@ -79,8 +82,8 @@ owner's, left as it is and named under the step.
 - **Views**: the place's sections, *Choices*, *The plan*, *What stops it*, *What you accept* and *What Apply did*, a plan's
   row placed by its `Class` (`change` and `warn` in the plan, `stop`, `accept`). A casting row says its role and place by their one wording.
 - **Page**: the Studio's board draws the place; the `setting` organism over the `setting-row` molecule; the `passage`
-  molecule (a `well` under its caption) for `Shape.Well`; `Shape.Item` as a line with no state mark whose first act is
-  primary. `FormSpec.Initial` carries what a setting holds now, and a form of no lines is its pick alone.
+  molecule (a `well` under its caption) for `Shape.Well`; `Shape.Item` as a line with no state mark whose title wraps whole
+  (a warning or a stop is read in full) and whose first act is primary. `FormSpec.Initial` carries what a setting holds now, and a form of no lines is its pick alone.
 
 ## Left out
 

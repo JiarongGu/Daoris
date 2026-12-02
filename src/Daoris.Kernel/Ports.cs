@@ -3,18 +3,18 @@ namespace Daoris.Kernel;
 /// <summary>What the role's holder answered to a requirement.</summary>
 public sealed record HolderAnswer(Outcome Outcome, string? Findings);
 
-/// <summary>What Delivery needs of the work unit: a question to the holder of a role as the last party of an ask, and whether a landing is the
-/// owner's. A question is waited on as a fact, never inside a look: its answer comes as the question's answered fact, or `TimedOut` at its deadline,
-/// and the run takes it (the receipt) only once its own fact records what it did with it, so a kill between the two loses nothing. A question is
-/// about one candidate: a new candidate's is its own, and the run takes the one it superseded. Work implements it; the composition wires it into
-/// Delivery.</summary>
+/// <summary>What Delivery needs of the work unit: a question to the holder of a role as the last party of an ask, and whether a landing is the owner's. A question
+/// is waited on as a fact, never inside a look: its answer comes as the question's answered fact, or `TimedOut` at its deadline, and the run takes it (the receipt)
+/// only once its own fact records what it did with it, so a kill between the two loses nothing. A question is about one candidate: a new candidate's is its own,
+/// and the run takes the one it superseded. Work implements it; the composition wires it into Delivery.</summary>
 public interface IAnswerers
 {
-    /// <summary>Puts a requirement on the run's candidate (its <paramref name="commit"/>) to the holder of the role that answers it, after the machine's
-    /// answerers have not, at the place of the run's <paramref name="repo"/>: the question's id (the one asked before about that candidate while it is
-    /// untaken). A role nobody holds waits vacant until its exit, its deadline past it; `owner` is the owner's question at once. Null only where no work unit answers. IfYes
-    /// and IfNo, where given, say what a yes and a no do.</summary>
-    Task<string?> AskAsync(RunId run, RepoId repo, string commit, string role, string why, CancellationToken ct, string ifYes = "", string ifNo = "");
+    /// <summary>The act kind of the one landing decision Delivery puts to a role (a conflict its rebases did not settle, a route's landing abandoned); a requirement passed up names none, and is asked as a review.</summary>
+    public const string Land = "line.land";
+    /// <summary>Puts a requirement on the run's candidate (its <paramref name="commit"/>) to the holder of the role that answers it, after the machine's answerers have not, at the place of the
+    /// run's <paramref name="repo"/>: the question's id (the one asked before about that candidate while it is untaken). A role nobody holds waits vacant until its exit, its deadline past it;
+    /// `owner` is the owner's question at once. Null only where no work unit answers. IfYes and IfNo, where given, say what a yes and a no do; <paramref name="kind"/> is <see cref="Land"/> for a landing's decision.</summary>
+    Task<string?> AskAsync(RunId run, RepoId repo, string commit, string role, string why, CancellationToken ct, string ifYes = "", string ifNo = "", string? kind = null);
     /// <summary>The question's answer, once it has one: a pass is a yes, any other outcome a no.</summary>
     Task<HolderAnswer> AnsweredAsync(string question, CancellationToken ct);
     /// <summary>The run's receipt: the next ask about the same candidate is a new question. Taken before its answer, the question is withdrawn.</summary>
@@ -117,10 +117,10 @@ public static class CastRoles
     public static readonly IReadOnlyList<string> All = ["builder", "reader", "permissions", "supervisor", "panel"];
 }
 
-/// <summary>The one wording of a role and of a place, as `Actors.Worded` is of an actor: a role Daoris names is its catalogue word (`role.&lt;id&gt;`), one a workspace configured stands as written; the machine is `place.machine`, any other place the repository it names (`machine/&lt;name&gt;`, or the rest of a deeper path).</summary>
+/// <summary>The one wording of a role and of a place, as `Actors.Worded` is of an actor: a role Daoris names is its catalogue word (`role.&lt;id&gt;`), one a workspace configured stands as written; the machine is `place.machine`, any other place `place.named` with its path past the machine (a repository's, `machine/&lt;name&gt;`, or a workspace's: the path alone never says which, so the words do not).</summary>
 public static class Wording
 {
     static readonly HashSet<string> Named = [.. CastRoles.All, "build", "intake", "desk"];
     public static Rows.Words Role(string role) => Named.Contains(role) ? new("role." + role) : new("role.named", new Dictionary<string, string> { ["role"] = role });
-    public static Rows.Words Place(string place) => place == "machine" ? new("place.machine") : new("place.repository", new Dictionary<string, string> { ["name"] = place.StartsWith("machine/", StringComparison.Ordinal) ? place[8..] : place });
+    public static Rows.Words Place(string place) => place == "machine" ? new("place.machine") : new("place.named", new Dictionary<string, string> { ["name"] = place.StartsWith("machine/", StringComparison.Ordinal) ? place[8..] : place });
 }

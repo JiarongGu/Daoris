@@ -35,7 +35,8 @@ you left" and a session's *Since you left* read, and which a restart reads to co
 disagree: the lines, each in its state, and the owner's decision cards (rows a unit shapes as Card that need the owner or ended). A question names its line (`Subject`)
 and stands on it: when the line waits on the owner too it is the same wait, so the card is the entry and the line is not a second one. A line's run and parts stand
 under it; copies, asks, accounts and a role's questions are not conversations. The sections that wait on the owner are in state NeedsYou while they hold anything, which
-is how the window colours them, and Home draws its waiting entries as decision cards.
+is how the window colours them, and Home draws its waiting entries as decision cards. Home's *Waiting on you* holds those cards and lines and a *Get started* step that
+waits on the owner (`HomePlace.Chosen.Owing`), so it and the strip count the same rows.
 
 ## The page: atomic layers
 
@@ -297,11 +298,15 @@ let go. No new shape was needed.
 - **The owner's cards speak the owner's language.** A question carries what the window needs as fields, never parsed from its words: its act kind,
   `Evidence` (what the owner decides on, as its asker wrote it: a permission ask's tool and whole input, a linked quest's repository, title and brief, a landing's
   repository and commit, an intake's piece's title and brief) and `Places` (the places a permission ask names, relative to the copy). A question with a kind is said
-  as `work.kind.<kind>` (*Deleting data*, *A line is landed*), its detail what yes and no do, a key of its own for a landing (`work.land.detail`), a decision
-  Delivery puts to a role (a conflict its rebases did not settle, a route's landing abandoned: kind `line.land`, `work.land.decide.detail`, said wherever it is held)
-  and a publishing (`work.publish.detail`), else the places a permission ask names (`work.permission.detail`), the asker a part; its `What`, with the YES/NO
+  as `work.kind.<kind>` (*Deleting data*, *A line is landed*), its detail what yes and no do, a key of its own for a landing (`work.land.detail`), the one decision
+  Delivery puts to a role as a landing's (a conflict its rebases did not settle, a route's landing abandoned: kind `line.land`, which only that decision passes
+  through `IAnswerers.AskAsync`; titled *A landing conflict to decide*, `work.land.decide`), a requirement Delivery passes up to its role's holder (a reader's or a
+  gate's: kind `change.review`, `work.review.detail`: yes passes the check and the change goes on to land, no sends it back to its builder, the owner's no as a holder's
+  NO, red), both said wherever they are held, at an exit or a vacancy by a variant that leads with since or until and ends with *What was tried:*
+  (`work.land.decide.exit`, `.vacant`; `work.review.exit`, `.vacant`), and a publishing (`work.publish.detail`), else the places a permission ask names
+  (`work.permission.detail`), the asker a part; its `What`, with the YES/NO
   instruction, and the asker's English (`IfYes`, `IfNo`, `WhereToLook`, `HowKnown`) are its holder's prompt's, and a question with no kind waiting at a holder says
-  only who asked. The evidence stands under the card as a well, captioned by what is decided on (*The commit to land*, *The piece as the intake wrote it*, else
+  only who asked. The evidence stands under the card as a well, captioned by what is decided on (*The commit to land*, a review's too, *The piece as the intake wrote it*, else
   *What … asked to run*), whole up to 64 Ki characters (`Question.EvidenceCap`): one longer is cut when asked
   and its caption says how long it was and how much is shown (`work.evidence.cut`); the holder's prompt keeps its own cut. A well under a card is drawn as everywhere:
   its caption (the row's detail) above it, its text (the title) in it; what Daoris put to a holder is such a well, captioned *What the holder was told*. At an exit
@@ -331,7 +336,8 @@ let go. No new shape was needed.
   word's `Key`), opening to the words told, as written. What an exit or a vacancy tried is a row under its card a holder (`work.tried.<reason>`: `unset`,
   `unreadable`, `refused`, `timed-out`, `not-started`, `fault`, `turn`), the reason a field of the question's facts. A plugin's refusal carries its reason as
   catalogue words (`plugins.refused.<reason>`), and a plugin's row whose installed manifest no longer reads says why the same way (`plugins.version.unread`);
-  its message is the console's and the log's.
+  its message is the console's and the log's. A run Delivery stops itself carries why in its words beside its English (`Stopped.Said`: `delivery.stop.holder` with
+  the requirement and the outcome worded, `.unanswered`, `.undecided`, `.conflict`, `.abandoned`), and the line's stop and its story say those.
 - `tools/worktree-remove.mjs` refuses a path that is none of the repository's worktrees, naming those `git worktree list` gives (exit 1); the main checkout,
   listed first, is never one of them, whichever checkout `--repo` names.
 - The question store's shape moved (`Tried` holds a role, a place and a reason; an answer its reason; a question its evidence, its length where cut, and its
@@ -342,7 +348,7 @@ let go. No new shape was needed.
 The window's own title bar, in place of the system's (`14-window-design.md` §1). The desktop's `MainForm` is Shenora's `OptimizedForm` with `FramelessChrome` and
 `NativeCaptionButtons`, maps Shenora's `WindowCommandModule` from its constructor (the caption rectangles read against the web view, the theme applied to the frame's
 ground, edge and dark mode) and tells the page `windowChrome`; until the page reports its caption room, it holds the buttons where the strip puts them, so a window
-whose page never comes can still be closed. Views sends the strip as `shell/strip` in `place/shell`: `strip/waiting` (the one count in the window of what waits on the owner, the rows Home shows waiting on them: its decision cards and lines and a Get started step, `HomePlace.Chosen.Owed`, which the taskbar says too; a press that goes Home; Home's activity and the status bar no longer carry it), and
+whose page never comes can still be closed. Views sends the strip as `shell/strip` in `place/shell`: `strip/waiting` (the one count in the window of what waits on the owner, the rows Home's *Waiting on you* holds: its decision cards and lines and a Get started step that waits on them, `HomePlace.Chosen.Owing`, counted as `Owed`, which the taskbar says too; a press that goes Home; Home's activity and the status bar no longer carry it), and
 `strip/side` and `strip/rail`, a toggle for each region the place has. The page's `title-strip` draws the mark, Back and Forward (the window's history), the
 command centre (*Search everything*, Ctrl+K, the palette; the place's title is the bar's alone), the waits (a ghost press), the toggles (pressed is what shows at the current width, the drawer or sheet below 64rem or 80rem; whether a region is shown is kept per window: the side panel by
 Ctrl+B, the rail by Ctrl+Alt+B, both keys from the one table) and the caption room, mounted once above every place so they survive moving between places; its own space drags, double-clicks and right-clicks as a caption does, and a sliver on its top edge resizes.

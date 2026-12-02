@@ -240,7 +240,7 @@ sealed class SetupRows(Home home, Units units, IClock clock, Action<string> log)
             changes.Add(Make(Next(), "plan", repo, Parted(Holder($"host.setup.cast.to", change.After), ("role", Wording.Role(change.Role)), ("place", Wording.Place(plan.Place))),
                 Holder("host.setup.cast.was", change.Before), shape: Shape.Item, state: RowState.Todo, @class: "change"));
         rows.AddRange(changes);
-        foreach (var warning in plan.Warnings) rows.Add(Make(Next(), "plan", repo, new Text(warning, null), state: RowState.NeedsYou, shape: Shape.Item, @class: "warn"));   // it never stops Apply
+        foreach (var warning in plan.Warnings) rows.Add(Make(Next(), "plan", repo, new Text(warning.Title, null), new Text(warning.Why, null), state: RowState.NeedsYou, shape: Shape.Item, @class: "warn"));   // it never stops Apply
         foreach (var stop in plan.Stops) rows.Add(Make(Next(), "plan", repo, new Text(stop, null), state: RowState.Failed, shape: Shape.Item, @class: "stop"));
         if (plan.Ready)
         {
@@ -288,8 +288,8 @@ sealed class SetupRows(Home home, Units units, IClock clock, Action<string> log)
             .Concat(accounts.Where(c => c.Agent == a.Id).Select(c => Make($"{id}/{a.Id.Value}/{c.Id.Value}", "choice", repo, Say("host.setup.option.account", ("agent", a.Id.Value), ("name", c.Name))))))];
     }
 
-    /// <summary>Words with parts said in the reader's language (a role, a place) beside their arguments.</summary>
-    static Text Parted(Text text, params (string Name, Words Part)[] parts) => new(text.Words! with { Parts = parts.ToDictionary(p => p.Name, p => p.Part) }, null);
+    /// <summary>Words with parts said in the reader's language (a role, a place) beside their arguments, made new so the depth of their parts is checked.</summary>
+    internal static Text Parted(Text text, params (string Name, Words Part)[] parts) => new(new Words(text.Words!.Key, text.Words.Args, parts.ToDictionary(p => p.Name, p => p.Part)), null);
 
     /// <summary>A holder in words, by what it is: an agent with one account, with any, or nobody.</summary>
     Text Holder(string key, Casted? holder, params (string Name, string Value)[] args) => holder switch

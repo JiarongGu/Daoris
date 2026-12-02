@@ -692,7 +692,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
                             if (State.Landing is null) Append(new LandedOn(landed.Witness, line!, candidate ?? State.Submitted!));
                             await LandedAsync();
                             break;
-                        case DeliveryStopped stopped when !State.Over: await StopAsync(stopped.Reason, Life); break;
+                        case DeliveryStopped stopped when !State.Over: await StopAsync(stopped.Reason, Life, stopped.Said); break;
                         case Returned: return;
                     }
                 }
@@ -723,8 +723,8 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         await ReturnRetakenAsync();
     }
 
-    /// <summary>Stops the part and the run (which returns its copy), then declines the quest with the reason.</summary>
-    public async Task StopAsync(string reason, CancellationToken ct)
+    /// <summary>Stops the part and the run (which returns its copy), then declines the quest with the reason; `said` is the reason in the catalogue's words, where the run gave them.</summary>
+    public async Task StopAsync(string reason, CancellationToken ct, Daoris.Kernel.Rows.Words? said = null)
     {
         Part? part;
         await gate.WaitAsync(ct);
@@ -732,7 +732,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         {
             var state = State;
             if (state.Stopped is not null || state.Tip is not null) return;
-            Append(new Stopped(reason));
+            Append(new Stopped(reason, said));
             part = current;
         }
         finally { gate.Release(); }

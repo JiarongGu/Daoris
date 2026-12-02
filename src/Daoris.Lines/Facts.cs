@@ -100,7 +100,8 @@ public sealed record Decided(string Role, string Question, Daoris.Kernel.Outcome
 public sealed record Waits(string Why) : LineFact;
 /// <summary>A part ended on a provider failure that passes: the try numbered Try (from one) goes in this conversation at At. A turn that ends ends the count.</summary>
 public sealed record Retrying(int Part, int Try, DateTimeOffset At) : LineFact;
-public sealed record Stopped(string Reason) : LineFact;
+/// <summary>Why the line stopped: Said, where its run's stop gave the reason in the catalogue's words, is what the story says; else the reason as written.</summary>
+public sealed record Stopped(string Reason, Daoris.Kernel.Rows.Words? Said = null) : LineFact;
 /// <summary>A stopped line's run is stopped, its copy returned and its quest declined.</summary>
 public sealed record Released : LineFact;
 /// <summary>The run landed the candidate on the line at this tip; the quest is not closed until Closed.</summary>

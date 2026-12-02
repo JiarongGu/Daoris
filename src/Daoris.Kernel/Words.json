@@ -33,5 +33,5 @@
   "role.desk": { "en": "front desk", "zh": "前台" },
   "role.named": { "en": "{role}", "zh": "{role}" },
   "place.machine": { "en": "this computer", "zh": "这台电脑" },
-  "place.repository": { "en": "repository {name}", "zh": "仓库 {name}" }
+  "place.named": { "en": "{name}", "zh": "{name}" }
 }
