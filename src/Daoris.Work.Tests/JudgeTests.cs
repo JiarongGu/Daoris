@@ -50,20 +50,29 @@ public class JudgeTests
     }
 
     [Fact]
-    public async Task A_row_with_paths_applies_only_to_an_act_naming_one_a_row_without_still_applies_and_the_seed_asks_the_owner_for_the_declaration_until_the_owner_changes_it()
+    public async Task A_row_with_paths_applies_only_to_an_act_naming_one_a_matching_one_beats_a_pathless_one_at_its_place_a_console_proposal_keeps_the_other_rows_and_a_bad_glob_fails_closed()
     {
         using var s = new Scratch();
         var work = s.Work();
         Class Land(params string[] paths) => work.Judge(new Act("line.land", "machine/ws/repo", "a", paths)).Class;
         async Task Set(params RiskRow[] rows) { var p = await work.ProposeAsync(rows, Ct); await work.AcceptAsync(p.Id, p.Digest, work.Actors.Owner, Ct); }
 
-        Assert.Equal([Class.Owner, Class.Owner, Class.None, Class.None, Class.None], [Land("daoris.json"), Land("a.cs", "daoris.lock"), Land("a.cs"), Land("x/daoris.json"), Land()]);   // the seed
-        await Set(new RiskRow("line.land", "machine", "owner", null, ["canon/**"]));   // the owner changes it
-        Assert.Equal([Class.None, Class.Owner], [Land("daoris.json"), Land("canon/a.md")]);
-        await Set(new RiskRow("line.land", "machine", "owner", null));   // a row without paths still applies, to an act with none too
-        Assert.Equal([Class.Owner, Class.Owner], [Land("a.cs"), Land()]);
-        await Set();   // and removing it is honoured
+        Assert.Equal([Class.Owner, Class.Owner, Class.None, Class.None, Class.None], [Land("daoris.json"), Land("a.cs", "daoris.lock"), Land("a.cs"), Land("x/daoris.json"), Land()]);   // the starting row
+        Assert.Equal(Class.Role, work.Judge(new Act("quest.publish", "machine/ws/repo", "a", [])).Class);   // and the other, in the same list
+
+        await Set(new RiskRow("line.land", "machine", "role", "supervisor"));   // a pathless row beside the path row: both stand at the machine
+        Assert.Equal([Class.Owner, Class.Role, Class.Role], [Land("daoris.json"), Land("a.cs"), Land()]);   // the matching path row wins, whatever its class
+        await Set(new RiskRow("release.start", "machine", "owner", null));   // a console proposal changes its own row alone
+        Assert.Equal([Class.Owner, Class.Role, Class.Owner], [Land("daoris.json"), Land("a.cs"), work.Judge(new Act("release.start", "machine/ws/repo", "a", [])).Class]);
+        await Set(new RiskRow("line.land", "machine/ws/repo", "none", null));   // a narrower place's pathless row is the owner's explicit choice and wins
         Assert.Equal([Class.None, Class.None], [Land("daoris.json"), Land("a.cs")]);
+
+        await Set(new RiskRow("line.land", "machine", "owner", null, [".\canon\**", "*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*b"]));   // paths are made forward-slashed and without a leading ./
+        await Set(new RiskRow("line.land", "machine/ws/repo", "owner", null, ["*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*b"]));
+        Assert.Equal(Class.Owner, Land(new string('a', 60)));   // a glob that overruns its time applies, as Patterns' do
+        Assert.Equal(Class.Owner, work.Judge(new Act("line.land", "machine/other", "a", ["canon/x.md"])).Class);
+        var refused = await Assert.ThrowsAsync<WorkRefusedException>(() => work.ProposeAsync([new RiskRow("work.done", "machine", "owner", null, ["a"])], Ct));
+        Assert.Equal("work.refused.paths", refused.Reason.Key);   // only a landing's row carries paths
     }
 
     [Fact]

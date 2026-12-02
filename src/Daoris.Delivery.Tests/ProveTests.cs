@@ -338,6 +338,19 @@ public class ProveTests
     }
 
     [Fact]
+    public async Task A_rename_names_both_paths_to_the_policy_so_moving_the_declaration_away_is_judged_as_changing_it()
+    {
+        using var rig = new Rig("{ \"gates\": [] }\n");
+        var run = await rig.Delivery.StartAsync(Rig.Id, "quest rename", "rename", Bound);
+        var copy = rig.CopyPath("rename");
+        Repo.GitIn(copy, "mv", "daoris.json", "daoris.old.json");
+        Repo.GitIn(copy, "commit", "-q", "-m", "move the declaration");
+        await rig.Delivery.SubmitAsync(run, Repo.GitIn(copy, "rev-parse", "HEAD").Trim(), Bound);
+        await rig.Delivery.LookAsync(Bound);
+        Assert.Equal(["daoris.json", "daoris.old.json"], rig.Answerers.OwnerPaths);
+    }
+
+    [Fact]
     public async Task A_yes_to_the_question_about_one_candidate_never_passes_the_next_whose_question_is_its_own()
     {
         using var rig = new Rig();

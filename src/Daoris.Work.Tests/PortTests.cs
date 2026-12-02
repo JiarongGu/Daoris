@@ -87,6 +87,20 @@ public class PortTests
     }
 
     [Fact]
+    public async Task A_landing_card_says_it_names_files_only_where_the_deciding_row_has_paths()
+    {
+        using var s = new Scratch();
+        var work = s.Work();
+        var answerers = new Answerers(work, new Places(OfRepo: r => $"machine/ws/{r.Value}"));
+        var proposal = await work.ProposeAsync([new("line.land", "machine/ws/alpha", "owner", null, ["a.cs"]), new("line.land", "machine/ws/beta", "owner", null)], Ct);
+        await work.AcceptAsync(proposal.Id, proposal.Digest, work.Actors.Owner, Ct);
+        await answerers.AskAsync(new RunId("r1"), new RepoId("alpha"), "c0ffee1", "owner", "", Ct, paths: ["a.cs"]);
+        await answerers.AskAsync(new RunId("r2"), new RepoId("beta"), "c0ffee2", "owner", "", Ct, paths: ["a.cs"]);
+        var cards = await Rows.Of(work, "question", 2);
+        Assert.Equal(["work.land.detail", "work.land.detail.paths"], cards.Values.Select(c => c.Detail!.Words!.Key).Order());
+    }
+
+    [Fact]
     public async Task A_lines_ask_after_the_supervisor_answered_its_last_is_a_new_question_since_a_line_reads_no_answer()
     {
         using var s = new Scratch();

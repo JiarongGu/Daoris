@@ -113,44 +113,39 @@ public class SettingsTests
     }
 
     [Fact]
-    public async Task A_rows_paths_are_shown_and_set_through_a_proposal_the_class_pick_keeps_them_and_the_owner_accepts()
+    public async Task The_starting_rows_are_written_out_and_the_owner_changes_or_deletes_each_a_path_row_is_its_own_entry_beside_the_pathless_class_and_every_pick_is_a_proposal_the_owner_accepts()
     {
         using var s = new Scratch();
         using var work = s.Work();
         var settings = work.Rows.Single(r => r.Kind == "setting");
-        var paths = await Shown(settings, "risk/line.land/paths");
-        Assert.Equal("daoris.json\ndaoris.lock", paths.Form!.Initial);   // the seed's, as the record's first row
+        async Task Accept() { var card = await Shown(settings, "proposal/policy"); await settings.PressAsync(new Press(card.Id, "accept", null, card.Version, work.Actors.Owner), Ct); }
+        async Task Press(string id, string verb, JsonElement? said = null) { var row = await Shown(settings, id); await settings.PressAsync(new Press(id, verb, said, row.Version), Ct); await Accept(); }
+        Class Publish() => work.Judge(new Act("quest.publish", "machine/ws/repo", "a", [])).Class;
 
-        await settings.PressAsync(new Press(paths.Id, "set", Said("canon/**\nsrc/**", "pattern"), paths.Version), Ct);
-        var card = await Shown(settings, "proposal/policy");
-        Assert.Equal(["proposal/policy/line.land/machine"], card.Children);
-        await settings.PressAsync(new Press(card.Id, "accept", null, card.Version, work.Actors.Owner), Ct);
-        Assert.Equal("canon/**\nsrc/**", (await Shown(settings, "risk/line.land/paths")).Form!.Initial);
+        Assert.Equal(("none", "owner", "daoris.json
+daoris.lock"), ((await Shown(settings, "risk/line.land")).Class, (await Shown(settings, "risk/line.land/paths")).Class, (await Shown(settings, "risk/line.land/paths/files")).Form!.Initial));
+        await Press("risk/line.land/paths/files", "set", Said("canon/**
+src/**", "pattern"));   // the files of the path row: its old row cleared, the new one set
         Assert.Equal([Class.Owner, Class.None], [Landing(work, "src/a.cs"), Landing(work, "daoris.json")]);
+        var written = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(System.IO.Path.Combine(s.Path, "risk.json")))!["rows"]!.AsArray().Select(r => (string)r!["kind"]!).Order().ToList();
+        Assert.Equal(["line.land", "quest.publish"], written);   // the first write wrote out the starting rows
 
-        var risk = await Shown(settings, "risk/line.land");
-        await settings.PressAsync(new Press(risk.Id, "set", Said("risk/line.land/role:supervisor"), risk.Version), Ct);   // a class pick keeps the paths
-        card = await Shown(settings, "proposal/policy");
-        await settings.PressAsync(new Press(card.Id, "accept", null, card.Version, work.Actors.Owner), Ct);
-        Assert.Equal(("canon/**\nsrc/**", Class.Role), ((await Shown(settings, "risk/line.land/paths")).Form!.Initial, Landing(work, "src/a.cs")));
+        await Press("risk/line.land", "set", Said("risk/line.land/role:supervisor"));   // the pathless class, beside the path row
+        Assert.Equal([Class.Role, Class.Owner], [Landing(work, "x.cs"), Landing(work, "src/a.cs")]);
+        await Press("risk/line.land/paths", "set", Said("risk/line.land/paths/none"));
+        Assert.Equal(Class.None, Landing(work, "src/a.cs"));
+        await Press("risk/line.land/paths", "clear");
+        Assert.Equal(Class.Role, Landing(work, "src/a.cs"));
+
+        Assert.Equal(Class.Role, Publish());
+        await Press("risk/quest.publish", "clear");   // nothing is out of the owner's reach
+        Assert.Equal(Class.None, Publish());
+        var publish = await Shown(settings, "risk/quest.publish");
+        Assert.Contains("risk/quest.publish/none", publish.Children);
+        Assert.DoesNotContain("risk/quest.publish/role:panel", publish.Children);   // a panel answers a brainstorm, never an act
     }
 
     static Class Landing(Work work, string path) => work.Judge(new Act("line.land", "machine/ws/repo", "a", [path])).Class;
-
-    [Fact]
-    public async Task Only_the_classes_that_would_take_are_offered_and_the_record_beats_the_seed_at_equal_strictness()
-    {
-        using var s = new Scratch();
-        using var work = s.Work();
-        var settings = work.Rows.Single(r => r.Kind == "setting");
-        var publish = await Shown(settings, "risk/quest.publish");
-        Assert.DoesNotContain("risk/quest.publish/none", publish.Children);   // the seed's role is stricter than none
-        Assert.Equal("work.refused.field", (await settings.PressAsync(new Press(publish.Id, "set", Said("risk/quest.publish/none"), publish.Version), Ct)).Refusal!.Key);
-        Assert.Contains("risk/quest.publish/role:reader", publish.Children);   // a role of the same strictness takes, and the record wins there
-        Assert.DoesNotContain("risk/quest.publish/role:panel", publish.Children);   // a panel answers a brainstorm, never an act
-
-        Assert.Equal("reader", Policy.Effective([new RiskRow("quest.publish", "machine", "role", "reader")], "quest.publish", "machine")!.Role);
-    }
 
     [Fact]
     public async Task A_proposal_is_kept_in_the_log_so_a_restart_and_a_console_proposal_show_in_the_window_and_decline_closes_it()
