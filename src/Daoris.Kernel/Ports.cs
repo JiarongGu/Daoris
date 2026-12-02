@@ -84,7 +84,8 @@ public sealed record RouteCall(string Route, string Repository, string Branch, s
     /// <summary>Perform the landing under the key: open the pull request, or find the one opened under it.</summary>
     public const string Perform = "route.perform@1";
     /// <summary>What became of what was done under the key: a pass where it stands open or merged (its words say which, a merge with its commit), refused
-    /// where it was abandoned, red where nothing was done.</summary>
+    /// where it was abandoned, red where nothing was done. Refused means only abandoned: a state the plugin cannot read (its sign-in refused, its host
+    /// unreachable) is answered broken.</summary>
     public const string State = "route.state@1";
 }
 

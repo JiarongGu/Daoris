@@ -72,14 +72,17 @@ names the surface's digest.
   queues on a task of its own, which the bus's bound applies to. A frame the Host cannot act on is logged and passed over, and the wire reads on.
 - **Routes.** `IRoutes` (a Kernel port) asks `<plugin>/<route>` as a bus request (answerer `plugin:<id>`, a deadline of five
   minutes) with the repository, branch, line and commit, under the key `<run>/<commit>`, the same for every ask about that
-  candidate, and the address of the repository's push remote (`remote`, read by Copies with any user, password or token left out;
-  a remote that is a path on this machine, or none, is a block that says so, never a guess): `route.perform@1` performs the landing
-  under it (opens the pull request, or finds the one opened under it), and `route.state@1` says what became of it (a pass where it
-  stands open or merged, the merge commit in its words; refused where it was abandoned; red where nothing was done). A repository
-  that declares `delivery.route` lands through it (`04-delivery.md`): the perform is written as intended before it is sent, an
-  uncertain one is reconciled by asking its state before any new attempt, its state is asked at every recheck until the line holds
-  the candidate (a merge it names is a hint), an abandoned one ends the wait in the supervisor's decision, and `Landed` is written
-  only where Copies finds the candidate on the line, never on the route's word.
+  candidate, and the address of the repository's push remote (`remote`, read by Copies with any user, password or token, query and
+  fragment left out; a remote that is a path on this machine, none, or one that keeps an `@` it cannot tell apart is a block that says
+  so, never a guess): `route.perform@1` performs the landing under it (opens the pull request, or finds the one opened under it), and
+  `route.state@1` says what became of it (a pass where it stands open or merged, the merge commit in its words; refused where it was
+  abandoned, and only then; red where nothing was done; a state the plugin cannot read, its sign-in refused or its host unreachable,
+  is broken). A repository that declares `delivery.route` lands through it (`04-delivery.md`): the perform is written as intended
+  before it is sent, an uncertain one is reconciled by asking its state before any new attempt, a state that says nothing was done
+  performs again at the next recheck, never at once, its state is asked at every recheck until the line holds the candidate (a merge
+  it names is a hint; each recheck first fetches the line from `origin`, fast-forward only), an abandoned one ends the wait in the
+  supervisor's decision while the recheck still reads the line, and `Landed` is written only where Copies finds the candidate on the
+  line, never on the route's word.
 - **Subscriptions.** A switched-on plugin's `subscribes` are kind names, read through a subscriber of its own (`plugin.<id>`) from
   its durable cursor; a delivery is a wake, never evidence.
 - **Rows.** A switched-on plugin's `rows` entries are asked `rows.read@1` (answerer `plugin:<id>`, subject `plugin/<id>`, a minute), and the `rows` its answer
@@ -157,11 +160,17 @@ correlation, drawn as story rows.
    app until the new copy is whole; the unit's own folder names are no plugin's id. Then the pull-request route for real, in four
    slices (D388):
    - **P1, the core's side** (Delivery, Copies, Kernel). Proofs: a run whose perform passed and whose line does not hold the
-     candidate asks `route.state@1` under the same key at each recheck, and open, merged (a hint: only Copies' proof lands it), broken
-     and timed out all leave it waiting; an abandoned state (refused) ends the wait in the supervisor's decision, whose yes sends the
-     builder back and whose no stops the run with the route's words, and the route is not asked again; the call carries the push
-     remote's address with its user-info left out, and Copies refuses, saying why, a repository with none or one that is a path on this
-     machine; the stub answers a state apart from a perform (`open`, `merged`, `abandoned`).
+     candidate asks `route.state@1` under the same key at each recheck, once a round after 1, 4 and 16 minutes, then every 16, and
+     open, merged (a hint: only Copies' proof lands it), broken (a sign-in refused among them) and timed out all leave it waiting; a pull
+     request merged on its host is seen, since each recheck fetches the line from `origin` before reading the proof, fast-forward only,
+     and a line here that diverged is never moved and is said as a `git` block; a route that refuses every perform and whose state says
+     nothing was done is performed again only at each recheck; an abandoned state (refused) ends the wait in the supervisor's decision,
+     whose yes sends the builder back and whose no stops the run with the route's words, the route is not asked again, the run's row
+     needs the owner with the route's words, and its recheck still reads the line, so a change merged by hand lands it and withdraws the
+     question; the call carries the push remote's address with its user-info, query and fragment left out, and Copies refuses, saying
+     why, a repository with none, one that is a path on this machine (a `git` block, nothing pushed or performed) or one that keeps an
+     `@`; every red Delivery writes reaches the builder (a gate's on the merge result, a landing conflict's, a decision's yes), Lines
+     reading the run's `Red` facts alone; the stub answers a state apart from a perform under the same key.
    - **S, secrets**: a desktop-local store of Daoris's own behind a Kernel port; the owner enters a secret in the window through a
      masked field and its row says only that it is set; a plugin's manifest asks for one by `secrets` (part of the digest, so the
      owner's switch names it), and the Host hands it to that plugin's process alone, never to an agent, which a sweep of a known secret

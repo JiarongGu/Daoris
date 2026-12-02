@@ -24,15 +24,15 @@ public sealed partial class Delivery
 
     async Task LandAsync(string id, RunState run, CancellationToken ct)
     {
-        if (run.Deciding is { } open)   // the decision is asked: its answer wakes the run
-        {
-            await DecidedAsync(id, open);
-            return;
-        }
         var declaration = Declaration.At(options.Locate(new RepoId(run.Taken.Repo)));
         if (declaration.Route is { } route)
         {
             await RouteAsync(id, run, declaration, route, ct);
+            return;
+        }
+        if (run.Deciding is { } open)   // the decision is asked: its answer wakes the run
+        {
+            await DecidedAsync(id, open);
             return;
         }
         var conflict = await LandOnLineAsync(id, run, ct);
@@ -100,20 +100,28 @@ public sealed partial class Delivery
 
     /// <summary>Lands through the route the declaration names (a plugin's, D387), under the key `&lt;run&gt;/&lt;commit&gt;`, telling it the address of the
     /// push remote (D388): the branch pushed where the declaration says push, the perform written as intended before it is sent (an outside effect,
-    /// D387.2), and `Landed` written only where Copies finds the candidate on the line. Until then the run waits on `route`, woken by each request's end
-    /// and its recheck. A pass (the perform's, or the state's that what was done stands open or merged) is told, and each recheck asks the key's state
-    /// again: a merge it names is a hint, never the proof. A state refused (what was done was abandoned) ends the wait in the supervisor's decision. A
-    /// perform refused is told, then performed again at the recheck; an uncertain one (no answer recorded, broken, timed out) is reconciled by asking
-    /// the key's state before any new attempt; an uncertain state is told and asked again at the recheck, never taken as abandoned; and a state that
-    /// says nothing was done is performed now.</summary>
+    /// D387.2), and `Landed` written only where Copies finds the candidate on the line, which each act first brings up to origin's (a merge on the host).
+    /// Until then the run waits on `route`, woken by each request's end and its recheck. A pass (the perform's, or the state's that what was done stands
+    /// open or merged) is told, and each recheck asks the key's state again: a merge it names is a hint, never the proof. A state refused (what was done
+    /// was abandoned) ends the wait in the supervisor's decision, while the recheck still reads the line. A perform that did nothing (red) is told, then
+    /// performed again at the recheck; any other that did not pass (refused, broken, timed out, no answer recorded) is reconciled by asking the key's
+    /// state at once; every other answer is told first and acted on at the recheck: an uncertain state is asked again, never taken as abandoned, and a
+    /// state that says nothing was done performs again then, never at once, so a route that keeps refusing is asked once a recheck.</summary>
     async Task RouteAsync(string id, RunState run, Declaration declaration, string route, CancellationToken ct)
     {
         var (repo, commit) = (new RepoId(run.Taken.Repo), run.Candidate!.Commit);
         var key = $"{id}/{commit}";
+        await options.Copies.FetchLineAsync(repo, run.Taken.Line, ct);   // a line that diverged from origin's is a block that says so
         var proof = await options.Copies.IsOnAsync(repo, commit, run.Taken.Line, ct, declaration.Generated);
         if (proof.Answer == Landing.Landed)
         {
-            Append(id, new Landed(proof.LineTip));
+            Append(id, new Landed(proof.LineTip));   // a decision still asked is owed, and taken
+            return;
+        }
+        if (run.Deciding is { } deciding)   // abandoned: the decision's answer wakes the run, and its recheck reads the line again (a merge by hand)
+        {
+            Block(id, new Blocked(Step.Land, "abandoned", deciding.Abandoned ?? "", []));
+            await DecidedAsync(id, deciding);
             return;
         }
         if (options is not { Routes: { } routes, Bus: { } bus, Self: { } self })
@@ -139,11 +147,11 @@ public sealed partial class Delivery
                     "the builder is sent back to revise the change and submit it again, which the route performs anew", "the run stops with this as its reason, and its copy is saved and freed", ct);
                 return;
             }
-            var nothingDone = said?.Outcome == Outcome.Red;   // a perform it refused, or a state that says nothing was done under the key
-            kind = nothingDone ? RouteCall.Perform : RouteCall.State;
+            kind = said?.Outcome == Outcome.Red ? RouteCall.Perform : RouteCall.State;   // red: a perform it refused, or a state that says nothing was done
+            var reconcile = at.Ask == RouteCall.Perform && said?.Outcome is not (Outcome.Pass or Outcome.Red);   // an uncertain perform: its state at once
             var why = said is null ? $"{route}: what it did under {key} is not known"
                 : said.Outcome == Outcome.Pass ? $"{route}: {said.Words}; the line does not hold the candidate yet" : $"{route} answered {said.Outcome}: {said.Words}";
-            if ((said?.Outcome == Outcome.Pass || (at.Ask == RouteCall.Perform) == nothingDone) && run.Block?.Why != why)   // told; its recheck asks again
+            if (!reconcile && run.Block?.Why != why)   // told; its recheck asks again
             {
                 Block(id, new Blocked(Step.Land, "route", why, []));
                 return;

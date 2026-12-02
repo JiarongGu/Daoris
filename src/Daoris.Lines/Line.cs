@@ -679,11 +679,11 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
                     {
                         case Taken taken: line = taken.Line; break;
                         case DeliverySubmitted submitted: candidate = submitted.Candidate.Commit; break;
-                        case Answered { Outcome: Outcome.Red } red:
-                            var findings = red.Findings ?? "";
+                        case Red red:   // every send back to Build: a check's, a gate's on the merge result, a conflict's, a decision's yes
+                            var findings = red.Findings;
                             if (findings.Length > FindingsCap)
-                                findings = findings[..FindingsCap] + $"\n[The rest of the findings is in the file {Spill("red")(red.Findings!)}]";
-                            var key = $"answered:{seen}";
+                                findings = findings[..FindingsCap] + $"\n[The rest of the findings is in the file {Spill("red")(red.Findings)}]";
+                            var key = $"red:{seen}";
                             await Keep(state => state.Words.Any(w => w.Key == key) ? null : new Said(state.Words.Count + 1, $"{red.Requirement} is red: {findings}", Level.Ordinary, "delivery", key), Life);
                             break;
                         case Landed landed:

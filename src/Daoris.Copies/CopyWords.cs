@@ -15,7 +15,7 @@ internal static class CopyWords
         RefusedRepository = "copies.refused.repository", RefusedRef = "copies.refused.ref", RefusedSave = "copies.refused.save",
         RefusedRestore = "copies.refused.restore", RefusedGit = "copies.refused.git", RefusedName = "copies.refused.name",
         RefusedKeeper = "copies.refused.keeper", RefusedConflict = "copies.refused.conflict", RefusedCheckout = "copies.refused.checkout",
-        RefusedLineHeld = "copies.refused.line-held", RefusedGlob = "copies.refused.glob", RefusedMoved = CopyRefusedException.Moved;
+        RefusedLineHeld = "copies.refused.line-held", RefusedGlob = "copies.refused.glob", RefusedMoved = CopyRefusedException.Moved, RefusedDiverged = "copies.refused.diverged";
     public const string Stranger = "copies.stranger";
 
     public static Words Say(string key, params (string Name, string Value)[] args) =>

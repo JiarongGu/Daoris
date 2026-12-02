@@ -124,18 +124,22 @@ nothing. An `Unknown` with no paths (a read git could not make) waits as `git`. 
 once at Prove and are kept by the save.
 
 A repository may land through a plugin's route instead (`delivery.route`, `<plugin>/<route>`, `15-bus.md`): no merge of Delivery's own and no land lease.
-Copies' proof is read first; then the run's branch is pushed where `push` is declared and the route is asked through `IRoutes` to perform under the key
-`<run>/<commit>`, told the push remote's address that Copies reads with its user-info left out (`RemoteAsync`; none, or a path on this machine, is a
-`git` block that says so; D388): a `Routed` fact records the perform as intended before it is sent, and again with the bus request that carries it. The
-run waits on `route`: each request's end wakes it, and until Copies finds the candidate on the line its recheck looks again (1, 4, 16 minutes, then
-every 16). A pass (the perform's, or a state's that it stands open or merged) is told, and each recheck asks the key's state (`route.state@1`) again; a
-merge it names is a hint. A refusal of the perform is told, then performed again at the recheck; an uncertain perform (no request recorded, broken,
-timed out: a host that died before the answer among them) is reconciled by asking the key's state before any new attempt, and performed again only
-where the state says nothing was done; an uncertain state is told and asked again at the recheck, never taken as abandoned. A state refused (what was
-done was abandoned: a pull request closed unmerged) ends the wait: the run is blocked on `abandoned` with the route's words, and the line's supervisor
-decides as for a spent conflict (`Deciding` names the route's words; the owner at the question's exit): a yes sends the builder back to revise and
-submit again, a new candidate the route performs anew; anything else stops the run with the route's words. `Landed` is written on Copies' proof alone,
-never on the route's word.
+At each act the line is first brought up to `origin`'s (`FetchLineAsync`, fast-forward only, so a pull request merged on its host reaches the line here;
+a line that diverged is never moved and is a `git` block that says so), then Copies' proof is read; then the run's branch is pushed where `push` is
+declared and the route is asked through `IRoutes` to perform under the key `<run>/<commit>`, told the push remote's address that Copies reads with its
+user-info left out (`RemoteAsync`; none, or a path on this machine, is a `git` block that says so, nothing pushed or performed; D388): a `Routed` fact
+records the perform as intended before it is sent, and again with the bus request that carries it. The run waits on `route`: each request's end wakes
+it, and until Copies finds the candidate on the line its recheck looks again (1, 4, 16 minutes, then every 16, once a round however many blocks the
+round writes). A pass (the perform's, or a state's that it stands open or merged) is told, and each recheck asks the key's state (`route.state@1`)
+again; a merge it names is a hint. A perform that did nothing (red) is told, then performed again at the recheck; any other perform that did not pass
+(refused, broken, timed out, or no request recorded: a host that died before the answer among them) is reconciled by asking the key's state at once;
+a state that says nothing was done is told and performed again at the next recheck, never at once, so a route that keeps refusing is asked once a
+recheck; an uncertain state (broken, timed out: a plugin that cannot read it, its sign-in refused or its host unreachable, answers broken) is told and
+asked again at the recheck, never taken as abandoned. A state refused (what was done was abandoned: a pull request closed unmerged) ends the wait: the
+run is blocked on `abandoned` with the route's words, and the line's supervisor decides as for a spent conflict (`Deciding` names the route's words;
+the owner at the question's exit): a yes sends the builder back to revise and submit again, a new candidate the route performs anew; anything else
+stops the run with the route's words. While the decision waits, the recheck still reads the line, so a change merged by hand lands the run and
+withdraws the question. `Landed` is written on Copies' proof alone, never on the route's word.
 
 ## Rows
 
