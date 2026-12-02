@@ -17,13 +17,14 @@ internal interface IDoor
     /// <summary>Asks the agent to stop its turn.</summary>
     void Interrupt();
     Task ReapAsync();
-    /// <summary>The mode the agent last reported running in; null where it reported none.</summary>
-    string? Mode { get; }
+    /// <summary>The mode the agent reported running in once the open succeeded (an open that failed reports none); null where it named none.</summary>
+    ModeRan? Mode { get; }
 }
 
 internal sealed record DoorStart(HeldProcesses Held, RunCore Core, AgentAdapter Adapter, TimeZoneInfo Zone, Func<ProcessSpec> Spec,
     string Owner, string WorkingDirectory, string? Model, string? Effort, string? Resume, Func<PermissionAsk, CancellationToken, Task<PermissionVerdict>> Ask,
-    TimeSpan QuietEnd, TimeSpan QuietPoll, string? Secret = null, string? ModeId = null, IReadOnlyList<Tool>? Tools = null, TimeSpan StatusWait = default)
+    TimeSpan QuietEnd, TimeSpan QuietPoll, string? Secret = null, string? ModeId = null, IReadOnlyList<Tool>? Tools = null, TimeSpan StatusWait = default,
+    Func<string, ModeRan>? Ran = null)
 {
     /// <summary>Words an agent left, with the account's key as *** and a URL's userinfo cut, before they reach a fact or a row.</summary>
     public string Clean(string words) => Redaction.Clean(words, Secret);

@@ -99,6 +99,8 @@
   "work.publish.detail": { "en": "{asker} asks to publish this as a quest in another repository. Yes publishes it and its line starts; no leaves it unpublished.", "zh": "{asker}请求把这项工作作为任务发布到另一个仓库。同意则发布并启动它的工作线；不同意则不发布。" },
   "work.tried.unset": { "en": "{role} at {place}: nobody is cast", "zh": "{place} 的{role}：无人担任" },
   "work.tried.unreadable": { "en": "{role} at {place}: the casting cannot be read", "zh": "{place} 的{role}：无法读取角色分配" },
+  "work.tried.access": { "en": "{role} at {place}: the casting names “access”, which “mode” replaced: write “mode” (own, full or ask) instead", "zh": "{place} 的{role}：角色分配写有“access”，它已由“mode”取代：请改写为“mode”（own、full 或 ask）" },
+  "work.tried.not-built": { "en": "{role} at {place}: the casting asks for only Daoris’s tools (“daorisOnly”), which is not built yet: take it out", "zh": "{place} 的{role}：角色分配要求只用 Daoris 的工具（“daorisOnly”），此项尚未实现：请将其删去" },
   "work.tried.refused": { "en": "{role} at {place}: its run was refused", "zh": "{place} 的{role}：其运行被拒绝" },
   "work.tried.timed-out": { "en": "{role} at {place}: its run ran out of time", "zh": "{place} 的{role}：其运行超时" },
   "work.tried.not-started": { "en": "{role} at {place}: its run did not start", "zh": "{place} 的{role}：其运行未能启动" },

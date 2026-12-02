@@ -3,9 +3,10 @@ using static Daoris.Agents.Json;
 
 namespace Daoris.Agents;
 
-/// <summary>Where the Agent Client Protocol's answers keep what the door reads, as recorded from the two adapters (claude-agent-acp 0.109.1 and 0.113.0,
-/// codex-acp 2.9.0 and 2.12.1; docs/rebuild/02-agents-harvest.md): the sign-in, the config ids, the mode a session runs in, the model that ran, and what a turn reports as it runs (its context,
-/// its tool calls, Claude's live windows and the result's tokens).</summary>
+/// <summary>Where the Agent Client Protocol's answers keep what the door reads, as recorded from the two adapters (claude-agent-acp 0.109.1, 0.113.0 and, for
+/// its ask mode and a served tool's ask, 0.114.0; codex-acp 2.9.0 and 2.12.1; docs/rebuild/02-agents-harvest.md): the sign-in, the config ids, the mode a session
+/// runs in, the served tool an ask is about, the model that ran, and what a turn reports as it runs (its context, its tool calls, Claude's live windows and the
+/// result's tokens).</summary>
 internal static class AcpShapes
 {
     public const string ModelCategory = "model", EffortCategory = "thought_level";
@@ -44,6 +45,17 @@ internal static class AcpShapes
 
     static string? ModeOption(JsonNode? options) =>
         (options as JsonArray)?.OfType<JsonObject>().FirstOrDefault(o => Str(o["category"]) == "mode") is { } mode ? Str(mode["currentValue"]) : null;
+
+    /// <summary>The tool of the server a session was given that a permission ask is about: Claude's `mcp__&lt;server&gt;__&lt;tool&gt;` only where its
+    /// `_meta.claudeCode.mcpServer` names that server as given in the session (`source: "dynamic"`, 0.114.0; one the agent configured itself has another source),
+    /// else Codex's `rawInput {server, tool}` (as its MCP calls name them, 2.12.1); null for any other ask.</summary>
+    public static string? Served(JsonObject? call, string server)
+    {
+        if (call?["_meta"]?["claudeCode"] is not JsonObject claude) return Str(call?["rawInput"]?["server"]) == server ? Str(call?["rawInput"]?["tool"]) : null;
+        var prefix = $"mcp__{server}__";
+        return claude["mcpServer"] is { } given && Str(given["name"]) == server && Str(given["source"]) == "dynamic"
+            && (Str(claude["toolName"]) ?? Str(call["name"])) is { } name && name.StartsWith(prefix, StringComparison.Ordinal) ? name[prefix.Length..] : null;
+    }
 
     /// <summary>True where a settings file holds allow rules (`permissions.allow`, Claude's); a file that is not there or not read holds none.</summary>
     public static bool Allows(string settings)

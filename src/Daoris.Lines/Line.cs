@@ -3,6 +3,7 @@ using Daoris.Copies;
 using Daoris.Delivery;
 using Daoris.Kernel;
 using Daoris.Work;
+using AgentAsking = Daoris.Agents.Asking;
 using AgentSaid = Daoris.Agents.Said;
 using AgentTurnEnded = Daoris.Agents.TurnEnded;
 using DeliverySubmitted = Daoris.Delivery.Submitted;
@@ -169,8 +170,8 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         var state = State;
         agent ??= AgentOf(state);
         // The model and effort are the cast row's for the build role, where the row is for the agent that opens (a model names one agent's own).
-        // The access is the role's whatever the agent: `restricted` (the default) is the harness's ask mode, whose asks go to the judge; `full` its no-ask mode.
-        // What the part records is the mode the agent reported running in, never the one asked for.
+        // The harness mode is the role's whatever the agent: `own` (the default) sets none, `full` is its full access, `ask` its ask mode, whose asks go to the
+        // judge. What the part records is the mode the agent reported running in, never the one asked for.
         var cast = Options.Casting.Of(Decider.BuildRole, new RepoId(state.Started.Repo));
         var tier = cast is not null && cast.Agent == agent.Value ? cast : null;
         // A builder is an actor of its own; a part that goes on from an earlier one (a resume, a part after a restart, a hand-over) is of that part's family, the first of a line a fresh one.
@@ -179,14 +180,20 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         var tools = ToolsOf(actor);
         var started = await Options.Agents.StartAsync(new StartRequest(agent, account, copy.Path, prompt, tier?.Model, tier?.Effort, resume,
             tools, (ask, _) => Asks.PermitAsync(ask, actor, Life),
-            cast?.Access == "full" ? RunMode.Full : RunMode.Build), ct);
+            cast?.Mode switch { "full" => RunMode.Full, "ask" => RunMode.Ask, _ => RunMode.Own }), ct);
         var part = new Part(state.Parts.Count + 1, started, Options.AccountName(started.Account)) { Resumed = resume is not null, Sent = resume is null ? "" : prompt, Actor = actor };
         figures[part.Id] = new PartFigures { Tools = tools.Sum(t => PartFigures.Estimate(t.Name + t.Description + string.Concat(t.Fields))) }.Sent(prompt, owner);   // published with the part, by its PartOpened below
         Append(new PartOpened(part.Id, agent.Value, part.Name, started.Account.Value, started.Conversation, why, actor.Id,
-            started.Mode?.Asking.ToString().ToLowerInvariant() ?? "unreported", started.Mode?.Id, started.Mode?.PreAllowed == true));
+            Access(started.Mode), started.Mode?.Id, started.Mode?.PreAllowed == true));
         current = part;
         _ = Task.Run(() => PumpAsync(part));
     }
+
+    /// <summary>What a reported mode's asks come to, as a part keeps it (Lines' own words, so a name changed in Agents never changes a stored fact).</summary>
+    static string Access(ModeRan? mode) => mode?.Asking switch
+    {
+        AgentAsking.Asks => "asks", AgentAsking.Full => "full", AgentAsking.ReadOnly => "readonly", AgentAsking.Own => "own", AgentAsking.Review => "review", _ => "unreported",
+    };
 
     /// <summary>The part's end is written once, by whoever ends it first.</summary>
     void WriteEnd(Part part, string how, string? words = null)
@@ -211,6 +218,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
                 {
                     case AgentSaid said: part.Last = said.Text; break;
                     case TierRan tier: Append(new PartTier(part.Id, tier.Ran)); break;
+                    case ModeChanged changed: Append(new PartMode(part.Id, Access(changed.Mode), changed.Mode.Id, changed.Mode.PreAllowed)); break;
                     case TurnTokens tokens: part.Turn = part.Turn?.Plus(Spend(tokens)) ?? Spend(tokens); break;   // a late result's (after a quiet end) go with the next end
                     case AgentTurnEnded when !part.Superseded:
                         Append(new TurnEnded(part.Id, part.Last.Length <= LastCap ? part.Last : part.Last[..LastCap], Interlocked.Exchange(ref part.Turn, null)));   // first, before anything can fail

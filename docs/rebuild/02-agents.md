@@ -62,14 +62,15 @@ public sealed record AccountId(string Value);
 
 public sealed record StartRequest(AgentId Agent, AccountId? Account, string WorkingDirectory, string Prompt,
     string? Model, string? Effort, string? ResumeConversation, IReadOnlyList<Tool> Tools,
-    Func<PermissionAsk, CancellationToken, Task<PermissionVerdict>> AskPermission, RunMode Mode = RunMode.Build);
+    Func<PermissionAsk, CancellationToken, Task<PermissionVerdict>> AskPermission, RunMode Mode = RunMode.Own);
 
-// Each puts the agent in its own mode before the prompt (`session/set_mode`). Build is its ask mode (Claude's `default`, Codex's `workspace-write`),
-// whose asks reach AskPermission; Full its no-ask mode; Read its read-only mode (Claude's `plan`, Codex's `read-only`). An agent with no Read or
-// Full mode (the API kind) refuses such a start, naming itself; one with no ask mode starts a Build in its own default. A mode that cannot be set
-// fails the start; the permission callback is a second guard for Read. `Run.Mode` is the mode the agent reported once open (`ModeRan`: its id,
-// what its asks come to, and whether its own settings allow some acts unasked), never the one asked for.
-public enum RunMode { Build, Read, Full }
+// Own (the default) sets no mode: the agent runs its own default (Claude's `auto`, Codex's `agent`). Each other is put as the agent's own mode before
+// the prompt (`session/set_mode`): Ask its ask mode (Claude's `default`, Codex's `workspace-write`), whose asks reach AskPermission; Full its full access
+// (Claude's `bypassPermissions`, Codex's `agent-full-access`); Read its read-only mode (Claude's `plan`, Codex's `read-only`). An agent with no such mode
+// (the API kind has none) refuses the start, naming itself. A mode that cannot be set fails the start; the permission callback is a second guard for Read.
+// `Run.Mode` is the mode the agent reported once open (`ModeRan`: its id, what its asks come to, and whether its own settings allow some acts unasked),
+// never the one asked for: a set mode the agent answered, unless an update it sent since says otherwise; none where the open failed.
+public enum RunMode { Own, Ask, Full, Read }
 
 public enum VerdictKind { AllowOnce, AllowForRun, Deny }
 public sealed record PermissionVerdict(VerdictKind Kind, string? Reason = null);   // who answers, and whether it waits on the owner, is the caller's
@@ -77,7 +78,7 @@ public sealed record PermissionVerdict(VerdictKind Kind, string? Reason = null);
 public interface IAgents
 {
     IReadOnlyList<AgentInfo> Known { get; }               // what exists, with the models each offers (empty: not known to Daoris)
-    Task<Run> StartAsync(StartRequest request, CancellationToken ct);  // refuses an unknown agent, a model not offered, an account of another agent or one off, naming what exists;
+    Task<Run> StartAsync(StartRequest request, CancellationToken ct);  // refuses an unknown agent, a model or mode not offered, an account of another agent or one off, naming what exists;
                                                            // refuses a resume under an account other than the conversation's, naming both (a conversation lives in its account's home)
     Task<Used?> ReadUsageAsync(AccountId account, CancellationToken ct);  // no model turn; one per account at a time, timed out, never at its limit; null when nothing was read
     Task<bool?> SignInAsync(AccountId account, CancellationToken ct, Action<SignInPhase>? phase = null);   // through ACP: a session the agent takes is signed in; refused for want of authentication, it runs `authenticate`; `phase` hears Installing (only where no adapter is installed), Starting, then (only where `authenticate` runs) Browser and Checking
@@ -89,6 +90,7 @@ public sealed class Run
 {
     public AccountId Account { get; }                      // the account the start chose or was given
     public string Conversation { get; }                    // for resume, valid in this account's home only
+    public ModeRan? Mode { get; }                          // the mode the agent reported once open (above); a later one is a ModeChanged fact
     public IAsyncEnumerable<RunFact> Facts { get; }        // recorded into Accounts before it is handed on; read once, by the starter
     public Task SayAsync(string words, CancellationToken ct);  // the next turn; throws once ended or while a turn runs
     public Task CancelAsync();                             // reaps the tree; ends Cancelled
@@ -98,6 +100,7 @@ public sealed class Run
 public abstract record RunFact(DateTimeOffset At);
 public sealed record Said(DateTimeOffset At, string Text) : RunFact(At);
 public sealed record TierRan(DateTimeOffset At, string? Asked, string? Acknowledged, string? Ran) : RunFact(At);
+public sealed record ModeChanged(DateTimeOffset At, ModeRan Mode) : RunFact(At);         // the agent says it runs in another mode after the open
 public sealed record Used(DateTimeOffset At, IReadOnlyList<WindowUse> Windows) : RunFact(At);
 public sealed record Limited(DateTimeOffset At, string? Family, DateTimeOffset? ResetsAt, string Raw) : RunFact(At);
 public sealed record SignedOut(DateTimeOffset At, string Raw) : RunFact(At);
@@ -218,7 +221,8 @@ public sealed class Accounts                              // over FileStore, the
   seen by a running host's next start) and `AgentFleetOptions.Toolchain` is how a fleet finds each kind's program. A kind that ships as a
   package (`AgentAdapter.Package`: Claude's and Codex's adapters) with no record cannot start a run and says `agent update <kind>`; a sign-in of
   such a kind installs it first through `AgentFleetOptions.Install` (the host's update), one install per kind however many sign-ins wait on it, bound
-  by `InstallTimeout` (ten minutes), its start and end in the host log; the account card shows it as its own step; the
+  by `InstallTimeout` (ten minutes), its start and end in the host log; the account card shows it as its own step, and where it fails, a short cause in
+  catalogue words (whatever the installer threw is `InstallFailed`, its whole text, which may name a machine path, in the host log); the
   OpenAI-compatible kind has no package. `cli` is the agent's own program found in the same install (`FindCli`: Claude's platform package
   of its SDK, Codex's CLI package, which the adapter depends on).
 - `ToolchainUpdater` over an `IToolInstaller` (`NpmInstaller`: `npm view <package> version` and `npm install --prefix <folder>
@@ -229,7 +233,8 @@ public sealed class Accounts                              // over FileStore, the
   after that agent ends). A version is a plain semver, from `--version` or from `npm view` alike, and its folder must resolve inside
   `toolchain/<kind>/`; every delete of the updater checks the same first, and an update that fails the check refuses and deletes nothing. A
   failed install or handshake removes what it installed, leaves the record as it was and says why. `RollbackAsync` shakes hands with the
-  previous version first (a refusal changes nothing), then swaps `previous` and current, so a second one undoes the first.
+  previous version first (a refusal changes nothing), then swaps `previous` and current, so a second one undoes the first. Changes of one kind (a
+  console `agent update`, a sign-in's install, a rollback) go one at a time, so the second reads the record the first left.
 
 ## Slices
 
@@ -250,8 +255,10 @@ Slice 2 as built (`AgentFleet : IAgents`, `AcpDoor`, `Daoris.Agents.Stub`):
   `reasoning_effort` (a session open, new or resumed, returns them); an agent that offers none leaves the tier asked and not
   acknowledged, as does one that rejects `set_config_option` (-32602), and the open goes on. `Acknowledged` is the
   option's `currentValue` in the answer. `AllowForRun` is keyed by the tool's kind and
-  name (`_meta.claudeCode.toolName`, else `name`, else the title), never the title alone. A call of a tool the run serves (`mcp__daoris__<tool>`, which
-  Claude's ask mode asks about too) is Daoris's own: the door allows it and `AskPermission` never hears it.
+  name (`_meta.claudeCode.toolName`, else `name`, else the title), never the title alone. A call of a tool the run serves, which Claude's ask mode asks
+  about too, is Daoris's own: the door allows it and `AskPermission` never hears it. The ask must show the server is the one the session was given
+  (`AcpShapes.Served`): on Claude `mcp__daoris__<tool>` with `_meta.claudeCode.mcpServer {name: "daoris", source: "dynamic"}`, so a server named
+  `daoris` the agent configured itself is asked; on Codex `rawInput {server, tool}`. A name the run does not serve is asked.
 - What a turn reports as it runs (window slice 15): `ContextNow` from `usage_update`, `ToolCalled` as a call moves (one reading of its
   status, `AcpShapes.Call`, which also keeps the door's open calls), `ServerGiven`, and Claude's live windows as `Used`. A prompt result that holds
   usage is `TurnTokens` whatever its stop (a refusal, a limit, the agent's own cancel), and so is one that comes after a quiet end settled its turn;
@@ -260,7 +267,8 @@ Slice 2 as built (`AgentFleet : IAgents`, `AcpDoor`, `Daoris.Agents.Stub`):
   its window out, said once, never thrown.
 - A program the toolchain records starts as it is named: a `.js` as node plus the script, an extensionless path as the `.cmd` (an npm
   shim, resolved to node plus its script) or the `.exe` beside it on Windows.
-- Recorded (claude-agent-acp 0.109.1 and codex-acp 2.12.1, 2026-12-01; re-read on claude-agent-acp 0.113.0, unchanged, so its file is now `claude-acp-0.113.0.json`; the harvest sheet): `authMethods`, the auth-required
+- Recorded (claude-agent-acp 0.109.1 and codex-acp 2.12.1, 2026-12-01; re-read on claude-agent-acp 0.113.0, unchanged, so its file is now `claude-acp-0.113.0.json`,
+  whose `askMode` (the ask mode and a served tool's ask) was recorded on 0.114.0, 2026-12-02; the harvest sheet): `authMethods`, the auth-required
   error, the config ids, Claude's `get_usage` answer (the windows are under `rate_limits`) and Codex's
   `account/rateLimits/read` answer and the plan each names, the tier a turn reports, and (2026-12-02, under `turns`) what a turn reports as it runs: `usage_update` (the context; Claude's live windows), `tool_call` (MCP calls by server and tool) and the result's tokens. Not recorded, so guessed and tested against a scripted
   stand-in only: every word of the OpenAI-compatible kind, the shape of the `sessionFailure` capability (a boolean under
@@ -273,7 +281,12 @@ Slice 2 as built (`AgentFleet : IAgents`, `AcpDoor`, `Daoris.Agents.Stub`):
   the platform starts it.
 - The front desk (`Desk`, window slice 8, `13-window.md`) is the owner's conversation with one agent whose served tools only propose: each call is a
   proposal row, performed by the caller's act only on the owner's yes and refused once its target moved; it also judges *Get started*.
-- `StartRequest.Mode` is Build, Read or Full, each set as the agent's own mode (above); a Read or Full start of an agent with no such mode is refused with its reason. A run also hands on
+- `StartRequest.Mode` is Own (the default, and the front desk's whatever its role's row says), Ask, Full or Read, each but Own set as the agent's own mode
+  (above); a start in a mode the agent has not is refused with its reason. What a mode's asks come to is the adapter's (`AgentAdapter.Ran`): Claude's `auto`
+  and any mode it does not name decide alone; Codex's `agent` is its own review, which asks only about what it finds unsafe (its recorded mode list says so;
+  not measured in a turn). Whether its own settings allow some acts unasked is read where Claude's adapter reads them (`settings.js` in claude-agent-acp):
+  the account's `settings.json`, the working directory's `.claude/settings.json` and `.claude/settings.local.json`, and the managed policy file. A
+  `current_mode_update` or `config_option_update` after the open is a `ModeChanged` fact. A run also hands on
   `MessageEnded` when the agent's message is cut by a call, so a starter can read its last message alone.
 
 ## Cut-over (after slice 2, on the owner-agreed rebuild rule D379)

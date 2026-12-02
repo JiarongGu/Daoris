@@ -13,7 +13,8 @@ internal static class LinesWords
         CallTold = "lines.call.told", CallUnsupervised = "lines.call.unsupervised", CallAllowed = "lines.call.allowed", VerdictRole = "lines.verdict.role", VerdictOwner = "lines.verdict.owner",
         RefusedOwn = "lines.call.refused.own", RefusedUnknown = "lines.call.refused.unknown", RefusedTitle = "lines.call.refused.title", RefusedNoPanel = "lines.call.refused.no-panel";
     public const string FactRepo = "lines.fact.repo", FactAccess = "lines.fact.access", FactLanded = "lines.fact.landed", FactAccount = "lines.fact.account", AccessFull = "lines.access.full",
-        AccessAsks = "lines.access.asks", AccessAsksAllowed = "lines.access.asks-allowed", AccessRead = "lines.access.read", AccessOwn = "lines.access.own", AccessUnreported = "lines.access.unreported";
+        AccessAsks = "lines.access.asks", AccessAsksAllowed = "lines.access.asks-allowed", AccessRead = "lines.access.read", AccessOwn = "lines.access.own", AccessReview = "lines.access.review",
+        AccessUnreported = "lines.access.unreported";
     public const string PartTool = "lines.part.tool", PartName = "lines.part.name", NotReported = "lines.not-reported", NotKept = "lines.not-kept", McpGiven = "lines.mcp.given", ContextShare = "lines.context.share", Tokens = "lines.tokens", SentBrief = "lines.sent.brief", SentTools = "lines.sent.tools",
         SentWords = "lines.sent.words", SentEstimate = "lines.sent.estimate", SentOwn = "lines.sent.own", ServerGiven = "lines.server.given", ServerConnected = "lines.server.connected",
         ServerAnswered = "lines.server.answered", ServerFailed = "lines.server.failed";

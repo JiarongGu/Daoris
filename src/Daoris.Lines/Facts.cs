@@ -9,6 +9,7 @@ namespace Daoris.Lines;
 [JsonDerivedType(typeof(Started), "started")]
 [JsonDerivedType(typeof(PartOpened), "part-opened")]
 [JsonDerivedType(typeof(PartTier), "part-tier")]
+[JsonDerivedType(typeof(PartMode), "part-mode")]
 [JsonDerivedType(typeof(Handing), "handing")]
 [JsonDerivedType(typeof(MoveFailed), "move-failed")]
 [JsonDerivedType(typeof(Said), "said")]
@@ -41,7 +42,7 @@ public abstract record LineFact;
 /// builder, never to a row. Base is the commit the copy stood on, which is not the builder's work.</summary>
 public sealed record Started(string Quest, string Repo, string Run, string Branch, string Title, string Brief, string AskWords, string Base,
     string CopyId, string CopyPath, string Agent) : LineFact;
-/// <summary>Access is what the agent's asks came to in the mode it reported once open (asks, full, readonly, own; unreported where it named none), Mode that mode's
+/// <summary>Access is what the agent's asks came to in the mode it reported once open (asks, full, readonly, own, review; unreported where it named none or its open failed), Mode that mode's
 /// own id, and PreAllowed whether its own settings allow some acts without asking.</summary>
 public sealed record PartOpened(int Part, string Agent, string Account, string AccountId, string Conversation, string Why, string? Actor = null, string? Access = null,
     string? Mode = null, bool PreAllowed = false) : LineFact;
@@ -51,6 +52,8 @@ public sealed record Handing(string Agent) : LineFact;
 public sealed record MoveFailed(string Why) : LineFact;
 /// <summary>The tier that actually ran, as the agent acknowledged it.</summary>
 public sealed record PartTier(int Part, string? Ran) : LineFact;
+/// <summary>The mode the part's agent said it runs in after it opened, kept as <see cref="PartOpened"/> keeps the one it opened in.</summary>
+public sealed record PartMode(int Part, string Access, string Mode, bool PreAllowed) : LineFact;
 /// <summary>Key names where a word came from (a red's answer), so a replay of that source adds it once.</summary>
 public sealed record Said(int Word, string Words, Level Level, string By, string? Key) : LineFact;
 public sealed record Sending(int Word) : LineFact;
@@ -169,6 +172,7 @@ internal sealed record LineState(
                 OwnerAsked q => state with { OwnerAsks = [.. state.OwnerAsks, q.Question] },
                 OwnerAnswered q => state with { OwnerAsks = [.. state.OwnerAsks.Where(x => x != q.Question)] },
                 PartTier t => state with { Parts = [.. state.Parts.Select(p => p.Id == t.Part ? p with { Tier = t.Ran } : p)] },
+                PartMode m => state with { Parts = [.. state.Parts.Select(p => p.Id == m.Part ? p with { Access = m.Access, Mode = m.Mode, PreAllowed = m.PreAllowed } : p)] },
                 Said s => state with { Words = [.. state.Words, new WordView(s.Word, s.Words, s.Level, s.By, s.Key, Phase.Held)], Woken = state.Woken || state.StoppedTurn is not null && s.By == LinesOptions.Owner },
                 Finishing f => state with { Words = [.. state.Words, new WordView(f.Word, Line.FinishWords, Level.Ordinary, "lines", FinishKey, Phase.Held)] },
                 Hastened h => state with { Words = [.. state.Words.Select(w => w.Id == h.Word ? w with { Level = Level.Now } : w)], Woken = state.Woken || state.StoppedTurn is not null },

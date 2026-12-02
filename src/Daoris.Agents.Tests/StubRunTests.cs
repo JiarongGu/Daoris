@@ -20,13 +20,15 @@ public class StubRunTests : IDisposable
         return Task.FromResult("YES " + arguments["words"]);
     });
 
+    // A mode the agent reports after the open (here as the turn begins) is a fact of the run, beside the one it opened in.
     [Fact]
-    public async Task A_tool_is_served_over_the_runs_own_connection_and_a_call_that_names_a_field_it_has_not_is_refused()
+    public async Task A_tool_is_served_over_the_runs_own_connection_a_call_that_names_a_field_it_has_not_is_refused_and_a_later_mode_is_a_fact()
     {
         await h.SignedIn(TestAgents.Stub, "a");
         var calls = new List<string>();
-        var (_, facts) = await h.Start(h.Request("stub:tool ask {\"role\":\"reviewer\",\"words\":\"may I\"}") with { Tools = [Ask(calls)], Mode = RunMode.Full });
+        var (run, facts) = await h.Start(h.Request("stub:mode default\nstub:tool ask {\"role\":\"reviewer\",\"words\":\"may I\"}") with { Tools = [Ask(calls)], Mode = RunMode.Full });
         var turn = await facts.ThroughTurn();
+        Assert.Equal((new ModeRan("bypassPermissions", Asking.Full, false), new ModeRan("default", Asking.Asks, false)), (run.Mode, One<ModeChanged>(turn).Mode));
         Assert.Equal("tools [ask] discover ok: YES may I", One<Said>(turn).Text);
         Assert.Equal(["reviewer/may I"], calls);
         Assert.Equal([false, true], turn.OfType<ServerGiven>().Where(s => s.Name == "daoris").Select(s => s.Connected));   // given at the open, connected once reached
@@ -38,14 +40,6 @@ public class StubRunTests : IDisposable
         var (_, again) = await h.Start(h.Request("stub:tool ask {\"role\":\"r\",\"words\":\"w\",\"line\":\"other\"}") with { Tools = [Ask(calls)] });
         Assert.StartsWith("tools [ask] discover ok: error ", One<Said>(await again.ThroughTurn()).Text);
         Assert.Single(calls);   // the handler never ran
-    }
-
-    [Fact]
-    public async Task A_mode_the_agent_reports_after_the_open_is_a_fact_of_the_run()
-    {
-        await h.SignedIn(TestAgents.Stub, "a");
-        var (run, facts) = await h.Start(h.Request("stub:mode bypassPermissions") with { Mode = RunMode.Ask });
-        Assert.Equal((new ModeRan("default", Asking.Asks, false), new ModeRan("bypassPermissions", Asking.Full, false)), (run.Mode, One<ModeChanged>(await facts.ThroughTurn()).Mode));
     }
 
     [Fact]
@@ -68,8 +62,7 @@ public class StubRunTests : IDisposable
         Assert.Equal(0.25, h.Accounts.List().Single().Windows.Single(w => w.Window == "five_hour").UsedShare);
 
         await run.FinishAsync();
-        var end = Assert.IsType<Ended>(Assert.Single(await facts.ThroughEnd()));
-        Assert.Equal(EndKind.Done, end.Kind);
+        Assert.Equal(EndKind.Done, Assert.IsType<Ended>(Assert.Single(await facts.ThroughEnd())).Kind);
         Assert.Equal(AccountState.Ready, StateOf(account));
     }
 
@@ -156,8 +149,7 @@ public class StubRunTests : IDisposable
 
         await run.CancelAsync();
         Assert.True(SpinWait.SpinUntil(() => { try { File.Open(held, FileMode.Open, FileAccess.ReadWrite, FileShare.None).Dispose(); return true; } catch (IOException) { return false; } }, Harness.Guard));
-        var end = One<Ended>(await facts.ThroughEnd());
-        Assert.Equal(EndKind.Cancelled, end.Kind);
+        Assert.Equal(EndKind.Cancelled, One<Ended>(await facts.ThroughEnd()).Kind);
     }
 
     [Fact]
@@ -167,8 +159,7 @@ public class StubRunTests : IDisposable
         foreach (var mode in new[] { RunMode.Read, RunMode.Ask, RunMode.Full })
             Assert.Contains("openai-compatible", (await Assert.ThrowsAsync<ArgumentException>(() => h.Fleet.StartAsync(h.Request("x", agent: AgentId.OpenAiCompatible) with { Mode = mode }, CancellationToken.None))).Message);
         var unknown = await Assert.ThrowsAsync<ArgumentException>(() => h.Fleet.StartAsync(h.Request("x", new AgentId("nope")), CancellationToken.None));
-        Assert.Contains("stub", unknown.Message);
-        Assert.Contains("claude-code", unknown.Message);
+        Assert.Equal((true, true), (unknown.Message.Contains("stub"), unknown.Message.Contains("claude-code")));
         var model = await Assert.ThrowsAsync<ArgumentException>(() => h.Fleet.StartAsync(h.Request("x", model: "gpt"), CancellationToken.None));
         Assert.Contains("stub-small", model.Message);
         var other = h.Accounts.Add(AgentId.ClaudeCode, "c", h.Home("c"));

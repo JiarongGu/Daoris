@@ -57,10 +57,8 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
         var adapter = accounts.Adapter(request.Agent) ?? throw new ArgumentException($"unknown agent '{request.Agent.Value}'; known: {Names()}", nameof(request));
         if (request.Model is { } model && adapter.Models.Count > 0 && !adapter.Models.Contains(model, StringComparer.OrdinalIgnoreCase))
             throw new ArgumentException($"{request.Agent.Value} does not offer model '{model}'; it offers: {string.Join(", ", adapter.Models)}", nameof(request));
-        if (request.Mode == RunMode.Read && adapter.ReadModeId is null)
-            throw new ArgumentException($"{request.Agent.Value} has no read-only mode, so it cannot be started to read", nameof(request));
-        if (request.Mode == RunMode.Full && adapter.FullModeId is null)
-            throw new ArgumentException($"{request.Agent.Value} has no no-ask mode, so it cannot be started with full access", nameof(request));
+        if (request.Mode != RunMode.Own && ModeId(adapter, request.Mode) is null)
+            throw new ArgumentException($"{request.Agent.Value} has no {request.Mode switch { RunMode.Read => "read-only", RunMode.Full => "no-ask", _ => "ask" }} mode, so it cannot be started in one", nameof(request));
         var lives = request.ResumeConversation is { } resume ? accounts.OwnerOf(resume) : null;
         var account = request.Account ?? lives ?? accounts.Choose(request.Agent, request.Model)
             ?? throw new InvalidOperationException($"no account of {request.Agent.Value} is ready to start");
@@ -107,7 +105,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
                 core.Close();
                 await door.ReapAsync();
                 core.End(EndKind.Done, null);
-            }, door.Mode is { } ran ? adapter.Ran(ran, fact.Folder) : null);
+            }, door.Mode);
     }
 
     /// <summary>Each caller waits with its own token; the read itself runs under the fleet's, so a caller that gives up does not fail the rest.</summary>
@@ -193,14 +191,18 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
         o.Log($"installing {kind.Value} for a sign-in: no adapter of it is installed");
         try { await install(kind, limit.Token); }
         catch (OperationCanceledException) when (!life.IsCancellationRequested) { throw new AgentUnstarted(kind, UnstartedKind.InstallLate); }
-        catch (Exception e) when (e is InvalidOperationException or ArgumentException or IOException or Win32Exception) { throw new AgentUnstarted(kind, UnstartedKind.InstallFailed, e.Message); }
+        catch (Exception e) when (e is not OperationCanceledException) { throw new AgentUnstarted(kind, UnstartedKind.InstallFailed, e.Message); }   // whatever it threw, its cause kept
         o.Log($"installed {kind.Value} in {took.Elapsed.TotalSeconds:0.0} s");
     }
 
     IDoor Door(AgentAdapter adapter, StartRequest request, AccountFact fact, RunCore core) =>
         new AcpDoor(new DoorStart(held, core, adapter, o.Zone, () => LaunchEnvironment.Prepare(adapter, Input(adapter, fact, request.WorkingDirectory)),
             Owner(adapter, new AccountId(fact.Id)), request.WorkingDirectory, request.Model, request.Effort, request.ResumeConversation, request.AskPermission,
-            o.QuietEnd, o.QuietPoll, o.EndpointOf(new AccountId(fact.Id))?.Key, request.Mode switch { RunMode.Read => adapter.ReadModeId, RunMode.Full => adapter.FullModeId, _ => adapter.AskModeId }, request.Tools, o.StatusWait));
+            o.QuietEnd, o.QuietPoll, o.EndpointOf(new AccountId(fact.Id))?.Key, ModeId(adapter, request.Mode), request.Tools, o.StatusWait,
+            mode => adapter.Ran(mode, fact.Folder, request.WorkingDirectory)));
+
+    // The id of the mode a start sets: none for the agent's own, else the agent's mode of that kind (null where it has none).
+    static string? ModeId(AgentAdapter adapter, RunMode mode) => mode switch { RunMode.Read => adapter.ReadModeId, RunMode.Full => adapter.FullModeId, RunMode.Ask => adapter.AskModeId, _ => null };
 
     LaunchInput Input(AgentAdapter adapter, AccountFact fact, string cwd) =>
         new(fact.Folder, cwd, o.Inherited ?? LaunchEnvironment.Own(), o.Toolchain?.Cli(adapter.Id), o.EndpointOf(new AccountId(fact.Id)), ProgramOf(adapter));

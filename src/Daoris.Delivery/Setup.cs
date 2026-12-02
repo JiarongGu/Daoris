@@ -154,7 +154,7 @@ public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationT
     }
 
     /// <summary>Who drives, a choice per role, and the casting rows the draft changes at the repository's place: a pick writes the place's own row (keeping
-    /// the model, effort and access of the holder it replaces where the agent stays the same), *Clear* removes it so the wider row covers the role. A pick
+    /// the model, effort and mode of the holder it replaces where the agent stays the same), *Clear* removes it so the wider row covers the role. A pick
     /// of who holds it already changes nothing.</summary>
     List<PlannedCast> Casting(RepoId repo, string place, IReadOnlyDictionary<string, string?> draft, List<Choice> choices, List<Words> stops)
     {

@@ -184,13 +184,13 @@ public sealed class AccountRows : IRowSource
                 null => verdict,
             };
         }
-        catch (AgentUnstarted e)   // the cause, on the step it stopped at (the fleet has logged it)
+        catch (AgentUnstarted e)   // a short cause in catalogue words on the step it stopped at; the whole text, which may name a machine path, is the log's (the fleet wrote it)
         {
             verdict = new(false, Say(e.Kind switch
             {
                 UnstartedKind.NotInstalled => AccountWords.RefusedNotInstalled, UnstartedKind.InstallFailed => AccountWords.RefusedInstallFailed,
                 UnstartedKind.InstallLate => AccountWords.RefusedInstallLate, _ => AccountWords.RefusedNotStarted,
-            }, who, ("agent", e.Agent.Value), ("why", e.Why ?? "")));
+            }, who, ("agent", e.Agent.Value)));
         }
         finally { Settle(id, verdict); }
         // Signed in, the plan and windows are read once, now, through the usage probe: the card shows them at the sign-in's end.

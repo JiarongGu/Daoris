@@ -28,7 +28,7 @@ public sealed class Run
 
     public AccountId Account { get; }
     public string Conversation { get; }
-    /// <summary>The mode the agent reported running in once open; null where it reported none.</summary>
+    /// <summary>The mode the agent reported running in once open (a later one is a <see cref="ModeChanged"/> fact); null where it named none or the open failed.</summary>
     public ModeRan? Mode { get; }
 
     public IAsyncEnumerable<RunFact> Facts =>

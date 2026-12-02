@@ -49,8 +49,7 @@ public class PermissionTests
         var relative = await ask(new PermissionAsk("Write", """{"file_path":"notes.txt","content":"x"}"""));
         var absolute = await ask(new PermissionAsk("Edit", $$"""{"file_path":{{System.Text.Json.JsonSerializer.Serialize(Path.Combine(copy, "sub", "a.txt"))}}}"""));
 
-        Assert.NotEqual(VerdictKind.Deny, relative.Kind);
-        Assert.NotEqual(VerdictKind.Deny, absolute.Kind);
+        Assert.DoesNotContain(VerdictKind.Deny, new[] { relative.Kind, absolute.Kind });
     }
 
     [Theory]
@@ -71,12 +70,10 @@ public class PermissionTests
 
         await world.Work.AnswerAsync(new QuestionId(question.Id["question/".Length..]), Outcome.Refused, "not this one", world.Actors.Owner, World.Bound);
         var denied = await asking;
-        Assert.Equal(VerdictKind.Deny, denied.Kind);
-        Assert.Contains("not this one", denied.Reason);
+        Assert.Equal((VerdictKind.Deny, true), (denied.Kind, denied.Reason!.Contains("not this one")));
         var call = await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Class == "permission");
         Assert.Equal(("lines.call.answered.bare", "outcome.refused"), (call.Detail!.Words!.Key, call.Detail.Words.Parts!["outcome"].Key));   // the owner's press is said by its outcome alone
-        Assert.DoesNotContain(detail[12..^2], System.Text.Json.JsonSerializer.Serialize(call));   // its kind and its places, never the raw arguments nor a machine path
-        Assert.DoesNotContain(@"\\outside", System.Text.Json.JsonSerializer.Serialize(call));
+        Assert.All(new[] { detail[12..^2], @"\\outside" }, never => Assert.DoesNotContain(never, System.Text.Json.JsonSerializer.Serialize(call)));   // its kind and its places, never the raw arguments nor a machine path
     }
 
     [Fact]
@@ -125,8 +122,7 @@ public class PermissionTests
         for (var i = 0; i < 3; i++) Assert.Equal(VerdictKind.AllowOnce, (await ask(new PermissionAsk("Bash", """{"command":"git push origin work"}"""))).Kind);   // the seed passes a push
 
         var counted = await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Class == "allowed" && r.Title.Words!.Args!["count"] == "3");
-        Assert.Equal("work.kind.remote.push", counted.Title.Words!.Parts!["kind"].Key);
-        Assert.Empty(world.Facts(line).OfType<Called>());
+        Assert.Equal(("work.kind.remote.push", 0), (counted.Title.Words!.Parts!["kind"].Key, world.Facts(line).OfType<Called>().Count()));
     }
 
     [Theory]
@@ -157,8 +153,7 @@ public class PermissionTests
         Assert.Equal(["role", "words"], ask.Fields);   // no line, session or sender: the tool is served on this line's connection
         var answer = await ask.Handler(new Dictionary<string, string> { ["role"] = "reviewer", ["words"] = $"is it sound? stub:say {said} fine" }, World.Bound).WaitAsync(TimeSpan.FromSeconds(60));
 
-        Assert.StartsWith(expected, answer);
-        Assert.Contains("fine", answer);
+        Assert.Equal((true, true), (answer.StartsWith(expected, StringComparison.Ordinal), answer.Contains("fine")));
         var call = await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Class == "tool");   // the tool served, with its answer, on the rail's Calls card
         Assert.Equal(("lines.call.tool", "ask", "actor.holder"), (call.Title.Words!.Key, call.Title.Words.Args!["tool"], call.Detail!.Words!.Parts!["by"].Key));
         Assert.Equal((said == "YES" ? "outcome.pass" : "outcome.red", "lines.call.answered"), (call.Detail.Words.Parts["outcome"].Key, call.Detail.Words.Key));
@@ -311,8 +306,8 @@ public class PermissionTests
         Assert.Equal(RowState.NeedsYou, question.State);
         Assert.Equal(RunMode.Ask, world.Spy.Started.First(r => r.Prompt.Contains("stub:allowkeys")).Mode);
         Assert.Equal("default", File.ReadAllText(Path.Combine(world.StubHome, "mode")));   // the harness's own ask mode, set before the prompt
-        await world.Until(line, f => f.OfType<PartMode>().Any(), "the mode the agent reported next");
-        var opened = world.Facts(line).OfType<PartOpened>().Single();   // what the agent reported once open, kept by what its asks come to, then what it reported later
+        await world.Until(line, f => f.OfType<PartMode>().Any(), "the mode the agent reported next");   // what it reported once open, kept by what its asks come to, then later
+        var opened = world.Facts(line).OfType<PartOpened>().Single();
         Assert.Equal((("asks", "default"), new PartMode(1, "full", "bypassPermissions", false)), ((opened.Access, opened.Mode), world.Facts(line).OfType<PartMode>().Single()));
     }
 }

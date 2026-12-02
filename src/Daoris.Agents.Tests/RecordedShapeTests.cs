@@ -96,20 +96,12 @@ public class RecordedShapeTests : IDisposable
         Assert.Equal(adapter == "codex-acp" ? Asking.Review : Asking.Own, own);                                          // Codex's `agent` asks only what its own review finds unsafe
         if (r.Root["askMode"] is null) return;   // recorded of Claude only
         var account = await SignedIn(r);
-        JsonObject Served(Action<JsonObject> change)
-        {
-            var turn = r.At("askMode.served").DeepClone().AsObject();
-            change(turn["updates"]!.AsArray().Single(u => u!["ask"] is not null)!["ask"]!["toolCall"]!.AsObject());
-            return turn;
-        }
-        var codex = Recording.Load("codex-acp").At("turns").AsArray().SelectMany(t => t!["updates"]!.AsArray()).First(u => u!["_meta"]?["is_mcp_tool_call"] is not null)!.DeepClone().AsObject();
-        codex["rawInput"]!["server"] = "daoris";
-        codex["rawInput"]!["tool"] = "say";
+        JsonObject Served(Action<JsonObject> change) { var turn = r.At("askMode.served").DeepClone().AsObject(); change(turn["updates"]!.AsArray().Single(u => u!["ask"] is not null)!["ask"]!["toolCall"]!.AsObject()); return turn; }
         Replay(h.Home("a"), SignedState(r, "signedIn").With("session/new", Ok(r.At("askMode.sessionNew.result"))).With("session/set_mode", r.At("askMode.setMode").DeepClone().AsObject())
             .With("session/prompt", Then(r.At("askMode.prompt").DeepClone().AsObject(), Served(_ => { }), Served(c => c["_meta"]!["claudeCode"]!["mcpServer"]!["source"] = "project"),
-                Served(c => c["_meta"]!["claudeCode"]!["toolName"] = "mcp__daoris__push"), Served(c => { c.Clear(); foreach (var (k, v) in codex) c[k] = v?.DeepClone(); }))));
-        Directory.CreateDirectory(Path.Combine(h.Dir.Path, ".claude"));
-        File.WriteAllText(Path.Combine(h.Dir.Path, ".claude", "settings.local.json"), """{"permissions":{"allow":["Bash(npm test:*)"]}}""");   // the repository's own allow rules, honoured
+                Served(c => c["_meta"]!["claudeCode"]!["toolName"] = "mcp__daoris__push"),   // a server of that name the agent set up itself, then a tool the run does not serve
+                Served(c => { c.Remove("_meta"); c["rawInput"] = new JsonObject { ["server"] = "daoris", ["tool"] = "say", ["arguments"] = c["rawInput"]!.DeepClone() }; }))));   // as Codex's recorded MCP call names one
+        File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(h.Dir.Path, ".claude")).FullName, "settings.local.json"), """{"permissions":{"allow":["Bash(npm test:*)"]}}""");   // the repository's own allow rules, honoured
         var asks = new List<PermissionAsk>();
 
         var (run, facts) = await h.Start(h.Request("rm", TestAgents.StubReplay, account: account, ask: (ask, _) => { lock (asks) asks.Add(ask); return Task.FromResult(PermissionVerdict.AllowOnce); })
@@ -121,11 +113,7 @@ public class RecordedShapeTests : IDisposable
         Assert.Equal((shipped.AskModeId, new ModeRan(reported, Asking.Asks, PreAllowed: true)), (set, run.Mode));
         var recorded = r.At("askMode.prompt.updates").AsArray().Where(u => u!["ask"] is not null).Select(u => u!["ask"]!["toolCall"]!["rawInput"]!["command"]!.GetValue<string>());
         Assert.Equal(recorded, asks.Select(a => JsonNode.Parse(a.Detail)!["command"]!.GetValue<string>()));
-        for (var turn = 0; turn < 4; turn++)
-        {
-            await run.SayAsync("say", CancellationToken.None);
-            await facts.ThroughTurn();
-        }
+        for (var i = 0; i < 4; i++) { await run.SayAsync("say", CancellationToken.None); await facts.ThroughTurn(); }   // the four served asks
         Assert.Equal(["Bash", "Bash", "mcp__daoris__say", "mcp__daoris__push"], asks.Select(a => a.Tool));
         Assert.Equal(Enumerable.Repeat("allow-once", 6), File.ReadAllLines(Path.Combine(h.Home("a"), "answers")));
         await run.CancelAsync();
