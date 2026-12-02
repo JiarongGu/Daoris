@@ -8,8 +8,7 @@ namespace Daoris.Kernel.Rows;
 /// with the arguments. A part carries parts one level down (an actor its role) and those carry none, checked at construction.</summary>
 public sealed record Words(string Key, IReadOnlyDictionary<string, string>? Args = null, IReadOnlyDictionary<string, Words>? Parts = null)
 {
-    public IReadOnlyDictionary<string, Words>? Parts { get; init; } = Parts is null || Parts.Values.All(p => p.Parts is null || p.Parts.Values.All(q => q.Parts is null)) ? Parts
-        : throw new ArgumentException("a part of words carries parts one level down and no further", nameof(Parts));
+    public IReadOnlyDictionary<string, Words>? Parts { get; init; } = Parts is null || Parts.Values.All(p => p.Parts is null || p.Parts.Values.All(q => q.Parts is null)) ? Parts : throw new ArgumentException("a part of words carries parts one level down and no further", nameof(Parts));
 }
 
 /// <summary>Exactly one is set, checked at construction: chrome is translated (Words), authored content passes as written.</summary>

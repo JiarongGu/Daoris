@@ -117,14 +117,10 @@ public static class CastRoles
     public static readonly IReadOnlyList<string> All = ["builder", "reader", "permissions", "supervisor", "panel"];
 }
 
-/// <summary>The one wording of a role and of a place, as `Actors.Worded` is of an actor: a role Daoris names is its catalogue word (`role.&lt;id&gt;`), one a workspace
-/// configured stands as written; the machine is `place.machine`, and any other place the repository it names (`machine/&lt;name&gt;`, or the rest of a deeper path).</summary>
+/// <summary>The one wording of a role and of a place, as `Actors.Worded` is of an actor: a role Daoris names is its catalogue word (`role.&lt;id&gt;`), one a workspace configured stands as written; the machine is `place.machine`, any other place the repository it names (`machine/&lt;name&gt;`, or the rest of a deeper path).</summary>
 public static class Wording
 {
     static readonly HashSet<string> Named = [.. CastRoles.All, "build", "intake", "desk"];
-
     public static Rows.Words Role(string role) => Named.Contains(role) ? new("role." + role) : new("role.named", new Dictionary<string, string> { ["role"] = role });
-
-    public static Rows.Words Place(string place) => place == "machine" ? new("place.machine")
-        : new("place.repository", new Dictionary<string, string> { ["name"] = place.StartsWith("machine/", StringComparison.Ordinal) ? place["machine/".Length..] : place });
+    public static Rows.Words Place(string place) => place == "machine" ? new("place.machine") : new("place.repository", new Dictionary<string, string> { ["name"] = place.StartsWith("machine/", StringComparison.Ordinal) ? place[8..] : place });
 }

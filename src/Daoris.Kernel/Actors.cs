@@ -97,15 +97,13 @@ public sealed class Actors : IActors
             ActorKind.Owner => new Words("actor.owner"),
             ActorKind.Anonymous => new Words("actor.anonymous"),
             ActorKind.Plugin => new Words("actor.plugin", Args(("plugin", role?[(role.IndexOf(':') + 1)..]))),   // its scope is `plugin:<id>`
-            ActorKind.Job => role is null ? new Words("actor.job.background") : JobRoles.Contains(role) ? new Words("actor.job." + role) : new Words("actor.job", null, Role(role)),
+            ActorKind.Job => role is null ? new Words("actor.job.background") : JobRoles.Contains(role) ? new Words("actor.job." + role) : new Words("actor.job", null, new Dictionary<string, Words> { ["role"] = Wording.Role(role) }),
             _ => new Words("actor." + (role == "desk" ? "desk" : role is null ? "unnamed" : line is null ? "holder" : "agent") + (agent is null ? ".alone" : ""),
-                Args(("agent", agent)), role is null or "desk" ? null : Role(role)),
+                Args(("agent", agent)), role is null or "desk" ? null : new Dictionary<string, Words> { ["role"] = Wording.Role(role) }),   // the role a part, in the reader's language
         };
     }
 
     static readonly HashSet<string> JobRoles = ["work", "delivery", "lines", "intake", "bus"];
-
-    static Dictionary<string, Words> Role(string role) => new() { ["role"] = Wording.Role(role) };   // a part of the actor's words, said in the reader's language
 
     public bool SameFamily(Actor a, Actor b) => a.Kind != ActorKind.Anonymous && b.Kind != ActorKind.Anonymous && a.Family == b.Family;
 
