@@ -86,7 +86,7 @@ public class PermissionTests
 
         var asking = ask(new PermissionAsk("Bash", Input(copy + Path.DirectorySeparatorChar, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) + Path.DirectorySeparatorChar)));
         var question = await QuestionAbout(world, "git push --force");
-        Assert.Equal("Bash " + Input("", "~" + Path.DirectorySeparatorChar), (await World.RowWhere(world.WorkRows("question"), r => r.Id == "evidence/" + question.Id["question/".Length..])).Title.Authored);   // as written: no machine path, since rows stay on the desktop
+        Assert.Equal("Bash " + Input("", "~" + Path.DirectorySeparatorChar), (await World.RowWhere(world.WorkRows("question"), r => r.Id == "evidence/" + question.Id["question/".Length..])).Title.Authored);   // as written, but the copy relative and the home `~`: the one exception 09-rows.md makes, rows never leaving the desktop
         await world.Work.AnswerAsync(new QuestionId(question.Id["question/".Length..]), Outcome.Pass, "go on", world.Actors.Owner, World.Bound);
 
         Assert.Equal(VerdictKind.AllowOnce, (await asking).Kind);
