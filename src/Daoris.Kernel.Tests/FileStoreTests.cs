@@ -139,6 +139,7 @@ public class FileStoreTests
     [Theory]
     [InlineData("pid:2147483000")]
     [InlineData("not a lock")]
+    [InlineData("")]   // a holder that died between creating its file and writing it
     public void A_lock_file_that_names_no_pid_and_start_has_no_holder_and_is_taken(string text)
     {
         using var dir = new Scratch();

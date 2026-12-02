@@ -112,10 +112,10 @@ public sealed class FileStore
             {
                 // Gone again by now (its holder just released) or a delete still pending: another try decides.
                 if (!File.Exists(path)) { if (e is IOException) continue; return null; }
-                // A file with no text yet is a holder still writing it, and one that cannot be read is held. A holder that cannot be read as a pid and a start (an
-                // older build's, or damaged) is read as absent: deleting its file is refused while a live holder has it open, and done when none has.
+                // A file that cannot be read is held. A holder that cannot be read as a pid and a start (an older build's, damaged, or empty: one still writing it,
+                // or one that died before it wrote) is read as absent: deleting its file is refused while a live holder has it open, and done when none has.
                 var text = TextOrNull(path);
-                if (string.IsNullOrEmpty(text)) return null;
+                if (text is null) return null;
                 var owner = Parse(text);
                 holder = owner?.Pid;
                 if ((owner is null || !HeldProcesses.IsRunning(owner.Value.Pid, owner.Value.Start, whenUnreadable: true)) && TryDelete(path)) continue;
