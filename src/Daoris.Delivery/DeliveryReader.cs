@@ -5,7 +5,7 @@ using Daoris.Kernel;
 
 namespace Daoris.Delivery;
 
-/// <summary>The reader: an agent of another family than the builder's, asked in the run's copy (Agents' inquiry: read-only, every permission
+/// <summary>The reader: an agent of a family the declaration names, asked in the run's copy (Agents' inquiry: read-only, every permission
 /// ask denied, ended at the deadline), given the change against the line and the repository's brief. What it says begins `PASS` or `RED`
 /// (then its findings); anything else is Broken. This unit reads the verdict; Agents never reads the words.</summary>
 public sealed partial class Delivery

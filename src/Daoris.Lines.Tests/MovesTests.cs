@@ -347,8 +347,9 @@ public class MovesTests
         Assert.Contains("not your memory", facts.OfType<TurnEnded>().Single(t => t.Part == 2).Last);
         Assert.Equal(world.Spy.Started[0].WorkingDirectory, world.Spy.Started[1].WorkingDirectory);   // the same copy
         var makers = world.Lines.MakersOf(line.Value).Select(m => world.Actors.Get(m)!).ToList();   // each part's actor, the vendor its agent states
-        Assert.Equal(["stub", "stub-quiet"], makers.Select(m => m.Vendor));
-        Assert.Single(makers.Select(m => m.Family).Distinct());   // a hand-over is of the maker's lineage
+        Assert.Equal(["stub", "stub-quiet"], makers.Select(m => m.Agent));
+        Assert.Single(makers.Select(m => m.Session).Distinct());   // a hand-over keeps the session, so the part handed over to cannot check the work either
+        Assert.Equal(makers.Select(m => m.Id), world.Lines.MakersOfRun(world.Facts(line).OfType<Started>().Single().Run));   // a run's id is not its line's
 
         await world.Lines.StopAsync(line, "enough", Bound);
         Assert.Equal("stopped", (await Assert.ThrowsAsync<LineRefusedException>(() => world.Lines.HandOverAsync(line, TestAgents.Stub, world.Actors.Owner, Bound))).Reason);

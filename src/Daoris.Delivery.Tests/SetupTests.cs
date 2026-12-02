@@ -49,7 +49,7 @@ public class SetupTests
     const string Declared = """{ "paths": { "router": "docs/README.md" }, "gates": [ { "name": "checks", "run": "node t.ts" } ] }""";
     static readonly Dictionary<string, string?> Draft = new() { ["readers"] = "openai, anthropic", ["doctrine"] = "yes" };
 
-    static Setup Make(IDoctrine? doctrine = null, FakeCast? cast = null, string? builder = null) => new(doctrine ?? new FakeDoctrine(), (_, _, _) => throw new InvalidOperationException("nothing pushes here"), cast ?? new FakeCast(), agent => agent switch { "claude-code" => "anthropic", "codex-acp" => "openai", _ => null }, _ => builder);
+    static Setup Make(IDoctrine? doctrine = null, FakeCast? cast = null) => new(doctrine ?? new FakeDoctrine(), (_, _, _) => throw new InvalidOperationException("nothing pushes here"), cast ?? new FakeCast());
 
     static Dictionary<string, string> Tree(string folder) => Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
         .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}.git{Path.DirectorySeparatorChar}"))
@@ -326,24 +326,6 @@ public class SetupTests
 
         Assert.True(plan.Ready);
         Assert.Equal(("daoris.json", null, "main"), (plan.Files.Single().Path, plan.Files[0].Before, Declaration.Parse(plan.Files[0].After).Line));
-    }
-
-    [Fact]
-    public async Task A_reader_that_could_never_read_is_warned_of_in_words_and_the_owner_still_decides()
-    {
-        using var scratch = new Scratch();
-        var repo = Repo.Seeded(scratch, Declared, null);
-        var cast = new FakeCast();
-        var setup = Make(cast: cast, builder: "claude-code");   // the vendors are the agents' own
-
-        var family = await setup.PlanAsync(Rig.Id, repo.Folder, new Dictionary<string, string?> { ["readers"] = "anthropic" }, Rig.Bound);
-        var agent = await setup.PlanAsync(Rig.Id, repo.Folder, new Dictionary<string, string?> { ["readers"] = "openai", ["cast/reader"] = "claude-code/any" }, Rig.Bound);
-
-        Assert.Equal(("delivery.setup.warn.family", "delivery.setup.warn.family.why", "anthropic"), (Assert.Single(family.Warnings).Title.Key, family.Warnings[0].Why.Key, family.Warnings[0].Why.Args!["family"]));   // a short title, and why with where the requirement goes
-        Assert.Equal(("delivery.setup.warn.cast", "delivery.setup.warn.cast.why", "claude-code"), (Assert.Single(agent.Warnings).Title.Key, agent.Warnings[0].Why.Key, agent.Warnings[0].Why.Args!["agent"]));
-        var drafted = await setup.PlanAsync(Rig.Id, repo.Folder, new Dictionary<string, string?> { ["readers"] = "openai", ["cast/builder"] = "codex-acp/any" }, Rig.Bound);   // the draft's builder, not the default, is who builds
-        Assert.Equal("openai", Assert.Single(drafted.Warnings).Why.Args!["family"]);
-        Assert.True(family.Ready && agent.Ready);   // a warning never stops the plan
     }
 
     [Fact]

@@ -157,6 +157,31 @@ public class HostTests
     }
 
     [Fact]
+    public async Task A_check_a_review_statement_puts_to_a_role_names_the_builder_of_the_runs_line_as_its_maker()
+    {
+        using var home = new Home();
+        var repo = home.NewRepo();
+        await home.ServeAsync();
+        await SetUp(home, repo);
+        await home.OkAsync("policy", "set", "daoris:line.land", "machine/r", "review:supervisor");   // the landing's requirement: the supervisor reviews
+
+        await home.OkAsync("ask", "r", "Add b.txt\nstub:build b.txt feature");
+
+        var path = Path.Combine(home.Folder, "work", "questions.jsonl");
+        await home.UntilAsync("the check asked", _ => TryRead(path, out var text) && text.Contains("change.check"), "rows");
+        TryRead(path, out var asked);
+        var maker = Regex.Match(asked, "\"[Mm]akers\":\\[\"(actor-[0-9a-f]+)\"").Groups[1].Value;   // the run's id is not its line's: the host maps one to the other
+        Assert.NotEqual("", maker);
+        Assert.Contains(ActorFacts(home), f => f["id"]!.GetValue<string>() == maker && f["role"]?.GetValue<string>() == "builder");
+    }
+
+    static bool TryRead(string path, out string text)
+    {
+        try { using var s = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete); text = new StreamReader(s).ReadToEnd(); return true; }
+        catch (IOException) { text = ""; return false; }
+    }
+
+    [Fact]
     public async Task With_an_intake_role_cast_one_ask_about_two_repositories_publishes_two_quests_the_unnamed_ones_on_the_supervisors_yes_and_the_owner_dispatches_nothing()
     {
         using var home = new Home();
@@ -219,7 +244,7 @@ public class HostTests
         var builders = facts.Where(f => f["type"]!.GetValue<string>() == "minted" && f["role"]?.GetValue<string>() == "builder").ToList();
         Assert.True(builders.Count >= 2);   // the resume that was refused and the briefed part after it are each minted
         Assert.Contains(facts, f => f["type"]!.GetValue<string>() == "ended" && f["id"]!.GetValue<string>() == builders[0]["id"]!.GetValue<string>() && f["why"]!.GetValue<string>() == "interrupted");
-        Assert.All(builders, b => Assert.Equal(builders[0]["family"]!.GetValue<string>(), b["family"]!.GetValue<string>()));
+        Assert.All(builders, b => Assert.Equal(builders[0]["session"]!.GetValue<string>(), b["session"]!.GetValue<string>()));
         Assert.NotEqual(builders[0]["epoch"]!.GetValue<string>(), builders[^1]["epoch"]!.GetValue<string>());
     }
 

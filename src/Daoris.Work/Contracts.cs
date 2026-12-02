@@ -12,9 +12,6 @@ public sealed record WorkOptions(string Home, Bus Bus, IClock? Clock = null, IAc
 
     /// <summary>The roles the host casts at the machine outside any repository's set-up, and the agents and accounts each may be cast to; the window's Settings offers a form for each.</summary>
     public MachineCasting? Machine { get; init; }
-
-    /// <summary>The vendor an agent kind states (the maker of the model behind it), which a holder's actor carries and a review's walk reads; none for a kind it does not know.</summary>
-    public Func<string, string?>? VendorOf { get; init; }
 }
 
 /// <summary>The roles cast at the machine outside set-up, and what may hold them now (read when the rows are built, so a new account shows).</summary>
@@ -75,7 +72,7 @@ public interface IWork
     /// <summary>Raised after a change of the questions moved a subject's count of earlier questions, so a row that shows it is built again then.</summary>
     event Action? EarlierChanged;
     /// <summary>The actor is the one the channel the answer came through was opened to, never named in the answer. The owner's questions take the owner;
-    /// an answer from a family of the asker or of a maker of the work judged is refused as `own-work`. Tier is what the answering session ran on.</summary>
+    /// an answer from a session of the asker or of a maker of the work judged is refused as `own-work`. Tier is what the answering session ran on.</summary>
     Task AnswerAsync(QuestionId id, Daoris.Kernel.Outcome outcome, string words, Actor by, CancellationToken ct, string? tier = null);
     /// <summary>The question's answer, one of the five outcomes, once it has one: read from its facts, and `TimedOut` at its deadline. Asking again
     /// with the same asker, role, place and subject returns the same question until its asker takes the answer, so a wait that was cancelled or a

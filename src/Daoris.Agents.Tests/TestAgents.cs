@@ -33,7 +33,7 @@ sealed class StubAdapter(AgentId id, bool quiet, bool models = true) : AgentAdap
     readonly ClaudeAdapter words = new(Path.GetTempPath());   // only its failure words are read
 
     public override AgentId Id { get; } = id;
-    public override string Vendor => Id.Value;
+    public override string Family => Id.Value;
     public override IReadOnlyList<string> Models => models ? ["stub-small", "stub-large"] : [];
     public override string AccountKey => "stub";
     public override string? HomeVariable => "DAORIS_STUB_HOME";

@@ -331,8 +331,6 @@ sealed class FakeAnswerers : IAnswerers
     public bool Owner { get; set; }
     /// <summary>The role a Review statement on a landing names; the owner's, when set, comes first.</summary>
     public string? Role { get; set; }
-    /// <summary>The vendors that made the run's work, as the default builder of the rigs does: a reader of one is not allowed.</summary>
-    public List<string> MakerVendors { get; } = ["stub"];
     public List<string> Asked { get; } = [];
     public List<(string Why, string IfYes, string IfNo, string? Kind)> Words { get; } = [];
     public IReadOnlyList<string>? OwnerPaths { get; private set; }
@@ -385,7 +383,6 @@ sealed class FakeAnswerers : IAnswerers
         return Owner ? "owner" : Role;
     }
 
-    public bool Allows(RunId run, string vendor) => !MakerVendors.Contains(vendor);
 }
 
 /// <summary>The process id a gate wrote in its copy, read only once the writer has let go and it parses: null until then. A read while the gate still

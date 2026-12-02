@@ -37,7 +37,7 @@ including the glob timeout that applies only on a statement stricter than Allow.
 
 **Effect** is one of:
 - `Allow`: done, nobody asked;
-- `Review`: the `Reviewer` role's holder answers, never of a maker's lineage or vendor (separation of duties, D395: `Separation.Allows`);
+- `Review`: the review of a request (a permission ask, a landing, a quest): the `Reviewer` role's holder answers, never from a session that made the work (separation of duties, D395: `Separation.Allows`); a check, of a result (a gate, a reader, a holder reading a change), is the same rule under another name;
 - `Owner`: root answers.
 
 `Made`, `By`, `Used` and `Uses` are kept on every statement, seed or not: they are what tidying reads (IAM's last

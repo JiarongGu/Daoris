@@ -110,9 +110,9 @@ public class ProveTests
     }
 
     [Fact]
-    public async Task A_reader_of_another_family_reads_the_change_in_the_copy_with_every_ask_denied_and_its_pass_lands_the_run()
+    public async Task A_reader_of_a_declared_family_reads_the_change_in_the_copy_with_every_ask_denied_and_its_pass_lands_the_run()
     {
-        using var rig = new Rig(Readers(), files: [.. Files, ("AGENTS.md", "stub:twice RED narrating first|PASS")]);
+        using var rig = new Rig(Readers("\"stub-quiet\""), files: [.. Files, ("AGENTS.md", "stub:twice RED narrating first|PASS")]);
         await rig.SignIn("a");
         var (run, commit) = await Submitted(rig);
         await rig.Delivery.LookAsync(Bound);
@@ -133,7 +133,7 @@ public class ProveTests
     [InlineData("another-agent", null, null)]
     public async Task A_reader_starts_with_the_model_and_effort_casting_gives_the_reader_role_only_when_the_row_is_for_its_agent(string agent, string? model, string? effort)
     {
-        using var rig = new Rig(Readers(), files: [.. Files, ("AGENTS.md", "stub:say PASS")]);
+        using var rig = new Rig(Readers("\"stub-quiet\""), files: [.. Files, ("AGENTS.md", "stub:say PASS")]);
         rig.Casting = new CastOnce("reader", new Casted(agent, "any", "stub-large", "high"));
         rig.Open();
         await rig.SignIn("a");
@@ -142,31 +142,6 @@ public class ProveTests
 
         var start = Assert.Single(rig.Spy.Started);
         Assert.Equal((model, effort), (start.Model, start.Effort));
-    }
-
-    [Fact]
-    public async Task A_reader_is_never_of_a_vendor_that_made_the_runs_work()
-    {
-        using var rig = new Rig(Readers(), files: Brief("PASS"));
-        rig.Answerers.MakerVendors[0] = "stub-quiet";
-        await rig.SignIn("a");
-        var (run, _) = await Submitted(rig);
-        await rig.Delivery.LookAsync(Bound);
-
-        Assert.Equal(["agent:stub"], rig.All(run).OfType<Asked>().Select(a => a.Answerer));
-    }
-
-    [Fact]
-    public async Task A_run_handed_over_between_vendors_has_no_reader_allowed_and_its_reading_goes_to_the_holder_at_once()
-    {
-        using var rig = new Rig(Readers(), files: Brief("PASS"));
-        rig.Answerers.MakerVendors.Add("stub-quiet");   // both vendors made it
-        await rig.SignIn("a");
-        var (run, _) = await Submitted(rig);
-        await rig.Delivery.LookAsync(Bound);
-
-        Assert.Equal(["holder"], rig.All(run).OfType<Asked>().Select(a => a.Answerer));
-        Assert.Equal(["reader"], rig.Answerers.Asked);   // vacant at once: the question reaches the owner by its exit, never a timeout
     }
 
     [Fact]
@@ -187,13 +162,15 @@ public class ProveTests
         var (again, _) = await Submitted(folded);
         await folded.Delivery.LookAsync(Bound);
         Assert.Equal((Step.Done, 1), (folded.Delivery.Judge(again).Step, Asks(folded, again, "checks").Count()));
+        Assert.Equal(["checks"], folded.Delivery.RequiredOf(again));   // folded, never listed twice
+        Assert.Equal(["checks", "supervisor"], rig.Delivery.RequiredOf(run));
         Assert.Empty(folded.Answerers.Asked);
     }
 
     [Fact]
     public async Task A_readers_RED_returns_its_findings_and_the_requirement_row_says_who_read_and_which_tier()
     {
-        using var rig = new Rig(Readers(), files: [.. Files, ("AGENTS.md", "stub:twice PASS too soon|  RED the loop never ends")]);
+        using var rig = new Rig(Readers("\"stub-quiet\""), files: [.. Files, ("AGENTS.md", "stub:twice PASS too soon|  RED the loop never ends")]);
         await rig.SignIn("a");
         var (run, _) = await Submitted(rig);
         await rig.Delivery.LookAsync(Bound);
@@ -265,7 +242,6 @@ public class ProveTests
     public async Task A_refusal_is_asked_of_another_family_then_of_the_roles_holder_whose_refusal_stops_the_run_and_returns_its_copy()
     {
         using var rig = new Rig(Readers(), max: 2, files: Brief("stub:refuse"));
-        rig.Answerers.MakerVendors[0] = "other";
         await rig.SignIn("a");
         var (run, _) = await Submitted(rig);
         await rig.Delivery.LookAsync(Bound);
@@ -287,7 +263,6 @@ public class ProveTests
     public async Task A_broken_answer_is_asked_again_by_the_runs_timer_after_one_four_and_sixteen_minutes_and_then_counts_as_refused()
     {
         using var rig = new Rig(Readers("\"stub\""), files: Brief("I think it is fine"), bus: true);
-        rig.Answerers.MakerVendors.Clear();
         await rig.SignIn("a");
         var (run, _) = await Submitted(rig);   // only the bus wakes the run: no look is asked for, only the clock moves
         foreach (var (minutes, broken) in new[] { (1, 1), (4, 2), (16, 3) })
@@ -327,7 +302,6 @@ public class ProveTests
     public async Task A_candidate_that_arrives_while_the_run_waits_to_land_is_proved_again_only_for_what_changed(string how, int checks, int readings)
     {
         using var rig = new Rig(Both, files: Brief("PASS"));
-        rig.Answerers.MakerVendors.Clear();
         await rig.SignIn("a");
         var (run, _) = await Submitted(rig);
         var leases = rig.Leases;

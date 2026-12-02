@@ -4,23 +4,18 @@ namespace Daoris.Kernel.Tests;
 
 public class SeparationTests
 {
-    static Actor Agent(Actors actors, string vendor, Actor? from = null) =>
-        actors.Mint(ActorKind.Agent, from, from is not null, new ActorScope("builder", Agent: "a-" + vendor, Vendor: vendor));
-
     [Fact]
-    public void A_checker_of_a_makers_lineage_is_never_allowed_and_a_vendor_bars_only_a_review()
+    public void A_checker_is_never_of_a_session_that_made_the_work_whether_handed_over_or_a_helper_and_a_fresh_session_of_the_same_model_is()
     {
         using var dir = new Scratch();
         var actors = new Actors(dir.Path, new FakeClock());
-        var maker = Agent(actors, "anthropic");
-        var helper = Agent(actors, "openai", maker);   // a hand-over: the maker's lineage, another vendor
-        var sameVendor = Agent(actors, "anthropic");
-        var other = Agent(actors, "openai");
+        var part = actors.Mint(ActorKind.Agent, null, false, new ActorScope("builder", Agent: "claude-code"));
+        var handed = actors.Mint(ActorKind.Agent, part, true, new ActorScope("builder", Agent: "codex-acp"));   // a hand-over keeps the session
+        var helper = actors.Mint(ActorKind.Agent, handed, true, new ActorScope("helper"));   // so does a helper a part starts
+        var fresh = actors.Mint(ActorKind.Agent, null, false, new ActorScope("reader", Agent: "claude-code"));   // the same model, a session of its own
 
-        Assert.Equal((false, false), (Separation.Allows(helper, [maker], false), Separation.Allows(helper, [maker], true)));   // lineage, on every check
-        Assert.Equal((true, false), (Separation.Allows(sameVendor, [maker], false), Separation.Allows(sameVendor, [maker], true)));   // vendor, on a review only
-        Assert.True(Separation.Allows(other, [maker], true));
-        Assert.Equal((false, true), (Separation.Allows("anthropic", [maker], true), Separation.Allows("openai", [maker], true)));   // a holder not yet started has only its vendor
-        Assert.True(Separation.Allows((string?)null, [maker], true));   // no agent behind it, no vendor to bar
+        Assert.Equal((false, false, false), (Separation.Allows(handed, [part]), Separation.Allows(helper, [part]), Separation.Allows(helper, [handed])));
+        Assert.True(Separation.Allows(fresh, [part, handed, helper]));
+        Assert.True(Separation.Allows(Actor.Anonymous, [part]));
     }
 }

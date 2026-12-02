@@ -174,11 +174,19 @@ public sealed class Lines : ILines, IDisposable
         lock (sync) return [.. lines.Values];
     }
 
-    /// <summary>The actors of a line's parts, hand-overs included: who made its work, which Delivery's reviews and Work's answers keep apart from its checkers.</summary>
+    /// <summary>The actors of a line's parts, hand-overs included: who made its work, whose sessions Work's answers to a check or a review keep apart.</summary>
     public IReadOnlyList<string> MakersOf(string line)
     {
-        lock (sync) return lines.TryGetValue(line, out var found) ? [.. found.State.Parts.Select(p => p.Actor).OfType<string>()] : [];
+        lock (sync) return lines.TryGetValue(line, out var found) ? Makers(found) : [];
     }
+
+    /// <summary>The same for the line that holds a run (a run's id is not its line's: it is derived from its quest's); none for a run no line here holds.</summary>
+    public IReadOnlyList<string> MakersOfRun(string run)
+    {
+        lock (sync) return lines.Values.FirstOrDefault(l => l.RunValue == run) is { } found ? Makers(found) : [];
+    }
+
+    static IReadOnlyList<string> Makers(Line line) => [.. line.State.Parts.Select(p => p.Actor).OfType<string>()];
 
     Line Find(LineId line)
     {

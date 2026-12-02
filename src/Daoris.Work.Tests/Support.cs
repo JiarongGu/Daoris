@@ -17,12 +17,12 @@ sealed class Scratch : IDisposable
     }
 
     /// <summary>A work unit over this home as the host composes one: its actors, and a bus of its own under the home.</summary>
-    public Work Work(FakeClock? clock = null, MachineCasting? machine = null, Func<string, string?>? vendorOf = null)
+    public Work Work(FakeClock? clock = null, MachineCasting? machine = null)
     {
         clock ??= new FakeClock();
         var actors = new Actors(System.IO.Path.Combine(Path, "actors"), clock);
         var bus = new Bus(System.IO.Path.Combine(Path, "bus"), clock, actors.Mint(ActorKind.Job, null, false, new ActorScope("bus")));
-        return new(new WorkOptions(Path, bus, clock, actors) { Machine = machine, VendorOf = vendorOf });
+        return new(new WorkOptions(Path, bus, clock, actors) { Machine = machine });
     }
 
     public void Dispose()

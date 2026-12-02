@@ -19,10 +19,8 @@ public interface IAnswerers
     Task<HolderAnswer> AnsweredAsync(string question, CancellationToken ct);
     /// <summary>The run's receipt: the next ask about the same candidate is a new question. Taken before its answer, the question is withdrawn.</summary>
     Task TakeAsync(RunId run, string question, CancellationToken ct);
-    /// <summary>Who the policy makes review landing these paths on the line, judged at the place of the <paramref name="repo"/>: `owner`, a role's name, or null where none must (a string, so neither side sees Access).</summary>
+    /// <summary>Who the policy makes review (Access's Review effect on a request) landing these paths on the line, judged at the place of the <paramref name="repo"/>: `owner`, a role's name, or null where none must (a string, so neither side sees Access).</summary>
     string? Reviewer(RepoId repo, string line, IReadOnlyList<string> paths);
-    /// <summary>Whether a reviewer behind a model of this <paramref name="vendor"/> may review the run's change (never one of a maker's vendor: separation of duties).</summary>
-    bool Allows(RunId run, string vendor);
 }
 
 /// <summary>Who answers for a role when a line asks, by the line's id: the question's id, or null when nobody supervises it. An ask whose answer the

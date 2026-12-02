@@ -16,14 +16,14 @@ public sealed record Places(Func<RepoId, string>? OfRepo = null, Func<RunId, IRe
 /// <summary>Delivery's port, answered by this unit: a question to the holder of the role that answers a requirement (through the cast and up the
 /// line; vacant where nobody holds it, until its exit reaches the owner, its deadline a day past that; the `owner` requirement theirs at once: whether to
 /// land the change, with the line's session as where to look), at the place of the run's repository (the composition's places), its answer read from
-/// the question's facts, the run's receipt, and who the policy makes review a landing (the owner, or a role), judged at that place. A reader's vendor is allowed as the run's makers' is not. A run's questions are asked as
+/// the question's facts, the run's receipt, and who the policy makes review a landing (the owner, or a role), judged at that place. A check of a run whose makers (the sessions that made its work, through the composition's places) are not known is the owner's, never any holder's. A run's questions are asked as
 /// the run's own actor, a job scoped to Delivery and the run, minted once per run in this process, each about one candidate (its subject is
 /// `run/commit`), so an answer about one candidate is never read for the next.</summary>
 public sealed class Answerers(Work work, Places? places = null, IClock? clock = null) : IAnswerers
 {
     /// <summary>The act of landing a run's candidate on its line; the owner's card for it decides on the repository and the commit, as its evidence. A requirement
     /// passed up (a reader's, a gate's) is a review of that commit: yes passes the check, no sends the change back to its builder.</summary>
-    public const string Land = IAnswerers.Land, Review = "change.review";
+    public const string Land = IAnswerers.Land, Check = "change.check";
 
     readonly Places where = places ?? new();
     readonly IClock time = clock ?? new SystemClock();
@@ -34,13 +34,15 @@ public sealed class Answerers(Work work, Places? places = null, IClock? clock = 
     public async Task<string?> AskAsync(RunId run, RepoId repo, string commit, string role, string why, CancellationToken ct, string ifYes = "", string ifNo = "", string? kind = null, IReadOnlyList<string>? paths = null)
     {
         var (place, deadline, subject) = (where.Of(repo), work.PastVacancy(time.Now), $"{run.Value}/{commit}");   // asked whoever holds the role: one nobody holds waits vacant, and its exit reaches the owner
+        var makers = where.Makers(run);
+        var unknown = role != "owner" && kind is null && !makers.Any(m => work.Actors.Get(m) is not null);   // a check of a run whose makers are not known fails toward the owner, never to anyone
         var question = role == "owner"   // the policy made landing these paths the owner's: theirs at once, never a role's vacancy first
             ? new Question($"delivery:{run.Value}", "none", null, true, $"Land {repo.Value}'s change {commit[..Math.Min(7, commit.Length)]} on its line?", "the change lands on the line",
                 "the change does not land and the run stops", "the line's session, where its builder made the change", "the risk policy makes landing these paths the owner's", deadline, subject)
                 { ActKind = Land, Evidence = $"{repo.Value} {commit}", Paths = paths }
             : new Question($"delivery:{run.Value}", "none", role, false, $"{role}: {why}", ifYes, ifNo, "", "", deadline, subject)
-                { ActKind = kind ?? Review, Evidence = $"{repo.Value} {commit}" };   // a decision code could not make (a conflict, an abandoned route) is a landing's, a requirement a review, both of this commit
-        question = question with { Place = place, Makers = where.Makers(run) };
+                { ActKind = kind ?? Check, Evidence = $"{repo.Value} {commit}", NoChecker = unknown };   // a decision code could not make (a conflict, an abandoned route) is a landing's, a requirement a check, both of this commit
+        question = question with { Place = place, Makers = makers };
         return (await work.AskAsync(question, Asker(run), ct)).Value;   // the one asked before while its answer is untaken
     }
 
@@ -51,7 +53,6 @@ public sealed class Answerers(Work work, Places? places = null, IClock? clock = 
     public string? Reviewer(RepoId repo, string line, IReadOnlyList<string> paths) =>
         work.Access.Evaluate(Request.Act(Land, where.Of(repo), $"line:{line}", paths)) is var decision && decision.Effect == Effect.Allow ? null : decision.Effect == Effect.Owner ? "owner" : decision.Reviewer;
 
-    public bool Allows(RunId run, string vendor) => Separation.Allows(vendor, where.Makers(run).Select(work.Actors.Get).OfType<Actor>(), true);
 }
 
 /// <summary>The kernel's casting ports, answered by this unit: the cast row of a role at a repository's place, read afresh on each call, and the rows a

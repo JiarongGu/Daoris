@@ -213,7 +213,6 @@ sealed class SetupRows(Home home, Units units, IClock clock, Action<string> log)
                     shape: Shape.Item, state: RowState.Todo, @class: "change"));
         }
         rows.AddRange(changes);
-        foreach (var warning in plan.Warnings) rows.Add(Make(Next(), "plan", repo, new Text(warning.Title, null), new Text(warning.Why, null), state: RowState.NeedsYou, shape: Shape.Item, @class: "warn"));   // it never stops Apply
         foreach (var stop in plan.Stops) rows.Add(Make(Next(), "plan", repo, new Text(stop, null), state: RowState.Failed, shape: Shape.Item, @class: "stop"));
         if (plan.Ready)
         {
@@ -265,7 +264,7 @@ sealed class SetupRows(Home home, Units units, IClock clock, Action<string> log)
     /// (Claude)"), and a declared list none of them is, as written; never a word the owner types.</summary>
     List<Row> ReaderOptions(string id, string repo, string value)
     {
-        var known = units.Fleet.Known.Select(a => a.Vendor).ToHashSet(StringComparer.Ordinal);
+        var known = units.Fleet.Known.Select(a => a.Family).ToHashSet(StringComparer.Ordinal);
         return [.. known.Append(value).Where(f => f.Length > 0).Distinct().Order(StringComparer.Ordinal)
             .Select(f => Make($"{id}/{f}", "choice", repo, known.Contains(f) ? Say($"host.setup.family.{f}") : Text.Written(f)))];
     }

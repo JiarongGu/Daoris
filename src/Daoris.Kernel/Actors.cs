@@ -4,11 +4,11 @@ namespace Daoris.Kernel;
 
 public enum ActorKind { Owner, Agent, Job, Anonymous, Plugin }
 
-/// <summary>Where an actor works, given at its start and never changed by itself; Agent is the kind of agent behind it, where one is; Vendor is the maker of the model behind it (the agent's own statement).</summary>
-public sealed record ActorScope(string? Role = null, string? Line = null, string? Repository = null, string? Agent = null, string? Vendor = null);
+/// <summary>Where an actor works, given at its start and never changed by itself; Agent is the kind of agent behind it, where one is.</summary>
+public sealed record ActorScope(string? Role = null, string? Line = null, string? Repository = null, string? Agent = null);
 
 /// <summary>Who acted: an opaque id never reused, minted by the core. Ended is why it ended, null while it lives.</summary>
-public sealed record Actor(string Id, ActorKind Kind, string? StartedBy, string Family, string? Role, string? Line, string? Repository, string Epoch, string? Ended = null, string? Agent = null, string? Vendor = null)
+public sealed record Actor(string Id, ActorKind Kind, string? StartedBy, string Session, string? Role, string? Line, string? Repository, string Epoch, string? Ended = null, string? Agent = null)
 {
     /// <summary>The one actor of a caller the core opened no channel to: it reads and does `none`-class acts.</summary>
     public static readonly Actor Anonymous = new("anonymous", ActorKind.Anonymous, null, "anonymous", null, null, null, "-");
@@ -19,8 +19,8 @@ public interface IActors
     string Epoch { get; }
     /// <summary>The owner's seat in this epoch: the actor of the console (later the window) that runs the host.</summary>
     Actor Owner { get; }
-    /// <summary>A new actor; its family is its starter's when inherited (and there is a starter), else its own.</summary>
-    Actor Mint(ActorKind kind, Actor? startedBy, bool inheritFamily, ActorScope scope);
+    /// <summary>A new actor; its session (the Daoris session it serves) is its starter's when inherited (and there is a starter), else its own.</summary>
+    Actor Mint(ActorKind kind, Actor? startedBy, bool inheritSession, ActorScope scope);
     void End(Actor actor, string why);
     Actor? Get(string id);
     /// <summary>One actor in words, by what the core knows of it (kind, role, agent) as catalogue keys with arguments, never its id; an id no actor of this home has is `actor.unknown`. Reads an
@@ -32,8 +32,8 @@ public interface IActors
 /// from an earlier one as interrupted.</summary>
 public sealed class Actors : IActors
 {
-    sealed record ActorFact(string Type, string Id, ActorKind? Kind = null, string? StartedBy = null, string? Family = null, string? Role = null,
-        string? Line = null, string? Repository = null, string? Epoch = null, string? Why = null, string? Agent = null, string? Vendor = null);
+    sealed record ActorFact(string Type, string Id, ActorKind? Kind = null, string? StartedBy = null, string? Session = null, string? Role = null,
+        string? Line = null, string? Repository = null, string? Epoch = null, string? Why = null, string? Agent = null);
 
     readonly FactLog<ActorFact> log;
     readonly object gate = new();
@@ -57,14 +57,14 @@ public sealed class Actors : IActors
 
     public string Epoch { get; }
 
-    public Actor Mint(ActorKind kind, Actor? startedBy, bool inheritFamily, ActorScope scope)
+    public Actor Mint(ActorKind kind, Actor? startedBy, bool inheritSession, ActorScope scope)
     {
         var id = "actor-" + Guid.NewGuid().ToString("N")[..12];
-        var family = inheritFamily && startedBy is not null ? startedBy.Family : id;
-        var actor = new Actor(id, kind, startedBy?.Id, family, scope.Role, scope.Line, scope.Repository, Epoch, Agent: scope.Agent, Vendor: scope.Vendor);
+        var session = inheritSession && startedBy is not null ? startedBy.Session : id;
+        var actor = new Actor(id, kind, startedBy?.Id, session, scope.Role, scope.Line, scope.Repository, Epoch, Agent: scope.Agent);
         lock (gate)
         {
-            log.Append(new ActorFact("minted", id, kind, startedBy?.Id, family, scope.Role, scope.Line, scope.Repository, Epoch, Agent: scope.Agent, Vendor: scope.Vendor));
+            log.Append(new ActorFact("minted", id, kind, startedBy?.Id, session, scope.Role, scope.Line, scope.Repository, Epoch, Agent: scope.Agent));
             known[id] = actor;
         }
         return actor;
@@ -105,20 +105,18 @@ public sealed class Actors : IActors
 
     Dictionary<string, Actor> All() => log.Fold(new Dictionary<string, Actor>(), (all, f) =>
     {
-        if (f.Type == "minted") all[f.Id] = new(f.Id, f.Kind!.Value, f.StartedBy, f.Family!, f.Role, f.Line, f.Repository, f.Epoch!, Agent: f.Agent, Vendor: f.Vendor);
+        if (f.Type == "minted") all[f.Id] = new(f.Id, f.Kind!.Value, f.StartedBy, f.Session!, f.Role, f.Line, f.Repository, f.Epoch!, Agent: f.Agent);
         else if (all.TryGetValue(f.Id, out var a) && a.Ended is null) all[f.Id] = a with { Ended = f.Why };
         return all;
     });
 }
 
-/// <summary>Separation of duties, written once: who may check what others made. Lineage is never a maker's, on every check (never check your own work);
-/// for a review of a run's change the vendor is never a maker's either (a check from another maker of model). The owner is root and never a maker. An
-/// anonymous caller shares no lineage; an actor with no agent has no vendor, and is never barred by one.</summary>
+/// <summary>Separation of duties, written once: neither a check (of a result: a gate, a reader, a holder reading a change) nor a review (of a request) is ever
+/// answered from a session that made the work, whatever the model: even the same one in a fresh session reaches its own conclusions. A session is the Daoris session
+/// an actor serves; a part handed over to another agent keeps it, and so does any helper a part starts (`Mint`'s inherit flag is the one way): none of them checks or reviews the session's work. A checker or holder starts its own. The owner is root and never a maker; an anonymous caller
+/// shares no session.</summary>
 public static class Separation
 {
-    public static bool Allows(Actor checker, IEnumerable<Actor> makers, bool review) =>
-        checker.Kind == ActorKind.Anonymous || makers.All(m => m.Kind == ActorKind.Anonymous || m.Family != checker.Family) && Allows(checker.Vendor, makers, review);
-
-    /// <summary>A checker not yet an actor (a holder still to be started, a reader) has no lineage of a maker's, only its vendor.</summary>
-    public static bool Allows(string? vendor, IEnumerable<Actor> makers, bool review) => !review || vendor is null || makers.All(m => m.Vendor != vendor);
+    public static bool Allows(Actor checker, IEnumerable<Actor> makers) =>
+        checker.Kind == ActorKind.Anonymous || makers.All(m => m.Kind == ActorKind.Anonymous || m.Session != checker.Session);
 }

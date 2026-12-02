@@ -128,7 +128,7 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
     string? Own(QuestionAnswer answered) => answered.Reason is null && Options.Actors.Get(answered.By)?.Kind is ActorKind.Agent or ActorKind.Plugin ? answered.Words : null;
 
     /// <summary>A question of the line's builder to a role or (no role) the owner: each ask its own, asked from the line's place and by its deadline; the
-    /// actors of the line's parts made the work asked about, so none of their families answers it. What it asked to run (evidence) and the places it names
+    /// actors of the line's parts made the work asked about, so none of their sessions answers it. What it asked to run (evidence) and the places it names
     /// are the owner's card's, which says the rest in the catalogue's words; the words are the holder's.</summary>
     Question Asked(string? role, string? actKind, string place, string words, string? evidence = null, string? places = null, Suggestion? suggestion = null)
     {

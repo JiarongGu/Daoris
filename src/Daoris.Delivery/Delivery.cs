@@ -128,6 +128,9 @@ public sealed partial class Delivery : IDelivery, IDisposable
         await ActAsync(id, ct);   // takes what the run asked, owed now
     }
 
+    /// <summary>What the run's candidate must pass now, in order (a test's seam).</summary>
+    internal IReadOnlyList<string> RequiredOf(RunId run) => Requirements(Fold(run.Value));
+
     public Waiting Judge(RunId run) => Judgement.Of(Fold(run.Value), Requirements(Fold(run.Value)));
 
     public async IAsyncEnumerable<RunFact> Watch(RunId run, [EnumeratorCancellation] CancellationToken ct)

@@ -100,7 +100,7 @@
   "lines.story.said-lines": { "en": "What Daoris told the builder", "zh": "Daoris 对构建者说的话" },
   "lines.story.red.gate": { "en": "Daoris passed on: the {gate} check is red", "zh": "Daoris 转达：检查 {gate} 未通过" },
   "lines.story.red.gate-moved": { "en": "Daoris passed on: the {gate} check is red. It runs as the line declares it; the candidate's change to it takes effect only once the owner moves it on the line", "zh": "Daoris 转达：检查 {gate} 未通过。它按主线的声明运行；候选提交对它的修改，只有在主人把它移到主线上之后才生效" },
-  "lines.story.red.reader": { "en": "Daoris passed on: the reader found problems", "zh": "Daoris 转达：审阅者发现了问题" },
+  "lines.story.red.reader": { "en": "Daoris passed on: the reader found problems", "zh": "Daoris 转达：检查者发现了问题" },
   "lines.story.red.conflict": { "en": "Daoris passed on: the change conflicts with its line", "zh": "Daoris 转达：改动与主线冲突" },
   "lines.story.red.stopped": { "en": "The owner stopped this run: the builder is told, and what it commits next is submitted again", "zh": "主人停止了这次交付：已告知构建者，它接下来的提交会重新送交" },
   "lines.story.unchanged": { "en": "Finished with nothing to land: the builder said the ask needs no change", "zh": "已完成，无需合入：构建者说明此请求不需要改动" },

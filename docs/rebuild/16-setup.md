@@ -38,9 +38,6 @@ its `daoris.json` or `daoris.lock`, or the casting of its roles moved; Apply rea
   and where the plan changes files (a plan of casting rows alone changes none), uncommitted work in the checkout, a line
   that does not exist, a main checkout on another branch, and a
   planned path the repository ignores (named, with the shallowest part of it git ignores; nothing is force-added).
-- **What it warns of**, never a stop (the owner decides): a reader vendor that is the builder's (it never reads its builder's work), and a reader role cast to
-  an agent of the builder's vendor (the holder path passes over no vendor on a review, so that agent would read its own vendor's work), each a short title and a detail
-  that says where the reader requirement goes when no vendor named can read: the reader role's holder, then the supervisor, then the owner. The vendors are the agents' own (`AgentInfo.Vendor`); the builder is read from the draft over the casting (the `cast/builder` choice, else the default builder `Units.Builder`), as a line builds with the agent the builder row covering its repository casts, else `Units.Builder`. A run handed over between vendors is judged when it runs (Delivery reads the run's makers), not here. The readers row and the reader role's row each name the other.
 - **What the owner accepts**: one commit on the line, as whom it commits (the repository's own identity, else Daoris's: an item, never a stop), with its message (the first set-up's where the repository had no declaration, else what changes: *set
   the syntax gate*); the push where chosen; the doctrine's managed block
   and skills; the rows written to this machine's casting.

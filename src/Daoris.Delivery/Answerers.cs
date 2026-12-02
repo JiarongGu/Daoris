@@ -10,5 +10,4 @@ public sealed class NobodyAnswers : IAnswerers
     public Task<HolderAnswer> AnsweredAsync(string question, CancellationToken ct) => throw new InvalidOperationException("nobody was asked");
     public Task TakeAsync(RunId run, string question, CancellationToken ct) => Task.CompletedTask;
     public string? Reviewer(RepoId repo, string line, IReadOnlyList<string> paths) => null;
-    public bool Allows(RunId run, string vendor) => true;
 }

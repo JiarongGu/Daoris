@@ -137,8 +137,8 @@ public sealed partial class Delivery
     {
         if (declaration.Gates.Any(g => g.Name == requirement)) return [new Answerer("gate:" + requirement, null)];
         if (requirement != "reader" || declaration.Readers is not { } readers || options.Agents is not { } agents || options.Inquirer is null) return [];
-        // A reader is of a declared vendor the agents state, and of none that made the run's work (Answerers: a hand-over from one vendor to another leaves none, so the holder is asked).
-        return [.. agents.Known.Where(info => readers.Families.Contains(info.Vendor, StringComparer.OrdinalIgnoreCase) && options.Answerers.Allows(new RunId(id), info.Vendor)).Select(info => new Answerer($"agent:{info.Id.Value}", info.Id))];
+        // A reader is an agent of a family the declaration names, and nothing else: that a check never comes from a session that made the work is Work's rule on its answer.
+        return [.. agents.Known.Where(info => readers.Families.Contains(info.Family, StringComparer.OrdinalIgnoreCase)).Select(info => new Answerer($"agent:{info.Id.Value}", info.Id))];
     }
 }
 

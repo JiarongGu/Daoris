@@ -17,6 +17,7 @@ namespace Daoris.Lines;
 /// wakes the line to do again what it left undone, 1, 4 and 16 minutes after the fault, then every 16.</summary>
 internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, FactLog<LineFact> log)
 {
+    internal string RunValue => run.Value;
     const int LastCap = 4_000, FindingsCap = 4_000, TurnBudget = 28_000, FailureCap = 300;
     internal const string StallWait = "stalled";
     internal const string NudgeWords = "The run is waiting for a commit of your work on this branch. Commit what you have and end your turn.";
@@ -207,9 +208,9 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         // judge. What the part records is the mode the agent reported running in, never the one asked for.
         var cast = Options.Casting.Of(CastRoles.Builder, new RepoId(state.Started.Repo));
         var tier = cast is not null && cast.Agent == agent.Value ? cast : null;
-        // A builder is an actor of its own; a part that goes on from an earlier one (a resume, a part after a restart, a hand-over) is of that part's family, the first of a line a fresh one.
+        // A builder is an actor of its own; a part that goes on from an earlier one (a resume, a part after a restart, a hand-over) keeps that part's session, the first of a line a fresh one.
         var previous = state.Parts.LastOrDefault()?.Actor is { } before ? Options.Actors.Get(before) : null;
-        var actor = Options.Actors.Mint(ActorKind.Agent, previous, previous is not null, new ActorScope(CastRoles.Builder, id, state.Started.Repo, agent.Value, Options.Agents.Known.FirstOrDefault(k => k.Id == agent)?.Vendor));
+        var actor = Options.Actors.Mint(ActorKind.Agent, previous, previous is not null, new ActorScope(CastRoles.Builder, id, state.Started.Repo, agent.Value));
         var tools = ToolsOf(actor);
         var started = await Options.Agents.StartAsync(new StartRequest(agent, account, copy.Path, prompt, tier?.Model, tier?.Effort, resume,
             tools, (ask, _) => Asks.PermitAsync(ask, actor, Life),

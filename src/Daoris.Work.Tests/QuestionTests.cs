@@ -99,7 +99,7 @@ public class QuestionTests
         Assert.Equal([("work.tried.unset", "role.reader", "place.named ws/repo"), ("work.tried.unset", "role.supervisor", "place.named ws/repo"), ("work.tried.unset", "role.supervisor", "place.named ws"), ("work.tried.unset", "role.supervisor", "place.machine")], tried);   // a workspace never reads as a repository
         Assert.Equal(["yes", "no"], row.Acts.Select(a => a.Verb));
         var again = s.Work();
-        var (same, review) = (await again.AskAsync(ToRole(what: "the same wait, said otherwise"), Ct), await again.AskAsync(ToRole() with { ActKind = Answerers.Review, Subject = "run-2" }, Ct));
+        var (same, review) = (await again.AskAsync(ToRole(what: "the same wait, said otherwise"), Ct), await again.AskAsync(ToRole() with { ActKind = Answerers.Check, Subject = "run-2" }, Ct));
         Assert.Equal((id, (Words?)null, Outcome.Red), (same, (await again.Rows.Single(r => r.Kind == "question").PressAsync(new Press($"question/{review.Value}", "no", null, null, again.Actors.Owner), Ct)).Refusal, (await again.Answer(review)).Outcome));   // the owner's no to a review sends the change back, as its holder's NO does
     }
 
@@ -235,28 +235,21 @@ public class QuestionTests
     }
 
     [Fact]
-    public async Task A_review_never_stands_at_a_holder_of_a_makers_vendor_and_its_answer_is_refused_while_a_supervisors_say_is_not_barred_by_vendor()
+    public async Task A_check_is_never_answered_from_a_session_that_made_the_work_and_a_hand_over_or_a_helper_keeps_that_session()
     {
-        static string? Vendor(string agent) => agent == "claude-code" ? "anthropic" : "openai";
         using var s = new Scratch();
-        Cast(s, Row("reader", "machine", "claude-code"), Row("supervisor", "machine", "codex-acp"));
-        var work = s.Work(vendorOf: Vendor);
-        var claude = work.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("builder", Agent: "claude-code", Vendor: "anthropic"));
-        var codex = work.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("builder", Agent: "codex-acp", Vendor: "openai"));
-        var review = ToRole() with { ActKind = "change.review" };
+        Cast(s, Row("reader", "machine"));
+        var work = s.Work();
+        var part = work.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("builder", Agent: "claude-code"));
+        var handed = work.Actors.Mint(ActorKind.Agent, part, true, new ActorScope("builder", Agent: "codex-acp"));   // a hand-over keeps the session
+        var helper = work.Actors.Mint(ActorKind.Agent, handed, true, new ActorScope("helper"));   // so does a helper a part starts
+        var fresh = work.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("reader", Agent: "claude-code"));   // the same model in a session of its own
+        var id = await work.AskAsync(ToRole() with { ActKind = "change.check", Makers = [part.Id, handed.Id] }, Ct);
+        await work.BindHolderAsync(id, fresh.Id, work.Unanswered().Single().Holder!, Ct);
 
-        var one = await work.AskAsync(review with { Makers = [claude.Id] }, Ct);   // the reader row is the makers' vendor: the walk goes up to the supervisor
-        Assert.Equal("codex-acp", work.Unanswered().Single(q => q.Id == one.Value).Holder!.Agent);
-        var both = await work.AskAsync(review with { Makers = [claude.Id, codex.Id], Subject = "run-2" }, Ct);   // a hand-over: both vendors made it, nobody is allowed
-        Assert.Equal("exit", work.QuestionOf(both.Value)!.Held);   // vacant, and the cast here waits none: the owner's, never a timeout
-        var say = await work.AskAsync(ToRole("reader") with { ActKind = "line.say", Makers = [claude.Id], Subject = "run-3" }, Ct);   // no review: the lineage rule alone
-        Assert.Equal("claude-code", work.Unanswered().Single(q => q.Id == say.Value).Holder!.Agent);
-
-        var sameVendor = work.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("reader", Agent: "claude-code", Vendor: "anthropic"));
-        await work.BindHolderAsync(one, sameVendor.Id, work.Unanswered().Single(q => q.Id == one.Value).Holder!, Ct);   // started all the same, as a holder of the makers' vendor
-        Assert.Equal("work.refused.own-work", await Refusal(() => work.AnswerAsync(one, Outcome.Pass, "fine", sameVendor, Ct)));
-        await work.BindHolderAsync(say, sameVendor.Id, work.Unanswered().Single(q => q.Id == say.Value).Holder!, Ct);
-        await work.AnswerAsync(say, Outcome.Pass, "go on", sameVendor, Ct);
+        foreach (var by in new[] { part, handed, helper })
+            Assert.Equal("work.refused.own-work", await Refusal(() => work.AnswerAsync(id, Outcome.Pass, "mine", by, Ct)));
+        await work.AnswerAsync(id, Outcome.Pass, "fine", fresh, Ct);
     }
 
     [Fact]

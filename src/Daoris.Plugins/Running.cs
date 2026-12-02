@@ -6,7 +6,7 @@ using Daoris.Kernel;
 namespace Daoris.Plugins;
 
 /// <summary>A plugin that speaks runs beside the Host on the one line peer (wire 1): `deliver` to it (a request with its id, the key it performs under,
-/// its kind and body; or a fact it subscribes to, as its pointer: ids and codes only), `answer` and `emit` from it. Each start mints a `Plugin` actor of a family of its own,
+/// its kind and body; or a fact it subscribes to, as its pointer: ids and codes only), `answer` and `emit` from it. Each start mints a `Plugin` actor of a session of its own,
 /// bound to that process: what it emits is that actor's, its kinds prefixed `&lt;id&gt;/` (so never a core kind), and it ends only requests delivered
 /// to it. It is started when something is due to it and ended when idle; its end, a crash among them, ends what it had open `Broken`. Its wire is
 /// bounded: a plugin that lets its queue fill or a write overrun, writes a line past its bound, or sends too much in a second is ended `Broken`, and

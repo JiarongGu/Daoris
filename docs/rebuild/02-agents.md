@@ -77,7 +77,7 @@ public sealed record PermissionVerdict(VerdictKind Kind, string? Reason = null);
 
 public interface IAgents
 {
-    IReadOnlyList<AgentInfo> Known { get; }               // what exists, with the models each offers and its vendor, the maker of its model (stated by its adapter: anthropic, openai; empty: not known to Daoris)
+    IReadOnlyList<AgentInfo> Known { get; }               // what exists, with the models each offers and its family name, which a declaration's reader picks match (stated by its adapter: anthropic, openai; no rule reads it; empty: not known to Daoris)
     Task<Run> StartAsync(StartRequest request, CancellationToken ct);  // refuses an unknown agent, a model or mode not offered, an account of another agent or one off, naming what exists;
                                                            // refuses a resume under an account other than the conversation's, naming both (a conversation lives in its account's home)
     Task<Used?> ReadUsageAsync(AccountId account, CancellationToken ct);  // no model turn; one per account at a time, timed out, never at its limit; null when nothing was read

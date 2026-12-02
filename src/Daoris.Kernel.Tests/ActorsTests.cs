@@ -15,9 +15,9 @@ public class ActorsTests
         var helper = actors.Mint(ActorKind.Agent, builder, true, new ActorScope("helper"));
         var holder = actors.Mint(ActorKind.Agent, builder, false, new ActorScope("reviewer"));
 
-        Assert.False(Separation.Allows(helper, [builder], false));
-        Assert.True(Separation.Allows(holder, [builder], false));
-        Assert.True(Separation.Allows(Actor.Anonymous, [builder], false));
+        Assert.False(Separation.Allows(helper, [builder]));
+        Assert.True(Separation.Allows(holder, [builder]));
+        Assert.True(Separation.Allows(Actor.Anonymous, [builder]));
         Assert.Equal(builder.Id, helper.StartedBy);
         Assert.Equal(3, new[] { builder.Id, helper.Id, holder.Id }.Distinct().Count());
         Assert.Equal("line-1", actors.Get(builder.Id)!.Line);
@@ -62,7 +62,7 @@ public class ActorsTests
         Assert.NotEqual(first.Epoch, second.Epoch);
         Assert.Equal("interrupted", second.Get(before.Id)!.Ended);
         Assert.Equal("done", second.Get(finished.Id)!.Ended);
-        Assert.False(Separation.Allows(after, [before], false));
+        Assert.False(Separation.Allows(after, [before]));
         Assert.Null(second.Get(after.Id)!.Ended);
     }
 }

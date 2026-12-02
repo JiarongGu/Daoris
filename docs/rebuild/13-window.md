@@ -137,7 +137,7 @@ cast as the `assistant` role (`17-assistant.md`, D393). It is Agents' `Desk` (a 
 the machine, else the first agent with a ready account. It runs in the mode that row says (`own` where none: its agent's default, where the harness's own review decides what
 it reads and writes), in a folder of its own, and its permission asks that reach Daoris go through the one ruler and rules of a builder's ask, for its role at the machine
 (a rule answers, else the owner's question with once and always); its brief names no folder (the accounts, the repositories, what is not set up or cast, whether anything was
-asked). The conversation is an `Agent` actor of the role `assistant`, started by the owner's words (a family of its own), minted when it begins. Each turn is story rows: the owner's
+asked). The conversation is an `Agent` actor of the role `assistant`, started by the owner's words (a session of its own), minted when it begins. Each turn is story rows: the owner's
 words, and the agent's with the agent and the tier that ran, which only the tier the agent reports as having run sets (else *its tier not reported*; a new turn starts with none).
 Its served tools (the Host's `DeskTools`: `add_repository`, `add_account`, `sign_in`, `set_setting`, `cast`, `apply_setup`, and the typed read-only `read_setup` (a repository's
 declaration: line, push, gates, readers; who holds each role there with its account, model, effort, mode and the place it is cast at) and `read_accounts` (each account's agent and
@@ -293,9 +293,9 @@ let go. No new shape was needed.
   as `work.kind.<kind>` (*Deleting data*, *A line is landed*), its detail what yes and no do, a key of its own for a landing (`work.land.detail`), the one decision
   Delivery puts to a role as a landing's (a conflict its rebases did not settle, a route's landing abandoned: kind `line.land`, which only that decision passes
   through `IAnswerers.AskAsync`; titled *A landing conflict to decide*, `work.land.decide`), a requirement Delivery passes up to its role's holder (a reader's or a
-  gate's: kind `change.review`, `work.review.detail`: yes passes the check and the change goes on to land, no sends it back to its builder, the owner's no as a holder's
+  gate's: kind `change.check`, `work.check.detail`: yes passes the check and the change goes on to land, no sends it back to its builder, the owner's no as a holder's
   NO, red), both said wherever they are held, at an exit or a vacancy by a variant that leads with since or until and ends with *What was tried:*
-  (`work.land.decide.exit`, `.vacant`; `work.review.exit`, `.vacant`), a builder's say (kind `line.say`), which is agents' talk while a supervisor holds it and the
+  (`work.land.decide.exit`, `.vacant`; `work.check.exit`, `.vacant`), a builder's say (kind `line.say`), which is agents' talk while a supervisor holds it and the
   owner's card once vacant (shown, nothing to answer) and at its exit, by the same exit variant (`work.say.exit`: since when, what yes and no tell the builder, then *What was tried:*), and a publishing
   (`work.publish.detail`), else the places a permission ask names (`work.permission.detail`), the asker a part; its `What`, with the YES/NO
   instruction, and the asker's English (`IfYes`, `IfNo`, `WhereToLook`, `HowKnown`) are its holder's prompt's, and a question with no kind waiting at a holder says
