@@ -1,3 +1,5 @@
+using Daoris.Access;
+using Request = Daoris.Access.Request;
 using Daoris.Kernel;
 using Xunit;
 
@@ -73,8 +75,7 @@ public class PortTests
         var answerers = new Answerers(work, new Places(OfRepo: r => $"machine/ws/{r.Value}"));
         Assert.False(answerers.NeedsOwner(new RepoId("alpha"), "main", ["a.cs"]));
 
-        var proposal = await work.ProposeAsync([new("line.land", "machine/ws/alpha", "owner", null)], Ct);
-        await work.AcceptAsync(proposal.Id, proposal.Digest, work.Actors.Owner, Ct);
+        await work.Access.SetAsync(new Statement("*", "daoris:line.land", "machine/ws/alpha", null, Effect.Owner, null, default, ""), work.Actors.Owner, Ct);
 
         Assert.Equal((true, false), (answerers.NeedsOwner(new RepoId("alpha"), "main", ["a.cs"]), answerers.NeedsOwner(new RepoId("beta"), "main", ["a.cs"])));
         var asked = work.QuestionOf((await answerers.AskAsync(new RunId("r1"), new RepoId("alpha"), "c0ffee1", "owner", "no answerer is ready", Ct))!)!;
@@ -92,8 +93,8 @@ public class PortTests
         using var s = new Scratch();
         var work = s.Work();
         var answerers = new Answerers(work, new Places(OfRepo: r => $"machine/ws/{r.Value}"));
-        var proposal = await work.ProposeAsync([new("line.land", "machine/ws/alpha", "owner", null, ["a.cs"]), new("line.land", "machine/ws/beta", "owner", null)], Ct);
-        await work.AcceptAsync(proposal.Id, proposal.Digest, work.Actors.Owner, Ct);
+        await work.Access.SetAsync(new Statement("*", "daoris:line.land", "machine/ws/alpha", ["a.cs"], Effect.Owner, null, default, ""), work.Actors.Owner, Ct);
+        await work.Access.SetAsync(new Statement("*", "daoris:line.land", "machine/ws/beta", null, Effect.Owner, null, default, ""), work.Actors.Owner, Ct);
         await answerers.AskAsync(new RunId("r1"), new RepoId("alpha"), "c0ffee1", "owner", "", Ct, paths: ["a.cs"]);
         await answerers.AskAsync(new RunId("r2"), new RepoId("beta"), "c0ffee2", "owner", "", Ct, paths: ["a.cs"]);
         var cards = await Rows.Of(work, "question", 4);

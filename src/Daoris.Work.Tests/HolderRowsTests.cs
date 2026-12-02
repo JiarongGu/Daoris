@@ -1,3 +1,5 @@
+using Daoris.Access;
+using Request = Daoris.Access.Request;
 using Daoris.Kernel;
 using Daoris.Kernel.Rows;
 using Xunit;
@@ -63,8 +65,8 @@ public class HolderRowsTests
         var q = new QuestionState("q1", "q1", asked, "role", new Holder("reviewer", "m", "stub", "any"), [], null, 1, t, null, Request: "rq-2", Requests: ["rq-1", "rq-2"]);
         var requests = new Dictionary<string, RequestState>
         {
-            ["rq-1"] = new("rq-1", new Request("role:reviewer@m", t.AddMinutes(30), "q1"), "builder", new RequestEnd(Outcome.TimedOut, "no answer", "bus", null, t.AddMinutes(30)), t),
-            ["rq-2"] = new("rq-2", new Request("role:reviewer@m", t.AddMinutes(45), "q1"), "work", null, t.AddMinutes(30)),
+            ["rq-1"] = new("rq-1", new Daoris.Kernel.Request("role:reviewer@m", t.AddMinutes(30), "q1"), "builder", new RequestEnd(Outcome.TimedOut, "no answer", "bus", null, t.AddMinutes(30)), t),
+            ["rq-2"] = new("rq-2", new Daoris.Kernel.Request("role:reviewer@m", t.AddMinutes(45), "q1"), "work", null, t.AddMinutes(30)),
         };
         Words Who(string? id) => new("actor." + id);
         bool Own(string? id) => id is "holder" or "builder";   // the agents; the bus is a job
@@ -104,7 +106,7 @@ public class HolderRowsTests
         var (shown, earlier) = WorkRows.Bounded([.. Enumerable.Range(1, 25).Select(n => State(n, n % 2 == 0 ? "a1/piece" : "a1")), State(26, "a2"), State(27, "run-1/c1"), State(28, "run-1/c2")], run => run == "run-1");
         var kept = new[] { 1 }.Concat(Enumerable.Range(6, 21)).ToList();   // the open one, the newest twenty of a1 (what it was asked about among them) and a2's one; run-1's left with its row
         Assert.Equal(kept.Select(n => $"question/q{n}").ToHashSet(), WorkRows.QuestionRows(shown, T, id => new Words("actor." + id), _ => false, _ => false).Select(r => r.Id).ToHashSet());
-        Assert.Equal(kept.Select(n => $"request/r{n}").ToHashSet(), WorkRows.RequestRows(shown, id => new RequestState(id, new Request("role:reviewer@m", T, "q"), "b", null, T), id => new Words("actor." + id), _ => false, _ => false, _ => null).Select(r => r.Id).ToHashSet());
+        Assert.Equal(kept.Select(n => $"request/r{n}").ToHashSet(), WorkRows.RequestRows(shown, id => new RequestState(id, new Daoris.Kernel.Request("role:reviewer@m", T, "q"), "b", null, T), id => new Words("actor." + id), _ => false, _ => false, _ => null).Select(r => r.Id).ToHashSet());
         Assert.Equal((4L, false), (WorkRows.AskRows([Ask], [], earlier).Single().Figures!["questions-earlier"], earlier.ContainsKey("run-1")));
     }
 
@@ -113,7 +115,7 @@ public class HolderRowsTests
     {
         static IReadOnlyList<Row> Card(Question q, string held = "owner") => WorkRows.QuestionRows([new QuestionState("q1", "q1", q, held, null, [], null, 1, T, null, held == "vacant" ? T.AddHours(1) : null)], T, id => new Words("actor." + id), _ => true, _ => true, _ => ["supervisor"]);
         var asked = new Question("line:l:ask-1", "m", null, true, "Line l's builder asks to use Bash. Answer YES to allow it or NO to refuse it.\nrm -rf build", "on", "off", "line/l", "door", T.AddHours(1), "l")
-            { ActKind = PermissionAct.Kind, Places = "build", Evidence = "rm -rf build", AskerActor = "builder" };
+            { ActKind = Request.Ask, Places = "build", Evidence = "rm -rf build", AskerActor = "builder" };
         var rows = Card(asked);
         var (card, well) = (rows.Single(r => r.Kind == "question"), rows.Single(r => r.Kind == "evidence"));
         Assert.Equal(("work.kind.permission.ask", "work.permission.detail", "build", "actor.builder", RowState.NeedsYou), (card.Title.Words!.Key, card.Detail!.Words!.Key, card.Detail.Words.Args!["places"], card.Detail.Words.Parts!["asker"].Key, card.State));
@@ -142,6 +144,6 @@ public class HolderRowsTests
         var asked = new Question("asker", "m", null, true, "w", "y", "n", "there", "read", T.AddHours(1), "a1") { Evidence = new string('x', 100), EvidenceLength = 70_000, AskerActor = "builder" };
         string Caption(string? kind) => WorkRows.QuestionRows([new QuestionState("q1", "q1", asked with { ActKind = kind }, "owner", null, [], null, 1, T, null)], T, id => new Words("actor." + id), _ => true, _ => true, _ => ["supervisor"])
             .Single(r => r.Kind == "evidence").Detail!.Words!.Key;
-        Assert.Equal(["work.evidence.cut", "work.evidence.land.cut", "work.evidence.piece.cut"], new[] { PermissionAct.Kind, Answerers.Land, Intake.Publish }.Select(Caption));
+        Assert.Equal(["work.evidence.cut", "work.evidence.land.cut", "work.evidence.piece.cut"], new[] { Request.Ask, Answerers.Land, Intake.Publish }.Select(Caption));
     }
 }

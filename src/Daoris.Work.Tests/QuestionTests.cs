@@ -1,3 +1,5 @@
+using Daoris.Access;
+using Request = Daoris.Access.Request;
 using Daoris.Kernel;
 using Daoris.Kernel.Rows;
 using Xunit;
@@ -12,7 +14,7 @@ public class QuestionTests
     static Question ToRole(string role = "reader", string place = "machine/ws/repo", string asker = "builder-1", string what = "Is this change sound?") =>
         new(asker, "sonnet", role, false, what, "", "", "", "", Deadline, "run-1") { Place = place };
 
-    static Question ToOwner(string what = "Force-push main?", string? act = PermissionAct.Kind) =>
+    static Question ToOwner(string what = "Force-push main?", string? act = Request.Ask) =>
         new("intake-1", "opus", null, true, what, "it ships", "it stays", "the run's row", "read from the diff", Deadline, "run-1") { Place = "machine/ws/repo", ActKind = act };
 
     static void Cast(Scratch s, params string[] rows) =>
@@ -184,8 +186,8 @@ public class QuestionTests
     {
         using var s = new Scratch();
         var work = s.Work();
-        var verdict = work.Judge(new Act("quest.publish", "machine/ws/repo", "line:l1", []));
-        Assert.Equal((Class.Role, "supervisor", "machine quest.publish"), (verdict.Class, verdict.Role, verdict.Rule));   // a kind the table knows, not an unknown one
+        var decision = work.Access.Evaluate(Request.Act("quest.publish", "machine/ws/repo", "line:l1"));
+        Assert.Equal((Effect.Review, "supervisor", "daoris:quest.publish"), (decision.Effect, decision.Reviewer, decision.Statement!.Action));   // an act the policy knows, not an unknown one
         Assert.Equal("work.refused.not-owners", await Refusal(() => work.AskAsync(ToOwner(act: "quest.publish"), Ct)));   // no question to the owner may name it
     }
 
