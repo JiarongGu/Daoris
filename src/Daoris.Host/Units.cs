@@ -18,9 +18,8 @@ namespace Daoris.Host;
 /// the recovery: Copies reconciles the slots it kept, and Lines reopens the lines its home holds (a run's own look resumes it).</summary>
 sealed class Units : IDisposable
 {
-    /// <summary>The agent every line builds with, and its family: the one source a set-up's warnings and Delivery's choice of a reader read (a builder chosen per run after a hand-over is not yet one).</summary>
+    /// <summary>The agent a line builds with where its repository's casting names none; the casting's builder, where there is one, is the one a set-up's warnings and Delivery's choice of a reader read the family of.</summary>
     public static readonly AgentId Builder = AgentId.ClaudeCode;
-    static readonly string BuildersFamily = Families.Of(Builder);
 
     public readonly Accounts Accounts;
     public readonly ToolchainUpdater Updater;
@@ -60,14 +59,15 @@ sealed class Units : IDisposable
         Actors = new Actors(home.Sub("actors"), clock);   // a new epoch: the actors of the one before are ended as interrupted
         Bus = new Bus(home.Sub("bus"), clock, Actors.Mint(ActorKind.Job, null, false, new ActorScope("bus")), log);
         Work = new WorkUnit(new WorkOptions(home.Sub("work"), Bus, clock, Actors) { Gone = run => Delivery?.Gone(run) == true });   // a run's ended questions leave with its row
+        var casts = new Casts(Work, places);
         Plugins = new PluginsUnit(new PluginOptions(home.Sub("plugins"), Bus, Actors, clock) { Log = log });
         Delivery = new DeliveryUnit(new DeliveryOptions(Copies, locate, home.Sub("delivery/runs"), new Leases(new FileStore(home.Sub("delivery/leases")), clock), clock)
         {
             Agents = Fleet,
             Held = new HeldProcesses(home.Sub("delivery/held"), clock),
             Answerers = new Answerers(Work, places, clock),   // a requirement asked, and a landing judged, at the place of the run's repository
-            Casting = new Casts(Work, places),
-            BuilderFamily = _ => BuildersFamily,
+            Casting = casts,
+            Builder = Builder, Inquirer = new AgentInquirer(Fleet),
             Bus = Bus,
             Self = Actors.Mint(ActorKind.Job, null, false, new ActorScope("delivery")),
             Routes = Plugins,
@@ -76,7 +76,7 @@ sealed class Units : IDisposable
         {
             Clock = clock,
             Supervision = new SupervisorQuestions(Work, places, clock), Turn = () => Work.Turn,   // a line asks the supervisor at its repository's place, for a holder's turn
-            Casting = new Casts(Work, places),
+            Casting = casts,
             Accounts = new FleetAccounts(Accounts),
             AccountName = id => Accounts.List().FirstOrDefault(a => a.Id == id)?.Name ?? id.Value,
             Bus = Bus,
@@ -98,7 +98,7 @@ sealed class Units : IDisposable
         }, TaskScheduler.Default);
         foreach (var (quest, repo) in Work.Held(LinesUnit.Taker)) StartLine(quest, repo);   // a start a host's end cut short goes on; a line held is itself
         AccountRows = new AccountRows(Accounts, Fleet, clock);
-        Setup = new Setup(new DoctrineCommand(new HeldProcesses(home.Sub("setup/held"), clock)), Copies.PushAsync, new Casts(Work, places), _ => BuildersFamily);
+        Setup = new Setup(new DoctrineCommand(new HeldProcesses(home.Sub("setup/held"), clock)), Copies.PushAsync, casts, repo => Families.Of(casts.Of(CastRoles.Builder, repo) is { } row ? new AgentId(row.Agent) : Builder));
         Sources = [AccountRows, Copies.Rows, .. Work.Rows, Delivery.Rows, Lines.Rows, Plugins.Rows, Plugins.Served, new StalledRows(Bus, clock)];   // the last: each subject the bus parked
     }
 

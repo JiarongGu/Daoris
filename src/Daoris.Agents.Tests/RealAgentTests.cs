@@ -90,7 +90,7 @@ public class RealAgentTests(ITestOutputHelper output) : IDisposable
     {
         var repo = Repository("A scratch repository.\n");
         var (facts, _) = await OneTurn(AgentId.ClaudeCode, MachineHome(".claude"), repo,
-            "Create a file named hello.txt containing the word hello, commit it with git, then end your turn.", RunMode.Own, PermissionVerdict.AllowForRun);
+            "Create a file named hello.txt containing the word hello, commit it with git, then end your turn.", RunMode.Own, PermissionVerdict.AllowOnce);
 
         Assert.Equal(EndKind.Done, facts.OfType<Ended>().Single().Kind);
         Assert.Contains("hello", File.ReadAllText(Path.Combine(repo, "hello.txt")), StringComparison.OrdinalIgnoreCase);

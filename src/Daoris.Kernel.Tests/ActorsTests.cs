@@ -38,7 +38,6 @@ public class ActorsTests
         Assert.Equal("actor.holder agent=claude-code role=role.permissions", Say(holder.Id));
         Assert.Equal("actor.agent agent=codex role=role.builder", Say(builder.Id));
         Assert.Equal("actor.job.delivery", Say(job.Id));
-        Assert.Equal("actor.job.background", Say(actors.Mint(ActorKind.Job, null, false, new ActorScope()).Id));
         Assert.Equal("actor.job role=role.named:odd", Say(actors.Mint(ActorKind.Job, null, false, new ActorScope("odd")).Id));
         Assert.Equal("actor.holder agent=codex role=role.assistant", Say(actors.Mint(ActorKind.Agent, null, false, new ActorScope("assistant", Agent: "codex")).Id));   // a role like any, named by the catalogue
         Assert.Equal("actor.unnamed.alone", Say(actors.Mint(ActorKind.Agent, null, false, new ActorScope()).Id));
@@ -54,7 +53,7 @@ public class ActorsTests
         using var dir = new Scratch();
         var first = new Actors(dir.Path, new FakeClock());
         var before = first.Mint(ActorKind.Agent, null, false, new ActorScope("builder", "line-1", "r"));
-        var finished = first.Mint(ActorKind.Job, null, false, new ActorScope());
+        var finished = first.Mint(ActorKind.Job, null, false, new ActorScope("bus"));
         first.End(finished, "done");
 
         var second = new Actors(dir.Path, new FakeClock());

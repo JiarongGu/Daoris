@@ -122,7 +122,7 @@ public class FileStoreTests
     {
         using var dir = new Scratch();
         var store = new FileStore(dir.Path);
-        File.WriteAllText(Path.Combine(dir.Path, "doc.lock"), "pid:2147483000");
+        File.WriteAllText(Path.Combine(dir.Path, "doc.lock"), "pid:2147483000 start:2000-01-01T00:00:00.0000000+00:00");
         store.Lock("doc", TimeSpan.Zero).Dispose();
     }
 

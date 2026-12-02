@@ -37,8 +37,7 @@ public sealed record ProcessSpec(string Program, IReadOnlyList<string> Arguments
 public sealed class HeldProcesses
 {
     public HeldProcesses(string recordsFolder, IClock clock);
-    public HeldProcess Start(ProcessSpec spec, string owner);   // records pid, start time, owner beside it
-    public int EndStrays(TimeSpan olderThan);                    // ends recorded processes whose owner is gone; never one without a record
+    public HeldProcess Start(ProcessSpec spec, string owner);   // records pid, start time and owner beside it, for the toolchain's live programs
 }
 public sealed class HeldProcess : IAsyncDisposable
 {
@@ -73,7 +72,7 @@ public sealed record StartRequest(AgentId Agent, AccountId? Account, string Work
 // never the one asked for: a set mode the agent answered, unless an update it sent since says otherwise; none where the open failed.
 public enum RunMode { Own, Ask, Full, Read }
 
-public enum VerdictKind { AllowOnce, AllowForRun, Deny }
+public enum VerdictKind { AllowOnce, Deny }
 public sealed record PermissionVerdict(VerdictKind Kind, string? Reason = null);   // who answers, and whether it waits on the owner, is the caller's
 
 public interface IAgents
@@ -255,7 +254,7 @@ Slice 2 as built (`AgentFleet : IAgents`, `AcpDoor`, `Daoris.Agents.Stub`):
   `configOptions` name by category (`model`, `thought_level`): Claude `model` and `effort`, Codex `model` and
   `reasoning_effort` (a session open, new or resumed, returns them); an agent that offers none leaves the tier asked and not
   acknowledged, as does one that rejects `set_config_option` (-32602), and the open goes on. `Acknowledged` is the
-  option's `currentValue` in the answer. `AllowForRun` is keyed by the tool's kind and
+  option's `currentValue` in the answer. An ask names its tool by
   name (`_meta.claudeCode.toolName`, else `name`). A call with neither is asked with no name, never by its title, a label anyone may write. A call of a tool the run serves, which Claude's ask mode asks
   about too, is Daoris's own: the door allows it and `AskPermission` never hears it. The ask must show the server is the one the session was given
   (`AcpShapes.Served`): on Claude `mcp__daoris__<tool>` with `_meta.claudeCode.mcpServer {name: "daoris", source: "dynamic"}`, so a server named

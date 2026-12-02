@@ -266,19 +266,18 @@ public class StubRunTests : IDisposable
     }
 
     [Fact]
-    public async Task A_permission_ask_goes_to_the_caller_whose_verdict_the_agent_is_told_allow_for_the_run_is_keyed_by_kind_and_name_not_title_and_allow_once_never_picks_an_always_option()
+    public async Task A_permission_ask_goes_to_the_caller_for_each_call_whose_verdict_the_agent_is_told_and_allow_once_never_picks_an_always_option()
     {
         await h.SignedIn(TestAgents.Stub, "a");
         var asked = new List<PermissionAsk>();
         Task<PermissionVerdict> Ask(PermissionAsk ask, CancellationToken _)
         {
             asked.Add(ask);
-            return Task.FromResult(PermissionVerdict.AllowForRun);
+            return Task.FromResult(PermissionVerdict.AllowOnce);
         }
         var (_, facts) = await h.Start(h.Request("stub:allowkeys", ask: Ask));
         Assert.Equal("answers: yes yes yes", One<Said>(await facts.ThroughTurn()).Text);
-        // the second ask has another title but the same kind and name; the third has the first's title with another kind and name
-        Assert.Equal(["Write", "Bash"], asked.Select(a => a.Tool));
+        Assert.Equal(3, asked.Count);   // every call is asked
 
         var (_, denied) = await h.Start(h.Request("stub:allowkeys", ask: (_, _) => Task.FromResult(PermissionVerdict.Deny("not here"))));
         Assert.Equal("answers: no no no", One<Said>(await denied.ThroughTurn()).Text);

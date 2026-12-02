@@ -148,7 +148,7 @@ public class ProveTests
     public async Task A_reader_is_never_of_the_family_of_the_agent_the_repositorys_casting_names_as_its_builder()
     {
         using var rig = new Rig(Readers(), files: Brief("PASS"));
-        rig.BuilderFamily = "stub";   // what the line builds with where nothing is cast: the casting overrides it
+        rig.Builder = new AgentId("stub");   // what the line builds with where nothing is cast: the casting overrides it
         rig.Casting = new CastOnce("builder", new Casted("stub-quiet", "any", null, null));
         rig.Open();
         await rig.SignIn("a");
@@ -233,7 +233,7 @@ public class ProveTests
     public async Task A_refusal_is_asked_of_another_family_then_of_the_roles_holder_whose_refusal_stops_the_run_and_returns_its_copy()
     {
         using var rig = new Rig(Readers(), max: 2, files: Brief("stub:refuse"));
-        rig.BuilderFamily = "other";
+        rig.Builder = new AgentId("other"); rig.Open();
         await rig.SignIn("a");
         var (run, _) = await Submitted(rig);
         await rig.Delivery.LookAsync(Bound);
@@ -250,27 +250,12 @@ public class ProveTests
         await Free(rig);
     }
 
-    [Fact]
-    public async Task A_reader_that_cannot_sign_in_is_asked_again_under_another_account_which_passes()
-    {
-        using var rig = new Rig(Readers(), files: Brief("PASS"));
-        rig.BuilderFamily = "stub-quiet";
-        var one = await rig.SignIn("a");
-        var two = await rig.SignIn("b");
-        File.WriteAllText(Path.Combine(rig.Home("a"), "signed-out"), "");
-        rig.AccountsOf = _ => [one, two];
-        var (run, _) = await Submitted(rig);
-        await rig.Delivery.LookAsync(Bound);
-
-        Assert.Equal([$"agent:stub:{one.Value}", $"agent:stub:{two.Value}"], rig.All(run).OfType<Asked>().Select(a => a.Answerer));
-        Assert.Equal(Step.Done, rig.Delivery.Judge(run).Step);
-    }
 
     [Fact]
     public async Task A_broken_answer_is_asked_again_by_the_runs_timer_after_one_four_and_sixteen_minutes_and_then_counts_as_refused()
     {
         using var rig = new Rig(Readers("\"stub\""), files: Brief("I think it is fine"), bus: true);
-        rig.BuilderFamily = null;
+        rig.Builder = null; rig.Open();
         await rig.SignIn("a");
         var (run, _) = await Submitted(rig);   // only the bus wakes the run: no look is asked for, only the clock moves
         foreach (var (minutes, broken) in new[] { (1, 1), (4, 2), (16, 3) })
@@ -310,7 +295,7 @@ public class ProveTests
     public async Task A_candidate_that_arrives_while_the_run_waits_to_land_is_proved_again_only_for_what_changed(string how, int checks, int readings)
     {
         using var rig = new Rig(Both, files: Brief("PASS"));
-        rig.BuilderFamily = null;
+        rig.Builder = null; rig.Open();
         await rig.SignIn("a");
         var (run, _) = await Submitted(rig);
         var leases = rig.Leases;

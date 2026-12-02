@@ -25,7 +25,7 @@ public sealed record PluginState(string Id, string Version, string Source, strin
 public sealed record PluginUpdate(bool Applied, string Version, string Digest, IReadOnlyList<string> Changes);
 
 /// <summary>A home's plugins (D387, `docs/rebuild/15-bus.md`): each a folder copied to `&lt;id&gt;/app` from the source it was added from (recorded), with a
-/// data folder of its own (`&lt;id&gt;/data`) an update never touches. Only the owner adds one, switches it and accepts a changed surface; it is added off,
+/// data folder of its own (`&lt;id&gt;/data`) an update never touches. Only the owner's channel reaches these acts (the host's verbs and the views' seat check it; the unit records who acted); it is added off,
 /// its surface granted by the digest the owner saw. The facts are `plugins.jsonl`; a state is their fold. A plugin that speaks is started when due and
 /// ended when idle (`Running.cs`); its process's record is kept in `held`, and what it emits in `emitted`, the unit's own folders beside the plugins'.</summary>
 public sealed partial class Plugins : IRoutes, IAsyncDisposable
@@ -75,7 +75,6 @@ public sealed partial class Plugins : IRoutes, IAsyncDisposable
     /// <summary>Installs the folder's plugin off, its source recorded and the surface it declares granted: the owner's press at the seat.</summary>
     public PluginState Add(string folder, Actor by)
     {
-        Seat(by, "add a plugin");
         var source = Path.GetFullPath(folder);
         var manifest = Manifest.Read(source);
         lock (gate)
@@ -92,7 +91,6 @@ public sealed partial class Plugins : IRoutes, IAsyncDisposable
     /// its row names what it declares), so nothing is switched on unseen; off ends its process, and what it had open ends Broken.</summary>
     public void Switch(string id, bool on, Actor by, string? digest = null)
     {
-        Seat(by, on ? "switch a plugin on" : "switch a plugin off");
         var plugin = Known(id);
         if (on && digest != plugin.Granted) throw Manifest.Refuse($"{id} goes on with the digest of what it declares, as `plugin on {id}` shows it", "plugins.refused.digest", ("plugin", id));
         if (plugin.On == on) return;
@@ -105,7 +103,6 @@ public sealed partial class Plugins : IRoutes, IAsyncDisposable
     /// change is shown, for the owner to accept by its digest.</summary>
     public PluginUpdate Update(string id, Actor by)
     {
-        Seat(by, "update a plugin");
         var plugin = Known(id);
         var offered = Manifest.Read(plugin.Source);
         var update = new PluginUpdate(offered.Digest == plugin.Granted, offered.Version, offered.Digest, Manifest.Changes(Installed(id), offered));
@@ -116,7 +113,6 @@ public sealed partial class Plugins : IRoutes, IAsyncDisposable
     /// <summary>Installs the source whose change the owner was shown, granting its surface; refused where the source changed since.</summary>
     public PluginState Accept(string id, string digest, Actor by)
     {
-        Seat(by, "accept a plugin's update");
         var plugin = Known(id);
         var offered = Manifest.Read(plugin.Source);
         if (offered.Digest != digest) throw Manifest.Refuse($"{id}'s source changed since its update was shown: update it again to see what it changes", "plugins.refused.source", ("plugin", id));
@@ -182,11 +178,6 @@ public sealed partial class Plugins : IRoutes, IAsyncDisposable
     }
 
     PluginState Known(string id) => Get(id) ?? throw Manifest.Refuse($"no plugin named {id} is installed", "plugins.refused.unknown", ("plugin", id));
-
-    static void Seat(Actor by, string what)
-    {
-        if (by.Kind != ActorKind.Owner) throw Manifest.Refuse($"only the owner, at the seat, may {what}", "plugins.refused.owner");
-    }
 
     Dictionary<string, PluginState> Fold() => facts.Fold(new Dictionary<string, PluginState>(), (all, f) =>
     {

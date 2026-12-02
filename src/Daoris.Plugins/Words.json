@@ -19,7 +19,6 @@
   "plugins.refused.off": { "en": "{plugin} is off: you switch it on", "zh": "{plugin} 已关闭：需由你开启" },
   "plugins.refused.surface": { "en": "{plugin}'s surface is not the one granted: accept its update first", "zh": "{plugin} 的声明内容不是已授权的那份：请先接受其更新" },
   "plugins.refused.unknown": { "en": "No plugin named {plugin} is installed", "zh": "没有安装名为 {plugin} 的插件" },
-  "plugins.refused.owner": { "en": "Only you, at your seat, may do this", "zh": "只有你本人在自己的座位上才能这样做" },
   "plugins.refused.route-kind": { "en": "{kind} is not a route's request", "zh": "{kind} 不是路由的请求" },
   "plugins.refused.route-name": { "en": "{route} does not name a plugin and its route", "zh": "{route} 没有写明插件及其路由" },
   "plugins.refused.route": { "en": "{plugin} declares no route {route}", "zh": "{plugin} 没有声明路由 {route}" },

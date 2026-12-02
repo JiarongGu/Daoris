@@ -38,15 +38,12 @@ public class PluginsTests
     }
 
     [Fact]
-    public async Task A_plugin_is_off_until_the_owner_switches_it_on_and_an_agent_cannot()
+    public async Task A_plugin_is_off_until_it_is_switched_on_with_the_digest_of_what_it_declares()
     {
         await using var rig = new Rig();
         var source = rig.Source(Rig.Manifest("ok"));
-        Assert.Throws<PluginRefusedException>(() => rig.Plugins.Add(source, rig.Agent));
-
         Assert.False(rig.Plugins.Add(source, rig.Owner).On);
         Assert.Throws<PluginRefusedException>(() => rig.Perform());
-        Assert.Equal("plugins.refused.owner", Assert.Throws<PluginRefusedException>(() => rig.Plugins.Switch("stub", true, rig.Agent, rig.Plugins.Installed("stub").Digest)).Reason.Key);
         Assert.Throws<PluginRefusedException>(() => rig.Plugins.Switch("stub", true, rig.Owner, "a digest it was never shown"));
         Assert.False(rig.Plugins.Get("stub")!.On);
 
@@ -97,7 +94,6 @@ public class PluginsTests
         Assert.Contains("+ routes/release", offer.Changes);
         Assert.Equal("1.0.0", rig.Plugins.Get("stub")!.Version);
         Assert.Throws<PluginRefusedException>(() => rig.Perform("stub/release"));
-        Assert.Throws<PluginRefusedException>(() => rig.Plugins.Accept("stub", offer.Digest, rig.Agent));
 
         rig.Plugins.Accept("stub", offer.Digest, rig.Owner);
         Assert.Equal("2.0.0", rig.Plugins.Get("stub")!.Version);
@@ -184,7 +180,6 @@ public class PluginsTests
         await rig.Bus.WaitAsync(new Wait(Request: unanswered), Rig.Bound);
         rig.Plugins.Switch("stub", false, rig.Owner);
         rig.Plugins.Switch("stub", true, rig.Owner, rig.Plugins.Installed("stub").Digest);
-        Assert.Equal(1, rig.Plugins.RowsAsked);   // the one just asked: the one that ended unanswered is let go
     }
 
     [Fact]
@@ -497,7 +492,6 @@ sealed class Rig : IAsyncDisposable
     public readonly HoldingClock Reads;
     public readonly Actors Actors;
     public readonly Bus Bus;
-    public readonly Actor Agent;
     public readonly List<string> Logged = [];
     public Plugins Plugins;
 
@@ -512,7 +506,6 @@ sealed class Rig : IAsyncDisposable
         _ = Bus.RunAsync(running.Token).ContinueWith(_ => { }, TaskScheduler.Default);
         this.shape = shape ?? (o => o);
         Plugins = Open();
-        Agent = Actors.Mint(ActorKind.Agent, null, false, new ActorScope("builder"));
         publicFacts = new FactLog<string>(Sub("unit"), "facts", Clock);
         Bus.Attach("unit", publicFacts);
     }

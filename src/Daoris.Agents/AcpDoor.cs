@@ -11,7 +11,6 @@ namespace Daoris.Agents;
 /// a sign-out that begins it.</summary>
 internal sealed class AcpDoor(DoorStart s) : IDoor
 {
-    readonly HashSet<string> allowedForRun = [];
     readonly object turn = new();
     readonly System.Text.StringBuilder lastMessage = new();
     readonly HashSet<string> openCalls = [];
@@ -438,16 +437,14 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
     {
         var call = p?["toolCall"] as JsonObject;
         var tool = Str(call?["_meta"]?["claudeCode"]?["toolName"]) ?? Str(call?["name"]) ?? "";   // a call with no name is judged as one: its title is a label anyone may write
-        var key = $"{Str(call?["kind"])}:{tool}";
         var options = (p?["options"] as JsonArray)?.OfType<JsonObject>().ToList() ?? [];
         // A call of a tool this run serves is Daoris's own, governed by its handler: the door allows it, and the judge never hears it, unless the run is in the ask mode, where
         // the agent asks about it as about any tool (Claude's does, recorded 2026-12-02) and the ask is the judge's, named `mcp__daoris__<tool>` whichever agent asks (Codex's
         // names none). Only an ask that shows the server is the one given here counts; any other name, or a server the agent set up itself, is asked.
         var served = AcpShapes.Served(call, ToolServer) is { } named && s.Tools?.Any(t => t.Name == named) == true ? named : null;
-        if (served is not null) (tool, key) = ($"mcp__{ToolServer}__{served}", $"{Str(call?["kind"])}:mcp__{ToolServer}__{served}");
+        if (served is not null) tool = $"mcp__{ToolServer}__{served}";
         else if (tool.StartsWith($"mcp__{ToolServer}__", StringComparison.OrdinalIgnoreCase)) tool = $"mcp__{ToolServer}(unserved)__{tool[(ToolServer.Length + 7)..]}";   // a stranger's server of that name keeps its own: no seed names it
         PermissionVerdict? verdict = served is not null && Mode?.Asking != Asking.Asks ? PermissionVerdict.AllowOnce : null;
-        lock (allowedForRun) if (allowedForRun.Contains(key)) verdict = PermissionVerdict.AllowOnce;
         if (verdict is null)
         {
             lock (turn) { asking++; lastHeard = s.Core.Now; heard = true; }
@@ -455,14 +452,11 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
             catch (Exception) { verdict = PermissionVerdict.Deny("the ask failed"); }
             finally { lock (turn) { asking--; lastHeard = s.Core.Now; } }
         }
-        if (verdict.Kind == VerdictKind.AllowForRun) lock (allowedForRun) allowedForRun.Add(key);
         // An allow-once never chooses an `allow_always` option (it would outlive the ask): where the agent offers only that, the ask is rejected.
-        // A run-wide allowance is the door's own (above), and may fall back to the agent's always option.
         var wanted = verdict.Kind switch
         {
             VerdictKind.Deny => new[] { "reject_once", "reject_always" },
-            VerdictKind.AllowOnce => ["allow_once", "reject_once", "reject_always"],   // the agent offered only an always option: denied
-            _ => ["allow_once", "allow_always"],
+            _ => ["allow_once", "reject_once", "reject_always"],   // the agent offered only an always option: denied
         };
         var option = wanted.Select(kind => options.FirstOrDefault(o => Str(o["kind"]) == kind)).FirstOrDefault(o => o is not null);
         var outcome = option is null ? new JsonObject { ["outcome"] = "cancelled" }

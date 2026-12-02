@@ -57,12 +57,6 @@ public sealed partial class Plugins
     readonly Dictionary<string, (string Id, string Entry)> rowsAsked = [];   // each open request about a plugin's rows, and the entry it asks about
     readonly CancellationTokenSource life = new();
 
-    /// <summary>How many requests about plugins' rows this unit holds open, each with the entry it asks about.</summary>
-    internal int RowsAsked
-    {
-        get { lock (gate) return rowsAsked.Count; }
-    }
-
     /// <summary>Whether the plugin's process runs now.</summary>
     internal bool IsRunning(string id)
     {

@@ -18,7 +18,6 @@ public sealed class FactLog<T>
     readonly string lockName;
     readonly FileStore locks;
     readonly IClock clock;
-    IReadOnlyList<long> unreadable = [];
     Action<long, Envelope>? journal;
 
     public FactLog(string folder, string stream, IClock clock)
@@ -41,10 +40,6 @@ public sealed class FactLog<T>
         foreach (var line in Scan()) if (line.Envelope is { } envelope) tell(line.Seq, envelope);
         journal = tell;
     }
-
-    /// <summary>The 1-based line numbers, at the last read, of complete lines that are not a fact (a torn append is one). They stay
-    /// in the file; nothing is dropped silently.</summary>
-    public IReadOnlyList<long> Unreadable => unreadable;
 
     /// <summary>Written and flushed to disk before it returns; returns the fact's sequence, which starts at 1.</summary>
     public long Append(T fact, Envelope? envelope = null)
@@ -99,7 +94,6 @@ public sealed class FactLog<T>
     List<Line> Scan()
     {
         var facts = new List<Line>();
-        var bad = new List<long>();
         if (File.Exists(path))
         {
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
@@ -109,10 +103,8 @@ public sealed class FactLog<T>
             for (var i = 0; i < lines.Length - 1; i++)
             {
                 if (Parse(lines[i]) is { } line) facts.Add(line);
-                else bad.Add(i + 1);
             }
         }
-        unreadable = bad;
         return facts;
     }
 }

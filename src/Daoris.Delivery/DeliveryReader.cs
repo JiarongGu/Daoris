@@ -19,7 +19,7 @@ public sealed partial class Delivery
         var main = options.Locate(new RepoId(run.Taken.Repo));
         var prompt = Prompt(Candidates.Patch(main, run.Taken.Line, run.Candidate!.Commit, MaxPatch), Candidates.Brief(main, run.Taken.Line, MaxBrief));
         var cast = options.Casting.Of("reader", new RepoId(run.Taken.Repo)) is { } row && row.Agent == who.Agent!.Value ? row : null;   // a model names one agent's own
-        var answer = await options.Agents!.InquireAsync(new Inquiry(who.Agent!, who.Account, copyPath, prompt, limit, cast?.Model, cast?.Effort), ct);
+        var answer = await options.Inquirer!.InquireAsync(new InquiryAsk(who.Agent!.Value, null, cast?.Model, cast?.Effort, copyPath, prompt, limit), _ => Task.CompletedTask, ct);
         return answer.Outcome == Outcome.Pass ? Parse(answer.LastMessage.Trim(), answer.Tier) : new Result(answer.Outcome, answer.Raw, answer.Tier);
     }
 

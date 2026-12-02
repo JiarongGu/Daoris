@@ -32,10 +32,10 @@ public class SlotTests
         Copies? open;
 
         /// <summary>A new instance over the same folders: what a restart is. The one before lets go of its lock, as a dead process does.</summary>
-        public Copies Open(int max = 2, long budget = long.MaxValue, long floor = 0, bool keepPrevious = false)
+        public Copies Open(int max = 2, long floor = 0, bool keepPrevious = false)
         {
             if (!keepPrevious) open?.Dispose();
-            return open = new(new CopiesOptions(_ => Repo.Folder, Root, State) { Max = max, ByteBudget = budget, DiskFloor = floor });
+            return open = new(new CopiesOptions(_ => Repo.Folder, Root, State) { Max = max, DiskFloor = floor });
         }
 
         public List<string> Worktrees() => Repo.Git("worktree", "list", "--porcelain").Split('\n')
@@ -173,14 +173,12 @@ public class SlotTests
         Assert.Equal("work-d", Branch((await d).Path));
     }
 
-    [Theory]
-    [InlineData(CopyWords.WaitsBudget)]
-    [InlineData(CopyWords.WaitsDisk)]
-    public async Task A_take_over_the_byte_budget_or_under_the_disk_floor_waits_with_that_reason(string key)
+    [Fact]
+    public async Task A_take_under_the_disk_floor_waits_with_that_reason()
     {
         using var rig = new Rig();
-        var copies = key == CopyWords.WaitsBudget ? rig.Open(max: 5, budget: 1) : rig.Open(floor: long.MaxValue);
-        if (key == CopyWords.WaitsBudget) await Take(copies, "first");   // the first slot is made under any budget
+        var copies = rig.Open(floor: long.MaxValue);
+        var key = CopyWords.WaitsDisk;
         using var cts = new CancellationTokenSource();
         var blocked = copies.TakeAsync(Req("next"), cts.Token);
         var rows = await Until(copies, r => r.Any(x => x.State == RowState.Waiting));
@@ -190,7 +188,7 @@ public class SlotTests
     }
 
     [Fact]
-    public async Task Return_saves_what_is_unsaved_and_restore_writes_the_same_files_at_the_same_head()
+    public async Task Return_saves_what_is_unsaved_and_leaves_the_slot_clean()
     {
         using var rig = new Rig();
         var copies = rig.Open();
@@ -198,26 +196,19 @@ public class SlotTests
         File.WriteAllText(In(a, "c.txt"), "committed in the slot\n");
         Repo.GitIn(a.Path, true, "add", "-A");
         Repo.GitIn(a.Path, true, "commit", "-q", "-m", "work");
-        var head = Sha(a.Path);
         File.WriteAllText(In(a, "a.txt"), "edited\n");
         Directory.CreateDirectory(In(a, "new"));
         File.WriteAllText(In(a, "new", "u.txt"), "untracked\n");
         Directory.CreateDirectory(In(a, "dep"));
         File.WriteAllText(In(a, "dep", "ignored.txt"), "ignored\n");
-        var before = new[] { "a.txt", Path.Combine("new", "u.txt"), "c.txt" }.Select(f => Hash(In(a, f))).ToList();
 
-        var save = await copies.SaveAsync(a, Guard());
         await copies.ReturnAsync(a, Guard());
-        Assert.Equal(2, rig.Repo.Git("for-each-ref", "--format=%(refname)", "refs/daoris/saves").Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);
+        Assert.Single(rig.Repo.Git("for-each-ref", "--format=%(refname)", "refs/daoris/saves").Split((char)10, StringSplitOptions.RemoveEmptyEntries));
         Assert.Equal("", Repo.GitIn(a.Path, true, "status", "--porcelain").Trim());
-
-        var restored = await copies.RestoreAsync(save, "test", Guard());
-        Assert.Equal(("work-a", head), (restored.Branch, Sha(restored.Path)));
-        Assert.Equal(before, new[] { "a.txt", Path.Combine("new", "u.txt"), "c.txt" }.Select(f => Hash(In(restored, f))).ToList());
     }
 
     [Fact]
-    public async Task A_save_refuses_an_open_merge_a_rebase_and_a_link_with_its_reason()
+    public async Task A_return_refuses_an_open_merge_a_rebase_and_a_link_with_its_reason()
     {
         using var rig = new Rig();
         rig.Repo.Git("switch", "-q", "-c", "other");
@@ -228,7 +219,7 @@ public class SlotTests
         var a = await Take(copies, "work-a");
 
         Repo.GitIn(a.Path, false, "merge", "other");
-        var merge = await Assert.ThrowsAsync<CopyRefusedException>(() => copies.SaveAsync(a, Guard()));
+        var merge = await Assert.ThrowsAsync<CopyRefusedException>(() => copies.ReturnAsync(a, Guard()));
         Assert.Equal((CopyWords.RefusedOperation, "merge"), (merge.Reason.Key, merge.Reason.Args!["operation"]));
         var needs = (await Until(copies, rows => rows.Any(r => r.State == RowState.NeedsYou))).Single();
         Assert.Equal(CopyWords.RefusedOperation, needs.Detail!.Words!.Key);
@@ -243,7 +234,7 @@ public class SlotTests
 
         var link = In(a, "shared");
         Junction(link, rig.Scratch.Sub("outside"));
-        var refused = await Assert.ThrowsAsync<CopyRefusedException>(() => copies.SaveAsync(a, Guard()));
+        var refused = await Assert.ThrowsAsync<CopyRefusedException>(() => copies.ReturnAsync(a, Guard()));
         Assert.Equal((CopyWords.RefusedLink, "shared"), (refused.Reason.Key, refused.Reason.Args!["path"]));
         Directory.Delete(link);
         await copies.ReturnAsync(a, Guard());

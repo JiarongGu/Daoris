@@ -29,11 +29,10 @@ the role-holder runner (next slice) would do the same. One mechanism, in Agents:
 public sealed record Inquiry(AgentId Agent, AccountId? Account, string WorkingDirectory, string Prompt, TimeSpan Deadline,
     string? Model = null, string? Effort = null, Func<string, Task>? Started = null);   // Started: told the run's session as it exists
 public sealed record InquiryAnswer(Outcome Outcome, string LastMessage, string? Tier, string Raw, string? Session = null);
-// Work's side is the kernel port IInquirer (InquiryAsk -> InquiryReply, the same shape in kernel words), implemented by Agents' AgentInquirer.
-Task<InquiryAnswer> IAgents.InquireAsync(Inquiry inquiry, CancellationToken ct);   // a Read-mode run; Pass when it ended Done
+// The one way in is the kernel port IInquirer (InquiryAsk -> InquiryReply, in kernel words), implemented by Agents' AgentInquirer: Work's holder runner and Delivery's reader both ask through it.
 ```
 
-`InquireAsync` starts in `RunMode.Read`, denies every permission ask, ends the run at the deadline (`TimedOut`), maps a
+An inquiry (`Inquiries.AskAsync`, reached through `AgentInquirer`) starts in `RunMode.Read`, denies every permission ask, ends the run at the deadline (`TimedOut`), maps a
 limit, sign-out or refusal to `Refused`, a crash to `Broken`, and returns the last message as said. It never interprets
 the words: Delivery reads `PASS` / `RED` from `LastMessage`; the holder runner reads its own form. Delivery's reader
 becomes a thin caller; its tests move to Agents where they test the mechanism, and stay in Delivery where they test the

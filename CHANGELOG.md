@@ -7,6 +7,13 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 ## Unreleased
 
+- Cleanup of what nothing used: Copies no longer saves or restores on request (return, settle, switch and discard still write saves) and no longer
+  walks a slot's files for a byte budget nobody set; the plugins' own owner check is gone (the host's verbs and the views' seat make it); the agent
+  door has no allow-for-the-run verdict, and a question to an agent goes through `IInquirer` alone, Delivery's reader included; Kernel lost
+  `EndStrays`, the job's `Holds`, `LinePeer.Notify` and the fact log's `Unreadable`. A reader is now of another family than the agent the repository's
+  casting names as its builder (the default builder where none is cast), a lock file names its holder's start time so a reused pid is not taken for it,
+  and a composer's press runs as the actor who pressed. The repositories list is written through the kernel's file store.
+
 - The front desk is the Daoris assistant (D393): a role, `assistant`, cast at the machine (the casting's `desk` row is no longer read). Its tools now act when called (add a repository or an account, sign in, set a set-up value or cast a role into the draft, apply the plan) through the writers the window uses, and tell the agent what was done or the refusal; the proposal cards are gone. Its harness runs in the mode its casting row says, and its permission asks go through the one ruler and rules of a builder's ask, for the role at the machine (a rule answers, else the owner's once / always question), where all were denied before.
 
 - A landing that changes `daoris.json` or `daoris.lock` now needs the owner, judged from its paths by the home's risk record (D392): a risk row may carry `paths`, the record starts with rows (that and the supervisor's quest publishing) the owner may change or delete in Settings, a landing's row with paths standing beside its pathless class, and the console proposes rows as picks, and the owner condition in the declaration is gone.

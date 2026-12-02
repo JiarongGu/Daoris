@@ -128,18 +128,6 @@ internal sealed class Keeper : IDisposable
         finally { Changed?.Invoke(); }
     }
 
-    public Task<SaveId> SaveAsync(CopyLease copy, CancellationToken ct) => Locked(() =>
-    {
-        var slot = Held(copy);
-        try
-        {
-            var id = Save(slot.N, always: true)!;
-            lock (sync) slot.Refused = null;
-            return new SaveId($"{repo.Value}/{id}");
-        }
-        catch (CopyRefusedException e) { Refuse(slot, e); throw; }
-    }, ct);
-
     public Task<string> HeadOfAsync(CopyLease copy, CancellationToken ct) => Locked(() => SlotGit.HeadOf(PathOf(Held(copy).N)), ct);
 
     /// <summary>A builder's tool on its held copy: under the gate, so no take, save or return moves the slot meanwhile.</summary>
@@ -158,19 +146,6 @@ internal sealed class Keeper : IDisposable
             return 0;
         }, ct);
         WakeAll();
-    }
-
-    public async Task<CopyLease> RestoreAsync(string saveId, string holder, CancellationToken ct)
-    {
-        var (branch, head) = await Locked(() => SlotGit.ReadSave(main, saveId), ct);
-        var lease = await TakeAsync(new CopyRequest(repo, branch, head, holder), ct);
-        try { await Task.Run(() => SlotGit.Restore(lease.Path, main, saveId), CancellationToken.None); }
-        catch (CopyRefusedException)
-        {
-            await ReturnAsync(lease, CancellationToken.None);   // what was written is saved, never lost, and the slot freed
-            throw;
-        }
-        return lease;
     }
 
     /// <summary>Removes a free slot, or one a removal left unusable (the row's act); what it holds that no save has is saved first.</summary>
@@ -253,11 +228,10 @@ internal sealed class Keeper : IDisposable
         return new CopyLease(lease, repo, request.Branch, PathOf(slot.N));
     }
 
-    /// <summary>Why no slot may be made now, or null when one may: the repository's maximum, its byte budget, then the drive's floor.</summary>
+    /// <summary>Why no slot may be made now, or null when one may: the repository's maximum, then the drive's floor.</summary>
     Words? Block()
     {
         if (slots.Values.Count(s => s.Lease != Stranger) >= options.Max) return CopyWords.Say(CopyWords.WaitsMax, ("max", options.Max.ToString()));
-        if (SlotFiles.Bytes(folder) >= options.ByteBudget) return CopyWords.Say(CopyWords.WaitsBudget);
         long free;
         try { free = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(options.Root))!).AvailableFreeSpace; }
         catch (Exception e) when (e is ArgumentException or IOException) { free = long.MaxValue; }
@@ -294,15 +268,15 @@ internal sealed class Keeper : IDisposable
     /// <summary>Saves what is unsaved (logged), cleans the slot and unlocks it: a slot a holder leaves is ready for the next.</summary>
     void Settle(Slot slot)
     {
-        Save(slot.N, always: false);
+        Save(slot.N);
         SlotGit.Clean(PathOf(slot.N));
         SlotGit.Unlock(main, NameOf(slot.N));
     }
 
-    string? Save(int n, bool always)
+    string? Save(int n)
     {
         log.Append(new SlotFact("save", n, SlotFact.Intent));
-        var id = SlotGit.Save(PathOf(n), always, clock.Now);
+        var id = SlotGit.Save(PathOf(n), clock.Now);
         log.Append(new SlotFact("save", n, SlotFact.End, Save: id));
         return id;
     }
@@ -312,7 +286,7 @@ internal sealed class Keeper : IDisposable
     /// let go leaves the slot unusable, with why and never free, and false; the next start removes it again.</summary>
     bool Discard(int n, bool whole = false)
     {
-        if (whole) Save(n, always: false);
+        if (whole) Save(n);
         log.Append(new SlotFact("remove", n, SlotFact.Intent));
         try
         {

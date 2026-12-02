@@ -33,17 +33,6 @@ sealed class JobObject : IDisposable
 
     public bool Add(SafeProcessHandle process) => AssignProcessToJobObject(handle, process);
 
-    /// <summary>Whether the process is in this job.</summary>
-    public bool Holds(int pid)
-    {
-        try
-        {
-            using var process = Process.GetProcessById(pid);
-            return IsProcessInJob(process.SafeHandle, handle, out var inJob) && inJob;
-        }
-        catch (Exception e) when (e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { return false; }
-    }
-
     public void Terminate()
     {
         if (!handle.IsClosed) TerminateJobObject(handle, 1);
@@ -80,10 +69,6 @@ sealed class JobObject : IDisposable
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     static extern bool AssignProcessToJobObject(SafeFileHandle job, SafeProcessHandle process);
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    static extern bool IsProcessInJob(SafeProcessHandle process, SafeFileHandle job, [MarshalAs(UnmanagedType.Bool)] out bool result);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

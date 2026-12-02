@@ -56,7 +56,7 @@ sealed class OwnerRows : IRowSource
         // A kind signed in by a key is not offered, and one named all the same is refused in words: the window takes no key.
         if (row.Id == "composer/account" && Field("agent") is { } named && units.Fleet.Known.Any(a => a.KeySigned && $"choice/agent/{a.Id.Value}" == named)) return Refuse("host.refused.key");
         if (words is null) return Refuse("host.refused.payload");
-        try { await verbs.RunAsync(words[0], words[1..], units.Actors.Owner, ct); }
+        try { await verbs.RunAsync(words[0], words[1..], press.By ?? Daoris.Kernel.Actor.Anonymous, ct); }
         catch (Refusal e) { return new Answer(null, new Words("host.refused", new Dictionary<string, string> { ["why"] = e.Message })); }
         return new Answer(feed.Find(row.Id) ?? throw new KeyNotFoundException(row.Id), null);
     }

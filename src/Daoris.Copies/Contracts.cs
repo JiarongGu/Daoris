@@ -9,8 +9,6 @@ public sealed record CopiesOptions(Func<RepoId, string> Locate, string Root, str
 {
     /// <summary>Most slots one repository may hold.</summary>
     public int Max { get; init; } = 3;
-    /// <summary>Most bytes one repository's slots may hold before a new slot is made.</summary>
-    public long ByteBudget { get; init; } = long.MaxValue;
     /// <summary>Free bytes the machine's drive must keep: no slot is made at or below it.</summary>
     public long DiskFloor { get; init; }
     /// <summary>Opens a slot's folder for the owner on the desktop; where none is given the copy rows offer no such act. A row never carries the path.</summary>
@@ -35,7 +33,6 @@ public sealed class CopyRefusedException(Words reason, string message) : Excepti
 public sealed record CopyRequest(RepoId Repo, string Branch, string Base, string Holder);
 /// <summary>Path goes to the agent, never to a row.</summary>
 public sealed record CopyLease(string Id, RepoId Repo, string Branch, string Path);
-public sealed record SaveId(string Value);
 public sealed record Proof(Landing Answer, string How, string LineTip, IReadOnlyList<string> ConflictPaths);
 /// <summary>A file a change touched: its path (a rename `old → new`), the lines added and removed, or that it is binary.</summary>
 public sealed record FileChange(string Path, int Added, int Removed, bool Binary);
@@ -48,12 +45,10 @@ public interface ICopies
 {
     /// <summary>Waits in the repository's queue, its reason visible.</summary>
     Task<CopyLease> TakeAsync(CopyRequest request, CancellationToken ct);
-    Task<SaveId> SaveAsync(CopyLease copy, CancellationToken ct);
     /// <summary>The commit the held copy's checkout stands on, read in-process; refuses a copy that is not held.</summary>
     Task<string> HeadOfAsync(CopyLease copy, CancellationToken ct);
     /// <summary>Saves first if anything is unsaved, then frees.</summary>
     Task ReturnAsync(CopyLease copy, CancellationToken ct);
-    Task<CopyLease> RestoreAsync(SaveId save, string holder, CancellationToken ct);
     /// <summary>Generated is the repository's generated path globs: at a merge they take the line's copy, so they neither conflict nor differ.</summary>
     Task<Proof> IsOnAsync(RepoId repo, string candidate, string line, CancellationToken ct, PathGlobs? generated = null);
     /// <summary>The commit and tree a merge of the candidate into the line would make, without moving the line: what a landing is proved on.</summary>

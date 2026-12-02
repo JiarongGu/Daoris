@@ -413,7 +413,6 @@ public class AccountRowsTests : IDisposable
 
         public IReadOnlyList<AgentInfo> Known => [];
         public Task<Run> StartAsync(StartRequest request, CancellationToken ct) => throw new NotSupportedException();
-        public Task<InquiryAnswer> InquireAsync(Inquiry inquiry, CancellationToken ct) => throw new NotSupportedException();
         public Func<Task<bool?>>? SignIn;
         public Func<Action<SignInPhase>?, Task<bool?>>? SignInPhased;
         public Task<bool?> SignInAsync(AccountId account, CancellationToken ct, Action<SignInPhase>? phase = null) =>

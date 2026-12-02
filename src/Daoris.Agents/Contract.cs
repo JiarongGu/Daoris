@@ -25,12 +25,11 @@ public sealed record Tool(string Name, string Description, IReadOnlyList<Field> 
 /// <summary>A permission ask: the tool by its name and its arguments as the agent sent them; <paramref name="Title"/> is the label the agent gave the call, for display only (a label anyone may write): it never names a tool a rule matches.</summary>
 public sealed record PermissionAsk(string Tool, string Detail, string Title = "");
 
-public enum VerdictKind { AllowOnce, AllowForRun, Deny }
+public enum VerdictKind { AllowOnce, Deny }
 
 public sealed record PermissionVerdict(VerdictKind Kind, string? Reason = null)
 {
     public static readonly PermissionVerdict AllowOnce = new(VerdictKind.AllowOnce);
-    public static readonly PermissionVerdict AllowForRun = new(VerdictKind.AllowForRun);
     public static PermissionVerdict Deny(string reason) => new(VerdictKind.Deny, reason);
 }
 
@@ -79,9 +78,6 @@ public interface IAgents
     /// <paramref name="phase"/> hears each step as the sign-in reaches it, in order. A kind with no installed adapter is installed first, once however many
     /// sign-ins wait on it; where it cannot be installed or started, <see cref="AgentUnstarted"/> says why.
     Task<bool?> SignInAsync(AccountId account, CancellationToken ct, Action<SignInPhase>? phase = null);
-    /// <summary>The one way to ask an agent a question: a Read-mode run, every permission ask denied, ended at the deadline (TimedOut); a limit,
-    /// sign-out or refusal is Refused, a crash Broken, a clean end Pass with the last message as said. It never reads the words.</summary>
-    Task<InquiryAnswer> InquireAsync(Inquiry inquiry, CancellationToken ct);
 }
 
 /// <summary>The steps of a sign-in the owner can see: the agent's adapter installed where none is (only then), the agent starting, the owner completing the

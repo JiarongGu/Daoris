@@ -12,7 +12,7 @@ public sealed partial class Delivery
     const int DefaultGateMinutes = 15, DefaultReaderMinutes = 20;
 
     /// <summary>Who may answer a requirement: the machine's answerers, in the order they are tried. The role's holder is never in it.</summary>
-    sealed record Answerer(string Id, AgentId? Agent, AccountId? Account);
+    sealed record Answerer(string Id, AgentId? Agent);
 
     /// <summary>The copy Prove works in: its own, a clean checkout at the candidate on a branch of its own, never the builder's working copy.
     /// Taken when the first ask needs it, and again if a new candidate arrives; returned when Prove is done.</summary>
@@ -110,7 +110,7 @@ public sealed partial class Delivery
         var gate = declaration.Gates.FirstOrDefault(g => g.Name == requirement);
         var span = TimeSpan.FromMinutes(gate?.Minutes ?? declaration.Readers?.Minutes ?? (gate is null ? DefaultReaderMinutes : DefaultGateMinutes));
         // A heavy gate's time begins when its place is granted, so the ask, with its deadline, is written then.
-        await using var place = gate is { Heavy: true } ? await options.Leases.TakeAsync("heavy", options.HeavyPlaces, id, $"gate {gate.Name}", $"{id}:{gate.Name}", ct) : null;
+        await using var place = gate is null ? null : await HeavyPlaceAsync(gate, id, $"gate {gate.Name}", $"{id}:{gate.Name}", ct);
         var path = await copy.PathAsync(run.Candidate!.Commit, ct);
         Append(id, new Asked(requirement, who.Id, clock.Now + span, run.Candidate.Commit));
         Result result;
@@ -135,19 +135,12 @@ public sealed partial class Delivery
 
     IReadOnlyList<Answerer> Answerers(string id, string requirement, Declaration declaration)
     {
-        if (declaration.Gates.Any(g => g.Name == requirement)) return [new Answerer("gate:" + requirement, null, null)];
-        if (requirement != "reader" || declaration.Readers is not { } readers || options.Agents is not { } agents) return [];
-        var builder = options.BuilderFamily(new RunId(id));
-        var found = new List<Answerer>();
-        foreach (var info in agents.Known)
-        {
-            var family = options.FamilyOf(info.Id);
-            if (!readers.Families.Contains(family, StringComparer.OrdinalIgnoreCase) || string.Equals(family, builder, StringComparison.OrdinalIgnoreCase)) continue;
-            var accounts = options.AccountsOf(info.Id);
-            if (accounts.Count == 0) found.Add(new Answerer($"agent:{info.Id.Value}", info.Id, null));
-            else found.AddRange(accounts.Select(a => new Answerer($"agent:{info.Id.Value}:{a.Value}", info.Id, a)));
-        }
-        return found;
+        if (declaration.Gates.Any(g => g.Name == requirement)) return [new Answerer("gate:" + requirement, null)];
+        if (requirement != "reader" || declaration.Readers is not { } readers || options.Agents is not { } agents || options.Inquirer is null) return [];
+        // A reader is never of the family of the agent that builds the run's work: the repository's casting names it, else the agent a line builds with by default.
+        var builder = options.Casting.Of(CastRoles.Builder, new RepoId(Fold(id).Taken.Repo)) is { } cast ? Families.Of(new AgentId(cast.Agent)) : options.Builder is { } fallback ? Families.Of(fallback) : null;
+        return [.. agents.Known.Where(info => Families.Of(info.Id) is var family && readers.Families.Contains(family, StringComparer.OrdinalIgnoreCase)
+            && !string.Equals(family, builder, StringComparison.OrdinalIgnoreCase)).Select(info => new Answerer($"agent:{info.Id.Value}", info.Id))];
     }
 }
 

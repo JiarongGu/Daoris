@@ -102,15 +102,16 @@ public sealed class FileStore
             try
             {
                 var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
-                using (var writer = new StreamWriter(stream, leaveOpen: true)) writer.Write($"pid:{Environment.ProcessId}");
+                using (var writer = new StreamWriter(stream, leaveOpen: true)) writer.Write($"pid:{Environment.ProcessId} start:{HeldProcesses.StartOf(Environment.ProcessId)?.ToString("O")}");
                 return new Held(stream, path);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 // Gone again by now (its holder just released) or a delete still pending: another try decides.
                 if (!File.Exists(path)) { if (e is IOException) continue; return null; }
-                holder = HolderOf(path);
-                if (holder is { } pid && !Alive(pid)) { TryDelete(path); continue; }
+                var owner = HolderOf(path);
+                holder = owner?.Pid;
+                if (owner is { } who && !HeldProcesses.IsRunning(who.Pid, who.Start)) { TryDelete(path); continue; }
                 return null;
             }
         }
@@ -127,20 +128,15 @@ public sealed class FileStore
     /// <summary>A file's whole text, opened sharing every access: a reader never refuses a writer's write or replace, nor is refused by it.</summary>
     public static string Text(string path) { using var reader = new StreamReader(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)); return reader.ReadToEnd(); }
 
-    static int? HolderOf(string path)
+    /// <summary>The process a lock file names, with its start time (a pid alone can be another process's by now); null where it names none readably.</summary>
+    static (int Pid, DateTimeOffset Start)? HolderOf(string path)
     {
         try
         {
-            var text = Text(path);
-            return text.StartsWith("pid:") && int.TryParse(text.AsSpan(4), out var pid) ? pid : null;
+            var parts = Text(path).Split(' ');
+            return parts is [var pid, var start] && pid.StartsWith("pid:") && int.TryParse(pid.AsSpan(4), out var id) && start.StartsWith("start:") && DateTimeOffset.TryParse(start.AsSpan(6), out var at) ? (id, at) : null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
-    }
-
-    static bool Alive(int pid)
-    {
-        try { using var _ = Process.GetProcessById(pid); return true; }
-        catch (ArgumentException) { return false; }
     }
 
     static void TryDelete(string path)

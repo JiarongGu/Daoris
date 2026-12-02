@@ -11,13 +11,9 @@ public sealed class HeldProcesses
     static readonly TimeSpan SameStart = TimeSpan.FromSeconds(2);
 
     readonly FileStore records;
-    readonly IClock clock;
 
-    public HeldProcesses(string recordsFolder, IClock clock)
-    {
-        records = new FileStore(recordsFolder);
-        this.clock = clock;
-    }
+    /// <summary>The clock is no longer read here; it stays in the signature while other units' tests construct this with one.</summary>
+    public HeldProcesses(string recordsFolder, IClock clock) => records = new FileStore(recordsFolder);
 
     /// <summary>One bounded run, the one way a gate or a builder's script runs: each line of both streams handed to <paramref name="heard"/> as it comes (from two
     /// readers at once), a line past the spec's MaxLine said cut and its stream read on to its end, so a long line never stalls the writer; at the deadline its tree
@@ -106,56 +102,30 @@ public sealed class HeldProcesses
         return new HeldProcess(child, job, () => records.Delete(child.Id.ToString()), spec.MaxLine);
     }
 
-    /// <summary>Ends each recorded process that is older than <paramref name="olderThan"/> and whose owner is gone. A record whose
-    /// pid now belongs to another process is dropped without touching that process.</summary>
-    public int EndStrays(TimeSpan olderThan)
-    {
-        var ended = 0;
-        foreach (var name in records.Names())
-        {
-            var record = records.Read<ProcessRecord>(name);
-            if (record is not null)
-            {
-                if (clock.Now - record.RecordedAt < olderThan || IsRunning(record.OwnerPid, record.OwnerStart)) continue;
-                if (Find(record.Pid, record.ProcessStart) is { } stray)
-                {
-                    using (stray) End(stray, null);
-                    ended++;
-                }
-            }
-            records.Delete(name);
-        }
-        return ended;
-    }
-
     /// <summary>The program each recorded process was started with, for the processes that still run (a record whose pid is another process, or
     /// none, is not one).</summary>
     public IReadOnlyList<string> LivePrograms() =>
         [.. records.Names().Select(name => records.Read<ProcessRecord>(name)).OfType<ProcessRecord>().Where(r => IsRunning(r.Pid, r.ProcessStart)).Select(r => r.Program)];
 
-    void Record(Child child, ProcessSpec spec, string owner)
-    {
-        using var self = Process.GetCurrentProcess();
-        records.Write(child.Id.ToString(), new ProcessRecord(child.Id, child.Started, owner,
-            self.Id, new DateTimeOffset(self.StartTime), clock.Now, spec.Program));
-    }
+    void Record(Child child, ProcessSpec spec, string owner) =>
+        records.Write(child.Id.ToString(), new ProcessRecord(child.Id, child.Started, owner, spec.Program));
 
+    /// <summary>Whether the process with this pid, started at <paramref name="start"/>, still runs: a pid reused by a later process is not it.</summary>
     internal static bool IsRunning(int pid, DateTimeOffset start)
-    {
-        using var process = Find(pid, start);
-        return process is not null;
-    }
-
-    static Process? Find(int pid, DateTimeOffset start)
     {
         try
         {
-            var process = Process.GetProcessById(pid);
-            if ((new DateTimeOffset(process.StartTime) - start).Duration() <= SameStart && !process.HasExited) return process;
-            process.Dispose();
+            using var process = Process.GetProcessById(pid);
+            return (new DateTimeOffset(process.StartTime) - start).Duration() <= SameStart && !process.HasExited;
         }
-        catch (Exception e) when (e is ArgumentException or InvalidOperationException or Win32Exception) { }
-        return null;
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException or Win32Exception) { return false; }
+    }
+
+    /// <summary>When the process with this pid started; null where it cannot be read.</summary>
+    internal static DateTimeOffset? StartOf(int pid)
+    {
+        try { using var process = Process.GetProcessById(pid); return new DateTimeOffset(process.StartTime); }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException or Win32Exception) { return null; }
     }
 
     internal static void End(Process process, JobObject? job)
@@ -192,9 +162,6 @@ public sealed class HeldProcess : IAsyncDisposable
     public IAsyncEnumerable<string> Lines => ReadLines(child.Output, maxLine);
     public IAsyncEnumerable<string> ErrorLines => ReadLines(child.Error, maxLine);
     public Task<int> Exited { get; }
-
-    /// <summary>Whether the process is in this one's job (always false where there is none).</summary>
-    internal bool Holds(int pid) => job?.Holds(pid) ?? false;
 
     public async Task EndTreeAsync()
     {

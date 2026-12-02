@@ -12,8 +12,9 @@ public sealed record DeliveryOptions(ICopies Copies, Func<RepoId, string> Locate
 {
     /// <summary>Starts the gates; null keeps one under State.</summary>
     public HeldProcesses? Held { get; init; }
-    /// <summary>Starts readers; null leaves a declared reader with no answerer.</summary>
+    /// <summary>The agents a reader may be of, and the way one is asked a question; null of either leaves a declared reader with no answerer.</summary>
     public IAgents? Agents { get; init; }
+    public IInquirer? Inquirer { get; init; }
     public IAnswerers Answerers { get; init; } = new NobodyAnswers();
     /// <summary>Who the `reader` role is cast to: a reader asked of the agent the cast row names carries that row's model and effort.</summary>
     public ICasting Casting { get; init; } = new NobodyCasts();
@@ -21,11 +22,9 @@ public sealed record DeliveryOptions(ICopies Copies, Func<RepoId, string> Locate
     public int HeavyPlaces { get; init; } = 2;
     /// <summary>What one declared minute lasts when a deadline is enforced.</summary>
     public TimeSpan Minute { get; init; } = TimeSpan.FromMinutes(1);
-    /// <summary>The family of the agent that builds a run's work, which its reader must not share; null when not known.</summary>
-    public Func<RunId, string?> BuilderFamily { get; init; } = _ => null;
-    public Func<AgentId, string> FamilyOf { get; init; } = Families.Of;
-    /// <summary>The accounts an agent may read under, in the order to try them; none listed means the fleet chooses.</summary>
-    public Func<AgentId, IReadOnlyList<AccountId>> AccountsOf { get; init; } = _ => [];
+    /// <summary>The agent a line builds with where its repository's casting names none: the family of the builder a reader must not share is the casting's,
+    /// else this one's; null when neither is known.</summary>
+    public AgentId? Builder { get; init; }
     /// <summary>The bus whose timers wake a run (a candidate submitted, a broken answer's retry, a block looked at again), and the minted actor that
     /// sets them; with none, a run is acted on only when asked (`LookAsync`) or when a holder's answer comes.</summary>
     public Bus? Bus { get; init; }
@@ -49,7 +48,6 @@ public sealed partial class Delivery : IDelivery, IDisposable
     static readonly TimeSpan Finished = TimeSpan.FromDays(1);
     /// <summary>The bus timer that wakes a run, its subject the run.</summary>
     const string WakeKind = "delivery.wake@1";
-    static readonly TimeSpan[] Rechecks = [TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(4), TimeSpan.FromMinutes(16)];
 
     sealed class Acting
     {
@@ -257,7 +255,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
         if (options.Bus is not { } bus || bus.Pending(WakeKind, id).Count > 0) return;
         int n;
         lock (sync) n = rechecks[id] = rechecks.GetValueOrDefault(id) + 1;
-        Due(id, clock.Now + Rechecks[Math.Min(n, Rechecks.Length) - 1]);
+        Due(id, clock.Now + Judgement.Delays[Math.Min(n, Judgement.Delays.Length) - 1]);
     }
 
     /// <summary>The answer to a holder's question, waited on once per question; where it is still to come, its coming wakes the run.</summary>

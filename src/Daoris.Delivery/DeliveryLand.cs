@@ -202,7 +202,7 @@ public sealed partial class Delivery
         {
             if (run.Kept.TryGetValue(MergedGate + gate.Name, out var kept) && kept.Key == merged.Tree) continue;
             var span = TimeSpan.FromMinutes(gate.Minutes ?? DefaultGateMinutes);
-            await using var place = gate.Heavy ? await options.Leases.TakeAsync("heavy", options.HeavyPlaces, id, $"gate {gate.Name} as merged", $"{id}:{gate.Name}", ct) : null;
+            await using var place = await HeavyPlaceAsync(gate, id, $"gate {gate.Name} as merged", $"{id}:{gate.Name}", ct);
             var path = await copy.PathAsync(merged.Commit, ct);
             Result result;
             try { result = await RunGateAsync(id, gate, path, merged.Tree, span * options.Minute.TotalMinutes, ct); }

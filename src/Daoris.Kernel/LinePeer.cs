@@ -81,9 +81,6 @@ public sealed class LinePeer
         finally { pending.TryRemove(id, out _); }
     }
 
-    /// <summary>A message that wants no reply.</summary>
-    public void Notify(string method, JsonObject parameters) => Send(new JsonObject { ["method"] = method, ["params"] = parameters });
-
     /// <summary>One line; an IOException where the process no longer reads.</summary>
     public void Send(JsonObject message)
     {

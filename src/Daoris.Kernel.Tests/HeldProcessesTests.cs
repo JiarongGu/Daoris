@@ -187,98 +187,15 @@ public class HeldProcessesTests : IDisposable
         Assert.Contains("no-such-program-xyz", error.Message);
     }
 
-    // The stray cases write records the way a crashed host leaves them: a record whose owner is gone.
-    static Process Idler() => Process.Start(new ProcessStartInfo("node", new[] { "-e", Idle }) { CreateNoWindow = true, UseShellExecute = false })!;
-
-    static ProcessRecord RecordFor(Process p, int ownerPid, DateTimeOffset ownerStart, DateTimeOffset recordedAt) =>
-        new(p.Id, new DateTimeOffset(p.StartTime), "gone", ownerPid, ownerStart, recordedAt, "node");
-
-    static (int Pid, DateTimeOffset Start) DeadOwner()
-    {
-        using var p = Process.Start(new ProcessStartInfo("node", new[] { "-e", "0" }) { CreateNoWindow = true, UseShellExecute = false })!;
-        var start = new DateTimeOffset(p.StartTime);
-        p.WaitForExit();
-        return (p.Id, start);
-    }
-
-    [Fact]
-    public void A_recorded_process_whose_owner_is_gone_and_is_old_enough_is_ended()
-    {
-        using var stray = Idler();
-        var owner = DeadOwner();
-        new FileStore(dir.Sub("records")).Write($"{stray.Id}", RecordFor(stray, owner.Pid, owner.Start, clock.Now.AddMinutes(-10)));
-        Assert.Equal(1, held.EndStrays(TimeSpan.FromMinutes(5)));
-        Assert.True(stray.WaitForExit(Guard));
-        Assert.Empty(Records());
-    }
-
-    [Fact]
-    public void A_recent_record_is_left_alone()
-    {
-        using var stray = Idler();
-        try
-        {
-            var owner = DeadOwner();
-            new FileStore(dir.Sub("records")).Write($"{stray.Id}", RecordFor(stray, owner.Pid, owner.Start, clock.Now.AddMinutes(-1)));
-            Assert.Equal(0, held.EndStrays(TimeSpan.FromMinutes(5)));
-            Assert.False(stray.HasExited);
-        }
-        finally { stray.Kill(true); }
-    }
-
-    [Fact]
-    public void A_process_whose_owner_lives_is_left_alone()
-    {
-        using var stray = Idler();
-        try
-        {
-            using var me = Process.GetCurrentProcess();
-            new FileStore(dir.Sub("records")).Write($"{stray.Id}", RecordFor(stray, me.Id, new DateTimeOffset(me.StartTime), clock.Now.AddMinutes(-10)));
-            Assert.Equal(0, held.EndStrays(TimeSpan.FromMinutes(5)));
-            Assert.False(stray.HasExited);
-        }
-        finally { stray.Kill(true); }
-    }
-
     [Fact]
     public async Task A_child_of_a_started_process_is_in_the_job_and_ends_with_it()
     {
         if (!OperatingSystem.IsWindows()) return;   // elsewhere there is no job: the tree is ended by its process group as before
         var p = Start(Node("const c=require('child_process').spawn(process.execPath,['-e','setInterval(()=>{},1000)'],{stdio:'ignore'});console.log(c.pid);setInterval(()=>{},1000)"));
         var child = int.Parse(await First(p.Lines));
-        Assert.True(p.Holds(p.Id));
-        Assert.True(p.Holds(child));
 
         await p.EndTreeAsync();
         await Task.Delay(500);
         Assert.Throws<ArgumentException>(() => Process.GetProcessById(child));
-    }
-
-    [Fact]
-    public void A_process_without_a_record_is_never_touched()
-    {
-        using var unrecorded = Idler();
-        try
-        {
-            Assert.Equal(0, held.EndStrays(TimeSpan.Zero));
-            Assert.False(unrecorded.HasExited);
-        }
-        finally { unrecorded.Kill(true); }
-    }
-
-    [Fact]
-    public void A_record_whose_pid_now_belongs_to_another_process_is_dropped_and_that_process_left_alone()
-    {
-        using var other = Idler();
-        try
-        {
-            var owner = DeadOwner();
-            var stale = RecordFor(other, owner.Pid, owner.Start, clock.Now.AddMinutes(-10)) with { ProcessStart = new DateTimeOffset(other.StartTime).AddHours(-3) };
-            new FileStore(dir.Sub("records")).Write($"{other.Id}", stale);
-            Assert.Equal(0, held.EndStrays(TimeSpan.FromMinutes(5)));
-            Assert.False(other.HasExited);
-            Assert.Empty(Records());
-        }
-        finally { other.Kill(true); }
     }
 }

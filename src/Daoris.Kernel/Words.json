@@ -9,7 +9,6 @@
   "actor.unnamed": { "en": "an agent ({agent})", "zh": "一个智能体（{agent}）" },
   "actor.unnamed.alone": { "en": "an agent", "zh": "一个智能体" },
   "actor.job": { "en": "the {role} job", "zh": "{role}后台任务" },
-  "actor.job.background": { "en": "a background job", "zh": "一个后台任务" },
   "actor.job.work": { "en": "the work unit", "zh": "工作单元" },
   "actor.job.delivery": { "en": "the delivery unit", "zh": "交付单元" },
   "actor.job.lines": { "en": "the lines unit", "zh": "开发线单元" },

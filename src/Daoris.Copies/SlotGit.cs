@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using LibGit2Sharp;
 
 namespace Daoris.Copies;
@@ -175,8 +173,8 @@ static class SlotGit
 
     /// <summary>Pins the head under a save ref and commits every tracked change and every untracked file not ignored, through a tree
     /// built apart from the slot's own index (which, with the files, stays untouched). Returns the save's id, or null when nothing is
-    /// unsaved and <paramref name="always"/> is false. Refuses an open operation, a link or a nested repository, with the reason.</summary>
-    public static string? Save(string slotPath, bool always, DateTimeOffset now) => Guard(() =>
+    /// unsaved. Refuses an open operation, a link or a nested repository, with the reason.</summary>
+    public static string? Save(string slotPath, DateTimeOffset now) => Guard(() =>
     {
         using var slot = new Repository(slotPath);
         if (LandingProof.Refusal(slot) is { } why)
@@ -188,7 +186,7 @@ static class SlotGit
         var head = slot.Head.Tip;
         var changed = slot.RetrieveStatus(new StatusOptions { IncludeUntracked = true, RecurseUntrackedDirs = true, IncludeIgnored = false })
             .Where(e => e.State is not (FileStatus.Unaltered or FileStatus.Ignored)).Select(e => e.FilePath).ToList();
-        if (changed.Count == 0 && !always) return null;
+        if (changed.Count == 0) return null;
 
         var tree = TreeDefinition.From(head.Tree);
         foreach (var path in changed)
@@ -245,42 +243,6 @@ static class SlotGit
         return slot.Head.Tip.Sha;
     });
 
-    /// <summary>The branch and the head a save holds.</summary>
-    public static (string Branch, string Head) ReadSave(string mainPath, string id) => Guard(() =>
-    {
-        using var main = OpenTrusted(mainPath);
-        if (main.Lookup<Commit>(SaveRefs + id) is not { Parents: var parents } save || parents.Count() != 1)
-            throw CopyWords.Refuse($"no save {id}", CopyWords.RefusedSave);
-        var line = save.Message.Split('\n').FirstOrDefault(l => l.StartsWith(BranchLine, StringComparison.Ordinal));
-        return (line is null ? "restored" : line[BranchLine.Length..].Trim(), parents.Single().Sha);
-    });
-
-    /// <summary>Writes a save's files over its head in a slot switched to that head, then proves head and every file by hash. A
-    /// mismatch is a refusal; the caller discards what was written.</summary>
-    public static void Restore(string slotPath, string mainPath, string id) => Guard(() =>
-    {
-        string head;
-        using (var main = OpenTrusted(mainPath))
-            head = main.Lookup<Commit>(SaveRefs + id)?.Parents.Single().Sha ?? throw CopyWords.Refuse($"no save {id}", CopyWords.RefusedSave);
-        using var slot = new Repository(slotPath);
-        var save = slot.Lookup<Commit>(SaveRefs + id)!;
-        var changes = slot.Diff.Compare<TreeChanges>(save.Parents.Single().Tree, save.Tree).ToList();
-        foreach (var change in changes)
-        {
-            var file = Path.Combine(slotPath, change.Path);
-            if (change.Status == ChangeKind.Deleted) { File.Delete(file); continue; }
-            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-            using var content = slot.Lookup<Blob>(change.Oid).GetContentStream();
-            using var target = File.Create(file);
-            content.CopyTo(target);
-        }
-        var mismatch = slot.Head.Tip.Sha != head
-            ? "head"
-            : changes.FirstOrDefault(c => c.Status == ChangeKind.Deleted ? File.Exists(Path.Combine(slotPath, c.Path)) : BlobId(File.ReadAllBytes(Path.Combine(slotPath, c.Path))) != c.Oid.Sha)?.Path;
-        if (mismatch is not null) throw CopyWords.Refuse($"the restored copy differs from the save at {mismatch}", CopyWords.RefusedRestore);
-        return 0;
-    });
-
     /// <summary>The name of the operation a slot has open (its merge, rebase, cherry-pick, revert or bisect), or null.</summary>
     static string? Operation(Repository slot) => slot.Info.CurrentOperation switch
     {
@@ -292,13 +254,4 @@ static class SlotGit
         CurrentOperation.Rebase or CurrentOperation.RebaseInteractive or CurrentOperation.RebaseMerge => "rebase",
         var other => other.ToString().ToLowerInvariant(),
     };
-
-    /// <summary>The id git gives these bytes as a blob.</summary>
-    static string BlobId(byte[] data)
-    {
-        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA1);
-        hash.AppendData(Encoding.ASCII.GetBytes($"blob {data.Length}\0"));
-        hash.AppendData(data);
-        return Convert.ToHexStringLower(hash.GetHashAndReset());
-    }
 }

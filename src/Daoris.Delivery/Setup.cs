@@ -153,7 +153,7 @@ public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationT
                     DoctrineEnd.Late => Say(DeliveryWords.SetupLate),
                     _ => Say(DeliveryWords.SetupDoctrine, ("said", said.Said)),
                 });
-                else files.AddRange(said.Files.Where(f => f.Path != Declaration.File).Select(f => new PlannedFile(f.Path, null, null, f.Sha)));
+                else files.AddRange(said.Files.Select(f => new PlannedFile(f.Path, null, null, f.Sha)));
             }
             if (files.Count > 0) stops.AddRange(Blocks(git, main, Of("line"), files));   // a plan of casting rows alone changes no file of the repository
             return new SetupPlan(Of("line"), Of("push") == "yes", Of("doctrine") == "yes", choices, files, casts, stops, head, place, Unread(repo, Of("readers"), choices),

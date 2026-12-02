@@ -128,8 +128,7 @@ sealed class Rig : IDisposable
     public readonly Accounts Accounts;
     public readonly SpyAgents Spy;
     public readonly FakeAnswerers Answerers = new();
-    public string? BuilderFamily = "stub";
-    public Func<AgentId, IReadOnlyList<AccountId>> AccountsOf = _ => [];
+    public AgentId? Builder = new AgentId("stub");
     readonly AgentFleet fleet;
     readonly int heavy;
     readonly TimeSpan minute;
@@ -181,7 +180,7 @@ sealed class Rig : IDisposable
         Answerers.Facts = id => All(new RunId(id));
         return Delivery = new Delivery(new DeliveryOptions(Wrap(Slots), _ => Repo.Folder, Scratch.Sub("state"), Leases, Clock)
         {
-            Agents = Spy, Answerers = Answerers, Casting = Casting, HeavyPlaces = heavy, Minute = minute, BuilderFamily = _ => BuilderFamily, AccountsOf = agent => AccountsOf(agent),
+            Agents = Spy, Answerers = Answerers, Casting = Casting, HeavyPlaces = heavy, Minute = minute, Builder = Builder, Inquirer = new AgentInquirer(Spy),
             Bus = Bus, Self = self, Routes = Routes,
         });
     }
@@ -279,10 +278,8 @@ sealed class Rig : IDisposable
 sealed class MovingCopies(ICopies inner, Action afterMergeResult) : ICopies
 {
     public Task<CopyLease> TakeAsync(CopyRequest request, CancellationToken ct) => inner.TakeAsync(request, ct);
-    public Task<SaveId> SaveAsync(CopyLease copy, CancellationToken ct) => inner.SaveAsync(copy, ct);
     public Task<string> HeadOfAsync(CopyLease copy, CancellationToken ct) => inner.HeadOfAsync(copy, ct);
     public Task ReturnAsync(CopyLease copy, CancellationToken ct) => inner.ReturnAsync(copy, ct);
-    public Task<CopyLease> RestoreAsync(SaveId save, string holder, CancellationToken ct) => inner.RestoreAsync(save, holder, ct);
     public Task<Proof> IsOnAsync(RepoId repo, string candidate, string line, CancellationToken ct, PathGlobs? generated = null) => inner.IsOnAsync(repo, candidate, line, ct, generated);
     public async Task<MergeResult> MergeResultAsync(RepoId repo, string candidate, string line, CancellationToken ct, PathGlobs? generated = null)
     {
@@ -312,7 +309,6 @@ sealed class SpyAgents(IAgents inner) : IAgents
     public Task<Run> StartAsync(StartRequest request, CancellationToken ct) { Started.Add(request); return inner.StartAsync(request, ct); }
     public Task<Used?> ReadUsageAsync(AccountId account, CancellationToken ct) => inner.ReadUsageAsync(account, ct);
     public Task<bool?> SignInAsync(AccountId account, CancellationToken ct, Action<SignInPhase>? phase = null) => inner.SignInAsync(account, ct, phase);
-    public Task<InquiryAnswer> InquireAsync(Inquiry inquiry, CancellationToken ct) => Inquiries.AskAsync(this, inquiry, ct);   // through this wrapper's own start
 }
 
 /// <summary>A cast of one role to one agent with a model and effort, wherever a repository sits.</summary>

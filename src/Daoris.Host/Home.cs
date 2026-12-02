@@ -12,11 +12,12 @@ sealed class Refusal(string message) : Exception(message);
 sealed class Home
 {
     readonly object gate = new();
+    readonly Kernel.FileStore store;
 
     public Home(string folder)
     {
         Folder = Path.GetFullPath(folder);
-        Directory.CreateDirectory(Folder);
+        store = new Kernel.FileStore(Folder);   // makes the folder
     }
 
     /// <summary>`DAORIS_HOME`, else `%LOCALAPPDATA%\Daoris`; nothing is read from any other install.</summary>
@@ -69,18 +70,11 @@ sealed class Home
 
     public IReadOnlyDictionary<string, string> Repositories()
     {
-        lock (gate)
-            return File.Exists(Sub("repositories.json")) ? JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(Sub("repositories.json"))) ?? [] : [];
+        lock (gate) return store.Read<Dictionary<string, string>>("repositories") ?? [];
     }
 
     public void AddRepository(string name, string path)
     {
-        lock (gate)
-        {
-            var all = new Dictionary<string, string>(Repositories()) { [name] = path };
-            var temp = Sub("repositories.json.tmp");
-            File.WriteAllText(temp, JsonSerializer.Serialize(all));
-            File.Move(temp, Sub("repositories.json"), true);
-        }
+        lock (gate) store.Write("repositories", new Dictionary<string, string>(Repositories()) { [name] = path });
     }
 }

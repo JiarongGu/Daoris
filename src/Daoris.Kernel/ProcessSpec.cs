@@ -10,5 +10,4 @@ public sealed record ProcessSpec(string Program, IReadOnlyList<string> Arguments
 }
 
 /// <summary>What a record file says about a held process, so a later host can tell a stray from a live one.</summary>
-public sealed record ProcessRecord(int Pid, DateTimeOffset ProcessStart, string Owner, int OwnerPid, DateTimeOffset OwnerStart,
-    DateTimeOffset RecordedAt, string Program);
+public sealed record ProcessRecord(int Pid, DateTimeOffset ProcessStart, string Owner, string Program);

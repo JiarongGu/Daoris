@@ -55,7 +55,7 @@ headless. Tests first by shape in each (the land tool enforces it).
 
 ## Slice 4, Work: the role-holder runner
 
-- A kernel port `IInquirer` (the shape of `IAgents.InquireAsync`), implemented by Agents and wired by the Host, so Work
+- A kernel port `IInquirer` (the shape of an inquiry), implemented by Agents and wired by the Host, so Work
   stays on the kernel alone.
 - When a role question is asked and casting names a holder, Work starts an inquiry with the holder's agent, account rule,
   model and effort, read-only, the question's words and its place as the prompt, the deadline its turn's (`15-bus.md`); it binds

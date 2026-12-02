@@ -61,7 +61,7 @@ public sealed class Copies : ICopies, IDisposable
         var folder = Located(repo);
         if (line.Length == 0 || line.StartsWith('-')) throw CopyWords.Refuse($"'{line}' is not a branch name", CopyWords.RefusedRef, ("name", line));
         GitResult result;
-        try { result = await runner.Value.RunAsync(folder, arguments, GitUse.Write, $"{arguments[0]} {line}", ct); }
+        try { result = await runner.Value.RunAsync(folder, arguments, $"{arguments[0]} {line}", ct); }
         catch (FileNotFoundException e) { throw CopyWords.Refuse(e.Message, CopyWords.RefusedGit); }
         if (result.ExitCode != 0) throw CopyWords.Refuse($"git {arguments[0]} failed: {(result.TimedOut ? "timed out" : result.Error.Trim())}", CopyWords.RefusedGit);
     }
@@ -115,8 +115,6 @@ public sealed class Copies : ICopies, IDisposable
 
     public Task<CopyLease> TakeAsync(CopyRequest request, CancellationToken ct) => For(request.Repo).TakeAsync(request, ct);
 
-    public Task<SaveId> SaveAsync(CopyLease copy, CancellationToken ct) => For(copy.Repo).SaveAsync(copy, ct);
-
     public Task<string> HeadOfAsync(CopyLease copy, CancellationToken ct) => For(copy.Repo).HeadOfAsync(copy, ct);
 
     public Task ReturnAsync(CopyLease copy, CancellationToken ct) => For(copy.Repo).ReturnAsync(copy, ct);
@@ -135,13 +133,6 @@ public sealed class Copies : ICopies, IDisposable
     /// <summary>The copy is checked as held under the keeper's gate, and the script runs outside it: a run of minutes never holds the repository's other acts.</summary>
     public async Task<Ran> ScriptAsync(CopyLease copy, string path, TimeSpan timeout, CancellationToken ct) =>
         await BuilderTools.RunAsync(scripts.Value, node.Value, options.LeastNode, await For(copy.Repo).OnHeldAsync(copy, folder => folder, ct), path, timeout, ct);
-
-    public Task<CopyLease> RestoreAsync(SaveId save, string holder, CancellationToken ct)
-    {
-        var cut = save.Value.IndexOf('/');
-        if (cut < 1) throw CopyWords.Refuse($"'{save.Value}' is not a save", CopyWords.RefusedSave);
-        return For(new RepoId(save.Value[..cut])).RestoreAsync(save.Value[(cut + 1)..], holder, ct);
-    }
 
     static bool Valid(string name) => name.Length > 0 && !name.StartsWith('.') && name.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.');
 

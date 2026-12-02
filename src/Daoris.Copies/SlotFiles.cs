@@ -17,20 +17,6 @@ static class SlotFiles
         Wipe(root);
     }
 
-    /// <summary>Bytes the files under a folder hold; links count for nothing.</summary>
-    public static long Bytes(string folder)
-    {
-        var root = new DirectoryInfo(folder);
-        if (!root.Exists) return 0;
-        long total = 0;
-        foreach (var entry in root.EnumerateFileSystemInfos())
-        {
-            if (IsLink(entry)) continue;
-            total += entry is FileInfo file ? file.Length : Bytes(entry.FullName);
-        }
-        return total;
-    }
-
     /// <summary>The first thing in a slot that cannot be saved faithfully, outside what the repository ignores: a link or a
     /// repository nested in it. Paths are relative to the slot with '/'; the slot's own `.git` is skipped.</summary>
     public static CopyRefusedException? Unsavable(string slot, Func<string, bool> ignored)

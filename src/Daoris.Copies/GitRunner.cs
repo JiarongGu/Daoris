@@ -4,9 +4,7 @@ using Daoris.Kernel;
 
 namespace Daoris.Copies;
 
-enum GitUse { Read, AgentTreeRead, Write }
-
-sealed record GitResult(int ExitCode, string Output, string Error, bool TimedOut);
+sealed record GitResult(int ExitCode, string Error, bool TimedOut);
 
 /// <summary>The external git, for the acts the library cannot do (network: fetch, push, pull). The real git, no shell, no window,
 /// UTF-8, a timeout and a tree kill on each call; a machine-wide `git` lease of four places and one writer per repository.</summary>
@@ -37,31 +35,30 @@ sealed class GitRunner
         git = Locate(this.inherited.GetValueOrDefault("PATH"));
     }
 
-    public async Task<GitResult> RunAsync(string folder, IReadOnlyList<string> arguments, GitUse use, string reason, CancellationToken ct)
+    public async Task<GitResult> RunAsync(string folder, IReadOnlyList<string> arguments, string reason, CancellationToken ct)
     {
-        await using var writer = use == GitUse.Write ? await leases.TakeAsync(WriterKind(folder), 1, Holder, reason, Guid.NewGuid().ToString("N"), ct) : null;
+        await using var writer = await leases.TakeAsync(WriterKind(folder), 1, Holder, reason, Guid.NewGuid().ToString("N"), ct);
         await using var place = await leases.TakeAsync(Kind, Places, Holder, reason, Guid.NewGuid().ToString("N"), ct);
 
         List<string> line = ["-c", "core.longpaths=true"];
-        if (use == GitUse.AgentTreeRead) line.Add("--no-optional-locks");
         line.AddRange(arguments);
         var spec = new ProcessSpec(git.File, line, folder, Environment(), true, null);
 
         await using var process = processes.Start(spec, Holder);
-        var output = Collect(process.Lines);
+        _ = Drain(process.Lines);
         var error = Collect(process.ErrorLines);
         using var bound = CancellationTokenSource.CreateLinkedTokenSource(ct);
         bound.CancelAfter(timeout);
         try
         {
             var code = await process.Exited.WaitAsync(bound.Token);
-            return new GitResult(code, await output, await error, false);
+            return new GitResult(code, await error, false);
         }
         catch (OperationCanceledException)
         {
             await process.EndTreeAsync();
             ct.ThrowIfCancellationRequested();
-            return new GitResult(-1, await output, await error, true);
+            return new GitResult(-1, await error, true);
         }
     }
 
@@ -102,6 +99,13 @@ sealed class GitRunner
     {
         var key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Path.GetFullPath(folder).ToLowerInvariant())))[..12];
         return $"git-write-{key}";
+    }
+
+    /// <summary>Reads a stream to its end and keeps nothing: standard output is drained so a full pipe never stalls git.</summary>
+    static async Task Drain(IAsyncEnumerable<string> lines)
+    {
+        try { await foreach (var _ in lines) { } }
+        catch (Exception e) when (e is ObjectDisposedException or IOException or InvalidOperationException) { }
     }
 
     static async Task<string> Collect(IAsyncEnumerable<string> lines)

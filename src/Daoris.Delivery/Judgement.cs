@@ -26,7 +26,7 @@ static class Judgement
         return new Waiting(Step.Prove, on, since, RetryAt(run.History.Where(h => h.Requirement == open).ToList()), "ask");
     }
 
-    static readonly TimeSpan[] Delays = [TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(4), TimeSpan.FromMinutes(16)];
+    internal static readonly TimeSpan[] Delays = [TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(4), TimeSpan.FromMinutes(16)];
 
     /// <summary>When a broken answer is asked again: after 1, 4 and 16 minutes of the same answerer's breaking, then never (it counts as a
     /// refusal). Null where the last answer was not broken.</summary>

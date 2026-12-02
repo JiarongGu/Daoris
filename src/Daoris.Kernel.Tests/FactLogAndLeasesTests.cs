@@ -87,7 +87,7 @@ public class FactLogAndLeasesTests
     }
 
     [Fact]
-    public void An_append_after_a_torn_tail_is_kept_and_the_torn_line_is_reported()
+    public void An_append_after_a_torn_tail_is_kept()
     {
         using var dir = new Scratch();
         new FactLog<string>(dir.Path, "repo", new FakeClock()).Append("whole");
@@ -98,7 +98,6 @@ public class FactLogAndLeasesTests
         Assert.Equal(2, log.Append("after"));
         var again = new FactLog<string>(dir.Path, "repo", new FakeClock());
         Assert.Equal(["whole", "after"], again.Read().Select(e => e.Fact));
-        Assert.Equal([2L], again.Unreadable);   // the torn line, ended by the append, is reported at the next read
     }
 
     [Fact]
