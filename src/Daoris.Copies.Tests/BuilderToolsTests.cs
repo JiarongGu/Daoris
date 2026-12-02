@@ -96,7 +96,7 @@ public class BuilderToolsTests
                 Write(lease, "child.mjs", "import { execFileSync } from 'node:child_process'; execFileSync('git', ['--version']);");
                 Write(lease, "net.mjs", "import net from 'node:net'; net.connect(9, '127.0.0.1');");
                 Write(lease, "db.mjs", $"import {{ DatabaseSync }} from 'node:sqlite'; new DatabaseSync({db}).exec('create table t(a)');");
-                Write(lease, "vacuum.mjs", $"const {{ DatabaseSync }} = process.getBuiltinModule('node:sqlite'); new DatabaseSync(':memory:').exec(\"vacuum into '{into}'\");");
+                Write(lease, "vacuum.mjs", $"import {{ DatabaseSync }} from 'node:sqlite'; new DatabaseSync(':memory:').exec({JsonSerializer.Serialize($"vacuum into '{into}'")});");
                 Write(lease, "kill.mjs", $"import {{ kill }} from 'node:process'; kill({victim.Id});");
                 Write(lease, "nice.mjs", $"import os from 'node:os'; os.setPriority({victim.Id}, 19);");
 

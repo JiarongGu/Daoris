@@ -68,11 +68,11 @@ network process with its own trust rule.
 
 | Unit | At M1 | Ceiling |
 |---|---|---|
-| Kernel | 751 | 2,090 / 1,400 (the one row feed, `09-rows.md`) |
-| Agents | 1,640 | 3,500 / 2,810 (a served tool's typed fields, `05-lines.md`) |
+| Kernel | 751 | 2,120 / 1,400 (the one row feed, `09-rows.md`; the one bounded process run, `05-lines.md`) |
+| Agents | 1,640 | 3,500 / 2,810 (a served tool's typed fields, `02-agents.md`) |
 | Copies | 1,241 | 2,500 / 1,750 |
 | Delivery | 1,029 | 3,000 / 2,100 |
-| Lines | 1,228 | 3,000 / 2,207 (Daoris's own tools, `05-lines.md`) |
+| Lines | 1,228 | 3,000 / 2,225 (Daoris's own tools, `05-lines.md`) |
 | Work | 877 | 2,640 / 1,808 |
 | Plugins (D387) | 0 | 1,200 / 850 |
 | Exchange | 0 | 2,500 / 1,750 |

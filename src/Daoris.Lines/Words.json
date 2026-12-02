@@ -131,6 +131,7 @@
   "lines.call.ran.bare": { "en": "{outcome}, with no output", "zh": "{outcome}（无输出）" },
   "lines.call.refused.place": { "en": "Refused, nothing ran: a path is not a place inside the copy", "zh": "已拒绝，未运行：有路径不在副本之内" },
   "lines.call.refused.check": { "en": "Refused, nothing ran: the repository declares no check of that name", "zh": "已拒绝，未运行：仓库未声明该名称的检查" },
+  "lines.call.refused.readonly": { "en": "Refused, nothing ran: this part runs read-only", "zh": "已拒绝，未运行：该部分以只读模式运行" },
   "lines.verdict.owner": { "en": "the policy asks the owner", "zh": "策略交给所有者" },
   "lines.verdict.role": { "en": "the policy asks the {role} holder", "zh": "策略交给{role}的担当者" },
   "lines.story.closed": { "en": "The quest closed at {tip}", "zh": "任务已在 {tip} 关闭" },

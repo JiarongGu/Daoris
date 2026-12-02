@@ -13,6 +13,8 @@ public sealed class Copies : ICopies, IDisposable
     readonly CopyRows rows;
     readonly Lazy<GitRunner> runner;
     readonly Lazy<HeldProcesses> scripts;
+    /// <summary>The Node a builder's script runs under, resolved once: the toolchain keeps no Node of its own, so PATH's first, as the agents' programs find it.</summary>
+    readonly Lazy<string> node = new(() => ProgramResolution.Resolve("node", [], Environment.GetEnvironmentVariable("PATH"), AppContext.BaseDirectory).File);
 
     /// <summary>Repositories this machine kept slots or a log for before are known at once; each is reconciled at its first use.</summary>
     public Copies(CopiesOptions options)
@@ -132,7 +134,7 @@ public sealed class Copies : ICopies, IDisposable
 
     /// <summary>The copy is checked as held under the keeper's gate, and the script runs outside it: a run of minutes never holds the repository's other acts.</summary>
     public async Task<Ran> ScriptAsync(CopyLease copy, string path, TimeSpan timeout, CancellationToken ct) =>
-        await BuilderTools.RunAsync(scripts.Value, await For(copy.Repo).OnHeldAsync(copy, folder => folder, ct), path, timeout, ct);
+        await BuilderTools.RunAsync(scripts.Value, node.Value, options.LeastNode, await For(copy.Repo).OnHeldAsync(copy, folder => folder, ct), path, timeout, ct);
 
     public Task<CopyLease> RestoreAsync(SaveId save, string holder, CancellationToken ct)
     {

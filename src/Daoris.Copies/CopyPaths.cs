@@ -22,8 +22,9 @@ public static class CopyPaths
         return text => rewrites.Aggregate(text, (said, r) => r.Named.Replace(said, m => r.Home ? "~" + m.Groups["sep"].Value : m.Groups["sep"].Success ? "" : "."));
     }
 
-    /// <summary>A place in the copy (its path from the copy's root) whose write changes more than the work: git's own (`.git`), and the agents' own settings and
-    /// servers (`.claude`, `.codex`, `.mcp.json`), where a builder in ask mode could switch its asks off. The one ruler places nothing here, and a script writes none.</summary>
+    /// <summary>A place in the copy (its path from the copy's root) with a part so named at any depth, whose write changes more than the work: git's own (`.git`), and the agents' own settings and
+    /// servers (`.claude`, `.codex`, `.mcp.json`), where a builder in ask mode could switch its asks off. The one ruler places nothing here, and a script is
+    /// granted no write to one at the copy's top, where git and the agents read them.</summary>
     public static bool Guarded(string path) => path.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) is var parts
         && (parts.Contains(".git", StringComparer.OrdinalIgnoreCase)
             || parts.Contains(".claude", StringComparer.OrdinalIgnoreCase)

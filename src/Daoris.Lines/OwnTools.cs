@@ -12,9 +12,12 @@ namespace Daoris.Lines;
 /// A path is read by the ruler's own place classifier (`Patterns.Inside`), and one that names no place in the copy is refused with nothing run. Every call is a
 /// `Called` fact (its arguments worded, its outcome, its output as rows show it and folded); a refusal or a failure reaches the agent as a tool error in a sentence
 /// it can act on.</summary>
-internal sealed class OwnTools(LinesOptions options, RunId run, Func<CopyLease> copy, Action<LineFact> append)
+internal sealed class OwnTools(LinesOptions options, RunId run, Func<CopyLease> copy, Action<LineFact> append, Func<bool> mayWrite)
 {
     internal static readonly string[] Names = ["git_status", "git_diff", "git_log", "run_check", "commit", "run_script"];
+    /// <summary>The tools that write or run the copy's code: the tools are fixed when a part opens, before its agent says the mode it runs in, so a part that reports
+    /// a mode that must not write (read-only) is refused these at the call, with nothing run.</summary>
+    static readonly string[] Writes = ["run_check", "commit", "run_script"];
     const int DefaultTimeout = 120_000, MostTimeout = 600_000, DefaultLog = 20;
 
     static readonly Field Description = new("description", FieldKind.Text, true), Paths = new("paths", FieldKind.List, true), Timeout = new("timeout", FieldKind.Number, true);
@@ -66,9 +69,18 @@ internal sealed class OwnTools(LinesOptions options, RunId run, Func<CopyLease> 
         var path = copy().Path;
         asked = CopyPaths.Scrubbed(given.TryGetValue("description", out var said) && said.Trim().Length > 0 ? asked.Length == 0 ? said : $"{said} ({asked})" : asked, path);
         Ran ran;
-        try { ran = await act(ct); }
+        try
+        {
+            if (Writes.Contains(tool) && !mayWrite()) throw new Refused(LinesWords.RefusedReadOnly, "This part runs read-only, so it may not commit, run a script or run a check.");
+            ran = await act(ct);
+        }
         catch (Refused e) { append(new Called(tool, asked, Outcome.Refused, Reason: e.Key)); throw new ArgumentException(e.Message); }
         catch (CopyRefusedException e) { append(new Called(tool, asked, Outcome.Refused, Why: e.Reason)); throw new ArgumentException(e.Message); }
+        catch (Exception e) when (e is not OperationCanceledException)   // any other failure is a row too, and the agent reads why
+        {
+            append(new Called(tool, asked, Outcome.Broken, StoryRows.Cut(CopyPaths.Scrubbed(e.Message, path))));
+            throw new InvalidOperationException($"{tool} could not be done: {e.Message}");
+        }
         var shown = StoryRows.Cut(CopyPaths.Scrubbed(ran.Output, path));
         append(new Called(tool, asked, ran.Outcome, shown.Length == 0 ? null : shown));
         return ran.Outcome == Outcome.Pass ? told(ran) : throw new InvalidOperationException(told(ran));

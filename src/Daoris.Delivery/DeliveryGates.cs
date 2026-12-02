@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text;
 using Daoris.Copies;
 using Daoris.Kernel;
@@ -10,9 +11,10 @@ public sealed partial class Delivery
 {
     const int FindingLines = 40;
 
-    /// <summary>The builder's `run_check`: a gate the run's line declares (its declaration at the line's head, as a landing runs it), by name, run as a landing runs it in
-    /// the run's copy, under the machine's `heavy` places where it is heavy, ended at the timeout; its output bounded as <see cref="ToolOutput"/> says. A name the line
-    /// does not declare is refused, naming those it does; a run that has ended is refused.</summary>
+    /// <summary>The builder's `run_check`: a gate the repository declares at the main checkout's committed head (as a landing runs it, never the copy's own
+    /// `daoris.json`), by name, run by the one gate runner in the run's copy, under the machine's `heavy` places where it is heavy; the timeout covers the wait
+    /// for that place too. Its output is bounded as <see cref="ToolOutput"/> says and kept nowhere else: no log, so a run's row never shows a check's as its
+    /// gate's. A name the line does not declare is refused, naming those it does; a run that has ended is refused.</summary>
     public async Task<Ran> CheckAsync(RunId run, string name, TimeSpan timeout, CancellationToken ct)
     {
         var state = Fold(run.Value);
@@ -20,54 +22,54 @@ public sealed partial class Delivery
         var gates = Declaration.At(options.Locate(new RepoId(state.Taken.Repo))).Gates;
         var gate = gates.FirstOrDefault(g => g.Name == name) ?? throw new ArgumentException($"No check named \"{name}\". "
             + (gates.Count == 0 ? "This repository declares no checks." : $"Declared checks: {string.Join(", ", gates.Select(g => g.Name))}."));
-        await using var place = gate.Heavy ? await options.Leases.TakeAsync("heavy", options.HeavyPlaces, run.Value, $"check {gate.Name}", $"{run.Value}:check:{gate.Name}", ct) : null;
-        var whole = new ToolOutput();
-        var result = await RunGateAsync(run.Value, gate, state.Taken.CopyPath, "check" + Guid.NewGuid().ToString("N"), timeout, ct, whole);
-        return new Ran(result.Outcome, whole.Text(result.Outcome != Outcome.Pass));
+        var begun = Stopwatch.GetTimestamp();
+        using var waited = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        waited.CancelAfter(timeout);
+        Lease? place;
+        try { place = gate.Heavy ? await options.Leases.TakeAsync("heavy", options.HeavyPlaces, run.Value, $"check {gate.Name}", $"{run.Value}:check:{Guid.NewGuid():N}", waited.Token) : null; }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return new Ran(Outcome.TimedOut, "[no heavy place came free within the timeout, so the check never began]"); }
+        await using (place)
+        {
+            var whole = new ToolOutput();
+            var result = await RunGateAsync(run.Value, gate, state.Taken.CopyPath, null, timeout - Stopwatch.GetElapsedTime(begun), ct, line => whole.Add(line + "\n"));
+            return new Ran(result.Outcome, whole.Text(result.Outcome != Outcome.Pass));
+        }
     }
 
-    async Task<Result> RunGateAsync(string id, Gate gate, string copyPath, string tree, TimeSpan limit, CancellationToken ct, ToolOutput? whole = null)
+    /// <summary>A gate's run through the one bounded run (`HeldProcesses.RunAsync`): each line as rows may show it into the run's log (none for a check, which
+    /// passes no tree) and its last lines; ended at the limit.</summary>
+    async Task<Result> RunGateAsync(string id, Gate gate, string copyPath, string? tree, TimeSpan limit, CancellationToken ct, Action<string>? heard = null)
     {
         var words = SplitCommand(gate.Run);
         var spec = new ProcessSpec(words[0], words[1..], copyPath, new Dictionary<string, string?>(), false, "");
-
-        var keep = Path.Combine(folder, id);
-        Directory.CreateDirectory(keep);
-        await using var process = held.Start(spec, $"gate:{id}:{gate.Name}");
-        await using var log = new StreamWriter(Path.Combine(keep, $"{Uri.EscapeDataString(gate.Name)}.{tree[..8]}.log"), false, new UTF8Encoding(false)) { AutoFlush = true };
-        var tail = new Queue<string>();
-        var gateway = new object();
-        var scrubbed = CopyPaths.Scrubber(copyPath);   // the copy's roots and the home read once a gate, not once a line
-        async Task Pump(IAsyncEnumerable<string> lines)
+        StreamWriter? log = null;
+        if (tree is not null)
         {
-            await foreach (var said in lines)
-                lock (gateway)
+            Directory.CreateDirectory(Path.Combine(folder, id));
+            log = new StreamWriter(Path.Combine(folder, id, $"{Uri.EscapeDataString(gate.Name)}.{tree[..8]}.log"), false, new UTF8Encoding(false)) { AutoFlush = true };
+        }
+        await using (log)
+        {
+            var tail = new Queue<string>();
+            var scrubbed = CopyPaths.Scrubber(copyPath);   // the copy's roots and the home read once a gate, not once a line
+            var code = await held.RunAsync(spec, $"gate:{id}:{gate.Name}", limit, said =>
+            {
+                var line = scrubbed(said);
+                lock (tail)
                 {
-                    var line = scrubbed(said);
-                    log.WriteLine(line);
-                    whole?.Add(line + "\n");
+                    log?.WriteLine(line);
+                    heard?.Invoke(line);
                     tail.Enqueue(line);
                     if (tail.Count > FindingLines) tail.Dequeue();
                 }
+            }, ct);
+            var outcome = code is null ? Outcome.TimedOut : code == 0 ? Outcome.Pass : Outcome.Red;
+            lock (tail)
+            {
+                if (code is null) tail.Enqueue($"[ended: no answer within {gate.Minutes ?? DefaultGateMinutes} minutes]");
+                return new Result(outcome, outcome == Outcome.Pass ? null : string.Join('\n', tail.TakeLast(FindingLines)), null, outcome == Outcome.Red && Moved(gate, copyPath));
+            }
         }
-        var pumping = Task.WhenAll(Pump(process.Lines), Pump(process.ErrorLines));
-
-        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        deadline.CancelAfter(limit);   // begun when the place was granted
-        Outcome outcome;
-        try
-        {
-            outcome = await process.Exited.WaitAsync(deadline.Token) == 0 ? Outcome.Pass : Outcome.Red;
-            await pumping;
-        }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
-        {
-            await process.EndTreeAsync();
-            await pumping;
-            outcome = Outcome.TimedOut;
-            lock (gateway) tail.Enqueue($"[ended: no answer within {gate.Minutes ?? DefaultGateMinutes} minutes]");
-        }
-        lock (gateway) return new Result(outcome, outcome == Outcome.Pass ? null : string.Join('\n', tail.TakeLast(FindingLines)), null, outcome == Outcome.Red && Moved(gate, copyPath));
     }
 
     /// <summary>Whether the candidate's own declaration (its copy's `daoris.json`) names the gate otherwise, or not at all: it still runs as the line declares it.</summary>

@@ -38,5 +38,6 @@
   "copies.refused.branch": { "en": "The copy is not on its line's branch, so nothing was committed", "zh": "副本不在其线的分支上，因此没有提交" },
   "copies.refused.author": { "en": "Git knows no author here (user.name and user.email), so nothing was committed", "zh": "Git 在此处找不到作者（user.name 与 user.email），因此没有提交" },
   "copies.refused.script": { "en": "That is not a TypeScript or JavaScript file in the copy, so nothing ran", "zh": "那不是副本中的 TypeScript 或 JavaScript 文件，因此没有运行" },
-  "copies.refused.link-out": { "en": "A link in the copy leads out of it, so no script runs", "zh": "副本中有链接指向副本之外，因此不运行脚本" }
+  "copies.refused.link-out": { "en": "A link in the copy leads out of it, so no script runs", "zh": "副本中有链接指向副本之外，因此不运行脚本" },
+  "copies.refused.node": { "en": "This Node is older than the least a script runs under, so no script runs", "zh": "此 Node 版本低于脚本运行所需的最低版本，因此不运行脚本" }
 }

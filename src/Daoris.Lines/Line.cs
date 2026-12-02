@@ -79,7 +79,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
 
     OwnTools? own;
     /// <summary>Daoris's own tools on this line's copy and run alone.</summary>
-    OwnTools Own => own ??= new OwnTools(Options, run, () => copy, Append);
+    OwnTools Own => own ??= new OwnTools(Options, run, () => copy, Append, () => State.Parts.LastOrDefault()?.Access != "readonly");
 
     /// <summary>The asks a rule allowed this line's builder since this host began, counted by tool.</summary>
     internal IReadOnlyList<(string Tool, int Count, DateTimeOffset Last)> Allowed => asking?.Allowed ?? [];

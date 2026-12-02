@@ -1,8 +1,9 @@
 # Wave 1, the pilot: unit 2 (Agents) with the kernel's first slice
 
 Purpose: run another maker's agent as a process under one of the owner's accounts, tell what it says and what happens
-to it as facts, and say which tier ran. Ceiling: Agents 7,000 production / 5,000 test lines; the kernel slice counts
-toward the kernel's 8,000 / 6,000. Builders read this note and its harvest sheet, `02-agents-harvest.md`; they never
+to it as facts, and say which tier ran. Ceiling: Agents 3,500 / 2,810 lines (`tools/units.json`, the M1 pass's 3,500 / 2,800),
+the tests raised by the measured 10 of a served tool's typed fields (`Field`: text, a flag, a number or a list, optional where it says; `05-lines.md`,
+*Daoris's own tools*); the kernel slice counts toward the kernel's. Builders read this note and its harvest sheet, `02-agents-harvest.md`; they never
 read the old code under `src/Daoris.Desktop`.
 
 ## Projects

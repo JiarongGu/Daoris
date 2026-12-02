@@ -11,7 +11,7 @@ static class LineMerge
     /// conflicting paths. The line's tip is what it was made against.</summary>
     public static MergeResult Result(string mainPath, string candidate, string line, PathGlobs generated, DateTimeOffset now) => SlotGit.Guard(() =>
     {
-        using var repo = SlotGit.OpenMain(mainPath);
+        using var repo = SlotGit.OpenTrusted(mainPath);
         var (tip, theirs) = Ends(repo, candidate, line, out _);
         var (result, paths) = Combine(repo, tip, theirs, line, generated, now);
         return result is null ? new MergeResult("", "", tip.Sha, paths) : new MergeResult(result.Sha, result.Tree.Sha, tip.Sha, []);
@@ -42,7 +42,7 @@ static class LineMerge
     /// elsewhere refuses as moved and changes nothing. The check is the last read before the line is written.</summary>
     public static string Merge(string mainPath, string candidate, string line, PathGlobs generated, DateTimeOffset now, string? onTip = null) => SlotGit.Guard(() =>
     {
-        using var repo = SlotGit.OpenMain(mainPath);
+        using var repo = SlotGit.OpenTrusted(mainPath);
         var (tip, theirs) = Ends(repo, candidate, line, out var branch);
         if (onTip is not null && tip.Sha != onTip)
             throw CopyWords.Refuse($"'{line}' moved to {tip.Sha[..8]} since it was proved", CopyWords.RefusedMoved, ("line", line));
@@ -61,7 +61,7 @@ static class LineMerge
     /// ahead; a line that diverged from it is never moved: it refuses, saying so.</summary>
     public static void FastForward(string mainPath, string line, string target) => SlotGit.Guard(() =>
     {
-        using var repo = SlotGit.OpenMain(mainPath);
+        using var repo = SlotGit.OpenTrusted(mainPath);
         var (tip, theirs) = Ends(repo, target, line, out var branch);
         var common = repo.ObjectDatabase.FindMergeBase(tip, theirs)?.Sha;
         if (common == theirs.Sha) return 0;

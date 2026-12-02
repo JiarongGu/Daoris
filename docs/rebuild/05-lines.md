@@ -2,9 +2,10 @@
 
 Purpose: carry one quest's work across agent sessions (parts): start the builder on the run's copy, hand it what it must
 know, submit its commit, bring a red's findings back to it, keep every word until a turn takes it, move it at a limit,
-hand it to another agent, and pick it up after a restart. Ceiling: 3,000 / 2,207 lines (`tools/units.json`), the tests raised by the measured 68 over the 2,100 the M1 pass set,
+hand it to another agent, and pick it up after a restart. Ceiling: 3,000 / 2,225 lines (`tools/units.json`), the tests raised by the measured 68 over the 2,100 the M1 pass set,
 for the one ruler's recogniser (D391): each way past it a review found is a case that must reach the owner; and by the measured 39
-of Daoris's own tools' one test (every part served them, each call a row, a place beyond the copy and an undeclared check refused). Tests at most 0.7
+of Daoris's own tools' one test (every part served them, each call a row, a place beyond the copy and an undeclared check refused) and 18 of
+the review's (a part that reports a read-only mode may not write). Tests at most 0.7
 of production.
 Builders read this note and `05-lines-harvest.md`.
 
@@ -81,31 +82,47 @@ public interface ILines
   row shows first, a description written for the model (what it does; use it instead of the shell; its limits), and refusals and failures as the tool's
   error in a sentence the model can act on (`No check named "x". Declared checks: a, b.`, `"../a" is not a place inside this copy …`).
   - `git_status`, `git_diff { staged?, paths? }`, `git_log { count? (≤ 50, 20 if left out), paths? }`: Copies' git, in-process on the held copy (`ICopies`
-    `StatusAsync`, `DiffAsync`, `LogAsync`), so no `--no-index` fallback, `--output`, external diff or pager exists to be asked for; a path is read by the
-    ruler's own place classifier (`Patterns.Inside`, the one that places a rule's `{repo}` token), and one that names no place in the copy (beyond it, `..`, a
-    wildcard, `.git`, `.claude`, `.codex`, `.mcp.json`) refuses the call with nothing run. Paths reach git taken literally (no pathspec magic).
-  - `run_check { name, timeout? }`: a gate the line declares (its `daoris.json` at the line's head, as a landing runs it), by name, through Delivery's gate
-    runner (`CheckAsync`) in the run's copy with its declared command, under the `heavy` places where it is heavy. Never free text; an unknown name is
-    refused naming the declared ones. The command is the repository's, but the code it runs is the copy's, which the builder may have changed: the same
-    trust as the gate a landing runs.
+    `StatusAsync`, `DiffAsync`, `LogAsync`), opened only where the library can be trusted with it (as a commit is), so no `--no-index` fallback, `--output`,
+    external diff or pager exists to be asked for; a path is read by the ruler's own place classifier (`Patterns.Inside`, the one that places a rule's
+    `{repo}` token), and one that names no place in the copy (beyond it, `..`, a wildcard, or a path with a part named `.git`, `.claude`, `.codex` or
+    `.mcp.json` at any depth) refuses the call with nothing run. Paths reach git taken literally (no pathspec magic).
+  - `run_check { name, timeout? }`: a gate the repository declares in its `daoris.json` at the main checkout's committed head (as a landing runs it, never the
+    copy's own), by name, through Delivery's gate runner (`CheckAsync`) in the run's copy with its declared command, under the `heavy` places where it is
+    heavy, the timeout covering the wait for that place too. It keeps no log (a run's row shows a gate's newest log as its output). Never free text; an
+    unknown name is refused naming the declared ones. The command is the repository's, but the code it runs is the copy's, which the builder may have
+    changed: the same trust as the gate a landing runs, so it is not confined to the copy.
   - `commit { message }`: Copies' `CommitAsync`, everything changed (changes, deletions, new files not ignored) on the line's branch, in-process with no
     hook, the message as written and the author the repository's own; an empty change, a copy off its branch, an open operation or a link is refused. The
     next turn's end submits it as any commit.
-  - `run_script { path, timeout? }`: Copies' `ScriptAsync`, a `.ts`/`.mts`/`.cts`/`.js`/`.mjs`/`.cjs` file of the copy run by the Node on PATH (the one the
-    agents' programs run under) with `--permission`, `--allow-fs-read` set to the copy and `--allow-fs-write` to each entry at its top but the places the
-    ruler guards (`CopyPaths.Guarded`: `.git`, which would point the git tools at another repository, and `.claude`, `.codex`, `.mcp.json`, where the agent's
-    asks could be switched off; Node has no denial, so a script makes no new entry at the copy's top), nothing else allowed, and an environment of
-    PATH and SystemRoot alone (no `NODE_OPTIONS`). Measured on Node 26.13.1: a read or write beyond the copy, a child process, a worker, an addon, the
-    inspector, a symbolic link made, and the network (`net`, `fetch`, `dns`, which Node 26 closes under `--permission` unless `--allow-net` is given; none is)
-    all fail with `ERR_ACCESS_DENIED` (an addon `ERR_DLOPEN_DISABLED`); type stripping runs. Node calls its model a seat belt for trusted code, not a sandbox
-    against malicious code, and so does this note: Node checks a path as named, so a junction or link already in the copy that leads out would carry a read
-    or a write past it, and no script runs while one stands anywhere in the copy (an ignored folder too); a hard link to a file beyond it is not seen. The
-    hard wall is the tight mode's container.
+  - `run_script { path, timeout? }`: Copies' `ScriptAsync`, a `.ts`/`.mts`/`.cts`/`.js`/`.mjs`/`.cjs` file of the copy, run through the kernel's one bounded
+    run with `--permission`, `--allow-fs-read` set to the copy and `--allow-fs-write` to each entry at its top but the places the ruler guards
+    (`CopyPaths.Guarded`: `.git`, which would point the git tools at another repository, and `.claude`, `.codex`, `.mcp.json`, where the agent's asks could
+    be switched off; Node has no denial, so a script makes no new entry at the copy's top, and a guarded name deeper inside an entry it may write, which no
+    harness and no git of the copy reads, is not denied), nothing else allowed, and an environment of exactly PATH and SystemRoot (no `NODE_OPTIONS`).
+    Measured on Node 26.13.1 under that alone: a read or write beyond the copy, a child process, a worker, an addon, the inspector, a symbolic link made,
+    `process.binding`, `process.report.writeReport`, `v8.writeHeapSnapshot`, `process.loadEnvFile` and `process.chdir` beyond the copy, `module.register`,
+    UDP, a named pipe and the network (`net`, `fetch`, `dns`, which Node 26 closes unless `--allow-net` is given; none is) all fail with
+    `ERR_ACCESS_DENIED` (an addon `ERR_DLOPEN_DISABLED`). A review found three ways out of that model, and `run_script` passes the door unasked only with
+    all three closed:
+    1. `node:sqlite` opens and writes a database anywhere, `vacuum into` included: `--no-experimental-sqlite` switches it off.
+    2. `process.kill` and `os.setPriority` reach any process of the user (and `process.abort`, `process.execve`, `v8.setFlagsFromString` and
+       `module.registerHooks` stay open): a preload (`--import=data:…`) replaces them, `process._kill` and `process.dlopen` with refusals and syncs the
+       builtins' named exports (`syncBuiltinESMExports`). What it leaves open, measured: `trace_events` (written to the working directory, which cannot
+       leave the copy), reading the environment it was given, `eval`, and type stripping.
+    3. The Node is not whatever comes first on a later PATH: Copies resolves it once (the toolchain keeps no Node of its own, so PATH's first, as the agents'
+       programs find it), and the preload refuses one older than `LeastNode` (26) from `process.versions.node`, with no second start.
+    Node calls its model a seat belt for trusted code, not a sandbox against malicious code, and so does this note: Node checks a path as named, so a
+    junction or link already in the copy that leads out would carry a read or a write past it, and no script runs while one stands anywhere in the copy (an
+    ignored folder too); a hard link to a file beyond it is not seen. The hard wall is the Docker tight mode.
+  - A part whose agent reports a mode that must not write (read-only) may read with the git tools and is refused `commit`, `run_script` and `run_check` at
+    the call, with nothing run: the tools are fixed when the part opens, before its agent says the mode it runs in.
   - Bounds, as Claude Code's: `timeout` in milliseconds, 120,000 if left out, at most 600,000 (the tree ended at it); output whole up to 30,000 characters,
-    past that a 2,000-character preview with the rest said cut, and a failure its first and last 5,000 characters (`ToolOutput`).
+    past that a 2,000-character preview with the rest said cut, and a failure its first and last 5,000 characters (`ToolOutput`); a line past 30,000
+    characters is said cut and its stream read on, so it never stalls the script (the kernel's one bounded run, which the gates run through too).
   - Rows: each call is a `Called` fact and a row on the rail's Calls card, as `ask`, `say` and `quest` are: the tool, its arguments worded (paths as
     `Patterns.Shown` gives them, relative to the copy or `…/<name>` beyond it), the outcome and the output through the shared path rewrite
-    (`CopyPaths.Scrubbed`) folded to the story's bound; a refusal is the row's reason in the catalogue's words (Lines' or the copy's own).
+    (`CopyPaths.Scrubbed`) folded to the story's bound; a refusal is the row's reason in the catalogue's words (Lines' or the copy's own), and any other
+    failure is a row too, its outcome broken and its reason as the agent reads it.
 - **Submit.** At each turn's end the line reads the copy's head (Copies gains `HeadOfAsync(copy)`); a commit beyond the
   last submitted is submitted to Delivery. A turn that ends with no new commit while the run waits on Build gets one
   ordinary word saying the run waits for a commit; after two such turns in a row the line asks the `build` role's

@@ -19,6 +19,36 @@ public sealed class HeldProcesses
         this.clock = clock;
     }
 
+    /// <summary>One bounded run, the one way a gate or a builder's script runs: each line of both streams handed to <paramref name="heard"/> as it comes (from two
+    /// readers at once), a line past the spec's MaxLine said cut and its stream read on to its end, so a long line never stalls the writer; at the deadline its tree
+    /// is ended. The exit code, or none where the deadline ended it; the caller's cancellation ends it too and is thrown.</summary>
+    public async Task<int?> RunAsync(ProcessSpec spec, string owner, TimeSpan deadline, Action<string> heard, CancellationToken ct)
+    {
+        await using var process = Start(spec, owner);
+        async Task Pump(Func<IAsyncEnumerable<string>> lines)
+        {
+            for (var read = true; read;)
+                try { await foreach (var line in lines()) heard(line); read = false; }
+                catch (InvalidDataException) { heard($"[a line ran past {spec.MaxLine} characters; what was read of it is cut]"); }
+                catch (Exception e) when (e is ObjectDisposedException or IOException or InvalidOperationException) { read = false; }
+        }
+        var pumping = Task.WhenAll(Pump(() => process.Lines), Pump(() => process.ErrorLines));
+        using var bound = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        bound.CancelAfter(deadline);
+        try
+        {
+            var code = await process.Exited.WaitAsync(bound.Token);
+            await pumping;
+            return code;
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            await process.EndTreeAsync();
+            await pumping;
+            return null;
+        }
+    }
+
     public HeldProcess Start(ProcessSpec spec, string owner)
     {
         var utf8 = new UTF8Encoding(false);

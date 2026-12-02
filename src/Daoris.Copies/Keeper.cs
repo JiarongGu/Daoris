@@ -199,7 +199,7 @@ internal sealed class Keeper : IDisposable
             lock (sync) held = [.. slots.Values.Select(s => s.Branch).OfType<string>()];
             SlotGit.Guard(() =>
             {
-                using var git = SlotGit.OpenMain(main);
+                using var git = SlotGit.OpenTrusted(main);
                 foreach (var branch in git.Branches.Where(b => !b.IsRemote && b.FriendlyName != line && !held.Contains(b.FriendlyName)
                     && (branches.Contains(b.FriendlyName) || b.FriendlyName.StartsWith("k-", StringComparison.Ordinal) && int.TryParse(b.FriendlyName[2..], out _))).ToList())
                     if (git.Head.CanonicalName != branch.CanonicalName && landed(branch.Tip.Sha)) git.Branches.Remove(branch);

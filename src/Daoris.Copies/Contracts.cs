@@ -15,6 +15,8 @@ public sealed record CopiesOptions(Func<RepoId, string> Locate, string Root, str
     public long DiskFloor { get; init; }
     /// <summary>Opens a slot's folder for the owner on the desktop; where none is given the copy rows offer no such act. A row never carries the path.</summary>
     public Action<string>? OpenFolder { get; init; }
+    /// <summary>The oldest Node major a builder's script runs under: Node 26 closes the network under its permission model.</summary>
+    public int LeastNode { get; init; } = 26;
 }
 
 /// <summary>What the contract says when it will not act: the reason as words for the row and as English for the caller. No

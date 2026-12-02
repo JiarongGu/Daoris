@@ -23,7 +23,8 @@ static class SlotGit
         }
     }
 
-    internal static Repository OpenMain(string path)
+    /// <summary>A repository, the main checkout or a slot, opened only where the library can be trusted with it (`LandingProof.Refusal`); else refused with why.</summary>
+    internal static Repository OpenTrusted(string path)
     {
         var repo = new Repository(path);
         if (LandingProof.Refusal(repo) is { } why)
@@ -43,7 +44,7 @@ static class SlotGit
     /// or land. One the main checkout lacks, or that cannot be read or written, is skipped: a check that needs it says so itself.</summary>
     public static void Carry(string mainPath, string slotPath) => Guard(() =>
     {
-        using var main = OpenMain(mainPath);
+        using var main = OpenTrusted(mainPath);
         var declared = (main.Head.Tip?["daoris.json"]?.Target as Blob)?.GetContentText();
         if (declared is null) return 0;
         List<string> paths;
@@ -85,7 +86,7 @@ static class SlotGit
     /// <summary>A worktree of the repository at a fixed path, detached at the base.</summary>
     public static void Make(string mainPath, string name, string path, string baseSpec) => Guard(() =>
     {
-        using var main = OpenMain(mainPath);
+        using var main = OpenTrusted(mainPath);
         var tip = Resolve(main, baseSpec);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         main.Worktrees.Add(tip.Sha, name, path, false);
@@ -119,14 +120,14 @@ static class SlotGit
 
     public static void Lock(string mainPath, string name, string reason) => Guard(() =>
     {
-        using var main = OpenMain(mainPath);
+        using var main = OpenTrusted(mainPath);
         if (main.Worktrees[name] is { IsLocked: false } worktree) worktree.Lock(reason);
         return 0;
     });
 
     public static void Unlock(string mainPath, string name) => Guard(() =>
     {
-        using var main = OpenMain(mainPath);
+        using var main = OpenTrusted(mainPath);
         if (main.Worktrees[name] is { IsLocked: true } worktree && worktree.LockReason == LockReason) worktree.Unlock();   // only our own lock
         return 0;
     });
@@ -134,7 +135,7 @@ static class SlotGit
     /// <summary>The names of the worktrees the repository has registered.</summary>
     public static IReadOnlyList<string> Registered(string mainPath) => Guard<IReadOnlyList<string>>(() =>
     {
-        using var main = OpenMain(mainPath);   // the collection's own enumerator faults on some layouts: read the registry folder
+        using var main = OpenTrusted(mainPath);   // the collection's own enumerator faults on some layouts: read the registry folder
         var registry = Path.Combine(main.Info.Path, "worktrees");
         return Directory.Exists(registry) ? Directory.GetDirectories(registry).Select(d => Path.GetFileName(d)).ToList() : [];
     });
@@ -143,7 +144,7 @@ static class SlotGit
     /// A worktree whose folder still exists is never forgotten.</summary>
     public static void Prune(string mainPath, string name, string slotPath) => Guard(() =>
     {
-        using var main = OpenMain(mainPath);
+        using var main = OpenTrusted(mainPath);
         var entry = Path.Combine(main.Info.Path, "worktrees", name);
         if (!Directory.Exists(slotPath) && Directory.Exists(entry) && PointsAt(entry, slotPath) && !LockedByOther(entry)) SlotFiles.Remove(entry);
         return 0;
@@ -156,7 +157,7 @@ static class SlotGit
         var dotGit = Path.Combine(slotPath, ".git");
         if (!File.Exists(dotGit) || !File.ReadAllText(dotGit).Trim().StartsWith("gitdir:", StringComparison.Ordinal)) return false;
         var entry = Path.GetFullPath(File.ReadAllText(dotGit).Trim()[7..].Trim(), slotPath).TrimEnd('\\', '/');
-        using var main = OpenMain(mainPath);
+        using var main = OpenTrusted(mainPath);
         return SamePath(Path.GetDirectoryName(entry)!, Path.Combine(main.Info.Path, "worktrees")) && PointsAt(entry, slotPath);
     });
 
@@ -207,9 +208,7 @@ static class SlotGit
     /// holds nothing, each before the index is touched.</summary>
     public static string Commit(string slotPath, string branch, string message, DateTimeOffset now) => Guard(() =>
     {
-        using var slot = new Repository(slotPath);
-        if (LandingProof.Refusal(slot) is { } why)
-            throw CopyWords.Refuse($"this repository cannot be handled safely: {why}", CopyWords.RefusedRepository, ("reason", why));
+        using var slot = OpenTrusted(slotPath);
         if (slot.Info.IsHeadDetached || slot.Head.FriendlyName != branch) throw CopyWords.Refuse($"The copy is not on its branch {branch}, so nothing was committed.", CopyWords.RefusedBranch);
         if (Operation(slot) is { } operation) throw CopyWords.Refuse($"a {operation} is open in the copy", CopyWords.RefusedOperation, ("operation", operation));
         if (SlotFiles.Unsavable(slotPath, path => slot.Ignore.IsPathIgnored(path)) is { } refused) throw refused;
@@ -249,7 +248,7 @@ static class SlotGit
     /// <summary>The branch and the head a save holds.</summary>
     public static (string Branch, string Head) ReadSave(string mainPath, string id) => Guard(() =>
     {
-        using var main = OpenMain(mainPath);
+        using var main = OpenTrusted(mainPath);
         if (main.Lookup<Commit>(SaveRefs + id) is not { Parents: var parents } save || parents.Count() != 1)
             throw CopyWords.Refuse($"no save {id}", CopyWords.RefusedSave);
         var line = save.Message.Split('\n').FirstOrDefault(l => l.StartsWith(BranchLine, StringComparison.Ordinal));
@@ -261,7 +260,7 @@ static class SlotGit
     public static void Restore(string slotPath, string mainPath, string id) => Guard(() =>
     {
         string head;
-        using (var main = OpenMain(mainPath))
+        using (var main = OpenTrusted(mainPath))
             head = main.Lookup<Commit>(SaveRefs + id)?.Parents.Single().Sha ?? throw CopyWords.Refuse($"no save {id}", CopyWords.RefusedSave);
         using var slot = new Repository(slotPath);
         var save = slot.Lookup<Commit>(SaveRefs + id)!;

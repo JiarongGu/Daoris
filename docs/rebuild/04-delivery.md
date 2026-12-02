@@ -44,9 +44,11 @@ public interface IDelivery
 }
 ```
 
-`CheckAsync` is the builder's `run_check` (`05-lines.md`, *Daoris's own tools*): a gate the line declares, found by name in the declaration at the
-line's head (as a landing runs it, never the candidate's own `daoris.json`), run by the one gate runner in the run's copy with its declared command,
-under the `heavy` places where it is heavy, ended at the caller's timeout; it writes no fact and decides nothing about the run. An undeclared name is
+`CheckAsync` is the builder's `run_check` (`05-lines.md`, *Daoris's own tools*): a gate the repository declares, found by name in the declaration at the
+main checkout's committed head (as a landing runs it, never the copy's own `daoris.json`), run by the one gate runner in the run's copy with its declared
+command, under the `heavy` places where it is heavy, ended at the caller's timeout, which covers the wait for that place too; it writes no fact, keeps no
+log (a run's row shows a gate's newest log as its output) and decides nothing about the run. A gate runs through the kernel's one bounded run
+(`HeldProcesses.RunAsync`), as a builder's script does. An undeclared name is
 refused naming the declared ones, and an ended run is refused.
 
 A run is acted on when something wakes it (D387): a submitted candidate (a bus timer due at once), a holder's answer (the question's

@@ -4,7 +4,7 @@ namespace Daoris.Kernel;
 
 /// <summary>Turns the program a spec names into a file Windows can start without a shell: an npm-installed program becomes node
 /// plus its script, a bare name only an .exe found on PATH.</summary>
-static partial class ProgramResolution
+public static partial class ProgramResolution
 {
     [GeneratedRegex("\"%dp0%\\\\(?<script>[^\"]+?\\.(?:js|mjs|cjs))\"", RegexOptions.IgnoreCase)]
     private static partial Regex ShimScript();

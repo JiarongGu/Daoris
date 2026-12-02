@@ -53,7 +53,7 @@ internal static class BuilderTools
     /// <summary>The branch, then each changed, staged or untracked file not ignored, as `git status --short` writes them.</summary>
     public static string Status(string copy) => SlotGit.Guard(() =>
     {
-        using var repo = new Repository(copy);
+        using var repo = SlotGit.OpenTrusted(copy);
         var on = repo.Info.IsHeadDetached ? $"HEAD (detached at {repo.Head.Tip?.Sha[..7]})" : repo.Head.FriendlyName;
         var entries = repo.RetrieveStatus(new StatusOptions { IncludeUntracked = true, RecurseUntrackedDirs = true })
             .Where(e => e.State is not (FileStatus.Unaltered or FileStatus.Ignored)).OrderBy(e => e.FilePath, StringComparer.Ordinal).Select(e => $"{Code(e.State)} {e.FilePath}");
@@ -67,7 +67,7 @@ internal static class BuilderTools
     /// <summary>The work tree against the index, or (staged) the index against the head, as a unified diff, narrowed to the paths where some are given.</summary>
     public static string Diff(string copy, bool staged, IReadOnlyList<string> paths) => SlotGit.Guard(() =>
     {
-        using var repo = new Repository(copy);
+        using var repo = SlotGit.OpenTrusted(copy);
         var (narrowed, literal) = paths.Count == 0 ? (null, null) : (paths, Literal);
         using var patch = staged ? repo.Diff.Compare<Patch>(repo.Head.Tip?.Tree, DiffTargets.Index, narrowed, literal, new CompareOptions())
             : repo.Diff.Compare<Patch>(narrowed, false, literal, new CompareOptions());
@@ -78,20 +78,23 @@ internal static class BuilderTools
     /// parent touches one of them, looked for among the newest ten thousand.</summary>
     public static string Log(string copy, int count, IReadOnlyList<string> paths) => SlotGit.Guard(() =>
     {
-        using var repo = new Repository(copy);
+        using var repo = SlotGit.OpenTrusted(copy);
         if (repo.Head.Tip is null) return "";
         var commits = repo.Commits.QueryBy(new CommitFilter { IncludeReachableFrom = repo.Head, SortBy = CommitSortStrategies.Topological | CommitSortStrategies.Time })
             .Take(MostWalked).Where(c => paths.Count == 0 || paths.Any(p => c[p]?.Target.Id != c.Parents.FirstOrDefault()?[p]?.Target.Id));
-        return string.Join('\n', commits.Take(Math.Clamp(count, 1, MostLog)).Select(c => $"{c.Sha[..7]} {c.Author.When:yyyy-MM-dd} {c.Author.Name}: {c.MessageShort}"));
+        return ToolOutput.Bound(string.Join('\n', commits.Take(Math.Clamp(count, 1, MostLog)).Select(c => $"{c.Sha[..7]} {c.Author.When:yyyy-MM-dd} {c.Author.Name}: {c.MessageShort}")), false);
     });
 
-    /// <summary>A script of the copy (`run_script`), run by the Node on PATH, the one the agents' programs run under, with `--permission`: it reads the copy alone and
-    /// writes within each entry at its top but the places the ruler guards (Node has no denial, so the grant is entry by entry: none goes to `.git`, `.claude`,
-    /// `.codex` or `.mcp.json`, and no new entry is made at the top), and is granted no child process, worker, addon, WASI, inspector or network, in an
-    /// environment of only PATH and SystemRoot (so no NODE_OPTIONS). Node
-    /// calls its model a seat belt for trusted code, not a sandbox against malicious code: it checks a path as named, so a link in the copy that leads out of it would
-    /// carry a read or a write past it, and none runs while one stands anywhere in the copy, an ignored folder too. Ended, its tree with it, at the timeout.</summary>
-    public static async Task<Ran> RunAsync(HeldProcesses processes, string copy, string path, TimeSpan timeout, CancellationToken ct)
+    /// <summary>A script of the copy (`run_script`), run by the one Node Copies resolved (PATH's first), with `--permission`: it reads the copy alone and writes within
+    /// each entry at its top but the places the ruler guards (Node has no denial, so the grant is entry by entry: none goes to `.git`, `.claude`, `.codex` or
+    /// `.mcp.json` there, where git and the agents read them, and no new entry is made at the top), and is granted no child process, worker, addon, WASI, inspector
+    /// or network, with `node:sqlite` switched off (its files are opened past the model), in an environment of only PATH and SystemRoot (so no NODE_OPTIONS).
+    /// A preload first refuses a Node older than the least, then replaces what the model leaves open on other processes and on Node itself (`process.kill`,
+    /// `process._kill`, `process.abort`, `process.execve`, `process.dlopen`, `os.setPriority`, `v8.setFlagsFromString`, `module.register`,
+    /// `module.registerHooks`) with refusals, synced into the builtins' named exports. Node calls its model a seat belt for trusted code, not a sandbox against
+    /// malicious code: it checks a path as named, so a link in the copy that leads out of it would carry a read or a write past it, and none runs while one stands
+    /// anywhere in the copy, an ignored folder too. Ended, its tree with it, at the timeout.</summary>
+    public static async Task<Ran> RunAsync(HeldProcesses processes, string node, int least, string copy, string path, TimeSpan timeout, CancellationToken ct)
     {
         var file = Path.Combine(copy, path);
         if (!Scripts.Contains(Path.GetExtension(file).ToLowerInvariant()) || !File.Exists(file))
@@ -99,30 +102,26 @@ internal static class BuilderTools
         if (LinkOut(copy) is { } link) throw CopyWords.Refuse($"\"{link}\" is a link that leads out of this copy, so no script runs while it stands.", CopyWords.RefusedLinkOut);
         var environment = new Dictionary<string, string?> { ["PATH"] = Environment.GetEnvironmentVariable("PATH"), ["SystemRoot"] = Environment.GetEnvironmentVariable("SystemRoot") };
         var writable = new DirectoryInfo(copy).EnumerateFileSystemInfos().Where(e => !CopyPaths.Guarded(e.Name)).Select(e => $"--allow-fs-write={e.FullName}");
-        var spec = new ProcessSpec("node", ["--permission", $"--allow-fs-read={copy}", .. writable, file], copy, environment, true, "") { MaxLine = ToolOutput.Inline };
-        await using var process = processes.Start(spec, "copies:script");
+        var spec = new ProcessSpec(node, ["--permission", "--no-experimental-sqlite", "--import=data:text/javascript," + Uri.EscapeDataString(Preload(least)),
+            $"--allow-fs-read={copy}", .. writable, file], copy, environment, true, "") { MaxLine = ToolOutput.Inline };
         var output = new ToolOutput();
-        async Task Pump(IAsyncEnumerable<string> lines)
-        {
-            try { await foreach (var line in lines) output.Add(line + "\n"); }
-            catch (InvalidDataException) { output.Add($"[a line ran past {ToolOutput.Inline} characters, so the rest of this stream was not read]\n"); }
-        }
-        var pumping = Task.WhenAll(Pump(process.Lines), Pump(process.ErrorLines));
-        using var bound = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        bound.CancelAfter(timeout);
-        try
-        {
-            var code = await process.Exited.WaitAsync(bound.Token);
-            await pumping;
-            return new Ran(code == 0 ? Outcome.Pass : Outcome.Red, output.Text(code != 0));
-        }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
-        {
-            await process.EndTreeAsync();
-            await pumping;
-            return new Ran(Outcome.TimedOut, output.Text(true));
-        }
+        var code = await processes.RunAsync(spec, "copies:script", timeout, line => output.Add(line + "\n"), ct);
+        if (code == TooOld && output.Text(false).Contains(OlderMark, StringComparison.Ordinal))
+            throw CopyWords.Refuse($"{output.Text(false).Trim()}, so no script runs.", CopyWords.RefusedNode);
+        return new Ran(code is null ? Outcome.TimedOut : code == 0 ? Outcome.Pass : Outcome.Red, output.Text(code != 0));
     }
+
+    const int TooOld = 97;
+    const string OlderMark = "is older than the least Node";
+
+    static string Preload(int least) => $$"""
+        import module from 'node:module'; import os from 'node:os'; import v8 from 'node:v8';
+        if (Number(process.versions.node.split('.')[0]) < {{least}}) { process.stderr.write('Node ' + process.versions.node + ' {{OlderMark}} ({{least}})\n'); process.exit({{TooOld}}); }
+        const refuse = (name) => () => { throw Object.assign(new Error(name + ' is not allowed in a Daoris script'), { code: 'ERR_ACCESS_DENIED' }); };
+        for (const [owner, of, names] of [[process, 'process', ['kill', '_kill', 'abort', 'execve', 'dlopen']], [os, 'os', ['setPriority']], [v8, 'v8', ['setFlagsFromString']], [module, 'module', ['register', 'registerHooks']]])
+          for (const name of names) owner[name] = refuse(of + '.' + name);
+        module.syncBuiltinESMExports();
+        """;
 
     /// <summary>The first link (a junction or a symbolic link) in the copy, outside its own `.git`, whose target lies beyond the copy; none followed.</summary>
     static string? LinkOut(string copy)
