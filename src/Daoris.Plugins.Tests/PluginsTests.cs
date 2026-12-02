@@ -147,6 +147,8 @@ public class PluginsTests
     [InlineData("""[ { "id": "a", "title": "t", "state": "NeedsYou" } ]""", "may not set")]
     [InlineData("""[ { "id": "a", "title": "t", "shape": "Fact" } ]""", "may not set")]
     [InlineData("""[ { "title": "t" } ]""", "id")]
+    [InlineData("""[ { "id": "a", "title": "t", "form": { "verb": "keep", "label": "Keep", "prompt": "Paste it" } } ]""", "form without")]
+    [InlineData("""[ { "id": "a", "title": "t", "form": { "verb": "keep", "label": "Keep", "field": "token", "prompt": "Paste it", "confidential": "true" } } ]""", "confidential")]   // never drawn in clear
     public async Task An_answer_past_the_bounds_or_with_a_row_a_plugin_may_not_set_is_refused_whole_and_logged(string rows, string why)
     {
         await using var rig = new Rig();
