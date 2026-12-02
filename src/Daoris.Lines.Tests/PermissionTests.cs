@@ -48,7 +48,7 @@ public class PermissionTests
 
         Assert.Equal(VerdictKind.AllowOnce, (await Ask("assistant", "rm build/tmp.txt")).Kind);   // her rule answers, nobody asked
         var other = Ask("builder", "rm build/tmp.txt");   // a rule for one role is not another's
-        await world.Work.AnswerAsync(new QuestionId((await QuestionAbout(world, "rm build/tmp.txt")).Id["question/".Length..]), Outcome.Refused, "no", world.Actors.Owner, World.Bound);
+        await world.Work.AnswerAsync(new QuestionId((await World.RowWhere(world.WorkRows("question"), r => r.Kind == "question" && r.State == RowState.NeedsYou)).Id["question/".Length..]), Outcome.Refused, "no", world.Actors.Owner, World.Bound);
         Assert.Equal(VerdictKind.Deny, (await other).Kind);
     }
 

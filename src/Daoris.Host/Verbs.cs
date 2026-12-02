@@ -90,7 +90,7 @@ sealed class Verbs(Home home, Units units, Action pressed)
     static string Offered(string id, Daoris.Plugins.PluginUpdate update) => update.Applied ? $"plugin {id} updated to {update.Version}"
         : string.Join('\n', [$"plugin {id} {update.Version} changes what it declares:", .. update.Changes, $"accept it with: plugin accept {id} {update.Digest}"]);
 
-    string AddRepository(string name, string path)
+    internal string AddRepository(string name, string path)
     {
         var root = Path.GetFullPath(path);
         if ((Misnamed(name, "a repository") ?? Unrooted(root)) is { } why) throw new Refusal(why);
@@ -100,7 +100,7 @@ sealed class Verbs(Home home, Units units, Action pressed)
 
     /// <summary>An account of its own home under this home, signed in by `account sign-in`; with `--machine`, one that uses the agent's own sign-in on this
     /// machine (its own folder), whose `account sign-in` reads the agent's state there and opens a browser only where it is signed out.</summary>
-    string AddAccount(string agent, string name, bool machine)
+    internal string AddAccount(string agent, string name, bool machine)
     {
         if (Misnamed(name, "an account") is { } why) throw new Refusal(why);
         if (units.Accounts.List().Any(a => a.Name == name)) throw new Refusal($"an account named {name} exists");

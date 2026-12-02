@@ -296,7 +296,7 @@ public sealed class Work : IWork, IDisposable
     /// <summary>The roles that may review a permission ask at a place: those cast there or above, but the builder's own and the roles that answer no act.</summary>
     IReadOnlyList<string> Reviewers(string? place) => [.. questions.Casting.Read().Rows
         .Where(r => Casting.Normalize(place) is var at && (at == r.Place || at.StartsWith(r.Place + "/", StringComparison.Ordinal)))
-        .Select(r => r.Role).Except([CastRoles.Builder, Intake.Role, Panel.Role, "desk"]).Distinct().Order(StringComparer.Ordinal)];
+        .Select(r => r.Role).Except([CastRoles.Builder, Intake.Role, Panel.Role, "assistant"]).Distinct().Order(StringComparer.Ordinal)];
 
     /// <summary>The holder of a role at a place, else null: what Delivery and Lines ask before they put a question to one.</summary>
     internal Holder? HolderOf(string role, string place) => questions.Walk(role, place).Holder;

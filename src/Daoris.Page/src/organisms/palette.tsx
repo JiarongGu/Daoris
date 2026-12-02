@@ -26,7 +26,7 @@ function Open({ side }: { side: boolean }) {
   const press = usePress();
   const active = Math.min(at, Math.max((rows?.length ?? 1) - 1, 0));
 
-  // Enter does what the row says: its first act is pressed, then the place it names is shown (the words put to the front desk show the desk); a row that offers no
+  // Enter does what the row says: its first act is pressed, then the place it names is shown (the words put to the Daoris assistant show its place); a row that offers no
   // act opens its place. A refusal is said here and the box stays open.
   const choose = async (row: Row) => {
     const act = row.acts[0];

@@ -47,20 +47,7 @@ public class PaletteTests
     }
 
     [Fact]
-    public void A_front_desk_proposals_yes_is_never_listed_so_words_typed_for_the_desk_and_Enter_cannot_confirm_it_and_the_card_opens_the_desk()
-    {
-        var card = Question("desk/0002", "x", new Act("confirm", new Words("agents.desk.act.confirm"), false), new Act("decline", new Words("agents.desk.act.decline"), false)) with { Kind = "desk", Subject = null };
-
-        var found = Palette.Find([card], DateTimeOffset.MinValue, "", "en", false, Noon, Words, Desk);
-
-        Assert.DoesNotContain("command/act/desk/0002/confirm", Ids(found));   // its yes is pressed on the card, where its words are read
-        Assert.Contains("command/act/desk/0002/decline", Ids(found));
-        Assert.Equal("desk", found.Rows.Single(r => r.Id == "command/entry/desk/0002").Opens);   // as the side's link does: the desk, never the place it is about
-        Assert.Equal("desk", Places.Of("home", [card], Noon, Places.Tail).Opens["desk/0002"]);
-    }
-
-    [Fact]
-    public void A_query_keeps_what_matches_best_first_and_the_last_row_asks_the_front_desk_with_the_words()
+    public void A_query_keeps_what_matches_best_first_and_the_last_row_asks_the_assistant_with_the_words()
     {
         var rows = new[] { Line("z", "zoo requests", RowState.Working, 1), Line("o", "open quest", RowState.Working, 2), Line("w", "weather", RowState.Working, 3) };
 
@@ -70,7 +57,7 @@ public class PaletteTests
         var ask = found.Rows[^1];
         Assert.Equal(("views.palette.ask", "oq"), (ask.Title.Words!.Key, ask.Title.Words.Args!["query"]));
         Assert.DoesNotContain("command/ask", Ids(Palette.Find(rows, DateTimeOffset.MinValue, "", "en", false, Noon, Words, Desk)));   // nothing typed, nothing to ask
-        var route = found.Routes["command/ask"];   // its press puts the words typed to the front desk
+        var route = found.Routes["command/ask"];   // its press puts the words typed to the assistant
         Assert.Equal(("composer/desk", "say", "oq"), (route.RowId, route.Verb, route.Payload?.GetProperty("words").GetString()));
     }
 

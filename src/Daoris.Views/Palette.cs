@@ -3,7 +3,7 @@ using Daoris.Kernel.Rows;
 namespace Daoris.Views;
 
 /// <summary>The palette: the rows of kind command the owner searches (the places, the conversations, the acts a row offers, the settings found by name in the
-/// reader's language, and last the words typed put to the front desk), ranked and matched here so the page ranks and matches nothing. `Side` is the sidebar's
+/// reader's language, and last the words typed put to the Daoris assistant), ranked and matched here so the page ranks and matches nothing. `Side` is the sidebar's
 /// own search: the same, filtered to the conversations the side lists. It judges nothing: each row is chosen from rows the units already judged, and an act
 /// that cannot be taken back, or needs words the palette cannot carry, is never offered, since its one press is neither a held one nor a form.</summary>
 public static class Palette
@@ -15,9 +15,8 @@ public static class Palette
 
     const int Shown = 40;
 
-    /// <summary>An act the palette offers: one press takes it, so it is neither held to be confirmed nor waiting on the owner's words; and a front desk proposal's yes
-    /// is pressed on its card, where its words are read, never from the list that words typed for the desk also reach.</summary>
-    internal static bool Takes(Row row, Act act) => !act.Confirm && !act.Needs && !(row.Kind == Places.Desk && act.Verb == "confirm");
+    /// <summary>An act the palette offers: one press takes it, so it is neither held to be confirmed nor waiting on the owner's words.</summary>
+    internal static bool Takes(Row row, Act act) => !act.Confirm && !act.Needs;
 
     public static bool Is(string place) => place is Place or Side;
 
@@ -69,7 +68,7 @@ public static class Palette
         var hits = needle.Length == 0 ? all.Select(c => c.Row)
             : all.Select((c, order) => (c.Row, order, score: Score(c.Haystack.ToLowerInvariant(), needle))).Where(h => h.score is not null).OrderBy(h => h.score).ThenBy(h => h.order).Select(h => h.Row);
         var listed = hits.Take(Shown).ToList();
-        if (!side && needle.Length > 0 && exists(Desk))   // the words put to the front desk, once there is a desk to put them to
+        if (!side && needle.Length > 0 && exists(Desk))   // the words put to the Daoris assistant, once there is a place to put them to
         {
             // Its press is the desk composer's send, carrying the words typed; the window then shows the desk.
             var asked = new Words("views.palette.ask", new Dictionary<string, string> { ["query"] = query.Trim() });

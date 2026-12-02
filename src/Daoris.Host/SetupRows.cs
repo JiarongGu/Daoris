@@ -112,6 +112,12 @@ sealed class SetupRows(Home home, Units units, IClock clock, Action<string> log)
     /// <summary>A row as last sent, or null: what the front desk reads a setting's value from.</summary>
     internal Row? Shown(string id) => feed.Find(id);
 
+    /// <summary>What the last Apply of a repository did, step by step.</summary>
+    internal IReadOnlyList<SetupStep> Applied(string repo)
+    {
+        lock (feed.Gate) return outcomes.GetValueOrDefault(repo) ?? [];
+    }
+
     Dictionary<string, string?> Draft(string repo)
     {
         lock (feed.Gate) return drafts.TryGetValue(repo, out var draft) ? draft : drafts[repo] = [];

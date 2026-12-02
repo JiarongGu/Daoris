@@ -115,7 +115,7 @@ public static class CastRoles
 /// <summary>The one wording of a role and of a place, as `Actors.Worded` is of an actor: a role Daoris names is its catalogue word (`role.&lt;id&gt;`), one a workspace configured stands as written; the machine is `place.machine`, any other place `place.named` with its path past the machine (a repository's, `machine/&lt;name&gt;`, or a workspace's: the path alone never says which, so the words do not).</summary>
 public static class Wording
 {
-    static readonly HashSet<string> Named = [.. CastRoles.All, "intake", "desk"];
+    static readonly HashSet<string> Named = [.. CastRoles.All, "intake", "assistant"];
     public static Rows.Words Role(string role) => Named.Contains(role) ? new("role." + role) : new("role.named", new Dictionary<string, string> { ["role"] = role });
     public static Rows.Words Place(string place) => place == "machine" ? new("place.machine") : new("place.named", new Dictionary<string, string> { ["name"] = place.StartsWith("machine/", StringComparison.Ordinal) ? place[8..] : place });
 }

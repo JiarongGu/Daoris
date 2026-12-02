@@ -40,6 +40,12 @@ public sealed record PermissionVerdict(VerdictKind Kind, string? Reason = null)
 /// access (Claude's `bypassPermissions`, Codex's `agent-full-access`), where no ask arises; Read its read-only mode (Claude's `plan`, Codex's `read-only`).</summary>
 public enum RunMode { Own, Ask, Full, Read }
 
+/// <summary>The mode a casting row's `mode` names: `full`, `ask`, and `own` (the default) for any other.</summary>
+public static class Modes
+{
+    public static RunMode Of(string? mode) => mode switch { "full" => RunMode.Full, "ask" => RunMode.Ask, _ => RunMode.Own };
+}
+
 /// <summary>What the agent's asks come to in a mode: each reaches AskPermission (Asks), none arises (Full), it only reads (ReadOnly), the harness decides alone and
 /// none reaches Daoris (Own: Claude's `auto`), or its own review lets through what it finds safe and asks about the rest (Review: Codex's `agent`, as its mode list
 /// describes it).</summary>

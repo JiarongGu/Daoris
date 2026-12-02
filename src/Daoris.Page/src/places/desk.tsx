@@ -8,8 +8,8 @@ import { Transcript } from "../organisms/transcript.tsx";
 import { Reading } from "../templates/reading.tsx";
 import { Shell } from "../templates/shell.tsx";
 
-/// The front desk: the owner's conversation with the agent that proposes acts, read like a session (the owner's words, the agent's with the tier that ran, each
-/// proposal a decision card where it was made), what this machine still lacks as its starters while nothing has been said, and its composer docked under it.
+/// The Daoris assistant: the owner's conversation with the agent that acts for them, read like a session (the owner's words, the agent's with the tier that ran),
+/// what this machine still lacks as its starters while nothing has been said, and its composer docked under it.
 export function Desk({ place }: { place: string }) {
   const root = useRow(`place/${place}`);
   return (

@@ -29,7 +29,7 @@ public static class Places
     /// <summary>How many of a line's story entries its panel shows, the newest; the page asks for more.</summary>
     public const int Tail = 50;
     const string SessionPrefix = "session/", RepositoryPrefix = "repository/";
-    /// <summary>The front desk's place and the composer that puts words to it (published by the desk, which the host composes).</summary>
+    /// <summary>The Daoris assistant place and the composer that puts words to it (published by the desk, which the host composes).</summary>
     public const string Desk = "desk", DeskComposer = "composer/desk";
     public const string Side = "region/side", Main = "region/main", Composer = "region/composer", Beside = "region/rail", Earlier = "side/earlier";
 
@@ -86,13 +86,8 @@ public static class Places
         return new(Side, held.Any(s => s.Opens is null) ? held : [.. held, new Section("side/none", "views.side.conversations", [], Detail: Text.Of("views.side.empty"))], []);
     }
 
-    /// <summary>The front desk pinned first in a side, where there is one: a link to it counting its proposals that wait on the owner.</summary>
-    static Section? DeskPin(IReadOnlyCollection<Row> rows)
-    {
-        if (rows.All(r => r.Id != DeskComposer)) return null;
-        var waiting = rows.Where(r => r.Kind == Desk && r.State == RowState.NeedsYou).ToList();
-        return new("side/desk", "views.side.desk", Ids(waiting), State: waiting.Count > 0 ? RowState.NeedsYou : RowState.Idle, Opens: Desk);
-    }
+    /// <summary>The Daoris assistant pinned first in a side, where there is one: a link to its place.</summary>
+    static Section? DeskPin(IReadOnlyCollection<Row> rows) => rows.All(r => r.Id != DeskComposer) ? null : new("side/desk", "views.side.desk", [], State: RowState.Idle, Opens: Desk);
 
     /// <summary>The Studio's side: a link to each of its sections, with how many each holds.</summary>
     static Region StudioSideOf(IReadOnlyList<Row> accounts, IReadOnlyList<Row> repositories, IReadOnlyCollection<Row> rows) => new(Side,

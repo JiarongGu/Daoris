@@ -7,6 +7,8 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 ## Unreleased
 
+- The front desk is the Daoris assistant (D393): a role, `assistant`, cast at the machine (the casting's `desk` row is no longer read). Its tools now act when called (add a repository or an account, sign in, set a set-up value or cast a role into the draft, apply the plan) through the writers the window uses, and tell the agent what was done or the refusal; the proposal cards are gone. Its harness runs in the mode its casting row says, and its permission asks go through the one ruler and rules of a builder's ask, for the role at the machine (a rule answers, else the owner's once / always question), where all were denied before.
+
 - A landing that changes `daoris.json` or `daoris.lock` now needs the owner, judged from its paths by the home's risk record (D392): a risk row may carry `paths`, the record starts with rows (that and the supervisor's quest publishing) the owner may change or delete in Settings, a landing's row with paths standing beside its pathless class, and the console proposes rows as picks, and the owner condition in the declaration is gone.
 
 - The window says each card in the owner's language and local time: an evidence well is captioned by its kind even when cut (a landing's commit is no longer

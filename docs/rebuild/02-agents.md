@@ -280,9 +280,10 @@ Slice 2 as built (`AgentFleet : IAgents`, `AcpDoor`, `Daoris.Agents.Stub`):
 - On Windows a process starts suspended, joins its job and only then runs (`Child` in the kernel, from the old `HeldChild`), so no
   child it makes is outside the job; its three streams are the host's own pipes. Elsewhere there is no job and the process starts as
   the platform starts it.
-- The front desk (`Desk`, window slice 8, `13-window.md`) is the owner's conversation with one agent whose served tools only propose: each call is a
-  proposal row, performed by the caller's act only on the owner's yes and refused once its target moved; it also judges *Get started*.
-- `StartRequest.Mode` is Own (the default, and the front desk's whatever its role's row says), Ask, Full or Read, each but Own set as the agent's own mode
+- The Daoris assistant (`Desk`, window slice 8, `13-window.md`, D393) is the owner's conversation with one agent cast as the `assistant` role: the tools it is
+  served act when called and answer in text, its harness runs in the mode its row says (`Modes.Of`, which a line's builder uses too), and its permission asks go to the
+  callback the host gives it (the one ruler); it also judges *Get started*.
+- `StartRequest.Mode` is Own (the default), Ask, Full or Read, each but Own set as the agent's own mode
   (above); a start in a mode the agent has not is refused with its reason. What a mode's asks come to is the adapter's (`AgentAdapter.Ran`): Claude's `auto`
   and any mode it does not name decide alone; Codex's `agent` is its own review, which asks only about what it finds unsafe (its recorded mode list says so;
   not measured in a turn). Whether its own settings allow some acts unasked is read where Claude's adapter reads them (`settings.js` in claude-agent-acp):

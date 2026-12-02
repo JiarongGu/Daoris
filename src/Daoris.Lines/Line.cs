@@ -205,7 +205,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         var tools = ToolsOf(actor);
         var started = await Options.Agents.StartAsync(new StartRequest(agent, account, copy.Path, prompt, tier?.Model, tier?.Effort, resume,
             tools, (ask, _) => Asks.PermitAsync(ask, actor, Life),
-            cast?.Mode switch { "full" => RunMode.Full, "ask" => RunMode.Ask, _ => RunMode.Own }, CommitIdentity.In(copy.Path)), ct);   // a commit in its own shell is by the repository, as its commit tool's is
+            Modes.Of(cast?.Mode), CommitIdentity.In(copy.Path)), ct);   // a commit in its own shell is by the repository, as its commit tool's is
         var part = new Part(state.Parts.Count + 1, started, Options.AccountName(started.Account)) { Resumed = resume is not null, Sent = resume is null ? "" : prompt, Actor = actor };
         figures[part.Id] = new PartFigures { Tools = tools.Sum(t => PartFigures.Estimate(t.Name + t.Description + string.Concat(t.Fields.Select(f => f.Name)))) }.Sent(prompt, owner);   // published with the part, by its PartOpened below
         Append(new PartOpened(part.Id, agent.Value, part.Name, started.Account.Value, started.Conversation, why, actor.Id,

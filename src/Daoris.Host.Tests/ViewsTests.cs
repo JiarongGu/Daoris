@@ -329,25 +329,23 @@ public class ViewsTests
     }
 
     [Fact]
-    public async Task The_assistant_does_a_config_act_alone_where_no_row_restricts_its_kind_and_a_setting_or_cast_changes_only_the_draft_which_apply_then_writes()
+    public async Task The_assistants_tools_act_when_called_a_writers_refusal_reaches_the_agent_and_a_setting_or_cast_changes_only_the_draft_which_apply_then_writes()
     {
         using var home = new Home();
         await using var page = new Page(home);
         var repo = home.NewRepo();
         foreach (var step in new[] { new[] { "account", "add", "claude-code", "a" }, ["account", "sign-in", "a"] }) await page.Runtime.PressAsync(step, page.Runtime.Seat.Owner, CancellationToken.None);
         await page.OpenShowingAsync("desk", "composer/desk");
-        Task<(string Heard, JsonNode? Card)> Call(string tool, object fields) => DeskCall(page, tool, fields);
+        Task<string> Call(string tool, object fields) => DeskCall(page, tool, fields);
 
-        Assert.Contains("not done: give the folder's full path", (await Call("add_repository", new { name = "r", path = "r" })).Heard);   // never read against the host's folder
-        Assert.Contains("is not the root of a git repository", (await Call("add_repository", new { name = "r", path = home.Folder })).Heard);
-        var added = await Call("add_repository", new { name = "r", path = repo.Folder });
-        Assert.Contains("done at once", added.Heard);
-        Assert.Null(added.Card);
-        Assert.Contains("not done: a repository named r is registered", (await Call("add_repository", new { name = "r", path = repo.Folder })).Heard);
-        Assert.Contains("not done: an account named a exists", (await Call("add_account", new { agent = "claude-code", name = "a" })).Heard);
-        Assert.Contains("done at once", (await Call("add_account", new { agent = "claude-code", name = "b" })).Heard);
-        Assert.Contains("done at once", (await Call("sign_in", new { account = "b" })).Heard);
-        Assert.Contains("the settings are line, push, gates, readers, generated, doctrine", (await Call("set_setting", new { repository = "r", setting = "delivery.line", value = "main" })).Heard);
+        Assert.Contains("not done: give the folder's full path", (await Call("add_repository", new { name = "r", path = "r" })));   // never read against the host's folder
+        Assert.Contains("is not the root of a git repository", (await Call("add_repository", new { name = "r", path = home.Folder })));
+        Assert.Contains("ok: done: ", await Call("add_repository", new { name = "r", path = repo.Folder }));
+        Assert.Contains("not done: a repository named r is registered", (await Call("add_repository", new { name = "r", path = repo.Folder })));
+        Assert.Contains("not done: an account named a exists", (await Call("add_account", new { agent = "claude-code", name = "a" })));
+        Assert.Contains("ok: done: ", (await Call("add_account", new { agent = "claude-code", name = "b" })));
+        Assert.Contains("ok: done: ", (await Call("sign_in", new { account = "b" })));
+        Assert.Contains("the settings are line, push, gates, readers, generated, doctrine", (await Call("set_setting", new { repository = "r", setting = "delivery.line", value = "main" })));
         await Call("set_setting", new { repository = "r", setting = "push", value = "yes" });
         await Call("cast", new { repository = "r", role = "builder", agent = "claude-code" });
         var setUp = await page.OpenShowingAsync("repository/r", "the builder cast", r => (string?)r["id"] == "setup/r/cast/builder" && (string?)r["form"]?["initial"] != "");
@@ -355,43 +353,18 @@ public class ViewsTests
         Assert.Equal(("setup/r/push/yes", "setup/r/cast/builder/claude-code/any"), (Initial("setup/r/push"), Initial("setup/r/cast/builder")));
         Assert.False(File.Exists(Path.Combine(repo.Folder, "daoris.json")));   // a draft writes nothing
 
-        Assert.Contains("done at once", (await Call("apply_setup", new { repository = "r" })).Heard);
+        Assert.Contains("ok: done: ", (await Call("apply_setup", new { repository = "r" })));
         Assert.True(File.Exists(Path.Combine(repo.Folder, "daoris.json")));
     }
 
-    [Fact]
-    public async Task With_an_owner_row_for_the_kind_the_same_call_is_a_card_that_performs_nothing_until_yes_and_a_target_that_moved_makes_yes_stale()
-    {
-        using var home = new Home();
-        await using var page = new Page(home);
-        var repo = home.NewRepo();
-        Directory.CreateDirectory(Path.Combine(home.Folder, "work"));
-        File.WriteAllText(Path.Combine(home.Folder, "work", "risk.json"), """{"revision":1,"rows":[{"kind":"config.repository","place":"machine","class":"owner"},{"kind":"config.setup","place":"machine","class":"owner"}]}""");
-        foreach (var step in new[] { new[] { "account", "add", "claude-code", "a" }, ["account", "sign-in", "a"] }) await page.Runtime.PressAsync(step, page.Runtime.Seat.Owner, CancellationToken.None);
-        await page.OpenShowingAsync("desk", "composer/desk");
-        async Task<JsonNode?> Press(JsonNode card, string verb) => await page.PressAsync((string)card["id"]!, verb, (long)card["version"]!);
-
-        var first = (await DeskCall(page, "add_repository", new { name = "r", path = repo.Folder })).Card!;
-        var second = (await DeskCall(page, "add_repository", new { name = "r", path = repo.Folder })).Card!;   // both wait: nothing is registered yet
-        Assert.Contains("waits on the owner", (await DeskCall(page, "add_repository", new { name = "q", path = repo.Folder })).Heard);
-        Assert.Equal("Done", (string?)(await Press(first, "confirm"))!["row"]?["state"]);
-        Assert.Equal("agents.desk.refused.stale", (string?)(await Press(second, "confirm"))!["refusal"]?["key"]);   // the name was taken meanwhile
-
-        await DeskCall(page, "set_setting", new { repository = "r", setting = "push", value = "yes" });   // a draft: no card
-        var apply = (await DeskCall(page, "apply_setup", new { repository = "r" })).Card!;
-        await DeskCall(page, "set_setting", new { repository = "r", setting = "generated", value = "dist/**" });   // the plan moved
-        Assert.Equal("agents.desk.refused.stale", (string?)(await Press(apply, "confirm"))!["refusal"]?["key"]);
-        Assert.False(File.Exists(Path.Combine(repo.Folder, "daoris.json")));
-    }
-
-    /// <summary>One tool call of the desk's agent a turn: what the agent heard of it, and the card it made where it made one.</summary>
-    static async Task<(string Heard, JsonNode? Card)> DeskCall(Page page, string tool, object fields)
+    /// <summary>One tool call of the assistant a turn: what the agent heard of it.</summary>
+    static async Task<string> DeskCall(Page page, string tool, object fields)
     {
         var from = page.Changes.Count;
         Assert.Null((await page.PressAsync("composer/desk", "say", new { words = $"stub:tool {tool} {JsonSerializer.Serialize(fields)}" }))["refusal"]);
         await page.ChangeAsync("the desk's turn ended", c => c["upsert"]!.AsArray().Any(r => (string?)r!["id"] == "composer/desk" && (string?)r["state"] == "Idle"), from);
         var rows = (await page.OpenAsync("desk"))["rows"]!.AsArray().OrderBy(r => (string?)r!["id"], StringComparer.Ordinal).ToList();
-        return ((string)rows.Last(r => (string?)r!["shape"] == "SaidAgent")!["title"]!["authored"]!, rows.LastOrDefault(r => (string?)r!["shape"] == "Card" && (string?)r["state"] == "NeedsYou"));
+        return (string)rows.Last(r => (string?)r!["shape"] == "SaidAgent")!["title"]!["authored"]!;
     }
 
     [Fact]
@@ -409,11 +382,10 @@ public class ViewsTests
         await page.OpenShowingAsync("desk", "composer/desk");
 
         // Read-only tools: what a set-up question needs, read now, and no card is made.
-        var (setup, card) = await DeskCall(page, "read_setup", new { repository = "r" });
-        Assert.Null(card);
+        var setup = await DeskCall(page, "read_setup", new { repository = "r" });
         Assert.All(new[] { $"{build}: claude-code, any account, mode ask, cast at r", $"{reader}: codex-acp, any account, model m, mode own, cast at the machine", "gates: syntax (node --check a.js)", "readers: openai" },
             said => Assert.Contains(said, setup));
-        Assert.Contains("a: claude-code", (await DeskCall(page, "read_accounts", new { })).Heard);
+        Assert.Contains("a: claude-code", (await DeskCall(page, "read_accounts", new { })));
 
         // The readers are picked among the families of the agents this home knows, each by its name, never typed.
         var setUp = await page.OpenShowingAsync("repository/r", "setup/r/readers");

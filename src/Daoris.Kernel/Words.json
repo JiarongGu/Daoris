@@ -8,8 +8,6 @@
   "actor.agent.alone": { "en": "the {role} agent", "zh": "{role}" },
   "actor.unnamed": { "en": "an agent ({agent})", "zh": "一个智能体（{agent}）" },
   "actor.unnamed.alone": { "en": "an agent", "zh": "一个智能体" },
-  "actor.desk": { "en": "the front desk ({agent})", "zh": "前台（{agent}）" },
-  "actor.desk.alone": { "en": "the front desk", "zh": "前台" },
   "actor.job": { "en": "the {role} job", "zh": "{role}后台任务" },
   "actor.job.background": { "en": "a background job", "zh": "一个后台任务" },
   "actor.job.work": { "en": "the work unit", "zh": "工作单元" },
@@ -32,7 +30,7 @@
   "role.permissions": { "en": "permissions reviewer", "zh": "权限审核者" },
   "role.panel": { "en": "panel", "zh": "头脑风暴小组" },
   "role.intake": { "en": "intake", "zh": "接单者" },
-  "role.desk": { "en": "front desk", "zh": "前台" },
+  "role.assistant": { "en": "Daoris assistant", "zh": "Daoris 助手" },
   "role.named": { "en": "{role}", "zh": "{role}" },
   "place.machine": { "en": "this computer", "zh": "这台电脑" },
   "place.named": { "en": "{name}", "zh": "{name}" }

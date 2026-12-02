@@ -86,7 +86,7 @@ public sealed class Actors : IActors
 
     public Words Describe(string? id) => id == Actor.Anonymous.Id ? Worded(ActorKind.Anonymous) : id is null || Get(id) is not { } actor ? new Words("actor.unknown") : Worded(actor.Kind, actor.Role, actor.Line, actor.Agent);
 
-    /// <summary>The one wording of an actor: the owner, an outside caller, an agent (a holder when it works on no line, else a line's agent; the front desk is the `desk` role) or a job, each with its
+    /// <summary>The one wording of an actor: the owner, an outside caller, an agent (a holder when it works on no line, else a line's agent) or a job, each with its
     /// role and the agent behind it where the core knows them. A unit that words an actor it holds no id for (a gate's answerer, a speaker a line's story names) calls this too. The catalogue words
     /// are `actor.*` in the Kernel's `Words.json`; a job of a unit it names has a key of its own and the rest say their role.</summary>
     public static Words Worded(ActorKind kind, string? role = null, string? line = null, string? agent = null)
@@ -98,8 +98,8 @@ public sealed class Actors : IActors
             ActorKind.Anonymous => new Words("actor.anonymous"),
             ActorKind.Plugin => new Words("actor.plugin", Args(("plugin", role?[(role.IndexOf(':') + 1)..]))),   // its scope is `plugin:<id>`
             ActorKind.Job => role is null ? new Words("actor.job.background") : JobRoles.Contains(role) ? new Words("actor.job." + role) : new Words("actor.job", null, new Dictionary<string, Words> { ["role"] = Wording.Role(role) }),
-            _ => new Words("actor." + (role == "desk" ? "desk" : role is null ? "unnamed" : line is null ? "holder" : "agent") + (agent is null ? ".alone" : ""),
-                Args(("agent", agent)), role is null or "desk" ? null : new Dictionary<string, Words> { ["role"] = Wording.Role(role) }),   // the role a part, in the reader's language
+            _ => new Words("actor." + (role is null ? "unnamed" : line is null ? "holder" : "agent") + (agent is null ? ".alone" : ""),
+                Args(("agent", agent)), role is null ? null : new Dictionary<string, Words> { ["role"] = Wording.Role(role) }),   // the role a part, in the reader's language
         };
     }
 

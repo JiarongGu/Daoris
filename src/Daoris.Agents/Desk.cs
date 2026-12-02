@@ -5,26 +5,21 @@ using Daoris.Kernel.Rows;
 
 namespace Daoris.Agents;
 
-/// <summary>Every catalogue key the front desk emits; Words.json holds each in English and Chinese.</summary>
+/// <summary>Every catalogue key the Daoris assistant's place emits; Words.json holds each in English and Chinese.</summary>
 internal static class DeskWords
 {
     public const string StartRepositoryWhen = "agents.desk.start.repository.when";
     public const string StartAccountWhen = "agents.desk.start.account.when";
     public const string StartRepository = "agents.desk.start.repository";
-    public const string ActOpenFolder = "agents.desk.act.open-folder";
     public const string StartSetupWhen = "agents.desk.start.setup.when";
     public const string StartRolesWhen = "agents.desk.start.roles.when";
     public const string RefusedPayload = "agents.desk.refused.payload";
     public const string StartAskWhen = "agents.desk.start.ask.when";
     public const string RefusedOwner = "agents.desk.refused.owner";
-    public const string RefusedStale = "agents.desk.refused.stale";
     public const string StartAccount = "agents.desk.start.account";
-    public const string WaitsUntold = "agents.desk.waits.untold";
     public const string RefusedNone = "agents.desk.refused.none";
     public const string RefusedBusy = "agents.desk.refused.busy";
     public const string RefusedVerb = "agents.desk.refused.verb";
-    public const string ActConfirm = "agents.desk.act.confirm";
-    public const string ActDecline = "agents.desk.act.decline";
     public const string StartSetup = "agents.desk.start.setup";
     public const string StartRoles = "agents.desk.start.roles";
     public const string FormWords = "agents.desk.form.words";
@@ -32,14 +27,8 @@ internal static class DeskWords
     public const string Answering = "agents.desk.answering";
     public const string StartAsk = "agents.desk.start.ask";
     public const string Composer = "agents.desk.composer";
-    public const string Declined = "agents.desk.declined";
     public const string ActSay = "agents.desk.act.say";
-    public const string Working = "agents.desk.working";
-    public const string Refused = "agents.desk.refused";
     public const string Failed = "agents.desk.failed";
-    public const string Waits = "agents.desk.waits";
-    public const string Stale = "agents.desk.stale";
-    public const string Done = "agents.desk.done";
     public const string Who = "agents.desk.who";
 }
 
@@ -47,58 +36,32 @@ internal static class DeskWords
 /// as, and whether anything was asked. The desk reads the accounts itself.</summary>
 public sealed record Machine(IReadOnlyList<string> Repositories, IReadOnlyList<string> NotSetUp, IReadOnlyList<string> Uncast, bool Asked);
 
-/// <summary>An act the front desk proposes: what it is, what yes and no do, the place to look, what its target reads now (read again before yes: a proposal
-/// whose target moved is stale), the act itself, run only on the owner's yes and as the actor that pressed it, and where there is one, the folder it is about,
-/// opened for the owner by a press, since no row names it.</summary>
-public sealed record DeskProposal(Text Title, Text Detail, string? Opens, Func<string> Target, Func<Actor, CancellationToken, Task> Perform, Action? OpenFolder = null);
+/// <summary>Who answers at the desk, as the casting's `assistant` row holds it: its agent, account and model, and the `mode` its harness runs in (`own`, `full` or `ask`).</summary>
+public sealed record DeskSeat(AgentId Agent, AccountId? Account, string? Model, string? Mode = null);
 
-/// <summary>A tool the front desk is served: each field a required string, and a call only turns them into a proposal (an ArgumentException's words go back to
-/// the agent instead).</summary>
-public sealed record DeskTool(string Name, string Description, IReadOnlyList<Field> Fields, Func<IReadOnlyDictionary<string, string>, DeskProposal> Propose);
+/// <summary>`Folder` is where the desk's agent runs (a folder of its own: its brief names no other); `Actors` mints its actor; `Tools` are the tools it is served, each
+/// doing what it says when called and answering in text; `Cast` is the `assistant` role's row, null where nobody is cast, and then the first ready account answers;
+/// `Permit` answers a permission ask of its harness for the actor that asked (denied where none is given).</summary>
+public sealed record DeskOptions(string Folder, IActors Actors, IReadOnlyList<Tool> Tools, Func<Machine> Machine, Func<DeskSeat?>? Cast = null,
+    Func<PermissionAsk, Actor, DeskSeat, CancellationToken, Task<PermissionVerdict>>? Permit = null);
 
-/// <summary>Who answers at the desk, as the casting's `desk` role holds it.</summary>
-public sealed record DeskSeat(AgentId Agent, AccountId? Account, string? Model);
-
-/// <summary>`Folder` is where the desk's agent runs (a folder of its own: its brief names no other); `Actors` mints the desk's actor; `Cast` the `desk` role's
-/// holder, null where nobody is cast, and then the first ready account answers; `Record` is told who proposed and who answered each card the owner settles;
-/// `Reads` are tools served as they are, each only reading what a question needs (the set-up, the accounts) and answering in text: no card, nothing changed.</summary>
-public sealed record DeskOptions(string Folder, IActors Actors, IReadOnlyList<DeskTool> Tools, Func<Machine> Machine, Func<DeskSeat?>? Cast = null, Action<string>? Record = null,
-    IReadOnlyList<Tool>? Reads = null);
-
-/// <summary>The front desk (`14-window-design.md` §2): the owner's conversation with one agent whose tools only propose. The conversation is an `Agent` actor of
-/// its own (role `desk`, started by the owner), minted when it begins. A served tool's call becomes a proposal row (a decision card: what it is, what yes and no
-/// do, who proposed it on which tier, acts `confirm` and `decline`); only a press by the owner settles it, and yes performs it as the actor that pressed, after its
-/// target is read again. It also judges *Get started* (`start/1` to `start/5`: an account signed in, a repository, set up, its builder cast, an ask), the floor that
-/// needs no model. The agent runs in its own default mode (`RunMode.Own`: none is set, whatever the `desk` role's row says, so it is never in the ask mode, where every
-/// ask would be denied), whose review decides what it reads, and every permission ask that reaches the desk is denied
-/// (`13-window.md`, slice 8, says why it is not the read-only mode); each turn says which tier ran. The conversation lives in this process.</summary>
+/// <summary>The Daoris assistant's place (`17-assistant.md`; the code keeps the desk's name): the owner's conversation with one agent cast as the `assistant` role at
+/// the machine. The conversation is an `Agent` actor of that role, started by the owner, minted when it begins; the tools it is served act when called, and its harness runs
+/// in the mode its row says (`own` where none), its permission asks answered by the one ruler the host hands it. It also judges *Get started* (`start/1` to `start/5`: an
+/// account signed in, a repository, set up, its builder cast, an ask), the floor that needs no model. Each turn says which tier ran. The conversation lives in this process.</summary>
 public sealed class Desk : IRowSource, IDisposable
 {
-    public const string Composer = "composer/desk", RowKind = "desk", StartKind = "start", OpenFolder = "open-folder";
+    public const string Composer = "composer/desk", RowKind = "desk", StartKind = "start", Role = "assistant";
     static readonly string[] Steps = [DeskWords.StartAccount, DeskWords.StartRepository, DeskWords.StartSetup, DeskWords.StartRoles, DeskWords.StartAsk],
         Whens = [DeskWords.StartAccountWhen, DeskWords.StartRepositoryWhen, DeskWords.StartSetupWhen, DeskWords.StartRolesWhen, DeskWords.StartAskWhen];
-
-    enum Standing { Open, Working, Done, Declined, Stale }
-
-    /// <summary>A proposal as the desk holds it: by the desk's actor whose run made the call, and the tier its turn ran once the agent reports it.</summary>
-    sealed class Pending(DeskProposal proposal, string target, string call, Actor by, string agent)
-    {
-        public readonly DeskProposal Proposal = proposal;
-        public readonly string Target = target, Call = call, Agent = agent;
-        public readonly Actor By = by;
-        public string? Tier;
-        public Standing State;
-    }
 
     readonly Accounts accounts;
     readonly IAgents agents;
     readonly IClock clock;
     readonly DeskOptions o;
     readonly RowFeed feed;
-    readonly object gate;   // the feed's, so a build reads the story and the proposals as a press leaves them
+    readonly object gate;   // the feed's, so a build reads the story as a press leaves it
     readonly List<Row> story = [];
-    readonly Dictionary<string, Pending> proposals = [];
-    readonly List<string> heard = [];   // what came of the agent's proposals since its last turn, told with the owner's next words
     readonly CancellationTokenSource life = new();
     readonly DateTimeOffset begun;
     DeskSeat? seat;
@@ -124,58 +87,21 @@ public sealed class Desk : IRowSource, IDisposable
 
     public IAsyncEnumerable<RowChange> Watch(CancellationToken ct) => feed.Watch(ct);
 
-    /// <summary>Reads each open proposal's target again (one that moved is stale, and the agent hears so) and the steps, and sends what changed.</summary>
+    /// <summary>Reads the steps again and sends what changed.</summary>
     public void Refresh()
     {
         lock (gate)
         {
-            foreach (var p in proposals.Values.Where(p => p.State == Standing.Open && Moved(p))) Settle(p, Standing.Stale, "went stale, as what it is about moved");
             started = [.. Started()];
             feed.Refresh();
         }
     }
 
-    /// <summary>A press is answered only where the channel it came through stood for the owner (`By`).</summary>
-    public async Task<Answer> PressAsync(Press press, CancellationToken ct)
+    /// <summary>A press is answered only where the channel it came through stood for the owner (`By`); the only one is the owner's words.</summary>
+    public Task<Answer> PressAsync(Press press, CancellationToken ct)
     {
-        if (press.By is not { Kind: ActorKind.Owner } by) return Refuse(DeskWords.RefusedOwner);
-        Pending? p;
-        lock (gate)
-        {
-            if (feed.Find(press.RowId) is not { } shown || !shown.Offers(press.Verb)) return Refuse(DeskWords.RefusedVerb);
-            if (press.RowId == Composer) return Say(press, by);
-            p = proposals[press.RowId];
-            if (press.Verb == "decline") { Settle(p, Standing.Declined, "was declined by the owner", by); return Now(press.RowId); }
-            if (press.Verb == "confirm" && Moved(p)) { Settle(p, Standing.Stale, "went stale, as what it is about moved"); return Refuse(DeskWords.RefusedStale); }
-            if (press.Verb == "confirm") { p.State = Standing.Working; feed.Refresh(); }   // taken now, so a second yes finds nothing to confirm
-        }
-        if (press.Verb == OpenFolder)
-        {
-            p.Proposal.OpenFolder!();
-            lock (gate) return Now(press.RowId);
-        }
-        try { await p.Proposal.Perform(by, ct); }
-        catch (OperationCanceledException)
-        {
-            Reopen(p, "was confirmed by the owner, and its doing was interrupted before it was done; it waits on them again");
-            throw;   // the press's own cancellation is its caller's
-        }
-        catch (Exception e)
-        {
-            Reopen(p, $"was confirmed by the owner and refused: {e.Message}");
-            return new Answer(null, new Words(DeskWords.Refused, new Dictionary<string, string> { ["why"] = e.Message }));
-        }
-        lock (gate) { Settle(p, Standing.Done, "was confirmed by the owner and is done", by); return Now(press.RowId); }
-    }
-
-    void Reopen(Pending p, string heardAs)
-    {
-        lock (gate)
-        {
-            p.State = Standing.Open;
-            heard.Add($"{p.Call} {heardAs}");
-            feed.Refresh();
-        }
+        if (press.By is not { Kind: ActorKind.Owner } by) return Task.FromResult(Refuse(DeskWords.RefusedOwner));
+        lock (gate) return Task.FromResult(feed.Find(press.RowId) is not { } shown || !shown.Offers(press.Verb) ? Refuse(DeskWords.RefusedVerb) : Say(press, by));
     }
 
     Answer Say(Press press, Actor by)
@@ -184,13 +110,11 @@ public sealed class Desk : IRowSource, IDisposable
         if (string.IsNullOrEmpty(words)) return Refuse(DeskWords.RefusedPayload);
         if (turning) return Refuse(DeskWords.RefusedBusy);
         var who = seat ?? Choose();
-        if (who is null) return Refuse(DeskWords.RefusedNone);   // the first account is the Studio form's: no agent can propose it
-        var actor = speaker ??= o.Actors.Mint(ActorKind.Agent, by, false, new ActorScope(Role: "desk", Agent: who.Agent.Value));
+        if (who is null) return Refuse(DeskWords.RefusedNone);   // the first account is the Studio form's: no agent can act for it
+        var actor = speaker ??= o.Actors.Mint(ActorKind.Agent, by, false, new ActorScope(Role: Role, Agent: who.Agent.Value));
         (turning, tier, turnStart) = (true, null, story.Count);   // a new turn's rows carry no tier until this turn's is reported
         story.Add(Said(Shape.SaidOwner, Text.Written(words), null, "owner"));
-        var told = string.Join('\n', heard.Select(h => $"Since your last turn: your proposal {h}."));
-        heard.Clear();
-        var prompt = (conversation is null ? Brief() + "\n\n" : "") + (told.Length > 0 ? told + "\n\n" : "") + words;
+        var prompt = (conversation is null ? Brief() + "\n\n" : "") + words;
         feed.Refresh();
         _ = Task.Run(() => TurnAsync(who, actor, prompt));
         return Now(Composer);
@@ -204,7 +128,8 @@ public sealed class Desk : IRowSource, IDisposable
         {
             var resume = conversation;
             var run = await agents.StartAsync(new StartRequest(who.Agent, resume is null ? who.Account : null, Directory.CreateDirectory(o.Folder).FullName, prompt,
-                resume is null ? who.Model : null, null, resume, [.. o.Tools.Select(t => Serve(t, actor, who)), .. o.Reads ?? []], (_, _) => Task.FromResult(PermissionVerdict.Deny("the front desk proposes and changes nothing itself")), RunMode.Own), life.Token);
+                resume is null ? who.Model : null, null, resume, o.Tools,
+                (ask, ct) => o.Permit is { } permit ? permit(ask, actor, who, ct) : Task.FromResult(PermissionVerdict.Deny("no ruler answers the assistant's asks")), Modes.Of(who.Mode)), life.Token);
             lock (gate) (seat, conversation) = (who, run.Conversation.Length > 0 ? run.Conversation : resume);
             int? at = null;
             var message = new StringBuilder();
@@ -217,14 +142,11 @@ public sealed class Desk : IRowSource, IDisposable
                         case TierRan { Ran: { } ran }:
                             lock (gate)
                             {
-                                // An agent reports the tier that ran as its turn ends: what this turn said and proposed is stamped with it, never with a tier asked for.
+                                // An agent reports the tier that ran as its turn ends: what this turn said is stamped with it, never with a tier asked for.
                                 tier = ran;
                                 for (var i = turnStart; i < story.Count; i++)
-                                {
-                                    if (proposals.TryGetValue(story[i].Id, out var p)) p.Tier = tier;
-                                    if (story[i].Shape is Shape.SaidAgent or Shape.Card)
+                                    if (story[i].Shape == Shape.SaidAgent)
                                         story[i] = story[i] with { Evidence = story[i].Evidence with { Tier = tier }, Detail = story[i].Detail is { Words: { Key: DeskWords.WhoUntold } w } ? new Text(new Words(DeskWords.Who, w.Args, w.Parts), null) : story[i].Detail };
-                                }
                                 feed.Refresh();
                             }
                             break;
@@ -257,58 +179,25 @@ public sealed class Desk : IRowSource, IDisposable
         lock (gate) story.Add(Said(Shape.SaidAgent, Text.Of(DeskWords.Failed, new Dictionary<string, string> { ["why"] = why }), seat, "failure"));
     }
 
-    /// <summary>A tool served to one run: a call is that run's, so its proposal is by the actor the run was started for.</summary>
-    Tool Serve(DeskTool tool, Actor by, DeskSeat who) => new(tool.Name, tool.Description, tool.Fields, (fields, _) =>
-    {
-        try
-        {
-            var proposal = tool.Propose(fields);
-            lock (gate)
-            {
-                var id = $"desk/{story.Count + 1:D4}";
-                proposals[id] = new Pending(proposal, proposal.Target(), $"{tool.Name} {JsonSerializer.Serialize(fields)}", by, who.Agent.Value);
-                story.Add(new Row(id, RowKind, 0, proposal.Title, null, RowState.NeedsYou, null, clock.Now, null, [], new Evidence("said", clock.Now, null), [], Shape.Card));
-                feed.Refresh();
-            }
-            return Task.FromResult("proposed to the owner as a card: nothing is done unless they confirm it, and you hear their answer with their next words");
-        }
-        catch (ArgumentException e) { return Task.FromResult("not proposed: " + e.Message); }
-    });
-
-    /// <summary>The agent of the casting's `desk` role, else the first agent with a ready account.</summary>
+    /// <summary>The agent of the casting's `assistant` row, else the first agent with a ready account.</summary>
     DeskSeat? Choose() => o.Cast?.Invoke()
         ?? agents.Known.Select(a => accounts.Choose(a.Id, null) is { } account ? new DeskSeat(a.Id, account, null) : null).FirstOrDefault(s => s is not null);
-
-    bool Moved(Pending p)
-    {
-        try { return p.Proposal.Target() != p.Target; }
-        catch (Exception e) when (e is not OperationCanceledException) { return true; }   // a target that cannot be read is not the one proposed
-    }
-
-    /// <summary>A card settles; one the owner answered (`by`) is recorded with who proposed it and who answered.</summary>
-    void Settle(Pending p, Standing state, string heardAs, Actor? by = null)
-    {
-        p.State = state;
-        heard.Add($"{p.Call} {heardAs}");
-        if (by is not null) o.Record?.Invoke($"desk: {p.Call} proposed by {p.By.Id} ({p.Agent} at the front desk), {(state == Standing.Done ? "confirmed" : "declined")} by the owner {by.Id}");
-        feed.Refresh();
-    }
 
     /// <summary>The machine as the agent reads it: what it has, with no folder named.</summary>
     string Brief()
     {
         var m = o.Machine();
         static string Listed(IEnumerable<string> names) => string.Join(", ", names.DefaultIfEmpty("none"));
-        return "You are the front desk of Daoris, which runs AI coding agents for its owner on this machine. You help the owner add repositories and accounts, set a "
-            + "repository up and change its settings by calling your tools: each propose_ call only shows the owner a card, and their yes alone performs it. Propose only what "
-            + "they asked for. To answer how something is set up (who builds or reviews where, its checks, the accounts), call your read_ tools first: they change nothing. "
+        return "You are the Daoris assistant, which runs AI coding agents for its owner on this machine. You help the owner add repositories and accounts, set a "
+            + "repository up and change its settings by calling your tools: each does what it says at once, and answers with what was done or why it was refused. Do only "
+            + "what they asked for. To answer how something is set up (who builds or reviews where, its checks, the accounts), call your read_ tools first: they change nothing. "
             + "The first account is added in the Studio's form, never by you. Answer briefly, in the owner's language.\n"
             + $"Accounts: {Listed(accounts.List().Select(a => $"{a.Name} ({a.Agent.Value}, {a.State})"))}.\nRepositories: {Listed(m.Repositories)}.\n"
             + $"Not set up: {Listed(m.NotSetUp)}. Builder not cast: {Listed(m.Uncast)}. Asked anything yet: {(m.Asked ? "yes" : "no")}.";
     }
 
     Row Said(Shape shape, Text words, DeskSeat? who, string @class) =>
-        new($"desk/{story.Count + 1:D4}", RowKind, 0, words, who is null ? null : new Text(new Words(tier is null ? DeskWords.WhoUntold : DeskWords.Who, null, new Dictionary<string, Words> { ["by"] = Actors.Worded(ActorKind.Agent, "desk", null, who.Agent.Value) }), null),
+        new($"desk/{story.Count + 1:D4}", RowKind, 0, words, who is null ? null : new Text(new Words(tier is null ? DeskWords.WhoUntold : DeskWords.Who, null, new Dictionary<string, Words> { ["by"] = Actors.Worded(ActorKind.Agent, Role, null, who.Agent.Value) }), null),
             RowState.Idle, null, clock.Now, null, [], new Evidence("said", clock.Now, shape == Shape.SaidAgent ? tier : null), [], shape, Class: @class);
 
     /// <summary>The steps in order, as of this reading: each done, the first not done the next (it needs the owner), the rest to come; each opens the screen that does it.</summary>
@@ -324,25 +213,12 @@ public sealed class Desk : IRowSource, IDisposable
             done[i] ? RowState.Done : i == next ? RowState.NeedsYou : RowState.Todo, null, null, null, [], new Evidence("read", now, null), [], Shape.Line, Opens: opens[i]));
     }
 
-    /// <summary>A card as its proposal stands: open, being done, or settled to what came of it (an answer is Done, a stale one Off); its line names who proposed it
-    /// and the tier that ran.</summary>
-    Row Proposed(Row row, Pending p) => row with
-    {
-        Detail = p.State switch { Standing.Open => p.Proposal.Detail, Standing.Working => Text.Of(DeskWords.Working), Standing.Done => Text.Of(DeskWords.Done), Standing.Declined => Text.Of(DeskWords.Declined), _ => Text.Of(DeskWords.Stale) },
-        State = p.State switch { Standing.Open => RowState.NeedsYou, Standing.Working => RowState.Working, Standing.Stale => RowState.Off, _ => RowState.Done },
-        WaitsOn = p.Tier is { } ran ? Text.Of(DeskWords.Waits, new Dictionary<string, string> { ["agent"] = p.Agent, ["tier"] = ran }) : Text.Of(DeskWords.WaitsUntold, new Dictionary<string, string> { ["agent"] = p.Agent }),
-        Opens = p.Proposal.Opens,
-        Acts = p.State != Standing.Open ? [] : [new Act("confirm", new Words(DeskWords.ActConfirm), false), new Act("decline", new Words(DeskWords.ActDecline), false),
-            .. p.Proposal.OpenFolder is null ? Array.Empty<Act>() : [new Act(OpenFolder, new Words(DeskWords.ActOpenFolder), false)]],
-    };
-
-    /// <summary>The desk's rows, the feed's build under its lock: the composer, the story with each card as its proposal stands, and the steps as last read.
-    /// The story only grows.</summary>
+    /// <summary>The desk's rows, the feed's build under its lock: the composer, the story and the steps as last read. The story only grows.</summary>
     List<Row> Rows()
     {
         var composer = new Row(Composer, "composer", 0, Text.Of(DeskWords.Composer), turning ? Text.Of(DeskWords.Answering) : null, turning ? RowState.Working : RowState.Idle,
             null, null, null, [], new Evidence("measured", begun, null), [], Shape.Form, Form: new FormSpec(new Act("say", new Words(DeskWords.ActSay), false), "words", new Words(DeskWords.FormWords), 3));
-        return [composer, .. story.Select(r => proposals.TryGetValue(r.Id, out var p) ? Proposed(r, p) : r), .. started];
+        return [composer, .. story, .. started];
     }
 
     Answer Now(string id) => new(feed.Find(id) ?? throw new KeyNotFoundException(id), null);
