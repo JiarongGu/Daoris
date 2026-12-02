@@ -107,21 +107,23 @@ public class HolderRowsTests
     }
 
     [Fact]
-    public void The_owners_card_for_a_permission_ask_says_its_kind_its_places_and_what_yes_and_no_do_in_the_catalogues_words_what_it_asked_to_run_in_a_well_and_offers_always_where_it_has_a_match()
+    public void The_owners_card_for_a_permission_ask_says_what_it_is_its_places_and_what_yes_and_no_do_in_the_catalogues_words_what_it_asked_to_run_in_a_well_and_offers_a_rule_where_one_may_name_it()
     {
-        static IReadOnlyList<Row> Card(Question q, string held = "owner") => WorkRows.QuestionRows([new QuestionState("q1", "q1", q, held, null, [], null, 1, T, null)], T, id => new Words("actor." + id), _ => true, _ => true);
+        static IReadOnlyList<Row> Card(Question q, string held = "owner") => WorkRows.QuestionRows([new QuestionState("q1", "q1", q, held, null, [], null, 1, T, null)], T, id => new Words("actor." + id), _ => true, _ => true, _ => ["supervisor"]);
         var asked = new Question("line:l:ask-1", "m", null, true, "Line l's builder asks to use Bash. Answer YES to allow it or NO to refuse it.\nrm -rf build", "on", "off", "line/l", "door", T.AddHours(1), "l")
-            { ActKind = "data.delete", Places = "build", Evidence = "rm -rf build", AskerActor = "builder" };
+            { ActKind = PermissionAct.Kind, Places = "build", Evidence = "rm -rf build", AskerActor = "builder" };
         var rows = Card(asked);
         var (card, well) = (rows.Single(r => r.Kind == "question"), rows.Single(r => r.Kind == "evidence"));
-        Assert.Equal(("work.kind.data.delete", "work.permission.detail", "build", "actor.builder", RowState.NeedsYou), (card.Title.Words!.Key, card.Detail!.Words!.Key, card.Detail.Words.Args!["places"], card.Detail.Words.Parts!["asker"].Key, card.State));
+        Assert.Equal(("work.kind.permission.ask", "work.permission.detail", "build", "actor.builder", RowState.NeedsYou), (card.Title.Words!.Key, card.Detail!.Words!.Key, card.Detail.Words.Args!["places"], card.Detail.Words.Parts!["asker"].Key, card.State));
         Assert.Equal((Shape.Well, "rm -rf build", "work.evidence", "evidence/q1"), (well.Shape, well.Title.Authored, well.Detail!.Words!.Key, card.Children.Single()));
         Assert.DoesNotContain("YES", System.Text.Json.JsonSerializer.Serialize(card));   // the holder's instruction is the holder's alone
-        Assert.Equal(["yes", "no"], card.Acts.Select(a => a.Verb));   // no match: nothing to allow always
-        var always = Card(asked with { Place = "machine/ws/repo", Allowing = new("build", "Bash", "rm") })[0].Acts;
-        Assert.Equal(["yes", "always-repository", "always-room", "always-machine", "no"], always.Select(a => a.Verb));   // once, always for its role in its repository, its room or everywhere, and no
-        Assert.Equal(("rm", "role.build", "ws", true), (always[2].Label.Args!["match"], always[2].Label.Parts!["role"].Key, always[2].Label.Parts!["place"].Args!["name"], always.All(a => a.Confirm)));   // the match shown before the press
-        Assert.Equal(["yes", "always-repository", "always-machine", "no"], Card(asked with { Place = "machine/repo", Allowing = new("build", "Bash", "rm"), Role = "permissions", ToOwner = false }, "exit")[0].Acts.Select(a => a.Verb));   // no room where the place has none; the exit is the owner's
+        Assert.Equal(("yes,no", null), (string.Join(",", card.Acts.Select(a => a.Verb)), card.Form));   // a compound command: once or no, no rule
+        var named = Card(asked with { Place = "machine/ws/repo", Suggestion = new("build", "rm -rf build") })[0];
+        Assert.Equal(["yes", "always-repository", "always-repository:supervisor", "always-room", "always-room:supervisor", "always-machine", "always-machine:supervisor", "no"], named.Acts.Select(a => a.Verb));
+        var room = named.Acts[4].Label.Parts!;   // always, reviewed by a role cast there, for the asking role in its room: said before the press
+        Assert.Equal(("work.rule.review", "role.supervisor", "role.build", "work.rule.scope.room", "ws", true), (room["answer"].Key, room["answer"].Parts!["reviewer"].Key, room["role"].Key, room["scope"].Key, room["scope"].Parts!["place"].Args!["name"], named.Acts.All(a => a.Confirm)));
+        Assert.Equal(("pattern", "rm -rf build", "always-repository"), (named.Form!.Field, named.Form.Initial, named.Form.Send.Verb));   // every always keeps the field's pattern, prefilled with the suggestion
+        Assert.Equal(["yes", "always-repository", "always-repository:supervisor", "always-machine", "always-machine:supervisor", "no"], Card(asked with { Place = "machine/repo", Suggestion = new("build", "rm -rf build"), Role = "permissions", ToOwner = false }, "exit")[0].Acts.Select(a => a.Verb));   // no room where the place has none; the exit is the owner's
         Assert.Equal([("work.kind.line.land", "work.land.detail", "", "work.evidence.land"), ("work.kind.quest.publish", "work.publish.detail", "", "work.evidence.piece"), ("work.land.decide", "work.land.decide.detail", "", "work.evidence.land"), ("work.land.decide", "work.land.decide.exit", "since", "work.evidence.land"), ("work.land.decide", "work.land.decide.vacant", "until", "work.evidence.land"), ("work.kind.change.review", "work.review.exit", "since", "work.evidence.land")], new[] { ("line.land", (string?)null, "owner"), ("quest.publish", null, "owner"), ("line.land", "supervisor", "role"), ("line.land", "supervisor", "exit"), ("line.land", "supervisor", "vacant"), ("change.review", "reader", "exit") }
             .Select(k => Card(asked with { ActKind = k.Item1, Role = k.Item2, ToOwner = k.Item2 is null }, k.Item3))
             .Select(r => r.Single(x => x.Kind == "question") is var c ? (c.Title.Words!.Key, c.Detail!.Words!.Key, string.Join(",", c.Detail.Words.Args?.Keys ?? []), r.Single(x => x.Kind == "evidence").Detail!.Words!.Key) : default));   // a landing, a publishing, Delivery's decision (at an exit or a vacancy leading with since or until) and a requirement passed up (a review, never a landing's decision) each say what yes and no do, over what is decided on

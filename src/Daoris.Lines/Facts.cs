@@ -94,11 +94,11 @@ public sealed record Spent(long Input, long Cached, long Output, IReadOnlyDictio
         }));
 }
 public sealed record Submitted(string Commit) : LineFact;
-/// <summary>A call Daoris served the line's builder: a tool over its connection (`ask`, `quest`, `say`; Asked the words it was given), or a permission ask the judge put to a
-/// role's holder or the owner (Verdict `role:&lt;role&gt;` or `owner`), as its kind (Tool) and the places it names as the window may show them (Asked; never its raw
+/// <summary>A call Daoris served the line's builder: a tool over its connection (`ask`, `quest`, `say`; Asked the words it was given), or a permission ask the ruler put to a
+/// role's holder or the owner (Verdict `role:&lt;role&gt;` or `owner`), as its tool and the places it names as the window may show them (Asked; never its raw
 /// arguments). Outcome and Words are the answer (a `say` told is a pass, and one nobody supervises has none), By the actor that settled it, Tier the tier that ran,
 /// Requests the bus requests its question opened, Reason the catalogue key of why Daoris refused it with nothing asked (its Outcome `Refused`), Question a `say`'s own
-/// question, whose answer the line tells its builder. An ask the policy allows writes none: the line counts it by kind.</summary>
+/// question, whose answer the line tells its builder. An ask a rule allows writes none: the line counts it by tool.</summary>
 public sealed record Called(string Tool, string Asked, Daoris.Kernel.Outcome? Outcome = null, string? Words = null, string? Verdict = null, string? By = null, string? Tier = null, IReadOnlyList<string>? Requests = null, string? Reason = null,
     string? Question = null) : LineFact;
 /// <summary>The role's supervisor was asked about this streak of commitless turns (a new commit ends the streak); false when nobody supervises it.

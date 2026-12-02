@@ -4,6 +4,7 @@ import { say, show, ui } from "../core/translate.ts";
 import { toast } from "../core/toasts.ts";
 import { useRow, type Press } from "../core/views.tsx";
 import { Box } from "../atoms/box.tsx";
+import { Field } from "../atoms/field.tsx";
 import { Link } from "../atoms/button.tsx";
 import { Heading, Paragraph, Text } from "../atoms/text.tsx";
 import { Time } from "../atoms/time.tsx";
@@ -18,10 +19,13 @@ import "./decision-card.css";
 /// The one anatomy of everything that needs the owner: who waits and since when, what is asked (its title a link where the row says what it opens), what each answer
 /// does and where to look (the row's detail, as its unit wrote it), how it is known, and the acts the row offers, each a button named for its verb. One press
 /// answers; the card then settles to what was answered and leaves its section when the core removes it. A child well (what the asker asked to run, what Daoris put to a
-/// holder) stands under the detail as wells stand everywhere: its caption above it, its text in it, scrolling inside. A row that moved under the press is refused with its words
-/// and the card is drawn as it now stands.
+/// holder) stands under the detail as wells stand everywhere: its caption above it, its text in it, scrolling inside. A card with a form (a permission ask's rule) draws its
+/// field above the acts, starting from what the form holds; every press carries what it says. A row that moved under the press is refused with its words and the card is
+/// drawn as it now stands.
 export function DecisionCard({ row, press }: { row: Row; press: Press }) {
   const [answered, setAnswered] = useState<string | null>(null);
+  const [typed, setTyped] = useState<string | null>(null);
+  const form = row.form;
   const title = show(row.title);
   return (
     <Card as="section" className={answered ? "decision-card settled" : "decision-card"} label={title} state={row.state}>
@@ -34,9 +38,11 @@ export function DecisionCard({ row, press }: { row: Row; press: Press }) {
       {row.detail ? <Paragraph lines>{show(row.detail)}</Paragraph> : null}
       {row.children.map((id) => <Held key={id} id={id} />)}
       <EvidenceLine evidence={row.evidence} />
-      {answered ? <Note>{ui("decision.answered", { act: answered })}</Note> : (
-        <RowActs row={row} press={press} done={(_, act) => { setAnswered(say(act.label)); toast("ok", ui("decision.sent", { act: say(act.label) })); }} />
-      )}
+      {answered ? <Note>{ui("decision.answered", { act: answered })}</Note> : (<>
+        {form ? <Field label={say(form.fieldLabel)} value={typed ?? form.initial ?? ""} lines={form.lines} onChange={setTyped} /> : null}
+        <RowActs row={row} press={press} payload={form ? () => ({ [form.field]: typed ?? form.initial ?? "" }) : undefined}
+          done={(_, act) => { setAnswered(say(act.label)); toast("ok", ui("decision.sent", { act: say(act.label) })); }} />
+      </>)}
     </Card>
   );
 }

@@ -9,8 +9,8 @@ namespace Daoris.Work;
 /// <summary>The settings this unit owns, as rows the window draws and presses (kind `setting`): one row per act the risk policy classes (`risk/&lt;act&gt;`, its class at the
 /// machine as the pick, its source as the detail) and the casting's two numbers (`machine/vacancyHours`, `machine/turnMinutes`, each with its source and *Clear*).
 /// A press on a policy row proposes: the owner's picks are laid over the record as it stands and proposed to the policy, which keeps the one standing proposal in its log
-/// (`proposal/policy`, a decision card whose held *Accept* is the owner's channel alone, judged by the policy itself and never by this class). The rules the owner's
-/// "always" made stand under their role and place (`rules/&lt;role&gt;@&lt;place&gt;`), each with its match, when it was made, by whom, its uses and the last, and a held
+/// (`proposal/policy`, a decision card whose held *Accept* is the owner's channel alone, judged by the policy itself and never by this class). The rules of the one ruler
+/// for permission asks stand in one list (`rule/&lt;hash&gt;`), each its pattern in a field the owner saves, its answer and scope, who made it and when, its uses and a held
 /// *Remove* the owner's channel alone takes. Nothing here judges an act.</summary>
 sealed class SettingRows
 {
@@ -103,14 +103,15 @@ sealed class SettingRows
             own ? [new RowAct("clear", Say("work.setting.act.clear"), false)] : [], read, [.. options.Select(o => $"{id}/{o}")], Shape.Setting, "risk", null, form, value));
     }
 
-    static string RuleId(Allowance rule) => $"rule/{rule.Role}@{rule.Place}/{rule.Tool}:{rule.Match}";
+    static string RuleId(AskRule rule) => "rule/" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes($"{rule.Role}\n{rule.Place}\n{rule.Pattern}")))[..12].ToLowerInvariant();
 
-    /// <summary>The rules by role and place, each group a lane its rules stand under: a rule's tool and match, since when it was made, by whom, its uses and the last.</summary>
-    IEnumerable<Row> RuleRows(IReadOnlyList<Allowance> rules) => rules.OrderBy(r => (r.Role, r.Place, r.Tool, r.Match)).GroupBy(r => (r.Role, r.Place)).SelectMany(g => g.Select(r => Made(new Row(RuleId(r), "rule", 0,
-        Text.Of(WorkWords.Rule, new Dictionary<string, string> { ["tool"] = r.Tool, ["match"] = r.Match }), new Text(new Words(r.Used is null ? WorkWords.RuleUnused : WorkWords.RuleDetail, new Dictionary<string, string>
-        { ["uses"] = r.Uses.ToString(CultureInfo.InvariantCulture), ["used"] = r.Used?.ToString("u", CultureInfo.InvariantCulture) ?? "" }, new Dictionary<string, Words> { ["by"] = who(r.By) }), null),
-        RowState.Idle, null, r.Made, null, [new RowAct("remove", Say(WorkWords.RuleRemove), true)], read, [], Shape.Item, "risk"))).Append(Made(new Row($"rules/{g.Key.Role}@{g.Key.Place}", "rules", 0,
-        new Text(new Words(WorkWords.Rules, null, new Dictionary<string, Words> { ["role"] = Wording.Role(g.Key.Role), ["place"] = Wording.Place(g.Key.Place) }), null), null, RowState.Idle, null, null, null, [], read, [.. g.Select(RuleId)], Shape.Lane, "risk"))));
+    /// <summary>The rules of the one ruler, one list: each its pattern in a field the owner's channel saves, its answer for its role in its scope as the card's "always"
+    /// said it, who made it (Daoris's default for a seed) and when, its uses and the last, and a held *Remove*.</summary>
+    IEnumerable<Row> RuleRows(IReadOnlyList<AskRule> rules) => rules.Select(r => Made(new Row(RuleId(r), "rule", 0, new Text(WorkRows.RuleWords(r.Answer, r.Role, r.Place), null),
+        new Text(new Words(r.Used is null ? WorkWords.RuleUnused : WorkWords.RuleDetail, new Dictionary<string, string> { ["uses"] = r.Uses.ToString(CultureInfo.InvariantCulture),
+            ["used"] = r.Used?.ToString("u", CultureInfo.InvariantCulture) ?? "" }, new Dictionary<string, Words> { ["by"] = r.By == Policy.Seeded ? new Words(WorkWords.RuleSeed) : who(r.By) }), null),
+        RowState.Idle, null, r.By == Policy.Seeded ? null : r.Made, null, [new RowAct("remove", Say(WorkWords.RuleRemove), true)], read, [], Shape.Setting, "risk",
+        Form: WorkRows.PatternForm(new RowAct("set", Say(WorkWords.RuleSet), false), r.Pattern))));
 
     /// <summary>A risk option in words: a role by the one wording of a role, never its id.</summary>
     static Words Option(string option) => option.StartsWith("role:", StringComparison.Ordinal)
@@ -159,7 +160,6 @@ sealed class SettingRows
         var kind = row.Id["risk/".Length..];
         var (_, record, _, readable) = policy.Standing();
         if (!readable) return Say(WorkWords.RefusedRow);
-
         RiskRow? wanted = null;
         if (press.Verb == "set")
         {
@@ -182,10 +182,11 @@ sealed class SettingRows
         if (row.Kind == "rule")
         {
             if (policy.Standing().Rules.FirstOrDefault(r => RuleId(r) == row.Id) is not { } rule) return Say(WorkWords.RefusedRow);
-            await policy.RuleAsync(rule, false, by.Id, ct);
+            var typed = press.Payload is { ValueKind: JsonValueKind.Object } p && p.TryGetProperty(WorkRows.PatternField, out var v) ? v.GetString()?.Trim() : null;
+            if (press.Verb == "set" && string.IsNullOrEmpty(typed)) return Say(WorkWords.RefusedField);
+            await policy.RuleAsync(rule, press.Verb == "set" ? rule with { Pattern = typed!, By = by.Id } : null, by.Id, ct);
             return null;
         }
-
         if (press.Verb == "accept" && press.Version is null) return Say(WorkWords.RefusedVersion);
         if (policy.Open() is not { } open) return Say(WorkWords.RefusedProposal);
         if (press.Verb == "decline") policy.Decline(open.Proposal.Id);

@@ -13,16 +13,24 @@ public sealed record WorkOptions(string Home, Bus Bus, IClock? Clock = null, IAc
 public sealed record AskId(string Value);
 /// <summary>The owner's words and what a done must show.</summary>
 public sealed record Requirement(string Words, string? Shows);
-/// <summary>An act: its kind (from the door it uses), its place ("machine", "machine/workspace", "machine/workspace/repository")
-/// and its actor; a permission ask's also as an owner's "always" names it, which a rule of the record passes before anything else is read.</summary>
-public sealed record Act(string Kind, string Place, string Actor, IReadOnlyList<string> Paths, Allowing? Allowing = null);
+/// <summary>An act of Daoris's own (never a command: those are permission asks): its kind (from the door it uses), its place ("machine", "machine/workspace",
+/// "machine/workspace/repository") and its actor.</summary>
+public sealed record Act(string Kind, string Place, string Actor, IReadOnlyList<string> Paths);
 
-/// <summary>A permission ask as Claude Code's "don't ask again" names it: the asking role, the tool, its match (a command's prefix, a file tool's act kind).</summary>
-public sealed record Allowing(string Role, string Tool, string Match);
+/// <summary>A harness's ask to run a command or a tool, for the one ruler of permission asks: the asking role, its place and actor, and whether a rule's pattern matches
+/// its command text, as Lines reads it (never a compound or unparseable command). Its questions name the kind <see cref="Kind"/>.</summary>
+public sealed record PermissionAct(string Role, string Place, string Actor, Func<string, bool> Matches)
+{
+    public const string Kind = "permission.ask";
+}
 
-/// <summary>A rule the owner's "always" wrote: role, place (and below), tool, match; made when and by whose answer, last used and how often, which a tidy reads.</summary>
+/// <summary>What the owner's card offers a rule for: the asking role and the narrow pattern Claude Code's "don't ask again" would suggest, which the owner may widen.</summary>
+public sealed record Suggestion(string Role, string Pattern);
 
-public sealed record Allowance(string Role, string Place, string Tool, string Match, DateTimeOffset Made, string By, DateTimeOffset? Used = null, int Uses = 0);
+/// <summary>A rule of the one ruler for permission asks: for the asking role at a place (and below), a pattern on the command text (a wildcard, `*` any run of words and
+/// `{repo}/&lt;glob&gt;` a place inside the line's copy, or a regex `/…/`) and its answer: `allow`, `role:&lt;r&gt;` (that role's holder reviews it) or `owner`. Made
+/// when and by whom (`seed`, for the few a home starts with), last used and how often.</summary>
+public sealed record AskRule(string Role, string Place, string Pattern, string Answer, DateTimeOffset Made, string By, DateTimeOffset? Used = null, int Uses = 0);
 public enum Class { None, Role, Owner }
 public sealed record Verdict(Class Class, string? Role, string Rule, string Reason);
 
@@ -62,8 +70,10 @@ public interface IWork
     /// <summary>Atomic: of two takers one wins; the other gets false. The winner taking again is told it holds the quest (true).</summary>
     Task<bool> TakeAsync(QuestId quest, string taker, CancellationToken ct);
     Task CloseAsync(QuestId quest, Closing closing, CancellationToken ct);
-    /// <summary>Pure of any model; reads the record on every call.</summary>
+    /// <summary>Pure of any model; the record is read from memory while its file is as it was.</summary>
     Verdict Judge(Act act);
+    /// <summary>The one ruler for permission asks: the strictest answer of the rules whose pattern matches (the owner, a role, allow), the owner where none does.</summary>
+    Verdict Permit(PermissionAct ask);
     /// <summary>Only a proposal: nothing changes until the owner's channel accepts it.</summary>
     Task<Proposal> ProposeAsync(IReadOnlyList<RiskRow> rows, CancellationToken ct);
     Task AcceptAsync(string proposalId, string digest, Actor by, CancellationToken ct);

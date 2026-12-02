@@ -12,11 +12,9 @@ public class JudgeTests
     [Theory]
     [InlineData("work.done", Class.None)]
     [InlineData("line.land", Class.None)]
-    [InlineData("remote.push", Class.None)]
     [InlineData("anything.else", Class.Owner)]
     [InlineData("Work.Done", Class.Owner)]
-    [InlineData("history.rewrite", Class.Owner)]
-    [InlineData("data.delete", Class.Owner)]
+    [InlineData("data.delete", Class.Owner)]   // a command's kind no longer: commands are the ruler's
     [InlineData("policy.change", Class.Owner)]
     [InlineData("quest.publish", Class.Role)]   // the supervisor's: agents review agents
     public void The_seed_with_nothing_configured(string kind, Class expected)
@@ -35,7 +33,7 @@ public class JudgeTests
             new("spend.money", "machine", "owner", null),
             new("spend.money", "machine/ws", "role", "supervisor"),
             new("spend.money", "machine/ws/repo", "none", null),
-            new("history.rewrite", "machine/ws/repo", "none", null),
+            new("quest.publish", "machine/ws/repo", "none", null),
             new("work.done", "machine/a", "owner", null), new("*", "machine/a", "none", null),
             new("work.accept", "machine/b", "role", "supervisor"), new("work.accept", "machine/b", "none", null),
             new("line.land", "machine/c", "none", null), new("line.land", "machine/c", "role", "supervisor"),
@@ -46,9 +44,9 @@ public class JudgeTests
         var ws = work.Judge(new Act("spend.money", "machine/ws/other", "a", []));
         Assert.Equal((Class.Role, "supervisor"), (ws.Class, ws.Role));
         Assert.Equal(Class.Owner, Judged(work, "spend.money", "machine/else"));
-        Assert.Equal(Class.None, Judged(work, "history.rewrite", "machine/ws/repo"));
-        Assert.Equal(Class.Owner, Judged(work, "history.rewrite", "machine/ws/other"));   // the seed beyond the row's place
-        Assert.Equal([Class.Owner, Class.None, Class.Role, Class.Role], new[] { ("work.done", "machine/a"), ("remote.push", "machine/a"), ("work.accept", "machine/b"), ("line.land", "machine/c") }.Select(k => Judged(work, k.Item1, k.Item2)));
+        Assert.Equal(Class.None, Judged(work, "quest.publish", "machine/ws/repo"));
+        Assert.Equal(Class.Role, Judged(work, "quest.publish", "machine/ws/other"));   // the seed beyond the row's place
+        Assert.Equal([Class.Owner, Class.None, Class.Role, Class.Role], new[] { ("work.done", "machine/a"), ("release.start", "machine/a"), ("work.accept", "machine/b"), ("line.land", "machine/c") }.Select(k => Judged(work, k.Item1, k.Item2)));
     }
 
     [Fact]
@@ -57,7 +55,7 @@ public class JudgeTests
         using var s = new Scratch();
         var work = s.Work();
         Judged(work, "work.done");
-        Judged(work, "data.delete");
+        Judged(work, "quest.publish");
         Assert.Equal(1, Said(s, "risk.judged"));   // a pass is not
         var proposal = await work.ProposeAsync([new("work.done", "machine", "owner", null)], Ct);
 
@@ -70,6 +68,7 @@ public class JudgeTests
         var stored = File.ReadAllText(log);
         File.WriteAllText(log, stored.Replace("\"class\":\"owner\"", "\"class\":\"none\""));
         await Assert.ThrowsAsync<WorkRefusedException>(() => work.AcceptAsync(proposal.Id, proposal.Digest, work.Actors.Owner, Ct));   // the digest is the rows' as stored
+        Assert.False(File.Exists(Path.Combine(s.Path, "risk.json")));
         File.WriteAllText(log, stored);
         Assert.Equal(Class.None, Judged(work, "work.done"));
 
@@ -84,7 +83,7 @@ public class JudgeTests
     [InlineData("""{"revision":1,"rows":[{"kind":"work.done","place":"machine","class":"role"}]}""")]
     [InlineData("""{"revision":1,"rows":[{"kind":"work.done","place":"machine","class":"sometimes"}]}""")]
     [InlineData("""{"revision":1,"rows":[{"kind":"nonsense","place":"machine","class":"none"}]}""")]
-    [InlineData("""{"revision":1,"rows":[],"allowed":[{"role":"build","place":"machine","tool":"Bash"}]}""")]   // a rule with no match
+    [InlineData("""{"revision":1,"rows":[],"rules":[{"role":"build","place":"machine","pattern":"npm test *","answer":"sometimes","made":"2026-01-01T00:00:00Z","by":"owner"}]}""")]   // a rule of no known answer
     [InlineData("null")]
     [InlineData("{ not json")]
     public void A_malformed_record_classes_every_act_owner_says_so_once_never_throws_and_never_falls_back_to_its_spare(string text)
@@ -96,8 +95,28 @@ public class JudgeTests
         Assert.Equal(Class.Owner, Judged(work, "work.done"));
         Assert.Equal(Class.Owner, Judged(work, "line.land"));
         Assert.Equal(1, Said(s, "risk.unreadable"));
+        File.WriteAllText(Path.Combine(s.Path, "risk.json"), """{"revision":2,"rows":[]}""");
+        Assert.Equal(Class.None, Judged(work, "work.done"));   // mended by hand: read at once
         File.Delete(Path.Combine(s.Path, "risk.json"));
         Assert.Equal(Class.Owner, Judged(s.Work(), "work.done"));   // a spare without its record is not the record either
+    }
+
+    [Fact]
+    public void The_one_ruler_answers_a_permission_ask_by_the_strictest_rule_that_matches_at_its_place_or_above_and_the_owner_where_none_does()
+    {
+        using var s = new Scratch();
+        var work = s.Work();
+        Verdict Asked(string place, params string[] matching) => work.Permit(new PermissionAct("build", place, "line:l", matching.Contains));
+        Assert.Equal(Class.None, Asked("machine/ws/repo", "pwd").Class);   // a home's seeds allow Claude Code's read-only commands
+        File.WriteAllText(Path.Combine(s.Path, "risk.json"), System.Text.Json.JsonSerializer.Serialize(new { revision = 1, rows = Array.Empty<object>(), rules = new[] { ("machine", "npm *", "allow"),
+            ("machine/ws", "npm publish *", "role:supervisor"), ("machine/ws/repo", "/^npm publish --tag x/", "owner") }.Select(r => new { role = "build", place = r.Item1, pattern = r.Item2, answer = r.Item3, made = DateTimeOffset.UnixEpoch, by = "owner" }) }));
+
+        Assert.Equal(Class.None, Asked("machine/ws/repo", "npm *").Class);
+        Assert.Equal((Class.Role, "supervisor"), Asked("machine/ws/repo", "npm *", "npm publish *") is var role ? (role.Class, role.Role) : default);   // the stricter answer wins
+        Assert.Equal(Class.Owner, Asked("machine/ws/repo", "npm *", "npm publish *", "/^npm publish --tag x/").Class);
+        Assert.Equal(Class.None, Asked("machine/other", "npm *", "npm publish *").Class);   // a rule holds at its place and below
+        Assert.Equal(Class.Owner, Asked("machine/ws/repo", "pwd").Class);   // nothing matches, the seeds replaced by the rules written: the owner
+        Assert.Equal(Class.Owner, work.Permit(new PermissionAct("reader", "machine/ws/repo", "line:l", _ => true)).Class);   // a rule is its role's
     }
 
     static int Said(Scratch s, string type) =>

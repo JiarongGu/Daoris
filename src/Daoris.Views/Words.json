@@ -120,8 +120,7 @@
   "views.settings.risk.owner": { "en": "Acts that are the owner’s", "zh": "归所有者的操作" },
   "views.settings.risk.role": { "en": "Acts a role answers", "zh": "由角色回答的操作" },
   "views.settings.risk.none": { "en": "Acts nothing is asked for", "zh": "无需询问的操作" },
-  "views.settings.risk.rules": { "en": "Always allowed, by role and place", "zh": "始终允许，按角色和位置" },
-
+  "views.settings.risk.rules": { "en": "Rules for commands and tools", "zh": "命令与工具的规则" },
   "views.announce.headline": { "en": "Daoris needs you", "zh": "Daoris 需要你" },
   "views.announce.waits": { "en": "Waiting on you: {title}", "zh": "等你处理：{title}" }
 }

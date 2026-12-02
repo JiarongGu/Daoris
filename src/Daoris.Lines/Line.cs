@@ -76,8 +76,8 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
             }),
     ];
 
-    /// <summary>The asks the policy allowed this line's builder since this host began, counted by kind.</summary>
-    internal IReadOnlyList<(string Kind, int Count, DateTimeOffset Last)> Allowed => asking?.Allowed ?? [];
+    /// <summary>The asks a rule allowed this line's builder since this host began, counted by tool.</summary>
+    internal IReadOnlyList<(string Tool, int Count, DateTimeOffset Last)> Allowed => asking?.Allowed ?? [];
 
     readonly System.Collections.Concurrent.ConcurrentDictionary<int, PartFigures> figures = new();
 

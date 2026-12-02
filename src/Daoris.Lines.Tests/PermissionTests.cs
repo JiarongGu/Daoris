@@ -7,7 +7,7 @@ using Outcome = Daoris.Kernel.Outcome;
 
 namespace Daoris.Lines.Tests;
 
-/// <summary>A builder's permission asks go through Work's judge: what the policy passes is allowed, a role's holder answers a role's, the
+/// <summary>A builder's permission asks go through Work's one ruler: what a rule allows is allowed, a role's holder answers what a rule gives a role, the
 /// owner answers the owner's, and a question nobody answers by its deadline is a denial with its reason.</summary>
 [Trait("Category", "Process")]
 public class PermissionTests
@@ -30,16 +30,10 @@ public class PermissionTests
         return await World.RowWhere(world.WorkRows("question"), r => r.Id == "question/" + seen.Id["evidence/".Length..]);
     }
 
-    static async Task Propose(World world, params RiskRow[] rows)
-    {
-        var proposal = await world.Work.ProposeAsync(rows, World.Bound);
-        await world.Work.AcceptAsync(proposal.Id, proposal.Digest, world.Actors.Owner, World.Bound);
-    }
-
     static void Cast(World world, string rows) => File.WriteAllText(Path.Combine(world.Scratch.Sub("work"), "casting.json"), "{\"vacancyHours\":0,\"roles\":[" + rows + "]}");
 
     [Fact]
-    public async Task A_write_inside_the_lines_copy_is_allowed_for_the_run_and_asks_nobody()
+    public async Task A_write_inside_the_lines_copy_and_a_read_only_command_pass_by_the_seed_rules_with_nobody_asked_writing_no_fact_counted_on_one_row_of_their_tool()
     {
         using var world = new World();
         var (line, copy, ask) = await Open(world);
@@ -48,15 +42,18 @@ public class PermissionTests
 
         var relative = await ask(new PermissionAsk("Write", """{"file_path":"notes.txt","content":"x"}"""));
         var absolute = await ask(new PermissionAsk("Edit", $$"""{"file_path":{{System.Text.Json.JsonSerializer.Serialize(Path.Combine(copy, "sub", "a.txt"))}}}"""));
+        for (var i = 0; i < 3; i++) Assert.Equal(VerdictKind.AllowOnce, (await ask(new PermissionAsk("Bash", """{"command":"git status"}"""))).Kind);
 
         Assert.DoesNotContain(VerdictKind.Deny, new[] { relative.Kind, absolute.Kind });
+        var counted = await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Class == "allowed" && r.Title.Words!.Args!["count"] == "3");
+        Assert.Equal(("Bash", 0), (counted.Title.Words!.Args!["tool"], world.Facts(line).OfType<Called>().Count()));
     }
 
     [Theory]
     [InlineData("Bash", """{"command":"git push --force origin main"}""")]
     [InlineData("Bash", """{"command":"git reset --hard origin/main"}""")]
     [InlineData("Bash", """{"command":"rm -rf /outside/place"}""")]
-    public async Task What_the_policy_makes_the_owners_is_asked_of_the_owner_the_line_needs_them_and_their_answer_goes_back_to_the_builder(string tool, string detail)
+    public async Task What_no_rule_matches_is_asked_of_the_owner_the_line_needs_them_and_their_answer_goes_back_to_the_builder(string tool, string detail)
     {
         using var world = new World();
         var (line, _, ask) = await Open(world);
@@ -73,11 +70,11 @@ public class PermissionTests
         Assert.Equal((VerdictKind.Deny, true), (denied.Kind, denied.Reason!.Contains("not this one")));
         var call = await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Class == "permission");
         Assert.Equal(("lines.call.answered.bare", "outcome.refused"), (call.Detail!.Words!.Key, call.Detail.Words.Parts!["outcome"].Key));   // the owner's press is said by its outcome alone
-        Assert.All(new[] { detail[12..^2], @"\\outside" }, never => Assert.DoesNotContain(never, System.Text.Json.JsonSerializer.Serialize(call)));   // its kind and its places, never the raw arguments nor a machine path
+        Assert.All(new[] { detail[12..^2], @"\\outside" }, never => Assert.DoesNotContain(never, System.Text.Json.JsonSerializer.Serialize(call)));   // its tool and its places, never the raw arguments nor a machine path
     }
 
     [Fact]
-    public async Task The_owners_yes_allows_the_ask_once_their_always_lets_the_same_ask_pass_at_once_with_nobody_asked_and_the_card_shows_what_was_asked_to_run_whole_the_copy_relative_and_the_home_as_a_tilde()
+    public async Task The_owners_yes_allows_the_ask_once_their_always_keeps_the_exact_command_which_then_passes_with_nobody_asked_and_never_another_and_the_card_shows_what_was_asked_to_run_whole_the_copy_relative_and_the_home_as_a_tilde()
     {
         using var world = new World();
         var (_, copy, ask) = await Open(world);
@@ -89,51 +86,47 @@ public class PermissionTests
         await world.Work.AnswerAsync(new QuestionId(question.Id["question/".Length..]), Outcome.Pass, "go on", world.Actors.Owner, World.Bound);
         Assert.Equal(VerdictKind.AllowOnce, (await asking).Kind);
 
-        var again = ask(new PermissionAsk("Bash", """{"command":"git push --force origin work"}"""));   // once is once: the next asks again
-        var card = await QuestionAbout(world, "origin work");
-        var always = card.Acts.Single(a => a.Verb == "always-machine");   // the home places this repository at the machine: no repository or room of its own
-        Assert.Equal(("git push", "role.build"), (always.Label.Args!["match"], always.Label.Parts!["role"].Key));   // what it allows, shown before the press
-        Assert.Null((await world.WorkRows("question").PressAsync(new Press(card.Id, always.Verb, null, card.Version, world.Actors.Owner), World.Bound)).Refusal);
+        var again = ask(new PermissionAsk("Bash", """{"command":"rm build/tmp.txt"}"""));   // once is once: the next asks again
+        var card = await QuestionAbout(world, "rm build/tmp.txt");
+        Assert.Equal(("rm build/tmp.txt", "always-machine"), (card.Form!.Initial, card.Form.Send.Verb));   // the exact command; the home places this repository at the machine
+        Assert.Null((await world.WorkRows("question").PressAsync(new Press(card.Id, "always-machine", null, card.Version, world.Actors.Owner), World.Bound)).Refusal);
         Assert.Equal(VerdictKind.AllowOnce, (await again).Kind);
-        Assert.Equal(VerdictKind.AllowOnce, (await ask(new PermissionAsk("Bash", """{"command":"git push --force origin other"}"""))).Kind);   // no card: the rule passed it
+        Assert.Equal(VerdictKind.AllowOnce, (await ask(new PermissionAsk("Bash", """{"command":"rm build/tmp.txt"}"""))).Kind);   // no card: the rule passed it
         await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Class == "allowed" && r.Title.Words!.Args!["count"] == "1");
+        var home = ask(new PermissionAsk("Bash", """{"command":"rm -rf ~"}"""));   // never passed by it: nothing matches, so the owner answers
+        var deleting = await QuestionAbout(world, "rm -rf ~");
+        await world.Work.AnswerAsync(new QuestionId(deleting.Id["question/".Length..]), Outcome.Refused, "no", world.Actors.Owner, World.Bound);
+        Assert.Equal((RowState.NeedsYou, VerdictKind.Deny), (deleting.State, (await home).Kind));
     }
 
     [Theory]
     [InlineData("YES", VerdictKind.AllowOnce)]
     [InlineData("NO", VerdictKind.Deny)]
-    public async Task What_the_policy_gives_a_role_and_an_ask_the_table_cannot_class_are_asked_of_the_roles_holder_never_the_owner_and_the_builder_waits_for_its_answer(string said, VerdictKind expected)
+    public async Task A_rule_the_owner_widened_to_a_roles_review_puts_what_it_matches_inside_the_copy_to_the_roles_holder_never_the_owner_and_the_builder_waits_for_its_answer(string said, VerdictKind expected)
     {
         using var world = new World();
-        Cast(world, """{"role":"reviewer","place":"machine","agent":"stub","account":"any"},{"role":"permissions","place":"machine","agent":"stub","account":"any"}""");
-        await Propose(world, new RiskRow("remote.push", "machine", "role", "reviewer"));
+        Cast(world, """{"role":"reviewer","place":"machine","agent":"stub","account":"any"}""");
         var (_, _, ask) = await Open(world);
+        string Rm(string at) => $$"""{"command":"rm -r {{at}} stub:say {{said}}"}""";
+        var first = ask(new PermissionAsk("Bash", Rm("build/x")));
+        var card = await QuestionAbout(world, "build/x");   // nothing matches: the owner's, who widens the rule to a review
+        var pattern = System.Text.Json.JsonSerializer.SerializeToElement(new Dictionary<string, string> { ["pattern"] = "rm -r {repo}/** *" });
+        Assert.Null((await world.WorkRows("question").PressAsync(new Press(card.Id, "always-machine:reviewer", pattern, card.Version, world.Actors.Owner), World.Bound)).Refusal);
+        Assert.Equal(VerdictKind.AllowOnce, (await first).Kind);
 
-        var verdict = await ask(new PermissionAsk("Bash", $$"""{"command":"git push origin work stub:say {{said}}"}"""));
-
-        Assert.Equal(expected, verdict.Kind);
-        // The rail's Calls card: the ask with the judge's verdict (the role it gave the ask to) and who settled it, the holder's own actor.
-        var call = await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Class == "permission");
-        var words = call.Title.Words!;
-        Assert.Equal(("work.kind.remote.push", "lines.verdict.role", "reviewer"), (words.Parts!["kind"].Key, words.Parts["verdict"].Key, words.Parts["verdict"].Parts!["role"].Args!["role"]));
+        Assert.Equal(expected, (await ask(new PermissionAsk("Bash", Rm("build/out")))).Kind);
+        Assert.NotEqual(RowState.NeedsYou, (await QuestionAbout(world, "build/out")).State);   // a role's question never needed the owner
+        // The rail's Calls card: the ask with the ruler's verdict (the role it gave the ask to) and who settled it, the holder's own actor.
+        var call = await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Class == "permission" && r.Title.Words!.Parts!["verdict"].Key == "lines.verdict.role");
+        Assert.Equal(("Bash", "reviewer"), (call.Title.Words!.Args!["tool"], call.Title.Words.Parts!["verdict"].Parts!["role"].Args!["role"]));
         Assert.Equal(("actor.holder", expected == VerdictKind.AllowOnce ? "outcome.pass" : "outcome.red"), (call.Detail!.Words!.Parts!["by"].Key, call.Detail.Words.Parts["outcome"].Key));
         Assert.Equal(expected == VerdictKind.AllowOnce ? RowState.Done : RowState.Failed, call.State);
         Assert.StartsWith("request/", Assert.Single(call.Children));   // the request its question opened stands under it
 
-        Assert.Equal(expected, (await ask(new PermissionAsk("Teleport", $$"""{"to":"stub:say {{said}}"}"""))).Kind);   // unclassed: the permissions holder's
-        Assert.NotEqual(RowState.NeedsYou, (await QuestionAbout(world, "Teleport")).State);   // a role's question never needed the owner
-    }
-
-    [Fact]
-    public async Task An_ask_the_policy_allows_writes_no_fact_and_is_counted_on_one_row_of_its_kind()
-    {
-        using var world = new World();
-        var (line, _, ask) = await Open(world);
-
-        for (var i = 0; i < 3; i++) Assert.Equal(VerdictKind.AllowOnce, (await ask(new PermissionAsk("Bash", """{"command":"git push origin work"}"""))).Kind);   // the seed passes a push
-
-        var counted = await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Class == "allowed" && r.Title.Words!.Args!["count"] == "3");
-        Assert.Equal(("work.kind.remote.push", 0), (counted.Title.Words!.Parts!["kind"].Key, world.Facts(line).OfType<Called>().Count()));
+        var home = ask(new PermissionAsk("Bash", Rm("~")));   // no place in the copy: the rule does not match, and the owner answers
+        var outside = await QuestionAbout(world, "rm -r ~");
+        await world.Work.AnswerAsync(new QuestionId(outside.Id["question/".Length..]), Outcome.Refused, "no", world.Actors.Owner, World.Bound);
+        Assert.Equal((RowState.NeedsYou, VerdictKind.Deny), (outside.State, (await home).Kind));
     }
 
     [Theory]
@@ -252,10 +245,11 @@ public class PermissionTests
     }
 
     [Fact]
-    public async Task With_no_permissions_holder_cast_an_unclassed_ask_walks_up_to_the_final_exit_and_is_denied_at_its_deadline()
+    public async Task A_rule_written_by_hand_whose_role_nobody_holds_walks_its_ask_up_to_the_final_exit_where_it_is_denied_at_its_deadline()
     {
         using var world = new World();
         Cast(world, """{"role":"reviewer","place":"machine","agent":"stub","account":"any"}""");
+        File.WriteAllText(Path.Combine(world.Scratch.Sub("work"), "risk.json"), """{"revision":0,"rows":[],"rules":[{"role":"build","place":"machine","pattern":"Teleport *","answer":"role:permissions","made":"2026-01-01T00:00:00Z","by":"owner"}]}""");
         var (_, _, ask) = await Open(world);
 
         var asking = ask(new PermissionAsk("Teleport", """{"to":"elsewhere"}"""));
@@ -300,7 +294,7 @@ public class PermissionTests
         Cast(world, """{"role":"build","place":"machine","agent":"stub","account":"any","mode":"ask"}""");
 
         var line = await world.Start("Ask", "stub:mode bypassPermissions\nstub:allowkeys");
-        var question = await QuestionAbout(world, "Write");   // the stub's ask names no place: unclassed, the permissions role's; nobody holds it here, so it is the final exit
+        var question = await QuestionAbout(world, "Write");   // the stub's ask names no place: no rule matches it, so the owner answers
 
         Assert.Equal(RowState.NeedsYou, question.State);
         Assert.Equal(RunMode.Ask, world.Spy.Started.First(r => r.Prompt.Contains("stub:allowkeys")).Mode);

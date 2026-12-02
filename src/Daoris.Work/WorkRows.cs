@@ -116,15 +116,28 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
 
     static readonly IReadOnlyList<Kernel.Rows.Act> YesNo = [new Kernel.Rows.Act("yes", WorkWords.Say(WorkWords.ActYes), true), new Kernel.Rows.Act("no", WorkWords.Say(WorkWords.ActNo), true)];
 
-    /// <summary>The owner's answers: yes and no; to a permission ask with a match, yes once, then always for the asking role in each place it may hold (its repository,
-    /// its room where the place has one, everywhere), each saying what it allows before the press, then no.</summary>
-    static IReadOnlyList<Kernel.Rows.Act> Answers(Question a) => a.Allowing is not { } allowing ? YesNo :
+    /// <summary>The payload key of the pattern an owner's "always" keeps, and of a rule's edit in Settings.</summary>
+    internal const string PatternField = "pattern";
+
+    /// <summary>The owner's answers: yes and no; to a permission ask, yes once, then (where a rule may name it) always, allowed or reviewed by each role cast at its place,
+    /// for the asking role in each place a rule may hold (its repository, its room where the place has one, everywhere), then no. Its rule's pattern is the card's field,
+    /// prefilled with the suggestion.</summary>
+    static IReadOnlyList<Kernel.Rows.Act> Answers(Question a, Func<string?, IReadOnlyList<string>> reviewers) => a.ActKind != PermissionAct.Kind ? YesNo :
     [
         new("yes", WorkWords.Say(WorkWords.ActOnce), true),
-        .. Policy.Scopes(Casting.Normalize(a.Place)).Select(s => new Kernel.Rows.Act(Policy.Always + s.Scope, new Words(WorkWords.ActAlways + s.Scope,
-            new Dictionary<string, string> { ["match"] = allowing.Match }, Said(("role", Wording.Role(allowing.Role)), ("place", Wording.Place(s.Place)))), true)),
+        .. a.Suggestion is not { } s ? [] : Policy.Scopes(Casting.Normalize(a.Place)).SelectMany(scope => new string?[] { null }.Concat(reviewers(a.Place)).Select(role =>
+            new Kernel.Rows.Act(Policy.Always + scope.Scope + (role is null ? "" : ":" + role), RuleWords(role is null ? Policy.Allow : Policy.Reviewed + role, s.Role, scope.Place), true))),
         YesNo[1],
     ];
+
+    /// <summary>A rule in words, as the card's always and Settings say it: its answer (allowed, reviewed by a role, asked of the owner) for its role in its scope.</summary>
+    internal static Words RuleWords(string answer, string role, string place) => new(WorkWords.Rule, null, Said(
+        ("answer", answer.StartsWith(Policy.Reviewed, StringComparison.Ordinal) ? new Words(WorkWords.RuleReview, null, Said(("reviewer", Wording.Role(answer[Policy.Reviewed.Length..])))) : new Words(WorkWords.RuleAnswer + answer)),
+        ("role", Wording.Role(role)), ("scope", Policy.ScopeOf(place) is var scope && scope == "machine" ? new Words(WorkWords.RuleScope + scope) : new Words(WorkWords.RuleScope + scope, null, Said(("place", Wording.Place(place)))))));
+
+    /// <summary>The field a rule's pattern is typed in: the words that say what a pattern may hold.</summary>
+    internal static FormSpec PatternForm(Kernel.Rows.Act send, string pattern) =>
+        new(send, PatternField, new Words(WorkWords.RulePattern, new Dictionary<string, string> { ["repo"] = "{repo}/**" }), 1, Initial: pattern);
 
     /// <summary>One wait is one row: the holder's (Waiting), the owner's or the final exit's (NeedsYou, with yes and no), then Done or
     /// Failed by how it ended. Under it stand, while nobody can answer it, each holder tried and why (its detail ends naming them), what was put to the holder (a well under its
@@ -134,7 +147,8 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
     /// never a row's. An agent's ask to a role (<paramref name="talk"/> says its asker is a line's agent) is agents' talk: one folded line, the asker, who answered and the
     /// outcome, opening to what was put to the holder, its requests and the answer, whose words stand there once, and only where they are an agent's or a plugin's own;
     /// one nobody could answer is the owner's card.</summary>
-    public static IReadOnlyList<Row> QuestionRows(IReadOnlyList<QuestionState> questions, DateTimeOffset now, Func<string?, Words> who, Func<string?, bool> own, Func<string?, bool> talk) =>
+    public static IReadOnlyList<Row> QuestionRows(IReadOnlyList<QuestionState> questions, DateTimeOffset now, Func<string?, Words> who, Func<string?, bool> own, Func<string?, bool> talk,
+        Func<string?, IReadOnlyList<string>>? reviewers = null) =>
         questions.SelectMany(q =>
         {
             var a = q.Asked;
@@ -185,8 +199,10 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
             var title = talking && !kinded ? new Text(new Words(q.Answer is null ? WorkWords.TalkAsking : WorkWords.TalkAsk, null, parts), null)   // a say's talk keeps its kind's title
                 : a is { ActKind: Answerers.Land, ToOwner: false } ? Text.Of(WorkWords.LandDecide) : kinded ? Text.Of(WorkWords.Kind + a.ActKind) : Text.Written(a.What);   // a landing's decision has a title of its own
             var children = rows.Where(r => r.Kind is not "answer").Select(r => r.Id).Concat(requests).Concat(rows.Where(r => r.Kind is "answer").Select(r => r.Id));
-            var card = new Row($"question/{q.Id}", "question", q.Version, title, talking ? null : detail, state, waits, q.Since, a.Deadline, open && q.Held is "owner" or "exit" ? Answers(a) : [],
-                new Evidence("said", q.Since, q.Answer?.Tier), [.. children], talking ? Shape.Fold : Shape.Card, a.Subject);
+            var answers = open && q.Held is "owner" or "exit" ? Answers(a, reviewers ?? (_ => [])) : [];
+            var card = new Row($"question/{q.Id}", "question", q.Version, title, talking ? null : detail, state, waits, q.Since, a.Deadline, answers,
+                new Evidence("said", q.Since, q.Answer?.Tier), [.. children], talking ? Shape.Fold : Shape.Card, a.Subject,
+                Form: a.Suggestion is { } s && answers.Count > 2 ? PatternForm(answers[1], s.Pattern) : null);   // every always reads the field; its first is its send
             return rows.Prepend(card);
         }).ToList();
 

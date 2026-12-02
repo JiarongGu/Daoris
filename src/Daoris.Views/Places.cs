@@ -116,16 +116,15 @@ public static class Places
         [.. rows.Where(r => r.Shape == Shape.Setting && r.Kind is "setting" or "preference" && r.Subject == domain).OrderBy(r => r.Id, StringComparer.Ordinal)];
 
     /// <summary>Settings, a list and a page: the side lists the domains as links with how many settings each holds, and the page is one domain. The risk policy's acts stand in
-    /// folds by the class each holds (the owner's open, the others closed) under what is proposed and waits, then the rules the owner's "always" made, by role and place, where
+    /// folds by the class each holds (the owner's open, the others closed) under what is proposed and waits, then the one list of the rules for permission asks, where
     /// there are any; the machine's settings in one open fold. Each fold line shows its values.</summary>
-
     static (Region Side, IReadOnlyList<Section> Main) SettingsPlace(string domain, IReadOnlyCollection<Row> rows)
     {
         var mine = SettingsOf(rows, domain);
         var side = new Region(Side, [.. DeskPin(rows) is { } pin ? [pin] : Array.Empty<Section>(), .. Domains.Select(d => new Section($"side/settings/{d}", DomainTitle(d), Ids(SettingsOf(rows, d)), Opens: DomainPlace(d)))], []);
         var proposals = rows.Where(r => r.Kind == "proposal" && r.Subject == domain).OrderBy(r => r.Id, StringComparer.Ordinal).ToList();
         var unreadable = rows.Where(r => r.Kind == "setting" && r.Shape == Shape.Item && r.State == RowState.Failed && r.Subject == domain).OrderBy(r => r.Id, StringComparer.Ordinal).ToList();
-        var rules = OfKind(rows, "rules").Where(r => r.Subject == domain).OrderBy(r => r.Id, StringComparer.Ordinal).ToList();   // Work's rules by role and place, each a lane of its rules
+        var rules = OfKind(rows, "rule").Where(r => r.Subject == domain).OrderBy(r => r.Since ?? DateTimeOffset.MinValue).ThenBy(r => r.Id, StringComparer.Ordinal).ToList();   // the one ruler's rules, the seeds first
         IReadOnlyList<Section> sections = domain switch
         {
             "risk" when unreadable.Count > 0 => [new Section("section/settings-unreadable", DomainTitle(domain), Ids(unreadable), State: RowState.Failed)],   // the record cannot be read: its reason, not folds that hold nothing

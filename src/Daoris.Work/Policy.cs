@@ -5,7 +5,8 @@ using Daoris.Kernel;
 
 namespace Daoris.Work;
 
-sealed record RiskFile(int Revision, IReadOnlyList<RiskRow>? Rows, IReadOnlyList<Allowance>? Allowed = null);
+/// <summary>The record: the rows that class Daoris's own acts, and the rules of the one ruler for permission asks (none written: the seeds).</summary>
+sealed record RiskFile(int Revision, IReadOnlyList<RiskRow>? Rows, IReadOnlyList<AskRule>? Rules = null);
 sealed record RiskFact(string Type, string? Kind = null, string? Place = null, string? Actor = null, string? Class = null, string? Rule = null,
     int Revision = 0, string? Proposal = null, string? Digest = null, string? By = null);
 /// <summary>One thing the owner picked: the row at a kind and place the proposal sets (null clears it). A proposal's picks are what it changes, kept apart from the rows it
@@ -16,33 +17,32 @@ sealed record PolicyFact(string Type, string Id, string Digest = "", IReadOnlyLi
 /// <summary>The newest proposal not yet closed, with when it was made.</summary>
 sealed record OpenProposal(Proposal Proposal, DateTimeOffset At, IReadOnlyList<RiskPick> Picks);
 
-/// <summary>The one judge. The record is `risk.json` in the home, read on every call: its rules (what the owner's "always" allowed) pass a permission ask they fit
-/// first; then the seed is the base layer and a row of the record at a place at least as narrow overrides it. Unreadable gives every act `owner`, said once; an
-/// unknown class reads owner. A rule's uses are counted in memory and written by the first use a minute or more past the record's last write (any write carries
-/// them): a hit never rewrites the file each time, and a restart loses at most that minute's uses.</summary>
+/// <summary>The one judge. The record is `risk.json` in the home, held in memory while the file is as it was read. Daoris's own acts are classed by its rows over the
+/// seed, a row at a place at least as narrow overriding it; a permission ask (a command, or a tool and what it names) by the one ruler, its rules. Unreadable gives every
+/// act and ask `owner`, said once; an unknown class reads owner. A rule's uses are counted in memory and written by the first use a minute or more past the record's
+/// last write (any write carries them): a use never rewrites the file each time, never waits, and a restart loses at most that minute's uses.</summary>
 sealed class Policy
 {
     public const string PolicyChange = "policy.change";
-    const string Record = "risk", Writing = "risk-write";
-    internal const string Always = "always-";   // the verb of the owner's "always" at a scope: `always-repository`, `always-room`, `always-machine`
+    const string Record = "risk", Writing = "risk-write", Builder = "build";
+    internal const string Allow = "allow", Owner = "owner", Reviewed = "role:", Seeded = "seed";
+    internal const string Always = "always-";   // the verb of the owner's "always" at a scope, a role's after a colon: `always-machine`, `always-room:supervisor`
     static readonly TimeSpan UsesWithin = TimeSpan.FromMinutes(1);
 
-    /// <summary>The closed list of act kinds, compared exactly; a kind outside it is the owner's. A later slice adds its own here.</summary>
+    /// <summary>The closed list of the kinds of Daoris's own acts, compared exactly; a kind outside it is the owner's. A later slice adds its own here.</summary>
     static readonly HashSet<string> Kinds = new(StringComparer.Ordinal)
     {
-        "work.done", "work.accept", "task.approve", "work.recover", "line.land", "remote.push", "release.start", "publish.outside",
-        "spend.money", "direction.set", "check.narrow", "agent.version", "reach.widen", "command.change", "history.rewrite",
-        "data.delete", "unclassed", "quest.publish", PolicyChange,
+        "work.done", "work.accept", "task.approve", "work.recover", "line.land", "release.start", "publish.outside",
+        "spend.money", "direction.set", "check.narrow", "agent.version", "command.change", "quest.publish", PolicyChange,
     };
 
-    /// <summary>`unclassed` is what a builder's ask is when Lines' table cannot class it: the `permissions` role's, a permission-reviewing agent, until a row says otherwise; publishing a quest for another repository is the `supervisor` role's (agents review agents). Only history, deletion and the policy itself are the owner's.</summary>
-    static readonly IReadOnlyList<RiskRow> Seed =
-    [
-        new("history.rewrite", "machine", "owner", null),
-        new("data.delete", "machine", "owner", null),
-        new("unclassed", "machine", "role", "permissions"),
-        new("quest.publish", "machine", "role", "supervisor"),
-    ];
+    /// <summary>Publishing a quest for another repository is the `supervisor` role's (agents review agents); the policy itself is the owner's.</summary>
+    static readonly IReadOnlyList<RiskRow> Seed = [new("quest.publish", "machine", "role", "supervisor")];
+
+    /// <summary>The rules a home starts with, which allow what Claude Code allows unasked: edits and reads inside the copy and the read-only commands (a `git` that writes
+    /// no file). Rules of the same list, editable as any: the record's first write writes them out.</summary>
+    static readonly IReadOnlyList<AskRule> Seeds = [.. new[] { "Edit {repo}/**", "Write {repo}/**", "MultiEdit {repo}/**", "NotebookEdit {repo}/**", "Read {repo}/**",
+        "ls *", "dir *", "pwd", "cat {repo}/**", "type {repo}/**", @"/^git (status|diff|log|show)( (?!--output)\S+)*$/" }.Select(p => new AskRule(Builder, "machine", p, Allow, default, Seeded))];
 
     readonly string folder;
     readonly FileStore home;
@@ -50,9 +50,15 @@ sealed class Policy
     readonly FactLog<PolicyFact> proposals;
     readonly object gate = new();
     readonly IClock clock;
-    readonly Dictionary<(string, string, string, string), (int Uses, DateTimeOffset Last)> uses = [];
+    readonly Dictionary<(string, string, string), (int Uses, DateTimeOffset Last)> uses = [];
     DateTimeOffset written = DateTimeOffset.MinValue;
     bool unreadableSaid;
+    volatile Memory? memory;
+    int writes;
+
+    /// <summary>The record as last read, with the file's stamp then (its time and length, or whether a spare stands where it is missing) and how many writes of
+    /// this policy came before the read.</summary>
+    sealed record Memory((DateTime, long, bool) Stamp, int Writes, RiskFile File, bool Readable);
 
     public Policy(string folder, IClock clock)
     {
@@ -64,24 +70,14 @@ sealed class Policy
         unreadableSaid = journal.Fold(false, (said, f) => f.Type switch { "risk.unreadable" => true, "risk.restored" => false, _ => said });
     }
 
+    static readonly Verdict Unreadable = new(Class.Owner, null, "unreadable", "the risk record cannot be read, so every act is the owner's");
+
     public Verdict Judge(Act act)
     {
-        if (act.Kind == PolicyChange) return Hold(act, new Verdict(Class.Owner, null, "fixed", "changing the policy is always the owner's"), 0);
-        var (file, readable) = Load();
-        if (!readable)
-        {
-            if (!unreadableSaid) { journal.Append(new RiskFact("risk.unreadable")); unreadableSaid = true; }
-            return Hold(act, new Verdict(Class.Owner, null, "unreadable", "the risk record cannot be read, so every act is the owner's"), 0);
-        }
-        if (unreadableSaid) { journal.Append(new RiskFact("risk.restored", Revision: file.Revision)); unreadableSaid = false; }
-        if (act.Allowing is { } asked && (file.Allowed ?? []).FirstOrDefault(r => Fits(r, asked, act.Place)) is { } allowed)
-        {
-            Used(allowed);
-            return new Verdict(Class.None, null, $"always {allowed.Place}", $"the owner always allows {allowed.Tool} {allowed.Match} for the {allowed.Role} here");
-        }
-
+        if (act.Kind == PolicyChange) return Hold(act.Kind, act.Place, act.Actor, new Verdict(Class.Owner, null, "fixed", "changing the policy is always the owner's"), 0);
+        if (Readable() is not { } file) return Hold(act.Kind, act.Place, act.Actor, Unreadable, 0);
         if (!Kinds.Contains(act.Kind))
-            return Hold(act, new Verdict(Class.Owner, null, "unknown-kind", $"'{act.Kind}' is not a kind the policy knows, so the owner's"), file.Revision);
+            return Hold(act.Kind, act.Place, act.Actor, new Verdict(Class.Owner, null, "unknown-kind", $"'{act.Kind}' is not a kind the policy knows, so the owner's"), file.Revision);
 
         // The narrowest place wins; at one place an exact kind beats `*`; at equal precision the stricter class wins, and at equal strictness the record's row.
         var row = Effective(file.Rows ?? [], act.Kind, act.Place);
@@ -93,8 +89,34 @@ sealed class Policy
             1 => new Verdict(Class.Role, row.Role, rule, $"{row.Role} answers (revision {file.Revision})"),
             _ => new Verdict(Class.Owner, null, rule, $"the owner's (revision {file.Revision})"),
         };
-        return Hold(act, verdict, file.Revision);
+        return Hold(act.Kind, act.Place, act.Actor, verdict, file.Revision);
     }
+
+    /// <summary>The one ruler for permission asks: of the rules for the asking role at its place or above whose pattern matches the ask, the strictest answer wins (the
+    /// owner, then a role, then allow, as Claude Code's ask beats its allow); with none, the owner answers. A use is counted; a hold is recorded as any is.</summary>
+    public Verdict Permit(PermissionAct ask)
+    {
+        if (Readable() is not { } file) return Hold(PermissionAct.Kind, ask.Place, ask.Actor, Unreadable, 0);
+        var rule = RulesOf(file).Where(r => r.Role == ask.Role && Under(ask.Place, r.Place) && ask.Matches(r.Pattern)).MaxBy(r => Strictness(r.Answer));
+        if (rule is null) return Hold(PermissionAct.Kind, ask.Place, ask.Actor, new Verdict(Class.Owner, null, "no rule", "no rule matches it, so the owner answers"), file.Revision);
+        Used(rule);
+        var at = $"{rule.Place} {rule.Pattern}";
+        return rule.Answer == Allow ? new Verdict(Class.None, null, at, "a rule allows it") : Hold(PermissionAct.Kind, ask.Place, ask.Actor, rule.Answer == Owner
+            ? new Verdict(Class.Owner, null, at, "a rule puts it to the owner") : new Verdict(Class.Role, rule.Answer[Reviewed.Length..], at, "a rule puts it to a role"), file.Revision);
+    }
+
+    /// <summary>The record where it can be read, saying once when it cannot and once when it can again.</summary>
+    RiskFile? Readable()
+    {
+        var (file, readable) = Load();
+        if (!readable) { if (!unreadableSaid) { journal.Append(new RiskFact("risk.unreadable")); unreadableSaid = true; } return null; }
+        if (unreadableSaid) { journal.Append(new RiskFact("risk.restored", Revision: file.Revision)); unreadableSaid = false; }
+        return file;
+    }
+
+    static int Strictness(string answer) => answer == Owner ? 2 : answer == Allow ? 0 : 1;
+
+    static IReadOnlyList<AskRule> RulesOf(RiskFile file) => file.Rules ?? Seeds;
 
     /// <summary>The row that decides `kind` at `place` over the seed and these rows, or none: the one rule of the walk above, which the Settings page reads too. At equal
     /// precision and strictness the record's row beats the seed's.</summary>
@@ -119,63 +141,71 @@ sealed class Policy
             rows.FirstOrDefault(r => (r.Kind, r.Place) == k))).Where(p => p.Row != record.FirstOrDefault(r => r.Kind == p.Kind && r.Place == p.Place)),
     ];
 
-    /// <summary>Tells each time a verb changed the proposals or the record (a proposal, a decline, an accept), so the rows that show them are read again.</summary>
+    /// <summary>Tells each time a verb changed the proposals or the record (a proposal, a decline, an accept, a rule made, changed or removed, the uses written), so the
+    /// rows that show them are read again.</summary>
     internal event Action? Changed;
 
     /// <summary>The acts the owner may set, in order (the policy change is fixed).</summary>
     internal static IReadOnlyList<string> Settable => [.. Kinds.Where(k => k != PolicyChange).OrderBy(k => k, StringComparer.Ordinal)];
 
     /// <summary>The record as the file holds it, its rules with the uses counted since it was written, and whether it can be read.</summary>
-    internal (int Revision, IReadOnlyList<RiskRow> Rows, IReadOnlyList<Allowance> Rules, bool Readable) Standing()
+    internal (int Revision, IReadOnlyList<RiskRow> Rows, IReadOnlyList<AskRule> Rules, bool Readable) Standing()
     {
         var (file, readable) = Load();
-        return (file.Revision, file.Rows ?? [], Counted(file.Allowed), readable);
+        return (file.Revision, file.Rows ?? [], Counted(RulesOf(file)), readable);
     }
 
     /// <summary>Where an owner's "always" may hold for an ask at a place: its repository (below the machine), its room (the workspace above it, where it has one), everywhere.</summary>
     internal static IReadOnlyList<(string Scope, string Place)> Scopes(string place) =>
         [.. new[] { ("repository", place, 1), ("room", string.Join('/', place.Split('/').Take(2)), 2) }.Where(s => Depth(place) > s.Item3).Select(s => (s.Item1, s.Item2)), ("machine", "machine")];
 
-    /// <summary>A rule fits an ask of its role and tool at its place or below whose match is its own or begins with it (a rule of `git` covers `git push`).</summary>
-    static bool Fits(Allowance rule, Allowing asked, string place) =>
-        rule.Role == asked.Role && string.Equals(rule.Tool, asked.Tool, StringComparison.OrdinalIgnoreCase) && Under(place, rule.Place)
-        && (asked.Match == rule.Match || asked.Match.StartsWith(rule.Match + " ", StringComparison.Ordinal));
+    /// <summary>A rule's scope by its place: a repository's, a room's (a workspace) or the machine's.</summary>
+    internal static string ScopeOf(string place) => Depth(place) switch { 1 => "machine", 2 => "room", _ => "repository" };
 
-    static (string, string, string, string) Key(Allowance rule) => (rule.Role, rule.Place, rule.Tool, rule.Match);
+    /// <summary>A pattern broader than any the card suggests: a bare `*`, or one straight after a command, with no subcommand.</summary>
+    internal static bool Broad(string pattern) => pattern.Split(' ', StringSplitOptions.RemoveEmptyEntries) is ["*", ..] or [_, "*", ..];
 
-    /// <summary>The owner's "always" makes a rule (the same one made again is made afresh) and their held *Remove* takes one away, with its uses; `by` is whose act.</summary>
-    internal async Task RuleAsync(Allowance rule, bool made, string by, CancellationToken ct)
+    static (string, string, string) Key(AskRule rule) => (rule.Role, rule.Place, rule.Pattern);
+
+    /// <summary>The owner's acts on the rules: their "always" makes one (the same pattern at the same role and place made again is made afresh), their edit in Settings
+    /// replaces one, their held *Remove* takes one away with its uses; `by` is whose act. The first change writes the seeds out with it.</summary>
+    internal async Task RuleAsync(AskRule? old, AskRule? made, string by, CancellationToken ct)
     {
         using (await home.LockAsync(Writing, TimeSpan.FromSeconds(30), ct))
         {
             if (Load() is not (var file, true)) throw WorkWords.Refuse("the risk record cannot be read", WorkWords.Unreadable);
-            Store(file with { Allowed = [.. (file.Allowed ?? []).Where(r => Key(r) != Key(rule)), .. made ? [rule] : Array.Empty<Allowance>()] });
-            journal.Append(new RiskFact(made ? "rule.made" : "rule.removed", rule.Tool, rule.Place, Rule: $"{rule.Role} {rule.Match}", By: by));
+            Store(file with { Rules = [.. RulesOf(file).Where(r => (old is null || Key(r) != Key(old)) && (made is null || Key(r) != Key(made))), .. made is null ? [] : new[] { made }] });
+            var said = made ?? old!;
+            journal.Append(new RiskFact(made is null ? "rule.removed" : old is null ? "rule.made" : "rule.changed", PermissionAct.Kind, said.Place, Rule: $"{said.Role} {said.Pattern} {said.Answer}", By: by));
         }
         Changed?.Invoke();
     }
 
-    /// <summary>A use of a rule, counted in memory; the first a minute or more past the record's last write writes them all (a lock held elsewhere leaves them to the next).</summary>
-    void Used(Allowance rule)
+    /// <summary>A use of a rule, counted in memory; the first a minute or more past the record's last write writes them all, and only that write tells Settings. It
+    /// never waits: where the record's lock is held elsewhere, the count waits for the next write.</summary>
+    void Used(AskRule rule)
     {
         bool due;
         lock (uses) (uses[Key(rule)], due) = ((uses.GetValueOrDefault(Key(rule)).Uses + 1, clock.Now), clock.Now - written >= UsesWithin);
-        if (due)
-            try { using var _ = home.Lock(Writing, TimeSpan.FromSeconds(30)); if (Load() is (var file, true)) Store(file); }
-            catch (Exception e) when (e is IOException or TimeoutException) { }
+        if (!due) return;
+        try { using var _ = home.Lock(Writing, TimeSpan.Zero); if (Load() is (var file, true)) Store(file); else return; }
+        catch (Exception e) when (e is IOException or TimeoutException or UnauthorizedAccessException) { return; }
         Changed?.Invoke();
     }
 
     /// <summary>The rules with the uses counted since the record was last written.</summary>
-    IReadOnlyList<Allowance> Counted(IReadOnlyList<Allowance>? rules)
+    IReadOnlyList<AskRule> Counted(IReadOnlyList<AskRule> rules)
     {
-        lock (uses) return [.. (rules ?? []).Select(r => uses.TryGetValue(Key(r), out var u) ? r with { Uses = r.Uses + u.Uses, Used = u.Last } : r)];
+        lock (uses) return [.. rules.Select(r => uses.TryGetValue(Key(r), out var u) ? r with { Uses = r.Uses + u.Uses, Used = u.Last } : r)];
     }
 
-    /// <summary>The one write of the record, under its writing lock, carrying the uses counted since the last.</summary>
+    /// <summary>The one write of the record, under its writing lock, carrying its rules (the seeds, where none were written) and the uses counted since the last; what
+    /// memory holds is read again after it.</summary>
     void Store(RiskFile file)
     {
-        lock (uses) { home.Write(Record, file with { Allowed = Counted(file.Allowed) }); uses.Clear(); written = clock.Now; }
+        lock (uses)
+            try { home.Write(Record, file with { Rules = Counted(RulesOf(file)) }); uses.Clear(); written = clock.Now; }
+            finally { Interlocked.Increment(ref writes); }
     }
 
 
@@ -269,24 +299,36 @@ sealed class Policy
     }
 
     /// <summary>A hold (role or owner) is recorded with its rule and revision; a pass is not.</summary>
-    Verdict Hold(Act act, Verdict verdict, int revision)
+    Verdict Hold(string kind, string place, string actor, Verdict verdict, int revision)
     {
         if (verdict.Class != Class.None)
-            journal.Append(new RiskFact("risk.judged", act.Kind, act.Place, act.Actor, verdict.Class.ToString().ToLowerInvariant(), verdict.Rule, revision));
+            journal.Append(new RiskFact("risk.judged", kind, place, actor, verdict.Class.ToString().ToLowerInvariant(), verdict.Rule, revision));
         return verdict;
     }
 
+    /// <summary>The record, from memory while the file is as it was read and this policy wrote nothing since, so an ask reads no file; a change, a hand's among
+    /// them, is read at once.</summary>
     (RiskFile File, bool Readable) Load()
     {
-        // The main file alone: the store's spare is an older record and never stands in for it.
         var path = Path.Combine(folder, Record + ".json");
+        var (before, info) = (Volatile.Read(ref writes), new FileInfo(path));
+        var stamp = info.Exists ? (info.LastWriteTimeUtc, info.Length, true) : (default(DateTime), 0L, File.Exists(path + ".spare"));
+        if (memory is { } held && held.Stamp == stamp && held.Writes == before) return (held.File, held.Readable);
+        var read = Read(path);
+        memory = new(stamp, before, read.File, read.Readable);
+        return read;
+    }
+
+    static (RiskFile File, bool Readable) Read(string path)
+    {
+        // The main file alone: the store's spare is an older record and never stands in for it.
         var empty = new RiskFile(0, []);
         if (!File.Exists(path)) return (empty, !File.Exists(path + ".spare"));
         try
         {
             var file = JsonSerializer.Deserialize<RiskFile>(File.ReadAllText(path), new JsonSerializerOptions(JsonSerializerDefaults.Web));
-            return file is not null && (file.Rows ?? []).All(Valid) && (file.Allowed ?? []).All(r => r is { Role.Length: > 0, Place.Length: > 0, Tool.Length: > 0, Match.Length: > 0, By.Length: > 0 })
-                ? (file, true) : (empty, false);
+            return file is not null && (file.Rows ?? []).All(Valid) && (file.Rules ?? []).All(r => r is { Role.Length: > 0, Place.Length: > 0, Pattern.Length: > 0, Answer: { } answer, By.Length: > 0 }
+                && (answer is Allow or Owner || answer.StartsWith(Reviewed, StringComparison.Ordinal) && answer.Length > Reviewed.Length)) ? (file, true) : (empty, false);
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return (empty, false); }
     }
@@ -294,7 +336,6 @@ sealed class Policy
     static bool Covers(RiskRow row, string kind, string place) => (row.Kind == kind || row.Kind == "*") && Under(place, row.Place);
 
     static bool Under(string place, string at) => place == at || place.StartsWith(at + "/", StringComparison.Ordinal);
-
 
     static int Depth(string place) => place.Split('/').Length;
 }

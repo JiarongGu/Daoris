@@ -57,12 +57,18 @@ public interface ILines
   the owner's acts, each recorded with their actor: `Finishing(word, by)` (Daoris's words to wrap up, held for the end of a turn, which it never starts) and
   `TurnStopped(part, by)` (the part's turn is cancelled and nothing is told: the line waits for the owner's next word, which goes on in the same conversation; a
   word of anyone else is held, and the stopped turn counts toward no streak). Daoris's words to an agent are never kept as the owner's.
-- **Start.** Work's `TakeAsync` (as `lines`; taking again what it holds is told so); Delivery's `StartAsync` (its copy); the builder from the `build` role's casting (Work), in the harness mode its row names (`own`, setting none, unless it says `full` or `ask`; an ask the harness raises is classed by `Acts` and judged by Work with its match for the `build` role, so a rule the owner's "always" wrote passes it at once, with nobody asked, counted as the policy's allowed asks are)
-
+- **Start.** Work's `TakeAsync` (as `lines`; taking again what it holds is told so); Delivery's `StartAsync` (its copy); the builder from the `build` role's casting (Work), in the harness mode its row names (`own`, setting none, unless it says `full` or `ask`)
   and Agents' account choice; the first prompt is the standing words (the quest, its requirements, the copy's branch,
   "commit your work on this branch and end your turn when it is ready", the maker's `Co-Authored-By` line) and the brief. A start heard again
   is the line there is (or the start in flight), and one whose quest this unit took but whose line never began goes on; a start runs for the
   unit's life, the caller's token ending only its own wait.
+- **Permission asks.** An ask the builder's harness raises (its ask mode does; `full` never asks) is read as a
+  command text by `Patterns` (a shell's command; a file tool and the place it names; any other tool, its name and its arguments)
+  and put to Work's one ruler for commands for the `build` role at the line's place (`06-work.md`): there is no second ruler, no
+  kind a command is classed into. A rule that allows it passes it at once, with nobody asked, counted by its tool on the rail's
+  Calls card; one that gives it a role puts it to that role's holder; none matching, the owner answers on a card that offers a
+  rule where one may name the ask (one plain command, never a compound or unparseable one nor one that runs another), its
+  pattern prefilled with Claude Code's narrow suggestion. An answer allows the ask once, never for the run.
 - **Submit.** At each turn's end the line reads the copy's head (Copies gains `HeadOfAsync(copy)`); a commit beyond the
   last submitted is submitted to Delivery. A turn that ends with no new commit while the run waits on Build gets one
   ordinary word saying the run waits for a commit; after two such turns in a row the line asks the `build` role's

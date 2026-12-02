@@ -60,16 +60,15 @@ internal static class StoryRows
     public const int CallsShown = 50;
 
     /// <summary>The calls Daoris served the line's builder (kind `call`, the rail's Calls card, id `call/&lt;line&gt;/&lt;n&gt;`, its newest <see cref="CallsShown"/>): a
-    /// tool (class `tool`) with the words it was given, or a permission ask (class `permission`) as its kind, the places it names and the judge's verdict; and how it
-    /// was answered and by whom. The requests its question opened stand under it. The asks the policy allowed are one counted row a kind (class `allowed`).</summary>
-    public static IEnumerable<Row> Calls(string line, IReadOnlyList<(DateTimeOffset At, LineFact Fact)> facts, Func<string?, Words> who, IReadOnlyList<(string Kind, int Count, DateTimeOffset Last)> allowed) =>
+    /// tool (class `tool`) with the words it was given, or a permission ask (class `permission`) as its tool, the places it names and the ruler's verdict; and how it
+    /// was answered and by whom. The requests its question opened stand under it. The asks a rule allowed are one counted row a tool (class `allowed`).</summary>
+    public static IEnumerable<Row> Calls(string line, IReadOnlyList<(DateTimeOffset At, LineFact Fact)> facts, Func<string?, Words> who, IReadOnlyList<(string Tool, int Count, DateTimeOffset Last)> allowed) =>
         facts.Select((f, n) => (f.At, Call: f.Fact as Called, n)).Where(c => c.Call is not null).TakeLast(CallsShown).Select(c =>
         {
             var call = c.Call!;
-            var kind = new Words("work.kind." + call.Tool);   // a permission ask's kind, as the policy words it
             var title = call.Verdict is not { } verdict ? Say(LinesWords.CallTool, ("tool", call.Tool), ("words", FirstLine(call.Asked)))
-                : new Text(new Words(call.Asked.Length == 0 ? LinesWords.CallPermissionBare : LinesWords.CallPermission, new Dictionary<string, string> { ["paths"] = FirstLine(call.Asked) },
-                    new Dictionary<string, Words> { ["kind"] = kind, ["verdict"] = verdict.StartsWith("role:", StringComparison.Ordinal) ? new Words(LinesWords.VerdictRole, null, new Dictionary<string, Words> { ["role"] = Wording.Role(verdict[5..]) }) : new Words(LinesWords.VerdictOwner) }), null);
+                : new Text(new Words(call.Asked.Length == 0 ? LinesWords.CallPermissionBare : LinesWords.CallPermission, new Dictionary<string, string> { ["tool"] = call.Tool, ["paths"] = FirstLine(call.Asked) },
+                    new Dictionary<string, Words> { ["verdict"] = verdict.StartsWith("role:", StringComparison.Ordinal) ? new Words(LinesWords.VerdictRole, null, new Dictionary<string, Words> { ["role"] = Wording.Role(verdict[5..]) }) : new Words(LinesWords.VerdictOwner) }), null);
             var detail = call.Reason is { } reason ? Say(reason)   // refused by Daoris with nobody asked
                 : call.Tool == "say" && call.Verdict is null ? Say(call.Outcome is null ? LinesWords.CallUnsupervised : LinesWords.CallTold)
                 : call.Outcome is { } o ? new Text(new Words(call.Words is null ? LinesWords.CallAnsweredBare : LinesWords.CallAnswered, call.Words is { } w ? new Dictionary<string, string> { ["words"] = FirstLine(w) } : null,
@@ -78,8 +77,8 @@ internal static class StoryRows
                 : call.Outcome switch { Outcome.Pass => RowState.Done, null => RowState.Off, Outcome.Red or Outcome.Refused when call.Verdict is null => RowState.Done, _ => RowState.Failed };
             return new Row($"call/{line}/{c.n.ToString("D6", CultureInfo.InvariantCulture)}", "call", 0, title, detail, state, null, c.At, null, [], new Evidence("said", c.At, call.Tier),
                 [.. (call.Requests ?? []).Select(r => $"request/{r}")], Shape.Line, line, Class: call.Verdict is null ? "tool" : "permission");
-        }).Concat(allowed.Select(a => new Row($"call/{line}/allowed/{a.Kind}", "call", 0, new Text(new Words(LinesWords.CallAllowed, new Dictionary<string, string> { ["count"] = a.Count.ToString(CultureInfo.InvariantCulture) },
-            new Dictionary<string, Words> { ["kind"] = new Words("work.kind." + a.Kind) }), null), null, RowState.Done, null, a.Last, null, [], new Evidence("measured", a.Last, null), [], Shape.Line, line, Class: "allowed")));
+        }).Concat(allowed.Select(a => new Row($"call/{line}/allowed/{a.Tool}", "call", 0, new Text(new Words(LinesWords.CallAllowed, new Dictionary<string, string> { ["count"] = a.Count.ToString(CultureInfo.InvariantCulture), ["tool"] = a.Tool }), null),
+            null, RowState.Done, null, a.Last, null, [], new Evidence("measured", a.Last, null), [], Shape.Line, line, Class: "allowed")));
 
     static (Text? Title, Text? Detail) Entry(string line, LineFact fact) => fact switch
     {

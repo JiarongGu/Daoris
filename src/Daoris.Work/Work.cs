@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Daoris.Kernel;
 using Daoris.Kernel.Rows;
 
@@ -41,7 +42,7 @@ public sealed class Work : IWork, IDisposable
         Bus = options.Bus;
         questions = new Questions(options.Home, clock, actors, Bus, self);
         panel = new Panel(this, questions.Casting, clock);
-        questionRows = new WorkRows("question", () => WorkRows.QuestionRows(WorkRows.Bounded(questions.States(), gone).Shown, clock.Now, actors.Describe, Own, Talk), PressQuestion);
+        questionRows = new WorkRows("question", () => WorkRows.QuestionRows(WorkRows.Bounded(questions.States(), gone).Shown, clock.Now, actors.Describe, Own, Talk, Reviewers), PressQuestion);
         requests = new WorkRows("request", () => WorkRows.RequestRows(WorkRows.Bounded(questions.States(), gone).Shown, Bus.Request, actors.Describe, Own, Talk, Next));
         holders = new WorkRows("holder", () => WorkRows.HolderRows(questions.States(), clock.Now));
         settings = new SettingRows(policy, questions.Casting, clock, actors.Describe);
@@ -124,11 +125,11 @@ public sealed class Work : IWork, IDisposable
 
     public Task CloseAsync(QuestId quest, Closing closing, CancellationToken ct) => Changed(() => ledger.CloseAsync(quest, closing, ct));
 
-    /// <summary>A question reaches the owner only for an act the judge classes owner; the flag alone is never enough.</summary>
+    /// <summary>A question reaches the owner only for an act the judge classes owner, or a permission ask the ruler gives them (Lines asks it so); the flag alone is never enough.</summary>
     public Task<QuestionId> AskAsync(Question question, Actor asker, CancellationToken ct)
     {
         question.Check();
-        if (question.ToOwner && (string.IsNullOrWhiteSpace(question.ActKind)
+        if (question.ToOwner && question.ActKind != PermissionAct.Kind && (string.IsNullOrWhiteSpace(question.ActKind)
             || Judge(new Act(question.ActKind, Casting.Normalize(question.Place), question.Asker, [])) is not { Class: Class.Owner, Rule: not "unknown-kind" }))
             throw WorkWords.Refuse("the policy does not make this the owner's", WorkWords.RefusedNotOwners);
         return Moved(() => questions.AskAsync(question, asker, ct));
@@ -246,13 +247,17 @@ public sealed class Work : IWork, IDisposable
 
     public Verdict Judge(Act act) => policy.Judge(act);
 
+    public Verdict Permit(PermissionAct ask) => policy.Permit(ask);
+
     public Task<Proposal> ProposeAsync(IReadOnlyList<RiskRow> rows, CancellationToken ct) => Task.FromResult(policy.Propose(rows));
 
     public Task AcceptAsync(string proposalId, string digest, Actor by, CancellationToken ct) =>
         policy.AcceptAsync(proposalId, digest, by, ct);
 
     /// <summary>The owner's press on a question's row: the window's own pipe, yes as pass, no as refused; a review's no is red, which sends the change back to its
-    /// builder, as its holder's NO does. An "always" (offered only on a permission ask with a match) writes its rule first, so the asker's next ask finds it, then is a yes.</summary>
+    /// builder, as its holder's NO does. An "always" (offered only on a permission ask a rule may name) writes its rule first, its pattern the card's field as the owner
+    /// left it (the suggestion where it says none) and its answer allow or the role its verb names, so the asker's next ask finds it, then is a yes; an allow broader than
+    /// any suggestion is said on the card, never refused.</summary>
     async Task<Words?> PressQuestion(Row row, Press press, CancellationToken ct)
     {
         var always = press.Verb.StartsWith(Policy.Always, StringComparison.Ordinal);
@@ -260,13 +265,24 @@ public sealed class Work : IWork, IDisposable
         try
         {
             var id = new QuestionId(row.Id["question/".Length..]);
-            if (always && QuestionOf(id.Value)?.Asked is { Allowing: { } a } asked)
-                await policy.RuleAsync(new(a.Role, Policy.Scopes(Casting.Normalize(asked.Place)).Single(s => Policy.Always + s.Scope == press.Verb).Place, a.Tool, a.Match, clock.Now, actors.Owner.Id), true, actors.Owner.Id, ct);
-            await AnswerAsync(id, press.Verb != "no" ? Outcome.Pass : QuestionOf(id.Value)?.Asked.ActKind == Answerers.Review ? Outcome.Red : Outcome.Refused, press.Verb, actors.Owner, ct);
+            string? broad = null;
+            if (always && QuestionOf(id.Value)?.Asked is { Suggestion: { } s } asked)
+            {
+                var (scope, role) = press.Verb[Policy.Always.Length..].Split(':') is [var at, var r] ? (at, r) : (press.Verb[Policy.Always.Length..], null);
+                var pattern = press.Payload is { ValueKind: JsonValueKind.Object } p && p.TryGetProperty(WorkRows.PatternField, out var v) && v.GetString()?.Trim() is { Length: > 0 } typed ? typed : s.Pattern;
+                broad = role is null && Policy.Broad(pattern) ? "broad" : null;
+                await policy.RuleAsync(null, new(s.Role, Policy.Scopes(Casting.Normalize(asked.Place)).Single(x => x.Scope == scope).Place, pattern, role is null ? Policy.Allow : Policy.Reviewed + role,
+                    clock.Now, actors.Owner.Id), actors.Owner.Id, ct);
+            }
+            await AnswerAsync(id, press.Verb != "no" ? Outcome.Pass : QuestionOf(id.Value)?.Asked.ActKind == Answerers.Review ? Outcome.Red : Outcome.Refused, press.Verb, actors.Owner, null, broad, ct);
             return null;
         }
         catch (WorkRefusedException e) { return e.Reason; }
     }
+
+    /// <summary>The roles that may review a permission ask at a place: those cast there or above, but the builder's own and the roles that answer no act.</summary>
+    IReadOnlyList<string> Reviewers(string? place) => [.. questions.Casting.Read().Rows.Where(r => Casting.Normalize(place) is var at && (at == r.Place || at.StartsWith(r.Place + "/", StringComparison.Ordinal)))
+        .Select(r => r.Role).Except(["build", "builder", Intake.Role, Panel.Role, "desk"]).Distinct().Order(StringComparer.Ordinal)];
 
     /// <summary>The holder of a role at a place, else null: what Delivery and Lines ask before they put a question to one.</summary>
     internal Holder? HolderOf(string role, string place) => questions.Walk(role, place).Holder;
