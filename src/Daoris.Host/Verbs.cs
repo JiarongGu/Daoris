@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Daoris.Access;
 using Daoris.Agents;
 using Daoris.Kernel;
 using Daoris.Lines;
@@ -39,27 +40,27 @@ sealed class Verbs(Home home, Units units, Action pressed)
                 ("account", ["add", var agent, var name]) => AddAccount(agent, name, false),
                 ("account", ["add", var agent, var name, "--machine"]) => AddAccount(agent, name, true),
                 ("account", ["sign-in", var account]) => await SignInAsync(account, ct),
-                ("agent", ["update", .. var rest]) => await UpdateAgentsAsync(rest, by, ct),
-                ("agent", ["rollback", .. var rest]) when rest.Length <= 1 => await RollBackAgentsAsync(rest, by, ct),
+                ("agent", ["update", .. var rest]) => await UpdateAgentsAsync(rest, ct),
+                ("agent", ["rollback", .. var rest]) when rest.Length <= 1 => await RollBackAgentsAsync(rest, ct),
                 ("ask", [var repo, var words]) => await AskAsync(repo, words, ct),
                 ("answer", [var question, var yesNo, var words]) => await AnswerAsync(question, yesNo, words, by, ct),
                 ("say", [var line, var words]) => await Done(units.Lines.SayAsync(new LineId(line), words, Level.Ordinary, LinesOptions.Owner, ct), "said"),
                 ("stop", [var line, var why]) => await Done(units.Lines.StopAsync(new LineId(line), why, ct), "stopped"),
                 ("hand-over", [var line, var agent]) => await Done(units.Lines.HandOverAsync(new LineId(line), new AgentId(agent), LinesOptions.Owner, ct), "handed over"),
-                ("policy", ["propose", .. var rows]) when rows.Length > 0 => await ProposeAsync(rows, ct),
-                ("policy", ["accept", var id, var digest]) => await Done(units.Work.AcceptAsync(id, digest, by, ct), "accepted"),
+                ("policy", ["set", .. var statement]) => await SetPolicyAsync(statement, by, ct),
+                ("policy", ["remove", .. var statement]) => await RemovePolicyAsync(statement, by, ct),
                 ("plugin", ["add", var folder]) => Declared(units.Plugins.Add(folder, by)),
                 ("plugin", ["on", var id]) => Declared(units.Plugins.Get(id) ?? throw new Refusal($"no plugin named {id} is installed")),
                 ("plugin", ["on", var id, var digest]) => Switched(id, true, by, digest),
                 ("plugin", ["off", var id]) => Switched(id, false, by),
                 ("plugin", ["update", var id]) => Offered(id, units.Plugins.Update(id, by)),
                 ("plugin", ["accept", var id, var digest]) => Said(units.Plugins.Accept(id, digest, by)),
-                _ => throw new Refusal($"not a verb of the host: {verb} {string.Join(' ', args)}; the verbs are repo add, account add|sign-in, agent update|rollback, ask, answer, say, stop, hand-over, rows, policy propose|accept, plugin add|on|off|update|accept"),
+                _ => throw new Refusal($"not a verb of the host: {verb} {string.Join(' ', args)}; the verbs are repo add, account add|sign-in, agent update|rollback, ask, answer, say, stop, hand-over, rows, policy set|remove, plugin add|on|off|update|accept"),
             };
             if (verb != "rows") pressed();
             return text;
         }
-        catch (WorkRefusedException e) { throw new Refusal(e.Message); }
+        catch (Exception e) when (e is WorkRefusedException or AccessRefusedException) { throw new Refusal(e.Message); }
         catch (Exception e) when (e is ArgumentException or InvalidOperationException or KeyNotFoundException or Daoris.Copies.CopyRefusedException) { throw new Refusal(e.Message); }
     }
 
@@ -119,29 +120,18 @@ sealed class Verbs(Home home, Units units, Action pressed)
         return verdict.SignedIn ? said : throw new Refusal(said);
     }
 
-    /// <summary>`agent update [kind] [--version v]`. A new version of an agent is the act `agent.version`, judged by Work: the owner's press
-    /// answers a verdict of none or owner; one that names a role waits for that role, so the press is refused saying so.</summary>
-    async Task<string> UpdateAgentsAsync(string[] rest, Actor by, CancellationToken ct)
+    /// <summary>`agent update [kind] [--version v]`: the seat's own press, never evaluated (root is not).</summary>
+    async Task<string> UpdateAgentsAsync(string[] rest, CancellationToken ct)
     {
         var version = rest is [.., "--version", var named] ? named : null;
         var kinds = (version is null ? rest : rest[..^2]).ToArray();
         if (kinds.Length > 1 || kinds.Any(k => k.StartsWith("--")) || version is null && rest.Contains("--version"))
             throw new Refusal("agent update [kind] [--version <version>]");
-        Judge(kinds.FirstOrDefault() ?? "agents", by);
         return await units.Updater.UpdateAsync(kinds.Length == 1 ? new AgentId(kinds[0]) : null, version, ct);
     }
 
-    async Task<string> RollBackAgentsAsync(string[] rest, Actor by, CancellationToken ct)
-    {
-        Judge(rest.FirstOrDefault() ?? "agents", by);
-        return await units.Updater.RollbackAsync(rest.Length == 1 ? new AgentId(rest[0]) : null, ct);
-    }
-
-    void Judge(string place, Actor by)
-    {
-        var verdict = units.Work.Judge(new Act("agent.version", $"machine/{place}", by.Id, []));
-        if (verdict.Class == Class.Role) throw new Refusal($"a new agent version waits for {verdict.Role} to answer first ({verdict.Rule}: {verdict.Reason})");
-    }
+    async Task<string> RollBackAgentsAsync(string[] rest, CancellationToken ct) =>
+        await units.Updater.RollbackAsync(rest.Length == 1 ? new AgentId(rest[0]) : null, ct);
 
     async Task<string> AskAsync(string repo, string words, CancellationToken ct)
     {
@@ -160,12 +150,27 @@ sealed class Verbs(Home home, Units units, Action pressed)
         return "answered";
     }
 
-    /// <summary>Rows as `kind:place:class[:role]`, or `kind:place:clear` to remove the row there.</summary>
-    async Task<string> ProposeAsync(string[] rows, CancellationToken ct)
+    const string PolicyUsage = "policy set [--role <role>] <action> <place> allow|owner|review:<reviewer> [paths...] | policy remove [--role <role>] <action> <place> [paths...]";
+
+    /// <summary>A statement from the console, written at once as root: an action (`daoris:&lt;kind&gt;`, or a harness pattern as one word), its place, its effect and, for a
+    /// landing, the paths it names. `--role` names the principal of a harness statement (any role where none).</summary>
+    async Task<string> SetPolicyAsync(string[] words, Actor by, CancellationToken ct)
     {
-        var parsed = rows.Select(r => r.Split(':')).Select(p => p.Length is 3 or 4 ? new RiskRow(p[0], p[1], p[2], p.Length == 4 ? p[3] : null)
-            : throw new Refusal($"'{string.Join(':', p)}' is not kind:place:class[:role]")).ToList();
-        var proposal = await units.Work.ProposeAsync(parsed, ct);
-        return $"proposal {proposal.Id} digest {proposal.Digest}";
+        var (role, rest) = Principal(words);
+        if (rest is not [var action, var place, var effect, .. var paths]) throw new Refusal(PolicyUsage);
+        var (kind, reviewer) = effect.Split(':', 2) is [var k, var r] ? (k, r) : (effect, null);
+        var chosen = kind switch { "allow" => Effect.Allow, "owner" => Effect.Owner, "review" when reviewer is not null => Effect.Review, _ => throw new Refusal(PolicyUsage) };
+        await units.Work.Access.SetAsync(new Statement(role, action, place, paths.Length == 0 ? null : paths, chosen, reviewer, default, ""), by, ct);
+        return $"set {action} at {place}: {effect}";
     }
+
+    async Task<string> RemovePolicyAsync(string[] words, Actor by, CancellationToken ct)
+    {
+        var (role, rest) = Principal(words);
+        if (rest is not [var action, var place, .. var paths]) throw new Refusal(PolicyUsage);
+        await units.Work.Access.RemoveAsync(role, action, place, paths.Length == 0 ? null : paths, by, ct);
+        return $"removed {action} at {place}";
+    }
+
+    static (string Role, string[] Tail) Principal(string[] words) => words is ["--role", var role, .. var rest] ? (role, rest) : ("*", words);
 }

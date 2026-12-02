@@ -10,14 +10,13 @@ static class WorkWords
     public const string RefusedEmpty = "work.refused.empty", RefusedAsk = "work.refused.ask", RefusedQuest = "work.refused.quest",
         RefusedTitle = "work.refused.title", RefusedState = "work.refused.state", RefusedClosed = "work.refused.closed",
         RefusedWord = "work.refused.word", RefusedReason = "work.refused.reason", RefusedChannel = "work.refused.channel",
-        RefusedProposal = "work.refused.proposal", RefusedDigest = "work.refused.digest", RefusedStale = "work.refused.stale",
-        RefusedFixed = "work.refused.fixed", RefusedRow = "work.refused.row", RefusedVerb = "work.refused.verb", RefusedField = "work.refused.field",
+        RefusedRow = "work.refused.row", RefusedVerb = "work.refused.verb", RefusedField = "work.refused.field",
         RefusedQuestion = "work.refused.question", RefusedAnswered = "work.refused.answered", RefusedOwnerOnly = "work.refused.owner-only",
         RefusedOwnWork = "work.refused.own-work", RefusedUnbound = "work.refused.unbound", RefusedActor = "work.refused.actor",
         RefusedNotOwners = "work.refused.not-owners", RefusedMoved = "work.refused.moved", RefusedVersion = "work.refused.version";
     public const string HolderOn = "work.holder.on";
     public const string WaitsRequest = "work.waits.request", RequestTitle = "work.request", RequestEnded = "work.request.ended", RequestEndedBare = "work.request.ended.bare", TalkAsk = "work.talk.ask", TalkAsking = "work.talk.asking",
-        WaitsOwner = "work.waits.owner", ActYes = "work.act.yes", ActNo = "work.act.no", ActOnce = "work.act.once", Unreadable = "work.setting.risk.unreadable",
+        WaitsOwner = "work.waits.owner", ActYes = "work.act.yes", ActNo = "work.act.no", ActOnce = "work.act.once", Unreadable = "work.setting.policy.unreadable", PolicySource = "work.setting.policy.source", PolicySourceNone = "work.setting.policy.source.none", RuleOf = "work.rule.of", RuleOfPaths = "work.rule.of.paths", RuleAnyRole = "work.rule.anyrole",
         Rule = "work.rule", RuleReview = "work.rule.review", RulePattern = "work.rule.pattern", RuleSeed = "work.rule.seed", RuleDetail = "work.rule.detail", RuleUnused = "work.rule.unused",
         RuleRemove = "work.rule.act.remove", RuleSet = "work.rule.act.set", RuleAnswerAct = "work.rule.act.answer", RuleAnswerMenu = "work.rule.act.answers",
         RuleWith = "work.rule.with", Always = "work.act.always", AlwaysAllow = "work.act.always.allow",

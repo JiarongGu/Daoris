@@ -8,9 +8,10 @@ const table: Record<string, string[]> = {
   kernel: [],
   agents: ["kernel"],
   copies: ["kernel"],
-  work: ["kernel"],
+  access: ["kernel"],
+  work: ["kernel", "access"],
   delivery: ["kernel", "agents", "copies"],
-  lines: ["kernel", "agents", "copies", "delivery", "work"],
+  lines: ["kernel", "agents", "copies", "delivery", "work", "access"],
   plugins: ["kernel"],
 };
 

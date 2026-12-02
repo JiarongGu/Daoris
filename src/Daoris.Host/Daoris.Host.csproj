@@ -12,6 +12,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Daoris.Kernel\Daoris.Kernel.csproj" />
+    <ProjectReference Include="..\Daoris.Access\Daoris.Access.csproj" />
     <ProjectReference Include="..\Daoris.Agents\Daoris.Agents.csproj" />
     <ProjectReference Include="..\Daoris.Copies\Daoris.Copies.csproj" />
     <ProjectReference Include="..\Daoris.Work\Daoris.Work.csproj" />

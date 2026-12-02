@@ -2,6 +2,8 @@ using Daoris.Copies;
 using Daoris.Agents;
 using Daoris.Kernel;
 using Daoris.Work;
+using Daoris.Access;
+using Request = Daoris.Access.Request;
 using Outcome = Daoris.Kernel.Outcome;
 
 namespace Daoris.Lines;
@@ -42,15 +44,15 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
     {
         var place = Options.Casting.PlaceOf(new RepoId(state().Started.Repo));
         var ruling = RoleAsk.Rule(Options.Work, CastRoles.Builder, place, $"line:{line}", ask, copy(), $"Line {line}'s builder");
-        if (ruling.Verdict.Class == Class.None)
+        if (ruling.Decision.Effect == Effect.Allow)
         {
             lock (allowed) allowed[ruling.Tool] = (allowed.GetValueOrDefault(ruling.Tool).Count + 1, owner.Clock.Now);
             owner.Changed();
             return PermissionVerdict.AllowOnce;
         }
-        var verdict = ruling.Verdict;
-        var answered = await PutAsync(verdict.Class == Class.Role ? verdict.Role : null, PermissionAct.Kind, place, ruling.Words, asker, ct, ruling.Evidence, ruling.Places, ruling.Suggestion);
-        append(new Called(ruling.Tool, ruling.Places, answered.Outcome, Own(answered), verdict.Class == Class.Role ? $"role:{verdict.Role}" : "owner",
+        var decision = ruling.Decision;
+        var answered = await PutAsync(decision.Effect == Effect.Review ? decision.Reviewer : null, Request.Ask, place, ruling.Words, asker, ct, ruling.Evidence, ruling.Places, ruling.Suggestion);
+        append(new Called(ruling.Tool, ruling.Places, answered.Outcome, Own(answered), decision.Effect == Effect.Review ? $"role:{decision.Reviewer}" : "owner",
             answered.By, answered.Tier, answered.Requests));
         return RoleAsk.Mapped(answered);
     }
@@ -102,9 +104,9 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
             if (quest is null)
             {
                 var place = Options.Casting.PlaceOf(repo);
-                var verdict = Options.Work.Judge(new Act(Publish, place, asker.Id, []));
-                answered = verdict.Class == Class.None ? null
-                    : await PutAsync(verdict.Class == Class.Role ? verdict.Role : null, Publish, place, $"Line {line}'s builder asks to publish a quest for {repository}: {title}\n{brief}", asker, ct, CopyPaths.Scrubbed($"{repository}: {title}\n{brief}", copy()));
+                var decision = Options.Work.Access.Evaluate(Request.Act(Publish, place, asker.Id));
+                answered = decision.Effect == Effect.Allow ? null
+                    : await PutAsync(decision.Effect == Effect.Review ? decision.Reviewer : null, Publish, place, $"Line {line}'s builder asks to publish a quest for {repository}: {title}\n{brief}", asker, ct, CopyPaths.Scrubbed($"{repository}: {title}\n{brief}", copy()));
                 if (answered is { Outcome: not Outcome.Pass and var no }) { outcome = no; return $"not published: {no}: {answered.Words}"; }
                 outcome = Outcome.Broken;   // a fault from here on: the yes came, and nothing is published
                 quest = await Options.Work.LinkAsync(new QuestId(line), repo, title, brief, Lines.Taker, ct);

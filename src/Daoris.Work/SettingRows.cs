@@ -1,4 +1,6 @@
+using Request = Daoris.Access.Request;
 using System.Globalization;
+using Daoris.Access;
 using System.Text.Json;
 using Daoris.Kernel;
 using Daoris.Kernel.Rows;
@@ -6,18 +8,17 @@ using RowAct = Daoris.Kernel.Rows.Act;
 
 namespace Daoris.Work;
 
-/// <summary>The settings this unit owns, as rows the window draws and presses (kind `setting`): one row per act the risk policy classes (`risk/&lt;act&gt;`, its class at the
-/// machine as the pick, its source as the detail) and the casting's two numbers (`machine/vacancyHours`, `machine/turnMinutes`, each with its source and *Clear*).
-/// A press on a policy row proposes: the owner's picks are laid over the record as it stands and proposed to the policy, which keeps the one standing proposal in its log
-/// (`proposal/policy`, a decision card whose held *Accept* is the owner's channel alone, judged by the policy itself and never by this class). The rules of the one ruler
-/// for permission asks stand in one list (`rule/&lt;hash&gt;`), each its pattern in a field the owner saves, its answer and scope, who made it and when, its uses and a held
-/// *Remove* the owner's channel alone takes. Each builder's casting row offers its harness mode (`mode/&lt;place&gt;/builder`: own, full or ask), the pick written to that
-/// row. Nothing here judges an act.</summary>
+/// <summary>The settings this unit owns, as rows the window draws and presses (kind `setting`): one row per Daoris act (`policy/&lt;act&gt;`, its effect at the machine as the pick, the
+/// statement that decides it as the detail) and the casting's two numbers (`machine/vacancyHours`, `machine/turnMinutes`, each with its source and *Clear*). A press on an act's row
+/// writes or replaces the machine statement of that act without paths (*Clear* removes it, and `daoris:*` applies again), and a landing's files are a statement of their own; root's press
+/// writes at once, and the policy checks the channel of every write (D394). The statements stand in one list (`rule/&lt;hash&gt;`), each its action (a harness pattern in a field the owner
+/// saves), its effect and place, who made it and when, its uses and a held *Remove*. Each builder's casting row offers its harness mode (`mode/&lt;place&gt;/builder`: own, full or ask), the
+/// pick written to that row. Nothing here evaluates an act but to say which statement decides it.</summary>
 sealed class SettingRows
 {
-    const string Machine = "machine", ProposalId = "proposal/policy", Answering = "answer:", Roles = "roles";
+    const string Machine = "machine", Answering = "answer:", Roles = "roles";
 
-    readonly Policy policy;
+    readonly Pdp policy;
     readonly Casting casting;
     readonly Evidence read;
     readonly Func<string?, Words> who;
@@ -25,7 +26,7 @@ sealed class SettingRows
     readonly object gate = new();
     readonly Dictionary<string, (string Signature, long Version)> made = [];
 
-    public SettingRows(Policy policy, Casting casting, IClock clock, Func<string?, Words> who, Func<string?, IReadOnlyList<string>> reviewers)
+    public SettingRows(Pdp policy, Casting casting, IClock clock, Func<string?, Words> who, Func<string?, IReadOnlyList<string>> reviewers)
     {
         this.policy = policy;
         this.casting = casting;
@@ -41,23 +42,18 @@ sealed class SettingRows
 
     static Words Say(string key, params (string Name, string Value)[] args) => WorkWords.Say(key, args);
 
-    static string Value(RiskRow row) => row.Class switch { "none" => "none", "role" => $"role:{row.Role}", _ => "owner" };
+    /// <summary>An act's effect as its row says it (the window groups the rows by it): `none` for an allow, `role:&lt;reviewer&gt;` or `owner`.</summary>
+    static string Value(Decision decision) => decision.Effect switch { Effect.Allow => "none", Effect.Review => $"role:{decision.Reviewer}", _ => "owner" };
 
     IReadOnlyList<Row> Build()
     {
         var rows = new List<Row>();
-        var (_, record, rules, readable) = policy.Standing();
-        if (!readable) rows.Add(Made(new Row("risk/unreadable", "setting", 0, Text.Of(WorkWords.Unreadable), Text.Of("work.setting.risk.unreadable.detail"), RowState.Failed, null, null, null, [], read, [], Shape.Item, "risk")));
+        var (_, statements, readable) = policy.Standing();
+        if (!readable) rows.Add(Made(new Row("policy/unreadable", "setting", 0, Text.Of(WorkWords.Unreadable), Text.Of("work.setting.policy.unreadable.detail"), RowState.Failed, null, null, null, [], read, [], Shape.Item, "risk")));
         else
         {
-            foreach (var kind in Policy.Settable) rows.AddRange(RiskRows(kind, record));
-            rows.AddRange(RuleRows(rules));
-            if (policy.Open() is { } open)
-            {
-                var (card, changes) = ProposalRow(open);
-                rows.AddRange(changes.Select(c => Made(c)));
-                rows.Add(Made(card, open.Proposal.Digest));
-            }
+            foreach (var kind in Policy.Settable) rows.AddRange(PolicyRows(kind, statements));
+            rows.AddRange(StatementRows(statements));
         }
         foreach (var (name, fallback, _, _) in Casting.Numbers) rows.Add(NumberRow(name, fallback));
         if (casting.Read() is { Readable: true } table)
@@ -65,11 +61,10 @@ sealed class SettingRows
         return rows;
     }
 
-    /// <summary>A row takes a version that rises whenever what it holds changes, so the window hears of exactly the rows that moved. What a row is bound to (a proposal's
-    /// digest) moves its version too, though its words stay, so a press is bound to the proposal the owner saw.</summary>
-    Row Made(Row row, string? bound = null)
+    /// <summary>A row takes a version that rises whenever what it holds changes, so the window hears of exactly the rows that moved.</summary>
+    Row Made(Row row)
     {
-        var signature = bound + JsonSerializer.Serialize(row with { Version = 0 });
+        var signature = JsonSerializer.Serialize(row with { Version = 0 });
         lock (gate)
         {
             var version = made.TryGetValue(row.Id, out var last) ? last.Signature == signature ? last.Version : last.Version + 1 : 1;
@@ -78,92 +73,77 @@ sealed class SettingRows
         }
     }
 
-    static RiskRow? Wanted(string kind, string option) =>
-        option is "none" or "owner" ? new RiskRow(kind, Machine, option, null)
-        : option.StartsWith("role:", StringComparison.Ordinal) ? new RiskRow(kind, Machine, "role", option[5..]) : null;
+    /// <summary>The effect a pick names (`none`, `owner`, `role:&lt;r&gt;`), none where it names no effect.</summary>
+    static (Effect Effect, string? Reviewer)? Wanted(string option) => option == "none" ? (Effect.Allow, null) : Policy.Unwire(option);
 
-    /// <summary>The classes the owner may pick for an act, none and owner and each role but the panel, which answers a brainstorm, never an act.</summary>
+    /// <summary>The effects the owner may pick for an act, allow and owner and each role but the panel, which answers a brainstorm, never an act.</summary>
     static List<string> Offered() => ["none", "owner", .. CastRoles.All.Where(r => r != Panel.Role).Select(r => $"role:{r}")];
 
-    /// <summary>The row at the machine that names files for a kind (the first), where the record has one.</summary>
-    static RiskRow? PathRow(IEnumerable<RiskRow> rows, string kind) => rows.FirstOrDefault(r => r.Kind == kind && r.Place == Machine && r.Paths is { Count: > 0 });
+    static string ActionOf(string kind) => Request.DaorisPrefix + kind;
 
-    /// <summary>An act's class, as its own entry: each class a choice and the setting row naming the one that holds now. The act's entry is the row without paths; a kind that
-    /// names the files it changes has a second entry for its row with paths (which beats the first for a change that touches them), and the files that row names, a line a glob.</summary>
-    IEnumerable<Row> RiskRows(string kind, IReadOnlyList<RiskRow> record)
-    {
-        var pathless = record.Where(r => r.Paths is not { Count: > 0 }).ToList();
-        var decider = Policy.Effective(pathless, kind, Machine);
-        var source = decider is null ? "default" : "record";
-        foreach (var row in Entry($"risk/{kind}", decider, pathless.Any(r => r.Kind == kind && r.Place == Machine),
-            Text.Of($"work.kind.{kind}"), Text.Of($"work.setting.risk.source.{source}", new Dictionary<string, string> { ["kind"] = kind }))) yield return row;
-        if (!Policy.Pathed.Contains(kind)) yield break;
-        var named = PathRow(record, kind);
-        var files = string.Join('\n', named?.Paths ?? []);
-        if (named is not null)
-            foreach (var row in Entry($"risk/{kind}/paths", named, true, new Text(new Words("work.setting.risk.paths", new Dictionary<string, string> { ["paths"] = string.Join(", ", named.Paths!) },
-                new Dictionary<string, Words> { ["kind"] = new($"work.kind.{kind}") }), null), null)) yield return row;
-        yield return Made(new Row($"risk/{kind}/paths/files", "setting", 0, Text.Of("work.setting.risk.paths.field"), null, RowState.Idle, null, null, null, [], read, [], Shape.Setting, "risk", null,
-            new FormSpec(new RowAct("set", Say("work.setting.act.set"), false), WorkRows.PatternField, Say("work.setting.risk.paths.field"), 3, Initial: files), files));
-    }
+    static bool Own(Statement s, string kind) => s.Principal == "*" && s.Action == ActionOf(kind) && s.Resource == Machine && s.Paths is not { Count: > 0 };
 
-    IEnumerable<Row> Entry(string id, RiskRow? decider, bool own, Text title, Text? detail)
+    /// <summary>An act's effect at the machine, as its own entry: each effect a choice and the setting row naming the one that holds now and the statement that gave it (the star
+    /// statement too). A landing, whose acts name the files they change, has a second entry for the files of its statement with files, a line a glob.</summary>
+    IEnumerable<Row> PolicyRows(string kind, IReadOnlyList<Statement> statements)
     {
-        var value = decider is null ? "none" : Value(decider);
-        var options = Offered();
-        if (!options.Contains(value)) options.Add(value);   // what holds now (a role the record names by hand) stays a choice
+        var decision = policy.Evaluate(Request.Act(kind, Machine, "settings"));
+        var title = Text.Of($"work.kind.{kind}");
+        var source = decision.Statement is { } by
+            ? new Text(new Words(WorkWords.PolicySource, new Dictionary<string, string> { ["kind"] = kind },
+                new Dictionary<string, Words> { ["action"] = new($"work.kind.{by.Action[Request.DaorisPrefix.Length..]}"), ["place"] = Wording.Place(by.Resource) }), null)
+            : Text.Of(WorkWords.PolicySourceNone, new Dictionary<string, string> { ["kind"] = kind });
+        var (id, value, options) = ($"policy/{kind}", Value(decision), Offered());
+        if (!options.Contains(value)) options.Add(value);   // what holds now (a role the policy names by hand) stays a choice
         foreach (var option in options)
-            yield return Made(new Row($"{id}/{option}", "choice", 0, new Text(Option(option), null),
-                null, RowState.Idle, null, null, null, [], read, [], Shape.Line, "risk"));
-        var form = new FormSpec(new RowAct("set", Say("work.setting.act.set"), false), "value", Say("work.setting.risk.field"), 0, "value", Say("work.setting.risk.pick"), Initial: $"{id}/{value}");
-        yield return Made(new Row(id, "setting", 0, title, detail, RowState.Idle, null, null, null,
-            own ? [new RowAct("clear", Say("work.setting.act.clear"), false)] : [], read, [.. options.Select(o => $"{id}/{o}")], Shape.Setting, "risk", null, form, value));
+            yield return Made(new Row($"{id}/{option}", "choice", 0, new Text(Option(option), null), null, RowState.Idle, null, null, null, [], read, [], Shape.Line, "risk"));
+        var form = new FormSpec(new RowAct("set", Say("work.setting.act.set"), false), "value", Say("work.setting.policy.field"), 0, "value", Say("work.setting.policy.pick"), Initial: $"{id}/{value}");
+        yield return Made(new Row(id, "setting", 0, title, source, RowState.Idle, null, null, null,
+            statements.Any(s => Own(s, kind)) ? [new RowAct("clear", Say("work.setting.act.clear"), false)] : [], read, [.. options.Select(o => $"{id}/{o}")], Shape.Setting, "risk", null, form, value));
+        if (!Pdp.Pathed.Contains(kind)) yield break;
+        var files = string.Join('\n', Landing(statements, kind)?.Paths ?? []);
+        yield return Made(new Row($"{id}/paths/files", "setting", 0, Text.Of("work.setting.policy.paths.field"), null, RowState.Idle, null, null, null, [], read, [], Shape.Setting, "risk", null,
+            new FormSpec(new RowAct("set", Say("work.setting.act.set"), false), WorkRows.PatternField, Say("work.setting.policy.paths.field"), 3, Initial: files), files));
     }
 
-    static string RuleId(AskRule rule) =>
-        "rule/" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes($"{rule.Role}\n{rule.Place}\n{rule.Pattern}")))[..12].ToLowerInvariant();
+    /// <summary>The machine statement that names files for an act (the first), where the policy has one.</summary>
+    static Statement? Landing(IEnumerable<Statement> statements, string kind) => statements.FirstOrDefault(s => s.Principal == "*" && s.Action == ActionOf(kind) && s.Resource == Machine && s.Paths is { Count: > 0 });
 
-    /// <summary>The rules of the one ruler, one list: each labelled with its pattern and its answer for its role in its scope, as the card's "always" said it; who
-    /// made it (Daoris's default for a seed), its uses and the last, which is the row's time (the window draws it in the reader's own time); its pattern in a field
-    /// the owner's channel saves; the items of one menu setting each other answer (allowed, the owner, a role cast at its place); and a held *Remove*.</summary>
-    IEnumerable<Row> RuleRows(IReadOnlyList<AskRule> rules)
+    static string RuleId(Statement s) =>
+        "rule/" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Pdp.Key(s))))[..12].ToLowerInvariant();
+
+    /// <summary>The statements, one list: each labelled with its action and its effect for its principal at its place, as the card's always said it; who made it (Daoris's
+    /// default for a starting one), its uses and the last, which is the row's time (the window draws it in the reader's own time); a harness statement's pattern in a field the owner's
+    /// channel saves; the items of one menu setting each other effect (allowed, the owner, a role cast at its place); and a held *Remove*.</summary>
+    IEnumerable<Row> StatementRows(IReadOnlyList<Statement> statements)
     {
-        var cast = rules.Select(r => r.Place).Distinct().ToDictionary(p => p, p => reviewers(p));   // one casting read a place
-        return rules.Select(r =>
+        var cast = statements.Select(s => s.Resource).Distinct().ToDictionary(p => p, p => reviewers(p));   // one casting read a place
+        return statements.Select(s =>
         {
-            var detail = new Words(r.Used is null ? WorkWords.RuleUnused : WorkWords.RuleDetail, new Dictionary<string, string> { ["uses"] = r.Uses.ToString(CultureInfo.InvariantCulture) },
-                new Dictionary<string, Words> { ["by"] = r.By == Policy.Seeded ? new Words(WorkWords.RuleSeed) : who(r.By) });
-            var answers = new[] { Policy.Allow, Policy.Owner }.Concat(cast[r.Place].Select(x => Policy.Reviewed + x)).Where(a => a != r.Answer)
+            var detail = new Words(s.Used is null ? WorkWords.RuleUnused : WorkWords.RuleDetail, new Dictionary<string, string> { ["uses"] = s.Uses.ToString(CultureInfo.InvariantCulture) },
+                new Dictionary<string, Words> { ["by"] = s.By == Pdp.Seeded ? new Words(WorkWords.RuleSeed) : who(s.By) });
+            var current = Policy.Wire(s);
+            var answers = new[] { Policy.Allow, Policy.Owner }.Concat(cast[s.Resource].Select(x => Policy.Reviewed + x)).Where(a => a != current)
                 .Select(a => new RowAct(Answering + a, new Words(WorkWords.RuleAnswerAct, null, new Dictionary<string, Words> { ["answer"] = WorkRows.AnswerWords(a) }), true,
                     Menu: Say(WorkWords.RuleAnswerMenu)));
-            return Made(new Row(RuleId(r), "rule", 0, new Text(WorkRows.RuleWords(r.Answer, r.Role, r.Place, pattern: r.Pattern), null), new Text(detail, null),
-                RowState.Idle, null, r.Used, null, [.. answers, new RowAct("remove", Say(WorkWords.RuleRemove), true)], read, [], Shape.Setting, "risk",
-                Form: WorkRows.PatternForm(new RowAct("set", Say(WorkWords.RuleSet), false), [r.Pattern])));
+            var harness = !s.Action.StartsWith(Request.DaorisPrefix, StringComparison.Ordinal);
+            return Made(new Row(RuleId(s), "rule", 0, new Text(harness ? WorkRows.RuleWords(current, s.Principal, s.Resource, pattern: s.Action) : DaorisWords(s, current), null), new Text(detail, null),
+                RowState.Idle, null, s.Used, null, [.. answers, new RowAct("remove", Say(WorkWords.RuleRemove), true)], read, [], Shape.Setting, "risk",
+                Form: harness ? WorkRows.PatternForm(new RowAct("set", Say(WorkWords.RuleSet), false), [s.Action]) : null));
         });
     }
 
-    /// <summary>A risk option in words: a role by the one wording of a role, never its id.</summary>
+    /// <summary>A Daoris act's statement in words: the act (any, for `daoris:*`), the files it names, its place and its effect.</summary>
+    static Words DaorisWords(Statement s, string current)
+    {
+        var kind = s.Action[Request.DaorisPrefix.Length..];
+        var parts = new Dictionary<string, Words> { ["kind"] = new($"work.kind.{kind}"), ["scope"] = WorkRows.ScopeWords(WorkWords.RuleScope, s.Resource, null), ["answer"] = WorkRows.AnswerWords(current) };
+        return new(s.Paths is { Count: > 0 } files ? WorkWords.RuleOfPaths : WorkWords.RuleOf, s.Paths is null ? null : new Dictionary<string, string> { ["paths"] = string.Join(", ", s.Paths) }, parts);
+    }
+
+    /// <summary>An act's effect in words: a role by the one wording of a role, never its id.</summary>
     static Words Option(string option) => option.StartsWith("role:", StringComparison.Ordinal)
         ? new Words("work.setting.option.role", null, new Dictionary<string, Words> { ["role"] = Wording.Role(option[5..]) }) : new Words($"work.setting.option.{option}");
-
-    /// <summary>The standing proposal as a decision card: what it changes at the machine, what yes and no do, and where to look. It names no digest and no id.</summary>
-    static (Row Card, IReadOnlyList<Row> Changes) ProposalRow(OpenProposal open)
-    {
-        var evidence = new Evidence("said", open.At, null);
-        // Each change is a line of its own whose words carry the act, the class and a place other than the machine as parts (a role in the class one level down), so the reader's language says them all.
-        var changes = open.Picks.OrderBy(p => p.Kind, StringComparer.Ordinal).ThenBy(p => p.Place, StringComparer.Ordinal).Select(p =>
-        {
-            var parts = new Dictionary<string, Words> { ["kind"] = new($"work.kind.{p.Kind}"), ["value"] = p.Row is null ? new Words("work.policy.change.cleared") : Option(Value(p.Row)) };
-            if (p.Place != Machine) parts["place"] = Wording.Place(p.Place);
-            var paths = p.Place == Machine && p.Paths is { Count: > 0 } globs ? string.Join(", ", globs) : null;   // a row for some files only says which
-            var words = new Words(paths is not null ? "work.policy.change.paths" : p.Place == Machine ? "work.policy.change" : "work.policy.change.at", paths is null ? null : new Dictionary<string, string> { ["paths"] = paths }, parts);
-            return new Row($"{ProposalId}/{p.Kind}/{p.Place}" + (p.Paths is null ? "" : "/" + string.Join(",", p.Paths)), "proposal-change", 0, new Text(words, null), null, RowState.Idle, null, null, null, [], evidence, [], Shape.Line, "risk");
-        }).ToList();
-        var card = new Row(ProposalId, "proposal", 0, Text.Of("work.policy.proposal", new Dictionary<string, string> { ["count"] = changes.Count.ToString(CultureInfo.InvariantCulture) }),
-            Text.Of("work.policy.proposal.detail"), RowState.NeedsYou, null, open.At, null,
-            [new RowAct("accept", Say("work.policy.act.accept"), true), new RowAct("decline", Say("work.policy.act.decline"), false)], evidence, [.. changes.Select(c => c.Id)], Shape.Card, "risk");
-        return (card, changes);
-    }
 
     /// <summary>The harness mode of a casting row whose holder runs in one (the builder's, or a role cast at the machine outside set-up), its role and place in the reader's words, its holder the detail.</summary>
     IEnumerable<Row> ModeRows(Holder holder)
@@ -180,7 +160,7 @@ sealed class SettingRows
     /// <summary>The pick of a builder row's mode, written to that row as it stands (own as no mode at all).</summary>
     Words? Mode(Row row, Press press)
     {
-        if (press.By is not { Kind: ActorKind.Owner }) return Say(WorkWords.RefusedChannel);   // as Accept and Remove
+        if (press.By is not { Kind: ActorKind.Owner }) return Say(WorkWords.RefusedChannel);
         var (place, role) = (row.Id["mode/".Length..row.Id.LastIndexOf('/')], row.Id[(row.Id.LastIndexOf('/') + 1)..]);
         if (Field(press) is not { } picked || !picked.StartsWith(row.Id + "/", StringComparison.Ordinal) || !CastRoles.Modes.Contains(picked[(row.Id.Length + 1)..])) return Say(WorkWords.RefusedField);
         if (casting.Read().Rows.FirstOrDefault(r => r.Place == place && r.Role == role) is not { } h) return Say(WorkWords.RefusedRow);
@@ -201,70 +181,54 @@ sealed class SettingRows
 
     async Task<Words?> Pressed(Row row, Press press, CancellationToken ct)
     {
-        try { return row.Id == ProposalId || row.Kind == "rule" ? await Settle(row, press, ct) : row.Id.StartsWith("risk/", StringComparison.Ordinal) ? Propose(row, press) : row.Id.StartsWith("mode/", StringComparison.Ordinal) ? Mode(row, press) : Number(row, press); }
+        try
+        {
+            if (row.Id.StartsWith("mode/", StringComparison.Ordinal)) return Mode(row, press);
+            if (!row.Id.StartsWith("policy/", StringComparison.Ordinal) && row.Kind != "rule") return Number(row, press);
+            if (press.By is not { Kind: ActorKind.Owner } by) return Say(WorkWords.RefusedChannel);   // the policy checks it again at the write
+            return row.Kind == "rule" ? await Settle(row, press, by, ct) : await Pick(row, press, by, ct);
+        }
         catch (WorkRefusedException e) { return e.Reason; }
+        catch (AccessRefusedException e) { return Policy.Refused(e).Reason; }
     }
 
-    /// <summary>A press on an act's class, or on the files its row with paths names: the owner's picks (the standing proposal's, with these replaced) laid over the record as it
-    /// stands and proposed to the policy, which keeps them in its log. Picks that leave the record as it is are no proposal. The files are a line each; a row is the same row
-    /// by its kind, place and files, so new files are the old row cleared and a new one set (an owner row where there was none), and none typed removes it.</summary>
-    Words? Propose(Row row, Press press)
+    /// <summary>A press on an act's effect, or on the files its statement names, written at once as root's. A pick replaces the machine statement of the act without files (*Clear*
+    /// removes it, so `daoris:*` applies again). The files are a line each: new files replace the files of the statement that names some (an owner statement where there was none),
+    /// and none typed removes it.</summary>
+    async Task<Words?> Pick(Row row, Press press, Actor by, CancellationToken ct)
     {
-        var kind = row.Id["risk/".Length..].Split('/')[0];
-        var (files, onPaths) = (row.Id.EndsWith("/paths/files", StringComparison.Ordinal), row.Id.EndsWith("/paths", StringComparison.Ordinal));
-        var (_, record, _, readable) = policy.Standing();
+        var kind = row.Id["policy/".Length..].Split('/')[0];
+        var (_, statements, readable) = policy.Standing();
         if (!readable) return Say(WorkWords.RefusedRow);
-        string? option = null;
-        if (press.Verb == "set" && !files)
+        if (row.Id.EndsWith("/paths/files", StringComparison.Ordinal))
         {
-            var prefix = row.Id + "/";
-            if (Field(press) is not { } picked || !picked.StartsWith(prefix, StringComparison.Ordinal) || !Offered().Contains(picked[prefix.Length..])) return Say(WorkWords.RefusedField);
-            option = picked[prefix.Length..];
+            var typed = Field(press, WorkRows.PatternField)?.Split('\n');
+            if (typed is null) return Say(WorkWords.RefusedField);
+            var (named, files) = (Landing(statements, kind), Pdp.Clean(typed));
+            if (files is null && named is not null) await policy.RemoveAsync(named.Principal, named.Action, named.Resource, named.Paths, by, ct);
+            else if (files is not null && named is null) await policy.SetAsync(new Statement("*", ActionOf(kind), Machine, files, Effect.Owner, null, default, ""), by, ct);
+            else if (files is not null) await policy.ChangeAsync(named, s => s! with { Paths = files }, by, ct);
+            return null;
         }
-        var typed = files ? Field(press, WorkRows.PatternField)?.Split('\n') : null;
-        if (files && typed is null) return Say(WorkWords.RefusedField);
-        var cleaned = Policy.Clean(typed);
-        var open = policy.Open();
-        var applied = Policy.Apply(record, open?.Picks ?? []);
-        var named = PathRow(applied, kind);
-        if (onPaths && named is null) return Say(WorkWords.RefusedRow);
-        var made = new List<RiskPick>();
-        if (files)
-        {
-            if (named is not null) made.Add(new RiskPick(kind, Machine, null, named.Paths));
-            if (cleaned is not null) made.Add(new RiskPick(kind, Machine, (named ?? new RiskRow(kind, Machine, "owner", null)) with { Paths = cleaned }, cleaned));
-        }
-        else
-        {
-            var paths = onPaths ? named!.Paths : null;
-            made.Add(new RiskPick(kind, Machine, option is null ? null : Wanted(kind, option)! with { Paths = paths }, paths));
-        }
-        var picks = (open?.Picks ?? []).Where(p => !made.Any(m => m.Is(p.Kind, p.Place, p.Paths))).Concat(made).ToList();
-        var rows = Policy.Apply(record, picks);
-        policy.Replace(open?.Proposal.Id, Policy.Diff(record, rows).Count == 0 ? null : rows);
+        if (press.Verb == "clear") { await policy.RemoveAsync("*", ActionOf(kind), Machine, null, by, ct); return null; }
+        var prefix = row.Id + "/";
+        if (Field(press) is not { } picked || !picked.StartsWith(prefix, StringComparison.Ordinal) || !Offered().Contains(picked[prefix.Length..]) || Wanted(picked[prefix.Length..]) is not { } wanted)
+            return Say(WorkWords.RefusedField);
+        await policy.SetAsync(new Statement("*", ActionOf(kind), Machine, null, wanted.Effect, wanted.Reviewer, default, ""), by, ct);
         return null;
     }
 
-    /// <summary>Accept is the policy's: it takes the standing proposal's id and digest, the policy's own copy, and the channel the press came through, and refuses any but the
-    /// owner's. What binds the press to the card the owner saw is its version, which an accept without is refused. A rule's held *Remove* is the owner's channel's alone too.</summary>
-    async Task<Words?> Settle(Row row, Press press, CancellationToken ct)
+    /// <summary>A statement's edit, its other effect or its held *Remove*, written at once as root's.</summary>
+    async Task<Words?> Settle(Row row, Press press, Actor by, CancellationToken ct)
     {
-        if (press.By is not { Kind: ActorKind.Owner } by) return Say(WorkWords.RefusedChannel);
-        if (row.Kind == "rule")
-        {
-            if (policy.Standing().Rules.FirstOrDefault(r => RuleId(r) == row.Id) is not { } rule) return Say(WorkWords.RefusedRow);
-            var typed = press.Payload is { ValueKind: JsonValueKind.Object } p && p.TryGetProperty(WorkRows.PatternField, out var v) ? v.GetString()?.Trim() : null;
-            var answer = press.Verb.StartsWith(Answering, StringComparison.Ordinal) ? press.Verb[Answering.Length..] : null;
-            var pattern = press.Verb == "set" ? Policy.Checked(typed ?? "") : null;
-            Func<AskRule?, AskRule?> change = press.Verb == "remove" ? _ => null   // each a change of the record's own copy, its uses counted once
-                : stored => stored! with { Pattern = pattern ?? stored.Pattern, Answer = answer ?? stored.Answer, By = by.Id };
-            await policy.RuleAsync(rule, change, by.Id, ct);
-            return null;
-        }
-        if (press.Verb == "accept" && press.Version is null) return Say(WorkWords.RefusedVersion);
-        if (policy.Open() is not { } open) return Say(WorkWords.RefusedProposal);
-        if (press.Verb == "decline") policy.Decline(open.Proposal.Id);
-        else await policy.AcceptAsync(open.Proposal.Id, open.Proposal.Digest, by, ct);
+        if (policy.Standing().Statements.FirstOrDefault(s => RuleId(s) == row.Id) is not { } statement) return Say(WorkWords.RefusedRow);
+        var typed = press.Payload is { ValueKind: JsonValueKind.Object } p && p.TryGetProperty(WorkRows.PatternField, out var v) ? v.GetString()?.Trim() : null;
+        var answer = press.Verb.StartsWith(Answering, StringComparison.Ordinal) ? Policy.Unwire(press.Verb[Answering.Length..]) : null;
+        var pattern = press.Verb == "set" ? Policy.Checked(typed ?? "") : null;
+        if (pattern is not null && statement.Action.StartsWith(Request.DaorisPrefix, StringComparison.Ordinal)) return Say(WorkWords.RefusedField);   // a Daoris act is no pattern
+        Func<Statement?, Statement?> change = press.Verb == "remove" ? _ => null   // each a change of the policy's own copy, its uses counted once
+            : stored => stored! with { Action = pattern ?? stored.Action, Effect = answer?.Effect ?? stored.Effect, Reviewer = answer is null ? stored.Reviewer : answer.Value.Reviewer, By = by.Id };
+        await policy.ChangeAsync(statement, change, by, ct);
         return null;
     }
 

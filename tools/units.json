@@ -66,6 +66,19 @@
       }
     },
     {
+      "id": "access",
+      "paths": [
+        "src/Daoris.Access/"
+      ],
+      "tests": [
+        "src/Daoris.Access.Tests/"
+      ],
+      "ceiling": {
+        "production": 270,
+        "tests": 220
+      }
+    },
+    {
       "id": "work",
       "paths": [
         "src/Daoris.Work/"
@@ -74,8 +87,8 @@
         "src/Daoris.Work.Tests/"
       ],
       "ceiling": {
-        "production": 2731,
-        "tests": 1973
+        "production": 2280,
+        "tests": 1750
       }
     },
     {

@@ -14,7 +14,7 @@ references Host.
 `DAORIS_HOME`, else `%LOCALAPPDATA%\Daoris`. A clean start (D379): nothing is read from the old install's home. Inside:
 `actors/` (the Kernel's record of every actor), `bus/` (the bus's journal, the due times of its requests and timers, and its subscribers'
 cursors, D387), `host.lock` (one host per home, held for its life, naming the holder), each unit's folder (`agents/`, `copies/`, `work/`, `delivery/`,
-`lines/`), `repositories.json` (each registered repository: a name and its path), `risk.json` and `casting.json` (Work's), `host.log`
+`lines/`), `repositories.json` (each registered repository: a name and its path), `policy.json` (Access's, D394) and `casting.json` (Work's), `host.log`
 (a line for each subject the bus parked, each long-running task that ended with a fault, and each line npm printed) and `toolchain.json` with `toolchain/` (the agents'
 programs and their installs, Agents'; the tests point a kind at the stub by writing the record).
 `host.lock` holds `{ pid, pipe, since }` and stays readable to others while held.
@@ -46,7 +46,7 @@ A write to `host.log` that fails is swallowed, counted and said on the error str
 | `answer <question> yes|no "<words>"` | Work's answer as the owner's actor (the seat's) |
 | `say <line> "<words>"` / `stop <line> "<why>"` / `hand-over <line> <agent>` | Lines' |
 | `rows [kind]` | every row source's current rows, printed as text (id, kind, state, waits on, since, deadline, title), children indented |
-| `policy propose|accept …` | Work's policy change as the owner's actor (the seat's); `propose` rows are `kind:place:class[:role]`, each laid as a pick over the record, `kind:place:clear` removing the row there (no syntax for paths) |
+| `policy set [--role r] <action> <place> allow, owner or review:<reviewer> [paths…]`, `policy remove …` | Root's direct write to the policy (Access, D394) as the owner's actor (the seat's), at once, each a `statement.*` fact; an action is `daoris:<kind>` or a harness pattern as one word |
 
 `daoris-host <verb> …` run while a host serves is the anonymous client: it sends the press over the pipe, prints the answer, exits 0 on success and 1 on a refusal with its words.
 

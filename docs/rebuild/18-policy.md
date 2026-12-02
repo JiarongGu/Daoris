@@ -62,8 +62,6 @@ What changes from today, on purpose:
 
 - `* daoris:* machine Allow`: Daoris's own acts pass unless a stricter statement says otherwise (today's "no row is
   none").
-- `* daoris:policy.change machine Owner`: replaces today's hard-coded "fixed". Root's own presses are never evaluated,
-  so the owner is never locked out.
 - `* daoris:quest.publish machine Review supervisor`.
 - `* daoris:line.land machine Owner`, Paths `daoris.json`, `daoris.lock` (D392).
 - The builder's sixteen allows at machine, as `Seeds` holds them today: the file tools in the copy and the nine served
@@ -124,7 +122,7 @@ effects read 直接放行, 交给某角色审 and 问主人.
 | `Kinds` | `Actions` (the closed list of Daoris acts; a statement naming an unknown one is refused) |
 | `Pathed` | stays: only `daoris:line.land` takes Paths |
 
-The ports outside Work (`IAnswerers.NeedsOwner`, Lines' `RoleAsk`, Intake, Verbs) change only their type names.
+The enforcement points (`IAnswerers.NeedsOwner`, Lines' `RoleAsk`, Intake, Verbs) ask `IWork.Access`, the one decision point, and change only their type names.
 
 ## Behaviours (one test each)
 
@@ -135,7 +133,7 @@ The ports outside Work (`IAnswerers.NeedsOwner`, Lines' `RoleAsk`, Intake, Verbs
    overruns applies only when it is stricter than Allow.
 4. The starting statements reproduce today's outcomes:
    - an act with no other statement passes;
-   - `policy.change` goes to root;
+   - an act the list does not name (`policy.change` among them) goes to root;
    - a quest goes to the supervisor;
    - a landing that changes `daoris.json` goes to root;
    - a builder's file tools in its copy and its served tools pass.
@@ -150,10 +148,30 @@ The ports outside Work (`IAnswerers.NeedsOwner`, Lines' `RoleAsk`, Intake, Verbs
 - **A deny effect now.** Nothing asks for it yet. It is the first thing to add when one does.
 - **IAM's JSON policy language.** Its nouns are enough.
 
+## Architecture (the owner's direction, 2026-12-03; it wins over the lines above where they place the policy in Work)
+
+With the concepts separated, the permission system is a module of its own and units stop adding checks. The unit is `src/Daoris.Access`, reading Kernel alone, in the
+names of XACML and Cedar (their semantics, no library: the evaluator is small and the repository keeps few outside dependencies):
+
+- **PDP, the policy decision point: `Daoris.Access`** (class `Pdp`). It holds `Statement`, `Request`, `Decision` and `Effect`; `Evaluate`, whose combining algorithm is
+  strictest-wins (Cedar's forbid-overrides, XACML's deny-overrides, with three effects); the `policy.json` store; the starting statements; the `statement.*` and
+  `policy.*` facts; and the write path with its root-channel check. It is pure evaluation and its store: no question, row or words of another unit, and a refusal is a code
+  (`Refusal`) the caller says in its own words.
+- **PEP, the policy enforcement points: the callers.** Work keeps the asking (a review or owner decision becomes a question, as before) and `IWork.Access` hands the one
+  decision point on; Delivery asks through its port (`IAnswerers.NeedsOwner`, which Work answers); Lines asks for a harness ask and a quest's publishing; Host's verbs
+  write. None of them evaluates for itself.
+- **PIP, the policy information points: the attribute providers.** Lines' `Patterns` (argv lowering, the `{repo}/` places) supplies the command predicates, and a
+  landing supplies the paths it changes; Access reads no repository.
+- **PAP, the policy administration points: the writers.** Settings (drawn by Work's `SettingRows`, so the window's rows stay where they are) and the console's
+  `policy set` and `policy remove` write statements through `Pdp`; the card's *Always* is the same write.
+- **Layering.** `access` references Kernel only; `work` and `lines` may reference `access` (`tools/references-census.ts`). The ceilings in `tools/units.json` are
+  measured from what moved: Access 270 / 220, and Work's fall to 2280 / 1750.
+- **Moved with it.** `Globs` (the one glob) is Access's, as Lines' patterns and the statements' paths share it. The Views domain `risk`, the row kinds `rule` and `setting`
+  and the per-kind row's class words (`none`, `owner`, `role:<r>`) stay as the window groups them; renaming them is the window's own slice.
+
 ## Size
 
-Work is at its ceilings (2731 / 1973). Deleting the proposal machinery and the second walk should leave production lower.
-Tests are rewritten, not added. Any ceiling that must still rise rises only to the measured number.
+Measured: Access 257 / 206, and Work from 2731 / 1973 to 2278 / 1749 (the policy and its proposal machinery left Work; its tests moved or were rewritten, not added). Ceilings sit at the measured numbers plus a little room.
 
 ## After Fable's review (2026-12-03); these lines win over those above
 1. **Two forms, never crossing.** A statement whose action starts `daoris:` matches only a Daoris act's request; any

@@ -137,7 +137,7 @@ sealed class Questions
         if (holder is not null)
         {
             var turn = clock.Now + TimeSpan.FromMinutes(table.TurnMinutes);
-            return (bus.Open(new Request($"role:{holder.Role}@{holder.Place}", turn < asked.Deadline ? turn : asked.Deadline, id), by, cause), vacantUntil);
+            return (bus.Open(new Daoris.Kernel.Request($"role:{holder.Role}@{holder.Place}", turn < asked.Deadline ? turn : asked.Deadline, id), by, cause), vacantUntil);
         }
         if (vacantUntil is { } kept) return (null, kept);
         var until = Min(clock.Now + TimeSpan.FromHours(table.VacancyHours), asked.Deadline);

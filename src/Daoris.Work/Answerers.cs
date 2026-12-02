@@ -1,3 +1,5 @@
+using Request = Daoris.Access.Request;
+using Daoris.Access;
 using System.Collections.Concurrent;
 using Daoris.Kernel;
 
@@ -47,7 +49,7 @@ public sealed class Answerers(Work work, Places? places = null, IClock? clock = 
     public async Task TakeAsync(RunId run, string question, CancellationToken ct) => await work.TakeAnswerAsync(new QuestionId(question), Asker(run), ct);
 
     public bool NeedsOwner(RepoId repo, string line, IReadOnlyList<string> paths) =>
-        work.Judge(new Act(Land, where.Of(repo), $"line:{line}", paths)).Class == Class.Owner;
+        work.Access.Evaluate(Request.Act(Land, where.Of(repo), $"line:{line}", paths)).Effect == Effect.Owner;
 }
 
 /// <summary>The kernel's casting ports, answered by this unit: the cast row of a role at a repository's place, read afresh on each call, and the rows a
