@@ -55,15 +55,15 @@ internal static class CopyChanges
         [.. changes.Take(MostFiles).Select(e => (Shown: e.Status == ChangeKind.Renamed ? $"{e.OldPath} → {e.Path}" : e.Path, Added: stats[e.Path]?.LinesAdded ?? 0, Removed: stats[e.Path]?.LinesDeleted ?? 0, e.Path))
             .Select(f => (f.Shown, f.Added, f.Removed, f.Added + f.Removed == 0 && binary(f.Path)))];
 
-    /// <summary>What a landed commit brought: from its first parent where it is a merge, else from where its work began (the merge base with
-    /// <paramref name="from"/>), read from the commits alone.</summary>
+    /// <summary>What a landing brought to its line: the line before it (<paramref name="from"/>) to after it (<paramref name="commit"/>), read from the
+    /// commits alone, so a rebase, a merge of the line into the branch and a squash all read the same.</summary>
     public static LandedWork Landed(string main, string commit, string from)
     {
         using var repo = new Repository(main);
-        var tip = repo.Lookup<Commit>(commit) ?? throw CopyWords.Refuse($"'{commit}' names no commit", CopyWords.RefusedRepository, ("reason", "no such commit"));
-        var start = tip.Parents.Count() > 1 ? tip.Parents.First() : repo.Lookup<Commit>(from) is { } began ? repo.ObjectDatabase.FindMergeBase(began, tip) ?? began : tip.Parents.FirstOrDefault();
-        var files = Files(repo.Diff.Compare<TreeChanges>(start?.Tree, tip.Tree, Renames), repo.Diff.Compare<PatchStats>(start?.Tree, tip.Tree, Renames),
-            path => tip[path]?.Target is Blob blob ? blob.IsBinary : start?[path]?.Target is Blob was && was.IsBinary);
+        Commit Named(string sha) => repo.Lookup<Commit>(sha) ?? throw CopyWords.Refuse($"'{sha}' names no commit", CopyWords.RefusedRef, ("name", sha));
+        var (tip, start) = (Named(commit), Named(from));
+        var files = Files(repo.Diff.Compare<TreeChanges>(start.Tree, tip.Tree, Renames), repo.Diff.Compare<PatchStats>(start.Tree, tip.Tree, Renames),
+            path => tip[path]?.Target is Blob blob ? blob.IsBinary : start[path]?.Target is Blob was && was.IsBinary);
         return new LandedWork(tip.Sha, tip.MessageShort, [.. files.Select(f => new FileChange(f.Path, f.Added, f.Removed, f.Binary))]);
     }
 

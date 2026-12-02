@@ -67,9 +67,10 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         new("say", "Tell your line's supervisor something it should know; nothing is returned but that it was told. Its answer, when it gives one, comes to you as a word.", ["words"],
             async (a, ct) =>
             {
-                var question = await Options.Supervision.TellAsync(Decider.BuildRole, id, CopyPaths.Scrubbed(a["words"], copy.Path), ct);
-                Append(new Called("say", a["words"], question is null ? null : Daoris.Kernel.Outcome.Pass));
-                if (question is not null) _ = Guarded(() => HeardAsync(question));
+                var words = CopyPaths.Scrubbed(a["words"], copy.Path);   // as rows show it
+                var question = await Options.Supervision.TellAsync(Decider.BuildRole, id, words, ct);
+                Append(new Called("say", words, question is null ? null : Daoris.Kernel.Outcome.Pass, Question: question));   // its answer is owed the builder, across a restart
+                if (question is not null) Hear(question);
                 return question is null ? "nobody supervises the build role" : "told";   // what the builder reads; the row says it in the reader's language
             }),
     ];
@@ -219,8 +220,9 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
                     case TurnTokens tokens: part.Turn = part.Turn?.Plus(Spend(tokens)) ?? Spend(tokens); break;   // a late result's (after a quiet end) go with the next end
                     case AgentTurnEnded when !part.Superseded:
                         var last = part.Last.ToString();
+                        part.Last.Clear();   // the next turn's last message is its own, or none
                         part.Broke = true;
-                        Append(new TurnEnded(part.Id, last.Length <= LastCap ? last : last[..LastCap], Interlocked.Exchange(ref part.Turn, null), last.Length <= LastCap ? null : Spill("last")(last)));   // first, before anything can fail
+                        Append(new TurnEnded(part.Id, last.Length <= LastCap ? last : last[..LastCap], Interlocked.Exchange(ref part.Turn, null), last.Length <= LastCap ? null : Spilled("last", last)));   // first, before anything can fail
                         await Guarded(SettleAsync);
                         break;
                     case Ended ended:
@@ -260,9 +262,19 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
             await SubmitHeadAsync(state);
             await ActAsync(DecideEnd(State));
             Append(new Settled(turn));
+            Stalled();
             await TakeOwedAsync();   // a turn that ended well ends a transient episode: its question is taken
         }
         finally { gate.Release(); }
+    }
+
+    /// <summary>A line whose supervisor was asked about a stall waits for the holder's turn: its wake is set again at each look and settling (a sooner wake takes the
+    /// line's one timer), and once the turn is out with no commit since, the owner is told. The gate is held.</summary>
+    void Stalled()
+    {
+        if (State is not { Asked: "supervisor", AskedUntil: { } until, Over: false, Waits: null, Running: false }) return;
+        if (owner.Clock.Now >= until) Append(new Waits(StallWait));
+        else owner.Due(id, until);
     }
 
     readonly HashSet<string> took = [];   // the questions this process took
@@ -402,11 +414,9 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
             case Decision.Resume:
                 await TellAsync((text, owner) => SayToAsync(current!, text, owner));
                 break;
-            case Decision.Ask ask:
+            case Decision.Ask ask:   // the run waits on the builder, the builder on its supervisor: once the holder's turn is out, the owner is told
                 var supervised = await Options.Supervision.AskAsync(ask.Role, id, AskedOfSupervisor, Life);
-                var until = owner.Clock.Now + Options.AskWithin;   // the run waits on the builder, the builder on nobody: by this the owner is told
-                Append(new Asked(ask.Role, supervised is not null, Until: supervised is null ? null : until));
-                if (supervised is not null) owner.Due(id, until);
+                Append(new Asked(ask.Role, supervised is not null, Until: supervised is null ? null : owner.Clock.Now + Options.Turn()));
                 break;
         }
     }
@@ -447,6 +457,13 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         File.WriteAllText(path, text);
         return path;
     };
+
+    /// <summary>The same where a fact must be written whatever comes of the file (a turn's end, a red): the file that could not be written is no file.</summary>
+    string? Spilled(string kind, string text)
+    {
+        try { return Spill(kind)(text); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+    }
 
     // ---- moves ----
 
@@ -693,21 +710,20 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
                         case Taken taken: line = taken.Line; break;
                         case DeliverySubmitted submitted: candidate = submitted.Candidate.Commit; break;
                         case Red red:   // every send back to Build: a check's, a gate's on the merge result, a conflict's, a decision's yes
-                            var findings = red.Findings;
-                            if (findings.Length > FindingsCap)
-                                findings = findings[..FindingsCap] + $"\n[The rest of the findings is in the file {Spill("red")(red.Findings)}]";
                             var key = $"red:{seen}" + (red.Moved ? ":moved" : "");   // a gate the candidate moved: the line's declaration runs it all the same
+                            if (State.Words.Any(w => w.Key == key)) break;
+                            var rest = red.Findings.Length > FindingsCap ? Spilled("red", red.Findings) : null;   // the builder is told the file, no row shows it
                             var moved = red.Moved ? "\n\nThe gate runs as the line declares it; your change to it in daoris.json takes effect only once the owner moves it on the line." : "";
-                            await Keep(state => state.Words.Any(w => w.Key == key) ? null : new Said(state.Words.Count + 1, $"{red.Requirement} is red: {findings}{moved}", Level.Ordinary, "delivery", key), Life);
+                            await Keep(state => state.Words.Any(w => w.Key == key) ? null : new Said(state.Words.Count + 1, $"{red.Requirement} is red: {red.Findings[..Math.Min(FindingsCap, red.Findings.Length)]}{moved}",
+                                Level.Ordinary, "delivery", key, rest, red.Commit.Length == 0 ? null : red.Commit), Life);
                             break;
                         case Landed landed:
-                            if (State.Landing is null) Append(new LandedOn(landed.Witness, line!, candidate ?? State.Submitted!));
+                            if (State.Landing is null) Append(new LandedOn(landed.Witness, line!, candidate ?? State.Submitted!, landed.Before));
                             await LandedAsync();
                             break;
                         case DeliveryStopped stopped when !State.Over: await StopAsync(stopped.Reason, Life); break;
                         case Returned:
-                            try { if (State.Landing is { } on) await Options.Copies.TidyAsync(new RepoId(State.Started.Repo), on.Line, [State.Started.Branch, "prove/" + run.Value], Life); }   // what Daoris made for it
-                            catch (CopyRefusedException) { }   // git would not: the next landed line's tidy takes it up
+                            await TidyAsync();
                             return;
                     }
                 }
@@ -730,13 +746,24 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
             var quest = new QuestId(state.Started.Quest);
             await Options.Work.CloseAsync(quest, new Closing.Done(new BoundWitness(quest, landing.Line, landing.Tip, proof.Answer)), Life);
             await TakeOwedAsync();
-            if (!state.Changed) Append(new LandedFiles(await Options.Copies.WorkOfAsync(new RepoId(state.Started.Repo), landing.Tip, state.Started.Base, Life)));   // read from the landed commit
+            if (!state.Changed && await Options.Copies.WorkOfAsync(new RepoId(state.Started.Repo), landing.Tip, landing.Before ?? state.Started.Base, Life) is var work)   // the line before it landed to after
+                Append(new LandedFiles(work.Commit, work.Message, [.. work.Files.Select(f => new LandedChange(f.Path, f.Added, f.Removed, f.Binary))]));
             Append(new Closed(landing.Tip));
             part = current;
         }
         finally { gate.Release(); }
         if (part is { Ended.Task.IsCompleted: false }) await part.Run.FinishAsync();
         await ReturnRetakenAsync();
+    }
+
+    /// <summary>Once the run returned a landed line's copy: what Daoris made for the line on the repository is removed (Copies' `TidyAsync`), and what landed is the
+    /// line's to state. Git's refusal is no fault (a copy's branch is taken up by the next landed line's tidy); any other is, and a restart watches the line again.</summary>
+    async Task TidyAsync()
+    {
+        if (State is not { Landing: { } on, Tidied: false } state) return;
+        try { await Options.Copies.TidyAsync(new RepoId(state.Started.Repo), on.Line, [state.Started.Branch, "prove/" + run.Value], Life); }
+        catch (CopyRefusedException) { }
+        Append(new Tidied());
     }
 
     /// <summary>Stops the part and the run (which returns its copy), then declines the quest with the reason.</summary>
@@ -767,14 +794,28 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         await ReturnRetakenAsync();
     }
 
-    /// <summary>The supervisor's answer to the builder's `say` (the owner's at the question's exit), told to the builder as an ordinary word, then taken.</summary>
+    readonly HashSet<string> hearing = [];   // the `say` questions this process waits on
+
+    /// <summary>Waits on a `say`'s answer once in this process: the say's own fact keeps the question, so a restart's look waits on it again.</summary>
+    void Hear(string question)
+    {
+        lock (hearing) if (!hearing.Add(question)) return;
+        _ = Guarded(() => HeardAsync(question));
+    }
+
+    /// <summary>The answer to the builder's `say`, the supervisor's or the owner's at the question's exit, told to the builder as an ordinary word that does what
+    /// the owner's card says (a yes goes on, a no waits for the next word), and named in the story by who answered; then taken. A line that landed or ended
+    /// tells nothing: it withdrew the question.</summary>
     async Task HeardAsync(string question)
     {
         var answer = await Options.Supervision.AnsweredAsync(question, Life);
-        var key = $"say:{question}";
-        await Keep(state => state.Over || state.Words.Any(w => w.Key == key) ? null : new Said(state.Words.Count + 1,
-            $"Your supervisor answered {(answer.Outcome == Daoris.Kernel.Outcome.Pass ? "YES" : "NO")} to what you said{(string.IsNullOrWhiteSpace(answer.Findings) ? "." : ": " + answer.Findings)}", Level.Ordinary, "supervisor", key), Life);
-        await Options.Supervision.TakeAsync(id, question, Life);
+        var owner = answer.By == Options.Actors.Owner.Id;
+        var key = LineState.HeardKey(owner ? "owner" : "supervisor", question);
+        var yes = answer.Outcome == Daoris.Kernel.Outcome.Pass;
+        var words = $"{(owner ? "The owner" : "Your supervisor")} answered {(yes ? "YES" : "NO")} to what you said{(string.IsNullOrWhiteSpace(answer.Findings) ? "." : ": " + answer.Findings)}"
+            + (yes ? "\nGo on with the work." : "\nDo not act on what you said: end your turn and wait for the next word in this line.");
+        await Keep(state => state.Over || state.Landing is not null || !state.OpenSays.Contains(question) ? null : new Said(state.Words.Count + 1, words, Level.Ordinary, "lines", key), Life);
+        await TakeOwedAsync();
     }
 
     /// <summary>The look: finishes what a failure left undone.</summary>
@@ -790,13 +831,16 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
             await RecoverAsync();   // a part not yet opened, a restart's part, a wait for an account, or a word for a stopped turn: ask again
         else if (state.Unsettled is not null) await SettleAsync();
         else if (state.HandingTo is not null) await WithGate(HandHeldAsync);   // a hand-over that waits for an account
-        else if (state is { Asked: "supervisor", AskedUntil: { } until, Waits: null, Running: false } && owner.Clock.Now >= until) Append(new Waits(StallWait));   // nobody moved: the owner
+        if (State is not { Over: false, Landing: null }) return;
+        foreach (var question in State.OpenSays) Hear(question);   // a say asked before a restart: its answer is waited on again
+        await WithGate(() => { Stalled(); return Task.CompletedTask; });
     });
 
-    /// <summary>A line found on disk: its run is watched again and it is looked at once (a part this host did not start, a try or a reset due).</summary>
+    /// <summary>A line found on disk: its run is watched again (a landed one until its copy is returned and tidied) and it is looked at once (a part this host did not
+    /// start, a try or a reset due).</summary>
     public void Resume()
     {
-        if (!State.Over) Watch();
+        if (State is { Over: false } or { Landing: not null, Tidied: false }) Watch();
         _ = LookAsync(Life);
     }
 

@@ -94,7 +94,9 @@ every 30 seconds, as the drive may have freed. Creation is `CopiesOptions` (`Loc
 - **Removal is link-safe.** A slot is deleted by the keeper's own walk: reparse points are unlinked first and never
   followed, then files, then the worktree's registration is forgotten (what `git worktree prune` does: the library's own prune leaves it standing, so the
   keeper deletes the registry folder, only once the slot's folder is gone). `git worktree remove` is never called (it follows
-  junctions on Windows and deletes their targets). Nothing unsaved is ever removed.
+  junctions on Windows and deletes their targets). Nothing unsaved is ever removed: a whole slot is saved before it goes, so a write that came after its holder
+  left is kept. A folder the system will not let go (a file in use) leaves the slot unusable, said in its row with *Remove* offered again, never free and never
+  handed out; the next start removes it again.
 - **Proof by content.** Ancestry first; then the library's in-memory merge of the candidate into the line
   (`MergeCommits`): landed if the result is the line's own tree, not landed if it differs, unknown with the conflict paths
   on a conflict. A failed read is unknown.
@@ -114,15 +116,16 @@ every 30 seconds, as the drive may have freed. Creation is `CopiesOptions` (`Loc
 - **Accepted as designed.** File modes come from the head (Windows has no executable bit to keep); empty folders are not
   saved; ignored files stay with the slot between holders.
 - **Rows.** Kind `copy`, one per slot: Idle (free), Working (leased, Detail the branch), Waiting (a take queued: its
-  reason and place), NeedsYou (a save refused, with why); acts `remove` on a free slot (confirm). A leased slot is about its branch (`Subject`, the key a line
+  reason and place), NeedsYou (a save refused, or a removal that could not finish, with why); acts `remove` on a free or unusable slot (confirm). A leased slot is about its branch (`Subject`, the key a line
   is published under) and states, for the session rail, `Fact` rows (a label and its value on one line, no state mark): class `folder` (which slot the copy is, `k-1`; a row carries no
   machine path, and where the desktop gave the unit an opener (`CopiesOptions.OpenFolder`) the row offers *Open folder*, `open-folder`, which the desktop answers by opening the slot's folder)
   and, read in-process from the copy against its base (what it was cut from where known, else the main checkout's head, from their merge base), one of class `commit` for each commit
   beyond it, oldest first, and one of class `file` for each file that differs, committed or not, untracked ones too, with the lines added and removed (`copies.file`, `+2 −1`; `copies.file.binary`
-  for a file with no lines to count); git's rename detection makes a rename one file, `old → new`, and a deletion is listed with the lines it took away. What a landed
-  commit brought is read from the commit alone (`WorkOfAsync`: from its first parent where it is a merge, else from where its work began), never from a copy, and once a
-  line has landed `TidyAsync` removes what Daoris made for it: the named branches (the line's, `prove/<run>`) and the slots' own `k-<n>`, where no slot holds them, and
-  every free slot, each only where Copies' proof finds what it holds on the line; any other branch, and one with unlanded work, stays. The commits are read once for a head and a base and kept; the line counts are `PatchStats`, never a text patch. One timer for the source, not one
+  for a file with no lines to count); git's rename detection makes a rename one file, `old → new`, and a deletion is listed with the lines it took away. What a landing
+  brought is read from the commits alone, the line before it landed to after (`WorkOfAsync`), never from a copy, so a rebase, a merge of the line into the branch and a
+  squash read alike; once a line has landed `TidyAsync` removes what Daoris made for it on the repository: the named branches (the line's, `prove/<run>`) and the slots'
+  own `k-<n>`, where no slot holds them, each only where Copies' proof finds its tip on the line; any other branch, one with unlanded work, and every slot stay (a free
+  slot is bounded by `Max`, the byte budget and the row's remove, and keeps its built files). The commits are read once for a head and a base and kept; the line counts are `PatchStats`, never a text patch. One timer for the source, not one
   for each watcher, reads the held copies again every four seconds, since their work changes in their folders with no word to the keeper; a keeper's act asks for a refresh off its own
   thread, and a reading is made outside the row lock. Words in
   `src/Daoris.Copies/Words.json`, English and Chinese.

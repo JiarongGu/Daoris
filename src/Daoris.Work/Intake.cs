@@ -166,12 +166,18 @@ public sealed class Intake : IDisposable
         return unique;
     }
 
-    static string Titled(string words)
+    /// <summary>The ask's first line, bound by its width (a Han, kana, Hangul or full-width character counts two): past it, cut at the last word that ends in the
+    /// bound's second half, else at the bound itself (never inside a surrogate pair), with an ellipsis.</summary>
+    internal static string Titled(string words)
     {
         var title = words.Split('\n')[0].Trim();
-        if (title.Length <= TitleCap) return title;
-        var cut = title.LastIndexOf(' ', TitleCap);   // at the last word that fits, never inside one (a title of one long word is cut at the bound)
-        return title[..(cut > 0 ? cut : char.IsHighSurrogate(title[TitleCap - 1]) ? TitleCap - 1 : TitleCap)].TrimEnd() + "…";
+        static int Width(char c) => c is (>= 'ᄀ' and <= 'ᅟ') or (>= '⺀' and <= '꓏') or (>= '가' and <= '힣') or (>= '豈' and <= '﫿') or (>= '︰' and <= '﹏') or (>= '！' and <= '｠') or (>= '￠' and <= '￦') ? 2 : 1;
+        var (at, width) = (0, 0);
+        while (at < title.Length && width + Width(title[at]) <= TitleCap) width += Width(title[at++]);
+        if (at == title.Length) return title;
+        if (char.IsHighSurrogate(title[at - 1])) at--;
+        var space = title.LastIndexOf(' ', at - 1);
+        return title[..(space > at / 2 ? space : at)].TrimEnd() + "…";
     }
 
     /// <summary>What the intake is told besides the question: its one job, and the form of its answer.</summary>

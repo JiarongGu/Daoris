@@ -34,8 +34,9 @@ public sealed record Answered(string Requirement, Outcome Outcome, string? Findi
 public sealed record Red(string Requirement, string Findings, string Commit = "", string? Question = null, bool Moved = false) : RunFact;
 /// <summary>Why code could not act at a step; written once per reason, so its time is when the wait began.</summary>
 public sealed record Blocked(Step Step, string On, string Why, IReadOnlyList<string> Paths) : RunFact;
-/// <summary>The first line commit seen with the candidate on the line; written once.</summary>
-public sealed record Landed(string Witness) : RunFact;
+/// <summary>The first line commit seen with the candidate on the line; written once. Before is the line's tip before it landed (the one its merge was proved
+/// on, or the one the route was last asked at), what the landing's own work is read from; null where the candidate was found landed with nothing asked.</summary>
+public sealed record Landed(string Witness, string? Before = null) : RunFact;
 public sealed record Returned : RunFact;
 /// <summary>Question, where a decision's no stopped it.</summary>
 public sealed record Stopped(string Reason, string? Question = null) : RunFact;
@@ -44,8 +45,9 @@ public sealed record Stopped(string Reason, string? Question = null) : RunFact;
 public sealed record Deciding(string Role, string Question, string Commit, string Line, string Tip, IReadOnlyList<string> Paths, string? Abandoned = null) : RunFact;
 
 /// <summary>The candidate put to the declared route: an <c>Ask</c> (perform, or what was done) under the key `&lt;run&gt;/&lt;commit&gt;`. A perform is
-/// written as intended, with no request, before it is sent, then with the bus request that carries it, whose end wakes the run.</summary>
-public sealed record Routed(string Route, string Commit, string Ask, string? Request = null) : RunFact;
+/// written as intended, with no request, before it is sent, then with the bus request that carries it, whose end wakes the run. Tip is the line's tip it was
+/// asked at, without the candidate.</summary>
+public sealed record Routed(string Route, string Commit, string Ask, string? Request = null, string? Tip = null) : RunFact;
 
 /// <summary>An answer as the fold keeps it, with who gave it and when.</summary>
 internal sealed record Reply(string Requirement, string Answerer, Outcome Outcome, string? Findings, string Key, string? Tier, DateTimeOffset At);

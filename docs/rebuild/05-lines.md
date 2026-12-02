@@ -48,7 +48,9 @@ public interface ILines
 
 - **Facts.** A fact log per line (the kernel's): `PartOpened(agent, account, conversation, why, access)`, `Said(words, level, by)`,
   `Delivered(said)`, `TurnEnded(part, used)` (its last message built from the message chunks of the turn's last message, bounded, the whole spilled to a file past
-  the bound), `LandedFiles(work)` (what the landed commit brought, read from it at the landing), `PartEnded(part, kind, used)`, `Submitted(commit)`, `Moved(why)`, `Stopped(reason)` (`used` is what the agent
+  the bound, which the brief names and a row shows as an ellipsis; a turn that says nothing has none), `LandedFiles(commit, message, files)` (what the landing brought, read
+  from the commits, the line before it landed to after, in Lines' own record), `Tidied` (the run returned the landed copy and what Daoris made for the line was removed),
+  `PartEnded(part, kind, used)`, `Submitted(commit)`, `Moved(why)`, `Stopped(reason)` (`used` is what the agent
   reported its turn spent, in Lines' own `Spent` record mapped at the part's pump, so a name changed in Agents never changes a stored fact); for a queued word the owner takes back,
   changes or sends now, `Withdrawn(word)`, `Reworded(word, words)` and `Hastened(word)` (one fact raises it to `now`, under the gate hold the decision runs in); and
   the owner's acts, each recorded with their actor: `Finishing(word, by)` (Daoris's words to wrap up, held for the end of a turn, which it never starts) and
@@ -62,8 +64,9 @@ public interface ILines
 - **Submit.** At each turn's end the line reads the copy's head (Copies gains `HeadOfAsync(copy)`); a commit beyond the
   last submitted is submitted to Delivery. A turn that ends with no new commit while the run waits on Build gets one
   ordinary word saying the run waits for a commit; after two such turns in a row the line asks the `build` role's
-  supervisor through Work, never waiting silently. The run waits on Build while nothing is submitted, or once a red was told since the last submit; where a
-  supervisor was asked, the line waits with a deadline (`AskWithin`), and at it, with no commit since, it needs the owner (`lines.waits.stalled`).
+  supervisor through Work, never waiting silently. The run waits on Build while nothing is submitted, or once a red about the last submit was said since it (a
+  red about a candidate since replaced counts for nothing); where a supervisor was asked, the line waits for its holder's turn (the casting's `turnMinutes`), its
+  wake set again at each look and settling (a sooner wake takes the line's one timer), and at its end, with no commit since, it needs the owner (`lines.waits.stalled`).
 - **Reds.** The line reads its run's facts (Delivery's `Watch`); a red's findings become an ordinary word; an idle part
   is resumed with them at once. A red on a gate the candidate moved in its own `daoris.json` says that the line's declaration runs it, in the word and in
   the story (`lines.story.said-delivery-moved`). A red is Delivery's `Red` fact, which every send back to Build writes (a check's or a reader's, a gate's
@@ -107,10 +110,13 @@ public interface ILines
   word taken back says so, a changed word shows what was told, and the owner's presses are window words. Beside them stand `Fact` rows (kind `fact`, about the line by `Subject`, no state mark) for the session rail: the repository, the access the builder
   runs with (from the part that last opened) and, once it has landed, where. Each act is a short word with its sentence as the tip (`lines.act.<verb>` and `.tip`), and a
   word Daoris said itself (a nudge, a red gate it passed on) is worded in the story, not named by its raw author. Words in `src/Daoris.Lines/Words.json`. Once the line
-  landed it states what landed as kind `change` rows (the commit and each file, as a held copy's), and a story rule names a commit by its short id, the whole
-  in its detail. A builder's `say` is its own question to the supervisor (`ISupervision.TellAsync`, act `line.say`): one nobody holds waits vacant until its
-  exit, the owner's card with the words as written, and the answer comes back to the builder as a word. Once the run returned a landed line's copy, the line
-  has Copies remove what Daoris made for it (`TidyAsync`).
+  landed and its copy is returned it states what landed as kind `change` rows (the commit and each file, as a held copy's), and a story rule names a commit by its short id, the whole
+  in its detail. A builder's `say` is its own question to the supervisor (`ISupervision.TellAsync`, act `line.say`), its words as rows show them (`CopyPaths.Scrubbed`):
+  agents' talk while a supervisor holds it, and one nobody answers is, at its exit, the owner's card with the words as written. The say's own fact (`Called`) keeps
+  the question, so a restart's look waits on it again; the answer comes back to the builder as an ordinary word that does what the card says (a yes goes on, a no
+  waits for the next word) and that the story names by who answered, the owner or the supervisor (`lines.story.heard.*`); then it is taken. A line that lands or
+  stops withdraws a say still open. Once the run returned a landed line's copy, the line has Copies remove what Daoris made for it (`TidyAsync`) and writes
+  `Tidied`; a line found closed without it is watched again at a restart, and only then does it state what landed, so no file is listed twice.
 
 ## Behaviours to prove (with the stub agent, scratch repositories, and Work, Delivery and Copies wired)
 

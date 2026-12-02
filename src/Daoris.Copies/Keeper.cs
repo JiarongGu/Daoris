@@ -13,7 +13,7 @@ internal sealed record WaitView(long Id, string Branch, Words Reason, int Place,
 /// reconciles the slots with the log and the disk.</summary>
 internal sealed class Keeper : IDisposable
 {
-    const string Stranger = "stranger";
+    const string Stranger = "stranger", Unusable = "unusable";   // a folder not ours, and one a removal could not finish: neither is ever handed out
 
     static readonly TimeSpan Recheck = TimeSpan.FromSeconds(30);
 
@@ -133,7 +133,7 @@ internal sealed class Keeper : IDisposable
         var slot = Held(copy);
         try
         {
-            var id = Save(slot, always: true)!;
+            var id = Save(slot.N, always: true)!;
             lock (sync) slot.Refused = null;
             return new SaveId($"{repo.Value}/{id}");
         }
@@ -170,27 +170,28 @@ internal sealed class Keeper : IDisposable
         return lease;
     }
 
-    /// <summary>Removes a free slot (the row's act). What it held was saved when it was freed.</summary>
+    /// <summary>Removes a free slot, or one a removal left unusable (the row's act); what it holds that no save has is saved first.</summary>
     public async Task RemoveAsync(int n, CancellationToken ct)
     {
         await Locked(() =>
         {
-            lock (sync) { if (!slots.TryGetValue(n, out var slot) || slot.Lease is not null) throw CopyWords.Refuse("only a free copy can be removed", CopyWords.RefusedHeld); }
-            Discard(n);
-            return 0;
+            bool unusable;
+            lock (sync)
+            {
+                if (!slots.TryGetValue(n, out var slot) || slot.Lease is not (null or Unusable)) throw CopyWords.Refuse("only a free copy can be removed", CopyWords.RefusedHeld);
+                unusable = slot.Lease == Unusable;
+            }
+            return Discard(n, whole: !unusable) ? 0 : throw CopyWords.Refuse("the copy's folder could not be removed", CopyWords.RefusedRemove);
         }, ct);
         WakeAll();
     }
 
     /// <summary>Once a line landed: each named branch and each slot's own (`k-&lt;n&gt;`) that no slot holds goes where <paramref name="landed"/> finds its tip on the
-    /// line, and each free slot whose head it finds there (what it held was saved when it was freed). Nothing else is touched, and nothing unlanded.</summary>
+    /// line. Nothing else is touched, nothing unlanded, and no slot: the free ones are bounded by the limits and the row's remove, and keep their built files.</summary>
     public async Task TidyAsync(string line, IReadOnlyList<string> branches, Func<string, bool> landed, CancellationToken ct)
     {
         await Locked(() =>
         {
-            List<Slot> free;
-            lock (sync) free = [.. slots.Values.Where(s => s.Lease is null && s.Refused is null)];
-            foreach (var slot in free.Where(s => landed(SlotGit.HeadOf(PathOf(s.N))))) Discard(slot.N);
             HashSet<string> held;
             lock (sync) held = [.. slots.Values.Select(s => s.Branch).OfType<string>()];
             SlotGit.Guard(() =>
@@ -286,27 +287,39 @@ internal sealed class Keeper : IDisposable
     /// <summary>Saves what is unsaved (logged), cleans the slot and unlocks it: a slot a holder leaves is ready for the next.</summary>
     void Settle(Slot slot)
     {
-        Save(slot, always: false);
+        Save(slot.N, always: false);
         SlotGit.Clean(PathOf(slot.N));
         SlotGit.Unlock(main, NameOf(slot.N));
     }
 
-    string? Save(Slot slot, bool always)
+    string? Save(int n, bool always)
     {
-        log.Append(new SlotFact("save", slot.N, SlotFact.Intent));
-        var id = SlotGit.Save(PathOf(slot.N), always, clock.Now);
-        log.Append(new SlotFact("save", slot.N, SlotFact.End, Save: id));
+        log.Append(new SlotFact("save", n, SlotFact.Intent));
+        var id = SlotGit.Save(PathOf(n), always, clock.Now);
+        log.Append(new SlotFact("save", n, SlotFact.End, Save: id));
         return id;
     }
 
-    /// <summary>Deletes a slot by the keeper's own walk (links unlinked, never followed), then forgets its worktree. Never git's remove.</summary>
-    void Discard(int n)
+    /// <summary>Deletes a slot by the keeper's own walk (links unlinked, never followed), then forgets its worktree. Never git's remove. A whole slot is saved
+    /// first, so a write that came after its holder left is never lost (one half made or half removed holds nothing of anyone's). A folder the system will not
+    /// let go leaves the slot unusable, with why and never free, and false; the next start removes it again.</summary>
+    bool Discard(int n, bool whole = false)
     {
+        if (whole) Save(n, always: false);
         log.Append(new SlotFact("remove", n, SlotFact.Intent));
-        SlotFiles.Remove(PathOf(n));
-        SlotGit.Prune(main, NameOf(n), PathOf(n));
+        try
+        {
+            SlotFiles.Remove(PathOf(n));
+            SlotGit.Prune(main, NameOf(n), PathOf(n));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            lock (sync) slots[n] = new Slot(n, clock.Now) { Lease = Unusable, Refused = CopyWords.Say(CopyWords.Unusable) };
+            return false;
+        }
         log.Append(new SlotFact("remove", n, SlotFact.End));
         lock (sync) slots.Remove(n);
+        return true;
     }
 
     void WakeAll()

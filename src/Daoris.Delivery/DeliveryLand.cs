@@ -55,6 +55,7 @@ public sealed partial class Delivery
         var declaration = Declaration.At(options.Locate(repo));
         var generated = declaration.Generated;
         Proof proof;
+        string? before = null;   // the line's tip the merge was proved on: what the landing's work is read from
         for (var tries = 1; ; tries++)
         {
             run = Fold(id);
@@ -69,9 +70,10 @@ public sealed partial class Delivery
             var merged = await ProvedAsMergedAsync(id, run, declaration, ct);
             if (merged.Proved is not { } proved) return merged.Conflict;
             if (!Standing(id, asked)) return null;   // the last look before the line is written: a stop or a new submit since the gates ended
-            try { await options.Copies.MergeToLineAsync(repo, asked, line, CancellationToken.None, generated, proved.LineTip); }   // only the tree the gates saw: a moved line is proved again
+            try { await options.Copies.MergeToLineAsync(repo, asked, line, CancellationToken.None, generated, before = proved.LineTip); }   // only the tree the gates saw: a moved line is proved again
             catch (CopyRefusedException e) when (e.Reason.Key == CopyRefusedException.Moved && tries < MovedTries)
             {
+                before = null;
                 continue;
             }
             proof = await options.Copies.IsOnAsync(repo, asked, line, ct, generated);
@@ -91,7 +93,7 @@ public sealed partial class Delivery
                 return null;
             }
         }
-        Append(id, new Landed(proof.LineTip));
+        Append(id, new Landed(proof.LineTip, before));
         return null;
     }
 
@@ -115,7 +117,7 @@ public sealed partial class Delivery
         var proof = await options.Copies.IsOnAsync(repo, commit, run.Taken.Line, ct, declaration.Generated);
         if (proof.Answer == Landing.Landed)
         {
-            Append(id, new Landed(proof.LineTip));   // a decision still asked is owed, and taken
+            Append(id, new Landed(proof.LineTip, run.Routing?.Tip));   // read from where the route was last asked; a decision still asked is owed, and taken
             return;
         }
         if (run.Deciding is { } deciding)   // abandoned: the decision's answer wakes the run, and its recheck reads the line again (a merge by hand)
@@ -161,10 +163,10 @@ public sealed partial class Delivery
         if (kind == RouteCall.Perform)
         {
             if (declaration.Push) await options.Copies.PushAsync(repo, run.Taken.Branch, ct);
-            Append(id, new Routed(route, commit, kind));
+            Append(id, new Routed(route, commit, kind, Tip: proof.LineTip));
         }
         var request = routes.Ask(kind, new RouteCall(route, repo.Value, run.Taken.Branch, run.Taken.Line, commit, key, remote), id, self, clock.Now + RouteDeadline);
-        Append(id, new Routed(route, commit, kind, request));
+        Append(id, new Routed(route, commit, kind, request, proof.LineTip));
         Block(id, new Blocked(Step.Land, "route", kind == RouteCall.Perform ? $"asked {route} to land it" : $"asked {route} what became of what it did under {key}", []));
         WakeAtEnd(id, request);
     }
@@ -211,7 +213,7 @@ public sealed partial class Delivery
                 if (now.Stopped is not null || now.Candidate?.Commit != asked.Commit) return new Merged(null);
                 if (result.Outcome == Outcome.Pass) Append(id, new Answered(MergedGate + gate.Name, Outcome.Pass, null, merged.Tree, null, asked.Commit));
                 else if (result.Outcome == Outcome.Red)
-                    Append(id, new Red(gate.Name, $"{gate.Name} fails on the merge with '{run.Taken.Line}' (at {merged.LineTip[..8]}), though it passed on the change alone:\n{result.Findings}", asked.Commit));
+                    Append(id, new Red(gate.Name, $"{gate.Name} fails on the merge with '{run.Taken.Line}' (at {merged.LineTip[..8]}), though it passed on the change alone:\n{result.Findings}", asked.Commit, Moved: result.Moved));
                 else Block(id, new Blocked(Step.Land, "fault", $"{gate.Name} gave no answer on the merge with '{run.Taken.Line}': {result.Outcome}", []));
             }
             if (result.Outcome != Outcome.Pass) return new Merged(null);

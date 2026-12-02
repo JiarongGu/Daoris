@@ -219,10 +219,10 @@ public class PermissionTests
     }
 
     [Fact]
-    public async Task A_part_is_minted_as_a_builder_actor_of_its_line_ends_with_it_and_its_say_reaches_the_lines_supervisor()
+    public async Task A_part_is_minted_as_a_builder_actor_of_its_line_ends_with_it_and_its_say_is_its_own_question_whose_answer_reaches_the_builder_across_a_restart_and_the_lines_end_withdraws()
     {
         using var world = new World();
-        var (line, _, _) = await Open(world);
+        var (line, copy, _) = await Open(world);
 
         var opened = world.Facts(line).OfType<PartOpened>().Single();
         var builder = world.Actors.Get(opened.Actor!)!;
@@ -231,12 +231,19 @@ public class PermissionTests
         Assert.False(world.Actors.SameFamily(builder, world.Actors.Owner));
         var say = world.Spy.Started.Last().Tools.Single(t => t.Name == "say");
         Assert.Equal(["words"], say.Fields);
-        Assert.Equal("nobody supervises the build role", await say.Handler(new Dictionary<string, string> { ["words"] = "I am stuck" }, World.Bound));
-        Assert.Contains(("build", line), world.Supervision.Asked);
-        Assert.Equal("lines.call.unsupervised", (await World.RowWhere(world.Lines.Rows, r => r.Kind == "call")).Detail!.Words!.Key);   // a key, never the English the agent reads
+        Assert.Equal("told", await say.Handler(new Dictionary<string, string> { ["words"] = $"stuck at {Path.Combine(copy, "src")}" }, World.Bound));   // nobody holds the role: it waits for its exit
+        Assert.Equal(("stuck at src", "lines.call.told"), (world.Facts(line).OfType<Called>().Single().Asked, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "call")).Detail!.Words!.Key));   // as rows show it; a key, never the English the agent reads
+
+        world.Reopen();   // the host ends before the answer comes, and the owner answers it at its exit
+        world.Supervision.Answer(Outcome.Refused, "not yet", world.Actors.Owner.Id);
+        await world.Until(line, f => f.OfType<Said>().Any(s => s.Key == LineState.HeardKey("owner", "q0") && s.Words.Contains("wait for")) && world.Supervision.Took.Contains("q0"),
+            "the owner's no told to the builder as its card says a no does, then taken");
+        await world.Until(line, f => f.OfType<PartOpened>().Count() == 2, "the restarted part");
+        Assert.Equal("told", await world.Spy.Started.Last().Tools.Single(t => t.Name == "say").Handler(new Dictionary<string, string> { ["words"] = "one more" }, World.Bound));
         await world.Lines.StopAsync(line, "done", World.Bound);
-        await world.Until(line, f => f.OfType<PartEnded>().Any(), "the part ended");
-        Assert.NotNull(world.Actors.Get(opened.Actor!)!.Ended);
+        await world.Until(line, _ => world.Supervision.Took.Contains("q1"), "the open say withdrawn by the line's end");
+        await world.Until(line, f => f.OfType<PartEnded>().Count() == 2, "the part ended");
+        Assert.NotNull(world.Actors.Get(world.Facts(line).OfType<PartOpened>().Last().Actor!)!.Ended);
     }
 
     [Theory]

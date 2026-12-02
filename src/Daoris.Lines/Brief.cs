@@ -41,7 +41,7 @@ static class Brief
         if (red is not null) tail.Append($"\nThe last red's findings:\n{ClipWeight(red.Words, share)}\n");
         if (line.Submitted is not null) tail.Append($"\nThe last commit submitted: {line.Submitted}\n");
 
-        var turns = line.Turns.Select(t => $"Part {t.Part}'s last message of a turn:\n{Cap(t.Last)}\n").ToList();
+        var turns = line.Turns.Select(t => $"Part {t.Part}'s last message of a turn:\n{LineState.WithRest(Cap(t.Last), t.Rest)}\n").ToList();
         var kept = turns.Count;
         while (kept > 0 && Weight(fixedPart.ToString()) + Weight(tail.ToString()) + turns.Skip(turns.Count - kept).Sum(Weight) + Cut(turns.Count - kept).Length > bound) kept--;
 

@@ -22,6 +22,9 @@ public class RailFactsTests
         Assert.Equal("lines.access.full", facts["access"].Detail!.Words!.Key);
         Assert.Equal("main", facts["landed"].Detail!.Authored);
         Assert.Equal(["repo"], before);   // no part has opened and nothing has landed: only what is known is stated
+        var work = new LandedFiles("abc1234def", "add b", [new LandedChange("b.txt", 1, 0, false)]);
+        Assert.DoesNotContain(LineRows.Describe("q", Of(open, new LandedOn("tip", "main", "cand"), work)), r => r.Kind == "change");   // its copy still states them: never twice
+        Assert.Equal(["landed/q/commit", "landed/q/file/b.txt"], LineRows.Describe("q", Of(open, new LandedOn("tip", "main", "cand"), work, new Tidied())).Where(r => r.Kind == "change").Select(r => r.Id));
     }
 
     [Fact]

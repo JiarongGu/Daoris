@@ -29,7 +29,7 @@ public class PortTests
         await work.BindAsync(id);
         await work.AnswerAsync(id, Outcome.Red, "a gap in the tests", work.Holder(), Ct);
 
-        Assert.Equal(new HolderAnswer(Outcome.Red, "a gap in the tests"), await asked);
+        Assert.Equal(new HolderAnswer(Outcome.Red, "a gap in the tests", work.Holder().Id), await asked);   // and who answered it
     }
 
     [Fact]
@@ -45,7 +45,7 @@ public class PortTests
 
         Assert.Equal(first, await answerers.AskAsync(new RunId("r1"), new RepoId("r"), "c1", "reader", "no answerer is ready", Ct));
         Assert.NotEqual(first, await answerers.AskAsync(new RunId("r1"), new RepoId("r"), "c2", "reader", "no answerer is ready", Ct));   // the next candidate's is its own
-        Assert.Equal(new HolderAnswer(Outcome.Red, "a gap in the tests"), await answerers.AnsweredAsync(first, Ct));
+        Assert.Equal(new HolderAnswer(Outcome.Red, "a gap in the tests", work.Holder().Id), await answerers.AnsweredAsync(first, Ct));
         await answerers.TakeAsync(new RunId("r1"), first, Ct);
         Assert.NotEqual(first, await answerers.AskAsync(new RunId("r1"), new RepoId("r"), "c1", "reader", "asked again after the fix", Ct));   // the answer was taken: a new question
     }
@@ -124,15 +124,16 @@ public class PortTests
         File.WriteAllText(Path.Combine(s.Path, "casting.json"), """{"roles":[],"vacancyHours":0}""");   // a vacancy whose exit comes at once
         var told = await supervision.TellAsync("build", "l1", "the gate names a file this change removes", Ct);   // a builder's say waits on no holder: its exit is the owner's card
         var said = await Rows.Of(work, "question", 3);   // the card, who was tried, and the words
-        Assert.Equal((Daoris.Kernel.Rows.RowState.NeedsYou,"work.kind.line.say", "work.say.detail", 2), (said[$"question/{told}"].State, said[$"question/{told}"].Title.Words!.Key, said[$"question/{told}"].Detail!.Words!.Key, said[$"question/{told}"].Acts.Count));
-        Assert.Equal("the gate names a file this change removes", said[$"evidence/{told}"].Title.Authored);
+        Assert.Equal((Daoris.Kernel.Rows.RowState.NeedsYou, "work.kind.line.say", "work.say.exit", Daoris.Kernel.Rows.Shape.Card, 2), (said[$"question/{told}"].State, said[$"question/{told}"].Title.Words!.Key, said[$"question/{told}"].Detail!.Words!.Key, said[$"question/{told}"].Shape, said[$"question/{told}"].Acts.Count));
+        Assert.Equal(("the gate names a file this change removes", true), (said[$"evidence/{told}"].Title.Authored, said[$"question/{told}"].Detail!.Words!.Args!.ContainsKey("since")));   // the exit's lead, then what was tried
 
         Cast(s, "supervisor", "machine");
-        Assert.NotNull(await supervision.AskAsync("build", "l1", "two turns, no commit", Ct));
-        var row = (await Rows.Of(work, "question", 4)).Values.Single(r => r.Kind == "question" && r.Id != $"question/{told}");
-        Assert.Equal("supervisor", (await Rows.Of(work, "request", 1)).Values.Single().WaitsOn!.Words!.Parts!["who"].Args!["role"]);   // its request says who answers
+        var id = new QuestionId((await supervision.AskAsync("build", "l1", "two turns, no commit", Ct))!);
+        var held = await supervision.TellAsync("build", "l1", "and another thing", Ct);   // while a supervisor holds it, it is agents' talk
+        var talk = (await Rows.Of(work, "question", 6))[$"question/{held}"];
+        Assert.Equal((Daoris.Kernel.Rows.Shape.Fold, null, "work.kind.line.say"), (talk.Shape, talk.Detail, talk.Title.Words!.Key));
+        Assert.Equal("supervisor", (await Rows.Of(work, "request", 2)).Values.First().WaitsOn!.Words!.Parts!["who"].Args!["role"]);   // its request says who answers
 
-        var id = new QuestionId(Id(row));
         await work.BindHolderAsync(id, builder.Id, work.Unanswered().Single(q => q.Id == id.Value).Holder!, Ct);   // even a maker bound as the holder
         var refused = await Assert.ThrowsAsync<WorkRefusedException>(() => work.AnswerAsync(id, Outcome.Pass, "fine", builder, Ct));
         Assert.Equal("work.refused.own-work", refused.Reason.Key);

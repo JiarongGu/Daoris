@@ -148,8 +148,9 @@ internal sealed class CopyRows : IRowSource
             var id = $"{keeper.Name}/k-{s.N}";
             var title = Text.Written($"{keeper.Name} k-{s.N}");
             var evidence = new Evidence("read", s.Since, null);
-            if (s.Refused is not null)
-                yield return new Row(id, RowKind, 0, title, new Text(s.Refused, null), RowState.NeedsYou, s.Refused.Key == CopyWords.Stranger ? null : Text.Of(CopyWords.WaitsYou), s.Since, null, [], evidence, []);
+            if (s.Refused is not null)   // a removal that could not finish is offered again; a stranger is left as found
+                yield return new Row(id, RowKind, 0, title, new Text(s.Refused, null), RowState.NeedsYou, s.Refused.Key is CopyWords.Stranger or CopyWords.Unusable ? null : Text.Of(CopyWords.WaitsYou), s.Since, null,
+                    s.Refused.Key == CopyWords.Unusable ? [new Act("remove", CopyWords.Say(CopyWords.ActRemove), true)] : [], evidence, []);
             else if (s.Held)
             {
                 // A held copy is about its branch (the key a line is published under) and states where it is and what it holds against its base, for the session rail.

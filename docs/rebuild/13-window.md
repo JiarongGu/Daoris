@@ -205,7 +205,7 @@ Ctrl+Alt+B, the choice kept for the window; below it the bar wears a chip, worde
 full sheet), with eight cards (`SessionRail` in Views, which chooses and counts the rows the units state about the line by `Subject`): *Environment* (the repository, which
 copy the line holds with *Open folder*, the access the builder runs with: facts, each a label and its value on one line with no state mark (`Shape.Fact`), no machine path among them), *Agents* (each part of the line with its state now, account, the tier that
 ran and its age, *Stop the turn* while it runs, and Delivery's readers and gate processes and Work's holders asked about the line), *Progress* (the delivery run's requirements as
-a checklist, the open gate offering *Stop*) and *Changes* (commits, changed files with `+2 −1` or *binary*, a rename as one, a deletion listed, the gates line, which counts the gates alone, where the line landed; once it landed, the landed commit and its files, read from the commit) and *Calls* (slice 14, below), then
+a checklist, the open gate offering *Stop*) and *Changes* (commits, changed files with `+2 −1` or *binary*, a rename as one, a deletion listed, the gates line, which counts the gates alone, where the line landed; once it landed and its copy is returned, the landed commit and its files, read from the commits, the line before it landed to after) and *Calls* (slice 14, below), then
 *Context*, *MCP* and *Usage* (slice 15), a row a part named by it (*claude-code · part 3*), each card its newest ten parts and a row saying how many came before: the share of
 its context its agent last reported (a bar; opened, Daoris's own estimate of the brief with Daoris's own words (a nudge, a restart's), the tools served and the owner's own
 words, the rest *the agent's own*), how many servers Daoris gave its session (opened, each with the calls that ended through it, counted by call: *given*, *connected*, *answered*,
@@ -275,7 +275,9 @@ ended, its outcome and who ended it. A request is a row while its question is (t
 when it ended. A row line draws a row's `Deadline` by the until molecule. Delivery's wait on a route and the lines' waits on a supervisor do not name their request
 yet. An ask stands once in the story, where it was asked: settled, as its question with its requests under it; while its question waits, each of its requests on its
 own (who answers, then who, until when). An agent's ask to a role is agents' talk: one folded line (the asker, who answered, the outcome, the tier that ran) that
-opens to what was put to the holder, its requests and the answer; it is the owner's decision card only once nobody could answer it (its exit). The rail's fifth card,
+opens to what was put to the holder, its requests and the answer; it is the owner's decision card only once nobody could answer it (its exit). A builder's
+`say` is such talk too, titled by its kind, and its card, like any question's, stands for its line on Home and opens its session (`HomePlace` reads the first
+segment of what a question is about: a line, or a run of one), so one stalled line is one card. The rail's fifth card,
 **Calls**, holds Daoris's own calls on the line, oldest first, and counts those open: the tools served to the builder (`ask`, a panel's round among them, `say` and `quest`) with
 the words they were given and their answers (one Daoris refused with nothing asked, `Refused` with its reason), and the permission asks the judge put to a role's holder or the owner, as their kind and the places they name relative to
 the copy (never their raw arguments), with the verdict and who settled them (Lines' `call` rows, each holding the requests its question opened); the asks the policy
@@ -297,8 +299,10 @@ let go. No new shape was needed.
 - **The owner's cards speak the owner's language.** A question carries what the window needs as fields, never parsed from its words: its act kind,
   `Evidence` (what the owner decides on, as its asker wrote it: a permission ask's tool and whole input, a linked quest's repository, title and brief, a landing's
   repository and commit, an intake's piece's title and brief) and `Places` (the places a permission ask names, relative to the copy). A question with a kind is said
-  as `work.kind.<kind>` (*Deleting data*, *A line is landed*), its detail what yes and no do, a key of its own for a landing (`work.land.detail`) and a publishing
-  (`work.publish.detail`), else the places a permission ask names (`work.permission.detail`), the asker a part; its `What`, with the YES/NO instruction, and the
+  as `work.kind.<kind>` (*Deleting data*, *A line is landed*), its detail what yes and no do, a key of its own for a landing (`work.land.detail`), a publishing
+  (`work.publish.detail`) and a builder's say, which is agents' talk while a supervisor holds it and the owner's card only at its exit (`work.say.exit`: since when
+  nobody could answer it, what yes and no tell the builder, then what was tried; its words are its evidence, captioned *What the builder said*), else the places a
+  permission ask names (`work.permission.detail`), the asker a part; its `What`, with the YES/NO instruction, and the
   asker's English (`IfYes`, `IfNo`, `WhereToLook`, `HowKnown`) are its holder's prompt's, and a question with no kind waiting at a holder says only who asked. The
   evidence stands under the card as a well, captioned *What … asked to run*, whole up to 64 Ki characters (`Question.EvidenceCap`): one longer is cut when asked
   and its caption says how long it was and how much is shown (`work.evidence.cut`); the holder's prompt keeps its own cut. A well under a card is drawn as everywhere:

@@ -21,7 +21,7 @@ static class WorkWords
         WaitsVacant = "work.waits.vacant", VacantDetail = "work.vacant.detail", QuestionDetail = "work.question.detail", ExitDetail = "work.exit.detail", AnswerDetail = "work.answer.detail", AnswerDetailBare = "work.answer.detail.bare",
         WithdrawnDetail = "work.withdrawn.detail", PromptTitle = "work.prompt", Evidence = "work.evidence", EvidenceCut = "work.evidence.cut", PermissionDetail = "work.permission.detail",
         PermissionDetailBare = "work.permission.detail.bare", LandDetail = "work.land.detail", PublishDetail = "work.publish.detail",
-        SayDetail = "work.say.detail", EvidenceSaid = "work.evidence.said";
+        SayExit = "work.say.exit", EvidenceSaid = "work.evidence.said";
     /// <summary>The families of keys a row names by a value: an act's kind (`work.kind.data.delete`), why a holder was passed (`work.tried.turn`), and why Daoris read
     /// or ended an answer as it did (`work.answer.unreadable`, `work.answer.deadline`, a panel holder's `work.answer.turn`); each value is the closed list its type documents.</summary>
     public const string Kind = "work.kind.", Tried = "work.tried.", AnswerReason = "work.answer.";

@@ -220,6 +220,7 @@ static class Acp
         if (text.Contains("stub:overloaded") || File.Exists(Path.Combine(home, "provider-down"))) throw new Refusal(-32000, "API Error: 529 overloaded_error");
         if (text.Contains("stub:signout")) throw new Refusal(-32000, "authentication required");
         if (text.Contains("stub:refuse")) return Stop("refusal");
+        if (text.Contains("stub:quiet")) return Stop("end_turn");   // a turn that says nothing
         if (text.Contains("stub:limit")) { Update("agent_message_chunk", "You've hit your session limit · resets 7am (UTC)"); return Stop("end_turn"); }
         if (text.Contains("stub:allowkeys"))
         {

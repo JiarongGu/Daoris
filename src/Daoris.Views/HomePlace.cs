@@ -22,10 +22,12 @@ public static class HomePlace
         var all = rows.ToList();
         var lines = all.Where(r => r.Kind == "line").ToList();
         var runs = all.Where(r => r.Kind == "run").ToList();
-        // The line a row is about: the line whose key it names, or the line of the run whose id it names (a delivery question is about its run).
+        // The line a row is about, by the first segment of its subject: the line whose key it names (a say is `<line>/say-…`), or the line of the run whose id it names
+        // (a delivery question is about `<run>/<commit>`).
         string? LineOf(Row row)
         {
-            var key = row.Subject is { } named && runs.FirstOrDefault(r => r.Id == named)?.Subject is { } ofRun ? ofRun : row.Subject;
+            var first = row.Subject?.Split('/')[0];
+            var key = first is not null && runs.FirstOrDefault(r => r.Id == first)?.Subject is { } ofRun ? ofRun : first;
             return key is not null && lines.Any(l => l.Subject == key) ? key : null;
         }
         var cards = all.Where(r => r.Shape == Shape.Card && r.State is RowState.NeedsYou or RowState.Done or RowState.Failed).ToList();

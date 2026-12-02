@@ -79,7 +79,7 @@ sealed class Units : IDisposable
         Lines = new LinesUnit(new LinesOptions(Work, Delivery, Copies, Fleet, home.Sub("lines"), Builder, Actors)
         {
             Clock = clock,
-            Supervision = new SupervisorQuestions(Work, places, clock),   // a line asks the supervisor at its repository's place
+            Supervision = new SupervisorQuestions(Work, places, clock), Turn = () => Work.Turn,   // a line asks the supervisor at its repository's place, for a holder's turn
             Casting = new Casts(Work, places),
             Accounts = new FleetAccounts(Accounts),
             AccountName = id => Accounts.List().FirstOrDefault(a => a.Id == id)?.Name ?? id.Value,

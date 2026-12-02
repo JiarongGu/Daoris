@@ -102,6 +102,8 @@ public sealed record LinesOptions(IWork Work, IDelivery Delivery, ICopies Copies
     public Func<QuestId, RepoId, Task> StartQuest { get; init; } = (_, _) => Task.CompletedTask;
     /// <summary>How long a question put to a role or the owner may wait before its ask is denied.</summary>
     public TimeSpan AskWithin { get; init; } = TimeSpan.FromMinutes(10);
+    /// <summary>A role holder's turn (the casting's `turnMinutes`, read when asked): the supervisor asked about a stall has that long, then the owner is told.</summary>
+    public Func<TimeSpan> Turn { get; init; } = () => TimeSpan.FromMinutes(30);
     /// <summary>What a brief may weigh (a Han, kana or Hangul character weighs 3).</summary>
     public int BriefBound { get; init; } = 40_000;
     /// <summary>The bus whose timers wake a line when what it waits for is due (a retry, an account's reset, a try after a failed open or a fault); with

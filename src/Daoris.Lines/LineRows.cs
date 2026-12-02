@@ -198,7 +198,7 @@ internal sealed class LineRows : IRowSource
         if (state.Parts.LastOrDefault(p => p.Access is not null)?.Access is { } access)
             yield return Fact("access", LinesWords.FactAccess, Text.Of(access == "full" ? LinesWords.AccessFull : LinesWords.AccessBuild));
         if (state.Landing is { } landed) yield return Fact("landed", LinesWords.FactLanded, Text.Written(landed.Line));
-        if (state.Work is not { } work) yield break;   // what landed, read from its commit, as a held copy's are (the rail's Changes): the copy is returned
+        if (state is not { Work: { } work, Tidied: true }) yield break;   // what landed, as a held copy's are (the rail's Changes), once the copy that stated them is returned
         Row Change(string id, string @class, Text title, Text detail, Dictionary<string, long>? figures = null) =>
             new($"landed/{line}/{id}", "change", 0, title, detail, RowState.Idle, null, state.Since, null, [], new Evidence("read", state.Since, null), [], Shape.Fact, line, Class: @class, Figures: figures);
         yield return Change("commit", "commit", Text.Written(work.Message), Text.Written(work.Commit[..Math.Min(7, work.Commit.Length)]));
@@ -220,7 +220,7 @@ internal sealed class LineRows : IRowSource
     static Row OutputRow(string line, Row part, LineState state)
     {
         var number = part.Id[(part.Id.LastIndexOf('/') + 1)..];
-        var last = state.Turns.LastOrDefault(t => t.Part.ToString(CultureInfo.InvariantCulture) == number)?.Last;
+        var last = state.Turns.LastOrDefault(t => t.Part.ToString(CultureInfo.InvariantCulture) == number) is { } turn ? turn.Rest is null ? turn.Last : turn.Last + "…" : null;   // the file is the builder's, never a row's
         return new Row(part.Children[0], OutputKind, 0, string.IsNullOrEmpty(last) ? Text.Of(LinesWords.PartSilent) : Text.Written(last), null, RowState.Idle, null, null, null, [],
             new Evidence("read", part.Evidence.AsOf, null), [], Shape.Well, line);
     }

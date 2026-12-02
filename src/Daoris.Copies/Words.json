@@ -22,6 +22,8 @@
   "copies.refused.save": { "en": "That save does not exist", "zh": "该存档不存在" },
   "copies.refused.restore": { "en": "The restored files did not match the save, so none were kept", "zh": "恢复出的文件与存档不一致，已全部放弃" },
   "copies.refused.git": { "en": "Git would not do that", "zh": "Git 拒绝了这项操作" },
+  "copies.unusable": { "en": "A removal of this copy could not finish, as a file in it is in use; it is never handed out, and is removed again at the next start", "zh": "这个副本未能删除完毕（其中有文件正被占用）；它不会再被分配，下次启动时会再次删除" },
+  "copies.refused.remove": { "en": "The copy's folder could not be removed; it is kept aside and removed again at the next start", "zh": "无法删除该副本的文件夹；它已被搁置，下次启动时会再次删除" },
   "copies.stranger": { "en": "A folder here that is not one of this repository's copies; it is left as found", "zh": "这里有一个不属于该仓库副本的文件夹，保持原样不动" },
   "copies.refused.keeper": { "en": "Another process (id {holder}) is already keeping this repository's copies", "zh": "另一个进程（编号 {holder}）正在管理该仓库的副本" },
   "copies.refused.conflict": { "en": "The change conflicts with the line in {paths}", "zh": "该改动与主线在 {paths} 处冲突" },

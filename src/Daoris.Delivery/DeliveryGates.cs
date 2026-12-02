@@ -21,12 +21,13 @@ public sealed partial class Delivery
         await using var log = new StreamWriter(Path.Combine(keep, $"{Uri.EscapeDataString(gate.Name)}.{tree[..8]}.log"), false, new UTF8Encoding(false)) { AutoFlush = true };
         var tail = new Queue<string>();
         var gateway = new object();
+        var scrubbed = CopyPaths.Scrubber(copyPath);   // the copy's roots and the home read once a gate, not once a line
         async Task Pump(IAsyncEnumerable<string> lines)
         {
             await foreach (var said in lines)
                 lock (gateway)
                 {
-                    var line = CopyPaths.Scrubbed(said, copyPath);
+                    var line = scrubbed(said);
                     log.WriteLine(line);
                     tail.Enqueue(line);
                     if (tail.Count > FindingLines) tail.Dequeue();

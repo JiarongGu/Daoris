@@ -8,17 +8,18 @@ public static class CopyPaths
 {
     /// <summary>Text as written, but for the copy's root, which reads as a path relative to the copy (the root itself `.`), and the user's home, which
     /// reads `~`, however the text spells their separators (a JSON string doubles a backslash). No other path is rewritten.</summary>
-    public static string Scrubbed(string text, string copy)
+    public static string Scrubbed(string text, string copy) => Scrubber(copy)(text);
+
+    /// <summary>The same rewrite for one copy, its roots read once: what many lines of one copy's output go through.</summary>
+    public static Func<string, string> Scrubber(string copy)
     {
         const string separator = @"(?:\\\\|\\|/)";
-        foreach (var (root, home) in new[] { (copy, false), (Real(copy), false), (Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), true) })
-        {
-            var parts = root.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length < 2) continue;   // never a drive or the file system's root alone
-            var named = (root[0] is '/' or '\\' ? separator : "") + string.Join(separator, parts.Select(Regex.Escape)) + $"(?:(?<sep>{separator})|(?![\\w.-]))";
-            text = Regex.Replace(text, named, m => home ? "~" + m.Groups["sep"].Value : m.Groups["sep"].Success ? "" : ".", OperatingSystem.IsWindows() ? RegexOptions.IgnoreCase : RegexOptions.None);
-        }
-        return text;
+        var rewrites = new[] { (copy, false), (Real(copy), false), (Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), true) }
+            .Select(r => (Parts: r.Item1.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries), Root: r.Item1, Home: r.Item2))
+            .Where(r => r.Parts.Length >= 2)   // never a drive or the file system's root alone
+            .Select(r => (Named: new Regex((r.Root[0] is '/' or '\\' ? separator : "") + string.Join(separator, r.Parts.Select(Regex.Escape)) + $"(?:(?<sep>{separator})|(?![\\w.-]))",
+                OperatingSystem.IsWindows() ? RegexOptions.IgnoreCase : RegexOptions.None), r.Home)).ToList();
+        return text => rewrites.Aggregate(text, (said, r) => r.Named.Replace(said, m => r.Home ? "~" + m.Groups["sep"].Value : m.Groups["sep"].Success ? "" : "."));
     }
 
     /// <summary>A path with each link on it followed (at most eight deep), so a place named through a junction is known by where it is.</summary>

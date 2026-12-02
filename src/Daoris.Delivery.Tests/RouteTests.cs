@@ -57,11 +57,12 @@ public class RouteTests
                 break;
             }
 
+        var before = rig.Repo.Git("rev-parse", "main").Trim();
         var merged = MergeOnHost(rig, commit);
         Recheck(rig, run);
         await rig.UntilFact(run, f => f is Returned);
 
-        Assert.Equal(merged, Assert.Single(rig.All(run).OfType<Landed>()).Witness);   // the line here was brought to the host's, fast-forward
+        Assert.Equal((merged, before), (Assert.Single(rig.All(run).OfType<Landed>()).Witness, rig.All(run).OfType<Landed>().Single().Before));   // the line here was brought to the host's, fast-forward; what landed is read from where the route was asked
         Assert.Equal(Step.Done, rig.Delivery.Judge(run).Step);
     }
 

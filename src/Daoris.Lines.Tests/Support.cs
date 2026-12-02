@@ -96,7 +96,8 @@ sealed class FlakyAgents(Func<IAgents> inner) : IAgents
 }
 
 /// <summary>The build role's supervisor, scripted: nobody unless Held; a held supervisor's answer is what the test gives (Answer). As Work does, an ask
-/// about something returns the question asked before about it until the line takes that one; Took holds what the line took.</summary>
+/// about something returns the question asked before about it until the line takes that one, and a say is its own question whoever holds the role (one
+/// nobody holds waits for its exit); Took holds what the line took.</summary>
 sealed class RecordingSupervision : ISupervision
 {
     readonly List<(string Role, LineId Line)> asked = [];
@@ -125,7 +126,7 @@ sealed class RecordingSupervision : ISupervision
         }
     }
 
-    public Task<string?> TellAsync(string role, string line, string words, CancellationToken ct) => AskAsync(role, line, words, ct, "say/" + words);
+    public Task<string?> TellAsync(string role, string line, string words, CancellationToken ct) { lock (asked) { open.Add(new(TaskCreationOptions.RunContinuationsAsynchronously)); return Task.FromResult<string?>("q" + (open.Count - 1)); } }
 
     public Task<HolderAnswer> AnsweredAsync(string question, CancellationToken ct)
     {
@@ -138,10 +139,10 @@ sealed class RecordingSupervision : ISupervision
         return Task.CompletedTask;
     }
 
-    /// <summary>The supervisor answers the last question asked.</summary>
-    public void Answer(Outcome outcome, string words)
+    /// <summary>The supervisor (or the actor named, the owner at the question's exit) answers the last question asked.</summary>
+    public void Answer(Outcome outcome, string words, string? by = null)
     {
-        lock (asked) open.LastOrDefault()?.TrySetResult(new HolderAnswer(outcome, words));
+        lock (asked) open.LastOrDefault()?.TrySetResult(new HolderAnswer(outcome, words, by));
     }
 }
 
@@ -215,7 +216,7 @@ sealed class World : IDisposable
         Work = new FlakyWork(work);
         Lines = new Lines(new LinesOptions(Work, Delivery, Copies, Flaky, Scratch.Sub("lines-state"), TestAgents.Stub, work.Actors)
         {
-            Clock = Clock, Supervision = Supervision, Trailer = Trailer, Bus = work.Bus,
+            Clock = Clock, Supervision = Supervision, Trailer = Trailer, Bus = work.Bus, Turn = () => work.Turn,
             AccountName = id => Accounts.List().Single(a => a.Id == id).Name,
             Accounts = new FleetAccounts(Accounts, _ => Pick),
             Casting = new Daoris.Work.Casts(work),

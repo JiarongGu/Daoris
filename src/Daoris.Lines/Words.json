@@ -117,5 +117,7 @@
   "lines.story.turn-stopped": { "en": "You stopped the turn", "zh": "你停止了本轮" },
   "lines.story.finishing": { "en": "You asked the builder to finish at the end of its turn", "zh": "你请构建者在本轮结束时收尾" },
   "lines.story.taken-back": { "en": "You took a queued word back before it was told", "zh": "你在一句排队的话发出前撤回了它" },
-  "lines.story.nudge.commit": { "en": "Daoris reminded the builder: the run waits for a commit", "zh": "Daoris 提醒了构建者：运行在等待一次提交" }
+  "lines.story.nudge.commit": { "en": "Daoris reminded the builder: the run waits for a commit", "zh": "Daoris 提醒了构建者：运行在等待一次提交" },
+  "lines.story.heard.owner": { "en": "Daoris told the builder your answer to what it said", "zh": "Daoris 把你对构建者所说之话的回答转告了它" },
+  "lines.story.heard.supervisor": { "en": "Daoris told the builder its supervisor's answer to what it said", "zh": "Daoris 把主管对构建者所说之话的回答转告了它" }
 }

@@ -66,6 +66,9 @@ public class PlacesTests
         Assert.Equal("session/a", home.Opens["question/1"]);
         Assert.Equal("session/b", home.Opens["line/b"]);
         Assert.DoesNotContain("ask/1", home.Opens.Keys);
+        var said = Places.Of("home", [.. Rows(), Of("question/3", "question", RowState.NeedsYou, 6, Shape.Card, "e/say-1"), Of("question/4", "question", RowState.Done, 6, Shape.Card, "run-b/c0ffee")], Noon, Places.Tail);
+        Assert.Equal(("session/e", "session/b"), (said.Opens["question/3"], said.Opens["question/4"]));   // by the first segment of what it is about: a line, or a run of one
+        Assert.DoesNotContain("line/e", Sections(said, "region/side")["side/waiting"]);   // a builder's say at its exit stands for its stalled line: one card
     }
 
     static readonly IReadOnlyList<Row> Studio =

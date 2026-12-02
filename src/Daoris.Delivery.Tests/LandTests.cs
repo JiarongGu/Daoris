@@ -17,13 +17,14 @@ public class LandTests
     public async Task A_line_that_moved_gets_its_merge_proved_again_and_a_red_there_does_not_land()
     {
         using var rig = new Rig(Checks, files: [("gate.mjs", Together)]);
-        var (run, commit) = await rig.Build("work", "y.txt", "y\n");
+        var (run, _) = await rig.Build("work", "y.txt", "y\n");
+        var commit = rig.Commit("work", "daoris.json", Checks.Replace("gate.mjs", "other.mjs"));   // the builder moves the gate too: the line's declaration runs it all the same
         var moved = rig.Repo.Commit("x.txt", "x\n", "the line moves on");
         await rig.Delivery.SubmitAsync(run, commit, Bound);
         await rig.Delivery.LookAsync(Bound);
 
         var red = Assert.Single(rig.All(run).OfType<Red>());
-        Assert.Contains("x and y together", red.Findings);
+        Assert.Equal((true, true), (red.Findings.Contains("x and y together"), red.Moved));   // a red on the merge says the gate was moved, as one on the change does
         Assert.Equal((Step.Build, "builder"), (rig.Delivery.Judge(run).Step, rig.Delivery.Judge(run).On));
         Assert.Equal(moved, rig.Repo.Git("rev-parse", "main").Trim());
         Assert.Empty(rig.All(run).OfType<Landed>());
@@ -46,6 +47,7 @@ public class LandTests
         Assert.Equal(2, proved.Count);   // the first proof, then the one for the line as the outside commit left it
         Assert.Equal(rig.Repo.Git("rev-parse", "main^{tree}").Trim(), proved[^1]);
         Assert.True(File.Exists(Path.Combine(rig.Repo.Folder, "z.txt")) && File.Exists(Path.Combine(rig.Repo.Folder, "y.txt")));
+        Assert.Equal(rig.Repo.Git("rev-parse", "main^1").Trim(), rig.All(run).OfType<Landed>().Single().Before);   // the line's tip the merge was proved on: what landed is read from it
     }
 
     // Passes on the change alone; where the line's x.txt is in the copy too (the merge result) it writes its process id and never ends.

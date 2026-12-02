@@ -33,6 +33,7 @@ namespace Daoris.Lines;
 [JsonDerivedType(typeof(LandedOn), "landed-on")]
 [JsonDerivedType(typeof(Closed), "closed")]
 [JsonDerivedType(typeof(LandedFiles), "landed-files")]
+[JsonDerivedType(typeof(Tidied), "tidied")]
 [JsonDerivedType(typeof(OwnerAsked), "owner-asked")]
 [JsonDerivedType(typeof(OwnerAnswered), "owner-answered")]
 [JsonDerivedType(typeof(Called), "called")]
@@ -49,8 +50,9 @@ public sealed record Handing(string Agent) : LineFact;
 public sealed record MoveFailed(string Why) : LineFact;
 /// <summary>The tier that actually ran, as the agent acknowledged it.</summary>
 public sealed record PartTier(int Part, string? Ran) : LineFact;
-/// <summary>Key names where a word came from (a red's answer), so a replay of that source adds it once.</summary>
-public sealed record Said(int Word, string Words, Level Level, string By, string? Key) : LineFact;
+/// <summary>Key names where a word came from (a red's answer), so a replay of that source adds it once. Rest is the file that keeps the whole of a red's
+/// findings past their bound, which the builder is told and no row shows; Commit the candidate a red is about.</summary>
+public sealed record Said(int Word, string Words, Level Level, string By, string? Key, string? Rest = null, string? Commit = null) : LineFact;
 public sealed record Sending(int Word) : LineFact;
 public sealed record Delivered(int Word) : LineFact;
 /// <summary>Saying the word failed: it is held again, for the next turn's end.</summary>
@@ -89,9 +91,10 @@ public sealed record Submitted(string Commit) : LineFact;
 /// <summary>A call Daoris served the line's builder: a tool over its connection (`ask`, `quest`, `say`; Asked the words it was given), or a permission ask the judge put to a
 /// role's holder or the owner (Verdict `role:&lt;role&gt;` or `owner`), as its kind (Tool) and the places it names as the window may show them (Asked; never its raw
 /// arguments). Outcome and Words are the answer (a `say` told is a pass, and one nobody supervises has none), By the actor that settled it, Tier the tier that ran,
-/// Requests the bus requests its question opened, Reason the catalogue key of why Daoris refused it with nothing asked (its Outcome `Refused`). An ask the policy allows
-/// writes none: the line counts it by kind.</summary>
-public sealed record Called(string Tool, string Asked, Daoris.Kernel.Outcome? Outcome = null, string? Words = null, string? Verdict = null, string? By = null, string? Tier = null, IReadOnlyList<string>? Requests = null, string? Reason = null) : LineFact;
+/// Requests the bus requests its question opened, Reason the catalogue key of why Daoris refused it with nothing asked (its Outcome `Refused`), Question a `say`'s own
+/// question, whose answer the line tells its builder. An ask the policy allows writes none: the line counts it by kind.</summary>
+public sealed record Called(string Tool, string Asked, Daoris.Kernel.Outcome? Outcome = null, string? Words = null, string? Verdict = null, string? By = null, string? Tier = null, IReadOnlyList<string>? Requests = null, string? Reason = null,
+    string? Question = null) : LineFact;
 /// <summary>The role's supervisor was asked about this streak of commitless turns (a new commit ends the streak); false when nobody supervises it.
 /// Question is the supervisor's question where the line reads its answer (`transient`); Until when a streak's wait on the supervisor reaches the owner.</summary>
 public sealed record Asked(string Role, bool Supervised, string? Question = null, DateTimeOffset? Until = null) : LineFact;
@@ -105,10 +108,15 @@ public sealed record Retrying(int Part, int Try, DateTimeOffset At) : LineFact;
 public sealed record Stopped(string Reason) : LineFact;
 /// <summary>A stopped line's run is stopped, its copy returned and its quest declined.</summary>
 public sealed record Released : LineFact;
-/// <summary>The run landed the candidate on the line at this tip; the quest is not closed until Closed.</summary>
-public sealed record LandedOn(string Tip, string Line, string Candidate) : LineFact;
-/// <summary>What the landed commit brought to the line, read from it once the run landed: the rail's Changes once the copy is returned.</summary>
-public sealed record LandedFiles(Daoris.Copies.LandedWork Work) : LineFact;
+/// <summary>The run landed the candidate on the line at this tip; the quest is not closed until Closed. Before is the line's tip before it landed, where the
+/// run knows it.</summary>
+public sealed record LandedOn(string Tip, string Line, string Candidate, string? Before = null) : LineFact;
+/// <summary>What the landing brought to the line, read from the commits once the run landed (the line before it to after): the rail's Changes once the copy is returned.</summary>
+public sealed record LandedFiles(string Commit, string Message, IReadOnlyList<LandedChange> Files) : LineFact;
+/// <summary>A file a landing changed, as the line keeps it: its path (a rename `old → new`), the lines added and removed, or that it is binary.</summary>
+public sealed record LandedChange(string Path, int Added, int Removed, bool Binary);
+/// <summary>The run returned the landed line's copy and what Daoris made for the line was tidied (or git would not): a line found closed without it is watched again.</summary>
+public sealed record Tidied : LineFact;
 /// <summary>The quest closed Done on this landed tip.</summary>
 public sealed record Closed(string Tip) : LineFact;
 /// <summary>A builder's permission ask went to the owner as this question; the line needs them until it is answered (or its part ends).</summary>
@@ -120,10 +128,12 @@ internal sealed record PartView(int Id, string Agent, string Account, string Acc
     Spent? Used = null);
 internal enum Phase { Held, Sending, Delivered, Withdrawn }
 internal sealed record WordView(int Id, string Words, Level Level, string By, string? Key, Phase Phase);
-internal sealed record TurnView(int Part, string Last);
+/// <summary>A turn's last message as its turn kept it, and the file that keeps the whole where it was longer, which only the builder's brief names.</summary>
+internal sealed record TurnView(int Part, string Last, string? Rest = null);
 
 /// <summary>A line as its facts leave it. Streak counts the turns that ended with no commit while the run waits on the build: nothing submitted yet, or a
-/// red told since the last submit (Redded); a commit ends it, and so ends the ask made for it (`Asked`), whose wait reaches the owner at AskedUntil. StoppedTurn is the part whose turn the owner stopped, until a part opens;
+/// red said about the last submit since it (Redded); a commit ends it, and so ends the ask made for it (`Asked`), whose wait reaches the owner at AskedUntil. Says
+/// are the questions the builder's `say` opened, in order. StoppedTurn is the part whose turn the owner stopped, until a part opens;
 /// Woken that a word of theirs came after it. Since is the last fact's moment; StateSince the moment the line came to stand where it stands. Faults
 /// counts the faults in a row since the line last moved on (a part opened, a turn settled, a word delivered, a commit submitted, the end), FaultAt the
 /// last one's moment: the fault's timer is read from them. Calls counts the calls Daoris served its builder.</summary>
@@ -133,9 +143,15 @@ internal sealed record LineState(
     int Failures, string? FailedWhy, DateTimeOffset? FailedAt, bool PlaceAsked, IReadOnlyList<string> OwnerAsks,
     int Tries, DateTimeOffset? RetryAt, string? TransientAsk, DateTimeOffset Since, int? StoppedTurn = null, bool Woken = false, DateTimeOffset StateSince = default,
     string? TransientQuestion = null, int Faults = 0, DateTimeOffset? FaultAt = null, IReadOnlyList<string>? TransientAsks = null, int Calls = 0,
-    DateTimeOffset? AskedUntil = null, bool Redded = false, Daoris.Copies.LandedWork? Work = null)
+    DateTimeOffset? AskedUntil = null, bool Redded = false, LandedFiles? Work = null, IReadOnlyList<string>? Says = null, bool Tidied = false)
 {
     public bool Changed => Work is not null;
+    /// <summary>Text as the builder is told it: where the whole is in a file, that file named after it. No row shows the file.</summary>
+    public static string WithRest(string text, string? rest) => rest is null ? text : $"{text}\n[The rest is in the file {rest}]";
+    /// <summary>The key of the word that tells the builder a `say`'s answer, and that word's story line (`lines.story.heard.owner`).</summary>
+    public static string HeardKey(string who, string question) => $"heard.{who}/{question}";
+    /// <summary>The builder's `say` questions whose answer it was not told yet.</summary>
+    public IEnumerable<string> OpenSays => (Says ?? []).Where(q => !Words.Any(w => w.Key?.EndsWith("/" + q, StringComparison.Ordinal) == true && w.Key.StartsWith("heard.", StringComparison.Ordinal)));
     public PartView? Open => Parts.LastOrDefault(p => p.Ended is null);
     public IReadOnlyList<WordView> Pending => [.. Words.Where(w => w.Phase == Phase.Held)];
     /// <summary>The held words the owner may still send now, change or take back: their own, at the end of the turn.</summary>
@@ -152,7 +168,8 @@ internal sealed record LineState(
 
     /// <summary>The supervisor's questions about transient episodes (TransientAsks, in order) the line waits on no more: one a fact decided, one a turn
     /// that ended well superseded, every one once the line is over. The line takes each, which withdraws one still unanswered.</summary>
-    public IEnumerable<string> Owed => (TransientAsks ?? []).Where(q => Over || q != TransientQuestion);
+    public IEnumerable<string> Owed => (TransientAsks ?? []).Where(q => Over || q != TransientQuestion)
+        .Concat((Says ?? []).Where(q => Over || Landing is not null || !OpenSays.Contains(q)));   // a say once its answer is told, every one once the line lands or ends
 
     public static LineState Of(IEnumerable<(DateTimeOffset At, LineFact Fact)> facts)
     {
@@ -172,19 +189,23 @@ internal sealed record LineState(
                 OwnerAsked q => state with { OwnerAsks = [.. state.OwnerAsks, q.Question] },
                 OwnerAnswered q => state with { OwnerAsks = [.. state.OwnerAsks.Where(x => x != q.Question)] },
                 PartTier t => state with { Parts = [.. state.Parts.Select(p => p.Id == t.Part ? p with { Tier = t.Ran } : p)] },
-                Said s => state with { Words = [.. state.Words, new WordView(s.Word, s.Words, s.Level, s.By, s.Key, Phase.Held)], Woken = state.Woken || state.StoppedTurn is not null && s.By == LinesOptions.Owner },
+                Said s => state with
+                {
+                    Words = [.. state.Words, new WordView(s.Word, WithRest(s.Words, s.Rest), s.Level, s.By, s.Key, Phase.Held)], Woken = state.Woken || state.StoppedTurn is not null && s.By == LinesOptions.Owner,
+                    Redded = state.Redded || s.By == "delivery" && (s.Commit is null || s.Commit == state.Submitted),   // a red about a candidate since replaced marks nothing
+                },
                 Finishing f => state with { Words = [.. state.Words, new WordView(f.Word, Line.FinishWords, Level.Ordinary, "lines", FinishKey, Phase.Held)] },
                 Hastened h => state with { Words = [.. state.Words.Select(w => w.Id == h.Word ? w with { Level = Level.Now } : w)], Woken = state.Woken || state.StoppedTurn is not null },
                 TurnStopped t => state with { StoppedTurn = t.Part, Running = false, Woken = false },
                 Sending s => state with { Words = Mark(state, s.Word, Phase.Sending), Running = true, Waits = null },
-                Delivered d => state with { Words = Mark(state, d.Word, Phase.Delivered), Redded = state.Redded || state.Words.Any(w => w.Id == d.Word && w.By == "delivery") },
+                Delivered d => state with { Words = Mark(state, d.Word, Phase.Delivered) },
                 Withdrawn w => state with { Words = Mark(state, w.Word, Phase.Withdrawn) },
                 Reworded r => state with { Words = [.. state.Words.Select(w => w.Id == r.Word ? w with { Words = r.Words } : w)] },
                 Unsent u => state with { Words = Mark(state, u.Word, Phase.Held), Running = false },
                 TurnEnded t when t.Part == state.StoppedTurn => state,   // the end of a turn the owner stopped: it counts toward nothing
                 TurnEnded t => state with
                 {
-                    Running = false, Turns = [.. state.Turns, new TurnView(t.Part, t.Rest is null ? t.Last : $"{t.Last}\n[The rest of this message is in the file {t.Rest}]")], Unsettled = t.Part, Tries = 0, RetryAt = null, TransientAsk = null, TransientQuestion = null,
+                    Running = false, Turns = [.. state.Turns, new TurnView(t.Part, t.Last, t.Rest)], Unsettled = t.Part, Tries = 0, RetryAt = null, TransientAsk = null, TransientQuestion = null,
                     Streak = state.Submitted is null || state.Redded ? state.Streak + 1 : state.Streak,
                 },
                 Settled => state with { Unsettled = null, Waits = null },
@@ -200,12 +221,13 @@ internal sealed record LineState(
                 Waits w when w.Why.StartsWith("fault:", StringComparison.Ordinal) => state with { Waits = w.Why, Faults = state.Faults + 1, FaultAt = at },
                 Waits w => state with { Waits = w.Why },
                 Handing h => state with { HandingTo = h.Agent },
-                Called => state with { Calls = state.Calls + 1 },
+                Called c => state with { Calls = state.Calls + 1, Says = c is { Tool: "say", Question: { } q } ? [.. state.Says ?? [], q] : state.Says },
                 Stopped s => state with { Stopped = s.Reason, Running = false },
                 Daoris.Lines.Released => state with { Released = true, Waits = null },
                 LandedOn l => state with { Landing = l },
                 Closed c => state with { Tip = c.Tip, Waits = null },
-                LandedFiles f => state with { Work = f.Work },
+                LandedFiles f => state with { Work = f },
+                Daoris.Lines.Tidied => state with { Tidied = true },
                 _ => state,
             }) with { Since = at };
             // What a turn spent counts whatever came of it: a stopped turn's, and what a part's end holds.

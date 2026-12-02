@@ -82,7 +82,8 @@ proof nor the proof of the merge result sees them differ, and a generated file t
 - **Checks**: each gate runs as a process in the run's copy (the kernel's held processes), a heavy gate under the
   machine lease kind `heavy`, each with its deadline. A verdict is keyed by the candidate's tree and the gate's name, so a
   candidate with the same tree reuses it. A red's findings are the last lines of its output, kept in the run's folder, each line as a row may show it (the copy's root relative, the home `~`:
-  `CopyPaths.Scrubbed`). A red on a gate the candidate's own `daoris.json` declares otherwise says so (`Red.Moved`): the gate runs as the line declares it all the same.
+  `CopyPaths.Scrubbed`, its roots read once a gate). A red on a gate the candidate's own `daoris.json` declares otherwise says so (`Red.Moved`), on the candidate as on
+  the merge result: the gate runs as the line declares it all the same. A gate's row says it ran in a proof copy of its own, never the builder's.
 - **The reader**: an agent of another family than the builder's (Agents), started in the copy with a read-only answer to
   every permission ask, given the change against the line and the repository's brief; its last message begins `PASS` or
   `RED` and the rest are findings. A reading is keyed by the candidate's change: a clean replay keeps it.
@@ -105,7 +106,8 @@ about one candidate never passes the next and none is left open.
 Landing on a line is one at a time: a lease kind `land:<repo>:<line>` with one place. Code merges the candidate into the
 line through Copies (new members: `MergeToLineAsync` makes a merge commit, or fast-forwards when the line is an ancestor;
 `PushAsync` runs the network git when the declaration says `push`), then asks Copies' proof. `Landed` is written once,
-with the first line commit seen (a sticky witness).
+with the first line commit seen (a sticky witness) and the line's tip before it landed (`Before`: the tip its merge was proved on, or the one a route was
+last asked at; none where the candidate was found landed with nothing asked), which what the landing brought is read from.
 
 A line that moved since the gates ran is proved again as merged: where merging the candidate into the line makes a tree other than
 the candidate's (`MergeResultAsync`), each declared gate runs on that tree in a copy of its own (`prove/<run>`, held `<run>:merge`),
@@ -129,7 +131,7 @@ At each act the line is first brought up to `origin`'s (`FetchLineAsync`, fast-f
 a line that diverged is never moved and is a `git` block that says so), then Copies' proof is read; then the run's branch is pushed where `push` is
 declared and the route is asked through `IRoutes` to perform under the key `<run>/<commit>`, told the push remote's address that Copies reads with its
 user-info left out (`RemoteAsync`; none, or a path on this machine, is a `git` block that says so, nothing pushed or performed; D388): a `Routed` fact
-records the perform as intended before it is sent, and again with the bus request that carries it. The run waits on `route`: each request's end wakes
+records the perform as intended before it is sent, and again with the bus request that carries it, each with the line's tip it was asked at. The run waits on `route`: each request's end wakes
 it, and until Copies finds the candidate on the line its recheck looks again (1, 4, 16 minutes, then every 16, once a round however many blocks the
 round writes). A pass (the perform's, or a state's that it stands open or merged) is told, and each recheck asks the key's state (`route.state@1`)
 again; a merge it names is a hint. A perform that did nothing (red) is told, then performed again at the recheck; any other perform that did not pass

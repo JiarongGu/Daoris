@@ -1,7 +1,7 @@
 namespace Daoris.Kernel;
 
-/// <summary>What the role's holder answered to a requirement.</summary>
-public sealed record HolderAnswer(Outcome Outcome, string? Findings);
+/// <summary>What the role's holder answered to a requirement, and the actor that answered (the owner's at a question's exit).</summary>
+public sealed record HolderAnswer(Outcome Outcome, string? Findings, string? By = null);
 
 /// <summary>What Delivery needs of the work unit: a question to the holder of a role as the last party of an ask, and whether a landing is the
 /// owner's. A question is waited on as a fact, never inside a look: its answer comes as the question's answered fact, or `TimedOut` at its deadline,

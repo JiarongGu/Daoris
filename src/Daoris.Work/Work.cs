@@ -213,7 +213,7 @@ public sealed class Work : IWork, IDisposable
     internal async Task<HolderAnswer> HolderAnswerAsync(string question, CancellationToken ct)
     {
         var answered = await AnsweredAsync(new QuestionId(question), ct);
-        return new HolderAnswer(answered.Outcome, answered.Words);
+        return new HolderAnswer(answered.Outcome, answered.Words, answered.By);
     }
 
     /// <summary>A question as its facts leave it, else null.</summary>
@@ -225,6 +225,9 @@ public sealed class Work : IWork, IDisposable
     /// <summary>A deadline a day past the longest a question may wait vacant (the casting's `vacancyHours`), so one nobody holds reaches the owner at its
     /// exit with a day to answer it, never ending as it does.</summary>
     internal DateTimeOffset PastVacancy(DateTimeOffset now) => now + TimeSpan.FromHours(questions.Casting.Read().VacancyHours) + TimeSpan.FromDays(1);
+
+    /// <summary>A role holder's turn on a question (the casting's `turnMinutes`), read now.</summary>
+    public TimeSpan Turn => TimeSpan.FromMinutes(questions.Casting.Read().TurnMinutes);
 
     /// <summary>An ask's words and requirements, and the quests it became so far.</summary>
     internal (AskState? Ask, IReadOnlyList<QuestState> Quests) AskOf(AskId ask) =>

@@ -37,7 +37,7 @@ internal static class StoryRows
             {
                 // Daoris's nudge is one line in the reader's language that says what it reminded the builder of, opening to the words it was told, as written.
                 var told = $"said/{line}/{i.ToString("D6", CultureInfo.InvariantCulture)}";
-                yield return new Row($"story/{line}/{i.ToString("D6", CultureInfo.InvariantCulture)}", StoryKind, 0, Say("lines.story." + nudge), null, RowState.Idle, null, at, null, [], new Evidence("said", at, null), [told], Shape.Fold, Class: Class(fact));
+                yield return new Row($"story/{line}/{i.ToString("D6", CultureInfo.InvariantCulture)}", StoryKind, 0, Say("lines.story." + nudge.Split('/')[0]), null, RowState.Idle, null, at, null, [], new Evidence("said", at, null), [told], Shape.Fold, Class: Class(fact));
                 yield return new Row(told, StoryKind, 0, title, detail, RowState.Idle, null, at, null, [], new Evidence("said", at, null), [], Shape.SaidAgent);
                 continue;
             }
@@ -85,7 +85,7 @@ internal static class StoryRows
     {
         Started s => (Say(LinesWords.StoryStarted, ("title", s.Title)), null),
         PartOpened p => (Say(LinesWords.StoryPartOpened, ("agent", p.Agent), ("account", p.Account)), null),
-        Said s => (Text.Written(Cut(s.Words)), s.By switch { "lines" => Say(LinesWords.StorySaidLines), "delivery" => Say(s.Key?.EndsWith(":moved", StringComparison.Ordinal) == true ? LinesWords.StorySaidDeliveryMoved : LinesWords.StorySaidDelivery), _ => new Text(new Words(LinesWords.StorySaid, null, new Dictionary<string, Words> { ["by"] = Speaker(line, s.By) }), null) }),
+        Said s => (Text.Written(Cut(s.Rest is null ? s.Words : s.Words + "…")), s.By switch { "lines" => Say(LinesWords.StorySaidLines), "delivery" => Say(s.Key?.EndsWith(":moved", StringComparison.Ordinal) == true ? LinesWords.StorySaidDeliveryMoved : LinesWords.StorySaidDelivery), _ => new Text(new Words(LinesWords.StorySaid, null, new Dictionary<string, Words> { ["by"] = Speaker(line, s.By) }), null) }),
         TurnEnded t => (Text.Written(t.Rest is null ? t.Last : t.Last + "…"), Say(LinesWords.StoryTurn, ("part", t.Part.ToString(CultureInfo.InvariantCulture)))),   // whole, as its turn kept it
         PartEnded e => (Say(LinesWords.StoryPartEnded, ("part", e.Part.ToString(CultureInfo.InvariantCulture)), ("how", e.How)), null),
         Submitted s => (Say(LinesWords.StorySubmitted, ("commit", Short(s.Commit))), Text.Written(s.Commit)),   // a rule says the short commit; its detail keeps the whole
