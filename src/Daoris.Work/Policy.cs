@@ -29,6 +29,7 @@ sealed class Policy
 {
     public const string PolicyChange = "policy.change";
     const string Record = "risk", Writing = "risk-write";
+    internal const string Clear = "clear";   // a console row of this class removes the row at its kind, place and paths
     internal const string Allow = "allow", Owner = "owner", Reviewed = "role:", Seeded = "seed";
     internal const string Always = "always-";   // the verb of the owner's "always" at a scope, a role's after a colon: `always-machine`, `always-room:supervisor`
     static readonly TimeSpan UsesWithin = TimeSpan.FromMinutes(1);
@@ -255,7 +256,7 @@ sealed class Policy
     static string Digest(IReadOnlyList<RiskRow> rows) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(rows, new JsonSerializerOptions(JsonSerializerDefaults.Web))))).ToLowerInvariant();
 
-    /// <summary>Proposes rows, each laid over the record as a pick that replaces its own row (the same kind, place and paths) and leaves every other as it is; what they change
+    /// <summary>Proposes rows, each laid over the record as a pick that replaces its own row (the same kind, place and paths) and leaves every other as it is, or clears it where its class is `clear` (the console's word for it); what they change
     /// over the record is the proposal's picks. A console's proposal and the window's are the same fact.</summary>
     public Proposal Propose(IReadOnlyList<RiskRow> rows)
     {
@@ -263,11 +264,11 @@ sealed class Policy
         foreach (var row in rows)
         {
             if (row?.Kind == PolicyChange) throw WorkWords.Refuse("policy.change is fixed", WorkWords.RefusedFixed);
-            if (!Valid(row)) throw WorkWords.Refuse("a row names a known kind, a place and a class", WorkWords.RefusedRow);
+            if (!Valid(row?.Class == Clear ? row with { Class = "none" } : row)) throw WorkWords.Refuse("a row names a known kind, a place and a class", WorkWords.RefusedRow);
             if (row!.Paths is not null && !Pathed.Contains(row.Kind)) throw WorkWords.Refuse("only a landing's row names files", WorkWords.RefusedPaths);
         }
         Proposal proposal;
-        lock (gate) proposal = Write(Apply(RowsOf(Load().File), rows.Select(r => new RiskPick(r.Kind, r.Place, r, r.Paths))));
+        lock (gate) proposal = Write(Apply(RowsOf(Load().File), rows.Select(r => new RiskPick(r.Kind, r.Place, r.Class == Clear ? null : r, r.Paths))));
         Changed?.Invoke();
         return proposal;
     }

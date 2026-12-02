@@ -25,7 +25,7 @@ production. Builders read this note and `06-work-harvest.md`.
   and `policy.change` is owner and fixed. A record that already holds rows is not given the starting rows. Settings shows each act's class and, for a landing,
   the row with paths as its own entry beside it (picked, cleared, its files edited as a line a glob), each through the same proposal and accept; the console's
   `policy propose kind:place:class[:role]` lays its rows as picks over the record (each replaces the row of its own kind, place and no paths, all others
-  stay) and has no syntax for paths. The landing's card says the owner is asked because the change touches files the settings name only where the deciding row has
+  stay; `kind:place:clear` removes it) and has no syntax for paths. The landing's card says the owner is asked because the change touches files the settings name only where the deciding row has
   paths. An unreadable record
   classes every act `owner` and says so once; an unknown class reads `owner`. The record lives in the home, never in a
   repository: a branch cannot loosen it.

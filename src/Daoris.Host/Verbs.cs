@@ -158,7 +158,7 @@ sealed class Verbs(Home home, Units units, Action pressed)
         return "answered";
     }
 
-    /// <summary>Rows as `kind:place:class[:role]`.</summary>
+    /// <summary>Rows as `kind:place:class[:role]`, or `kind:place:clear` to remove the row there.</summary>
     async Task<string> ProposeAsync(string[] rows, CancellationToken ct)
     {
         var parsed = rows.Select(r => r.Split(':')).Select(p => p.Length is 3 or 4 ? new RiskRow(p[0], p[1], p[2], p.Length == 4 ? p[3] : null)
