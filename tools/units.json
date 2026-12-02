@@ -87,7 +87,7 @@
         "src/Daoris.Plugins.Tests/"
       ],
       "ceiling": {
-        "production": 821,
+        "production": 828,
         "tests": 744
       }
     },

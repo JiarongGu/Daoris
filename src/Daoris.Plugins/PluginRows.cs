@@ -48,8 +48,9 @@ sealed class PluginRows(Plugins plugins, IClock clock) : IRowSource
             var granted = listed.ToDictionary(p => "plugin/" + p.Id, p => p.Granted);
             feed.Apply([.. listed.Select(p =>
             {
-                var (state, act) = !p.On ? (RowState.Off, "on") : plugins.IsRunning(p.Id) ? (RowState.Working, "off") : (RowState.Idle, "off");
-                return new Row("plugin/" + p.Id, Kind, 0, Text.Written(p.Id), Detail(p), state, null, null, null,
+                var since = p.On ? plugins.RunningSince(p.Id) : null;
+                var (state, act) = !p.On ? (RowState.Off, "on") : since is not null ? (RowState.Working, "off") : (RowState.Idle, "off");
+                return new Row("plugin/" + p.Id, Kind, 0, Text.Written(p.Id), Detail(p), state, null, since, null,
                     [new Act(act, new Words("plugins.act." + act), act == "off")], new Evidence("read", read, null), [], Subject: p.Id);
             })], row => RowFeed.Content(row with { Evidence = row.Evidence with { AsOf = default } }) + granted[row.Id]);
         }

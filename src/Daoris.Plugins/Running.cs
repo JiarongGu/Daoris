@@ -31,9 +31,10 @@ public sealed partial class Plugins
 
     sealed record Emitted(string Kind, string Subject);
 
-    sealed class Running(string id, Actor actor, HeldProcess process, int queue)
+    sealed class Running(string id, Actor actor, HeldProcess process, int queue, DateTimeOffset since)
     {
         public readonly string Id = id;
+        public readonly DateTimeOffset Since = since;
         public readonly Actor Actor = actor;
         public readonly HeldProcess Process = process;
         public readonly HashSet<string> Open = [];
@@ -58,6 +59,11 @@ public sealed partial class Plugins
     readonly CancellationTokenSource life = new();
 
     /// <summary>Whether the plugin's process runs now.</summary>
+    internal DateTimeOffset? RunningSince(string id)
+    {
+        lock (gate) return running.TryGetValue(id, out var r) ? r.Since : null;
+    }
+
     internal bool IsRunning(string id)
     {
         lock (gate) return running.ContainsKey(id);
@@ -186,7 +192,7 @@ public sealed partial class Plugins
             options.Actors.End(actor, "did not start");
             throw;
         }
-        var r = new Running(id, actor, process, options.Queue);
+        var r = new Running(id, actor, process, options.Queue, options.Clock.Now);
         r.Peer = new LinePeer(process, (method, message) => Heard(r, method, message), options.Log);
         r.Done = r.Peer.Ended.ContinueWith(read => EndedAsync(r, read), TaskScheduler.Default).Unwrap();
         _ = Task.Run(() => WriteAsync(r));
