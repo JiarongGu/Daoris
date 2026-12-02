@@ -177,6 +177,7 @@
         "tools/size-census.ts",
         "tools/references-census.ts",
         "tools/sleeps-census.ts",
+        "tools/duplicates-census.ts",
         "tools/decision-status.ts",
         "tools/worktree-setup.mjs",
         "tools/worktree-remove.mjs",

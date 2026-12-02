@@ -32,6 +32,12 @@ function lines(file: string): number {
 const sum = (list: string[], dirs: string[], root: string, keep: (f: string) => boolean = () => true) =>
   list.reduce((n, f) => (dirs.some((d) => under(f, d)) && keep(f) ? n + lines(join(root, f)) : n), 0);
 
+const isProduction = (f: string) => !testFile.test(f);
+
+// The production files of every unit, as the rows count them; the duplicates census reads these.
+export const production = (root: string, config: Config = loadConfig(root)) =>
+  tracked(root).filter((f) => isProduction(f) && config.units.some((u) => u.paths.some((d) => under(f, d))));
+
 export function loadConfig(root: string): Config {
   return JSON.parse(readFileSync(join(root, "tools", "units.json"), "utf8"));
 }
@@ -39,7 +45,7 @@ export function loadConfig(root: string): Config {
 export function census(root: string, config: Config = loadConfig(root)) {
   const list = tracked(root);
   const rows: Row[] = config.units.map((unit) => {
-    const production = sum(list, unit.paths, root, (f) => !testFile.test(f));
+    const production = sum(list, unit.paths, root, isProduction);
     const tests = sum(list, unit.paths, root, (f) => testFile.test(f)) + sum(list, unit.tests, root);
     return { id: unit.id, production, tests, unit, over: unit.enforced !== false && (production > unit.ceiling.production || tests > unit.ceiling.tests) };
   });

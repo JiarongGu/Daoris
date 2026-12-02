@@ -37,6 +37,19 @@ files git tracks under each unit's test folders, and compares the count with `sl
 the count is above it or the ceiling is not recorded; the ceiling is lowered by hand when the count falls. A test waits on
 the event it means, never on time.
 
+## `tools/duplicates-census.ts`
+
+Finds code the units hold twice, so a near-copy is caught the day it appears. It reads the production files the size
+census counts and normalises each line (trimmed, whitespace collapsed; blank lines, comment-only lines and lines of
+braces or brackets alone dropped). Every run of 8 normalised lines found in two places, two files or one file 8 or more
+lines apart, is reported; overlapping runs of one pair of places merge into one block, printed as its places
+(`file:line-line`) and its length. At 7 the files' `using` and `import` headers begin to match; at 8 every block is
+repeated logic. `tools/duplicates.json` lists the accepted pairs by both files and an anchor (a hash of the block's first
+normalised line, so it survives the file shifting), each with a one-line reason. Exit 1 on a block the list does not
+hold, and on an entry that no longer occurs, so the list shrinks with the code. A red is fixed by extracting the shared
+shape, never by adding to the list: the list is for duplicates that are right by design, and for the debt the gate
+started with (each marked so), which leaves the list as it is extracted.
+
 ## `tools/rebuild-checks.ts`
 
 The check set for one landing, in order, stopping at the first red, each step's wall time printed, the whole under five
@@ -44,7 +57,8 @@ minutes:
 
 1. `dotnet build Daoris.Rebuild.slnx -warnaserror` when the solution exists;
 2. `dotnet test Daoris.Rebuild.slnx --no-build` when it holds a test project;
-3. `node tools/size-census.ts`, `node tools/references-census.ts` and `node tools/sleeps-census.ts`;
+3. `node tools/size-census.ts`, `node tools/references-census.ts`, `node tools/sleeps-census.ts` and
+   `node tools/duplicates-census.ts`;
 4. the private-name scan: `daoris check names`, the doctrine executable from the solution's build (D381); it passes only when it says so;
 5. `node --test tools/rebuild/` (the kit's own tests).
 
@@ -68,7 +82,8 @@ Every git call has a deadline; output goes to `local/land/<branch>.log`. `--dry-
 ## Tests
 
 `tools/rebuild/*.test.ts` with `node:test`: the census on a fixture tree under `_fixtures/` (a unit over its ceiling
-fails; `--cut-over` refuses a total that did not fall), land's refusals (a dirty main, a commit without the line, a
+fails; `--cut-over` refuses a total that did not fall; a block two files share is reported unless listed, and a listed
+one gone fails), land's refusals (a dirty main, a commit without the line, a
 conflict) on a scratch repository made under `_fixtures/`. No test waits on time.
 
 ## Out of this slice

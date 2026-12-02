@@ -23,6 +23,7 @@ export function steps(dir: string): Step[] {
     { name: "census", cmd: [process.execPath, join(kitDir, "size-census.ts")] },
     { name: "references", cmd: [process.execPath, join(kitDir, "references-census.ts")] },
     { name: "sleeps", cmd: [process.execPath, join(kitDir, "sleeps-census.ts")] },
+    { name: "duplicates", cmd: [process.execPath, join(kitDir, "duplicates-census.ts")] },
     { name: "decisions", cmd: [process.execPath, join(kitDir, "decision-status.ts"), "--check"] },
     // The doctrine executable the solution's build made: managed parts, private names, links, the brief's budget (D381).
     {
