@@ -33,7 +33,8 @@
   "plugins.refused.entry": { "en": "An entry of its {section} has no plain name", "zh": "它的 {section} 中有一项没有简单名称" },
   "plugins.refused.for": { "en": "Its secret {name} does not say what it is for", "zh": "它的密钥 {name} 没有说明用途" },
   "plugins.refused.secret": { "en": "{plugin} was not granted the secret {name}: its manifest does not ask for it", "zh": "{plugin} 未获授予密钥 {name}：其清单没有请求它" },
-  "plugins.refused.unset": { "en": "The secret {name} that {plugin} asks for is not set: keep it in the Studio's Secrets", "zh": "{plugin} 请求的密钥 {name} 尚未设置：请在工作室的“密钥”中保存它" },
+  "plugins.refused.unset": { "en": "The secret {name} that {plugin} asks for cannot be read: it is not set, or the store will not read; see the Studio's Secrets", "zh": "{plugin} 请求的密钥 {name} 无法读取：它尚未设置，或密钥存储无法读取；请查看工作室的“密钥”" },
+  "plugins.refused.secret-name": { "en": "Its secret {name} is not a secret's name: letters, digits, '-', '_' and '.'", "zh": "它的密钥 {name} 不是有效的密钥名称：只能包含字母、数字、“-”、“_”和“.”" },
   "plugins.refused.twice": { "en": "Its {section} names {name} twice", "zh": "它的 {section} 两次列出 {name}" },
   "plugins.refused.outside": { "en": "Its command {command} starts a program outside its own folder", "zh": "其命令 {command} 会启动其文件夹之外的程序" }
 }

@@ -100,6 +100,7 @@ public static class Places
         .. DeskPin(rows) is { } pin ? [pin] : Array.Empty<Section>(),
         new Section("side/accounts", "views.studio.accounts", Ids(accounts), Opens: "studio"),
         new Section("side/repositories", "views.studio.repositories", Ids(repositories), Opens: "studio"),
+        new Section("side/secrets", "views.studio.secrets", Ids(ByTitle(OfKind(rows, "secret"))), Opens: "studio"),
     ], []);
 
     /// <summary>What the plugins say, plugin by plugin and entry by entry, each entry's rows in the order its plugin gave them (the entry row's children).</summary>

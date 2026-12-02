@@ -83,8 +83,18 @@ public sealed partial class Plugins : IRoutes, IAsyncDisposable
         return granted;
     }
 
-    /// <summary>Told that the owner kept, replaced or forgot a secret.</summary>
-    public void SecretChanged(string secret) { }
+    /// <summary>Told that the owner kept, replaced or forgot a secret: each running plugin whose granted surface names it is ended (what it had open ends
+    /// Broken), so it holds no value the owner took back and asks again at its next start.</summary>
+    public void SecretChanged(string secret)
+    {
+        string[] ids;
+        lock (gate) ids = [.. running.Keys];
+        foreach (var id in ids)
+        {
+            try { if (Serving(id).Surface.ContainsKey("secrets/" + secret)) Stop(id, $"the secret {secret} changed"); }
+            catch (PluginRefusedException) { }   // switched off or updated meanwhile: ended by that
+        }
+    }
 
     /// <summary>The plugin's own folder for what it keeps, kept across updates; never its sign-in, which comes from the owner's secrets or a CLI's own login (D389).</summary>
     public string DataOf(string id) => Directory.CreateDirectory(Path.Combine(options.Folder, id, "data")).FullName;

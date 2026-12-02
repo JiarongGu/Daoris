@@ -1,3 +1,5 @@
+using System.Text;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading.Channels;
@@ -11,8 +13,13 @@ namespace Daoris.Plugins;
 /// to it. It is started when something is due to it and ended when idle; its end, a crash among them, ends what it had open `Broken`. Its wire is
 /// bounded: a plugin that lets its queue fill or a write overrun, writes a line past its bound, or sends too much in a second is ended `Broken`, and
 /// nothing it does holds the Host. A secret its granted surface asks for is handed to it alone, as the reply to its `secret.read@1` request over its stdio,
-/// never in its arguments, its environment or the journal (D389); every value handed out is known here, in memory alone, and whatever the plugin sends
-/// (its answers' words, its rows, what it emits, its error stream) has each replaced by its marker (`[secret github-token]`) before anything reads it.</summary>
+/// never in its arguments, its environment or the journal (D389). Each value handed out, and at its start each value its granted surface names (so a copy
+/// it kept is caught too), is known here in memory alone in every form it may be echoed in: as it is, URI-escaped, JSON-escaped, and in base64 at each of the
+/// three byte offsets it can start at (`base64("user:" + value)` among them), cut to the six or more characters the value alone decides. Whatever the plugin
+/// sends as free text (its answers' words, its rows, the subjects it emits, a method it names, its error stream) has each replaced by its marker
+/// (`[secret github-token]`) before anything reads it, and a value cut across the end of one line of its error stream and the start of the next is caught
+/// where each part is four characters or more. What the wire matches (a request's id, an outcome, a key, a kind, a secret's name) is never scrubbed, so a
+/// short value cannot break it. Not caught: a value cut into smaller pieces, across more lines or across a frame's fields, or encoded another way.</summary>
 public sealed partial class Plugins
 {
     /// <summary>A request's answerer when a plugin answers it: `plugin:&lt;id&gt;`.</summary>
@@ -30,6 +37,11 @@ public sealed partial class Plugins
     static readonly string[] Profile = ["USERPROFILE", "HOMEDRIVE", "HOMEPATH", "APPDATA", "LOCALAPPDATA", "HOME"];
     /// <summary>A plugin's request for a secret by name, answered by its id with the value or a refusal that says why.</summary>
     public const string SecretRead = "secret.read@1";
+    /// <summary>The fields of a frame the wire matches against what this unit knows; every other string a plugin sends is free text, scrubbed.</summary>
+    static readonly string[] Matched = ["request", "outcome", "key", "kind", "name"];
+    /// <summary>The shortest base64 cut of a value kept as one of its forms (a shorter one would match ordinary words), and the shortest part of a value cut
+    /// across two lines of the error stream that is masked.</summary>
+    const int Shortest = 6, Part = 4;
 
     sealed record Emitted(string Kind, string Subject);
 
@@ -57,7 +69,7 @@ public sealed partial class Plugins
     readonly Dictionary<string, FactLog<Emitted>> emitted = [];
     readonly Dictionary<string, IDisposable> heard = [];
     readonly Dictionary<string, (string Id, string Entry)> rowsAsked = [];   // each open request about a plugin's rows, and the entry it asks about
-    readonly Dictionary<string, string> handed = new(StringComparer.Ordinal);   // each secret's value handed to a plugin, and its name: in memory, never logged
+    readonly Dictionary<string, string> handed = new(StringComparer.Ordinal);   // each form of each secret's value known, and its name: in memory, never logged
     readonly CancellationTokenSource life = new();
 
     /// <summary>How many requests about plugins' rows this unit holds open, each with the entry it asks about.</summary>
@@ -179,6 +191,7 @@ public sealed partial class Plugins
     Running Start(string id)
     {
         var manifest = Serving(id);
+        foreach (var name in manifest.Of("secrets")) if (options.Secrets?.Read(name) is { } kept) Know(name, kept);   // a copy it kept is caught as well
         var (app, data) = (AppOf(id), DataOf(id));
         string Fill(string word) => word.Replace("${plugin}", app).Replace("${data}", data);
         var temp = Directory.CreateDirectory(Path.Combine(data, "temp")).FullName;
@@ -207,7 +220,7 @@ public sealed partial class Plugins
                 await foreach (var line in process.ErrorLines)
                 {
                     if (!Within(ref r.Said)) { Break(r, $"it wrote more than {options.Rate} lines to its error stream in a second"); return; }
-                    options.Log($"plugin {id}: {Scrub(line)}");
+                    options.Log($"plugin {id}: {ScrubLine(line)}");
                 }
             }
             catch (InvalidDataException e) { Break(r, $"its error stream: {e.Message}"); }
@@ -245,8 +258,7 @@ public sealed partial class Plugins
     void Heard(Running r, string method, JsonObject message)
     {
         lock (gate) if (r.Why is not null) return;
-        message = (JsonObject)Scrubbed(message)!;
-        var p = message["params"] as JsonObject;
+        var p = message["params"] is JsonObject sent ? new JsonObject(sent.Select(f => KeyValuePair.Create(f.Key, Matched.Contains(f.Key) ? f.Value?.DeepClone() : Scrubbed(f.Value)))) : null;
         if (method == SecretRead && message["id"] is JsonValue id)
         {
             var reply = new JsonObject { ["id"] = id.DeepClone() };
@@ -254,7 +266,7 @@ public sealed partial class Plugins
             catch (PluginRefusedException e)
             {
                 reply["error"] = new JsonObject { ["code"] = -32001, ["message"] = e.Message };
-                options.Log($"plugin {r.Id}: refused a secret: {e.Message}");
+                options.Log($"plugin {r.Id}: refused a secret: {Scrub(e.Message)}");
             }
             Send(r, reply);
             return;
@@ -274,7 +286,7 @@ public sealed partial class Plugins
                 options.Log($"plugin {r.Id}: refused its rows for {entry}: {refused}");
             var outcome = Enum.TryParse<Outcome>(LinePeer.Text(p?["outcome"]), out var o) && Enum.IsDefined(o) ? o : Outcome.Broken;
             if (open) options.Bus.End(request, outcome, LinePeer.Text(p?["words"]) ?? "", r.Actor);
-            else options.Log($"plugin {r.Id}: refused its answer to {request}, which is not open to it");
+            else options.Log($"plugin {r.Id}: refused its answer to {Scrub(request)}, which is not open to it");
             Rest(r);
         }
         else if (method == "emit" && kind is not null && subject is not null && !kind.Contains('/') && kind.IndexOf('@') > 0 && !kind.EndsWith('@'))
@@ -282,27 +294,72 @@ public sealed partial class Plugins
             if (!Within(ref r.Emits)) Break(r, $"it emitted more than {options.Rate} facts in a second");
             else lock (gate) emitted[r.Id].Append(new Emitted($"{r.Id}/{kind}", subject), new Envelope($"{r.Id}/{kind}", subject, r.Actor.Id));
         }
-        else options.Log($"plugin {r.Id}: refused a frame it may not send: {method} {kind}");
+        else options.Log($"plugin {r.Id}: refused a frame it may not send: {Scrub($"{method} {kind}")}");
     }
 
-    /// <summary>The secret's value for the plugin whose surface, switched on and granted, asks for it by name; refused, saying why, where it does not or none is set.</summary>
+    /// <summary>The secret's value for the plugin whose surface, switched on and granted, asks for it by name, its forms known from now on; refused, saying why,
+    /// where it does not, or none can be read (not set, or the store will not read).</summary>
     string Hand(Running r, string name)
     {
         if (!Serving(r.Id).Surface.ContainsKey("secrets/" + name)) throw Manifest.Refuse($"the plugin {r.Id} was not granted the secret {name}: its manifest does not ask for it", "plugins.refused.secret", ("plugin", r.Id), ("name", name));
-        var value = options.Secrets?.Read(name) ?? throw Manifest.Refuse($"the secret {name} that the plugin {r.Id} asks for is not set: keep it in the Studio's Secrets", "plugins.refused.unset", ("plugin", r.Id), ("name", name));
-        lock (gate) handed[value] = name;
+        var value = options.Secrets?.Read(name) ?? throw Manifest.Refuse($"the secret {name} that the plugin {r.Id} asks for cannot be read: it is not set, or the store will not read; see the Studio's Secrets", "plugins.refused.unset", ("plugin", r.Id), ("name", name));
+        Know(name, value);
         return value;
     }
 
-    /// <summary>The words with each value handed out replaced by its secret's marker, the longest first.</summary>
+    /// <summary>Each form of the value is known from now on as its secret's.</summary>
+    void Know(string name, string value)
+    {
+        lock (gate) foreach (var form in Forms(value).Where(f => f.Length > 0)) handed[form] = name;
+    }
+
+    /// <summary>The forms a value may be echoed in: as it is; URI-escaped (as .NET and as JavaScript's `encodeURIComponent` escape it); JSON-escaped (as
+    /// JavaScript's `JSON.stringify` and as .NET write it); and in base64 at each of the three byte offsets it can start at, cut to the characters the value
+    /// alone decides, where they are six or more.</summary>
+    static IEnumerable<string> Forms(string value)
+    {
+        var uri = Uri.EscapeDataString(value);
+        string[] plain = [value, uri, uri.Replace("%21", "!").Replace("%27", "'").Replace("%28", "(").Replace("%29", ")").Replace("%2A", "*"),
+            JsonEncodedText.Encode(value, JavaScriptEncoder.UnsafeRelaxedJsonEscaping).ToString(), JsonEncodedText.Encode(value).ToString()];
+        var bytes = Encoding.UTF8.GetBytes(value);
+        return plain.Concat(Enumerable.Range(0, 3).Select(shift => (shift, from: (8 * shift + 5) / 6, to: 8 * (shift + bytes.Length) / 6)).Where(c => c.to - c.from >= Shortest)
+            .Select(c => Convert.ToBase64String([.. new byte[c.shift], .. bytes])[c.from..c.to])).Distinct();
+    }
+
+    static string Marker(string name) => $"[secret {name}]";
+
+    /// <summary>The words with each known form replaced by its secret's marker, the longest first.</summary>
     string Scrub(string words)
     {
         lock (gate)
-            foreach (var (value, name) in handed.OrderByDescending(h => h.Key.Length)) words = words.Replace(value, $"[secret {name}]", StringComparison.Ordinal);
+            foreach (var (form, name) in handed.OrderByDescending(h => h.Key.Length)) words = words.Replace(form, Marker(name), StringComparison.Ordinal);
         return words;
     }
 
-    /// <summary>A copy of what the plugin sent with every string in it scrubbed.</summary>
+    /// <summary>A line of the error stream scrubbed; and where it ends with the start of a form, or begins with its end (a value cut across this line and the
+    /// one before or after), that part too, where it is at least <see cref="Part"/> characters.</summary>
+    string ScrubLine(string line)
+    {
+        line = Scrub(line);
+        lock (gate)
+            foreach (var (form, name) in handed)
+            {
+                if (Cut(line, form, true) is var head and > 0) line = line[..^head] + Marker(name);
+                if (Cut(line, form, false) is var tail and > 0) line = Marker(name) + line[tail..];
+            }
+        return line;
+    }
+
+    /// <summary>The longest part of the form, shorter than it and at least <see cref="Part"/> characters, that the line ends with as its start (or begins with
+    /// as its end); 0 where none.</summary>
+    static int Cut(string line, string form, bool atEnd)
+    {
+        for (var k = Math.Min(form.Length - 1, line.Length); k >= Part; k--)
+            if (atEnd ? line.AsSpan()[^k..].SequenceEqual(form.AsSpan(0, k)) : line.AsSpan(0, k).SequenceEqual(form.AsSpan()[^k..])) return k;
+        return 0;
+    }
+
+    /// <summary>A copy of what the plugin sent as free text with every string in it scrubbed.</summary>
     JsonNode? Scrubbed(JsonNode? node) => node switch
     {
         JsonObject o => new JsonObject(o.Select(p => KeyValuePair.Create(p.Key, Scrubbed(p.Value)))),

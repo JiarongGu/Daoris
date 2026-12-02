@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Daoris.Kernel;
 
 namespace Daoris.Plugins;
 
@@ -75,6 +76,7 @@ public sealed partial record Manifest(string Id, string Version, int Wire, IRead
             {
                 var name = section is "subscribes" or "cli" ? (entry.ValueKind == JsonValueKind.String ? entry.GetString() : null) : Text(entry, "name");
                 if (string.IsNullOrEmpty(name) || name.Contains('/') || name.Contains('@')) throw Refuse($"an entry of its '{section}' has no plain name", "plugins.refused.entry", ("section", section));
+                if (section == "secrets" && !ISecrets.Named(name)) throw Refuse($"its secret '{name}' is not a secret's name: letters, digits, '-', '_' and '.'", "plugins.refused.secret-name", ("name", name));
                 if (section == "secrets" && string.IsNullOrWhiteSpace(Text(entry, "for"))) throw Refuse($"its secret {name} does not say what it is for", "plugins.refused.for", ("name", name));
                 if (!surface.TryAdd($"{section}/{name}", JsonSerializer.Serialize(entry))) throw Refuse($"its '{section}' names {name} twice", "plugins.refused.twice", ("section", section), ("name", name));
             }

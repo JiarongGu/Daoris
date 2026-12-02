@@ -59,7 +59,11 @@ sealed class Units : IDisposable
         Actors = new Actors(home.Sub("actors"), clock);   // a new epoch: the actors of the one before are ended as interrupted
         Bus = new Bus(home.Sub("bus"), clock, Actors.Mint(ActorKind.Job, null, false, new ActorScope("bus")), log);
         Work = new WorkUnit(new WorkOptions(home.Sub("work"), Bus, clock, Actors) { Gone = run => Delivery?.Gone(run) == true });   // a run's ended questions leave with its row
-        Secrets = new Daoris.Secrets.Secrets(new Daoris.Secrets.SecretOptions(home.Sub("secrets"), clock) { GrantedTo = name => Plugins?.GrantedTo(name) ?? [] });
+        Secrets = new Daoris.Secrets.Secrets(new Daoris.Secrets.SecretOptions(home.Sub("secrets"), clock)
+        {
+            GrantedTo = name => Plugins?.GrantedTo(name) ?? [],
+            Changed = name => Plugins?.SecretChanged(name),   // a running plugin that names it is ended, and asks again
+        });
         Plugins = new PluginsUnit(new PluginOptions(home.Sub("plugins"), Bus, Actors, clock) { Log = log, Secrets = Secrets, Granted = Secrets.Refresh });
         Delivery = new DeliveryUnit(new DeliveryOptions(Copies, locate, home.Sub("delivery/runs"), new Leases(new FileStore(home.Sub("delivery/leases")), clock), clock)
         {

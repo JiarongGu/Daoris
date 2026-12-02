@@ -33,6 +33,7 @@
   "decision.sent": "Answered: {act}",
   "toast.dismiss": "Dismiss",
   "composer.sent": "Sent: {act}",
+  "composer.set": "set",
   "composer.choose-folder": "Choose folder…",
   "composer.nothing-to-pick": "Nothing to pick yet; add one first",
   "palette.label": "Search everything",

@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Threading.Channels;
@@ -8,12 +7,13 @@ using Daoris.Kernel.Rows;
 namespace Daoris.Secrets;
 
 /// <summary>Kind `secret`, the Studio's Secrets section: `composer/secret`, the form that keeps a secret (its name, and its value through a masked field), and
-/// one row a secret (`secret/&lt;name&gt;`) that says only its name, when it was set and what it is granted to, a form of its own whose masked field replaces
-/// the value, and *Forget*, a held press, which nothing undoes. Every press is the owner's alone; a value is read from the press and goes to the store, never
-/// into a row or a refusal. Words in `Words.json`.</summary>
+/// one row a secret (`secret/&lt;name&gt;`) that says only its name, when it was set (its `Since`, which the window draws in the reader's own time) and what
+/// it is granted to, a form of its own whose masked field replaces the value, and *Forget*, a held press, which nothing undoes. While the store will not read,
+/// one row alone (`secrets/store`) says so, with *Start over*, a held press. Every press is the owner's alone; a value is read from the press as it was typed
+/// (only a name is trimmed) and goes to the store, never into a row or a refusal; each change is told to the plugins. Words in `Words.json`.</summary>
 sealed class SecretRows(Secrets secrets, SecretOptions options) : IRowSource
 {
-    public const string Composer = "composer/secret", Prefix = "secret/";
+    public const string Composer = "composer/secret", Prefix = "secret/", Store = "secrets/store";
 
     readonly object gate = new();
     readonly List<Channel<RowChange>> watchers = [];
@@ -44,20 +44,24 @@ sealed class SecretRows(Secrets secrets, SecretOptions options) : IRowSource
     public Task<Answer> PressAsync(Press press, CancellationToken ct)
     {
         if (press.By?.Kind != ActorKind.Owner) return Refuse("secrets.refused.owner");
-        string? Field(string key) => press.Payload is { ValueKind: JsonValueKind.Object } p && p.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String
-            && v.GetString()!.Trim() is { Length: > 0 } said ? said : null;
-        var name = press.RowId == Composer ? Field("name") : press.RowId.StartsWith(Prefix, StringComparison.Ordinal) ? press.RowId[Prefix.Length..] : null;
-        var known = name is not null && secrets.List().Any(s => s.Name == name);
-        if (press is { RowId: Composer, Verb: "set" } || known && press.Verb == "replace")
+        string? Field(string key) => press.Payload is { ValueKind: JsonValueKind.Object } p && p.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+        var (row, verb, name) = (press.RowId, press.Verb, (string?)null);
+        if (row == Store && verb == "start-over")
         {
-            if (name is null || !name.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.')) return Refuse("secrets.refused.name");
-            if (Field("value") is not { } value) return Refuse("secrets.refused.value");
-            secrets.Set(name, value, options.Clock.Now);
+            if (!secrets.StartOver(options.Clock.Now)) return Refuse("secrets.refused.aside");
         }
-        else if (known && press.Verb == "forget") secrets.Forget(name!);
+        else if (secrets.List() is not { } kept) return Refuse("secrets.refused.unread");
+        else if (row == Composer && verb == "set" || row.StartsWith(Prefix, StringComparison.Ordinal) && verb is "replace" or "forget" && kept.Any(s => Prefix + s.Name == row))
+        {
+            name = row == Composer ? Field("name")?.Trim() ?? "" : row[Prefix.Length..];
+            if (!ISecrets.Named(name)) return Refuse("secrets.refused.name");
+            if (verb != "forget" && string.IsNullOrWhiteSpace(Field("value"))) return Refuse("secrets.refused.value");
+            if (!(verb == "forget" ? secrets.Forget(name) : secrets.Set(name, Field("value")!, options.Clock.Now))) return Refuse("secrets.refused.unread");
+        }
         else return Refuse("secrets.refused.verb");
         Refresh();
-        lock (gate) return Task.FromResult(new Answer(shown.GetValueOrDefault(press.RowId).Row ?? shown[Composer].Row, null));
+        if (name is not null) options.Changed(name);
+        lock (gate) return Task.FromResult(new Answer(shown.GetValueOrDefault(row).Row ?? shown.Values.First().Row, null));
     }
 
     static Task<Answer> Refuse(string key) => Task.FromResult(new Answer(null, new Words(key)));
@@ -74,13 +78,16 @@ sealed class SecretRows(Secrets secrets, SecretOptions options) : IRowSource
                 if (shown.TryGetValue(fresh.Id, out var was) && was.Shows == shows) now[fresh.Id] = was;
                 else Send(new Upserted((now[fresh.Id] = (shows, fresh with { Version = ++version })).Item2));
             }
-            Put(new Row(Composer, "composer", 0, Text.Of("secrets.composer"), Text.Of("secrets.composer.hint"), RowState.Idle, null, null, null, [], new Evidence("read", start, null), [],
+            var kept = secrets.List();
+            if (kept is null)
+                Put(new Row(Store, Kind, 0, Text.Of("secrets.store.unread"), Text.Of("secrets.store.unread.hint"), RowState.Failed, null, null, null,
+                    [new Act("start-over", new Words("secrets.act.start-over"), true)], new Evidence("read", start, null), []));
+            else Put(new Row(Composer, "composer", 0, Text.Of("secrets.composer"), Text.Of("secrets.composer.hint"), RowState.Idle, null, null, null, [], new Evidence("read", start, null), [],
                 Shape.Form, Form: new FormSpec(new Act("set", new Words("secrets.act.set"), false), "name", new Words("secrets.form.name"), Secret: "value", SecretLabel: new Words("secrets.form.value"))));
-            foreach (var (name, set) in secrets.List())
+            foreach (var (name, set) in kept ?? [])
             {
-                var at = new Dictionary<string, string> { ["at"] = set.UtcDateTime.ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture) };
                 var granted = options.GrantedTo(name);
-                var detail = granted.Count == 0 ? Text.Of("secrets.row.alone", at) : Text.Of("secrets.row", new Dictionary<string, string>(at) { ["granted"] = string.Join("; ", granted) });
+                var detail = granted.Count == 0 ? Text.Of("secrets.row.alone") : Text.Of("secrets.row", new Dictionary<string, string> { ["granted"] = string.Join("; ", granted) });
                 Put(new Row(Prefix + name, Kind, 0, Text.Written(name), detail, RowState.Idle, null, set, null, [new Act("forget", new Words("secrets.act.forget"), true)],
                     new Evidence("read", set, null), [], Shape.Form, name, Form: new FormSpec(new Act("replace", new Words("secrets.act.replace"), false), "value", new Words("secrets.form.new"), 0,
                         Secret: "value", SecretLabel: new Words("secrets.form.new"))));
