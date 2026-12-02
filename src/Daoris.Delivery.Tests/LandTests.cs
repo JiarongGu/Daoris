@@ -143,8 +143,8 @@ public class LandTests
         rig.Answerers.Give("supervisor", new HolderAnswer(Outcome.Pass, "one more"));   // the answer wakes the run: no look is asked for
         await rig.UntilFact(run, f => f is Red { Requirement: "conflict" }, 3);
         Assert.Equal(["supervisor"], rig.Answerers.Asked);
-        var (why, ifYes, ifNo) = Assert.Single(rig.Answerers.Words);
-        Assert.Contains("a.txt", why);
+        var (why, ifYes, ifNo, kind) = Assert.Single(rig.Answerers.Words);
+        Assert.Equal(("line.land", true), (kind, why.Contains("a.txt")));   // the one question Delivery asks as a landing's decision
         Assert.Contains("rebase", ifYes);
         Assert.Contains("stops", ifNo);
         Assert.Equal(3, rig.All(run).OfType<Red>().Count(r => r.Requirement == "conflict"));
@@ -166,8 +166,8 @@ public class LandTests
 
         Assert.Equal(["supervisor"], rig.Answerers.Asked);   // the owner is the final exit, not asked while the supervisor answers
         var stopped = Assert.Single(rig.All(run).OfType<Stopped>());
-        Assert.Contains("a.txt", stopped.Reason);
         Assert.Contains("not worth another round", stopped.Reason);
+        Assert.Equal(("delivery.stop.conflict", "a.txt"), (stopped.Said!.Key, stopped.Said.Args!["paths"]));   // the story says it in the catalogue's words
         Assert.Equal(Step.Stopped, rig.Delivery.Judge(run).Step);
         Assert.Empty(rig.All(run).OfType<Landed>());
         Assert.Equal(edit, rig.Repo.Git("rev-parse", "main").Trim());

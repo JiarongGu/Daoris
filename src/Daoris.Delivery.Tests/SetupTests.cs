@@ -49,7 +49,7 @@ public class SetupTests
     const string Declared = """{ "paths": { "router": "docs/README.md" }, "gates": [ { "name": "checks", "run": "node t.ts" } ] }""";
     static readonly Dictionary<string, string?> Draft = new() { ["readers"] = "openai, anthropic", ["doctrine"] = "yes" };
 
-    static Setup Make(IDoctrine? doctrine = null, FakeCast? cast = null) => new(doctrine ?? new FakeDoctrine(), (_, _, _) => throw new InvalidOperationException("nothing pushes here"), cast ?? new FakeCast());
+    static Setup Make(IDoctrine? doctrine = null, FakeCast? cast = null, string? builder = null) => new(doctrine ?? new FakeDoctrine(), (_, _, _) => throw new InvalidOperationException("nothing pushes here"), cast ?? new FakeCast(), _ => builder);
 
     static Dictionary<string, string> Tree(string folder) => Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
         .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}.git{Path.DirectorySeparatorChar}"))
@@ -306,14 +306,14 @@ public class SetupTests
         using var scratch = new Scratch();
         var repo = Repo.Seeded(scratch, Declared, null);
         var cast = new FakeCast();
-        cast.Wider["builder"] = new Casted("claude-code", "any", null, null);
-        var setup = Make(cast: cast);
+        cast.Wider["builder"] = new Casted("codex-acp", "any", null, null);   // not what builds: the builder's family is the one source the composition gives
+        var setup = Make(cast: cast, builder: "anthropic");
 
         var family = await setup.PlanAsync(Rig.Id, repo.Folder, new Dictionary<string, string?> { ["readers"] = "anthropic" }, Rig.Bound);
         var agent = await setup.PlanAsync(Rig.Id, repo.Folder, new Dictionary<string, string?> { ["readers"] = "openai", ["cast/reader"] = "claude-code/any" }, Rig.Bound);
 
-        Assert.Equal(("delivery.setup.warn.family", "anthropic"), (Assert.Single(family.Warnings).Key, family.Warnings[0].Args!["family"]));
-        Assert.Equal(("delivery.setup.warn.cast", "claude-code"), (Assert.Single(agent.Warnings).Key, agent.Warnings[0].Args!["agent"]));
+        Assert.Equal(("delivery.setup.warn.family", "delivery.setup.warn.family.why", "anthropic"), (Assert.Single(family.Warnings).Title.Key, family.Warnings[0].Why.Key, family.Warnings[0].Why.Args!["family"]));   // a short title, and why with where the requirement goes
+        Assert.Equal(("delivery.setup.warn.cast", "delivery.setup.warn.cast.why", "claude-code"), (Assert.Single(agent.Warnings).Title.Key, agent.Warnings[0].Why.Key, agent.Warnings[0].Why.Args!["agent"]));
         Assert.True(family.Ready && agent.Ready);   // a warning never stops the plan
     }
 
