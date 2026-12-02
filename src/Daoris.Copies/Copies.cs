@@ -77,7 +77,7 @@ public sealed class Copies : ICopies, IDisposable
             using var git = new LibGit2Sharp.Repository(Located(repo));
             return git.Network.Remotes["origin"]?.PushUrl;
         }
-        catch (LibGit2Sharp.LibGit2SharpException e) { throw CopyWords.Refuse($"the push remote of {repo.Value} cannot be read: {e.Message}", CopyWords.RefusedGit); }
+        catch (LibGit2Sharp.LibGit2SharpException e) { throw CopyWords.Refuse($"the push remote of {repo.Value} cannot be read: {e.Message}",CopyWords.RefusedGit); }
     }
 
     /// <summary>A remote's address with its user-info, query and fragment left out (`https://user:token@host/x?t=1` is `https://host/x`, `git@host:x` is

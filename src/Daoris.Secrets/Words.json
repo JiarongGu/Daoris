@@ -1,0 +1,21 @@
+{
+  "secrets.composer": { "en": "Keep a secret", "zh": "保存密钥" },
+  "secrets.composer.hint": { "en": "A token or key kept here stays encrypted on this desktop and goes only to a plugin you switched on that asks for it by name, never to an agent.", "zh": "保存在这里的令牌或密钥加密存放在这台电脑上，只交给你已开启并按名称请求它的插件，绝不交给智能体。" },
+  "secrets.form.name": { "en": "Its name, as a plugin asks for it", "zh": "名称（与插件请求的一致）" },
+  "secrets.form.value": { "en": "Its value (hidden)", "zh": "值（隐藏）" },
+  "secrets.form.new": { "en": "A new value (hidden)", "zh": "新值（隐藏）" },
+  "secrets.act.set": { "en": "Keep", "zh": "保存" },
+  "secrets.act.replace": { "en": "Replace", "zh": "替换" },
+  "secrets.act.forget": { "en": "Forget", "zh": "忘记" },
+  "secrets.act.start-over": { "en": "Start over", "zh": "重新开始" },
+  "secrets.row": { "en": "Granted to {granted}", "zh": "授予 {granted}" },
+  "secrets.row.alone": { "en": "Granted to no plugin yet", "zh": "尚未授予任何插件" },
+  "secrets.store.unread": { "en": "The secrets store will not read", "zh": "密钥存储无法读取" },
+  "secrets.store.unread.hint": { "en": "Its file stays as it is and no plugin is handed a secret. Start over sets the file aside beside it, deletes nothing, and starts an empty store; you then keep each secret again.", "zh": "其文件保持原样，任何插件都拿不到密钥。“重新开始”会把该文件移到旁边保留，不删除任何东西，并新建一个空存储；之后你需要重新保存每个密钥。" },
+  "secrets.refused.owner": { "en": "Only you, at your window, keep, replace or forget a secret", "zh": "只有你本人能在窗口中保存、替换或忘记密钥" },
+  "secrets.refused.name": { "en": "A secret's name is letters, digits, '-', '_' and '.'", "zh": "密钥名称只能包含字母、数字、“-”、“_”和“.”" },
+  "secrets.refused.value": { "en": "A secret needs a value", "zh": "密钥需要一个值" },
+  "secrets.refused.verb": { "en": "No secret's row offers that", "zh": "没有哪个密钥行提供这个操作" },
+  "secrets.refused.unread": { "en": "The secrets store will not read: start over first", "zh": "密钥存储无法读取：请先重新开始" },
+  "secrets.refused.aside": { "en": "The store could not be set aside, and nothing changed", "zh": "无法把该存储移到一旁，没有任何改动" }
+}

@@ -17,6 +17,8 @@ public class PluginsTests
     [InlineData("speechless", "command")]
     [InlineData("outside", "outside its app folder")]
     [InlineData("reserved", "reserved")]
+    [InlineData("purpose", "what it is for")]
+    [InlineData("secret-name", "not a secret's name")]
     public async Task A_manifest_that_does_not_read_is_refused_and_nothing_runs(string fault, string reason)
     {
         await using var rig = new Rig();
@@ -27,6 +29,8 @@ public class PluginsTests
             "section" => Rig.Manifest("ok", extra: """, "panels": [ { "name": "board" } ]"""),
             "outside" => """{ "id": "stub", "version": "1.0.0", "wire": 1, "command": [ "${data}/run.exe" ], "routes": [ { "name": "land" } ] }""",
             "reserved" => Rig.Manifest("ok").Replace("\"id\": \"stub\"", "\"id\": \"held\""),   // the unit's own folder beside the plugins'
+            "purpose" => Rig.Manifest("ok", extra: """, "secrets": [ { "name": "github-token" } ]"""),   // the owner's switch names what a secret is for
+            "secret-name" => Rig.Manifest("ok", extra: """, "secrets": [ { "name": "a token", "for": "x" } ]"""),   // one the store could never keep
             _ => """{ "id": "stub", "version": "1.0.0", "wire": 1, "routes": [ { "name": "land" } ] }""",
         };
         var refused = Assert.Throws<PluginRefusedException>(() => rig.Plugins.Add(rig.Source(manifest), rig.Owner));
@@ -273,22 +277,38 @@ public class PluginsTests
         Assert.Equal(RowState.Working, ((Upserted)rows.Current).Row.State);   // its first change since the start
     }
 
-    [Fact]
-    public async Task A_plugin_inherits_nothing_of_the_hosts_environment_but_what_starts_a_program_and_its_own_names()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_plugin_inherits_nothing_of_the_hosts_environment_but_what_starts_a_program_its_own_names_and_the_profile_of_a_cli_it_was_granted(bool cli)
     {
         Environment.SetEnvironmentVariable("DAORIS_PLUGINS_TEST_SECRET", "a key of the host's");
         await using var rig = new Rig();
-        rig.On(Rig.Manifest("env"));
+        rig.On(Rig.Manifest("env", extra: cli ? """, "cli": [ "gh" ]""" : ""));
 
         var said = (await rig.Land()).Words.Split('\n');
 
         var data = rig.Plugins.DataOf("stub");
         Assert.DoesNotContain(said, v => v.StartsWith("DAORIS_PLUGINS_TEST_SECRET=", StringComparison.OrdinalIgnoreCase));
-        Assert.DoesNotContain(said, v => v.StartsWith("USERPROFILE=", StringComparison.OrdinalIgnoreCase));
+        foreach (var profile in new[] { "USERPROFILE", "APPDATA", "LOCALAPPDATA" })   // where the owner's `gh auth login` or `az login` is found
+            Assert.Equal(cli, said.Contains($"{profile}={Environment.GetEnvironmentVariable(profile)}"));
         Assert.Contains("DAORIS_PLUGIN_ID=stub", said);
         Assert.Contains($"DAORIS_PLUGIN_DATA={data}", said);
         Assert.Contains("DAORIS_PLUGIN_WIRE=1", said);
         Assert.Contains(said, v => v.StartsWith($"TEMP={data}{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task The_secrets_a_plugin_asks_for_and_the_cli_it_signs_in_by_join_its_digest_and_its_row_names_them_for_the_owners_switch()
+    {
+        await using var rig = new Rig();
+        var plain = Manifest.Read(rig.Source(Rig.Manifest("ok"))).Digest;
+        rig.Plugins.Add(rig.Source(Rig.Manifest("ok", extra: """, "secrets": [ { "name": "github-token", "for": "opening pull requests" } ], "cli": [ "gh" ]""")), rig.Owner);
+
+        var grants = (await rig.Row("stub")).Detail!.Words!.Parts!["grants"];
+
+        Assert.NotEqual(plain, rig.Plugins.Installed("stub").Digest);
+        Assert.Equal(("plugins.grants.both", "github-token (opening pull requests)", "gh"), (grants.Key, grants.Args!["secrets"], grants.Args["cli"]));
     }
 
     [Fact]

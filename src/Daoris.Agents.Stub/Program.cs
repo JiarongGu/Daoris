@@ -84,6 +84,9 @@ static class Acp
     public static int Run(string homeFolder)
     {
         home = homeFolder;
+        // Where a test names a folder in STUB_RECORD, each agent writes its environment there and appends every prompt it is given, so a test can look in both.
+        if (Environment.GetEnvironmentVariable("STUB_RECORD") is { Length: > 0 } record)
+            File.WriteAllLines(Path.Combine(record, $"env-{Environment.ProcessId}.txt"), Environment.GetEnvironmentVariables().Cast<System.Collections.DictionaryEntry>().Select(v => $"{v.Key}={v.Value}"));
         while (Console.In.ReadLine() is { } line)
         {
             if (JsonNode.Parse(line) is not JsonObject message || message["method"]?.GetValue<string>() is not { } method) continue;
@@ -204,6 +207,7 @@ static class Acp
 
     static JsonNode Prompt(string text)
     {
+        if (Environment.GetEnvironmentVariable("STUB_RECORD") is { Length: > 0 } record) File.AppendAllText(Path.Combine(record, $"prompts-{Environment.ProcessId}.txt"), text + "\n");
         var turns = int.Parse(File.ReadAllText(Turns(conversation))) + 1;
         CountTurns(conversation, turns);
         if (text.Contains("stub:hold")) while (!File.Exists(Path.Combine(home, "release"))) Thread.Sleep(10);

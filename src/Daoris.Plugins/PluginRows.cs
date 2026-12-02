@@ -69,7 +69,7 @@ sealed class PluginRows(Plugins plugins, IClock clock) : IRowSource
                     now[id] = was;
                     continue;
                 }
-                var row = new Row(id, Kind, ++version, Text.Written(p.Id), Declares(p.Id, p.Version), state, null, null, null,
+                var row = new Row(id, Kind, ++version, Text.Written(p.Id), Detail(p), state, null, null, null,
                     [new Act(act, new Words("plugins.act." + act), act == "off")], new Evidence("read", read, null), [], Subject: p.Id);
                 now[id] = (shows, row);
                 Send(new Upserted(row));
@@ -79,12 +79,20 @@ sealed class PluginRows(Plugins plugins, IClock clock) : IRowSource
         }
     }
 
-    /// <summary>The version and what the plugin declares, as its row names them: the entries of its surface (`routes/land`), which switching it on grants; where its
-    /// installed manifest no longer reads, why, in the catalogue's words (its message is the log's).</summary>
-    Text Declares(string id, string version)
+    /// <summary>What the plugin declares, as its row names it, which switching it on grants: the entries of its surface (`routes/land`), and apart from them how
+    /// it signs in: the owner's secrets it reads, each with what it is for, and the CLIs whose own login it uses. Where its installed manifest no longer reads,
+    /// why, in the catalogue's words (its message is the log's).</summary>
+    Text Detail(PluginState p)
     {
-        try { return Text.Of("plugins.version", new Dictionary<string, string> { ["version"] = version, ["declares"] = string.Join(", ", plugins.Installed(id).Surface.Keys.Order(StringComparer.Ordinal)) }); }
-        catch (PluginRefusedException e) { return new(new Words("plugins.version.unread", new Dictionary<string, string> { ["version"] = version }, new Dictionary<string, Words> { ["why"] = e.Reason }), null); }
+        var args = new Dictionary<string, string> { ["version"] = p.Version };
+        Manifest manifest;
+        try { manifest = plugins.Installed(p.Id); }
+        catch (PluginRefusedException e) { return new(new Words("plugins.version.unread", args, new Dictionary<string, Words> { ["why"] = e.Reason }), null); }
+        args["declares"] = string.Join(", ", manifest.Surface.Keys.Where(k => !k.StartsWith("secrets/", StringComparison.Ordinal) && !k.StartsWith("cli/", StringComparison.Ordinal)).Order(StringComparer.Ordinal));
+        var (secrets, cli) = (string.Join("; ", manifest.Asks().Select(a => $"{a.Name} ({a.For})")), string.Join(", ", manifest.Of("cli")));
+        if (secrets.Length + cli.Length == 0) return Text.Of("plugins.version", args);
+        var grants = new Words(cli.Length == 0 ? "plugins.grants.secrets" : secrets.Length == 0 ? "plugins.grants.cli" : "plugins.grants.both", new Dictionary<string, string> { ["secrets"] = secrets, ["cli"] = cli });
+        return new Text(new Words("plugins.version.grants", args, new Dictionary<string, Words> { ["grants"] = grants }), null);
     }
 
     void Send(RowChange change)
