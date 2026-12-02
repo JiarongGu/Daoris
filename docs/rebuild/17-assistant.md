@@ -19,7 +19,7 @@ mode and the casting read treat it as any role (a builder's question addressed t
 any role's does), and the code that names it is the desk's read of its own row and the lists of roles the window and Work
 tell apart (`Ports.cs`, `Work.cs`). The desk reads the row at each turn, so a changed row applies from the next. The role was `desk`; no reader keeps an old `desk` row (with none the desk falls back as
 above). The window's words for the place say "Daoris assistant" (Daoris 助手) where they said "front desk"; the code's name
-`Desk` and the place `#desk` stay until a slice that rewrites those files anyway.
+`Desk` stays until a slice that rewrites those files anyway; the place `#desk` is gone, the assistant standing in the rail of every place (`19-rail.md`).
 
 ## What its tools do
 

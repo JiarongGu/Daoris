@@ -13,6 +13,10 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
   `EndStrays`, the job's `Holds`, `LinePeer.Notify` and the fact log's `Unreadable`. A reader is now of another family than the agent the repository's
   casting names as its builder (the default builder where none is cast), a lock file names its holder's start time so a reused pid is not taken for it,
   and a composer's press runs as the actor who pressed. The repositories list is written through the kernel's file store.
+- The rail stands on every place, and the strip's rail toggle with it. A session and an ask have two tabs, their cards and the Daoris assistant; every other place's rail is the assistant
+  alone, so the assistant is one key away from anywhere (Ctrl+Alt+I, or the palette's *Ask*, which sends the words and opens the rail on her). The tab is one choice kept for the window. The rail stands
+  beside the pane only where the reading column fits (92.75rem with the side panel, 74rem without it), else it is the modal sheet. Her send carries the place in view, which she is told in her turn, her
+  composer has its own placeholder, and Settings casts her (agent and account) at the machine. The `#desk` place is gone, with its side link.
 
 - The front desk is the Daoris assistant (D393): a role, `assistant`, cast at the machine (the casting's `desk` row is no longer read). Its tools now act when called (add a repository or an account, sign in, set a set-up value or cast a role into the draft, apply the plan) through the writers the window uses, and tell the agent what was done or the refusal; the proposal cards are gone. Its harness runs in the mode its casting row says, and its permission asks go through the one ruler and rules of a builder's ask, for the role at the machine (a rule answers, else the owner's once / always question), where all were denied before.
 

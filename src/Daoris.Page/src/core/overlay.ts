@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 
 /// What floats over the window now: the palette (`side` when it is the side panel's own search), the shortcuts sheet, the side panel as a drawer (under 64rem) or the
-/// session rail as a sheet (under 80rem); nothing when none. One thing at a time: Esc closes it, and the focus goes back to where it was.
+/// rail as a sheet (where it has no room beside the pane, `core/rail.ts`); nothing when none. One thing at a time: Esc closes it, and the focus goes back to where it was.
 export type Overlay = { kind: "palette"; side: boolean } | { kind: "keys" } | { kind: "drawer" } | { kind: "sheet" } | null;
 
 let shown: Overlay = null;
