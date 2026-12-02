@@ -1,5 +1,6 @@
 using Daoris.Copies;
 using Daoris.Kernel;
+using Daoris.Kernel.Rows;
 using Xunit;
 
 namespace Daoris.Delivery.Tests;
@@ -53,8 +54,10 @@ public class LandTests
     // Passes on the change alone; where the line's x.txt is in the copy too (the merge result) it writes its process id and never ends.
     const string HangsAsMerged = "import fs from 'node:fs'; if (fs.existsSync('x.txt') && fs.existsSync('y.txt')) { fs.writeFileSync('pid.txt', String(process.pid)); setInterval(() => {}, 1000); } else process.exit(0);";
 
-    [Fact]
-    public async Task A_stop_during_the_gates_on_the_merge_ends_their_process_and_lands_nothing()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]   // the owner's stop at Land: sent back to its builder, never landed
+    public async Task A_stop_during_the_gates_on_the_merge_ends_their_process_and_lands_nothing(bool owner)
     {
         using var rig = new Rig(Checks, files: [("gate.mjs", HangsAsMerged)], minute: TimeSpan.FromMinutes(30));   // the gate's own deadline is far off: only the stop can end it
         var (run, commit) = await rig.Build("work", "y.txt", "y\n");
@@ -70,10 +73,12 @@ public class LandTests
         }
         var process = System.Diagnostics.Process.GetProcessById(id.Value);
 
-        await rig.Delivery.StopAsync(run, "no longer wanted", Bound);
+        if (owner) Assert.Null((await rig.Delivery.Rows.PressAsync(new Press(run.Value, "stop", null), Bound)).Refusal);
+        else await rig.Delivery.StopAsync(run, "no longer wanted", Bound);
         await looking;
+        await rig.Delivery.LookAsync(Bound);   // a look after it lands nothing either
         Assert.True(process.HasExited);
-        Assert.Equal(Step.Stopped, rig.Delivery.Judge(run).Step);
+        Assert.Equal(owner ? Step.Build : Step.Stopped, rig.Delivery.Judge(run).Step);
         Assert.Empty(rig.All(run).OfType<Landed>());
         Assert.Equal(moved, rig.Repo.Git("rev-parse", "main").Trim());
     }

@@ -29,6 +29,8 @@ public class FlowTests
 
         await world.Until(line, f => f.OfType<Said>().Any(s => s.By == "delivery"), "the stop told to the builder");
         Assert.Equal((Step.Build, 0), (world.Delivery.Judge(run).Step, world.Facts(line).OfType<Stopped>().Count()));   // the line goes on
+        await world.Until(line, f => f.OfType<Settled>().Count() == 2, "the builder's turn on it");
+        Assert.DoesNotContain(world.Facts(line).OfType<Said>(), s => s.Key == Line.NudgeKey);   // not a red the streak counts: it waits for the owner's word
         await World.RowWhere(world.Lines.Rows, r => r.Kind == "story" && r.Title.Words?.Key == "lines.story.red.stopped");   // said in the catalogue's words
         await world.Lines.SayAsync(line, "stub:build c.txt again", Level.Ordinary, LinesOptions.Owner, Bound);
         await world.Until(line, f => f.OfType<Submitted>().Count() == 2, "the builder submitted again");
@@ -53,11 +55,24 @@ public class FlowTests
         await world.Until(line, f => f.OfType<Settled>().Any(), "the turn's end");
 
         Assert.DoesNotContain(world.Facts(line).OfType<Said>(), s => s.Key == Line.NudgeKey);   // it said it is done: no word asks it to commit
+        await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.State == RowState.NeedsYou && r.WaitsOn?.Words?.Key == "lines.waits.done");   // the owner is told Finish ends it
         Assert.Null((await Press(world, world.Lines.Rows, $"line/{line.Value}", "finish")).Refusal);
         await World.RowWhere(world.WorkRows("quest"), r => r.State == RowState.Done);
         await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.State == RowState.Done);
         await World.RowWhere(world.Lines.Rows, r => r.Kind == "story" && r.Title.Words?.Key == "lines.story.unchanged");
         Assert.Empty(world.Supervision.Asked);
+    }
+
+    [Fact]
+    public async Task Done_is_refused_once_the_copy_holds_a_change()
+    {
+        using var world = new World();
+        var line = await world.Start("Add b", "stub:build b.txt feature");
+        await world.Until(line, f => f.OfType<Submitted>().Any(), "the commit submitted");
+        var done = world.Spy.Started.Last().Tools.Single(t => t.Name == "done");
+
+        Assert.StartsWith("Not noted", await done.Handler(new Dictionary<string, string> { ["why"] = "nothing to change" }, Bound));
+        Assert.Empty(world.Facts(line).OfType<SaidDone>());
     }
 
     [Fact]

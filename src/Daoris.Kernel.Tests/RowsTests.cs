@@ -32,7 +32,7 @@ public class RowsTests
     [Fact]
     public void A_part_of_words_carries_parts_one_level_down_as_an_actor_carries_its_role_and_no_further()
     {
-        var role = new Words("role.build");
+        var role = new Words("role.builder");
         var said = new Words("k", null, new Dictionary<string, Words> { ["by"] = new Words("actor.agent", null, new Dictionary<string, Words> { ["role"] = role }) });
 
         Assert.Throws<ArgumentException>(() => new Words("k", null, new Dictionary<string, Words> { ["by"] = said }));

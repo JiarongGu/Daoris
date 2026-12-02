@@ -87,10 +87,11 @@ public class SettingsTests
         var mode = await Shown(settings, "mode/machine/r/builder");
         Assert.Equal(("own", "role.builder", 3), (mode.Class, mode.Title.Words!.Parts!["role"].Key, mode.Children.Count));
 
-        var set = await settings.PressAsync(new Press(mode.Id, "set", Said("mode/machine/r/builder/ask"), mode.Version), Ct);
+        Assert.Equal("work.refused.channel", (await settings.PressAsync(new Press(mode.Id, "set", Said("mode/machine/r/builder/ask"), mode.Version), Ct)).Refusal!.Key);   // the owner's channel alone
+        var set = await settings.PressAsync(new Press(mode.Id, "set", Said("mode/machine/r/builder/ask"), mode.Version, work.Actors.Owner), Ct);
         Assert.Equal("ask", set.Row!.Class);
         Assert.Equal(("ask", "m"), (new Casting(s.Path).Read().Rows.Single().Mode, new Casting(s.Path).Read().Rows.Single().Model));
-        await settings.PressAsync(new Press(mode.Id, "set", Said("mode/machine/r/builder/own"), null), Ct);
+        await settings.PressAsync(new Press(mode.Id, "set", Said("mode/machine/r/builder/own"), null, work.Actors.Owner), Ct);
         Assert.DoesNotContain("\"mode\"", File.ReadAllText(System.IO.Path.Combine(s.Path, "casting.json")));
     }
 
