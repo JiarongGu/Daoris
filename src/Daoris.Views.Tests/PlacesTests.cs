@@ -30,7 +30,7 @@ public class PlacesTests
     {
         var home = Places.Of("home", Rows(), Noon, Places.Tail);
 
-        Assert.Equal(["region/side", "region/main", "region/composer"], home.Regions.Select(r => r.Id));
+        Assert.Equal(["region/side", "region/main", "region/composer", "region/assistant"], home.Regions.Select(r => r.Id));
         var side = Sections(home, "region/side");
         var main = Sections(home, "region/main");
         // The question names line a and stands on it, so that wait is one entry; line e waits with no question and stays; a role's question is its holder's, not the owner's.
@@ -143,14 +143,22 @@ public class PlacesTests
         var (before, home) = (Places.Of("home", Rows(), Noon, Places.Tail), Places.Of("home", rows, Noon, Places.Tail));
         Assert.Equal((before.Waiting + 1, home.Waiting, true), (home.Waiting, Sections(home, Places.Main)[HomePlace.Waiting].Count, Sections(home, Places.Main)[HomePlace.Waiting].Contains("start/2")));   // the strip counts the rows Home's Waiting holds, the step that waits on the owner among them
         Assert.DoesNotContain(Region(Places.Of("home", [.. rows.Select(r => r.Kind == "start" ? r with { State = RowState.Done } : r)], Noon, Places.Tail), Places.Main).Sections, s => s.Id == "section/get-started");
-        Assert.Equal("side/desk", Region(Places.Of("home", rows, Noon, Places.Tail), Places.Side).Sections[0].Id);   // the assistant is pinned first
 
-        var desk = Places.Of("desk", rows, Noon, Places.Tail);
-        Assert.Equal(["composer/desk"], Region(desk, Places.Composer).Own);
-        Assert.Equal(["start/2", "start/3"], Sections(desk, Places.Main)["section/starters"]);
-        var spoken = Places.Of("desk", [.. rows, Of("desk/said/1", "desk", RowState.Idle, 1, Shape.SaidOwner)], Noon, Places.Tail);
-        Assert.Equal(["desk/said/1"], Sections(spoken, Places.Main)["section/desk"]);
-        Assert.DoesNotContain("section/starters", Sections(spoken, Places.Main).Keys);
+        // The assistant stands in a region of every place: the composer, the story, and the steps left as its starters while nothing has been said.
+        var assistant = Region(Places.Of("home", rows, Noon, Places.Tail), "region/assistant");
+        Assert.Equal(["composer/desk"], assistant.Own);
+        Assert.Equal(["start/2", "start/3"], assistant.Sections.Single(s => s.Id == "section/starters").Members);
+        var spoken = Region(Places.Of("studio", [.. rows, Of("desk/said/1", "desk", RowState.Idle, 1, Shape.SaidOwner)], Noon, Places.Tail), "region/assistant");
+        Assert.Equal(["desk/said/1"], spoken.Sections.Single(s => s.Id == "section/desk").Members);
+        Assert.DoesNotContain(spoken.Sections, s => s.Id == "section/starters");
+    }
+
+    [Fact]
+    public void Every_place_has_the_assistants_region_for_the_rail()
+    {
+        foreach (var place in new[] { "home", "asks", "studio", "settings", "settings/risk", "repository/orchard", "session/a" })
+            Assert.Contains(Places.Of(place, Rows(), Noon, Places.Tail).Regions, r => r.Id == "region/assistant");
+        Assert.Equal("views.place.session", Places.Of("session/a", Rows(), Noon, Places.Tail).Regions.Single(r => r.Id == Places.Beside).Title);   // the cards tab is named by the place
     }
 
     [Fact]

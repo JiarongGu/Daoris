@@ -1,4 +1,10 @@
-.rail { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); }
+.rail { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); height: 100%; box-sizing: border-box; }
+.rail-tabs { display: flex; align-items: center; gap: var(--space-1); }
+.rail-tabs .button[aria-pressed="true"] { background: var(--sunken); }
+.rail-tabs .rail-close { margin-left: auto; }
+.assistant { display: flex; flex-direction: column; flex: 1; min-height: 0; gap: var(--space-2); }
+.assistant-story { flex: 1; min-height: 0; overflow-y: auto; }
+.assistant-column { display: flex; flex-direction: column; gap: var(--space-4); }
 .rail-card { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); }
 .rail-card-head { display: flex; align-items: center; gap: var(--space-2); }
 .rail-card-head .label-count { flex: none; }
@@ -13,6 +19,5 @@
 .rail-close, .rail-chip { display: none; }
 .rail-chip .button { gap: var(--space-2); }
 .rail-chip .text + .text::before { content: "·"; margin-right: var(--space-2); }
-/* From 80rem the rail is a column the strip's rail toggle shows and hides; below it the bar wears the chip, which opens the rail over the pane. */
-@media not all and (min-width: 80rem) { .rail-close { display: block; } .rail-chip { display: block; } }
+/* The close press and the bar's chip show where the rail is a sheet (`templates/shell.css` says when). */
 .usage-ring { display: flex; align-items: center; gap: var(--space-2); }

@@ -26,14 +26,14 @@ function Open({ side }: { side: boolean }) {
   const press = usePress();
   const active = Math.min(at, Math.max((rows?.length ?? 1) - 1, 0));
 
-  // Enter does what the row says: its first act is pressed, then the place it names is shown (the words put to the Daoris assistant show its place); a row that offers no
-  // act opens its place. A refusal is said here and the box stays open.
+  // Enter does what the row says: its first act is pressed, then the box closes and the place it names is shown (for the words put to the Daoris assistant, the rail opens on
+  // her); a row that offers no act opens its place. A refusal is said here and the box stays open.
   const choose = async (row: Row) => {
     const act = row.acts[0];
     const reply = act ? await press(row.id, act.verb, row.version) : undefined;
     if (reply?.refusal) { setRefusal(say(reply.refusal)); return; }
+    close();   // before the place opens, so a sheet it opens is not closed with the box
     if (row.opens) go(row.opens);
-    close();
   };
   const keyed = (event: KeyboardEvent) => {
     if (composing(event.nativeEvent) || !rows || rows.length === 0) return;   // an input method composing owns its keys

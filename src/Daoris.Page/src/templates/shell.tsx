@@ -1,20 +1,24 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { useFocusTrap } from "../core/focus-trap.ts";
 import { close, closeAside } from "../core/overlay.ts";
-import { useDrawerOpen, useRailShown, useSheetOpen, useSideShown } from "../core/rail.ts";
+import { useDrawerOpen, useRailBeside, useRailShown, useSheetOpen, useSideShown } from "../core/rail.ts";
 import { ui } from "../core/translate.ts";
 import { Box } from "../atoms/box.tsx";
 import { ActivityBar } from "../organisms/activity-bar.tsx";
+import { Rail } from "../organisms/rail.tsx";
 import { StatusBar } from "../organisms/status-bar.tsx";
 import "./shell.css";
 
-/// The window's frame below the title strip (which `Window` mounts once, above every place): the activity bar, the side panel the place gives, the pane, the rail beside it where the place has one (the owner shows and hides it from 80rem;
-/// below that it opens over the pane from the bar's chip or the strip's toggle, and under 64rem the side panel is a drawer), and the status bar. The core's shell row says which places and which status items there are; a place says only what stands in its
-/// side, its pane and its rail. The drawer and the rail's sheet are overlays (`core/overlay.ts`): while one floats it is a dialog that holds the focus, Esc and the scrim put it away,
+/// The window's frame below the title strip (which `Window` mounts once, above every place): the activity bar, the side panel the place gives, the pane, the rail beside it on every place (the owner shows and hides it where the
+/// pane keeps its reading column, `core/rail.ts`; narrower it opens over the pane from the bar's chip or the strip's toggle, and under 64rem the side panel is a drawer), and the status bar. The core's shell row says which places and which status items there are; a place says only what stands in its
+/// side and its pane, and whether its rail has cards (a session, an ask) besides the assistant every rail holds. The drawer and the rail's sheet are overlays (`core/overlay.ts`): while one floats it is a dialog that holds the focus, Esc and the scrim put it away,
 /// and the focus goes back to what opened it.
-export function Shell({ place, side, rail, children }: { place: string; side: ReactNode; rail?: ReactNode; children: ReactNode }) {
+export function Shell({ place, side, cards = false, children }: { place: string; side: ReactNode; cards?: boolean; children: ReactNode }) {
   const shown = useRailShown();
-  const sheet = useSheetOpen() && rail !== undefined;
+  const open = useSheetOpen();
+  const beside = useRailBeside();   // every hook is called each render, whatever the sheet does
+  const sheet = open && !beside;
+  useEffect(() => { if (open && beside) close(); }, [open, beside]);   // the window grew while the sheet was open: the rail stands beside the pane, and no sheet is left to answer Esc
   const drawer = useDrawerOpen();
   const sideBox = useRef<HTMLElement>(null);
   const railBox = useRef<HTMLElement>(null);
@@ -24,11 +28,11 @@ export function Shell({ place, side, rail, children }: { place: string; side: Re
   const floating = drawer || sheet;
   const sideShown = useSideShown();
   return (
-    <Box className="shell" data-rail={rail ? (shown ? "shown" : "hidden") : "none"} data-side={sideShown ? "shown" : "hidden"} data-sheet={sheet ? "open" : "closed"} data-drawer={drawer ? "open" : "closed"}>
+    <Box className="shell" data-rail={shown ? "shown" : "hidden"} data-side={sideShown ? "shown" : "hidden"} data-sheet={sheet ? "open" : "closed"} data-drawer={drawer ? "open" : "closed"}>
       <ActivityBar place={place} />
       <Box className="shell-side" reference={sideBox} {...(drawer ? { role: "dialog", "aria-modal": true, "aria-label": ui("nav.side") } : {})}>{side}</Box>
       <Box as="main" className="shell-pane">{children}</Box>
-      {rail && (shown || sheet) ? <Box className="shell-rail" reference={railBox} {...(sheet ? { role: "dialog", "aria-modal": true, "aria-label": ui("rail.label") } : {})}>{rail}</Box> : null}
+      {shown || sheet ? <Box className="shell-rail" reference={railBox} {...(sheet ? { role: "dialog", "aria-modal": true, "aria-label": ui("rail.label") } : {})}><Rail cards={cards} /></Box> : null}
       {floating ? <Box className="shell-scrim" onClick={close} /> : null}
       <StatusBar />
     </Box>

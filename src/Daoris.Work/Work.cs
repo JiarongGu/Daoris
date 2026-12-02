@@ -47,7 +47,7 @@ public sealed class Work : IWork, IDisposable
         questionRows = new WorkRows("question", () => WorkRows.QuestionRows(WorkRows.Bounded(questions.States(), gone).Shown, clock.Now, actors.Describe, Own, Talk, Reviewers), PressQuestion);
         requests = new WorkRows("request", () => WorkRows.RequestRows(WorkRows.Bounded(questions.States(), gone).Shown, Bus.Request, actors.Describe, Own, Talk, Next));
         holders = new WorkRows("holder", () => WorkRows.HolderRows(questions.States(), clock.Now));
-        settings = new SettingRows(policy, questions.Casting, clock, actors.Describe, Reviewers);
+        settings = new SettingRows(policy, questions.Casting, clock, actors.Describe, Reviewers, options.Machine);
         policy.Changed += settings.Refresh;   // a verb of the policy, the console's or the window's, shows at once
         subscription = Bus.Subscribe(new Subscriber("work", ["question.deadline", "question.vacancy", "request.ended", "casting.read"], async (told, ct) =>
         {
@@ -56,6 +56,9 @@ public sealed class Work : IWork, IDisposable
             RefreshQuestions();   // a vacancy's deadline shows the exit, read from the clock
         }));
     }
+
+    /// <summary>The settings read again (a new account is a new pick of the machine's casting form).</summary>
+    public void RefreshSettings() => settings.Refresh();
 
     public void Dispose() => subscription.Dispose();
 

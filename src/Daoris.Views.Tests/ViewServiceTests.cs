@@ -98,7 +98,7 @@ public class ViewServiceTests
     }
 
     [Fact]
-    public async Task The_title_strip_says_where_the_owner_is_and_offers_the_rail_toggle_only_where_the_place_has_a_rail()
+    public async Task The_title_strip_says_where_the_owner_is_and_offers_both_toggles_on_every_place()
     {
         var clock = new Clock(Noon);
         using var service = await Started(clock, Line("line/a", RowState.Working, 1));
@@ -107,7 +107,7 @@ public class ViewServiceTests
         var session = service.Compose("session/a", service.Since, 50);
 
         Assert.Contains("shell/strip", home["place/shell"].Children);
-        Assert.Equal(["strip/waiting", "strip/side"], home["shell/strip"].Children);   // Home has no rail, so the strip offers no rail toggle
+        Assert.Equal(["strip/waiting", "strip/side", "strip/rail"], home["shell/strip"].Children);   // the rail stands on every place, Home included
         Assert.Equal(["strip/waiting", "strip/side", "strip/rail"], session["shell/strip"].Children);
         Assert.DoesNotContain("strip/title", home.Keys);   // the title is the bar's alone: the command centre says what its key does
         Assert.Equal((RowState.Idle, "views.strip.nothing", null), (home["strip/waiting"].State, home["strip/waiting"].Title.Words!.Key, home["strip/waiting"].Detail));
@@ -116,13 +116,35 @@ public class ViewServiceTests
     sealed class Queue(string kind, params Row[] rows) : IRowSource
     {
         public string? Pressed;
+        public System.Text.Json.JsonElement? Said;
         public string Kind => kind;
         public async IAsyncEnumerable<RowChange> Watch([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
         {
             foreach (var row in rows) yield return new Upserted(row);
             await Task.Delay(Timeout.Infinite, ct);
         }
-        public Task<Answer> PressAsync(Press press, CancellationToken ct) { Pressed = press.RowId; return Task.FromResult(new Answer(rows[^1], null)); }
+        public Task<Answer> PressAsync(Press press, CancellationToken ct) { (Pressed, Said) = (press.RowId, press.Payload); return Task.FromResult(new Answer(rows[^1], null)); }
+    }
+
+    [Fact]
+    public async Task Her_words_carry_the_place_the_window_shows_as_Views_recorded_it_whatever_the_press_said()
+    {
+        var clock = new Clock(Noon);
+        var composer = Line("composer/desk", RowState.Idle, 0) with { Kind = "composer", Shape = Shape.Form };
+        var unit = new Queue("composer", composer);
+        using var service = new ViewService([unit], Scratch(), clock, _ => { }, Lexicon.Of([typeof(ViewService).Assembly]));
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        while (true)
+        {
+            var next = service.Changed();
+            if (service.Compose("home", DateTimeOffset.MinValue, 50).ContainsKey("composer/desk")) break;
+            await next.WaitAsync(deadline.Token);
+        }
+        service.Viewing("repository/orchard");
+
+        await service.PressAsync(new Actors(Scratch(), clock).Owner, new Press("composer/desk", "say", System.Text.Json.JsonSerializer.SerializeToElement(new { words = "hi", place = "elsewhere" })), CancellationToken.None);
+
+        Assert.Equal(("hi", "repository/orchard"), (unit.Said!.Value.GetProperty("words").GetString(), unit.Said.Value.GetProperty("place").GetString()));
     }
 
     [Fact]

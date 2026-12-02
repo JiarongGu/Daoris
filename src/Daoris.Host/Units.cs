@@ -45,6 +45,9 @@ sealed class Units : IDisposable
     public readonly PluginsUnit Plugins;
     public readonly IReadOnlyList<IRowSource> Sources;
 
+    /// <summary>What may hold a role cast at the machine: each agent this home knows, on any account or on one of its own.</summary>
+    IReadOnlyList<CastOffer> CastOffers() => [.. Fleet.Known.SelectMany(a => new[] { new CastOffer(a.Id.Value, "any") }.Concat(Accounts.Of(a.Id).Select(x => new CastOffer(a.Id.Value, x.Id.Value, x.Name))))];
+
     public Units(Home home, Action<string> log, CancellationToken life, string? profile = null, Action<string>? openFolder = null)
     {
         var clock = new SystemClock();
@@ -59,7 +62,8 @@ sealed class Units : IDisposable
         Copies = new Slots(new CopiesOptions(locate, home.Sub("copies/slots"), home.Sub("copies/state"), clock) { OpenFolder = openFolder });
         Actors = new Actors(home.Sub("actors"), clock);   // a new epoch: the actors of the one before are ended as interrupted
         Bus = new Bus(home.Sub("bus"), clock, Actors.Mint(ActorKind.Job, null, false, new ActorScope("bus")), log);
-        Work = new WorkUnit(new WorkOptions(home.Sub("work"), Bus, clock, Actors) { Gone = run => Delivery?.Gone(run) == true });   // a run's ended questions leave with its row
+        Work = new WorkUnit(new WorkOptions(home.Sub("work"), Bus, clock, Actors) { Gone = run => Delivery?.Gone(run) == true, Machine = new MachineCasting([Desk.Role], CastOffers) });   // a run's ended questions leave with its row; the assistant is cast at the machine, by the Settings form
+        Accounts.Changed += () => _ = Task.Run(Work.RefreshSettings);   // never inside the writer's call
         Plugins = new PluginsUnit(new PluginOptions(home.Sub("plugins"), Bus, Actors, clock) { Log = log });
         Delivery = new DeliveryUnit(new DeliveryOptions(Copies, locate, home.Sub("delivery/runs"), new Leases(new FileStore(home.Sub("delivery/leases")), clock), clock)
         {

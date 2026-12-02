@@ -66,7 +66,7 @@ static class SessionRail
             sections.Add(new Section($"rail/changes/{repo.Key}", "views.ask.rail.changes", [.. stands.SelectMany(s => s.Changes)], ChangesSaid(stands), Draw: Shape.Fact, Args: args));
             extra.AddRange(stands.Select(s => s.Checks).OfType<Row>());
         }
-        return (new Region(Places.Beside, sections, []), extra);
+        return (new Region(Places.Beside, sections, [], "views.place.ask"), extra);
     }
 
     /// <summary>The rail region and the rows it makes itself (the checks line and the chip with its pieces).</summary>
@@ -148,6 +148,6 @@ static class SessionRail
         if (working > 0) Piece("agents", Count("views.rail.chip.agents", ("count", working)));
         var chip = new Row(chipId, "chip", 1, Text.Of("views.rail.chip"), null, working > 0 ? RowState.Working : RowState.Idle, null, null, null, [],
             new Evidence("measured", mine.Count == 0 ? DateTimeOffset.UnixEpoch : mine.Max(At), null), [.. Ids(pieces)], Shape.Line, line);
-        return (new Region(Places.Beside, sections, [chip.Id]), [.. new[] { checks, earlier, asked }.OfType<Row>(), chip, .. pieces, own, .. extra, .. (ring is null ? [] : new[] { ring })]);
+        return (new Region(Places.Beside, sections, [chip.Id], "views.place.session"), [.. new[] { checks, earlier, asked }.OfType<Row>(), chip, .. pieces, own, .. extra, .. (ring is null ? [] : new[] { ring })]);
     }
 }

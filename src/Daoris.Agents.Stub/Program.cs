@@ -10,7 +10,7 @@ using System.Text.Json.Nodes;
 // makes it offer session/load instead of session/resume, `reject-model` makes it refuse a model, `initialize.json` is what the
 // client sent to initialize, and a call opened by `stub:calling` stays open until `release` exists. Each open reports the mode it runs in, as Claude does (`auto`
 // until one is set), and `stub:mode <id>` on a line of a prompt reports another first (it asks as before). A prompt holding `stub:<cue>`
-// makes it limit, sign out, answer as overloaded (`overloaded`), refuse, crash, ask permission (`allowkeys`, or `stub:ask <tool> <raw input>` on each line), say the words after `stub:say ` to the end of their line, build (`stub:build <file> <text>`
+// makes it limit, sign out, answer as overloaded (`overloaded`), refuse, crash, ask permission (`allowkeys`, or `stub:ask <tool> <raw input>` on each line), say the words after `stub:say ` to the end of their line (`stub:echo` says the whole prompt), build (`stub:build <file> <text>`
 // on a line: writes the file in its working directory and commits it on the current branch), start a
 // child (which holds a file open until it dies), go silent after speaking, hold a call open, answer only once `release` exists (`hold`), or wait for a cancel. Named as
 // Claude's program it answers Claude's usage read with `claude-usage.json`.
@@ -287,6 +287,11 @@ static class Acp
             var answer = back?["error"] is JsonObject e ? "error " + e["message"]
                 : (back?["result"]?["isError"]?.GetValue<bool>() == true ? "failed " : "") + back?["result"]?["content"]?[0]?["text"]?.GetValue<string>();
             Update("agent_message_chunk", $"tools [{tools}] discover {(called?["result"]?["supportedVersions"] is null ? "bad" : "ok")}: {answer}");
+            return Stop("end_turn");
+        }
+        if (text.Contains("stub:echo"))   // says the whole prompt it was given
+        {
+            Update("agent_message_chunk", text);
             return Stop("end_turn");
         }
         if (text.Contains("stub:say "))

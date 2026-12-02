@@ -32,7 +32,7 @@ static class AskPage
         var ask = rows.FirstOrDefault(r => r.Id == place && r.Kind == "ask");
         var asked = ask?.Id["ask/".Length..] ?? "";
         if (ask is null)   // no such ask: the page says so and holds nothing else
-            return new([new("section/ask", "views.ask.header", [], Detail: Text.Of("views.ask.none"))], new Region(Places.Beside, [], []), []);
+            return new([new("section/ask", "views.ask.header", [], Detail: Text.Of("views.ask.none"))], new Region(Places.Beside, [], [], "views.place.ask"), []);
 
         var quests = ask.Children.Select(c => rows.FirstOrDefault(r => r.Id == c && r.Kind == "quest")).OfType<Row>().ToList();   // as published
         var keys = quests.Select(Key).ToHashSet();

@@ -8,16 +8,26 @@
 /* The owner may hide the side panel (the strip's toggle, Ctrl+B); the pane takes its room. */
 .shell[data-side="hidden"] { grid-template-columns: var(--size-activity) minmax(0, 1fr); grid-template-areas: "activity pane" "status status"; }
 .shell[data-side="hidden"] .shell-side { display: none; }
-/* The rail is a fourth column from 80rem, where the owner has it shown; below that it is closed and the stylesheet below keeps the grid of the narrower forms. */
-@media (min-width: 80rem) {
-  .shell[data-rail="shown"] { grid-template-columns: var(--size-activity) var(--size-side) minmax(0, 1fr) var(--size-inspector); grid-template-areas: "activity side pane rail" "status status status status"; }
-  .shell[data-rail="shown"][data-side="hidden"] { grid-template-columns: var(--size-activity) minmax(0, 1fr) var(--size-inspector); grid-template-areas: "activity pane rail" "status status status"; }
-  .shell[data-rail="shown"] .shell-rail { display: block; grid-area: rail; min-height: 0; overflow-y: auto; border-left: 1px solid var(--line); background: var(--page); }
+/* The rail is a column beside the pane only where the pane keeps its reading column: from 92.75rem with the side panel (activity 3 + side 18.75 + column 46 + rail 25), from 74rem
+   with it hidden (3 + 46 + 25). Narrower it is closed, and opens as the sheet below. `core/rail.ts` says the same two widths. */
+@media (min-width: 92.75rem) {
+  .shell[data-rail="shown"][data-side="shown"] { grid-template-columns: var(--size-activity) var(--size-side) minmax(0, 1fr) var(--size-inspector); grid-template-areas: "activity side pane rail" "status status status status"; }
 }
+@media (min-width: 74rem) {
+  .shell[data-rail="shown"][data-side="hidden"] { grid-template-columns: var(--size-activity) minmax(0, 1fr) var(--size-inspector); grid-template-areas: "activity pane rail" "status status status"; }
+}
+@media (min-width: 92.75rem) { .shell[data-rail="shown"][data-side="shown"] .shell-rail { display: block; } }
+@media (min-width: 74rem) { .shell[data-rail="shown"][data-side="hidden"] .shell-rail { display: block; } }
+.shell[data-rail="shown"] .shell-rail { grid-area: rail; min-height: 0; overflow-y: auto; border-left: 1px solid var(--line); background: var(--page); }
 /* Beside an editor the side panel narrows, and under a phone's width it goes: the transcript is the page. */
 @media (max-width: 64rem) { .shell, .shell[data-side="hidden"] { grid-template-columns: var(--size-activity) minmax(0, 1fr); grid-template-areas: "activity pane" "status status"; } .shell-side { display: none; } }
 /* Under 64rem the side panel is a drawer over the pane, under the strip (the strip's sidebar toggle, Esc or a press beside it puts it away). */
 @media (max-width: 64rem) { .shell[data-drawer="open"] .shell-side { display: block; position: fixed; top: var(--size-strip); bottom: var(--size-statusbar); left: var(--size-activity); z-index: var(--z-sheet); width: var(--size-side); max-width: calc(100% - var(--size-activity)); overflow-y: auto; border-right: 1px solid var(--line); background: var(--page); box-shadow: var(--shadow-sheet); } .shell[data-drawer="open"] .shell-scrim { display: block; } }
-/* Below 80rem the rail opens over the pane, under the strip, from the bar's chip or the strip's toggle. */
-@media not all and (min-width: 80rem) { .shell[data-sheet="open"] .shell-rail { display: block; position: fixed; top: var(--size-strip); right: 0; bottom: var(--size-statusbar); z-index: var(--z-sheet); width: var(--size-inspector); max-width: 100%; overflow-y: auto; border-left: 1px solid var(--line); background: var(--page); box-shadow: var(--shadow-sheet); } .shell[data-sheet="open"] .shell-scrim { display: block; } }
+/* Where the rail would not leave the pane its column it opens over the pane, under the strip, as a modal sheet (scrim and focus trap), from the bar's chip or the strip's toggle. */
+.shell[data-sheet="open"] .shell-rail { display: block; position: fixed; top: var(--size-strip); right: 0; bottom: var(--size-statusbar); z-index: var(--z-sheet); width: var(--size-inspector); max-width: 100%; overflow-y: auto; border-left: 1px solid var(--line); background: var(--page); box-shadow: var(--shadow-sheet); }
+.shell[data-sheet="open"] .shell-scrim { display: block; }
 @media (max-width: 45rem) { .shell[data-drawer="open"] .shell-side { left: 0; bottom: 0; width: 100%; max-width: var(--size-side); } .shell[data-sheet="open"] .shell-rail { bottom: 0; width: 100%; } .shell, .shell[data-side="hidden"] { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; grid-template-areas: "pane" "activity"; } .shell > .status-bar { display: none; } .shell > .activity-bar { flex-direction: row; justify-content: space-around; padding: var(--space-1) 0; border-top: 1px solid var(--line); } }
+/* A sheet has its close press; the bar's chip, which opens it, shows wherever the rail has no room beside the pane (the same two widths). */
+.shell[data-sheet="open"] .rail-close { display: block; }
+@media not all and (min-width: 92.75rem) { .shell[data-side="shown"] .rail-chip { display: block; } }
+@media not all and (min-width: 74rem) { .shell[data-side="hidden"] .rail-chip { display: block; } }
