@@ -34,20 +34,16 @@ headless. Tests first by shape in each (the land tool enforces it).
   unseen); `role` → a question to the role's holder (Work), the agent waiting on the answer within the ask's deadline;
   `owner` → a question to the owner, the line's row NeedsYou; a timeout denies with its reason. A role with no holder
   walks up to the final exit.
-- Two restrictions are cast per role, each optional and apart, in the role's row of `casting.json` (owner, 2026-12-02):
-  - The harness's own access limits, `mode`: `own` (the default, for every role and the front desk) sets none, so the
-    harness runs its own default (Claude's `auto`, which decides alone; Codex's `agent`, its own review), as long-running
-    work needs; `full` its full access (Claude's `bypassPermissions`, Codex's `agent-full-access`), where no ask arises;
-    `ask` its ask mode (Claude's `default`, Codex's `workspace-write`), whose asks go through the judge as above, and acts
-    the agent's own settings allow pass unasked, the owner's configuration. A harness with no such mode refuses the start
-    with its reason. The rail states the mode the agent reported, never the one asked for, and follows a later one.
-  - Daoris's provision limit, `daorisOnly` (only Daoris's tools: its served tools and plugin tools, the harness's own
-    removed), off unless named. It is the next slice, with Daoris's own tool set; until then a row that names it on is
-    refused, the table unread and every role vacant, saying it is not built yet.
-  - The one setting an earlier build had, `access` (`restricted` or `full`), is refused, never read as a mode: a row that
-    still names it leaves the table unread, and the walk says `mode` replaced it (`work.tried.access`). The file is the
-    owner's, so the refusal says what to write (compatible-builds); mapping `full` to `full` would be the old reader it
-    removes. Readers and holders stay read-only.
+- The harness's own access limits are cast per role, `mode` in the role's row of `casting.json` (owner, 2026-12-02): `own`
+  (the default, for every role and the front desk) sets none, so the harness runs its own default (Claude's `auto`, which
+  decides alone; Codex's `agent`, its own review), as long-running work needs; `full` its full access (Claude's
+  `bypassPermissions`, Codex's `agent-full-access`), where no ask arises; `ask` its ask mode (Claude's `default`, Codex's
+  `workspace-write`), whose asks go through the judge as above, and acts the agent's own settings allow pass unasked, the
+  owner's configuration. A harness with no such mode refuses the start with its reason. The rail states the mode the agent
+  reported, never the one asked for, and follows a later one. A row with a key the table does not know (an earlier
+  build's `access` among them) leaves the table unread, as any unknown key does. Readers and holders stay read-only.
+- Daoris's own provision limit, a second and separate setting per role (only Daoris's tools), is the next slice, with
+  Daoris's own tool set; its field is added then.
 - A home with no `casting.json` casts the machine's Claude (through ACP) as the `permissions` holder and the machine's Codex,
   on model `gpt-6.2-sol`, as the `reader`, so a fresh home
   is usable and nothing waits on the owner unless the policy makes it theirs. The Host runs the holders.

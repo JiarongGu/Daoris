@@ -81,8 +81,8 @@ public sealed record Question
 public sealed record QuestionAnswer(QuestionId Id, Outcome Outcome, string Words, string By, string Tier, IReadOnlyList<string>? Requests = null, string? Reason = null);
 
 /// <summary>A holder a question could not stand at, and why, as a reason the catalogue words (`work.tried.<reason>`): nobody is cast there (`unset`), the casting
-/// cannot be read (`unreadable`; `access` where a row still names the setting `mode` replaced, `not-built` where one asks for only Daoris's tools), its run was
-/// refused (`refused`), ran out of time (`timed-out`), did not start (`not-started`) or failed (`fault`), or no answer came within its turn (`turn`).</summary>
+/// cannot be read (`unreadable`), its run was refused (`refused`), ran out of time (`timed-out`), did not start (`not-started`) or failed (`fault`), or no
+/// answer came within its turn (`turn`).</summary>
 public sealed record Tried(string Role, string Place, string Reason);
 
 /// <summary>Who a role is cast to: its agent kind and account rule (`any` or an account), the model and effort it asks for when the row

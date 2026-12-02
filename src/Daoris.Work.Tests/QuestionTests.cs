@@ -105,9 +105,7 @@ public class QuestionTests
     [InlineData("""{"role":"reader","place":"machine","agent":"claude"}""")]                              // no account
     [InlineData("""{"role":"reader","place":"machine","agent":"claude","account":"any","tier":"x"}""")]    // an unknown field
     [InlineData("""{"role":"reader","place":"machine","agent":"claude","account":"any","mode":"restricted"}""")]   // a mode the harness has not
-    [InlineData("""{"role":"reader","place":"machine","agent":"claude","account":"any","access":"full"}""", "access")]   // an earlier build's one setting: what replaced it is said
-    [InlineData("""{"role":"reader","place":"machine","agent":"claude","account":"any","daorisOnly":true}""", "not-built")]   // only Daoris's tools: the next slice builds it
-    public async Task A_cast_row_with_a_missing_or_unknown_field_or_value_makes_the_whole_table_unreadable_and_every_role_vacant_saying_why(string bad, string why = "unreadable")
+    public async Task A_cast_row_with_a_missing_or_unknown_field_or_value_makes_the_whole_table_unreadable_and_every_role_vacant(string bad)
     {
         using var s = new Scratch();
         Cast(s, Row("supervisor", "machine"), bad);
@@ -115,7 +113,7 @@ public class QuestionTests
         var row = await TheRow(s.Work(), await s.Work().AskAsync(ToRole(), Ct));
 
         Assert.Equal(RowState.NeedsYou, row.State);
-        Assert.Contains((await Rows.Of(s.Work(), "question", 2)).Values, r => r.Title.Words?.Key == "work.tried." + why);
+        Assert.Contains((await Rows.Of(s.Work(), "question", 2)).Values, r => r.Title.Words?.Key == "work.tried.unreadable");
     }
 
     [Theory]

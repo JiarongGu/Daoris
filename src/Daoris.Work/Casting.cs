@@ -5,16 +5,14 @@ using Daoris.Kernel;
 
 namespace Daoris.Work;
 
-sealed record CastRow(string? Role, string? Place, string? Agent, string? Account, string? Model = null, string? Effort = null, string? Mode = null, bool? DaorisOnly = null);
+sealed record CastRow(string? Role, string? Place, string? Agent, string? Account, string? Model = null, string? Effort = null, string? Mode = null);
 sealed record CastFile(IReadOnlyList<CastRow>? Roles, double? VacancyHours = null, double? TurnMinutes = null);
 
 /// <summary>What one reading of the cast says. A table with any row missing a field or carrying an unknown one or value is unreadable as a
-/// whole: it fills nothing, every role is vacant, and the walk says why (Unreadable, a `work.tried.` reason: `access` for a row that still names an earlier
-/// build's one setting, `not-built` for one that asks for only Daoris's tools). VacancyHours is how long a vacant role waits for a holder
+/// whole: it fills nothing, every role is vacant, and the walk says why. VacancyHours is how long a vacant role waits for a holder
 /// before its question is the final exit (a day unless the file says); TurnMinutes is how long one holder has before the question moves up its
 /// line (30 minutes unless the file says; never past the question's deadline).</summary>
-sealed record CastTable(IReadOnlyList<Holder> Rows, bool Readable, double VacancyHours = Casting.DefaultVacancyHours, double TurnMinutes = Casting.DefaultTurnMinutes,
-    string Unreadable = "unreadable")
+sealed record CastTable(IReadOnlyList<Holder> Rows, bool Readable, double VacancyHours = Casting.DefaultVacancyHours, double TurnMinutes = Casting.DefaultTurnMinutes)
 {
     /// <summary>The holder of a role at a place: the narrowest row that covers the place.</summary>
     public Holder? Find(string role, string place) => Covering(role, place).FirstOrDefault();
@@ -48,7 +46,7 @@ sealed record CastTable(IReadOnlyList<Holder> Rows, bool Readable, double Vacanc
     public (Holder? Holder, IReadOnlyList<Tried> Tried) Walk(string role, string place, string? agent = null)
     {
         var tried = new List<Tried>();
-        var why = Readable ? "unset" : Unreadable;
+        var why = Readable ? "unset" : "unreadable";
         if (agent is not null) return All(role, place).FirstOrDefault(h => h.Agent == agent) is { } own ? (own, tried) : (null, [new Tried(role, place, why)]);
         if (Find(role, place) is { } direct) return (direct, tried);
         tried.Add(new Tried(role, place, why));
@@ -63,10 +61,8 @@ sealed record CastTable(IReadOnlyList<Holder> Rows, bool Readable, double Vacanc
 }
 
 /// <summary>The cast: a small table in the home (`casting.json`: role, place, agent kind, account rule, and a model, an effort and a harness `mode` when asked:
-/// `own`, the default, sets none; `full` its full access; `ask` its ask mode, whose asks go to the judge), read afresh by each caller. A row's second setting,
-/// `daorisOnly` (only Daoris's tools), is off unless named, and named on it is refused: the next slice builds it. A row that still names `access`, the one
-/// setting an earlier build had, is refused saying `mode` replaced it, never read as a mode. The owner edits it by hand, so a change is seen by a watch on that
-/// one file, never read on a beat.</summary>
+/// `own`, the default, sets none; `full` its full access; `ask` its ask mode, whose asks go to the judge), read afresh by each caller. The owner edits it by
+/// hand, so a change is seen by a watch on that one file, never read on a beat.</summary>
 sealed class Casting(string home)
 {
     /// <summary>What a home with no `casting.json` casts: the machine's Claude (through ACP) answers `permissions`, so a fresh home is usable and nothing waits on the owner unless the policy makes it theirs;
@@ -108,10 +104,8 @@ sealed class Casting(string home)
             var turn = file?.TurnMinutes is { } m && Valid("turnMinutes", m) ? m : DefaultTurnMinutes;
             if (rows.Any(r => r is not { Role.Length: > 0, Place.Length: > 0, Agent.Length: > 0, Account.Length: > 0 } || r.Role.Trim().Length == 0 || r.Mode is not (null or "own" or "full" or "ask")))
                 return new([], false, hours, turn);
-            if (rows.Any(r => r.DaorisOnly == true)) return new([], false, hours, turn, "not-built");
             return new([.. rows.Select(r => new Holder(r.Role!, Normalize(r.Place), r.Agent!, r.Account!, r.Model, r.Effort, r.Mode ?? "own"))], true, hours, turn);
         }
-        catch (JsonException e) when (e.Path?.EndsWith(".access", StringComparison.Ordinal) == true) { return new([], false, Within("vacancyHours"), Within("turnMinutes"), "access"); }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return new([], false, Within("vacancyHours"), Within("turnMinutes")); }
     }
 
