@@ -76,6 +76,21 @@ public class JudgeTests
     }
 
     [Fact]
+    public async Task A_console_proposal_clears_a_row_by_the_word_clear_in_the_class_place_so_a_row_only_the_console_could_make_can_be_removed()
+    {
+        using var s = new Scratch();
+        var work = s.Work();
+        async Task Set(RiskRow row) { var p = await work.ProposeAsync([row], Ct); await work.AcceptAsync(p.Id, p.Digest, work.Actors.Owner, Ct); }
+        Class Land() => work.Judge(new Act("line.land", "machine/ws/repo", "a", ["daoris.json"])).Class;
+
+        await Set(new RiskRow("line.land", "machine/ws/repo", "none", null));
+        Assert.Equal(Class.None, Land());   // it beats the starting row for that repository
+        await Set(new RiskRow("line.land", "machine/ws/repo", "clear", null));
+        Assert.Equal(Class.Owner, Land());   // gone, and the starting row stands again
+        await Assert.ThrowsAsync<WorkRefusedException>(() => work.ProposeAsync([new RiskRow("nonsense", "machine", "clear", null)], Ct));
+    }
+
+    [Fact]
     public async Task A_policy_change_is_accepted_only_through_the_owners_channel_naming_the_digest_of_the_rows_as_stored_the_policy_change_kind_is_fixed_and_a_verdict_given_to_a_hold_is_recorded()
     {
         using var s = new Scratch();
