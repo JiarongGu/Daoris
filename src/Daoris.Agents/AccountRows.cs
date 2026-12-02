@@ -25,7 +25,10 @@ internal static class AccountWords
         RefusedUnread = "agents.account.refused.unread", RefusedSignIn = "agents.account.refused.sign-in",
         RefusedSignInUnasked = "agents.account.refused.sign-in-unasked", RefusedSignInBusy = "agents.account.refused.sign-in-busy", DoneSignIn = "agents.account.done.sign-in";
     public const string ActSignIn = "agents.account.act.sign-in", DetailSigningIn = "agents.account.detail.signing-in", DetailSignInFailed = "agents.account.detail.sign-in-failed";
-    public const string PhaseStart = "agents.signin.phase.start", PhaseBrowser = "agents.signin.phase.browser", PhaseCheck = "agents.signin.phase.check";
+    public const string PhaseStart = "agents.signin.phase.start", PhaseBrowser = "agents.signin.phase.browser", PhaseCheck = "agents.signin.phase.check",
+        PhaseInstall = "agents.signin.phase.install", PhaseInstalled = "agents.signin.phase.installed";
+    public const string RefusedNotInstalled = "agents.account.refused.not-installed", RefusedInstallFailed = "agents.account.refused.install-failed",
+        RefusedInstallLate = "agents.account.refused.install-late", RefusedNotStarted = "agents.account.refused.not-started";
 }
 
 /// <summary>What a sign-in came to: signed in or not, said in catalogue words.</summary>
@@ -168,20 +171,31 @@ public sealed class AccountRows : IRowSource
         lock (gate)
         {
             if (!signingIn.Add(id.Value)) return new(false, Say(AccountWords.RefusedSignInBusy, who), Busy: true);
-            phases[id.Value] = [.. Enum.GetValues<SignInPhase>().Select(p => new PhaseFact(p, p == SignInPhase.Starting ? RowState.Working : RowState.Todo, clock.Now))];
+            phases[id.Value] = [.. Enum.GetValues<SignInPhase>().Where(p => p != SignInPhase.Installing).Select(p => new PhaseFact(p, p == SignInPhase.Starting ? RowState.Working : RowState.Todo, clock.Now))];
             Refresh();
         }
         var verdict = new SignInVerdict(false, Say(AccountWords.RefusedSignInUnasked, who));   // what a sign-in that was cut short comes to
         try
         {
-            return verdict = await agents.SignInAsync(id, ct, phase => Reach(id, phase)) switch
+            verdict = await agents.SignInAsync(id, ct, phase => Reach(id, phase)) switch
             {
                 true => new(true, Say(AccountWords.DoneSignIn, who)),
                 false => new(false, Say(AccountWords.RefusedSignIn, who)),
                 null => verdict,
             };
         }
+        catch (AgentUnstarted e)   // a short cause in catalogue words on the step it stopped at; the whole text, which may name a machine path, is the log's (the fleet wrote it)
+        {
+            verdict = new(false, Say(e.Kind switch
+            {
+                UnstartedKind.NotInstalled => AccountWords.RefusedNotInstalled, UnstartedKind.InstallFailed => AccountWords.RefusedInstallFailed,
+                UnstartedKind.InstallLate => AccountWords.RefusedInstallLate, _ => AccountWords.RefusedNotStarted,
+            }, who, ("agent", e.Agent.Value)));
+        }
         finally { Settle(id, verdict); }
+        // Signed in, the plan and windows are read once, now, through the usage probe: the card shows them at the sign-in's end.
+        if (verdict.SignedIn) await agents.ReadUsageAsync(id, ct);
+        return verdict;
     }
 
     static Answer Gone(Press press) => Refuse(AccountWords.RefusedRow, ("id", press.RowId));
@@ -266,10 +280,11 @@ public sealed class AccountRows : IRowSource
         if (standing == Standing.InFlight && a.On) (state, detail, waits) = (RowState.Working, Say(AccountWords.DetailSigningIn, agent), null);
         else if (standing == Standing.Failed && a.State == AccountState.SignedOut) detail = Say(AccountWords.DetailSignInFailed, agent);
 
+        var evidence = newest is null ? new Evidence("guessed", a.Added, null) : new Evidence(newest.Source == "readout" ? "read" : "said", newest.ObservedAt, null);
+        if (a.SignedInAt is { } signed && signed > evidence.AsOf) evidence = new Evidence("read", signed, null);   // the agent said it is signed in, then
         return new Row(a.Id.Value, RowKind, 0, Text.Written(a.Name), new Text(detail, null), state,
             waits is null ? null : Text.Of(waits), waiting ? newest?.ObservedAt : null,
-            a.State == AccountState.Limited ? a.LimitedUntil : null, acts,
-            newest is null ? new Evidence("guessed", a.Added, null) : new Evidence(newest.Source == "readout" ? "read" : "said", newest.ObservedAt, null), [], Shape.Account);
+            a.State == AccountState.Limited ? a.LimitedUntil : null, acts, evidence, [], Shape.Account);
     }
 
     /// <summary>What was last read of an account, under its card: the plan its usage probe names, then each window that holds now with its share and reset
@@ -298,25 +313,29 @@ public sealed class AccountRows : IRowSource
     // One sign-in's step, as it stands: the sign-in that is in flight, or the one that failed (its in-flight step Failed, with the sentence).
     sealed record PhaseFact(SignInPhase Phase, RowState State, DateTimeOffset At, Words? Detail = null);
 
-    static string KeyOf(SignInPhase phase) => phase switch { SignInPhase.Starting => "start", SignInPhase.Browser => "browser", _ => "check" };
+    static string KeyOf(SignInPhase phase) => phase switch { SignInPhase.Installing => "install", SignInPhase.Starting => "start", SignInPhase.Browser => "browser", _ => "check" };
 
     /// <summary>The phase rows of an account's sign-in, in their order: done ones, the one in flight (a wait for the owner's browser is a wait on them), the failed one, and those to come.</summary>
     IEnumerable<Row> PhaseRows(AccountView a)
     {
         if (!phases.TryGetValue(a.Id.Value, out var list)) return [];
-        return list.Select(f => new Row($"{a.Id.Value}/phase/{KeyOf(f.Phase)}", "phase", 0, Text.Of(f.Phase switch { SignInPhase.Starting => AccountWords.PhaseStart, SignInPhase.Browser => AccountWords.PhaseBrowser, _ => AccountWords.PhaseCheck }, new Dictionary<string, string> { ["agent"] = a.Agent.Value }),
+        return list.Select(f => new Row($"{a.Id.Value}/phase/{KeyOf(f.Phase)}", "phase", 0, Text.Of(f.Phase switch { SignInPhase.Installing => AccountWords.PhaseInstall, SignInPhase.Starting => AccountWords.PhaseStart, SignInPhase.Browser => AccountWords.PhaseBrowser, _ => AccountWords.PhaseCheck }, new Dictionary<string, string> { ["agent"] = a.Agent.Value }),
             f.Detail is null ? null : new Text(f.Detail, null), f.State, null, f.State is RowState.Todo ? null : f.At, null, [],
             new Evidence("measured", f.At, null), [], Shape.Phase));
     }
 
-    // Each step before `reached` is done and `reached` is in flight; a step already failed or done is left as it is.
+    // Each step before `reached` is done and `reached` is in flight, joining the list where it is not there (an install, which only some sign-ins have); a step
+    // already failed or done is left as it is, and one in flight after it waits again. A finished install says how long it took.
     void Reach(AccountId id, SignInPhase reached)
     {
         lock (gate)
         {
             if (!phases.TryGetValue(id.Value, out var list)) return;
-            phases[id.Value] = [.. list.Select(f => f.Phase < reached && f.State != RowState.Done ? f with { State = RowState.Done, At = clock.Now }
-                : f.Phase == reached && f.State is RowState.Todo ? f with { State = reached == SignInPhase.Browser ? RowState.NeedsYou : RowState.Working, At = clock.Now } : f)];
+            if (list.All(f => f.Phase != reached)) list = [.. list.Append(new PhaseFact(reached, RowState.Todo, clock.Now)).OrderBy(f => f.Phase)];
+            phases[id.Value] = [.. list.Select(f => f.Phase < reached && f.State != RowState.Done ? f with { State = RowState.Done, At = clock.Now, Detail = f.Phase != SignInPhase.Installing ? f.Detail
+                    : Say(AccountWords.PhaseInstalled, ("seconds", ((long)(clock.Now - f.At).TotalSeconds).ToString(CultureInfo.InvariantCulture))) }
+                : f.Phase == reached && f.State is RowState.Todo ? f with { State = reached == SignInPhase.Browser ? RowState.NeedsYou : RowState.Working, At = clock.Now }
+                : f.Phase > reached && f.State == RowState.Working ? f with { State = RowState.Todo } : f)];
             Refresh();
         }
     }

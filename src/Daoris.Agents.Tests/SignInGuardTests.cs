@@ -58,8 +58,7 @@ public class SignInGuardTests : IDisposable
 
         Assert.Null(await h.Fleet.ReadUsageAsync(account, CancellationToken.None));
 
-        Assert.Equal(0, Count(h.Home("a"), "usage-reads"));
-        Assert.Equal(0, Count(h.Home("a"), "refreshes"));
+        Assert.Equal((0, 0), (Count(h.Home("a"), "usage-reads"), Count(h.Home("a"), "refreshes")));
     }
 
     [Fact]
@@ -79,27 +78,21 @@ public class SignInGuardTests : IDisposable
         Assert.DoesNotContain("sk-wrong-key", view.Note);
     }
 
-    [Fact]
-    public async Task A_forbidden_answer_is_no_reading_of_the_key()
+    // A forbidden answer, one the endpoint could not judge, and a redirect (never followed, so the key goes to the endpoint alone) are no reading of the key:
+    // nothing says it is wrong, so the agent is asked, which here is on no path.
+    [Theory]
+    [InlineData(HttpStatusCode.Forbidden)]
+    [InlineData(HttpStatusCode.InternalServerError)]
+    [InlineData(HttpStatusCode.Redirect)]
+    public async Task An_answer_that_is_no_reading_of_the_key_is_no_refusal_and_a_redirect_never_sends_the_key_on(HttpStatusCode status)
     {
-        using var api = new FakeApi(HttpStatusCode.Forbidden);
+        using var target = new FakeApi(HttpStatusCode.OK);
+        using var api = new FakeApi(status, status == HttpStatusCode.Redirect ? target.Url + "/models" : null);
         using var keyed = new Harness(endpointOf: _ => new ApiEndpoint(api.Url, "m", "sk-any"));
         var account = keyed.Accounts.Add(AgentId.OpenAiCompatible, "k", keyed.Home("k"));
 
-        Assert.Null(await keyed.Fleet.SignInAsync(account, CancellationToken.None));
-        Assert.Null(keyed.Accounts.List().Single().Note);
-    }
-
-    [Fact]
-    public async Task A_redirect_is_no_reading_and_the_key_is_never_sent_to_its_target()
-    {
-        using var target = new FakeApi(HttpStatusCode.OK);
-        using var api = new FakeApi(HttpStatusCode.Redirect, target.Url + "/models");
-        using var keyed = new Harness(endpointOf: _ => new ApiEndpoint(api.Url, "m", "sk-redirected"));
-        var account = keyed.Accounts.Add(AgentId.OpenAiCompatible, "k", keyed.Home("k"));
-
-        Assert.Null(await keyed.Fleet.SignInAsync(account, CancellationToken.None));
-        Assert.Empty(target.Seen);
+        Assert.Equal(UnstartedKind.NotStarted, (await Assert.ThrowsAsync<AgentUnstarted>(() => keyed.Fleet.SignInAsync(account, CancellationToken.None))).Kind);
+        Assert.Equal((null, 0), (keyed.Accounts.List().Single().Note, target.Seen.Count));   // no words of a refusal were recorded
     }
 
     [Fact]
@@ -153,17 +146,6 @@ public class SignInGuardTests : IDisposable
         StoredSignIn.Held(h.Home("a"), ".credentials.json")?.AsSpan().Clear();
 
         Assert.False(File.Exists(left));
-    }
-
-    [Fact]
-    public async Task A_key_the_endpoint_could_not_judge_is_no_refusal()
-    {
-        using var api = new FakeApi(HttpStatusCode.InternalServerError);
-        using var keyed = new Harness(endpointOf: _ => new ApiEndpoint(api.Url, "m", "sk-any"));
-        var account = keyed.Accounts.Add(AgentId.OpenAiCompatible, "k", keyed.Home("k"));
-
-        Assert.Null(await keyed.Fleet.SignInAsync(account, CancellationToken.None));   // the agent could not be started: nothing said the key is wrong
-        Assert.Null(keyed.Accounts.List().Single().Note);   // no words of a refusal were recorded
     }
 }
 

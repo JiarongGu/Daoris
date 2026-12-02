@@ -23,13 +23,24 @@ public sealed record PermissionVerdict(VerdictKind Kind, string? Reason = null)
     public static PermissionVerdict Deny(string reason) => new(VerdictKind.Deny, reason);
 }
 
-/// <summary>Build is the agent's own default, its approval mode: its permission asks arise. Full is its no-ask mode (Claude's bypass, Codex's full-access sandbox), set before the prompt: no ask arises; an agent with no such mode refuses the start. Read puts the agent in its own read-only mode (Claude's plan mode, Codex's read-only sandbox)
-/// before the prompt; an agent with no such mode refuses the start and says so.</summary>
-public enum RunMode { Build, Read, Full }
+/// <summary>The harness mode a run starts in. Own sets none: the agent runs its own default (Claude's `auto`, Codex's `agent`). Each other is set as the agent's own
+/// mode before the prompt (`session/set_mode`), and an agent with no such mode refuses the start, naming itself: Ask is its ask mode (Claude's `default`, Codex's
+/// `workspace-write`), each act it asks about reaching AskPermission and acts its own settings allow passing unasked (the owner's configuration); Full its full
+/// access (Claude's `bypassPermissions`, Codex's `agent-full-access`), where no ask arises; Read its read-only mode (Claude's `plan`, Codex's `read-only`).</summary>
+public enum RunMode { Own, Ask, Full, Read }
+
+/// <summary>What the agent's asks come to in a mode: each reaches AskPermission (Asks), none arises (Full), it only reads (ReadOnly), the harness decides alone and
+/// none reaches Daoris (Own: Claude's `auto`), or its own review lets through what it finds safe and asks about the rest (Review: Codex's `agent`, as its mode list
+/// describes it).</summary>
+public enum Asking { Asks, Full, ReadOnly, Own, Review }
+
+/// <summary>The mode a run's session reported once open, by the agent's own id (`session/new`'s `modes`, then each mode update), never the one asked for;
+/// PreAllowed where the settings the agent loads from the account's home allow some acts without asking.</summary>
+public sealed record ModeRan(string Id, Asking Asking, bool PreAllowed);
 
 public sealed record StartRequest(AgentId Agent, AccountId? Account, string WorkingDirectory, string Prompt,
     string? Model, string? Effort, string? ResumeConversation, IReadOnlyList<Tool> Tools,
-    Func<PermissionAsk, CancellationToken, Task<PermissionVerdict>> AskPermission, RunMode Mode = RunMode.Build);
+    Func<PermissionAsk, CancellationToken, Task<PermissionVerdict>> AskPermission, RunMode Mode = RunMode.Own);
 
 /// <summary>An OpenAI-compatible API an account is held by. The key is sealed: it is handed only in its own variable and never printed.</summary>
 public sealed record ApiEndpoint(string BaseUrl, string Model, string Key)
@@ -48,15 +59,29 @@ public interface IAgents
     /// <summary>Signs the account in through the agent's own ACP door: true when the agent takes a session (signed in), false when it still
     /// refuses one for want of authentication, null when it could not be asked. A refusal makes the agent's `authenticate` run with the method it
     /// offers, which may open the owner's browser; the owner completes it there.</summary>
-    /// <paramref name="phase"/> hears each step as the sign-in reaches it, in order.
+    /// <paramref name="phase"/> hears each step as the sign-in reaches it, in order. A kind with no installed adapter is installed first, once however many
+    /// sign-ins wait on it; where it cannot be installed or started, <see cref="AgentUnstarted"/> says why.
     Task<bool?> SignInAsync(AccountId account, CancellationToken ct, Action<SignInPhase>? phase = null);
     /// <summary>The one way to ask an agent a question: a Read-mode run, every permission ask denied, ended at the deadline (TimedOut); a limit,
     /// sign-out or refusal is Refused, a crash Broken, a clean end Pass with the last message as said. It never reads the words.</summary>
     Task<InquiryAnswer> InquireAsync(Inquiry inquiry, CancellationToken ct);
 }
 
-/// <summary>The steps of a sign-in the owner can see: the agent starting, the owner completing the agent's own authentication (a browser it opens), and the check of who signed in.</summary>
-public enum SignInPhase { Starting, Browser, Checking }
+/// <summary>The steps of a sign-in the owner can see: the agent's adapter installed where none is (only then), the agent starting, the owner completing the
+/// agent's own authentication (a browser it opens), and the check of who signed in.</summary>
+public enum SignInPhase { Installing, Starting, Browser, Checking }
+
+public enum UnstartedKind { NotInstalled, InstallFailed, InstallLate, NotStarted }
+
+/// <summary>Why a sign-in could not start its agent: no adapter is installed and nothing installs it, its install failed (Why: the installer's words) or passed
+/// its deadline, or its program did not start (Why: the system's words).</summary>
+public sealed class AgentUnstarted(AgentId agent, UnstartedKind kind, string? why = null)
+    : InvalidOperationException($"{agent.Value} could not be started ({kind}){(why is null ? "" : ": " + why)}")
+{
+    public AgentId Agent { get; } = agent;
+    public UnstartedKind Kind { get; } = kind;
+    public string? Why { get; } = why;
+}
 
 public enum EndKind { Done, Limit, Access, Transient, Fatal, Cancelled }
 
@@ -65,6 +90,8 @@ public sealed record Said(DateTimeOffset At, string Text) : RunFact(At);
 /// <summary>The agent's message so far ended (it began a call): what is said after it is a new message.</summary>
 public sealed record MessageEnded(DateTimeOffset At) : RunFact(At);
 public sealed record TierRan(DateTimeOffset At, string? Asked, string? Acknowledged, string? Ran) : RunFact(At);
+/// <summary>The mode the agent says it runs in now, where it changes after the open (an update of its own); <see cref="Run.Mode"/> is the one it opened in.</summary>
+public sealed record ModeChanged(DateTimeOffset At, ModeRan Mode) : RunFact(At);
 /// <summary>An account's windows as read (the usage probe, or Claude's live rate limit during a turn), and the plan where the probe names it.</summary>
 public sealed record Used(DateTimeOffset At, IReadOnlyList<WindowUse> Windows, string? Plan = null) : RunFact(At);
 /// <summary>The agent's context now, as its latest `usage_update` reports it: Used tokens of a Size window, the figures as given.</summary>

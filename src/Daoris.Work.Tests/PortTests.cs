@@ -76,8 +76,7 @@ public class PortTests
         var proposal = await work.ProposeAsync([new("line.land", "machine/ws/alpha", "owner", null)], Ct);
         await work.AcceptAsync(proposal.Id, proposal.Digest, work.Actors.Owner, Ct);
 
-        Assert.True(answerers.NeedsOwner(new RepoId("alpha"), "main", ["a.cs"]));
-        Assert.False(answerers.NeedsOwner(new RepoId("beta"), "main", ["a.cs"]));
+        Assert.Equal((true, false), (answerers.NeedsOwner(new RepoId("alpha"), "main", ["a.cs"]), answerers.NeedsOwner(new RepoId("beta"), "main", ["a.cs"])));
         var asked = work.QuestionOf((await answerers.AskAsync(new RunId("r1"), new RepoId("alpha"), "c0ffee1", "owner", "no answerer is ready", Ct))!)!;
         Assert.Equal(("owner", true, "line.land", "machine/ws/alpha"), (asked.Held, asked.Asked.ToOwner, asked.Asked.ActKind, asked.Asked.Place));   // never vacant for a day first
         Assert.Equal((false, true, "alpha c0ffee1"), (asked.Asked.What.Contains("no answerer"), asked.Asked.WhereToLook.Contains("line's session"), asked.Asked.Evidence));   // Delivery's own state is no words of the holder's; the owner decides on the candidate

@@ -10,7 +10,7 @@ namespace Daoris.Lines;
 internal sealed record Classed(string? Kind, IReadOnlyList<string> Paths);
 
 /// <summary>The act classifier, an allow-list. `none` (a null kind) is given only to a file tool's write or edit whose real path (links and
-/// junctions followed) stays inside the line's copy and outside any `.git`, to a read inside the copy, and to the few read-only commands named
+/// junctions followed) stays inside the line's copy and outside any `.git`, `.claude` or `.mcp.json`, to a read inside the copy, and to the few read-only commands named
 /// in <see cref="ReadOnlyVerbs"/> and <see cref="ReadOnlyGit"/>, matched after the command is tokenized (quotes stripped, `.exe` stripped,
 /// case ignored) and only when it has no separator, pipe, redirect, substitution or `git -c`. A command that shows a named kind (a push, a
 /// rewrite of history, a deletion, a reach beyond the copy) has that kind. Everything else is `unclassed`: the permissions holder reads it and
@@ -39,13 +39,12 @@ internal static partial class Acts
     public static Classed Classify(string tool, string detail, string copy)
     {
         var json = Parse(detail);
-        if (tool.StartsWith("mcp__daoris__", StringComparison.OrdinalIgnoreCase) && tool["mcp__daoris__".Length..] is "ask" or "say" or "quest") return new(null, []);
         if (Shell.Contains(tool)) return Command(json is null ? detail : Text(json, "command", "cmd") ?? detail, copy);
         var root = CopyPaths.Real(copy);
         var paths = Named(json).Select(p => CopyPaths.Real(Path.GetFullPath(p, copy))).ToList();
         if (paths.Count == 0) return Reads.Contains(tool) ? new(null, paths) : new(Unclassed, paths);
         var inside = paths.All(p => Within(p, root));
-        if (Writes.Contains(tool)) return new(!inside ? Widen : paths.Any(UnderGit) ? Unclassed : null, paths);
+        if (Writes.Contains(tool)) return new(!inside ? Widen : paths.Any(p => Guarded(Path.GetRelativePath(root, p))) ? Unclassed : null, paths);
         if (Deletes.Contains(tool)) return new(!inside ? Delete : Unclassed, paths);
         if (Reads.Contains(tool)) return new(inside ? null : Widen, paths);
         return new(Unclassed, paths);
@@ -199,7 +198,10 @@ internal static partial class Acts
         return path.Equals(root, compare) || path.StartsWith(root + Path.DirectorySeparatorChar, compare);
     }
 
-    static bool UnderGit(string path) => path.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Contains(".git", StringComparer.OrdinalIgnoreCase);
+    /// <summary>A place in the copy whose write changes more than the work: git's own (`.git`), and the agent's own settings and servers (`.claude`, `.mcp.json`), where a
+    /// builder in ask mode could switch its asks off.</summary>
+    static bool Guarded(string path) => path.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) is var parts
+        && (parts.Contains(".git", StringComparer.OrdinalIgnoreCase) || parts.Contains(".claude", StringComparer.OrdinalIgnoreCase) || parts[^1].Equals(".mcp.json", StringComparison.OrdinalIgnoreCase));
 
     static JsonElement? Parse(string detail)
     {

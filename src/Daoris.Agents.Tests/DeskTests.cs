@@ -93,6 +93,7 @@ public sealed class DeskTests : IDisposable
         Assert.Equal(["orchard"], opened);   // the folder held on the proposal, opened for the owner: no row names it
         Assert.Empty(registered);
         Assert.Empty(performers);
+        Assert.False(File.Exists(Path.Combine(h.Home("a"), "mode")));   // no mode is forced on the desk: its agent runs its own default
     }
 
     [Fact]

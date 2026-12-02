@@ -28,7 +28,7 @@ it, and whether Apply is offered; nothing is written. It is read again only wher
 its `daoris.json` or `daoris.lock`, or the casting of its roles moved; Apply reads it again whatever.
 - **The changes**: `daoris.json` before and after, in full, written only where a value differs, indented, every other key
   kept (a repository with none is given one at every default, naming its line and whether it is pushed, so the first set-up always has something to apply); the doctrine's files, from `daoris apply --plan`, as one list; each casting row that changes. A pick writes the
-  repository's own row, keeping the model, effort and access of the holder it replaces where the agent stays the same; a
+  repository's own row, keeping the model, effort and mode of the holder it replaces where the agent stays the same; a
   pick of who holds the role already is no change. The doctrine is read before `daoris.json` changes, which is exact because
   no choice touches the keys it reads (`paths`, `brief`, `drop`, `names`, `entries`).
 - **What stops it**: a `daoris.json` Delivery cannot parse, a value that is not well formed (a stop in words, and nothing is

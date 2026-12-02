@@ -134,7 +134,8 @@ Not yet: Ctrl+N, typed arguments in the catalogues.
 
 The front desk (`#desk`, a place of Home's with a page of its own, pinned first in Home's and the Studio's side with a count of its proposals that wait on the owner; a proposal's card, in the side or the palette, opens the desk) is the owner's
 conversation with one agent that may only propose. It is Agents' `Desk` (a row source of kind `desk`): the agent is the one the casting's `desk` role holds at the
-machine, else the first agent with a ready account. It runs in its agent's default mode, in a folder of its own, where the agent's own review decides what it reads
+machine, else the first agent with a ready account. It runs in its agent's default mode (it passes no mode, `own`, whatever the `desk` row's `mode` says, so it is
+never put in the ask mode, where every ask would be denied), in a folder of its own, where the agent's own review decides what it reads
 and writes (Codex's sandbox reads the machine and writes that folder alone; Claude's is its own), and every permission ask that reaches the desk is denied; its brief
 names no folder (the accounts, the repositories, what is not set up or cast, whether anything was asked). It is not the read-only mode: there Codex makes the client
 the reviewer of each served tool's call, which the desk would deny, so its tools would stop working (read in `codex-acp` 2.12.1, not run; Claude's plan mode is

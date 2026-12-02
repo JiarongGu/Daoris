@@ -167,8 +167,7 @@ public class LinesTests
         var word = world.Facts(line).OfType<Said>().Single(s => s.By == "delivery").Words;
         Assert.InRange(word.Length, 4_000, 4_500);
         var file = Directory.GetFiles(Path.Combine(world.Scratch.Sub("lines-state"), "lines"), "*.red-*.txt").Single();
-        Assert.Equal((false, true), (word.Contains(file), LineState.Of(world.Facts(line).Select(f => (world.Clock.Now, f))).Words.Single(w => w.By == "delivery").Words.Contains(file)));   // the builder is told the file, no row shows it
-        Assert.True(File.ReadAllText(file).Length >= 10_000);
+        Assert.Equal((false, true, true), (word.Contains(file), LineState.Of(world.Facts(line).Select(f => (world.Clock.Now, f))).Words.Single(w => w.By == "delivery").Words.Contains(file), File.ReadAllText(file).Length >= 10_000));   // the builder is told the file, no row shows it
 
         // The run waits on the builder, which ends its turns with no commit: nudged once, then its supervisor is asked, and the line waits for its holder's turn.
         await world.Until(line, f => f.OfType<Asked>().Any(), "the supervisor asked");

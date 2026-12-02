@@ -86,5 +86,6 @@ public sealed record QuestionAnswer(QuestionId Id, Outcome Outcome, string Words
 public sealed record Tried(string Role, string Place, string Reason);
 
 /// <summary>Who a role is cast to: its agent kind and account rule (`any` or an account), the model and effort it asks for when the row
-/// names them and its access (`restricted` (the default): the agent's approval mode, whose asks the judge answers; `full`: its no-ask mode), at the place the cast row names.</summary>
-public sealed record Holder(string Role, string Place, string Agent, string Account, string? Model = null, string? Effort = null, string Access = "restricted");
+/// names them and its harness mode (`own`, the default: none is set; `full`: its full access; `ask`: its ask mode, whose asks the judge answers), at the place the
+/// cast row names.</summary>
+public sealed record Holder(string Role, string Place, string Agent, string Account, string? Model = null, string? Effort = null, string Mode = "own");

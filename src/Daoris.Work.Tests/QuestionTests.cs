@@ -104,7 +104,8 @@ public class QuestionTests
     [Theory]
     [InlineData("""{"role":"reader","place":"machine","agent":"claude"}""")]                              // no account
     [InlineData("""{"role":"reader","place":"machine","agent":"claude","account":"any","tier":"x"}""")]    // an unknown field
-    public async Task A_cast_row_with_a_missing_or_unknown_field_makes_the_whole_table_unreadable_and_every_role_vacant(string bad)
+    [InlineData("""{"role":"reader","place":"machine","agent":"claude","account":"any","mode":"restricted"}""")]   // a mode the harness has not
+    public async Task A_cast_row_with_a_missing_or_unknown_field_or_value_makes_the_whole_table_unreadable_and_every_role_vacant(string bad)
     {
         using var s = new Scratch();
         Cast(s, Row("supervisor", "machine"), bad);
@@ -334,7 +335,7 @@ public class QuestionTests
 
         Assert.True(casts.Write(repo, [("builder", new Casted("claude-code", "acc-1", null, null)), ("supervisor", new Casted("codex-acp", "any", "m", null))]));
 
-        Assert.Equal(new Casted("claude-code", "acc-1", null, null), casts.Of("builder", repo));
+        Assert.Equal(new Casted("claude-code", "acc-1", null, null, "own"), casts.Of("builder", repo));   // a row that names no mode runs the harness's own
         Assert.True(casts.Seat("supervisor", repo) is { Own.Holder: { Account: "any", Model: "m" } });
         Assert.True(casts.Seat("reader", repo) is { Own: null, Fresh: false, Wider.Holder.Model: "gpt-6.2-sol" });   // the fresh rows were kept in the file
         Assert.True(casts.Write(repo, [("builder", null)]));

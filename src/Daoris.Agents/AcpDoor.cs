@@ -25,6 +25,10 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
     Stderr? stderr;
     string conversation = s.Resume ?? "";
     string? acknowledged;
+    // The mode the agent last said it runs in, how many updates have said one, and whether the open succeeded (only then is a mode said, and a change a fact).
+    volatile string? mode;
+    int modeHeard;
+    volatile bool opened;
     volatile bool replaying;
     // Under `turn`: which turn runs, whether it has been settled, what has been heard of it.
     int turnId, asking;
@@ -47,6 +51,8 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
             await Failed(await Reading(e));
             return conversation;
         }
+        Mode = Ran(mode);   // read before the first prompt goes: an update the turn brings is a later fact, never the mode it opened in
+        opened = true;
         s.Core.BeginTurn();
         Turn(prompt);
         return conversation;
@@ -54,13 +60,17 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
 
     public void Say(string words) => Turn(words);
 
+    public ModeRan? Mode { get; private set; }
+
+    ModeRan? Ran(string? id) => id is null ? null : s.Ran?.Invoke(id) ?? new ModeRan(id, Asking.Own, false);
+
     /// <summary>Asks whether the agent is signed in: initialize, then the agent's own `auth/status` where it offers one (Claude's adapter takes a
     /// session while signed out, so a session says nothing), else whether it takes a session. Signed out, the agent's own `authenticate` runs with
     /// the first method it offered that is not an API key (the owner completes it where it opens), and the question is asked again. True when signed
     /// in, false when still not, null when the agent could not be asked. Nothing reaches the run's core.</summary>
     public async Task<bool?> SignInAsync(Action<SignInPhase>? phase, CancellationToken ct)
     {
-        if (Launch() is not null) return null;
+        if (Launch() is { } unstarted) throw new AgentUnstarted(s.Adapter.Id, UnstartedKind.NotStarted, s.Clean(unstarted.Message));
         phase?.Invoke(SignInPhase.Starting);
         try
         {
@@ -148,8 +158,15 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
             opened = await Request(resume ? "session/resume" : "session/load", cwd, ct);
             replaying = false;
         }
-        if (s.ModeId is { } mode)   // not asked of a refusal: a reader that is not read-only must not start
-            await Request("session/set_mode", new JsonObject { ["sessionId"] = conversation, ["modeId"] = mode }, ct);
+        mode = AcpShapes.Mode(opened);
+        // Not asked of a refusal: a reader that is not read-only must not start. The mode set is the one the agent runs once it answers, unless an update it sent
+        // since says otherwise (Claude's comes before its answer; Codex was not seen to send one).
+        if (s.ModeId is { } asked)
+        {
+            var heard = Volatile.Read(ref modeHeard);
+            await Request("session/set_mode", new JsonObject { ["sessionId"] = conversation, ["modeId"] = asked }, ct);
+            if (Volatile.Read(ref modeHeard) == heard) mode = asked;
+        }
         foreach (var (category, value) in new[] { (AcpShapes.ModelCategory, s.Model), (AcpShapes.EffortCategory, s.Effort) })
         {
             // The ids are the agent's own, named by the options its session offered (Claude: model, effort; Codex: model, reasoning_effort).
@@ -354,6 +371,13 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
     void Update(JsonObject update)
     {
         var kind = Str(update["sessionUpdate"]);
+        if (AcpShapes.ModeNow(update) is { } running)
+        {
+            Interlocked.Increment(ref modeHeard);
+            var changed = opened && running != mode;   // the one it opened in is the run's; a later change is a fact, so the rail follows it
+            mode = running;
+            if (changed && Ran(running) is { } now) s.Core.Report(new ModeChanged(s.Core.Now, now));
+        }
         string? text = null;
         var broke = false;
         RunFact? reported = null;
@@ -398,7 +422,9 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
         var tool = Str(call?["_meta"]?["claudeCode"]?["toolName"]) ?? Str(call?["name"]) ?? Str(call?["title"]) ?? "a tool";
         var key = $"{Str(call?["kind"])}:{tool}";
         var options = (p?["options"] as JsonArray)?.OfType<JsonObject>().ToList() ?? [];
-        PermissionVerdict? verdict = null;
+        // A call of a tool this run serves is Daoris's own, governed by its handler: the door allows it, and the judge never hears it (Claude's ask mode asks
+        // about it, recorded 2026-12-02). Only an ask that shows the server is the one given here counts; any other name, or a server the agent set up itself, is asked.
+        PermissionVerdict? verdict = AcpShapes.Served(call, ToolServer) is { } served && s.Tools?.Any(t => t.Name == served) == true ? PermissionVerdict.AllowOnce : null;
         lock (allowedForRun) if (allowedForRun.Contains(key)) verdict = PermissionVerdict.AllowOnce;
         if (verdict is null)
         {

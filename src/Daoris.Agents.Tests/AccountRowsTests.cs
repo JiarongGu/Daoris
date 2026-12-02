@@ -215,21 +215,25 @@ public class AccountRowsTests : IDisposable
         accounts.Record(id, new SignedOut(clock.Now, "x"));
         var release = new TaskCompletionSource<bool?>();
         Action<SignInPhase>? report = null;
-        agents.SignInPhased = phase => { report = phase; phase!(SignInPhase.Starting); return release.Task; };
+        agents.SignInPhased = phase => { report = phase; phase!(SignInPhase.Installing); return release.Task; };   // its adapter is installed first
         await using var mirror = new Mirror(rows);
         var row = (await mirror.Until(m => m.ContainsKey(id.Value)))[id.Value];
 
         var pressing = rows.PressAsync(Press(row, "sign-in"), Guard());
-        var started = await mirror.Until(m => Phases(m, id) == "start:Working browser:Todo check:Todo");
+        Assert.Equal(AccountWords.PhaseInstall, (await mirror.Until(m => Phases(m, id) == "install:Working start:Todo browser:Todo check:Todo"))[id.Value + "/phase/install"].Title.Words!.Key);
+        clock.Now += Min(2);
+        report!(SignInPhase.Starting);
+        var started = await mirror.Until(m => Phases(m, id) == "install:Done start:Working browser:Todo check:Todo");
+        Assert.Equal((AccountWords.PhaseInstalled, "120"), (started[id.Value + "/phase/install"].Detail!.Words!.Key, started[id.Value + "/phase/install"].Detail!.Words!.Args!["seconds"]));   // with its time
         Assert.Equal(("phase", Shape.Phase), (started[id.Value + "/phase/browser"].Kind, started[id.Value + "/phase/browser"].Shape));
         // The account itself reads as working with no wait and no second sign-in to press (a reload or a second window sees the same).
         var working = started[id.Value];
         Assert.Equal((RowState.Working, null, AccountWords.DetailSigningIn), (working.State, working.WaitsOn, working.Detail!.Words!.Key));
         Assert.DoesNotContain(working.Acts, a => a.Verb == "sign-in");
-        report!(SignInPhase.Browser);
-        await mirror.Until(m => Phases(m, id) == "start:Done browser:NeedsYou check:Todo");
+        report(SignInPhase.Browser);
+        await mirror.Until(m => Phases(m, id) == "install:Done start:Done browser:NeedsYou check:Todo");
         report(SignInPhase.Checking);
-        var checking = await mirror.Until(m => Phases(m, id) == "start:Done browser:Done check:Working");
+        var checking = await mirror.Until(m => Phases(m, id) == "install:Done start:Done browser:Done check:Working");
         Assert.NotNull(checking[id.Value + "/phase/start"].Since);   // a finished step shows its time too
 
         accounts.Record(id, new SignedIn(clock.Now));
@@ -238,6 +242,7 @@ public class AccountRowsTests : IDisposable
         var done = await mirror.Until(m => m[id.Value].Children.Count == 0 && !m.Keys.Any(k => k.Contains("/phase/")));
         Assert.Equal(AccountState.Ready, accounts.List().Single().State);
         Assert.Equal(Shape.Account, done[id.Value].Shape);
+        Assert.Equal(("read", clock.Now, 1), (done[id.Value].Evidence.How, done[id.Value].Evidence.AsOf, agents.ReadCount));   // as of the sign-in, its plan and windows read once at its end
     }
 
     [Fact]
@@ -245,9 +250,13 @@ public class AccountRowsTests : IDisposable
     {
         var id = accounts.Add(AgentId.ClaudeCode, "a", dir.Sub("home-a"));
         accounts.Record(id, new SignedOut(clock.Now, "x"));
-        agents.SignInPhased = phase => { phase!(SignInPhase.Starting); phase(SignInPhase.Browser); return Task.FromResult<bool?>(false); };
+        agents.SignInPhased = phase => { phase!(SignInPhase.Installing); throw new AgentUnstarted(AgentId.ClaudeCode, UnstartedKind.InstallFailed, "E404"); };
         await using var mirror = new Mirror(rows);
         var row = (await mirror.Until(m => m.ContainsKey(id.Value)))[id.Value];
+        Assert.Null((await rows.PressAsync(Press(row, "sign-in"), Guard())).Refusal);   // the cause is said on the step it stopped at
+        var unstarted = (await mirror.Until(m => Phases(m, id) == "install:Failed start:Todo browser:Todo check:Todo"))[id.Value + "/phase/install"].Detail!.Words!;
+        Assert.Equal((AccountWords.RefusedInstallFailed, false), (unstarted.Key, unstarted.Args!.Values.Any(v => v.Contains("E404"))));   // a short cause; the whole text is the log's
+        agents.SignInPhased = phase => { phase!(SignInPhase.Starting); phase(SignInPhase.Browser); return Task.FromResult<bool?>(false); };
 
         var answer = await rows.PressAsync(Press(row, "sign-in"), Guard());
 
@@ -393,7 +402,6 @@ public class AccountRowsTests : IDisposable
         var named = new[] { typeof(AccountWords), typeof(DeskWords) }.SelectMany(t => t.GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static))
             .Where(f => f.IsLiteral).Select(f => (string)f.GetRawConstantValue()!).Order();
         Assert.Equal(named, catalogue.Keys.Order());
-
     }
 
     sealed class CountingAgents(Accounts accounts, IClock clock) : IAgents

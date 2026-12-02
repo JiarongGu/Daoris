@@ -36,6 +36,16 @@ internal abstract class AgentAdapter
     public virtual string? ReadModeId => null;
     /// <summary>The id of the agent's own no-ask mode (every permission pre-approved by the agent itself); null for an agent that has none.</summary>
     public virtual string? FullModeId => null;
+    /// <summary>The id of the agent's own ask mode (each act it asks about is sent as `session/request_permission`); null for an agent that has none.</summary>
+    public virtual string? AskModeId => null;
+    /// <summary>The id of the agent's own default where it asks about what its own review finds unsafe (Codex's `agent`); null for an agent with none.</summary>
+    public virtual string? ReviewModeId => null;
+    /// <summary>The files whose allow rules the agent honours without asking, for an account's home and a working directory; none for an agent that reads none.</summary>
+    public virtual IEnumerable<string> SettingsFiles(string home, string cwd) => [];
+
+    /// <summary>What a reported mode means for the run's asks, and whether the agent's own settings allow some acts without asking.</summary>
+    public ModeRan Ran(string mode, string home, string cwd) => new(mode, mode == AskModeId ? Asking.Asks : mode == FullModeId ? Asking.Full : mode == ReadModeId ? Asking.ReadOnly
+        : mode == ReviewModeId ? Asking.Review : Asking.Own, SettingsFiles(home, cwd).Any(AcpShapes.Allows));
     /// <summary>True for an agent whose turn can say no end: quiet with no call open ends the turn (CODEXWAKE1).</summary>
     public virtual bool QuietEndsTurn => false;
     /// <summary>The accounts this agent runs under.</summary>
@@ -114,6 +124,14 @@ internal sealed class ClaudeAdapter(string profile) : AgentAdapter
             : null;
     public override string? ReadModeId => "plan";
     public override string? FullModeId => "bypassPermissions";
+    public override string? AskModeId => "default";   // with none set it starts in `auto`, which asks nothing (recorded 2026-12-02)
+    // Where the adapter reads settings (claude-agent-acp's `settings.js`): the account's own, the working directory's project and local ones, and the managed policy.
+    public override IEnumerable<string> SettingsFiles(string home, string cwd) =>
+    [
+        Path.Combine(home, "settings.json"), Path.Combine(cwd, ".claude", "settings.json"), Path.Combine(cwd, ".claude", "settings.local.json"),
+        OperatingSystem.IsWindows() ? @"C:\Program Files\ClaudeCode\managed-settings.json"
+            : OperatingSystem.IsMacOS() ? "/Library/Application Support/ClaudeCode/managed-settings.json" : "/etc/claude-code/managed-settings.json",
+    ];
     public override IReadOnlyList<string> Arguments => [];
     protected override IReadOnlyList<string> Openings => ["you(?:'|’)ve hit your ", "authentication required"];
 
@@ -166,7 +184,9 @@ internal sealed class CodexAdapter(string profile) : AgentAdapter
     public override string? FindCli(string install) =>
         new[] { Path.Combine(install, "node_modules", "@openai", "codex", "bin", "codex.js") }.FirstOrDefault(File.Exists);
     public override string? ReadModeId => "read-only";
-    public override string? FullModeId => "full-access";
+    public override string? FullModeId => "agent-full-access";
+    public override string? AskModeId => "workspace-write";
+    public override string? ReviewModeId => "agent";   // its default, "Auto review: only ask for actions detected as potentially unsafe" (its recorded mode list)
     public override bool QuietEndsTurn => true;
     protected override IReadOnlyList<string> Openings =>
         ["you(?:'|’)ve hit your usage limit", "you hit your spend cap set by the owner of your workspace", "not logged in"];

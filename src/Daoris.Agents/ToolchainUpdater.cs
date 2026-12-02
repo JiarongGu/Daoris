@@ -10,6 +10,16 @@ namespace Daoris.Agents;
 public sealed class ToolchainUpdater(Toolchain toolchain, IToolInstaller installer, HeldProcesses held, IClock clock, TimeSpan? handshakeBound = null)
 {
     readonly TimeSpan bound = handshakeBound ?? TimeSpan.FromSeconds(30);
+    // One change of a kind at a time (a console `agent update`, a sign-in's install, a rollback): the second waits, then reads the record the first left.
+    readonly System.Collections.Concurrent.ConcurrentDictionary<string, SemaphoreSlim> changing = new();
+
+    async Task<string> OneAtATime(AgentId kind, Func<Task<string>> change, CancellationToken ct)
+    {
+        var gate = changing.GetOrAdd(kind.Value, _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync(ct);
+        try { return await change(); }
+        finally { gate.Release(); }
+    }
 
     static IReadOnlyList<AgentAdapter> Packaged => [.. AgentAdapter.Shipped.Where(a => a.Package is not null)];
 
@@ -25,7 +35,7 @@ public sealed class ToolchainUpdater(Toolchain toolchain, IToolInstaller install
         var failed = new List<string>();
         foreach (var adapter in adapters)
         {
-            try { said.Add(await UpdateOneAsync(adapter, version, ct)); }
+            try { said.Add(await OneAtATime(adapter.Id, () => UpdateOneAsync(adapter, version, ct), ct)); }
             catch (InvalidOperationException e) { failed.Add(e.Message); }
         }
         if (failed.Count > 0) throw new InvalidOperationException(string.Join("\n", failed.Concat(said.Select(s => "(" + s + ")"))));
@@ -39,20 +49,22 @@ public sealed class ToolchainUpdater(Toolchain toolchain, IToolInstaller install
         var kinds = kind is null ? [.. toolchain.All().Where(e => e.Value.Previous is not null).Select(e => new AgentId(e.Key))] : new List<AgentId> { kind };
         if (kinds.Count == 0) throw new InvalidOperationException("no kind of agent has a previous version kept to roll back to");
         var said = new List<string>();
-        foreach (var each in kinds)
-        {
-            var current = toolchain.Entry(each);
-            if (current?.Previous is not { } previous) throw new InvalidOperationException($"{each.Value} has no previous version kept to roll back to");
-            Check(previous.Version);
-            if (!File.Exists(toolchain.Full(previous.Path)))
-                throw new InvalidOperationException($"{each.Value} {previous.Version} is no longer installed, so it cannot be rolled back to");
-            var adapter = Adapter(each);
-            if (await ShakeHandsAsync(adapter, previous, Path.Combine(toolchain.Folder, each.Value, previous.Version), ct) is { } why)
-                throw new InvalidOperationException($"{each.Value} {previous.Version} did not pass the handshake, so the record is unchanged: {why}");
-            toolchain.Set(each, previous with { Previous = current with { Previous = null } });
-            said.Add($"{each.Value} rolled back from {current.Version} to {previous.Version}");
-        }
+        foreach (var each in kinds) said.Add(await OneAtATime(each, () => RollbackOneAsync(each, ct), ct));
         return string.Join("\n", said);
+    }
+
+    async Task<string> RollbackOneAsync(AgentId each, CancellationToken ct)
+    {
+        var current = toolchain.Entry(each);
+        if (current?.Previous is not { } previous) throw new InvalidOperationException($"{each.Value} has no previous version kept to roll back to");
+        Check(previous.Version);
+        if (!File.Exists(toolchain.Full(previous.Path)))
+            throw new InvalidOperationException($"{each.Value} {previous.Version} is no longer installed, so it cannot be rolled back to");
+        var adapter = Adapter(each);
+        if (await ShakeHandsAsync(adapter, previous, Path.Combine(toolchain.Folder, each.Value, previous.Version), ct) is { } why)
+            throw new InvalidOperationException($"{each.Value} {previous.Version} did not pass the handshake, so the record is unchanged: {why}");
+        toolchain.Set(each, previous with { Previous = current with { Previous = null } });
+        return $"{each.Value} rolled back from {current.Version} to {previous.Version}";
     }
 
     static AgentAdapter Adapter(AgentId kind) => Packaged.FirstOrDefault(a => a.Id == kind)

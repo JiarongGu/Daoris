@@ -77,47 +77,57 @@ public class ToolchainTests : IDisposable
         Assert.Equal(["initialize"], File.ReadAllLines(Path.Combine(Installed("claude-code", "1.1.0"), "seen.log")));
     }
 
+    // An installer that holds each install until it is let go.
+    sealed class Holding(IToolInstaller inner) : IToolInstaller
+    {
+        public readonly TaskCompletionSource Go = new();
+        public int Entered;
+        public Task<string> LatestAsync(string package, CancellationToken ct) => inner.LatestAsync(package, ct);
+        public async Task<string> InstallAsync(string package, string version, string folder, CancellationToken ct)
+        {
+            Interlocked.Increment(ref Entered);
+            await Go.Task.WaitAsync(ct);
+            return await inner.InstallAsync(package, version, folder, ct);
+        }
+    }
+
+    // Two updates of one kind (a console `agent update` and a sign-in's install) never race: they go one at a time, and the second finds the first's recorded.
     [Fact]
-    public async Task An_update_to_a_named_version_installs_that_one_and_one_already_recorded_changes_nothing()
+    public async Task An_update_to_a_named_version_installs_that_one_and_one_already_recorded_changes_nothing_even_when_both_run_at_once()
     {
         registry.Version(Published.Claude, "1.0.0");
         registry.Version(Published.Claude, "1.1.0");
+        var installer = new Holding(new FolderRegistry(dir.Sub("registry")));
+        var updater = new ToolchainUpdater(toolchain, installer, held, new FakeClock(), TimeSpan.FromSeconds(30));
 
-        await Updater().UpdateAsync(Claude, "1.0.0", CancellationToken.None);
-        Assert.Equal("1.0.0", toolchain.Entry(Claude)!.Version);
-        var said = await Updater().UpdateAsync(Claude, "1.0.0", CancellationToken.None);
+        var both = new[] { updater.UpdateAsync(Claude, "1.0.0", CancellationToken.None), updater.UpdateAsync(Claude, "1.0.0", CancellationToken.None) };
+        var entered = installer.Entered;
+        installer.Go.SetResult();
 
-        Assert.Null(toolchain.Entry(Claude)!.Previous);
-        Assert.Contains("already", said);
+        Assert.Equal((1, "claude-code is already at 1.0.0"), (entered, (await Task.WhenAll(both))[1]));
+        Assert.Equal(("1.0.0", null), (toolchain.Entry(Claude)!.Version, toolchain.Entry(Claude)!.Previous));
     }
 
+    // A handshake that fails, or never answers and is ended at its bound, leaves the record as it was and says why.
     [Fact]
-    public async Task A_handshake_that_fails_leaves_the_record_as_it_was_and_says_why()
+    public async Task A_handshake_that_fails_or_never_answers_leaves_the_record_as_it_was_and_says_why()
     {
         registry.Version(Published.Claude, "1.0.0");
         registry.Version(Published.Claude, "2.0.0", Published.Broken);
+        registry.Version(Published.Claude, "3.0.0", Published.Mute);
         await Updater().UpdateAsync(Claude, "1.0.0", CancellationToken.None);
         var before = File.ReadAllText(Path.Combine(dir.Sub("home"), "toolchain.json"));
 
         var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => Updater().UpdateAsync(Claude, "2.0.0", CancellationToken.None));
+        var mute = await Assert.ThrowsAsync<InvalidOperationException>(() => Updater(TimeSpan.FromSeconds(2)).UpdateAsync(Claude, "3.0.0", CancellationToken.None));
 
         Assert.Contains("boom: the adapter cannot start", refused.Message);
         Assert.Contains("2.0.0", refused.Message);
+        Assert.Contains("initialize", mute.Message);
         Assert.Equal(before, File.ReadAllText(Path.Combine(dir.Sub("home"), "toolchain.json")));
         Assert.Equal("1.0.0", toolchain.Entry(Claude)!.Version);
         Assert.False(Directory.Exists(Installed("claude-code", "2.0.0")));   // what failed is not kept
         Assert.True(Directory.Exists(Installed("claude-code", "1.0.0")));
-    }
-
-    [Fact]
-    public async Task A_handshake_that_never_answers_is_ended_at_its_bound_and_leaves_the_record()
-    {
-        registry.Version(Published.Claude, "1.0.0", Published.Mute);
-
-        var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => Updater(TimeSpan.FromSeconds(2)).UpdateAsync(Claude, null, CancellationToken.None));
-
-        Assert.Contains("initialize", refused.Message);
-        Assert.Null(toolchain.Entry(Claude));
     }
 
     [Fact]
@@ -128,14 +138,13 @@ public class ToolchainTests : IDisposable
 
         var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => Updater().UpdateAsync(Claude, "9.9.9", CancellationToken.None));
 
-        Assert.Contains("9.9.9", refused.Message);
-        Assert.Equal("1.0.0", toolchain.Entry(Claude)!.Version);
-        Assert.False(Directory.Exists(Installed("claude-code", "9.9.9")));
+        Assert.Equal((true, "1.0.0", false), (refused.Message.Contains("9.9.9"), toolchain.Entry(Claude)!.Version, Directory.Exists(Installed("claude-code", "9.9.9"))));
     }
 
     [Fact]
-    public async Task The_previous_version_is_kept_for_a_rollback_older_ones_are_pruned_and_a_rollback_can_be_undone()
+    public async Task The_previous_version_is_kept_for_a_rollback_older_ones_are_pruned_a_rollback_can_be_undone_and_one_with_none_kept_says_so()
     {
+        Assert.Contains("claude-code", (await Assert.ThrowsAsync<InvalidOperationException>(() => Updater().RollbackAsync(Claude, CancellationToken.None))).Message);   // none kept yet
         foreach (var version in new[] { "1.0.0", "1.1.0", "1.2.0" }) registry.Version(Published.Claude, version);
         foreach (var version in new[] { "1.0.0", "1.1.0", "1.2.0" }) await Updater().UpdateAsync(Claude, version, CancellationToken.None);
 
@@ -153,19 +162,10 @@ public class ToolchainTests : IDisposable
     }
 
     [Fact]
-    public async Task A_rollback_with_no_previous_version_says_so_and_a_kind_nobody_ships_is_refused_naming_those_that_exist()
+    public async Task An_update_of_every_kind_installs_each_kind_that_ships_as_a_package_a_named_version_needs_one_kind_and_a_kind_nobody_ships_is_refused_naming_them()
     {
-        var none = await Assert.ThrowsAsync<InvalidOperationException>(() => Updater().RollbackAsync(Claude, CancellationToken.None));
-        Assert.Contains("claude-code", none.Message);
-
         var unknown = await Assert.ThrowsAsync<ArgumentException>(() => Updater().UpdateAsync(new AgentId("nobody"), null, CancellationToken.None));
-        Assert.Contains("claude-code", unknown.Message);
-        Assert.Contains("codex-acp", unknown.Message);
-    }
-
-    [Fact]
-    public async Task An_update_of_every_kind_installs_each_kind_that_ships_as_a_package_and_a_named_version_needs_one_kind()
-    {
+        Assert.Equal((true, true), (unknown.Message.Contains("claude-code"), unknown.Message.Contains("codex-acp")));
         registry.Version(Published.Claude, "0.5.0");
         registry.Version(Published.Codex, "3.0.0");
 
@@ -238,27 +238,19 @@ public class ToolchainTests : IDisposable
     }
 
     [Fact]
-    public async Task An_absolute_path_as_the_version_is_refused_and_what_it_names_is_not_deleted()
+    public async Task An_absolute_path_as_the_version_and_a_latest_the_registry_names_that_is_not_a_plain_semver_are_refused_and_nothing_is_deleted()
     {
         var victim = dir.Sub("victim");
         Directory.CreateDirectory(victim);
         File.WriteAllText(Path.Combine(victim, "keep.txt"), "mine");
-
-        await Assert.ThrowsAsync<InvalidOperationException>(() => Updater().UpdateAsync(Claude, victim, CancellationToken.None));
-
-        Assert.True(File.Exists(Path.Combine(victim, "keep.txt")));
-    }
-
-    [Fact]
-    public async Task A_latest_the_registry_names_that_is_not_a_plain_semver_is_refused_as_a_named_one_is()
-    {
         var sentinel = Sentinel();
         var updater = new ToolchainUpdater(toolchain, new SaysLatest("../../x"), held, new FakeClock(), TimeSpan.FromSeconds(30));
 
-        var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => updater.UpdateAsync(Claude, null, CancellationToken.None));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Updater().UpdateAsync(Claude, victim, CancellationToken.None));
+        var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => updater.UpdateAsync(Claude, null, CancellationToken.None));   // as a named one is
 
         Assert.Contains("version", refused.Message);
-        Assert.True(File.Exists(sentinel));
+        Assert.Equal((true, true), (File.Exists(Path.Combine(victim, "keep.txt")), File.Exists(sentinel)));
     }
 
     [Fact]

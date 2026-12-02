@@ -9,6 +9,7 @@ namespace Daoris.Lines;
 [JsonDerivedType(typeof(Started), "started")]
 [JsonDerivedType(typeof(PartOpened), "part-opened")]
 [JsonDerivedType(typeof(PartTier), "part-tier")]
+[JsonDerivedType(typeof(PartMode), "part-mode")]
 [JsonDerivedType(typeof(Handing), "handing")]
 [JsonDerivedType(typeof(MoveFailed), "move-failed")]
 [JsonDerivedType(typeof(Said), "said")]
@@ -43,13 +44,18 @@ public abstract record LineFact;
 /// builder, never to a row. Base is the commit the copy stood on, which is not the builder's work.</summary>
 public sealed record Started(string Quest, string Repo, string Run, string Branch, string Title, string Brief, string AskWords, string Base,
     string CopyId, string CopyPath, string Agent) : LineFact;
-public sealed record PartOpened(int Part, string Agent, string Account, string AccountId, string Conversation, string Why, string? Actor = null, string? Access = null) : LineFact;
+/// <summary>Access is what the agent's asks came to in the mode it reported once open (asks, full, readonly, own, review; unreported where it named none or its open failed), Mode that mode's
+/// own id, and PreAllowed whether its own settings allow some acts without asking.</summary>
+public sealed record PartOpened(int Part, string Agent, string Account, string AccountId, string Conversation, string Why, string? Actor = null, string? Access = null,
+    string? Mode = null, bool PreAllowed = false) : LineFact;
 /// <summary>A hand-over to this agent is asked for and waits for the turn that runs to end; a part opening clears it.</summary>
 public sealed record Handing(string Agent) : LineFact;
 /// <summary>Opening the next part failed; the line waits to place it, and the look tries again after a backoff counted from this fact.</summary>
 public sealed record MoveFailed(string Why) : LineFact;
 /// <summary>The tier that actually ran, as the agent acknowledged it.</summary>
 public sealed record PartTier(int Part, string? Ran) : LineFact;
+/// <summary>The mode the part's agent said it runs in after it opened, kept as <see cref="PartOpened"/> keeps the one it opened in.</summary>
+public sealed record PartMode(int Part, string Access, string Mode, bool PreAllowed) : LineFact;
 /// <summary>Key names where a word came from (a red's answer), so a replay of that source adds it once. Red is the requirement a word Delivery relays is about;
 /// Rest the file that keeps the whole of its findings past their bound, which the builder is told and no row shows; Commit the candidate it is about.</summary>
 public sealed record Said(int Word, string Words, Level Level, string By, string? Key, string? Red = null, string? Rest = null, string? Commit = null) : LineFact;
@@ -126,7 +132,7 @@ public sealed record OwnerAnswered(string Question) : LineFact;
 
 /// <summary>A part as its facts leave it; Used is what its turns spent, summed (null where its agent reported none).</summary>
 internal sealed record PartView(int Id, string Agent, string Account, string AccountId, string Conversation, string Why, DateTimeOffset At, string? Tier, string? Ended, DateTimeOffset EndedAt, string? Actor = null, string? EndedWords = null, string? Access = null,
-    Spent? Used = null);
+    Spent? Used = null, string? Mode = null, bool PreAllowed = false);
 internal enum Phase { Held, Sending, Delivered, Withdrawn }
 internal sealed record WordView(int Id, string Words, Level Level, string By, string? Key, Phase Phase);
 /// <summary>A turn's last message as its turn kept it, and the file that keeps the whole where it was longer, which only the builder's brief names.</summary>
@@ -184,12 +190,13 @@ internal sealed record LineState(
             {
                 PartOpened p => state with
                 {
-                    Parts = [.. state.Parts, new PartView(p.Part, p.Agent, p.Account, p.AccountId, p.Conversation, p.Why, at, null, null, at, p.Actor, null, p.Access)], Running = true, Waits = null, Failures = 0, FailedWhy = null, FailedAt = null, PlaceAsked = false, RetryAt = null,
+                    Parts = [.. state.Parts, new PartView(p.Part, p.Agent, p.Account, p.AccountId, p.Conversation, p.Why, at, null, null, at, p.Actor, null, p.Access, Mode: p.Mode, PreAllowed: p.PreAllowed)], Running = true, Waits = null, Failures = 0, FailedWhy = null, FailedAt = null, PlaceAsked = false, RetryAt = null,
                     HandingTo = state.HandingTo == p.Agent ? null : state.HandingTo, StoppedTurn = null, Woken = false,
                 },
                 OwnerAsked q => state with { OwnerAsks = [.. state.OwnerAsks, q.Question] },
                 OwnerAnswered q => state with { OwnerAsks = [.. state.OwnerAsks.Where(x => x != q.Question)] },
                 PartTier t => state with { Parts = [.. state.Parts.Select(p => p.Id == t.Part ? p with { Tier = t.Ran } : p)] },
+                PartMode m => state with { Parts = [.. state.Parts.Select(p => p.Id == m.Part ? p with { Access = m.Access, Mode = m.Mode, PreAllowed = m.PreAllowed } : p)] },
                 Said s => state with
                 {
                     Words = [.. state.Words, new WordView(s.Word, WithRest(s.Words, s.Rest), s.Level, s.By, s.Key, Phase.Held)], Woken = state.Woken || state.StoppedTurn is not null && s.By == LinesOptions.Owner,

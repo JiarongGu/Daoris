@@ -13,14 +13,15 @@ headless. Tests first by shape in each (the land tool enforces it).
   test from the recording (with private names, paths and keys cut): `authMethods`, the auth-required code, the model and
   effort config ids, a usage read's answer, the tier an ACP agent reports, the words of a refusal. A guessed word that the
   recording contradicts is fixed.
-- Casting gives a role's agent its model, effort and access (`casting.json`: role → agent, account rule, model, effort, access); Lines and
+- Casting gives a role's agent its model, effort and harness mode (`casting.json`: role → agent, account rule, model, effort, mode); Lines and
   Delivery pass them in `StartRequest`; `TierRan` says what was asked, acknowledged and ran.
 
 ## Slice 3, Lines: a builder's permission asks through Work's judge
 
 - Each permission ask becomes an act (`Act(kind, place, actor, paths)`). The classifier is an allow-list, never a
   deny-list of bad commands, which cannot be made complete. `none` is given only to a file tool's write or edit whose
-  real path (links and junctions followed) is inside the line's copy and not under any `.git`, to a read inside the copy,
+  real path (links and junctions followed) is inside the line's copy and not under any `.git` or `.claude` nor a
+  `.mcp.json` (the agent's own settings and servers, by which a builder in ask mode could switch its asks off), to a read inside the copy,
   and to a short list of read-only commands (`git status|diff|log|show` without `-c` or `--output`, `ls`, `dir`, `cat`,
   `type`), each matched after tokenizing (quotes and `.exe` stripped, case ignored) and only when the command has no
   separator, pipe, redirect or substitution. A command that shows a named kind keeps it when recognised: `git push` is
@@ -33,10 +34,16 @@ headless. Tests first by shape in each (the land tool enforces it).
   unseen); `role` → a question to the role's holder (Work), the agent waiting on the answer within the ask's deadline;
   `owner` → a question to the owner, the line's row NeedsYou; a timeout denies with its reason. A role with no holder
   walks up to the final exit.
-- Access is cast per role (`access` in `casting.json`): `restricted` (the default) starts the builder in its harness's
-  own approval mode, whose asks go through the judge as above; `full` starts it in the harness's no-ask mode (Claude's
-  bypass, Codex's full-access sandbox), where no ask arises and nothing is judged. A harness with no mode for the asked
-  access refuses the start with its reason. Readers and holders stay read-only.
+- The harness's own access limits are cast per role, `mode` in the role's row of `casting.json` (owner, 2026-12-02): `own`
+  (the default, for every role and the front desk) sets none, so the harness runs its own default (Claude's `auto`, which
+  decides alone; Codex's `agent`, its own review), as long-running work needs; `full` its full access (Claude's
+  `bypassPermissions`, Codex's `agent-full-access`), where no ask arises; `ask` its ask mode (Claude's `default`, Codex's
+  `workspace-write`), whose asks go through the judge as above, and acts the agent's own settings allow pass unasked, the
+  owner's configuration. A harness with no such mode refuses the start with its reason. The rail states the mode the agent
+  reported, never the one asked for, and follows a later one. A row with a key the table does not know (an earlier
+  build's `access` among them) leaves the table unread, as any unknown key does. Readers and holders stay read-only.
+- Daoris's own provision limit, a second and separate setting per role (only Daoris's tools), is the next slice, with
+  Daoris's own tool set; its field is added then.
 - A home with no `casting.json` casts the machine's Claude (through ACP) as the `permissions` holder and the machine's Codex,
   on model `gpt-6.2-sol`, as the `reader`, so a fresh home
   is usable and nothing waits on the owner unless the policy makes it theirs. The Host runs the holders.

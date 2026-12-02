@@ -6,7 +6,7 @@ public enum AccountState { Off, SignedOut, ExtraBilling, Limited, Unclear, NearL
 public sealed record WindowFact(string Window, double UsedShare, DateTimeOffset? ResetsAt, DateTimeOffset ObservedAt, string Source);
 
 internal sealed record AccountFact(string Id, string Agent, string Name, string Folder, DateTimeOffset Added, bool On, bool SignedIn, bool AllowExtra,
-    int FailCount, DateTimeOffset? RetryAt, string? Note, IReadOnlyList<WindowFact> Windows, string? Plan = null);
+    int FailCount, DateTimeOffset? RetryAt, string? Note, IReadOnlyList<WindowFact> Windows, string? Plan = null, DateTimeOffset? SignedInAt = null);
 
 /// <summary>State and choice are pure functions of the stored facts and the time: nothing derived is stored.</summary>
 internal static class AccountJudge

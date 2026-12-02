@@ -42,13 +42,14 @@ public class PermissionTests
     public async Task A_write_inside_the_lines_copy_is_allowed_for_the_run_and_asks_nobody()
     {
         using var world = new World();
-        var (_, copy, ask) = await Open(world);
+        var (line, copy, ask) = await Open(world);
+        var opened = world.Facts(line).OfType<PartOpened>().Single();   // no cast row names a mode: none is set, and the part keeps the one its agent reported
+        Assert.Equal((RunMode.Own, false, "own", "auto"), (world.Spy.Started.First(r => r.WorkingDirectory == copy).Mode, File.Exists(Path.Combine(world.StubHome, "mode")), opened.Access, opened.Mode));
 
         var relative = await ask(new PermissionAsk("Write", """{"file_path":"notes.txt","content":"x"}"""));
         var absolute = await ask(new PermissionAsk("Edit", $$"""{"file_path":{{System.Text.Json.JsonSerializer.Serialize(Path.Combine(copy, "sub", "a.txt"))}}}"""));
 
-        Assert.NotEqual(VerdictKind.Deny, relative.Kind);
-        Assert.NotEqual(VerdictKind.Deny, absolute.Kind);
+        Assert.DoesNotContain(VerdictKind.Deny, new[] { relative.Kind, absolute.Kind });
     }
 
     [Theory]
@@ -69,12 +70,10 @@ public class PermissionTests
 
         await world.Work.AnswerAsync(new QuestionId(question.Id["question/".Length..]), Outcome.Refused, "not this one", world.Actors.Owner, World.Bound);
         var denied = await asking;
-        Assert.Equal(VerdictKind.Deny, denied.Kind);
-        Assert.Contains("not this one", denied.Reason);
+        Assert.Equal((VerdictKind.Deny, true), (denied.Kind, denied.Reason!.Contains("not this one")));
         var call = await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Class == "permission");
         Assert.Equal(("lines.call.answered.bare", "outcome.refused"), (call.Detail!.Words!.Key, call.Detail.Words.Parts!["outcome"].Key));   // the owner's press is said by its outcome alone
-        Assert.DoesNotContain(detail[12..^2], System.Text.Json.JsonSerializer.Serialize(call));   // its kind and its places, never the raw arguments nor a machine path
-        Assert.DoesNotContain(@"\\outside", System.Text.Json.JsonSerializer.Serialize(call));
+        Assert.All(new[] { detail[12..^2], @"\\outside" }, never => Assert.DoesNotContain(never, System.Text.Json.JsonSerializer.Serialize(call)));   // its kind and its places, never the raw arguments nor a machine path
     }
 
     [Fact]
@@ -123,8 +122,7 @@ public class PermissionTests
         for (var i = 0; i < 3; i++) Assert.Equal(VerdictKind.AllowOnce, (await ask(new PermissionAsk("Bash", """{"command":"git push origin work"}"""))).Kind);   // the seed passes a push
 
         var counted = await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Class == "allowed" && r.Title.Words!.Args!["count"] == "3");
-        Assert.Equal("work.kind.remote.push", counted.Title.Words!.Parts!["kind"].Key);
-        Assert.Empty(world.Facts(line).OfType<Called>());
+        Assert.Equal(("work.kind.remote.push", 0), (counted.Title.Words!.Parts!["kind"].Key, world.Facts(line).OfType<Called>().Count()));
     }
 
     [Theory]
@@ -155,8 +153,7 @@ public class PermissionTests
         Assert.Equal(["role", "words"], ask.Fields);   // no line, session or sender: the tool is served on this line's connection
         var answer = await ask.Handler(new Dictionary<string, string> { ["role"] = "reviewer", ["words"] = $"is it sound? stub:say {said} fine" }, World.Bound).WaitAsync(TimeSpan.FromSeconds(60));
 
-        Assert.StartsWith(expected, answer);
-        Assert.Contains("fine", answer);
+        Assert.Equal((true, true), (answer.StartsWith(expected, StringComparison.Ordinal), answer.Contains("fine")));
         var call = await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Class == "tool");   // the tool served, with its answer, on the rail's Calls card
         Assert.Equal(("lines.call.tool", "ask", "actor.holder"), (call.Title.Words!.Key, call.Title.Words.Args!["tool"], call.Detail!.Words!.Parts!["by"].Key));
         Assert.Equal((said == "YES" ? "outcome.pass" : "outcome.red", "lines.call.answered"), (call.Detail.Words.Parts["outcome"].Key, call.Detail.Words.Key));
@@ -283,7 +280,7 @@ public class PermissionTests
         var refused = await Assert.ThrowsAsync<ArgumentException>(() => world.Fleet.StartAsync(
             new StartRequest(AgentId.OpenAiCompatible, null, world.Scratch.Sub("x"), "hi", null, null, null, [], (_, _) => Task.FromResult(PermissionVerdict.AllowOnce), RunMode.Full), World.Bound));
         Assert.Contains("no-ask mode", refused.Message);
-        Cast(world, """{"role":"build","place":"machine","agent":"stub","account":"any","access":"full"}""");
+        Cast(world, """{"role":"build","place":"machine","agent":"stub","account":"any","mode":"full"}""");
         var line = await world.Start("Ask", "stub:allowkeys");
 
         await world.Until(line, f => f.OfType<TurnEnded>().Any(), "the turn's end");
@@ -302,16 +299,19 @@ public class PermissionTests
     }
 
     [Fact]
-    public async Task A_builder_is_restricted_unless_casting_says_full_so_its_ask_reaches_the_judge()
+    public async Task A_builder_cast_to_ask_runs_in_the_harness_ask_mode_its_ask_reaches_the_judge_and_the_mode_it_reports_is_kept_as_it_moves()
     {
         using var world = new World();
-        Cast(world, """{"role":"build","place":"machine","agent":"stub","account":"any"}""");   // no access named: restricted
+        Cast(world, """{"role":"build","place":"machine","agent":"stub","account":"any","mode":"ask"}""");
 
-        var line = await world.Start("Ask", "stub:allowkeys");
+        var line = await world.Start("Ask", "stub:mode bypassPermissions\nstub:allowkeys");
         var question = await QuestionAbout(world, "Write");   // the stub's ask names no place: unclassed, the permissions role's; nobody holds it here, so it is the final exit
 
         Assert.Equal(RowState.NeedsYou, question.State);
-        Assert.Equal(RunMode.Build, world.Spy.Started.First(r => r.Prompt.Contains("stub:allowkeys")).Mode);
-        Assert.False(File.Exists(Path.Combine(world.StubHome, "mode")));
+        Assert.Equal(RunMode.Ask, world.Spy.Started.First(r => r.Prompt.Contains("stub:allowkeys")).Mode);
+        Assert.Equal("default", File.ReadAllText(Path.Combine(world.StubHome, "mode")));   // the harness's own ask mode, set before the prompt
+        await world.Until(line, f => f.OfType<PartMode>().Any(), "the mode the agent reported next");   // what it reported once open, kept by what its asks come to, then later
+        var opened = world.Facts(line).OfType<PartOpened>().Single();
+        Assert.Equal((("asks", "default"), new PartMode(1, "full", "bypassPermissions", false)), ((opened.Access, opened.Mode), world.Facts(line).OfType<PartMode>().Single()));
     }
 }

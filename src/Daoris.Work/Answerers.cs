@@ -59,7 +59,7 @@ public sealed class Casts(Work work, Places? places = null) : ICasting, ICastSet
     public string PlaceOf(RepoId repo) => where.Of(repo);
 
     public Casted? Of(string role, RepoId repo) =>
-        work.HolderOf(role, where.Of(repo)) is { } holder && holder.Role == role ? new Casted(holder.Agent, holder.Account, holder.Model, holder.Effort, holder.Access) : null;
+        work.HolderOf(role, where.Of(repo)) is { } holder && holder.Role == role ? new Casted(holder.Agent, holder.Account, holder.Model, holder.Effort, holder.Mode) : null;
 
     public CastSeat Seat(string role, RepoId repo) => work.Seat(role, where.Of(repo));
 

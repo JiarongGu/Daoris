@@ -47,6 +47,8 @@ public class RecordedShapeTests : IDisposable
         Replay(h.Home("a"), SignedState(r, "signedOut"));
         Assert.False(await h.Fleet.SignInAsync(account, CancellationToken.None));
         Assert.Equal(AccountState.SignedOut, h.Accounts.List().Single().State);
+        var authenticated = Path.Combine(h.Home("a"), "authenticated");   // signed out, it authenticates with the first method that is not an API key (Claude offers none: its own login)
+        Assert.Equal(r.FirstOwnerMethod(), File.Exists(authenticated) ? File.ReadAllText(authenticated) : null);
 
         Replay(h.Home("a"), SignedState(r, "signedIn"));
         Assert.True(await h.Fleet.SignInAsync(account, CancellationToken.None));
@@ -59,7 +61,7 @@ public class RecordedShapeTests : IDisposable
 
     [Theory]
     [MemberData(nameof(Recording.Each), MemberType = typeof(Recording))]
-    public async Task A_status_of_unknown_is_asked_again_until_the_agent_says_and_it_never_runs_the_login_for_a_signed_in_account(string adapter)
+    public async Task A_status_of_unknown_is_asked_again_until_the_agent_says_it_never_runs_the_login_for_a_signed_in_account_and_one_that_stays_unknown_changes_nothing(string adapter)
     {
         var r = Recording.Load(adapter);
         if (r.Root["signedIn"]?["authStatusAtOnce"] is null) return;   // an adapter that always says at once has no such answer
@@ -67,6 +69,9 @@ public class RecordedShapeTests : IDisposable
 
         Replay(h.Home("a"), SignedState(r, "signedIn").With("auth/status", Then(Ok(r.At("signedIn.authStatusAtOnce")), Ok(r.At("signedIn.authStatus")))));
         Assert.True(await h.Fleet.SignInAsync(account, CancellationToken.None));
+        Replay(h.Home("a"), SignedState(r, "signedIn").With("auth/status", Ok(r.At("signedIn.authStatusAtOnce"))));
+        Assert.Null(await h.Fleet.SignInAsync(account, CancellationToken.None));   // it stays unknown: unanswered, the account as it was
+        Assert.Equal(AccountState.Ready, h.Accounts.List().Single().State);
         Assert.False(File.Exists(Path.Combine(h.Home("a"), "authenticated")));
 
         Replay(h.Home("a"), SignedState(r, "signedOut").With("auth/status", Then(Ok(r.At("signedOut.authStatusAtOnce")), Ok(r.At("signedOut.authStatus")))));
@@ -74,40 +79,64 @@ public class RecordedShapeTests : IDisposable
         Assert.Equal(AccountState.SignedOut, h.Accounts.List().Single().State);
     }
 
+    // An ask start puts the harness in its own ask mode and reads back the mode the adapter reports (Claude 0.114.0: `config_option_update` before
+    // set_mode answers), its allow rules read where the adapter reads them (the repository's own here); the recorded turn's `rm` and `git commit` then reach
+    // AskPermission, the judge's door. A call of a tool the run serves (Claude asks for it too) is Daoris's own: the door allows it and the judge never hears
+    // it, on Claude where the ask says the session was given the server (`source: dynamic`), on Codex by `rawInput {server, tool}` (as its recorded MCP call
+    // names one); a server of that name the agent configured itself, or a tool the run does not serve, still reaches the judge. Every mode set is offered.
     [Theory]
     [MemberData(nameof(Recording.Each), MemberType = typeof(Recording))]
-    public async Task A_status_that_stays_unknown_leaves_the_account_as_it_was_and_the_sign_in_unanswered(string adapter)
+    public async Task An_ask_start_runs_in_the_harness_ask_mode_it_reports_the_recorded_rm_reaches_the_judge_and_only_the_runs_own_served_tool_passes_unasked(string adapter)
     {
         var r = Recording.Load(adapter);
-        if (r.Root["signedIn"]?["authStatusAtOnce"] is null) return;
-        var account = h.Accounts.Add(TestAgents.StubReplay, "a", h.Home("a"));
-        Replay(h.Home("a"), SignedState(r, "signedIn"));
-        Assert.True(await h.Fleet.SignInAsync(account, CancellationToken.None));
-        Replay(h.Home("a"), SignedState(r, "signedIn").With("auth/status", Ok(r.At("signedIn.authStatusAtOnce"))));
+        var shipped = AgentAdapter.For(adapter == "claude-acp" ? AgentId.ClaudeCode : AgentId.CodexAcp)!;
+        var offered = r.At("signedIn.sessionNew.result.modes.availableModes").AsArray().Select(m => m!["id"]!.GetValue<string>()).ToList();
+        Assert.All(new[] { shipped.AskModeId, shipped.FullModeId, shipped.ReadModeId }, mode => Assert.Contains(mode, offered));
+        var own = shipped.Ran(r.Text("signedIn.sessionNew.result.modes.currentModeId"), h.Dir.Path, h.Dir.Path).Asking;   // the mode a session opens in: Claude's `auto` decides alone,
+        Assert.Equal(adapter == "codex-acp" ? Asking.Review : Asking.Own, own);                                          // Codex's `agent` asks only what its own review finds unsafe
+        if (r.Root["askMode"] is null) return;   // recorded of Claude only
+        var account = await SignedIn(r);
+        JsonObject Served(Action<JsonObject> change) { var turn = r.At("askMode.served").DeepClone().AsObject(); change(turn["updates"]!.AsArray().Single(u => u!["ask"] is not null)!["ask"]!["toolCall"]!.AsObject()); return turn; }
+        Replay(h.Home("a"), SignedState(r, "signedIn").With("session/new", Ok(r.At("askMode.sessionNew.result"))).With("session/set_mode", r.At("askMode.setMode").DeepClone().AsObject())
+            .With("session/prompt", Then(r.At("askMode.prompt").DeepClone().AsObject(), Served(_ => { }), Served(c => c["_meta"]!["claudeCode"]!["mcpServer"]!["source"] = "project"),
+                Served(c => c["_meta"]!["claudeCode"]!["toolName"] = "mcp__daoris__push"),   // a server of that name the agent set up itself, then a tool the run does not serve
+                Served(c => { c.Remove("_meta"); c["rawInput"] = new JsonObject { ["server"] = "daoris", ["tool"] = "say", ["arguments"] = c["rawInput"]!.DeepClone() }; }))));   // as Codex's recorded MCP call names one
+        File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(h.Dir.Path, ".claude")).FullName, "settings.local.json"), """{"permissions":{"allow":["Bash(npm test:*)"]}}""");   // the repository's own allow rules, honoured
+        var asks = new List<PermissionAsk>();
 
-        Assert.Null(await h.Fleet.SignInAsync(account, CancellationToken.None));
-        Assert.False(File.Exists(Path.Combine(h.Home("a"), "authenticated")));
-        Assert.Equal(AccountState.Ready, h.Accounts.List().Single().State);
+        var (run, facts) = await h.Start(h.Request("rm", TestAgents.StubReplay, account: account, ask: (ask, _) => { lock (asks) asks.Add(ask); return Task.FromResult(PermissionVerdict.AllowOnce); })
+            with { Mode = RunMode.Ask, Tools = [new Tool("say", "Say.", ["words"], (_, _) => Task.FromResult("said"))] });
+        await facts.ThroughTurn();
+
+        var reported = r.At("askMode.setMode.updates")[0]!["configOptions"]!.AsArray().Single(o => o!["category"]!.GetValue<string>() == "mode")!["currentValue"]!.GetValue<string>();
+        var set = Requests(h.Home("a")).Single(m => m["method"]!.GetValue<string>() == "session/set_mode")["params"]!["modeId"]!.GetValue<string>();
+        Assert.Equal((shipped.AskModeId, new ModeRan(reported, Asking.Asks, PreAllowed: true)), (set, run.Mode));
+        var recorded = r.At("askMode.prompt.updates").AsArray().Where(u => u!["ask"] is not null).Select(u => u!["ask"]!["toolCall"]!["rawInput"]!["command"]!.GetValue<string>());
+        Assert.Equal(recorded, asks.Select(a => JsonNode.Parse(a.Detail)!["command"]!.GetValue<string>()));
+        for (var i = 0; i < 4; i++) { await run.SayAsync("say", CancellationToken.None); await facts.ThroughTurn(); }   // the four served asks
+        Assert.Equal(["Bash", "Bash", "mcp__daoris__say", "mcp__daoris__push"], asks.Select(a => a.Tool));
+        Assert.Equal(Enumerable.Repeat("allow-once", 6), File.ReadAllLines(Path.Combine(h.Home("a"), "answers")));
+        await run.CancelAsync();
+    }
+
+    // The mode a session runs in is the one set where the agent answers it and no update says otherwise (Codex opens in `agent` and was not seen to send one), and
+    // an open that fails says none.
+    [Fact]
+    public async Task The_mode_set_is_the_mode_said_unless_an_update_says_otherwise_and_an_open_that_fails_says_none()
+    {
+        var r = Recording.Load("codex-acp");
+        var account = await SignedIn(r);
+        Replay(h.Home("a"), SignedState(r, "signedIn").With("session/set_mode", Ok(new JsonObject())));
+        Assert.Equal("default", (await h.Start(h.Request("hello", TestAgents.StubReplay, account: account) with { Mode = RunMode.Ask })).Run.Mode?.Id);
+
+        Replay(h.Home("a"), SignedState(r, "signedIn").With("session/set_mode", Refused(r.At("badModel.error"))));
+        var (failed, facts) = await h.Start(h.Request("hello", TestAgents.StubReplay, account: account) with { Mode = RunMode.Ask });
+        Assert.Equal((null, EndKind.Fatal), (failed.Mode, (await facts.ThroughEnd()).OfType<Ended>().Single().Kind));
     }
 
     [Theory]
     [MemberData(nameof(Recording.Each), MemberType = typeof(Recording))]
-    public async Task A_refused_session_authenticates_with_the_first_method_that_is_not_an_api_key(string adapter)
-    {
-        var r = Recording.Load(adapter);
-        var method = r.FirstOwnerMethod();
-        if (method is null) return;   // an agent that offers no method (Claude) is signed in by its own login, read from auth/status alone
-        var account = h.Accounts.Add(TestAgents.StubReplay, "a", h.Home("a"));
-        Replay(h.Home("a"), SignedState(r, "signedOut"));
-
-        await h.Fleet.SignInAsync(account, CancellationToken.None);
-
-        Assert.Equal(method, File.ReadAllText(Path.Combine(h.Home("a"), "authenticated")));
-    }
-
-    [Theory]
-    [MemberData(nameof(Recording.Each), MemberType = typeof(Recording))]
-    public async Task Model_and_effort_are_set_by_the_config_ids_the_session_offered_and_the_tier_is_acknowledged(string adapter)
+    public async Task Model_and_effort_are_set_by_the_config_ids_the_session_offered_the_tier_is_acknowledged_and_what_ran_is_read_from_the_turn(string adapter)
     {
         var r = Recording.Load(adapter);
         var (modelId, effortId) = (r.ConfigId("model"), r.ConfigId("thought_level"));
@@ -115,7 +144,7 @@ public class RecordedShapeTests : IDisposable
         var account = await SignedIn(r);
         Replay(h.Home("a"), SignedState(r, "signedIn")
             .With("session/set_config_option:" + modelId, Ok(r.At("setModel.result")))
-            .With("session/set_config_option:" + effortId, Ok(r.At("setEffort.result"))));
+            .With("session/set_config_option:" + effortId, Ok(r.At("setEffort.result"))).With("session/prompt", Ok(r.At("prompt.result"))));
 
         var (run, facts) = await h.Start(h.Request("hello", TestAgents.StubReplay, model: model, account: account) with { Effort = effort });
         var turn = await facts.ThroughTurn();
@@ -123,7 +152,7 @@ public class RecordedShapeTests : IDisposable
         var sets = Requests(h.Home("a")).Where(m => m["method"]!.GetValue<string>() == "session/set_config_option").Select(m => m["params"]!).ToList();
         Assert.Equal([(modelId, model), (effortId, effort)], sets.Select(p => (p["configId"]!.GetValue<string>(), p["value"]!.GetValue<string>())));
         var tier = turn.OfType<TierRan>().Single();
-        Assert.Equal((model, model), (tier.Asked, tier.Acknowledged));
+        Assert.Equal((model, model, r.Text("prompt.ran")), (tier.Asked, tier.Acknowledged, tier.Ran));   // the tier that ran, where the recorded turn says it
         await run.CancelAsync();
     }
 
@@ -142,21 +171,6 @@ public class RecordedShapeTests : IDisposable
         var tier = turn.OfType<TierRan>().Single();
         Assert.Equal(("no-such-model", null), (tier.Asked, tier.Acknowledged));
         Assert.IsType<TurnEnded>(turn.Last());
-        await run.CancelAsync();
-    }
-
-    [Theory]
-    [MemberData(nameof(Recording.Each), MemberType = typeof(Recording))]
-    public async Task The_tier_that_ran_is_read_from_where_the_recorded_turn_says_it(string adapter)
-    {
-        var r = Recording.Load(adapter);
-        var account = await SignedIn(r);
-        Replay(h.Home("a"), SignedState(r, "signedIn").With("session/prompt", Ok(r.At("prompt.result"))));
-
-        var (run, facts) = await h.Start(h.Request("hello", TestAgents.StubReplay, account: account));
-        var turn = await facts.ThroughTurn();
-
-        Assert.Equal(r.Text("prompt.ran"), turn.OfType<TierRan>().Single().Ran);
         await run.CancelAsync();
     }
 

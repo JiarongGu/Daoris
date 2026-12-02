@@ -68,7 +68,8 @@ public sealed record DeskOptions(string Folder, IActors Actors, IReadOnlyList<De
 /// its own (role `desk`, started by the owner), minted when it begins. A served tool's call becomes a proposal row (a decision card: what it is, what yes and no
 /// do, who proposed it on which tier, acts `confirm` and `decline`); only a press by the owner settles it, and yes performs it as the actor that pressed, after its
 /// target is read again. It also judges *Get started* (`start/1` to `start/5`: an account signed in, a repository, set up, its builder cast, an ask), the floor that
-/// needs no model. The agent runs in its own default mode, whose review decides what it reads, and every permission ask that reaches the desk is denied
+/// needs no model. The agent runs in its own default mode (`RunMode.Own`: none is set, whatever the `desk` role's row says, so it is never in the ask mode, where every
+/// ask would be denied), whose review decides what it reads, and every permission ask that reaches the desk is denied
 /// (`13-window.md`, slice 8, says why it is not the read-only mode); each turn says which tier ran. The conversation lives in this process.</summary>
 public sealed class Desk : IRowSource, IDisposable
 {
@@ -219,7 +220,7 @@ public sealed class Desk : IRowSource, IDisposable
         {
             var resume = conversation;
             var run = await agents.StartAsync(new StartRequest(who.Agent, resume is null ? who.Account : null, Directory.CreateDirectory(o.Folder).FullName, prompt,
-                resume is null ? who.Model : null, null, resume, [.. o.Tools.Select(t => Serve(t, actor, who))], (_, _) => Task.FromResult(PermissionVerdict.Deny("the front desk proposes and changes nothing itself"))), life.Token);
+                resume is null ? who.Model : null, null, resume, [.. o.Tools.Select(t => Serve(t, actor, who))], (_, _) => Task.FromResult(PermissionVerdict.Deny("the front desk proposes and changes nothing itself")), RunMode.Own), life.Token);
             lock (gate) (seat, conversation) = (who, run.Conversation.Length > 0 ? run.Conversation : resume);
             int? at = null;
             var message = new StringBuilder();

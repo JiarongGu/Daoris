@@ -20,13 +20,15 @@ public class StubRunTests : IDisposable
         return Task.FromResult("YES " + arguments["words"]);
     });
 
+    // A mode the agent reports after the open (here as the turn begins) is a fact of the run, beside the one it opened in.
     [Fact]
-    public async Task A_tool_is_served_over_the_runs_own_connection_and_a_call_that_names_a_field_it_has_not_is_refused()
+    public async Task A_tool_is_served_over_the_runs_own_connection_a_call_that_names_a_field_it_has_not_is_refused_and_a_later_mode_is_a_fact()
     {
         await h.SignedIn(TestAgents.Stub, "a");
         var calls = new List<string>();
-        var (_, facts) = await h.Start(h.Request("stub:tool ask {\"role\":\"reviewer\",\"words\":\"may I\"}") with { Tools = [Ask(calls)], Mode = RunMode.Full });
+        var (run, facts) = await h.Start(h.Request("stub:mode default\nstub:tool ask {\"role\":\"reviewer\",\"words\":\"may I\"}") with { Tools = [Ask(calls)], Mode = RunMode.Full });
         var turn = await facts.ThroughTurn();
+        Assert.Equal((new ModeRan("bypassPermissions", Asking.Full, false), new ModeRan("default", Asking.Asks, false)), (run.Mode, One<ModeChanged>(turn).Mode));
         Assert.Equal("tools [ask] discover ok: YES may I", One<Said>(turn).Text);
         Assert.Equal(["reviewer/may I"], calls);
         Assert.Equal([false, true], turn.OfType<ServerGiven>().Where(s => s.Name == "daoris").Select(s => s.Connected));   // given at the open, connected once reached
@@ -46,6 +48,7 @@ public class StubRunTests : IDisposable
         var account = await h.SignedIn(TestAgents.Stub, "a");
         var (run, facts) = await h.Start(h.Request("hello", model: "stub-large"));
         Assert.Equal(account, run.Account);
+        Assert.Equal((new ModeRan("auto", Asking.Own, false), false), (run.Mode, File.Exists(Path.Combine(h.Home("a"), "mode"))));   // no mode is set: the agent's own, as it reports
         Assert.Throws<InvalidOperationException>(() => run.Facts);   // the starter read them once
         Assert.StartsWith("stub-", run.Conversation);
 
@@ -59,8 +62,7 @@ public class StubRunTests : IDisposable
         Assert.Equal(0.25, h.Accounts.List().Single().Windows.Single(w => w.Window == "five_hour").UsedShare);
 
         await run.FinishAsync();
-        var end = Assert.IsType<Ended>(Assert.Single(await facts.ThroughEnd()));
-        Assert.Equal(EndKind.Done, end.Kind);
+        Assert.Equal(EndKind.Done, Assert.IsType<Ended>(Assert.Single(await facts.ThroughEnd())).Kind);
         Assert.Equal(AccountState.Ready, StateOf(account));
     }
 
@@ -147,18 +149,17 @@ public class StubRunTests : IDisposable
 
         await run.CancelAsync();
         Assert.True(SpinWait.SpinUntil(() => { try { File.Open(held, FileMode.Open, FileAccess.ReadWrite, FileShare.None).Dispose(); return true; } catch (IOException) { return false; } }, Harness.Guard));
-        var end = One<Ended>(await facts.ThroughEnd());
-        Assert.Equal(EndKind.Cancelled, end.Kind);
+        Assert.Equal(EndKind.Cancelled, One<Ended>(await facts.ThroughEnd()).Kind);
     }
 
     [Fact]
-    public async Task An_unknown_agent_a_model_not_offered_a_foreign_account_an_off_account_and_a_read_start_on_an_agent_with_no_read_only_mode_are_refused_by_name()
+    public async Task An_unknown_agent_a_model_not_offered_a_foreign_account_an_off_account_and_a_start_in_a_mode_the_agent_has_not_are_refused_by_name()
     {
         var account = await h.SignedIn(TestAgents.Stub, "a");
-        Assert.Contains("openai-compatible", (await Assert.ThrowsAsync<ArgumentException>(() => h.Fleet.StartAsync(h.Request("x", agent: AgentId.OpenAiCompatible) with { Mode = RunMode.Read }, CancellationToken.None))).Message);
+        foreach (var mode in new[] { RunMode.Read, RunMode.Ask, RunMode.Full })
+            Assert.Contains("openai-compatible", (await Assert.ThrowsAsync<ArgumentException>(() => h.Fleet.StartAsync(h.Request("x", agent: AgentId.OpenAiCompatible) with { Mode = mode }, CancellationToken.None))).Message);
         var unknown = await Assert.ThrowsAsync<ArgumentException>(() => h.Fleet.StartAsync(h.Request("x", new AgentId("nope")), CancellationToken.None));
-        Assert.Contains("stub", unknown.Message);
-        Assert.Contains("claude-code", unknown.Message);
+        Assert.Equal((true, true), (unknown.Message.Contains("stub"), unknown.Message.Contains("claude-code")));
         var model = await Assert.ThrowsAsync<ArgumentException>(() => h.Fleet.StartAsync(h.Request("x", model: "gpt"), CancellationToken.None));
         Assert.Contains("stub-small", model.Message);
         var other = h.Accounts.Add(AgentId.ClaudeCode, "c", h.Home("c"));
@@ -301,6 +302,31 @@ public class StubRunTests : IDisposable
         Assert.Equal("hello there", Git(h.Dir.Path, "show", "HEAD:out.txt").Trim());
         Assert.Equal("work", Git(h.Dir.Path, "rev-parse", "--abbrev-ref", "HEAD").Trim());
         Assert.Equal("1", Git(h.Dir.Path, "rev-list", "--count", "HEAD").Trim());
+    }
+
+    // A sign-in of a kind with no installed adapter installs it first, once for two accounts at once (test-only: the install points the toolchain at the
+    // stub, where the host runs npm); a failed or late install, no installer and a program that does not start are each said with their reason.
+    [Fact]
+    public async Task A_sign_in_installs_a_missing_adapter_first_once_for_two_accounts_and_one_that_cannot_be_installed_or_started_says_why()
+    {
+        var (gate, installs, waiting, log, phases, chain) = (new TaskCompletionSource(), 0, 0, new List<string>(), new List<SignInPhase>(), (Toolchain?)null);
+        Func<AgentId, CancellationToken, Task> install = async (kind, ct) => { Interlocked.Increment(ref installs); await gate.Task.WaitAsync(ct); chain!.Set(kind, new ToolEntry("stub", "stub", Harness.Stub)); };
+        using var fleet = new Harness(with: o => (chain = o.Toolchain) is null ? o : o with { Install = (kind, ct) => install(kind, ct), Log = line => { lock (log) log.Add(line); } });
+        void Heard(SignInPhase p) { lock (phases) phases.Add(p); if (p == SignInPhase.Installing && Interlocked.Increment(ref waiting) == 2) gate.SetResult(); }
+        var (a, b) = (fleet.Accounts.Add(AgentId.ClaudeCode, "a", fleet.Home("a")), fleet.Accounts.Add(AgentId.ClaudeCode, "b", fleet.Home("b")));
+
+        Assert.Equal(new bool?[] { true, true }, await Task.WhenAll(fleet.Fleet.SignInAsync(a, CancellationToken.None, Heard), fleet.Fleet.SignInAsync(b, CancellationToken.None, Heard)));
+        Assert.Equal((1, "Installing Installing Starting Starting"), (installs, string.Join(" ", phases)));
+        install = (_, _) => throw new System.Net.Http.HttpRequestException("npm view failed: E404");   // whatever the installer throws keeps its cause
+        var failed = await Assert.ThrowsAsync<AgentUnstarted>(() => fleet.Fleet.SignInAsync(fleet.Accounts.Add(AgentId.CodexAcp, "c", fleet.Home("c")), CancellationToken.None));
+        Assert.Equal((UnstartedKind.InstallFailed, "npm view failed: E404", true), (failed.Kind, failed.Why, log.Any(l => l.Contains("installed claude-code")) && log.Any(l => l.Contains("E404"))));   // and logged
+
+        using var late = new Harness(with: o => o with { Install = (_, ct) => Task.Delay(Timeout.Infinite, ct), InstallTimeout = TimeSpan.FromMilliseconds(50) });
+        Assert.Equal(UnstartedKind.InstallLate, (await Assert.ThrowsAsync<AgentUnstarted>(() => late.Fleet.SignInAsync(late.Accounts.Add(AgentId.ClaudeCode, "a", late.Home("a")), CancellationToken.None))).Kind);
+        Assert.Equal(UnstartedKind.NotInstalled, (await Assert.ThrowsAsync<AgentUnstarted>(() => h.Fleet.SignInAsync(h.Accounts.Add(AgentId.ClaudeCode, "a", h.Home("a")), CancellationToken.None))).Kind);   // nothing installs it
+        var d = h.Accounts.Add(AgentId.OpenAiCompatible, "d", h.Home("d"));   // its program is on no path
+        Assert.Equal(UnstartedKind.NotStarted, (await Assert.ThrowsAsync<AgentUnstarted>(() => h.Fleet.SignInAsync(d, CancellationToken.None))).Kind);
+        Assert.Equal((null, AccountState.SignedOut), (await h.Fleet.ReadUsageAsync(d, CancellationToken.None), StateOf(d)));   // the account as it was
     }
 
     static string Git(string folder, params string[] args)

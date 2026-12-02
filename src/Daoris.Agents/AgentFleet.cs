@@ -24,6 +24,12 @@ public sealed record AgentFleetOptions
     /// <summary>How far apart starts on one account go while its sign-in is near expiry and could not be renewed first.</summary>
     public TimeSpan RefreshStagger { get; init; } = TimeSpan.FromSeconds(10);
     public TimeZoneInfo Zone { get; init; } = TimeZoneInfo.Local;
+    /// <summary>Installs a kind's adapter where none is installed (the host's toolchain update; a test's stand-in); null: nothing installs, and a sign-in of such a kind says so.</summary>
+    public Func<AgentId, CancellationToken, Task>? Install { get; init; }
+    /// <summary>How long that install may take.</summary>
+    public TimeSpan InstallTimeout { get; init; } = TimeSpan.FromMinutes(10);
+    /// <summary>Where the fleet says what an install did and why a sign-in could not start its agent: the host's log.</summary>
+    public Action<string> Log { get; init; } = _ => { };
 }
 
 /// <summary>The agents over the protocol door. It decides nothing about where a line goes next or whether a permission is granted.</summary>
@@ -40,6 +46,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
     readonly Dictionary<string, Task<Used?>> reading = [];
     readonly Dictionary<string, (int Fails, DateTimeOffset Until)> failures = [];
     readonly Dictionary<string, DateTimeOffset> afterTurn = [];
+    readonly Dictionary<string, Task> installing = [];
 
     public IReadOnlyList<AgentInfo> Known => [.. accounts.Adapters.Select(a => new AgentInfo(a.Id, a.Models, a.ChecksKey))];
 
@@ -50,10 +57,8 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
         var adapter = accounts.Adapter(request.Agent) ?? throw new ArgumentException($"unknown agent '{request.Agent.Value}'; known: {Names()}", nameof(request));
         if (request.Model is { } model && adapter.Models.Count > 0 && !adapter.Models.Contains(model, StringComparer.OrdinalIgnoreCase))
             throw new ArgumentException($"{request.Agent.Value} does not offer model '{model}'; it offers: {string.Join(", ", adapter.Models)}", nameof(request));
-        if (request.Mode == RunMode.Read && adapter.ReadModeId is null)
-            throw new ArgumentException($"{request.Agent.Value} has no read-only mode, so it cannot be started to read", nameof(request));
-        if (request.Mode == RunMode.Full && adapter.FullModeId is null)
-            throw new ArgumentException($"{request.Agent.Value} has no no-ask mode, so it cannot be started with full access", nameof(request));
+        if (request.Mode != RunMode.Own && ModeId(adapter, request.Mode) is null)
+            throw new ArgumentException($"{request.Agent.Value} has no {request.Mode switch { RunMode.Read => "read-only", RunMode.Full => "no-ask", _ => "ask" }} mode, so it cannot be started in one", nameof(request));
         var lives = request.ResumeConversation is { } resume ? accounts.OwnerOf(resume) : null;
         var account = request.Account ?? lives ?? accounts.Choose(request.Agent, request.Model)
             ?? throw new InvalidOperationException($"no account of {request.Agent.Value} is ready to start");
@@ -100,7 +105,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
                 core.Close();
                 await door.ReapAsync();
                 core.End(EndKind.Done, null);
-            });
+            }, door.Mode);
     }
 
     /// <summary>Each caller waits with its own token; the read itself runs under the fleet's, so a caller that gives up does not fail the rest.</summary>
@@ -132,7 +137,16 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
     public async Task<bool?> SignInAsync(AccountId account, CancellationToken ct, Action<SignInPhase>? phase = null)
     {
         var fact = accounts.Fact(account);
-        var adapter = accounts.AdapterOf(fact);
+        try { return await SignInOnceAsync(account, fact, accounts.AdapterOf(fact), phase, ct); }
+        catch (AgentUnstarted e)
+        {
+            o.Log($"the sign-in of account '{fact.Name}' could not start its agent: {e.Message}");
+            throw;
+        }
+    }
+
+    async Task<bool?> SignInOnceAsync(AccountId account, AccountFact fact, AgentAdapter adapter, Action<SignInPhase>? phase, CancellationToken ct)
+    {
         if (adapter.ChecksKey && o.EndpointOf(account) is { } endpoint)
         {
             phase?.Invoke(SignInPhase.Starting);   // the key is checked before any agent starts, so the check is reported as the step this kind has
@@ -143,6 +157,8 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
                 return false;
             }
         }
+        // A kind that ships as a package with none installed is installed first: the owner's own press, seen as a step of its own.
+        if (adapter.Package is not null && o.Toolchain?.Program(adapter.Id) is null) await InstallAsync(adapter, phase, ct);
         var door = new AcpDoor(new DoorStart(held, new RunCore(accounts, account, clock, _ => Task.FromResult<Used?>(null)), adapter, o.Zone,
             () => LaunchEnvironment.Prepare(adapter, Input(adapter, fact, fact.Folder)), Owner(adapter, account), fact.Folder, null, null, null,
             (_, _) => Task.FromResult(PermissionVerdict.Deny("a sign-in asks for nothing")), o.QuietEnd, o.QuietPoll, StatusWait: o.StatusWait));
@@ -155,10 +171,38 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
         return signedIn;
     }
 
+    // One install of a kind however many sign-ins wait on it, under the fleet's own token and the install's deadline; each waits with its own.
+    async Task InstallAsync(AgentAdapter adapter, Action<SignInPhase>? phase, CancellationToken ct)
+    {
+        if (o.Install is not { } install) throw new AgentUnstarted(adapter.Id, UnstartedKind.NotInstalled);
+        phase?.Invoke(SignInPhase.Installing);
+        Task shared;
+        lock (gate)
+            if (!installing.TryGetValue(adapter.Id.Value, out shared!) || shared.IsCompleted)
+                installing[adapter.Id.Value] = shared = Task.Run(() => Installed(adapter.Id, install));
+        await shared.WaitAsync(ct);
+    }
+
+    async Task Installed(AgentId kind, Func<AgentId, CancellationToken, Task> install)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(life.Token);
+        limit.CancelAfter(o.InstallTimeout);
+        var took = System.Diagnostics.Stopwatch.StartNew();
+        o.Log($"installing {kind.Value} for a sign-in: no adapter of it is installed");
+        try { await install(kind, limit.Token); }
+        catch (OperationCanceledException) when (!life.IsCancellationRequested) { throw new AgentUnstarted(kind, UnstartedKind.InstallLate); }
+        catch (Exception e) when (e is not OperationCanceledException) { throw new AgentUnstarted(kind, UnstartedKind.InstallFailed, e.Message); }   // whatever it threw, its cause kept
+        o.Log($"installed {kind.Value} in {took.Elapsed.TotalSeconds:0.0} s");
+    }
+
     IDoor Door(AgentAdapter adapter, StartRequest request, AccountFact fact, RunCore core) =>
         new AcpDoor(new DoorStart(held, core, adapter, o.Zone, () => LaunchEnvironment.Prepare(adapter, Input(adapter, fact, request.WorkingDirectory)),
             Owner(adapter, new AccountId(fact.Id)), request.WorkingDirectory, request.Model, request.Effort, request.ResumeConversation, request.AskPermission,
-            o.QuietEnd, o.QuietPoll, o.EndpointOf(new AccountId(fact.Id))?.Key, request.Mode switch { RunMode.Read => adapter.ReadModeId, RunMode.Full => adapter.FullModeId, _ => null }, request.Tools, o.StatusWait));
+            o.QuietEnd, o.QuietPoll, o.EndpointOf(new AccountId(fact.Id))?.Key, ModeId(adapter, request.Mode), request.Tools, o.StatusWait,
+            mode => adapter.Ran(mode, fact.Folder, request.WorkingDirectory)));
+
+    // The id of the mode a start sets: none for the agent's own, else the agent's mode of that kind (null where it has none).
+    static string? ModeId(AgentAdapter adapter, RunMode mode) => mode switch { RunMode.Read => adapter.ReadModeId, RunMode.Full => adapter.FullModeId, RunMode.Ask => adapter.AskModeId, _ => null };
 
     LaunchInput Input(AgentAdapter adapter, AccountFact fact, string cwd) =>
         new(fact.Folder, cwd, o.Inherited ?? LaunchEnvironment.Own(), o.Toolchain?.Cli(adapter.Id), o.EndpointOf(new AccountId(fact.Id)), ProgramOf(adapter));
