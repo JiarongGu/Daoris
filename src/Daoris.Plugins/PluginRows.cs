@@ -107,7 +107,7 @@ sealed class PluginRows(Plugins plugins, IClock clock) : IRowSource
 /// words are the plugin's, as written and never translated (an act's label too, through `plugins.row.act`, which says only the label); the detail says from which
 /// plugin, the evidence when it was asked. A plugin draws a row as a `Line`, an `Item` or a `Well` (a line where it names none) and sets only Idle, Working, Done
 /// or Failed (idle where it names none): what waits on the owner, and the owner's colour, are the core's. A row may instead be a form (`form { verb, label, field,
-/// prompt, confidential }`): one field the owner fills, its words as written, `confidential` drawing it masked and never shown back. An answer is bounded: at
+/// prompt, confidential }`): one field the owner fills, its words as written, `confidential` (true or false, or the answer is refused) drawing it masked and never shown back. An answer is bounded: at
 /// most 50 rows, 3 acts a row and 200 characters a title. A press on an act or a form's send, at the version the presser read, returns to the plugin with what it
 /// carried (its payload, whatever it is), which this unit relays and never keeps, logs or journals (D390).</summary>
 sealed class ServedRows(Plugins plugins, Func<string?, Words> describe) : IRowSource
@@ -179,6 +179,7 @@ sealed class ServedRows(Plugins plugins, Func<string?, Words> describe) : IRowSo
             var form = o["form"] is JsonObject f ? LinePeer.Text(f["verb"]) is { } verb && LinePeer.Text(f["label"]) is { } label && LinePeer.Text(f["field"]) is { Length: > 0 } field && LinePeer.Text(f["prompt"]) is { } prompt
                 ? new FormSpec(new Act(verb, Said(label), false), field, Said(prompt), Confidential: f["confidential"]?.GetValueKind() == JsonValueKind.True) : null : null;
             if (o["form"] is not null && form is null) return $"row {own} has a form without its verb, label, field and prompt";
+            if (o["form"]?["confidential"]?.GetValueKind() is { } marked && marked is not (JsonValueKind.True or JsonValueKind.False)) return $"row {own} has a form whose confidential is not true or false";
             taken.Add((own, Text.Written(title), state.Value, form is null ? shape.Value : Shape.Form, acts, form));
         }
         lock (gate)
