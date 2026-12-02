@@ -58,6 +58,12 @@ gets a machine path or a secret. And so is a route's look at its line (`FetchLin
 line here fast-forwarded to it, its checkout following as a merge's does; a line level or ahead is left, and one that diverged is never moved but
 refused with why. A repository with no `origin` has nothing to fetch.
 
+A builder's own tools (`05-lines.md`, *Daoris's own tools*) act on its held copy through members of this contract too, each refusing a copy not held:
+`StatusAsync`, `DiffAsync` and `LogAsync` read it in-process under the keeper's gate (paths relative to the copy, taken literally; options fixed, so no
+index fallback, output file, external diff or pager exists to ask for); `CommitAsync` commits everything changed on its branch beside Save, with no hook and
+the same refusals plus an empty change, a copy off its branch and an author git does not know; and `ScriptAsync` runs a script of the copy under Node's
+permission model, outside the gate, none while a link in the copy leads out of it. What they hand back is bounded by `ToolOutput`.
+
 ## Inside
 
 - **Git in-process, the git program only for the network** (the owner's direction). Local acts (refs, ancestry, trees,

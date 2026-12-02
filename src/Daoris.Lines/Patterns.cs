@@ -168,14 +168,18 @@ internal static class Patterns
     /// after any link on the way), nor one with a part ending in a dot or a space (which Windows drops); a relative one only from the directory the ask says. Then
     /// its full path, links and junctions followed, must lie in the copy's root (any case on Windows), off its `.git`, `.claude`, `.codex` and `.mcp.json`, where
     /// the glob matches it.</summary>
-    static bool Place(string word, string glob, string? cwd, string? root)
+    static bool Place(string word, string glob, string? cwd, string? root) => Inside(word, cwd, root) is { } inside && Glob(glob, inside, true);
+
+    /// <summary>The place a word names inside the copy, as its path from the copy's root with `/`, by the classifier above (Daoris's own tools read their paths
+    /// with it too); none where the word names no such place.</summary>
+    internal static string? Inside(string word, string? cwd, string? root)
     {
         if (root is null || word.Length == 0 || word.StartsWith('-') || word.IndexOfAny(['~', '$', '%', '*', '?', '[', ']']) >= 0 || word.Length > 2 && word.IndexOf(':', 2) >= 0
             || word.StartsWith(@"\\", StringComparison.Ordinal) || word.StartsWith("//", StringComparison.Ordinal) || cwd is null && !Path.IsPathFullyQualified(word)
-            || word.Split('/', '\\').Any(p => p == ".." || p != "." && (p.EndsWith('.') || p.EndsWith(' ')))) return false;
-        if (Resolved(word, cwd ?? root) is not { } path || !Within(path, root) || path.Split('/', '\\').Contains("..")) return false;
+            || word.Split('/', '\\').Any(p => p == ".." || p != "." && (p.EndsWith('.') || p.EndsWith(' ')))) return null;
+        if (Resolved(word, cwd ?? root) is not { } path || !Within(path, root) || path.Split('/', '\\').Contains("..")) return null;
         var inside = Path.GetRelativePath(root, path).Replace('\\', '/');
-        return inside != "." && !Guarded(inside) && Glob(glob, inside, true);
+        return inside != "." && !Guarded(inside) ? inside : null;
     }
 
     /// <summary>A path's full form from a directory, links and junctions followed; none where it cannot be read as a path or its links cannot be followed.</summary>

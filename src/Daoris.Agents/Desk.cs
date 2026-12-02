@@ -54,7 +54,7 @@ public sealed record DeskProposal(Text Title, Text Detail, string? Opens, Func<s
 
 /// <summary>A tool the front desk is served: each field a required string, and a call only turns them into a proposal (an ArgumentException's words go back to
 /// the agent instead).</summary>
-public sealed record DeskTool(string Name, string Description, IReadOnlyList<string> Fields, Func<IReadOnlyDictionary<string, string>, DeskProposal> Propose);
+public sealed record DeskTool(string Name, string Description, IReadOnlyList<Field> Fields, Func<IReadOnlyDictionary<string, string>, DeskProposal> Propose);
 
 /// <summary>Who answers at the desk, as the casting's `desk` role holds it.</summary>
 public sealed record DeskSeat(AgentId Agent, AccountId? Account, string? Model);

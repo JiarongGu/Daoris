@@ -56,7 +56,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
     Asking Asks => asking ??= new Asking(owner, id, () => State, Append, () => copy.Path);
 
     /// <summary>The tools one part's builder is served over its own connection: `ask` to a role (the `panel` a brainstorm), `quest` for another
-    /// repository and `say` to the line's supervisor. They speak as that part's actor from this line: none takes a line, a session or a sender, so
+    /// repository, `say` to the line's supervisor, and Daoris's own tools (`OwnTools`). They speak as that part's actor from this line: none takes a line, a session or a sender, so
     /// nothing in a call says who calls.</summary>
     IReadOnlyList<Tool> ToolsOf(Actor actor) => [
         new("ask", "Ask the holder of a role a question about your work and wait for its YES or NO and its words; the role `panel` brainstorms it, "
@@ -74,7 +74,12 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
                 if (question is not null) Hear(question);
                 return question is null ? "nobody supervises the build role" : "told";   // what the builder reads; the row says it in the reader's language
             }),
+        .. Own.Tools,
     ];
+
+    OwnTools? own;
+    /// <summary>Daoris's own tools on this line's copy and run alone.</summary>
+    OwnTools Own => own ??= new OwnTools(Options, run, () => copy, Append);
 
     /// <summary>The asks a rule allowed this line's builder since this host began, counted by tool.</summary>
     internal IReadOnlyList<(string Tool, int Count, DateTimeOffset Last)> Allowed => asking?.Allowed ?? [];
@@ -184,7 +189,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
             tools, (ask, _) => Asks.PermitAsync(ask, actor, Life),
             cast?.Mode switch { "full" => RunMode.Full, "ask" => RunMode.Ask, _ => RunMode.Own }), ct);
         var part = new Part(state.Parts.Count + 1, started, Options.AccountName(started.Account)) { Resumed = resume is not null, Sent = resume is null ? "" : prompt, Actor = actor };
-        figures[part.Id] = new PartFigures { Tools = tools.Sum(t => PartFigures.Estimate(t.Name + t.Description + string.Concat(t.Fields))) }.Sent(prompt, owner);   // published with the part, by its PartOpened below
+        figures[part.Id] = new PartFigures { Tools = tools.Sum(t => PartFigures.Estimate(t.Name + t.Description + string.Concat(t.Fields.Select(f => f.Name)))) }.Sent(prompt, owner);   // published with the part, by its PartOpened below
         Append(new PartOpened(part.Id, agent.Value, part.Name, started.Account.Value, started.Conversation, why, actor.Id,
             Access(started.Mode), started.Mode?.Id, started.Mode?.PreAllowed == true));
         current = part;

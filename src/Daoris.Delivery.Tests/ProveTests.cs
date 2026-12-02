@@ -375,10 +375,10 @@ public class ProveTests
     {
         using var rig = new Rig(Gates(), files: Bad);
         var run = await rig.Delivery.StartAsync(Rig.Id, "quest work", "work", Bound);
-        var red = await rig.Delivery.CheckAsync(run, "checks", Bound);
+        var red = await rig.Delivery.CheckAsync(run, "checks", TimeSpan.FromMinutes(1), Bound);
         Assert.Equal((Outcome.Red, "broken: no ok.txt"), (red.Outcome, red.Output.Split('\n')[^1]));
         rig.Commit("work", "ok.txt", "");
-        Assert.Equal(Outcome.Pass, (await rig.Delivery.CheckAsync(run, "checks", Bound)).Outcome);
-        Assert.Contains("checks", (await Assert.ThrowsAsync<ArgumentException>(() => rig.Delivery.CheckAsync(run, "deploy", Bound))).Message);
+        Assert.Equal(Outcome.Pass, (await rig.Delivery.CheckAsync(run, "checks", TimeSpan.FromMinutes(1), Bound)).Outcome);
+        Assert.Contains("checks", (await Assert.ThrowsAsync<ArgumentException>(() => rig.Delivery.CheckAsync(run, "deploy", TimeSpan.FromMinutes(1), Bound))).Message);
     }
 }

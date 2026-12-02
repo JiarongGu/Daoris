@@ -202,6 +202,24 @@ static class SlotGit
         return WriteSave(slot, slot.ObjectDatabase.CreateTree(tree), head, branch, now);
     });
 
+    /// <summary>The builder's `commit`: every tracked change, deletion and untracked file not ignored, committed on the slot's branch with the message as written,
+    /// its author the repository's own `user.name` and `user.email`. Refuses what Save refuses, a slot off its branch, an author git does not know and a change that
+    /// holds nothing, each before the index is touched.</summary>
+    public static string Commit(string slotPath, string branch, string message, DateTimeOffset now) => Guard(() =>
+    {
+        using var slot = new Repository(slotPath);
+        if (LandingProof.Refusal(slot) is { } why)
+            throw CopyWords.Refuse($"this repository cannot be handled safely: {why}", CopyWords.RefusedRepository, ("reason", why));
+        if (slot.Info.IsHeadDetached || slot.Head.FriendlyName != branch) throw CopyWords.Refuse($"The copy is not on its branch {branch}, so nothing was committed.", CopyWords.RefusedBranch);
+        if (Operation(slot) is { } operation) throw CopyWords.Refuse($"a {operation} is open in the copy", CopyWords.RefusedOperation, ("operation", operation));
+        if (SlotFiles.Unsavable(slotPath, path => slot.Ignore.IsPathIgnored(path)) is { } refused) throw refused;
+        var author = slot.Config.BuildSignature(now) ?? throw CopyWords.Refuse("Git knows no author here: set user.name and user.email.", CopyWords.RefusedAuthor);
+        if (!slot.RetrieveStatus(new StatusOptions { IncludeUntracked = true, RecurseUntrackedDirs = true }).Any(e => e.State is not (FileStatus.Unaltered or FileStatus.Ignored)))
+            throw CopyWords.Refuse("Nothing changed in the copy, so there is nothing to commit.", CopyWords.RefusedEmpty);
+        Commands.Stage(slot, "*");
+        return slot.Commit(message, author, author).Sha;
+    });
+
     /// <summary>The slot back to its head with nothing of the last holder left: tracked changes discarded, untracked files removed
     /// (ignored files stay), the head detached so a branch can be made again elsewhere. Only after a save.</summary>
     public static void Clean(string slotPath) => Guard(() =>

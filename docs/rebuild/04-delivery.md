@@ -39,9 +39,15 @@ public interface IDelivery
     Waiting Judge(RunId run);                                                                    // pure over the run's facts
     IAsyncEnumerable<RunFact> Watch(RunId run, CancellationToken ct);                           // for unit 5: a red's findings
     Task LookAsync(CancellationToken ct);                                                       // acts once at each run: the start's
+    Task<Ran> CheckAsync(RunId run, string name, TimeSpan timeout, CancellationToken ct);       // the builder's `run_check`
     IRowSource Rows { get; }                                                                     // kind `run`
 }
 ```
+
+`CheckAsync` is the builder's `run_check` (`05-lines.md`, *Daoris's own tools*): a gate the line declares, found by name in the declaration at the
+line's head (as a landing runs it, never the candidate's own `daoris.json`), run by the one gate runner in the run's copy with its declared command,
+under the `heavy` places where it is heavy, ended at the caller's timeout; it writes no fact and decides nothing about the run. An undeclared name is
+refused naming the declared ones, and an ended run is refused.
 
 A run is acted on when something wakes it (D387): a submitted candidate (a bus timer due at once), a holder's answer (the question's
 answered fact, or its deadline), a bus timer (a broken answer's retry; a block code may get past later, looked at again after 1, 4 and 16

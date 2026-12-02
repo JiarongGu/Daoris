@@ -54,7 +54,7 @@ sealed class WatchedDelivery(IDelivery inner) : IDelivery, IDisposable
     public Task StopAsync(RunId run, string reason, CancellationToken ct) => inner.StopAsync(run, reason, ct);
     public Waiting Judge(RunId run) => inner.Judge(run);
     public Task LookAsync(CancellationToken ct) => inner.LookAsync(ct);
-    public Task<Ran> CheckAsync(RunId run, string name, CancellationToken ct) => inner.CheckAsync(run, name, ct);
+    public Task<Ran> CheckAsync(RunId run, string name, TimeSpan timeout, CancellationToken ct) => inner.CheckAsync(run, name, timeout, ct);
     public IRowSource Rows => inner.Rows;
 }
 

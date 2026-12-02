@@ -69,12 +69,16 @@ internal static class StoryRows
             var title = call.Verdict is not { } verdict ? Say(LinesWords.CallTool, ("tool", call.Tool), ("words", FirstLine(call.Asked)))
                 : new Text(new Words(call.Asked.Length == 0 ? LinesWords.CallPermissionBare : LinesWords.CallPermission, new Dictionary<string, string> { ["tool"] = call.Tool, ["paths"] = FirstLine(call.Asked) },
                     new Dictionary<string, Words> { ["verdict"] = verdict.StartsWith("role:", StringComparison.Ordinal) ? new Words(LinesWords.VerdictRole, null, new Dictionary<string, Words> { ["role"] = Wording.Role(verdict[5..]) }) : new Words(LinesWords.VerdictOwner) }), null);
+            var own = call.Verdict is null && OwnTools.Names.Contains(call.Tool);
             var detail = call.Reason is { } reason ? Say(reason)   // refused by Daoris with nobody asked
+                : call.Why is { } why ? new Text(why, null)   // refused by the copy, in its own words
+                : own && call.Outcome is { } ran ? new Text(new Words(call.Words is null ? LinesWords.CallRanBare : LinesWords.CallRan, call.Words is { } output ? new Dictionary<string, string> { ["words"] = output } : null,
+                    new Dictionary<string, Words> { ["outcome"] = ran.Worded() }), null)   // its output as rows show it, folded
                 : call.Tool == "say" && call.Verdict is null ? Say(call.Outcome is null ? LinesWords.CallUnsupervised : LinesWords.CallTold)
                 : call.Outcome is { } o ? new Text(new Words(call.Words is null ? LinesWords.CallAnsweredBare : LinesWords.CallAnswered, call.Words is { } w ? new Dictionary<string, string> { ["words"] = FirstLine(w) } : null,
                     new Dictionary<string, Words> { ["outcome"] = o.Worded(), ["by"] = who(call.By) }), null) : null;   // words only where they were the answerer's own
-            var state = call.Reason is not null ? RowState.Failed   // a NO to an ask is its answer; to a permission, a denial
-                : call.Outcome switch { Outcome.Pass => RowState.Done, null => RowState.Off, Outcome.Red or Outcome.Refused when call.Verdict is null => RowState.Done, _ => RowState.Failed };
+            var state = call.Reason is not null || call.Why is not null ? RowState.Failed   // a NO to an ask is its answer; to a permission, a denial; an own tool's red, a failure
+                : call.Outcome switch { Outcome.Pass => RowState.Done, null => RowState.Off, Outcome.Red or Outcome.Refused when call.Verdict is null && !own => RowState.Done, _ => RowState.Failed };
             return new Row($"call/{line}/{c.n.ToString("D6", CultureInfo.InvariantCulture)}", "call", 0, title, detail, state, null, c.At, null, [], new Evidence("said", c.At, call.Tier),
                 [.. (call.Requests ?? []).Select(r => $"request/{r}")], Shape.Line, line, Class: call.Verdict is null ? "tool" : "permission");
         }).Concat(allowed.Select(a => new Row($"call/{line}/allowed/{a.Tool}", "call", 0, new Text(new Words(LinesWords.CallAllowed, new Dictionary<string, string> { ["count"] = a.Count.ToString(CultureInfo.InvariantCulture), ["tool"] = a.Tool }), null),
@@ -133,7 +137,7 @@ internal static class StoryRows
         return line.Length <= 120 ? line : line[..(char.IsHighSurrogate(line[119]) ? 119 : 120)] + "…";
     }
 
-    static string Cut(string text) => text.Length <= Cap ? text : string.Concat(text.AsSpan(0, char.IsHighSurrogate(text[Cap - 1]) ? Cap - 1 : Cap), "…");   // never inside a surrogate pair
+    internal static string Cut(string text) => text.Length <= Cap ? text : string.Concat(text.AsSpan(0, char.IsHighSurrogate(text[Cap - 1]) ? Cap - 1 : Cap), "…");   // never inside a surrogate pair
 
     static Text Say(string key, params (string, string)[] args) => Text.Of(key, args.ToDictionary(a => a.Item1, a => a.Item2));
 }

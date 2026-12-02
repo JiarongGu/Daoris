@@ -142,6 +142,9 @@ internal sealed class Keeper : IDisposable
 
     public Task<string> HeadOfAsync(CopyLease copy, CancellationToken ct) => Locked(() => SlotGit.HeadOf(PathOf(Held(copy).N)), ct);
 
+    /// <summary>A builder's tool on its held copy: under the gate, so no take, save or return moves the slot meanwhile.</summary>
+    public Task<T> OnHeldAsync<T>(CopyLease copy, Func<string, T> act, CancellationToken ct) => Locked(() => act(PathOf(Held(copy).N)), ct);
+
     public async Task ReturnAsync(CopyLease copy, CancellationToken ct)
     {
         await Locked(() =>

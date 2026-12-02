@@ -12,6 +12,7 @@ public sealed class Copies : ICopies, IDisposable
     readonly Dictionary<string, Keeper> keepers = [];
     readonly CopyRows rows;
     readonly Lazy<GitRunner> runner;
+    readonly Lazy<HeldProcesses> scripts;
 
     /// <summary>Repositories this machine kept slots or a log for before are known at once; each is reconciled at its first use.</summary>
     public Copies(CopiesOptions options)
@@ -20,6 +21,7 @@ public sealed class Copies : ICopies, IDisposable
         clock = options.Clock ?? new SystemClock();
         runner = new Lazy<GitRunner>(() => new GitRunner(new HeldProcesses(Path.Combine(options.State, ".network", "held"), clock),
             new Leases(new FileStore(Path.Combine(options.State, ".network", "leases")), clock), TimeSpan.FromMinutes(2)));
+        scripts = new Lazy<HeldProcesses>(() => new HeldProcesses(Path.Combine(options.State, ".scripts", "held"), clock));
         rows = new CopyRows(StartAllAsync, Keepers, clock, options.OpenFolder);
         foreach (var folder in new[] { options.Root, options.State }.Where(Directory.Exists).SelectMany(Directory.GetDirectories))
             if (Valid(Path.GetFileName(folder))) For(new RepoId(Path.GetFileName(folder)));
@@ -116,6 +118,21 @@ public sealed class Copies : ICopies, IDisposable
     public Task<string> HeadOfAsync(CopyLease copy, CancellationToken ct) => For(copy.Repo).HeadOfAsync(copy, ct);
 
     public Task ReturnAsync(CopyLease copy, CancellationToken ct) => For(copy.Repo).ReturnAsync(copy, ct);
+
+    public Task<string> StatusAsync(CopyLease copy, CancellationToken ct) => For(copy.Repo).OnHeldAsync(copy, BuilderTools.Status, ct);
+
+    public Task<string> DiffAsync(CopyLease copy, bool staged, IReadOnlyList<string> paths, CancellationToken ct) =>
+        For(copy.Repo).OnHeldAsync(copy, path => BuilderTools.Diff(path, staged, paths), ct);
+
+    public Task<string> LogAsync(CopyLease copy, int count, IReadOnlyList<string> paths, CancellationToken ct) =>
+        For(copy.Repo).OnHeldAsync(copy, path => BuilderTools.Log(path, count, paths), ct);
+
+    public Task<string> CommitAsync(CopyLease copy, string message, CancellationToken ct) =>
+        For(copy.Repo).OnHeldAsync(copy, path => SlotGit.Commit(path, copy.Branch, message, clock.Now), ct);
+
+    /// <summary>The copy is checked as held under the keeper's gate, and the script runs outside it: a run of minutes never holds the repository's other acts.</summary>
+    public async Task<Ran> ScriptAsync(CopyLease copy, string path, TimeSpan timeout, CancellationToken ct) =>
+        await BuilderTools.RunAsync(scripts.Value, await For(copy.Repo).OnHeldAsync(copy, folder => folder, ct), path, timeout, ct);
 
     public Task<CopyLease> RestoreAsync(SaveId save, string holder, CancellationToken ct)
     {

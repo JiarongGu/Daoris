@@ -2,8 +2,9 @@
 
 Purpose: carry one quest's work across agent sessions (parts): start the builder on the run's copy, hand it what it must
 know, submit its commit, bring a red's findings back to it, keep every word until a turn takes it, move it at a limit,
-hand it to another agent, and pick it up after a restart. Ceiling: 3,000 / 2,168 lines (`tools/units.json`), the tests raised by the measured 68 over the 2,100 the M1 pass set,
-for the one ruler's recogniser (D391): each way past it a review found is a case that must reach the owner. Tests at most 0.7
+hand it to another agent, and pick it up after a restart. Ceiling: 3,000 / 2,207 lines (`tools/units.json`), the tests raised by the measured 68 over the 2,100 the M1 pass set,
+for the one ruler's recogniser (D391): each way past it a review found is a case that must reach the owner; and by the measured 39
+of Daoris's own tools' one test (every part served them, each call a row, a place beyond the copy and an undeclared check refused). Tests at most 0.7
 of production.
 Builders read this note and `05-lines-harvest.md`.
 
@@ -73,6 +74,36 @@ public interface ILines
   once, with nobody asked, counted by its tool on the rail's Calls card; a part a rule gives a role puts it to that role's
   holder; a part no rule matches, or an ask that could not be lowered, is the owner's, on a card that offers a rule a part, its
   pattern prefilled with Claude Code's narrow suggestion. An answer allows the ask once, never for the run.
+- **Daoris's own tools** (`OwnTools`, the owner 2026-12-02: "when a class of shell commands turns out to be common, make it an MCP tool"). Every builder
+  part is served six beside `ask`, `quest` and `say`, on its own connection, so each passes the permission door unasked as a tool the run serves (D391): they
+  put back, as windows that cannot be bent, the shell seeds D391 took out. Each is typed (Agents' `Field`: text, a flag, a number, a list; optional where it
+  says), done by Daoris on the line's copy and nowhere else, and shaped after Claude Code's own tools: snake_case fields, an optional `description` the Calls
+  row shows first, a description written for the model (what it does; use it instead of the shell; its limits), and refusals and failures as the tool's
+  error in a sentence the model can act on (`No check named "x". Declared checks: a, b.`, `"../a" is not a place inside this copy …`).
+  - `git_status`, `git_diff { staged?, paths? }`, `git_log { count? (≤ 50, 20 if left out), paths? }`: Copies' git, in-process on the held copy (`ICopies`
+    `StatusAsync`, `DiffAsync`, `LogAsync`), so no `--no-index` fallback, `--output`, external diff or pager exists to be asked for; a path is read by the
+    ruler's own place classifier (`Patterns.Inside`, the one that places a rule's `{repo}` token), and one that names no place in the copy (beyond it, `..`, a
+    wildcard, `.git`, `.claude`, `.codex`, `.mcp.json`) refuses the call with nothing run. Paths reach git taken literally (no pathspec magic).
+  - `run_check { name, timeout? }`: a gate the line declares (its `daoris.json` at the line's head, as a landing runs it), by name, through Delivery's gate
+    runner (`CheckAsync`) in the run's copy with its declared command, under the `heavy` places where it is heavy. Never free text; an unknown name is
+    refused naming the declared ones. The command is the repository's, but the code it runs is the copy's, which the builder may have changed: the same
+    trust as the gate a landing runs.
+  - `commit { message }`: Copies' `CommitAsync`, everything changed (changes, deletions, new files not ignored) on the line's branch, in-process with no
+    hook, the message as written and the author the repository's own; an empty change, a copy off its branch, an open operation or a link is refused. The
+    next turn's end submits it as any commit.
+  - `run_script { path, timeout? }`: Copies' `ScriptAsync`, a `.ts`/`.mts`/`.cts`/`.js`/`.mjs`/`.cjs` file of the copy run by the Node on PATH (the one the
+    agents' programs run under) with `--permission`, `--allow-fs-read` and `--allow-fs-write` set to the copy, nothing else allowed, and an environment of
+    PATH and SystemRoot alone (no `NODE_OPTIONS`). Measured on Node 26.13.1: a read or write beyond the copy, a child process, a worker, an addon, the
+    inspector, a symbolic link made, and the network (`net`, `fetch`, `dns`, which Node 26 closes under `--permission` unless `--allow-net` is given; none is)
+    all fail with `ERR_ACCESS_DENIED` (an addon `ERR_DLOPEN_DISABLED`); type stripping runs. Node calls its model a seat belt for trusted code, not a sandbox
+    against malicious code, and so does this note: Node checks a path as named, so a junction or link already in the copy that leads out would carry a read
+    or a write past it, and no script runs while one stands anywhere in the copy (an ignored folder too); a hard link to a file beyond it is not seen. The
+    hard wall is the tight mode's container.
+  - Bounds, as Claude Code's: `timeout` in milliseconds, 120,000 if left out, at most 600,000 (the tree ended at it); output whole up to 30,000 characters,
+    past that a 2,000-character preview with the rest said cut, and a failure its first and last 5,000 characters (`ToolOutput`).
+  - Rows: each call is a `Called` fact and a row on the rail's Calls card, as `ask`, `say` and `quest` are: the tool, its arguments worded (paths as
+    `Patterns.Shown` gives them, relative to the copy or `…/<name>` beyond it), the outcome and the output through the shared path rewrite
+    (`CopyPaths.Scrubbed`) folded to the story's bound; a refusal is the row's reason in the catalogue's words (Lines' or the copy's own).
 - **Submit.** At each turn's end the line reads the copy's head (Copies gains `HeadOfAsync(copy)`); a commit beyond the
   last submitted is submitted to Delivery. A turn that ends with no new commit while the run waits on Build gets one
   ordinary word saying the run waits for a commit; after two such turns in a row the line asks the `build` role's

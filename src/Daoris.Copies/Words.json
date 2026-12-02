@@ -33,5 +33,10 @@
   "copies.refused.glob": { "en": "{pattern} is not a path pattern (no empty, backslash, negation or character class)", "zh": "{pattern} 不是有效的路径模式（不能为空，不能含反斜杠、取反或字符集）" },
   "copies.refused.diverged": { "en": "The line {line} here and origin's have diverged, so it is not moved", "zh": "本地主线 {line} 与 origin 上的已经分叉，因此未作移动" },
   "copies.refused.moved": { "en": "The line {line} moved since the change was proved on it", "zh": "主线 {line} 在改动验证之后又变动了" },
-  "copies.refused.name": { "en": "{name} is not usable as a repository name", "zh": "{name} 不能用作仓库名" }
+  "copies.refused.name": { "en": "{name} is not usable as a repository name", "zh": "{name} 不能用作仓库名" },
+  "copies.refused.empty": { "en": "Nothing changed in the copy, so nothing was committed", "zh": "副本中没有改动，因此没有提交" },
+  "copies.refused.branch": { "en": "The copy is not on its line's branch, so nothing was committed", "zh": "副本不在其线的分支上，因此没有提交" },
+  "copies.refused.author": { "en": "Git knows no author here (user.name and user.email), so nothing was committed", "zh": "Git 在此处找不到作者（user.name 与 user.email），因此没有提交" },
+  "copies.refused.script": { "en": "That is not a TypeScript or JavaScript file in the copy, so nothing ran", "zh": "那不是副本中的 TypeScript 或 JavaScript 文件，因此没有运行" },
+  "copies.refused.link-out": { "en": "A link in the copy leads out of it, so no script runs", "zh": "副本中有链接指向副本之外，因此不运行脚本" }
 }

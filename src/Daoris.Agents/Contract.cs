@@ -9,8 +9,18 @@ public sealed record AgentId(string Value)
 
 public sealed record AccountId(string Value);
 
-/// <summary>One tool the caller serves to the agent over the run's own connection: every field is a required string, nothing else is taken, and the handler's text is the model's answer.</summary>
-public sealed record Tool(string Name, string Description, IReadOnlyList<string> Fields, Func<IReadOnlyDictionary<string, string>, CancellationToken, Task<string>> Handler);
+/// <summary>What a served tool's field holds: text, a flag (`true` or `false`), a whole number or a list of text.</summary>
+public enum FieldKind { Text, Flag, Number, List }
+
+/// <summary>One field of a served tool, by default required text; an optional one may be left out of a call.</summary>
+public sealed record Field(string Name, FieldKind Kind = FieldKind.Text, bool Optional = false)
+{
+    public static implicit operator Field(string name) => new(name);
+}
+
+/// <summary>One tool the caller serves to the agent over the run's own connection: a call is taken only with every required field, none it does not name,
+/// each of its kind; the handler reads text as given and any other kind as its JSON (`true`, `12`, `["a"]`), and its text is the model's answer.</summary>
+public sealed record Tool(string Name, string Description, IReadOnlyList<Field> Fields, Func<IReadOnlyDictionary<string, string>, CancellationToken, Task<string>> Handler);
 
 public sealed record PermissionAsk(string Tool, string Detail);
 

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Daoris.Kernel;
 using static Daoris.Agents.Json;
@@ -339,14 +340,15 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
                 ["inputSchema"] = new JsonObject
                 {
                     ["type"] = "object", ["additionalProperties"] = false,
-                    ["properties"] = new JsonObject(t.Fields.Select(f => KeyValuePair.Create(f, (JsonNode?)new JsonObject { ["type"] = "string" }))),
-                    ["required"] = new JsonArray([.. t.Fields.Select(f => (JsonNode)JsonValue.Create(f)!)]),
+                    ["properties"] = new JsonObject(t.Fields.Select(f => KeyValuePair.Create(f.Name, (JsonNode?)Schema(f.Kind)))),
+                    ["required"] = new JsonArray([.. t.Fields.Where(f => !f.Optional).Select(f => (JsonNode)JsonValue.Create(f.Name)!)]),
                 },
             })]) }),
             (ToolServer, "tools/call") when tool is null => Fail(-32602, "no such tool"),
-            (ToolServer, "tools/call") when arguments is null || !arguments.Select(a => a.Key).Order().SequenceEqual(tool!.Fields.Order()) || arguments.Any(a => Str(a.Value) is null)
-                => Fail(-32602, "the call takes exactly " + string.Join(", ", tool!.Fields) + ", each text"),
-            (ToolServer, "tools/call") => await Call(tool!, arguments!.ToDictionary(a => a.Key, a => Str(a.Value)!), gone.Token),
+            (ToolServer, "tools/call") when arguments is null || arguments.Any(a => tool!.Fields.FirstOrDefault(f => f.Name == a.Key) is not { } field || !Fits(field.Kind, a.Value))
+                || tool!.Fields.Any(f => !f.Optional && !arguments.ContainsKey(f.Name))
+                => Fail(-32602, "the call takes " + string.Join(", ", tool!.Fields.Select(f => $"{f.Name}{(f.Optional ? "?" : "")}: {f.Kind.ToString().ToLowerInvariant()}"))),
+            (ToolServer, "tools/call") => await Call(tool!, arguments!.ToDictionary(a => a.Key, a => Str(a.Value) ?? a.Value!.ToJsonString()), gone.Token),
             _ => Fail(-32601, "method not found"),
         };
         try { Send(new JsonObject { ["id"] = id, ["result"] = outcome }); }
@@ -360,6 +362,22 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
         catch (Exception e) when (e is ArgumentException or InvalidOperationException) { return Ok(Content(e.Message, true)); }
         catch (Exception) { return Ok(Content("the tool failed", true)); }
     }
+
+    static JsonObject Schema(FieldKind kind) => kind switch
+    {
+        FieldKind.Flag => new() { ["type"] = "boolean" },
+        FieldKind.Number => new() { ["type"] = "integer" },
+        FieldKind.List => new() { ["type"] = "array", ["items"] = new JsonObject { ["type"] = "string" } },
+        _ => new() { ["type"] = "string" },
+    };
+
+    static bool Fits(FieldKind kind, JsonNode? value) => kind switch
+    {
+        FieldKind.Flag => value?.GetValueKind() is JsonValueKind.True or JsonValueKind.False,
+        FieldKind.Number => value is JsonValue number && number.GetValueKind() == JsonValueKind.Number && number.TryGetValue<int>(out _),
+        FieldKind.List => value is JsonArray list && list.All(item => Str(item) is not null),
+        _ => Str(value) is not null,
+    };
 
     static JsonObject Content(string text, bool failed) =>
         new() { ["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = text }), ["isError"] = failed };

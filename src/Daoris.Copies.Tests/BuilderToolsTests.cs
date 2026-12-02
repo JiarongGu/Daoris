@@ -11,15 +11,16 @@ public class BuilderToolsTests
 {
     static readonly RepoId Id = new("r");
     static CancellationToken Bound => new CancellationTokenSource(TimeSpan.FromSeconds(90)).Token;
+    static readonly TimeSpan Minute = TimeSpan.FromMinutes(1);
     static readonly string[] Identity = ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false"];
 
-    static async Task<(Scratch Scratch, Copies Copies, CopyLease Lease)> Held(TimeSpan? scriptBound = null)
+    static async Task<(Scratch Scratch, Copies Copies, CopyLease Lease)> Held()
     {
         var scratch = new Scratch();
         var repo = new Repo(scratch);
         repo.Commit(".gitignore", "dep\n", "ignore");
         repo.Commit("a.txt", "one\n", "base");
-        var copies = new Copies(new CopiesOptions(_ => repo.Folder, scratch.Sub("root"), scratch.Sub("state")) { ScriptBound = scriptBound ?? TimeSpan.FromSeconds(60) });
+        var copies = new Copies(new CopiesOptions(_ => repo.Folder, scratch.Sub("root"), scratch.Sub("state")));
         return (scratch, copies, await copies.TakeAsync(new CopyRequest(Id, "q-1", "main", "test"), Bound));
     }
 
@@ -86,11 +87,11 @@ public class BuilderToolsTests
             Write(lease, "child.mjs", "import { execFileSync } from 'node:child_process'; execFileSync('git', ['--version']);");
             Write(lease, "net.mjs", "import net from 'node:net'; net.connect(9, '127.0.0.1');");
 
-            var ok = await copies.ScriptAsync(lease, "ok.ts", Bound);
+            var ok = await copies.ScriptAsync(lease, "ok.ts", Minute, Bound);
             Assert.Equal((Outcome.Pass, "wrote", "1"), (ok.Outcome, ok.Output.Trim(), File.ReadAllText(Path.Combine(lease.Path, "made.txt"))));
             foreach (var script in new[] { "out.mjs", "child.mjs", "net.mjs" })
             {
-                var ran = await copies.ScriptAsync(lease, script, Bound);
+                var ran = await copies.ScriptAsync(lease, script, Minute, Bound);
                 Assert.Equal((Outcome.Red, true), (ran.Outcome, ran.Output.Contains("ERR_ACCESS_DENIED")));
             }
             Assert.False(File.Exists(outside));
@@ -100,16 +101,16 @@ public class BuilderToolsTests
     [Fact]
     public async Task A_script_past_its_bound_is_ended_and_none_runs_while_a_link_leads_out_of_the_copy()
     {
-        var (scratch, copies, lease) = await Held(TimeSpan.FromSeconds(2));
+        var (scratch, copies, lease) = await Held();
         using (scratch) using (copies)
         {
             Write(lease, "spin.mjs", "for (;;) {}");
-            Assert.Equal(Outcome.TimedOut, (await copies.ScriptAsync(lease, "spin.mjs", Bound)).Outcome);
+            Assert.Equal(Outcome.TimedOut, (await copies.ScriptAsync(lease, "spin.mjs", TimeSpan.FromSeconds(2), Bound)).Outcome);
 
             Directory.CreateDirectory(scratch.Sub("beyond"));
             Directory.CreateDirectory(Path.Combine(lease.Path, "dep"));
             SlotTests.Junction(Path.Combine(lease.Path, "dep", "out"), scratch.Sub("beyond"));   // even where the repository ignores it
-            Assert.Equal("copies.refused.link-out", (await Assert.ThrowsAsync<CopyRefusedException>(() => copies.ScriptAsync(lease, "spin.mjs", Bound))).Reason.Key);
+            Assert.Equal("copies.refused.link-out", (await Assert.ThrowsAsync<CopyRefusedException>(() => copies.ScriptAsync(lease, "spin.mjs", TimeSpan.FromSeconds(2), Bound))).Reason.Key);
         }
     }
 }

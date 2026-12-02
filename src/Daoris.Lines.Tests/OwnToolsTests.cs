@@ -23,9 +23,10 @@ public class OwnToolsTests
         File.WriteAllText(Path.Combine(copy, "where.mjs"), "console.log(process.cwd());");
         Assert.Contains("?? where.mjs", await Call("git_status", []));
         Assert.Contains(copy, await Call("run_script", new() { ["path"] = "where.mjs" }));   // the builder reads its output whole
-        Assert.StartsWith("committed", await Call("commit", new() { ["message"] = "add where" }));
-        Assert.StartsWith("refused", await Call("git_diff", new() { ["staged"] = "true", ["paths"] = JsonSerializer.Serialize(new[] { Path.Combine(copy, "..", "elsewhere.txt") }) }));
-        Assert.StartsWith("refused", await Call("run_check", new() { ["name"] = "deploy" }));
+        Assert.StartsWith("Committed", await Call("commit", new() { ["message"] = "add where" }));
+        var elsewhere = Path.Combine(Path.GetDirectoryName(copy)!, "elsewhere.txt");   // refusals are the agent's tool errors, in sentences it can act on
+        Assert.StartsWith($"\"{elsewhere}\" is not a place inside this copy", (await Assert.ThrowsAsync<ArgumentException>(() => Call("git_diff", new() { ["staged"] = "true", ["paths"] = JsonSerializer.Serialize(new[] { elsewhere }) }))).Message);
+        Assert.StartsWith("No check named \"deploy\".", (await Assert.ThrowsAsync<ArgumentException>(() => Call("run_check", new() { ["name"] = "deploy" }))).Message);
 
         var ran = await Row("run_script", RowState.Done);
         Assert.Equal(("lines.call.tool", "where.mjs", "lines.call.ran", "outcome.pass", "."), (ran.Title.Words!.Key, ran.Title.Words.Args!["words"], ran.Detail!.Words!.Key, ran.Detail.Words.Parts!["outcome"].Key, ran.Detail.Words.Args!["words"]));

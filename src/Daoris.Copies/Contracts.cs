@@ -76,6 +76,17 @@ public interface ICopies
     /// copy holds, each only where Copies' proof finds its tip on the line; any other branch, one with unlanded work, and every copy (bounded by the limits
     /// and the row's remove, its built files kept) stay.</summary>
     Task TidyAsync(RepoId repo, string line, IReadOnlyList<string> branches, CancellationToken ct);
+    /// <summary>A builder's own git tools on its held copy, read in-process with options Daoris fixes: its branch and each changed file; a unified diff of the work
+    /// (or, staged, of the index), narrowed to paths relative to the copy taken literally; the newest commits (at most 50), narrowed to those that touched the paths.
+    /// Bounded as <see cref="ToolOutput"/> says. Each refuses a copy that is not held.</summary>
+    Task<string> StatusAsync(CopyLease copy, CancellationToken ct);
+    Task<string> DiffAsync(CopyLease copy, bool staged, IReadOnlyList<string> paths, CancellationToken ct);
+    Task<string> LogAsync(CopyLease copy, int count, IReadOnlyList<string> paths, CancellationToken ct);
+    /// <summary>Commits everything changed in the held copy on its branch, in-process with no hook; returns the commit. Refuses an empty change, a copy off its branch,
+    /// an open operation, a link and an author git does not know.</summary>
+    Task<string> CommitAsync(CopyLease copy, string message, CancellationToken ct);
+    /// <summary>Runs a TypeScript or JavaScript file of the held copy (a path relative to it) under Node's permission model, the copy its only place, ended at the timeout.</summary>
+    Task<Ran> ScriptAsync(CopyLease copy, string path, TimeSpan timeout, CancellationToken ct);
     /// <summary>Kind `copy` (09-rows.md).</summary>
     IRowSource Rows { get; }
 }

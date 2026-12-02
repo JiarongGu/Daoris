@@ -10,7 +10,23 @@ public sealed partial class Delivery
 {
     const int FindingLines = 40;
 
-    async Task<Result> RunGateAsync(string id, Gate gate, string copyPath, string tree, TimeSpan limit, CancellationToken ct)
+    /// <summary>The builder's `run_check`: a gate the run's line declares (its declaration at the line's head, as a landing runs it), by name, run as a landing runs it in
+    /// the run's copy, under the machine's `heavy` places where it is heavy, ended at the timeout; its output bounded as <see cref="ToolOutput"/> says. A name the line
+    /// does not declare is refused, naming those it does; a run that has ended is refused.</summary>
+    public async Task<Ran> CheckAsync(RunId run, string name, TimeSpan timeout, CancellationToken ct)
+    {
+        var state = Fold(run.Value);
+        if (state.Stopped is not null || state.Landed is not null) throw new InvalidOperationException("The run has ended, so no check runs in its copy.");
+        var gates = Declaration.At(options.Locate(new RepoId(state.Taken.Repo))).Gates;
+        var gate = gates.FirstOrDefault(g => g.Name == name) ?? throw new ArgumentException($"No check named \"{name}\". "
+            + (gates.Count == 0 ? "This repository declares no checks." : $"Declared checks: {string.Join(", ", gates.Select(g => g.Name))}."));
+        await using var place = gate.Heavy ? await options.Leases.TakeAsync("heavy", options.HeavyPlaces, run.Value, $"check {gate.Name}", $"{run.Value}:check:{gate.Name}", ct) : null;
+        var whole = new ToolOutput();
+        var result = await RunGateAsync(run.Value, gate, state.Taken.CopyPath, "check" + Guid.NewGuid().ToString("N"), timeout, ct, whole);
+        return new Ran(result.Outcome, whole.Text(result.Outcome != Outcome.Pass));
+    }
+
+    async Task<Result> RunGateAsync(string id, Gate gate, string copyPath, string tree, TimeSpan limit, CancellationToken ct, ToolOutput? whole = null)
     {
         var words = SplitCommand(gate.Run);
         var spec = new ProcessSpec(words[0], words[1..], copyPath, new Dictionary<string, string?>(), false, "");
@@ -29,6 +45,7 @@ public sealed partial class Delivery
                 {
                     var line = scrubbed(said);
                     log.WriteLine(line);
+                    whole?.Add(line + "\n");
                     tail.Enqueue(line);
                     if (tail.Count > FindingLines) tail.Dequeue();
                 }
