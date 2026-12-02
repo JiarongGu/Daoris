@@ -374,7 +374,11 @@ static class Acp
         Send(new JsonObject { ["id"] = 9000, ["method"] = "session/request_permission", ["params"] = ask });
         while (Console.In.ReadLine() is { } line)
             if (JsonNode.Parse(line) is JsonObject m && m["id"]?.GetValue<int>() == 9000)
-                return m["result"]?["outcome"]?["optionId"]?.GetValue<string>() ?? "cancelled";
+            {
+                var chosen = m["result"]?["outcome"]?["optionId"]?.GetValue<string>() ?? "cancelled";
+                File.AppendAllText(Path.Combine(home, "answers"), chosen + "\n");   // what each ask came to, in order
+                return chosen;
+            }
         throw new Exit(0);
     }
 

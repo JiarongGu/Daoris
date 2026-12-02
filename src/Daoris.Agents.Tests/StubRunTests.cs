@@ -316,12 +316,9 @@ public class StubRunTests : IDisposable
 
         Assert.Equal(new bool?[] { true, true }, await Task.WhenAll(fleet.Fleet.SignInAsync(a, CancellationToken.None, Heard), fleet.Fleet.SignInAsync(b, CancellationToken.None, Heard)));
         Assert.Equal((1, "Installing Installing Starting Starting"), (installs, string.Join(" ", phases)));
-        Assert.Contains(log, line => line.Contains("claude-code"));
-        static (UnstartedKind, string?) Why(AgentUnstarted e) => (e.Kind, e.Why);
         install = (_, _) => throw new InvalidOperationException("npm view failed: E404");
-        var c = fleet.Accounts.Add(AgentId.CodexAcp, "c", fleet.Home("c"));
-        Assert.Equal((UnstartedKind.InstallFailed, "npm view failed: E404"), Why(await Assert.ThrowsAsync<AgentUnstarted>(() => fleet.Fleet.SignInAsync(c, CancellationToken.None))));
-        Assert.Contains(log, line => line.Contains("E404"));   // and logged
+        var failed = await Assert.ThrowsAsync<AgentUnstarted>(() => fleet.Fleet.SignInAsync(fleet.Accounts.Add(AgentId.CodexAcp, "c", fleet.Home("c")), CancellationToken.None));
+        Assert.Equal((UnstartedKind.InstallFailed, "npm view failed: E404", true), (failed.Kind, failed.Why, log.Any(l => l.Contains("installed claude-code")) && log.Any(l => l.Contains("E404"))));   // and logged
 
         using var late = new Harness(with: o => o with { Install = (_, ct) => Task.Delay(Timeout.Infinite, ct), InstallTimeout = TimeSpan.FromMilliseconds(50) });
         Assert.Equal(UnstartedKind.InstallLate, (await Assert.ThrowsAsync<AgentUnstarted>(() => late.Fleet.SignInAsync(late.Accounts.Add(AgentId.ClaudeCode, "a", late.Home("a")), CancellationToken.None))).Kind);

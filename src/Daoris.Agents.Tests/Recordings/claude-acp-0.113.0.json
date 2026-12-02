@@ -1161,7 +1161,7 @@
  },
  "turnsRecorded": "2026-12-02 on claude-acp 0.113.0: two prompts in the adapter's default mode with one stdio MCP server given (clock, one tool echo_time). Each turn's session/update notifications in order (chunks past the second joined into one, the command lists and the sign-in notices left out), then its prompt result. Tool call ids and message ids cut.",
  "askMode": {
-  "recorded": "2026-12-02 on claude-acp 0.114.0 (Claude Code from its SDK platform package), under the machine own sign-in, in a scratch repository: session/new (option lists cut), then session/set_mode to default (its answer, after the config_option_update it sends before it), then one prompt asking for `rm src/greet.js` and `git commit -am`: the turn updates in order, each session/request_permission it sent as {ask: params} where it came (allowed once), ids cut, the location made relative, the text chunks joined. The prompt result held only its stop reason here. Without set_mode the same prompt ran both commands with no ask: the session reported auto.",
+  "recorded": "2026-12-02 on claude-acp 0.114.0 (Claude Code from its SDK platform package), under the machine own sign-in, in a scratch repository: session/new (option lists cut), then session/set_mode to default (its answer, after the config_option_update it sends before it), then one prompt asking for `rm src/greet.js` and `git commit -am`: the turn updates in order, each session/request_permission it sent as {ask: params} where it came (allowed once), ids cut, the location made relative, the text chunks joined. The prompt result held only its stop reason here. Without set_mode the same prompt ran both commands with no ask: the session reported auto. Under served, a second prompt of the same mode with the door's own server given (type acp, daoris, one tool say): its call arrives as session/request_permission too, named mcp__daoris__say with _meta.claudeCode.mcpServer {name: daoris, source: dynamic}.",
   "sessionNew": {
    "result": {
     "sessionId": "recorded-session",
@@ -1519,6 +1519,128 @@
        "content": {
         "type": "text",
         "text": "```console\n[main a0f7f69] Remove greet\n 1 file changed, 1 deletion(-)\n delete mode 100644 src/greet.js\n```"
+       }
+      }
+     ]
+    },
+    {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "DONE"
+     }
+    }
+   ],
+   "result": {
+    "stopReason": "end_turn"
+   }
+  },
+  "served": {
+   "updates": [
+    {
+     "_meta": {
+      "claudeCode": {
+       "toolName": "mcp__daoris__say"
+      }
+     },
+     "toolCallId": "served-1",
+     "sessionUpdate": "tool_call",
+     "name": "mcp__daoris__say",
+     "rawInput": {},
+     "status": "pending",
+     "title": "daoris: say",
+     "kind": "other",
+     "content": []
+    },
+    {
+     "_meta": {
+      "claudeCode": {
+       "toolName": "mcp__daoris__say"
+      }
+     },
+     "toolCallId": "served-1",
+     "sessionUpdate": "tool_call_update",
+     "rawInput": {
+      "words": "hello"
+     }
+    },
+    {
+     "ask": {
+      "toolCall": {
+       "toolCallId": "served-1",
+       "name": "mcp__daoris__say",
+       "status": "pending",
+       "rawInput": {
+        "words": "hello"
+       },
+       "title": "daoris: say",
+       "kind": "other",
+       "content": [],
+       "_meta": {
+        "claudeCode": {
+         "toolName": "mcp__daoris__say",
+         "mcpServer": {
+          "name": "daoris",
+          "source": "dynamic"
+         }
+        }
+       }
+      },
+      "options": [
+       {
+        "optionId": "allow-once",
+        "name": "Yes",
+        "kind": "allow_once"
+       },
+       {
+        "optionId": "allow-with-updates",
+        "name": "Yes, and don't ask again for Say commands",
+        "kind": "allow_always"
+       },
+       {
+        "optionId": "reject",
+        "name": "No",
+        "kind": "reject_once"
+       }
+      ]
+     }
+    },
+    {
+     "_meta": {
+      "claudeCode": {
+       "toolResponse": [
+        {
+         "type": "text",
+         "text": "said"
+        }
+       ],
+       "toolName": "mcp__daoris__say"
+      }
+     },
+     "toolCallId": "served-1",
+     "sessionUpdate": "tool_call_update"
+    },
+    {
+     "_meta": {
+      "claudeCode": {
+       "toolName": "mcp__daoris__say"
+      }
+     },
+     "toolCallId": "served-1",
+     "sessionUpdate": "tool_call_update",
+     "status": "completed",
+     "rawOutput": [
+      {
+       "type": "text",
+       "text": "said"
+      }
+     ],
+     "content": [
+      {
+       "type": "content",
+       "content": {
+        "type": "text",
+        "text": "said"
        }
       }
      ]

@@ -220,8 +220,7 @@ public class AccountRowsTests : IDisposable
         var row = (await mirror.Until(m => m.ContainsKey(id.Value)))[id.Value];
 
         var pressing = rows.PressAsync(Press(row, "sign-in"), Guard());
-        var installing = await mirror.Until(m => Phases(m, id) == "install:Working start:Todo browser:Todo check:Todo");
-        Assert.Equal(AccountWords.PhaseInstall, installing[id.Value + "/phase/install"].Title.Words!.Key);
+        Assert.Equal(AccountWords.PhaseInstall, (await mirror.Until(m => Phases(m, id) == "install:Working start:Todo browser:Todo check:Todo"))[id.Value + "/phase/install"].Title.Words!.Key);
         clock.Now += Min(2);
         report!(SignInPhase.Starting);
         var started = await mirror.Until(m => Phases(m, id) == "install:Done start:Working browser:Todo check:Todo");

@@ -80,7 +80,8 @@ public class RecordedShapeTests : IDisposable
     }
 
     // A Build start puts the harness in its own ask mode and reads back the mode the adapter reports (Claude 0.114.0: `config_option_update` before
-    // set_mode answers); the recorded turn's `rm` and `git commit` then reach AskPermission, the judge's door. Every mode Daoris sets is one the adapter offers.
+    // set_mode answers); the recorded turn's `rm` and `git commit` then reach AskPermission, the judge's door, and a call of a tool the run serves (Claude asks
+    // for it too) is Daoris's own: the door allows it and the judge never hears it. Every mode Daoris sets is one the adapter offers.
     [Theory]
     [MemberData(nameof(Recording.Each), MemberType = typeof(Recording))]
     public async Task A_build_start_runs_in_the_harness_ask_mode_it_reports_and_the_recorded_rm_reaches_the_judge(string adapter)
@@ -92,11 +93,12 @@ public class RecordedShapeTests : IDisposable
         if (r.Root["askMode"] is null) return;   // recorded of Claude only
         var account = await SignedIn(r);
         Replay(h.Home("a"), SignedState(r, "signedIn").With("session/new", Ok(r.At("askMode.sessionNew.result")))
-            .With("session/set_mode", r.At("askMode.setMode").DeepClone().AsObject()).With("session/prompt", r.At("askMode.prompt").DeepClone().AsObject()));
+            .With("session/set_mode", r.At("askMode.setMode").DeepClone().AsObject()).With("session/prompt", Then(r.At("askMode.prompt").DeepClone().AsObject(), r.At("askMode.served").DeepClone().AsObject())));
         File.WriteAllText(Path.Combine(h.Home("a"), "settings.json"), """{"permissions":{"allow":["Bash(npm test:*)"]}}""");   // the owner's own allow rules, honoured
         var asks = new List<PermissionAsk>();
 
-        var (run, facts) = await h.Start(h.Request("rm", TestAgents.StubReplay, account: account, ask: (ask, _) => { lock (asks) asks.Add(ask); return Task.FromResult(PermissionVerdict.AllowOnce); }));
+        var (run, facts) = await h.Start(h.Request("rm", TestAgents.StubReplay, account: account, ask: (ask, _) => { lock (asks) asks.Add(ask); return Task.FromResult(PermissionVerdict.AllowOnce); })
+            with { Tools = [new Tool("say", "Say.", ["words"], (_, _) => Task.FromResult("said"))] });
         await facts.ThroughTurn();
 
         var reported = r.At("askMode.setMode.updates")[0]!["configOptions"]!.AsArray().Single(o => o!["category"]!.GetValue<string>() == "mode")!["currentValue"]!.GetValue<string>();
@@ -105,6 +107,9 @@ public class RecordedShapeTests : IDisposable
         var recorded = r.At("askMode.prompt.updates").AsArray().Where(u => u!["ask"] is not null).Select(u => u!["ask"]!["toolCall"]!["rawInput"]!["command"]!.GetValue<string>());
         Assert.Equal(recorded, asks.Select(a => JsonNode.Parse(a.Detail)!["command"]!.GetValue<string>()));
         Assert.All(asks, a => Assert.Equal("Bash", a.Tool));
+        await run.SayAsync("say", CancellationToken.None);
+        await facts.ThroughTurn();
+        Assert.Equal((2, "allow-once allow-once allow-once"), (asks.Count, string.Join(' ', File.ReadAllLines(Path.Combine(h.Home("a"), "answers")))));
         await run.CancelAsync();
     }
 
