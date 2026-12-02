@@ -44,7 +44,6 @@ internal static class Patterns
         "start-process", "invoke-expression", "iex", "npx", "uvx"], StringComparer.Ordinal);
     /// <summary>Commands that move the shell's directory, which no suggestion names.</summary>
     static readonly HashSet<string> Moves = new(["cd", "chdir", "pushd", "popd", "set-location", "sl", "push-location", "pop-location"], StringComparer.Ordinal);
-    static readonly TimeSpan Bound = TimeSpan.FromMilliseconds(100);
 
     public static CommandText Read(string tool, string detail, string copy)
     {
@@ -159,7 +158,7 @@ internal static class Patterns
         if (main.Count == 0 || (rest ? argv.Count < main.Count : argv.Count != main.Count)) return false;
         try
         {
-            return main.Select((t, n) => Fits(t, argv[n], n == 0, cwd, root, argv[0] is "Grep" or "Glob")).All(fit => fit) && argv.Skip(main.Count).All(w => !not.Any(x => Glob(x, w, false)));
+            return main.Select((t, n) => Fits(t, argv[n], n == 0, cwd, root, argv[0] is "Grep" or "Glob")).All(fit => fit) && argv.Skip(main.Count).All(w => !not.Any(x => Globs.Match(x, w, false)));
         }
         catch (RegexMatchTimeoutException) { return false; }
     }
@@ -172,7 +171,7 @@ internal static class Patterns
     /// after any link on the way), nor one with a part ending in a dot or a space (which Windows drops); a relative one only from the directory the ask says. Then
     /// its full path, links and junctions followed, must lie in the copy's root (any case on Windows), off its `.git`, `.claude`, `.codex` and `.mcp.json`, where
     /// the glob matches it. The copy's root is no place but a search tool's own folder (`Grep`, `Glob`): never a shell word, never a write.</summary>
-    static bool Place(string word, string glob, string? cwd, string? root, bool search) => Inside(word, cwd, root, rootCounts: search) is { } inside && Glob(glob, inside, true);
+    static bool Place(string word, string glob, string? cwd, string? root, bool search) => Inside(word, cwd, root, rootCounts: search) is { } inside && Globs.Match(glob, inside, true);
 
     /// <summary>The place a word names inside the copy, as its path from the copy's root with `/`, by the classifier above (Daoris's own tools read their paths
     /// with it too); none where the word names no such place.</summary>
@@ -192,11 +191,6 @@ internal static class Patterns
         try { return CopyPaths.Real(Path.GetFullPath(path, from)); }
         catch (Exception e) when (e is ArgumentException or NotSupportedException or IOException) { return null; }
     }
-
-    /// <summary>A glob over a place's path from the copy (`**` any path, `*` and `?` within one name; on Windows, any case), or over a word (`*` any letters), in a time bound.</summary>
-    static bool Glob(string glob, string text, bool path) => Regex.IsMatch(text, "^" + Regex.Escape(glob).Replace(@"\*\*/", "\u0001").Replace(@"\*\*", "\u0002")
-        .Replace(@"\*", path ? "[^/]*" : ".*").Replace(@"\?", path ? "[^/]" : ".").Replace("\u0001", "(?:.*/)?").Replace("\u0002", ".*") + "$",
-        path && OperatingSystem.IsWindows() ? RegexOptions.IgnoreCase : RegexOptions.None, Bound);
 
     /// <summary>A command that runs another, which no suggestion names.</summary>
     static bool Wrapper(IReadOnlyList<string> words) => Verb(words[0]) is var verb && (Wrappers.Contains(verb)

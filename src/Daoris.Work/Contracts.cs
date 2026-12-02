@@ -48,8 +48,14 @@ public abstract record Closing
     public sealed record Declined(string Reason) : Closing;
 }
 
-/// <summary>One row of the risk record. A class outside none, role and owner reads owner.</summary>
-public sealed record RiskRow(string Kind, string Place, string Class, string? Role);
+/// <summary>One row of the risk record. A class outside none, role and owner reads owner. With Paths (globs from the repository, as the ruler's `{repo}/&lt;glob&gt;`) the row
+/// applies only to an act one of whose paths matches one of them; without, to every act of its kind and place.</summary>
+public sealed record RiskRow(string Kind, string Place, string Class, string? Role, IReadOnlyList<string>? Paths = null)
+{
+    public bool Equals(RiskRow? other) => other is not null && (Kind, Place, Class, Role) == (other.Kind, other.Place, other.Class, other.Role) && (Paths ?? []).SequenceEqual(other.Paths ?? []);
+
+    public override int GetHashCode() => HashCode.Combine(Kind, Place, Class, Role, (Paths ?? []).Count);
+}
 public sealed record Proposal(string Id, string Digest, IReadOnlyList<RiskRow> Rows);
 
 /// <summary>What the unit says when it will not act: the reason as words for a row, English for the caller.</summary>

@@ -97,7 +97,9 @@ proof nor the proof of the merge result sees them differ, and a generated file t
   `RED` and the rest are findings. A reading is keyed by the candidate's change: a clean replay keeps it.
 - **The owner**: a requirement only when unit 6's judge classes the landing (`line.land` at the repository's place, with
   the change's paths) as `owner`; it is asked through unit 6. The condition lives in the home's risk record, never in this
-  tracked file, so a branch cannot loosen it. With nothing configured, the owner is never asked.
+  tracked file, so a branch cannot loosen it (D392). The record's seed row puts a landing that changes `daoris.json` or
+  `daoris.lock` to the owner, because the next landing runs on the declaration read from the line's head; the owner may
+  change or delete it. A record with no such row asks the owner for nothing.
 
 Five outcomes, each with its next party: `Pass` → the next requirement; `Red` → Build, with the findings (unit 5 tells the
 builder); `Refused` and `TimedOut` → the same requirement asked once of another answerer (another account or agent of the

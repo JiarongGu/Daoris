@@ -14,8 +14,14 @@ production. Builders read this note and `06-work-harvest.md`.
 
 - **One judge for every yes.** An act of Daoris's own (its kind, from the actor and channel it comes through, never from anyone's words; never a
   command, which is the one ruler's below), at a place (machine, workspace, repository; the narrowest row wins) is classed `none` (passes,
-  recorded), `role` (a role answers, never the act's author or anyone of its family) or `owner`. Nothing configured means nothing restricted.
-  The seed: every kind `none`, except `quest.publish` (the `supervisor`'s) and `policy.change` (owner, and fixed). An unreadable record
+  recorded), `role` (a role answers, never the act's author or anyone of its family) or `owner`. A row may carry `paths` (globs from the
+  repository, the ruler's glob): it then applies only to an act one of whose paths matches (a landing's act carries the paths its change
+  touches), and a row without applies to every act of its kind and place; the walk is unchanged, paths only decide whether a row applies.
+  The seed: every kind `none`, except `quest.publish` (the `supervisor`'s), `policy.change` (owner, and fixed) and `line.land` at the machine
+  for the paths `daoris.json` and `daoris.lock` (`owner`: the declaration the next landing runs on is out of a builder's reach, D392); that
+  last row is written out with the record's first write and is the owner's to change or delete. Settings shows each such kind's paths
+  (`risk/line.land/paths`, a line a glob) and the owner sets them, and a class pick keeps them, through the same proposal and accept; the
+  landing's card says its owner is asked because the change touches files the settings name. An unreadable record
   classes every act `owner` and says so once; an unknown class reads `owner`. The record lives in the home, never in a
   repository: a branch cannot loosen it.
 - **The policy changes only by the owner's own act**: a window press or a press through the Host's owner pipe, naming the

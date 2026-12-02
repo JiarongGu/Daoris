@@ -39,6 +39,15 @@ sealed class Policy
     /// <summary>Publishing a quest for another repository is the `supervisor` role's (agents review agents); the policy itself is the owner's.</summary>
     static readonly IReadOnlyList<RiskRow> Seed = [new("quest.publish", "machine", "role", "supervisor")];
 
+    /// <summary>The rows a home starts with, written out with the record's first write and the owner's to change or delete like any: landing a change to the declaration's
+    /// own files (`daoris.json`, `daoris.lock`) is the owner's, so a branch cannot loosen the declaration the next landing runs on.</summary>
+    static readonly IReadOnlyList<RiskRow> Starting = [new("line.land", "machine", "owner", null, ["daoris.json", "daoris.lock"])];
+
+    /// <summary>The kinds whose acts name the paths they change, so a row of theirs may carry paths.</summary>
+    internal static readonly IReadOnlyList<string> Pathed = ["line.land"];
+
+    static IReadOnlyList<RiskRow> RowsOf(RiskFile file) => file.Rows ?? Starting;
+
     /// <summary>The rules a home starts with, as argv prefix rules: the file tools on places inside the copy (a search only where it names its place there), and no
     /// shell. A seed is an allow nobody chose, so ask mode starts from the files of the copy and grows by the owner's answers. Rules of the same list, editable as
     /// any: the record's first write writes them out. No seed is the owner's: what no rule matches is theirs.</summary>
@@ -83,7 +92,7 @@ sealed class Policy
             return Hold(act.Kind, act.Place, act.Actor, new Verdict(Class.Owner, null, "unknown-kind", $"'{act.Kind}' is not a kind the policy knows, so the owner's"), file.Revision);
 
         // The narrowest place wins; at one place an exact kind beats `*`; at equal precision the stricter class wins, and at equal strictness the record's row.
-        var row = Effective(file.Rows ?? [], act.Kind, act.Place);
+        var row = Effective(RowsOf(file), act.Kind, act.Place, act.Paths);
         if (row is null) return new Verdict(Class.None, null, "default", $"nothing restricts {act.Kind} here (revision {file.Revision})");
         var rule = $"{row.Place} {row.Kind}";
         var verdict = Rank(row) switch
@@ -127,12 +136,13 @@ sealed class Policy
 
     /// <summary>The row that decides `kind` at `place` over the seed and these rows, or none: the one rule of the walk above, which the Settings page reads too. At equal
     /// precision and strictness the record's row beats the seed's.</summary>
-    internal static RiskRow? Effective(IEnumerable<RiskRow> rows, string kind, string place) => Decider(rows, kind, place)?.Row;
+    internal static RiskRow? Effective(IEnumerable<RiskRow> rows, string kind, string place, IReadOnlyList<string>? paths = null) => Decider(rows, kind, place, paths)?.Row;
 
-    /// <summary>The deciding row and whether the record (not the seed) holds it.</summary>
-    internal static (RiskRow Row, bool FromRecord)? Decider(IEnumerable<RiskRow> rows, string kind, string place) =>
+    /// <summary>The deciding row and whether the record (not the seed) holds it. A row with paths applies only where one of the act's `paths` matches one; with no `paths`
+    /// given (Settings, which shows a place's class whatever the act) every row applies.</summary>
+    internal static (RiskRow Row, bool FromRecord)? Decider(IEnumerable<RiskRow> rows, string kind, string place, IReadOnlyList<string>? paths = null) =>
         Seed.Select(r => (Row: r, FromRecord: false)).Concat(rows.Select(r => (Row: r, FromRecord: true)))
-            .Where(c => Covers(c.Row, kind, place)).OrderByDescending(c => (Depth(c.Row.Place), c.Row.Kind == kind, Rank(c.Row), c.FromRecord)).Cast<(RiskRow, bool)?>().FirstOrDefault();
+            .Where(c => Covers(c.Row, kind, place) && (paths is null || c.Row.Paths is not { Count: > 0 } globs || paths.Any(p => globs.Any(g => Globs.Match(g, p, true))))).OrderByDescending(c => (Depth(c.Row.Place), c.Row.Kind == kind, Rank(c.Row), c.FromRecord)).Cast<(RiskRow, bool)?>().FirstOrDefault();
 
     /// <summary>The record with the owner's picks laid over it: each pick replaces the row at its kind and place (a null row clears it).</summary>
     internal static IReadOnlyList<RiskRow> Apply(IEnumerable<RiskRow> record, IEnumerable<RiskPick> picks)
@@ -159,7 +169,7 @@ sealed class Policy
     internal (int Revision, IReadOnlyList<RiskRow> Rows, IReadOnlyList<AskRule> Rules, bool Readable) Standing()
     {
         var (file, readable) = Load();
-        return (file.Revision, file.Rows ?? [], Counted(RulesOf(file)), readable);
+        return (file.Revision, RowsOf(file), Counted(RulesOf(file)), readable);
     }
 
     /// <summary>Where an owner's "always" may hold for an ask at a place: its repository (below the machine), its room (the workspace above it, where it has one), everywhere.</summary>
@@ -215,7 +225,7 @@ sealed class Policy
     void Store(RiskFile file)
     {
         lock (uses)
-            try { home.Write(Record, file with { Rules = Counted(RulesOf(file)) }); uses.Clear(); written = clock.Now; }
+            try { home.Write(Record, file with { Rows = RowsOf(file), Rules = Counted(RulesOf(file)) }); uses.Clear(); written = clock.Now; }
             finally { Interlocked.Increment(ref writes); }
     }
 
@@ -226,7 +236,7 @@ sealed class Policy
     static bool Valid(RiskRow? row) =>
         row is { Kind: { } kind, Place: { } place, Class: { } cls }
         && (kind == "*" || Kinds.Contains(kind)) && !string.IsNullOrWhiteSpace(place)
-        && (cls is "none" or "owner" || cls == "role" && !string.IsNullOrWhiteSpace(row.Role));
+        && (cls is "none" or "owner" || cls == "role" && !string.IsNullOrWhiteSpace(row.Role)) && (row.Paths ?? []).All(g => !string.IsNullOrWhiteSpace(g));
 
     static string Digest(IReadOnlyList<RiskRow> rows) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(rows, new JsonSerializerOptions(JsonSerializerDefaults.Web))))).ToLowerInvariant();
@@ -249,7 +259,7 @@ sealed class Policy
     {
         var (file, _) = Load();
         var proposal = new Proposal("p-" + Guid.NewGuid().ToString("N")[..8], Digest(rows), rows);
-        proposals.Append(new PolicyFact("proposed", proposal.Id, proposal.Digest, rows, file.Revision, Diff(file.Rows ?? [], rows)));
+        proposals.Append(new PolicyFact("proposed", proposal.Id, proposal.Digest, rows, file.Revision, Diff(RowsOf(file), rows)));
         return proposal;
     }
 
@@ -266,9 +276,9 @@ sealed class Policy
             if (entries.LastOrDefault(e => e.Fact.Type == "proposed" && !closed.Contains(e.Fact.Id)) is not { Fact: { } open } latest) return null;
             var picks = open.Picks ?? [];
             if (open.BaseRevision == file.Revision) return new(new Proposal(open.Id, open.Digest, open.Rows ?? []), latest.At, picks);
-            var rows = Apply(file.Rows ?? [], picks);
+            var rows = Apply(RowsOf(file), picks);
             proposals.Append(new PolicyFact("withdrawn", open.Id));
-            if (Diff(file.Rows ?? [], rows).Count == 0) return null;
+            if (Diff(RowsOf(file), rows).Count == 0) return null;
             var made = Write(rows);
             var again = proposals.Read().Last(e => e.Fact.Id == made.Id);
             return new(made, again.At, again.Fact.Picks ?? []);
@@ -333,7 +343,7 @@ sealed class Policy
     static (RiskFile File, bool Readable) Read(string path)
     {
         // The main file alone: the store's spare is an older record and never stands in for it.
-        var empty = new RiskFile(0, []);
+        var empty = new RiskFile(0, null);
         if (!File.Exists(path)) return (empty, !File.Exists(path + ".spare"));
         try
         {

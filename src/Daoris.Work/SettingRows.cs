@@ -106,6 +106,12 @@ sealed class SettingRows
         var form = new FormSpec(new RowAct("set", Say("work.setting.act.set"), false), "value", Say("work.setting.risk.field"), 0, "value", Say("work.setting.risk.pick"), Initial: $"{id}/{value}");
         yield return Made(new Row(id, "setting", 0, Text.Of($"work.kind.{kind}"), Text.Of($"work.setting.risk.source.{source}", new Dictionary<string, string> { ["kind"] = kind }), RowState.Idle, null, null, null,
             own ? [new RowAct("clear", Say("work.setting.act.clear"), false)] : [], read, [.. options.Select(o => $"{id}/{o}")], Shape.Setting, "risk", null, form, value));
+        if (!Policy.Pathed.Contains(kind)) yield break;
+        // The files that make an act of this kind count: a glob a line, the row at the machine applying to an act only where one of its paths matches (none: every act).
+        var paths = string.Join('\n', record.FirstOrDefault(r => r.Kind == kind && r.Place == Machine)?.Paths ?? []);
+        var label = new Words("work.setting.risk.paths", null, new Dictionary<string, Words> { ["kind"] = new($"work.kind.{kind}") });
+        yield return Made(new Row($"{id}/paths", "setting", 0, new Text(label, null), null, RowState.Idle, null, null, null, [], read, [], Shape.Setting, "risk", null,
+            new FormSpec(new RowAct("set", Say("work.setting.act.set"), false), WorkRows.PatternField, Say("work.setting.risk.paths.field"), 3, Initial: paths), paths));
     }
 
     static string RuleId(AskRule rule) =>
@@ -143,7 +149,8 @@ sealed class SettingRows
         {
             var parts = new Dictionary<string, Words> { ["kind"] = new($"work.kind.{p.Kind}"), ["value"] = p.Row is null ? new Words("work.policy.change.cleared") : Option(Value(p.Row)) };
             if (p.Place != Machine) parts["place"] = Wording.Place(p.Place);
-            var words = new Words(p.Place == Machine ? "work.policy.change" : "work.policy.change.at", null, parts);
+            var paths = p.Place == Machine && p.Row?.Paths is { Count: > 0 } globs ? string.Join(", ", globs) : null;   // a row for some files only says which
+            var words = new Words(paths is not null ? "work.policy.change.paths" : p.Place == Machine ? "work.policy.change" : "work.policy.change.at", paths is null ? null : new Dictionary<string, string> { ["paths"] = paths }, parts);
             return new Row($"{ProposalId}/{p.Kind}/{p.Place}", "proposal-change", 0, new Text(words, null), null, RowState.Idle, null, null, null, [], evidence, [], Shape.Line, "risk");
         }).ToList();
         var card = new Row(ProposalId, "proposal", 0, Text.Of("work.policy.proposal", new Dictionary<string, string> { ["count"] = changes.Count.ToString(CultureInfo.InvariantCulture) }),
@@ -183,8 +190,8 @@ sealed class SettingRows
             raw is null ? [] : [new RowAct("clear", Say("work.setting.act.clear"), false)], read, [], Shape.Setting, Machine, null, form, value));
     }
 
-    static string? Field(Press press) =>
-        press.Payload is { ValueKind: JsonValueKind.Object } p && p.TryGetProperty("value", out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+    static string? Field(Press press, string key = "value") =>
+        press.Payload is { ValueKind: JsonValueKind.Object } p && p.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 
     async Task<Words?> Pressed(Row row, Press press, CancellationToken ct)
     {
@@ -196,18 +203,32 @@ sealed class SettingRows
     /// policy, which keeps them in its log. A class that would not take is refused here rather than proposed; picks that leave the record as it is are no proposal.</summary>
     Words? Propose(Row row, Press press)
     {
-        var kind = row.Id["risk/".Length..];
+        var paths = row.Id.EndsWith("/paths", StringComparison.Ordinal);
+        var kind = row.Id["risk/".Length..(paths ? ^"/paths".Length : ^0)];
         var (_, record, _, readable) = policy.Standing();
         if (!readable) return Say(WorkWords.RefusedRow);
-        RiskRow? wanted = null;
+        if (paths)   // the globs, a line each: the row at the machine with them (an owner row where it had none); none typed, none kept
+        {
+            var typed = Field(press, WorkRows.PatternField)?.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct().ToList();
+            return typed is null ? Say(WorkWords.RefusedField) : Pick(kind, record, have => (have ?? new RiskRow(kind, Machine, "owner", null)) with { Paths = typed.Count == 0 ? null : typed });
+        }
+        string? option = null;
         if (press.Verb == "set")
         {
             var prefix = row.Id + "/";
             if (Field(press) is not { } picked || !picked.StartsWith(prefix, StringComparison.Ordinal) || !Offered(record, kind).Contains(picked[prefix.Length..])) return Say(WorkWords.RefusedField);
-            wanted = Wanted(kind, picked[prefix.Length..]);
+            option = picked[prefix.Length..];
         }
+        return Pick(kind, record, have => option is null ? null : Wanted(kind, option)! with { Paths = have?.Paths });   // a class pick keeps the row's paths
+    }
+
+    /// <summary>The owner's pick at an act's row at the machine, made of the row as the standing proposal would leave it (null clears it): laid over the standing proposal's
+    /// picks and over the record as it stands, then proposed; picks that leave the record as it is are no proposal.</summary>
+    Words? Pick(string kind, IReadOnlyList<RiskRow> record, Func<RiskRow?, RiskRow?> make)
+    {
         var open = policy.Open();
-        var picks = (open?.Picks ?? []).Where(p => !(p.Kind == kind && p.Place == Machine)).Append(new RiskPick(kind, Machine, wanted)).ToList();
+        var have = Policy.Apply(record, open?.Picks ?? []).FirstOrDefault(r => r.Kind == kind && r.Place == Machine);
+        var picks = (open?.Picks ?? []).Where(p => !(p.Kind == kind && p.Place == Machine)).Append(new RiskPick(kind, Machine, make(have))).ToList();
         var rows = Policy.Apply(record, picks);
         policy.Replace(open?.Proposal.Id, Policy.Diff(record, rows).Count == 0 ? null : rows);
         return null;
