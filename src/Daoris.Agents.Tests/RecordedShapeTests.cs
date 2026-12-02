@@ -129,7 +129,9 @@ public class RecordedShapeTests : IDisposable
         var r = Recording.Load("codex-acp");
         var account = await SignedIn(r);
         Replay(h.Home("a"), SignedState(r, "signedIn").With("session/set_mode", Ok(new JsonObject())));
-        Assert.Equal("default", (await h.Start(h.Request("hello", TestAgents.StubReplay, account: account) with { Mode = RunMode.Ask })).Run.Mode?.Id);
+        var (first, _) = await h.Start(h.Request("hello", TestAgents.StubReplay, account: account) with { Mode = RunMode.Ask });
+        Assert.Equal("default", first.Mode?.Id);
+        await first.CancelAsync();   // stopped before its replay is rewritten: a live stub reads the file it would be writing
 
         Replay(h.Home("a"), SignedState(r, "signedIn").With("session/set_mode", Refused(r.At("badModel.error"))));
         var (failed, facts) = await h.Start(h.Request("hello", TestAgents.StubReplay, account: account) with { Mode = RunMode.Ask });
