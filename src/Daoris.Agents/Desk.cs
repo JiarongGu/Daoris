@@ -121,12 +121,16 @@ public sealed class Desk : IRowSource, IDisposable
         return Now(Composer);
     }
 
-    /// <summary>The place the window showed when the words were sent, as its payload carries it: one short line, else none.</summary>
-    internal static string? PlaceOf(JsonElement? payload) =>
-        payload is { ValueKind: JsonValueKind.Object } p && p.TryGetProperty("place", out var v) && v.ValueKind == JsonValueKind.String && v.GetString()?.Trim() is { Length: > 0 and <= 200 } place && !place.Any(char.IsControl) ? place : null;
+    /// <summary>The place Views stamped on the words, as their payload carries it: one short line of printable characters (no control, line or paragraph separator, format or
+    /// private-use character, no quote or backslash), else none.</summary>
+    static string? PlaceOf(JsonElement? payload) =>
+        payload is { ValueKind: JsonValueKind.Object } p && p.TryGetProperty("place", out var v) && v.ValueKind == JsonValueKind.String && v.GetString() is { Length: > 0 and <= 200 } place && place.All(Printable) ? place : null;
 
-    /// <summary>The turn's prompt: the place the owner is looking at, where the window said one, then their words, so "this repository" needs no name.</summary>
-    internal static string Prompt(string? place, string words) => place is null ? words : $"(The owner's window is showing the place {place}.)\n{words}";
+    static bool Printable(char c) => c is not ('"' or '\\') && (c == ' ' || char.GetUnicodeCategory(c) is not (System.Globalization.UnicodeCategory.Control or System.Globalization.UnicodeCategory.Format or System.Globalization.UnicodeCategory.LineSeparator
+        or System.Globalization.UnicodeCategory.ParagraphSeparator or System.Globalization.UnicodeCategory.SpaceSeparator or System.Globalization.UnicodeCategory.PrivateUse or System.Globalization.UnicodeCategory.Surrogate or System.Globalization.UnicodeCategory.OtherNotAssigned));
+
+    /// <summary>The turn's prompt: the place the owner is looking at, quoted, where there is one, then their words, so "this repository" needs no name.</summary>
+    static string Prompt(string? place, string words) => place is null ? words : $"(The owner's window is showing the place \"{place}\".)\n{words}";
 
     /// <summary>One turn of the desk's agent: its words as they come, each message a row with the agent and the tier that ran; a turn that fails says so.</summary>
     async Task TurnAsync(DeskSeat who, Actor actor, string prompt)

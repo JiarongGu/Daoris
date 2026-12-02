@@ -9,8 +9,8 @@ namespace Daoris.Views;
 /// line shows its members' values; the section row carries it as its `Class`. `Args` are the arguments its title takes beside its count (the repository a rail card is about).</summary>
 public sealed record Section(string Id, string Title, IReadOnlyList<string> Members, Text? Detail = null, IReadOnlyList<Act>? Acts = null, RowState State = RowState.Idle, Shape? Draw = null, IReadOnlyList<string>? Lead = null, string? Opens = null, string? Fold = null, IReadOnlyDictionary<string, string>? Args = null);
 
-/// <summary>A region of a place (`region/side`, `region/main`, `region/composer`): its sections, and rows that stand directly in it. The window's template maps a region to a slot.</summary>
-public sealed record Region(string Id, IReadOnlyList<Section> Sections, IReadOnlyList<string> Own);
+/// <summary>A region of a place (`region/side`, `region/main`, `region/composer`): its sections, and rows that stand directly in it. The window's template maps a region to a slot. `Title` is its words where the window reads them (the rail's cards tab).</summary>
+public sealed record Region(string Id, IReadOnlyList<Section> Sections, IReadOnlyList<string> Own, string? Title = null);
 
 /// <summary>A place: its root row, its regions, what the shell around every place says (what waits on the owner, what moves, how many accounts there are) and, for the
 /// conversations it lists, the place each opens and the activity it belongs to (a line's transcript belongs to Home, whose side lists the conversations).</summary>
@@ -31,6 +31,8 @@ public static class Places
     const string SessionPrefix = "session/", RepositoryPrefix = "repository/";
     /// <summary>The kind of the Daoris assistant's story rows and the composer that puts words to it (published by the desk, which the host composes); it stands in the rail of every place.</summary>
     public const string DeskKind = "desk", DeskComposer = "composer/desk";
+    /// <summary>Where the palette's *Ask* line opens (the window opens its rail on the assistant), and the key of the payload that tells the assistant the place in view, which Views stamps on her composer's presses.</summary>
+    public const string AssistantRail = "rail/assistant", PlaceField = "place";
     public const string Side = "region/side", Main = "region/main", Composer = "region/composer", Beside = "region/rail", Assistant = "region/assistant", Earlier = "side/earlier";
 
     /// <summary>The activities, in the activity bar's order.</summary>

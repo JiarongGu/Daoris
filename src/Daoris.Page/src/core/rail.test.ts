@@ -26,3 +26,11 @@ test("the tab is one kept choice that a place without cards overrides without ch
   setRailTab("cards");
   assert.equal(railTab(), "cards");
 });
+
+test("where storage cannot be read or written the tab is kept in memory, starting at the cards", () => {
+  const broken = () => { throw new Error("no storage"); };
+  Object.assign(globalThis, { localStorage: { getItem: broken, setItem: broken } });
+  assert.equal(railTab(), "cards");
+  setRailTab("assistant");
+  assert.equal(railTab(), "assistant");
+});

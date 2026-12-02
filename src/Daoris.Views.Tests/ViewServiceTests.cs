@@ -116,13 +116,35 @@ public class ViewServiceTests
     sealed class Queue(string kind, params Row[] rows) : IRowSource
     {
         public string? Pressed;
+        public System.Text.Json.JsonElement? Said;
         public string Kind => kind;
         public async IAsyncEnumerable<RowChange> Watch([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
         {
             foreach (var row in rows) yield return new Upserted(row);
             await Task.Delay(Timeout.Infinite, ct);
         }
-        public Task<Answer> PressAsync(Press press, CancellationToken ct) { Pressed = press.RowId; return Task.FromResult(new Answer(rows[^1], null)); }
+        public Task<Answer> PressAsync(Press press, CancellationToken ct) { (Pressed, Said) = (press.RowId, press.Payload); return Task.FromResult(new Answer(rows[^1], null)); }
+    }
+
+    [Fact]
+    public async Task Her_words_carry_the_place_the_window_shows_as_Views_recorded_it_whatever_the_press_said()
+    {
+        var clock = new Clock(Noon);
+        var composer = Line("composer/desk", RowState.Idle, 0) with { Kind = "composer", Shape = Shape.Form };
+        var unit = new Queue("composer", composer);
+        using var service = new ViewService([unit], Scratch(), clock, _ => { }, Lexicon.Of([typeof(ViewService).Assembly]));
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        while (true)
+        {
+            var next = service.Changed();
+            if (service.Compose("home", DateTimeOffset.MinValue, 50).ContainsKey("composer/desk")) break;
+            await next.WaitAsync(deadline.Token);
+        }
+        service.Viewing("repository/orchard");
+
+        await service.PressAsync(new Actors(Scratch(), clock).Owner, new Press("composer/desk", "say", System.Text.Json.JsonSerializer.SerializeToElement(new { words = "hi", place = "elsewhere" })), CancellationToken.None);
+
+        Assert.Equal(("hi", "repository/orchard"), (unit.Said!.Value.GetProperty("words").GetString(), unit.Said.Value.GetProperty("place").GetString()));
     }
 
     [Fact]

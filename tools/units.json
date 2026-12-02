@@ -74,8 +74,8 @@
         "src/Daoris.Work.Tests/"
       ],
       "ceiling": {
-        "production": 2778,
-        "tests": 1984
+        "production": 2788,
+        "tests": 1990
       }
     },
     {
@@ -140,7 +140,7 @@
       ],
       "ceiling": {
         "production": 2000,
-        "tests": 1400
+        "tests": 1403
       }
     },
     {

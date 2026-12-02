@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { showAssistant } from "./rail.ts";
 
 /// The place the address names (`#home`, `#asks`, `#session/` and the line's id), so Back returns to it; Home where it names none. Which places there are is the core's to say:
 /// the shell row lists the activities, a row says what it opens, and a name the core does not know is answered by going Home (`views.tsx`).
@@ -22,9 +23,10 @@ export function addressOf(opens: string): string {
   return `#${opens}`;
 }
 
-/// Goes to a place by name.
+/// Goes to a place by name; what a row opens may also be the assistant in the rail (`rail/assistant`, the palette's *Ask*), which opens the rail on her instead.
 export function go(place: string): void {
-  location.hash = addressOf(place);
+  if (place === "rail/assistant") showAssistant();
+  else location.hash = addressOf(place);
 }
 
 /// The window's history as the browser's navigation knows it (Back and Forward through the places visited; absent where the browser has no navigation API).

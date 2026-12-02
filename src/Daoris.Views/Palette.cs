@@ -70,10 +70,10 @@ public static class Palette
         var listed = hits.Take(Shown).ToList();
         if (!side && needle.Length > 0 && known.Any(r => r.Id == Places.DeskComposer))   // the words put to the Daoris assistant, once she has a composer to put them to
         {
-            // Its press is the desk composer's send, carrying the words typed; the window then opens the rail on her (the row opens no place).
+            // Its press is the desk composer's send, carrying the words typed; the window then opens the rail on her (the row opens the assistant's rail).
             var asked = new Words("views.palette.ask", new Dictionary<string, string> { ["query"] = query.Trim() });
             routes[Ask] = new Press(Places.DeskComposer, "say", System.Text.Json.JsonSerializer.SerializeToElement(new { words = query.Trim() }));
-            listed.Add(new Row(Ask, "command", 1, new Text(asked, null), null, RowState.Idle, null, null, null, [new Act("say", asked, false)], new Evidence("measured", now, null), [], Shape.Command));
+            listed.Add(new Row(Ask, "command", 1, new Text(asked, null), null, RowState.Idle, null, null, null, [new Act("say", asked, false)], new Evidence("measured", now, null), [], Shape.Command, null, Places.AssistantRail));
         }
         return new Found(listed, routes);
     }

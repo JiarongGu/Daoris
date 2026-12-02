@@ -98,8 +98,9 @@ function Cards() {
 /// window; any other place has the assistant alone. Where the rail is a sheet it has its close press.
 export function Rail({ cards }: { cards: boolean }) {
   const tab = tabShown(cards, useRailTab());
+  const region = useRow("region/rail");   // its title is what the place's cards are (a session's, an ask's)
   const tabButton = (name: "cards" | "assistant") => (
-    <Button size="sm" variant="ghost" aria-pressed={tab === name} onClick={() => setRailTab(name)}>{name === "assistant" ? <Icon name="desk" /> : null}{ui(`rail.tab.${name}`)}</Button>
+    <Button size="sm" variant="ghost" aria-pressed={tab === name} onClick={() => setRailTab(name)}>{name === "assistant" ? <><Icon name="desk" />{ui("rail.tab.assistant")}</> : region ? show(region.title) : null}</Button>
   );
   return (
     <Box as="aside" className="rail" label={ui("rail.label")}>
@@ -122,7 +123,7 @@ function Chip({ id }: { id: string }) {
   const open = useSheetOpen();
   if (!chip || chip.kind !== "chip") return null;
   return (
-    <Button size="sm" variant="ghost" onClick={toggleRail} aria-expanded={open} title={show(chip.title)} aria-label={show(chip.title)}>
+    <Button size="sm" variant="ghost" onClick={() => { setRailTab("cards"); toggleRail(); }} aria-expanded={open} title={show(chip.title)} aria-label={show(chip.title)}>
       <StateMark state={chip.state} quiet />
       {chip.children.map((piece) => <Piece key={piece} id={piece} />)}
     </Button>
@@ -151,7 +152,7 @@ export function UsageRing() {
   return <>{(region?.children ?? []).map((id) => <Ring key={id} id={id} />)}</>;
 }
 
-/// Below 80rem the bar wears one chip, worded by the core from the rail's own rows (*3 of 5 · +120 -30 · 2 at work*); a press opens the rail over the pane.
+/// Where the rail has no room beside the pane the bar wears one chip, worded by the core from the rail's own rows (*3 of 5 · +120 -30 · 2 at work*); a press opens the rail, at its cards, over the pane.
 export function RailChip() {
   const region = useRow("region/rail");
   return <Box className="rail-chip">{(region?.children ?? []).map((id) => <Chip key={id} id={id} />)}</Box>;

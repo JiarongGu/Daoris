@@ -180,9 +180,19 @@ sealed class SettingRows
                 null, RowState.Idle, null, null, null, [], read, [], Shape.Line, Roles));
         var label = new Words("work.setting.cast", null, new Dictionary<string, Words> { ["role"] = Wording.Role(role) });
         var form = new FormSpec(new RowAct("set", Say("work.setting.act.set"), false), "value", label, 0, "value", Say("work.setting.cast.label"), Initial: held is null ? null : $"{id}/{held.Agent}/{held.Account}");
-        yield return Made(new Row(id, "setting", 0, new Text(label, null), held is null ? Text.Of("work.setting.cast.vacant") : Text.Of("work.setting.cast.holder", new Dictionary<string, string> { ["agent"] = held.Agent, ["account"] = held.Account }), RowState.Idle, null, null, null,
+        yield return Made(new Row(id, "setting", 0, new Text(label, null), HolderSaid(held, offers), RowState.Idle, null, null, null,
             held is null ? [] : [new RowAct("clear", Say("work.setting.act.clear"), false)], read, [.. offers.Select(o => $"{id}/{o.Agent}/{o.Account}")], Shape.Setting, Roles, null, form, held is null ? null : "cast"));
     }
+
+    /// <summary>Who holds a role at the machine, in the reader's words: the agent, and its account by the name the owner gave it (never its id), or any account.</summary>
+    static Text HolderSaid(Holder? held, IReadOnlyList<CastOffer> offers) => held switch
+    {
+        null => Text.Of("work.setting.cast.vacant"),
+        { Account: "any" } => Text.Of("work.setting.cast.holder.any", new Dictionary<string, string> { ["agent"] = held.Agent }),
+        _ => offers.FirstOrDefault(o => o.Agent == held.Agent && o.Account == held.Account)?.Name is { } name
+            ? Text.Of("work.setting.cast.holder", new Dictionary<string, string> { ["agent"] = held.Agent, ["account"] = name })
+            : Text.Of("work.setting.cast.holder.gone", new Dictionary<string, string> { ["agent"] = held.Agent }),
+    };
 
     /// <summary>The pick of an agent and account for a role at the machine, written to its row (its mode and, with the same agent, its model and effort kept), or *Clear* removing the row.</summary>
     Words? Cast(Row row, Press press)

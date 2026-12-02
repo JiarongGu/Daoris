@@ -26,11 +26,18 @@ export function toggleRail(): void {
 export type RailTab = "cards" | "assistant";
 const tabKey = "daoris.rail.tab";
 
-/// The tab the owner last chose for the rail, kept for the window and never reset by a navigation, so a conversation in progress is not hidden.
-export const railTab = (): RailTab => localStorage.getItem(tabKey) === "assistant" ? "assistant" : "cards";
+let chosen: RailTab = "cards";   // the choice where storage cannot be read or written: the window's memory
+
+/// The tab the owner last chose for the rail, kept for the window and never reset by a navigation, so a conversation in progress is not hidden. Where storage fails, the
+/// window's memory keeps it, and the cards are the start.
+export function railTab(): RailTab {
+  try { return localStorage.getItem(tabKey) === "assistant" ? "assistant" : "cards"; }
+  catch { return chosen; }
+}
 
 export function setRailTab(tab: RailTab): void {
-  localStorage.setItem(tabKey, tab);
+  chosen = tab;
+  try { localStorage.setItem(tabKey, tab); } catch { /* the memory above keeps it */ }
   emit();
 }
 

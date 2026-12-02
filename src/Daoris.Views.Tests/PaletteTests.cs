@@ -58,7 +58,7 @@ public class PaletteTests
         Assert.DoesNotContain("command/ask", Ids(Palette.Find(rows, DateTimeOffset.MinValue, "", "en", false, Noon, Words)));   // nothing typed, nothing to ask
         var route = found.Routes["command/ask"];   // its press puts the words typed to the assistant
         Assert.Equal(("composer/desk", "say", "oq"), (route.RowId, route.Verb, route.Payload?.GetProperty("words").GetString()));
-        Assert.Null(ask.Opens);   // no place is shown: the window opens the rail on the assistant
+        Assert.Equal(Places.AssistantRail, ask.Opens);   // no place is shown: the window opens the rail on the assistant
     }
 
     [Fact]

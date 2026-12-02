@@ -15,7 +15,10 @@ import "./shell.css";
 /// and the focus goes back to what opened it.
 export function Shell({ place, side, cards = false, children }: { place: string; side: ReactNode; cards?: boolean; children: ReactNode }) {
   const shown = useRailShown();
-  const sheet = useSheetOpen() && !useRailBeside();   // a sheet left open while the window grew is no sheet: the rail stands beside the pane
+  const open = useSheetOpen();
+  const beside = useRailBeside();   // every hook is called each render, whatever the sheet does
+  const sheet = open && !beside;
+  useEffect(() => { if (open && beside) close(); }, [open, beside]);   // the window grew while the sheet was open: the rail stands beside the pane, and no sheet is left to answer Esc
   const drawer = useDrawerOpen();
   const sideBox = useRef<HTMLElement>(null);
   const railBox = useRef<HTMLElement>(null);

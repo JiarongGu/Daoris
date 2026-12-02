@@ -63,7 +63,7 @@ sealed class Units : IDisposable
         Actors = new Actors(home.Sub("actors"), clock);   // a new epoch: the actors of the one before are ended as interrupted
         Bus = new Bus(home.Sub("bus"), clock, Actors.Mint(ActorKind.Job, null, false, new ActorScope("bus")), log);
         Work = new WorkUnit(new WorkOptions(home.Sub("work"), Bus, clock, Actors) { Gone = run => Delivery?.Gone(run) == true, Machine = new MachineCasting([Desk.Role], CastOffers) });   // a run's ended questions leave with its row; the assistant is cast at the machine, by the Settings form
-        Accounts.Changed += Work.RefreshSettings;
+        Accounts.Changed += () => _ = Task.Run(Work.RefreshSettings);   // never inside the writer's call
         Plugins = new PluginsUnit(new PluginOptions(home.Sub("plugins"), Bus, Actors, clock) { Log = log });
         Delivery = new DeliveryUnit(new DeliveryOptions(Copies, locate, home.Sub("delivery/runs"), new Leases(new FileStore(home.Sub("delivery/leases")), clock), clock)
         {

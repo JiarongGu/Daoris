@@ -55,8 +55,7 @@ way per job; React and `@shenora/react` are the only runtime dependencies; every
 - **Activity bar** (48px, the `sunken` ground): Home, Asks, Studio at the top; Settings at the foot. An icon with a tip and an
   accessible name; the current place has an accent rule. The places are rows the core sends (`place/shell`), so the page lists only
   the places there are.
-- **Sidebar** (300px, the `page` ground): each place's list. Home's is the conversations: the palette's field, *Daoris assistant*
-  pinned first, then the sections the core sends (Waiting on you, Moving now, Finished since you left, Earlier), each item a
+- **Sidebar** (300px, the `page` ground): each place's list. Home's is the conversations: the palette's field, then the sections the core sends (Waiting on you, Moving now, Finished since you left, Earlier), each item a
   mark, a title, one line of where and what, a time. **Sessions is not an activity**: its list is Home's sidebar, the way the
   Claude app keeps conversations beside the conversation; a line's address stays `#session/<id>`.
 - **Main pane** (the `raised` ground): a bar (title, state mark with its word, the parts as chips), a scroll area with one
@@ -153,7 +152,7 @@ properties. Components name roles, never a value; only `tokens.css` holds one.
 - **Elevation**: borders, not shadows; a shadow only on what floats (palette, menu, toast).
 - **Motion**: quick 120ms (hover, press), move 180ms (expand, a drawer, a card settling), sheet 240ms, hold 1000ms (the held
   press's fill, linear); `ease-enter`, `ease-exit`; every duration 0 under reduced motion. Motion only where a state changes.
-- **Layers and breakpoints**: z sticky, sheet, palette, popover, toast, tooltip; narrow 45rem, mid 64rem, wide 80rem.
+- **Layers and breakpoints**: z sticky, sheet, palette, popover, toast, tooltip; narrow 45rem, mid 64rem, and the rail's two widths, 74rem and 92.75rem.
 - **Theme**: system, light or dark; `data-theme` on the root when chosen, the two copies of each palette held equal by a test.
 
 ## 4. Components, by layer

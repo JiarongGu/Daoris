@@ -143,7 +143,6 @@ public class PlacesTests
         var (before, home) = (Places.Of("home", Rows(), Noon, Places.Tail), Places.Of("home", rows, Noon, Places.Tail));
         Assert.Equal((before.Waiting + 1, home.Waiting, true), (home.Waiting, Sections(home, Places.Main)[HomePlace.Waiting].Count, Sections(home, Places.Main)[HomePlace.Waiting].Contains("start/2")));   // the strip counts the rows Home's Waiting holds, the step that waits on the owner among them
         Assert.DoesNotContain(Region(Places.Of("home", [.. rows.Select(r => r.Kind == "start" ? r with { State = RowState.Done } : r)], Noon, Places.Tail), Places.Main).Sections, s => s.Id == "section/get-started");
-        Assert.DoesNotContain(Region(Places.Of("home", rows, Noon, Places.Tail), Places.Side).Sections, s => s.Id == "side/desk");   // no place of the assistant to link to
 
         // The assistant stands in a region of every place: the composer, the story, and the steps left as its starters while nothing has been said.
         var assistant = Region(Places.Of("home", rows, Noon, Places.Tail), "region/assistant");
@@ -152,7 +151,6 @@ public class PlacesTests
         var spoken = Region(Places.Of("studio", [.. rows, Of("desk/said/1", "desk", RowState.Idle, 1, Shape.SaidOwner)], Noon, Places.Tail), "region/assistant");
         Assert.Equal(["desk/said/1"], spoken.Sections.Single(s => s.Id == "section/desk").Members);
         Assert.DoesNotContain(spoken.Sections, s => s.Id == "section/starters");
-        Assert.False(Places.Exists("desk"));
     }
 
     [Fact]
@@ -160,6 +158,7 @@ public class PlacesTests
     {
         foreach (var place in new[] { "home", "asks", "studio", "settings", "settings/risk", "repository/orchard", "session/a" })
             Assert.Contains(Places.Of(place, Rows(), Noon, Places.Tail).Regions, r => r.Id == "region/assistant");
+        Assert.Equal("views.place.session", Places.Of("session/a", Rows(), Noon, Places.Tail).Regions.Single(r => r.Id == Places.Beside).Title);   // the cards tab is named by the place
     }
 
     [Fact]

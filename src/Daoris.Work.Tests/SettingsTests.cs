@@ -105,28 +105,34 @@ public class SettingsTests
     }
 
     [Fact]
-    public async Task A_role_the_host_casts_at_the_machine_outside_set_up_is_cast_by_agent_and_account_in_a_form_that_names_no_role_and_then_offers_its_mode_as_the_builders_does()
+    public async Task Casting_a_role_the_host_offers_at_the_machine_keeps_its_mode_and_with_the_same_agent_its_model_and_effort_and_names_no_role()
     {
         using var s = new Scratch();
-        using var work = s.Work(machine: new MachineCasting(["concierge"], () => [new("claude-code", "any"), new("claude-code", "a1", "Work")]));
+        using var work = s.Work(machine: new MachineCasting(["concierge"], () => [new("claude-code", "any"), new("claude-code", "a1", "Work"), new("codex-acp", "any")]));
         var settings = work.Rows.Single(r => r.Kind == "setting");
+        const string Id = "cast/machine/concierge";
+        Task<Answer> Cast(string pick, Row row, bool owner = true) => settings.PressAsync(new Press(row.Id, "set", Said($"{Id}/{pick}"), null, owner ? work.Actors.Owner : null), Ct);
+        Casted Held() { var h = new Casting(s.Path).Read().Rows.Single(r => r.Role == "concierge"); return new(h.Agent, h.Account, h.Model, h.Effort, h.Mode); }
 
-        var cast = await Shown(settings, "cast/machine/concierge");
+        var cast = await Shown(settings, Id);
         Assert.Equal("work.setting.cast.vacant", cast.Detail!.Words!.Key);
-        Assert.Equal(["cast/machine/concierge/claude-code/any", "cast/machine/concierge/claude-code/a1"], cast.Children);
-        Assert.Equal("work.refused.channel", (await settings.PressAsync(new Press(cast.Id, "set", Said("cast/machine/concierge/claude-code/a1"), cast.Version), Ct)).Refusal!.Key);
-        Assert.Equal("work.refused.field", (await settings.PressAsync(new Press(cast.Id, "set", Said("cast/machine/concierge/codex/any"), cast.Version, work.Actors.Owner), Ct)).Refusal!.Key);   // only what is offered
+        Assert.Equal([$"{Id}/claude-code/any", $"{Id}/claude-code/a1", $"{Id}/codex-acp/any"], cast.Children);
+        Assert.Equal("work.refused.channel", (await Cast("claude-code/a1", cast, owner: false)).Refusal!.Key);
+        Assert.Equal("work.refused.field", (await Cast("gemini/any", cast)).Refusal!.Key);   // only what is offered
         Assert.DoesNotContain(new Casting(s.Path).Read().Rows, r => r.Role == "concierge");
-        await settings.PressAsync(new Press(cast.Id, "set", Said("cast/machine/concierge/claude-code/a1"), cast.Version, work.Actors.Owner), Ct);
-        var held = new Casting(s.Path).Read().Rows.Single(r => r.Role == "concierge");
-        Assert.Equal(("claude-code", "a1", "machine"), (held.Agent, held.Account, held.Place));
 
+        await Cast("claude-code/a1", cast);
+        Assert.Equal(new Casted("claude-code", "a1", null, null, "own"), Held());
+        Assert.Equal(("work.setting.cast.holder", "Work"), ((await Shown(settings, Id)).Detail!.Words!.Key, (await Shown(settings, Id)).Detail!.Words!.Args!["account"]));   // the account by its name, never its id
         var mode = await Shown(settings, "mode/machine/concierge");
         await settings.PressAsync(new Press(mode.Id, "set", Said("mode/machine/concierge/ask"), mode.Version, work.Actors.Owner), Ct);
-        await settings.PressAsync(new Press(cast.Id, "set", Said("cast/machine/concierge/claude-code/any"), null, work.Actors.Owner), Ct);   // another account keeps the mode
+        new Casting(s.Path).Write("machine", [("concierge", new Casted("claude-code", "a1", "m", "high", "ask"))]);
 
-        held = new Casting(s.Path).Read().Rows.Single(r => r.Role == "concierge");
-        Assert.Equal(("any", "ask"), (held.Account, held.Mode));
+        await Cast("claude-code/any", cast);
+        Assert.Equal(new Casted("claude-code", "any", "m", "high", "ask"), Held());   // another account of the same agent: model, effort and mode stay
+        Assert.Equal("work.setting.cast.holder.any", (await Shown(settings, Id)).Detail!.Words!.Key);
+        await Cast("codex-acp/any", cast);
+        Assert.Equal(new Casted("codex-acp", "any", null, null, "ask"), Held());   // another agent: its model and effort do not carry over, the mode does
     }
 
     /// <summary>Holds a pick on <c>spend.money</c> (owner) as the window's standing proposal and returns its card.</summary>

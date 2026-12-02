@@ -21,6 +21,7 @@ public sealed class ViewService : IDisposable
     readonly Dictionary<string, Row> known = [];
     readonly Dictionary<string, IRowSource> publishers = [];   // the source each known row came from, which a press on it goes to
     readonly Dictionary<string, (string Signature, long Version)> made = [];
+    string? shown;   // the place the window shows now, which her words carry
     DateTimeOffset left;   // the seen mark, kept here: the log is read once, when the service starts, and MarkLeft moves it
     readonly Dictionary<string, IReadOnlyDictionary<string, Press>> routes = [];   // for each palette shown: where a press on each of its rows goes
     IReadOnlyList<Wait> unshown = [];   // the waits the last Announce found not yet shown: the shell's rows
@@ -75,7 +76,7 @@ public sealed class ViewService : IDisposable
     public void Front(bool front) { lock (gate) { if (announcer.Front(front)) Pulse(); } }
 
     /// <summary>The place the window shows now.</summary>
-    public void Viewing(string place) { lock (gate) { announcer.Viewing(place); Pulse(); } }
+    public void Viewing(string place) { lock (gate) { shown = place; announcer.Viewing(place); Pulse(); } }
 
     /// <summary>The desktop's answer to a click on a notice: the window is asked to open the place, which its module pushes once.</summary>
     public void Go(string place) { lock (gate) { goes.Enqueue(place); Pulse(); } }
@@ -174,8 +175,8 @@ public sealed class ViewService : IDisposable
                     children.Add(section.Id);
                 }
                 foreach (var own in region.Own) { Take(own); children.Add(own); }
-                // Home's main region is titled with its greeting for the hour of the day; no other region's title is read.
-                var title = region.Id == Places.Main && layout.Greeting is not null ? Places.Greeting(clock.Now, TimeZoneInfo.Local.GetUtcOffset(clock.Now)) : "views.region";
+                // Home's main region is titled with its greeting for the hour of the day; the rail's with what its cards are (a session's, an ask's); no other region's title is read.
+                var title = region.Title ?? (region.Id == Places.Main && layout.Greeting is not null ? Places.Greeting(clock.Now, TimeZoneInfo.Local.GetUtcOffset(clock.Now)) : "views.region");
                 rows[region.Id] = Make(region.Id, Text.Of(title), children, "region");
                 regions.Add(region.Id);
             }
@@ -233,8 +234,9 @@ public sealed class ViewService : IDisposable
             {
                 if (press.Verb != target.Verb) return new Answer(null, new Words("views.refused.act"));
                 if (target.RowId != HomePlace.Finished && (!known.TryGetValue(target.RowId, out var listed) || !(listed.Acts.Any(a => a.Verb == target.Verb && Palette.Takes(listed, a)) || target.Payload is not null && listed.Offers(target.Verb)))) return new Answer(null, new Words("views.refused.act"));   // the row no longer offers it
-                press = target with { Payload = Joined(target.Payload, press.Payload) };   // a palette row that carries words (the ask to the desk) presses with them, and the place the window shows
+                press = target with { Payload = target.Payload ?? press.Payload };   // a palette row that carries words (the ask to the desk) presses with them
             }
+        if (press is { RowId: Places.DeskComposer, Verb: "say" }) lock (gate) press = press with { Payload = Stamped(press.Payload, shown) };
         if (press is { RowId: HomePlace.Finished, Verb: HomePlace.CaughtUpVerb })   // the one press Views answers itself: the seen mark moves to now
         {
             MarkLeft();
@@ -247,13 +249,13 @@ public sealed class ViewService : IDisposable
         return await source.PressAsync(press with { By = by }, ct);   // the unit hears who pressed from the seat, never from the press
     }
 
-    /// <summary>The palette row's own payload with what the window added beside it (the place in view): the row's keys stand, the window adds only those it lacks.</summary>
-    static System.Text.Json.JsonElement? Joined(System.Text.Json.JsonElement? own, System.Text.Json.JsonElement? sent)
+    /// <summary>The words of a send to the assistant with the place the window shows set as their `place` (one the sender put there is replaced): she is told where the owner is
+    /// by the place Views recorded, never by what a page said.</summary>
+    static System.Text.Json.JsonElement Stamped(System.Text.Json.JsonElement? payload, string? place)
     {
-        if (own is not { ValueKind: System.Text.Json.JsonValueKind.Object } mine || sent is not { ValueKind: System.Text.Json.JsonValueKind.Object } added) return own ?? sent;
-        var merged = added.EnumerateObject().ToDictionary(p => p.Name, p => (object?)p.Value);
-        foreach (var p in mine.EnumerateObject()) merged[p.Name] = p.Value;
-        return System.Text.Json.JsonSerializer.SerializeToElement(merged);
+        var kept = payload is { ValueKind: System.Text.Json.JsonValueKind.Object } p ? p.EnumerateObject().Where(x => x.Name != Places.PlaceField).ToDictionary(x => x.Name, x => (object?)x.Value) : [];
+        if (place is not null) kept[Places.PlaceField] = place;
+        return System.Text.Json.JsonSerializer.SerializeToElement(kept);
     }
 
     /// <summary>The moment the owner's window last closed (the minimum when it never has): what "finished since you left" reads.</summary>

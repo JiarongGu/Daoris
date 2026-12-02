@@ -96,6 +96,8 @@
   "work.setting.cast": { "en": "The {role} at the machine: its agent and account", "zh": "本机的{role}：智能体与账号" },
   "work.setting.cast.vacant": { "en": "Nobody is cast: the first agent with a ready account acts", "zh": "尚未指派：由第一个有可用账号的智能体担任" },
   "work.setting.cast.holder": { "en": "Cast as {agent}, on {account}. A change applies from its next turn", "zh": "由 {agent} 担任，使用 {account}。更改从它的下一轮起生效" },
+  "work.setting.cast.holder.any": { "en": "Cast as {agent}, on any account. A change applies from its next turn", "zh": "由 {agent} 担任，使用任一账号。更改从它的下一轮起生效" },
+  "work.setting.cast.holder.gone": { "en": "Cast as {agent}, on an account that is no longer there. A change applies from its next turn", "zh": "由 {agent} 担任，所用账号已不在。更改从它的下一轮起生效" },
   "work.setting.cast.pick": { "en": "{agent}, {account}", "zh": "{agent}，{account}" },
   "work.setting.cast.any": { "en": "{agent}, any account", "zh": "{agent}，任一账号" },
   "work.setting.cast.label": { "en": "Pick an agent and account", "zh": "选择智能体和账号" },
