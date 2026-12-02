@@ -84,12 +84,13 @@ public class SettingsTests
     [Fact]
     public void Settings_are_picked_by_kind_so_a_repository_named_like_a_domain_never_shows_in_them()
     {
-        var rows = new[] { Setting("risk/spend.money", "setting", "risk"), Setting("setup/machine/line", "setup", "machine"), Setting("setup/risk/line", "setup", "risk"), Setting("machine/vacancyHours", "setting", "machine") };
+        var rows = new[] { Setting("risk/spend.money", "setting", "risk"), Setting("setup/machine/line", "setup", "machine"), Setting("setup/risk/line", "setup", "risk"), Setting("machine/vacancyHours", "setting", "machine"), Setting("rules/build@machine", "rules", "risk", Shape.Lane) };
         var machine = Places.Of("settings/machine", rows, DateTimeOffset.MinValue, 50);
         var risk = Places.Of("settings/risk", rows, DateTimeOffset.MinValue, 50);
 
         Assert.Equal(["machine/vacancyHours"], machine.Regions.Single(r => r.Id == Places.Main).Sections.SelectMany(s => s.Members));
         Assert.DoesNotContain("setup/risk/line", risk.Regions.Single(r => r.Id == Places.Main).Sections.SelectMany(s => s.Members));
+        Assert.Equal(["rules/build@machine"], risk.Regions.Single(r => r.Id == Places.Main).Sections.Single(s => s.Id == "section/settings-rules").Members);   // the rules the owner's always made, under their role and place, after the acts
         Assert.Equal(["risk/spend.money"], risk.Regions.Single(r => r.Id == Places.Side).Sections.Single(s => s.Id == "side/settings/risk").Members);   // nor in the list's count
     }
 

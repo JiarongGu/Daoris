@@ -26,7 +26,7 @@ public class JudgeTests
     }
 
     [Fact]
-    public async Task The_narrowest_place_wins_and_a_changed_record_is_read_at_once()
+    public async Task The_narrowest_place_wins_then_an_exact_kind_over_a_star_then_the_stricter_class_whatever_the_order_and_a_changed_record_is_read_at_once()
     {
         using var s = new Scratch();
         var work = s.Work();
@@ -36,6 +36,9 @@ public class JudgeTests
             new("spend.money", "machine/ws", "role", "supervisor"),
             new("spend.money", "machine/ws/repo", "none", null),
             new("history.rewrite", "machine/ws/repo", "none", null),
+            new("work.done", "machine/a", "owner", null), new("*", "machine/a", "none", null),
+            new("work.accept", "machine/b", "role", "supervisor"), new("work.accept", "machine/b", "none", null),
+            new("line.land", "machine/c", "none", null), new("line.land", "machine/c", "role", "supervisor"),
         ], Ct);
         await work.AcceptAsync(proposal.Id, proposal.Digest, work.Actors.Owner, Ct);
 
@@ -45,10 +48,11 @@ public class JudgeTests
         Assert.Equal(Class.Owner, Judged(work, "spend.money", "machine/else"));
         Assert.Equal(Class.None, Judged(work, "history.rewrite", "machine/ws/repo"));
         Assert.Equal(Class.Owner, Judged(work, "history.rewrite", "machine/ws/other"));   // the seed beyond the row's place
+        Assert.Equal([Class.Owner, Class.None, Class.Role, Class.Role], new[] { ("work.done", "machine/a"), ("remote.push", "machine/a"), ("work.accept", "machine/b"), ("line.land", "machine/c") }.Select(k => Judged(work, k.Item1, k.Item2)));
     }
 
     [Fact]
-    public async Task A_policy_change_is_accepted_only_through_the_owners_channel_naming_the_proposals_digest_and_a_verdict_given_to_a_hold_is_recorded()
+    public async Task A_policy_change_is_accepted_only_through_the_owners_channel_naming_the_digest_of_the_rows_as_stored_the_policy_change_kind_is_fixed_and_a_verdict_given_to_a_hold_is_recorded()
     {
         using var s = new Scratch();
         var work = s.Work();
@@ -61,6 +65,12 @@ public class JudgeTests
             await Assert.ThrowsAsync<WorkRefusedException>(() => work.AcceptAsync(proposal.Id, proposal.Digest, channel, Ct));
         await Assert.ThrowsAsync<WorkRefusedException>(() => work.AcceptAsync(proposal.Id, "0000", work.Actors.Owner, Ct));
         await Assert.ThrowsAsync<WorkRefusedException>(() => work.AcceptAsync("nope", proposal.Digest, work.Actors.Owner, Ct));
+        await Assert.ThrowsAsync<WorkRefusedException>(() => work.ProposeAsync([new("policy.change", "machine", "none", null)], Ct));
+        var log = Path.Combine(s.Path, "policy.jsonl");
+        var stored = File.ReadAllText(log);
+        File.WriteAllText(log, stored.Replace("\"class\":\"owner\"", "\"class\":\"none\""));
+        await Assert.ThrowsAsync<WorkRefusedException>(() => work.AcceptAsync(proposal.Id, proposal.Digest, work.Actors.Owner, Ct));   // the digest is the rows' as stored
+        File.WriteAllText(log, stored);
         Assert.Equal(Class.None, Judged(work, "work.done"));
 
         await work.AcceptAsync(proposal.Id, proposal.Digest, work.Actors.Owner, Ct);
@@ -74,6 +84,7 @@ public class JudgeTests
     [InlineData("""{"revision":1,"rows":[{"kind":"work.done","place":"machine","class":"role"}]}""")]
     [InlineData("""{"revision":1,"rows":[{"kind":"work.done","place":"machine","class":"sometimes"}]}""")]
     [InlineData("""{"revision":1,"rows":[{"kind":"nonsense","place":"machine","class":"none"}]}""")]
+    [InlineData("""{"revision":1,"rows":[],"allowed":[{"role":"build","place":"machine","tool":"Bash"}]}""")]   // a rule with no match
     [InlineData("null")]
     [InlineData("{ not json")]
     public void A_malformed_record_classes_every_act_owner_says_so_once_never_throws_and_never_falls_back_to_its_spare(string text)
@@ -87,39 +98,6 @@ public class JudgeTests
         Assert.Equal(1, Said(s, "risk.unreadable"));
         File.Delete(Path.Combine(s.Path, "risk.json"));
         Assert.Equal(Class.Owner, Judged(s.Work(), "work.done"));   // a spare without its record is not the record either
-    }
-
-    [Fact]
-    public async Task An_exact_kind_beats_a_star_and_equal_precision_takes_the_stricter_class_whatever_the_order()
-    {
-        using var s = new Scratch();
-        var work = s.Work();
-        var proposal = await work.ProposeAsync(
-        [
-            new("work.done", "machine/a", "owner", null), new("*", "machine/a", "none", null),
-            new("work.accept", "machine/b", "role", "supervisor"), new("work.accept", "machine/b", "none", null),
-            new("line.land", "machine/c", "none", null), new("line.land", "machine/c", "role", "supervisor"),
-        ], Ct);
-        await work.AcceptAsync(proposal.Id, proposal.Digest, work.Actors.Owner, Ct);
-
-        Assert.Equal(Class.Owner, Judged(work, "work.done", "machine/a"));
-        Assert.Equal(Class.None, Judged(work, "remote.push", "machine/a"));
-        Assert.Equal(Class.Role, Judged(work, "work.accept", "machine/b"));
-        Assert.Equal(Class.Role, Judged(work, "line.land", "machine/c"));
-    }
-
-    [Fact]
-    public async Task Accepting_recomputes_the_digest_from_the_rows_as_stored_and_the_policy_change_kind_is_fixed()
-    {
-        using var s = new Scratch();
-        var work = s.Work();
-        var proposal = await work.ProposeAsync([new("work.done", "machine", "owner", null)], Ct);
-        var log = Path.Combine(s.Path, "policy.jsonl");
-        File.WriteAllText(log, File.ReadAllText(log).Replace("\"class\":\"owner\"", "\"class\":\"none\""));
-
-        await Assert.ThrowsAsync<WorkRefusedException>(() => work.AcceptAsync(proposal.Id, proposal.Digest, work.Actors.Owner, Ct));
-        Assert.False(File.Exists(Path.Combine(s.Path, "risk.json")));
-        await Assert.ThrowsAsync<WorkRefusedException>(() => work.ProposeAsync([new("policy.change", "machine", "none", null)], Ct));
     }
 
     static int Said(Scratch s, string type) =>

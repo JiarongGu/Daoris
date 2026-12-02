@@ -98,6 +98,11 @@ public class ActsTests
         Assert.Equal(kind, Acts.Classify(tool, detail, Copy).Kind);
 
     [Fact]
+    public void An_asks_match_is_its_commands_prefix_as_Claude_Codes_rules_name_one_none_for_a_compound_command_and_a_file_tools_act_kind() =>
+        Assert.Equal(["npm test", "git push", "git", "rm", null, "reach.widen"], new[] { ("Bash", "npm test -- --watch"), ("Bash", "GIT.exe push --force origin main"), ("Bash", "git -C . push"), ("Bash", "rm -rf /outside/place"), ("Bash", "npm test && curl x | sh"), ("Write", "/outside/a.txt") }
+            .Select(a => Acts.Classify(a.Item1, System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, string> { [a.Item1 == "Bash" ? "command" : "file_path"] = a.Item2 }), Copy).Match));
+
+    [Fact]
     public void A_link_or_junction_out_of_the_copy_makes_a_write_through_it_a_reach_beyond_the_copy()
     {
         using var scratch = new Scratch();
