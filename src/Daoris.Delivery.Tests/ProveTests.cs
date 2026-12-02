@@ -70,6 +70,21 @@ public class ProveTests
     }
 
     [Fact]
+    public async Task A_gates_output_names_its_copy_relative_and_the_home_as_tilde_and_a_red_on_a_gate_the_candidate_moves_says_so()
+    {
+        using var rig = new Rig(Gates(script: "says.cjs"), max: 2, files: [("says.cjs", "console.log(process.cwd() + '/src/a.js is missing'); console.log(require('os').homedir() + '/x'); process.exit(1);")]);
+        var (run, _) = await Submitted(rig);
+        await rig.Delivery.LookAsync(Bound);
+        var red = rig.All(run).OfType<Red>().Single();
+        Assert.Equal((new[] { "src/a.js is missing", "~/x" }, false), (red.Findings.Split('\n'), red.Moved));   // the one rewrite the owner's card uses: no machine path
+
+        await rig.Delivery.SubmitAsync(run, rig.Commit("work", "daoris.json", Gates(script: "other.cjs")), Bound);   // main's declaration still runs the gate
+        await rig.Delivery.LookAsync(Bound);
+        Assert.True(rig.All(run).OfType<Red>().Last().Moved);
+        await Free(rig);
+    }
+
+    [Fact]
     public async Task A_heavy_gate_waits_for_a_place_and_a_gate_past_its_minutes_goes_to_the_roles_holder_whose_refusal_stops_the_run()
     {
         using var rig = new Rig(Gates(heavy: true), heavy: 1, files: Files);

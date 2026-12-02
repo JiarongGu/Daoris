@@ -96,9 +96,7 @@ public class PortTests
         var first = new QuestionId(Id((await Rows.Of(work, "question", 1)).Values.Single()));
         await work.BindAsync(first);
         await work.AnswerAsync(first, Outcome.Pass, "noted", work.Holder(), Ct);
-
         await supervision.AskAsync("build", "l1", "the provider kept failing", Ct);
-
         Assert.Equal(2, work.Bus.Journal().Count(p => p.Kind == "question.asked@1"));
     }
 
@@ -123,10 +121,15 @@ public class PortTests
         var builder = work.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("build"));
         var supervision = new SupervisorQuestions(work, clock: new FakeClock(), makersOf: _ => [builder.Id]);
         Assert.Null(await supervision.AskAsync("build", "l1", "two turns, no commit", Ct));
+        File.WriteAllText(Path.Combine(s.Path, "casting.json"), """{"roles":[],"vacancyHours":0}""");   // a vacancy whose exit comes at once
+        var told = await supervision.TellAsync("build", "l1", "the gate names a file this change removes", Ct);   // a builder's say waits on no holder: its exit is the owner's card
+        var said = await Rows.Of(work, "question", 2);
+        Assert.Equal((Daoris.Kernel.Rows.RowState.NeedsYou,"work.kind.line.say", "work.say.detail", 2), (said[$"question/{told}"].State, said[$"question/{told}"].Title.Words!.Key, said[$"question/{told}"].Detail!.Words!.Key, said[$"question/{told}"].Acts.Count));
+        Assert.Equal("the gate names a file this change removes", said[$"evidence/{told}"].Title.Authored);
 
         Cast(s, "supervisor", "machine");
         Assert.NotNull(await supervision.AskAsync("build", "l1", "two turns, no commit", Ct));
-        var row = (await Rows.Of(work, "question", 1)).Values.Single();
+        var row = (await Rows.Of(work, "question", 4)).Values.Single(r => r.Kind == "question" && r.Id != $"question/{told}");
         Assert.Equal("supervisor", (await Rows.Of(work, "request", 1)).Values.Single().WaitsOn!.Words!.Parts!["who"].Args!["role"]);   // its request says who answers
 
         var id = new QuestionId(Id(row));

@@ -125,6 +125,8 @@ sealed class RecordingSupervision : ISupervision
         }
     }
 
+    public Task<string?> TellAsync(string role, string line, string words, CancellationToken ct) => AskAsync(role, line, words, ct, "say/" + words);
+
     public Task<HolderAnswer> AnsweredAsync(string question, CancellationToken ct)
     {
         lock (asked) return open[int.Parse(question[1..], System.Globalization.CultureInfo.InvariantCulture)].Task.WaitAsync(ct);

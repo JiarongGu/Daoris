@@ -31,18 +31,19 @@ public class LinesTests
         await world.Delivery.LookAsync(Bound);   // the run proves nothing here (no gate is declared), lands the candidate and returns the copy
         var done = await World.RowWhere(world.WorkRows("quest"), r => r.Id == $"quest/{quest.Value}" && r.State == RowState.Done);
 
-        Assert.Equal(RowState.Done, done.State);
-        Assert.Equal(Step.Done, world.Delivery.Judge(run).Step);
-        Assert.Equal("feature", File.ReadAllText(Path.Combine(world.Repo.Folder, "b.txt")));
-        Assert.Equal(Landing.Landed, (await world.Copies.IsOnAsync(World.Id, world.Facts(line).OfType<Submitted>().Single().Commit, "main", Bound)).Answer);
+        Assert.Equal((RowState.Done, Step.Done), (done.State, world.Delivery.Judge(run).Step));
+        Assert.Equal(("feature", Landing.Landed), (File.ReadAllText(Path.Combine(world.Repo.Folder, "b.txt")), (await world.Copies.IsOnAsync(World.Id, world.Facts(line).OfType<Submitted>().Single().Commit, "main", Bound)).Answer));
         await world.Copies.TakeAsync(new CopyRequest(World.Id, "next", "main", "test"), Bound);   // the one copy this repository may hold was returned
 
         var row = await World.RowWhere(world.Lines.Rows, r => r.Kind == "line" && r.State == RowState.Done);
         Assert.Equal("Add b", row.Title.Authored);
         var part = await World.RowWhere(world.Lines.Rows, r => r.Kind == "part" && r.State == RowState.Done);
         Assert.Equal([part.Id], row.Children);
-        Assert.Equal("stub-small", part.Evidence.Tier);
-        Assert.Equal("a", part.Detail!.Words!.Args!["account"]);
+        Assert.Equal(("stub-small", "a"), (part.Evidence.Tier, part.Detail!.Words!.Args!["account"]));
+        Assert.Equal("built b.txt", world.Facts(line).OfType<TurnEnded>().Single().Last);   // the whole last message, said in several chunks
+        var landed = await World.RowWhere(world.Lines.Rows, r => r.Kind == "change" && r.Class == "file" && r.Subject == line.Value);   // read from the landed commit, its copy returned
+        Assert.Equal(("b.txt", 1L), (landed.Title.Authored, landed.Figures!["added"]));
+        await world.Until(line, _ => world.Repo.Git("branch", "--list", line.Value).Trim() == "", "the landed line's branch removed");
     }
 
     [Theory]
@@ -90,28 +91,18 @@ public class LinesTests
         foreach (var told in new[] { "not your memory", "\"Think\"", "branch `" + line.Value + "`", "Add a file.", "Only think about it.", World.Trailer })
             Assert.Contains(told, opening);
         Assert.Contains(Line.NudgeWords, facts.OfType<TurnEnded>().Last().Last);
-        var row = await World.RowWhere(world.Lines.Rows, r => r.Kind == "line" && r.State == RowState.NeedsYou);
-        Assert.Equal("lines.waits.nobody", row.WaitsOn!.Words!.Key);
+        Assert.Equal("lines.waits.nobody", (await World.RowWhere(world.Lines.Rows, r => r.Kind == "line" && r.State == RowState.NeedsYou)).WaitsOn!.Words!.Key);
         var context = await World.RowWhere(world.Lines.Rows, r => r.Id == $"context/{line.Value}/1");
         Assert.Equal([$"context/{line.Value}/1/brief", $"context/{line.Value}/1/tools", $"context/{line.Value}/1/own"], context.Children);   // the nudge is Daoris's own words, with the brief: the owner said none
 
         var counted = World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.Figures?.GetValueOrDefault("questions-earlier") == 1);   // watched from before, the line quiet: Work's change counts it
         for (var i = 0; i < 21; i++) await world.Work.AnswerAsync(await world.Work.AskAsync(new Question($"t{i}", "m", null, true, "?", "y", "n", "l", "h", world.Clock.Now.AddHours(1), line.Value) { ActKind = "data.delete" }, world.Actors.Owner, Bound), Daoris.Kernel.Outcome.Pass, "yes", world.Actors.Owner, Bound);
         await counted;
-    }
 
-    [Fact]
-    public async Task The_supervisor_is_asked_once_for_a_streak_of_commitless_turns()
-    {
-        using var world = new World();
-        var line = await world.Start("Think", "Only think about it.");
-        await world.Until(line, f => f.OfType<Asked>().Any(), "the line's wait");
-        await world.Lines.SayAsync(line, "think some more", Level.Ordinary, "owner", Bound);
+        await world.Lines.SayAsync(line, "think some more", Level.Ordinary, "owner", Bound);   // the supervisor is asked once for a streak of commitless turns
         await world.Until(line, f => f.OfType<Settled>().Count() == 3, "a third commitless turn, dealt with");
-
         Assert.Single(world.Supervision.Asked);
-        var row = await World.RowWhere(world.Lines.Rows, r => r.Kind == "line");
-        Assert.Equal("lines.waits.nobody", row.WaitsOn!.Words!.Key);   // still said, though not asked again
+        Assert.Equal("lines.waits.nobody", (await World.RowWhere(world.Lines.Rows, r => r.Kind == "line")).WaitsOn!.Words!.Key);   // still said, though not asked again
     }
 
     [Fact]
@@ -177,9 +168,10 @@ public class LinesTests
     }
 
     [Fact]
-    public async Task A_reds_long_findings_are_capped_on_the_line_and_the_rest_is_in_a_file_the_word_names()
+    public async Task A_reds_long_findings_are_capped_on_the_line_and_the_rest_is_in_a_file_the_word_names_and_a_builder_that_commits_nothing_after_it_reaches_the_owner_by_a_deadline()
     {
         using var world = new World();
+        world.Supervision.Held = true;
         var line = await world.Start("Add b", "stub:build b.txt feature");
         await world.Until(line, f => f.OfType<Settled>().Any(), "the first turn's end");
         world.Delivery.Inject(new Red("checks", new string('r', 10_000)));
@@ -187,9 +179,18 @@ public class LinesTests
 
         var word = world.Facts(line).OfType<Said>().Single(s => s.By == "delivery").Words;
         Assert.InRange(word.Length, 4_000, 4_500);
-        var file = Directory.GetFiles(Path.Combine(world.Scratch.Sub("lines-state"), "lines"), "*.txt").Single();
+        var file = Directory.GetFiles(Path.Combine(world.Scratch.Sub("lines-state"), "lines"), "*.red-*.txt").Single();
         Assert.Contains(file, word);
         Assert.True(File.ReadAllText(file).Length >= 10_000);
+
+        // The run waits on the builder, which ends its turns with no commit: nudged once, then its supervisor is asked, and the line waits with a deadline.
+        await world.Until(line, f => f.OfType<Asked>().Any(), "the supervisor asked");
+        var until = world.Facts(line).OfType<Asked>().Single().Until!.Value;
+        var row = await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.Deadline is not null);
+        Assert.Equal(("lines.waits.supervisor", (DateTimeOffset?)until), (row.WaitsOn!.Words!.Key, row.Deadline));
+        await world.UntilDue(line, until);
+        world.Clock.Now = until;
+        await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.State == RowState.NeedsYou && r.WaitsOn!.Words!.Key == "lines.waits.stalled");
     }
 
     [Fact]

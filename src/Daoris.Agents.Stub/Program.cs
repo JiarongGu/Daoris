@@ -251,7 +251,8 @@ static class Acp
             File.WriteAllText(Path.GetFullPath(name), cut < 0 ? "" : cue[(cut + 1)..]);
             Git("add", "-A");
             Git("-c", "user.name=stub", "-c", "user.email=stub@example.invalid", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "stub builds " + name);
-            Update("agent_message_chunk", "built " + name);
+            Update("agent_message_chunk", "built ");   // one message in two chunks, as an agent streams it
+            Update("agent_message_chunk", name);
             return Stop("end_turn");
         }
         if (text.Contains("stub:tool "))

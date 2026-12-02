@@ -15,6 +15,8 @@ public class ChangeRowsTests
         using var scratch = new Scratch();
         var repo = new Repo(scratch);
         repo.Commit("a.txt", "one\n", "base");
+        repo.Commit("old.txt", "same\n", "old");
+        repo.Commit("gone.txt", "g\n", "gone");
         string? opened = null;
         using var copies = new Copies(new CopiesOptions(_ => repo.Folder, scratch.Sub("copies"), scratch.Sub("state")) { OpenFolder = path => opened = path });
         var lease = await copies.TakeAsync(new CopyRequest(new RepoId("r"), "work", "main", "test"), Guard());
@@ -25,12 +27,14 @@ public class ChangeRowsTests
         File.WriteAllText(Path.Combine(lease.Path, "a.txt"), "uno\n");   // edited and not committed: the copy's work still
         File.WriteAllText(Path.Combine(lease.Path, "new.txt"), "p\nq\nr\n");   // never added: still the copy's work
         File.WriteAllBytes(Path.Combine(lease.Path, "pic.bin"), [0, 1, 2, 0, 255]);
+        Repo.GitIn(lease.Path, true, "mv", "old.txt", "moved.txt");   // a rename is one file, and a deletion is listed
+        File.Delete(Path.Combine(lease.Path, "gone.txt"));
 
         var seen = new Dictionary<string, Row>();   // the latest of each row: a row sent again is one row
         await foreach (var change in copies.Rows.Watch(new CancellationTokenSource(TimeSpan.FromSeconds(15)).Token))
         {
             if (change is Upserted u) seen[u.Row.Id] = u.Row;
-            if (seen.Values.Count(r => r.Kind == "change" && r.Class == "file") == 4) break;
+            if (seen.Values.Count(r => r.Kind == "change" && r.Class == "file") == 6) break;
         }
         var rows = seen.Values.ToList();
 
@@ -48,6 +52,7 @@ public class ChangeRowsTests
         Assert.Equal(("copies.file", "2", "0"), files["b.txt"]);
         Assert.Equal(("copies.file", "1", "1"), files["a.txt"]);
         Assert.Equal(("copies.file", "3", "0"), files["new.txt"]);
+        Assert.Equal((("copies.file", "0", "0"), ("copies.file", "0", "1")), (files["old.txt → moved.txt"], files["gone.txt"]));
         Assert.Equal("copies.file.binary", rows.Single(r => r.Class == "file" && r.Title.Authored == "pic.bin").Detail!.Words!.Key);
         Assert.Equal("work", rows.Single(r => r.Kind == "copy").Subject);
     }
