@@ -42,6 +42,19 @@ public class StubRunTests : IDisposable
         Assert.Single(calls);   // the handler never ran
     }
 
+    // A field may be a flag, a number or a list, and may be left out: the handler reads each given one as its JSON, and a value of another kind is refused.
+    [Fact]
+    public async Task A_tools_typed_fields_may_be_left_out_reach_the_handler_as_their_json_and_one_of_another_kind_is_refused()
+    {
+        await h.SignedIn(TestAgents.Stub, "a");
+        var given = new List<string>();
+        var log = new Tool("log", "Read the log.", [new Field("count", FieldKind.Number, true), new Field("paths", FieldKind.List, true), new Field("staged", FieldKind.Flag, true)],
+            (a, _) => { given.Add(string.Join(";", a.OrderBy(p => p.Key).Select(p => $"{p.Key}={p.Value}"))); return Task.FromResult("ok"); });
+        foreach (var (call, said) in new[] { ("""{"count":3,"paths":["a.txt"],"staged":true}""", "ok"), ("{}", "ok"), ("""{"count":"3"}""", "error ") })
+            Assert.StartsWith("tools [log] discover ok: " + said, One<Said>(await (await h.Start(h.Request("stub:tool log " + call) with { Tools = [log] })).Facts.ThroughTurn()).Text);
+        Assert.Equal(["count=3;paths=[\"a.txt\"];staged=true", ""], given);   // the third never ran
+    }
+
     [Fact]
     public async Task A_start_says_names_its_tier_ends_its_turn_then_hands_on_the_usage_it_read_and_finishes_done()
     {

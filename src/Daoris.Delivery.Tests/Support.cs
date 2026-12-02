@@ -296,6 +296,11 @@ sealed class MovingCopies(ICopies inner, Action afterMergeResult) : ICopies
     public Task<string> RemoteAsync(RepoId repo, CancellationToken ct) => inner.RemoteAsync(repo, ct);
     public Task<LandedWork> WorkOfAsync(RepoId repo, string commit, string from, CancellationToken ct) => inner.WorkOfAsync(repo, commit, from, ct);
     public Task TidyAsync(RepoId repo, string line, IReadOnlyList<string> branches, CancellationToken ct) => inner.TidyAsync(repo, line, branches, ct);
+    public Task<string> StatusAsync(CopyLease copy, CancellationToken ct) => inner.StatusAsync(copy, ct);
+    public Task<string> DiffAsync(CopyLease copy, bool staged, IReadOnlyList<string> paths, CancellationToken ct) => inner.DiffAsync(copy, staged, paths, ct);
+    public Task<string> LogAsync(CopyLease copy, int count, IReadOnlyList<string> paths, CancellationToken ct) => inner.LogAsync(copy, count, paths, ct);
+    public Task<string> CommitAsync(CopyLease copy, string message, CancellationToken ct) => inner.CommitAsync(copy, message, ct);
+    public Task<Ran> ScriptAsync(CopyLease copy, string path, CancellationToken ct) => inner.ScriptAsync(copy, path, ct);
     public Daoris.Kernel.Rows.IRowSource Rows => inner.Rows;
 }
 

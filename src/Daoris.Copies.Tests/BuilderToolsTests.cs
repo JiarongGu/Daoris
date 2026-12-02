@@ -1,0 +1,115 @@
+using System.Text.Json;
+using Daoris.Kernel;
+using Xunit;
+
+namespace Daoris.Copies.Tests;
+
+/// <summary>What a builder's own tools ask of its held copy: git read in-process with options Daoris fixes, a commit of everything changed on the copy's
+/// branch, and a script run by Node under its permission model, the copy its only place.</summary>
+[Trait("Category", "Process")]
+public class BuilderToolsTests
+{
+    static readonly RepoId Id = new("r");
+    static CancellationToken Bound => new CancellationTokenSource(TimeSpan.FromSeconds(90)).Token;
+    static readonly string[] Identity = ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false"];
+
+    static async Task<(Scratch Scratch, Copies Copies, CopyLease Lease)> Held(TimeSpan? scriptBound = null)
+    {
+        var scratch = new Scratch();
+        var repo = new Repo(scratch);
+        repo.Commit(".gitignore", "dep\n", "ignore");
+        repo.Commit("a.txt", "one\n", "base");
+        var copies = new Copies(new CopiesOptions(_ => repo.Folder, scratch.Sub("root"), scratch.Sub("state")) { ScriptBound = scriptBound ?? TimeSpan.FromSeconds(60) });
+        return (scratch, copies, await copies.TakeAsync(new CopyRequest(Id, "q-1", "main", "test"), Bound));
+    }
+
+    static void Write(CopyLease lease, string file, string text) => File.WriteAllText(Path.Combine(lease.Path, file), text);
+
+    [Fact]
+    public async Task The_git_tools_read_the_held_copy_its_status_a_diff_of_the_work_or_the_staged_narrowed_to_paths_and_cut_past_its_bound_and_the_log_by_count_and_paths()
+    {
+        var (scratch, copies, lease) = await Held();
+        using (scratch) using (copies)
+        {
+            Write(lease, "b.txt", "two\n");
+            Repo.GitIn(lease.Path, true, "add", "b.txt");
+            Repo.GitIn(lease.Path, true, [.. Identity, "commit", "-q", "-m", "add b"]);
+            Write(lease, "a.txt", "one\nchanged\n");
+            Write(lease, "c.txt", "new\n");
+            Write(lease, "d.txt", "staged\n");
+            Write(lease, "z.txt", new string('x', 30_000) + "\n");
+            Repo.GitIn(lease.Path, true, "add", "d.txt", "z.txt");
+
+            Assert.Equal(["## q-1", " M a.txt", "?? c.txt", "A  d.txt", "A  z.txt"], (await copies.StatusAsync(lease, Bound)).Split('\n', StringSplitOptions.RemoveEmptyEntries));
+            var work = await copies.DiffAsync(lease, false, [], Bound);
+            Assert.Equal((true, false), (work.Contains("+changed"), work.Contains("d.txt")));
+            var staged = await copies.DiffAsync(lease, true, [], Bound);
+            Assert.Equal((true, false, true), (staged.Contains("+staged"), staged.Contains("+changed"), staged.EndsWith("more characters]", StringComparison.Ordinal)));
+            Assert.True(staged.Length < 21_000);   // the rest is cut with a note
+            Assert.Equal("", await copies.DiffAsync(lease, false, ["b.txt"], Bound));   // narrowed to a path with no work
+            Assert.Equal((1, true), ((await copies.LogAsync(lease, 1, [], Bound)).Split('\n', StringSplitOptions.RemoveEmptyEntries).Length, (await copies.LogAsync(lease, 1, [], Bound)).Contains("add b")));
+            var onA = await copies.LogAsync(lease, 50, ["a.txt"], Bound);
+            Assert.Equal((true, false), (onA.Contains("base"), onA.Contains("add b")));
+        }
+    }
+
+    [Fact]
+    public async Task A_commit_takes_everything_changed_in_the_copy_on_its_branch_and_an_empty_change_or_a_copy_off_its_branch_is_refused()
+    {
+        var (scratch, copies, lease) = await Held();
+        using (scratch) using (copies)
+        {
+            Write(lease, "a.txt", "one\ntwo\n");
+            Write(lease, "new.txt", "new\n");
+            File.Delete(Path.Combine(lease.Path, ".gitignore"));
+            var made = await copies.CommitAsync(lease, "the work\n\nCo-Authored-By: t <t@example.invalid>", Bound);
+
+            Assert.Equal((made, made), (await copies.HeadOfAsync(lease, Bound), Repo.GitIn(lease.Path, true, "rev-parse", "q-1").Trim()));
+            Assert.Equal("", Repo.GitIn(lease.Path, true, "status", "--porcelain"));
+            Assert.Equal("the work\n\nCo-Authored-By: t <t@example.invalid>", Repo.GitIn(lease.Path, true, "log", "-1", "--format=%B").Trim());
+            Assert.Equal("copies.refused.empty", (await Assert.ThrowsAsync<CopyRefusedException>(() => copies.CommitAsync(lease, "again", Bound))).Reason.Key);
+            Repo.GitIn(lease.Path, true, "checkout", "-q", "--detach");
+            Write(lease, "late.txt", "late\n");
+            Assert.Equal("copies.refused.branch", (await Assert.ThrowsAsync<CopyRefusedException>(() => copies.CommitAsync(lease, "off", Bound))).Reason.Key);
+        }
+    }
+
+    [Fact]
+    public async Task A_script_runs_in_the_copy_under_nodes_permission_model_where_a_write_beyond_it_a_child_process_and_the_network_fail()
+    {
+        var (scratch, copies, lease) = await Held();
+        using (scratch) using (copies)
+        {
+            var outside = scratch.Sub("outside.txt");
+            Write(lease, "ok.ts", "import fs from 'node:fs'; const n: number = 1; fs.writeFileSync('made.txt', String(n)); console.log('wrote');");
+            Write(lease, "out.mjs", $"import fs from 'node:fs'; fs.writeFileSync({JsonSerializer.Serialize(outside)}, 'x');");
+            Write(lease, "child.mjs", "import { execFileSync } from 'node:child_process'; execFileSync('git', ['--version']);");
+            Write(lease, "net.mjs", "import net from 'node:net'; net.connect(9, '127.0.0.1');");
+
+            var ok = await copies.ScriptAsync(lease, "ok.ts", Bound);
+            Assert.Equal((Outcome.Pass, "wrote", "1"), (ok.Outcome, ok.Output.Trim(), File.ReadAllText(Path.Combine(lease.Path, "made.txt"))));
+            foreach (var script in new[] { "out.mjs", "child.mjs", "net.mjs" })
+            {
+                var ran = await copies.ScriptAsync(lease, script, Bound);
+                Assert.Equal((Outcome.Red, true), (ran.Outcome, ran.Output.Contains("ERR_ACCESS_DENIED")));
+            }
+            Assert.False(File.Exists(outside));
+        }
+    }
+
+    [Fact]
+    public async Task A_script_past_its_bound_is_ended_and_none_runs_while_a_link_leads_out_of_the_copy()
+    {
+        var (scratch, copies, lease) = await Held(TimeSpan.FromSeconds(2));
+        using (scratch) using (copies)
+        {
+            Write(lease, "spin.mjs", "for (;;) {}");
+            Assert.Equal(Outcome.TimedOut, (await copies.ScriptAsync(lease, "spin.mjs", Bound)).Outcome);
+
+            Directory.CreateDirectory(scratch.Sub("beyond"));
+            Directory.CreateDirectory(Path.Combine(lease.Path, "dep"));
+            SlotTests.Junction(Path.Combine(lease.Path, "dep", "out"), scratch.Sub("beyond"));   // even where the repository ignores it
+            Assert.Equal("copies.refused.link-out", (await Assert.ThrowsAsync<CopyRefusedException>(() => copies.ScriptAsync(lease, "spin.mjs", Bound))).Reason.Key);
+        }
+    }
+}

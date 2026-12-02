@@ -56,7 +56,7 @@ public class SlotTests
     static string In(CopyLease lease, params string[] parts) => Path.Combine([lease.Path, .. parts]);
     static string Hash(string file) => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(file)));
 
-    static void Junction(string link, string target)
+    internal static void Junction(string link, string target)
     {
         var info = new ProcessStartInfo("cmd") { RedirectStandardOutput = true, CreateNoWindow = true };
         foreach (var a in new[] { "/c", "mklink", "/J", link, target }) info.ArgumentList.Add(a);

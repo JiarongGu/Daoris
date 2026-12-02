@@ -157,7 +157,7 @@ public class PermissionTests
         await Open(world);
 
         var ask = world.Spy.Started.Last().Tools.Single(t => t.Name == "ask");
-        Assert.Equal(["role", "words"], ask.Fields);   // no line, session or sender: the tool is served on this line's connection
+        Assert.Equal(["role", "words"], ask.Fields.Select(f => f.Name));   // no line, session or sender: the tool is served on this line's connection
         var answer = await ask.Handler(new Dictionary<string, string> { ["role"] = "reviewer", ["words"] = $"is it sound? stub:say {said} fine" }, World.Bound).WaitAsync(TimeSpan.FromSeconds(60));
 
         Assert.Equal((true, true), (answer.StartsWith(expected, StringComparison.Ordinal), answer.Contains("fine")));
@@ -232,7 +232,7 @@ public class PermissionTests
         var builder = world.Actors.Get(opened.Actor!)!;
         Assert.Equal((ActorKind.Agent, "build", line.Value, true, false), (builder.Kind, builder.Role, builder.Line, builder.Ended is null, world.Actors.SameFamily(builder, world.Actors.Owner)));   // the part runs on
         var say = world.Spy.Started.Last().Tools.Single(t => t.Name == "say");
-        Assert.Equal(("words", "told"), (string.Join(",", say.Fields), await say.Handler(new Dictionary<string, string> { ["words"] = $"stuck at {Path.Combine(copy, "src")}" }, World.Bound)));   // nobody holds the role: it waits for its exit
+        Assert.Equal(("words", "told"), (string.Join(",", say.Fields.Select(f => f.Name)), await say.Handler(new Dictionary<string, string> { ["words"] = $"stuck at {Path.Combine(copy, "src")}" }, World.Bound)));   // nobody holds the role: it waits for its exit
         Assert.Equal(("stuck at src", "lines.call.told"), (world.Facts(line).OfType<Called>().Single().Asked, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "call")).Detail!.Words!.Key));   // as rows show it; a key, never the English the agent reads
 
         world.Reopen();   // the host ends before the answer comes, and the owner answers it at its exit

@@ -1,0 +1,37 @@
+using System.Text.Json;
+using Daoris.Kernel.Rows;
+using Xunit;
+
+namespace Daoris.Lines.Tests;
+
+/// <summary>Daoris's own tools, served to every builder part beside ask, quest and say: typed, run on the line's copy alone, each call a row on the rail's Calls card.</summary>
+[Trait("Category", "Process")]
+public class OwnToolsTests
+{
+    [Fact]
+    public async Task A_builder_is_served_daoris_own_tools_each_call_a_row_with_its_arguments_and_outcome_showing_no_machine_path_and_a_path_beyond_the_copy_or_an_undeclared_check_is_refused()
+    {
+        using var world = new World();
+        var line = await world.Start("Look", "just look");
+        await world.Until(line, f => f.OfType<Settled>().Any(), "the first turn's end");
+        var copy = world.Facts(line).OfType<Started>().Single().CopyPath;
+        var tools = world.Spy.Started.First(r => r.WorkingDirectory == copy).Tools;
+        Assert.Equal(["ask", "quest", "say", "git_status", "git_diff", "git_log", "run_check", "commit", "run_script"], tools.Select(t => t.Name));
+        Task<string> Call(string tool, Dictionary<string, string> given) => tools.Single(t => t.Name == tool).Handler(given, World.Bound);
+        Task<Row> Row(string tool, RowState state) => World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Title.Words?.Args?["tool"] == tool && r.State == state);
+
+        File.WriteAllText(Path.Combine(copy, "where.mjs"), "console.log(process.cwd());");
+        Assert.Contains("?? where.mjs", await Call("git_status", []));
+        Assert.Contains(copy, await Call("run_script", new() { ["path"] = "where.mjs" }));   // the builder reads its output whole
+        Assert.StartsWith("committed", await Call("commit", new() { ["message"] = "add where" }));
+        Assert.StartsWith("refused", await Call("git_diff", new() { ["staged"] = "true", ["paths"] = JsonSerializer.Serialize(new[] { Path.Combine(copy, "..", "elsewhere.txt") }) }));
+        Assert.StartsWith("refused", await Call("run_check", new() { ["name"] = "deploy" }));
+
+        var ran = await Row("run_script", RowState.Done);
+        Assert.Equal(("lines.call.tool", "where.mjs", "lines.call.ran", "outcome.pass", "."), (ran.Title.Words!.Key, ran.Title.Words.Args!["words"], ran.Detail!.Words!.Key, ran.Detail.Words.Parts!["outcome"].Key, ran.Detail.Words.Args!["words"]));
+        Assert.Equal("add where", (await Row("commit", RowState.Done)).Title.Words!.Args!["words"]);
+        var beyond = await Row("git_diff", RowState.Failed);
+        Assert.Equal(("staged: …/elsewhere.txt", "lines.call.refused.place"), (beyond.Title.Words!.Args!["words"], beyond.Detail!.Words!.Key));   // no machine path
+        Assert.Equal(("deploy", "lines.call.refused.check"), ((await Row("run_check", RowState.Failed)).Title.Words!.Args!["words"], (await Row("run_check", RowState.Failed)).Detail!.Words!.Key));
+    }
+}
