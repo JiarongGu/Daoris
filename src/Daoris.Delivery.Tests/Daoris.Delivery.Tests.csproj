@@ -12,7 +12,6 @@
   <ItemGroup>
     <ProjectReference Include="..\Daoris.Delivery\Daoris.Delivery.csproj" />
     <ProjectReference Include="..\Daoris.Agents.Stub\Daoris.Agents.Stub.csproj" />
-    <ProjectReference Include="..\Daoris.Work\Daoris.Work.csproj" />
   </ItemGroup>
   <ItemGroup>
     <!-- The stand-in agents and the test clock are the Agents and Kernel tests' own files, not second copies. -->

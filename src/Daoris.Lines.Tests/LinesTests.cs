@@ -49,6 +49,18 @@ public class LinesTests
     }
 
     [Theory]
+    [InlineData("daoris.json", "requirement:owner")]   // the home's seed row puts a change to the declaration to the owner
+    [InlineData("b.txt", "")]
+    public async Task A_landing_asks_the_owner_where_the_home_risk_record_names_a_file_the_change_touches_and_not_otherwise(string file, string on)
+    {
+        using var world = new World(max: 1);
+        var line = await world.Start("Change " + file, $"stub:build {file} feature");
+        await world.Until(line, f => f.OfType<Submitted>().Any(), "the builder's commit submitted");
+        await world.Delivery.LookAsync(Bound);
+        Assert.Equal(on, world.Delivery.Judge(world.RunOf(line)).On);
+    }
+
+    [Theory]
     [InlineData("checks", "b.txt is wrong.")]
     [InlineData("checks", "checks fails on the merge with 'main' (at 0a1b2c3d), though it passed on the change alone:")]   // no answer goes before it
     [InlineData("route", "stub/land says it was abandoned: closed, and the supervisor allowed another try. Revise the change and submit it again.")]

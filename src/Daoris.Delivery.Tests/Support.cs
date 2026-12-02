@@ -380,13 +380,10 @@ sealed class FakeAnswerers : IAnswerers
         Question(id).TrySetResult(answer);
     }
 
-    /// <summary>Where set, the landing is judged by it (a real policy) rather than by <see cref="Owner"/>.</summary>
-    public IAnswerers? Judge { get; set; }
-
     public bool NeedsOwner(RepoId repo, string line, IReadOnlyList<string> paths)
     {
         OwnerPaths = paths;
-        return Judge?.NeedsOwner(repo, line, paths) ?? Owner;
+        return Owner;
     }
 }
 
