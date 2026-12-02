@@ -103,6 +103,24 @@ a deadline and a verdict from its last message) that Delivery's reader and the r
 | 4b. Face | Views; Desktop slice 1 (the Shenora app, home, publish and swap); the page: Home with the decision card, the session panel, Company's accounts with sign-in, the ask composer for one repository; setting a repository up; the brief and area documents rewritten for the new tree | M2: on a real repository the owner signs an account in, asks in their own words, a real agent builds, a reader of another family reads, the gates run, it lands, and the owner saw and answered everything through the window |
 | 5. Rest | Knowledge; the remaining places; Delivery's pull request and release routes; Lines' conversation carry and parking; Exchange; CANONPRUNE1; tools finished | Every unit is cut over |
 
+### Later: Daoris as the container (the owner, 2026-12-02)
+
+Daoris is a container layer around the agents, loose or tight by the owner's configuration, never stricter by default
+than an agent's own harness. Its pieces, after the waves above, in this order:
+
+- **One ruler for commands** (D391, built): an agent's permission ask is lowered to argv and answered by rules the
+  owner's answers grow (allow, or a role reviews it), the strictest part deciding, anything not understood going to the
+  owner.
+- **Daoris's own tools**: the windows a role gets when it is limited to what Daoris provides (its served tools, plugins'
+  tools); what is missing is added as a plugin. A secret or a host lives behind a plugin's wall and is never handed to
+  an agent.
+- **The assistant**: an owner-like actor with its own permissions, configured by the owner; among its jobs, tidying the
+  rules the answers grow.
+- **Tight mode, opt-in per role**: the agent runs in a container (Docker): a small image holding only the agent; the
+  line's copy (a Copies slot) and Linux toolchain and cache volumes mounted; Daoris's windows reached over one socket;
+  no network unless the owner opens it; a launch that cannot start its container is refused, never run loose. The ruler
+  still holds inside it: neither layer excuses the other.
+
 The pilot is Agents: a clear boundary (a start request in, a run of facts out), the account design already drawn, a stub
 provider that keeps its tests cheap, every later unit needs it, and it tests the worst case honestly, since provider words
 and process quirks are hard-won facts a rebuild can lose. At most three units are open at once, never two sharing a
