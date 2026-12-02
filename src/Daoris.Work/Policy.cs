@@ -159,9 +159,6 @@ sealed class Policy
     internal static IReadOnlyList<(string Scope, string Place)> Scopes(string place) =>
         [.. new[] { ("repository", place, 1), ("room", string.Join('/', place.Split('/').Take(2)), 2) }.Where(s => Depth(place) > s.Item3).Select(s => (s.Item1, s.Item2)), ("machine", "machine")];
 
-    /// <summary>A rule's scope by its place: a repository's, a room's (a workspace) or the machine's.</summary>
-    internal static string ScopeOf(string place) => Depth(place) switch { 1 => "machine", 2 => "room", _ => "repository" };
-
     /// <summary>A pattern broader than any the card suggests: a bare `*`, or one straight after a command, with no subcommand.</summary>
     internal static bool Broad(string pattern) => pattern.Split(' ', StringSplitOptions.RemoveEmptyEntries) is ["*", ..] or [_, "*", ..];
 

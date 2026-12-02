@@ -126,14 +126,15 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
     [
         new("yes", WorkWords.Say(WorkWords.ActOnce), true),
         .. a.Suggestion is not { } s ? [] : Policy.Scopes(Casting.Normalize(a.Place)).SelectMany(scope => new string?[] { null }.Concat(reviewers(a.Place)).Select(role =>
-            new Kernel.Rows.Act(Policy.Always + scope.Scope + (role is null ? "" : ":" + role), RuleWords(role is null ? Policy.Allow : Policy.Reviewed + role, s.Role, scope.Place), true))),
+            new Kernel.Rows.Act(Policy.Always + scope.Scope + (role is null ? "" : ":" + role), RuleWords(role is null ? Policy.Allow : Policy.Reviewed + role, s.Role, scope.Place, scope.Scope), true))),
         YesNo[1],
     ];
 
-    /// <summary>A rule in words, as the card's always and Settings say it: its answer (allowed, reviewed by a role, asked of the owner) for its role in its scope.</summary>
-    internal static Words RuleWords(string answer, string role, string place) => new(WorkWords.Rule, null, Said(
+    /// <summary>A rule in words, as the card's always and Settings say it: its answer (allowed, reviewed by a role, asked of the owner) for its role in its scope: the card names a
+    /// room as one; Settings, which holds the place alone (a repository's and a workspace's look alike), says it by its name, the machine as everywhere.</summary>
+    internal static Words RuleWords(string answer, string role, string place, string? scope = null) => new(WorkWords.Rule, null, Said(
         ("answer", answer.StartsWith(Policy.Reviewed, StringComparison.Ordinal) ? new Words(WorkWords.RuleReview, null, Said(("reviewer", Wording.Role(answer[Policy.Reviewed.Length..])))) : new Words(WorkWords.RuleAnswer + answer)),
-        ("role", Wording.Role(role)), ("scope", Policy.ScopeOf(place) is var scope && scope == "machine" ? new Words(WorkWords.RuleScope + scope) : new Words(WorkWords.RuleScope + scope, null, Said(("place", Wording.Place(place)))))));
+        ("role", Wording.Role(role)), ("scope", place == "machine" ? new Words(WorkWords.RuleScope + "machine") : new Words(WorkWords.RuleScope + (scope == "room" ? "room" : "place"), null, Said(("place", Wording.Place(place)))))));
 
     /// <summary>The field a rule's pattern is typed in: the words that say what a pattern may hold.</summary>
     internal static FormSpec PatternForm(Kernel.Rows.Act send, string pattern) =>

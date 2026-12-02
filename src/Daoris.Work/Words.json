@@ -96,7 +96,7 @@
   "work.rule.allow": { "en": "allowed", "zh": "允许" },
   "work.rule.owner": { "en": "asked of the owner", "zh": "询问所有者" },
   "work.rule.review": { "en": "reviewed by the {reviewer}", "zh": "由{reviewer}审核" },
-  "work.rule.scope.repository": { "en": "in {place}", "zh": "在 {place}" },
+  "work.rule.scope.place": { "en": "in {place}", "zh": "在 {place}" },
   "work.rule.scope.room": { "en": "in the room {place}", "zh": "在房间 {place}" },
   "work.rule.scope.machine": { "en": "everywhere", "zh": "在任何地方" },
   "work.rule.pattern": { "en": "The commands a rule covers: * stands for any words, {repo} for a place in the repository, /…/ for a regular expression", "zh": "规则涵盖的命令：* 代表任意词，{repo} 代表仓库内的位置，/…/ 为正则表达式" },

@@ -2,7 +2,7 @@
 
 Purpose: keep what the owner asked and what it became, decide by one policy whether an act needs a yes and whose, ask
 every question with five outcomes and a named next party, and ask the owner only what the policy makes theirs. Ceiling:
-2,582 / 1,784 lines (`tools/units.json`), raised by the measured 82 / 34 over the 2,500 / 1,750 the M1 pass set when Work held
+2,580 / 1,787 lines (`tools/units.json`), raised by the measured 80 / 37 over the 2,500 / 1,750 the M1 pass set when Work held
 877 lines and only the holder runner stood open. Since then it holds the holder runner, intake, the supervisor's questions,
 the panel, the bus's requests and timers, Settings' rows and their proposals, and the one ruler for commands (its rules and
 seeds, the owner's card's always, Settings' list), which replaced the command kinds Lines classed. Tests at most 0.7 of

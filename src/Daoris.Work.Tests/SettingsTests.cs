@@ -195,7 +195,7 @@ public class SettingsTests
 
         var rule = await RuleOf(feed, "npm *");   // a use never refreshes Settings: the written count does
         var title = rule.Title.Words!;   // as the card's always said it
-        Assert.Equal(("work.rule.allow", "work.rule.scope.room", "ws", "5", "actor.owner", "remove", "set"), (title.Parts!["answer"].Key, title.Parts["scope"].Key, title.Parts["scope"].Parts!["place"].Args!["name"],
+        Assert.Equal(("work.rule.allow", "work.rule.scope.place", "ws", "5", "actor.owner", "remove", "set"), (title.Parts!["answer"].Key, title.Parts["scope"].Key, title.Parts["scope"].Parts!["place"].Args!["name"],
             rule.Detail!.Words!.Args!["uses"], rule.Detail.Words.Parts!["by"].Key, rule.Acts.Single(a => a.Confirm).Verb, rule.Form!.Send.Verb));
         Assert.Equal("work.rule.seed", (await Listed("pwd")).Detail!.Words!.Parts!["by"].Key);   // the seeds are rules of the same list, Daoris's default
         Assert.Equal("work.refused.channel", (await settings.PressAsync(new Press(rule.Id, "set", Said("npm run *", "pattern"), rule.Version, work.Holder()), Ct)).Refusal!.Key);
