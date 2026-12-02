@@ -334,7 +334,6 @@ public class SetupTests
         using var scratch = new Scratch();
         var repo = Repo.Seeded(scratch, Declared, null);
         var cast = new FakeCast();
-        cast.Wider["builder"] = new Casted("codex-acp", "any", null, null);   // not what builds: the builder's family is the one source the composition gives
         var setup = Make(cast: cast, builder: "anthropic");
 
         var family = await setup.PlanAsync(Rig.Id, repo.Folder, new Dictionary<string, string?> { ["readers"] = "anthropic" }, Rig.Bound);
@@ -342,6 +341,8 @@ public class SetupTests
 
         Assert.Equal(("delivery.setup.warn.family", "delivery.setup.warn.family.why", "anthropic"), (Assert.Single(family.Warnings).Title.Key, family.Warnings[0].Why.Key, family.Warnings[0].Why.Args!["family"]));   // a short title, and why with where the requirement goes
         Assert.Equal(("delivery.setup.warn.cast", "delivery.setup.warn.cast.why", "claude-code"), (Assert.Single(agent.Warnings).Title.Key, agent.Warnings[0].Why.Key, agent.Warnings[0].Why.Args!["agent"]));
+        var drafted = await setup.PlanAsync(Rig.Id, repo.Folder, new Dictionary<string, string?> { ["readers"] = "openai", ["cast/builder"] = "codex-acp/any" }, Rig.Bound);   // the draft's builder, not the default, is who builds
+        Assert.Equal("openai", Assert.Single(drafted.Warnings).Why.Args!["family"]);
         Assert.True(family.Ready && agent.Ready);   // a warning never stops the plan
     }
 

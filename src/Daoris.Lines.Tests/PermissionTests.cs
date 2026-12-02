@@ -173,7 +173,6 @@ public class PermissionTests
 
     [Theory]
     [InlineData("stub", "stub-large")]
-    [InlineData("codex-acp", null)]   // a cast row for another agent gives the builder no model of its own
     public async Task The_builders_start_carries_the_model_and_effort_casting_gives_its_role_and_the_tier_that_ran_is_said(string agent, string? model)
     {
         using var world = new World();
