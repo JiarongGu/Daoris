@@ -159,12 +159,14 @@ sealed class Casting(string home)
     bool Edit(Action<JsonObject> change)
     {
         var path = Path.Combine(home, "casting.json");
-        if (File.Exists(path) && !Read().Readable) return false;
-        var file = File.Exists(path) ? JsonNode.Parse(FileStore.Text(path))!.AsObject() : new JsonObject { ["roles"] = new JsonArray([.. Fresh.Select(Node)]) };
+        JsonObject file;
+        try { file = File.Exists(path) && Read().Readable ? JsonNode.Parse(FileStore.Text(path))!.AsObject() : File.Exists(path) ? throw new JsonException() : new JsonObject { ["roles"] = new JsonArray([.. Fresh.Select(Node)]) }; }
+        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException or InvalidOperationException) { return false; }   // unreadable, or gone or broken since it was looked at
         change(file);
         Directory.CreateDirectory(home);
-        File.WriteAllText(path + ".tmp", file.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
-        File.Move(path + ".tmp", path, true);
+        var temp = $"{path}.{Guid.NewGuid():N}.tmp";   // its own: two edits at once never share one
+        File.WriteAllText(temp, file.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
+        File.Move(temp, path, true);
         return true;
     }
 
