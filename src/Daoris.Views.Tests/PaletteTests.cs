@@ -19,7 +19,6 @@ public class PaletteTests
 
     static readonly Lexicon Words = Lexicon.Of([typeof(ViewService).Assembly]);
 
-    static bool Desk(string place) => place == Palette.Desk;
 
     static IEnumerable<string> Ids(Palette.Found found) => found.Rows.Select(r => r.Id);
 
@@ -49,16 +48,17 @@ public class PaletteTests
     [Fact]
     public void A_query_keeps_what_matches_best_first_and_the_last_row_asks_the_assistant_with_the_words()
     {
-        var rows = new[] { Line("z", "zoo requests", RowState.Working, 1), Line("o", "open quest", RowState.Working, 2), Line("w", "weather", RowState.Working, 3) };
+        var rows = new[] { Line("z", "zoo requests", RowState.Working, 1), Line("o", "open quest", RowState.Working, 2), Line("w", "weather", RowState.Working, 3), Line("c", "", RowState.Idle, 0) with { Id = "composer/desk", Kind = "composer", Shape = Shape.Form } };   // the assistant has a composer to put the words to
 
-        var found = Palette.Find(rows, DateTimeOffset.MinValue, "oq", "en", false, Noon, Words, Desk);
+        var found = Palette.Find(rows, DateTimeOffset.MinValue, "oq", "en", false, Noon, Words);
 
         Assert.Equal(["command/entry/line/o", "command/entry/line/z", "command/ask"], Ids(found));   // initials beat a scatter; the weather has no q
         var ask = found.Rows[^1];
         Assert.Equal(("views.palette.ask", "oq"), (ask.Title.Words!.Key, ask.Title.Words.Args!["query"]));
-        Assert.DoesNotContain("command/ask", Ids(Palette.Find(rows, DateTimeOffset.MinValue, "", "en", false, Noon, Words, Desk)));   // nothing typed, nothing to ask
+        Assert.DoesNotContain("command/ask", Ids(Palette.Find(rows, DateTimeOffset.MinValue, "", "en", false, Noon, Words)));   // nothing typed, nothing to ask
         var route = found.Routes["command/ask"];   // its press puts the words typed to the assistant
         Assert.Equal(("composer/desk", "say", "oq"), (route.RowId, route.Verb, route.Payload?.GetProperty("words").GetString()));
+        Assert.Null(ask.Opens);   // no place is shown: the window opens the rail on the assistant
     }
 
     [Fact]

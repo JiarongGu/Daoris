@@ -335,7 +335,7 @@ public class ViewsTests
         await using var page = new Page(home);
         var repo = home.NewRepo();
         foreach (var step in new[] { new[] { "account", "add", "claude-code", "a" }, ["account", "sign-in", "a"] }) await page.Runtime.PressAsync(step, page.Runtime.Seat.Owner, CancellationToken.None);
-        await page.OpenShowingAsync("desk", "composer/desk");
+        await page.OpenShowingAsync("home", "composer/desk");
         Task<string> Call(string tool, object fields) => DeskCall(page, tool, fields);
 
         Assert.Equal(("not done: the tool failed", "not done: no room"), (DeskTools.Told(new IOException(@"C:\secret\file")), DeskTools.Told(new ArgumentException("no room"))));   // only a refusal's own words reach her, never a path or a system message
@@ -356,7 +356,7 @@ public class ViewsTests
         string Initial(string id) => (string)Row(setUp, id)!["form"]!["initial"]!;
         Assert.Equal(("dist/**", "setup/r/cast/builder/claude-code/any"), (Initial("setup/r/generated"), Initial("setup/r/cast/builder")));
         Assert.False(File.Exists(Path.Combine(repo.Folder, "daoris.json")));   // a draft writes nothing
-        await page.OpenShowingAsync("desk", "composer/desk");
+        await page.OpenShowingAsync("home", "composer/desk");
 
         var applied = await Call("apply_setup", new { repository = "r" });
         Assert.True(applied.Contains("ok: done: "), applied);
@@ -370,7 +370,7 @@ public class ViewsTests
         var said = await page.PressAsync("composer/desk", "say", new { words = $"stub:tool {tool} {JsonSerializer.Serialize(fields)}" });
         Assert.True(said["refusal"] is null, said["refusal"]?.ToJsonString());
         await page.ChangeAsync("the desk's turn ended", c => c["upsert"]!.AsArray().Any(r => (string?)r!["id"] == "composer/desk" && (string?)r["state"] == "Idle"), from);
-        var rows = (await page.OpenAsync("desk"))["rows"]!.AsArray().OrderBy(r => (string?)r!["id"], StringComparer.Ordinal).ToList();
+        var rows = (await page.OpenAsync("home"))["rows"]!.AsArray().OrderBy(r => (string?)r!["id"], StringComparer.Ordinal).ToList();
         return (string)rows.Last(r => (string?)r!["shape"] == "SaidAgent")!["title"]!["authored"]!;
     }
 
@@ -386,7 +386,7 @@ public class ViewsTests
         repo.Git("add", "-A");
         repo.Git("commit", "-q", "-m", "declare");
         foreach (var step in new[] { new[] { "account", "add", "claude-code", "a" }, ["account", "sign-in", "a"], ["repo", "add", "r", repo.Folder] }) await page.Runtime.PressAsync(step, page.Runtime.Seat.Owner, CancellationToken.None);
-        await page.OpenShowingAsync("desk", "composer/desk");
+        await page.OpenShowingAsync("home", "composer/desk");
 
         // Read-only tools: what a set-up question needs, read now, and no card is made.
         var setup = await DeskCall(page, "read_setup", new { repository = "r" });

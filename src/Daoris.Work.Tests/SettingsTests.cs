@@ -105,17 +105,27 @@ public class SettingsTests
     }
 
     [Fact]
-    public async Task A_role_cast_at_the_machine_outside_set_up_offers_its_mode_as_the_builders_does()
+    public async Task A_role_the_host_casts_at_the_machine_outside_set_up_is_cast_by_agent_and_account_in_a_form_that_names_no_role_and_then_offers_its_mode_as_the_builders_does()
     {
         using var s = new Scratch();
-        File.WriteAllText(System.IO.Path.Combine(s.Path, "casting.json"), """{"roles":[{"role":"concierge","place":"machine","agent":"claude-code","account":"any"}]}""");
-        using var work = s.Work();
+        using var work = s.Work(machine: new MachineCasting(["concierge"], () => [new("claude-code", "any"), new("claude-code", "a1", "Work")]));
         var settings = work.Rows.Single(r => r.Kind == "setting");
+
+        var cast = await Shown(settings, "cast/machine/concierge");
+        Assert.Equal(("work.setting.cast.vacant", ["cast/machine/concierge/claude-code/any", "cast/machine/concierge/claude-code/a1"]), (cast.Detail!.Words!.Key, cast.Children));
+        Assert.Equal("work.refused.channel", (await settings.PressAsync(new Press(cast.Id, "set", Said("cast/machine/concierge/claude-code/a1"), cast.Version), Ct)).Refusal!.Key);
+        Assert.Equal("work.refused.field", (await settings.PressAsync(new Press(cast.Id, "set", Said("cast/machine/concierge/codex/any"), cast.Version, work.Actors.Owner), Ct)).Refusal!.Key);   // only what is offered
+        Assert.Empty(new Casting(s.Path).Read().Rows);
+        await settings.PressAsync(new Press(cast.Id, "set", Said("cast/machine/concierge/claude-code/a1"), cast.Version, work.Actors.Owner), Ct);
+        var held = new Casting(s.Path).Read().Rows.Single();
+        Assert.Equal(("claude-code", "a1", "machine"), (held.Agent, held.Account, held.Place));
 
         var mode = await Shown(settings, "mode/machine/concierge");
         await settings.PressAsync(new Press(mode.Id, "set", Said("mode/machine/concierge/ask"), mode.Version, work.Actors.Owner), Ct);
+        await settings.PressAsync(new Press(cast.Id, "set", Said("cast/machine/concierge/claude-code/any"), null, work.Actors.Owner), Ct);   // another account keeps the mode
 
-        Assert.Equal("ask", new Casting(s.Path).Read().Rows.Single(r => r.Role == "concierge").Mode);
+        held = new Casting(s.Path).Read().Rows.Single();
+        Assert.Equal(("any", "ask"), (held.Account, held.Mode));
     }
 
     /// <summary>Holds a pick on <c>spend.money</c> (owner) as the window's standing proposal and returns its card.</summary>

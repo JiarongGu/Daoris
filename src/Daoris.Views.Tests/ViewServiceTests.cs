@@ -98,7 +98,7 @@ public class ViewServiceTests
     }
 
     [Fact]
-    public async Task The_title_strip_says_where_the_owner_is_and_offers_the_rail_toggle_only_where_the_place_has_a_rail()
+    public async Task The_title_strip_says_where_the_owner_is_and_offers_both_toggles_on_every_place()
     {
         var clock = new Clock(Noon);
         using var service = await Started(clock, Line("line/a", RowState.Working, 1));
@@ -107,7 +107,7 @@ public class ViewServiceTests
         var session = service.Compose("session/a", service.Since, 50);
 
         Assert.Contains("shell/strip", home["place/shell"].Children);
-        Assert.Equal(["strip/waiting", "strip/side"], home["shell/strip"].Children);   // Home has no rail, so the strip offers no rail toggle
+        Assert.Equal(["strip/waiting", "strip/side", "strip/rail"], home["shell/strip"].Children);   // the rail stands on every place, Home included
         Assert.Equal(["strip/waiting", "strip/side", "strip/rail"], session["shell/strip"].Children);
         Assert.DoesNotContain("strip/title", home.Keys);   // the title is the bar's alone: the command centre says what its key does
         Assert.Equal((RowState.Idle, "views.strip.nothing", null), (home["strip/waiting"].State, home["strip/waiting"].Title.Words!.Key, home["strip/waiting"].Detail));
