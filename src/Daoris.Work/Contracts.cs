@@ -39,11 +39,12 @@ public sealed record AskRule(string Role, string Place, string Pattern, string A
 public enum Class { None, Role, Owner }
 public sealed record Verdict(Class Class, string? Role, string Rule, string Reason);
 
-/// <summary>A close: Done only on code's proof (a landed witness bound to the quest), Declined only with a reason. An agent's word
-/// is neither.</summary>
+/// <summary>A close: Done only on code's proof (a landed witness bound to the quest) or, where the work changed nothing, by the owner's own Finish (Unchanged, By
+/// the owner's actor); Declined only with a reason. An agent's word is none of them.</summary>
 public abstract record Closing
 {
     public sealed record Done(BoundWitness Witness) : Closing;
+    public sealed record Unchanged(string By) : Closing;
     public sealed record Declined(string Reason) : Closing;
 }
 

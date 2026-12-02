@@ -339,20 +339,27 @@ public class QuestionTests
             return id;
         }
         var (first, second) = (await Refused("machine/ws/repo"), await Refused("machine/other/repo"));
+        async Task<Row> Card(QuestionId id)   // the card as the latest snapshot has it, among the other question's rows
+        {
+            using var bound = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            await foreach (var change in work.Rows.Single(r => r.Kind == "question").Watch(bound.Token))
+                if (change is Upserted u && u.Row.Id == $"question/{id.Value}") return u.Row;
+            throw new TimeoutException();
+        }
 
-        var vacant = await TheRow(work, first);
+        var vacant = await Card(first);
         Assert.Equal((RowState.NeedsYou, "work.waits.vacant", "role.reader", clock.Now.AddHours(24), Shape.Card), (vacant.State, vacant.WaitsOn!.Words!.Key, vacant.WaitsOn.Words.Parts!["role"].Key, vacant.Deadline, vacant.Shape));   // on Home and in the strip
         Assert.Empty(vacant.Acts);   // not the owner's to answer before its exit
 
         clock.Now += TimeSpan.FromHours(1);
         Cast(24, Row("reader", "machine"), Row("supervisor", "machine/ws", "codex"));
         await work.RevisitAsync(Ct);
-        Assert.Equal((RowState.Waiting, (Words?)null), ((await TheRow(work, first)).State, (await TheRow(work, first)).WaitsOn?.Words));   // past the reader that refused, to the supervisor cast since
-        Assert.Equal(clock.Now.AddHours(23), (await TheRow(work, second)).Deadline);   // its count kept from when it became vacant
+        Assert.Equal((RowState.Waiting, (Words?)null), ((await Card(first)).State, (await Card(first)).WaitsOn?.Words));   // past the reader that refused, to the supervisor cast since
+        Assert.Equal(clock.Now.AddHours(23), (await Card(second)).Deadline);   // its count kept from when it became vacant
 
         Cast(0, Row("reader", "machine"), Row("supervisor", "machine/ws", "codex"));
         await work.RevisitAsync(Ct);
-        var exit = await TheRow(work, second);
+        var exit = await Card(second);
         Assert.Equal((RowState.NeedsYou, "work.exit.detail", "yes no"), (exit.State, exit.Detail!.Words!.Key, string.Join(' ', exit.Acts.Select(a => a.Verb))));   // a vacancy of none: the owner's now
     }
 

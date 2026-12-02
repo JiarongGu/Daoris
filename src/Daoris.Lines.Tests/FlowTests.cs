@@ -37,7 +37,7 @@ public class FlowTests
         Assert.Null((await Press(world, world.Lines.Rows, $"line/{line.Value}", "stop")).Refusal);
         await world.Until(line, f => f.OfType<Tidied>().Any(), "the stopped line tidied");
 
-        Assert.Equal(("", line.Value), (world.Repo.Git("branch", "--list", "prove/" + run.Value).Trim(), world.Repo.Git("branch", "--list", line.Value).Trim(' ', '*', '+')));   // its proof goes, its work stays
+        Assert.Equal(("", line.Value), (world.Repo.Git("branch", "--list", "prove/" + run.Value).Trim(), world.Repo.Git("branch", "--list", line.Value).Trim().TrimStart('*', '+', ' ')));   // its proof goes, its work stays
         Assert.Equal(line.Value, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "fact" && r.Title.Words?.Key == "lines.fact.kept")).Title.Words!.Args!["branch"]);
         Assert.Equal("lines.stopped.owner", (await World.RowWhere(world.Lines.Rows, r => r.Kind == "story" && r.Title.Words?.Key == "lines.story.stopped")).Title.Words!.Parts!["why"].Key);
     }

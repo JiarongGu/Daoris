@@ -30,7 +30,7 @@ public sealed record Asked(string Requirement, string Answerer, DateTimeOffset? 
 /// Tier is the model tier that ran, where a model read. Question names the holder's question it records, written before that question is taken.</summary>
 public sealed record Answered(string Requirement, Outcome Outcome, string? Findings, string Key = "", string? Tier = null, string Commit = "", string? Question = null) : RunFact;
 /// <summary>The run goes back to Build: what the requirement found, for the builder; Question, where a decision's yes sent it. Moved: a gate red on a
-/// candidate whose own `daoris.json` declares that gate otherwise, which runs as the line declares it all the same.</summary>
+/// candidate whose own `daoris.json` declares that gate otherwise, which runs as the line declares it all the same. The requirement `stopped` is the owner's stop of the run.</summary>
 public sealed record Red(string Requirement, string Findings, string Commit = "", string? Question = null, bool Moved = false) : RunFact;
 /// <summary>Why code could not act at a step; written once per reason, so its time is when the wait began.</summary>
 public sealed record Blocked(Step Step, string On, string Why, IReadOnlyList<string> Paths) : RunFact;
@@ -98,7 +98,7 @@ internal sealed record RunState(
                 Daoris.Delivery.Deciding d when d.Commit == state.Candidate?.Commit => state with { Deciding = d },
                 Asked a when a.Commit == state.Candidate?.Commit => state with { Open = a, OpenAt = at },
                 Answered a => Answer(state, a, at),
-                Red r when r.Commit == state.Candidate?.Commit => state with { Red = r, RedAt = at, Conflicts = r.Requirement == "conflict" ? state.Conflicts + 1 : state.Conflicts, Conflicted = r.Requirement == "conflict", Deciding = null },
+                Red r when r.Commit == state.Candidate?.Commit => state with { Red = r, RedAt = at, Conflicts = r.Requirement == "conflict" ? state.Conflicts + 1 : state.Conflicts, Conflicted = r.Requirement == "conflict", Deciding = null, Open = null },   // what it still asked is owed: withdrawn
                 Blocked b => state with { Block = b, BlockedAt = at },
                 Landed l => state with { Landed = l, LandedAt = at },
                 Returned => state with { Freed = true, FreedAt = at },

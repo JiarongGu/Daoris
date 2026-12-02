@@ -47,7 +47,7 @@ public class TidyTests
         repo.Commit("w.txt", "w\n", "unlanded");
         repo.Git("switch", "-q", "main");
 
-        await copies.TidyAsync(Id, "main", ["q-1", "prove/run-1", "q-2", "q-3"], Bound);
+        Assert.Equal(["q-2"], await copies.TidyAsync(Id, "main", ["q-1", "prove/run-1", "q-2", "q-3"], [], Bound));   // the one named branch with unlanded work stays, said so
         Assert.Equal(["main", "mine", "q-2", "q-3"], repo.Git("branch", "--format=%(refname:short)").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Order(StringComparer.Ordinal));
         Assert.Equal(3, repo.Git("worktree", "list", "--porcelain").Split('\n').Count(l => l.StartsWith("worktree ", StringComparison.Ordinal)));   // the copies stay, and their built files
         Assert.True(File.Exists(Path.Combine(free, "late.txt")) && File.Exists(Path.Combine(held.Path, "mine.txt")));

@@ -24,7 +24,7 @@ sealed record OpenProposal(Proposal Proposal, DateTimeOffset At, IReadOnlyList<R
 sealed class Policy
 {
     public const string PolicyChange = "policy.change";
-    const string Record = "risk", Writing = "risk-write", Builder = "build";
+    const string Record = "risk", Writing = "risk-write";
     internal const string Allow = "allow", Owner = "owner", Reviewed = "role:", Seeded = "seed";
     internal const string Always = "always-";   // the verb of the owner's "always" at a scope, a role's after a colon: `always-machine`, `always-room:supervisor`
     static readonly TimeSpan UsesWithin = TimeSpan.FromMinutes(1);
@@ -45,7 +45,7 @@ sealed class Policy
     static readonly IReadOnlyList<AskRule> Seeds = [.. new[]
     {
         "Edit {repo}/**", "Write {repo}/**", "MultiEdit {repo}/**", "NotebookEdit {repo}/**", "Read {repo}/**", "Grep {repo}/**", "Glob {repo}/**",
-    }.Select(p => new AskRule(Builder, "machine", p, Allow, default, Seeded))];
+    }.Select(p => new AskRule(CastRoles.Builder, "machine", p, Allow, default, Seeded))];
 
     readonly string folder;
     readonly FileStore home;

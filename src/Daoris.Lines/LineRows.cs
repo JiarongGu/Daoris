@@ -90,6 +90,7 @@ internal sealed class LineRows : IRowSource
         var (rowState, waits, deadline) = state switch
         {
             { Tip: not null } => (RowState.Done, null, null),
+            { Unchanged: true } => (RowState.Done, null, null),
             { Stopped: not null } => (RowState.Failed, null, null),
             { OwnerAsks.Count: > 0 } => (RowState.NeedsYou, Text.Of(LinesWords.WaitsPermission), null),
             { Waits: Line.RetryWait } => (RowState.Waiting, Text.Of(LinesWords.WaitsTransient, Args(("try", state.Tries.ToString(CultureInfo.InvariantCulture)))), state.RetryAt),
@@ -146,6 +147,7 @@ internal sealed class LineRows : IRowSource
                 "asks" => opened.PreAllowed ? LinesWords.AccessAsksAllowed : LinesWords.AccessAsks, _ => LinesWords.AccessUnreported,
             }, new Dictionary<string, string> { ["mode"] = opened.Mode ?? "" }));
         if (state.Landing is { } landed) yield return Fact("landed", LinesWords.FactLanded, Text.Written(landed.Line));
+        foreach (var kept in state.Kept ?? []) yield return Fact("kept/" + kept, LinesWords.FactKept, Text.Written(kept)) with { Title = Text.Of(LinesWords.FactKept, new Dictionary<string, string> { ["branch"] = kept }), Detail = null };   // never lost: why it stays
         if (state is not { Work: { } work, Tidied: true }) yield break;   // what landed, as a held copy's are (the rail's Changes), once the copy that stated them is returned
         Row Change(string id, string @class, Text title, Text detail, Dictionary<string, long>? figures = null) =>
             new($"landed/{line}/{id}", "change", 0, title, detail, RowState.Idle, null, state.Since, null, [], new Evidence("read", state.Since, null), [], Shape.Fact, line, Class: @class, Figures: figures);

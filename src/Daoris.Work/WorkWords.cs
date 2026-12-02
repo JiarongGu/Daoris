@@ -5,7 +5,7 @@ namespace Daoris.Work;
 /// <summary>Every catalogue key this unit emits; Words.json holds each in English and Chinese.</summary>
 static class WorkWords
 {
-    public const string AskProgress = "work.ask.progress", WaitsTaker = "work.waits.taker", ProofLanded = "work.proof.landed", ProofOpen = "work.proof.open",
+    public const string AskProgress = "work.ask.progress", WaitsTaker = "work.waits.taker", ProofLanded = "work.proof.landed", ProofUnchanged = "work.proof.unchanged", ProofOpen = "work.proof.open",
         NeedLanded = "work.need.landed", NeedLandedBare = "work.need.landed.bare";
     public const string RefusedEmpty = "work.refused.empty", RefusedAsk = "work.refused.ask", RefusedQuest = "work.refused.quest",
         RefusedTitle = "work.refused.title", RefusedState = "work.refused.state", RefusedClosed = "work.refused.closed",

@@ -156,7 +156,9 @@ withdraws the question. `Landed` is written on Copies' proof alone, never on the
 
 Kind `run`, one per open run and one per run finished in the last day: Title the quest (authored); State Working
 (Build, Prove, Land, Return under way), Waiting (a requirement's answer or a lease, with its place), NeedsYou (an owner
-requirement, a spent conflict or an abandoned route, each a decision), Done, Failed (stopped); `WaitsOn`, `Since`, `Deadline` from the judge; acts `stop` (confirm). Children: one
+requirement, a spent conflict or an abandoned route, each a decision), Done, Failed (stopped); `WaitsOn`, `Since`, `Deadline` from the judge; acts `stop` (confirm) while a candidate is in hand
+(Prove, Land): the owner's stop sends it back to Build as a `Red` (`stopped`), ending what proves or lands it and withdrawing what it asked (a red clears the open
+ask); only the line's stop ends a run (`StopAsync`). Children: one
 row per requirement (kind `requirement`), each with its outcome and evidence (which agent and tier read it, which gate
 ran, and when), and each names its quest by `Subject`; the requirement a gate runs for offers `stop` (the run's). Beside them stand what works for the run, as actors the
 session rail lists: a row of kind `process` for the gate that runs now and one of kind `reader` for the agent that reads (the tier that ran once it has answered); and, for

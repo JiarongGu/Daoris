@@ -106,13 +106,16 @@ public interface IRoutes
 /// <summary>The roles a casting row names, the one list: a repository's set-up casts them and the Settings page offers them to the risk policy.</summary>
 public static class CastRoles
 {
-    public static readonly IReadOnlyList<string> All = ["builder", "reader", "permissions", "supervisor", "panel"];
+    public const string Builder = "builder";
+    public static readonly IReadOnlyList<string> All = [Builder, "reader", "permissions", "supervisor", "panel"];
+    /// <summary>The harness modes a casting row names for the role whose holder runs in one, the builder (the others answer read-only): `own`, the default, is never written.</summary>
+    public static readonly IReadOnlyList<string> Modes = ["own", "full", "ask"];
 }
 
 /// <summary>The one wording of a role and of a place, as `Actors.Worded` is of an actor: a role Daoris names is its catalogue word (`role.&lt;id&gt;`), one a workspace configured stands as written; the machine is `place.machine`, any other place `place.named` with its path past the machine (a repository's, `machine/&lt;name&gt;`, or a workspace's: the path alone never says which, so the words do not).</summary>
 public static class Wording
 {
-    static readonly HashSet<string> Named = [.. CastRoles.All, "build", "intake", "desk"];
+    static readonly HashSet<string> Named = [.. CastRoles.All, "intake", "desk"];
     public static Rows.Words Role(string role) => Named.Contains(role) ? new("role." + role) : new("role.named", new Dictionary<string, string> { ["role"] = role });
     public static Rows.Words Place(string place) => place == "machine" ? new("place.machine") : new("place.named", new Dictionary<string, string> { ["name"] = place.StartsWith("machine/", StringComparison.Ordinal) ? place[8..] : place });
 }

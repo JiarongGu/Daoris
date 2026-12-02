@@ -193,7 +193,7 @@ public class HolderTests
         await work.RevisitAsync(Ct);   // what a change of the casting calls: the holder that failed is not the one it moves the question to
         rig.Clock.Now = asked.AddMinutes(119);
         await work.RevisitAsync(Ct);
-        Assert.Equal(RowState.Waiting, (await TheRow(work, id)).State);
+        Assert.Equal((RowState.NeedsYou, "work.waits.vacant"), ((await TheRow(work, id)).State, (await TheRow(work, id)).WaitsOn?.Words?.Key));   // vacant: shown, not yet the owner's to answer
         rig.Clock.Now = asked.AddMinutes(121);
 
         var row = await TheRow(work, id);

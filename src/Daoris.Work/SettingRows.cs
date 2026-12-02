@@ -11,10 +11,11 @@ namespace Daoris.Work;
 /// A press on a policy row proposes: the owner's picks are laid over the record as it stands and proposed to the policy, which keeps the one standing proposal in its log
 /// (`proposal/policy`, a decision card whose held *Accept* is the owner's channel alone, judged by the policy itself and never by this class). The rules of the one ruler
 /// for permission asks stand in one list (`rule/&lt;hash&gt;`), each its pattern in a field the owner saves, its answer and scope, who made it and when, its uses and a held
-/// *Remove* the owner's channel alone takes. Nothing here judges an act.</summary>
+/// *Remove* the owner's channel alone takes. Each builder's casting row offers its harness mode (`mode/&lt;place&gt;/builder`: own, full or ask), the pick written to that
+/// row. Nothing here judges an act.</summary>
 sealed class SettingRows
 {
-    const string Machine = "machine", ProposalId = "proposal/policy", Answering = "answer:";
+    const string Machine = "machine", ProposalId = "proposal/policy", Answering = "answer:", Roles = "roles";
 
     readonly Policy policy;
     readonly Casting casting;
@@ -59,6 +60,8 @@ sealed class SettingRows
             }
         }
         foreach (var (name, fallback, _, _) in Casting.Numbers) rows.Add(NumberRow(name, fallback));
+        if (casting.Read() is { Readable: true } table)
+            foreach (var holder in table.Rows.Where(r => r.Role == CastRoles.Builder)) rows.AddRange(ModeRows(holder));
         return rows;
     }
 
@@ -150,6 +153,27 @@ sealed class SettingRows
         return (card, changes);
     }
 
+    /// <summary>A builder's casting row's harness mode, its role and place in the reader's words, its holder the detail.</summary>
+    IEnumerable<Row> ModeRows(Holder holder)
+    {
+        var id = $"mode/{holder.Place}/{holder.Role}";
+        foreach (var mode in CastRoles.Modes)
+            yield return Made(new Row($"{id}/{mode}", "choice", 0, Text.Of($"work.setting.mode.{mode}"), null, RowState.Idle, null, null, null, [], read, [], Shape.Line, Roles));
+        var label = new Words("work.setting.mode", null, new Dictionary<string, Words> { ["role"] = Wording.Role(holder.Role), ["place"] = Wording.Place(holder.Place) });
+        var form = new FormSpec(new RowAct("set", Say("work.setting.act.set"), false), "value", label, 0, "value", Say("work.setting.mode.pick"), Initial: $"{id}/{holder.Mode}");
+        yield return Made(new Row(id, "setting", 0, new Text(label, null), Text.Of("work.setting.mode.holder", new Dictionary<string, string> { ["agent"] = holder.Agent }), RowState.Idle, null, null, null,
+            [], read, [.. CastRoles.Modes.Select(m => $"{id}/{m}")], Shape.Setting, Roles, null, form, holder.Mode));
+    }
+
+    /// <summary>The pick of a builder row's mode, written to that row as it stands (own as no mode at all).</summary>
+    Words? Mode(Row row, Press press)
+    {
+        var (place, role) = (row.Id["mode/".Length..row.Id.LastIndexOf('/')], row.Id[(row.Id.LastIndexOf('/') + 1)..]);
+        if (Field(press) is not { } picked || !picked.StartsWith(row.Id + "/", StringComparison.Ordinal) || !CastRoles.Modes.Contains(picked[(row.Id.Length + 1)..])) return Say(WorkWords.RefusedField);
+        if (casting.Read().Rows.FirstOrDefault(r => r.Place == place && r.Role == role) is not { } h) return Say(WorkWords.RefusedRow);
+        return casting.Write(place, [(role, new Casted(h.Agent, h.Account, h.Model, h.Effort, picked[(row.Id.Length + 1)..]))]) ? null : Say("work.setting.refused.unreadable");
+    }
+
     Row NumberRow(string name, double fallback)
     {
         var raw = casting.Setting(name) is { } r && Casting.Valid(name, r) ? r : (double?)null;
@@ -164,7 +188,7 @@ sealed class SettingRows
 
     async Task<Words?> Pressed(Row row, Press press, CancellationToken ct)
     {
-        try { return row.Id == ProposalId || row.Kind == "rule" ? await Settle(row, press, ct) : row.Id.StartsWith("risk/", StringComparison.Ordinal) ? Propose(row, press) : Number(row, press); }
+        try { return row.Id == ProposalId || row.Kind == "rule" ? await Settle(row, press, ct) : row.Id.StartsWith("risk/", StringComparison.Ordinal) ? Propose(row, press) : row.Id.StartsWith("mode/", StringComparison.Ordinal) ? Mode(row, press) : Number(row, press); }
         catch (WorkRefusedException e) { return e.Reason; }
     }
 

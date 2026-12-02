@@ -76,8 +76,9 @@ public interface ICopies
     Task<LandedWork> WorkOfAsync(RepoId repo, string commit, string from, CancellationToken ct);
     /// <summary>What Daoris made on the repository for a line that landed and no longer needs: the named branches and every copy's own (`k-&lt;n&gt;`) that no
     /// copy holds, each only where Copies' proof finds its tip on the line; any other branch, one with unlanded work, and every copy (bounded by the limits
-    /// and the row's remove, its built files kept) stay.</summary>
-    Task TidyAsync(RepoId repo, string line, IReadOnlyList<string> branches, CancellationToken ct);
+    /// and the row's remove, its built files kept) stay; each of <paramref name="spare"/> (a proof copy's, whose work the line's own branch keeps) goes whatever its tip.
+    /// Returns the named branches that stay, holding work that is not on the line.</summary>
+    Task<IReadOnlyList<string>> TidyAsync(RepoId repo, string line, IReadOnlyList<string> branches, IReadOnlyList<string> spare, CancellationToken ct);
     /// <summary>A builder's own git tools on its held copy, read in-process with options Daoris fixes: its branch and each changed file; a unified diff of the work
     /// (or, staged, of the index), narrowed to paths relative to the copy taken literally; the newest commits (at most 50), narrowed to those that touched the paths.
     /// Bounded as <see cref="ToolOutput"/> says. Each refuses a copy that is not held.</summary>

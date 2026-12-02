@@ -35,6 +35,7 @@ namespace Daoris.Lines;
 [JsonDerivedType(typeof(Closed), "closed")]
 [JsonDerivedType(typeof(LandedFiles), "landed-files")]
 [JsonDerivedType(typeof(Tidied), "tidied")]
+[JsonDerivedType(typeof(SaidDone), "said-done")]
 [JsonDerivedType(typeof(OwnerAsked), "owner-asked")]
 [JsonDerivedType(typeof(OwnerAnswered), "owner-answered")]
 [JsonDerivedType(typeof(Called), "called")]
@@ -112,8 +113,11 @@ public sealed record Decided(string Role, string Question, Daoris.Kernel.Outcome
 public sealed record Waits(string Why) : LineFact;
 /// <summary>A part ended on a provider failure that passes: the try numbered Try (from one) goes in this conversation at At. A turn that ends ends the count.</summary>
 public sealed record Retrying(int Part, int Try, DateTimeOffset At) : LineFact;
-/// <summary>Why the line stopped: Said, where its run's stop gave the reason in the catalogue's words, is what the story says; else the reason as written.</summary>
-public sealed record Stopped(string Reason, Daoris.Kernel.Rows.Words? Said = null) : LineFact;
+/// <summary>Why the line stopped: Said, where its run's stop gave the reason in the catalogue's words, is what the story says; else the reason as written. Unchanged: the
+/// owner's Finish of a line that changed nothing, which ends it Done with nothing to land.</summary>
+public sealed record Stopped(string Reason, Daoris.Kernel.Rows.Words? Said = null, bool Unchanged = false) : LineFact;
+/// <summary>The builder said, through its `done` tool, that its ask needs no commit, and why: no word asks it to commit after.</summary>
+public sealed record SaidDone(string Why) : LineFact;
 /// <summary>A stopped line's run is stopped, its copy returned and its quest declined.</summary>
 public sealed record Released : LineFact;
 /// <summary>The run landed the candidate on the line at this tip; the quest is not closed until Closed. Before is the line's tip before it landed, where the
@@ -123,8 +127,9 @@ public sealed record LandedOn(string Tip, string Line, string Candidate, string?
 public sealed record LandedFiles(string Commit, string Message, IReadOnlyList<LandedChange> Files) : LineFact;
 /// <summary>A file a landing changed, as the line keeps it: its path (a rename `old → new`), the lines added and removed, or that it is binary.</summary>
 public sealed record LandedChange(string Path, int Added, int Removed, bool Binary);
-/// <summary>The run returned the landed line's copy and what Daoris made for the line was tidied (or git would not): a line found closed without it is watched again.</summary>
-public sealed record Tidied : LineFact;
+/// <summary>The run returned the line's copy, landed or stopped, and what Daoris made for the line was tidied (or git would not): a line found over without it is watched
+/// again. Kept names the line's branches that stay, holding work that is not on the line.</summary>
+public sealed record Tidied(IReadOnlyList<string>? Kept = null) : LineFact;
 /// <summary>The quest closed Done on this landed tip.</summary>
 public sealed record Closed(string Tip) : LineFact;
 /// <summary>A builder's permission ask went to the owner as this question; the line needs them until it is answered (or its part ends).</summary>
@@ -151,7 +156,8 @@ internal sealed record LineState(
     int Failures, string? FailedWhy, DateTimeOffset? FailedAt, bool PlaceAsked, IReadOnlyList<string> OwnerAsks,
     int Tries, DateTimeOffset? RetryAt, string? TransientAsk, DateTimeOffset Since, int? StoppedTurn = null, bool Woken = false, DateTimeOffset StateSince = default,
     string? TransientQuestion = null, int Faults = 0, DateTimeOffset? FaultAt = null, IReadOnlyList<string>? TransientAsks = null, int Calls = 0,
-    DateTimeOffset? AskedUntil = null, bool Redded = false, LandedFiles? Work = null, IReadOnlyList<string>? Says = null, bool Tidied = false)
+    DateTimeOffset? AskedUntil = null, bool Redded = false, LandedFiles? Work = null, IReadOnlyList<string>? Says = null, bool Tidied = false,
+    bool Unchanged = false, bool SaidDone = false, IReadOnlyList<string>? Kept = null)
 {
     public bool Changed => Work is not null;
     /// <summary>Text as the builder is told it: where the whole is in a file, that file named after it. No row shows the file.</summary>
@@ -231,12 +237,13 @@ internal sealed record LineState(
                 Waits w => state with { Waits = w.Why },
                 Handing h => state with { HandingTo = h.Agent },
                 Called c => state with { Calls = state.Calls + 1, Says = c is { Tool: "say", Question: { } q } ? [.. state.Says ?? [], q] : state.Says },
-                Stopped s => state with { Stopped = s.Reason, Running = false },
+                Stopped s => state with { Stopped = s.Reason, Running = false, Unchanged = s.Unchanged },
+                Daoris.Lines.SaidDone => state with { SaidDone = true },
                 Daoris.Lines.Released => state with { Released = true, Waits = null },
                 LandedOn l => state with { Landing = l },
                 Closed c => state with { Tip = c.Tip, Waits = null },
                 LandedFiles f => state with { Work = f },
-                Daoris.Lines.Tidied => state with { Tidied = true },
+                Daoris.Lines.Tidied t => state with { Tidied = true, Kept = t.Kept },
                 _ => state,
             }) with { Since = at };
             // What a turn spent counts whatever came of it: a stopped turn's, and what a part's end holds.

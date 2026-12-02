@@ -82,7 +82,7 @@ public sealed class Lines : ILines, IDisposable
     sealed class Deeds(Lines lines) : ILineDeeds
     {
         public Task SayAsync(string line, string words, Level level, CancellationToken ct) => lines.SayAsync(new LineId(line), words, level, LinesOptions.Owner, ct);
-        public Task StopAsync(string line, CancellationToken ct) => lines.StopAsync(new LineId(line), "stopped from the window", ct);
+        public Task StopAsync(string line, CancellationToken ct) => lines.Find(new LineId(line)).StopAsync("The owner stopped this line.", ct, new Words(LinesWords.StoppedOwner));
         public Task HandOverAsync(string line, string agent, CancellationToken ct) => lines.HandOverAsync(new LineId(line), new AgentId(agent), LinesOptions.Owner, ct);
         public Task WithdrawAsync(string line, int word, CancellationToken ct) => lines.Find(new LineId(line)).WithdrawAsync(word, ct);
         public Task RewordAsync(string line, int word, string words, CancellationToken ct) => lines.Find(new LineId(line)).RewordAsync(word, words, ct);

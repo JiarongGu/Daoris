@@ -246,6 +246,6 @@ public class HostTests
     {
         var words = new Kernel.Rows.Words("k", new Dictionary<string, string> { ["role"] = "{by}" }, new Dictionary<string, Kernel.Rows.Words> { ["by"] = new("actor.agent", new Dictionary<string, string> { ["role"] = "builder" }) });
 
-        Assert.Equal("k role={by} by=(actor.agent role=build)", RowsText.Say(words));
+        Assert.Equal("k role={by} by=(actor.agent role=builder)", RowsText.Say(words));
     }
 }

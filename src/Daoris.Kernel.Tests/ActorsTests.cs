@@ -36,7 +36,7 @@ public class ActorsTests
         string Say(string? id) { var w = actors.Describe(id); return w.Key + string.Concat((w.Args ?? new Dictionary<string, string>()).Concat((w.Parts ?? new Dictionary<string, Words>()).Select(p => KeyValuePair.Create(p.Key, p.Value.Key + string.Concat((p.Value.Args ?? new Dictionary<string, string>()).Values.Select(v => ":" + v))))).OrderBy(a => a.Key).Select(a => $" {a.Key}={a.Value}")); }
 
         Assert.Equal("actor.holder agent=claude-code role=role.permissions", Say(holder.Id));
-        Assert.Equal("actor.agent agent=codex role=role.build", Say(builder.Id));
+        Assert.Equal("actor.agent agent=codex role=role.builder", Say(builder.Id));
         Assert.Equal("actor.job.delivery", Say(job.Id));
         Assert.Equal("actor.job.background", Say(actors.Mint(ActorKind.Job, null, false, new ActorScope()).Id));
         Assert.Equal("actor.job role=role.named:odd", Say(actors.Mint(ActorKind.Job, null, false, new ActorScope("odd")).Id));

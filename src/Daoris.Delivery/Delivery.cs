@@ -80,7 +80,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
         clock = options.Clock ?? new SystemClock();
         held = options.Held ?? new HeldProcesses(Path.Combine(options.State, "processes"), clock);
         folder = Path.Combine(options.State, "runs");
-        rows = new DeliveryRows(BuildRows, (id, ct) => StopAsync(new RunId(id), "stopped from the window", ct), clock);
+        rows = new DeliveryRows(BuildRows, SendBackAsync, clock);
         woken = options.Bus?.Subscribe(new Subscriber("delivery", [WakeKind[..WakeKind.IndexOf('@')]], (told, _) =>
         {
             Wake(told.Subject);   // the act runs on its own: a gate may take a quarter of an hour, past any handler's bound
@@ -124,6 +124,19 @@ public sealed partial class Delivery : IDelivery, IDisposable
         if (state.Stopped is null && state.Landed is null) Append(run.Value, new Stopped(reason));
         lock (sync) { if (stops.TryGetValue(run.Value, out var running)) running.Cancel(); }   // ends the gate's process tree, or the reader
         await ActAsync(run.Value, ct);   // an act in flight acts once more when what it runs has ended, and returns the copies
+    }
+
+    /// <summary>The requirement of the red the owner's stop of a run writes.</summary>
+    public const string OwnerStop = "stopped";
+
+    /// <summary>The owner's stop of a run: its candidate goes back to its builder as a red, what proves or lands it ends, and what it asked is withdrawn. The run
+    /// waits on Build for the next candidate; only the line's own stop ends the run.</summary>
+    async Task SendBackAsync(string id, CancellationToken ct)
+    {
+        if (Fold(id) is { Stopped: null, Landed: null, Red: null, Candidate: { } candidate })
+            Append(id, new Red(OwnerStop, "The owner stopped this run before it landed. Go on as the owner says next; whatever you commit is submitted again.", candidate.Commit));
+        lock (sync) { if (stops.TryGetValue(id, out var running)) running.Cancel(); }   // ends the gate's process tree, or the reader
+        await ActAsync(id, ct);   // takes what the run asked, owed now
     }
 
     public Waiting Judge(RunId run) => Judgement.Of(Fold(run.Value), Requirements(Fold(run.Value)));

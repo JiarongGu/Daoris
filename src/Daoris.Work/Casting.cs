@@ -42,18 +42,19 @@ sealed record CastTable(IReadOnlyList<Holder> Rows, bool Readable, double Vacanc
 
     /// <summary>The holder of the question's role, else the supervisor of its repository, its workspace, then the machine; what was
     /// tried, and why each could not, goes with a miss. A normalized place always ends at the machine. A question put to one agent's row
-    /// (<paramref name="agent"/>) stands there or nowhere.</summary>
-    public (Holder? Holder, IReadOnlyList<Tried> Tried) Walk(string role, string place, string? agent = null)
+    /// (<paramref name="agent"/>) stands there or nowhere. A holder <paramref name="failed"/> names is passed over, as one that already could not answer.</summary>
+    public (Holder? Holder, IReadOnlyList<Tried> Tried) Walk(string role, string place, string? agent = null, Func<Holder, bool>? failed = null)
     {
+        failed ??= _ => false;
         var tried = new List<Tried>();
         var why = Readable ? "unset" : "unreadable";
         if (agent is not null) return All(role, place).FirstOrDefault(h => h.Agent == agent) is { } own ? (own, tried) : (null, [new Tried(role, place, why)]);
-        if (Find(role, place) is { } direct) return (direct, tried);
+        if (Covering(role, place).FirstOrDefault(h => !failed(h)) is { } direct) return (direct, tried);
         tried.Add(new Tried(role, place, why));
         if (role == "supervisor") return (null, tried);
         for (var level = place; ; level = level[..level.LastIndexOf('/')])
         {
-            if (Rows.FirstOrDefault(r => r.Role == "supervisor" && r.Place == level) is { } row) return (row, tried);
+            if (Rows.FirstOrDefault(r => r.Role == "supervisor" && r.Place == level && !failed(r)) is { } row) return (row, tried);
             tried.Add(new Tried("supervisor", level, why));
             if (!level.Contains('/')) return (null, tried);
         }

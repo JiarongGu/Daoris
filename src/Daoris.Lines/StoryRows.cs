@@ -90,6 +90,7 @@ internal static class StoryRows
         PartOpened p => (Say(LinesWords.StoryPartOpened, ("agent", p.Agent), ("account", p.Account)), null),
         // A red Delivery relays: what is red in words (a gate by its name, and that the line's declaration runs it where the candidate moved it), its output under it
         // as written; where the rest of it is in a file, an ellipsis (the file is the builder's alone).
+        Said { By: "delivery", Red: Daoris.Delivery.Delivery.OwnerStop } => (Say(LinesWords.StoryRedStopped), null),   // the owner's own press: the catalogue's words, no English of Daoris's
         Said { By: "delivery", Red: { } red } s => (Text.Written(Cut((s.Words.StartsWith(red + IsRed, StringComparison.Ordinal) ? s.Words[(red.Length + IsRed.Length)..] : s.Words) + (s.Rest is null ? "" : "…"))),
             red switch { "reader" => Say(LinesWords.StoryRedReader), "conflict" => Say(LinesWords.StoryRedConflict), "route" => Say(LinesWords.StoryRedRoute),
                 _ => Say(s.Key?.EndsWith(":moved", StringComparison.Ordinal) == true ? LinesWords.StoryRedGateMoved : LinesWords.StoryRedGate, ("gate", red)) }),
@@ -97,6 +98,7 @@ internal static class StoryRows
         TurnEnded t => (Text.Written(t.Rest is null ? t.Last : t.Last + "…"), Say(LinesWords.StoryTurn, ("part", t.Part.ToString(CultureInfo.InvariantCulture)))),   // whole, as its turn kept it
         PartEnded e => (new Text(new Words(LinesWords.StoryPartEnded, new Dictionary<string, string> { ["part"] = e.Part.ToString(CultureInfo.InvariantCulture) }, new Dictionary<string, Words> { ["how"] = LinesWords.Ended(e.How) }), null), null),
         Submitted s => (Say(LinesWords.StorySubmitted, ("commit", Short(s.Commit))), Text.Written(s.Commit)),   // a rule says the short commit; its detail keeps the whole
+        Stopped { Unchanged: true } => (Say(LinesWords.StoryUnchanged), null),
         Stopped s => (s.Said is { } why ? new Text(new Words(LinesWords.StoryStopped, null, new Dictionary<string, Words> { ["why"] = why }), null) : Say(LinesWords.StoryStopped, ("why", s.Reason)), null),   // a run's stop in its own words
         LandedOn l => (Say(LinesWords.StoryLanded, ("tip", Short(l.Tip))), Text.Written(l.Tip)),
         Closed c => (Say(LinesWords.StoryClosed, ("tip", Short(c.Tip))), Text.Written(c.Tip)),

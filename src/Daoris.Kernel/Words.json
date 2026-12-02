@@ -24,7 +24,6 @@
   "outcome.timedout": { "en": "no answer in time", "zh": "未按时答复" },
   "outcome.broken": { "en": "could not be answered", "zh": "无法答复" },
   "role.builder": { "en": "builder", "zh": "构建者" },
-  "role.build": { "en": "builder", "zh": "构建者" },
   "role.reader": { "en": "reader", "zh": "审阅者" },
   "role.supervisor": { "en": "supervisor", "zh": "主管" },
   "role.permissions": { "en": "permissions reviewer", "zh": "权限审核者" },

@@ -190,9 +190,11 @@ internal sealed class Keeper : IDisposable
     }
 
     /// <summary>Once a line landed: each named branch and each slot's own (`k-&lt;n&gt;`) that no slot holds goes where <paramref name="landed"/> finds its tip on the
-    /// line. Nothing else is touched, nothing unlanded, and no slot: the free ones are bounded by the limits and the row's remove, and keep their built files.</summary>
-    public async Task TidyAsync(string line, IReadOnlyList<string> branches, Func<string, bool> landed, CancellationToken ct)
+    /// line, and each spare one whatever its tip. Nothing else is touched, nothing unlanded, and no slot: the free ones are bounded by the limits and the row's remove, and
+    /// keep their built files. The named branches that stay are returned.</summary>
+    public async Task<IReadOnlyList<string>> TidyAsync(string line, IReadOnlyList<string> branches, IReadOnlyList<string> spare, Func<string, bool> landed, CancellationToken ct)
     {
+        var kept = new List<string>();
         await Locked(() =>
         {
             HashSet<string> held;
@@ -201,13 +203,15 @@ internal sealed class Keeper : IDisposable
             {
                 using var git = SlotGit.OpenTrusted(main);
                 foreach (var branch in git.Branches.Where(b => !b.IsRemote && b.FriendlyName != line && !held.Contains(b.FriendlyName)
-                    && (branches.Contains(b.FriendlyName) || b.FriendlyName.StartsWith("k-", StringComparison.Ordinal) && int.TryParse(b.FriendlyName[2..], out _))).ToList())
-                    if (git.Head.CanonicalName != branch.CanonicalName && landed(branch.Tip.Sha)) git.Branches.Remove(branch);
+                    && (branches.Contains(b.FriendlyName) || spare.Contains(b.FriendlyName) || b.FriendlyName.StartsWith("k-", StringComparison.Ordinal) && int.TryParse(b.FriendlyName[2..], out _))).ToList())
+                    if (git.Head.CanonicalName != branch.CanonicalName && (spare.Contains(branch.FriendlyName) || landed(branch.Tip.Sha))) git.Branches.Remove(branch);
+                    else if (branches.Contains(branch.FriendlyName)) kept.Add(branch.FriendlyName);
                 return 0;
             });
             return 0;
         }, ct);
         WakeAll();
+        return kept;
     }
 
     // ---- inside, all under the gate ----

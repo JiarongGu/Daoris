@@ -69,10 +69,24 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
             async (a, ct) =>
             {
                 var words = CopyPaths.Scrubbed(a["words"], copy.Path);   // as rows show it
-                var question = await Options.Supervision.TellAsync(Decider.BuildRole, id, words, ct);
+                var question = await Options.Supervision.TellAsync(CastRoles.Builder, id, words, ct);
                 Append(new Called("say", words, question is null ? null : Daoris.Kernel.Outcome.Pass, Question: question));   // its answer is owed the builder, across a restart
                 if (question is not null) Hear(question);
-                return question is null ? "nobody supervises the build role" : "told";   // what the builder reads; the row says it in the reader's language
+                return question is null ? "nobody supervises the builder role" : "told";   // what the builder reads; the row says it in the reader's language
+            }),
+        new("done", "Say the ask is done and needs no commit: what it asks changes nothing, or is already so. The line stops asking you to commit, and the owner may "
+            + "finish it with nothing to land. Never use it for work you changed: commit that, and it is submitted.", ["why"],
+            async (a, ct) =>
+            {
+                var why = CopyPaths.Scrubbed(a["why"], copy.Path);
+                if (State.Submitted is not null || await Options.Copies.HeadOfAsync(copy, ct) != State.Started.Base)
+                {
+                    Append(new Called("done", why, Daoris.Kernel.Outcome.Refused, Reason: LinesWords.RefusedCommitted));
+                    return "Not noted: your branch holds commits, which land through delivery. End your turn and they are submitted.";
+                }
+                Append(new SaidDone(why));
+                Append(new Called("done", why, Daoris.Kernel.Outcome.Pass));
+                return "Noted: nobody asks you to commit now. End your turn; the owner may finish the line with nothing to land.";
             }),
         .. Own.Tools,
     ];
@@ -176,14 +190,14 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
     {
         var state = State;
         agent ??= AgentOf(state);
-        // The model and effort are the cast row's for the build role, where the row is for the agent that opens (a model names one agent's own).
+        // The model and effort are the cast row's for the builder role, where the row is for the agent that opens (a model names one agent's own).
         // The harness mode is the role's whatever the agent: `own` (the default) sets none, `full` is its full access, `ask` its ask mode, whose asks go to the
         // judge. What the part records is the mode the agent reported running in, never the one asked for.
-        var cast = Options.Casting.Of(Decider.BuildRole, new RepoId(state.Started.Repo));
+        var cast = Options.Casting.Of(CastRoles.Builder, new RepoId(state.Started.Repo));
         var tier = cast is not null && cast.Agent == agent.Value ? cast : null;
         // A builder is an actor of its own; a part that goes on from an earlier one (a resume, a part after a restart, a hand-over) is of that part's family, the first of a line a fresh one.
         var previous = state.Parts.LastOrDefault()?.Actor is { } before ? Options.Actors.Get(before) : null;
-        var actor = Options.Actors.Mint(ActorKind.Agent, previous, previous is not null, new ActorScope(Decider.BuildRole, id, state.Started.Repo, agent.Value));
+        var actor = Options.Actors.Mint(ActorKind.Agent, previous, previous is not null, new ActorScope(CastRoles.Builder, id, state.Started.Repo, agent.Value));
         var tools = ToolsOf(actor);
         var started = await Options.Agents.StartAsync(new StartRequest(agent, account, copy.Path, prompt, tier?.Model, tier?.Effort, resume,
             tools, (ask, _) => Asks.PermitAsync(ask, actor, Life),
@@ -352,15 +366,22 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
     /// <summary>A queued word goes now: one fact raises it, under the same gate hold as the decision any word of the owner's at that level gets.</summary>
     public Task SendNowAsync(int word, CancellationToken ct) => Keep(state => { Queued(state, word); return new Hastened(word); }, ct);
 
-    /// <summary>The owner's *Finish*: Daoris's words to wrap up, held for the end of a turn, which this never starts.</summary>
-    public Task FinishAsync(CancellationToken ct) => WithGate(() =>
+    /// <summary>The owner's *Finish*: Daoris's words to wrap up, held for the end of a turn, which this never starts. A line whose builder said its ask needs no
+    /// commit, idle with nothing committed, ends Done with nothing to land instead.</summary>
+    public async Task FinishAsync(CancellationToken ct)
     {
-        var state = State;
-        if (state.Over) throw Refused("over", "the line is over");
-        if (state.Finishing) throw Refused("asked", "finishing is asked already");
-        Append(new Finishing(state.Words.Count + 1, Options.Actors.Owner.Id));
-        return Task.CompletedTask;
-    }, ct);
+        var unchanged = false;
+        await WithGate(async () =>
+        {
+            var state = State;
+            if (state.Over) throw Refused("over", "the line is over");
+            unchanged = state is { SaidDone: true, Running: false, Submitted: null } && await Options.Copies.HeadOfAsync(copy, ct) == state.Started.Base;
+            if (unchanged) return;
+            if (state.Finishing) throw Refused("asked", "finishing is asked already");
+            Append(new Finishing(state.Words.Count + 1, Options.Actors.Owner.Id));
+        }, ct);
+        if (unchanged) await StopAsync("The owner finished the line with nothing to land.", ct, unchanged: true);
+    }
 
     /// <summary>The owner's *Stop the turn*: the running turn is cancelled, nothing is told, and the line waits for their next word.</summary>
     public async Task StopTurnAsync(CancellationToken ct)
@@ -519,7 +540,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
             if (state.Waits != "ended:" + EndKind.Transient) Append(new Waits("ended:" + EndKind.Transient));
             if (state.TransientAsk is null)
             {
-                var question = await Options.Supervision.AskAsync(Decider.BuildRole, id, $"The provider kept failing after {state.Tries} tries in the conversation.", Life, $"transient/{end.Id}");   // this episode's own
+                var question = await Options.Supervision.AskAsync(CastRoles.Builder, id, $"The provider kept failing after {state.Tries} tries in the conversation.", Life, $"transient/{end.Id}");   // this episode's own
                 Append(new Asked("transient", question is not null, question));
             }
             if (State.TransientQuestion is { } asked) _ = Heard(asked);   // its answer wakes the line
@@ -688,7 +709,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         }
         if (state.Failures >= 3 && !state.PlaceAsked)
         {
-            var supervised = await Options.Supervision.AskAsync(Decider.BuildRole, id, $"The next part of the line could not be opened: {state.FailedWhy}", Life);
+            var supervised = await Options.Supervision.AskAsync(CastRoles.Builder, id, $"The next part of the line could not be opened: {state.FailedWhy}", Life);
             Append(new Asked("place", supervised is not null));
         }
         if (state.Parts.Count == 0) await OpenFirstHeldAsync(false);
@@ -737,7 +758,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
                             break;
                         case DeliveryStopped stopped when !State.Over: await StopAsync(stopped.Reason, Life, stopped.Said); break;
                         case Returned:
-                            await TidyAsync();
+                            await TidyAsync(line);
                             return;
                     }
                 }
@@ -766,22 +787,33 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
             part = current;
         }
         finally { gate.Release(); }
-        if (part is { Ended.Task.IsCompleted: false }) await part.Run.FinishAsync();
+        await EndPartAsync(part);
         await ReturnRetakenAsync();
     }
 
-    /// <summary>Once the run returned a landed line's copy: what Daoris made for the line on the repository is removed (Copies' `TidyAsync`), and what landed is the
-    /// line's to state. Git's refusal is no fault (a copy's branch is taken up by the next landed line's tidy); any other is, and a restart watches the line again.</summary>
-    async Task TidyAsync()
+    /// <summary>A line that is over ends its part at once (a turn that runs is stopped, so it takes up nothing more), and every ask of its builder still waiting is
+    /// withdrawn and none is put again.</summary>
+    async Task EndPartAsync(Part? part)
     {
-        if (State is not { Landing: { } on, Tidied: false } state) return;
-        try { await Options.Copies.TidyAsync(new RepoId(state.Started.Repo), on.Line, [state.Started.Branch, "prove/" + run.Value], Life); }
-        catch (CopyRefusedException) { }
-        Append(new Tidied());
+        Asks.End();
+        if (part is { Ended.Task.IsCompleted: false }) await part.Run.CancelAsync();
     }
 
-    /// <summary>Stops the part and the run (which returns its copy), then declines the quest with the reason; `said` is the reason in the catalogue's words, where the run gave them.</summary>
-    public async Task StopAsync(string reason, CancellationToken ct, Daoris.Kernel.Rows.Words? said = null)
+    /// <summary>Once the run returned the copy of a line that landed or stopped: what Daoris made for the line on the repository is removed (Copies' `TidyAsync`: the
+    /// proof copy's branch whatever its tip, the line's own where its work is on the line), and the branches that stay are the line's to say. Git's refusal is no fault
+    /// (a copy's branch is taken up by the next tidy); any other is, and a restart watches the line again.</summary>
+    async Task TidyAsync(string? line)
+    {
+        if (State is not { Over: true, Tidied: false } state || (state.Landing?.Line ?? line) is not { } on) return;
+        IReadOnlyList<string> kept = [];
+        try { kept = await Options.Copies.TidyAsync(new RepoId(state.Started.Repo), on, [state.Started.Branch], ["prove/" + run.Value], Life); }
+        catch (CopyRefusedException) { }
+        Append(new Tidied(kept.Count == 0 ? null : kept));
+    }
+
+    /// <summary>Stops the part and the run (which returns its copy), then declines the quest with the reason, or, unchanged (the owner's Finish of a line that changed
+    /// nothing), closes it Done with nothing landed; `said` is the reason in the catalogue's words, where the run or the window gave them.</summary>
+    public async Task StopAsync(string reason, CancellationToken ct, Daoris.Kernel.Rows.Words? said = null, bool unchanged = false)
     {
         Part? part;
         await gate.WaitAsync(ct);
@@ -789,11 +821,11 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         {
             var state = State;
             if (state.Stopped is not null || state.Tip is not null) return;
-            Append(new Stopped(reason, said));
+            Append(new Stopped(reason, said, unchanged));
             part = current;
         }
         finally { gate.Release(); }
-        if (part is { Ended.Task.IsCompleted: false }) await part.Run.CancelAsync();
+        await EndPartAsync(part);
         await Guarded(() => ReleaseAsync(ct));   // the line is stopped; what its release could not do, the fault's timer does again
     }
 
@@ -802,7 +834,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         var state = State;
         if (state.Stopped is not { } reason || state.Released) return;
         await Options.Delivery.StopAsync(run, reason, ct);
-        await Options.Work.CloseAsync(new QuestId(state.Started.Quest), new Closing.Declined(string.IsNullOrWhiteSpace(reason) ? "stopped" : reason), ct);
+        await Options.Work.CloseAsync(new QuestId(state.Started.Quest), state.Unchanged ? new Closing.Unchanged(Options.Actors.Owner.Id) : new Closing.Declined(string.IsNullOrWhiteSpace(reason) ? "stopped" : reason), ct);
         await TakeOwedAsync();
         Append(new Released());
         await ReturnRetakenAsync();
@@ -854,7 +886,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
     /// start, a try or a reset due).</summary>
     public void Resume()
     {
-        if (State is { Over: false } or { Landing: not null, Tidied: false }) Watch();
+        if (State is { Over: false } or { Tidied: false }) Watch();
         _ = LookAsync(Life);
     }
 

@@ -55,6 +55,7 @@
   "views.setting.language": { "en": "Language", "zh": "语言" },
   "views.setting.risk": { "en": "Risk policy", "zh": "风险策略" },
   "views.setting.machine": { "en": "Machine settings", "zh": "本机设置" },
+  "views.setting.roles": { "en": "Roles", "zh": "角色" },
   "views.place.repository": { "en": "Set up {name}", "zh": "配置 {name}" },
   "views.repository.choices": { "en": "Choices", "zh": "选项" },
   "views.repository.plan": { "en": "The plan", "zh": "计划" },
