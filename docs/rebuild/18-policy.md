@@ -37,7 +37,7 @@ including the glob timeout that applies only on a statement stricter than Allow.
 
 **Effect** is one of:
 - `Allow`: done, nobody asked;
-- `Review`: the `Reviewer` role's holder answers, never the actor's own family;
+- `Review`: the `Reviewer` role's holder answers, never of a maker's lineage or vendor (separation of duties, D395: `Separation.Allows`);
 - `Owner`: root answers.
 
 `Made`, `By`, `Used` and `Uses` are kept on every statement, seed or not: they are what tidying reads (IAM's last
@@ -122,7 +122,7 @@ effects read 直接放行, 交给某角色审 and 问主人.
 | `Kinds` | `Actions` (the closed list of Daoris acts; a statement naming an unknown one is refused) |
 | `Pathed` | stays: only `daoris:line.land` takes Paths |
 
-The enforcement points (`IAnswerers.NeedsOwner`, Lines' `RoleAsk`, Intake, Verbs) ask `IWork.Access`, the one decision point, and change only their type names.
+The enforcement points (`IAnswerers.Reviewer`, Lines' `RoleAsk`, Intake, Verbs) ask `IWork.Access`, the one decision point, and change only their type names.
 
 ## Behaviours (one test each)
 
@@ -158,7 +158,7 @@ names of XACML and Cedar (their semantics, no library: the evaluator is small an
   `policy.*` facts; and the write path with its root-channel check. It is pure evaluation and its store: no question, row or words of another unit, and a refusal is a code
   (`Refusal`) the caller says in its own words.
 - **PEP, the policy enforcement points: the callers.** Work keeps the asking (a review or owner decision becomes a question, as before) and `IWork.Access` hands the one
-  decision point on; Delivery asks through its port (`IAnswerers.NeedsOwner`, which Work answers); Lines asks for a harness ask and a quest's publishing; Host's verbs
+  decision point on; Delivery asks through its port (`IAnswerers.Reviewer`, which Work answers); Lines asks for a harness ask and a quest's publishing; Host's verbs
   write. None of them evaluates for itself.
 - **PIP, the policy information points: the attribute providers.** Lines' `Patterns` (argv lowering, the `{repo}/` places) supplies the command predicates, and a
   landing supplies the paths it changes; Access reads no repository.
@@ -171,7 +171,7 @@ names of XACML and Cedar (their semantics, no library: the evaluator is small an
 
 ## Not yet
 
-- A review effect on `daoris:line.land` is not enforced: `Answerers.NeedsOwner` asks only for owner, as before. The next slice, which makes the requirements statements, takes it up.
+- A review effect on `daoris:line.land` is enforced (D395): `IAnswerers.Reviewer` returns `owner`, the statement's role, or null, and Delivery appends the role as a requirement (folded into a declared requirement or gate of that name), answered under the review rule.
 - The statement facts are in `statements.jsonl`; an old home's `policy.jsonl` (proposal lines) and `risk.json` are never read (compatible-builds).
 
 ## Size

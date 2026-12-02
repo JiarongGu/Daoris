@@ -48,6 +48,8 @@ internal abstract class AgentAdapter
         : mode == ReviewModeId ? Asking.Review : Asking.Own, SettingsFiles(home, cwd).Any(AcpShapes.Allows));
     /// <summary>True for an agent whose turn can say no end: quiet with no call open ends the turn (CODEXWAKE1).</summary>
     public virtual bool QuietEndsTurn => false;
+    /// <summary>The maker of the model behind the agent, as separation of duties reads it: a review never comes from a maker's vendor.</summary>
+    public abstract string Vendor { get; }
     /// <summary>The accounts this agent runs under.</summary>
     public abstract string AccountKey { get; }
     public abstract string? HomeVariable { get; }
@@ -109,6 +111,7 @@ internal sealed class ClaudeAdapter(string profile) : AgentAdapter
     static readonly string[] NotFamilies = ["session", "weekly", "individual spend"];
 
     public override AgentId Id => AgentId.ClaudeCode;
+    public override string Vendor => "anthropic";
     public override string AccountKey => AgentId.ClaudeCode.Value;
     public override string? HomeVariable => "CLAUDE_CONFIG_DIR";
     public override string? MachineHome => Path.Combine(profile, ".claude");
@@ -174,6 +177,7 @@ internal sealed class CodexAdapter(string profile) : AgentAdapter
         RegexOptions.IgnoreCase | RegexOptions.Singleline);
 
     public override AgentId Id => AgentId.CodexAcp;
+    public override string Vendor => "openai";
     public override string AccountKey => "codex";
     public override string? HomeVariable => "CODEX_HOME";
     public override string? MachineHome => Path.Combine(profile, ".codex");
@@ -220,6 +224,7 @@ internal sealed class OpenAiAdapter : AgentAdapter
     public const string BaseUrlVariable = "DAORIS_API_BASE_URL", ModelVariable = "DAORIS_API_MODEL", KeyVariable = "DAORIS_API_KEY";
 
     public override AgentId Id => AgentId.OpenAiCompatible;
+    public override string Vendor => "openai-compatible";   // the endpoint is the account's, so no kind names its maker
     public override string AccountKey => "openai-compatible";
     public override string? HomeVariable => null;
     public override bool ChecksKey => true;

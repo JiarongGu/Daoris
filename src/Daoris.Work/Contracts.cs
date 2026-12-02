@@ -12,6 +12,9 @@ public sealed record WorkOptions(string Home, Bus Bus, IClock? Clock = null, IAc
 
     /// <summary>The roles the host casts at the machine outside any repository's set-up, and the agents and accounts each may be cast to; the window's Settings offers a form for each.</summary>
     public MachineCasting? Machine { get; init; }
+
+    /// <summary>The vendor an agent kind states (the maker of the model behind it), which a holder's actor carries and a review's walk reads; none for a kind it does not know.</summary>
+    public Func<string, string?>? VendorOf { get; init; }
 }
 
 /// <summary>The roles cast at the machine outside set-up, and what may hold them now (read when the rows are built, so a new account shows).</summary>

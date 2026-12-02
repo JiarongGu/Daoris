@@ -7,6 +7,7 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 ## Unreleased
 
+- Separation of duties is written once (`Separation.Allows`, D395): a checker is never of a maker's lineage, and a review is never of a maker's vendor, where a checker is chosen and where an answer is accepted; the vendor is stated by each agent and carried by its actor, a run's makers are its line's parts (hand-overs included), a Review statement on a landing is enforced as a requirement, and set-up's warning reads the agents' vendors.
 - Cleanup of what nothing used: Copies no longer saves or restores on request (return, settle, switch and discard still write saves) and no longer
   walks a slot's files for a byte budget nobody set; the plugins' own owner check is gone (the host's verbs and the views' seat make it); the agent
   door has no allow-for-the-run verdict, and a question to an agent goes through `IInquirer` alone, Delivery's reader included; Kernel lost

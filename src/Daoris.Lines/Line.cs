@@ -209,7 +209,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         var tier = cast is not null && cast.Agent == agent.Value ? cast : null;
         // A builder is an actor of its own; a part that goes on from an earlier one (a resume, a part after a restart, a hand-over) is of that part's family, the first of a line a fresh one.
         var previous = state.Parts.LastOrDefault()?.Actor is { } before ? Options.Actors.Get(before) : null;
-        var actor = Options.Actors.Mint(ActorKind.Agent, previous, previous is not null, new ActorScope(CastRoles.Builder, id, state.Started.Repo, agent.Value));
+        var actor = Options.Actors.Mint(ActorKind.Agent, previous, previous is not null, new ActorScope(CastRoles.Builder, id, state.Started.Repo, agent.Value, Options.Agents.Known.FirstOrDefault(k => k.Id == agent)?.Vendor));
         var tools = ToolsOf(actor);
         var started = await Options.Agents.StartAsync(new StartRequest(agent, account, copy.Path, prompt, tier?.Model, tier?.Effort, resume,
             tools, (ask, _) => Asks.PermitAsync(ask, actor, Life),

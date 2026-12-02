@@ -265,7 +265,7 @@ sealed class SetupRows(Home home, Units units, IClock clock, Action<string> log)
     /// (Claude)"), and a declared list none of them is, as written; never a word the owner types.</summary>
     List<Row> ReaderOptions(string id, string repo, string value)
     {
-        var known = units.Fleet.Known.Select(a => Families.Of(a.Id)).ToHashSet(StringComparer.Ordinal);
+        var known = units.Fleet.Known.Select(a => a.Vendor).ToHashSet(StringComparer.Ordinal);
         return [.. known.Append(value).Where(f => f.Length > 0).Distinct().Order(StringComparer.Ordinal)
             .Select(f => Make($"{id}/{f}", "choice", repo, known.Contains(f) ? Say($"host.setup.family.{f}") : Text.Written(f)))];
     }

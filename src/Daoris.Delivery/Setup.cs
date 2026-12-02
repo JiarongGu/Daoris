@@ -73,7 +73,7 @@ public sealed record SetupPlan(string Line, bool Push, bool Adopt, IReadOnlyList
 /// <summary>A repository's set-up (`docs/rebuild/16-setup.md`): the choices of how its work lands read from its `daoris.json` and who drives it from the
 /// machine's casting, over the owner's draft; the plan of what changes (computed, nothing written); and Apply's steps: the declaration, the doctrine, one
 /// commit on the line, the push where chosen, and the casting rows through its port. The builder's family is the builder row's (the draft over the casting), else the default builder's the composition gives (null: none known).</summary>
-public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationToken, Task> push, ICastSetup cast, Func<RepoId, string?>? builderFamily = null)
+public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationToken, Task> push, ICastSetup cast, Func<string, string?>? vendorOf = null, Func<RepoId, string?>? defaultBuilder = null)
 {
     public static readonly IReadOnlyList<string> Keys = ["line", "push", "gates", "readers", "generated", "doctrine"];
     public static readonly IReadOnlyList<string> Steps = ["check", "declaration", "doctrine", "commit", "push", "casting"];
@@ -161,17 +161,17 @@ public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationT
         }
     }
 
-    /// <summary>What keeps the reader requirement from the readers named, said and never a stop (the owner decides), each a title and why: a reader family that is the
+    /// <summary>What keeps the reader requirement from the readers named, said and never a stop (the owner decides), each a title and why: a reader vendor that is the
     /// builder's never reads its work, and a reader role cast to an agent of the builder's family reads it, since the holder the requirement reaches next is passed over for
     /// no family. Each says where the requirement goes: the reader role's holder, then the supervisor, then the owner. The builder and the reader are both read from the draft over the casting.</summary>
     List<SetupWarning> Unread(RepoId repo, string readers, List<Choice> choices)
     {
         var named = readers.Split(", ", StringSplitOptions.RemoveEmptyEntries);
         var builder = choices.First(c => c.Key == "cast/builder").Value.Split('/')[0];   // the draft over the casting, as the reader below is
-        if (named.Length == 0 || (builder.Length > 0 ? Families.Of(new Daoris.Agents.AgentId(builder)) : builderFamily?.Invoke(repo)) is not { } family) return [];
+        if (named.Length == 0 || (builder.Length > 0 ? builder : defaultBuilder?.Invoke(repo)) is not { } agent || vendorOf?.Invoke(agent) is not { } family) return [];   // the vendors are the agents' own
         var warned = new List<SetupWarning>();
         if (named.Contains(family, StringComparer.OrdinalIgnoreCase)) warned.Add(new(Say(DeliveryWords.SetupWarnFamily, ("family", family)), Say(DeliveryWords.SetupWarnFamilyWhy, ("family", family))));
-        if (choices.First(c => c.Key == "cast/reader").Value.Split('/')[0] is { Length: > 0 } reader && string.Equals(Families.Of(new Daoris.Agents.AgentId(reader)), family, StringComparison.OrdinalIgnoreCase))
+        if (choices.First(c => c.Key == "cast/reader").Value.Split('/')[0] is { Length: > 0 } reader && string.Equals(vendorOf?.Invoke(reader), family, StringComparison.OrdinalIgnoreCase))
             warned.Add(new(Say(DeliveryWords.SetupWarnCast, ("agent", reader)), Say(DeliveryWords.SetupWarnCastWhy, ("agent", reader), ("family", family))));
         return warned;
     }

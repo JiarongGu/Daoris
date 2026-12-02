@@ -4,11 +4,11 @@ namespace Daoris.Kernel;
 
 public enum ActorKind { Owner, Agent, Job, Anonymous, Plugin }
 
-/// <summary>Where an actor works, given at its start and never changed by itself; Agent is the kind of agent behind it, where one is.</summary>
-public sealed record ActorScope(string? Role = null, string? Line = null, string? Repository = null, string? Agent = null);
+/// <summary>Where an actor works, given at its start and never changed by itself; Agent is the kind of agent behind it, where one is; Vendor is the maker of the model behind it (the agent's own statement).</summary>
+public sealed record ActorScope(string? Role = null, string? Line = null, string? Repository = null, string? Agent = null, string? Vendor = null);
 
 /// <summary>Who acted: an opaque id never reused, minted by the core. Ended is why it ended, null while it lives.</summary>
-public sealed record Actor(string Id, ActorKind Kind, string? StartedBy, string Family, string? Role, string? Line, string? Repository, string Epoch, string? Ended = null, string? Agent = null)
+public sealed record Actor(string Id, ActorKind Kind, string? StartedBy, string Family, string? Role, string? Line, string? Repository, string Epoch, string? Ended = null, string? Agent = null, string? Vendor = null)
 {
     /// <summary>The one actor of a caller the core opened no channel to: it reads and does `none`-class acts.</summary>
     public static readonly Actor Anonymous = new("anonymous", ActorKind.Anonymous, null, "anonymous", null, null, null, "-");
@@ -26,8 +26,6 @@ public interface IActors
     /// <summary>One actor in words, by what the core knows of it (kind, role, agent) as catalogue keys with arguments, never its id; an id no actor of this home has is `actor.unknown`. Reads an
     /// in-memory fold, so a row build words each of its actors without reading the log.</summary>
     Words Describe(string? id);
-    /// <summary>The one independence predicate: the same family. An anonymous caller shares none.</summary>
-    bool SameFamily(Actor a, Actor b);
 }
 
 /// <summary>Each actor's record as facts under a folder; the record outlives the channel. Opening starts a new epoch and ends every actor still live
@@ -35,7 +33,7 @@ public interface IActors
 public sealed class Actors : IActors
 {
     sealed record ActorFact(string Type, string Id, ActorKind? Kind = null, string? StartedBy = null, string? Family = null, string? Role = null,
-        string? Line = null, string? Repository = null, string? Epoch = null, string? Why = null, string? Agent = null);
+        string? Line = null, string? Repository = null, string? Epoch = null, string? Why = null, string? Agent = null, string? Vendor = null);
 
     readonly FactLog<ActorFact> log;
     readonly object gate = new();
@@ -63,10 +61,10 @@ public sealed class Actors : IActors
     {
         var id = "actor-" + Guid.NewGuid().ToString("N")[..12];
         var family = inheritFamily && startedBy is not null ? startedBy.Family : id;
-        var actor = new Actor(id, kind, startedBy?.Id, family, scope.Role, scope.Line, scope.Repository, Epoch, Agent: scope.Agent);
+        var actor = new Actor(id, kind, startedBy?.Id, family, scope.Role, scope.Line, scope.Repository, Epoch, Agent: scope.Agent, Vendor: scope.Vendor);
         lock (gate)
         {
-            log.Append(new ActorFact("minted", id, kind, startedBy?.Id, family, scope.Role, scope.Line, scope.Repository, Epoch, Agent: scope.Agent));
+            log.Append(new ActorFact("minted", id, kind, startedBy?.Id, family, scope.Role, scope.Line, scope.Repository, Epoch, Agent: scope.Agent, Vendor: scope.Vendor));
             known[id] = actor;
         }
         return actor;
@@ -105,12 +103,22 @@ public sealed class Actors : IActors
 
     static readonly HashSet<string> JobRoles = ["work", "delivery", "lines", "intake", "bus"];
 
-    public bool SameFamily(Actor a, Actor b) => a.Kind != ActorKind.Anonymous && b.Kind != ActorKind.Anonymous && a.Family == b.Family;
-
     Dictionary<string, Actor> All() => log.Fold(new Dictionary<string, Actor>(), (all, f) =>
     {
-        if (f.Type == "minted") all[f.Id] = new(f.Id, f.Kind!.Value, f.StartedBy, f.Family!, f.Role, f.Line, f.Repository, f.Epoch!, Agent: f.Agent);
+        if (f.Type == "minted") all[f.Id] = new(f.Id, f.Kind!.Value, f.StartedBy, f.Family!, f.Role, f.Line, f.Repository, f.Epoch!, Agent: f.Agent, Vendor: f.Vendor);
         else if (all.TryGetValue(f.Id, out var a) && a.Ended is null) all[f.Id] = a with { Ended = f.Why };
         return all;
     });
+}
+
+/// <summary>Separation of duties, written once: who may check what others made. Lineage is never a maker's, on every check (never check your own work);
+/// for a review of a run's change the vendor is never a maker's either (a check from another maker of model). The owner is root and never a maker. An
+/// anonymous caller shares no lineage; an actor with no agent has no vendor, and is never barred by one.</summary>
+public static class Separation
+{
+    public static bool Allows(Actor checker, IEnumerable<Actor> makers, bool review) =>
+        checker.Kind == ActorKind.Anonymous || makers.All(m => m.Kind == ActorKind.Anonymous || m.Family != checker.Family) && Allows(checker.Vendor, makers, review);
+
+    /// <summary>A checker not yet an actor (a holder still to be started, a reader) has no lineage of a maker's, only its vendor.</summary>
+    public static bool Allows(string? vendor, IEnumerable<Actor> makers, bool review) => !review || vendor is null || makers.All(m => m.Vendor != vendor);
 }

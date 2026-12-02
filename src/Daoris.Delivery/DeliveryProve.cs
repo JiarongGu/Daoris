@@ -137,10 +137,8 @@ public sealed partial class Delivery
     {
         if (declaration.Gates.Any(g => g.Name == requirement)) return [new Answerer("gate:" + requirement, null)];
         if (requirement != "reader" || declaration.Readers is not { } readers || options.Agents is not { } agents || options.Inquirer is null) return [];
-        // A reader is never of the family of the agent that builds the run's work: the repository's casting names it, else the agent a line builds with by default.
-        var builder = options.Casting.Of(CastRoles.Builder, new RepoId(Fold(id).Taken.Repo)) is { } cast ? Families.Of(new AgentId(cast.Agent)) : options.Builder is { } fallback ? Families.Of(fallback) : null;
-        return [.. agents.Known.Where(info => Families.Of(info.Id) is var family && readers.Families.Contains(family, StringComparer.OrdinalIgnoreCase)
-            && !string.Equals(family, builder, StringComparison.OrdinalIgnoreCase)).Select(info => new Answerer($"agent:{info.Id.Value}", info.Id))];
+        // A reader is of a declared vendor the agents state, and of none that made the run's work (Answerers: a hand-over from one vendor to another leaves none, so the holder is asked).
+        return [.. agents.Known.Where(info => readers.Families.Contains(info.Vendor, StringComparer.OrdinalIgnoreCase) && options.Answerers.Allows(new RunId(id), info.Vendor)).Select(info => new Answerer($"agent:{info.Id.Value}", info.Id))];
     }
 }
 

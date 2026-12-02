@@ -26,7 +26,7 @@ sealed record CastTable(IReadOnlyList<Holder> Rows, bool Readable, double Vacanc
 
     /// <summary>Who answers after the holder failed: the supervisor at the question's place and each level above it, or, when the failed holder
     /// was a supervisor, the levels above its own; null at the end of the line. What was tried goes with the miss.</summary>
-    public (Holder? Holder, IReadOnlyList<Tried> Tried) Above(Holder failed, string place)
+    public (Holder? Holder, IReadOnlyList<Tried> Tried) Above(Holder failed, string place, Func<Holder, bool> barred)
     {
         var tried = new List<Tried>();
         var level = failed.Role == "supervisor" ? failed.Place : place;
@@ -34,7 +34,7 @@ sealed record CastTable(IReadOnlyList<Holder> Rows, bool Readable, double Vacanc
         if (failed.Role == "supervisor") level = level[..level.LastIndexOf('/')];
         for (; ; level = level[..level.LastIndexOf('/')])
         {
-            if (Rows.FirstOrDefault(r => r.Role == "supervisor" && r.Place == level) is { } row) return (row, tried);
+            if (Rows.FirstOrDefault(r => r.Role == "supervisor" && r.Place == level && !barred(r)) is { } row) return (row, tried);
             tried.Add(new Tried("supervisor", level, "unset"));
             if (!level.Contains('/')) return (null, tried);
         }
@@ -48,7 +48,7 @@ sealed record CastTable(IReadOnlyList<Holder> Rows, bool Readable, double Vacanc
         failed ??= _ => false;
         var tried = new List<Tried>();
         var why = Readable ? "unset" : "unreadable";
-        if (agent is not null) return All(role, place).FirstOrDefault(h => h.Agent == agent) is { } own ? (own, tried) : (null, [new Tried(role, place, why)]);
+        if (agent is not null) return All(role, place).FirstOrDefault(h => h.Agent == agent && !failed(h)) is { } own ? (own, tried) : (null, [new Tried(role, place, why)]);
         if (Covering(role, place).FirstOrDefault(h => !failed(h)) is { } direct) return (direct, tried);
         tried.Add(new Tried(role, place, why));
         if (role == "supervisor") return (null, tried);

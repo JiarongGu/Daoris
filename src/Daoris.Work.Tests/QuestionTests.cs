@@ -248,7 +248,7 @@ public class QuestionTests
         var one = await work.AskAsync(review with { Makers = [claude.Id] }, Ct);   // the reader row is the makers' vendor: the walk goes up to the supervisor
         Assert.Equal("codex-acp", work.Unanswered().Single(q => q.Id == one.Value).Holder!.Agent);
         var both = await work.AskAsync(review with { Makers = [claude.Id, codex.Id], Subject = "run-2" }, Ct);   // a hand-over: both vendors made it, nobody is allowed
-        Assert.Equal("vacant", work.QuestionOf(both.Value)!.Held);
+        Assert.Equal("exit", work.QuestionOf(both.Value)!.Held);   // vacant, and the cast here waits none: the owner's, never a timeout
         var say = await work.AskAsync(ToRole("reader") with { ActKind = "line.say", Makers = [claude.Id], Subject = "run-3" }, Ct);   // no review: the lineage rule alone
         Assert.Equal("claude-code", work.Unanswered().Single(q => q.Id == say.Value).Holder!.Agent);
 

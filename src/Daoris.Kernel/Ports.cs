@@ -3,7 +3,7 @@ namespace Daoris.Kernel;
 /// <summary>What the role's holder answered to a requirement, and the actor that answered (the owner's at a question's exit).</summary>
 public sealed record HolderAnswer(Outcome Outcome, string? Findings, string? By = null);
 
-/// <summary>What Delivery needs of the work unit: a question to the holder of a role as the last party of an ask, and whether a landing is the owner's. A question
+/// <summary>What Delivery needs of the work unit: a question to the holder of a role as the last party of an ask, and who must review a landing. A question
 /// is waited on as a fact, never inside a look: its answer comes as the question's answered fact, or `TimedOut` at its deadline, and the run takes it (the receipt)
 /// only once its own fact records what it did with it, so a kill between the two loses nothing. A question is about one candidate: a new candidate's is its own,
 /// and the run takes the one it superseded. Work implements it; the composition wires it into Delivery.</summary>
@@ -19,8 +19,10 @@ public interface IAnswerers
     Task<HolderAnswer> AnsweredAsync(string question, CancellationToken ct);
     /// <summary>The run's receipt: the next ask about the same candidate is a new question. Taken before its answer, the question is withdrawn.</summary>
     Task TakeAsync(RunId run, string question, CancellationToken ct);
-    /// <summary>Whether the risk policy makes landing these paths on the line the owner's to allow, judged at the place of the <paramref name="repo"/>.</summary>
-    bool NeedsOwner(RepoId repo, string line, IReadOnlyList<string> paths);
+    /// <summary>Who the policy makes review landing these paths on the line, judged at the place of the <paramref name="repo"/>: `owner`, a role's name, or null where none must (a string, so neither side sees Access).</summary>
+    string? Reviewer(RepoId repo, string line, IReadOnlyList<string> paths);
+    /// <summary>Whether a reviewer behind a model of this <paramref name="vendor"/> may review the run's change (never one of a maker's vendor: separation of duties).</summary>
+    bool Allows(RunId run, string vendor);
 }
 
 /// <summary>Who answers for a role when a line asks, by the line's id: the question's id, or null when nobody supervises it. An ask whose answer the

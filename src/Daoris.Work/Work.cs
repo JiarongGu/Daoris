@@ -42,7 +42,8 @@ public sealed class Work : IWork, IDisposable
         actors = options.Actors ?? new Actors(Path.Combine(options.Home, "actors"), clock);
         self = actors.Mint(ActorKind.Job, null, false, new ActorScope("work"));   // what this unit writes on its own: a deadline's answer, a move up
         Bus = options.Bus;
-        questions = new Questions(options.Home, clock, actors, Bus, self);
+        vendorOf = options.VendorOf ?? (_ => null);
+        questions = new Questions(options.Home, clock, actors, Bus, self, vendorOf);
         panel = new Panel(this, questions.Casting, clock);
         questionRows = new WorkRows("question", () => WorkRows.QuestionRows(WorkRows.Bounded(questions.States(), gone).Shown, clock.Now, actors.Describe, Own, Talk, Reviewers), PressQuestion);
         requests = new WorkRows("request", () => WorkRows.RequestRows(WorkRows.Bounded(questions.States(), gone).Shown, Bus.Request, actors.Describe, Own, Talk, Next));
@@ -82,6 +83,7 @@ public sealed class Work : IWork, IDisposable
     }
 
     readonly Func<string, bool>? gone;
+    readonly Func<string, string?> vendorOf;
     readonly object earlierGate = new();
     IReadOnlyDictionary<string, long>? earlier;
 
@@ -107,7 +109,7 @@ public sealed class Work : IWork, IDisposable
     bool Talk(string? id) => actors.Get(id ?? "") is { Kind: ActorKind.Agent, Line: not null };
 
     /// <summary>Who a holder's question goes to next: the holder above it up its line as the casting reads now; none where the owner is (its exit).</summary>
-    Words? Next(QuestionState q) => q.Holder is { } h && questions.Casting.Read().Above(h, Casting.Normalize(q.Asked.Place)).Holder is { } up
+    Words? Next(QuestionState q) => q.Holder is { } h && questions.Casting.Read().Above(h, Casting.Normalize(q.Asked.Place), questions.Barred(q.Asked)).Holder is { } up
         ? Kernel.Actors.Worded(ActorKind.Agent, up.Role, null, up.Agent) : null;
 
     /// <summary>Whether the owner has asked for anything in this home (the Daoris assistant place's last step of *Get started*).</summary>
@@ -295,6 +297,8 @@ public sealed class Work : IWork, IDisposable
     IReadOnlyList<string> Reviewers(string? place) => [.. questions.Casting.Read().Rows
         .Where(r => Casting.Normalize(place) is var at && (at == r.Place || at.StartsWith(r.Place + "/", StringComparison.Ordinal)))
         .Select(r => r.Role).Except([CastRoles.Builder, Intake.Role, Panel.Role, "assistant"]).Distinct().Order(StringComparer.Ordinal)];
+
+    internal string? VendorOf(string agent) => vendorOf(agent);
 
     /// <summary>The holder of a role at a place, else null: what Delivery and Lines ask before they put a question to one.</summary>
     internal Holder? HolderOf(string role, string place) => questions.Walk(role, place).Holder;

@@ -22,21 +22,12 @@ public sealed record DeliveryOptions(ICopies Copies, Func<RepoId, string> Locate
     public int HeavyPlaces { get; init; } = 2;
     /// <summary>What one declared minute lasts when a deadline is enforced.</summary>
     public TimeSpan Minute { get; init; } = TimeSpan.FromMinutes(1);
-    /// <summary>The agent a line builds with where its repository's casting names none: the family of the builder a reader must not share is the casting's,
-    /// else this one's; null when neither is known.</summary>
-    public AgentId? Builder { get; init; }
     /// <summary>The bus whose timers wake a run (a candidate submitted, a broken answer's retry, a block looked at again), and the minted actor that
     /// sets them; with none, a run is acted on only when asked (`LookAsync`) or when a holder's answer comes.</summary>
     public Bus? Bus { get; init; }
     public Actor? Self { get; init; }
     /// <summary>The routes plugins serve, for a repository whose declaration lands through one (`delivery.route`); with none, such a run waits on `route`.</summary>
     public IRoutes? Routes { get; init; }
-}
-
-/// <summary>The family of an agent kind, the one reading of it: Delivery's choice of a reader and the composition's builder's family both read it.</summary>
-public static class Families
-{
-    public static string Of(AgentId agent) => agent == AgentId.ClaudeCode ? "anthropic" : agent == AgentId.CodexAcp ? "openai" : agent.Value;
 }
 
 /// <summary>Runs, one fact log each (nothing else is stored). Code acts on a run when something wakes it: a candidate submitted, a holder's answer,
@@ -338,11 +329,11 @@ public sealed partial class Delivery : IDelivery, IDisposable
         rows.Refresh();
     }
 
-    /// <summary>What a candidate must pass: the declared gates, the reader, and the owner's look where the risk policy makes this landing theirs.</summary>
+    /// <summary>What a candidate must pass: the declared gates, the reader, and the review the policy makes this landing's (the owner, or a role), folded into a requirement or gate of that name.</summary>
     IReadOnlyList<string> Requirements(RunState run)
     {
         var declared = Declaration.At(options.Locate(new RepoId(run.Taken.Repo))).Requirements;
-        return run.Candidate is not null && options.Answerers.NeedsOwner(new RepoId(run.Taken.Repo), run.Taken.Line, run.Paths) ? [.. declared, "owner"] : declared;
+        return run.Candidate is null || options.Answerers.Reviewer(new RepoId(run.Taken.Repo), run.Taken.Line, run.Paths) is not { } role || declared.Contains(role) ? declared : [.. declared, role];
     }
 
     const int TailBytes = 16 * 1024;

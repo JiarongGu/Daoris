@@ -172,7 +172,7 @@ public class ProveTests
     [Fact]
     public async Task A_review_statement_on_a_landing_adds_its_role_as_a_requirement_unless_a_declared_one_has_that_name()
     {
-        using var rig = new Rig(Gates());
+        using var rig = new Rig(Gates(), files: Files);
         rig.Answerers.Role = "supervisor";
         var (run, _) = await Submitted(rig);
         await rig.Delivery.LookAsync(Bound).WaitAsync(TimeSpan.FromSeconds(30));
@@ -182,7 +182,7 @@ public class ProveTests
         rig.Answerers.Give("supervisor", new HolderAnswer(Outcome.Pass, null));
         await rig.UntilFact(run, f => f is Returned);
 
-        using var folded = new Rig(Gates());
+        using var folded = new Rig(Gates(), files: Files);
         folded.Answerers.Role = "checks";   // a gate of that name: asked once, as the gate
         var (again, _) = await Submitted(folded);
         await folded.Delivery.LookAsync(Bound);

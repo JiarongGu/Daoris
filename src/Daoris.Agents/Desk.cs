@@ -112,7 +112,7 @@ public sealed class Desk : IRowSource, IDisposable
         var who = Choose();   // the row is read at each turn: a change to it applies from this one
         if (who is null) return Refuse(DeskWords.RefusedNone);   // the first account is the Studio form's: no agent can act for it
         if (seat is { } before && before.Agent != who.Agent) (conversation, speaker) = (null, null);   // another agent starts a conversation of its own
-        var actor = speaker ??= o.Actors.Mint(ActorKind.Agent, by, false, new ActorScope(Role: Role, Agent: who.Agent.Value));
+        var actor = speaker ??= o.Actors.Mint(ActorKind.Agent, by, false, new ActorScope(Role: Role, Agent: who.Agent.Value, Vendor: agents.Known.FirstOrDefault(k => k.Id == who.Agent)?.Vendor));
         (turning, tier, turnStart) = (true, null, story.Count);   // a new turn's rows carry no tier until this turn's is reported
         story.Add(Said(Shape.SaidOwner, Text.Written(words), null, "owner"));
         var prompt = (conversation is null ? Brief() + "\n\n" : "") + Prompt(PlaceOf(press.Payload), words);

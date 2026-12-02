@@ -29,8 +29,8 @@ work and host fell from 6,480 to about 6,450 with it.
 ## Kernel: Actors
 
 - `Actor`: an opaque id never reused, its kind (`Owner`, `Agent`, `Job`, `Anonymous`, `Plugin`: one per start of a plugin, `15-bus.md`), the actor that started it (where one did),
-  its family, its scope (role, line, repository; given at mint, never changed by the actor), the host's epoch, and why it ended.
-- `IActors`: `Mint(kind, startedBy, inheritFamily, scope)`, `End`, `Get`, `SameFamily`, and the epoch's `Owner`. The records are
+  its family (its lineage), its scope (role, line, repository; given at mint, never changed by the actor), the agent kind behind it and that agent's vendor (the maker of its model, as the adapter states it: absent for a plugin or job), the host's epoch, and why it ended.
+- `IActors`: `Mint(kind, startedBy, inheritFamily, scope)`, `End`, `Get`, and the epoch's `Owner`. `Separation.Allows(checker, makers, review)` is the one predicate of who may check what others made: never a maker's lineage, and, for a review, never a maker's vendor. The records are
   facts in one `FactLog` under the home (`actors/`); the Host opens the one instance and hands it to Work and Lines. `Anonymous` is one
   well-known actor, never minted per caller.
 - `Describe(id)` words an actor by what the core knows of it, as catalogue keys with arguments (Kernel `Words.json`): `actor.owner`, `actor.anonymous`, `actor.job.<unit>` (one key a unit: work, delivery, lines, intake, bus; `actor.job` with the role for any other), `actor.holder` and `actor.agent` (role and the agent behind it; a holder works on no line, as the Daoris assistant, the `assistant` role cast at the machine), `actor.unnamed` (an agent with no role), `actor.plugin` (a plugin's process, named by its id) and `actor.unknown`; the actors are read from an in-memory fold kept as they are appended, never the log. A role is a part of these words (`Wording.Role`: `role.<id>` for a role Daoris names, the name as written for one a workspace configured), as a place is said by `Wording.Place` (`place.machine`, else `place.named` with its path past the machine, never called a repository, since a workspace's place reads the same), so no row shows a role's or a place's id. `Actors.Worded(kind, role, line, agent)` is the one wording: `Describe` calls it for an id, and a unit that words an actor it holds no id for (a gate's run by the delivery job, a reader as the reader role's holder, a line's story's speaker, the desk's turn) calls it too. Every row and story entry that says who acted uses it, as a part of its words (`Words.Parts`), so no row shows an actor id. `ActorScope` carries the agent.
@@ -53,7 +53,7 @@ work and host fell from 6,480 to about 6,450 with it.
   bound to that part's actor, so a late call on an older part's connection is that part's. The tools are `ask { role, words }`,
   `quest { repository, title, brief }` (its act `quest.publish`, its actor that part's) and `say { words }`: no line, session or sender field.
 - Work's `AskAsync`, `AnswerAsync` and `AcceptAsync` take the `Actor` (and the tier its session reports). The owner is `Kind == Owner`. An answer
-  to a role's question is refused as `own-work` when the answerer shares a family with the asker or any maker of the work; a maker
+  to a role's question is refused as `own-work` when the answerer shares a lineage with the asker or any maker of the work, or, for a review (`change.review`), a vendor with a maker; a maker
   id this home never minted refuses too, since it cannot be checked. A holder is minted `Agent` with a family of its own and is the
   only actor bound to answer its question.
 
@@ -72,7 +72,7 @@ work and host fell from 6,480 to about 6,450 with it.
    `agent update` are refused there.
 2. A builder's `ask` reaches its own line's question with its part's actor as asker; a call with a field the tool does not have is
    refused.
-3. The asker, a maker and a helper of a maker's family are refused as `own-work`; the holder started for the question answers it.
+3. The asker, a maker and a helper of a maker's family are refused as `own-work`, and a review's holder of a maker's vendor; the holder started for the question answers it.
 4. A part continued after a restart inherits the previous part's family.
 5. A host restart ends the previous epoch's actors as interrupted, and the resumed line goes on.
 

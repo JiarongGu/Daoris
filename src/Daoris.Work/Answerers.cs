@@ -16,7 +16,7 @@ public sealed record Places(Func<RepoId, string>? OfRepo = null, Func<RunId, IRe
 /// <summary>Delivery's port, answered by this unit: a question to the holder of the role that answers a requirement (through the cast and up the
 /// line; vacant where nobody holds it, until its exit reaches the owner, its deadline a day past that; the `owner` requirement theirs at once: whether to
 /// land the change, with the line's session as where to look), at the place of the run's repository (the composition's places), its answer read from
-/// the question's facts, the run's receipt, and whether the risk policy makes a landing the owner's, judged at that place. A run's questions are asked as
+/// the question's facts, the run's receipt, and who the policy makes review a landing (the owner, or a role), judged at that place. A reader's vendor is allowed as the run's makers' is not. A run's questions are asked as
 /// the run's own actor, a job scoped to Delivery and the run, minted once per run in this process, each about one candidate (its subject is
 /// `run/commit`), so an answer about one candidate is never read for the next.</summary>
 public sealed class Answerers(Work work, Places? places = null, IClock? clock = null) : IAnswerers
@@ -48,8 +48,10 @@ public sealed class Answerers(Work work, Places? places = null, IClock? clock = 
 
     public async Task TakeAsync(RunId run, string question, CancellationToken ct) => await work.TakeAnswerAsync(new QuestionId(question), Asker(run), ct);
 
-    public bool NeedsOwner(RepoId repo, string line, IReadOnlyList<string> paths) =>
-        work.Access.Evaluate(Request.Act(Land, where.Of(repo), $"line:{line}", paths)).Effect == Effect.Owner;
+    public string? Reviewer(RepoId repo, string line, IReadOnlyList<string> paths) =>
+        work.Access.Evaluate(Request.Act(Land, where.Of(repo), $"line:{line}", paths)) is var decision && decision.Effect == Effect.Allow ? null : decision.Effect == Effect.Owner ? "owner" : decision.Reviewer;
+
+    public bool Allows(RunId run, string vendor) => Separation.Allows(vendor, where.Makers(run).Select(work.Actors.Get).OfType<Actor>(), true);
 }
 
 /// <summary>The kernel's casting ports, answered by this unit: the cast row of a role at a repository's place, read afresh on each call, and the rows a

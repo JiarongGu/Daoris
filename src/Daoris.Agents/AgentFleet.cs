@@ -48,7 +48,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
     readonly Dictionary<string, DateTimeOffset> afterTurn = [];
     readonly Dictionary<string, Task> installing = [];
 
-    public IReadOnlyList<AgentInfo> Known => [.. accounts.Adapters.Select(a => new AgentInfo(a.Id, a.Models, a.ChecksKey))];
+    public IReadOnlyList<AgentInfo> Known => [.. accounts.Adapters.Select(a => new AgentInfo(a.Id, a.Models, a.Vendor, a.ChecksKey))];
 
     public void Dispose() => life.Cancel();
 

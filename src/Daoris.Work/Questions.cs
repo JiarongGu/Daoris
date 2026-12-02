@@ -39,10 +39,12 @@ sealed class Questions
     readonly IActors actors;
     readonly Bus bus;
     readonly Actor self;
+    readonly Func<string, string?> vendorOf;
 
-    public Questions(string home, IClock clock, IActors actors, Bus bus, Actor self)
+    public Questions(string home, IClock clock, IActors actors, Bus bus, Actor self, Func<string, string?> vendorOf)
     {
         this.actors = actors;
+        this.vendorOf = vendorOf;
         this.bus = bus;
         this.self = self;
         locks = new FileStore(home);
@@ -108,6 +110,16 @@ sealed class Questions
 
     public (Holder? Holder, IReadOnlyList<Tried> Tried) Walk(string role, string place) => Cast().Walk(role, Casting.Normalize(place));
 
+    /// <summary>Whether a holder may not check what this question is about: separation of duties (lineage of a maker's on every check, the vendor of a maker's on a
+    /// review), applied where a checker is chosen. A holder no agent kind states a vendor for is barred by none; a maker this home never minted cannot be read, and
+    /// bars nobody here (the answer is refused for it).</summary>
+    public Func<Holder, bool> Barred(Question asked)
+    {
+        var makers = (asked.Makers ?? []).Select(actors.Get).OfType<Actor>().ToList();
+        var review = asked.ActKind == Answerers.Review;
+        return h => !Separation.Allows(vendorOf(h.Agent), makers, review);
+    }
+
     /// <summary>Asked as the asker's own minted actor, which the question records; Work never stands in for an asker.</summary>
     public async Task<QuestionId> AskAsync(Question question, Actor by, CancellationToken ct)
     {
@@ -121,7 +133,7 @@ sealed class Questions
         var id = "n-" + Guid.NewGuid().ToString("N")[..8];
         question = (question with { Place = place, AskerActor = asker.Id }).Bounded();
         var table = question.ToOwner ? null : Cast();
-        var (holder, tried) = table?.Walk(question.Role!, place, question.Agent) ?? (null, []);
+        var (holder, tried) = table?.Walk(question.Role!, place, question.Agent, Barred(question)) ?? (null, []);
         var cause = Cite(Append(new QuestionFact("asked", id, key, question, table is null ? "owner" : holder is null ? "vacant" : "role", holder, tried), asker));
         var timer = bus.Set(DeadlineKind, id, question.Deadline, self, cause);
         var (request, until) = table is null ? (null, null) : Next(table, question, id, holder, null, asker, cause);
@@ -183,7 +195,7 @@ sealed class Questions
         var q = Standing(id, failed);
         if (q.Asked.Agent is not null) { Settle(q, Outcome.Refused, why, self, null, cause ?? Cite(q.Last), reason); return; }
         var table = Cast();
-        var (next, tried) = table.Above(failed, Casting.Normalize(q.Asked.Place));
+        var (next, tried) = table.Above(failed, Casting.Normalize(q.Asked.Place), Barred(q.Asked));
         cause ??= Cite(q.Last);
         var (request, until) = Next(table, q.Asked, q.Id, next, q.VacantUntil, self, cause);
         Append(new QuestionFact("moved", q.Id, Held: next is null ? "vacant" : "role", Holder: next, Tried: [.. q.Tried, new Tried(failed.Role, failed.Place, reason, failed.Agent), .. tried], Until: until, Request: request), self, cause);
@@ -202,7 +214,8 @@ sealed class Questions
         foreach (var q in Fold().Where(q => q is { Answer: null, Taken: false, Held: "vacant" } && q.VacantUntil > clock.Now))
         {
             var failed = q.Tried.Where(t => t.Reason is not ("unset" or "unreadable")).ToList();   // a holder that failed is not the one it moves to; another agent cast there is
-            var (holder, _) = table.Walk(q.Asked.Role!, Casting.Normalize(q.Asked.Place), q.Asked.Agent, h => failed.Any(t => t.Role == h.Role && t.Place == h.Place && t.Agent == h.Agent));
+            var barred = Barred(q.Asked);
+            var (holder, _) = table.Walk(q.Asked.Role!, Casting.Normalize(q.Asked.Place), q.Asked.Agent, h => barred(h) || failed.Any(t => t.Role == h.Role && t.Place == h.Place && t.Agent == h.Agent));
             if (holder is not null)
             {
                 var (request, until) = Next(table, q.Asked, q.Id, holder, q.VacantUntil, self, Cite(q.Last));   // the first vacancy keeps its deadline
@@ -262,11 +275,11 @@ sealed class Questions
         if (by.Kind != ActorKind.Owner)
         {
             if (q.Held != "role") throw WorkWords.Refuse("only the owner's channel answers this", WorkWords.RefusedOwnerOnly);
-            // One predicate: an answer counts only from a family that is neither the asker's nor a maker's of the work judged.
-            // An id this home never minted cannot be checked, so it refuses rather than passes.
+            // One predicate (Separation): an answer counts only from a lineage that is neither the asker's nor a maker's of the work judged, and, for a review,
+            // from a vendor that is no maker's. An id this home never minted cannot be checked, so it refuses rather than passes.
             var excluded = new[] { q.Asked.AskerActor }.Concat(q.Asked.Makers ?? []).OfType<string>().Select(m => actors.Get(m) ?? throw WorkWords.Refuse($"{m} is not an actor of this home", WorkWords.RefusedOwnWork)).ToList();
-            if (excluded.Any(m => actors.SameFamily(m, by)))
-                throw WorkWords.Refuse("the asker, its makers and their family do not answer this question", WorkWords.RefusedOwnWork);
+            if (!Separation.Allows(by, excluded, q.Asked.ActKind == Answerers.Review))
+                throw WorkWords.Refuse("the asker, its makers, their lineage and, for a review, their vendor do not answer this question", WorkWords.RefusedOwnWork);
             if (q.Session != by.Id) throw WorkWords.Refuse("no holder was started as this actor for the question", WorkWords.RefusedUnbound);
         }
         Settle(q, outcome, words, by, by.Kind == ActorKind.Owner ? null : tier, Cite(q.Last), reason);   // the owner is no model: no tier; an agent that told none, none (its card says so in words)
