@@ -251,14 +251,15 @@ public sealed class Work : IWork, IDisposable
     public Task AcceptAsync(string proposalId, string digest, Actor by, CancellationToken ct) =>
         policy.AcceptAsync(proposalId, digest, by, ct);
 
-    /// <summary>The owner's press on a question's row: the window's own pipe, yes as pass, no as refused.</summary>
+    /// <summary>The owner's press on a question's row: the window's own pipe, yes as pass, no as refused; a review's no is red, which sends the change back to its
+    /// builder, as its holder's NO does.</summary>
     async Task<Words?> PressQuestion(Row row, Press press, CancellationToken ct)
     {
         if (press.Verb is not ("yes" or "no")) return WorkWords.Say(WorkWords.RefusedVerb);   // never read as a "no"
         try
         {
-            await AnswerAsync(new QuestionId(row.Id["question/".Length..]), press.Verb == "yes" ? Outcome.Pass : Outcome.Refused, press.Verb,
-                actors.Owner, ct);
+            var id = new QuestionId(row.Id["question/".Length..]);
+            await AnswerAsync(id, press.Verb == "yes" ? Outcome.Pass : QuestionOf(id.Value)?.Asked.ActKind == Answerers.Review ? Outcome.Red : Outcome.Refused, press.Verb, actors.Owner, ct);
             return null;
         }
         catch (WorkRefusedException e) { return e.Reason; }

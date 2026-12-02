@@ -91,24 +91,27 @@ sealed class SettingRows
         var options = Offered(record, kind);
         if (!options.Contains(value)) options.Add(value);   // what holds now (a role the record names by hand, the seed's own class) stays a choice
         foreach (var option in options)
-            yield return Made(new Row($"{id}/{option}", "choice", 0, option.StartsWith("role:", StringComparison.Ordinal) ? Text.Of("work.setting.option.role", new Dictionary<string, string> { ["role"] = option[5..] }) : Text.Of($"work.setting.option.{option}"),
+            yield return Made(new Row($"{id}/{option}", "choice", 0, new Text(Option(option), null),
                 null, RowState.Idle, null, null, null, [], read, [], Shape.Line, "risk"));
         var form = new FormSpec(new RowAct("set", Say("work.setting.act.set"), false), "value", Say("work.setting.risk.field"), 0, "value", Say("work.setting.risk.pick"), Initial: $"{id}/{value}");
         yield return Made(new Row(id, "setting", 0, Text.Of($"work.kind.{kind}"), Text.Of($"work.setting.risk.source.{source}", new Dictionary<string, string> { ["kind"] = kind }), RowState.Idle, null, null, null,
             own ? [new RowAct("clear", Say("work.setting.act.clear"), false)] : [], read, [.. options.Select(o => $"{id}/{o}")], Shape.Setting, "risk", null, form, value));
     }
 
+    /// <summary>A risk option in words: a role by the one wording of a role, never its id.</summary>
+    static Words Option(string option) => option.StartsWith("role:", StringComparison.Ordinal)
+        ? new Words("work.setting.option.role", null, new Dictionary<string, Words> { ["role"] = Wording.Role(option[5..]) }) : new Words($"work.setting.option.{option}");
+
     /// <summary>The standing proposal as a decision card: what it changes at the machine, what yes and no do, and where to look. It names no digest and no id.</summary>
     static (Row Card, IReadOnlyList<Row> Changes) ProposalRow(OpenProposal open)
     {
         var evidence = new Evidence("said", open.At, null);
-        // Each change is a line of its own whose words carry the act and the class as parts, so the reader's language says both (one level of parts); a place other than the machine is authored.
+        // Each change is a line of its own whose words carry the act, the class and a place other than the machine as parts (a role in the class one level down), so the reader's language says them all.
         var changes = open.Picks.OrderBy(p => p.Kind, StringComparer.Ordinal).ThenBy(p => p.Place, StringComparer.Ordinal).Select(p =>
         {
-            var value = p.Row is null ? new Words("work.policy.change.cleared") : Value(p.Row) is var v && v.StartsWith("role:", StringComparison.Ordinal)
-                ? new Words("work.setting.option.role", new Dictionary<string, string> { ["role"] = v[5..] }) : new Words($"work.setting.option.{v}");
-            var parts = new Dictionary<string, Words> { ["kind"] = new($"work.kind.{p.Kind}"), ["value"] = value };
-            var words = p.Place == Machine ? new Words("work.policy.change", null, parts) : new Words("work.policy.change.at", new Dictionary<string, string> { ["place"] = p.Place }, parts);
+            var parts = new Dictionary<string, Words> { ["kind"] = new($"work.kind.{p.Kind}"), ["value"] = p.Row is null ? new Words("work.policy.change.cleared") : Option(Value(p.Row)) };
+            if (p.Place != Machine) parts["place"] = Wording.Place(p.Place);
+            var words = new Words(p.Place == Machine ? "work.policy.change" : "work.policy.change.at", null, parts);
             return new Row($"{ProposalId}/{p.Kind}/{p.Place}", "proposal-change", 0, new Text(words, null), null, RowState.Idle, null, null, null, [], evidence, [], Shape.Line, "risk");
         }).ToList();
         var card = new Row(ProposalId, "proposal", 0, Text.Of("work.policy.proposal", new Dictionary<string, string> { ["count"] = changes.Count.ToString(CultureInfo.InvariantCulture) }),

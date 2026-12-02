@@ -140,6 +140,8 @@ public class PlacesTests
 
         var first = Region(Places.Of("home", rows, Noon, Places.Tail), Places.Main).Sections[0];
         Assert.Equal(("section/get-started", "start/1,start/2,start/3"), (first.Id, string.Join(",", first.Members)));
+        var (before, home) = (Places.Of("home", Rows(), Noon, Places.Tail), Places.Of("home", rows, Noon, Places.Tail));
+        Assert.Equal((before.Waiting + 1, home.Waiting, true), (home.Waiting, Sections(home, Places.Main)[HomePlace.Waiting].Count, Sections(home, Places.Main)[HomePlace.Waiting].Contains("start/2")));   // the strip counts the rows Home's Waiting holds, the step that waits on the owner among them
         Assert.DoesNotContain(Region(Places.Of("home", [.. rows.Select(r => r.Kind == "start" ? r with { State = RowState.Done } : r)], Noon, Places.Tail), Places.Main).Sections, s => s.Id == "section/get-started");
         Assert.Equal("side/desk", Region(Places.Of("home", rows, Noon, Places.Tail), Places.Side).Sections[0].Id);   // the front desk is pinned first
 

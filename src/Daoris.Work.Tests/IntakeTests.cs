@@ -118,8 +118,7 @@ public class IntakeTests
         Assert.Empty(await new Intake(work, clock).AskAsync("fix the docs" + string.Concat(Enumerable.Repeat(" carefully", 12)), Requirements, new RepoId("r"), registered, Ct).WaitAsync(TimeSpan.FromSeconds(20)));
         clock.Now += TimeSpan.FromMinutes(31);   // nobody answers it by its deadline
         var quests = await Rows.Of(work, "quest", 2);
-        Assert.Contains(quests.Values, q => q.Title.Authored == "fix the docs" + string.Concat(Enumerable.Repeat(" carefully", 6)) + "…");   // a long first line is cut at a word, and says so
-        Assert.Equal("修复 " + new string('页', 37) + "…", Intake.Titled("修复 " + new string('页', 60)));   // a wide one by its width, never at an early space
+        Assert.Equal((true, "修复 " + new string('页', 37) + "…"), (quests.Values.Any(q => q.Title.Authored == "fix the docs" + string.Concat(Enumerable.Repeat(" carefully", 6)) + "…"), Intake.Titled("修复 " + new string('页', 60))));   // a long first line is cut at a word and says so, a wide one by its width, never at an early space
         var taken = Assert.Single(work.Bus.Journal(), p => p.Kind == "question.taken@1" && p.Subject == asked);   // the answer was taken once, after the pieces were published
         Assert.Equal(work.Bus.Journal().Single(p => p.Kind == "question.asked@1" && p.Subject == asked).Actor, taken.Actor);   // by the asker's own actor
         stop.Cancel();

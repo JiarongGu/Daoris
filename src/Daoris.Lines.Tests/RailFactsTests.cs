@@ -39,7 +39,7 @@ public class RailFactsTests
             LineRows.Describe("q", state, null, new Dictionary<int, PartFigures> { [part] = figures }, _ => new Words("actor.agent")).ToDictionary(r => r.Id);
 
         var during = Rows(Of(open), calling);
-        Assert.Equal(("lines.part.tool", "actor.agent"), (during["part/q/1"].WaitsOn!.Words!.Key, during["part/q/1"].Detail!.Words!.Parts!["actor"].Key));
+        Assert.Equal(("lines.part.tool", "actor.agent", "lines.tier.untold", "r"), (during["part/q/1"].WaitsOn!.Words!.Key, during["part/q/1"].Detail!.Words!.Parts!["actor"].Key, during["part/q/1"].Detail!.Words!.Parts!["tier"].Key, during["line/q"].Detail!.Authored));   // a tier not reported is said so; a line is named by its repository, never its id
         Assert.Equal((25L, "lines.context.share", "1"), (during["context/q/1"].Figures!["share"], during["context/q/1"].Detail!.Words!.Key, during["context/q/1"].Title.Words!.Args!["part"]));   // named by its part
         Assert.Equal(["context/q/1/brief", "context/q/1/tools", "context/q/1/own"], during["context/q/1"].Children);   // Daoris's own estimates, then the agent's own
         Assert.Equal(["server/q/1/daoris", "server/q/1/files"], during["mcp/q/1"].Children);   // a server Daoris did not give is the agent's own

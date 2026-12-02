@@ -236,13 +236,15 @@ sealed class SetupRows(Home home, Units units, IClock clock, Action<string> log)
             rows.Add(Make($"{id}/files", "plan", repo, Text.Written(string.Join('\n', written)), shape: Shape.Well));
             changes.Add(Make(id, "plan", repo, Say("host.setup.file.doctrine", ("count", written.Count.ToString(CultureInfo.InvariantCulture))), children: [$"{id}/files"], shape: Shape.Fold, state: RowState.Todo, @class: "change"));
         }
-        foreach (var change in plan.Casts)
-            changes.Add(Make(Next(), "plan", repo, Holder($"host.setup.cast.to", change.After, ("role", change.Role), ("place", plan.Place)), Holder("host.setup.cast.was", change.Before), shape: Shape.Item, state: RowState.Todo, @class: "change"));
+        foreach (var change in plan.Casts)   // the role and the place said in the reader's language, never by their ids
+            changes.Add(Make(Next(), "plan", repo, Parted(Holder($"host.setup.cast.to", change.After), ("role", Wording.Role(change.Role)), ("place", Wording.Place(plan.Place))),
+                Holder("host.setup.cast.was", change.Before), shape: Shape.Item, state: RowState.Todo, @class: "change"));
         rows.AddRange(changes);
+        foreach (var warning in plan.Warnings) rows.Add(Make(Next(), "plan", repo, new Text(warning.Title, null), new Text(warning.Why, null), state: RowState.NeedsYou, shape: Shape.Item, @class: "warn"));   // it never stops Apply
         foreach (var stop in plan.Stops) rows.Add(Make(Next(), "plan", repo, new Text(stop, null), state: RowState.Failed, shape: Shape.Item, @class: "stop"));
         if (plan.Ready)
         {
-            if (plan.Files.Count > 0) rows.Add(Make(Next(), "plan", repo, Say("host.setup.accept.commit", ("line", plan.Line)), Text.Written(Setup.Message), shape: Shape.Item, state: RowState.Todo, @class: "accept"));
+            if (plan.Files.Count > 0) rows.Add(Make(Next(), "plan", repo, Say("host.setup.accept.commit", ("line", plan.Line)), Text.Written(plan.Message), shape: Shape.Item, state: RowState.Todo, @class: "accept"));
             if (plan.Files.Count > 0 && plan.Push) rows.Add(Make(Next(), "plan", repo, Say("host.setup.accept.push", ("line", plan.Line)), shape: Shape.Item, state: RowState.Todo, @class: "accept"));
             if (plan.Files.Any(f => f.After is null)) rows.Add(Make(Next(), "plan", repo, Say("host.setup.accept.doctrine"), shape: Shape.Item, state: RowState.Todo, @class: "accept"));
             if (plan.Casts.Count > 0) rows.Add(Make(Next(), "plan", repo, Say("host.setup.accept.casting"), shape: Shape.Item, state: RowState.Todo, @class: "accept"));
@@ -273,7 +275,7 @@ sealed class SetupRows(Home home, Units units, IClock clock, Action<string> log)
     static Text SourceOf(Choice choice, string place) => choice switch
     {
         { Key: "doctrine", Source: Source.Declared } => Say("host.setup.source.adopted"),
-        { Source: Source.Cast } when choice.At != place => Say("host.setup.source.cast-wider", ("place", choice.At!)),
+        { Source: Source.Cast } when choice.At != place => Parted(Say("host.setup.source.cast-wider"), ("place", Wording.Place(choice.At!))),
         { Source: Source.Default, Value: "" } when choice.Key.StartsWith("cast/", StringComparison.Ordinal) => Say("host.setup.source.vacant"),
         _ => Say($"host.setup.source.{choice.Source.ToString().ToLowerInvariant()}"),
     };
@@ -285,6 +287,9 @@ sealed class SetupRows(Home home, Units units, IClock clock, Action<string> log)
         return [.. units.Fleet.Known.Where(a => !a.KeySigned).SelectMany(a => new[] { Make($"{id}/{a.Id.Value}/any", "choice", repo, Say("host.setup.option.any", ("agent", a.Id.Value))) }
             .Concat(accounts.Where(c => c.Agent == a.Id).Select(c => Make($"{id}/{a.Id.Value}/{c.Id.Value}", "choice", repo, Say("host.setup.option.account", ("agent", a.Id.Value), ("name", c.Name))))))];
     }
+
+    /// <summary>Words with parts said in the reader's language (a role, a place) beside their arguments, made new so the depth of their parts is checked.</summary>
+    internal static Text Parted(Text text, params (string Name, Words Part)[] parts) => new(new Words(text.Words!.Key, text.Words.Args, parts.ToDictionary(p => p.Name, p => p.Part)), null);
 
     /// <summary>A holder in words, by what it is: an agent with one account, with any, or nobody.</summary>
     Text Holder(string key, Casted? holder, params (string Name, string Value)[] args) => holder switch

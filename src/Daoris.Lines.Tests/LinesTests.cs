@@ -39,10 +39,8 @@ public class LinesTests
         await world.Copies.TakeAsync(new CopyRequest(World.Id, "next", "main", "test"), Bound);   // the one copy this repository may hold was returned
 
         var row = await World.RowWhere(world.Lines.Rows, r => r.Kind == "line" && r.State == RowState.Done);
-        Assert.Equal("Add b", row.Title.Authored);
         var part = await World.RowWhere(world.Lines.Rows, r => r.Kind == "part" && r.State == RowState.Done);
-        Assert.Equal([part.Id], row.Children);
-        Assert.Equal(("stub-small", "a"), (part.Evidence.Tier, part.Detail!.Words!.Args!["account"]));
+        Assert.Equal(("Add b", part.Id, "stub-small", "a"), (row.Title.Authored, row.Children.Single(), part.Evidence.Tier, part.Detail!.Words!.Args!["account"]));
         Assert.Equal("built b.txt", world.Facts(line).OfType<TurnEnded>().Single().Last);   // the whole last message, said in several chunks
         var landed = await World.RowWhere(world.Lines.Rows, r => r.Kind == "change" && r.Class == "file" && r.Subject == line.Value);   // read from the landed commit, its copy returned
         Assert.Equal(("b.txt", 1L), (landed.Title.Authored, landed.Figures!["added"]));
@@ -158,7 +156,7 @@ public class LinesTests
     [Fact]
     public async Task A_reds_long_findings_are_capped_on_the_line_and_the_rest_is_in_a_file_the_word_names_and_a_builder_that_commits_nothing_after_it_reaches_the_owner_by_a_deadline()
     {
-        using var world = new World();
+        using var world = new World(declaration: """{ "delivery": { "readers": { "families": ["nobody"] } } }""");   // a requirement nobody answers: the run waits on it, so it cannot land before the red
         world.Supervision.Held = true;
         File.WriteAllText(Path.Combine(world.Scratch.Sub("work"), "casting.json"), """{"roles":[],"turnMinutes":5}""");   // a holder's turn is five minutes
         var line = await world.Start("Add b", "stub:build b.txt feature");

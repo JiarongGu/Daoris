@@ -9,7 +9,7 @@ build, so no parity test exists.
 ## Types
 
 ```csharp
-public sealed record Words(string Key, IReadOnlyDictionary<string, string>? Args = null, IReadOnlyDictionary<string, Words>? Parts = null);   // a catalogue key and its arguments; Parts are arguments that are themselves words (an actor), said in the reader's language in their place, in one pass with the arguments (a value that looks like a place is never filled); a part carries no parts of its own, enforced at construction, so the page, Views' lexicon and the `rows` verb resolve the same way, one level and one pass
+public sealed record Words(string Key, IReadOnlyDictionary<string, string>? Args = null, IReadOnlyDictionary<string, Words>? Parts = null);   // a catalogue key and its arguments; Parts are arguments that are themselves words (an actor), said in the reader's language in their place, in one pass with the arguments (a value that looks like a place is never filled); a part carries parts one level down (an actor its role) and those carry none, enforced at construction, so the page, Views' lexicon and the `rows` verb resolve the same way, two levels at most and one pass each
 public sealed record Text(Words? Words, string? Authored);   // exactly one, enforced at construction: chrome is translated, authored content passes as written
 
 public enum RowState { Idle, Working, Waiting, NeedsYou, Done, Failed, Off, Todo }   // Todo: a step not yet done and not yet its turn (reads "To do"); Idle: an actor or place with nothing to do
@@ -58,6 +58,8 @@ public interface IRowSource
   `Titled` draws the row's title over the field where the title is the one name of what it is for (a plugin's own form rows set it).
 - **Evidence is honest.** `How` says whether the value was read from the agent, said by it, measured here or guessed;
   `AsOf` is when; `Tier` is the model tier that ran, where a model ran.
+- **No id is a row's text.** A role, a place, an outcome, a session's end and an unreported tier are catalogue words (`Wording.Role`, `Wording.Place`,
+  `Outcome.Worded`, `lines.end.*`), never the id or enum name; a line is named by its repository and a copy's folder by what holds it, never their ids.
 - **Words are keys.** Every `Words.Key` exists in the English and Chinese catalogues (`src/Daoris.Page/locales/`, made in
   wave 4; until then each unit keeps its keys in `<unit>/Words.json` and the census checks both languages).
 

@@ -20,19 +20,25 @@ public class StoryRowsTests
         Assert.Equal((long_, "short"), (rows[1].Title.Authored, rows[2].Title.Authored));   // the builder's last message whole, bounded where its turn was kept
     }
 
-    [Fact]
-    public void A_word_Daoris_said_itself_is_worded_and_never_named_by_its_raw_author_and_the_owners_names_the_owner_through_the_one_wording_of_an_actor()
+    [Theory, InlineData("syntax", "lines.story.red.gate", "syntax"), InlineData("reader", "lines.story.red.reader", null), InlineData("conflict", "lines.story.red.conflict", null), InlineData("route", "lines.story.red.route", null)]
+    public void A_word_Daoris_said_itself_is_worded_and_never_named_by_its_raw_author_and_a_relayed_red_names_what_is_red_over_its_output(string red, string key, string? gate)
     {
-        var rows = Rows(new Said(1, "carry on", Level.Ordinary, "lines", Line.NudgeKey), new Said(2, "gate is red", Level.Ordinary, "delivery", null, "lines/l.red-1.txt"),
-            new Said(3, "gate is red", Level.Ordinary, "delivery", "red:2:moved"), new Said(4, "hi", Level.Ordinary, "reviewer", null),
-            new Said(5, "Go on", Level.Ordinary, "lines", LineState.HeardKey("owner", "q0")), new Said(6, "carry on", Level.Ordinary, "owner", null));
+        var rows = Rows(new Said(1, "carry on", Level.Ordinary, "lines", Line.NudgeKey), new Said(2, $"{red} is red: boom", Level.Ordinary, "delivery", null, red), new Said(3, "hi", Level.Ordinary, "reviewer", null));
 
         Assert.Equal((Shape.Fold, "lines.story.nudge.commit", "carry on"), (rows[0].Shape, rows[0].Title.Words!.Key, rows.Single(r => r.Id == rows[0].Children.Single()).Title.Authored));   // what Daoris reminded the builder of, the words it was told under it as written
-        Assert.Equal(["lines.story.said-lines", "lines.story.said-delivery", "lines.story.said-delivery-moved", "lines.story.said"], rows.Skip(1).Take(4).Select(r => r.Detail!.Words!.Key));   // a red on a gate the candidate moved says main's runs
-        Assert.Equal("gate is red…", rows[2].Title.Authored);   // the rest of its findings is in a file only the builder is told
-        Assert.Equal(("actor.agent.alone", "reviewer"), (rows[4].Detail!.Words!.Parts!["by"].Key, rows[4].Detail!.Words!.Parts!["by"].Args!["role"]));
-        Assert.Equal(("lines.story.heard.owner", "Go on"), (rows[5].Title.Words!.Key, rows.Single(r => r.Id == rows[5].Children.Single()).Title.Authored));   // who answered the builder's say
-        Assert.Equal(("lines.story.said", "actor.owner"), (rows[^1].Detail!.Words!.Key, rows[^1].Detail!.Words!.Parts!["by"].Key));
+        Assert.Equal(["lines.story.said-lines", key, "lines.story.said"], rows.Skip(1).Select(r => r.Detail!.Words!.Key));   // a relayed red: what is red named in words (a gate by its name), its output as written
+        Assert.Equal((gate, "boom", "actor.agent.alone", "role.named", "reviewer"), (rows[2].Detail!.Words!.Args?.GetValueOrDefault("gate"),rows[2].Title.Authored, rows[^1].Detail!.Words!.Parts!["by"].Key, rows[^1].Detail!.Words!.Parts!["by"].Parts!["role"].Key, rows[^1].Detail!.Words!.Parts!["by"].Parts!["role"].Args!["role"]));
+    }
+
+    [Fact]
+    public void The_owners_word_names_the_owner_through_the_one_wording_of_an_actor_and_a_sessions_end_a_runs_stop_a_moved_gates_red_and_a_says_answer_are_the_catalogues_words()
+    {
+        var rows = Rows(new Said(1, "carry on", Level.Ordinary, "owner", null), new PartEnded(1, "Done"), new Stopped("reader: Refused from the role's holder", new Words("delivery.stop.holder")),
+            new Said(2, "syntax is red: boom", Level.Ordinary, "delivery", "red:4:moved", "syntax", "lines/l.red-1.txt"), new Said(3, "Go on", Level.Ordinary, "lines", LineState.HeardKey("owner", "q0")));
+
+        Assert.Equal(("lines.story.said", "actor.owner", "lines.end.done", "delivery.stop.holder"), (rows[0].Detail!.Words!.Key, rows[0].Detail!.Words!.Parts!["by"].Key, rows[1].Title.Words!.Parts!["how"].Key, rows[2].Title.Words!.Parts!["why"].Key));
+        Assert.Equal(("lines.story.red.gate-moved", "boom…"), (rows[3].Detail!.Words!.Key, rows[3].Title.Authored));   // the line's declaration runs it; the rest of its output is in a file only the builder is told
+        Assert.Equal(("lines.story.heard.owner", "Go on"), (rows[4].Title.Words!.Key, rows.Single(r => r.Id == rows[4].Children.Single()).Title.Authored));   // who answered the builder's say
     }
 
     [Fact]

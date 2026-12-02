@@ -713,14 +713,14 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
                             if (State.Words.Any(w => w.Key == key)) break;
                             var rest = red.Findings.Length > FindingsCap ? Spilled("red", red.Findings) : null;   // the builder is told the file, no row shows it
                             var moved = red.Moved ? "\n\nThe gate runs as the line declares it; your change to it in daoris.json takes effect only once the owner moves it on the line." : "";
-                            await Keep(state => state.Words.Any(w => w.Key == key) ? null : new Said(state.Words.Count + 1, $"{red.Requirement} is red: {red.Findings[..Math.Min(FindingsCap, red.Findings.Length)]}{moved}",
-                                Level.Ordinary, "delivery", key, rest, red.Commit.Length == 0 ? null : red.Commit), Life);
+                            await Keep(state => state.Words.Any(w => w.Key == key) ? null : new Said(state.Words.Count + 1, $"{red.Requirement}{StoryRows.IsRed}{red.Findings[..Math.Min(FindingsCap, red.Findings.Length)]}{moved}",
+                                Level.Ordinary, "delivery", key, red.Requirement, rest, red.Commit.Length == 0 ? null : red.Commit), Life);
                             break;
                         case Landed landed:
                             if (State.Landing is null) Append(new LandedOn(landed.Witness, line!, candidate ?? State.Submitted!, landed.Before));
                             await LandedAsync();
                             break;
-                        case DeliveryStopped stopped when !State.Over: await StopAsync(stopped.Reason, Life); break;
+                        case DeliveryStopped stopped when !State.Over: await StopAsync(stopped.Reason, Life, stopped.Said); break;
                         case Returned:
                             await TidyAsync();
                             return;
@@ -765,8 +765,8 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         Append(new Tidied());
     }
 
-    /// <summary>Stops the part and the run (which returns its copy), then declines the quest with the reason.</summary>
-    public async Task StopAsync(string reason, CancellationToken ct)
+    /// <summary>Stops the part and the run (which returns its copy), then declines the quest with the reason; `said` is the reason in the catalogue's words, where the run gave them.</summary>
+    public async Task StopAsync(string reason, CancellationToken ct, Daoris.Kernel.Rows.Words? said = null)
     {
         Part? part;
         await gate.WaitAsync(ct);
@@ -774,7 +774,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         {
             var state = State;
             if (state.Stopped is not null || state.Tip is not null) return;
-            Append(new Stopped(reason));
+            Append(new Stopped(reason, said));
             part = current;
         }
         finally { gate.Release(); }

@@ -38,8 +38,8 @@ public sealed record Blocked(Step Step, string On, string Why, IReadOnlyList<str
 /// on, or the one the route was last asked at), what the landing's own work is read from; null where the candidate was found landed with nothing asked.</summary>
 public sealed record Landed(string Witness, string? Before = null) : RunFact;
 public sealed record Returned : RunFact;
-/// <summary>Question, where a decision's no stopped it.</summary>
-public sealed record Stopped(string Reason, string? Question = null) : RunFact;
+/// <summary>Question, where a decision's no stopped it. Said is the reason in the catalogue's words, for the line's story, where Delivery stopped it itself; Reason stays the English an agent reads.</summary>
+public sealed record Stopped(string Reason, string? Question = null, Daoris.Kernel.Rows.Words? Said = null) : RunFact;
 /// <summary>A landing conflict the rebases did not settle, or a route's landing abandoned (Abandoned: the route's words), put to a role (the line's
 /// supervisor, else the owner) as the work unit's Question: the run waits on its answer, with what it was asked about.</summary>
 public sealed record Deciding(string Role, string Question, string Commit, string Line, string Tip, IReadOnlyList<string> Paths, string? Abandoned = null) : RunFact;

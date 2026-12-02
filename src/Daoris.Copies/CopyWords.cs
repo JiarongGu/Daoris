@@ -8,7 +8,7 @@ internal static class CopyWords
     public const string SlotIdle = "copies.slot.idle", WaitPlace = "copies.wait.place";
     public const string WaitsMax = "copies.waits.max", WaitsBudget = "copies.waits.budget", WaitsDisk = "copies.waits.disk",
         WaitsAhead = "copies.waits.ahead", WaitsYou = "copies.waits.you";
-    public const string FactFolder = "copies.fact.folder", File = "copies.file", FileBinary = "copies.file.binary";
+    public const string FactFolder = "copies.fact.folder", FactFolderHeld = "copies.fact.folder.held", File = "copies.file", FileBinary = "copies.file.binary";
     public const string ActRemove = "copies.act.remove", ActOpenFolder = "copies.act.open-folder";
     public const string RefusedVerb = "copies.refused.verb", RefusedRow = "copies.refused.row", RefusedHeld = CopyRefusedException.NotHeld,
         RefusedOperation = "copies.refused.open-operation", RefusedNested = "copies.refused.nested", RefusedLink = "copies.refused.link",

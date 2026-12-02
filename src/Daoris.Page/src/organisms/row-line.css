@@ -2,5 +2,6 @@
 .row-line-main { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
 .row-line-main .link { flex: 1; min-width: 0; display: flex; }
 .row-line-main .time { font-size: var(--text-caption); }
+.row-line.item .row-line-main .text.title { white-space: normal; overflow-wrap: anywhere; }
 .row-line .row-acts { margin-top: var(--space-2); }
 .row-line > .row-list { padding-left: var(--space-5); }

@@ -3,14 +3,20 @@ using Daoris.Kernel.Rows;
 namespace Daoris.Views;
 
 /// <summary>The conversations as the one selection every part of the window reads (the side list, Home's sections, the activity badge and the status counts), so
-/// they cannot disagree: the lines, each in its state, and the owner's decision cards (rows a unit shapes as Card that wait on the owner or ended). A question names
+/// they cannot disagree: the lines, each in its state, and the owner's decision cards (rows a unit shapes as Card that wait on the owner or ended), and Get started's
+/// steps in their order. What waits on the owner (`Owing`, which Home's Waiting holds; its count `Owed` is the strip's and the taskbar's) is the cards and lines that
+/// wait on them and the steps that do, so Home and the strip count the same rows. A question names
 /// its line (`Subject`) and stands on it: when the line waits on the owner too it is the same wait, so the card is the entry and the line is not a second one. A
 /// line's run and parts stand under it, and copies, asks, accounts and a role's questions are not conversations. It computes no state, wait or deadline.</summary>
 public static class HomePlace
 {
     public const string Waiting = "section/waiting", Moving = "section/moving", Finished = "section/finished", CaughtUpVerb = "caught-up";
 
-    public sealed record Chosen(IReadOnlyList<Row> Waiting, IReadOnlyList<Row> Moving, IReadOnlyList<Row> Finished, IReadOnlyList<Row> Earlier, IReadOnlyDictionary<string, string> Opens);
+    public sealed record Chosen(IReadOnlyList<Row> Waiting, IReadOnlyList<Row> Moving, IReadOnlyList<Row> Finished, IReadOnlyList<Row> Earlier, IReadOnlyDictionary<string, string> Opens, IReadOnlyList<Row>? Steps = null)
+    {
+        public IReadOnlyList<Row> Owing => [.. Waiting, .. (Steps ?? []).Where(s => s.State == RowState.NeedsYou)];
+        public int Owed => Owing.Count;
+    }
 
     /// <summary>A row's moment: when it began waiting or ended, else when it was last known.</summary>
     internal static DateTimeOffset At(Row row) => row.Since ?? row.Evidence.AsOf;
@@ -45,6 +51,6 @@ public static class HomePlace
             Oldest(r => r.State is RowState.Working or RowState.Waiting),
             Newest(r => Over(r) && At(r) > seen),
             Newest(r => r.State == RowState.Idle || Over(r) && At(r) <= seen),
-            opens);
+            opens, [.. all.Where(r => r.Kind == "start").OrderBy(r => r.Id, StringComparer.Ordinal)]);
     }
 }

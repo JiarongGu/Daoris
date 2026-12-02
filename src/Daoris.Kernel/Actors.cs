@@ -97,9 +97,9 @@ public sealed class Actors : IActors
             ActorKind.Owner => new Words("actor.owner"),
             ActorKind.Anonymous => new Words("actor.anonymous"),
             ActorKind.Plugin => new Words("actor.plugin", Args(("plugin", role?[(role.IndexOf(':') + 1)..]))),   // its scope is `plugin:<id>`
-            ActorKind.Job => role is null ? new Words("actor.job.background") : JobRoles.Contains(role) ? new Words("actor.job." + role) : new Words("actor.job", Args(("role", role))),
+            ActorKind.Job => role is null ? new Words("actor.job.background") : JobRoles.Contains(role) ? new Words("actor.job." + role) : new Words("actor.job", null, new Dictionary<string, Words> { ["role"] = Wording.Role(role) }),
             _ => new Words("actor." + (role == "desk" ? "desk" : role is null ? "unnamed" : line is null ? "holder" : "agent") + (agent is null ? ".alone" : ""),
-                Args(("role", role == "desk" ? null : role), ("agent", agent))),
+                Args(("agent", agent)), role is null or "desk" ? null : new Dictionary<string, Words> { ["role"] = Wording.Role(role) }),   // the role a part, in the reader's language
         };
     }
 

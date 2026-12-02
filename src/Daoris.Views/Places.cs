@@ -146,7 +146,7 @@ public static class Places
         var chosen = HomePlace.Select(rows, seen);
         Layout Place(string name, string title, IReadOnlyList<Section> main, IReadOnlyList<string> composer, string? greeting = null, IReadOnlyList<Section>? pinned = null, Region? rail = null, IReadOnlyList<Row>? extra = null, Region? side = null, IReadOnlyDictionary<string, string>? opens = null, string? belongs = null) =>
             new($"place/{name}", title, [side ?? SideOf(chosen, rows), new Region(Main, main, []), new Region(Composer, pinned ?? [], composer), .. rail is null ? [] : new[] { rail }],
-                chosen.Waiting.Count, chosen.Moving.Count, OfKind(rows, "account").Count(), opens ?? chosen.Opens, belongs ?? (name.StartsWith(SessionPrefix, StringComparison.Ordinal) ? "home" : name), greeting) { Extra = extra ?? [] };
+                chosen.Owed, chosen.Moving.Count, OfKind(rows, "account").Count(), opens ?? chosen.Opens, belongs ?? (name.StartsWith(SessionPrefix, StringComparison.Ordinal) ? "home" : name), greeting) { Extra = extra ?? [] };
         var accounts = ByTitle(OfKind(rows, "account")).ToList();
         var repositories = ByTitle(OfKind(rows, "repository")).ToList();
         if (DomainOf(place) is { } domain)
@@ -165,21 +165,21 @@ public static class Places
             // A repository's set-up: its settings in the order its source gives them, the plan (the row that applies it, then its changes), what stops it, what
             // the owner accepts, and what Apply did. A plan's row says which it is by its class.
             var name = place[RepositoryPrefix.Length..];
-            IReadOnlyList<string> Mine(string kind, string? of = null) =>
-                Ids(rows.Where(r => r.Kind == kind && r.Subject == name && (of is null || r.Class == of) && r.Id.Count(c => c == '/') == 2).OrderBy(r => r.Id, StringComparer.Ordinal));
+            IReadOnlyList<string> Mine(string kind, params string[] of) =>
+                Ids(rows.Where(r => r.Kind == kind && r.Subject == name && (of.Length == 0 || of.Contains(r.Class)) && r.Id.Count(c => c == '/') == 2).OrderBy(r => r.Id, StringComparer.Ordinal));
             var settings = rows.FirstOrDefault(r => r.Id == $"setup/{name}")?.Children ?? [];
             var (stops, accepts, steps) = (Mine("plan", "stop"), Mine("plan", "accept"), Mine("step"));
             return Place(place, "views.place.repository",
             [
                 new Section("section/setup-choices", "views.repository.choices", settings),
-                new Section("section/setup-plan", "views.repository.plan", Mine("plan", "change"), Text.Of("views.repository.plan.detail"), Lead: Own($"setup/{name}/apply")),
+                new Section("section/setup-plan", "views.repository.plan", Mine("plan", "change", "warn"), Text.Of("views.repository.plan.detail"), Lead: Own($"setup/{name}/apply")),   // a warning stands after the changes
                 .. stops.Count > 0 ? [new Section("section/setup-stops", "views.repository.stops", stops, State: RowState.Failed)] : Array.Empty<Section>(),
                 .. accepts.Count > 0 ? [new Section("section/setup-accepts", "views.repository.accepts", accepts)] : Array.Empty<Section>(),
                 .. steps.Count > 0 ? [new Section("section/setup-steps", "views.repository.steps", steps)] : Array.Empty<Section>(),
             ], [], side: StudioSideOf(accounts, repositories, rows), belongs: "studio") with { TitleArgs = new Dictionary<string, string> { ["name"] = name } };
         }
         // Get started: the steps the desk judged, in their order, while one is still to do; the empty desk offers those left as its starters.
-        var started = rows.Where(r => r.Kind == "start").OrderBy(r => r.Id, StringComparer.Ordinal).ToList();
+        var started = chosen.Steps ?? [];
         switch (place)
         {
             case Desk:
@@ -193,8 +193,8 @@ public static class Places
                 return Place("home", "views.place.home",
                 [
                     .. started.Any(s => s.State != RowState.Done) ? [new Section("section/get-started", "views.home.get-started", Ids(started))] : Array.Empty<Section>(),
-                    // What waits on the owner is drawn as decision cards, what moves and what finished as lines.
-                    Of(HomePlace.Waiting, "views.home.waiting", chosen.Waiting, Shape.Card, waits: true),
+                    // What waits on the owner (a Get started step that does among it, as the strip counts) is drawn as decision cards, what moves and what finished as lines.
+                    Of(HomePlace.Waiting, "views.home.waiting", chosen.Owing, Shape.Card, waits: true),
                     Of(HomePlace.Moving, "views.home.moving", chosen.Moving),
                     Of(HomePlace.Finished, "views.home.finished", chosen.Finished) with { Acts = chosen.Finished.Count > 0 ? CaughtUp : null },
                 ], Own("composer/ask"), "greeting");

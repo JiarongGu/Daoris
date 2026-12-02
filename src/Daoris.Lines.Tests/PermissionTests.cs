@@ -108,7 +108,7 @@ public class PermissionTests
         // The rail's Calls card: the ask with the judge's verdict (the role it gave the ask to) and who settled it, the holder's own actor.
         var call = await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Class == "permission");
         var words = call.Title.Words!;
-        Assert.Equal(("work.kind.remote.push", "lines.verdict.role", "reviewer"), (words.Parts!["kind"].Key, words.Parts["verdict"].Key, words.Parts["verdict"].Args!["role"]));
+        Assert.Equal(("work.kind.remote.push", "lines.verdict.role", "reviewer"), (words.Parts!["kind"].Key, words.Parts["verdict"].Key, words.Parts["verdict"].Parts!["role"].Args!["role"]));
         Assert.Equal(("actor.holder", expected == VerdictKind.AllowOnce ? "outcome.pass" : "outcome.red"), (call.Detail!.Words!.Parts!["by"].Key, call.Detail.Words.Parts["outcome"].Key));
         Assert.Equal(expected == VerdictKind.AllowOnce ? RowState.Done : RowState.Failed, call.State);
         Assert.StartsWith("request/", Assert.Single(call.Children));   // the request its question opened stands under it
@@ -226,12 +226,9 @@ public class PermissionTests
 
         var opened = world.Facts(line).OfType<PartOpened>().Single();
         var builder = world.Actors.Get(opened.Actor!)!;
-        Assert.Equal((ActorKind.Agent, "build", line.Value), (builder.Kind, builder.Role, builder.Line));
-        Assert.Null(builder.Ended);   // the part runs on
-        Assert.False(world.Actors.SameFamily(builder, world.Actors.Owner));
+        Assert.Equal((ActorKind.Agent, "build", line.Value, true, false), (builder.Kind, builder.Role, builder.Line, builder.Ended is null, world.Actors.SameFamily(builder, world.Actors.Owner)));   // the part runs on
         var say = world.Spy.Started.Last().Tools.Single(t => t.Name == "say");
-        Assert.Equal(["words"], say.Fields);
-        Assert.Equal("told", await say.Handler(new Dictionary<string, string> { ["words"] = $"stuck at {Path.Combine(copy, "src")}" }, World.Bound));   // nobody holds the role: it waits for its exit
+        Assert.Equal(("words", "told"), (string.Join(",", say.Fields), await say.Handler(new Dictionary<string, string> { ["words"] = $"stuck at {Path.Combine(copy, "src")}" }, World.Bound)));   // nobody holds the role: it waits for its exit
         Assert.Equal(("stuck at src", "lines.call.told"), (world.Facts(line).OfType<Called>().Single().Asked, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "call")).Detail!.Words!.Key));   // as rows show it; a key, never the English the agent reads
 
         world.Reopen();   // the host ends before the answer comes, and the owner answers it at its exit

@@ -63,9 +63,9 @@ sealed class Announcer(Lexicon words)
             if (!shown.Contains(row.Id)) unshown.Add(new Wait(row.Id, sentence, opens));
         }
         (int, string)? count = null;
-        if (chosen.Waiting.Count != counted)
+        if (chosen.Owed != counted)
         {
-            counted = chosen.Waiting.Count;
+            counted = chosen.Owed;
             count = (counted, words.Say(counted > 0 ? Text.Of("views.strip.waiting", new Dictionary<string, string> { ["count"] = counted.ToString(CultureInfo.InvariantCulture) }) : Text.Of("views.strip.nothing"), lang));
         }
         return (new Announced(unshown), notices, count);

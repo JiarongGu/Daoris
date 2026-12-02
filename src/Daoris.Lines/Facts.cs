@@ -50,9 +50,9 @@ public sealed record Handing(string Agent) : LineFact;
 public sealed record MoveFailed(string Why) : LineFact;
 /// <summary>The tier that actually ran, as the agent acknowledged it.</summary>
 public sealed record PartTier(int Part, string? Ran) : LineFact;
-/// <summary>Key names where a word came from (a red's answer), so a replay of that source adds it once. Rest is the file that keeps the whole of a red's
-/// findings past their bound, which the builder is told and no row shows; Commit the candidate a red is about.</summary>
-public sealed record Said(int Word, string Words, Level Level, string By, string? Key, string? Rest = null, string? Commit = null) : LineFact;
+/// <summary>Key names where a word came from (a red's answer), so a replay of that source adds it once. Red is the requirement a word Delivery relays is about;
+/// Rest the file that keeps the whole of its findings past their bound, which the builder is told and no row shows; Commit the candidate it is about.</summary>
+public sealed record Said(int Word, string Words, Level Level, string By, string? Key, string? Red = null, string? Rest = null, string? Commit = null) : LineFact;
 public sealed record Sending(int Word) : LineFact;
 public sealed record Delivered(int Word) : LineFact;
 /// <summary>Saying the word failed: it is held again, for the next turn's end.</summary>
@@ -105,7 +105,8 @@ public sealed record Decided(string Role, string Question, Daoris.Kernel.Outcome
 public sealed record Waits(string Why) : LineFact;
 /// <summary>A part ended on a provider failure that passes: the try numbered Try (from one) goes in this conversation at At. A turn that ends ends the count.</summary>
 public sealed record Retrying(int Part, int Try, DateTimeOffset At) : LineFact;
-public sealed record Stopped(string Reason) : LineFact;
+/// <summary>Why the line stopped: Said, where its run's stop gave the reason in the catalogue's words, is what the story says; else the reason as written.</summary>
+public sealed record Stopped(string Reason, Daoris.Kernel.Rows.Words? Said = null) : LineFact;
 /// <summary>A stopped line's run is stopped, its copy returned and its quest declined.</summary>
 public sealed record Released : LineFact;
 /// <summary>The run landed the candidate on the line at this tip; the quest is not closed until Closed. Before is the line's tip before it landed, where the

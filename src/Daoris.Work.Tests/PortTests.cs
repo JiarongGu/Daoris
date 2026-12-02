@@ -83,6 +83,8 @@ public class PortTests
         Assert.Equal((false, true, "alpha c0ffee1"), (asked.Asked.What.Contains("no answerer"), asked.Asked.WhereToLook.Contains("line's session"), asked.Asked.Evidence));   // Delivery's own state is no words of the holder's; the owner decides on the candidate
         var card = (await Rows.Of(work, "question", 1)).Values.Single();
         Assert.Equal(("work.kind.line.land", "work.land.detail", false), (card.Title.Words!.Key, card.Detail!.Words!.Key, System.Text.Json.JsonSerializer.Serialize(card).Contains("lands on the line")));   // the card in the catalogue's words
+        var (decided, reviewed) = (work.QuestionOf((await answerers.AskAsync(new RunId("r2"), new RepoId("alpha"), "c0ffee2", "supervisor", "it still conflicts", Ct, "sent back", "stops", IAnswerers.Land))!)!, work.QuestionOf((await answerers.AskAsync(new RunId("r3"), new RepoId("alpha"), "c0ffee3", "reader", "no answerer is ready", Ct))!)!);
+        Assert.Equal(("line.land", "alpha c0ffee2", "change.review"), (decided.Asked.ActKind, decided.Asked.Evidence, reviewed.Asked.ActKind));   // only the landing decision Delivery puts to a role is a landing's; a requirement passed up is a review
     }
 
     [Fact]
@@ -123,17 +125,14 @@ public class PortTests
         Assert.Null(await supervision.AskAsync("build", "l1", "two turns, no commit", Ct));
         File.WriteAllText(Path.Combine(s.Path, "casting.json"), """{"roles":[],"vacancyHours":0}""");   // a vacancy whose exit comes at once
         var told = await supervision.TellAsync("build", "l1", "the gate names a file this change removes", Ct);   // a builder's say waits on no holder: its exit is the owner's card
-        var said = await Rows.Of(work, "question", 3);   // the card, who was tried, and the words
-        Assert.Equal((Daoris.Kernel.Rows.RowState.NeedsYou, "work.kind.line.say", "work.say.exit", Daoris.Kernel.Rows.Shape.Card, 2), (said[$"question/{told}"].State, said[$"question/{told}"].Title.Words!.Key, said[$"question/{told}"].Detail!.Words!.Key, said[$"question/{told}"].Shape, said[$"question/{told}"].Acts.Count));
-        Assert.Equal(("the gate names a file this change removes", true), (said[$"evidence/{told}"].Title.Authored, said[$"question/{told}"].Detail!.Words!.Args!.ContainsKey("since")));   // the exit's lead, then what was tried
-
+        var (said, card) = (await Rows.Of(work, "question", 3), $"question/{told}");   // the card, who was tried, and the words; the exit's lead, then what was tried
+        Assert.Equal((Daoris.Kernel.Rows.RowState.NeedsYou, "work.kind.line.say", "work.say.exit", true, Daoris.Kernel.Rows.Shape.Card, 2, "the gate names a file this change removes"),
+            (said[card].State, said[card].Title.Words!.Key, said[card].Detail!.Words!.Key, said[card].Detail!.Words!.Args!.ContainsKey("since"), said[card].Shape, said[card].Acts.Count, said[$"evidence/{told}"].Title.Authored));
         Cast(s, "supervisor", "machine");
         var id = new QuestionId((await supervision.AskAsync("build", "l1", "two turns, no commit", Ct))!);
-        var held = await supervision.TellAsync("build", "l1", "and another thing", Ct);   // while a supervisor holds it, it is agents' talk
-        var talk = (await Rows.Of(work, "question", 6))[$"question/{held}"];
+        var talk = (await Rows.Of(work, "question", 6))[$"question/{await supervision.TellAsync("build", "l1", "and another thing", Ct)}"];   // while a supervisor holds it, it is agents' talk
         Assert.Equal((Daoris.Kernel.Rows.Shape.Fold, null, "work.kind.line.say"), (talk.Shape, talk.Detail, talk.Title.Words!.Key));
-        Assert.Equal("supervisor", (await Rows.Of(work, "request", 2)).Values.First().WaitsOn!.Words!.Parts!["who"].Args!["role"]);   // its request says who answers
-
+        Assert.Equal("role.supervisor", (await Rows.Of(work, "request", 2)).Values.First().WaitsOn!.Words!.Parts!["who"].Parts!["role"].Key);   // its request says who answers
         await work.BindHolderAsync(id, builder.Id, work.Unanswered().Single(q => q.Id == id.Value).Holder!, Ct);   // even a maker bound as the holder
         var refused = await Assert.ThrowsAsync<WorkRefusedException>(() => work.AnswerAsync(id, Outcome.Pass, "fine", builder, Ct));
         Assert.Equal("work.refused.own-work", refused.Reason.Key);

@@ -150,7 +150,7 @@ internal sealed class LineRows : IRowSource
             { OwnerAsks.Count: > 0 } => (RowState.NeedsYou, Text.Of(LinesWords.WaitsPermission), null),
             { Waits: Line.RetryWait } => (RowState.Waiting, Text.Of(LinesWords.WaitsTransient, Args(("try", state.Tries.ToString(CultureInfo.InvariantCulture)))), state.RetryAt),
             { TransientAsk: "supervisor", Waits: "ended:Transient" } => (RowState.Waiting, Text.Of(LinesWords.WaitsTransientSpent), null),
-            { Waits: { } w } when w.StartsWith("ended:", StringComparison.Ordinal) => (RowState.NeedsYou, Text.Of(LinesWords.WaitsEnded, Args(("kind", w["ended:".Length..]))), null),
+            { Waits: { } w } when w.StartsWith("ended:", StringComparison.Ordinal) => (RowState.NeedsYou, new Text(new Words(LinesWords.WaitsEnded, null, new Dictionary<string, Words> { ["kind"] = LinesWords.Ended(w["ended:".Length..]) }), null), null),
             { Waits: Line.PlaceWait, Failures: > 0 } => (RowState.Waiting, Text.Of(LinesWords.WaitsRetry, Args(("why", state.FailedWhy ?? ""))), null),
             { Waits: Line.PlaceWait } when limit is not null =>
                 (RowState.Waiting, Text.Of(limit.At is null ? LinesWords.WaitsLimitUnknown : LinesWords.WaitsLimit, Args(("account", limit.Account))), limit.At),
@@ -178,7 +178,7 @@ internal sealed class LineRows : IRowSource
         var earlier = new Dictionary<string, long>();
         if (state.Calls > StoryRows.CallsShown) earlier[CallsEarlier] = state.Calls - StoryRows.CallsShown;
         if (questionsEarlier > 0) earlier[QuestionsEarlier] = questionsEarlier;
-        yield return new Row(id, LineKind, 0, Text.Written(state.Started.Title), Text.Written(state.Started.Branch), rowState, waits, state.StateSince, deadline,
+        yield return new Row(id, LineKind, 0, Text.Written(state.Started.Title), Text.Written(state.Started.Repo), rowState, waits, state.StateSince, deadline,   // named by its repository, never its id
             acts, new Evidence("read", state.Since, null), [.. parts.Select(p => p.Id)], Subject: line, Form: form,
             Figures: earlier.Count == 0 ? null : earlier);
         foreach (var part in parts)
@@ -269,10 +269,14 @@ internal sealed class LineRows : IRowSource
 
     static Row PartRow(string line, PartView part, LineState state, LimitView? limit, PartFigures? figures, Func<string?, Words>? who)
     {
-        var args = new Dictionary<string, string> { ["tier"] = part.Tier ?? "-", ["account"] = part.Account };
-        if (part.Ended is { } kind) args["kind"] = kind;
-        // The actor's own line (its role and agent, `Actors.Describe`) heads the part's detail.
-        var detail = new Text(new Words(part.Ended is null ? LinesWords.PartRunning : LinesWords.PartEnded, args, who is null ? null : new Dictionary<string, Words> { ["actor"] = who(part.Actor) }), null);
+        var args = new Dictionary<string, string> { ["account"] = part.Account };
+        // The actor's own line (its role and agent, `Actors.Describe`) heads the part's detail; a tier not reported and how it ended are the catalogue's words.
+        var said = new Dictionary<string, Words>();
+        if (part.Tier is { } tier) args["tier"] = tier;
+        else said["tier"] = new Words(LinesWords.TierUntold);
+        if (part.Ended is { } kind) said["kind"] = LinesWords.Ended(kind);
+        if (who is not null) said["actor"] = who(part.Actor);
+        var detail = new Text(new Words(part.Ended is null ? LinesWords.PartRunning : LinesWords.PartEnded, args, said), null);
         var running = part.Ended is null && state.Running;
         var rowState = part.Ended switch { null => running ? RowState.Working : RowState.Idle, "Done" or "Cancelled" => RowState.Done, _ => RowState.Failed };
         // What the part does now: it asks the owner's leave, it is in a tool (a call its agent reported is open in the turn), it thinks, it is between turns, it is at
