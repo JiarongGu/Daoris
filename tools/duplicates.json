@@ -1,22 +1,3 @@
 {
-  "known": [
-    { "places": ["src/Daoris.Delivery/DeliveryRows.cs", "src/Daoris.Lines/LineRows.cs"], "anchor": "81242f79",
-      "reason": "debt the gate started with: each unit's IRowSource repeats Watch (the snapshot, then the channel) and Press's row lookup; extract a row feed into Daoris.Kernel/Rows" },
-    { "places": ["src/Daoris.Copies/CopyRows.cs", "src/Daoris.Delivery/DeliveryRows.cs"], "anchor": "07285899",
-      "reason": "debt the gate started with: each unit's IRowSource repeats the refresh diff (content compared, version raised, Upserted or Removed sent); extract it with the row feed into Daoris.Kernel/Rows" },
-    { "places": ["src/Daoris.Delivery/DeliveryRows.cs", "src/Daoris.Host/OwnerRows.cs"], "anchor": "81242f79",
-      "reason": "debt the gate started with: each unit's IRowSource repeats Watch (the snapshot, then the channel) and Press's row lookup; extract a row feed into Daoris.Kernel/Rows" },
-    { "places": ["src/Daoris.Delivery/DeliveryRows.cs", "src/Daoris.Work/WorkRows.cs"], "anchor": "442dcc1c",
-      "reason": "debt the gate started with: each unit's IRowSource repeats Watch (the snapshot, then the channel) and Press's row lookup; extract a row feed into Daoris.Kernel/Rows" },
-    { "places": ["src/Daoris.Host/OwnerRows.cs", "src/Daoris.Lines/LineRows.cs"], "anchor": "81242f79",
-      "reason": "debt the gate started with: each unit's IRowSource repeats Watch (the snapshot, then the channel) and Press's row lookup; extract a row feed into Daoris.Kernel/Rows" },
-    { "places": ["src/Daoris.Lines/LineRows.cs", "src/Daoris.Work/WorkRows.cs"], "anchor": "442dcc1c",
-      "reason": "debt the gate started with: each unit's IRowSource repeats Watch (the snapshot, then the channel) and Press's row lookup; extract a row feed into Daoris.Kernel/Rows" },
-    { "places": ["src/Daoris.Agents/AccountRows.cs", "src/Daoris.Copies/CopyRows.cs"], "anchor": "4f937b1b",
-      "reason": "debt the gate started with: each unit's IRowSource repeats the refresh diff (content compared, version raised, Upserted or Removed sent); extract it with the row feed into Daoris.Kernel/Rows" },
-    { "places": ["src/Daoris.Agents/AccountRows.cs", "src/Daoris.Delivery/DeliveryRows.cs"], "anchor": "4f937b1b",
-      "reason": "debt the gate started with: each unit's IRowSource repeats the refresh diff (content compared, version raised, Upserted or Removed sent); extract it with the row feed into Daoris.Kernel/Rows" },
-    { "places": ["src/Daoris.Host/OwnerRows.cs", "src/Daoris.Work/WorkRows.cs"], "anchor": "442dcc1c",
-      "reason": "debt the gate started with: each unit's IRowSource repeats Watch (the snapshot, then the channel) and Press's row lookup; extract a row feed into Daoris.Kernel/Rows" }
-  ]
+  "known": []
 }

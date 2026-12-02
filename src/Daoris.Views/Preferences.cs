@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Threading.Channels;
 using Daoris.Kernel;
 using Daoris.Kernel.Rows;
 
@@ -16,71 +15,42 @@ sealed class Preferences : IRowSource
     static readonly string[] Themes = ["system", "light", "dark"], Languages = ["system", "en", "zh-Hans"];
 
     readonly FileStore store;
-    readonly object gate = new();
-    readonly List<Channel<RowChange>> watchers = [];
-    readonly Dictionary<string, (string Signature, Row Row)> sent = [];
     readonly Evidence read;
-    long changes;
+    readonly RowFeed feed;
 
     public Preferences(string folder, IClock clock)
     {
         store = new FileStore(folder);
         read = new Evidence("read", clock.Now, null);
-        changes = clock.Now.ToUnixTimeMilliseconds();
+        feed = new(clock.Now.ToUnixTimeMilliseconds(), Held);
     }
 
     public string Kind => PreferenceKind;
 
-    public async IAsyncEnumerable<RowChange> Watch([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
-    {
-        var channel = Channel.CreateUnbounded<RowChange>();
-        List<Row> snapshot;
-        lock (gate)
-        {
-            Send();
-            snapshot = [.. sent.Values.Select(s => s.Row)];
-            watchers.Add(channel);
-        }
-        try
-        {
-            foreach (var row in snapshot) yield return new Upserted(row);
-            await foreach (var change in channel.Reader.ReadAllAsync(ct)) yield return change;
-        }
-        finally { lock (gate) watchers.Remove(channel); }
-    }
+    public IAsyncEnumerable<RowChange> Watch(CancellationToken ct) => feed.Watch(ct);
 
     public Task<Answer> PressAsync(Press press, CancellationToken ct)
     {
-        lock (gate)
+        lock (feed.Gate)   // read, judged and written at one moment
         {
-            Send();
-            if (!sent.TryGetValue(press.RowId, out var found) || press.RowId is not (Theme or Language)) return Task.FromResult(Refuse("views.refused.row"));
-            var row = found.Row;
+            if (feed.Find(press.RowId) is not { } row || press.RowId is not (Theme or Language)) return Task.FromResult(Refuse("views.refused.row"));
             if (press.Verb != "set") return Task.FromResult(Refuse("views.refused.act"));
             if (press.Payload is not { ValueKind: JsonValueKind.Object } p || !p.TryGetProperty("value", out var v) || v.ValueKind != JsonValueKind.String || v.GetString() is not { } picked || !row.Children.Contains(picked))
                 return Task.FromResult(Refuse("views.refused.payload"));
             var value = picked[(row.Id.Length + 1)..];
             var held = store.Read<Saved>("preferences") ?? new Saved();
             store.Write("preferences", row.Id == Theme ? held with { Theme = value } : held with { Language = value });
-            Send();
-            return Task.FromResult(new Answer(sent[row.Id].Row, null));
+            return Task.FromResult(new Answer(feed.Find(row.Id) ?? throw new KeyNotFoundException(row.Id), null));
         }
     }
 
     static Answer Refuse(string key) => new(null, new Words(key));
 
-    /// <summary>The rows from what is kept; each that differs from the last sent goes to the watchers with a higher version.</summary>
-    void Send()
+    /// <summary>The rows from what is kept, which the feed sends where they differ from the last sent.</summary>
+    List<Row> Held()
     {
         var held = store.Read<Saved>("preferences") ?? new Saved();
-        foreach (var fresh in Rows(Pick(held.Theme, Themes), Pick(held.Language, Languages)))
-        {
-            var signature = JsonSerializer.Serialize(fresh);
-            if (sent.TryGetValue(fresh.Id, out var last) && last.Signature == signature) continue;
-            var row = fresh with { Version = sent.ContainsKey(fresh.Id) ? ++changes : changes };
-            sent[row.Id] = (signature, row);
-            foreach (var watcher in watchers) watcher.Writer.TryWrite(new Upserted(row));
-        }
+        return [.. Rows(Pick(held.Theme, Themes), Pick(held.Language, Languages))];
     }
 
     static string Pick(string? kept, string[] among) => kept is not null && among.Contains(kept) ? kept : "system";

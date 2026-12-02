@@ -1,35 +1,29 @@
 using Daoris.Agents;
 using System.Globalization;
 using System.Text.Json;
-using System.Threading.Channels;
 using Daoris.Kernel;
 using Daoris.Kernel.Rows;
 
 namespace Daoris.Lines;
 
-/// <summary>The lines as rows: kind `line`, its parts as children of kind `part`. A row is sent again, with a higher version, only when its
-/// content changed.</summary>
+/// <summary>The lines as rows: kind `line`, its parts as children of kind `part`, published through the kernel's <see cref="RowFeed"/>; a row no longer
+/// published (a queued word said or taken back) is removed.</summary>
 internal sealed class LineRows : IRowSource
 {
     public const string LineKind = "line", PartKind = "part", WordKind = "word", OutputKind = "output", CallsEarlier = "calls-earlier", QuestionsEarlier = "questions-earlier";
 
-    readonly Func<IReadOnlyList<(string Id, LineState State, IReadOnlyList<(DateTimeOffset At, LineFact Fact)> Facts, IReadOnlyList<(string Tool, int Count, DateTimeOffset Last)> Allowed, IReadOnlyDictionary<int, PartFigures> Figures)>> states;
     readonly ILineDeeds deeds;
     readonly Func<string?, Words> who;
-    readonly object gate = new();
-    readonly List<Channel<RowChange>> watchers = [];
-    readonly Dictionary<string, (string Content, Row Row)> known = [];
-    readonly Dictionary<string, long> high = [];
-    readonly long start;
+    readonly RowFeed feed;
 
     public LineRows(Func<IReadOnlyList<(string Id, LineState State, IReadOnlyList<(DateTimeOffset At, LineFact Fact)> Facts, IReadOnlyList<(string Tool, int Count, DateTimeOffset Last)> Allowed, IReadOnlyDictionary<int, PartFigures> Figures)>> states, ILineDeeds deeds, IClock clock, Func<string?, Words> who,
         Func<string, long>? questionsEarlier = null)
     {
         this.who = who;
         earlier = questionsEarlier;
-        this.states = states;
         this.deeds = deeds;
-        start = clock.Now.ToUnixTimeMilliseconds();
+        feed = new(clock.Now.ToUnixTimeMilliseconds(), () => [.. states().SelectMany(s => Describe(s.Id, s.State, deeds.Limit(s.Id, s.State), s.Figures, who, earlier?.Invoke(s.Id) ?? 0)
+            .Concat(StoryRows.Of(s.Id, s.Facts)).Concat(StoryRows.Calls(s.Id, s.Facts, who, s.Allowed)))]);
     }
 
     /// <summary>How many of a line's ended questions Work no longer shows as rows, which the line's row counts.</summary>
@@ -37,33 +31,11 @@ internal sealed class LineRows : IRowSource
 
     public string Kind => LineKind;
 
-    public async IAsyncEnumerable<RowChange> Watch([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
-    {
-        var channel = Channel.CreateUnbounded<RowChange>();
-        List<Row> snapshot;
-        lock (gate)
-        {
-            Refresh();
-            snapshot = [.. known.Values.Select(k => k.Row)];
-            watchers.Add(channel);
-        }
-        try
-        {
-            foreach (var row in snapshot) yield return new Upserted(row);
-            await foreach (var change in channel.Reader.ReadAllAsync(ct)) yield return change;
-        }
-        finally { lock (gate) watchers.Remove(channel); }
-    }
+    public IAsyncEnumerable<RowChange> Watch(CancellationToken ct) => feed.Watch(ct);
 
     public async Task<Answer> PressAsync(Press press, CancellationToken ct)
     {
-        Row? row;
-        lock (gate)
-        {
-            Refresh();
-            row = known.GetValueOrDefault(press.RowId).Row;
-        }
-        if (row is null) return Refuse(LinesWords.RefusedRow, ("id", press.RowId));
+        if (feed.Find(press.RowId) is not { } row) return Refuse(LinesWords.RefusedRow, ("id", press.RowId));
         if (!row.Offers(press.Verb)) return Refuse(LinesWords.RefusedVerb, ("verb", press.Verb));
         var line = LineOf(row.Id);
         string? Payload(string name) => press.Payload is { ValueKind: JsonValueKind.Object } p && p.TryGetProperty(name, out var v) ? v.GetString() : null;
@@ -88,11 +60,7 @@ internal sealed class LineRows : IRowSource
             }
         }
         catch (LineRefusedException e) { return new Answer(null, new Words($"lines.refused.{press.Verb}.{e.Reason}", e.Args.Count == 0 ? null : e.Args)); }   // each act's refusals are its own keys
-        lock (gate)
-        {
-            Refresh();
-            return new Answer(known[$"{LineKind}/{line}"].Row, null);
-        }
+        return new Answer(feed.Find($"{LineKind}/{line}") ?? throw new KeyNotFoundException(line), null);
     }
 
     /// <summary>The line a row belongs to: `line/id` for a line, `kind/id/n` for what stands under it.</summary>
@@ -104,31 +72,7 @@ internal sealed class LineRows : IRowSource
 
     static int WordOf(string id) => int.Parse(id[(id.LastIndexOf('/') + 1)..], CultureInfo.InvariantCulture);
 
-    public void Refresh()
-    {
-        lock (gate)
-        {
-            var current = states().SelectMany(s => Describe(s.Id, s.State, deeds.Limit(s.Id, s.State), s.Figures, who, earlier?.Invoke(s.Id) ?? 0).Concat(StoryRows.Of(s.Id, s.Facts)).Concat(StoryRows.Calls(s.Id, s.Facts, who, s.Allowed))).ToList();
-            foreach (var fresh in current)
-            {
-                var content = JsonSerializer.Serialize(fresh);
-                if (known.TryGetValue(fresh.Id, out var last) && last.Content == content) continue;
-                var version = high.TryGetValue(fresh.Id, out var seen) ? seen + 1 : start;
-                high[fresh.Id] = version;
-                var row = fresh with { Version = version };
-                known[row.Id] = (content, row);
-                foreach (var watcher in watchers) watcher.Writer.TryWrite(new Upserted(row));
-            }
-            // A row that is no longer published (a queued word said or taken back) is removed, at a version above every one it had.
-            var ids = current.Select(r => r.Id).ToHashSet();
-            foreach (var gone in known.Keys.Where(k => !ids.Contains(k)).ToList())
-            {
-                known.Remove(gone);
-                high[gone] += 1;
-                foreach (var watcher in watchers) watcher.Writer.TryWrite(new Removed(gone, high[gone]));
-            }
-        }
-    }
+    public void Refresh() => feed.Refresh();
 
     static Answer Refuse(string key, params (string, string)[] args) => new(null, LinesWords.Say(key, args));
 

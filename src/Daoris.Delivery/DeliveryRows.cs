@@ -1,97 +1,30 @@
 using System.Globalization;
-using System.Text.Json;
-using System.Threading.Channels;
 using Daoris.Kernel;
 using Daoris.Kernel.Rows;
 
 namespace Daoris.Delivery;
 
-/// <summary>The runs as rows (kind "run"): one per open run and one per run finished in the last day, judged from the run's facts.
-/// A row is sent again, with a higher version, only when its content changed.</summary>
-internal sealed class DeliveryRows : IRowSource
+/// <summary>The runs as rows (kind "run"): one per open run and one per run finished in the last day, judged from the run's facts and published through the
+/// kernel's <see cref="RowFeed"/>.</summary>
+internal sealed class DeliveryRows(Func<IReadOnlyList<Row>> build, Func<string, CancellationToken, Task> stop, IClock clock) : IRowSource
 {
     public const string RowKind = "run", RequirementKind = "requirement";
 
-    readonly Func<IReadOnlyList<Row>> build;
-    readonly Func<string, CancellationToken, Task> stop;
-    readonly object gate = new();
-    readonly List<Channel<RowChange>> watchers = [];
-    readonly Dictionary<string, (string Content, Row Row)> known = [];
-    readonly Dictionary<string, long> high = [];   // the highest version each row has had, kept after its removal
-    readonly long start;
-
-    public DeliveryRows(Func<IReadOnlyList<Row>> build, Func<string, CancellationToken, Task> stop, IClock clock)
-    {
-        this.build = build;
-        this.stop = stop;
-        start = clock.Now.ToUnixTimeMilliseconds();
-    }
+    readonly RowFeed feed = new(clock.Now.ToUnixTimeMilliseconds(), build);
 
     public string Kind => RowKind;
 
-    public async IAsyncEnumerable<RowChange> Watch([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
-    {
-        var channel = Channel.CreateUnbounded<RowChange>();
-        List<Row> snapshot;
-        lock (gate)
-        {
-            Refresh();
-            snapshot = [.. known.Values.Select(k => k.Row)];
-            watchers.Add(channel);
-        }
-        try
-        {
-            foreach (var row in snapshot) yield return new Upserted(row);
-            await foreach (var change in channel.Reader.ReadAllAsync(ct)) yield return change;
-        }
-        finally { lock (gate) watchers.Remove(channel); }
-    }
+    public IAsyncEnumerable<RowChange> Watch(CancellationToken ct) => feed.Watch(ct);
 
     public async Task<Answer> PressAsync(Press press, CancellationToken ct)
     {
-        Row? row;
-        lock (gate)
-        {
-            Refresh();
-            row = known.GetValueOrDefault(press.RowId).Row;
-        }
-        if (row is null) return Refuse(DeliveryWords.RefusedRow, ("id", press.RowId));
+        if (feed.Find(press.RowId) is not { } row) return Refuse(DeliveryWords.RefusedRow, ("id", press.RowId));
         if (row.Acts.All(a => a.Verb != press.Verb)) return Refuse(DeliveryWords.RefusedVerb, ("verb", press.Verb));
         await stop(press.RowId[..(press.RowId.IndexOf('/') is var cut and > 0 ? cut : press.RowId.Length)], ct);   // a requirement or an actor of the run stops the run
-        lock (gate)
-        {
-            Refresh();
-            return new Answer(known[press.RowId].Row, null);
-        }
+        return new Answer(feed.Find(press.RowId) ?? throw new KeyNotFoundException(press.RowId), null);
     }
 
-    public void Refresh()
-    {
-        lock (gate)
-        {
-            var current = build();
-            foreach (var fresh in current)
-            {
-                var content = JsonSerializer.Serialize(fresh);
-                if (known.TryGetValue(fresh.Id, out var last) && last.Content == content) continue;
-                var version = high.TryGetValue(fresh.Id, out var seen) ? seen + 1 : start;   // a first sight starts at the clock
-                high[fresh.Id] = version;
-                var row = fresh with { Version = version };
-                known[row.Id] = (content, row);
-                Send(new Upserted(row));
-            }
-            foreach (var gone in known.Keys.Except(current.Select(r => r.Id)).ToList())
-            {
-                known.Remove(gone);
-                Send(new Removed(gone, ++high[gone]));
-            }
-        }
-    }
-
-    void Send(RowChange change)
-    {
-        foreach (var watcher in watchers) watcher.Writer.TryWrite(change);
-    }
+    public void Refresh() => feed.Refresh();
 
     static Answer Refuse(string key, params (string, string)[] args) => new(null, DeliveryWords.Say(key, args));
 

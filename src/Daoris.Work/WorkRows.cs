@@ -1,74 +1,30 @@
-using Pipe = System.Threading.Channels.Channel;
-using Pipes = System.Threading.Channels;
 using Daoris.Kernel;
 using Daoris.Kernel.Rows;
 
 namespace Daoris.Work;
 
-/// <summary>One kind of this unit's rows. Rows are built from the ledger's folds; a change reaches watchers when the unit calls
-/// <see cref="Refresh"/> after a write. A row the build no longer holds (a holder whose question is answered) is removed. A row is sent again whenever its
-/// build's version rises or what it says changed (who is next after a holder changes with the casting alone), at a version above every one its id had (a
-/// removal's included) and never below the one its build gives.</summary>
+/// <summary>One kind of this unit's rows. Rows are built from the ledger's folds and published through the kernel's <see cref="RowFeed"/>; a change reaches
+/// watchers when the unit calls <see cref="Refresh"/> after a write. A row the build no longer holds (a holder whose question is answered) is removed. A row is
+/// sent again whenever its build's version rises or what it says changed (who is next after a holder changes with the casting alone); a first sight is at its
+/// build's version.</summary>
 sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Press, CancellationToken, Task<Words?>>? act = null) : IRowSource
 {
-    readonly object gate = new();
-    readonly List<Pipes.Channel<RowChange>> watchers = [];
-    readonly Dictionary<string, (string Content, Row Row)> known = [];
-    readonly Dictionary<string, long> high = [];
+    readonly RowFeed feed = new(0, build);
 
     public string Kind => kind;
 
-    public async IAsyncEnumerable<RowChange> Watch([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
-    {
-        var channel = Pipe.CreateUnbounded<RowChange>();
-        List<Row> snapshot;
-        lock (gate)
-        {
-            Refresh();
-            snapshot = [.. known.Values.Select(k => k.Row)];
-            watchers.Add(channel);
-        }
-        try
-        {
-            foreach (var row in snapshot) yield return new Upserted(row);
-            await foreach (var change in channel.Reader.ReadAllAsync(ct)) yield return change;
-        }
-        finally { lock (gate) watchers.Remove(channel); }
-    }
+    public IAsyncEnumerable<RowChange> Watch(CancellationToken ct) => feed.Watch(ct);
 
     public async Task<Answer> PressAsync(Press press, CancellationToken ct)
     {
-        Row? row;
-        lock (gate) { Refresh(); row = known.TryGetValue(press.RowId, out var k) ? k.Row : null; }
-        if (row is null) return new Answer(null, WorkWords.Say(WorkWords.RefusedRow));
+        if (feed.Find(press.RowId) is not { } row) return new Answer(null, WorkWords.Say(WorkWords.RefusedRow));
         if (press.Version is { } seen && seen != row.Version) return new Answer(null, WorkWords.Say(WorkWords.RefusedVersion));
         if (act is null || !row.Offers(press.Verb)) return new Answer(null, WorkWords.Say(WorkWords.RefusedVerb));
         if (await act(row, press, ct) is { } refusal) return new Answer(null, refusal);
-        lock (gate) { Refresh(); return new Answer(known.TryGetValue(press.RowId, out var now) ? now.Row : row, null); }   // a row the press settled may be gone: it is answered as it was pressed
+        return new Answer(feed.Find(press.RowId) ?? row, null);   // a row the press settled may be gone: it is answered as it was pressed
     }
 
-    public void Refresh()
-    {
-        lock (gate)
-        {
-            var built = build();
-            foreach (var fresh in built)
-            {
-                var content = System.Text.Json.JsonSerializer.Serialize(fresh with { Version = 0 });
-                if (known.TryGetValue(fresh.Id, out var last) && last.Content == content && last.Row.Version >= fresh.Version) continue;
-                var row = fresh with { Version = Math.Max(fresh.Version, high.TryGetValue(fresh.Id, out var seen) ? seen + 1 : fresh.Version) };
-                high[row.Id] = row.Version;
-                known[row.Id] = (content, row);
-                foreach (var watcher in watchers) watcher.Writer.TryWrite(new Upserted(row));
-            }
-            foreach (var gone in known.Keys.Except(built.Select(b => b.Id)).ToList())
-            {
-                high[gone] = known[gone].Row.Version + 1;
-                known.Remove(gone);
-                foreach (var watcher in watchers) watcher.Writer.TryWrite(new Removed(gone, high[gone]));
-            }
-        }
-    }
+    public void Refresh() => feed.Refresh();
 
     /// <summary>The holder of a role a question stands at is an actor of the line the question is about, for as long as it stands: its role, the agent and account it is cast to,
     /// and since when. The row goes with the answer.</summary>

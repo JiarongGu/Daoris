@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text.Json;
-using System.Threading.Channels;
 using Daoris.Delivery;
 using Daoris.Kernel;
 using Daoris.Kernel.Rows;
@@ -52,10 +51,7 @@ sealed class SetupRows(Home home, Units units, IClock clock, Action<string> log)
     static readonly string[] Picked = ["push", "doctrine"];
 
     readonly SemaphoreSlim reading = new(1, 1);
-    readonly object gate = new();
-    readonly List<Channel<RowChange>> watchers = [];
-    readonly Dictionary<string, (string Content, Row Row)> known = [];
-    readonly Dictionary<string, long> high = [];
+    readonly RowFeed feed = new(clock.Now.ToUnixTimeMilliseconds());   // given the rows read outside its lock: a plan is read from git
     readonly Dictionary<string, Dictionary<string, string?>> drafts = [];
     readonly Dictionary<string, (string Read, SetupPlan Plan)> plans = [];
     readonly Dictionary<string, IReadOnlyList<SetupStep>> outcomes = [];
@@ -68,20 +64,8 @@ sealed class SetupRows(Home home, Units units, IClock clock, Action<string> log)
 
     public async IAsyncEnumerable<RowChange> Watch([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
     {
-        var channel = Channel.CreateUnbounded<RowChange>();
         await RefreshAsync(ct);
-        List<Row> snapshot;
-        lock (gate)
-        {
-            snapshot = [.. known.Values.Select(k => k.Row)];
-            watchers.Add(channel);
-        }
-        try
-        {
-            foreach (var row in snapshot) yield return new Upserted(row);
-            await foreach (var change in channel.Reader.ReadAllAsync(ct)) yield return change;
-        }
-        finally { lock (gate) watchers.Remove(channel); }
+        await foreach (var change in feed.Watch(ct)) yield return change;
     }
 
     /// <summary>`set` and `clear` change the draft; `apply` takes the version of the Apply row the page drew, whose content carries the plan's digest, and
@@ -91,9 +75,7 @@ sealed class SetupRows(Home home, Units units, IClock clock, Action<string> log)
         await reading.WaitAsync(ct);
         try
         {
-            Row? row;
-            lock (gate) row = known.TryGetValue(press.RowId, out var found) ? found.Row : null;
-            if (row is null || row.Subject is not { } repo) return Refuse("host.refused.row");
+            if (feed.Find(press.RowId) is not { Subject: { } repo } row) return Refuse("host.refused.row");
             if (!row.Offers(press.Verb)) return Refuse("host.refused.verb");
             var key = press.RowId[$"setup/{repo}/".Length..];
             string? value = press.Payload is { ValueKind: JsonValueKind.Object } p && p.TryGetProperty("value", out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
@@ -110,7 +92,7 @@ sealed class SetupRows(Home home, Units units, IClock clock, Action<string> log)
                     if (press.Version != row.Version || !home.Repositories().TryGetValue(repo, out var main)) return Refuse("work.refused.version");
                     var draft = Draft(repo);
                     var steps = await units.Setup.ApplyAsync(new RepoId(repo), main, new Dictionary<string, string?>(draft), plans[repo].Plan.Digest, ct);
-                    lock (gate)
+                    lock (feed.Gate)
                     {
                         outcomes[repo] = steps;
                         if (steps.All(s => s.Outcome != StepOutcome.Refused)) draft.Clear();   // a refused Apply keeps the draft, so the owner sees what is still to do
@@ -120,7 +102,7 @@ sealed class SetupRows(Home home, Units units, IClock clock, Action<string> log)
             }
             await ReadAsync(ct);
             Pressed?.Invoke();
-            lock (gate) return known.TryGetValue(row.Id, out var now) ? new Answer(now.Row, null) : Refuse("host.refused.row");
+            return feed.Find(row.Id) is { } now ? new Answer(now, null) : Refuse("host.refused.row");
         }
         finally { reading.Release(); }
     }
@@ -128,14 +110,11 @@ sealed class SetupRows(Home home, Units units, IClock clock, Action<string> log)
     static Answer Refuse(string key) => new(null, new Words(key));
 
     /// <summary>A row as last sent, or null: what the front desk reads a setting's value from.</summary>
-    internal Row? Shown(string id)
-    {
-        lock (gate) return known.TryGetValue(id, out var found) ? found.Row : null;
-    }
+    internal Row? Shown(string id) => feed.Find(id);
 
     Dictionary<string, string?> Draft(string repo)
     {
-        lock (gate) return drafts.TryGetValue(repo, out var draft) ? draft : drafts[repo] = [];
+        lock (feed.Gate) return drafts.TryGetValue(repo, out var draft) ? draft : drafts[repo] = [];
     }
 
     /// <summary>Reads each repository's set-up again where it moved, and sends each row that differs, and the removal of each that went.</summary>
@@ -155,7 +134,7 @@ sealed class SetupRows(Home home, Units units, IClock clock, Action<string> log)
             try
             {
                 Dictionary<string, string?> draft;
-                lock (gate) draft = new(Draft(repo));
+                lock (feed.Gate) draft = new(Draft(repo));
                 var read = units.Setup.Stamp(new RepoId(repo), main) + "\n" + JsonSerializer.Serialize(draft);
                 if (!plans.TryGetValue(repo, out var held) || held.Read != read) plans[repo] = held = (read, await units.Setup.PlanAsync(new RepoId(repo), main, draft, ct));
                 fresh.AddRange(RowsOf(repo, held.Plan));
@@ -164,32 +143,12 @@ sealed class SetupRows(Home home, Units units, IClock clock, Action<string> log)
             {
                 log($"setup: {repo}: {e.Message}");
                 plans.Remove(repo);
-                lock (gate) fresh.AddRange(known.Values.Select(k => k.Row with { Version = 0 }).Where(r => r.Subject == repo && r.Id != $"setup/{repo}/apply"));   // as drawn, so they are not sent again
+                fresh.AddRange(feed.Rows.Select(r => r with { Version = 0 }).Where(r => r.Subject == repo && r.Id != $"setup/{repo}/apply"));   // as drawn, so they are not sent again
                 fresh.Add(Make($"setup/{repo}/apply", "setup", repo, Say("host.setup.plan.unread", ("why", e.Message)), state: RowState.Failed, shape: Shape.Item));
             }
         }
-        lock (gate)
-        {
-            foreach (var row in fresh) Send(row, row.Id.EndsWith("/apply", StringComparison.Ordinal) && plans.TryGetValue(row.Subject!, out var held) ? held.Plan.Digest : "");
-            foreach (var gone in known.Keys.Except(fresh.Select(r => r.Id)).ToList())
-            {
-                known.Remove(gone);
-                high[gone] += 1;
-                foreach (var watcher in watchers) watcher.Writer.TryWrite(new Removed(gone, high[gone]));
-            }
-        }
-    }
-
-    /// <summary>A row is sent again only where it changed; the Apply row's content carries the plan's digest, so its version moves with the plan it applies.</summary>
-    void Send(Row fresh, string binds)
-    {
-        var content = JsonSerializer.Serialize(fresh) + binds;
-        if (known.TryGetValue(fresh.Id, out var last) && last.Content == content) return;
-        var version = high.TryGetValue(fresh.Id, out var seen) ? seen + 1 : start.ToUnixTimeMilliseconds();
-        high[fresh.Id] = version;
-        var row = fresh with { Version = version };
-        known[row.Id] = (content, row);
-        foreach (var watcher in watchers) watcher.Writer.TryWrite(new Upserted(row));
+        // A row is sent again only where it changed; the Apply row's content carries the plan's digest, so its version moves with the plan it applies.
+        feed.Apply(fresh, row => row.Id.EndsWith("/apply", StringComparison.Ordinal) && plans.TryGetValue(row.Subject!, out var held) ? held.Plan.Digest : "");
     }
 
     Row Make(string id, string kind, string repo, Text title, Text? detail = null, RowState state = RowState.Idle, IReadOnlyList<Act>? acts = null,
@@ -259,7 +218,7 @@ sealed class SetupRows(Home home, Units units, IClock clock, Action<string> log)
 
         // What the last Apply did, a step a line, and the files it left as they were.
         IReadOnlyList<SetupStep> steps;
-        lock (gate) steps = outcomes.GetValueOrDefault(repo) ?? [];
+        lock (feed.Gate) steps = outcomes.GetValueOrDefault(repo) ?? [];
         var s = 0;
         foreach (var step in steps)
         {

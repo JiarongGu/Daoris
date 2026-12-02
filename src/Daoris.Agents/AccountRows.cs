@@ -1,7 +1,5 @@
 using System.Diagnostics;
 using System.Globalization;
-using System.Text.Json;
-using System.Threading.Channels;
 using Daoris.Kernel;
 using Daoris.Kernel.Rows;
 
@@ -43,21 +41,18 @@ public sealed class AccountRows : IRowSource
     readonly Accounts accounts;
     readonly IAgents agents;
     readonly IClock clock;
-    readonly object gate = new();
-    readonly List<Channel<RowChange>> watchers = [];
-    readonly Dictionary<string, (string Content, Row Row)> known = [];
-    // The highest version each id has had, a removal's included, so a row that comes back is newer than anything the page saw.
-    readonly Dictionary<string, long> high = [];
+    readonly RowFeed feed;
+    readonly object gate;   // the feed's, so a build reads the sign-ins and a press is judged and done at one moment
     readonly HashSet<string> signingIn = [];
     readonly Dictionary<string, List<PhaseFact>> phases = [];
-    readonly long start;
 
     public AccountRows(Accounts accounts, IAgents agents, IClock clock)
     {
         this.accounts = accounts;
         this.agents = agents;
         this.clock = clock;
-        start = clock.Now.ToUnixTimeMilliseconds();
+        feed = new(clock.Now.ToUnixTimeMilliseconds(), Current);
+        gate = feed.Gate;
         accounts.Changed += () => _ = Task.Run(RefreshSafe);   // never inside the writer's call
     }
 
@@ -74,26 +69,13 @@ public sealed class AccountRows : IRowSource
 
     public async IAsyncEnumerable<RowChange> Watch([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
     {
-        var channel = Channel.CreateUnbounded<RowChange>();
-        List<Row> snapshot;
-        lock (gate)
-        {
-            Refresh();
-            snapshot = [.. known.Values.Select(k => k.Row)];
-            watchers.Add(channel);
-        }
         using var ticking = CancellationTokenSource.CreateLinkedTokenSource(ct);
         _ = Tick(ticking.Token);
         try
         {
-            foreach (var row in snapshot) yield return new Upserted(row);
-            await foreach (var change in channel.Reader.ReadAllAsync(ct)) yield return change;
+            await foreach (var change in feed.Watch(ct)) yield return change;
         }
-        finally
-        {
-            ticking.Cancel();
-            lock (gate) watchers.Remove(channel);
-        }
+        finally { ticking.Cancel(); }
     }
 
     async Task Tick(CancellationToken ct)
@@ -143,23 +125,12 @@ public sealed class AccountRows : IRowSource
                 }
         }
         catch (KeyNotFoundException) { return Gone(press); }
-        lock (gate)
-        {
-            Refresh();
-            return known.TryGetValue(press.RowId, out var now) ? new Answer(now.Row, null) : Gone(press);
-        }
+        return feed.Find(press.RowId) is { } now ? new Answer(now, null) : Gone(press);
     }
 
     // A refusal when the row is not shown now or does not offer the verb now; null when it does.
-    Answer? Check(Press press)
-    {
-        lock (gate)
-        {
-            Refresh();
-            if (!known.TryGetValue(press.RowId, out var row)) return Gone(press);
-            return row.Row.Acts.Any(a => a.Verb == press.Verb) ? null : Refuse(AccountWords.RefusedVerb, ("verb", press.Verb));
-        }
-    }
+    Answer? Check(Press press) => feed.Find(press.RowId) is not { } row ? Gone(press)
+        : row.Acts.Any(a => a.Verb == press.Verb) ? null : Refuse(AccountWords.RefusedVerb, ("verb", press.Verb));
 
     /// <summary>The one sign-in of an account, for the press and for the host's verb: the agent's own authentication (where it needs the owner it opens a
     /// browser, and the owner completes it there), judged here with its words. A second one for an account while one is in flight is refused.
@@ -207,40 +178,20 @@ public sealed class AccountRows : IRowSource
     }
 
     /// <summary>Reads the accounts again and sends each row that differs from the one last sent, with a higher version.</summary>
-    internal void Refresh()
-    {
-        lock (gate)
-        {
-            var current = new List<Row>();
-            foreach (var account in accounts.List())
-            {
-                var steps = PhaseRows(account).ToList();
-                var under = Read(account).Concat(steps).ToList();
-                current.Add(Build(account, signingIn.Contains(account.Id.Value) ? Standing.InFlight : steps.Any(s => s.State == RowState.Failed) ? Standing.Failed : Standing.None) with { Children = [.. under.Select(s => s.Id)] });
-                current.AddRange(under);
-            }
-            foreach (var fresh in current)
-            {
-                var content = JsonSerializer.Serialize(fresh);
-                if (known.TryGetValue(fresh.Id, out var last) && last.Content == content) continue;
-                // A first sight starts at the clock, so a restart never falls below the page's last.
-                var version = high.TryGetValue(fresh.Id, out var seen) ? seen + 1 : start;
-                high[fresh.Id] = version;
-                var row = fresh with { Version = version };
-                known[row.Id] = (content, row);
-                Send(new Upserted(row));
-            }
-            foreach (var gone in known.Keys.Except(current.Select(r => r.Id)).ToList())
-            {
-                known.Remove(gone);
-                Send(new Removed(gone, ++high[gone]));
-            }
-        }
-    }
+    internal void Refresh() => feed.Refresh();
 
-    void Send(RowChange change)
+    /// <summary>Every account's row and the rows under it, built under the feed's lock.</summary>
+    List<Row> Current()
     {
-        foreach (var watcher in watchers) watcher.Writer.TryWrite(change);
+        var current = new List<Row>();
+        foreach (var account in accounts.List())
+        {
+            var steps = PhaseRows(account).ToList();
+            var under = Read(account).Concat(steps).ToList();
+            current.Add(Build(account, signingIn.Contains(account.Id.Value) ? Standing.InFlight : steps.Any(s => s.State == RowState.Failed) ? Standing.Failed : Standing.None) with { Children = [.. under.Select(s => s.Id)] });
+            current.AddRange(under);
+        }
+        return current;
     }
 
     static Answer Refuse(string key, params (string, string)[] args) =>

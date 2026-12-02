@@ -1,6 +1,4 @@
 using System.Globalization;
-using System.Text.Json;
-using System.Threading.Channels;
 using Daoris.Kernel;
 using Daoris.Kernel.Rows;
 
@@ -14,15 +12,10 @@ internal sealed class CopyRows : IRowSource
 
     readonly Func<Task<IReadOnlyList<Keeper>>> started;
     readonly Func<IReadOnlyList<Keeper>> keepers;
-    readonly IClock clock;
     readonly Action<string>? open;
     readonly object building = new();   // one refresh at a time, so an older reading never replaces a newer one
     int ticking, poked;
-    readonly object gate = new();
-    readonly List<Channel<RowChange>> watchers = [];
-    readonly Dictionary<string, (string Content, Row Row)> known = [];
-    readonly Dictionary<string, long> high = [];   // the highest version each row id has had, kept after its removal
-    readonly long start;
+    readonly RowFeed feed;   // given the rows read outside its lock: git is slow, and a watcher or a press must not wait for it
     /// <summary>How often a watched held copy is read again: its work changes in its folder with no word to the keeper.</summary>
     static readonly TimeSpan Poll = TimeSpan.FromSeconds(4);
 
@@ -31,8 +24,7 @@ internal sealed class CopyRows : IRowSource
         this.open = open;
         this.started = started;
         this.keepers = keepers;
-        this.clock = clock;
-        start = clock.Now.ToUnixTimeMilliseconds();
+        feed = new(clock.Now.ToUnixTimeMilliseconds());
     }
 
     public string Kind => RowKind;
@@ -40,24 +32,9 @@ internal sealed class CopyRows : IRowSource
     public async IAsyncEnumerable<RowChange> Watch([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
     {
         await started();
-        var channel = Channel.CreateUnbounded<RowChange>();
-        List<Row> snapshot;
         Refresh();
-        lock (gate)
-        {
-            snapshot = [.. known.Values.Select(k => k.Row)];
-            watchers.Add(channel);
-        }
-        Tick();
-        try
-        {
-            foreach (var row in snapshot) yield return new Upserted(row);
-            await foreach (var change in channel.Reader.ReadAllAsync(ct)) yield return change;
-        }
-        finally
-        {
-            lock (gate) watchers.Remove(channel);
-        }
+        Tick();   // its first look is a beat away, by when the feed below holds this watcher
+        await foreach (var change in feed.Watch(ct)) yield return change;
     }
 
     /// <summary>One timer for the source, whoever watches: it runs while any watcher is there and ends with the last.</summary>
@@ -67,7 +44,7 @@ internal sealed class CopyRows : IRowSource
         _ = Task.Run(async () =>
         {
             using var timer = new PeriodicTimer(Poll);
-            try { while (await timer.WaitForNextTickAsync()) { lock (gate) if (watchers.Count == 0) break; Refresh(); } }
+            try { while (await timer.WaitForNextTickAsync()) { if (!feed.Watched) break; Refresh(); } }
             finally { Interlocked.Exchange(ref ticking, 0); }
         });
     }
@@ -82,13 +59,8 @@ internal sealed class CopyRows : IRowSource
     public async Task<Answer> PressAsync(Press press, CancellationToken ct)
     {
         await started();
-        Row? row;
         Refresh();
-        lock (gate)
-        {
-            row = known.GetValueOrDefault(press.RowId).Row;
-        }
-        if (row is null) return Refuse(CopyWords.RefusedRow, ("id", press.RowId));
+        if (feed.Find(press.RowId) is not { } row) return Refuse(CopyWords.RefusedRow, ("id", press.RowId));
         if (row.Acts.All(a => a.Verb != press.Verb)) return Refuse(CopyWords.RefusedVerb, ("verb", press.Verb));
 
         var keeper = keepers().Single(k => press.RowId.StartsWith(k.Name + "/", StringComparison.Ordinal));
@@ -101,41 +73,13 @@ internal sealed class CopyRows : IRowSource
         try { await keeper.RemoveAsync(int.Parse(number, CultureInfo.InvariantCulture), ct); }
         catch (CopyRefusedException e) { return new Answer(null, e.Reason); }
         Refresh();
-        lock (gate) return new Answer(row with { Version = high[row.Id], State = RowState.Off, Acts = [] }, null);
+        return new Answer(row with { Version = feed.Last(row.Id), State = RowState.Off, Acts = [] }, null);
     }
 
     /// <summary>Reads the keepers again and sends each row that differs from the one last sent, with a higher version.</summary>
     public void Refresh()
     {
-        lock (building)
-        {
-            var current = keepers().SelectMany(Build).ToList();   // read outside the gate: git is slow, and a watcher or a press must not wait for it
-            lock (gate) Apply(current);
-        }
-    }
-
-    void Apply(List<Row> current)
-    {
-        foreach (var fresh in current)
-        {
-            var content = JsonSerializer.Serialize(fresh);
-            if (known.TryGetValue(fresh.Id, out var last) && last.Content == content) continue;
-            var version = high.TryGetValue(fresh.Id, out var seen) ? seen + 1 : start;   // a first sight starts at the clock
-            high[fresh.Id] = version;
-            var row = fresh with { Version = version };
-            known[row.Id] = (content, row);
-            Send(new Upserted(row));
-        }
-        foreach (var gone in known.Keys.Except(current.Select(r => r.Id)).ToList())
-        {
-            known.Remove(gone);
-            Send(new Removed(gone, ++high[gone]));
-        }
-    }
-
-    void Send(RowChange change)
-    {
-        foreach (var watcher in watchers) watcher.Writer.TryWrite(change);
+        lock (building) feed.Apply([.. keepers().SelectMany(Build)]);
     }
 
     static Answer Refuse(string key, params (string, string)[] args) => new(null, CopyWords.Say(key, args));

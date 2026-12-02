@@ -68,7 +68,7 @@ network process with its own trust rule.
 
 | Unit | At M1 | Ceiling |
 |---|---|---|
-| Kernel | 751 | 2,000 / 1,400 |
+| Kernel | 751 | 2,086 / 1,400 (the one row feed, `09-rows.md`) |
 | Agents | 1,640 | 3,500 / 2,800 |
 | Copies | 1,241 | 2,500 / 1,750 |
 | Delivery | 1,029 | 3,000 / 2,100 |
