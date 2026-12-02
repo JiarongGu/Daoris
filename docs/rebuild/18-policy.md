@@ -1,0 +1,193 @@
+# One policy, in IAM's words (D394)
+
+The owner, 2026-12-03: what Daoris built is attribute-based access control (ABAC), in the shape of AWS IAM. The owner is
+root. A role is an attribute of a request, never an identity with logic of its own. Use IAM's nouns in the code. Today
+Work keeps two lists:
+- the **risk rows**, which judge Daoris's own acts by kind (`RiskRow`, `Class`, `Judge`);
+- the **ask rules**, which judge a harness's permission asks (`AskRule`, `Permit`).
+
+They differ in precedence, defaults, keys and write paths for no reason the owner needs. This slice makes them one
+policy: one list of statements, one evaluation, one write path. The behaviour the owner sees stays, except where noted
+below.
+
+## The model
+
+```
+Statement(Principal, Action, Resource, Paths?, Effect, Reviewer?, Made, By, Used?, Uses)
+Request(Principal, Actor, Actions, Resource, Paths?)      // what is being decided
+Decision(Effect, Reviewer?, Statement?, Reason)           // what the evaluation says
+enum Effect { Allow, Review, Owner }                      // strictest last; Deny comes when an owner asks for it
+```
+
+**Principal** is a role, or `*` for any role. A statement written for a role applies only to requests made in it.
+
+**Action** is one of two forms:
+- a Daoris act, named `daoris:<kind>` (`daoris:line.land`, `daoris:quest.publish`, `daoris:policy.change`), or
+  `daoris:*`;
+- a harness tool or command pattern, as the ruler writes it today (`Bash(npm test *)`, `Edit {repo}/**`,
+  `mcp__daoris__commit *`).
+
+A request carries one action, or, for a compound command, one per lowered part.
+
+**Resource** is the place: `machine`, a room, or a repository's `machine/<room>/<name>`. A statement covers its place and
+every place under it.
+
+**Paths** is the one condition. It holds globs that must match one of the request's paths, as D392's rows do today,
+including the glob timeout that applies only on a statement stricter than Allow.
+
+**Effect** is one of:
+- `Allow`: done, nobody asked;
+- `Review`: the `Reviewer` role's holder answers, never the actor's own family;
+- `Owner`: root answers.
+
+`Made`, `By`, `Used` and `Uses` are kept on every statement, seed or not: they are what tidying reads (IAM's last
+accessed).
+
+## Evaluation (one walk, IAM's)
+
+1. Collect the statements whose Principal, Action, Resource and Paths all match the request.
+2. **The strictest effect wins**: Owner, then Review, then Allow. This is IAM's explicit deny overriding allow, with
+   Daoris's three effects. For a compound command, each part takes its strictest statement and the strictest part
+   decides, as the ruler does today.
+3. **No statement matches**: Owner. This is IAM's implicit deny, here "ask root". The same holds for an action no
+   statement names and for an unreadable policy file.
+
+What changes from today, on purpose:
+- **Precedence.** The rows' "narrowest place wins" goes. A repository statement can no longer loosen a machine
+  statement; to loosen, the owner narrows or removes the broad one. One rule for both lists, and IAM's.
+- **Defaults.** "No row is none" goes. Daoris's own acts pass because a starting statement allows them, and that
+  statement can be edited or removed like any other.
+
+## Starting statements (written out with the file's first write; root's to change or delete)
+
+- `* daoris:* machine Allow`: Daoris's own acts pass unless a stricter statement says otherwise (today's "no row is
+  none").
+- `* daoris:policy.change machine Owner`: replaces today's hard-coded "fixed". Root's own presses are never evaluated,
+  so the owner is never locked out.
+- `* daoris:quest.publish machine Review supervisor`.
+- `* daoris:line.land machine Owner`, Paths `daoris.json`, `daoris.lock` (D392).
+- The builder's sixteen allows at machine, as `Seeds` holds them today: the file tools in the copy and the nine served
+  tools.
+
+## One write path
+
+Root's presses write at once:
+- a Settings edit;
+- an Always answer;
+- a console line;
+- a held Remove.
+
+The proposal, digest and accept ceremony goes. It was built for an assistant that proposed and an owner who confirmed,
+and today it makes root accept its own change. The walls are for agents, not the owner. A future grant (`daoris:policy.change`
+allowed to a role) lets that role write statements directly; a role without it asks, as for any act.
+
+Each write appends `statement.made`, `statement.changed` or `statement.removed`, naming who made it and the old and new
+statement. These are the only facts kept, because tidying and Undo read them. `risk.unreadable` and `risk.restored` stay,
+renamed `policy.unreadable` and `policy.restored`.
+
+## Storage and the window
+
+**Storage.** One file, `policy.json` (`{ revision, statements }`), replaces `risk.json`. There is no reader of the old file
+(compatible-builds): a home starts again from the starting statements.
+
+**Settings.**
+- One list of statements, each with:
+  - its action;
+  - its place;
+  - its paths;
+  - its effect, with the reviewer for Review;
+  - who made it, when, its uses and when it was last used;
+  - the Edit and Remove acts.
+- Each Daoris act kind keeps today's per-kind choice row (`risk/<kind>` becomes `policy/<kind>`). That row is the form
+  that writes the machine statement without paths for that kind, so there are not two stores.
+
+**The card's Always menu** stays as it is, and writes a statement.
+
+**The console** writes the same statements: `policy set <action> <place> <effect>[:<reviewer>] [paths…]` and
+`policy remove …`. There is no `accept`.
+
+**Catalogue words** say statement, action, place and effect in English, and 语句, 动作, 位置 and 效果 in Chinese. The
+effects read 直接放行, 交给某角色审 and 问主人.
+
+## Code names (IAM's nouns)
+
+| Today | After |
+| --- | --- |
+| `RiskRow`, `AskRule` | `Statement` |
+| `Act`, `PermissionAct` | `Request` |
+| `Class` | `Effect` |
+| `Verdict` | `Decision` |
+| `Judge`, `Permit` | `Evaluate` |
+| `RiskFile` | `PolicyFile` |
+| `Starting`, `Seeds` | `Starting` |
+| `Proposal`, `RiskPick`, `OpenProposal`, `PolicyFact` | deleted |
+| `Kinds` | `Actions` (the closed list of Daoris acts; a statement naming an unknown one is refused) |
+| `Pathed` | stays: only `daoris:line.land` takes Paths |
+
+The ports outside Work (`IAnswerers.NeedsOwner`, Lines' `RoleAsk`, Intake, Verbs) change only their type names.
+
+## Behaviours (one test each)
+
+1. The strictest matching statement decides. With none, root does: an act, a command, an unknown action and an unreadable
+   file each go to the owner.
+2. A Principal statement applies only to its role, and `*` applies to every role.
+3. A Paths statement applies only when one of the request's paths matches, a renamed file under both names; a glob that
+   overruns applies only when it is stricter than Allow.
+4. The starting statements reproduce today's outcomes:
+   - an act with no other statement passes;
+   - `policy.change` goes to root;
+   - a quest goes to the supervisor;
+   - a landing that changes `daoris.json` goes to root;
+   - a builder's file tools in its copy and its served tools pass.
+5. Root's Settings edit, Always answer and console line each write a statement at once, with a `statement.*` fact, and
+   uses are counted.
+
+## Rejected
+
+- **Two lists with two precedences.** No owner need was served by the difference.
+- **"Narrowest place wins".** It is not IAM, and it lets a narrow statement silently loosen a broad one.
+- **The proposal and accept for root's own changes.** Walls are for agents.
+- **A deny effect now.** Nothing asks for it yet. It is the first thing to add when one does.
+- **IAM's JSON policy language.** Its nouns are enough.
+
+## Size
+
+Work is at its ceilings (2731 / 1973). Deleting the proposal machinery and the second walk should leave production lower.
+Tests are rewritten, not added. Any ceiling that must still rise rises only to the measured number.
+
+## After Fable's review (2026-12-03); these lines win over those above
+1. **Two forms, never crossing.** A statement whose action starts `daoris:` matches only a Daoris act's request; any
+   other matches only a harness ask's request. An owner's broad `*` pattern never catches a Daoris act, and a harness tool
+   named `daoris:x` never matches `daoris:*`.
+2. **Unknown acts.** Evaluate checks the closed `Actions` list first. An unknown act is the owner's, with the `unknown`
+   marker that `Work.cs:136` reads, before any statement (so `daoris:*` Allow cannot pass it).
+3. **What strictest-wins drops, said in full.** It loses three loosenings: narrowest place, exact kind over `*`, and a
+   paths statement over a pathless one (D392's walk, reversed). "Owner for every landing except `docs/**`" can no longer
+   be written. Exceptions come later as an "except" condition if the owner asks; no second precedence rule. Settings shows,
+   on a statement another overrides, which one does (`Decision.Statement`).
+4. **Overruns, one rule.** A Paths glob or a harness pattern that overruns its time matches only where the statement is
+   stricter than Allow. Patterns.cs:163 today never matches, so an Owner statement there silently drops.
+5. **Root is never evaluated.** Delete the judgement of the owner's own `agent update` (Verbs.cs:140-144). Root's
+   presses go through the channel check alone.
+6. **The channel check moves to the writes.** With accept gone, every direct write checks root's channel:
+   - Settings presses check it, as `Mode` does (SettingRows.cs:183);
+   - the console's `policy set` and `policy remove` carry `by` (Verbs.RunAsync already limits verbs to the seat);
+   - `RuleAsync` checks it too.
+7. **YAGNI, cut.**
+   - No `daoris:policy.change` statement: the wall is the channel check until grants exist.
+   - `Uses` and `Used` are counted on the harness path only, since the act judge is polled while rows are built.
+8. **Principal.** Daoris-act statements are `*` only in this slice, and no act call site passes a role. Harness statements
+   keep the asking role.
+9. **Statement identity** is one key: (principal, action, resource, paths). Writing the same key again replaces the
+   statement, and its made, by and uses start afresh.
+10. **Request's shape.** `Request(Principal?, Actor, Action: string, Parts: predicates?, Resource, Paths?)`:
+    - a Daoris act carries its action name;
+    - a harness ask carries the action `permission.ask` and the lowered parts' predicates.
+11. **The per-kind row in Settings** shows that kind's decision at the machine with the statement that gave it,
+    `daoris:*` included. Choosing writes or replaces the machine statement for `daoris:<kind>` without paths; clear removes
+    it, and `daoris:*` applies again.
+12. **`Decision` keeps feeding `Question.Named`** (Work.cs:138), as `Verdict` does.
+13. **Same-commit records.** D354 point 6 is superseded by D394. Rewrite 06-work.md (26-33, 69-70, 111-166, 182-183) and
+    08-host.md:49, and fix the usage strings at HostApp.cs:14 and Verbs.cs:57. The `policy` fact log, the `work.policy.*`
+    words and the digest, stale and proposal refusal words go. Rewrite JudgeTests, PortTests (76-96), SettingsTests
+    (27-207) and Lines Support.cs (80-81).
