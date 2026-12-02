@@ -110,8 +110,8 @@ its inquiry as its own family and must be the one bound to the question.
   a refusal.
 - The risk record is one file in the home (`risk.json`): rows of kind, place, class, role for Daoris's own acts, and the one
   ruler's rules. The judge holds it in memory while the file's time and length are as it read them and it wrote nothing since,
-  so an ask reads no file and a change, a hand's among them, is read at once; it records `risk.judged` with the rule and
-  revision for a verdict it gives a hold unless the same act last had the same class and rule.
+  so an ask reads no file and a change, a hand's among them, is read at once; a verdict is not journaled: the question a hold raises
+  carries the act and who answers it, and the journal keeps only the policy changes, the rule facts and whether the record could be read.
 - **One ruler for commands** (D391). A harness's permission ask (to run a command or a tool) is ruled by one list of rules, as
   Claude Code's own `permissions` and Codex's rules are, on argv: Lines lowers the ask (`Patterns`), Work keeps the rules and
   applies them. A shell tool's text (Claude's `Bash` and `PowerShell`; Codex's `exec_command`, which codex-acp 2.12.1 sends as

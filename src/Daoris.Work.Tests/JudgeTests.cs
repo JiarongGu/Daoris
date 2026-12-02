@@ -92,14 +92,13 @@ public class JudgeTests
     }
 
     [Fact]
-    public async Task A_policy_change_is_accepted_only_through_the_owners_channel_naming_the_digest_of_the_rows_as_stored_the_policy_change_kind_is_fixed_and_a_verdict_given_to_a_hold_is_recorded_once_until_it_changes()
+    public async Task A_policy_change_is_accepted_only_through_the_owners_channel_naming_the_digest_of_the_rows_as_stored_and_the_policy_change_kind_is_fixed()
     {
         using var s = new Scratch();
         var work = s.Work();
         Judged(work, "work.done");
         Judged(work, "quest.publish");
-        Assert.Equal(1, Said(s, "risk.judged"));   // a pass is not
-        var proposal = await work.ProposeAsync([new("work.done", "machine", "owner", null), new("quest.publish", "machine", "owner", null)], Ct);
+        var proposal = await work.ProposeAsync([new("work.done", "machine", "owner", null)], Ct);
 
         foreach (var channel in new[] { work.Actors.Mint(ActorKind.Agent, null, false, new ActorScope()), Actor.Anonymous })
             await Assert.ThrowsAsync<WorkRefusedException>(() => work.AcceptAsync(proposal.Id, proposal.Digest, channel, Ct));
@@ -116,7 +115,6 @@ public class JudgeTests
 
         await work.AcceptAsync(proposal.Id, proposal.Digest, work.Actors.Owner, Ct);
         Assert.Equal(Class.Owner, Judged(work, "work.done"));
-        Judged(work, "quest.publish"); Judged(work, "quest.publish"); Judged(work, "work.done"); Assert.Equal(3, Said(s, "risk.judged"));   // the role's, then the owner's for each act: a repeat of one verdict adds nothing, a changed one does
     }
 
     [Theory]

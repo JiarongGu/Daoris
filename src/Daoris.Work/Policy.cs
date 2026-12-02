@@ -68,7 +68,6 @@ sealed class Policy
     readonly Dictionary<(string, string, string), (int Uses, DateTimeOffset Last)> uses = [];
     DateTimeOffset written = DateTimeOffset.MinValue;
     bool unreadableSaid;
-    readonly Dictionary<(string, string, string), (Class, string?)> judged = [];   // the last verdict recorded for each act (kind, place, actor)
     volatile Memory? memory;
     int writes;
 
@@ -90,10 +89,10 @@ sealed class Policy
 
     public Verdict Judge(Act act)
     {
-        if (act.Kind == PolicyChange) return Hold(act.Kind, act.Place, act.Actor, new Verdict(Class.Owner, null, "fixed", "changing the policy is always the owner's"), 0);
-        if (Readable() is not { } file) return Hold(act.Kind, act.Place, act.Actor, Unreadable, 0);
+        if (act.Kind == PolicyChange) return new Verdict(Class.Owner, null, "fixed", "changing the policy is always the owner's");
+        if (Readable() is not { } file) return Unreadable;
         if (!Kinds.Contains(act.Kind))
-            return Hold(act.Kind, act.Place, act.Actor, new Verdict(Class.Owner, null, "unknown-kind", $"'{act.Kind}' is not a kind the policy knows, so the owner's"), file.Revision);
+            return new Verdict(Class.Owner, null, "unknown-kind", $"'{act.Kind}' is not a kind the policy knows, so the owner's");
 
         // The narrowest place wins; at one place an exact kind beats `*`; at equal precision the stricter class wins, and at equal strictness the record's row.
         var row = Effective(RowsOf(file), act.Kind, act.Place, act.Paths);
@@ -105,24 +104,24 @@ sealed class Policy
             1 => new Verdict(Class.Role, row.Role, rule, $"{row.Role} answers (revision {file.Revision})"),
             _ => new Verdict(Class.Owner, null, rule, $"the owner's (revision {file.Revision})"),
         }) with { Paths = row.Paths is { Count: > 0 } };
-        return Hold(act.Kind, act.Place, act.Actor, verdict, file.Revision);
+        return verdict;
     }
 
     /// <summary>The one ruler for permission asks: of the rules for the asking role at its place or above whose pattern matches the ask, the strictest answer wins (the
     /// owner, then a role, then allow, as Claude Code's ask beats its allow). Every simple command of a compound must be matched; the strictest part decides the
-    /// whole; a part no rule matches, or an ask that could not be lowered, is the owner's. A use is counted; a hold is recorded as any is.</summary>
+    /// whole; a part no rule matches, or an ask that could not be lowered, is the owner's. A use is counted.</summary>
     public Verdict Permit(PermissionAct ask)
     {
-        if (Readable() is not { } file) return Hold(PermissionAct.Kind, ask.Place, ask.Actor, Unreadable, 0);
+        if (Readable() is not { } file) return Unreadable;
         var mine = RulesOf(file).Where(r => r.Role == ask.Role && Under(ask.Place, r.Place)).ToList();
         var ruled = ask.Parts.Select(part => mine.Where(r => part(r.Pattern)).MaxBy(r => Strictness(r.Answer))).ToList();   // each part's strictest rule
         if (ruled.Count == 0 || ruled.Any(r => r is null))
-            return Hold(PermissionAct.Kind, ask.Place, ask.Actor, new Verdict(Class.Owner, null, "no rule", "no rule matches all of it, so the owner answers"), file.Revision);
+            return new Verdict(Class.Owner, null, "no rule", "no rule matches all of it, so the owner answers");
         foreach (var used in ruled) Used(used!);
         var rule = ruled.MaxBy(r => Strictness(r!.Answer))!;   // the strictest part decides the whole
         var at = $"{rule.Place} {rule.Pattern}";
-        return rule.Answer == Allow ? new Verdict(Class.None, null, at, "a rule allows it") : Hold(PermissionAct.Kind, ask.Place, ask.Actor, rule.Answer == Owner
-            ? new Verdict(Class.Owner, null, at, "a rule puts it to the owner") : new Verdict(Class.Role, rule.Answer[Reviewed.Length..], at, "a rule puts it to a role"), file.Revision);
+        return rule.Answer == Allow ? new Verdict(Class.None, null, at, "a rule allows it") : rule.Answer == Owner
+            ? new Verdict(Class.Owner, null, at, "a rule puts it to the owner") : new Verdict(Class.Role, rule.Answer[Reviewed.Length..], at, "a rule puts it to a role");
     }
 
     /// <summary>The record where it can be read, saying once when it cannot and once when it can again.</summary>
@@ -335,17 +334,6 @@ sealed class Policy
         journal.Append(new RiskFact("policy.changed", Revision: file.Revision + 1, Proposal: id, Digest: proposal.Digest, By: by.Id));
         proposals.Append(new PolicyFact("accepted", id));
         Changed?.Invoke();
-    }
-
-    /// <summary>A hold (role or owner) is recorded with its rule and revision unless the last one recorded for the same act had the same class and rule (kept in memory: a restart records one repeat); a pass is not.</summary>
-    Verdict Hold(string kind, string place, string actor, Verdict verdict, int revision)
-    {
-        lock (judged) if (verdict.Class != Class.None && judged.GetValueOrDefault((kind, place, actor)) != (verdict.Class, verdict.Rule))
-        {
-            judged[(kind, place, actor)] = (verdict.Class, verdict.Rule);
-            journal.Append(new RiskFact("risk.judged", kind, place, actor, verdict.Class.ToString().ToLowerInvariant(), verdict.Rule, revision));
-        }
-        return verdict;
     }
 
     /// <summary>The record, from memory while the file is as it was read and this policy wrote nothing since, so an ask reads no file; a change, a hand's among
