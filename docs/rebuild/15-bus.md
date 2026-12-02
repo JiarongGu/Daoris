@@ -72,23 +72,32 @@ names the surface's digest.
   queues on a task of its own, which the bus's bound applies to. A frame the Host cannot act on is logged and passed over, and the wire reads on.
 - **Routes.** `IRoutes` (a Kernel port) asks `<plugin>/<route>` as a bus request (answerer `plugin:<id>`, a deadline of five
   minutes) with the repository, branch, line and commit, under the key `<run>/<commit>`, the same for every ask about that
-  candidate: `route.perform@1` performs the landing under it (opens the pull request, or finds the one opened under it), and
-  `route.state@1` says what was done under it (a pass with what, red where nothing was). A repository that declares
-  `delivery.route` lands through it (`04-delivery.md`): the perform is written as intended before it is sent, an uncertain one is
-  reconciled by asking its state before any new attempt, and `Landed` is written only where Copies finds the candidate on the line,
-  never on the route's word.
+  candidate, and the address of the repository's push remote (`remote`, read by Copies with any user, password or token, query and
+  fragment left out; a remote that is a path on this machine, none, or one that keeps an `@` it cannot tell apart is a block that says
+  so, never a guess): `route.perform@1` performs the landing under it (opens the pull request, or finds the one opened under it), and
+  `route.state@1` says what became of it (a pass where it stands open or merged, the merge commit in its words; refused where it was
+  abandoned, and only then; red where nothing was done; a state the plugin cannot read, its sign-in refused or its host unreachable,
+  is broken). A repository that declares `delivery.route` lands through it (`04-delivery.md`): the perform is written as intended
+  before it is sent, an uncertain one is reconciled by asking its state before any new attempt, a state that says nothing was done
+  performs again at the next recheck, never at once, its state is asked at every recheck until the line holds the candidate (a merge
+  it names is a hint; each recheck first fetches the line from `origin`, fast-forward only), an abandoned one ends the wait in the
+  supervisor's decision while the recheck still reads the line, and `Landed` is written only where Copies finds the candidate on the
+  line, never on the route's word.
 - **Subscriptions.** A switched-on plugin's `subscribes` are kind names, read through a subscriber of its own (`plugin.<id>`) from
   its durable cursor; a delivery is a wake, never evidence.
 - **Rows.** A switched-on plugin's `rows` entries are asked `rows.read@1` (answerer `plugin:<id>`, subject `plugin/<id>`, a minute), and the `rows` its answer
   carries are served through Views (the Studio's, `13-window.md`, bounded and refused whole past the bounds); a press on one is a `rows.press@1` request asked as the
   presser, with the row's own id and the verb.
-- **Read and granted, served later:** `agents`, `servers` and `tools`. The two pull-request plugins become routes; the event
+- **Read and granted, served later:** `agents`, `servers` and `tools`. The two pull-request plugins become routes (`plugins/daoris-<host>/`
+  at the repository's root, each a unit of its own, TypeScript run by the toolchain's Node, D388); the event
   relay ends; the in-app browser waits for a desktop browser window.
 
 What the owner settled for plugins:
 
-- A plugin's credential is its own, never a git identity's token: the plugin runs its own sign-in, and Daoris gives it the means (its
-  own commands, private storage in its data folder, prompts at the seat and in the window; the data folder is built).
+- A plugin's sign-in comes from slice S (D388), in one of two ways: a secret the owner enters in the window through a masked field,
+  handed only to a plugin whose manifest's `secrets` asks for it and which the owner granted; or a host CLI's own login (`gh`,
+  `az`) that the manifest declares and the owner grants, which gives the plugin's process the profile variables that CLI needs. Never
+  to an agent; a plugin keeps no copy of its own, and a sign-in refused by its host is said on that plugin's row.
 - Daoris holds no knowledge of any particular plugin: everything a plugin offers is contributed through its manifest, and a missing
   capability extends the plugin framework, never a special case in the core.
 - Daoris's own plugins are named `daoris-<name>` (`daoris-azure-devops`: the whole host integration, not only pull requests).
@@ -149,11 +158,32 @@ correlation, drawn as story rows.
    left open, and the ask again is answered; a host that died between a perform and its answer asks the key's state and never performs
    twice; the seat shows what a plugin declares and switches it on only with the digest shown, its row only as it was read; a relative
    command starts the program of its app folder, never one it wrote into its data; an install follows no link and keeps the installed
-   app until the new copy is whole; the unit's own folder names are no plugin's id. Then the pull-request route for real: the two plugins leave the old work wire (`apiVersion`, `hooks`
-   on `work/perform` and `work/state`, `steps`) for wire 1 (`wire`, `command`, `routes`; `route.perform@1` opens or finds the pull
-   request from the pushed branch, keyed by `<run>/<commit>`); their token comes from their own sign-in kept in their data folder,
-   not `DAORIS_HOST_TOKEN`; a `route.state@1` request at the run's recheck (merged with its commit, or abandoned) is the hint before
-   Copies' proof; the declaration's `push` reaches the remote the plugin reads; each is renamed `daoris-<host>`.
+   app until the new copy is whole; the unit's own folder names are no plugin's id. Then the pull-request route for real, in four
+   slices (D388):
+   - **P1, the core's side** (Delivery, Copies, Kernel). Proofs: a run whose perform passed and whose line does not hold the
+     candidate asks `route.state@1` under the same key at each recheck, once a round after 1, 4 and 16 minutes, then every 16, and
+     open, merged (a hint: only Copies' proof lands it), broken (a sign-in refused among them) and timed out all leave it waiting; a pull
+     request merged on its host is seen, since each recheck fetches the line from `origin` before reading the proof, fast-forward only,
+     and a line here that diverged is never moved and is said as a `git` block; a route that refuses every perform and whose state says
+     nothing was done is performed again only at each recheck; an abandoned state (refused) ends the wait in the supervisor's decision,
+     whose yes sends the builder back and whose no stops the run with the route's words, the route is not asked again, the run's row
+     needs the owner with the route's words, and its recheck still reads the line, so a change merged by hand lands it and withdraws the
+     question; the call carries the push remote's address with its user-info, query and fragment left out, and Copies refuses, saying
+     why, a repository with none, one that is a path on this machine (a `git` block, nothing pushed or performed) or one that keeps an
+     `@`; every red Delivery writes reaches the builder (a gate's on the merge result, a landing conflict's, a decision's yes), Lines
+     reading the run's `Red` facts alone; the stub answers a state apart from a perform under the same key.
+   - **S, the sign-in**, both of its ways: a desktop-local store of Daoris's own behind a Kernel port, the owner entering a secret in
+     the window through a masked field and its row saying only that it is set; a plugin's manifest asks for one by `secrets` (part of
+     the digest, so the owner's switch names it), and the Host hands it to that plugin's process alone, never to an agent, which a sweep
+     of a known secret through a run proves. Or a host CLI's own login (`gh`, `az`) that a manifest declares (in the digest too) and
+     the owner grants, which adds to the plugin's made environment the profile variables that CLI needs to find its login, and to no
+     agent's. A sign-in its host refused is said on the plugin's row.
+   - **P2, `plugins/daoris-github`**: TypeScript run by the toolchain's Node, no build step and no packages; wire 1, perform (find or
+     open the pull request from the pushed branch, keyed by `<run>/<commit>`) and state under the key; its token from S, a refused
+     one said; tests with `node --test` against a fake GitHub in the test itself, run by the checks. The old work wire (`apiVersion`,
+     `hooks` on `work/perform` and `work/state`, `steps`), its token file and `DAORIS_HOST_TOKEN` end.
+   - **P3, `plugins/daoris-azure-devops`**: its pull-request core alone (find or open by key, state, a refused token) against a
+     fake server; release stages, auto-complete and the browser stand-in are not in it.
 4. **The panel and the linked quest** (a plugin's rows in the Studio are built: window slice 14). The builder's `ask` with role `panel`
    puts its words to every `panel` row cast at the line's place, one holder an agent kind (of one kind's rows the narrowest), as one
    question each standing at that row alone: a holder that cannot start, is refused or times out answers its question with why and never

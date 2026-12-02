@@ -11,6 +11,7 @@
   "delivery.call.ended.bare": { "en": "Ended: {outcome}", "zh": "结果：{outcome}" },
   "delivery.waits.fault": { "en": "Stopped by a fault: {why}", "zh": "因故障而停下：{why}" },
   "delivery.waits.route": { "en": "Landing through its route: {why}", "zh": "正经由路由并入：{why}" },
+  "delivery.waits.abandoned": { "en": "The route abandoned the landing ({why}); it needs a decision", "zh": "路由放弃了这次并入（{why}），需要作出决定" },
   "delivery.waits.push": { "en": "Landed on the line but not yet pushed: {why}", "zh": "已并入主线，但推送未完成：{why}" },
   "delivery.requirement.reader": { "en": "A reader of another family", "zh": "另一家模型的审阅者" },
   "delivery.requirement.owner": { "en": "The owner's look", "zh": "所有者的确认" },

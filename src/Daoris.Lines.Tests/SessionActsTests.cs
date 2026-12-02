@@ -213,7 +213,7 @@ public class SessionPressTests
         var line = await world.Start("Hold", "stub:hold");
         await world.Lines.SayAsync(line, "first", Level.Ordinary, "owner", Bound);
         await world.Lines.SayAsync(line, "second", Level.Ordinary, "owner", Bound);
-        world.Delivery.Inject(new Answered("checks", Outcome.Red, "b.txt is wrong."));
+        world.Delivery.Inject(new Red("checks", "b.txt is wrong."));
         await world.Until(line, f => f.OfType<Said>().Any(s => s.By == "delivery"), "the red kept");
         var queued = $"word/{line.Value}/";
 

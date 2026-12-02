@@ -104,7 +104,7 @@ internal sealed class DeliveryRows : IRowSource
             Step.Stopped => RowState.Failed,
             _ => waiting.On switch
             {
-                "builder" or "code" => RowState.Working, "conflict" or "requirement:owner" => RowState.NeedsYou, _ => RowState.Waiting,
+                "builder" or "code" => RowState.Working, "conflict" or "abandoned" or "requirement:owner" => RowState.NeedsYou, _ => RowState.Waiting,
             },
         };
         var on = waiting.On;
@@ -117,6 +117,7 @@ internal sealed class DeliveryRows : IRowSource
             "git" => Text.Of(DeliveryWords.WaitsGit, new Dictionary<string, string> { ["why"] = block?.Why ?? "" }),
             "push" => Text.Of(DeliveryWords.WaitsPush, new Dictionary<string, string> { ["why"] = block?.Why ?? "" }),
             "route" => Text.Of(DeliveryWords.WaitsRoute, new Dictionary<string, string> { ["why"] = block?.Why ?? "" }),
+            "abandoned" => Text.Of(DeliveryWords.WaitsAbandoned, new Dictionary<string, string> { ["why"] = block?.Why ?? "" }),
             "fault" => Text.Of(DeliveryWords.WaitsFault, new Dictionary<string, string> { ["why"] = block?.Why ?? "" }),
             _ when on.StartsWith("requirement:", StringComparison.Ordinal) =>
                 Text.Of(DeliveryWords.WaitsRequirement, new Dictionary<string, string> { ["name"] = on["requirement:".Length..] }),

@@ -99,7 +99,7 @@ public class PluginsTests
         rig.On(Rig.Manifest("ok"));
 
         var end = await rig.Land();
-        Assert.Equal((Outcome.Pass, "opened stub request 1 for work under run-1/c0ffee"), (end.Outcome, end.Words));   // the key the frame carried
+        Assert.Equal((Outcome.Pass, "opened stub request 1 for work at https://example.test/r.git under run-1/c0ffee"), (end.Outcome, end.Words));   // the remote and the key the frame carried
         var plugin = rig.Actors.Get(end.By)!;
         Assert.Equal(ActorKind.Plugin, plugin.Kind);
         Assert.False(rig.Actors.SameFamily(plugin, rig.Owner));
@@ -279,6 +279,18 @@ public class PluginsTests
         Assert.Contains(said, v => v.StartsWith($"TEMP={data}{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase));
     }
 
+    [Fact]
+    public async Task A_routes_state_is_asked_apart_from_its_perform_under_the_same_key_and_its_answer_ends_the_request()
+    {
+        await using var rig = new Rig();
+        rig.On(Rig.Manifest("abandoned"));
+
+        Assert.Equal(Outcome.Pass, (await rig.Land()).Outcome);   // it performs as any
+        var state = await rig.Land(kind: RouteCall.State);
+
+        Assert.Equal((Outcome.Refused, "stub request 1 was closed without merging under run-1/c0ffee"), (state.Outcome, state.Words));
+    }
+
     [Theory]
     [InlineData("deaf", "read none of the last 8 frames")]
     [InlineData("endless", "line ran past")]
@@ -443,13 +455,13 @@ sealed class Rig : IAsyncDisposable
         return source;
     }
 
-    public string Perform(string route = "stub/land") =>
-        Plugins.Ask(RouteCall.Perform, new RouteCall(route, "r", "work", "main", "c0ffee", "run-1/c0ffee"), "run-1", Owner, Clock.Now.AddMinutes(1));
+    public string Perform(string route = "stub/land", string kind = RouteCall.Perform) =>
+        Plugins.Ask(kind, new RouteCall(route, "r", "work", "main", "c0ffee", "run-1/c0ffee", "https://example.test/r.git"), "run-1", Owner, Clock.Now.AddMinutes(1));
 
-    /// <summary>The route performed, and how its request ended.</summary>
-    public async Task<RequestEnd> Land(string route = "stub/land")
+    /// <summary>The route asked (performed, unless another kind is named), and how its request ended.</summary>
+    public async Task<RequestEnd> Land(string route = "stub/land", string kind = RouteCall.Perform)
     {
-        var request = Perform(route);
+        var request = Perform(route, kind);
         await Bus.WaitAsync(new Wait(Request: request), Bound);
         return Bus.Request(request)!.End!;
     }

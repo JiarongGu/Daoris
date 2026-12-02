@@ -107,7 +107,7 @@ public class MovesTests
         world.Accounts.Record(world.B!, new Daoris.Agents.Used(world.Clock.Now, [new WindowUse("five_hour", 0.5, null)]));   // a has the room: the line starts there
         var line = await world.Start("Think", "Only think about it.");
         await world.Until(line, f => f.OfType<Asked>().Any(), "two commitless turns");
-        world.Delivery.Inject(new Answered("checks", Outcome.Red, "b.txt is wrong."));
+        world.Delivery.Inject(new Red("checks", "b.txt is wrong."));
         await world.Until(line, f => f.OfType<TurnEnded>().Count() == 3, "the red's turn");
         await world.Lines.SayAsync(line, "stub:limit", Level.Ordinary, "owner", Bound);   // this turn ends limited
         await world.Until(line, f => f.OfType<TurnEnded>().Any(t => t.Part == 2), "the next part's first turn");

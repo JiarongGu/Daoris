@@ -4,10 +4,11 @@ using System.Text.Json.Nodes;
 namespace Daoris.Plugins.Tests;
 
 /// <summary>The stub plugin: this assembly run as `dotnet Daoris.Plugins.Tests.dll stub &lt;mode&gt;`. It reads `deliver` frames and writes `answer` and
-/// `emit` frames (wire 1). `ok` answers a route request with a pass naming the branch and the key it was sent, and tells each public fact it hears back as
-/// its own `heard`; `crash` exits at the first frame; `impostor` first emits a core kind naming the owner as its actor and answers a request it was never sent
-/// (both read from its data folder); `env` answers with its environment; `silent` answers nothing; `deaf` reads nothing; `endless` writes a line that does
-/// not end; `flood` emits without end; `garbled` first writes a frame the Host cannot act on.</summary>
+/// `emit` frames (wire 1). `ok` answers a route request with a pass naming the branch, the remote and the key it was sent, and tells each public fact it hears
+/// back as its own `heard`; `abandoned` answers a perform as `ok` does and its state as a refusal; `crash` exits at the first frame; `impostor` first
+/// emits a core kind naming the owner as its actor and answers a request it was never sent (both read from its data folder); `env` answers with its
+/// environment; `silent` answers nothing; `deaf` reads nothing; `endless` writes a line that does not end; `flood` emits without end; `garbled` first
+/// writes a frame the Host cannot act on.</summary>
 static class StubPlugin
 {
     public static int Main(string[] args)
@@ -34,6 +35,9 @@ static class StubPlugin
                     Send("answer", new JsonObject { ["request"] = request, ["outcome"] = "Pass", ["words"] = "once" });
                     return 0;
                 case "silent": continue;
+                case "abandoned" when (string?)p["kind"] == "route.state@1":
+                    Send("answer", new JsonObject { ["request"] = request, ["outcome"] = "Refused", ["words"] = $"stub request 1 was closed without merging under {(string?)p["key"]}" });
+                    continue;
                 case "endless": Console.Out.Write(new string('x', 2 << 20)); continue;
                 case "flood": for (var i = 0; i < 2000; i++) Send("emit", new JsonObject { ["kind"] = "flood@1", ["subject"] = $"s{i}" }); continue;
                 case "garbled": Console.Out.WriteLine("""{"jsonrpc":"2.0","method":"emit","params":{"kind":"a@1","kind":"b@1","subject":"s"}}"""); break;
@@ -47,7 +51,7 @@ static class StubPlugin
                     break;
             }
             if (request is null) Send("emit", new JsonObject { ["kind"] = "heard@1", ["subject"] = subject });
-            else Send("answer", new JsonObject { ["request"] = request, ["outcome"] = "Pass", ["words"] = $"opened stub request 1 for {(string?)p["body"]?["branch"]} under {(string?)p["key"]}" });
+            else Send("answer", new JsonObject { ["request"] = request, ["outcome"] = "Pass", ["words"] = $"opened stub request 1 for {(string?)p["body"]?["branch"]} at {(string?)p["body"]?["remote"]} under {(string?)p["key"]}" });
         }
         return 0;
     }

@@ -24,15 +24,15 @@ public sealed partial class Delivery
 
     async Task LandAsync(string id, RunState run, CancellationToken ct)
     {
-        if (run.Deciding is { } open)   // the decision is asked: its answer wakes the run
-        {
-            await DecidedAsync(id, open);
-            return;
-        }
         var declaration = Declaration.At(options.Locate(new RepoId(run.Taken.Repo)));
         if (declaration.Route is { } route)
         {
             await RouteAsync(id, run, declaration, route, ct);
+            return;
+        }
+        if (run.Deciding is { } open)   // the decision is asked: its answer wakes the run
+        {
+            await DecidedAsync(id, open);
             return;
         }
         var conflict = await LandOnLineAsync(id, run, ct);
@@ -98,18 +98,30 @@ public sealed partial class Delivery
     /// <summary>How long a route's plugin has to answer that it performed the landing.</summary>
     static readonly TimeSpan RouteDeadline = TimeSpan.FromMinutes(5);
 
-    /// <summary>Lands through the route the declaration names (a plugin's, D387), under the key `&lt;run&gt;/&lt;commit&gt;`: the branch pushed where the
-    /// declaration says push, the perform written as intended before it is sent (an outside effect, D387.2), and `Landed` written only where Copies finds
-    /// the candidate on the line. Until then the run waits on `route`, woken by each request's end. A pass (the perform's, or the state's that it was
-    /// done) waits on the line; a perform refused is told, then performed again at the recheck; an uncertain one (no answer recorded, broken, timed out)
-    /// is reconciled by asking the key's state before any new attempt, and a state that says nothing was done is performed now.</summary>
+    /// <summary>Lands through the route the declaration names (a plugin's, D387), under the key `&lt;run&gt;/&lt;commit&gt;`, telling it the address of the
+    /// push remote (D388): the branch pushed where the declaration says push, the perform written as intended before it is sent (an outside effect,
+    /// D387.2), and `Landed` written only where Copies finds the candidate on the line, which each act first brings up to origin's (a merge on the host).
+    /// Until then the run waits on `route`, woken by each request's end and its recheck. A pass (the perform's, or the state's that what was done stands
+    /// open or merged) is told, and each recheck asks the key's state again: a merge it names is a hint, never the proof. A state refused (what was done
+    /// was abandoned) ends the wait in the supervisor's decision, while the recheck still reads the line. A perform that did nothing (red) is told, then
+    /// performed again at the recheck; any other that did not pass (refused, broken, timed out, no answer recorded) is reconciled by asking the key's
+    /// state at once; every other answer is told first and acted on at the recheck: an uncertain state is asked again, never taken as abandoned, and a
+    /// state that says nothing was done performs again then, never at once, so a route that keeps refusing is asked once a recheck.</summary>
     async Task RouteAsync(string id, RunState run, Declaration declaration, string route, CancellationToken ct)
     {
         var (repo, commit) = (new RepoId(run.Taken.Repo), run.Candidate!.Commit);
+        var key = $"{id}/{commit}";
+        await options.Copies.FetchLineAsync(repo, run.Taken.Line, ct);   // a line that diverged from origin's is a block that says so
         var proof = await options.Copies.IsOnAsync(repo, commit, run.Taken.Line, ct, declaration.Generated);
         if (proof.Answer == Landing.Landed)
         {
-            Append(id, new Landed(proof.LineTip));
+            Append(id, new Landed(proof.LineTip));   // a decision still asked is owed, and taken
+            return;
+        }
+        if (run.Deciding is { } deciding)   // abandoned: the decision's answer wakes the run, and its recheck reads the line again (a merge by hand)
+        {
+            Block(id, new Blocked(Step.Land, "abandoned", deciding.Abandoned ?? "", []));
+            await DecidedAsync(id, deciding);
             return;
         }
         if (options is not { Routes: { } routes, Bus: { } bus, Self: { } self })
@@ -127,28 +139,33 @@ public sealed partial class Delivery
                 return;
             }
             var said = asked?.End;
-            if (said?.Outcome == Outcome.Pass)
+            if (at.Ask == RouteCall.State && said?.Outcome == Outcome.Refused)   // abandoned: no line will come, so the wait ends in a decision
             {
-                Block(id, new Blocked(Step.Land, "route", $"{route}: {said.Words}; the line does not hold the candidate yet", []));
+                var gone = $"{route} says what it did under {key} was abandoned: {said.Words}";
+                Block(id, new Blocked(Step.Land, "abandoned", gone, []));
+                await DecideAsync(id, new Deciding("supervisor", "", commit, run.Taken.Line, "", [], gone), gone,
+                    "the builder is sent back to revise the change and submit it again, which the route performs anew", "the run stops with this as its reason, and its copy is saved and freed", ct);
                 return;
             }
-            var nothingDone = said?.Outcome == Outcome.Red;   // a perform it refused, or a state that says nothing was done under the key
-            kind = nothingDone ? RouteCall.Perform : RouteCall.State;
-            var why = said is null ? $"{route}: what it did under {id}/{commit} is not known" : $"{route} answered {said.Outcome}: {said.Words}";
-            if ((at.Ask == RouteCall.Perform) == nothingDone && run.Block?.Why != why)   // a refusal, or a state with no answer: told, asked again at the recheck
+            kind = said?.Outcome == Outcome.Red ? RouteCall.Perform : RouteCall.State;   // red: a perform it refused, or a state that says nothing was done
+            var reconcile = at.Ask == RouteCall.Perform && said?.Outcome is not (Outcome.Pass or Outcome.Red);   // an uncertain perform: its state at once
+            var why = said is null ? $"{route}: what it did under {key} is not known"
+                : said.Outcome == Outcome.Pass ? $"{route}: {said.Words}; the line does not hold the candidate yet" : $"{route} answered {said.Outcome}: {said.Words}";
+            if (!reconcile && run.Block?.Why != why)   // told; its recheck asks again
             {
                 Block(id, new Blocked(Step.Land, "route", why, []));
                 return;
             }
         }
+        var remote = await options.Copies.RemoteAsync(repo, ct);   // one that cannot be read is a block that says why, never a guess
         if (kind == RouteCall.Perform)
         {
             if (declaration.Push) await options.Copies.PushAsync(repo, run.Taken.Branch, ct);
             Append(id, new Routed(route, commit, kind));
         }
-        var request = routes.Ask(kind, new RouteCall(route, repo.Value, run.Taken.Branch, run.Taken.Line, commit, $"{id}/{commit}"), id, self, clock.Now + RouteDeadline);
+        var request = routes.Ask(kind, new RouteCall(route, repo.Value, run.Taken.Branch, run.Taken.Line, commit, key, remote), id, self, clock.Now + RouteDeadline);
         Append(id, new Routed(route, commit, kind, request));
-        Block(id, new Blocked(Step.Land, "route", kind == RouteCall.Perform ? $"asked {route} to land it" : $"asked {route} what it did under {id}/{commit}", []));
+        Block(id, new Blocked(Step.Land, "route", kind == RouteCall.Perform ? $"asked {route} to land it" : $"asked {route} what became of what it did under {key}", []));
         WakeAtEnd(id, request);
     }
 
@@ -220,39 +237,44 @@ public sealed partial class Delivery
 
     static string Short(string sha) => sha[..Math.Min(8, sha.Length)];
 
-    /// <summary>The way out once the rebases are spent: the line's supervisor is asked, through the work unit's question with its deadline; where
-    /// nobody supervises, the question waits vacant and its exit reaches the owner. The run waits on the question as a fact (`Deciding`); where no
-    /// work unit answers, the run stops with the conflict.</summary>
-    async Task DecideAsync(string id, Conflict conflict, CancellationToken ct)
+    /// <summary>The way out once the rebases are spent: the line's supervisor decides.</summary>
+    Task DecideAsync(string id, Conflict conflict, CancellationToken ct) => DecideAsync(id, new Deciding("supervisor", "", conflict.Candidate, conflict.Line, conflict.Tip, conflict.Paths),
+        $"the change to '{conflict.Line}' still conflicts with it in {Files(conflict.Paths)} after {RebaseTries} rebases in a row (the line is at {Short(conflict.Tip)})",
+        "the builder is sent back to rebase onto the line once more and submit again", "the run stops with this conflict as its reason, and its copy is saved and freed", ct);
+
+    /// <summary>What code cannot settle (a conflict the rebases did not, a route's landing abandoned) is put to the line's supervisor, through the work
+    /// unit's question with its deadline; where nobody supervises, the question waits vacant and its exit reaches the owner. The run waits on the
+    /// question as a fact (`Deciding`); where no work unit answers, the run stops with why.</summary>
+    async Task DecideAsync(string id, Deciding asking, string why, string ifYes, string ifNo, CancellationToken ct)
     {
-        var why = $"the change to '{conflict.Line}' still conflicts with it in {Files(conflict.Paths)} after {RebaseTries} rebases in a row (the line is at {Short(conflict.Tip)})";
-        const string ifYes = "the builder is sent back to rebase onto the line once more and submit again";
-        const string ifNo = "the run stops with this conflict as its reason, and its copy is saved and freed";
-        const string role = "supervisor";
-        if (await options.Answerers.AskAsync(new RunId(id), new RepoId(Fold(id).Taken.Repo), conflict.Candidate, role, why, ct, ifYes, ifNo) is not { } question)
+        if (await options.Answerers.AskAsync(new RunId(id), new RepoId(Fold(id).Taken.Repo), asking.Commit, asking.Role, why, ct, ifYes, ifNo) is not { } question)
         {
             Append(id, new Stopped($"{why}; no work unit answers who decides"));
             return;
         }
-        if (!Standing(id, conflict.Candidate))   // the run moved on while it was asked: the question is about what no longer is
+        if (!Standing(id, asking.Commit))   // the run moved on while it was asked: the question is about what no longer is
         {
             await TakeAsync(id, question);
             return;
         }
-        var deciding = new Deciding(role, question, conflict.Candidate, conflict.Line, conflict.Tip, conflict.Paths);
+        var deciding = asking with { Question = question };
         Append(id, deciding);
         await DecidedAsync(id, deciding);
     }
 
     /// <summary>The decision's answer, once it has one, recorded in the run's own fact (naming the question) before the question is taken: yes sends
-    /// the builder back for one more rebase; anything else stops the run with the answer.</summary>
+    /// the builder back, for one more rebase or to revise what the route abandoned; anything else stops the run with the answer.</summary>
     async Task DecidedAsync(string id, Deciding asked)
     {
         if (await HeardAsync(id, asked.Question) is not { } answer) return;
         if (Standing(id, asked.Commit))
         {
             var said = string.IsNullOrWhiteSpace(answer.Findings) ? "" : $": {answer.Findings}";
-            if (answer.Outcome == Outcome.Pass)
+            var yes = answer.Outcome == Outcome.Pass;
+            if (asked.Abandoned is { } gone)
+                Append(id, yes ? new Red("route", $"{gone}, and the {asked.Role} allowed another try{said}. Revise the change and submit it again.", asked.Commit, asked.Question)
+                    : new Stopped($"{gone}, and the {asked.Role} said no{said}", asked.Question));
+            else if (yes)
                 Append(id, new Red("conflict", $"The change conflicts with '{asked.Line}' in {Files(asked.Paths)}, and the {asked.Role} allowed one more rebase{said}. The line is at {Short(asked.Tip)} now: rebase your work onto it, resolve these files and submit again.", asked.Commit, asked.Question));
             else Append(id, new Stopped($"the change conflicts with '{asked.Line}' in {string.Join(", ", asked.Paths)}, and the {asked.Role} said no{said}", asked.Question));
         }

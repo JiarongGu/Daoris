@@ -38,8 +38,8 @@ sheet, never back here as a row.
   census of the forgotten ones only falls. In passing, where a slice touches that code.
 - **JOBOBJECT1** (kernel): the agents' processes sit in a job object of the Host, so a Host that dies takes their trees
   with it instead of leaving them running on an account. In passing.
-- **TOOLSCS1** (tools): the land tool, the check runner and the censuses move to C#, so TypeScript only draws the window.
-  In passing, after the window's first slice.
+- **TOOLSCS1** (tools): the land tool, the check runner and the censuses move to C#, so TypeScript only draws the window and
+  runs Daoris's own plugins (D388). In passing, after the window's first slice.
 - **STOPTITLE1** (work, lines): a quest whose line the owner stopped stays `Off` and its title still blocks a new ask with the
   same words ("one title is one quest" holds for open quests only); stopping a line closes its quest with the stop's reason.
   Found at M1.5.

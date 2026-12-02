@@ -42,18 +42,62 @@ public sealed class Copies : ICopies, IDisposable
     public Task<string> MergeToLineAsync(RepoId repo, string candidate, string line, CancellationToken ct, PathGlobs? generated = null, string? onTip = null) =>
         Task.Run(() => LineMerge.Merge(Located(repo), candidate, line, generated ?? PathGlobs.None, clock.Now, onTip), ct);
 
-    /// <summary>The network git, which the unit starts only here: the refspec names the branch in full, so a line is never read as an option.</summary>
-    public async Task PushAsync(RepoId repo, string line, CancellationToken ct)
+    /// <summary>The network git, which the unit starts only here and in FetchLineAsync: the refspec names the branch in full, so a line is never read as an option.</summary>
+    public Task PushAsync(RepoId repo, string line, CancellationToken ct) => NetworkAsync(repo, line, ["push", "origin", $"refs/heads/{line}:refs/heads/{line}"], ct);
+
+    public async Task FetchLineAsync(RepoId repo, string line, CancellationToken ct)
+    {
+        if (string.IsNullOrEmpty(await Task.Run(() => PushUrl(repo), ct))) return;   // no origin: nothing to fetch
+        await NetworkAsync(repo, line, ["fetch", "--no-tags", "origin", $"+refs/heads/{line}:refs/remotes/origin/{line}"], ct);
+        await Task.Run(() => LineMerge.FastForward(Located(repo), line, $"refs/remotes/origin/{line}"), ct);
+    }
+
+    async Task NetworkAsync(RepoId repo, string line, IReadOnlyList<string> arguments, CancellationToken ct)
     {
         var folder = Located(repo);
         if (line.Length == 0 || line.StartsWith('-')) throw CopyWords.Refuse($"'{line}' is not a branch name", CopyWords.RefusedRef, ("name", line));
         GitResult result;
+        try { result = await runner.Value.RunAsync(folder, arguments, GitUse.Write, $"{arguments[0]} {line}", ct); }
+        catch (FileNotFoundException e) { throw CopyWords.Refuse(e.Message, CopyWords.RefusedGit); }
+        if (result.ExitCode != 0) throw CopyWords.Refuse($"git {arguments[0]} failed: {(result.TimedOut ? "timed out" : result.Error.Trim())}", CopyWords.RefusedGit);
+    }
+
+    public Task<string> RemoteAsync(RepoId repo, CancellationToken ct) => Task.Run(() =>
+    {
+        var url = PushUrl(repo);
+        if (string.IsNullOrEmpty(url)) throw CopyWords.Refuse($"{repo.Value} has no push remote ('origin') to name to its route", CopyWords.RefusedGit);
+        var address = Address(url) ?? throw CopyWords.Refuse($"the push remote of {repo.Value} is a path on this machine, which no plugin is told", CopyWords.RefusedGit);
+        return address.Contains('@') ? throw CopyWords.Refuse($"the push remote of {repo.Value} keeps an '@' once its user-info is cut, which no plugin is told", CopyWords.RefusedGit) : address;
+    }, ct);
+
+    string? PushUrl(RepoId repo)
+    {
         try
         {
-            result = await runner.Value.RunAsync(folder, ["push", "origin", $"refs/heads/{line}:refs/heads/{line}"], GitUse.Write, $"push {line}", ct);
+            using var git = new LibGit2Sharp.Repository(Located(repo));
+            return git.Network.Remotes["origin"]?.PushUrl;
         }
-        catch (FileNotFoundException e) { throw CopyWords.Refuse(e.Message, CopyWords.RefusedGit); }
-        if (result.ExitCode != 0) throw CopyWords.Refuse($"git push failed: {(result.TimedOut ? "timed out" : result.Error.Trim())}", CopyWords.RefusedGit);
+        catch (LibGit2Sharp.LibGit2SharpException e) { throw CopyWords.Refuse($"the push remote of {repo.Value} cannot be read: {e.Message}", CopyWords.RefusedGit); }
+    }
+
+    /// <summary>A remote's address with its user-info, query and fragment left out (`https://user:token@host/x?t=1` is `https://host/x`, `git@host:x` is
+    /// `host:x`): the host part runs to the first `/`, since a password may hold a `#` or a `?`. Null where it names a path on this machine (`file://`, a
+    /// drive, a folder) rather than a host. An `@` left in what it returns is user-info it could not tell apart, which the caller refuses.</summary>
+    static string? Address(string url)
+    {
+        var scheme = url.IndexOf("://", StringComparison.Ordinal);
+        if (scheme > 0)
+        {
+            if (url[..scheme].Equals("file", StringComparison.OrdinalIgnoreCase)) return null;
+            var start = scheme + 3;
+            var end = url.IndexOf('/', start) is var cut and >= 0 ? cut : url.Length;
+            var at = url.LastIndexOf('@', end - 1, end - start);
+            var bare = at < 0 ? url : url[..start] + url[(at + 1)..];
+            return bare.IndexOfAny(['?', '#'], start) is var tail and >= 0 ? bare[..tail] : bare;
+        }
+        var colon = url.IndexOf(':');   // scp's form, host:path; a drive letter is one character
+        if (colon <= 1 || url[..colon].IndexOfAny(['/', '\\']) >= 0) return null;
+        return url[(url.LastIndexOf('@', colon - 1) + 1)..];
     }
 
     string Located(RepoId repo) =>

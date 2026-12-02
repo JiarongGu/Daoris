@@ -2,7 +2,7 @@ using LibGit2Sharp;
 
 namespace Daoris.Copies;
 
-/// <summary>Makes a candidate part of a line on the repository's main checkout, through the library in-process: no program starts
+/// <summary>Makes a candidate part of a line, or brings the line up to origin's, on the repository's main checkout, through the library in-process: no program starts
 /// and no hook runs. It changes the line only when the result can be put on disk too, so a checkout someone is working in, or a
 /// line a copy holds, is refused and left as found.</summary>
 static class LineMerge
@@ -47,16 +47,37 @@ static class LineMerge
         if (onTip is not null && tip.Sha != onTip)
             throw CopyWords.Refuse($"'{line}' moved to {tip.Sha[..8]} since it was proved", CopyWords.RefusedMoved, ("line", line));
         if (repo.ObjectDatabase.FindMergeBase(tip, theirs)?.Sha == theirs.Sha) return tip.Sha;
-        if (HeldByACopy(repo, branch.CanonicalName))
-            throw CopyWords.Refuse($"a copy has '{line}' checked out", CopyWords.RefusedLineHeld, ("line", line));
-
         var (result, conflicts) = Combine(repo, tip, theirs, line, generated, now);
         if (result is null)
         {
             var paths = string.Join(", ", conflicts);
             throw CopyWords.Refuse($"the change conflicts with '{line}' in {paths}", CopyWords.RefusedConflict, ("paths", paths));
         }
+        Move(repo, branch, tip, result, line);
+        return result.Sha;
+    });
 
+    /// <summary>Moves the line to <paramref name="target"/> where the line is behind it, as a merge moves it, and leaves it where it is level or
+    /// ahead; a line that diverged from it is never moved: it refuses, saying so.</summary>
+    public static void FastForward(string mainPath, string line, string target) => SlotGit.Guard(() =>
+    {
+        using var repo = SlotGit.OpenMain(mainPath);
+        var (tip, theirs) = Ends(repo, target, line, out var branch);
+        var common = repo.ObjectDatabase.FindMergeBase(tip, theirs)?.Sha;
+        if (common == theirs.Sha) return 0;
+        if (common != tip.Sha)
+            throw CopyWords.Refuse($"'{line}' here (at {tip.Sha[..8]}) and origin's (at {theirs.Sha[..8]}) have diverged, so it is not moved: bring the two together and it is read again",
+                CopyWords.RefusedDiverged, ("line", line));
+        Move(repo, branch, tip, theirs, line);
+        return 0;
+    });
+
+    /// <summary>Puts the line at <paramref name="result"/>, and its files with it where it is checked out here; refuses, changing nothing, where a copy
+    /// holds it or its checkout has anything of anyone's in the way.</summary>
+    static void Move(Repository repo, Branch branch, Commit tip, Commit result, string line)
+    {
+        if (HeldByACopy(repo, branch.CanonicalName))
+            throw CopyWords.Refuse($"a copy has '{line}' checked out", CopyWords.RefusedLineHeld, ("line", line));
         if (repo.Info.IsBare || repo.Head.CanonicalName != branch.CanonicalName) repo.Refs.UpdateTarget(repo.Refs[branch.CanonicalName], result.Id);
         else
         {
@@ -68,8 +89,7 @@ static class LineMerge
                 throw CopyWords.Refuse("the line's own checkout has uncommitted work, an open operation or an ignored file in the way", CopyWords.RefusedCheckout);
             repo.Reset(ResetMode.Hard, result);   // moves the line and the files together
         }
-        return result.Sha;
-    });
+    }
 
     static bool HeldByACopy(Repository repo, string reference)
     {

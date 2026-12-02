@@ -192,7 +192,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
         {
             var state = Fold(id);
             if (state.Freed) return;
-            foreach (var owed in state.Owed.Where(q => !Taken(q))) await TakeAsync(id, owed);   // superseded, or a kill came between the run's fact and the receipt
+            await TakeOwedAsync(id, state);   // superseded, or a kill came between the run's fact and the receipt
             if (state.Stopped is null && state.Landed is null && state.Candidate is not null)
             {
                 step = Step.Prove;
@@ -211,6 +211,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
             }
             state = Fold(id);
             if (state.Landed is null && state.Stopped is null) return;
+            await TakeOwedAsync(id, state);   // a landing in this act ends what it still had asked
             step = state.Stopped is null ? Step.Return : Step.Stopped;
             await ReturnAsync(id, state, ct);
         }
@@ -229,10 +230,17 @@ public sealed partial class Delivery : IDelivery, IDisposable
         if (options.Bus is { } bus && options.Self is { } self) bus.Wake(WakeKind, id, at, self);
     }
 
-    /// <summary>A block code may get past later (a fault, git, a push) is looked at again after 1, 4 and 16 minutes, then every 16;
-    /// a new candidate starts the count again.</summary>
+    async Task TakeOwedAsync(string id, RunState state)
+    {
+        foreach (var owed in state.Owed.Where(q => !Taken(q))) await TakeAsync(id, owed);
+    }
+
+    /// <summary>A block code may get past later (a fault, git, a push, a route's wait or its abandoned landing) is looked at again after 1, 4 and 16
+    /// minutes, then every 16: once a round, so a block written again before its recheck comes (a route's request ending) leaves the wake there is. A new
+    /// candidate starts the count again.</summary>
     void Recheck(string id)
     {
+        if (options.Bus is not { } bus || bus.Pending(WakeKind, id).Count > 0) return;
         int n;
         lock (sync) n = rechecks[id] = rechecks.GetValueOrDefault(id) + 1;
         Due(id, clock.Now + Rechecks[Math.Min(n, Rechecks.Length) - 1]);
@@ -292,7 +300,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
     /// <summary>Writes why code could not act, once per reason: the wait began at the first.</summary>
     void Block(string id, Blocked why)
     {
-        if (why.On is not ("lease" or "conflict")) Recheck(id);   // a lease is waited for in the act; a conflict is decided
+        if (why.On is not ("lease" or "conflict")) Recheck(id);   // a lease is waited for in the act; a conflict is decided (an abandoned route's line is read again while it is)
         if (Fold(id).Block is { } now && now.Step == why.Step && now.On == why.On && now.Why == why.Why && now.Paths.SequenceEqual(why.Paths)) return;
         Append(id, why);
     }
