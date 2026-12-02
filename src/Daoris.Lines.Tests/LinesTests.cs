@@ -201,8 +201,8 @@ public class LinesTests
         using var world = new World();
         var line = await world.Start("Add w", "stub:hold");   // the first turn is held until `release` exists
         await world.Lines.SayAsync(line, "stub:build w.txt hello", Level.Ordinary, "owner", Bound);
+        await world.Until(line, _ => world.Turns(line) == "1", "the held turn begun: the stub counts it when its prompt arrives, after the word was said");
         Assert.False(world.Facts(line).OfType<Delivered>().Any());
-        Assert.Equal("1", world.Turns(line));
 
         File.WriteAllText(Path.Combine(world.StubHome, "release"), "");
         await world.Until(line, f => f.OfType<Submitted>().Any(), "the word's work submitted");
