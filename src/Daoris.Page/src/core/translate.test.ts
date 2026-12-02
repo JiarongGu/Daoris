@@ -6,14 +6,14 @@ import { say, setLanguage } from "./translate.ts";
 test("a part of words is said in its place and an argument that looks like a place stays as it is", () => {
   const words = { key: "actor.holder" as const, args: { role: "{agent}", agent: "x" } };
   assert.equal(say(words), "the {agent} holder (x)");
-  assert.equal(say({ key: "actor.agent" as const, args: { role: "build" }, parts: { agent: { key: "actor.owner" as const } } }), "the build agent (the owner)");
+  assert.equal(say({ key: "actor.agent" as const, args: { role: "builder" }, parts: { agent: { key: "actor.owner" as const } } }), "the builder agent (the owner)");
   // An actor carries its role one level down, said in the reader's language too.
-  assert.equal(say({ key: "lines.story.said" as const, parts: { by: { key: "actor.agent" as const, args: { agent: "x" }, parts: { role: { key: "role.build" as const } } } } }), "Said by the builder agent (x)");
+  assert.equal(say({ key: "lines.story.said" as const, parts: { by: { key: "actor.agent" as const, args: { agent: "x" }, parts: { role: { key: "role.builder" as const } } } } }), "Said by the builder agent (x)");
 });
 
 test("in Chinese a value of Latin letters or digits beside a Han character is spaced from it, as Chinese typography writes it, and English is never touched", () => {
   (globalThis as { document?: unknown }).document ??= { documentElement: {} };
-  const rule = { key: "work.rule.with" as const, args: { pattern: "npm *" }, parts: { role: { key: "role.build" as const }, answer: { key: "work.rule.allow" as const },
+  const rule = { key: "work.rule.with" as const, args: { pattern: "npm *" }, parts: { role: { key: "role.builder" as const }, answer: { key: "work.rule.allow" as const },
     scope: { key: "work.rule.scope.place" as const, parts: { place: { key: "place.named" as const, args: { name: "inkwell" } } } } } };
   const detail = { key: "work.rule.detail" as const, args: { uses: "7" }, parts: { by: { key: "work.rule.seed" as const } } };
   setLanguage("zh-Hans");

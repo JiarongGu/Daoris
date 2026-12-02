@@ -20,7 +20,7 @@ internal sealed class DeliveryRows(Func<IReadOnlyList<Row>> build, Func<string, 
     {
         if (feed.Find(press.RowId) is not { } row) return Refuse(DeliveryWords.RefusedRow, ("id", press.RowId));
         if (row.Acts.All(a => a.Verb != press.Verb)) return Refuse(DeliveryWords.RefusedVerb, ("verb", press.Verb));
-        await stop(press.RowId[..(press.RowId.IndexOf('/') is var cut and > 0 ? cut : press.RowId.Length)], ct);   // a requirement or an actor of the run stops the run
+        await stop(press.RowId[..(press.RowId.IndexOf('/') is var cut and > 0 ? cut : press.RowId.Length)], ct);   // a requirement or an actor of the run sends the run back
         return new Answer(feed.Find(press.RowId) ?? throw new KeyNotFoundException(press.RowId), null);
     }
 
@@ -34,7 +34,7 @@ internal sealed class DeliveryRows(Func<IReadOnlyList<Row>> build, Func<string, 
         var state = waiting.Step switch
         {
             Step.Done => RowState.Done,
-            Step.Stopped => RowState.Failed,
+            Step.Stopped => run.Candidate is null ? RowState.Off : RowState.Failed,   // stopped with nothing delivered (a line finished unchanged, or stopped before a commit) failed nothing
             _ => waiting.On switch
             {
                 "builder" or "code" => RowState.Working, "conflict" or "abandoned" or "requirement:owner" => RowState.NeedsYou, _ => RowState.Waiting,
@@ -56,7 +56,7 @@ internal sealed class DeliveryRows(Func<IReadOnlyList<Row>> build, Func<string, 
                 Text.Of(DeliveryWords.WaitsRequirement, new Dictionary<string, string> { ["name"] = on["requirement:".Length..] }),
             _ => Text.Of(DeliveryWords.WaitsCode),
         };
-        IReadOnlyList<Act> acts = waiting.Step is Step.Done or Step.Stopped ? [] : [new Act("stop", DeliveryWords.Say(DeliveryWords.ActStop), true)];
+        IReadOnlyList<Act> acts = waiting.Step is Step.Prove or Step.Land ? [new Act("stop", DeliveryWords.Say(DeliveryWords.ActStop), true)] : [];   // a candidate in hand: stopping sends it back to its builder
         // The run is headed by its own words (which attempt, and the short commit it judges), names the quest it delivers by Subject, and keeps in Since the moment its first
         // candidate was submitted (its taking, till there is one): what it waits on moves with each step, so where it stands in the line's story must not.
         var title = Text.Of(DeliveryWords.RunTitle, new Dictionary<string, string> { ["attempt"] = Math.Max(1, run.Attempts).ToString(CultureInfo.InvariantCulture) });

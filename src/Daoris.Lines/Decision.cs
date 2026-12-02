@@ -1,4 +1,5 @@
 using Daoris.Agents;
+using Daoris.Kernel;
 
 namespace Daoris.Lines;
 
@@ -38,8 +39,6 @@ internal abstract record Decision
 /// <summary>The one pure decision: a function of the line's facts, the trigger and what accounts were read for it.</summary>
 static class Decider
 {
-    public const string BuildRole = "build";
-
     /// <summary>The waits before each try of a provider failure that passes, in the conversation the part had: 1, 2, 4, 8 and 16 minutes.</summary>
     static readonly TimeSpan[] RetryDelays = [.. new[] { 1, 2, 4, 8, 16 }.Select(m => TimeSpan.FromMinutes(m))];
 
@@ -72,11 +71,12 @@ static class Decider
         if (line.Running) return new Decision.Wait("turn");   // a word already started the next turn
         if (HandOver(line, reach) is { } hand) return hand;
         if (pending.Count > 0) return new Decision.Resume();
+        if (line.SaidDone) return new Decision.Wait("done");   // the builder said its ask needs no commit: nobody asks for one
         return line.Streak switch
         {
             0 => new Decision.Wait("run"),
             1 => new Decision.Nudge(),
-            _ => line.Asked is null ? new Decision.Ask(BuildRole) : new Decision.Wait("asked"),
+            _ => line.Asked is null ? new Decision.Ask(CastRoles.Builder) : new Decision.Wait("asked"),
         };
     }
 

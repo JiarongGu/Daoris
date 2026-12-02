@@ -48,7 +48,7 @@ work and host fell from 6,480 to about 6,450 with it.
 
 ## Lines and Work
 
-- Each part of a line is minted an `Agent` actor, scope role `build`, its line and repository: the first part a family of its own,
+- Each part of a line is minted an `Agent` actor, scope role `builder`, its line and repository: the first part a family of its own,
   a later one (a resume, a part after a restart, a hand-over) the previous part's family. Its tools and its permission asks are
   bound to that part's actor, so a late call on an older part's connection is that part's. The tools are `ask { role, words }`,
   `quest { repository, title, brief }` (its act `quest.publish`, its actor that part's) and `say { words }`: no line, session or sender field.

@@ -107,8 +107,8 @@ public sealed class Copies : ICopies, IDisposable
     public Task<LandedWork> WorkOfAsync(RepoId repo, string commit, string from, CancellationToken ct) =>
         Task.Run(() => SlotGit.Guard(() => CopyChanges.Landed(Located(repo), commit, from)), ct);
 
-    public Task TidyAsync(RepoId repo, string line, IReadOnlyList<string> branches, CancellationToken ct) =>
-        For(repo).TidyAsync(line, branches, commit => LandingProof.Read(Located(repo), commit, line, PathGlobs.None, clock.Now).Answer == Landing.Landed, ct);
+    public Task<IReadOnlyList<string>> TidyAsync(RepoId repo, string line, IReadOnlyList<string> branches, IReadOnlyList<string> spare, CancellationToken ct) =>
+        For(repo).TidyAsync(line, branches, spare, commit => LandingProof.Read(Located(repo), commit, line, PathGlobs.None, clock.Now).Answer == Landing.Landed, ct);
 
     string Located(RepoId repo) =>
         Valid(repo.Value) ? options.Locate(repo) : throw CopyWords.Refuse($"'{repo.Value}' is not usable as a repository name", CopyWords.RefusedName, ("name", repo.Value));

@@ -2,11 +2,12 @@
 
 Purpose: carry one quest's work across agent sessions (parts): start the builder on the run's copy, hand it what it must
 know, submit its commit, bring a red's findings back to it, keep every word until a turn takes it, move it at a limit,
-hand it to another agent, and pick it up after a restart. Ceiling: 3,000 / 2,242 lines (`tools/units.json`), the tests raised by the measured 68 over the 2,100 the M1 pass set,
+hand it to another agent, and pick it up after a restart. Ceiling: 3,000 / 2,336 lines (`tools/units.json`), the tests raised by the measured 68 over the 2,100 the M1 pass set,
 for the one ruler's recogniser (D391): each way past it a review found is a case that must reach the owner; and by the measured 39
 of Daoris's own tools' one test (every part served them, each call a row, a place beyond the copy and an undeclared check refused) and 18 of
-the review's (a part that reports a read-only mode may not write); and by the measured 4 of the second M2 run's words (the access line's mode in words with the agent's id under it, a card's evidence decoded, a moved gate's relay worded) and 13 of the review's (decoded evidence hides nothing: a character that hides or reorders text and anything beyond ASCII in a command read as its code; a shell argv shown as its script). Tests at most 0.7
-of production.
+the review's (a part that reports a read-only mode may not write). Tests at most 0.7
+of production. The tests rose again by the measured 94 of the flow the second M2 run found and its review (the owner's stop of a run, an ask that changes
+nothing, a part once its line is Done, a stopped line's tidy), three tests that each hold a whole line; and by the measured 17 of the second M2 run's words and their review (the access line's mode in words with the agent's id under it, a card's evidence decoded but hiding nothing, a shell argv shown as its script, a moved gate's relay worded).
 Builders read this note and `05-lines-harvest.md`.
 
 ## What stays from the old rules (the harvest has the sources)
@@ -53,15 +54,16 @@ public interface ILines
 - **Facts.** A fact log per line (the kernel's): `PartOpened(agent, account, conversation, why, access, mode, preAllowed)` (the mode the agent reported once open,
   and `PartMode(part, access, mode, preAllowed)` for one it reports later), `Said(words, level, by)`,
   `Delivered(said)`, `TurnEnded(part, used)` (its last message built from the message chunks of the turn's last message, bounded, the whole spilled to a file past
-  the bound, which the brief names and a row shows as an ellipsis; a turn that says nothing has none), `LandedFiles(commit, message, files)` (what the landing brought, read
-  from the commits, the line before it landed to after, in Lines' own record), `Tidied` (the run returned the landed copy and what Daoris made for the line was removed),
-  `PartEnded(part, kind, used)`, `Submitted(commit)`, `Moved(why)`, `Stopped(reason)` (`used` is what the agent
+  the bound, which the brief names and a row shows as an ellipsis; a turn that says nothing has none), `SaidDone(why)` (the builder's `done`), `LandedFiles(commit, message, files)` (what the landing brought, read
+  from the commits, the line before it landed to after, in Lines' own record), `Tidied(kept)` (the run returned the copy of a line that landed or stopped, what Daoris made for it was removed, and the branches that stay),
+  `PartEnded(part, kind, used)`, `Submitted(commit)`, `Moved(why)`, `Stopped(reason, said, unchanged)` (`used` is what the agent
   reported its turn spent, in Lines' own `Spent` record mapped at the part's pump, so a name changed in Agents never changes a stored fact); for a queued word the owner takes back,
   changes or sends now, `Withdrawn(word)`, `Reworded(word, words)` and `Hastened(word)` (one fact raises it to `now`, under the gate hold the decision runs in); and
   the owner's acts, each recorded with their actor: `Finishing(word, by)` (Daoris's words to wrap up, held for the end of a turn, which it never starts) and
   `TurnStopped(part, by)` (the part's turn is cancelled and nothing is told: the line waits for the owner's next word, which goes on in the same conversation; a
   word of anyone else is held, and the stopped turn counts toward no streak). Daoris's words to an agent are never kept as the owner's.
-- **Start.** Work's `TakeAsync` (as `lines`; taking again what it holds is told so); Delivery's `StartAsync` (its copy); the builder from the `build` role's casting (Work), in the harness mode its row names (`own`, setting none, unless it says `full` or `ask`)
+- **Start.** Work's `TakeAsync` (as `lines`; taking again what it holds is told so); Delivery's `StartAsync` (its copy); the builder from the `builder` role's casting (Work, the one name `CastRoles.Builder`), in the harness mode its row names (`own`, setting none, unless it says `full` or `ask`; picked in set-up and Settings' *Roles*, a change applies from the
+  next part)
   and Agents' account choice; the first prompt is the standing words (the quest, its requirements, the copy's branch,
   "commit your work on this branch and end your turn when it is ready", the maker's `Co-Authored-By` line) and the brief. A start heard again
   is the line there is (or the start in flight), and one whose quest this unit took but whose line never began goes on; a start runs for the
@@ -70,13 +72,13 @@ public interface ILines
   lowered by `Patterns` to argv, a simple command each (a shell tool's text by its shell's recogniser, only in Codex's literal
   subset; its own argv only as exactly a shell and its script; a known file tool and the places it names; any other tool, its
   name and its arguments; a tool with no name, nothing), placed from the directory the ask says (one outside the copy matching
-  nothing, none placing only whole paths), and put to Work's one ruler for commands for the `build` role at the line's place
+  nothing, none placing only whole paths), and put to Work's one ruler for commands for the `builder` role at the line's place
   (`06-work.md`, D391): there is no second ruler, no kind a command is classed into. Rules that allow every part pass it at
   once, with nobody asked, counted by its tool on the rail's Calls card; a part a rule gives a role puts it to that role's
   holder; a part no rule matches, or an ask that could not be lowered, is the owner's, on a card that offers a rule a part, its
   pattern prefilled with Claude Code's narrow suggestion. An answer allows the ask once, never for the run. What it asks to run is shown decoded (`Patterns.Readable`, `09-rows.md`), and in a holder's prompt it stands between two fence lines made fresh for the ask, named as the agent's words, so none of it can pose as Daoris's own line.
 - **Daoris's own tools** (`OwnTools`, the owner 2026-12-02: "when a class of shell commands turns out to be common, make it an MCP tool"). Every builder
-  part is served six beside `ask`, `quest` and `say`, on its own connection, so each passes the permission door unasked as a tool the run serves (D391): they
+  part is served six beside `ask`, `quest`, `say` and `done`, on its own connection, so each passes the permission door unasked as a tool the run serves (D391): they
   put back, as windows that cannot be bent, the shell seeds D391 took out. Each is typed (Agents' `Field`: text, a flag, a number, a list; optional where it
   says), done by Daoris on the line's copy and nowhere else, and shaped after Claude Code's own tools: snake_case fields, an optional `description` the Calls
   row shows first, a description written for the model (what it does; use it instead of the shell; its limits), and refusals and failures as the tool's
@@ -125,15 +127,19 @@ public interface ILines
     failure is a row too, its outcome broken and its reason as the agent reads it.
 - **Submit.** At each turn's end the line reads the copy's head (Copies gains `HeadOfAsync(copy)`); a commit beyond the
   last submitted is submitted to Delivery. A turn that ends with no new commit while the run waits on Build gets one
-  ordinary word saying the run waits for a commit; after two such turns in a row the line asks the `build` role's
-  supervisor through Work, never waiting silently. The run waits on Build while nothing is submitted, or once a red about the last submit was said since it (a
+  ordinary word saying the run waits for a commit; after two such turns in a row the line asks the `builder` role's
+  supervisor through Work, never waiting silently. Neither comes once the builder said, through its `done` tool, that its ask needs no commit (refused,
+  said so, where its copy holds a change, committed or not), until a commit is submitted after all; the line then needs the owner (`lines.waits.done`: Finish
+  ends it). The owner's stop of the run is a red no streak counts: the builder waits for the owner's word. The run waits on Build while nothing is submitted, or once a red about the last submit was said since it (a
   red about a candidate since replaced counts for nothing); where a supervisor was asked, the line waits for its holder's turn (the casting's `turnMinutes`), its
   wake set again at each look and settling (a sooner wake takes the line's one timer), and at its end, with no commit since, it needs the owner (`lines.waits.stalled`).
 - **Reds.** The line reads its run's facts (Delivery's `Watch`); a red's findings become an ordinary word; an idle part
   is resumed with them at once. A red on a gate the candidate moved in its own `daoris.json` says that the line's declaration runs it, in the word and in
   the story (`lines.story.red.gate-moved`). Findings past their bound are cut, the whole in a file the word names and the builder's brief keeps; the story row
   shows an ellipsis, never the file. A red is Delivery's `Red` fact, which every send back to Build writes (a check's or a reader's, a gate's
-  on the merge result, a landing conflict's, a decision's yes), so each is said once.
+  on the merge result, a landing conflict's, a decision's yes), so each is said once. The owner's stop of the run is such a red (`stopped`): the story says it in the catalogue's words
+  (`lines.story.red.stopped`), and what the builder commits next is submitted again. Only the line's own *Stop* ends the line, its reason the catalogue's
+  (`lines.stopped.owner`).
 - **Limits and moves.** A part that ends limited (Agents' `Ended(Limit)`) gets the next part on another ready account of
   the same agent, briefed (carrying the conversation file across accounts is a later member of Agents); none ready → the
   role's next agent, briefed; none → wait for the earliest reset (its timer), or for an account to change (Agents tells the lines of each change).
@@ -150,21 +156,22 @@ public interface ILines
   refuses (lost, gone, not resumable) goes on as a briefed part on the same account, told what the lost one was told; only a conversation
   held elsewhere waits for the person. A line whose start died before its first part gets its builder then.
 - **Failures.** A part that cannot be opened (a move, a restart, a hand-over, the first part) is a `MoveFailed` fact and a wait with its
-  reason; its timer tries again after 1, 4, then 16 minutes counted from the last failure, and after the third the `build` supervisor is asked
+  reason; its timer tries again after 1, 4, then 16 minutes counted from the last failure, and after the third the `builder` supervisor is asked
   once. Any other failure (a turn's end that could not be settled, a submit, a quest's close, a stopped line's release) is a fault: a wait with
   its reason whose timer looks at the line again 1, 4 and 16 minutes after the fault's own fact, then every 16 (the count starts again once the
   line moves on), and the look does again what was left undone. A failure never leaves the line without a next attempt.
 - **Transient failures.** A part that ends `Transient` writes `Retrying(try, at)` (1, 2, 4, 8, 16 minutes after the end, the count reset by
   a turn that ends) and the line waits, Waiting with the time; its timer at `at` opens the next part in the same conversation, on
   its account, told that the request failed and every held word with it (a word said meanwhile is held, so none is lost). Only after the five
-  tries are spent does the line wait on the `build` supervisor, asked once, whose answer wakes the line and is recorded (`Decided`) before the
+  tries are spent does the line wait on the `builder` supervisor, asked once, whose answer wakes the line and is recorded (`Decided`) before the
   line takes it: a yes is another round of five tries; a no, or no answer by its deadline, and where nobody supervises, the owner sees it
   (NeedsYou), the final exit. A word said after that tries once more, at once. The question is the episode's own (about the part that spent
   the tries): a turn that ends well, or the line's end, takes it, which withdraws it where it is unanswered, so a late answer never reaches the
   next episode.
 - **Rows.** Kind `line`: Title the quest; State Working (a turn runs), Waiting (on a turn's end, an account's reset, the
   run's next step, the instant in its Deadline), NeedsYou (a question of the owner's, a turn they stopped), Done, Failed; Since the moment it came to stand
-  where it stands (a word or a tier does not move it). Acts `hand-over`, `finish` (until one is held), `stop-turn` (while a turn runs), `stop` (confirm) and,
+  where it stands (a word or a tier does not move it). Acts `hand-over`, `finish` (until one is held; where the builder said `done` and the line is idle with its copy unchanged, it ends the line Done with
+  nothing to land, decided and written in one hold of the gate, the quest closed by the owner's act, `Closing.Unchanged`, its story `lines.story.unchanged`), `stop-turn` (while a turn runs), `stop` (confirm) and,
   where the last part ended at its limit and another account of the agent is ready, `go-on`; that limit wait names the account, its reset as the Deadline (or
   says none is known). The form sends `say` at the turn's end, and its urgent send `say-now` now. A refusal is `lines.refused.<verb>.<reason>`. Children: one
   `part` row each (agent, tier ran, account by its name, started, ended with its kind; what it does now as WaitsOn: thinking, between turns, a permission, at
@@ -179,8 +186,11 @@ public interface ILines
   agents' talk while a supervisor holds it, and one nobody answers is, at its exit, the owner's card with the words as written. The say's own fact (`Called`) keeps
   the question, so a restart's look waits on it again; the answer comes back to the builder as an ordinary word that does what the card says (a yes goes on, a no
   waits for the next word) and that the story names by who answered, the owner or the supervisor (`lines.story.heard.*`); then it is taken. A line that lands or
-  stops withdraws a say still open. Once the run returned a landed line's copy, the line has Copies remove what Daoris made for it (`TidyAsync`) and writes
-  `Tidied`; a line found closed without it is watched again at a restart, and only then does it state what landed, so no file is listed twice.
+  stops withdraws a say still open, ends its part at once (a turn that runs is stopped) and withdraws each permission ask of its builder still waiting; an ask after
+  that is refused unasked, so no card comes from a Done line's part. Once the run returned the copy of a line that landed or stopped, the line has Copies remove what
+  Daoris made for it (`TidyAsync`: the proof copy's branch whatever its tip, its own where its work is on the line) and writes `Tidied` with the branches that stay,
+  each a fact row saying it is kept and why (`lines.fact.kept`: it holds work not on the line, never lost); a line found over without it is watched again at a
+  restart, and only then does a landed one state what landed, so no file is listed twice.
 
 ## Behaviours to prove (with the stub agent, scratch repositories, and Work, Delivery and Copies wired)
 
@@ -192,6 +202,11 @@ public interface ILines
    message and the red, and fits its bound.
 5. A word said while a turn runs waits for its end and is delivered once; a `now` word stops the turn first.
 6. A restart in the middle of a turn resumes the same conversation with a restart word.
+
+## Follow-ups
+
+- A part's end at Done races the landing (the review of the second M2 run, NIT 8): a turn's end that comes as the line closes may still settle once. It is
+  older than this flow and left as it is.
 
 ## Slices
 

@@ -83,7 +83,7 @@ public class JudgeTests
     [InlineData("""{"revision":1,"rows":[{"kind":"work.done","place":"machine","class":"role"}]}""")]
     [InlineData("""{"revision":1,"rows":[{"kind":"work.done","place":"machine","class":"sometimes"}]}""")]
     [InlineData("""{"revision":1,"rows":[{"kind":"nonsense","place":"machine","class":"none"}]}""")]
-    [InlineData("""{"revision":1,"rows":[],"rules":[{"role":"build","place":"machine","pattern":"npm test *","answer":"sometimes","made":"2026-01-01T00:00:00Z","by":"owner"}]}""")]   // a rule of no known answer
+    [InlineData("""{"revision":1,"rows":[],"rules":[{"role":"builder","place":"machine","pattern":"npm test *","answer":"sometimes","made":"2026-01-01T00:00:00Z","by":"owner"}]}""")]   // a rule of no known answer
     [InlineData("null")]
     [InlineData("{ not json")]
     public void A_malformed_record_classes_every_act_owner_says_so_once_never_throws_and_never_falls_back_to_its_spare(string text)
@@ -106,12 +106,12 @@ public class JudgeTests
     {
         using var s = new Scratch();
         var work = s.Work();
-        Verdict Asked(string place, params string[][] parts) => work.Permit(new PermissionAct("build", place, "line:l", [.. parts.Select(m => (Func<string, bool>)(p => m.Contains(p)))]));
+        Verdict Asked(string place, params string[][] parts) => work.Permit(new PermissionAct("builder", place, "line:l", [.. parts.Select(m => (Func<string, bool>)(p => m.Contains(p)))]));
         Assert.Equal(Class.None, Asked("machine/ws/repo", ["Read {repo}/**"]).Class);   // a home's seeds allow the file tools inside the copy
         string[] shell = ["Grep", "Glob", "ls", "ls {repo}/**", "dir", "git status * !--output* !--no-index", "git log * !--output* !--no-index"];
         Assert.Equal(Class.Owner, Asked("machine/ws/repo", shell).Class);   // and no shell, nor a search naming no place
         File.WriteAllText(Path.Combine(s.Path, "risk.json"), System.Text.Json.JsonSerializer.Serialize(new { revision = 1, rows = Array.Empty<object>(), rules = new[] { ("machine", "npm *", "allow"),
-            ("machine/ws", "npm publish *", "role:supervisor"), ("machine/ws/repo", "npm publish --tag x", "owner") }.Select(r => new { role = "build", place = r.Item1, pattern = r.Item2, answer = r.Item3, made = DateTimeOffset.UnixEpoch, by = "owner" }) }));
+            ("machine/ws", "npm publish *", "role:supervisor"), ("machine/ws/repo", "npm publish --tag x", "owner") }.Select(r => new { role = "builder", place = r.Item1, pattern = r.Item2, answer = r.Item3, made = DateTimeOffset.UnixEpoch, by = "owner" }) }));
 
         Assert.Equal(Class.None, Asked("machine/ws/repo", ["npm *"]).Class);
         Assert.Equal((Class.Role, "supervisor"), Asked("machine/ws/repo", ["npm *", "npm publish *"]) is var role ? (role.Class, role.Role) : default);   // the stricter answer wins

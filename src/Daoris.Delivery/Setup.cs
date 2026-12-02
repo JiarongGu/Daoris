@@ -196,7 +196,8 @@ public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationT
 
     /// <summary>Who drives, a choice per role, and the casting rows the draft changes at the repository's place: a pick writes the place's own row (keeping
     /// the model, effort and mode of the holder it replaces where the agent stays the same), *Clear* removes it so the wider row covers the role. A pick
-    /// of who holds it already changes nothing.</summary>
+    /// of who holds it already changes nothing. The builder, held, has its harness mode as a choice of its own (`mode/builder`: own, full or ask), written to
+    /// the place's row with whoever holds it.</summary>
     List<PlannedCast> Casting(RepoId repo, string place, IReadOnlyDictionary<string, string?> draft, List<Choice> choices, List<Words> stops)
     {
         var casts = new List<PlannedCast>();
@@ -226,9 +227,23 @@ public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationT
                 choices.Add(new Choice(key, wanted, Source.Chosen, place, Clears: true));
                 casts.Add(new PlannedCast(role, now?.Holder, now?.Holder.Agent == agent ? now.Holder with { Account = account } : new Casted(agent, account, null, null), false));
             }
+            if (role == CastRoles.Builder) Mode(casts, now, draft, choices, stops, place);
         }
         if (!readable && casts.Count > 0) stops.Add(Say(DeliveryWords.SetupCastUnreadable));
         return casts;
+    }
+
+    /// <summary>The builder's mode where somebody holds the role after the plan: as it is, or as the draft picks it, laid on the row the plan writes or on the holder there is.</summary>
+    static void Mode(List<PlannedCast> casts, Seated? now, IReadOnlyDictionary<string, string?> draft, List<Choice> choices, List<Words> stops, string place)
+    {
+        const string key = "mode/" + CastRoles.Builder;
+        var planned = casts.FirstOrDefault(c => c.Role == CastRoles.Builder);
+        if ((planned is null ? now?.Holder : planned.Removes ? null : planned.After) is not { } holder) return;
+        if (!draft.TryGetValue(key, out var wanted) || wanted is null || wanted == holder.Mode) { choices.Add(new Choice(key, holder.Mode, holder.Mode == "own" ? Source.Default : Source.Cast, now?.Place)); return; }
+        if (!CastRoles.Modes.Contains(wanted)) { choices.Add(new Choice(key, wanted, Source.Chosen, Clears: true)); stops.Add(Say(DeliveryWords.SetupValue, ("key", key), ("value", wanted))); return; }
+        choices.Add(new Choice(key, wanted, Source.Chosen, place, Clears: true));
+        if (planned is not null) casts[casts.IndexOf(planned)] = planned with { After = holder with { Mode = wanted } };
+        else casts.Add(new PlannedCast(CastRoles.Builder, holder, holder with { Mode = wanted }, false));
     }
 
     /// <summary>What stops a change of the repository's files: a folder that is no checkout, a line that does not exist or is not checked out, uncommitted work,

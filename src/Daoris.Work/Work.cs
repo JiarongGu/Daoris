@@ -123,7 +123,9 @@ public sealed class Work : IWork, IDisposable
 
     public Task<bool> TakeAsync(QuestId quest, string taker, CancellationToken ct) => Changed(() => ledger.TakeAsync(quest, taker, ct));
 
-    public Task CloseAsync(QuestId quest, Closing closing, CancellationToken ct) => Changed(() => ledger.CloseAsync(quest, closing, ct));
+    public Task CloseAsync(QuestId quest, Closing closing, CancellationToken ct) =>
+        closing is Closing.Unchanged { By: var by } && by != actors.Owner.Id ? throw WorkWords.Refuse("only the owner's Finish closes a quest with nothing landed", WorkWords.RefusedWord)
+            : Changed(() => ledger.CloseAsync(quest, closing, ct));
 
     /// <summary>A question reaches the owner only for an act the judge classes owner, or a permission ask the ruler gives them (Lines asks it so); the flag alone is never enough.</summary>
     public Task<QuestionId> AskAsync(Question question, Actor asker, CancellationToken ct)
@@ -182,6 +184,7 @@ public sealed class Work : IWork, IDisposable
     {
         lock (castingGate) readDue = false;
         await RevisitAsync(ct);
+        settings.Refresh();   // a builder's mode, as the file has it now
         if (questions.Casting.Read().Readable) return;
         lock (castingGate)
         {
@@ -290,7 +293,7 @@ public sealed class Work : IWork, IDisposable
     /// <summary>The roles that may review a permission ask at a place: those cast there or above, but the builder's own and the roles that answer no act.</summary>
     IReadOnlyList<string> Reviewers(string? place) => [.. questions.Casting.Read().Rows
         .Where(r => Casting.Normalize(place) is var at && (at == r.Place || at.StartsWith(r.Place + "/", StringComparison.Ordinal)))
-        .Select(r => r.Role).Except(["build", "builder", Intake.Role, Panel.Role, "desk"]).Distinct().Order(StringComparer.Ordinal)];
+        .Select(r => r.Role).Except([CastRoles.Builder, Intake.Role, Panel.Role, "desk"]).Distinct().Order(StringComparer.Ordinal)];
 
     /// <summary>The holder of a role at a place, else null: what Delivery and Lines ask before they put a question to one.</summary>
     internal Holder? HolderOf(string role, string place) => questions.Walk(role, place).Holder;

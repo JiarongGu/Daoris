@@ -167,11 +167,12 @@ sealed class SetupRows(Home home, Units units, IClock clock, Action<string> log)
             var id = $"setup/{repo}/{choice.Key}";
             var role = choice.Key.StartsWith("cast/", StringComparison.Ordinal) ? choice.Key["cast/".Length..] : null;
             var options = role is not null ? CastOptions(id, repo)
+                : choice.Key.StartsWith("mode/", StringComparison.Ordinal) ? [.. CastRoles.Modes.Select(o => Make($"{id}/{o}", "choice", repo, Say($"mode.{o}")))]
                 : Picked.Contains(choice.Key) ? [.. (choice.Fixed ? [choice.Value] : new[] { "yes", "no" }).Select(o => Make($"{id}/{o}", "choice", repo, Say($"host.setup.option.{o}")))]
                 : choice.Key == "readers" ? ReaderOptions(id, repo, choice.Value) : new List<Row>();
             rows.AddRange(options);
             var pick = role is not null || options.Count > 0;
-            var form = new FormSpec(new Act("set", new Words("host.setup.act.set"), false), "value", new Words(role is null ? $"host.setup.key.{choice.Key}" : $"host.setup.key.cast.{role}"),
+            var form = new FormSpec(new Act("set", new Words("host.setup.act.set"), false), "value", new Words(role is null ? $"host.setup.key.{choice.Key.Replace('/', '.')}" : $"host.setup.key.cast.{role}"),
                 pick ? 0 : choice.Key is "gates" or "generated" ? 4 : 1, pick ? "value" : null, pick ? new Words("host.setup.pick") : null, Initial: pick ? (choice.Value.Length == 0 ? "" : $"{id}/{choice.Value}") : choice.Value);
             rows.Add(Make(id, SetupKind, repo, Say(form.FieldLabel.Key), SourceOf(choice, plan.Place), acts: choice.Clears ? clear : [], children: [.. options.Select(o => o.Id)], shape: Shape.Setting, form: form));
         }
@@ -196,9 +197,15 @@ sealed class SetupRows(Home home, Units units, IClock clock, Action<string> log)
             rows.Add(Make($"{id}/files", "plan", repo, Text.Written(string.Join('\n', written)), shape: Shape.Well));
             changes.Add(Make(id, "plan", repo, Say("host.setup.file.doctrine", ("count", written.Count.ToString(CultureInfo.InvariantCulture))), children: [$"{id}/files"], shape: Shape.Fold, state: RowState.Todo, @class: "change"));
         }
-        foreach (var change in plan.Casts)   // the role and the place said in the reader's language, never by their ids
-            changes.Add(Make(Next(), "plan", repo, Parted(Holder($"host.setup.cast.to", change.After), ("role", Wording.Role(change.Role)), ("place", Wording.Place(plan.Place))),
-                Holder("host.setup.cast.was", change.Before), shape: Shape.Item, state: RowState.Todo, @class: "change"));
+        foreach (var change in plan.Casts)   // the role and the place said in the reader's language, never by their ids; a mode that changes is a line of its own
+        {
+            if (change.Removes || change.After is not { } after || change.Before is null || after with { Mode = change.Before.Mode } != change.Before)
+                changes.Add(Make(Next(), "plan", repo, Parted(Holder($"host.setup.cast.to", change.After), ("role", Wording.Role(change.Role)), ("place", Wording.Place(plan.Place))),
+                    Holder("host.setup.cast.was", change.Before), shape: Shape.Item, state: RowState.Todo, @class: "change"));
+            if (!change.Removes && change.After is { } moded && moded.Mode != (change.Before?.Mode ?? "own"))
+                changes.Add(Make(Next(), "plan", repo, Parted(Say("host.setup.mode.to"), ("role", Wording.Role(change.Role)), ("mode", new Words($"mode.{moded.Mode}"))),
+                    shape: Shape.Item, state: RowState.Todo, @class: "change"));
+        }
         rows.AddRange(changes);
         foreach (var warning in plan.Warnings) rows.Add(Make(Next(), "plan", repo, new Text(warning.Title, null), new Text(warning.Why, null), state: RowState.NeedsYou, shape: Shape.Item, @class: "warn"));   // it never stops Apply
         foreach (var stop in plan.Stops) rows.Add(Make(Next(), "plan", repo, new Text(stop, null), state: RowState.Failed, shape: Shape.Item, @class: "stop"));

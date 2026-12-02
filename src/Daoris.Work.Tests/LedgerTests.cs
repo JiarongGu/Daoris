@@ -68,6 +68,7 @@ public class LedgerTests
 
         foreach (var word in new[] { Landing.NotLanded, Landing.Unknown })
             await Assert.ThrowsAsync<WorkRefusedException>(() => work.CloseAsync(quest, new Closing.Done(new BoundWitness(quest, "main", "abc123", word)), Ct));
+        await Assert.ThrowsAsync<WorkRefusedException>(() => work.CloseAsync(quest, new Closing.Unchanged(work.Asker().Id), Ct));   // nothing landed closes it by the owner's Finish alone
         Assert.Equal(RowState.Working, (await Rows.Of(work, "quest", 1)).Values.Single().State);
 
         await work.CloseAsync(quest, new Closing.Done(Landed(quest)), Ct);

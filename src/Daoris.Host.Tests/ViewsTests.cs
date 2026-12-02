@@ -304,7 +304,7 @@ public class ViewsTests
         Assert.NotEmpty(Row(panel, "section/story")!["children"]!.AsArray());
         Assert.NotEmpty(Row(await page.OpenShowingAsync("asks", "the ask", r => Is(r, "ask")), r => Is(r, "ask"))!["children"]!.AsArray());
         // The Chinese window shows a row's words with their arguments in place: none is a role's, an end's, a place's, a tier's or a copy's id.
-        string[] ids = ["builder", "reader", "supervisor", "permissions", "intake", "panel", "build", "Done", "Cancelled", "Lost", "machine", "machine/r"];
+        string[] ids = ["builder", "reader", "supervisor", "permissions", "intake", "panel", "Done", "Cancelled", "Lost", "machine", "machine/r"];
         static IEnumerable<string> Said(JsonNode? n) => n is JsonArray a ? a.SelectMany(Said) : n is not JsonObject o ? [] : o.SelectMany(p => p.Key == "authored" ? [(string?)p.Value ?? ""] : p.Key == "args" ? p.Value!.AsObject().Select(v => (string?)v.Value ?? "") : Said(p.Value));
         var (ended, risk) = (await page.OpenShowingAsync(place, "the session's end", r => Is(r, "story") && (string?)r["title"]?["words"]?["key"] == "lines.story.part-ended"), await page.OpenAsync("settings/risk"));
         await page.OpenShowingAsync("repository/r", "setup/r/cast/reader");

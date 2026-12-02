@@ -141,7 +141,7 @@ public class PermissionTests
     public async Task The_builders_start_carries_the_model_and_effort_casting_gives_its_role_and_the_tier_that_ran_is_said(string agent, string? model)
     {
         using var world = new World();
-        Cast(world, $$"""{"role":"build","place":"machine","agent":"{{agent}}","account":"any","model":"{{model ?? "gpt-9"}}","effort":"high"}""");
+        Cast(world, $$"""{"role":"builder","place":"machine","agent":"{{agent}}","account":"any","model":"{{model ?? "gpt-9"}}","effort":"high"}""");
 
         var line = await world.Start("Look", "just look");
 
@@ -233,7 +233,7 @@ public class PermissionTests
 
         var opened = world.Facts(line).OfType<PartOpened>().Single();
         var builder = world.Actors.Get(opened.Actor!)!;
-        Assert.Equal((ActorKind.Agent, "build", line.Value, true, false), (builder.Kind, builder.Role, builder.Line, builder.Ended is null, world.Actors.SameFamily(builder, world.Actors.Owner)));   // the part runs on
+        Assert.Equal((ActorKind.Agent, "builder", line.Value, true, false), (builder.Kind, builder.Role, builder.Line, builder.Ended is null, world.Actors.SameFamily(builder, world.Actors.Owner)));   // the part runs on
         var say = world.Spy.Started.Last().Tools.Single(t => t.Name == "say");
         Assert.Equal(("words", "told"), (string.Join(",", say.Fields.Select(f => f.Name)), await say.Handler(new Dictionary<string, string> { ["words"] = $"stuck at {Path.Combine(copy, "src")}" }, World.Bound)));   // nobody holds the role: it waits for its exit
         Assert.Equal(("stuck at src", "lines.call.told"), (world.Facts(line).OfType<Called>().Single().Asked, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "call")).Detail!.Words!.Key));   // as rows show it; a key, never the English the agent reads
@@ -255,7 +255,7 @@ public class PermissionTests
     {
         using var world = new World();
         Cast(world, """{"role":"reviewer","place":"machine","agent":"stub","account":"any"}""");
-        File.WriteAllText(Path.Combine(world.Scratch.Sub("work"), "risk.json"), """{"revision":0,"rows":[],"rules":[{"role":"build","place":"machine","pattern":"Teleport *","answer":"role:permissions","made":"2026-01-01T00:00:00Z","by":"owner"}]}""");
+        File.WriteAllText(Path.Combine(world.Scratch.Sub("work"), "risk.json"), """{"revision":0,"rows":[],"rules":[{"role":"builder","place":"machine","pattern":"Teleport *","answer":"role:permissions","made":"2026-01-01T00:00:00Z","by":"owner"}]}""");
         var (_, _, ask) = await Open(world);
 
         var asking = ask(new PermissionAsk("Teleport", """{"to":"elsewhere"}"""));
@@ -275,7 +275,7 @@ public class PermissionTests
         var refused = await Assert.ThrowsAsync<ArgumentException>(() => world.Fleet.StartAsync(
             new StartRequest(AgentId.OpenAiCompatible, null, world.Scratch.Sub("x"), "hi", null, null, null, [], (_, _) => Task.FromResult(PermissionVerdict.AllowOnce), RunMode.Full), World.Bound));
         Assert.Contains("no-ask mode", refused.Message);
-        Cast(world, """{"role":"build","place":"machine","agent":"stub","account":"any","mode":"full"}""");
+        Cast(world, """{"role":"builder","place":"machine","agent":"stub","account":"any","mode":"full"}""");
         var line = await world.Start("Ask", "stub:allowkeys");
 
         await world.Until(line, f => f.OfType<TurnEnded>().Any(), "the turn's end");
@@ -297,7 +297,7 @@ public class PermissionTests
     public async Task A_builder_cast_to_ask_runs_in_the_harness_ask_mode_its_ask_reaches_the_judge_and_the_mode_it_reports_is_kept_as_it_moves()
     {
         using var world = new World();
-        Cast(world, """{"role":"build","place":"machine","agent":"stub","account":"any","mode":"ask"}""");
+        Cast(world, """{"role":"builder","place":"machine","agent":"stub","account":"any","mode":"ask"}""");
 
         var line = await world.Start("Ask", "stub:mode bypassPermissions\nstub:allowkeys");
         var question = await QuestionAbout(world, "Write");   // the stub's ask names no place: no rule matches it, so the owner answers

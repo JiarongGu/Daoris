@@ -2,7 +2,8 @@
 
 Purpose: keep what the owner asked and what it became, decide by one policy whether an act needs a yes and whose, ask
 every question with five outcomes and a named next party, and ask the owner only what the policy makes theirs. Ceiling:
-2,640 / 1,810 lines (`tools/units.json`; the tests raised by a measured 2 more for an agent's answer that told no tier, said in words), raised by the measured 140 / 58 over the 2,500 / 1,750 the M1 pass set when Work held
+2,645 / 1,868 lines (`tools/units.json`), raised by the measured 3 / 58 of the second M2 run's flow (a vacancy a casting change
+walks again, the builder's mode in Settings) and a measured 2 / 2 of an agent's answer that told no tier, said in words, and before by the measured 140 / 58 over the 2,500 / 1,750 the M1 pass set when Work held
 877 lines and only the holder runner stood open. Since then it holds the holder runner, intake, the supervisor's questions,
 the panel, the bus's requests and timers, Settings' rows and their proposals, and the one ruler for commands (its rules and
 seeds, the owner's card's always, Settings' list, its lines unfolded where they ran past 200 characters), which replaced the command
@@ -22,10 +23,11 @@ production. Builders read this note and `06-work-harvest.md`.
   Settings. An agent's word, a relayed quote or a file saying "approved" never changes it.
 - **The owner holds no role.** A role is a kind of answering (reader, intake, supervisor); its holder is an agent
   configuration. A role nobody holds is vacant and passes the question up its line (repository, then workspace, then
-  machine supervisor). A question nobody could answer waits as vacant (a wait an agent holds, never the owner's; a holder cast
-  meanwhile takes it, seen by a watch on `casting.json`, which the owner edits by hand; a touch of the file, or an error of the watch, is one
+  machine supervisor). A question nobody could answer waits as vacant (no agent holds it yet: Home and the strip show it as the owner's to mind, whom it
+  waits for and until when, with nothing to answer before its exit; a holder cast meanwhile takes it, walked to past each holder that failed it (another agent cast in its place takes it), seen by a watch on `casting.json`, which the owner edits by hand; a touch of the file, or an error of the watch, is one
   read on a bus timer two seconds later, read again a few times while it cannot be read) for `vacancyHours` (the casting's, a day unless
-  it says), counted from when it became vacant and kept in the question's facts and as a timer on the bus, so a restart keeps the count. Only then it reaches the owner once, as the final exit: one notice with the
+  it says), counted from when it became vacant and kept in the question's facts and as a timer on the bus, so a restart keeps the count; each
+  change of the casting counts it again with the hours it says then (a casting that cannot be read counts nothing again), so a vacancy of 0 sends it to the owner at once. Only then it reaches the owner once, as the final exit: one notice with the
   whole story (what, who held it and how long, why each could not, the one answer needed), told once, kept by the home.
 - **An ask becomes quests without the owner's dispatch.** Where the casting holds an `intake` role, `Intake` puts the ask to it as a
   role question keyed by the ask, through the holder runner, and the press returns at once: the agent reads the ask, splits it and names
@@ -38,8 +40,8 @@ production. Builders read this note and `06-work-harvest.md`.
   is not asked again, so an answer heard twice starts only what the first left. Where none is held, or the intake settles nothing (`NO`, no answer by
   its deadline, no registered repository named), or each piece it routed elsewhere ended without a yes, the ask is one quest for the repository the
   owner named. The `ask` verb and the window's ask press take this one path.
-- **An agent's word never closes work.** A quest is Done only on code's proof (Delivery's landed witness), Declined only
-  with a reason. Open → Taken (an atomic take) → Done | Declined; a builder's linked quest is published taken by the lines, in one fact; nothing
+- **An agent's word never closes work.** A quest is Done only on code's proof (Delivery's landed witness) or, where its
+  work changed nothing, by the owner's own *Finish* (`Closing.Unchanged`, refused for any actor but the owner), Declined only with a reason. Open → Taken (an atomic take) → Done | Declined; a builder's linked quest is published taken by the lines, in one fact; nothing
   leaves a close; one title is one quest.
 - **A question to the owner carries** what it is in the asker's words, what yes does, what no does, where to look, how it
   is known, who asked on which model; construction refuses one without them. Those words are its holder's prompt's: the owner's card says the act's kind
@@ -150,14 +152,15 @@ its inquiry as its own family and must be the one bound to the question.
   under it), with *Save* (the pattern as edited), a menu (*Change the answer…*) setting each other answer (allowed, the owner,
   a role cast at its place) and a held *Remove* (`rule.removed`), the owner's channel alone; a change is made of the record's
   own copy of the rule (`rule.changed`), so its uses are counted once. Holders answer YES or NO only; the tidy that merges and
-  drops rules comes with the assistant.
+  drops rules comes with the assistant. Settings' *Roles* offers each builder casting row's harness mode (`mode/<place>/builder`: own, full, ask), the pick
+  (the owner's channel alone) written to that row, `own` never written, and a change applying from the builder's next part; a holder of any other role answers read-only, so it has none.
 - A question to a role goes to its holder: Delivery's reader requirement and an intake agent both ask through here; the
   holder is resolved from the workspace's casting (a small declared table: role → agent kind and account rule), vacant
   when none, then up the line, then the final exit.
 - The owner answers through `AnswerAsync` as the owner's actor; for M1 that is a press typed at the seat, the console that runs the Host
   (the shell's window comes in wave 4).
 - Rows: `ask` (the owner's words, since when it was asked, its quests as children), `quest` (state, its repository as its `Class`), `need` (shape `Need`: one requirement of the ask, its `Shows` as detail, Done when every quest landed, Failed when all closed and one did not, with a `proof` row about each quest under it: landed as a short commit, which is code's measure, or not yet, how and when it is known; the requirement itself is read, never measured: when all landed it says so, as nothing checked its `Shows`; the proofs follow the order the quests were published), `question` (Waiting
-  on its role's holder, or NeedsYou when the owner's, with its deadline and the acts `yes` / `no`), its title the question's own words and its answer's detail the outcome, who answered (an actor worded by `Describe`, never its id) and the holder's words, with the prompt Daoris put to a holder (bound with it, cut at 2,000 characters and written to the question log once for a holder; the holder's reply that merely repeats it is not quoted; an intake's lists its repositories by name, never by folder, which ride only the prompt sent to the agent) as a child row of kind `prompt` and shape `Well` (its title the words "what the holder was told", its detail the prompt) that the card folds under a press, only a child of that shape, and `holder` (an `Agent` row about the line a role question stands at, Working while the question stands: the role, the agent and account it is cast to,
+  on its role's holder; NeedsYou while vacant, its deadline the vacancy's end and no act, and when the owner's, with its deadline and the acts `yes` / `no`), its title the question's own words and its answer's detail the outcome, who answered (an actor worded by `Describe`, never its id) and the holder's words, with the prompt Daoris put to a holder (bound with it, cut at 2,000 characters and written to the question log once for a holder; the holder's reply that merely repeats it is not quoted; an intake's lists its repositories by name, never by folder, which ride only the prompt sent to the agent) as a child row of kind `prompt` and shape `Well` (its title the words "what the holder was told", its detail the prompt) that the card folds under a press, only a child of that shape, and `holder` (an `Agent` row about the line a role question stands at, Working while the question stands: the role, the agent and account it is cast to,
   the tier it runs at; it goes with the answer). Words in
   `src/Daoris.Work/Words.json`.
 

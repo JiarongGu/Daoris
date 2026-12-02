@@ -108,7 +108,7 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
     internal static FormSpec PatternForm(Kernel.Rows.Act send, IReadOnlyList<string> patterns) => new(send, PatternField,
         new Words(WorkWords.RulePattern, new Dictionary<string, string> { ["repo"] = "{repo}/**" }), patterns.Count, Initial: string.Join('\n', patterns));
 
-    /// <summary>One wait is one row: the holder's (Waiting), the owner's or the final exit's (NeedsYou, with yes and no), then Done or
+    /// <summary>One wait is one row: the holder's (Waiting), a vacant one's (NeedsYou, its deadline the vacancy's end, no act), the owner's or the final exit's (NeedsYou, with yes and no), then Done or
     /// Failed by how it ended. Under it stand, while nobody can answer it, each holder tried and why (its detail ends naming them), what was put to the holder (a well under its
     /// caption), what the asker asked to run (a well under its caption, where the question carries it) and the bus's requests it opened; a wait at a holder is its open request's to say.
     /// A question that names an act kind is said in the policy's words: the kind as its title (a landing's decision a title of its own) and, as its detail, what yes and no do (a
@@ -133,14 +133,14 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
             var held = q.Held switch { "exit" => args(("since", q.Since.ToString("u"))), "vacant" => args(("until", q.VacantUntil?.ToString("u") ?? "")), _ => null };
             var does = decided is { } keys ? keys[q.Held switch { "exit" => 1, "vacant" => 2, _ => 0 }]
                 : a.ActKind switch { Answerers.Land => WorkWords.LandDetail, Intake.Publish => WorkWords.PublishDetail, _ => a.Places is { Length: > 0 } ? WorkWords.PermissionDetail : WorkWords.PermissionDetailBare };
-            // An agent's ask to a role, and a builder's say however it is asked, are agents' talk until the exit, where each is the owner's decision card.
-            var talking = a is { Role: not null, ToOwner: false } && q.Held != "exit" && (a.ActKind is null && talk(a.AskerActor) || a.ActKind == SupervisorQuestions.Said);
+            // An agent's ask to a role, and a builder's say however it is asked, are agents' talk while a holder has it; vacant or at the exit, each is the owner's card.
+            var talking = a is { Role: not null, ToOwner: false } && q.Held is not ("exit" or "vacant") && (a.ActKind is null && talk(a.AskerActor) || a.ActKind == SupervisorQuestions.Said);
             Text detail = q.Answer is { } done ? Answered(done, who, own(done.By))
                 : q.Taken ? Text.Of(WorkWords.WithdrawnDetail)
                 : decided is null && q.Held is "exit" or "vacant" ? Text.Of(q.Held == "exit" ? WorkWords.ExitDetail : WorkWords.VacantDetail, held)
                 : new Text(new Words(kinded ? does : WorkWords.QuestionDetail, decided is not null ? held : does == WorkWords.PermissionDetail && kinded ? args(("places", a.Places!)) : null, asker), null);
             var state = q.Answer is { } ended ? ended.Outcome is Kernel.Outcome.Pass or Kernel.Outcome.Refused ? RowState.Done : RowState.Failed
-                : q.Taken ? RowState.Off : q.Held is "role" or "vacant" ? RowState.Waiting : RowState.NeedsYou;
+                : q.Taken ? RowState.Off : q.Held == "role" ? RowState.Waiting : RowState.NeedsYou;   // a vacant one stands on Home and the strip with whom it waits for and until when, as its exit will
             var open = q is { Answer: null, Taken: false };
             var waits = !open || q.Held == "role" ? null : q.Held == "vacant" ? new Text(new Words(WorkWords.WaitsVacant, args(("until", q.VacantUntil?.ToString("u") ?? "")), Said(("role", Wording.Role(a.Role ?? "")))), null)
                 : Text.Of(WorkWords.WaitsOwner);
@@ -169,7 +169,7 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
                 : a is { ActKind: Answerers.Land, ToOwner: false } ? Text.Of(WorkWords.LandDecide) : kinded ? Text.Of(WorkWords.Kind + a.ActKind) : Text.Written(a.What);   // a landing's decision has a title of its own
             var children = rows.Where(r => r.Kind is not "answer").Select(r => r.Id).Concat(requests).Concat(rows.Where(r => r.Kind is "answer").Select(r => r.Id));
             var answers = open && q.Held is "owner" or "exit" ? Answers(a, reviewers ?? (_ => [])) : [];
-            var card = new Row($"question/{q.Id}", "question", q.Version, title, talking ? null : detail, state, waits, q.Since, a.Deadline, answers,
+            var card = new Row($"question/{q.Id}", "question", q.Version, title, talking ? null : detail, state, waits, q.Since, open && q.Held == "vacant" ? q.VacantUntil : a.Deadline, answers,
                 new Evidence("said", q.Since, q.Answer?.Tier), [.. children], talking ? Shape.Fold : Shape.Card, a.Subject,
                 Form: a.Suggestion is { } s && answers.Count > 2 ? PatternForm(answers[1], s.Patterns) : null);   // every always reads the field, a rule a line; its first is its send
             return rows.Prepend(card);
@@ -234,16 +234,17 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
             return a.Requirements.SelectMany((r, i) =>
             {
                 var proofs = mine.Select(q => new Row($"proof/{a.Id}/{i}/{q.Id}", "proof", q.Version, Text.Written(q.Title),
-                    q.Phase == Phase.Declined ? Text.Written(q.Reason!) : q.Phase == Phase.Done ? Text.Of(WorkWords.ProofLanded, new Dictionary<string, string> { ["commit"] = Tip(q.Witness) }) : Text.Of(WorkWords.ProofOpen),
-                    StateOf(q.Phase), null, q.Since, null, [], new Evidence(q.Phase == Phase.Done ? "measured" : "read", q.Since, null), [], Shape.Line, q.Id, Class: q.Repo)).ToList();
-                var need = new Row($"need/{a.Id}/{i}", "need", a.Version, Text.Written(r.Words), Described(r, state), state, null, null, null, [], known, [.. proofs.Select(p => p.Id)], Shape.Need, a.Id);
+                    q.Phase == Phase.Declined ? Text.Written(q.Reason!) : q.Phase == Phase.Done ? q.Witness is null ? Text.Of(WorkWords.ProofUnchanged) : Text.Of(WorkWords.ProofLanded, new Dictionary<string, string> { ["commit"] = Tip(q.Witness) }) : Text.Of(WorkWords.ProofOpen),
+                    StateOf(q.Phase), null, q.Since, null, [], new Evidence(q.Phase == Phase.Done && q.Witness is not null ? "measured" : "read", q.Since, null), [], Shape.Line, q.Id, Class: q.Repo)).ToList();
+                var need = new Row($"need/{a.Id}/{i}", "need", a.Version, Text.Written(r.Words), Described(r, state, mine.Any(q => q is { Phase: Phase.Done, Witness: null })), state, null, null, null, [], known, [.. proofs.Select(p => p.Id)], Shape.Need, a.Id);
                 return proofs.Prepend(need);
             });
         }).ToList();
 
     /// <summary>What a requirement says under its words: what it should show, as the owner put it, until every quest landed; then that they did, with what it should show, which no one has checked.</summary>
-    static Text? Described(Requirement r, RowState state) =>
+    static Text? Described(Requirement r, RowState state, bool unchanged) =>
         state != RowState.Done ? (r.Shows is null ? null : Text.Written(r.Shows))
+        : unchanged ? r.Shows is null ? Text.Of(WorkWords.NeedUnchangedBare) : Text.Of(WorkWords.NeedUnchanged, new Dictionary<string, string> { ["shows"] = r.Shows })   // one finished with nothing landed
         : r.Shows is null ? Text.Of(WorkWords.NeedLandedBare) : Text.Of(WorkWords.NeedLanded, new Dictionary<string, string> { ["shows"] = r.Shows });
 
     public static IReadOnlyList<Row> QuestRows(IReadOnlyList<QuestState> quests, DateTimeOffset now) =>

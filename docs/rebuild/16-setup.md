@@ -15,7 +15,9 @@ A repository's line in the Studio opens its set-up (`repository/<name>`, a place
 - **Daoris's doctrine**: whether to run `daoris apply`; yes where the repository holds a `daoris.lock`, and then fixed:
   nothing un-adopts it, so neither *No* nor *Clear* is offered.
 - **Who drives**: the builder, the reader and the supervisor at the repository's place (`machine/<name>`) in `casting.json`,
-  each an agent with *any account* or one of its accounts that exist. A role no row covers is vacant.
+  each an agent with *any account* or one of its accounts that exist. A role no row covers is vacant. The builder, where somebody holds it, has its
+  harness mode as a choice of its own (`mode/builder`: its own settings, full access or ask), written to the place's row with whoever holds it; `own` is never written, and a change applies from the builder's next part. The modes' names are the
+  kernel's catalogue's (`mode.own`, `mode.full`, `mode.ask`), which Settings uses too.
 
 Each row says where its value comes from: the repository, the machine's casting (for this repository, or at a wider place),
 Daoris's default, or the owner's choice that Apply writes. *Clear* sets the default back; on a casting row it removes the

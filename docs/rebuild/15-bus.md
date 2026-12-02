@@ -141,7 +141,7 @@ correlation, drawn as story rows.
    ask, its answer publishing the quests once (an answer heard again publishes nothing more) and its deadline falling back to one quest for
    the named repository, its receipt written by the actor that asked; the quests' lines start outside the bus's handler for the host's
    life, a start heard again is the line there is, and a quest the lines took whose line never began goes on at the next start; after five
-   transient tries the build supervisor's answer is read (yes: another round; no or `TimedOut`: the owner), and a word said after them tries
+   transient tries the builder's supervisor's answer is read (yes: another round; no or `TimedOut`: the owner), and a word said after them tries
    at once; Lines' retries, waits on an account's reset (a parked line opens at it, an account's change wakes the lines that wait on one, no
    recheck polls), tries after a failed open and a fault's look again (1, 4, 16 minutes, then every 16) are bus timers that a restart
    keeps, their due times read where the bus keeps them; a subject whose subscriber throws is one `stalled` row through the views. A run's

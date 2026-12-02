@@ -183,7 +183,7 @@ public sealed partial class Delivery
     }
 
     /// <summary>Whether the run still stands at the candidate that was judged ready: not stopped, no other candidate submitted.</summary>
-    bool Standing(string id, string asked) => Fold(id) is { Stopped: null } now && now.Candidate?.Commit == asked;
+    bool Standing(string id, string asked) => Fold(id) is { Stopped: null, Red: null } now && now.Candidate?.Commit == asked;   // a red (the owner's stop among them) sent it back
 
     /// <summary>Whether the candidate may land: the gates passed on its own tree, and where the line moved so that the merge makes another tree,
     /// they pass on that tree too, in a copy of its own. A red there sends the run back to Build; a gate that gives no answer is a block its recheck looks at again.
@@ -210,7 +210,7 @@ public sealed partial class Delivery
             lock (sync)   // the check and the append are one step: a stop or a submit cannot come between them
             {
                 var now = Fold(id);
-                if (now.Stopped is not null || now.Candidate?.Commit != asked.Commit) return new Merged(null);
+                if (now.Stopped is not null || now.Red is not null || now.Candidate?.Commit != asked.Commit) return new Merged(null);
                 if (result.Outcome == Outcome.Pass) Append(id, new Answered(MergedGate + gate.Name, Outcome.Pass, null, merged.Tree, null, asked.Commit));
                 else if (result.Outcome == Outcome.Red)
                     Append(id, new Red(gate.Name, $"{gate.Name} fails on the merge with '{run.Taken.Line}' (at {merged.LineTip[..8]}), though it passed on the change alone:\n{result.Findings}", asked.Commit, Moved: result.Moved));

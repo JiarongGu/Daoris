@@ -28,7 +28,8 @@ internal static class LinesWords
     public const string StoryStarted = "lines.story.started", StoryPartOpened = "lines.story.part-opened", StorySaid = "lines.story.said", StoryTurn = "lines.story.turn",
         StoryPartEnded = "lines.story.part-ended", StorySubmitted = "lines.story.submitted", StoryStopped = "lines.story.stopped", StoryLanded = "lines.story.landed", StoryClosed = "lines.story.closed",
         StorySaidLines = "lines.story.said-lines", StoryNudgeCommit = "lines.story.nudge.commit", StoryRedGate = "lines.story.red.gate", StoryRedGateMoved = "lines.story.red.gate-moved", StoryRedReader = "lines.story.red.reader",
-        StoryRedConflict = "lines.story.red.conflict", StoryRedRoute = "lines.story.red.route", TierUntold = "lines.tier.untold", EndDone = "lines.end.done", EndCancelled = "lines.end.cancelled",
+        StoryRedConflict = "lines.story.red.conflict", StoryRedRoute = "lines.story.red.route", StoryRedStopped = "lines.story.red.stopped", StoryUnchanged = "lines.story.unchanged",
+        StoppedOwner = "lines.stopped.owner", WaitsDone = "lines.waits.done", RefusedCommitted = "lines.call.refused.committed", FactKept = "lines.fact.kept", TierUntold = "lines.tier.untold", EndDone = "lines.end.done", EndCancelled = "lines.end.cancelled",
         EndLost = "lines.end.lost", EndLimit = "lines.end.limit", EndAccess = "lines.end.access", EndTransient = "lines.end.transient", EndFatal = "lines.end.fatal", StoryTurnStopped = "lines.story.turn-stopped", StoryFinishing = "lines.story.finishing", StoryTakenBack = "lines.story.taken-back",
         StoryHeardOwner = "lines.story.heard.owner", StoryHeardSupervisor = "lines.story.heard.supervisor";
     public const string RefusedVerb = "lines.refused.verb", RefusedRow = "lines.refused.row";

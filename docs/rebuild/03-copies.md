@@ -131,8 +131,9 @@ every 30 seconds, as the drive may have freed. Creation is `CopiesOptions` (`Loc
   beyond it, oldest first, and one of class `file` for each file that differs, committed or not, untracked ones too, with the lines added and removed (`copies.file`, `+2 −1`; `copies.file.binary`
   for a file with no lines to count); git's rename detection makes a rename one file, `old → new`, and a deletion is listed with the lines it took away. What a landing
   brought is read from the commits alone, the line before it landed to after (`WorkOfAsync`), never from a copy, so a rebase, a merge of the line into the branch and a
-  squash read alike; once a line has landed `TidyAsync` removes what Daoris made for it on the repository: the named branches (the line's, `prove/<run>`) and the slots'
-  own `k-<n>`, where no slot holds them, each only where Copies' proof finds its tip on the line; any other branch, one with unlanded work, and every slot stay (a free
+  squash read alike; once a line has landed or stopped `TidyAsync` removes what Daoris made for it on the repository: each spare branch (a proof copy's, `prove/<run>`, whose
+  work the line's branch keeps) whatever its tip, and the named branches (the line's) and the slots' own `k-<n>`, where no slot holds them, each only where Copies'
+  proof finds its tip on the line, returning the named ones that stay; any other branch, one with unlanded work, and every slot stay (a free
   slot is bounded by `Max`, the byte budget and the row's remove, and keeps its built files). The commits are read once for a head and a base and kept; the line counts are `PatchStats`, never a text patch. One timer for the source, not one
   for each watcher, reads the held copies again every four seconds, since their work changes in their folders with no word to the keeper; a keeper's act asks for a refresh off its own
   thread, and a reading is made outside the row lock. Words in

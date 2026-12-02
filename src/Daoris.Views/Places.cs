@@ -37,7 +37,7 @@ public static class Places
     public static readonly IReadOnlyList<string> Rail = ["home", "asks", "studio", "settings"];
 
     /// <summary>The Settings place is a list and a page: its domains, in the list's order, each a page of its own (the first is the place itself).</summary>
-    public static readonly IReadOnlyList<string> Domains = ["appearance", "language", "risk", "machine"];
+    public static readonly IReadOnlyList<string> Domains = ["appearance", "language", "risk", "machine", "roles"];
 
     /// <summary>The place that shows a domain, which the list and the palette open.</summary>
     public static string DomainPlace(string domain) => domain == Domains[0] ? "settings" : $"settings/{domain}";

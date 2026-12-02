@@ -66,7 +66,7 @@ public sealed class Casts(Work work, Places? places = null) : ICasting, ICastSet
     public bool Write(RepoId repo, IReadOnlyList<(string Role, Casted? Holder)> rows) => work.Cast(where.Of(repo), rows);
 }
 
-/// <summary>The kernel's supervisor port, answered by this unit: the question goes to the supervisor the build role reports to, asked as the line's
+/// <summary>The kernel's supervisor port, answered by this unit: the question goes to the supervisor the builder role reports to, asked as the line's
 /// own actor (a job scoped to Lines and the line, minted once per line in this process), at the place of the repository the line's quest works in (the
 /// machine for a line whose quest this home does not hold). MakersOf names the sessions that built the line, who never answer for it.</summary>
 public sealed class SupervisorQuestions(Work work, Places? places = null, IClock? clock = null, Func<string, IReadOnlyList<string>>? makersOf = null) : ISupervision

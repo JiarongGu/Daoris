@@ -89,18 +89,15 @@ public class DeliveryTests
     }
 
     [Fact]
-    public async Task A_stopped_run_frees_its_copy_and_a_press_of_stop_does_the_same()
+    public async Task A_stopped_run_frees_its_copy_and_one_with_no_candidate_offers_the_owner_no_stop()
     {
         using var rig = new Rig(max: 1);
         var run = await rig.Delivery.StartAsync(Rig.Id, "first", "first", Bound);
         await rig.Delivery.StopAsync(run, "no longer wanted", Bound);
         var second = await rig.Delivery.StartAsync(Rig.Id, "second", "second", Bound);   // the copy was freed
-        var answer = await rig.Delivery.Rows.PressAsync(new Press(second.Value, "stop", null), Bound);
 
-        Assert.Equal(Step.Stopped, rig.Delivery.Judge(run).Step);
-        Assert.Equal(Step.Stopped, rig.Delivery.Judge(second).Step);
-        Assert.Equal(RowState.Failed, answer.Row!.State);
-        Assert.NotNull((await rig.Delivery.Rows.PressAsync(new Press(second.Value, "stop", null), Bound)).Refusal);   // a finished run offers no stop
+        Assert.Equal((Step.Stopped, Step.Build), (rig.Delivery.Judge(run).Step, rig.Delivery.Judge(second).Step));
+        Assert.NotNull((await rig.Delivery.Rows.PressAsync(new Press(second.Value, "stop", null), Bound)).Refusal);   // nothing to send back: only its line's stop ends a run
     }
 
     [Fact]

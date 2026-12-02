@@ -85,7 +85,7 @@ public sealed record QuestionAnswer(QuestionId Id, Outcome Outcome, string Words
 /// <summary>A holder a question could not stand at, and why, as a reason the catalogue words (`work.tried.<reason>`): nobody is cast there (`unset`), the casting
 /// cannot be read (`unreadable`), its run was refused (`refused`), ran out of time (`timed-out`), did not start (`not-started`) or failed (`fault`), or no
 /// answer came within its turn (`turn`).</summary>
-public sealed record Tried(string Role, string Place, string Reason);
+public sealed record Tried(string Role, string Place, string Reason, string? Agent = null);
 
 /// <summary>Who a role is cast to: its agent kind and account rule (`any` or an account), the model and effort it asks for when the row
 /// names them and its harness mode (`own`, the default: none is set; `full`: its full access; `ask`: its ask mode, whose asks the judge answers), at the place the

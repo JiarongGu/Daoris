@@ -212,8 +212,8 @@ public class QuestionTests
         using var s = new Scratch();
         Cast(s, Row("reader", "machine"));
         var work = s.Work();
-        var asker = work.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("build"));
-        var maker = work.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("build"));
+        var asker = work.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("builder"));
+        var maker = work.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("builder"));
         var id = await work.AskAsync(ToRole() with { Makers = [maker.Id] }, asker, Ct);
 
         Assert.Equal("work.refused.unbound", await Refusal(() => work.AnswerAsync(id, Outcome.Pass, "x", work.Holder(), Ct)));   // nobody was started yet
@@ -304,12 +304,12 @@ public class QuestionTests
         Assert.Empty((await TheRow(work, id)).Acts);
         clock.Now += exit - TimeSpan.FromMinutes(1);
         var restarted = s.Work(clock);
-        Assert.Equal(RowState.Waiting, (await TheRow(restarted, id)).State);   // vacant, after a restart too: a wait an agent holds, never the owner's yet
+        Assert.Equal((RowState.NeedsYou, "work.waits.vacant"), ((await TheRow(restarted, id)).State, (await TheRow(restarted, id)).WaitsOn!.Words!.Key));   // vacant, after a restart too: shown as the owner's to mind, not yet theirs to answer
         using var life = new CancellationTokenSource(TimeSpan.FromSeconds(30)); var bus = hours * 60 < deadline ? restarted.Bus.RunAsync(life.Token) : Task.CompletedTask;   // where the vacancy comes first: the question's own deadline would answer it
         var watched = restarted.Rows.Single(r => r.Kind == "question").Watch(life.Token).GetAsyncEnumerator(life.Token);
-        while (await watched.MoveNextAsync() && watched.Current is not Upserted { Row.State: RowState.Waiting }) { }
+        while (await watched.MoveNextAsync() && watched.Current is not Upserted { Row.Kind: "question" }) { }
         clock.Now += TimeSpan.FromMinutes(2);
-        while (hours * 60 < deadline && await watched.MoveNextAsync() && watched.Current is not Upserted { Row.State: RowState.NeedsYou }) { }   // the vacancy's timer tells the watcher
+        while (hours * 60 < deadline && await watched.MoveNextAsync() && watched.Current is not Upserted { Row.Detail.Words.Key: "work.exit.detail" }) { }   // the vacancy's timer tells the watcher
         life.Cancel(); await bus;
         foreach (var reader in new[] { work, s.Work(clock) })
         {
@@ -322,6 +322,45 @@ public class QuestionTests
         var answered = (await TheRow(work, id)).Version;
         await work.TakeAnswerAsync(id, work.Asker(), Ct);
         Assert.True(exited < answered && answered < (await TheRow(work, id)).Version);   // a view never takes the taken row for an older one
+    }
+
+    [Fact]
+    public async Task A_vacant_question_shows_whom_it_waits_for_until_when_and_a_supervisor_cast_or_a_vacancy_of_zero_moves_it_at_once()
+    {
+        using var s = new Scratch();
+        void Cast(double hours, params string[] rows) => File.WriteAllText(Path.Combine(s.Path, "casting.json"), $$"""{"vacancyHours":{{hours}},"roles":[{{string.Join(",", rows)}}]}""");
+        Cast(24, Row("reader", "machine"));
+        var clock = new FakeClock();
+        var work = s.Work(clock);
+        async Task<QuestionId> Refused(string place)   // the reader refused it and nobody supervises: it waits vacant
+        {
+            var id = await work.AskAsync(ToRole(place: place) with { Deadline = clock.Now.AddDays(3) }, Ct);
+            await work.MoveUpAsync(id, new Holder("reader", "machine", "claude", "any", null, null, "own"), "refused", Ct, "refused");
+            return id;
+        }
+        var (first, second) = (await Refused("machine/ws/repo"), await Refused("machine/other/repo"));
+        async Task<Row> Card(QuestionId id)   // the card as the latest snapshot has it, among the other question's rows
+        {
+            using var bound = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            await foreach (var change in work.Rows.Single(r => r.Kind == "question").Watch(bound.Token))
+                if (change is Upserted u && u.Row.Id == $"question/{id.Value}") return u.Row;
+            throw new TimeoutException();
+        }
+
+        var vacant = await Card(first);
+        Assert.Equal((RowState.NeedsYou, "work.waits.vacant", "role.reader", clock.Now.AddHours(24), Shape.Card), (vacant.State, vacant.WaitsOn!.Words!.Key, vacant.WaitsOn.Words.Parts!["role"].Key, vacant.Deadline, vacant.Shape));   // on Home and in the strip
+        Assert.Empty(vacant.Acts);   // not the owner's to answer before its exit
+
+        clock.Now += TimeSpan.FromHours(1);
+        Cast(24, Row("reader", "machine"), Row("supervisor", "machine/ws", "codex"));
+        await work.RevisitAsync(Ct);
+        Assert.Equal((RowState.Waiting, (Words?)null), ((await Card(first)).State, (await Card(first)).WaitsOn?.Words));   // past the reader that refused, to the supervisor cast since
+        Assert.Equal(clock.Now.AddHours(23), (await Card(second)).Deadline);   // its count kept from when it became vacant
+
+        Cast(0, Row("reader", "machine"), Row("supervisor", "machine/ws", "codex"));
+        await work.RevisitAsync(Ct);
+        var exit = await Card(second);
+        Assert.Equal((RowState.NeedsYou, "work.exit.detail", "yes no"), (exit.State, exit.Detail!.Words!.Key, string.Join(' ', exit.Acts.Select(a => a.Verb))));   // a vacancy of none: the owner's now
     }
 
     [Fact]

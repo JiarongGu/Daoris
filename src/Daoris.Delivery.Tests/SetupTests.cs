@@ -160,6 +160,25 @@ public class SetupTests
     }
 
     [Fact]
+    public async Task A_roles_mode_is_picked_in_set_up_and_written_to_its_casting_row_and_a_mode_no_harness_has_stops_it()
+    {
+        using var scratch = new Scratch();
+        var repo = Repo.Seeded(scratch, Declared, null);
+        var cast = new FakeCast();
+        cast.Own["builder"] = new("claude-code", "acc-1", "m", null);
+        var setup = Make(cast: cast);
+        var shown = await setup.PlanAsync(Rig.Id, repo.Folder, new Dictionary<string, string?>(), Rig.Bound);
+        Assert.Equal(["mode/builder"], shown.Choices.Where(c => c.Key.StartsWith("mode/", StringComparison.Ordinal) && c.Value == "own").Select(c => c.Key));   // only a role somebody holds
+
+        var draft = new Dictionary<string, string?> { ["mode/builder"] = "full" };
+        var plan = await setup.PlanAsync(Rig.Id, repo.Folder, draft, Rig.Bound);
+        await setup.ApplyAsync(Rig.Id, repo.Folder, draft, plan.Digest, Rig.Bound);
+
+        Assert.Equal([("builder", new Casted("claude-code", "acc-1", "m", null, "full"))], cast.Written);
+        Assert.NotEmpty((await setup.PlanAsync(Rig.Id, repo.Folder, new Dictionary<string, string?> { ["mode/builder"] = "sometimes" }, Rig.Bound)).Stops);
+    }
+
+    [Fact]
     public async Task Casting_writes_only_the_rows_the_plan_shows_and_keeps_the_model_of_an_agent_that_stays()
     {
         using var scratch = new Scratch();

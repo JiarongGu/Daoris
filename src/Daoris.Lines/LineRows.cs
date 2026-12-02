@@ -90,6 +90,7 @@ internal sealed class LineRows : IRowSource
         var (rowState, waits, deadline) = state switch
         {
             { Tip: not null } => (RowState.Done, null, null),
+            { Unchanged: true } => (RowState.Done, null, null),
             { Stopped: not null } => (RowState.Failed, null, null),
             { OwnerAsks.Count: > 0 } => (RowState.NeedsYou, Text.Of(LinesWords.WaitsPermission), null),
             { Waits: Line.RetryWait } => (RowState.Waiting, Text.Of(LinesWords.WaitsTransient, Args(("try", state.Tries.ToString(CultureInfo.InvariantCulture)))), state.RetryAt),
@@ -106,6 +107,7 @@ internal sealed class LineRows : IRowSource
             { Uncertain.Count: > 0 } => (RowState.NeedsYou, Text.Of(LinesWords.WaitsUncertain, Args(("count", state.Uncertain.Count.ToString(CultureInfo.InvariantCulture)))), null),
             { Asked: "nobody" } => (RowState.NeedsYou, Text.Of(LinesWords.WaitsNobody), null),
             { Asked: "supervisor" } => (RowState.Waiting, Text.Of(LinesWords.WaitsSupervisor), state.AskedUntil),
+            { SaidDone: true, Submitted: null, Running: false } => (RowState.NeedsYou, Text.Of(LinesWords.WaitsDone), null),   // the builder said nothing needs changing: Finish ends it
             _ => (RowState.Waiting, Text.Of(LinesWords.WaitsRun), (DateTimeOffset?)null),
         };
         // Stopping the line is held to confirm; finishing it (Daoris tells the builder to wrap up at the turn's end) and stopping its turn (while one runs) are presses of their own.
@@ -143,14 +145,17 @@ internal sealed class LineRows : IRowSource
         {
             var said = opened.Mode is { Length: > 0 } mode ? new Row($"fact/{line}/access/said", "fact", 0, Text.Written(mode), Text.Of(LinesWords.AccessSaid), RowState.Idle, null, null, null, [],
                 new Evidence("read", state.Since, null), [], Shape.Line, line, Class: "access-said") : null;
-            yield return Fact("access", LinesWords.FactAccess, Text.Of(access switch
+            var (key, named) = access switch   // the mode named by the Kernel's one word for it (`mode.<id>`), what its asks come to in Lines' own
             {
-                "full" => LinesWords.AccessFull, "readonly" => LinesWords.AccessRead, "own" => LinesWords.AccessOwn, "review" => LinesWords.AccessReview,
-                "asks" => opened.PreAllowed ? LinesWords.AccessAsksAllowed : LinesWords.AccessAsks, _ => LinesWords.AccessUnreported,
-            })) with { Children = said is null ? [] : [said.Id] };
+                "full" => (LinesWords.AccessFull, "full"), "readonly" => (LinesWords.AccessRead, null), "own" => (LinesWords.AccessOwn, "own"), "review" => (LinesWords.AccessReview, "own"),
+                "asks" => (opened.PreAllowed ? LinesWords.AccessAsksAllowed : LinesWords.AccessAsks, "ask"), _ => (LinesWords.AccessUnreported, (string?)null),
+            };
+            yield return Fact("access", LinesWords.FactAccess, new Text(new Words(key, null, named is null ? null : new Dictionary<string, Words> { ["mode"] = new("mode." + named) }), null))
+                with { Children = said is null ? [] : [said.Id] };
             if (said is not null) yield return said;
         }
         if (state.Landing is { } landed) yield return Fact("landed", LinesWords.FactLanded, Text.Written(landed.Line));
+        foreach (var kept in state.Kept ?? []) yield return Fact("kept/" + kept, LinesWords.FactKept, Text.Written(kept)) with { Title = Text.Of(LinesWords.FactKept, new Dictionary<string, string> { ["branch"] = kept }), Detail = null };   // never lost: why it stays
         if (state is not { Work: { } work, Tidied: true }) yield break;   // what landed, as a held copy's are (the rail's Changes), once the copy that stated them is returned
         Row Change(string id, string @class, Text title, Text detail, Dictionary<string, long>? figures = null) =>
             new($"landed/{line}/{id}", "change", 0, title, detail, RowState.Idle, null, state.Since, null, [], new Evidence("read", state.Since, null), [], Shape.Fact, line, Class: @class, Figures: figures);

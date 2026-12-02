@@ -307,7 +307,7 @@ let go. No new shape was needed.
   gate's: kind `change.review`, `work.review.detail`: yes passes the check and the change goes on to land, no sends it back to its builder, the owner's no as a holder's
   NO, red), both said wherever they are held, at an exit or a vacancy by a variant that leads with since or until and ends with *What was tried:*
   (`work.land.decide.exit`, `.vacant`; `work.review.exit`, `.vacant`), a builder's say (kind `line.say`), which is agents' talk while a supervisor holds it and the
-  owner's card only at its exit, by the same exit variant (`work.say.exit`: since when, what yes and no tell the builder, then *What was tried:*), and a publishing
+  owner's card once vacant (shown, nothing to answer) and at its exit, by the same exit variant (`work.say.exit`: since when, what yes and no tell the builder, then *What was tried:*), and a publishing
   (`work.publish.detail`), else the places a permission ask names (`work.permission.detail`), the asker a part; its `What`, with the YES/NO
   instruction, and the asker's English (`IfYes`, `IfNo`, `WhereToLook`, `HowKnown`) are its holder's prompt's, and a question with no kind waiting at a holder says
   only who asked. The evidence stands under the card as a well, captioned by what is decided on (*The commit to land*, a review's too, *The piece as the intake wrote it*,
