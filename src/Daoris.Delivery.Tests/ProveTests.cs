@@ -145,6 +145,20 @@ public class ProveTests
     }
 
     [Fact]
+    public async Task A_reader_is_never_of_the_family_of_the_agent_the_repositorys_casting_names_as_its_builder()
+    {
+        using var rig = new Rig(Readers(), files: Brief("PASS"));
+        rig.BuilderFamily = "stub";   // what the line builds with where nothing is cast: the casting overrides it
+        rig.Casting = new CastOnce("builder", new Casted("stub-quiet", "any", null, null));
+        rig.Open();
+        await rig.SignIn("a");
+        var (run, _) = await Submitted(rig);
+        await rig.Delivery.LookAsync(Bound);
+
+        Assert.Equal(["agent:stub"], rig.All(run).OfType<Asked>().Select(a => a.Answerer));
+    }
+
+    [Fact]
     public async Task A_readers_RED_returns_its_findings_and_the_requirement_row_says_who_read_and_which_tier()
     {
         using var rig = new Rig(Readers(), files: [.. Files, ("AGENTS.md", "stub:twice PASS too soon|  RED the loop never ends")]);

@@ -127,6 +127,16 @@ public class FileStoreTests
     }
 
     [Fact]
+    public void A_lock_whose_pid_now_belongs_to_a_process_that_started_later_is_taken_over()
+    {
+        using var dir = new Scratch();
+        var store = new FileStore(dir.Path);
+        // The pid is alive, but not the process that wrote the lock: that one started long before this one.
+        File.WriteAllText(Path.Combine(dir.Path, "doc.lock"), $"pid:{Environment.ProcessId} start:2000-01-01T00:00:00.0000000+00:00");
+        store.Lock("doc", TimeSpan.Zero).Dispose();
+    }
+
+    [Fact]
     public void A_name_that_leaves_the_folder_is_refused()
     {
         using var dir = new Scratch();
