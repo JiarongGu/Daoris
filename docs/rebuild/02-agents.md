@@ -255,7 +255,7 @@ Slice 2 as built (`AgentFleet : IAgents`, `AcpDoor`, `Daoris.Agents.Stub`):
   `reasoning_effort` (a session open, new or resumed, returns them); an agent that offers none leaves the tier asked and not
   acknowledged, as does one that rejects `set_config_option` (-32602), and the open goes on. `Acknowledged` is the
   option's `currentValue` in the answer. `AllowForRun` is keyed by the tool's kind and
-  name (`_meta.claudeCode.toolName`, else `name`, else the title), never the title alone. A call of a tool the run serves, which Claude's ask mode asks
+  name (`_meta.claudeCode.toolName`, else `name`). A call with neither is asked with no name, never by its title, a label anyone may write. A call of a tool the run serves, which Claude's ask mode asks
   about too, is Daoris's own: the door allows it and `AskPermission` never hears it. The ask must show the server is the one the session was given
   (`AcpShapes.Served`): on Claude `mcp__daoris__<tool>` with `_meta.claudeCode.mcpServer {name: "daoris", source: "dynamic"}`, so a server named
   `daoris` the agent configured itself is asked; on Codex `rawInput {server, tool}`. A name the run does not serve is asked.

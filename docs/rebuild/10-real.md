@@ -18,16 +18,16 @@ headless. Tests first by shape in each (the land tool enforces it).
 
 ## Slice 3, Lines: a builder's permission asks through Work's one ruler
 
-- Each permission ask lowers to argv for Work's one ruler for commands (`06-work.md`, D391), a simple command each: a shell's
-  text by its shell's recogniser, only in Codex's literal subset; a harness's own argv as given; a known file tool and the place
-  it names; any other tool and its arguments. The classifier that classed a command into kinds (`remote.push`,
-  `history.rewrite`, `data.delete`, `reach.widen`, `unclassed`) is gone: one list of argv prefix rules (a pattern, a scope, an
-  answer of allow, a role or the owner) answers every ask, each part its strictest matching rule, the strictest part deciding.
-  Its seeds allow what Claude Code allows unasked, all inside the copy: the file tools on places in it but its `.git`,
-  `.claude` and `.mcp.json` (the agent's own settings and servers, by which a builder in ask mode could switch its asks off),
-  its searches and listing, and `git status|diff|log` with no `--output` or `--no-index`. A part nothing matches, or an ask
-  that could not be lowered, is the owner's. The ruler holds on its own, failing closed; an agent's sandbox, where it runs
-  one, is a further layer, and neither excuses the other.
+- Each permission ask lowers to argv for Work's one ruler for commands (`06-work.md`, D391), a simple command each: a shell
+  tool's text by its shell's recogniser, only in Codex's literal subset; its own argv only as exactly a shell and its script;
+  a known file tool and the places it names; any other tool and its arguments; a tool with no name, nothing; each placed from
+  the directory the ask says. The classifier that classed a command into kinds (`remote.push`, `history.rewrite`,
+  `data.delete`, `reach.widen`, `unclassed`) is gone: one list of argv prefix rules (a pattern, a scope, an answer of allow,
+  a role or the owner) answers every ask, each part its strictest matching rule, the strictest part deciding. Its seeds are
+  the file tools on places in the copy but its `.git`, `.claude`, `.codex` and `.mcp.json` (the agents' own settings and
+  servers, by which a builder in ask mode could switch its asks off), a search only naming its place there, and no shell: a
+  seed is an allow nobody chose. A part nothing matches, or an ask that could not be lowered, is the owner's. The ruler holds
+  on its own, failing closed; an agent's sandbox, where it runs one, is a further layer, and neither excuses the other.
 - An allow-once verdict never chooses the agent's `allow_always` option; where only that is offered, the ask is rejected.
 - allow → allowed once (an allowance for the run is the agent's by tool, so a later ask beyond the copy would pass
   unseen); a role → a question to the role's holder (Work), the agent waiting on the answer within the ask's deadline;

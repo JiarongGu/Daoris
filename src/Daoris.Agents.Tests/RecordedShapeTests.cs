@@ -100,7 +100,8 @@ public class RecordedShapeTests : IDisposable
         Replay(h.Home("a"), SignedState(r, "signedIn").With("session/new", Ok(r.At("askMode.sessionNew.result"))).With("session/set_mode", r.At("askMode.setMode").DeepClone().AsObject())
             .With("session/prompt", Then(r.At("askMode.prompt").DeepClone().AsObject(), Served(_ => { }), Served(c => c["_meta"]!["claudeCode"]!["mcpServer"]!["source"] = "project"),
                 Served(c => c["_meta"]!["claudeCode"]!["toolName"] = "mcp__daoris__push"),   // a server of that name the agent set up itself, then a tool the run does not serve
-                Served(c => { c.Remove("_meta"); c["rawInput"] = new JsonObject { ["server"] = "daoris", ["tool"] = "say", ["arguments"] = c["rawInput"]!.DeepClone() }; }))));   // as Codex's recorded MCP call names one
+                Served(c => { c.Remove("_meta"); c["rawInput"] = new JsonObject { ["server"] = "daoris", ["tool"] = "say", ["arguments"] = c["rawInput"]!.DeepClone() }; }),
+                Served(c => { c.Remove("_meta"); c.Remove("name"); }))));   // a call with no name is judged as one, never by its title   // as Codex's recorded MCP call names one
         File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(h.Dir.Path, ".claude")).FullName, "settings.local.json"), """{"permissions":{"allow":["Bash(npm test:*)"]}}""");   // the repository's own allow rules, honoured
         var asks = new List<PermissionAsk>();
 
@@ -113,9 +114,9 @@ public class RecordedShapeTests : IDisposable
         Assert.Equal((shipped.AskModeId, new ModeRan(reported, Asking.Asks, PreAllowed: true)), (set, run.Mode));
         var recorded = r.At("askMode.prompt.updates").AsArray().Where(u => u!["ask"] is not null).Select(u => u!["ask"]!["toolCall"]!["rawInput"]!["command"]!.GetValue<string>());
         Assert.Equal(recorded, asks.Select(a => JsonNode.Parse(a.Detail)!["command"]!.GetValue<string>()));
-        for (var i = 0; i < 4; i++) { await run.SayAsync("say", CancellationToken.None); await facts.ThroughTurn(); }   // the four served asks
-        Assert.Equal(["Bash", "Bash", "mcp__daoris__say", "mcp__daoris__push"], asks.Select(a => a.Tool));
-        Assert.Equal(Enumerable.Repeat("allow-once", 6), File.ReadAllLines(Path.Combine(h.Home("a"), "answers")));
+        for (var i = 0; i < 5; i++) { await run.SayAsync("say", CancellationToken.None); await facts.ThroughTurn(); }   // the five served asks
+        Assert.Equal(["Bash", "Bash", "mcp__daoris__say", "mcp__daoris__push", ""], asks.Select(a => a.Tool));
+        Assert.Equal(Enumerable.Repeat("allow-once", 7), File.ReadAllLines(Path.Combine(h.Home("a"), "answers")));
         await run.CancelAsync();
     }
 

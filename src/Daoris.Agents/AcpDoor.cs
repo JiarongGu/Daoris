@@ -419,7 +419,7 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
     async Task Answer(JsonNode id, JsonObject? p)
     {
         var call = p?["toolCall"] as JsonObject;
-        var tool = Str(call?["_meta"]?["claudeCode"]?["toolName"]) ?? Str(call?["name"]) ?? Str(call?["title"]) ?? "a tool";
+        var tool = Str(call?["_meta"]?["claudeCode"]?["toolName"]) ?? Str(call?["name"]) ?? "";   // a call with no name is judged as one: its title is a label anyone may write
         var key = $"{Str(call?["kind"])}:{tool}";
         var options = (p?["options"] as JsonArray)?.OfType<JsonObject>().ToList() ?? [];
         // A call of a tool this run serves is Daoris's own, governed by its handler: the door allows it, and the judge never hears it (Claude's ask mode asks

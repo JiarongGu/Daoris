@@ -5,18 +5,26 @@ using Xunit;
 
 namespace Daoris.Lines.Tests;
 
-/// <summary>Every permission ask lowers to argv for the one ruler, as Claude Code and Codex lower before they match, failing closed: a shell's text only in the
-/// literal subset its shell's recogniser reads, a harness's own argv as given, a file tool and the place it names, any other tool and its arguments. The card
-/// suggests the narrow pattern Claude Code's "don't ask again" would, a part each; a rule matches argv token by token.</summary>
+/// <summary>Every permission ask lowers to argv for the one ruler, as Claude Code and Codex lower before they match, failing closed: a shell tool's text only in
+/// the literal subset its shell's recogniser reads, its own argv only as exactly a shell and its script, a file tool and the place it names, any other tool and
+/// its arguments, each placed from the working directory the ask carries. The card suggests the narrow pattern Claude Code's "don't ask again" would, a part
+/// each; a rule matches argv token by token.</summary>
 public class PatternsTests
 {
     static readonly string Copy = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "copy-under-test"));
+    static readonly HashSet<string> Shells = ["Bash", "PowerShell", "exec_command"], Placed = [.. Shells, "Read", "Edit", "Write", "Grep", "Glob"];
 
-    /// <summary>An ask as a harness sends it: a shell's command text, argv written as a JSON array, or a file tool's place.</summary>
-    static CommandText Read(string tool, string said, string? copy = null)
+    /// <summary>An ask as a harness sends it, run from the copy unless another working directory (or none, as Claude's) is said: a shell's command text, argv
+    /// written as a JSON array, a file tool's place, or the arguments whole as a JSON object.</summary>
+    static CommandText Read(string tool, string said, string? cwd = ".", string? copy = null)
     {
-        var key = tool is "Bash" or "PowerShell" or "cmd" ? "command" : tool == "WebFetch" ? "url" : "file_path";
-        return Patterns.Read(tool, said.StartsWith('[') ? $$"""{"command":{{said}}}""" : JsonSerializer.Serialize(new Dictionary<string, string> { [key] = said }), copy ?? Copy);
+        var arguments = said.StartsWith('{') ? JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(said)! : new Dictionary<string, JsonElement>
+        {
+            [Shells.Contains(tool) || said.StartsWith('[') ? "command" : tool == "WebFetch" ? "url" : "file_path"] =
+                said.StartsWith('[') ? JsonDocument.Parse(said).RootElement.Clone() : JsonSerializer.SerializeToElement(said),
+        };
+        if (cwd is not null && Placed.Contains(tool)) arguments["cwd"] = JsonSerializer.SerializeToElement(Path.GetFullPath(cwd, copy ?? Copy));
+        return Patterns.Read(tool, JsonSerializer.Serialize(arguments), copy ?? Copy);
     }
 
     static string? Lowered(CommandText asked) => asked.Parts is { } parts ? string.Join(" ; ", parts.Select(p => string.Join("|", p))) : null;
@@ -29,9 +37,8 @@ public class PatternsTests
     [InlineData("Bash", "FOO=1 npm test", "FOO=1|npm|test")]   // lowered, so no rule naming npm matches it
     [InlineData("PowerShell", "Get-ChildItem -Path src", "Get-ChildItem|-Path|src")]
     [InlineData("PowerShell", "Write-Output 'it''s' && dir C:\\src", "Write-Output|it's ; dir|C:\\src")]
-    [InlineData("shell", "[\"bash\",\"-lc\",\"npm test && npm run lint\"]", "npm|test ; npm|run|lint")]   // a harness's own argv: its shell's script lowered
-    [InlineData("shell", "[\"powershell.exe\",\"-NoProfile\",\"-Command\",\"Get-ChildItem src\"]", "Get-ChildItem|src")]
-    [InlineData("shell", "[\"git\",\"status\"]", "git|status")]
+    [InlineData("exec_command", "[\"bash\",\"-c\",\"npm test && npm run lint\"]", "npm|test ; npm|run|lint")]   // a shell tool's own argv: exactly a shell and its script
+    [InlineData("exec_command", "[\"powershell.exe\",\"-NoProfile\",\"-Command\",\"Get-ChildItem src\"]", "Get-ChildItem|src")]
     [InlineData("Grep", "src", "Grep|src")]   // a file tool and its place
     [InlineData("WebFetch", "https://example.invalid/x", "WebFetch|https://example.invalid/x")]   // any other tool and its arguments
     [InlineData("Bash", "ls \"a$b\"", null)]   // nothing outside the literal subset lowers
@@ -45,10 +52,17 @@ public class PatternsTests
     [InlineData("PowerShell", "Get-ChildItem -Path:src", null)]
     [InlineData("PowerShell", "Remove-Item $env:TEMP", null)]
     [InlineData("PowerShell", "Get-Content a, b", null)]
-    [InlineData("cmd", "dir", null)]   // cmd is opaque
-    [InlineData("shell", "[\"cmd\",\"/c\",\"dir\"]", null)]
-    public void A_shells_text_lowers_to_argv_only_in_the_literal_subset_its_recogniser_reads_a_harnesss_own_argv_as_given(string tool, string said, string? argv) =>
+    [InlineData("PowerShell", "git commit -m ''", null)]   // an empty word, which Windows PowerShell drops
+    [InlineData("exec_command", "[\"git\",\"status\"]", null)]   // any other argv is opaque, cmd's among them
+    [InlineData("exec_command", "[\"cmd\",\"/c\",\"dir\"]", null)]
+    [InlineData("Bash", "[\"bash\",\"-lc\",\"ls\"]", null)]
+    [InlineData("", "{\"command\":\"ls\"}", null)]   // a tool with no name
+    public void A_shells_text_lowers_to_argv_only_in_the_literal_subset_its_recogniser_reads_its_own_argv_only_as_exactly_a_shell_and_its_script(string tool, string said, string? argv) =>
         Assert.Equal(argv, Lowered(Read(tool, said)));
+
+    [Fact]
+    public void Codexs_command_text_lowers_by_the_machines_shell_PowerShell_on_Windows() =>
+        Assert.Equal(OperatingSystem.IsWindows() ? "Write-Output|it's" : "Write-Output|its", Lowered(Read("exec_command", "Write-Output 'it''s'")));
 
     [Theory]
     [InlineData("Bash", "npm test -- --watch", "npm test *")]   // a tool of subcommands: its prefix to the subcommand, then `*`
@@ -65,6 +79,9 @@ public class PatternsTests
     [InlineData("Bash", "xargs rm -rf", null)]   // one that runs another
     [InlineData("Bash", "find . -name x -delete", null)]
     [InlineData("Bash", "npm exec some-tool", null)]
+    [InlineData("Bash", "cd src", null)]   // one that moves the shell's directory
+    [InlineData("PowerShell", "Set-Location src", null)]
+    [InlineData("Bash", "pushd src && popd", null)]
     [InlineData("Bash", "a && b && c && d && e && f", null)]   // more than five parts
     [InlineData("Bash", "npm test > out.txt", null)]   // one that could not be lowered
     public void The_card_suggests_the_narrow_pattern_Claude_Code_would_a_part_each_or_none(string tool, string said, string? suggested) =>
@@ -80,20 +97,22 @@ public class PatternsTests
     [InlineData("rm build/tmp.txt", "Bash", "rm -rf build", false)]
     [InlineData("rm -r {repo}/**", "Bash", "rm -r build/out", true)]   // a place inside the line's copy
     [InlineData("rm -r {repo}/**", "Bash", "rm -r ../other", false)]
-    [InlineData("rm -r {repo}/**", "Bash", "rm -r .git/hooks", false)]   // the copy's git, the agent's settings and servers are not the work
+    [InlineData("rm -r {repo}/**", "Bash", "rm -r .git/hooks", false)]   // the copy's git, the agents' settings and servers are not the work
     [InlineData("rm -r {repo}/**", "Bash", "rm -r build./x", false)]   // a part ending in a dot, which Windows drops
     [InlineData("Edit {repo}/src/*.cs", "Edit", "src/a.cs", true)]
     [InlineData("Edit {repo}/src/*.cs", "Edit", "src/deeper/a.cs", false)]
     [InlineData("Edit {repo}/**", "Edit", ".claude/settings.local.json", false)]
+    [InlineData("Edit {repo}/**", "Edit", ".codex/config.toml", false)]
     [InlineData("Edit {repo}/**", "Edit", ".mcp.json", false)]
     [InlineData("Write {repo}/**", "Write", "/outside/a.txt", false)]
     [InlineData("Write {repo}/**", "Write", ".GIT/config", false)]
     [InlineData("Write {repo}/**", "Write", "sub/.git/hooks/x", false)]
     [InlineData("Write {repo}/**", "Write", "\\\\?\\C:\\x.txt", false)]   // a long or device path
     [InlineData("Write {repo}/**", "Write", "\\\\host\\share\\x.txt", false)]   // a network one
+    [InlineData("Glob {repo}/**", "Glob", "{\"pattern\":\"**/*.cs\",\"path\":\"src\"}", true)]   // a search's place, its pattern within it
     [InlineData("cat {repo}/**", "Bash", "cat /etc/hosts", false)]
     [InlineData("cat {repo}/**", "Bash", "cat a.txt", true)]
-    [InlineData("git status * !--output* !--no-index", "Bash", "git status", true)]   // the read-only git the seeds allow
+    [InlineData("git status * !--output* !--no-index", "Bash", "git status", true)]   // after a last star, the tokens none may match
     [InlineData("git diff * !--output* !--no-index", "Bash", "git diff --stat", true)]
     [InlineData("git diff * !--output* !--no-index", "Bash", "git diff --output=../out.txt", false)]
     [InlineData("git diff * !--output* !--no-index", "Bash", "git diff --no-index a.txt /etc/hosts", false)]
@@ -105,7 +124,7 @@ public class PatternsTests
         Assert.Equal(matches, asked.Parts is [var part] && asked.Matches(part, pattern));
     }
 
-    /// <summary>The review's ways past the ruler: each either cannot be lowered or is no rule's, so it reaches the owner.</summary>
+    /// <summary>The reviews' ways past the ruler: each either cannot be lowered or is no rule's, so it reaches the owner.</summary>
     [Theory]
     [InlineData("Bash", @"git status \""; echo PWNED; \""", "git status *")]
     [InlineData("Bash", @"ls \""; rm -rf ~; \""", "ls *")]
@@ -117,6 +136,18 @@ public class PatternsTests
     [InlineData("Edit", ".mcp.json::$DATA", "Edit {repo}/**")]
     [InlineData("Edit", ".git::$INDEX_ALLOCATION/config", "Edit {repo}/**")]
     [InlineData("Write", ".claude::$INDEX_ALLOCATION/settings.local.json", "Write {repo}/**")]
+    [InlineData("PowerShell", "git log -1 '--format=tformat:a b\" --output=../x \"HEAD'", "git log *")]   // Windows PowerShell splits a word holding a quote
+    [InlineData("PowerShell", "git log -1 \"--format=tformat:c d\"\" --output=../x \"\"HEAD\"", "git log *")]
+    [InlineData("mcp__ops__deploy", "{\"command\":[\"ls\"]}", "ls")]   // argv only from a shell tool, and only as exactly a shell and its script
+    [InlineData("exec_command", "[\"powershell\",\"-File\",\"evil.ps1\",\"-Command\",\"ls\"]", "ls")]
+    [InlineData("exec_command", "[\"bash\",\"-co\",\"pipefail\",\"-c\",\"ls\"]", "ls")]
+    [InlineData("exec_command", "[\"./bash\",\"-c\",\"ls\"]", "ls")]
+    [InlineData("exec_command", "[\"C:/tmp/pwsh.exe\",\"-Command\",\"ls\"]", "ls")]
+    [InlineData("Bash", "ls 'u?\\*'", "ls {repo}/**")]   // a wildcard the program expands, through a junction
+    [InlineData("PowerShell", "Get-Content 'u?\\secret.txt'", "Get-Content {repo}/**")]
+    [InlineData("Bash", "cat link/../secret.txt", "cat {repo}/**")]   // `..` taken after a link
+    [InlineData("Glob", "{\"pattern\":\"C:/elsewhere/.ssh/*\",\"path\":\"src\"}", "Glob {repo}/**")]   // a search pattern naming a place of its own
+    [InlineData("Glob", "{\"pattern\":\"../../x/*\",\"path\":\"src\"}", "Glob {repo}/**")]
     public void A_way_past_the_ruler_reaches_the_owner(string tool, string said, string pattern)
     {
         var asked = Read(tool, said);
@@ -124,28 +155,44 @@ public class PatternsTests
     }
 
     [Fact]
-    public void A_place_ignores_case_on_Windows_and_a_link_or_junction_out_of_the_copy_is_no_place_inside_it()
+    public void An_ask_is_placed_from_the_directory_it_says_one_outside_the_copy_matching_nothing_and_one_saying_none_placing_only_whole_paths()
+    {
+        var beyond = Read("exec_command", "npm test", Path.Combine(Copy, "..", "elsewhere"));   // run beyond the copy: no rule, even one naming it
+        Assert.False(beyond.Parts is [var away] && beyond.Matches(away, "npm test *"));
+        Assert.True(Read("exec_command", "rm -r out", Path.Combine(Copy, "build")) is { Parts: [var below] } inside && inside.Matches(below, "rm -r {repo}/build/out"));   // from a folder of it
+        var unknown = Read("Bash", "rm -r build/out", cwd: null);   // Claude's shell keeps a `cd` Daoris may never see: a relative place from it is never placed
+        var whole = Read("Bash", "rm -r " + Path.Combine(Copy, "build", "out").Replace('\\', '/'), cwd: null);
+        Assert.Equal((false, true, true),
+            (unknown.Matches(unknown.Parts![0], "rm -r {repo}/**"), unknown.Matches(unknown.Parts[0], "rm -r build/out"), whole.Matches(whole.Parts![0], "rm -r {repo}/**")));
+    }
+
+    [Fact]
+    public void A_place_ignores_case_on_Windows_and_a_link_or_junction_out_of_the_copy_or_links_nested_past_eight_are_no_place_inside_it()
     {
         Assert.Equal(OperatingSystem.IsWindows(), Read("Edit", "SRC/A.cs").Parts is [var upper] && Read("Edit", "SRC/A.cs").Matches(upper, "Edit {repo}/src/*.cs"));
         using var scratch = new Scratch();
         var copy = scratch.Sub("copy");
         var outside = scratch.Sub("outside");
         Directory.CreateDirectory(copy);
-        Directory.CreateDirectory(outside);
-        var link = Path.Combine(copy, "link");
-        if (OperatingSystem.IsWindows())
+        Directory.CreateDirectory(Path.Combine(outside, string.Join(Path.DirectorySeparatorChar, Enumerable.Repeat("sub", 10))));
+        List<string> links = [];
+        void Link(string at, string target)
         {
-            var junction = new ProcessStartInfo("cmd.exe") { ArgumentList = { "/c", "mklink", "/J", link, outside }, UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true };
+            links.Add(at);
+            if (!OperatingSystem.IsWindows()) { Directory.CreateSymbolicLink(at, target); return; }
+            var junction = new ProcessStartInfo("cmd.exe") { ArgumentList = { "/c", "mklink", "/J", at, target }, UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true };
             using var make = Process.Start(junction)!;
             Assert.True(make.WaitForExit(30_000) && make.ExitCode == 0, "the junction could not be made");
         }
-        else Directory.CreateSymbolicLink(link, outside);
         try
         {
-            bool Inside(string tool, string place) => Read(tool, place, copy) is { Parts: [var part] } asked && asked.Matches(part, tool + " {repo}/**");
-            Assert.Equal((false, false, true),   // a copy of its own is still the copy
-                (Inside("Write", "link/x.txt"), Inside("Edit", Path.Combine(link, "deeper", "x.txt")), Inside("Write", "plain/x.txt")));
+            Link(Path.Combine(copy, "link"), outside);
+            Link(Path.Combine(copy, "k10"), outside);   // copy/k1 → copy/k2/sub → … → copy/k10 → outside: followed no deeper than eight, it would read as in the copy
+            for (var k = 9; k >= 1; k--) Link(Path.Combine(copy, $"k{k}"), Path.Combine(copy, $"k{k + 1}", "sub"));
+            bool Inside(string tool, string place) => Read(tool, place, ".", copy) is { Parts: [var part] } asked && asked.Matches(part, tool + " {repo}/**");
+            Assert.Equal((false, false, false, true),   // a copy of its own is still the copy
+                (Inside("Write", "link/x.txt"), Inside("Edit", Path.Combine(copy, "link", "deeper", "x.txt")), Inside("Write", "k1/x.txt"), Inside("Write", "plain/x.txt")));
         }
-        finally { Directory.Delete(link); }
+        finally { foreach (var link in links) Directory.Delete(link); }
     }
 }

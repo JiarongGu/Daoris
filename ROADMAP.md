@@ -72,8 +72,8 @@ network process with its own trust rule.
 | Agents | 1,640 | 3,500 / 2,800 |
 | Copies | 1,241 | 2,500 / 1,750 |
 | Delivery | 1,029 | 3,000 / 2,100 |
-| Lines | 1,228 | 3,000 / 2,118 |
-| Work | 877 | 2,639 / 1,802 |
+| Lines | 1,228 | 3,000 / 2,168 |
+| Work | 877 | 2,640 / 1,808 |
 | Plugins (D387) | 0 | 1,200 / 850 |
 | Exchange | 0 | 2,500 / 1,750 |
 | Knowledge | 0 | none (D385) |

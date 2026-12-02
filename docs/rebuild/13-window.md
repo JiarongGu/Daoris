@@ -320,8 +320,8 @@ let go. No new shape was needed.
   the place has one, *Everywhere*): *Allow*, and *Reviewed by the …* for each role cast at its place, each saying in full what it keeps as its tip (*Always
   allowed for the builder in lantern*, `work.rule`); and *No*. The card's form is the rules' patterns, a field above the acts that every always reads, a line a part of the command (`06-work.md`), prefilled with Claude Code's narrow suggestion
   (`npm test *`, or the exact command), which the owner may widen; an allow broader than any suggestion is said on the answered card. An always is a yes,
-  then writes its rules, one a line; the same ask after it passes with no card. A holder still answers YES or NO; a command that could not be lowered to argv, or
-  a part that runs another, is offered no rule (*Yes, once* and *No*).
+  then writes its rules, one a line (more than five are refused with the reason); the same ask after it passes with no card. A holder still answers YES or NO; a
+  command that could not be lowered to argv, or a part that runs another or moves the shell's directory, is offered no rule (*Yes, once* and *No*).
 - **An answer is said once.** A request ended by its question's answer says who and the outcome (its evidence says when); the words stand in the answer's row
   (an agent's ask) or the card, and the answer's row says who answered beneath them. Words stand as an answer's only where they are an agent's or a plugin's own:
   an answer Daoris read rather than its holder said (last words that begin with neither YES nor NO, the question repeated, a run that broke) or ended itself (its

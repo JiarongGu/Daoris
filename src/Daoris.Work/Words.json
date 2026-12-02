@@ -110,6 +110,7 @@
   "work.rule.act.set": { "en": "Save", "zh": "保存" },
   "work.rule.act.answer": { "en": "Make it {answer}", "zh": "改为{answer}" },
   "work.rule.act.answers": { "en": "Change the answer…", "zh": "更改回答…" },
+  "work.rule.refused.many": { "en": "At most {most} rules at once, one a line: {count} were written", "zh": "一次最多 {most} 条规则，每行一条：写了 {count} 条" },
   "work.rule.with": { "en": "“{pattern}”: always {answer} for the {role} {scope}", "zh": "“{pattern}”：{role}{scope}始终{answer}" },
   "work.permission.detail": { "en": "{asker} asks to act on {places}. Yes lets it do this once; no refuses it, and it goes on without it.", "zh": "{asker}请求对 {places} 执行此操作。同意则允许其执行一次；不同意则拒绝，它会在不做此事的情况下继续。" },
   "work.permission.detail.bare": { "en": "{asker} asks to do this. Yes lets it do this once; no refuses it, and it goes on without it.", "zh": "{asker}请求执行此操作。同意则允许其执行一次；不同意则拒绝，它会在不做此事的情况下继续。" },

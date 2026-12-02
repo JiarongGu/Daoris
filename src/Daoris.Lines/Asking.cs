@@ -31,21 +31,22 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
     public async Task<PermissionVerdict> PermitAsync(PermissionAsk ask, Actor asker, CancellationToken ct)
     {
         var asked = Patterns.Read(ask.Tool, ask.Detail, copy());
+        var tool = ask.Tool.Length > 0 ? ask.Tool : "?";   // a tool with no name is said so, never by its title
         var place = Options.Casting.PlaceOf(new RepoId(state().Started.Repo));
         var parts = (asked.Parts ?? []).Select(part => (Func<string, bool>)(pattern => asked.Matches(part, pattern))).ToList();   // none where it could not be lowered
         var verdict = Options.Work.Permit(new PermissionAct(Decider.BuildRole, place, $"line:{line}", parts));
         if (verdict.Class == Class.None)
         {
-            lock (allowed) allowed[ask.Tool] = (allowed.GetValueOrDefault(ask.Tool).Count + 1, owner.Clock.Now);
+            lock (allowed) allowed[tool] = (allowed.GetValueOrDefault(tool).Count + 1, owner.Clock.Now);
             owner.Changed();
             return PermissionVerdict.AllowOnce;
         }
         var places = Patterns.Shown(asked.Places, copy());
         var detail = ask.Detail.Length > DetailCap ? ask.Detail[..DetailCap] + "..." : ask.Detail;   // the holder's prompt is cut; the owner decides on the whole
-        var words = $"Line {line}'s builder asks to use {ask.Tool}. Answer YES to allow it or NO to refuse it.\n{detail}";
-        var answered = await PutAsync(verdict.Class == Class.Role ? verdict.Role : null, PermissionAct.Kind, place, words, asker, ct, CopyPaths.Scrubbed($"{ask.Tool} {ask.Detail}", copy()), places,
+        var words = $"Line {line}'s builder asks to use {tool}. Answer YES to allow it or NO to refuse it.\n{detail}";
+        var answered = await PutAsync(verdict.Class == Class.Role ? verdict.Role : null, PermissionAct.Kind, place, words, asker, ct, CopyPaths.Scrubbed($"{tool} {ask.Detail}", copy()), places,
             asked.Suggested is { } patterns ? new Suggestion(Decider.BuildRole, patterns) : null);
-        append(new Called(ask.Tool, places, answered.Outcome, Own(answered), verdict.Class == Class.Role ? $"role:{verdict.Role}" : "owner",
+        append(new Called(tool, places, answered.Outcome, Own(answered), verdict.Class == Class.Role ? $"role:{verdict.Role}" : "owner",
             answered.By, answered.Tier, answered.Requests));
         return answered.Outcome switch
         {

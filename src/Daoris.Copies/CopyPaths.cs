@@ -14,7 +14,7 @@ public static class CopyPaths
     public static Func<string, string> Scrubber(string copy)
     {
         const string separator = @"(?:\\\\|\\|/)";
-        var rewrites = new[] { (copy, false), (Real(copy), false), (Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), true) }
+        var rewrites = new[] { (copy, false), (Real(copy) ?? copy, false), (Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), true) }
             .Select(r => (Parts: r.Item1.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries), Root: r.Item1, Home: r.Item2))
             .Where(r => r.Parts.Length >= 2)   // never a drive or the file system's root alone
             .Select(r => (Named: new Regex((r.Root[0] is '/' or '\\' ? separator : "") + string.Join(separator, r.Parts.Select(Regex.Escape)) + $"(?:(?<sep>{separator})|(?![\\w.-]))",
@@ -22,22 +22,27 @@ public static class CopyPaths
         return text => rewrites.Aggregate(text, (said, r) => r.Named.Replace(said, m => r.Home ? "~" + m.Groups["sep"].Value : m.Groups["sep"].Success ? "" : "."));
     }
 
-    /// <summary>A path with each link on it followed (at most eight deep), so a place named through a junction is known by where it is.</summary>
-    public static string Real(string full, int depth = 0)
+    /// <summary>A path with each link on it followed, so a place named through a junction is known by where it is; none where links nest deeper than eight, so a
+    /// path whose links were not all followed is never read as where it is named.</summary>
+    public static string? Real(string full, int depth = 0)
     {
+        if (depth > 8) return null;
         var root = Path.GetPathRoot(full) ?? "";
         var current = root;
         foreach (var part in full[root.Length..].Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))
         {
             if (part.Length == 0) continue;
             current = Path.Combine(current, part);
-            if (depth > 8) continue;
+            string? target = null;
             try
             {
                 FileSystemInfo info = Directory.Exists(current) ? new DirectoryInfo(current) : new FileInfo(current);
-                if (info.LinkTarget is not null && info.ResolveLinkTarget(true)?.FullName is { } target) current = Real(target, depth + 1);
+                if (info.LinkTarget is not null) target = info.ResolveLinkTarget(true)?.FullName;
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* not readable as a link: it stays as named */ }
+            if (target is null) continue;
+            if (Real(target, depth + 1) is not { } real) return null;
+            current = real;
         }
         return current;
     }

@@ -21,7 +21,7 @@ static class WorkWords
         Rule = "work.rule", RuleReview = "work.rule.review", RulePattern = "work.rule.pattern", RuleSeed = "work.rule.seed", RuleDetail = "work.rule.detail", RuleUnused = "work.rule.unused",
         RuleRemove = "work.rule.act.remove", RuleSet = "work.rule.act.set", RuleAnswerAct = "work.rule.act.answer", RuleAnswerMenu = "work.rule.act.answers",
         RuleWith = "work.rule.with", Always = "work.act.always", AlwaysAllow = "work.act.always.allow",
-        AlwaysReview = "work.act.always.review",
+        AlwaysReview = "work.act.always.review", RuleMany = "work.rule.refused.many",
         WaitsVacant = "work.waits.vacant", VacantDetail = "work.vacant.detail", QuestionDetail = "work.question.detail", ExitDetail = "work.exit.detail", AnswerDetail = "work.answer.detail", AnswerDetailBare = "work.answer.detail.bare",
         WithdrawnDetail = "work.withdrawn.detail", PromptTitle = "work.prompt", Evidence = "work.evidence", EvidenceCut = "work.evidence.cut", PermissionDetail = "work.permission.detail",
         PermissionDetailBare = "work.permission.detail.bare", LandDetail = "work.land.detail", PublishDetail = "work.publish.detail", LandDecideDetail = "work.land.decide.detail",

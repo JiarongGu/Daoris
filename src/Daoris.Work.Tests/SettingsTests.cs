@@ -172,6 +172,10 @@ public class SettingsTests
         Assert.NotEqual("work.answer.broad", (await Always("always-machine:supervisor", "npm test *")).Detail!.Words!.Key);
         await Always("always-repository", "", "make docs *", "make lint *");   // a compound's always: a rule a part, the suggestions kept where the field says none
         Assert.Equal((Class.None, Class.None), (Asked("make docs html").Class, Asked("make lint").Class));
+        var many = await Shown(questions, "question/" + (await work.AskAsync(new Question("line:l:many", "m", null, true, "w", "y", "n", "l", "h", clock.Now.AddHours(1), "l")
+            { Place = "machine/ws/repo", ActKind = PermissionAct.Kind, Suggestion = new("build", ["npm test *"]) }, Ct)).Value);
+        var six = new Press(many.Id, "always-repository", Said("a\nb\nc\nd\ne\nf", "pattern"), many.Version, work.Actors.Owner);
+        Assert.Equal("work.rule.refused.many", (await questions.PressAsync(six, Ct)).Refusal!.Key);   // never cut short in silence
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         var settings = work.Rows.Single(r => r.Kind == "setting");
         async Task<Row> RuleOf(IAsyncEnumerator<RowChange> feed, string pattern)
@@ -203,7 +207,7 @@ public class SettingsTests
         Assert.Equal(("work.rule.allow", "work.rule.scope.place", "ws", "5", "actor.owner", "answer:owner,answer:role:supervisor,remove", true, "set"), (title.Parts!["answer"].Key, title.Parts["scope"].Key, title.Parts["scope"].Parts!["place"].Args!["name"],
             rule.Detail!.Words!.Args!["uses"], rule.Detail.Words.Parts!["by"].Key, string.Join(",", rule.Acts.Select(a => a.Verb)), rule.Acts.All(a => a.Confirm), rule.Form!.Send.Verb));   // its answer set to any other, held
         Assert.Equal(["work.rule.act.answers", "work.rule.act.answers", null], rule.Acts.Select(a => a.Menu?.Key));   // the other answers are one menu's items, Remove a button of its own
-        Assert.Equal("work.rule.seed", (await Listed("ls")).Detail!.Words!.Parts!["by"].Key);   // the seeds are rules of the same list, Daoris's default
+        Assert.Equal("work.rule.seed", (await Listed("Read {repo}/**")).Detail!.Words!.Parts!["by"].Key);   // the seeds are rules of the same list, Daoris's default
         Assert.Equal("work.refused.channel", (await settings.PressAsync(new Press(rule.Id, "set", Said("npm run *", "pattern"), rule.Version, work.Holder()), Ct)).Refusal!.Key);
         Assert.Equal("work.refused.field", (await settings.PressAsync(new Press(rule.Id, "set", Said(" ", "pattern"), rule.Version, work.Actors.Owner), Ct)).Refusal!.Key);   // a rule keeps some pattern
         Assert.Null((await settings.PressAsync(new Press(rule.Id, "set", Said("npm run *", "pattern"), rule.Version, work.Actors.Owner), Ct)).Refusal);   // saved as edited

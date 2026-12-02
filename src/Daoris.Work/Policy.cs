@@ -39,13 +39,12 @@ sealed class Policy
     /// <summary>Publishing a quest for another repository is the `supervisor` role's (agents review agents); the policy itself is the owner's.</summary>
     static readonly IReadOnlyList<RiskRow> Seed = [new("quest.publish", "machine", "role", "supervisor")];
 
-    /// <summary>The rules a home starts with, as argv prefix rules, which allow what Claude Code allows unasked, all inside the copy: edits, reads and searches of it
-    /// (a search naming no place searches the copy), its listing, and the read-only `git` (no `--output`, which writes a file, nor `--no-index`, which reads
-    /// beyond the copy). Rules of the same list, editable as any: the record's first write writes them out. No seed is the owner's: what no rule matches is theirs.</summary>
+    /// <summary>The rules a home starts with, as argv prefix rules: the file tools on places inside the copy (a search only where it names its place there), and no
+    /// shell. A seed is an allow nobody chose, so ask mode starts from the files of the copy and grows by the owner's answers. Rules of the same list, editable as
+    /// any: the record's first write writes them out. No seed is the owner's: what no rule matches is theirs.</summary>
     static readonly IReadOnlyList<AskRule> Seeds = [.. new[]
     {
-        "Edit {repo}/**", "Write {repo}/**", "MultiEdit {repo}/**", "NotebookEdit {repo}/**", "Read {repo}/**", "Grep", "Grep {repo}/**", "Glob", "Glob {repo}/**",
-        "ls", "ls {repo}/**", "dir", "dir {repo}/**", "git status * !--output* !--no-index", "git diff * !--output* !--no-index", "git log * !--output* !--no-index",
+        "Edit {repo}/**", "Write {repo}/**", "MultiEdit {repo}/**", "NotebookEdit {repo}/**", "Read {repo}/**", "Grep {repo}/**", "Glob {repo}/**",
     }.Select(p => new AskRule(Builder, "machine", p, Allow, default, Seeded))];
 
     readonly string folder;

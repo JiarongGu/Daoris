@@ -7,9 +7,9 @@ using System.Text.RegularExpressions;
 namespace Daoris.Lines;
 
 /// <summary>A permission ask as the one ruler for commands reads it (Work keeps the rules and their answers): the simple commands it lowers to, each an argv, or
-/// none where it cannot be lowered (then no rule matches it and the owner answers); and the places a file tool names, resolved against the copy, which the
-/// owner's card says.</summary>
-internal sealed record CommandText(IReadOnlyList<IReadOnlyList<string>>? Parts, IReadOnlyList<string> Places, string Copy, string Root)
+/// none where it cannot be lowered or runs beyond the copy (then no rule matches it and the owner answers); the places a file tool names, which the owner's
+/// card says; the directory its relative places are read from, none where the ask says none; and the copy's root, none where its links cannot be followed.</summary>
+internal sealed record CommandText(IReadOnlyList<IReadOnlyList<string>>? Parts, IReadOnlyList<string> Places, string? Cwd, string? Root)
 {
     /// <summary>The narrow patterns the owner's card suggests, one a part and five at most, as Claude Code's "don't ask again" does; none where a part runs another
     /// command or holds a word no pattern can say.</summary>
@@ -17,19 +17,22 @@ internal sealed record CommandText(IReadOnlyList<IReadOnlyList<string>>? Parts, 
         ? [.. all.OfType<string>()] : null;
 
     /// <summary>Whether a rule's pattern matches one of the ask's parts.</summary>
-    public bool Matches(IReadOnlyList<string> part, string pattern) => Patterns.Matches(pattern, part, Copy, Root);
+    public bool Matches(IReadOnlyList<string> part, string pattern) => Patterns.Matches(pattern, part, Cwd, Root);
 }
 
-/// <summary>Lowers a permission ask to argv, as Claude Code and Codex do before they match, failing closed. A shell's text lowers only when it is all Codex's literal
-/// subset, recognised per shell with no parser: plain words, single-quoted strings (PowerShell's `''` a quote), and double-quoted ones holding no `$`, backquote or
-/// `\`, joined by `&&`, `||`, `;` and `|`. Anything else (braces, globs, `\`, `~`, `^`, `#`, `$`, a backquote, a substitution, a redirect, a background `&`, a
-/// control character or a carriage return, anything beyond ASCII, a bash word opening with `=`, and in PowerShell a bare `$ @ , %` or a `-Param:value`) cannot be
-/// lowered, and `cmd` is always opaque. Argv a harness sends itself (Codex's) is taken as given, its `bash -lc` or `powershell -Command` script lowered. A known
-/// file tool is the tool and the place it names; any other tool, its name and its arguments.</summary>
+/// <summary>Lowers a permission ask to argv, as Claude Code and Codex do before they match, failing closed. A shell tool's text (Claude's `Bash` and `PowerShell`,
+/// and Codex's `exec_command` in the machine's shell, PowerShell on Windows) lowers only when it is all Codex's literal subset, recognised per shell with no parser:
+/// plain words, single-quoted strings (PowerShell's `''` a quote), and double-quoted ones holding no `$`, backquote or `\`, joined by `&&`, `||`, `;` and `|`.
+/// Anything else cannot be lowered: braces, globs, `\` in bash, `~`, `^`, `#`, `$`, a backquote, a substitution, a redirect, a background `&`, a control character
+/// or a carriage return, anything beyond ASCII, a bash word opening with `=`, and in PowerShell a bare `$ @ , %`, a `-Param:value`, an empty word, a word still
+/// holding `"` or `""` within double quotes (Windows PowerShell splits such a word for a native program). A shell tool's own argv is read only as exactly a shell
+/// named bare and its script (`bash|sh -c`, `powershell|pwsh [-NoProfile] -Command|-c`); any other is opaque. A known file tool is the tool and the places it
+/// names; any other tool, its name and its arguments; a tool with no name is opaque. Places are read from the directory the ask says (Codex's `cwd`), one outside
+/// the copy leaving the ask unmatchable; where it says none (Claude's, whose shell keeps a `cd` Daoris may never see), only a whole path is placed.</summary>
 internal static class Patterns
 {
-    static readonly HashSet<string> Bash = new(["bash", "shell", "execute", "terminal"], StringComparer.OrdinalIgnoreCase);
-    static readonly HashSet<string> PowerShell = new(["powershell", "pwsh"], StringComparer.OrdinalIgnoreCase);
+    /// <summary>The shell tools, each with whether it reads PowerShell's grammar.</summary>
+    static readonly Dictionary<string, bool> Shells = new(StringComparer.OrdinalIgnoreCase) { ["Bash"] = false, ["PowerShell"] = true, ["exec_command"] = OperatingSystem.IsWindows() };
     /// <summary>The tools that name a place, read as the tool and its place; any other tool is its name and all its arguments.</summary>
     static readonly HashSet<string> Files = new(["Read", "Edit", "Write", "MultiEdit", "NotebookEdit", "Grep", "Glob"], StringComparer.OrdinalIgnoreCase);
     /// <summary>The tools whose second word is a subcommand, so a suggestion keeps it.</summary>
@@ -38,33 +41,36 @@ internal static class Patterns
     static readonly HashSet<string> Wrappers = new(["sudo", "doas", "su", "runas", "env", "xargs", "exec", "eval", "source", "nohup", "time", "timeout", "nice",
         "ionice", "stdbuf", "watch", "strace", "chroot", "command", "builtin", "sh", "bash", "zsh", "dash", "fish", "pwsh", "powershell", "cmd", "start",
         "start-process", "invoke-expression", "iex", "npx", "uvx"], StringComparer.Ordinal);
+    /// <summary>Commands that move the shell's directory, which no suggestion names.</summary>
+    static readonly HashSet<string> Moves = new(["cd", "chdir", "pushd", "popd", "set-location", "sl", "push-location", "pop-location"], StringComparer.Ordinal);
     static readonly TimeSpan Bound = TimeSpan.FromMilliseconds(100);
 
     public static CommandText Read(string tool, string detail, string copy)
     {
         var json = Parse(detail);
         var root = CopyPaths.Real(copy);
+        var said = Text(json, "cwd");
+        var cwd = said is null ? null : Resolved(said, copy);
+        if (said is not null && (cwd is null || root is null || !Within(cwd, root))) return new(null, [], null, root);   // run beyond the copy: no rule's
         if (Files.Contains(tool))
         {
-            var named = Named(json).ToList();
-            return new([[tool, .. named]], [.. named.Select(p => CopyPaths.Real(Path.GetFullPath(p, copy)))], copy, root);
+            var named = Named(tool, json).ToList();
+            return new([[tool, .. named]], [.. named.Select(p => Path.IsPathFullyQualified(p) || cwd is not null ? Resolved(p, cwd ?? copy) ?? p : p)], cwd, root);
         }
-        if (Argv(json) is { } given) return new(Unwrap(given), [], copy, root);   // argv a harness sent itself, whatever its tool is called
-        var powershell = PowerShell.Contains(tool);
-        var cmd = tool.Equals("cmd", StringComparison.OrdinalIgnoreCase);
-        if (!powershell && !cmd && !Bash.Contains(tool)) return new([[tool, .. Arguments(json)]], [], copy, root);
-        return new(cmd ? null : Lower((json is null ? detail : Text(json, "command", "cmd") ?? detail).Trim(), powershell), [], copy, root);
+        if (!Shells.TryGetValue(tool, out var powershell)) return new(tool.Length == 0 ? null : [[tool, .. Arguments(json)]], [], cwd, root);
+        return new(Argv(json) is { } given ? Unwrap(given) : Text(json, "command") is { } text ? Lower(text.Trim(), powershell) : null, [], cwd, root);
     }
 
-    /// <summary>Argv as a harness sent it: a shell's script lowered by its shell's recogniser, cmd's opaque, any other taken as given.</summary>
+    /// <summary>A shell tool's own argv, read only as exactly a shell named bare and its script, which that shell's recogniser lowers; any other is opaque.</summary>
     static IReadOnlyList<IReadOnlyList<string>>? Unwrap(IReadOnlyList<string> argv)
     {
-        if (argv.Count == 0 || argv.Any(w => w.Any(c => c is < ' ' or > '~'))) return null;
+        if (argv.Count is < 3 or > 4 || !Pathless(argv[0]) || argv.Any(w => w.Any(c => c is < ' ' or > '~'))) return null;
         var program = Verb(argv[0]);
-        if (program is "bash" or "sh" or "zsh" && argv.Count == 3 && argv[1] is "-c" or "-lc") return Lower(argv[2], false);
-        var script = argv.ToList().FindIndex(w => w.Equals("-Command", StringComparison.OrdinalIgnoreCase) || w.Equals("-c", StringComparison.OrdinalIgnoreCase));
-        if (program is "powershell" or "pwsh" && script >= 0) return script == argv.Count - 2 ? Lower(argv[^1], true) : null;
-        return program == "cmd" ? null : [argv];
+        if (program is "bash" or "sh") return argv is [_, "-c", var script] ? Lower(script, false) : null;
+        static bool Command(string flag) => flag.Equals("-Command", StringComparison.OrdinalIgnoreCase) || flag.Equals("-c", StringComparison.OrdinalIgnoreCase);
+        var flags = argv.Skip(1).SkipLast(1).ToList();
+        return program is "powershell" or "pwsh" && (flags is [var c] && Command(c) || flags is [var n, var d] && n.Equals("-NoProfile", StringComparison.OrdinalIgnoreCase) && Command(d))
+            ? Lower(argv[^1], true) : null;
     }
 
     /// <summary>Lowers a shell's text to its simple commands, each an argv, when every word is in the literal subset; else none.</summary>
@@ -79,6 +85,7 @@ internal static class Patterns
         {
             if (!open) return true;
             var said = word.ToString();
+            if (powershell && (said.Length == 0 || said.Contains('"'))) return false;   // a word Windows PowerShell drops, or splits for a native program
             if (bare && (powershell ? said.StartsWith('-') && said.Contains(':') : said.StartsWith('='))) return false;   // `-Param:value`; zsh's `=cmd`
             words.Add(said);
             (open, bare) = (false, false);
@@ -104,7 +111,7 @@ internal static class Patterns
                 for (; close < text.Length; close++)
                     if (powershell && c == '\'' && text[close] == '\'' && close + 1 < text.Length && text[close + 1] == '\'') close++;   // PowerShell's `''` is a quote
                     else if (text[close] == c) break;
-                if (close >= text.Length) return null;   // never closed
+                if (close >= text.Length || powershell && c == '"' && close + 1 < text.Length && text[close + 1] == '"') return null;   // never closed; PowerShell's `""`
                 var inner = text[(i + 1)..close];
                 if (c == '"' && inner.IndexOfAny(['$', '`', '\\']) >= 0) return null;
                 word.Append(powershell && c == '\'' ? inner.Replace("''", "'") : inner);
@@ -123,11 +130,11 @@ internal static class Patterns
     }
 
     /// <summary>The narrow pattern Claude Code's "don't ask again" offers for one simple command: a tool of subcommands' words up to its subcommand (and the script a
-    /// `run` names), then `*`; any other command exactly as it was asked, one given by its path among them. None for one that runs another, or where a word it would
-    /// say holds a space, a `*`, a brace or opens with `!`.</summary>
+    /// `run` names), then `*`; any other command exactly as it was asked, one given by its path among them. None for one that runs another or moves the shell's
+    /// directory, or where a word it would say holds a space, a `*`, a brace or opens with `!`.</summary>
     internal static string? Suggest(IReadOnlyList<string> argv)
     {
-        if (argv.Count == 0 || Wrapper(argv)) return null;
+        if (argv.Count == 0 || Wrapper(argv) || Moves.Contains(Verb(argv[0]))) return null;
         var first = argv[0];
         var prefix = Pathless(first) && Subcommanded.Contains(Verb(first)) && argv.Count > 1 && !argv[1].StartsWith('-')
             ? argv[1] == "run" && argv.Count > 2 && !argv[2].StartsWith('-') ? 3 : 2 : 0;
@@ -138,7 +145,7 @@ internal static class Patterns
     /// <summary>Whether a rule's pattern matches one simple command, as Codex's prefix rules do, token by token: the program by its name (`GIT.exe` is `git`) unless it
     /// is given as a path, which only a rule naming that path matches; any other token as written; `{repo}/&lt;glob&gt;` a place inside the copy; a last `*` any
     /// remaining tokens, none of which may match a `!&lt;glob&gt;` written after it (a glob's `*` any letters).</summary>
-    internal static bool Matches(string pattern, IReadOnlyList<string> argv, string copy, string root)
+    internal static bool Matches(string pattern, IReadOnlyList<string> argv, string? cwd, string? root)
     {
         var tokens = pattern.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var not = tokens.Where(t => t.Length > 1 && t[0] == '!').Select(t => t[1..]).ToList();
@@ -148,29 +155,34 @@ internal static class Patterns
         if (main.Count == 0 || (rest ? argv.Count < main.Count : argv.Count != main.Count)) return false;
         try
         {
-            return main.Select((t, n) => Fits(t, argv[n], n == 0, copy, root)).All(fit => fit) && argv.Skip(main.Count).All(w => !not.Any(x => Glob(x, w, false)));
+            return main.Select((t, n) => Fits(t, argv[n], n == 0, cwd, root)).All(fit => fit) && argv.Skip(main.Count).All(w => !not.Any(x => Glob(x, w, false)));
         }
         catch (RegexMatchTimeoutException) { return false; }
     }
 
-    static bool Fits(string token, string word, bool first, string copy, string root) => token.StartsWith("{repo}/", StringComparison.Ordinal)
-        ? Place(word, token[7..], copy, root) : first && Pathless(word) ? Verb(token) == Verb(word) : token == word;
+    static bool Fits(string token, string word, bool first, string? cwd, string? root) => token.StartsWith("{repo}/", StringComparison.Ordinal)
+        ? Place(word, token[7..], cwd, root) : first && Pathless(word) ? Verb(token) == Verb(word) : token == word;
 
     /// <summary>The path classifier: a word names a place inside the copy only when it is a literal path, never a provider's (`env:`, `HKLM:`), a stream's `:` past
-    /// the drive, a device, long or network path (`\\?\`, `\\.\`, `\\host`), a home's `~`, a variable, nor one with a part ending in a dot or a space (which Windows
-    /// drops). Then its full path, links and junctions followed, must lie in the copy's root (any case on Windows), off its `.git`, `.claude` and `.mcp.json`, where
+    /// the drive, a device, long or network path (`\\?\`, `\\.\`, `\\host`), a home's `~`, a variable, a wildcard the program expands (`* ? [ ]`), a `..` (taken
+    /// after any link on the way), nor one with a part ending in a dot or a space (which Windows drops); a relative one only from the directory the ask says. Then
+    /// its full path, links and junctions followed, must lie in the copy's root (any case on Windows), off its `.git`, `.claude`, `.codex` and `.mcp.json`, where
     /// the glob matches it.</summary>
-    static bool Place(string word, string glob, string copy, string root)
+    static bool Place(string word, string glob, string? cwd, string? root)
     {
-        if (word.Length == 0 || word.StartsWith('-') || word.IndexOfAny(['~', '$', '%']) >= 0 || word.Length > 2 && word.IndexOf(':', 2) >= 0
-            || word.StartsWith(@"\\", StringComparison.Ordinal) || word.StartsWith("//", StringComparison.Ordinal)
-            || word.Split('/', '\\').Any(p => p is not ("." or "..") && (p.EndsWith('.') || p.EndsWith(' ')))) return false;
-        string path;
-        try { path = CopyPaths.Real(Path.GetFullPath(word, copy)); }
-        catch (Exception e) when (e is ArgumentException or NotSupportedException or IOException) { return false; }
-        if (!Within(path, root)) return false;
+        if (root is null || word.Length == 0 || word.StartsWith('-') || word.IndexOfAny(['~', '$', '%', '*', '?', '[', ']']) >= 0 || word.Length > 2 && word.IndexOf(':', 2) >= 0
+            || word.StartsWith(@"\\", StringComparison.Ordinal) || word.StartsWith("//", StringComparison.Ordinal) || cwd is null && !Path.IsPathFullyQualified(word)
+            || word.Split('/', '\\').Any(p => p == ".." || p != "." && (p.EndsWith('.') || p.EndsWith(' ')))) return false;
+        if (Resolved(word, cwd ?? root) is not { } path || !Within(path, root) || path.Split('/', '\\').Contains("..")) return false;
         var inside = Path.GetRelativePath(root, path).Replace('\\', '/');
         return inside != "." && !Guarded(inside) && Glob(glob, inside, true);
+    }
+
+    /// <summary>A path's full form from a directory, links and junctions followed; none where it cannot be read as a path or its links cannot be followed.</summary>
+    static string? Resolved(string path, string from)
+    {
+        try { return CopyPaths.Real(Path.GetFullPath(path, from)); }
+        catch (Exception e) when (e is ArgumentException or NotSupportedException or IOException) { return null; }
     }
 
     /// <summary>A glob over a place's path from the copy (`**` any path, `*` and `?` within one name; on Windows, any case), or over a word (`*` any letters), in a time bound.</summary>
@@ -184,11 +196,12 @@ internal static class Patterns
         || Subcommanded.Contains(verb) && words.Count > 1 && words[1] is "exec" or "x" or "dlx");
 
     /// <summary>The places an ask names as the window may show them: one inside the copy relative to it, one beyond it by its last name alone, so no machine
-    /// path leaves the line.</summary>
+    /// path leaves the line; one it gave relative, with no directory to read it from, as it gave it.</summary>
     public static string Shown(IReadOnlyList<string> paths, string copy)
     {
-        var root = CopyPaths.Real(copy);
-        return string.Join(", ", paths.Select(p => Beyond(p) ? p : Within(p, root) ? Path.GetRelativePath(root, p).Replace('\\', '/') : "…/" + Path.GetFileName(p.TrimEnd('/', '\\'))));
+        var root = CopyPaths.Real(copy) ?? copy;
+        return string.Join(", ", paths.Select(p => Beyond(p) || !Path.IsPathFullyQualified(p) ? p
+            : Within(p, root) ? Path.GetRelativePath(root, p).Replace('\\', '/') : "…/" + Path.GetFileName(p.TrimEnd('/', '\\'))));
     }
 
     static bool Pathless(string word) => word.IndexOfAny(['/', '\\']) < 0;
@@ -209,11 +222,12 @@ internal static class Patterns
         return path.Equals(root, compare) || path.StartsWith(root + Path.DirectorySeparatorChar, compare);
     }
 
-    /// <summary>A place in the copy whose write changes more than the work: git's own (`.git`), and the agent's own settings and servers (`.claude`, `.mcp.json`), where a
-    /// builder in ask mode could switch its asks off.</summary>
+    /// <summary>A place in the copy whose write changes more than the work: git's own (`.git`), and the agents' own settings and servers (`.claude`, `.codex`,
+    /// `.mcp.json`), where a builder in ask mode could switch its asks off.</summary>
     static bool Guarded(string path) => path.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) is var parts
         && (parts.Contains(".git", StringComparer.OrdinalIgnoreCase)
             || parts.Contains(".claude", StringComparer.OrdinalIgnoreCase)
+            || parts.Contains(".codex", StringComparer.OrdinalIgnoreCase)
             || parts[^1].Equals(".mcp.json", StringComparison.OrdinalIgnoreCase));
 
     static JsonElement? Parse(string detail)
@@ -227,7 +241,7 @@ internal static class Patterns
             ? names.Select(n => o.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null).FirstOrDefault(v => v is not null)
             : null;
 
-    /// <summary>The argv a harness sends itself (`command` as an array of strings, Codex's), or none.</summary>
+    /// <summary>The argv a shell tool sends itself (`command` as an array of strings), or none.</summary>
     static IReadOnlyList<string>? Argv(JsonElement? json) => json is { ValueKind: JsonValueKind.Object } o && o.TryGetProperty("command", out var v)
         && v.ValueKind == JsonValueKind.Array && v.EnumerateArray().All(e => e.ValueKind == JsonValueKind.String) ? [.. v.EnumerateArray().Select(e => e.GetString()!)] : null;
 
@@ -235,7 +249,8 @@ internal static class Patterns
     static IEnumerable<string> Arguments(JsonElement? json) => json is { ValueKind: JsonValueKind.Object } o
         ? o.EnumerateObject().Select(p => p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString() ?? "" : p.Value.GetRawText()) : [];
 
-    static IEnumerable<string> Named(JsonElement? json)
+    /// <summary>The places a file tool names, a search's pattern among them where it names a place of its own (whole, or by `..`).</summary>
+    static IEnumerable<string> Named(string tool, JsonElement? json)
     {
         if (json is not { ValueKind: JsonValueKind.Object } o) yield break;
         foreach (var name in new[] { "file_path", "filePath", "path", "notebook_path", "file" })
@@ -243,5 +258,7 @@ internal static class Patterns
         if (o.TryGetProperty("paths", out var list) && list.ValueKind == JsonValueKind.Array)
             foreach (var item in list.EnumerateArray())
                 if (item.ValueKind == JsonValueKind.String && item.GetString() is { Length: > 0 } s) yield return s;
+        if (tool.Equals("Glob", StringComparison.OrdinalIgnoreCase) && Text(json, "pattern") is { } pattern && (Path.IsPathRooted(pattern) || pattern.Split('/', '\\').Contains("..")))
+            yield return pattern;
     }
 }

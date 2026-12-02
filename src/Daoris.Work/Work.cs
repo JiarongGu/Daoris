@@ -273,7 +273,9 @@ public sealed class Work : IWork, IDisposable
                 var typed = press.Payload is { ValueKind: JsonValueKind.Object } p && p.TryGetProperty(WorkRows.PatternField, out var v) ? v.GetString() : null;
                 var lines = (typed ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
                 var place = Policy.Scopes(Casting.Normalize(asked.Place)).Single(x => x.Scope == scope).Place;
-                rules = [.. (lines.Length > 0 ? lines : s.Patterns).Take(Suggestion.Most).Select(Policy.Checked)
+                if (lines.Length > Suggestion.Most)   // never cut short in silence: nothing is answered
+                    throw WorkWords.Refuse($"at most {Suggestion.Most} rules at once", WorkWords.RuleMany, ("most", $"{Suggestion.Most}"), ("count", $"{lines.Length}"));
+                rules = [.. (lines.Length > 0 ? lines : s.Patterns).Select(Policy.Checked)
                     .Select(pattern => new AskRule(s.Role, place, pattern, role is null ? Policy.Allow : Policy.Reviewed + role, clock.Now, actors.Owner.Id))];
             }
             var outcome = press.Verb != "no" ? Outcome.Pass : QuestionOf(id.Value)?.Asked.ActKind == Answerers.Review ? Outcome.Red : Outcome.Refused;

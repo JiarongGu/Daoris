@@ -33,26 +33,28 @@ public class PermissionTests
     static void Cast(World world, string rows) => File.WriteAllText(Path.Combine(world.Scratch.Sub("work"), "casting.json"), "{\"vacancyHours\":0,\"roles\":[" + rows + "]}");
 
     [Fact]
-    public async Task A_write_inside_the_lines_copy_and_a_read_only_command_pass_by_the_seed_rules_with_nobody_asked_writing_no_fact_counted_on_one_row_of_their_tool()
+    public async Task A_write_inside_the_lines_copy_passes_by_the_seed_rules_with_nobody_asked_writing_no_fact_counted_on_one_row_of_its_tool()
     {
         using var world = new World();
         var (line, copy, ask) = await Open(world);
         var opened = world.Facts(line).OfType<PartOpened>().Single();   // no cast row names a mode: none is set, and the part keeps the one its agent reported
         Assert.Equal((RunMode.Own, false, "own", "auto"), (world.Spy.Started.First(r => r.WorkingDirectory == copy).Mode, File.Exists(Path.Combine(world.StubHome, "mode")), opened.Access, opened.Mode));
 
-        var relative = await ask(new PermissionAsk("Write", """{"file_path":"notes.txt","content":"x"}"""));
-        var absolute = await ask(new PermissionAsk("Edit", $$"""{"file_path":{{System.Text.Json.JsonSerializer.Serialize(Path.Combine(copy, "sub", "a.txt"))}}}"""));
-        for (var i = 0; i < 3; i++) Assert.Equal(VerdictKind.AllowOnce, (await ask(new PermissionAsk("Bash", """{"command":"git status"}"""))).Kind);
+        var place = System.Text.Json.JsonSerializer.Serialize(new { file_path = Path.Combine(copy, "sub", "a.txt"), content = "x" });
+        for (var i = 0; i < 3; i++) Assert.Equal(VerdictKind.AllowOnce, (await ask(new PermissionAsk("Write", place))).Kind);
 
-        Assert.DoesNotContain(VerdictKind.Deny, new[] { relative.Kind, absolute.Kind });
         var counted = await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Class == "allowed" && r.Title.Words!.Args!["count"] == "3");
-        Assert.Equal(("Bash", 0), (counted.Title.Words!.Args!["tool"], world.Facts(line).OfType<Called>().Count()));
+        Assert.Equal(("Write", 0), (counted.Title.Words!.Args!["tool"], world.Facts(line).OfType<Called>().Count()));
     }
 
     [Theory]
     [InlineData("Bash", """{"command":"git push --force origin main"}""")]
     [InlineData("Bash", """{"command":"git reset --hard origin/main"}""")]
     [InlineData("Bash", """{"command":"rm -rf /outside/place"}""")]
+    [InlineData("Bash", """{"command":"git diff a.txt ../outside"}""")]   // the seeds allow no shell: git falls back to reading beyond the copy
+    [InlineData("PowerShell", """{"command":"git log -1 '--format=tformat:a b\" --output=../x \"HEAD'"}""")]
+    [InlineData("Bash", """{"command":"ls 'u?\\*'"}""")]
+    [InlineData("Glob", """{"pattern":"C:/elsewhere/.ssh/*"}""")]   // nor a search naming no place in the copy
     public async Task What_no_rule_matches_is_asked_of_the_owner_the_line_needs_them_and_their_answer_goes_back_to_the_builder(string tool, string detail)
     {
         using var world = new World();
@@ -106,8 +108,9 @@ public class PermissionTests
     {
         using var world = new World();
         Cast(world, """{"role":"reviewer","place":"machine","agent":"stub","account":"any"}""");
-        var (_, _, ask) = await Open(world);
-        string Rm(string at) => $$"""{"command":"rm -r {{at}}","description":"stub:say {{said}}"}""";   // the stub holder reads its answer in the description
+        var (_, copy, ask) = await Open(world);
+        var cwd = System.Text.Json.JsonSerializer.Serialize(copy);
+        string Rm(string at) => $$"""{"command":"rm -r {{at}}","cwd":{{cwd}},"description":"stub:say {{said}}"}""";   // the stub holder reads its answer in the description
         var first = ask(new PermissionAsk("Bash", Rm("build/x")));
         var card = await QuestionAbout(world, "build/x");   // nothing matches: the owner's, who widens the rule to a review
         var pattern = System.Text.Json.JsonSerializer.SerializeToElement(new Dictionary<string, string> { ["pattern"] = "rm -r {repo}/**" });
