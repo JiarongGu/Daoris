@@ -1,4 +1,5 @@
 using Daoris.Kernel;
+using Daoris.Kernel.Rows;
 using Xunit;
 
 namespace Daoris.Kernel.Tests;
@@ -31,13 +32,14 @@ public class ActorsTests
         var builder = actors.Mint(ActorKind.Agent, null, false, new ActorScope("build", "line-1", "r", "codex"));
         var job = actors.Mint(ActorKind.Job, null, false, new ActorScope("delivery"));
 
-        string Say(string? id) { var w = actors.Describe(id); return w.Key + string.Concat((w.Args ?? new Dictionary<string, string>()).OrderBy(a => a.Key).Select(a => $" {a.Key}={a.Value}")); }
+        // A role is a part of the actor's words: the catalogue's word where Daoris names the role, the name as written where a workspace configured it.
+        string Say(string? id) { var w = actors.Describe(id); return w.Key + string.Concat((w.Args ?? new Dictionary<string, string>()).Concat((w.Parts ?? new Dictionary<string, Words>()).Select(p => KeyValuePair.Create(p.Key, p.Value.Key + string.Concat((p.Value.Args ?? new Dictionary<string, string>()).Values.Select(v => ":" + v))))).OrderBy(a => a.Key).Select(a => $" {a.Key}={a.Value}")); }
 
-        Assert.Equal("actor.holder agent=claude-code role=permissions", Say(holder.Id));
-        Assert.Equal("actor.agent agent=codex role=build", Say(builder.Id));
+        Assert.Equal("actor.holder agent=claude-code role=role.permissions", Say(holder.Id));
+        Assert.Equal("actor.agent agent=codex role=role.build", Say(builder.Id));
         Assert.Equal("actor.job.delivery", Say(job.Id));
         Assert.Equal("actor.job.background", Say(actors.Mint(ActorKind.Job, null, false, new ActorScope()).Id));
-        Assert.Equal("actor.job role=odd", Say(actors.Mint(ActorKind.Job, null, false, new ActorScope("odd")).Id));
+        Assert.Equal("actor.job role=role.named:odd", Say(actors.Mint(ActorKind.Job, null, false, new ActorScope("odd")).Id));
         Assert.Equal("actor.desk agent=codex", Say(actors.Mint(ActorKind.Agent, null, false, new ActorScope("desk", Agent: "codex")).Id));
         Assert.Equal("actor.unnamed.alone", Say(actors.Mint(ActorKind.Agent, null, false, new ActorScope()).Id));
         Assert.Equal("actor.plugin plugin=stub", Say(actors.Mint(ActorKind.Plugin, null, false, new ActorScope("plugin:stub")).Id));

@@ -30,12 +30,12 @@ public class RowsTests
     }
 
     [Fact]
-    public void A_part_of_words_carries_no_parts_of_its_own()
+    public void A_part_of_words_carries_parts_one_level_down_as_an_actor_carries_its_role_and_no_further()
     {
-        var owner = new Words("actor.owner");
-        var said = new Words("k", null, new Dictionary<string, Words> { ["by"] = owner });
+        var role = new Words("role.build");
+        var said = new Words("k", null, new Dictionary<string, Words> { ["by"] = new Words("actor.agent", null, new Dictionary<string, Words> { ["role"] = role }) });
 
         Assert.Throws<ArgumentException>(() => new Words("k", null, new Dictionary<string, Words> { ["by"] = said }));
-        Assert.Same(owner, said.Parts!["by"]);
+        Assert.Same(role, said.Parts!["by"].Parts!["role"]);
     }
 }

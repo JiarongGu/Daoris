@@ -34,7 +34,8 @@ public sealed record DeliveryOptions(ICopies Copies, Func<RepoId, string> Locate
     public IRoutes? Routes { get; init; }
 }
 
-static class Families
+/// <summary>The family of an agent kind, the one reading of it: Delivery's choice of a reader and the composition's builder's family both read it.</summary>
+public static class Families
 {
     public static string Of(AgentId agent) => agent == AgentId.ClaudeCode ? "anthropic" : agent == AgentId.CodexAcp ? "openai" : agent.Value;
 }

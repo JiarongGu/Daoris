@@ -26,7 +26,9 @@ internal static class LinesWords
         ActGoOnTip = "lines.act.go-on.tip", ActSendNowTip = "lines.act.send-now.tip", ActRemoveTip = "lines.act.remove.tip", ActEditTip = "lines.act.edit.tip";
     public const string StoryStarted = "lines.story.started", StoryPartOpened = "lines.story.part-opened", StorySaid = "lines.story.said", StoryTurn = "lines.story.turn",
         StoryPartEnded = "lines.story.part-ended", StorySubmitted = "lines.story.submitted", StoryStopped = "lines.story.stopped", StoryLanded = "lines.story.landed", StoryClosed = "lines.story.closed",
-        StorySaidLines = "lines.story.said-lines", StoryNudgeCommit = "lines.story.nudge.commit", StorySaidDelivery = "lines.story.said-delivery", StoryTurnStopped = "lines.story.turn-stopped", StoryFinishing = "lines.story.finishing", StoryTakenBack = "lines.story.taken-back";
+        StorySaidLines = "lines.story.said-lines", StoryNudgeCommit = "lines.story.nudge.commit", StoryRedGate = "lines.story.red.gate", StoryRedReader = "lines.story.red.reader",
+        StoryRedConflict = "lines.story.red.conflict", StoryRedRoute = "lines.story.red.route", TierUntold = "lines.tier.untold", EndDone = "lines.end.done", EndCancelled = "lines.end.cancelled",
+        EndLost = "lines.end.lost", EndLimit = "lines.end.limit", EndAccess = "lines.end.access", EndTransient = "lines.end.transient", EndFatal = "lines.end.fatal", StoryTurnStopped = "lines.story.turn-stopped", StoryFinishing = "lines.story.finishing", StoryTakenBack = "lines.story.taken-back";
     public const string RefusedVerb = "lines.refused.verb", RefusedRow = "lines.refused.row";
     /// <summary>Each act's refusals, `lines.refused.&lt;verb&gt;.&lt;reason&gt;`: the reason a line gives (<see cref="LineRefusedException.Reason"/>), or the words a press lacks.</summary>
     public const string RefusedSayWords = "lines.refused.say.words", RefusedSayNowWords = "lines.refused.say-now.words", RefusedEditWords = "lines.refused.edit.words",
@@ -35,6 +37,9 @@ internal static class LinesWords
         RefusedHandOverAgent = "lines.refused.hand-over.agent", RefusedHandOverClosed = "lines.refused.hand-over.closed", RefusedHandOverStopped = "lines.refused.hand-over.stopped",
         RefusedHandOverUnknown = "lines.refused.hand-over.unknown", RefusedHandOverSame = "lines.refused.hand-over.same", RefusedHandOverNoAccount = "lines.refused.hand-over.no-account",
         RefusedGoOnClosed = "lines.refused.go-on.closed", RefusedGoOnStopped = "lines.refused.go-on.stopped", RefusedGoOnSame = "lines.refused.go-on.same";
+
+    /// <summary>How a session ended, as the catalogue says it (`lines.end.done`, one of the `End` keys), never its kind's name.</summary>
+    public static Words Ended(string how) => new("lines.end." + how.ToLowerInvariant());
 
     /// <summary>An act: the short word on its press under `key`, and the sentence that says what it does under `key.tip`, which the window shows as its tip.</summary>
     public static Act Do(string verb, string key, bool confirm, bool needs = false, params (string Name, string Value)[] args) => new(verb, Say(key, args), confirm, needs, Say(key + ".tip", args));

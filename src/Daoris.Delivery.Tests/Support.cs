@@ -328,7 +328,7 @@ sealed class FakeAnswerers : IAnswerers
     public Dictionary<string, HolderAnswer?> Roles { get; } = [];
     public bool Owner { get; set; }
     public List<string> Asked { get; } = [];
-    public List<(string Why, string IfYes, string IfNo)> Words { get; } = [];
+    public List<(string Why, string IfYes, string IfNo, string? Kind)> Words { get; } = [];
     public IReadOnlyList<string>? OwnerPaths { get; private set; }
     public Func<string, IReadOnlyList<RunFact>> Facts { get; set; } = _ => [];
     public List<(string Question, IReadOnlyList<RunFact> Facts)> Taken { get; } = [];
@@ -342,10 +342,10 @@ sealed class FakeAnswerers : IAnswerers
         lock (open) return open.TryGetValue(id, out var q) ? q : open[id] = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
-    public Task<string?> AskAsync(RunId run, RepoId repo, string commit, string role, string why, CancellationToken ct, string ifYes = "", string ifNo = "")
+    public Task<string?> AskAsync(RunId run, RepoId repo, string commit, string role, string why, CancellationToken ct, string ifYes = "", string ifNo = "", string? kind = null)
     {
         Asked.Add(role);
-        Words.Add((why, ifYes, ifNo));
+        Words.Add((why, ifYes, ifNo, kind));
         var answer = Roles.TryGetValue(role, out var held) ? held : Answer;
         var id = Id(role, commit);
         lock (open) last[role] = id;

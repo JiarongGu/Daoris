@@ -49,7 +49,7 @@ public class QuestionTests
 
         var id = await work.AskAsync(ToRole(), Ct);
         var row = await TheRow(work, id);
-        Assert.Equal((RowState.Waiting, "reader"), (row.State, (await Waits(work)).Parts!["who"].Args!["role"]));
+        Assert.Equal((RowState.Waiting, "role.reader"), (row.State, (await Waits(work)).Parts!["who"].Parts!["role"].Key));
         Assert.Empty(row.Acts);
         Assert.Equal(Shape.Card, row.Shape);   // a question is drawn as the decision card, said by its source
         Assert.Equal(ToRole().Subject, row.Subject);   // and names what it is about, so it stands on that line
@@ -71,7 +71,7 @@ public class QuestionTests
 
         var id = await work.AskAsync(ToRole(place: "/ws//repo"), Ct);
 
-        Assert.Equal("supervisor", (await Waits(work)).Parts!["who"].Args!["role"]);
+        Assert.Equal("role.supervisor", (await Waits(work)).Parts!["who"].Parts!["role"].Key);
         using var bound = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         var watched = work.Rows.Single(r => r.Kind == "request").Watch(bound.Token).GetAsyncEnumerator(bound.Token);
         Assert.True(await watched.MoveNextAsync());   // its request, the machine's supervisor next
@@ -93,11 +93,12 @@ public class QuestionTests
         var id = await work.AskAsync(ToRole(), Ct);
         var row = await TheRow(work, id);
         Assert.Equal((RowState.NeedsYou, "work.exit.detail"), (row.State, row.Detail!.Words!.Key));
-        var tried = (await Rows.Of(work, "question", 5)).Values.Where(r => r.Kind == "tried").Select(r => (r.Title.Words!.Key, r.Title.Words.Args!["role"], r.Title.Words.Args["place"]));
-        Assert.Equal([("work.tried.unset", "reader", "machine/ws/repo"), ("work.tried.unset", "supervisor", "machine/ws/repo"), ("work.tried.unset", "supervisor", "machine/ws"), ("work.tried.unset", "supervisor", "machine")], tried);
+        var tried = (await Rows.Of(work, "question", 5)).Values.Where(r => r.Kind == "tried").Select(r => (r.Title.Words!.Key, r.Title.Words.Parts!["role"].Key, $"{r.Title.Words.Parts["place"].Key} {r.Title.Words.Parts["place"].Args?["name"]}".Trim()));
+        Assert.Equal([("work.tried.unset", "role.reader", "place.named ws/repo"), ("work.tried.unset", "role.supervisor", "place.named ws/repo"), ("work.tried.unset", "role.supervisor", "place.named ws"), ("work.tried.unset", "role.supervisor", "place.machine")], tried);   // a workspace never reads as a repository
         Assert.Equal(["yes", "no"], row.Acts.Select(a => a.Verb));
-
-        Assert.Equal(id, await s.Work().AskAsync(ToRole(what: "the same wait, said otherwise"), Ct));
+        var again = s.Work();
+        var (same, review) = (await again.AskAsync(ToRole(what: "the same wait, said otherwise"), Ct), await again.AskAsync(ToRole() with { ActKind = Answerers.Review, Subject = "run-2" }, Ct));
+        Assert.Equal((id, (Words?)null, Outcome.Red), (same, (await again.Rows.Single(r => r.Kind == "question").PressAsync(new Press($"question/{review.Value}", "no", null), Ct)).Refusal, (await again.Answer(review)).Outcome));   // the owner's no to a review sends the change back, as its holder's NO does
     }
 
     [Theory]

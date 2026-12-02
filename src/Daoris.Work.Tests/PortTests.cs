@@ -83,6 +83,8 @@ public class PortTests
         Assert.Equal((false, true, "alpha c0ffee1"), (asked.Asked.What.Contains("no answerer"), asked.Asked.WhereToLook.Contains("line's session"), asked.Asked.Evidence));   // Delivery's own state is no words of the holder's; the owner decides on the candidate
         var card = (await Rows.Of(work, "question", 1)).Values.Single();
         Assert.Equal(("work.kind.line.land", "work.land.detail", false), (card.Title.Words!.Key, card.Detail!.Words!.Key, System.Text.Json.JsonSerializer.Serialize(card).Contains("lands on the line")));   // the card in the catalogue's words
+        var (decided, reviewed) = (work.QuestionOf((await answerers.AskAsync(new RunId("r2"), new RepoId("alpha"), "c0ffee2", "supervisor", "it still conflicts", Ct, "sent back", "stops", IAnswerers.Land))!)!, work.QuestionOf((await answerers.AskAsync(new RunId("r3"), new RepoId("alpha"), "c0ffee3", "reader", "no answerer is ready", Ct))!)!);
+        Assert.Equal(("line.land", "alpha c0ffee2", "change.review"), (decided.Asked.ActKind, decided.Asked.Evidence, reviewed.Asked.ActKind));   // only the landing decision Delivery puts to a role is a landing's; a requirement passed up is a review
     }
 
     [Fact]
@@ -127,7 +129,7 @@ public class PortTests
         Cast(s, "supervisor", "machine");
         Assert.NotNull(await supervision.AskAsync("build", "l1", "two turns, no commit", Ct));
         var row = (await Rows.Of(work, "question", 1)).Values.Single();
-        Assert.Equal("supervisor", (await Rows.Of(work, "request", 1)).Values.Single().WaitsOn!.Words!.Parts!["who"].Args!["role"]);   // its request says who answers
+        Assert.Equal("role.supervisor", (await Rows.Of(work, "request", 1)).Values.Single().WaitsOn!.Words!.Parts!["who"].Parts!["role"].Key);   // its request says who answers
 
         var id = new QuestionId(Id(row));
         await work.BindHolderAsync(id, builder.Id, work.Unanswered().Single(q => q.Id == id.Value).Holder!, Ct);   // even a maker bound as the holder

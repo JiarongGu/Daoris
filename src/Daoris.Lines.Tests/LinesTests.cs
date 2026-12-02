@@ -179,7 +179,7 @@ public class LinesTests
     [Fact]
     public async Task A_reds_long_findings_are_capped_on_the_line_and_the_rest_is_in_a_file_the_word_names()
     {
-        using var world = new World();
+        using var world = new World(declaration: """{ "delivery": { "readers": { "families": ["nobody"] } } }""");   // a requirement nobody answers: the run waits on it, so it cannot land before the red
         var line = await world.Start("Add b", "stub:build b.txt feature");
         await world.Until(line, f => f.OfType<Settled>().Any(), "the first turn's end");
         world.Delivery.Inject(new Red("checks", new string('r', 10_000)));

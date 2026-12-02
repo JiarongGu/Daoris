@@ -20,7 +20,9 @@ static class WorkWords
         WaitsOwner = "work.waits.owner", ActYes = "work.act.yes", ActNo = "work.act.no",
         WaitsVacant = "work.waits.vacant", VacantDetail = "work.vacant.detail", QuestionDetail = "work.question.detail", ExitDetail = "work.exit.detail", AnswerDetail = "work.answer.detail", AnswerDetailBare = "work.answer.detail.bare",
         WithdrawnDetail = "work.withdrawn.detail", PromptTitle = "work.prompt", Evidence = "work.evidence", EvidenceCut = "work.evidence.cut", PermissionDetail = "work.permission.detail",
-        PermissionDetailBare = "work.permission.detail.bare", LandDetail = "work.land.detail", PublishDetail = "work.publish.detail";
+        PermissionDetailBare = "work.permission.detail.bare", LandDetail = "work.land.detail", PublishDetail = "work.publish.detail", LandDecideDetail = "work.land.decide.detail",
+        EvidenceLand = "work.evidence.land", EvidencePiece = "work.evidence.piece", LandDecide = "work.land.decide", LandDecideExit = "work.land.decide.exit", LandDecideVacant = "work.land.decide.vacant",
+        ReviewDetail = "work.review.detail", ReviewExit = "work.review.exit", ReviewVacant = "work.review.vacant";
     /// <summary>The families of keys a row names by a value: an act's kind (`work.kind.data.delete`), why a holder was passed (`work.tried.turn`), and why Daoris read
     /// or ended an answer as it did (`work.answer.unreadable`, `work.answer.deadline`, a panel holder's `work.answer.turn`); each value is the closed list its type documents.</summary>
     public const string Kind = "work.kind.", Tried = "work.tried.", AnswerReason = "work.answer.";

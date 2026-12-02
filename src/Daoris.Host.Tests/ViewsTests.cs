@@ -275,7 +275,7 @@ public class ViewsTests
     }
 
     [Fact]
-    public async Task An_ask_pressed_for_a_repository_starts_a_quest_and_a_line_that_Home_lists_and_the_lines_panel_holds_its_parts()
+    public async Task An_ask_pressed_for_a_repository_starts_a_quest_and_a_line_that_Home_lists_the_lines_panel_holds_its_parts_and_no_row_the_Chinese_window_shows_says_an_id()
     {
         using var home = new Home();
         await using var page = new Page(home);
@@ -304,6 +304,14 @@ public class ViewsTests
         Assert.NotNull(Row(panel, r => Is(r, "part")));
         Assert.NotEmpty(Row(panel, "section/story")!["children"]!.AsArray());
         Assert.NotEmpty(Row(await page.OpenShowingAsync("asks", "the ask", r => Is(r, "ask")), r => Is(r, "ask"))!["children"]!.AsArray());
+        // The Chinese window shows a row's words with their arguments in place: none is a role's, an end's, a place's, a tier's or a copy's id.
+        string[] ids = ["builder", "reader", "supervisor", "permissions", "intake", "panel", "build", "Done", "Cancelled", "Lost", "machine", "machine/r"];
+        static IEnumerable<string> Said(JsonNode? n) => n is JsonArray a ? a.SelectMany(Said) : n is not JsonObject o ? [] : o.SelectMany(p => p.Key == "authored" ? [(string?)p.Value ?? ""] : p.Key == "args" ? p.Value!.AsObject().Select(v => (string?)v.Value ?? "") : Said(p.Value));
+        var (ended, risk) = (await page.OpenShowingAsync(place, "the session's end", r => Is(r, "story") && (string?)r["title"]?["words"]?["key"] == "lines.story.part-ended"), await page.OpenAsync("settings/risk"));
+        await page.OpenShowingAsync("repository/r", "setup/r/cast/reader");
+        await page.PressAsync("setup/r/cast/reader", "set", new { value = "setup/r/cast/reader/claude-code/any" });   // a plan that casts a role at the repository's place
+        var plan = await page.OpenShowingAsync("repository/r", "the reader cast", r => (string?)r["title"]?["words"]?["key"] == "host.setup.cast.to.any");
+        Assert.DoesNotContain(new[] { ended, risk, plan }.SelectMany(Said), ids.Contains);
     }
 
     [Fact]

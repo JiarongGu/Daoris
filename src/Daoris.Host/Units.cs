@@ -18,7 +18,9 @@ namespace Daoris.Host;
 /// the recovery: Copies reconciles the slots it kept, and Lines reopens the lines its home holds (a run's own look resumes it).</summary>
 sealed class Units : IDisposable
 {
+    /// <summary>The agent every line builds with, and its family: the one source a set-up's warnings and Delivery's choice of a reader read (a builder chosen per run after a hand-over is not yet one).</summary>
     public static readonly AgentId Builder = AgentId.ClaudeCode;
+    static readonly string BuildersFamily = Families.Of(Builder);
 
     public readonly Accounts Accounts;
     public readonly ToolchainUpdater Updater;
@@ -65,7 +67,7 @@ sealed class Units : IDisposable
             Held = new HeldProcesses(home.Sub("delivery/held"), clock),
             Answerers = new Answerers(Work, places, clock),   // a requirement asked, and a landing judged, at the place of the run's repository
             Casting = new Casts(Work, places),
-            BuilderFamily = _ => "anthropic",
+            BuilderFamily = _ => BuildersFamily,
             Bus = Bus,
             Self = Actors.Mint(ActorKind.Job, null, false, new ActorScope("delivery")),
             Routes = Plugins,
@@ -96,7 +98,7 @@ sealed class Units : IDisposable
         }, TaskScheduler.Default);
         foreach (var (quest, repo) in Work.Held(LinesUnit.Taker)) StartLine(quest, repo);   // a start a host's end cut short goes on; a line held is itself
         AccountRows = new AccountRows(Accounts, Fleet, clock);
-        Setup = new Setup(new DoctrineCommand(new HeldProcesses(home.Sub("setup/held"), clock)), Copies.PushAsync, new Casts(Work, places));
+        Setup = new Setup(new DoctrineCommand(new HeldProcesses(home.Sub("setup/held"), clock)), Copies.PushAsync, new Casts(Work, places), _ => BuildersFamily);
         Sources = [AccountRows, Copies.Rows, .. Work.Rows, Delivery.Rows, Lines.Rows, Plugins.Rows, Plugins.Served, new StalledRows(Bus)];   // the last: each subject the bus parked
     }
 

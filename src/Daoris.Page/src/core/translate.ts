@@ -18,8 +18,9 @@ export function setLanguage(choice: string): void {
 /// A catalogue key with its arguments: `{name}` in the sentence is replaced by the argument of that name.
 export function ui(key: Key, args: Record<string, string> = {}, parts: Record<string, Words> = {}): string {
   const sentence = catalogue[key] ?? key;   // a key a unit sent that no catalogue holds shows as itself
-  // One pass, as the core's lexicon: a place takes its part said in its own sentence (a part has no parts), else its argument; what was put in is never read for places again.
-  return sentence.replace(/\{(\w+)\}/g, (whole, name: string) => parts[name] ? ui(parts[name].key, parts[name].args) : args[name] ?? whole);
+  // One pass, as the core's lexicon: a place takes its part said in its own sentence (with its own parts, one level down: an actor's role), else its argument; what was
+  // put in is never read for places again.
+  return sentence.replace(/\{(\w+)\}/g, (whole, name: string) => parts[name] ? ui(parts[name].key, parts[name].args, parts[name].parts) : args[name] ?? whole);
 }
 
 export function say(words: Words): string {

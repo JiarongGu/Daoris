@@ -68,7 +68,11 @@ public sealed partial class Delivery
     {
         var mine = run.History.Where(h => h.Requirement == requirement).ToList();
         var last = mine.LastOrDefault();
-        if (last?.Answerer == "holder") { Append(id, new Stopped($"{requirement}: {last.Outcome} from the role's holder")); return true; }
+        if (last?.Answerer == "holder")
+        {
+            Append(id, new Stopped($"{requirement}: {last.Outcome} from the role's holder", Said: DeliveryWords.Parted(DeliveryWords.StopHolder, ("requirement", DeliveryWords.Requirement(requirement)), ("outcome", last.Outcome.Worded()))));
+            return true;
+        }
 
         var declaration = Declaration.At(options.Locate(new RepoId(run.Taken.Repo)));
         var all = Answerers(id, requirement, declaration);
@@ -97,7 +101,7 @@ public sealed partial class Delivery
         Append(id, new Asked(requirement, "holder", null, run.Candidate!.Commit, question));
         if (question is not null) return true;   // the open ask waits on its answer
         Append(id, new Answered(requirement, Outcome.Refused, "no work unit answers for the role", RunState.KeyOf(requirement, run.Candidate!), null, run.Candidate!.Commit));
-        Append(id, new Stopped($"{requirement}: {why}; no work unit answers for the role"));
+        Append(id, new Stopped($"{requirement}: {why}; no work unit answers for the role", Said: DeliveryWords.Parted(DeliveryWords.StopUnanswered, ("requirement", DeliveryWords.Requirement(requirement)))));
         return true;
     }
 
