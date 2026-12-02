@@ -58,6 +58,8 @@ public class LinesTests
         await world.Until(line, f => f.OfType<Submitted>().Any(), "the builder's commit submitted");
         await world.Delivery.LookAsync(Bound);
         Assert.Equal(on, world.Delivery.Judge(world.RunOf(line)).On);
+        if (on != "")   // and the owner's card exists, saying the settings named the files
+            Assert.Equal("work.land.detail.paths", (await World.RowWhere(world.WorkRows("question"), r => r.Kind == "question" && r.State == RowState.NeedsYou)).Detail!.Words!.Key);
     }
 
     [Theory]

@@ -25,7 +25,7 @@ static class Candidates
                 text.Append(row[0]).Append(string.Concat(row.Skip(1).Where(c => !char.IsWhiteSpace(c)))).Append('\n');
         }
         var change = Convert.ToHexStringLower(SHA1.HashData(Encoding.UTF8.GetBytes(text.ToString())));
-        return (new Candidate(theirs.Sha, theirs.Tree.Sha, change), [.. patch.Select(e => e.Path).Order(StringComparer.Ordinal)]);
+        return (new Candidate(theirs.Sha, theirs.Tree.Sha, change), [.. patch.SelectMany(e => new[] { e.Path, e.OldPath }).Distinct().Order(StringComparer.Ordinal)]);
     }
 
     /// <summary>The change as a reader sees it: the patch against where the commit left the line, cut at <paramref name="max"/> characters.</summary>

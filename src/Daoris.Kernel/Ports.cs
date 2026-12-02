@@ -13,8 +13,8 @@ public interface IAnswerers
     public const string Land = "line.land";
     /// <summary>Puts a requirement on the run's candidate (its <paramref name="commit"/>) to the holder of the role that answers it, after the machine's answerers have not, at the place of the
     /// run's <paramref name="repo"/>: the question's id (the one asked before about that candidate while it is untaken). A role nobody holds waits vacant until its exit, its deadline past it;
-    /// `owner` is the owner's question at once. Null only where no work unit answers. IfYes and IfNo, where given, say what a yes and a no do; <paramref name="kind"/> is <see cref="Land"/> for a landing's decision.</summary>
-    Task<string?> AskAsync(RunId run, RepoId repo, string commit, string role, string why, CancellationToken ct, string ifYes = "", string ifNo = "", string? kind = null);
+    /// `owner` is the owner's question at once. Null only where no work unit answers. IfYes and IfNo, where given, say what a yes and a no do; <paramref name="kind"/> is <see cref="Land"/> for a landing's decision; <paramref name="paths"/> are the paths the change touches, which the owner's card for a landing reads its words from.</summary>
+    Task<string?> AskAsync(RunId run, RepoId repo, string commit, string role, string why, CancellationToken ct, string ifYes = "", string ifNo = "", string? kind = null, IReadOnlyList<string>? paths = null);
     /// <summary>The question's answer, once it has one: a pass is a yes, any other outcome a no.</summary>
     Task<HolderAnswer> AnsweredAsync(string question, CancellationToken ct);
     /// <summary>The run's receipt: the next ask about the same candidate is a new question. Taken before its answer, the question is withdrawn.</summary>

@@ -46,7 +46,7 @@ A write to `host.log` that fails is swallowed, counted and said on the error str
 | `answer <question> yes|no "<words>"` | Work's answer as the owner's actor (the seat's) |
 | `say <line> "<words>"` / `stop <line> "<why>"` / `hand-over <line> <agent>` | Lines' |
 | `rows [kind]` | every row source's current rows, printed as text (id, kind, state, waits on, since, deadline, title), children indented |
-| `policy propose|accept …` | Work's policy change as the owner's actor (the seat's) |
+| `policy propose|accept …` | Work's policy change as the owner's actor (the seat's); `propose` rows are `kind:place:class[:role]`, each laid as a pick over the record (no syntax for paths) |
 
 `daoris-host <verb> …` run while a host serves is the anonymous client: it sends the press over the pipe, prints the answer, exits 0 on success and 1 on a refusal with its words.
 

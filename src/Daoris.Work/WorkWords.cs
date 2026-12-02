@@ -24,7 +24,7 @@ static class WorkWords
         AlwaysReview = "work.act.always.review", RuleMany = "work.rule.refused.many",
         WaitsVacant = "work.waits.vacant", VacantDetail = "work.vacant.detail", QuestionDetail = "work.question.detail", ExitDetail = "work.exit.detail", AnswerDetail = "work.answer.detail", AnswerUntold = "work.answer.detail.untold", AnswerUntoldBare = "work.answer.detail.bare.untold", AnswerDetailBare = "work.answer.detail.bare",
         WithdrawnDetail = "work.withdrawn.detail", PromptTitle = "work.prompt", Evidence = "work.evidence", EvidenceCut = "work.evidence.cut", PermissionDetail = "work.permission.detail",
-        PermissionDetailBare = "work.permission.detail.bare", LandDetail = "work.land.detail", PublishDetail = "work.publish.detail", LandDecideDetail = "work.land.decide.detail",
+        PermissionDetailBare = "work.permission.detail.bare", LandDetail = "work.land.detail", LandDetailNamed = "work.land.detail.paths", RefusedPaths = "work.refused.paths", PublishDetail = "work.publish.detail", LandDecideDetail = "work.land.decide.detail",
         EvidenceLand = "work.evidence.land", EvidencePiece = "work.evidence.piece", LandDecide = "work.land.decide", LandDecideExit = "work.land.decide.exit", LandDecideVacant = "work.land.decide.vacant",
         ReviewDetail = "work.review.detail", ReviewExit = "work.review.exit", ReviewVacant = "work.review.vacant", SayExit = "work.say.exit", EvidenceSaid = "work.evidence.said", EvidenceLandCut ="work.evidence.land.cut", EvidencePieceCut = "work.evidence.piece.cut", EvidenceSaidCut = "work.evidence.said.cut";
     /// <summary>The families of keys a row names by a value: an act's kind (`work.kind.line.land`), why a holder was passed (`work.tried.turn`), why Daoris read

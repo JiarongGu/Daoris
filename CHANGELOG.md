@@ -7,7 +7,7 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 ## Unreleased
 
-- A landing that changes `daoris.json` or `daoris.lock` now needs the owner, judged from its paths by the home's risk record (D392): a risk row may carry `paths`, the record starts with one row for those two files that the owner may change or delete in Settings, and the owner condition in the declaration is gone.
+- A landing that changes `daoris.json` or `daoris.lock` now needs the owner, judged from its paths by the home's risk record (D392): a risk row may carry `paths`, the record starts with rows (that and the supervisor's quest publishing) the owner may change or delete in Settings, a landing's row with paths standing beside its pathless class, and the console proposes rows as picks, and the owner condition in the declaration is gone.
 
 - The window says each card in the owner's language and local time: an evidence well is captioned by its kind even when cut (a landing's commit is no longer
   captioned as a permission request), exit and vacancy details and "who waits until when" show the time in local time, a long Chinese detail is no longer

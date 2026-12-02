@@ -131,9 +131,12 @@ public sealed class Work : IWork, IDisposable
     public Task<QuestionId> AskAsync(Question question, Actor asker, CancellationToken ct)
     {
         question.Check();
-        if (question.ToOwner && question.ActKind != PermissionAct.Kind && (string.IsNullOrWhiteSpace(question.ActKind)
-            || Judge(new Act(question.ActKind, Casting.Normalize(question.Place), question.Asker, [])) is not { Class: Class.Owner, Rule: not "unknown-kind" }))
-            throw WorkWords.Refuse("the policy does not make this the owner's", WorkWords.RefusedNotOwners);
+        if (question.ToOwner && question.ActKind != PermissionAct.Kind)
+        {
+            if (string.IsNullOrWhiteSpace(question.ActKind) || Judge(new Act(question.ActKind, Casting.Normalize(question.Place), question.Asker, question.Paths ?? [])) is not { Class: Class.Owner, Rule: not "unknown-kind" } verdict)
+                throw WorkWords.Refuse("the policy does not make this the owner's", WorkWords.RefusedNotOwners);
+            question = question with { Named = verdict.Paths };
+        }
         return Moved(() => questions.AskAsync(question, asker, ct));
     }
 

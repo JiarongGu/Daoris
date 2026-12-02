@@ -96,8 +96,8 @@ public class PortTests
         await work.AcceptAsync(proposal.Id, proposal.Digest, work.Actors.Owner, Ct);
         await answerers.AskAsync(new RunId("r1"), new RepoId("alpha"), "c0ffee1", "owner", "", Ct, paths: ["a.cs"]);
         await answerers.AskAsync(new RunId("r2"), new RepoId("beta"), "c0ffee2", "owner", "", Ct, paths: ["a.cs"]);
-        var cards = await Rows.Of(work, "question", 2);
-        Assert.Equal(["work.land.detail", "work.land.detail.paths"], cards.Values.Select(c => c.Detail!.Words!.Key).Order());
+        var cards = await Rows.Of(work, "question", 4);
+        Assert.Equal(["work.land.detail", "work.land.detail.paths"], cards.Values.Where(c => c.Kind == "question").Select(c => c.Detail!.Words!.Key).Order());
     }
 
     [Fact]

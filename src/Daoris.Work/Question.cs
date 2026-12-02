@@ -32,6 +32,9 @@ public sealed record Question
     public string? Place { get; init; }
     /// <summary>The act kind the policy classes `owner` that makes this the owner's; a question to the owner names one.</summary>
     public string? ActKind { get; init; }
+    /// <summary>The paths the change this question is about touches, which the policy judges a landing by; <see cref="Named"/> is set where the row that made it the owner's has paths.</summary>
+    public IReadOnlyList<string>? Paths { get; init; }
+    public bool Named { get; init; }
     /// <summary>What the holder is also told, set apart from the asker's words (the repositories an intake may route to).</summary>
     public string? Detail { get; init; }
     /// <summary>Detail as a row may show it, where Detail holds what a row may not (a machine path): the holder is told Detail, the owner reads this; Detail itself when null.</summary>

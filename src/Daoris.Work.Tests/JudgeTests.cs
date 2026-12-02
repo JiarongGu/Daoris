@@ -67,7 +67,7 @@ public class JudgeTests
         await Set(new RiskRow("line.land", "machine/ws/repo", "none", null));   // a narrower place's pathless row is the owner's explicit choice and wins
         Assert.Equal([Class.None, Class.None], [Land("daoris.json"), Land("a.cs")]);
 
-        await Set(new RiskRow("line.land", "machine", "owner", null, [".\canon\**", "*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*b"]));   // paths are made forward-slashed and without a leading ./
+        await Set(new RiskRow("line.land", "machine", "owner", null, [".\\canon\\**","*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*b"]));   // paths are made forward-slashed and without a leading ./
         await Set(new RiskRow("line.land", "machine/ws/repo", "owner", null, ["*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*b"]));
         Assert.Equal(Class.Owner, Land(new string('a', 60)));   // a glob that overruns its time applies, as Patterns' do
         Assert.Equal(Class.Owner, work.Judge(new Act("line.land", "machine/other", "a", ["canon/x.md"])).Class);

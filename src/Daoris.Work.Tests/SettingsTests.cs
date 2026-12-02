@@ -122,10 +122,8 @@ public class SettingsTests
         async Task Press(string id, string verb, JsonElement? said = null) { var row = await Shown(settings, id); await settings.PressAsync(new Press(id, verb, said, row.Version), Ct); await Accept(); }
         Class Publish() => work.Judge(new Act("quest.publish", "machine/ws/repo", "a", [])).Class;
 
-        Assert.Equal(("none", "owner", "daoris.json
-daoris.lock"), ((await Shown(settings, "risk/line.land")).Class, (await Shown(settings, "risk/line.land/paths")).Class, (await Shown(settings, "risk/line.land/paths/files")).Form!.Initial));
-        await Press("risk/line.land/paths/files", "set", Said("canon/**
-src/**", "pattern"));   // the files of the path row: its old row cleared, the new one set
+        Assert.Equal(("none", "owner", "daoris.json\ndaoris.lock"), ((await Shown(settings, "risk/line.land")).Class, (await Shown(settings, "risk/line.land/paths")).Class, (await Shown(settings, "risk/line.land/paths/files")).Form!.Initial));
+        await Press("risk/line.land/paths/files", "set", Said("canon/**\nsrc/**", "pattern"));   // the files of the path row: its old row cleared, the new one set
         Assert.Equal([Class.Owner, Class.None], [Landing(work, "src/a.cs"), Landing(work, "daoris.json")]);
         var written = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(System.IO.Path.Combine(s.Path, "risk.json")))!["rows"]!.AsArray().Select(r => (string)r!["kind"]!).Order().ToList();
         Assert.Equal(["line.land", "quest.publish"], written);   // the first write wrote out the starting rows

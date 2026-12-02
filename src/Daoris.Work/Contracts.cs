@@ -37,7 +37,7 @@ public sealed record Suggestion(string Role, IReadOnlyList<string> Patterns)
 /// holder reviews it) or `owner`. Made when and by whom (`seed`, for the few a home starts with), last used and how often.</summary>
 public sealed record AskRule(string Role, string Place, string Pattern, string Answer, DateTimeOffset Made, string By, DateTimeOffset? Used = null, int Uses = 0);
 public enum Class { None, Role, Owner }
-public sealed record Verdict(Class Class, string? Role, string Rule, string Reason);
+public sealed record Verdict(Class Class, string? Role, string Rule, string Reason, bool Paths = false);
 
 /// <summary>A close: Done only on code's proof (a landed witness bound to the quest) or, where the work changed nothing, by the owner's own Finish (Unchanged, By
 /// the owner's actor); Declined only with a reason. An agent's word is none of them.</summary>

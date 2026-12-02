@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Daoris.Kernel;
 
 namespace Daoris.Work;
@@ -9,9 +10,12 @@ namespace Daoris.Work;
 sealed record RiskFile(int Revision, IReadOnlyList<RiskRow>? Rows, IReadOnlyList<AskRule>? Rules = null);
 sealed record RiskFact(string Type, string? Kind = null, string? Place = null, string? Actor = null, string? Class = null, string? Rule = null,
     int Revision = 0, string? Proposal = null, string? Digest = null, string? By = null);
-/// <summary>One thing the owner picked: the row at a kind and place the proposal sets (null clears it). A proposal's picks are what it changes, kept apart from the rows it
+/// <summary>One thing the owner picked: the row at a kind, place and paths the proposal sets (null clears it). A proposal's picks are what it changes, kept apart from the rows it
 /// would leave, so a record that moved since is not reverted by it.</summary>
-sealed record RiskPick(string Kind, string Place, RiskRow? Row);
+sealed record RiskPick(string Kind, string Place, RiskRow? Row, IReadOnlyList<string>? Paths = null)
+{
+    public bool Is(string kind, string place, IReadOnlyList<string>? paths) => (Kind, Place) == (kind, place) && (Paths ?? []).SequenceEqual(paths ?? []);
+}
 /// <summary>The proposals log: `proposed` (its rows, the record's revision it was made on and its picks), then `declined`, `withdrawn` or `accepted` closes it.</summary>
 sealed record PolicyFact(string Type, string Id, string Digest = "", IReadOnlyList<RiskRow>? Rows = null, int BaseRevision = 0, IReadOnlyList<RiskPick>? Picks = null);
 /// <summary>The newest proposal not yet closed, with when it was made.</summary>
@@ -36,12 +40,10 @@ sealed class Policy
         "spend.money", "direction.set", "check.narrow", "agent.version", "command.change", "quest.publish", PolicyChange,
     };
 
-    /// <summary>Publishing a quest for another repository is the `supervisor` role's (agents review agents); the policy itself is the owner's.</summary>
-    static readonly IReadOnlyList<RiskRow> Seed = [new("quest.publish", "machine", "role", "supervisor")];
-
-    /// <summary>The rows a home starts with, written out with the record's first write and the owner's to change or delete like any: landing a change to the declaration's
-    /// own files (`daoris.json`, `daoris.lock`) is the owner's, so a branch cannot loosen the declaration the next landing runs on.</summary>
-    static readonly IReadOnlyList<RiskRow> Starting = [new("line.land", "machine", "owner", null, ["daoris.json", "daoris.lock"])];
+    /// <summary>The rows a home starts with, one list written out with the record's first write and the owner's to change or delete like any: publishing a quest for another
+    /// repository is the `supervisor`'s role (agents review agents), and landing a change to the declaration's own files (`daoris.json`, `daoris.lock`) is the owner's, so a
+    /// branch cannot loosen the declaration the next landing runs on.</summary>
+    static readonly IReadOnlyList<RiskRow> Starting = [new("quest.publish", "machine", "role", "supervisor"), new("line.land", "machine", "owner", null, ["daoris.json", "daoris.lock"])];
 
     /// <summary>The kinds whose acts name the paths they change, so a row of theirs may carry paths.</summary>
     internal static readonly IReadOnlyList<string> Pathed = ["line.land"];
@@ -95,12 +97,12 @@ sealed class Policy
         var row = Effective(RowsOf(file), act.Kind, act.Place, act.Paths);
         if (row is null) return new Verdict(Class.None, null, "default", $"nothing restricts {act.Kind} here (revision {file.Revision})");
         var rule = $"{row.Place} {row.Kind}";
-        var verdict = Rank(row) switch
+        var verdict = (Rank(row) switch
         {
             0 => new Verdict(Class.None, null, rule, $"passes at {row.Place} (revision {file.Revision})"),
             1 => new Verdict(Class.Role, row.Role, rule, $"{row.Role} answers (revision {file.Revision})"),
             _ => new Verdict(Class.Owner, null, rule, $"the owner's (revision {file.Revision})"),
-        };
+        }) with { Paths = row.Paths is { Count: > 0 } };
         return Hold(act.Kind, act.Place, act.Actor, verdict, file.Revision);
     }
 
@@ -134,28 +136,33 @@ sealed class Policy
 
     static IReadOnlyList<AskRule> RulesOf(RiskFile file) => file.Rules ?? Seeds;
 
-    /// <summary>The row that decides `kind` at `place` over the seed and these rows, or none: the one rule of the walk above, which the Settings page reads too. At equal
-    /// precision and strictness the record's row beats the seed's.</summary>
-    internal static RiskRow? Effective(IEnumerable<RiskRow> rows, string kind, string place, IReadOnlyList<string>? paths = null) => Decider(rows, kind, place, paths)?.Row;
+    /// <summary>The row that decides `kind` at `place`, or none: the one rule of the walk above, which the Settings page reads too. A row with paths applies only where one of the
+    /// act's `paths` matches one (a glob that overruns its time applies, as the ruler's does), and with no `paths` given every row applies. The narrowest place wins, then an exact
+    /// kind over `*`, then a row whose paths matched over one without, then the stricter class.</summary>
+    internal static RiskRow? Effective(IEnumerable<RiskRow> rows, string kind, string place, IReadOnlyList<string>? paths = null) =>
+        rows.Where(r => Covers(r, kind, place) && (paths is null || r.Paths is not { Count: > 0 } globs || paths.Any(path => globs.Any(g => Fits(g, path)))))
+            .OrderByDescending(r => (Depth(r.Place), r.Kind == kind, r.Paths is { Count: > 0 }, Rank(r))).FirstOrDefault();
 
-    /// <summary>The deciding row and whether the record (not the seed) holds it. A row with paths applies only where one of the act's `paths` matches one; with no `paths`
-    /// given (Settings, which shows a place's class whatever the act) every row applies.</summary>
-    internal static (RiskRow Row, bool FromRecord)? Decider(IEnumerable<RiskRow> rows, string kind, string place, IReadOnlyList<string>? paths = null) =>
-        Seed.Select(r => (Row: r, FromRecord: false)).Concat(rows.Select(r => (Row: r, FromRecord: true)))
-            .Where(c => Covers(c.Row, kind, place) && (paths is null || c.Row.Paths is not { Count: > 0 } globs || paths.Any(p => globs.Any(g => Globs.Match(g, p, true))))).OrderByDescending(c => (Depth(c.Row.Place), c.Row.Kind == kind, Rank(c.Row), c.FromRecord)).Cast<(RiskRow, bool)?>().FirstOrDefault();
+    static bool Fits(string glob, string path)
+    {
+        try { return Globs.Match(glob, path, true); }
+        catch (RegexMatchTimeoutException) { return true; }
+    }
 
     /// <summary>The record with the owner's picks laid over it: each pick replaces the row at its kind and place (a null row clears it).</summary>
     internal static IReadOnlyList<RiskRow> Apply(IEnumerable<RiskRow> record, IEnumerable<RiskPick> picks)
     {
         var list = picks.ToList();
-        return [.. record.Where(r => !list.Any(p => p.Kind == r.Kind && p.Place == r.Place)), .. list.Where(p => p.Row is not null).Select(p => p.Row!)];
+        return [.. record.Where(r => !list.Any(p => p.Is(r.Kind, r.Place, r.Paths))), .. list.Where(p => p.Row is not null).Select(p => p.Row!)];
     }
 
-    /// <summary>What <paramref name="rows"/> change over the record, by kind and place.</summary>
+    /// <summary>What <paramref name="rows"/> change over the record, by kind, place and paths.</summary>
     internal static IReadOnlyList<RiskPick> Diff(IReadOnlyList<RiskRow> record, IReadOnlyList<RiskRow> rows) =>
     [
-        .. record.Select(r => (r.Kind, r.Place)).Union(rows.Select(r => (r.Kind, r.Place))).Order().Select(k => new RiskPick(k.Kind, k.Place,
-            rows.FirstOrDefault(r => (r.Kind, r.Place) == k))).Where(p => p.Row != record.FirstOrDefault(r => r.Kind == p.Kind && r.Place == p.Place)),
+        .. record.Concat(rows).Select(r => (r.Kind, r.Place, Paths: r.Paths is { Count: > 0 } ? r.Paths : null)).DistinctBy(k => (k.Kind, k.Place, string.Join('\n', k.Paths ?? [])))
+            .OrderBy(k => k.Kind, StringComparer.Ordinal).ThenBy(k => k.Place, StringComparer.Ordinal).ThenBy(k => string.Join('\n', k.Paths ?? []), StringComparer.Ordinal)
+            .Select(k => new RiskPick(k.Kind, k.Place, rows.FirstOrDefault(r => new RiskPick(k.Kind, k.Place, null, k.Paths).Is(r.Kind, r.Place, r.Paths)), k.Paths))
+            .Where(p => p.Row != record.FirstOrDefault(r => p.Is(r.Kind, r.Place, r.Paths))),
     ];
 
     /// <summary>Tells each time a verb changed the proposals or the record (a proposal, a decline, an accept, a rule made, changed or removed, the uses written), so the
@@ -238,19 +245,29 @@ sealed class Policy
         && (kind == "*" || Kinds.Contains(kind)) && !string.IsNullOrWhiteSpace(place)
         && (cls is "none" or "owner" || cls == "role" && !string.IsNullOrWhiteSpace(row.Role)) && (row.Paths ?? []).All(g => !string.IsNullOrWhiteSpace(g));
 
+    /// <summary>A row's paths as the ruler's globs read them: forward-slashed, with no leading `./`, none where none remain.</summary>
+    internal static IReadOnlyList<string>? Clean(IEnumerable<string>? paths)
+    {
+        var kept = (paths ?? []).Select(g => g.Trim().Replace('\\', '/')).Select(g => { while (g.StartsWith("./", StringComparison.Ordinal)) g = g[2..]; return g; }).Where(g => g.Length > 0).Distinct().ToList();
+        return kept.Count == 0 ? null : kept;
+    }
+
     static string Digest(IReadOnlyList<RiskRow> rows) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(rows, new JsonSerializerOptions(JsonSerializerDefaults.Web))))).ToLowerInvariant();
 
-    /// <summary>Proposes rows as the record; what they change over the record now is the proposal's picks. A console's proposal and the window's are the same fact.</summary>
+    /// <summary>Proposes rows, each laid over the record as a pick that replaces its own row (the same kind, place and paths) and leaves every other as it is; what they change
+    /// over the record is the proposal's picks. A console's proposal and the window's are the same fact.</summary>
     public Proposal Propose(IReadOnlyList<RiskRow> rows)
     {
+        rows = [.. rows.Select(r => r is null ? r! : r with { Paths = Clean(r.Paths) })];
         foreach (var row in rows)
         {
             if (row?.Kind == PolicyChange) throw WorkWords.Refuse("policy.change is fixed", WorkWords.RefusedFixed);
             if (!Valid(row)) throw WorkWords.Refuse("a row names a known kind, a place and a class", WorkWords.RefusedRow);
+            if (row!.Paths is not null && !Pathed.Contains(row.Kind)) throw WorkWords.Refuse("only a landing's row names files", WorkWords.RefusedPaths);
         }
         Proposal proposal;
-        lock (gate) proposal = Write(rows);
+        lock (gate) proposal = Write(Apply(RowsOf(Load().File), rows.Select(r => new RiskPick(r.Kind, r.Place, r, r.Paths))));
         Changed?.Invoke();
         return proposal;
     }
