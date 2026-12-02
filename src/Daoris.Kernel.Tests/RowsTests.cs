@@ -38,4 +38,28 @@ public class RowsTests
         Assert.Throws<ArgumentException>(() => new Words("k", null, new Dictionary<string, Words> { ["by"] = said }));
         Assert.Same(role, said.Parts!["by"].Parts!["role"]);
     }
+
+    [Fact]
+    public async Task A_feed_sends_a_changed_row_once_at_a_higher_version_nothing_for_a_refresh_that_changed_nothing_and_a_row_gone_as_removed()
+    {
+        static Row Titled(string id, string title) => new(id, "k", 0, Text.Written(title), null, RowState.Idle, null, null, null, [], new Evidence("read", default, null), []);
+        IReadOnlyList<Row> built = [Titled("a", "first"), Titled("b", "kept")];
+        var feed = new RowFeed(100, () => built);
+        using var bound = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        await using var watch = feed.Watch(bound.Token).GetAsyncEnumerator(bound.Token);
+        async Task<RowChange> Next() => await watch.MoveNextAsync() ? watch.Current : throw new InvalidOperationException("the feed ended");
+
+        var snapshot = new[] { await Next(), await Next() }.Cast<Upserted>().ToDictionary(u => u.Row.Id, u => u.Row.Version);   // a first sight starts at the start given
+        Assert.Equal(new Dictionary<string, long> { ["a"] = 100, ["b"] = 100 }, snapshot);
+
+        built = [Titled("a", "second"), Titled("b", "kept")];
+        feed.Refresh();
+        feed.Refresh();   // nothing changed since: nothing is sent
+        built = [Titled("a", "second")];
+        feed.Refresh();
+
+        var changed = Assert.IsType<Upserted>(await Next());
+        Assert.Equal(("a", 101L, "second"), (changed.Row.Id, changed.Row.Version, changed.Row.Title.Authored));
+        Assert.Equal(new Removed("b", 101), await Next());   // the next is the removal: a was sent once
+    }
 }
