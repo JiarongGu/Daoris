@@ -204,7 +204,7 @@ sealed class World : IDisposable
     {
         Copies = new Slots(new CopiesOptions(_ => Repo.Folder, Scratch.Sub("root"), Scratch.Sub("copies-state")) { Max = max });
         var stub = Path.Combine(AppContext.BaseDirectory, "Daoris.Agents.Stub" + (OperatingSystem.IsWindows() ? ".exe" : ""));
-        Fleet = new AgentFleet(Accounts, new HeldProcesses(Scratch.Sub("held"), Clock), Clock, new AgentFleetOptions
+        Fleet = new AgentFleet(Accounts, new HeldProcesses(Scratch.Sub("held")), Clock, new AgentFleetOptions
         {
             Toolchain = TestAgents.Pointing(Scratch.Sub("toolchain-home"), stub, "stub", "stub-quiet"),
             Zone = TimeZoneInfo.Utc,

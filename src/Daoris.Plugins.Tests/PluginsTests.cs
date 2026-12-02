@@ -260,14 +260,15 @@ public class PluginsTests
         rig.Reads.Hold(2);
         var reading = Task.Run(() => rig.Row("stub"));   // a refresh, held as it begins, before it asks whether the plugin runs
         await rig.Reads.Arrived(Rig.Bound);
-        var landing = Task.Run(() => rig.Land());   // the plugin's start, held where its process is recorded
+        var landing = Task.Run(() => rig.Land());   // the plugin's start, held at the clock read that stamps when it began
         await rig.Reads.Arrived(Rig.Bound);
         rig.Reads.Release();
 
         Assert.Equal(Outcome.Pass, (await landing.WaitAsync(Rig.Bound)).Outcome);
         await reading.WaitAsync(Rig.Bound);
         Assert.True(await rows.MoveNextAsync());
-        Assert.Equal(RowState.Working, ((Upserted)rows.Current).Row.State);   // its first change since the start
+        var working = ((Upserted)rows.Current).Row;
+        Assert.Equal((RowState.Working, (DateTimeOffset?)rig.Clock.Now), (working.State, working.Since));   // its first change since the start, saying since when it runs
     }
 
     [Theory]
@@ -397,7 +398,7 @@ public class PluginsTests
         rig.On(Rig.Manifest(mode));
 
         var request = rig.Perform();
-        for (var i = 0; mode == "deaf" && rig.Plugins.IsRunning("stub") && i < 5000; i++) rig.Perform();   // until its pipe and its queue are full
+        for (var i = 0; mode == "deaf" && rig.Plugins.RunningSince("stub") is not null && i < 5000; i++) rig.Perform();   // until its pipe and its queue are full
         await rig.Bus.WaitAsync(new Wait(Request: request), Rig.Bound);
 
         var end = rig.Bus.Request(request)!.End!;

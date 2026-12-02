@@ -28,7 +28,7 @@ sealed class Harness : IDisposable
     public Harness(TimeSpan? readTimeout = null, Func<AccountId, ApiEndpoint?>? endpointOf = null, Func<AgentFleetOptions, AgentFleetOptions>? with = null)
     {
         Accounts = new Accounts(new FileStore(Dir.Sub("store")), Clock, TestAgents.All);
-        var held = new HeldProcesses(Dir.Sub("records"), Clock);
+        var held = new HeldProcesses(Dir.Sub("records"));
         Fleet = new AgentFleet(Accounts, held, Clock, (with ?? (o => o))(new AgentFleetOptions
         {
             Toolchain = TestAgents.Pointing(Dir.Sub("toolchain-home"), Stub, "stub", "stub-quiet", "stub-replay"),

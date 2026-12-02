@@ -81,9 +81,9 @@ public sealed class Lines : ILines, IDisposable
     /// <summary>What the rows' presses do: the owner's own acts on a line, and what the accounts say of a line that waits on one.</summary>
     sealed class Deeds(Lines lines) : ILineDeeds
     {
-        public Task SayAsync(string line, string words, Level level, CancellationToken ct) => lines.SayAsync(new LineId(line), words, level, LinesOptions.Owner, ct);
+        public Task SayAsync(string line, string words, Level level, CancellationToken ct) => lines.Find(new LineId(line)).SayAsync(words, LinesOptions.Owner, level, ct);
         public Task StopAsync(string line, CancellationToken ct) => lines.Find(new LineId(line)).StopAsync("The owner stopped this line.", ct, new Words(LinesWords.StoppedOwner));
-        public Task HandOverAsync(string line, string agent, CancellationToken ct) => lines.HandOverAsync(new LineId(line), new AgentId(agent), LinesOptions.Owner, ct);
+        public Task HandOverAsync(string line, string agent, CancellationToken ct) => lines.Find(new LineId(line)).HandOverAsync(new AgentId(agent), LinesOptions.Owner, ct);
         public Task WithdrawAsync(string line, int word, CancellationToken ct) => lines.Find(new LineId(line)).WithdrawAsync(word, ct);
         public Task RewordAsync(string line, int word, string words, CancellationToken ct) => lines.Find(new LineId(line)).RewordAsync(word, words, ct);
         public Task SendNowAsync(string line, int word, CancellationToken ct) => lines.Find(new LineId(line)).SendNowAsync(word, ct);
@@ -92,7 +92,7 @@ public sealed class Lines : ILines, IDisposable
 
         /// <summary>Goes on now where an account of the same agent is ready: a hand-over to the agent it is on, which the owner may make over any pick.</summary>
         public Task GoOnAsync(string line, CancellationToken ct) =>
-            lines.HandOverAsync(new LineId(line), new AgentId(lines.Find(new LineId(line)).State.Parts.Last().Agent), LinesOptions.Owner, ct);
+            lines.Find(new LineId(line)).HandOverAsync(new AgentId(lines.Find(new LineId(line)).State.Parts.Last().Agent), LinesOptions.Owner, ct);
 
         public LimitView? Limit(string line, LineState state)
         {
@@ -140,17 +140,20 @@ public sealed class Lines : ILines, IDisposable
         var copy = new CopyLease(taken.CopyId, repo, quest.Value, taken.CopyPath);
         var line = new Line(this, quest.Value, run, copy, new FactLog<LineFact>(Folder, quest.Value, Clock));
         line.Append(new Started(quest.Value, repo.Value, run.Value, quest.Value, title, brief, ask, await Options.Copies.HeadOfAsync(copy, ct),
-            copy.Id, copy.Path, Options.Builder.Value));
+            copy.Id, copy.Path, Options.Casting.Of(CastRoles.Builder, repo)?.Agent ?? Options.Builder.Value));   // the builder row covering the repository, else the default
         lock (sync) lines[quest.Value] = line;   // found by a look only once its first fact is written
         line.Watch();
         await line.OpenFirstPartAsync(ct);
         return new LineId(quest.Value);
     }
 
-    public Task SayAsync(LineId line, string words, Level level, string by, CancellationToken ct) =>
-        Find(line).SayAsync(words, by, by == LinesOptions.Owner ? level : Level.Ordinary, ct);
+    /// <summary>A word to the line from <paramref name="by"/>: only the owner's may carry a level; any other actor's is an ordinary word, recorded under its role (else its id).</summary>
+    public Task SayAsync(LineId line, string words, Level level, Actor by, CancellationToken ct) =>
+        Find(line).SayAsync(words, Speaker(by), by.Kind == ActorKind.Owner ? level : Level.Ordinary, ct);
 
-    public Task HandOverAsync(LineId line, AgentId agent, string by, CancellationToken ct) => Find(line).HandOverAsync(agent, by, ct);
+    public Task HandOverAsync(LineId line, AgentId agent, Actor by, CancellationToken ct) => Find(line).HandOverAsync(agent, Speaker(by), ct);
+
+    static string Speaker(Actor by) => by.Kind == ActorKind.Owner ? LinesOptions.Owner : by.Role ?? by.Id;
 
     public Task StopAsync(LineId line, string reason, CancellationToken ct) => Find(line).StopAsync(reason, ct);
 

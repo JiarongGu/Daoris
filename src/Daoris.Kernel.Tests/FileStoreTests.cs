@@ -136,6 +136,17 @@ public class FileStoreTests
         store.Lock("doc", TimeSpan.Zero).Dispose();
     }
 
+    [Theory]
+    [InlineData("pid:2147483000")]
+    [InlineData("not a lock")]
+    public void A_lock_file_that_names_no_pid_and_start_has_no_holder_and_is_taken(string text)
+    {
+        using var dir = new Scratch();
+        var store = new FileStore(dir.Path);
+        File.WriteAllText(Path.Combine(dir.Path, "doc.lock"), text);   // an older build's form, or damaged: no process has it open
+        store.Lock("doc", TimeSpan.Zero).Dispose();
+    }
+
     [Fact]
     public void A_name_that_leaves_the_folder_is_refused()
     {

@@ -160,7 +160,7 @@ public class SessionPressTests
         Assert.Equal((RowState.NeedsYou, "lines.waits.stopped"), (stopped.State, stopped.WaitsOn?.Words?.Key));
         Assert.DoesNotContain(Story(facts), r => r.Shape == Shape.SaidOwner);   // the presses are the owner's acts, never words put in their mouth
 
-        await world.Lines.SayAsync(line, "stub:say back to it", Level.Ordinary, "owner", Bound);   // the next word takes the line on
+        await world.Lines.SayAsync(line, "stub:say back to it", Level.Ordinary, world.Actors.Owner, Bound);   // the next word takes the line on
         await world.Until(line, f => f.OfType<TurnEnded>().Any(), "the next word's turn");
         facts = world.Facts(line);
         var parts = facts.OfType<PartOpened>().ToList();
@@ -194,7 +194,7 @@ public class SessionPressTests
     {
         using var world = new World();
         var line = await world.Start("Wait", "stub:wait");
-        await world.Lines.SayAsync(line, "look at the second file", Level.Ordinary, "owner", Bound);
+        await world.Lines.SayAsync(line, "look at the second file", Level.Ordinary, world.Actors.Owner, Bound);
         Assert.Null((await world.Lines.Rows.PressAsync(Of($"word/{line.Value}/1", "send-now"), Bound)).Refusal);
         await world.Until(line, f => f.OfType<Asked>().Any(), "the turns after the word");
 
@@ -211,8 +211,8 @@ public class SessionPressTests
     {
         using var world = new World();
         var line = await world.Start("Hold", "stub:hold");
-        await world.Lines.SayAsync(line, "first", Level.Ordinary, "owner", Bound);
-        await world.Lines.SayAsync(line, "second", Level.Ordinary, "owner", Bound);
+        await world.Lines.SayAsync(line, "first", Level.Ordinary, world.Actors.Owner, Bound);
+        await world.Lines.SayAsync(line, "second", Level.Ordinary, world.Actors.Owner, Bound);
         world.Delivery.Inject(new Red("checks", "b.txt is wrong."));
         await world.Until(line, f => f.OfType<Said>().Any(s => s.By == "delivery"), "the red kept");
         var queued = $"word/{line.Value}/";
@@ -236,7 +236,7 @@ public class SessionPressTests
     {
         using var world = new World();
         var line = await world.Start("Hold", "stub:hold");
-        await world.Lines.SayAsync(line, "stub:say old words", Level.Ordinary, "owner", Bound);
+        await world.Lines.SayAsync(line, "stub:say old words", Level.Ordinary, world.Actors.Owner, Bound);
         Assert.Null((await world.Lines.Rows.PressAsync(Of($"word/{line.Value}/1", "edit", new { words = "stub:say new words" }), Bound)).Refusal);
 
         world.Reopen();
@@ -254,7 +254,7 @@ public class SessionPressTests
         world.Pick = world.A;   // the owner's pick: a limit never leaves it by itself
         var line = await world.Start("Think", "Only think about it.");
         await world.Until(line, f => f.OfType<Asked>().Any(), "two commitless turns");
-        await world.Lines.SayAsync(line, "stub:limit", Level.Ordinary, "owner", Bound);   // this turn ends limited
+        await world.Lines.SayAsync(line, "stub:limit", Level.Ordinary, world.Actors.Owner, Bound);   // this turn ends limited
         var row = await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.Offers("go-on"));
 
         Assert.Equal("lines.refused.hand-over.unknown", (await world.Lines.Rows.PressAsync(Of(row.Id, "hand-over", new { agent = "nobody" }), Bound)).Refusal?.Key);

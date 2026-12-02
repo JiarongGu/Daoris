@@ -89,6 +89,9 @@ public sealed class FileStore
         }
     }
 
+    /// <summary>What a lock file this process takes says: its pid and its start time, since a pid alone can be another process's by now.</summary>
+    static readonly string Mine = $"pid:{Environment.ProcessId} start:{HeldProcesses.StartOf(Environment.ProcessId)?.ToString("O")}";
+
     static TimeoutException Timeout(string name, int? holder) =>
         new($"'{name}' is locked by process {holder?.ToString() ?? "unknown"}");
 
@@ -102,16 +105,20 @@ public sealed class FileStore
             try
             {
                 var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
-                using (var writer = new StreamWriter(stream, leaveOpen: true)) writer.Write($"pid:{Environment.ProcessId} start:{HeldProcesses.StartOf(Environment.ProcessId)?.ToString("O")}");
+                using (var writer = new StreamWriter(stream, leaveOpen: true)) writer.Write(Mine);
                 return new Held(stream, path);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 // Gone again by now (its holder just released) or a delete still pending: another try decides.
                 if (!File.Exists(path)) { if (e is IOException) continue; return null; }
-                var owner = HolderOf(path);
+                // A file with no text yet is a holder still writing it, and one that cannot be read is held. A holder that cannot be read as a pid and a start (an
+                // older build's, or damaged) is read as absent: deleting its file is refused while a live holder has it open, and done when none has.
+                var text = TextOrNull(path);
+                if (string.IsNullOrEmpty(text)) return null;
+                var owner = Parse(text);
                 holder = owner?.Pid;
-                if (owner is { } who && !HeldProcesses.IsRunning(who.Pid, who.Start)) { TryDelete(path); continue; }
+                if ((owner is null || !HeldProcesses.IsRunning(owner.Value.Pid, owner.Value.Start, whenUnreadable: true)) && TryDelete(path)) continue;
                 return null;
             }
         }
@@ -128,20 +135,19 @@ public sealed class FileStore
     /// <summary>A file's whole text, opened sharing every access: a reader never refuses a writer's write or replace, nor is refused by it.</summary>
     public static string Text(string path) { using var reader = new StreamReader(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)); return reader.ReadToEnd(); }
 
-    /// <summary>The process a lock file names, with its start time (a pid alone can be another process's by now); null where it names none readably.</summary>
-    static (int Pid, DateTimeOffset Start)? HolderOf(string path)
+    static string? TextOrNull(string path)
     {
-        try
-        {
-            var parts = Text(path).Split(' ');
-            return parts is [var pid, var start] && pid.StartsWith("pid:") && int.TryParse(pid.AsSpan(4), out var id) && start.StartsWith("start:") && DateTimeOffset.TryParse(start.AsSpan(6), out var at) ? (id, at) : null;
-        }
+        try { return Text(path); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
     }
 
-    static void TryDelete(string path)
+    /// <summary>The process a lock file's text names, with its start time; null where it names none in this form.</summary>
+    static (int Pid, DateTimeOffset Start)? Parse(string text) =>
+        text.Split(' ') is [var pid, var start] && pid.StartsWith("pid:") && int.TryParse(pid.AsSpan(4), out var id) && start.StartsWith("start:") && DateTimeOffset.TryParse(start.AsSpan(6), out var at) ? (id, at) : null;
+
+    static bool TryDelete(string path)
     {
-        try { File.Delete(path); } catch (IOException) { }
+        try { File.Delete(path); return true; } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
 
     sealed class Held(FileStream stream, string path) : IDisposable

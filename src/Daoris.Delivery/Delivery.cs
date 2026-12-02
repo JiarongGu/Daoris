@@ -76,7 +76,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
     {
         this.options = options;
         clock = options.Clock ?? new SystemClock();
-        held = options.Held ?? new HeldProcesses(Path.Combine(options.State, "processes"), clock);
+        held = options.Held ?? new HeldProcesses(Path.Combine(options.State, "processes"));
         folder = Path.Combine(options.State, "runs");
         rows = new DeliveryRows(BuildRows, SendBackAsync, clock);
         woken = options.Bus?.Subscribe(new Subscriber("delivery", [WakeKind[..WakeKind.IndexOf('@')]], (told, _) =>

@@ -51,7 +51,7 @@ sealed class Units : IDisposable
     {
         var clock = new SystemClock();
         var toolchain = new Toolchain(home.Folder);
-        var tools = new HeldProcesses(home.Sub("agents/held"), clock);   // the agents' own records: an update keeps the version a running agent uses
+        var tools = new HeldProcesses(home.Sub("agents/held"));   // the agents' own records: an update keeps the version a running agent uses
         Updater = new ToolchainUpdater(toolchain, Knobs.Registry(log) is { } registry ? new FolderRegistry(registry) : new NpmInstaller(tools, log), tools, clock);
         Accounts = new Accounts(new FileStore(home.Sub("agents/accounts")), clock, profile);
         // A sign-in of a kind with no adapter installs it first, through the toolchain's own update (the owner's press; no console needed).
@@ -68,7 +68,7 @@ sealed class Units : IDisposable
         Delivery = new DeliveryUnit(new DeliveryOptions(Copies, locate, home.Sub("delivery/runs"), new Leases(new FileStore(home.Sub("delivery/leases")), clock), clock)
         {
             Agents = Fleet,
-            Held = new HeldProcesses(home.Sub("delivery/held"), clock),
+            Held = new HeldProcesses(home.Sub("delivery/held")),
             Answerers = new Answerers(Work, places, clock),   // a requirement asked, and a landing judged, at the place of the run's repository
             Casting = casts,
             Builder = Builder, Inquirer = new AgentInquirer(Fleet),
@@ -102,7 +102,7 @@ sealed class Units : IDisposable
         }, TaskScheduler.Default);
         foreach (var (quest, repo) in Work.Held(LinesUnit.Taker)) StartLine(quest, repo);   // a start a host's end cut short goes on; a line held is itself
         AccountRows = new AccountRows(Accounts, Fleet, clock);
-        Setup = new Setup(new DoctrineCommand(new HeldProcesses(home.Sub("setup/held"), clock)), Copies.PushAsync, casts, repo => Families.Of(casts.Of(CastRoles.Builder, repo) is { } row ? new AgentId(row.Agent) : Builder));
+        Setup = new Setup(new DoctrineCommand(new HeldProcesses(home.Sub("setup/held"))), Copies.PushAsync, casts, _ => Families.Of(Builder));   // the family of the default builder, where no row casts one
         Sources = [AccountRows, Copies.Rows, .. Work.Rows, Delivery.Rows, Lines.Rows, Plugins.Rows, Plugins.Served, new StalledRows(Bus, clock)];   // the last: each subject the bus parked
     }
 

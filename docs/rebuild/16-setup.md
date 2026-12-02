@@ -41,8 +41,7 @@ its `daoris.json` or `daoris.lock`, or the casting of its roles moved; Apply rea
 - **What it warns of**, never a stop (the owner decides): a reader family that is the builder's (it never reads its builder's work), and a reader role cast to
   an agent of the builder's family (the holder path passes over no family, so that agent would read its own family's work), each a short title and a detail
   that says where the reader requirement goes when no family named can read: the reader role's holder, then the supervisor, then the owner. The builder's family
-  is read by Setup and Delivery alike: the family of the agent the repository's casting names as its builder, else the one every line builds with (`Units.Builder`); a builder chosen per run
-  after a hand-over is a follow-up. The readers row and the reader role's row each name the other.
+  is read by Setup and Delivery from the same casting: Setup reads the draft over the casting (the `cast/builder` choice, else the default builder `Units.Builder`), and a line builds with the agent the builder row covering its repository casts, else `Units.Builder`; a builder handed over to another agent is not seen until the makers of a run are wired (`Places.MakersOfRun`, the next slice), which checks the reader against every agent that built the run. The readers row and the reader role's row each name the other.
 - **What the owner accepts**: one commit on the line, as whom it commits (the repository's own identity, else Daoris's: an item, never a stop), with its message (the first set-up's where the repository had no declaration, else what changes: *set
   the syntax gate*); the push where chosen; the doctrine's managed block
   and skills; the rows written to this machine's casting.

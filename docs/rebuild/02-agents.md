@@ -36,7 +36,7 @@ public sealed record ProcessSpec(string Program, IReadOnlyList<string> Arguments
 
 public sealed class HeldProcesses
 {
-    public HeldProcesses(string recordsFolder, IClock clock);
+    public HeldProcesses(string recordsFolder);
     public HeldProcess Start(ProcessSpec spec, string owner);   // records pid, start time and owner beside it, for the toolchain's live programs
 }
 public sealed class HeldProcess : IAsyncDisposable

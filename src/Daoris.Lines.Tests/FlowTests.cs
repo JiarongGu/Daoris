@@ -32,7 +32,7 @@ public class FlowTests
         await world.Until(line, f => f.OfType<Settled>().Count() == 2, "the builder's turn on it");
         Assert.DoesNotContain(world.Facts(line).OfType<Said>(), s => s.Key == Line.NudgeKey);   // not a red the streak counts: it waits for the owner's word
         await World.RowWhere(world.Lines.Rows, r => r.Kind == "story" && r.Title.Words?.Key == "lines.story.red.stopped");   // said in the catalogue's words
-        await world.Lines.SayAsync(line, "stub:build c.txt again", Level.Ordinary, LinesOptions.Owner, Bound);
+        await world.Lines.SayAsync(line, "stub:build c.txt again", Level.Ordinary, world.Actors.Owner, Bound);
         await world.Until(line, f => f.OfType<Submitted>().Count() == 2, "the builder submitted again");
 
         world.Repo.Git("branch", "prove/" + run.Value, world.Facts(line).OfType<Submitted>().Last().Commit);   // the proof copy's branch a gate leaves, its tip unlanded
@@ -81,7 +81,7 @@ public class FlowTests
         using var world = new World();
         var line = await world.Start("Add b", "stub:build b.txt feature");
         await world.Until(line, f => f.OfType<Settled>().Any(), "the first turn's end");
-        await world.Lines.SayAsync(line, """stub:ask Bash {"command":"rm -rf out"}""", Level.Ordinary, LinesOptions.Owner, Bound);
+        await world.Lines.SayAsync(line, """stub:ask Bash {"command":"rm -rf out"}""", Level.Ordinary, world.Actors.Owner, Bound);
         var card = await World.RowWhere(world.WorkRows("question"), r => r.Kind == "question" && r.State == RowState.NeedsYou);
 
         await world.Delivery.LookAsync(Bound);   // the run lands the commit while the ask waits

@@ -17,7 +17,7 @@ public class HeldProcessesTests : IDisposable
     readonly HeldProcesses held;
     readonly List<HeldProcess> started = new();
 
-    public HeldProcessesTests() => held = new HeldProcesses(dir.Sub("records"), clock);
+    public HeldProcessesTests() => held = new HeldProcesses(dir.Sub("records"));
 
     public void Dispose()
     {

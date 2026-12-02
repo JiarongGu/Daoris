@@ -46,7 +46,7 @@ public sealed partial class Plugins : IRoutes, IAsyncDisposable
     {
         this.options = options;
         Directory.CreateDirectory(options.Folder);
-        Held = new HeldProcesses(Path.Combine(options.Folder, "held"), options.Clock);
+        Held = new HeldProcesses(Path.Combine(options.Folder, "held"));
         facts = new FactLog<PluginFact>(options.Folder, "plugins", options.Clock);
         self = options.Actors.Mint(ActorKind.Job, null, false, new ActorScope("plugins"));
         rows = new PluginRows(this, options.Clock);

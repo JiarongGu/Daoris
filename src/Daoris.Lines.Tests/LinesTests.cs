@@ -22,13 +22,13 @@ public class LinesTests
     public async Task A_line_builds_with_the_agent_the_builder_row_casts_and_with_the_default_builder_where_no_row_covers_it()
     {
         using var world = new World(max: 2);
-        var quiet = world.SignInQuiet();
+        world.SignInQuiet();
         var plain = await world.Lines.StartAsync(await world.Quest("Add a", "stub:say done"), World.Id, Bound);
         world.BuilderCast = new Casted("stub-quiet", "any", null, null);
         var cast = await world.Lines.StartAsync(await world.Quest("Add b", "stub:say done"), World.Id, Bound);
 
         Assert.Equal("stub", world.Facts(plain).OfType<Started>().Single().Agent);
-        Assert.Equal(("stub-quiet", quiet.Value), (world.Facts(cast).OfType<Started>().Single().Agent, world.Facts(cast).OfType<PartOpened>().First().AccountId));
+        Assert.Equal(("stub-quiet", "stub-quiet"), (world.Facts(cast).OfType<Started>().Single().Agent, world.Facts(cast).OfType<PartOpened>().First().Agent));
     }
 
     [Fact]
@@ -127,7 +127,7 @@ public class LinesTests
         for (var i = 0; i < 21; i++) await world.Work.AnswerAsync(await world.Work.AskAsync(new Question($"t{i}", "m", null, true, "?", "y", "n", "l", "h", world.Clock.Now.AddHours(1), line.Value) { ActKind = Daoris.Access.Request.Ask }, world.Actors.Owner, Bound), Daoris.Kernel.Outcome.Pass, "yes", world.Actors.Owner, Bound);
         await counted;
 
-        await world.Lines.SayAsync(line, "think some more", Level.Ordinary, "owner", Bound);   // the supervisor is asked once for a streak of commitless turns
+        await world.Lines.SayAsync(line, "think some more", Level.Ordinary, world.Actors.Owner, Bound);   // the supervisor is asked once for a streak of commitless turns
         await world.Until(line, f => f.OfType<Settled>().Count() == 3, "a third commitless turn, dealt with");
         Assert.Single(world.Supervision.Asked);
         Assert.Equal("lines.waits.nobody", (await World.RowWhere(world.Lines.Rows, r => r.Kind == "line")).WaitsOn!.Words!.Key);   // still said, though not asked again
@@ -213,7 +213,7 @@ public class LinesTests
     {
         using var world = new World();
         var line = await world.Start("Add w", "stub:hold");   // the first turn is held until `release` exists
-        await world.Lines.SayAsync(line, "stub:build w.txt hello", Level.Ordinary, "owner", Bound);
+        await world.Lines.SayAsync(line, "stub:build w.txt hello", Level.Ordinary, world.Actors.Owner, Bound);
         await world.Until(line, _ => world.Turns(line) == "1", "the held turn begun: the stub counts it when its prompt arrives, after the word was said");
         Assert.False(world.Facts(line).OfType<Delivered>().Any());
 
@@ -232,14 +232,14 @@ public class LinesTests
         await world.Until(line, f => f.OfType<Asked>().Any(), "two commitless turns");
         Assert.Equal("second", world.Facts(line).OfType<TurnEnded>().First().Last.Trim());   // a call between two messages ends the first
 
-        await world.Lines.SayAsync(line, "stub:say " + new string('y', 5_000), Level.Ordinary, "owner", Bound);
+        await world.Lines.SayAsync(line, "stub:say " + new string('y', 5_000), Level.Ordinary, world.Actors.Owner, Bound);
         await world.Until(line, f => f.OfType<TurnEnded>().Count() == 3, "the long message's turn");
         var turn = world.Facts(line).OfType<TurnEnded>().Last();
         Assert.Equal((4_000, 5_000), (turn.Last.Length, File.ReadAllText(turn.Rest!).Length));
         var output = await World.RowWhere(world.Lines.Rows, r => r.Kind == "output" && r.Title.Authored?.Length > 4_000);
         Assert.Equal((new string('y', 4_000) + "…", true), (output.Title.Authored, Brief.Of(LineState.Of(world.Facts(line).Select(f => (world.Clock.Now, f))), 100_000).Contains(turn.Rest!)));   // no row names the file
 
-        await world.Lines.SayAsync(line, "stub:quiet", Level.Ordinary, "owner", Bound);
+        await world.Lines.SayAsync(line, "stub:quiet", Level.Ordinary, world.Actors.Owner, Bound);
         await world.Until(line, f => f.OfType<TurnEnded>().Count() == 4, "a turn that says nothing");
         Assert.Equal("", world.Facts(line).OfType<TurnEnded>().Last().Last);   // never the last message of the turn before
     }
@@ -249,11 +249,11 @@ public class LinesTests
     {
         using var world = new World();
         var line = await world.Start("Add n", "stub:wait");   // the turn runs until it is cancelled
-        await world.Lines.SayAsync(line, "a claim", Level.Now, "helper", Bound);
+        await world.Lines.SayAsync(line, "a claim", Level.Now, world.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("helper")), Bound);
         Assert.Equal(Level.Ordinary, world.Facts(line).OfType<Said>().Single().Level);
         Assert.False(world.Facts(line).OfType<PartEnded>().Any());
 
-        await world.Lines.SayAsync(line, "stub:build n.txt now", Level.Now, "owner", Bound);
+        await world.Lines.SayAsync(line, "stub:build n.txt now", Level.Now, world.Actors.Owner, Bound);
         await world.Until(line, f => f.OfType<Submitted>().Any(), "the work after the stop submitted");
 
         var facts = world.Facts(line);

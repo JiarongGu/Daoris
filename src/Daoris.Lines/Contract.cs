@@ -17,9 +17,9 @@ public interface ILines
 {
     /// <summary>Takes the quest, starts its run, opens the builder on the run's copy.</summary>
     Task<LineId> StartAsync(QuestId quest, RepoId repo, CancellationToken ct);
-    Task SayAsync(LineId line, string words, Level level, string by, CancellationToken ct);
+    Task SayAsync(LineId line, string words, Level level, Actor by, CancellationToken ct);
     /// <summary>The next part on another agent, briefed.</summary>
-    Task HandOverAsync(LineId line, AgentId agent, string by, CancellationToken ct);
+    Task HandOverAsync(LineId line, AgentId agent, Actor by, CancellationToken ct);
     Task StopAsync(LineId line, string reason, CancellationToken ct);
     /// <summary>Kind `line`, its parts as children (rows of kind `part`).</summary>
     IRowSource Rows { get; }

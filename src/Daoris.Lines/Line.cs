@@ -162,11 +162,19 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
     /// <summary>Opens the builder of a line that has no part; a failure is a wait its timer retries, and is told to the caller too.</summary>
     public Task OpenFirstPartAsync(CancellationToken ct) => WithGate(() => OpenFirstHeldAsync(true), ct);
 
+    /// <summary>The account the builder row names (by its name) among the accounts of the agent the line starts on; none where the row says `any` or names none.</summary>
+    AccountId? CastAccount()
+    {
+        var state = State;
+        if (Options.Casting.Of(CastRoles.Builder, new RepoId(state.Started.Repo)) is not { Account: not "any" } cast || cast.Agent != state.Started.Agent) return null;
+        return Options.Accounts.Of(AgentOf(state)).Select(a => a.Id).FirstOrDefault(id => Options.AccountName(id) == cast.Account);
+    }
+
     /// <summary>The same, the gate held; a line a look found part-less may have been given its part meanwhile.</summary>
     async Task OpenFirstHeldAsync(bool rethrow)
     {
         if (State.Parts.Count > 0) return;
-        try { await OpenPartAsync("start", BriefedPrompt(State), null, Options.Accounts.PickedFor(new LineId(id)), Life); }
+        try { await OpenPartAsync("start", BriefedPrompt(State), null, Options.Accounts.PickedFor(new LineId(id)) ?? CastAccount(), Life); }
         catch (Exception e) when (e is not OperationCanceledException)
         {
             Failed(e);

@@ -145,7 +145,7 @@ sealed class Rig : IDisposable
         Slots = new Daoris.Copies.Copies(new CopiesOptions(_ => Repo.Folder, Scratch.Sub("root"), Scratch.Sub("copies-state")) { Max = max });
         Accounts = new Accounts(new FileStore(Scratch.Sub("accounts")), Clock, TestAgents.All);
         var stub = Path.Combine(AppContext.BaseDirectory, "Daoris.Agents.Stub" + (OperatingSystem.IsWindows() ? ".exe" : ""));
-        fleet = new AgentFleet(Accounts, new HeldProcesses(Scratch.Sub("agent-records"), Clock), Clock, new AgentFleetOptions
+        fleet = new AgentFleet(Accounts, new HeldProcesses(Scratch.Sub("agent-records")), Clock, new AgentFleetOptions
         {
             Toolchain = TestAgents.Pointing(Scratch.Sub("toolchain-home"), stub, "stub", "stub-quiet"),
             Zone = TimeZoneInfo.Utc,

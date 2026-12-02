@@ -36,12 +36,12 @@ public sealed partial class Delivery
         }
     }
 
-    /// <summary>A gate's run through the one bounded run (`HeldProcesses.RunAsync`): each line as rows may show it into the run's log (none for a check, which
-    /// passes no tree) and its last lines; ended at the limit.</summary>
     /// <summary>The machine's heavy place for a gate marked heavy (waiting for one to come free); none for any other.</summary>
     async Task<Lease?> HeavyPlaceAsync(Gate gate, string holder, string reason, string token, CancellationToken ct) =>
         gate.Heavy ? await options.Leases.TakeAsync("heavy", options.HeavyPlaces, holder, reason, token, ct) : null;
 
+    /// <summary>A gate's run through the one bounded run (`HeldProcesses.RunAsync`): each line as rows may show it into the run's log (none for a check, which
+    /// passes no tree) and its last lines; ended at the limit.</summary>
     async Task<Result> RunGateAsync(string id, Gate gate, string copyPath, string? tree, TimeSpan limit, CancellationToken ct, Action<string>? heard = null)
     {
         var words = SplitCommand(gate.Run);

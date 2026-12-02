@@ -21,9 +21,9 @@ public sealed class Copies : ICopies, IDisposable
     {
         this.options = options;
         clock = options.Clock ?? new SystemClock();
-        runner = new Lazy<GitRunner>(() => new GitRunner(new HeldProcesses(Path.Combine(options.State, ".network", "held"), clock),
+        runner = new Lazy<GitRunner>(() => new GitRunner(new HeldProcesses(Path.Combine(options.State, ".network", "held")),
             new Leases(new FileStore(Path.Combine(options.State, ".network", "leases")), clock), TimeSpan.FromMinutes(2)));
-        scripts = new Lazy<HeldProcesses>(() => new HeldProcesses(Path.Combine(options.State, ".scripts", "held"), clock));
+        scripts = new Lazy<HeldProcesses>(() => new HeldProcesses(Path.Combine(options.State, ".scripts", "held")));
         rows = new CopyRows(StartAllAsync, Keepers, clock, options.OpenFolder);
         foreach (var folder in new[] { options.Root, options.State }.Where(Directory.Exists).SelectMany(Directory.GetDirectories))
             if (Valid(Path.GetFileName(folder))) For(new RepoId(Path.GetFileName(folder)));

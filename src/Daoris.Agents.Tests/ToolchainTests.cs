@@ -47,7 +47,7 @@ public class ToolchainTests : IDisposable
     {
         registry = new Published(dir.Sub("registry"));
         toolchain = new Toolchain(dir.Sub("home"));
-        held = new HeldProcesses(dir.Sub("records"), new FakeClock());
+        held = new HeldProcesses(dir.Sub("records"));
     }
 
     public void Dispose() => dir.Dispose();

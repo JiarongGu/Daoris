@@ -55,7 +55,7 @@ public class RealAgentTests(ITestOutputHelper output) : IDisposable
     {
         var clock = new SystemClock();
         var accounts = new Accounts(new FileStore(dir.Sub("store")), clock);
-        using var fleet = new AgentFleet(accounts, new HeldProcesses(dir.Sub("records"), clock), clock, new AgentFleetOptions
+        using var fleet = new AgentFleet(accounts, new HeldProcesses(dir.Sub("records")), clock, new AgentFleetOptions
         {
             Toolchain = Installed(),
             OpenTimeout = Bound,
@@ -118,7 +118,7 @@ public class RealAgentTests(ITestOutputHelper output) : IDisposable
     {
         var clock = new SystemClock();
         var accounts = new Accounts(new FileStore(dir.Sub("store")), clock);
-        using var fleet = new AgentFleet(accounts, new HeldProcesses(dir.Sub("records"), clock), clock, new AgentFleetOptions
+        using var fleet = new AgentFleet(accounts, new HeldProcesses(dir.Sub("records")), clock, new AgentFleetOptions
         {
             Toolchain = Installed(),
         });

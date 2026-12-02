@@ -12,8 +12,7 @@ public sealed class HeldProcesses
 
     readonly FileStore records;
 
-    /// <summary>The clock is no longer read here; it stays in the signature while other units' tests construct this with one.</summary>
-    public HeldProcesses(string recordsFolder, IClock clock) => records = new FileStore(recordsFolder);
+    public HeldProcesses(string recordsFolder) => records = new FileStore(recordsFolder);
 
     /// <summary>One bounded run, the one way a gate or a builder's script runs: each line of both streams handed to <paramref name="heard"/> as it comes (from two
     /// readers at once), a line past the spec's MaxLine said cut and its stream read on to its end, so a long line never stalls the writer; at the deadline its tree
@@ -111,14 +110,15 @@ public sealed class HeldProcesses
         records.Write(child.Id.ToString(), new ProcessRecord(child.Id, child.Started, owner, spec.Program));
 
     /// <summary>Whether the process with this pid, started at <paramref name="start"/>, still runs: a pid reused by a later process is not it.</summary>
-    internal static bool IsRunning(int pid, DateTimeOffset start)
+    internal static bool IsRunning(int pid, DateTimeOffset start, bool whenUnreadable = false)
     {
         try
         {
             using var process = Process.GetProcessById(pid);
             return (new DateTimeOffset(process.StartTime) - start).Duration() <= SameStart && !process.HasExited;
         }
-        catch (Exception e) when (e is ArgumentException or InvalidOperationException or Win32Exception) { return false; }
+        catch (Win32Exception) { return whenUnreadable; }   // its start cannot be read (access denied): a caller that must not take what a live one holds says it lives
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException) { return false; }
     }
 
     /// <summary>When the process with this pid started; null where it cannot be read.</summary>

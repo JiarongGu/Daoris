@@ -6,7 +6,7 @@ namespace Daoris.Copies.Tests;
 public class GitRunnerTests
 {
     static GitRunner Runner(Scratch scratch, IReadOnlyDictionary<string, string?>? inherited = null) =>
-        new(new HeldProcesses(scratch.Sub("held"), new FakeClock()), new Leases(new FileStore(scratch.Sub("leases")), new FakeClock()),
+        new(new HeldProcesses(scratch.Sub("held")), new Leases(new FileStore(scratch.Sub("leases")), new FakeClock()),
             TimeSpan.FromSeconds(60), inherited);
 
     [Fact]

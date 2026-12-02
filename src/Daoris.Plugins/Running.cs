@@ -58,15 +58,10 @@ public sealed partial class Plugins
     readonly Dictionary<string, (string Id, string Entry)> rowsAsked = [];   // each open request about a plugin's rows, and the entry it asks about
     readonly CancellationTokenSource life = new();
 
-    /// <summary>Whether the plugin's process runs now.</summary>
+    /// <summary>When the plugin's process started, null while none runs: what its row shows.</summary>
     internal DateTimeOffset? RunningSince(string id)
     {
         lock (gate) return running.TryGetValue(id, out var r) ? r.Since : null;
-    }
-
-    internal bool IsRunning(string id)
-    {
-        lock (gate) return running.ContainsKey(id);
     }
 
     public string Ask(string kind, RouteCall call, string subject, Actor asker, DateTimeOffset deadline)

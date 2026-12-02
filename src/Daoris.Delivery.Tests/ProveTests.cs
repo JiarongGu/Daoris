@@ -145,7 +145,7 @@ public class ProveTests
     }
 
     [Fact]
-    public async Task A_reader_is_never_of_the_family_of_the_agent_the_repositorys_casting_names_as_its_builder()
+    public async Task A_reader_is_never_of_the_family_of_the_agent_the_builder_row_casts_which_is_the_agent_the_line_builds_with()
     {
         using var rig = new Rig(Readers(), files: Brief("PASS"));
         rig.Builder = new AgentId("stub");   // what the line builds with where nothing is cast: the casting overrides it
