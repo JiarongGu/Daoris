@@ -129,7 +129,7 @@ public class PortTests
         Cast(s, "supervisor", "machine");
         Assert.NotNull(await supervision.AskAsync("build", "l1", "two turns, no commit", Ct));
         var row = (await Rows.Of(work, "question", 1)).Values.Single();
-        Assert.Equal("supervisor", (await Rows.Of(work, "request", 1)).Values.Single().WaitsOn!.Words!.Parts!["who"].Args!["role"]);   // its request says who answers
+        Assert.Equal("role.supervisor", (await Rows.Of(work, "request", 1)).Values.Single().WaitsOn!.Words!.Parts!["who"].Parts!["role"].Key);   // its request says who answers
 
         var id = new QuestionId(Id(row));
         await work.BindHolderAsync(id, builder.Id, work.Unanswered().Single(q => q.Id == id.Value).Holder!, Ct);   // even a maker bound as the holder

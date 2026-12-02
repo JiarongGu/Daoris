@@ -108,7 +108,7 @@ public class PermissionTests
         // The rail's Calls card: the ask with the judge's verdict (the role it gave the ask to) and who settled it, the holder's own actor.
         var call = await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Class == "permission");
         var words = call.Title.Words!;
-        Assert.Equal(("work.kind.remote.push", "lines.verdict.role", "reviewer"), (words.Parts!["kind"].Key, words.Parts["verdict"].Key, words.Parts["verdict"].Args!["role"]));
+        Assert.Equal(("work.kind.remote.push", "lines.verdict.role", "reviewer"), (words.Parts!["kind"].Key, words.Parts["verdict"].Key, words.Parts["verdict"].Parts!["role"].Args!["role"]));
         Assert.Equal(("actor.holder", expected == VerdictKind.AllowOnce ? "outcome.pass" : "outcome.red"), (call.Detail!.Words!.Parts!["by"].Key, call.Detail.Words.Parts["outcome"].Key));
         Assert.Equal(expected == VerdictKind.AllowOnce ? RowState.Done : RowState.Failed, call.State);
         Assert.StartsWith("request/", Assert.Single(call.Children));   // the request its question opened stands under it

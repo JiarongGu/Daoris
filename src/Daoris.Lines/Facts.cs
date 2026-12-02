@@ -49,7 +49,7 @@ public sealed record MoveFailed(string Why) : LineFact;
 /// <summary>The tier that actually ran, as the agent acknowledged it.</summary>
 public sealed record PartTier(int Part, string? Ran) : LineFact;
 /// <summary>Key names where a word came from (a red's answer), so a replay of that source adds it once.</summary>
-public sealed record Said(int Word, string Words, Level Level, string By, string? Key) : LineFact;
+public sealed record Said(int Word, string Words, Level Level, string By, string? Key, string? Red = null) : LineFact;   // Red: the requirement a word Delivery relays is about
 public sealed record Sending(int Word) : LineFact;
 public sealed record Delivered(int Word) : LineFact;
 /// <summary>Saying the word failed: it is held again, for the next turn's end.</summary>

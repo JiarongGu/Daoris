@@ -82,7 +82,7 @@ static class DeskTools
                 f => Setup.Keys.Contains(f["setting"]) ? Setting(Registered(f), f["setting"], f["value"], Say("host.desk.setting", ("repository", f["repository"]), ("setting", f["setting"]), ("value", f["value"])))
                     : throw new ArgumentException($"there is no set-up setting {f["setting"]}; the settings are {keys}")),
             new("propose_cast", $"Propose who holds a role ({roles}) at a repository: an agent, with any of its accounts.", ["repository", "role", "agent"],
-                f => CastRoles.All.Contains(f["role"]) ? Setting(Registered(f), $"cast/{f["role"]}", $"{f["agent"]}/any", Say("host.desk.cast", ("repository", f["repository"]), ("role", f["role"]), ("agent", f["agent"])))
+                f => CastRoles.All.Contains(f["role"]) ? Setting(Registered(f), $"cast/{f["role"]}", $"{f["agent"]}/any", new Text(Say("host.desk.cast", ("repository", f["repository"]), ("agent", f["agent"])).Words! with { Parts = new Dictionary<string, Words> { ["role"] = Wording.Role(f["role"]) } }, null))
                     : throw new ArgumentException($"there is no role {f["role"]}; the roles are {roles}")),
         ];
         var front = new Desk(units.Accounts, units.Fleet, clock, new DeskOptions(home.Sub("desk"), units.Actors, tools, Read, Cast, record));

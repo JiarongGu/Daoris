@@ -27,6 +27,8 @@
   "delivery.refused.verb": { "en": "This row does not offer {verb}", "zh": "该行不提供“{verb}”操作" },
   "delivery.refused.row": { "en": "No run is shown as {id}", "zh": "没有名为 {id} 的交付" },
   "delivery.setup.stop.unparsed": { "en": "daoris.json cannot be read: {why}", "zh": "无法读取 daoris.json：{why}" },
+  "delivery.setup.warn.family": { "en": "The readers name {family}, the family of the builder ({agent}): a reader is never of the builder's family, so {family} never reads here, and with no other family named the reader requirement would have no answerer", "zh": "审阅家族中有 {family}，它是构建者（{agent}）的家族：审阅者从不与构建者同族，所以 {family} 在这里从不审阅；若没有列出其他家族，审阅要求将无人回答" },
+  "delivery.setup.warn.cast": { "en": "The reader role is cast to {agent}, of the builder's family ({family}): a reader is never of the builder's family, so this cast would never answer the reader requirement", "zh": "审阅者角色分配给了 {agent}，它与构建者同属 {family} 家族：审阅者从不与构建者同族，所以这项分配永远不会回答审阅要求" },
   "delivery.setup.stop.not-git": { "en": "{path} is not a git checkout", "zh": "{path} 不是 git 检出" },
   "delivery.setup.stop.no-line": { "en": "This repository has no line {line}", "zh": "该仓库没有主线 {line}" },
   "delivery.setup.stop.off-line": { "en": "The main checkout is on {branch}: check out {line} first, where the set-up commits", "zh": "主检出在 {branch} 上：请先检出 {line}，配置会提交到那里" },

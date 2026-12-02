@@ -145,7 +145,7 @@ public class ProveTests
         Assert.Equal([child.Id], rows.Single(r => r.Kind == "run").Children);
         Assert.Equal((Shape.Run, Shape.Requirement), (rows.Single(r => r.Kind == "run").Shape, child.Shape));
         var by = child.Detail!.Words!.Parts!["by"];
-        Assert.Equal((RowState.Failed, "delivery.evidence.agent", "actor.holder", "reader", "stub-quiet"), (child.State, child.Detail.Words.Key, by.Key, by.Args!["role"], by.Args["agent"]));
+        Assert.Equal((RowState.Failed, "delivery.evidence.agent", "actor.holder", "role.reader", "stub-quiet"), (child.State, child.Detail.Words.Key, by.Key, by.Parts!["role"].Key, by.Args!["agent"]));
         Assert.NotNull(child.Evidence.Tier);
     }
 

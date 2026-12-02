@@ -5,10 +5,11 @@ namespace Daoris.Kernel.Rows;
 // The row contract the window shares with every unit that has something to show (docs/rebuild/09-rows.md). No domain word lives here.
 
 /// <summary>A catalogue key and its arguments; Parts are arguments that are themselves words (an actor in a sentence), each said in the reader's language in its place, in one pass
-/// with the arguments. A part carries no parts of its own, checked at construction.</summary>
+/// with the arguments. A part carries parts one level down (an actor its role) and those carry none, checked at construction.</summary>
 public sealed record Words(string Key, IReadOnlyDictionary<string, string>? Args = null, IReadOnlyDictionary<string, Words>? Parts = null)
 {
-    public IReadOnlyDictionary<string, Words>? Parts { get; init; } = Parts is null || Parts.Values.All(p => p.Parts is null) ? Parts : throw new ArgumentException("a part of words carries no parts of its own", nameof(Parts));
+    public IReadOnlyDictionary<string, Words>? Parts { get; init; } = Parts is null || Parts.Values.All(p => p.Parts is null || p.Parts.Values.All(q => q.Parts is null)) ? Parts
+        : throw new ArgumentException("a part of words carries parts one level down and no further", nameof(Parts));
 }
 
 /// <summary>Exactly one is set, checked at construction: chrome is translated (Words), authored content passes as written.</summary>

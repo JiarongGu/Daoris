@@ -53,9 +53,10 @@ public sealed record PlannedFile(string Path, string? Before, string? After, str
 public sealed record PlannedCast(string Role, Casted? Before, Casted? After, bool Removes);
 
 /// <summary>The plan of one repository's set-up: the values, the files and the casting rows it writes, what stops it, the tip it was read at and the
-/// repository's place. `Digest` binds an Apply to the plan it was shown: the line's tip, each file's text after, each casting row.</summary>
+/// repository's place; what it warns of (it never stops it: the owner decides) and the message of the commit it makes. `Digest` binds an Apply to the plan it
+/// was shown: the line's tip, each file's text after, each casting row.</summary>
 public sealed record SetupPlan(string Line, bool Push, bool Adopt, IReadOnlyList<Choice> Choices, IReadOnlyList<PlannedFile> Files, IReadOnlyList<PlannedCast> Casts,
-    IReadOnlyList<Words> Stops, string? Head, string Place)
+    IReadOnlyList<Words> Stops, string? Head, string Place, IReadOnlyList<Words> Warnings, string Message)
 {
     /// <summary>Apply is offered only when something changes and nothing stops it.</summary>
     public bool Ready => Stops.Count == 0 && Files.Count + Casts.Count > 0;
@@ -71,7 +72,7 @@ public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationT
 {
     public static readonly IReadOnlyList<string> Keys = ["line", "push", "gates", "readers", "generated", "doctrine"];
     public static readonly IReadOnlyList<string> Steps = ["check", "declaration", "doctrine", "commit", "push", "casting"];
-    public const string Message = "chore(daoris): set this repository up: how its work lands, and the doctrine its agents read";
+    public const string Message = "chore(daoris): set this repository up: how its work lands";
 
     static readonly Dictionary<string, string> Defaults = new() { ["line"] = "main", ["push"] = "no", ["gates"] = "", ["readers"] = "", ["generated"] = "", ["doctrine"] = "no" };
     static readonly Regex Branch = new(@"^[A-Za-z0-9._/][A-Za-z0-9._/-]*$"), Family = new("^[a-z0-9-]+$");
@@ -130,7 +131,8 @@ public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationT
         var casts = Casting(repo, place, draft, choices, stops);
 
         var files = new List<PlannedFile>();
-        if (read is not null && bad.Count == 0 && Written(read, declared, choices, draft) is { } after) files.Add(new(Declaration.File, before, after));
+        var changed = choices.Where(c => Keys.Contains(c.Key) && c.Key != "doctrine" && (c.Source == Source.Chosen || draft.TryGetValue(c.Key, out var d) && d is null && declared.ContainsKey(c.Key))).ToList();
+        if (read is not null && bad.Count == 0 && Written(read, changed, choices, before is null) is { } after) files.Add(new(Declaration.File, before, after));
         Repository? git = null;
         try { git = new Repository(main); }
         catch (RepositoryNotFoundException) { }
@@ -149,8 +151,42 @@ public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationT
                 else files.AddRange(said.Files.Where(f => f.Path != Declaration.File).Select(f => new PlannedFile(f.Path, null, null, f.Sha)));
             }
             if (files.Count > 0) stops.AddRange(Blocks(git, main, Of("line"), files));   // a plan of casting rows alone changes no file of the repository
-            return new SetupPlan(Of("line"), Of("push") == "yes", Of("doctrine") == "yes", choices, files, casts, stops, head, place);
+            return new SetupPlan(Of("line"), Of("push") == "yes", Of("doctrine") == "yes", choices, files, casts, stops, head, place, Unread(Of("readers"), choices),
+                MessageOf(before is null, files.Any(f => f.After is null), changed));
         }
+    }
+
+    /// <summary>What would leave the reader requirement with no answerer, said and never a stop (the owner decides): a reader is never of the builder's family, so
+    /// a reader family that is the builder's never reads, and a reader role cast to an agent of the builder's family never answers.</summary>
+    static List<Words> Unread(string readers, List<Choice> choices)
+    {
+        string? Agent(string role) => choices.First(c => c.Key == $"cast/{role}").Value.Split('/')[0] is { Length: > 0 } agent ? agent : null;
+        var named = readers.Split(", ", StringSplitOptions.RemoveEmptyEntries);
+        if (named.Length == 0 || Agent("builder") is not { } builder) return [];
+        var (family, warned) = (Families.Of(new Daoris.Agents.AgentId(builder)), new List<Words>());
+        if (named.Contains(family, StringComparer.OrdinalIgnoreCase)) warned.Add(Say(DeliveryWords.SetupWarnFamily, ("family", family), ("agent", builder)));
+        if (Agent("reader") is { } reader && string.Equals(Families.Of(new Daoris.Agents.AgentId(reader)), family, StringComparison.OrdinalIgnoreCase))
+            warned.Add(Say(DeliveryWords.SetupWarnCast, ("agent", reader), ("family", family)));
+        return warned;
+    }
+
+    /// <summary>The commit's message: the first set-up's where the repository had no declaration, else what the plan changes, in the order of the choices.</summary>
+    static string MessageOf(bool fresh, bool adopts, IEnumerable<Choice> changed)
+    {
+        var said = changed.Select(c => (c.Key, c.Value) switch
+        {
+            ("line", var line) => $"land work on {line}",
+            ("push", "yes") => "push the line after a landing",
+            ("push", _) => "stop pushing the line",
+            ("gates", "") => "remove the gates",
+            ("gates", var gates) => Lines(gates).Select(l => l.Split(':')[0].Trim()).ToList() is var names ? $"set the {string.Join(", ", names)} gate{(names.Count > 1 ? "s" : "")}" : null,
+            ("readers", "") => "remove the readers",
+            ("readers", var families) => $"have {families} read the changes",
+            ("generated", "") => "clear the generated paths",
+            _ => "set the generated paths",
+        }).OfType<string>().ToList();
+        if (adopts) said.Add("adopt Daoris's doctrine");
+        return fresh ? Message + (adopts ? ", and the doctrine its agents read" : "") : said.Count == 0 ? Message : "chore(daoris): " + string.Join("; ", said);
     }
 
     /// <summary>Who drives, a choice per role, and the casting rows the draft changes at the repository's place: a pick writes the place's own row (keeping
@@ -266,7 +302,7 @@ public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationT
                     return Stop("commit", Say(DeliveryWords.SetupUnplanned, ("files", Listed(changed.Except(planned).Concat(planned.Except(changed))))), PutBack(main, ours));
                 if (Identity(git) is not { } by) return Stop("commit", Say(DeliveryWords.SetupIdentity), PutBack(main, ours));
                 Commands.Stage(git, planned);
-                git.Commit(Message, by, by);
+                git.Commit(plan.Message, by, by);
             }
             steps.Add(new("commit", plan.Files.Count > 0 ? StepOutcome.Done : StepOutcome.Skipped));
         }
@@ -354,13 +390,13 @@ public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationT
         _ => true,
     };
 
-    /// <summary>The declaration with the chosen and cleared values written into it, every other key kept; null where it would hold the same. Each value is
-    /// well formed.</summary>
-    static string? Written(JsonObject read, Dictionary<string, string> declared, List<Choice> choices, IReadOnlyDictionary<string, string?> draft)
+    /// <summary>The declaration with the chosen and cleared values (`changed`) written into it, every other key kept; null where it would hold the same. A
+    /// repository with none (`fresh`) is given one whatever, naming at least the line its work lands on and whether it is pushed. Each value is well formed.</summary>
+    static string? Written(JsonObject read, List<Choice> changed, List<Choice> choices, bool fresh)
     {
         var root = read.DeepClone().AsObject();
         JsonObject Delivery() => root["delivery"] as JsonObject ?? (JsonObject)(root["delivery"] = new JsonObject())!;
-        foreach (var choice in choices.Where(c => c.Key != "doctrine" && (c.Source == Source.Chosen || draft.TryGetValue(c.Key, out var d) && d is null && declared.ContainsKey(c.Key))))
+        foreach (var choice in changed)
         {
             var value = choice.Source == Source.Chosen ? choice.Value : null;
             switch (choice.Key)
@@ -384,7 +420,9 @@ public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationT
                 case "generated": Delivery()["generated"] = new JsonArray([.. Lines(value).Select(g => (JsonNode)g)]); break;
             }
         }
+        if (fresh && Delivery()["line"] is null) Delivery()["line"] = choices.First(c => c.Key == "line").Value;
+        if (fresh && Delivery()["push"] is null) Delivery()["push"] = choices.First(c => c.Key == "push").Value == "yes";
         if (root["delivery"] is JsonObject { Count: 0 }) root.Remove("delivery");
-        return JsonNode.DeepEquals(read, root) ? null : root.ToJsonString(Indented) + "\n";
+        return !fresh && JsonNode.DeepEquals(read, root) ? null : root.ToJsonString(Indented) + "\n";
     }
 }

@@ -7,6 +7,7 @@
   "copies.waits.ahead": { "en": "Waiting for the takes ahead of it", "zh": "等待排在前面的申请" },
   "copies.waits.you": { "en": "Its unsaved work cannot be kept yet", "zh": "其中未保存的工作暂时无法保存" },
   "copies.fact.folder": { "en": "Copy", "zh": "副本" },
+  "copies.fact.folder.held": { "en": "In use by this line", "zh": "这条线正在使用" },
   "copies.file": { "en": "+{added} −{removed}", "zh": "+{added} −{removed} 行" },
   "copies.file.binary": { "en": "binary", "zh": "二进制文件" },
   "copies.act.open-folder": { "en": "Open folder", "zh": "打开文件夹" },

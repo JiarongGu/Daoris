@@ -69,7 +69,7 @@ internal static class StoryRows
             var kind = new Words("work.kind." + call.Tool);   // a permission ask's kind, as the policy words it
             var title = call.Verdict is not { } verdict ? Say(LinesWords.CallTool, ("tool", call.Tool), ("words", FirstLine(call.Asked)))
                 : new Text(new Words(call.Asked.Length == 0 ? LinesWords.CallPermissionBare : LinesWords.CallPermission, new Dictionary<string, string> { ["paths"] = FirstLine(call.Asked) },
-                    new Dictionary<string, Words> { ["kind"] = kind, ["verdict"] = verdict.StartsWith("role:", StringComparison.Ordinal) ? new Words(LinesWords.VerdictRole, new Dictionary<string, string> { ["role"] = verdict[5..] }) : new Words(LinesWords.VerdictOwner) }), null);
+                    new Dictionary<string, Words> { ["kind"] = kind, ["verdict"] = verdict.StartsWith("role:", StringComparison.Ordinal) ? new Words(LinesWords.VerdictRole, null, new Dictionary<string, Words> { ["role"] = Wording.Role(verdict[5..]) }) : new Words(LinesWords.VerdictOwner) }), null);
             var detail = call.Reason is { } reason ? Say(reason)   // refused by Daoris with nobody asked
                 : call.Tool == "say" && call.Verdict is null ? Say(call.Outcome is null ? LinesWords.CallUnsupervised : LinesWords.CallTold)
                 : call.Outcome is { } o ? new Text(new Words(call.Words is null ? LinesWords.CallAnsweredBare : LinesWords.CallAnswered, call.Words is { } w ? new Dictionary<string, string> { ["words"] = FirstLine(w) } : null,
@@ -85,9 +85,12 @@ internal static class StoryRows
     {
         Started s => (Say(LinesWords.StoryStarted, ("title", s.Title)), null),
         PartOpened p => (Say(LinesWords.StoryPartOpened, ("agent", p.Agent), ("account", p.Account)), null),
-        Said s => (Text.Written(Cut(s.Words)), s.By switch { "lines" => Say(LinesWords.StorySaidLines), "delivery" => Say(LinesWords.StorySaidDelivery), _ => new Text(new Words(LinesWords.StorySaid, null, new Dictionary<string, Words> { ["by"] = Speaker(line, s.By) }), null) }),
+        // A red Delivery relays: what is red in words (a gate by its name), its output under it as written.
+        Said { By: "delivery", Red: { } red } s => (Text.Written(Cut(s.Words.StartsWith(red + IsRed, StringComparison.Ordinal) ? s.Words[(red.Length + IsRed.Length)..] : s.Words)),
+            red switch { "reader" => Say(LinesWords.StoryRedReader), "conflict" => Say(LinesWords.StoryRedConflict), "route" => Say(LinesWords.StoryRedRoute), _ => Say(LinesWords.StoryRedGate, ("gate", red)) }),
+        Said s => (Text.Written(Cut(s.Words)), s.By switch { "lines" => Say(LinesWords.StorySaidLines), _ => new Text(new Words(LinesWords.StorySaid, null, new Dictionary<string, Words> { ["by"] = Speaker(line, s.By) }), null) }),
         TurnEnded t => (Text.Written(Cut(t.Last)), Say(LinesWords.StoryTurn, ("part", t.Part.ToString(CultureInfo.InvariantCulture)))),
-        PartEnded e => (Say(LinesWords.StoryPartEnded, ("part", e.Part.ToString(CultureInfo.InvariantCulture)), ("how", e.How)), null),
+        PartEnded e => (new Text(new Words(LinesWords.StoryPartEnded, new Dictionary<string, string> { ["part"] = e.Part.ToString(CultureInfo.InvariantCulture) }, new Dictionary<string, Words> { ["how"] = LinesWords.Ended(e.How) }), null), null),
         Submitted s => (Say(LinesWords.StorySubmitted, ("commit", s.Commit)), null),
         Stopped s => (Say(LinesWords.StoryStopped, ("why", s.Reason)), null),
         LandedOn l => (Say(LinesWords.StoryLanded, ("tip", l.Tip)), null),
@@ -97,6 +100,9 @@ internal static class StoryRows
         TakenBack => (Say(LinesWords.StoryTakenBack), null),
         _ => (null, null),
     };
+
+    /// <summary>What joins a requirement's name to its findings in the word Delivery's red is relayed to the builder in.</summary>
+    public const string IsRed = " is red: ";
 
     /// <summary>A speaker of a line's story as the one wording of an actor says it: the owner, else an agent of that name on the line.</summary>
     static Words Speaker(string line, string by) => by == LinesOptions.Owner ? Kernel.Actors.Worded(ActorKind.Owner) : Kernel.Actors.Worded(ActorKind.Agent, by, line);

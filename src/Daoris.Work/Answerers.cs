@@ -35,7 +35,8 @@ public sealed class Answerers(Work work, Places? places = null, IClock? clock = 
             ? new Question($"delivery:{run.Value}", "none", null, true, $"Land {repo.Value}'s change {commit[..Math.Min(7, commit.Length)]} on its line?", "the change lands on the line",
                 "the change does not land and the run stops", "the line's session, where its builder made the change", "the risk policy makes landing these paths the owner's", deadline, subject)
                 { ActKind = Land, Evidence = $"{repo.Value} {commit}" }
-            : new Question($"delivery:{run.Value}", "none", role, false, $"{role}: {why}", ifYes, ifNo, "", "", deadline, subject);
+            : new Question($"delivery:{run.Value}", "none", role, false, $"{role}: {why}", ifYes, ifNo, "", "", deadline, subject)
+                { ActKind = Land, Evidence = $"{repo.Value} {commit}" };   // a decision code could not make (a conflict, an abandoned route) is about landing this commit
         question = question with { Place = place, Makers = where.Makers(run) };
         return (await work.AskAsync(question, Asker(run), ct)).Value;   // the one asked before while its answer is untaken
     }

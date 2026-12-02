@@ -17,7 +17,8 @@ internal static class DeliveryWords
     public const string SetupUnparsed = "delivery.setup.stop.unparsed", SetupNotGit = "delivery.setup.stop.not-git", SetupNoLine = "delivery.setup.stop.no-line", SetupOffLine = "delivery.setup.stop.off-line", SetupDirty = "delivery.setup.stop.dirty", SetupValue = "delivery.setup.stop.value",
         SetupDoctrine = "delivery.setup.stop.doctrine", SetupMissing = "delivery.setup.stop.missing", SetupLate = "delivery.setup.stop.late", SetupIgnored = "delivery.setup.stop.ignored", SetupIdentity = "delivery.setup.stop.identity", SetupCastUnreadable = "delivery.setup.stop.casting",
         SetupMoved = "delivery.setup.moved", SetupRefusedDoctrine = "delivery.setup.refused.doctrine", SetupRefusedLate = "delivery.setup.refused.late", SetupUnplanned = "delivery.setup.refused.unplanned",
-        SetupFault = "delivery.setup.refused.fault", SetupRefusedCasting = "delivery.setup.refused.casting", SetupRefusedPush = "delivery.setup.refused.push";
+        SetupFault = "delivery.setup.refused.fault", SetupRefusedCasting = "delivery.setup.refused.casting", SetupRefusedPush = "delivery.setup.refused.push",
+        SetupWarnFamily = "delivery.setup.warn.family", SetupWarnCast = "delivery.setup.warn.cast";
     public const string RefusedVerb = "delivery.refused.verb", RefusedRow = "delivery.refused.row";
 
     public static Words Say(string key, params (string Name, string Value)[] args) =>

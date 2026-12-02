@@ -686,7 +686,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
                             if (findings.Length > FindingsCap)
                                 findings = findings[..FindingsCap] + $"\n[The rest of the findings is in the file {Spill("red")(red.Findings)}]";
                             var key = $"red:{seen}";
-                            await Keep(state => state.Words.Any(w => w.Key == key) ? null : new Said(state.Words.Count + 1, $"{red.Requirement} is red: {findings}", Level.Ordinary, "delivery", key), Life);
+                            await Keep(state => state.Words.Any(w => w.Key == key) ? null : new Said(state.Words.Count + 1, $"{red.Requirement}{StoryRows.IsRed}{findings}", Level.Ordinary, "delivery", key, red.Requirement), Life);
                             break;
                         case Landed landed:
                             if (State.Landing is null) Append(new LandedOn(landed.Witness, line!, candidate ?? State.Submitted!));
