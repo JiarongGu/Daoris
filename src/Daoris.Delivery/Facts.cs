@@ -29,8 +29,9 @@ public sealed record Asked(string Requirement, string Answerer, DateTimeOffset? 
 /// <summary>The answer to the open ask. Key is what it was given for: the candidate's tree for a gate, its change for the reader and the owner.
 /// Tier is the model tier that ran, where a model read. Question names the holder's question it records, written before that question is taken.</summary>
 public sealed record Answered(string Requirement, Outcome Outcome, string? Findings, string Key = "", string? Tier = null, string Commit = "", string? Question = null) : RunFact;
-/// <summary>The run goes back to Build: what the requirement found, for the builder; Question, where a decision's yes sent it.</summary>
-public sealed record Red(string Requirement, string Findings, string Commit = "", string? Question = null) : RunFact;
+/// <summary>The run goes back to Build: what the requirement found, for the builder; Question, where a decision's yes sent it. Moved: a gate red on a
+/// candidate whose own `daoris.json` declares that gate otherwise, which runs as the line declares it all the same.</summary>
+public sealed record Red(string Requirement, string Findings, string Commit = "", string? Question = null, bool Moved = false) : RunFact;
 /// <summary>Why code could not act at a step; written once per reason, so its time is when the wait began.</summary>
 public sealed record Blocked(Step Step, string On, string Why, IReadOnlyList<string> Paths) : RunFact;
 /// <summary>The first line commit seen with the candidate on the line; written once.</summary>

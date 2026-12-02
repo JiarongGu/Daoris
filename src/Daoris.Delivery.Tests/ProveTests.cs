@@ -76,12 +76,11 @@ public class ProveTests
         var (run, _) = await Submitted(rig);
         await rig.Delivery.LookAsync(Bound);
         var red = rig.All(run).OfType<Red>().Single();
-        Assert.Equal((new[] { "src/a.js is missing", "~/x" }, false), (red.Findings.Split('\n'), red.Moved));   // the one rewrite the owner's card uses: no machine path
+        Assert.Equal(("src/a.js is missing\n~/x", false), (red.Findings, red.Moved));   // the one rewrite the owner's card uses: no machine path
 
         await rig.Delivery.SubmitAsync(run, rig.Commit("work", "daoris.json", Gates(script: "other.cjs")), Bound);   // main's declaration still runs the gate
         await rig.Delivery.LookAsync(Bound);
         Assert.True(rig.All(run).OfType<Red>().Last().Moved);
-        await Free(rig);
     }
 
     [Fact]

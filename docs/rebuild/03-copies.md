@@ -119,7 +119,10 @@ every 30 seconds, as the drive may have freed. Creation is `CopiesOptions` (`Loc
   machine path, and where the desktop gave the unit an opener (`CopiesOptions.OpenFolder`) the row offers *Open folder*, `open-folder`, which the desktop answers by opening the slot's folder)
   and, read in-process from the copy against its base (what it was cut from where known, else the main checkout's head, from their merge base), one of class `commit` for each commit
   beyond it, oldest first, and one of class `file` for each file that differs, committed or not, untracked ones too, with the lines added and removed (`copies.file`, `+2 −1`; `copies.file.binary`
-  for a file with no lines to count). The commits are read once for a head and a base and kept; the line counts are `PatchStats`, never a text patch. One timer for the source, not one
+  for a file with no lines to count); git's rename detection makes a rename one file, `old → new`, and a deletion is listed with the lines it took away. What a landed
+  commit brought is read from the commit alone (`WorkOfAsync`: from its first parent where it is a merge, else from where its work began), never from a copy, and once a
+  line has landed `TidyAsync` removes what Daoris made for it: the named branches (the line's, `prove/<run>`) and the slots' own `k-<n>`, where no slot holds them, and
+  every free slot, each only where Copies' proof finds what it holds on the line; any other branch, and one with unlanded work, stays. The commits are read once for a head and a base and kept; the line counts are `PatchStats`, never a text patch. One timer for the source, not one
   for each watcher, reads the held copies again every four seconds, since their work changes in their folders with no word to the keeper; a keeper's act asks for a refresh off its own
   thread, and a reading is made outside the row lock. Words in
   `src/Daoris.Copies/Words.json`, English and Chinese.

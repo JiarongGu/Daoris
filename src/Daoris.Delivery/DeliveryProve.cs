@@ -124,7 +124,7 @@ public sealed partial class Delivery
             var now = Fold(id);
             if (now.Stopped is not null || now.Candidate?.Commit != asked.Commit) return false;
             Append(id, new Answered(requirement, result.Outcome, result.Findings, RunState.KeyOf(requirement, asked), result.Tier, asked.Commit, question));
-            if (result.Outcome == Outcome.Red) Append(id, new Red(requirement, result.Findings ?? "", asked.Commit));
+            if (result.Outcome == Outcome.Red) Append(id, new Red(requirement, result.Findings ?? "", asked.Commit, Moved: result.Moved));
             return true;
         }
     }
@@ -148,4 +148,4 @@ public sealed partial class Delivery
 }
 
 /// <summary>What an answerer said: the outcome, its findings (a red's, or the words of a refusal) and the tier that ran where a model did.</summary>
-sealed record Result(Outcome Outcome, string? Findings, string? Tier);
+sealed record Result(Outcome Outcome, string? Findings, string? Tier, bool Moved = false);

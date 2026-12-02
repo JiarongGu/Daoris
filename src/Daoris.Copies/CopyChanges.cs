@@ -41,12 +41,30 @@ internal static class CopyChanges
                 Known[copy] = kept = new Kept(tip.Sha, from.Sha, found.Sha, commits);
             }
             var root = repo.Lookup<Commit>(kept.Root);
-            var stats = repo.Diff.Compare<PatchStats>(root.Tree, DiffTargets.Index | DiffTargets.WorkingDirectory);
-            var files = repo.Diff.Compare<TreeChanges>(root.Tree, DiffTargets.Index | DiffTargets.WorkingDirectory).Take(MostFiles)
-                .Select(e => (e.Path, stats[e.Path].LinesAdded, stats[e.Path].LinesDeleted, stats[e.Path].LinesAdded + stats[e.Path].LinesDeleted == 0 && IsBinary(copy, root, e.Path))).ToList();
+            var files = Files(repo.Diff.Compare<TreeChanges>(root.Tree, DiffTargets.Index | DiffTargets.WorkingDirectory, null, null, Renames),
+                repo.Diff.Compare<PatchStats>(root.Tree, DiffTargets.Index | DiffTargets.WorkingDirectory, null, null, Renames), path => IsBinary(copy, root, path));
             return new Seen(kept.Commits, files);
         }
         catch (Exception e) when (e is LibGit2SharpException or IOException or UnauthorizedAccessException) { return Seen.None; }
+    }
+
+    /// <summary>A rename (git's own detection) is one file, `old → new`, and a deletion is listed with the lines it took away.</summary>
+    static readonly CompareOptions Renames = new() { Similarity = SimilarityOptions.Renames };
+
+    static IReadOnlyList<(string Path, int Added, int Removed, bool Binary)> Files(TreeChanges changes, PatchStats stats, Func<string, bool> binary) =>
+        [.. changes.Take(MostFiles).Select(e => (Shown: e.Status == ChangeKind.Renamed ? $"{e.OldPath} → {e.Path}" : e.Path, Added: stats[e.Path]?.LinesAdded ?? 0, Removed: stats[e.Path]?.LinesDeleted ?? 0, e.Path))
+            .Select(f => (f.Shown, f.Added, f.Removed, f.Added + f.Removed == 0 && binary(f.Path)))];
+
+    /// <summary>What a landed commit brought: from its first parent where it is a merge, else from where its work began (the merge base with
+    /// <paramref name="from"/>), read from the commits alone.</summary>
+    public static LandedWork Landed(string main, string commit, string from)
+    {
+        using var repo = new Repository(main);
+        var tip = repo.Lookup<Commit>(commit) ?? throw CopyWords.Refuse($"'{commit}' names no commit", CopyWords.RefusedRepository, ("reason", "no such commit"));
+        var start = tip.Parents.Count() > 1 ? tip.Parents.First() : repo.Lookup<Commit>(from) is { } began ? repo.ObjectDatabase.FindMergeBase(began, tip) ?? began : tip.Parents.FirstOrDefault();
+        var files = Files(repo.Diff.Compare<TreeChanges>(start?.Tree, tip.Tree, Renames), repo.Diff.Compare<PatchStats>(start?.Tree, tip.Tree, Renames),
+            path => tip[path]?.Target is Blob blob ? blob.IsBinary : start?[path]?.Target is Blob was && was.IsBinary);
+        return new LandedWork(tip.Sha, tip.MessageShort, [.. files.Select(f => new FileChange(f.Path, f.Added, f.Removed, f.Binary))]);
     }
 
     /// <summary>A file with no line counted that holds a zero byte near its start (git's own test) is binary; one deleted is judged by what it was.</summary>

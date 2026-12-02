@@ -36,6 +36,10 @@ public sealed record CopyLease(string Id, RepoId Repo, string Branch, string Pat
 public sealed record SaveId(string Value);
 public sealed record Proof(Landing Answer, string How, string LineTip, IReadOnlyList<string> ConflictPaths);
 /// <summary>What merging a candidate into a line makes: the commit and its tree, empty where the two conflict (then the paths), and the tip it was made against.</summary>
+/// <summary>A file a change touched: its path (a rename `old → new`), the lines added and removed, or that it is binary.</summary>
+public sealed record FileChange(string Path, int Added, int Removed, bool Binary);
+/// <summary>What a landed commit brought to its line: the commit, its message's first line and the files it changed.</summary>
+public sealed record LandedWork(string Commit, string Message, IReadOnlyList<FileChange> Files);
 public sealed record MergeResult(string Commit, string Tree, string LineTip, IReadOnlyList<string> ConflictPaths);
 
 public interface ICopies
@@ -65,6 +69,11 @@ public interface ICopies
     /// <summary>The address of the repository's push remote (`origin`'s push URL, where PushAsync sends), read in-process with any user-info (a user, a
     /// password, a token) left out: what a route's plugin is told. Refuses, saying why, where there is none or it names a path on this machine.</summary>
     Task<string> RemoteAsync(RepoId repo, CancellationToken ct);
+    /// <summary>What a landed commit brought to its line, read from the commit and never from a copy (see <see cref="LandedWork"/>).</summary>
+    Task<LandedWork> WorkOfAsync(RepoId repo, string commit, string from, CancellationToken ct);
+    /// <summary>What Daoris made for a line that landed and no longer needs: the named branches and every copy's own (`k-&lt;n&gt;`) that no copy holds,
+    /// and every free copy, each only where Copies' proof finds what it holds on the line; any other branch, and one with unlanded work, stays.</summary>
+    Task TidyAsync(RepoId repo, string line, IReadOnlyList<string> branches, CancellationToken ct);
     /// <summary>Kind `copy` (09-rows.md).</summary>
     IRowSource Rows { get; }
 }

@@ -182,6 +182,30 @@ internal sealed class Keeper : IDisposable
         WakeAll();
     }
 
+    /// <summary>Once a line landed: each named branch and each slot's own (`k-&lt;n&gt;`) that no slot holds goes where <paramref name="landed"/> finds its tip on the
+    /// line, and each free slot whose head it finds there (what it held was saved when it was freed). Nothing else is touched, and nothing unlanded.</summary>
+    public async Task TidyAsync(string line, IReadOnlyList<string> branches, Func<string, bool> landed, CancellationToken ct)
+    {
+        await Locked(() =>
+        {
+            List<Slot> free;
+            lock (sync) free = [.. slots.Values.Where(s => s.Lease is null && s.Refused is null)];
+            foreach (var slot in free.Where(s => landed(SlotGit.HeadOf(PathOf(s.N))))) Discard(slot.N);
+            HashSet<string> held;
+            lock (sync) held = [.. slots.Values.Select(s => s.Branch).OfType<string>()];
+            SlotGit.Guard(() =>
+            {
+                using var git = SlotGit.OpenMain(main);
+                foreach (var branch in git.Branches.Where(b => !b.IsRemote && b.FriendlyName != line && !held.Contains(b.FriendlyName)
+                    && (branches.Contains(b.FriendlyName) || b.FriendlyName.StartsWith("k-", StringComparison.Ordinal) && int.TryParse(b.FriendlyName[2..], out _))).ToList())
+                    if (git.Head.CanonicalName != branch.CanonicalName && landed(branch.Tip.Sha)) git.Branches.Remove(branch);
+                return 0;
+            });
+            return 0;
+        }, ct);
+        WakeAll();
+    }
+
     // ---- inside, all under the gate ----
 
     async Task<T> Locked<T>(Func<T> act, CancellationToken ct)

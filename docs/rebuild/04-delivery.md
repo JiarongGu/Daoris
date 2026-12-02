@@ -81,7 +81,8 @@ proof nor the proof of the merge result sees them differ, and a generated file t
 
 - **Checks**: each gate runs as a process in the run's copy (the kernel's held processes), a heavy gate under the
   machine lease kind `heavy`, each with its deadline. A verdict is keyed by the candidate's tree and the gate's name, so a
-  candidate with the same tree reuses it. A red's findings are the last lines of its output, kept in the run's folder.
+  candidate with the same tree reuses it. A red's findings are the last lines of its output, kept in the run's folder, each line as a row may show it (the copy's root relative, the home `~`:
+  `CopyPaths.Scrubbed`). A red on a gate the candidate's own `daoris.json` declares otherwise says so (`Red.Moved`): the gate runs as the line declares it all the same.
 - **The reader**: an agent of another family than the builder's (Agents), started in the copy with a read-only answer to
   every permission ask, given the change against the line and the repository's brief; its last message begins `PASS` or
   `RED` and the rest are findings. A reading is keyed by the candidate's change: a clean replay keeps it.
