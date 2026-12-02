@@ -105,21 +105,27 @@ sealed class SettingRows
             own ? [new RowAct("clear", Say("work.setting.act.clear"), false)] : [], read, [.. options.Select(o => $"{id}/{o}")], Shape.Setting, "risk", null, form, value));
     }
 
-    static string RuleId(AskRule rule) => "rule/" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes($"{rule.Role}\n{rule.Place}\n{rule.Pattern}")))[..12].ToLowerInvariant();
+    static string RuleId(AskRule rule) =>
+        "rule/" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes($"{rule.Role}\n{rule.Place}\n{rule.Pattern}")))[..12].ToLowerInvariant();
 
-    /// <summary>The rules of the one ruler, one list: each its pattern in a field the owner's channel saves, its answer for its role in its scope as the card's "always"
-    /// said it, who made it (Daoris's default for a seed) and when, its uses and the last, the items of one menu setting each other answer (allowed, the owner, a role cast at its
-    /// place) and a held *Remove*.</summary>
+    /// <summary>The rules of the one ruler, one list: each labelled with its pattern and its answer for its role in its scope, as the card's "always" said it; who
+    /// made it (Daoris's default for a seed) and when, its uses and the last; its pattern in a field the owner's channel saves; the items of one menu setting each other
+    /// answer (allowed, the owner, a role cast at its place); and a held *Remove*.</summary>
     IEnumerable<Row> RuleRows(IReadOnlyList<AskRule> rules)
     {
         var cast = rules.Select(r => r.Place).Distinct().ToDictionary(p => p, p => reviewers(p));   // one casting read a place
-        return rules.Select(r => Made(new Row(RuleId(r), "rule", 0, new Text(WorkRows.RuleWords(r.Answer, r.Role, r.Place), null),
-            new Text(new Words(r.Used is null ? WorkWords.RuleUnused : WorkWords.RuleDetail, new Dictionary<string, string> { ["uses"] = r.Uses.ToString(CultureInfo.InvariantCulture),
-                ["used"] = r.Used?.ToString("u", CultureInfo.InvariantCulture) ?? "" }, new Dictionary<string, Words> { ["by"] = r.By == Policy.Seeded ? new Words(WorkWords.RuleSeed) : who(r.By) }), null),
-            RowState.Idle, null, r.By == Policy.Seeded ? null : r.Made, null, [.. new[] { Policy.Allow, Policy.Owner }.Concat(cast[r.Place].Select(x => Policy.Reviewed + x)).Where(a => a != r.Answer)
+        return rules.Select(r =>
+        {
+            var detail = new Words(r.Used is null ? WorkWords.RuleUnused : WorkWords.RuleDetail,
+                new Dictionary<string, string> { ["uses"] = r.Uses.ToString(CultureInfo.InvariantCulture), ["used"] = r.Used?.ToString("u", CultureInfo.InvariantCulture) ?? "" },
+                new Dictionary<string, Words> { ["by"] = r.By == Policy.Seeded ? new Words(WorkWords.RuleSeed) : who(r.By) });
+            var answers = new[] { Policy.Allow, Policy.Owner }.Concat(cast[r.Place].Select(x => Policy.Reviewed + x)).Where(a => a != r.Answer)
                 .Select(a => new RowAct(Answering + a, new Words(WorkWords.RuleAnswerAct, null, new Dictionary<string, Words> { ["answer"] = WorkRows.AnswerWords(a) }), true,
-                    Menu: Say(WorkWords.RuleAnswerMenu))), new RowAct("remove", Say(WorkWords.RuleRemove), true)], read, [], Shape.Setting, "risk",
-            Form: WorkRows.PatternForm(new RowAct("set", Say(WorkWords.RuleSet), false), r.Pattern))));
+                    Menu: Say(WorkWords.RuleAnswerMenu)));
+            return Made(new Row(RuleId(r), "rule", 0, new Text(WorkRows.RuleWords(r.Answer, r.Role, r.Place, pattern: r.Pattern), null), new Text(detail, null),
+                RowState.Idle, null, r.By == Policy.Seeded ? null : r.Made, null, [.. answers, new RowAct("remove", Say(WorkWords.RuleRemove), true)], read, [], Shape.Setting, "risk",
+                Form: WorkRows.PatternForm(new RowAct("set", Say(WorkWords.RuleSet), false), [r.Pattern])));
+        });
     }
 
     /// <summary>A risk option in words: a role by the one wording of a role, never its id.</summary>
@@ -192,9 +198,11 @@ sealed class SettingRows
         {
             if (policy.Standing().Rules.FirstOrDefault(r => RuleId(r) == row.Id) is not { } rule) return Say(WorkWords.RefusedRow);
             var typed = press.Payload is { ValueKind: JsonValueKind.Object } p && p.TryGetProperty(WorkRows.PatternField, out var v) ? v.GetString()?.Trim() : null;
-            if (press.Verb == "set" && string.IsNullOrEmpty(typed)) return Say(WorkWords.RefusedField);
             var answer = press.Verb.StartsWith(Answering, StringComparison.Ordinal) ? press.Verb[Answering.Length..] : null;
-            await policy.RuleAsync(rule, press.Verb == "set" ? rule with { Pattern = typed!, By = by.Id } : answer is null ? null : rule with { Answer = answer, By = by.Id }, by.Id, ct);
+            var pattern = press.Verb == "set" ? Policy.Checked(typed ?? "") : null;
+            Func<AskRule?, AskRule?> change = press.Verb == "remove" ? _ => null   // each a change of the record's own copy, its uses counted once
+                : stored => stored! with { Pattern = pattern ?? stored.Pattern, Answer = answer ?? stored.Answer, By = by.Id };
+            await policy.RuleAsync(rule, change, by.Id, ct);
             return null;
         }
         if (press.Verb == "accept" && press.Version is null) return Say(WorkWords.RefusedVersion);

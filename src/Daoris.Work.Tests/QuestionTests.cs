@@ -98,7 +98,7 @@ public class QuestionTests
         Assert.Equal(["yes", "no"], row.Acts.Select(a => a.Verb));
         var again = s.Work();
         var (same, review) = (await again.AskAsync(ToRole(what: "the same wait, said otherwise"), Ct), await again.AskAsync(ToRole() with { ActKind = Answerers.Review, Subject = "run-2" }, Ct));
-        Assert.Equal((id, (Words?)null, Outcome.Red), (same, (await again.Rows.Single(r => r.Kind == "question").PressAsync(new Press($"question/{review.Value}", "no", null), Ct)).Refusal, (await again.Answer(review)).Outcome));   // the owner's no to a review sends the change back, as its holder's NO does
+        Assert.Equal((id, (Words?)null, Outcome.Red), (same, (await again.Rows.Single(r => r.Kind == "question").PressAsync(new Press($"question/{review.Value}", "no", null, null, again.Actors.Owner), Ct)).Refusal, (await again.Answer(review)).Outcome));   // the owner's no to a review sends the change back, as its holder's NO does
     }
 
     [Theory]
@@ -145,7 +145,7 @@ public class QuestionTests
         Assert.Equal(("work.kind.permission.ask", false), (row.Title.Words!.Key, System.Text.Json.JsonSerializer.Serialize(row).Contains("it ships")));   // the asker's English is its holder's prompt's, never the owner's card
         Assert.Equal("work.refused.owner-only", await Refusal(() => work.AnswerAsync(id, Outcome.Pass, "no", work.Holder(), Ct)));   // it takes the owner's channel alone
 
-        var pressed = await work.Rows.Single(r => r.Kind == "question").PressAsync(new Press(row.Id, "yes", null), Ct);
+        var pressed = await work.Rows.Single(r => r.Kind == "question").PressAsync(new Press(row.Id, "yes", null, null, work.Actors.Owner), Ct);   // through the owner's channel, which alone answers a card
         Assert.Equal(RowState.Done, pressed.Row!.State);
         var answered = await work.Answer(id);
         Assert.Equal((Outcome.Pass, "owner"), (answered.Outcome, answered.Tier));

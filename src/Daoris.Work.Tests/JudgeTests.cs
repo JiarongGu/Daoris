@@ -102,21 +102,22 @@ public class JudgeTests
     }
 
     [Fact]
-    public void The_one_ruler_answers_a_permission_ask_by_the_strictest_rule_that_matches_at_its_place_or_above_and_the_owner_where_none_does()
+    public void The_one_ruler_answers_each_part_of_a_permission_ask_by_its_strictest_matching_rule_at_its_place_or_above_the_strictest_part_deciding_and_the_owner_where_any_part_has_none()
     {
         using var s = new Scratch();
         var work = s.Work();
-        Verdict Asked(string place, params string[] matching) => work.Permit(new PermissionAct("build", place, "line:l", matching.Contains));
-        Assert.Equal(Class.None, Asked("machine/ws/repo", "pwd").Class);   // a home's seeds allow Claude Code's read-only commands
+        Verdict Asked(string place, params string[][] parts) => work.Permit(new PermissionAct("build", place, "line:l", [.. parts.Select(m => (Func<string, bool>)(p => m.Contains(p)))]));
+        Assert.Equal(Class.None, Asked("machine/ws/repo", ["ls"]).Class);   // a home's seeds allow Claude Code's read-only commands
         File.WriteAllText(Path.Combine(s.Path, "risk.json"), System.Text.Json.JsonSerializer.Serialize(new { revision = 1, rows = Array.Empty<object>(), rules = new[] { ("machine", "npm *", "allow"),
-            ("machine/ws", "npm publish *", "role:supervisor"), ("machine/ws/repo", "/^npm publish --tag x/", "owner") }.Select(r => new { role = "build", place = r.Item1, pattern = r.Item2, answer = r.Item3, made = DateTimeOffset.UnixEpoch, by = "owner" }) }));
+            ("machine/ws", "npm publish *", "role:supervisor"), ("machine/ws/repo", "npm publish --tag x", "owner") }.Select(r => new { role = "build", place = r.Item1, pattern = r.Item2, answer = r.Item3, made = DateTimeOffset.UnixEpoch, by = "owner" }) }));
 
-        Assert.Equal(Class.None, Asked("machine/ws/repo", "npm *").Class);
-        Assert.Equal((Class.Role, "supervisor"), Asked("machine/ws/repo", "npm *", "npm publish *") is var role ? (role.Class, role.Role) : default);   // the stricter answer wins
-        Assert.Equal(Class.Owner, Asked("machine/ws/repo", "npm *", "npm publish *", "/^npm publish --tag x/").Class);
-        Assert.Equal(Class.None, Asked("machine/other", "npm *", "npm publish *").Class);   // a rule holds at its place and below
-        Assert.Equal(Class.Owner, Asked("machine/ws/repo", "pwd").Class);   // nothing matches, the seeds replaced by the rules written: the owner
-        Assert.Equal(Class.Owner, work.Permit(new PermissionAct("reader", "machine/ws/repo", "line:l", _ => true)).Class);   // a rule is its role's
+        Assert.Equal(Class.None, Asked("machine/ws/repo", ["npm *"]).Class);
+        Assert.Equal((Class.Role, "supervisor"), Asked("machine/ws/repo", ["npm *", "npm publish *"]) is var role ? (role.Class, role.Role) : default);   // the stricter answer wins
+        Assert.Equal(Class.Owner, Asked("machine/ws/repo", ["npm *", "npm publish *", "npm publish --tag x"]).Class);
+        Assert.Equal(Class.None, Asked("machine/other", ["npm *", "npm publish *"]).Class);   // a rule holds at its place and below
+        Assert.Equal(Class.Role, Asked("machine/ws/repo", ["npm *"], ["npm *", "npm publish *"]).Class);   // a compound: every part ruled, the strictest part decides
+        Assert.All(new[] { Asked("machine/ws/repo", ["npm *"], []), Asked("machine/ws/repo"), Asked("machine/ws/repo", ["ls"]) }, verdict => Assert.Equal(Class.Owner, verdict.Class));   // a part no rule matches, an ask that could not be lowered, the seeds the written rules replaced: the owner's
+        Assert.Equal(Class.Owner, work.Permit(new PermissionAct("reader", "machine/ws/repo", "line:l", [_ => true])).Class);   // a rule is its role's
     }
 
     static int Said(Scratch s, string type) =>

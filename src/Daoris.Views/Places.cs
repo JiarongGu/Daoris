@@ -124,7 +124,8 @@ public static class Places
         var side = new Region(Side, [.. DeskPin(rows) is { } pin ? [pin] : Array.Empty<Section>(), .. Domains.Select(d => new Section($"side/settings/{d}", DomainTitle(d), Ids(SettingsOf(rows, d)), Opens: DomainPlace(d)))], []);
         var proposals = rows.Where(r => r.Kind == "proposal" && r.Subject == domain).OrderBy(r => r.Id, StringComparer.Ordinal).ToList();
         var unreadable = rows.Where(r => r.Kind == "setting" && r.Shape == Shape.Item && r.State == RowState.Failed && r.Subject == domain).OrderBy(r => r.Id, StringComparer.Ordinal).ToList();
-        var rules = OfKind(rows, "rule").Where(r => r.Subject == domain).OrderBy(r => r.Since ?? DateTimeOffset.MinValue).ThenBy(r => r.Id, StringComparer.Ordinal).ToList();   // the one ruler's rules, the seeds first
+        var rules = OfKind(rows, "rule").Where(r => r.Subject == domain)   // the one ruler's rules, the seeds first
+            .OrderBy(r => r.Since ?? DateTimeOffset.MinValue).ThenBy(r => r.Id, StringComparer.Ordinal).ToList();
         IReadOnlyList<Section> sections = domain switch
         {
             "risk" when unreadable.Count > 0 => [new Section("section/settings-unreadable", DomainTitle(domain), Ids(unreadable), State: RowState.Failed)],   // the record cannot be read: its reason, not folds that hold nothing

@@ -39,10 +39,14 @@ sealed class Policy
     /// <summary>Publishing a quest for another repository is the `supervisor` role's (agents review agents); the policy itself is the owner's.</summary>
     static readonly IReadOnlyList<RiskRow> Seed = [new("quest.publish", "machine", "role", "supervisor")];
 
-    /// <summary>The rules a home starts with, which allow what Claude Code allows unasked: edits and reads inside the copy and the read-only commands (a `git` that writes
-    /// no file). Rules of the same list, editable as any: the record's first write writes them out.</summary>
-    static readonly IReadOnlyList<AskRule> Seeds = [.. new[] { "Edit {repo}/**", "Write {repo}/**", "MultiEdit {repo}/**", "NotebookEdit {repo}/**", "Read {repo}/**",
-        "ls *", "dir *", "pwd", "cat {repo}/**", "type {repo}/**", @"/^git (status|diff|log|show)( (?!--output)\S+)*$/" }.Select(p => new AskRule(Builder, "machine", p, Allow, default, Seeded))];
+    /// <summary>The rules a home starts with, as argv prefix rules, which allow what Claude Code allows unasked, all inside the copy: edits, reads and searches of it
+    /// (a search naming no place searches the copy), its listing, and the read-only `git` (no `--output`, which writes a file, nor `--no-index`, which reads
+    /// beyond the copy). Rules of the same list, editable as any: the record's first write writes them out. No seed is the owner's: what no rule matches is theirs.</summary>
+    static readonly IReadOnlyList<AskRule> Seeds = [.. new[]
+    {
+        "Edit {repo}/**", "Write {repo}/**", "MultiEdit {repo}/**", "NotebookEdit {repo}/**", "Read {repo}/**", "Grep", "Grep {repo}/**", "Glob", "Glob {repo}/**",
+        "ls", "ls {repo}/**", "dir", "dir {repo}/**", "git status * !--output* !--no-index", "git diff * !--output* !--no-index", "git log * !--output* !--no-index",
+    }.Select(p => new AskRule(Builder, "machine", p, Allow, default, Seeded))];
 
     readonly string folder;
     readonly FileStore home;
@@ -93,13 +97,17 @@ sealed class Policy
     }
 
     /// <summary>The one ruler for permission asks: of the rules for the asking role at its place or above whose pattern matches the ask, the strictest answer wins (the
-    /// owner, then a role, then allow, as Claude Code's ask beats its allow); with none, the owner answers. A use is counted; a hold is recorded as any is.</summary>
+    /// owner, then a role, then allow, as Claude Code's ask beats its allow). Every simple command of a compound must be matched; the strictest part decides the
+    /// whole; a part no rule matches, or an ask that could not be lowered, is the owner's. A use is counted; a hold is recorded as any is.</summary>
     public Verdict Permit(PermissionAct ask)
     {
         if (Readable() is not { } file) return Hold(PermissionAct.Kind, ask.Place, ask.Actor, Unreadable, 0);
-        var rule = RulesOf(file).Where(r => r.Role == ask.Role && Under(ask.Place, r.Place) && ask.Matches(r.Pattern)).MaxBy(r => Strictness(r.Answer));
-        if (rule is null) return Hold(PermissionAct.Kind, ask.Place, ask.Actor, new Verdict(Class.Owner, null, "no rule", "no rule matches it, so the owner answers"), file.Revision);
-        Used(rule);
+        var mine = RulesOf(file).Where(r => r.Role == ask.Role && Under(ask.Place, r.Place)).ToList();
+        var ruled = ask.Parts.Select(part => mine.Where(r => part(r.Pattern)).MaxBy(r => Strictness(r.Answer))).ToList();   // each part's strictest rule
+        if (ruled.Count == 0 || ruled.Any(r => r is null))
+            return Hold(PermissionAct.Kind, ask.Place, ask.Actor, new Verdict(Class.Owner, null, "no rule", "no rule matches all of it, so the owner answers"), file.Revision);
+        foreach (var used in ruled) Used(used!);
+        var rule = ruled.MaxBy(r => Strictness(r!.Answer))!;   // the strictest part decides the whole
         var at = $"{rule.Place} {rule.Pattern}";
         return rule.Answer == Allow ? new Verdict(Class.None, null, at, "a rule allows it") : Hold(PermissionAct.Kind, ask.Place, ask.Actor, rule.Answer == Owner
             ? new Verdict(Class.Owner, null, at, "a rule puts it to the owner") : new Verdict(Class.Role, rule.Answer[Reviewed.Length..], at, "a rule puts it to a role"), file.Revision);
@@ -162,18 +170,25 @@ sealed class Policy
     /// <summary>A pattern broader than any the card suggests: a bare `*`, or one straight after a command, with no subcommand.</summary>
     internal static bool Broad(string pattern) => pattern.Split(' ', StringSplitOptions.RemoveEmptyEntries) is ["*", ..] or [_, "*", ..];
 
+    /// <summary>A pattern a rule may keep: some tokens.</summary>
+    internal static string Checked(string pattern) => pattern.Trim() is { Length: > 0 } kept ? kept : throw WorkWords.Refuse("a rule needs a pattern", WorkWords.RefusedField);
+
     static (string, string, string) Key(AskRule rule) => (rule.Role, rule.Place, rule.Pattern);
 
     /// <summary>The owner's acts on the rules: their "always" makes one (the same pattern at the same role and place made again is made afresh), their edit in Settings
-    /// replaces one, their held *Remove* takes one away with its uses; `by` is whose act. The first change writes the seeds out with it.</summary>
-    internal async Task RuleAsync(AskRule? old, AskRule? made, string by, CancellationToken ct)
+    /// changes one, their held *Remove* takes one away with its uses; `by` is whose act. A change is made of the record's own copy of the rule (`old` names it), so its
+    /// uses are counted once. The first change writes the seeds out with it.</summary>
+    internal async Task RuleAsync(AskRule? old, Func<AskRule?, AskRule?> make, string by, CancellationToken ct)
     {
         using (await home.LockAsync(Writing, TimeSpan.FromSeconds(30), ct))
         {
             if (Load() is not (var file, true)) throw WorkWords.Refuse("the risk record cannot be read", WorkWords.Unreadable);
+            var stored = old is null ? null : RulesOf(file).FirstOrDefault(r => Key(r) == Key(old)) ?? throw WorkWords.Refuse("the rule is gone", WorkWords.RefusedRow);
+            var made = make(stored);
             Store(file with { Rules = [.. RulesOf(file).Where(r => (old is null || Key(r) != Key(old)) && (made is null || Key(r) != Key(made))), .. made is null ? [] : new[] { made }] });
             var said = made ?? old!;
-            journal.Append(new RiskFact(made is null ? "rule.removed" : old is null ? "rule.made" : "rule.changed", PermissionAct.Kind, said.Place, Rule: $"{said.Role} {said.Pattern} {said.Answer}", By: by));
+            var type = made is null ? "rule.removed" : old is null ? "rule.made" : "rule.changed";
+            journal.Append(new RiskFact(type, PermissionAct.Kind, said.Place, Rule: $"{said.Role} {said.Pattern} {said.Answer}", By: by));
         }
         Changed?.Invoke();
     }

@@ -24,7 +24,7 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
         get { lock (allowed) return [.. allowed.Select(a => (a.Key, a.Value.Count, a.Value.Last))]; }
     }
 
-    /// <summary>The verdict on one permission ask: its command text (`Patterns`) for the builder's role at the line's place goes to Work's one ruler, whose rule allows it,
+    /// <summary>The verdict on one permission ask: its simple commands, each an argv (`Patterns`), for the builder's role at the line's place go to Work's one ruler, whose rules allow it,
     /// puts it to a role's holder or to the owner (none matching, the owner). A role's or the owner's answer decides (the owner's card offers a rule where one may name
     /// the ask), and no answer by the deadline denies with its reason. An ask is allowed once and never for the run: the agent's run-wide allowance is by tool, and a
     /// tool's next ask may name a place beyond the copy.</summary>
@@ -32,7 +32,8 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
     {
         var asked = Patterns.Read(ask.Tool, ask.Detail, copy());
         var place = Options.Casting.PlaceOf(new RepoId(state().Started.Repo));
-        var verdict = Options.Work.Permit(new PermissionAct(Decider.BuildRole, place, $"line:{line}", asked.Matches));
+        var parts = (asked.Parts ?? []).Select(part => (Func<string, bool>)(pattern => asked.Matches(part, pattern))).ToList();   // none where it could not be lowered
+        var verdict = Options.Work.Permit(new PermissionAct(Decider.BuildRole, place, $"line:{line}", parts));
         if (verdict.Class == Class.None)
         {
             lock (allowed) allowed[ask.Tool] = (allowed.GetValueOrDefault(ask.Tool).Count + 1, owner.Clock.Now);
@@ -43,7 +44,7 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
         var detail = ask.Detail.Length > DetailCap ? ask.Detail[..DetailCap] + "..." : ask.Detail;   // the holder's prompt is cut; the owner decides on the whole
         var words = $"Line {line}'s builder asks to use {ask.Tool}. Answer YES to allow it or NO to refuse it.\n{detail}";
         var answered = await PutAsync(verdict.Class == Class.Role ? verdict.Role : null, PermissionAct.Kind, place, words, asker, ct, CopyPaths.Scrubbed($"{ask.Tool} {ask.Detail}", copy()), places,
-            asked.Suggested is { } pattern ? new Suggestion(Decider.BuildRole, pattern) : null);
+            asked.Suggested is { } patterns ? new Suggestion(Decider.BuildRole, patterns) : null);
         append(new Called(ask.Tool, places, answered.Outcome, Own(answered), verdict.Class == Class.Role ? $"role:{verdict.Role}" : "owner",
             answered.By, answered.Tier, answered.Requests));
         return answered.Outcome switch

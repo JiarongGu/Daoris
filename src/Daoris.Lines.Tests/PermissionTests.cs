@@ -107,10 +107,10 @@ public class PermissionTests
         using var world = new World();
         Cast(world, """{"role":"reviewer","place":"machine","agent":"stub","account":"any"}""");
         var (_, _, ask) = await Open(world);
-        string Rm(string at) => $$"""{"command":"rm -r {{at}} stub:say {{said}}"}""";
+        string Rm(string at) => $$"""{"command":"rm -r {{at}}","description":"stub:say {{said}}"}""";   // the stub holder reads its answer in the description
         var first = ask(new PermissionAsk("Bash", Rm("build/x")));
         var card = await QuestionAbout(world, "build/x");   // nothing matches: the owner's, who widens the rule to a review
-        var pattern = System.Text.Json.JsonSerializer.SerializeToElement(new Dictionary<string, string> { ["pattern"] = "rm -r {repo}/** *" });
+        var pattern = System.Text.Json.JsonSerializer.SerializeToElement(new Dictionary<string, string> { ["pattern"] = "rm -r {repo}/**" });
         Assert.Null((await world.WorkRows("question").PressAsync(new Press(card.Id, "always-machine:reviewer", pattern, card.Version, world.Actors.Owner), World.Bound)).Refusal);
         Assert.Equal(VerdictKind.AllowOnce, (await first).Kind);
 

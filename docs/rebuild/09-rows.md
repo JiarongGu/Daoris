@@ -59,8 +59,9 @@ public interface IRowSource
 - **An act says how it is drawn.** An act with a `Menu` is an item of one menu button so labelled, which the row's acts of the same menu (by its key)
   share in their order, under its `Group` heading where it has one (a permission card's *Always…*: allowed or reviewed by a role, for each scope,
   `06-work.md`); the page never reads a row's kind or a verb's name to decide it. Choosing an item from the opened menu is its press, a held act's
-  included: opening the menu and choosing is the deliberate gesture a hold stands for. Enter or Space opens the menu, the arrows move among its items,
-  Enter chooses one, Esc closes it and gives the focus back to its button; it opens over the window, so no card or scroller cuts it.
+  included: opening the menu and choosing is the deliberate gesture a hold stands for. Enter or Space opens the menu (a held key once) and the focus goes to its
+  list, the arrows move among its items, Enter chooses one, Esc closes it and gives the focus back to its button, Tab closes it; each heading is a labelled group,
+  and an item keeps its label, its tip its description. It opens over the window, so no card or scroller cuts it.
 - **Evidence is honest.** `How` says whether the value was read from the agent, said by it, measured here or guessed;
   `AsOf` is when; `Tier` is the model tier that ran, where a model ran.
 - **No id is a row's text.** A role, a place, an outcome, a session's end and an unreported tier are catalogue words (`Wording.Role`, `Wording.Place`,

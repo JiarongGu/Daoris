@@ -155,19 +155,23 @@ public class SettingsTests
         var clock = new FakeClock();
         using var work = s.Work(clock);
         File.WriteAllText(System.IO.Path.Combine(s.Path, "casting.json"), """{"roles":[{"role":"supervisor","place":"machine","agent":"stub","account":"any"}]}""");
-        Verdict Asked(string command, string place = "machine/ws/repo") => work.Permit(new PermissionAct("build", place, "line:l", p => p == command || p.EndsWith(" *") && (command + " ").StartsWith(p[..^1])));
+        Verdict Asked(string command, string place = "machine/ws/repo") => work.Permit(new PermissionAct("build", place, "line:l", [p => p == command || p.EndsWith(" *") && (command + " ").StartsWith(p[..^1])]));
         var questions = work.Rows.Single(r => r.Kind == "question");
-        async Task<Row> Always(string verb, string pattern)
+        async Task<Row> Always(string verb, string pattern, params string[] suggested)
         {
-            var id = await work.AskAsync(new Question("line:l:" + verb, "m", null, true, "w", "y", "n", "l", "h", clock.Now.AddHours(1), "l") { Place = "machine/ws/repo", ActKind = PermissionAct.Kind, Suggestion = new("build", "npm test *") }, Ct);
+            var id = await work.AskAsync(new Question("line:l:" + verb, "m", null, true, "w", "y", "n", "l", "h", clock.Now.AddHours(1), "l")
+                { Place = "machine/ws/repo", ActKind = PermissionAct.Kind, Suggestion = new("build", suggested is [] ? ["npm test *"] : suggested) }, Ct);
             var card = await Shown(questions, $"question/{id.Value}");
-            Assert.Equal(("npm test *", "pattern"), (card.Form!.Initial, card.Form.Field));   // the narrow suggestion, which the owner may widen
+            Assert.Equal((suggested is [] ? "npm test *" : string.Join('\n', suggested), "pattern"), (card.Form!.Initial, card.Form.Field));   // the narrow suggestions, a line each, which the owner may widen
+            Assert.Equal("work.refused.channel", (await questions.PressAsync(new Press(card.Id, verb, Said(pattern, "pattern"), card.Version, work.Holder()), Ct)).Refusal!.Key);   // the owner's channel alone
             Assert.Null((await questions.PressAsync(new Press(card.Id, verb, Said(pattern, "pattern"), card.Version, work.Actors.Owner), Ct)).Refusal);   // never refused
             Assert.Equal(Outcome.Pass, (await work.Answer(id)).Outcome);   // the ask that made it is allowed as a yes is
             return await Shown(questions, card.Id);
         }
         Assert.Equal("work.answer.broad", (await Always("always-room", "npm *")).Detail!.Words!.Key);   // an allow broader than any suggestion is said on the card
         Assert.NotEqual("work.answer.broad", (await Always("always-machine:supervisor", "npm test *")).Detail!.Words!.Key);
+        await Always("always-repository", "", "make docs *", "make lint *");   // a compound's always: a rule a part, the suggestions kept where the field says none
+        Assert.Equal((Class.None, Class.None), (Asked("make docs html").Class, Asked("make lint").Class));
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         var settings = work.Rows.Single(r => r.Kind == "setting");
         async Task<Row> RuleOf(IAsyncEnumerator<RowChange> feed, string pattern)
@@ -195,17 +199,20 @@ public class SettingsTests
 
         var rule = await RuleOf(feed, "npm *");   // a use never refreshes Settings: the written count does
         var title = rule.Title.Words!;   // as the card's always said it
+        Assert.Equal(("work.rule.with", "npm *"), (title.Key, title.Args!["pattern"]));   // its label leads with its pattern
         Assert.Equal(("work.rule.allow", "work.rule.scope.place", "ws", "5", "actor.owner", "answer:owner,answer:role:supervisor,remove", true, "set"), (title.Parts!["answer"].Key, title.Parts["scope"].Key, title.Parts["scope"].Parts!["place"].Args!["name"],
             rule.Detail!.Words!.Args!["uses"], rule.Detail.Words.Parts!["by"].Key, string.Join(",", rule.Acts.Select(a => a.Verb)), rule.Acts.All(a => a.Confirm), rule.Form!.Send.Verb));   // its answer set to any other, held
         Assert.Equal(["work.rule.act.answers", "work.rule.act.answers", null], rule.Acts.Select(a => a.Menu?.Key));   // the other answers are one menu's items, Remove a button of its own
-        Assert.Equal("work.rule.seed", (await Listed("pwd")).Detail!.Words!.Parts!["by"].Key);   // the seeds are rules of the same list, Daoris's default
+        Assert.Equal("work.rule.seed", (await Listed("ls")).Detail!.Words!.Parts!["by"].Key);   // the seeds are rules of the same list, Daoris's default
         Assert.Equal("work.refused.channel", (await settings.PressAsync(new Press(rule.Id, "set", Said("npm run *", "pattern"), rule.Version, work.Holder()), Ct)).Refusal!.Key);
+        Assert.Equal("work.refused.field", (await settings.PressAsync(new Press(rule.Id, "set", Said(" ", "pattern"), rule.Version, work.Actors.Owner), Ct)).Refusal!.Key);   // a rule keeps some pattern
         Assert.Null((await settings.PressAsync(new Press(rule.Id, "set", Said("npm run *", "pattern"), rule.Version, work.Actors.Owner), Ct)).Refusal);   // saved as edited
         Assert.Equal((Class.None, Class.Owner), (Asked("npm run lint").Class, Asked("npm ci").Class));
         rule = await Listed("npm run *");
         Assert.Equal("work.refused.channel", (await settings.PressAsync(new Press(rule.Id, "answer:owner", null, rule.Version, work.Holder()), Ct)).Refusal!.Key);
         Assert.Null((await settings.PressAsync(new Press(rule.Id, "answer:owner", null, rule.Version, work.Actors.Owner), Ct)).Refusal);   // the owner's, with no hand in risk.json
-        Assert.Equal(("owner", Class.Owner, "machine/ws npm run *"), ((string)Stored("npm run *")["answer"]!, Asked("npm run lint").Class, Asked("npm run lint").Rule));   // stored, and the next ask follows it
+        Assert.Equal(("owner", 6), ((string)Stored("npm run *")["answer"]!, (int)Stored("npm run *")["uses"]!));   // stored, its uses counted once: five written, one in memory
+        Assert.Equal((Class.Owner, "machine/ws npm run *"), (Asked("npm run lint").Class, Asked("npm run lint").Rule));   // and the next ask follows it
         rule = await Listed("npm run *");
         Assert.Null((await settings.PressAsync(new Press(rule.Id, "remove", null, rule.Version, work.Actors.Owner), Ct)).Refusal);
         Assert.Equal("no rule", Asked("npm run lint").Rule);

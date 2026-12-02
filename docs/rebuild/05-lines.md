@@ -2,7 +2,9 @@
 
 Purpose: carry one quest's work across agent sessions (parts): start the builder on the run's copy, hand it what it must
 know, submit its commit, bring a red's findings back to it, keep every word until a turn takes it, move it at a limit,
-hand it to another agent, and pick it up after a restart. Ceiling: 10,000 / 8,000 lines; tests at most 0.7 of production.
+hand it to another agent, and pick it up after a restart. Ceiling: 3,000 / 2,118 lines (`tools/units.json`), the tests raised by the measured 18 over the 2,100 the M1 pass set,
+for the one ruler's recogniser (D391): each way past it a review found is a case that must reach the owner. Tests at most 0.7
+of production.
 Builders read this note and `05-lines-harvest.md`.
 
 ## What stays from the old rules (the harvest has the sources)
@@ -62,13 +64,14 @@ public interface ILines
   "commit your work on this branch and end your turn when it is ready", the maker's `Co-Authored-By` line) and the brief. A start heard again
   is the line there is (or the start in flight), and one whose quest this unit took but whose line never began goes on; a start runs for the
   unit's life, the caller's token ending only its own wait.
-- **Permission asks.** An ask the builder's harness raises (its ask mode does; `full` never asks) is read as a
-  command text by `Patterns` (a shell's command; a file tool and the place it names; any other tool, its name and its arguments)
-  and put to Work's one ruler for commands for the `build` role at the line's place (`06-work.md`, D391): there is no second ruler, no
-  kind a command is classed into. A rule that allows it passes it at once, with nobody asked, counted by its tool on the rail's
-  Calls card; one that gives it a role puts it to that role's holder; none matching, the owner answers on a card that offers a
-  rule where one may name the ask (one plain command, never a compound or unparseable one nor one that runs another), its
-  pattern prefilled with Claude Code's narrow suggestion. An answer allows the ask once, never for the run.
+- **Permission asks.** An ask the builder's harness raises (`ask` and `own` whenever their harness asks; `full` never) is lowered by
+  `Patterns` to argv, a simple command each (a shell's text by its shell's recogniser, only in Codex's literal subset; a harness's
+  own argv as given; a known file tool and the place it names; any other tool, its name and its arguments), and put to Work's one
+  ruler for commands for the `build` role at the line's place (`06-work.md`, D391): there is no second ruler, no kind a command is
+  classed into. Rules that allow every part pass it at once, with nobody asked, counted by its tool on the rail's Calls card; a
+  part a rule gives a role puts it to that role's holder; a part no rule matches, or an ask that could not be lowered, is the
+  owner's, on a card that offers a rule a part, its pattern prefilled with Claude Code's narrow suggestion. An answer allows the
+  ask once, never for the run.
 - **Submit.** At each turn's end the line reads the copy's head (Copies gains `HeadOfAsync(copy)`); a commit beyond the
   last submitted is submitted to Delivery. A turn that ends with no new commit while the run waits on Build gets one
   ordinary word saying the run waits for a commit; after two such turns in a row the line asks the `build` role's

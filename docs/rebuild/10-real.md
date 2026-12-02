@@ -1,4 +1,4 @@
-# Wave 4a, slices 2 to 4: real agents, permissions through the judge, the role-holder runner
+# Wave 4a, slices 2 to 4: real agents, permissions through the one ruler, the role-holder runner
 
 These three slices, with the Host (`08-host.md`), reach M1.5: a real ask on this repository lands through the product,
 headless. Tests first by shape in each (the land tool enforces it).
@@ -18,14 +18,15 @@ headless. Tests first by shape in each (the land tool enforces it).
 
 ## Slice 3, Lines: a builder's permission asks through Work's one ruler
 
-- Each permission ask is a command text for Work's one ruler for commands (`06-work.md`): a shell's command, a file tool
-  and the place it names, any other tool and its arguments. The classifier that classed a command into kinds
-  (`remote.push`, `history.rewrite`, `data.delete`, `reach.widen`, `unclassed`) is gone: one list of rules (a pattern, a
-  scope, an answer of allow, a role or the owner) answers every ask, the strictest of those that match winning. Its seeds
-  allow what Claude Code allows unasked: edits and reads inside the copy but its `.git`, `.claude` and `.mcp.json` (the
-  agent's own settings and servers, by which a builder in ask mode could switch its asks off), and the read-only commands
-  (`ls`, `dir`, `pwd`, `cat` and `type` of a place in the copy, a `git status|diff|log|show` that writes no file). Nothing
-  matching is the owner's; a compound or unparseable command, or one that runs another, matches no rule.
+- Each permission ask lowers to argv for Work's one ruler for commands (`06-work.md`, D391), a simple command each: a shell's
+  text by its shell's recogniser, only in Codex's literal subset; a harness's own argv as given; a known file tool and the place
+  it names; any other tool and its arguments. The classifier that classed a command into kinds (`remote.push`,
+  `history.rewrite`, `data.delete`, `reach.widen`, `unclassed`) is gone: one list of argv prefix rules (a pattern, a scope, an
+  answer of allow, a role or the owner) answers every ask, each part its strictest matching rule, the strictest part deciding.
+  Its seeds allow what Claude Code allows unasked, all inside the copy: the file tools on places in it but its `.git`,
+  `.claude` and `.mcp.json` (the agent's own settings and servers, by which a builder in ask mode could switch its asks off),
+  its searches and listing, and `git status|diff|log` with no `--output` or `--no-index`. A part nothing matches, or an ask
+  that could not be lowered, is the owner's. The ruler decides who answers; the agents' own sandboxes are the boundary.
 - An allow-once verdict never chooses the agent's `allow_always` option; where only that is offered, the ask is rejected.
 - allow → allowed once (an allowance for the run is the agent's by tool, so a later ask beyond the copy would pass
   unseen); a role → a question to the role's holder (Work), the agent waiting on the answer within the ask's deadline;
@@ -35,15 +36,16 @@ headless. Tests first by shape in each (the land tool enforces it).
   (the default, for every role and the front desk) sets none, so the harness runs its own default (Claude's `auto`, which
   decides alone; Codex's `agent`, its own review), as long-running work needs; `full` its full access (Claude's
   `bypassPermissions`, Codex's `agent-full-access`), where no ask arises; `ask` its ask mode (Claude's `default`, Codex's
-  `workspace-write`), whose asks go through the judge as above, and acts the agent's own settings allow pass unasked, the
+  `workspace-write`), whose asks go through the one ruler as above, and acts the agent's own settings allow pass unasked, the
   owner's configuration. A harness with no such mode refuses the start with its reason. The rail states the mode the agent
   reported, never the one asked for, and follows a later one. A row with a key the table does not know (an earlier
   build's `access` among them) leaves the table unread, as any unknown key does. Readers and holders stay read-only.
 - Daoris's own provision limit, a second and separate setting per role (only Daoris's tools), is the next slice, with
   Daoris's own tool set; its field is added then.
-- A home with no `casting.json` casts the machine's Claude (through ACP) as the `permissions` holder and the machine's Codex,
+- A home with no `casting.json` casts the machine's Claude (through ACP) as the `permissions` holder, which receives an ask only where a
+  rule names it (none does by default: what no rule matches is the owner's), and the machine's Codex,
   on model `gpt-6.2-sol`, as the `reader`, so a fresh home
-  is usable and nothing waits on the owner unless the policy makes it theirs. The Host runs the holders.
+  is usable. The Host runs the holders.
 - The line serves its builder three tools over the builder's own ACP connection (`StartRequest.Tools`, an `acp` server in `session/new`,
   answered to `mcp/message`; shapes in `11-actors.md`): `ask { role, words }` (a question to a role, the answer returned; the role
   `panel` a brainstorm, `15-bus.md`), `quest { repository, title, brief }` (a linked quest, judged as `quest.publish`) and `say { words }` (a word to its line's supervisor). None takes a line or a sender: the connection is the caller, and a call that

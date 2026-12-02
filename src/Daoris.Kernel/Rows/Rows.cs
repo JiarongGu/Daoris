@@ -33,13 +33,15 @@ public enum RowState { Idle, Working, Waiting, NeedsYou, Done, Failed, Off, Todo
 
 /// <summary>A press the row offers; the page shows only these. `Needs` marks an act that cannot be taken without the owner's words in its payload (a hand-over names
 /// the agent, an account added from a composer names it and the account), which a press that carries none, the palette's, is refused. `Label` is the short word on the press and `Tip`, where there is one, the sentence that says what it does.
-/// `Menu` draws the act as an item of one menu button so labelled, which every act of the row with that menu shares, under its `Group` heading there; choosing it from the opened menu is its press.</summary>
+/// `Menu` draws the act as an item of one menu button so labelled, which every act of the row with that menu shares, under its `Group` heading there;
+/// choosing it from the opened menu is its press.</summary>
 public sealed record Act(string Verb, Words Label, bool Confirm, bool Needs = false, Words? Tip = null, Words? Menu = null, Words? Group = null);
 
 /// <summary>How is one of read, said, measured, guessed. Tier is the model tier that ran, where a model ran.</summary>
 public sealed record Evidence(string How, DateTimeOffset AsOf, string? Tier);
 
-/// <summary>How a row takes the owner's words (a Form row, a line that listens, a decision card whose answers all read its field): `Send` is the act that sends them (on a card the first answer that does; elsewhere it is not among the row's Acts, so a window draws
+/// <summary>How a row takes the owner's words (a Form row, a line that listens, a decision card whose answers all read its field): `Send` is the act that sends
+/// them (on a card the first answer that does; elsewhere it is not among the row's Acts, so a window draws
 /// the others where it likes), `Field` the payload key the words fill with its label and the lines the box grows to, `Pick` the payload key naming one of the row's
 /// children to choose among (the child's id is the pick) with its label, and `Folder` the payload key a folder chosen in the system's dialog fills. `Urgent` is a second send with a verb of its own (one that acts at once), and `Initial` what the
 /// form holds now, which the field starts from (a queued word being edited, a setting's words) or, for a form of no lines (`Lines` 0, no field: its pick alone), the id of its picked child. `Confidential` marks its field as one whose words are shown back to nobody: drawn masked (one line, never echoed), emptied however the send ends, and never its `Initial`. `Titled` draws the row's title over the field, where the title is the one name of what the field is for.</summary>

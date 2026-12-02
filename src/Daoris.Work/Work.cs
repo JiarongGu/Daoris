@@ -254,34 +254,40 @@ public sealed class Work : IWork, IDisposable
     public Task AcceptAsync(string proposalId, string digest, Actor by, CancellationToken ct) =>
         policy.AcceptAsync(proposalId, digest, by, ct);
 
-    /// <summary>The owner's press on a question's row: the window's own pipe, yes as pass, no as refused; a review's no is red, which sends the change back to its
-    /// builder, as its holder's NO does. An "always" (offered only on a permission ask a rule may name) writes its rule first, its pattern the card's field as the owner
-    /// left it (the suggestion where it says none) and its answer allow or the role its verb names, so the asker's next ask finds it, then is a yes; an allow broader than
-    /// any suggestion is said on the card, never refused.</summary>
+    /// <summary>The owner's press on a question's row, from their channel alone: yes as pass, no as refused; a review's no is red, which sends the change back to its
+    /// builder, as its holder's NO does. An "always" (offered only on a permission ask a rule may name) is a yes, then writes its rules, one a line of the card's field as
+    /// the owner left it (the suggestions where it says none; five at most), each answered allow or by the role its
+    /// verb names; an allow broader than any suggestion is said on the card, never refused.</summary>
     async Task<Words?> PressQuestion(Row row, Press press, CancellationToken ct)
     {
         var always = press.Verb.StartsWith(Policy.Always, StringComparison.Ordinal);
         if (press.Verb is not ("yes" or "no") && !always) return WorkWords.Say(WorkWords.RefusedVerb);   // never read as a "no"
+        if (press.By is not { Kind: ActorKind.Owner }) return WorkWords.Say(WorkWords.RefusedChannel);
         try
         {
             var id = new QuestionId(row.Id["question/".Length..]);
-            string? broad = null;
+            List<AskRule> rules = [];
             if (always && QuestionOf(id.Value)?.Asked is { Suggestion: { } s } asked)
             {
                 var (scope, role) = press.Verb[Policy.Always.Length..].Split(':') is [var at, var r] ? (at, r) : (press.Verb[Policy.Always.Length..], null);
-                var pattern = press.Payload is { ValueKind: JsonValueKind.Object } p && p.TryGetProperty(WorkRows.PatternField, out var v) && v.GetString()?.Trim() is { Length: > 0 } typed ? typed : s.Pattern;
-                broad = role is null && Policy.Broad(pattern) ? "broad" : null;
-                await policy.RuleAsync(null, new(s.Role, Policy.Scopes(Casting.Normalize(asked.Place)).Single(x => x.Scope == scope).Place, pattern, role is null ? Policy.Allow : Policy.Reviewed + role,
-                    clock.Now, actors.Owner.Id), actors.Owner.Id, ct);
+                var typed = press.Payload is { ValueKind: JsonValueKind.Object } p && p.TryGetProperty(WorkRows.PatternField, out var v) ? v.GetString() : null;
+                var lines = (typed ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                var place = Policy.Scopes(Casting.Normalize(asked.Place)).Single(x => x.Scope == scope).Place;
+                rules = [.. (lines.Length > 0 ? lines : s.Patterns).Take(Suggestion.Most).Select(Policy.Checked)
+                    .Select(pattern => new AskRule(s.Role, place, pattern, role is null ? Policy.Allow : Policy.Reviewed + role, clock.Now, actors.Owner.Id))];
             }
-            await AnswerAsync(id, press.Verb != "no" ? Outcome.Pass : QuestionOf(id.Value)?.Asked.ActKind == Answerers.Review ? Outcome.Red : Outcome.Refused, press.Verb, actors.Owner, null, broad, ct);
+            var outcome = press.Verb != "no" ? Outcome.Pass : QuestionOf(id.Value)?.Asked.ActKind == Answerers.Review ? Outcome.Red : Outcome.Refused;
+            var broad = rules.Any(r => r.Answer == Policy.Allow && Policy.Broad(r.Pattern));
+            await AnswerAsync(id, outcome, press.Verb, actors.Owner, null, broad ? "broad" : null, ct);
+            foreach (var rule in rules) await policy.RuleAsync(null, _ => rule, actors.Owner.Id, ct);   // only once the answer stands; one a part
             return null;
         }
         catch (WorkRefusedException e) { return e.Reason; }
     }
 
     /// <summary>The roles that may review a permission ask at a place: those cast there or above, but the builder's own and the roles that answer no act.</summary>
-    IReadOnlyList<string> Reviewers(string? place) => [.. questions.Casting.Read().Rows.Where(r => Casting.Normalize(place) is var at && (at == r.Place || at.StartsWith(r.Place + "/", StringComparison.Ordinal)))
+    IReadOnlyList<string> Reviewers(string? place) => [.. questions.Casting.Read().Rows
+        .Where(r => Casting.Normalize(place) is var at && (at == r.Place || at.StartsWith(r.Place + "/", StringComparison.Ordinal)))
         .Select(r => r.Role).Except(["build", "builder", Intake.Role, Panel.Role, "desk"]).Distinct().Order(StringComparer.Ordinal)];
 
     /// <summary>The holder of a role at a place, else null: what Delivery and Lines ask before they put a question to one.</summary>

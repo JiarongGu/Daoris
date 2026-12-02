@@ -2,10 +2,11 @@
 
 Purpose: keep what the owner asked and what it became, decide by one policy whether an act needs a yes and whose, ask
 every question with five outcomes and a named next party, and ask the owner only what the policy makes theirs. Ceiling:
-2,598 / 1,794 lines (`tools/units.json`), raised by the measured 98 / 44 over the 2,500 / 1,750 the M1 pass set when Work held
+2,639 / 1,802 lines (`tools/units.json`), raised by the measured 139 / 52 over the 2,500 / 1,750 the M1 pass set when Work held
 877 lines and only the holder runner stood open. Since then it holds the holder runner, intake, the supervisor's questions,
 the panel, the bus's requests and timers, Settings' rows and their proposals, and the one ruler for commands (its rules and
-seeds, the owner's card's always, Settings' list), which replaced the command kinds Lines classed. Tests at most 0.7 of
+seeds, the owner's card's always, Settings' list, its lines unfolded where they ran past 200 characters), which replaced the command
+kinds Lines classed. Tests at most 0.7 of
 production. Builders read this note and `06-work-harvest.md`.
 
 ## What stays from the settled rules (D354, D356, D32, D336; the harvest has the sources)
@@ -98,34 +99,48 @@ its inquiry as its own family and must be the one bound to the question.
   ruler's rules. The judge holds it in memory while the file's time and length are as it read them and it wrote nothing since,
   so an ask reads no file and a change, a hand's among them, is read at once; it records `risk.judged` with the rule and
   revision for each verdict it gives a hold.
-- **One ruler for commands** (D391). A harness's permission ask (to run a command or a tool) is a command text, and one list of rules
-  answers it, as Claude Code's own `permissions` do. The text is a shell's command; a file tool and the place it names
-  (`Edit build/out.txt`); any other tool, its name and its arguments. Lines reads it (`Patterns`), Work keeps the rules and
-  rules. A rule is a pattern on the text (a wildcard: `*` any run of words, `*` inside a word any letters, `{repo}/<glob>` a
-  place inside the line's copy but its `.git`, `.claude` and `.mcp.json`; or a regex written `/…/`), a scope (the asking role in
-  its repository, its room or the machine, and below) and an answer: `allow`, `role:<r>` (that role's holder reviews it, as any
-  question to a role, the owner at its exit) or `owner`. Of the rules that match, the strictest answer wins (the owner, a role,
-  allow), as Claude Code's ask beats its allow; with none, the owner answers: by default everything asks (in ask mode; auto and
-  full never ask). A compound or unparseable command (a separator, a carriage return among them, a pipe, redirect,
-  substitution, subshell, leading assignment, unclosed quote, or a typographic quote PowerShell reads as one) and a command
-  that runs another (an exec wrapper, `find -exec`, a package tool's `exec`) match no rule and are offered none; a path in
-  the first word never matches a prefix (`git push *` is not `./tools/git push`). Claude Code splits a compound command into a
-  rule a subcommand; Daoris may take that up later. The seeds are rules of the same list, editable as any, allowing what
-  Claude Code allows unasked: edits and reads inside the copy and its read-only commands (`ls`, `dir`, `pwd`, `cat` and
-  `type` of a place in the copy, a `git status|diff|log|show` that writes no file); the record's first write writes them
-  out. The owner's card for an ask a rule may name offers yes once, always (allowed, or reviewed by each role cast at its
-  place, the items of one menu under each scope) for the asking role in its repository, its room (only where its place has one) or everywhere, and no; the rule's
-  pattern is the card's field, prefilled with the narrow suggestion Claude Code's "don't ask again" makes (a tool of
-  subcommands' words to its subcommand, and the script a `run` names, then `*`; any other command exactly as asked), which
-  the owner may widen. An allow broader than any suggestion (a bare `*`, or one straight after a command) is said on the
-  card (`work.answer.broad`), never refused. An always writes its rule (`rule.made` in the risk log), then is a yes. A rule's
+- **One ruler for commands** (D391). A harness's permission ask (to run a command or a tool) is ruled by one list of rules, as
+  Claude Code's own `permissions` and Codex's rules are, on argv: Lines lowers the ask (`Patterns`), Work keeps the rules and
+  applies them. A shell's text lowers to its simple commands, each an argv, only when it is all Codex's literal subset, which a
+  small recogniser per shell reads with no parser: plain words, single-quoted strings (PowerShell's `''` a quote) and
+  double-quoted ones holding no `$`, backquote or `\`, joined by `&&`, `||`, `;` and `|`. Anything else cannot be lowered and
+  matches nothing, so the owner answers: braces, globs, `\` in bash, `~`, `^`, `#`, `$`, a backquote, a substitution, a
+  redirect, a background `&`, a control character or a carriage return, anything beyond ASCII (Unicode spaces, typographic
+  quotes and dashes), a bash word opening with `=`, and in PowerShell a bare `$ @ , %` or a `-Param:value`; `cmd` is always
+  opaque. Argv a harness sends itself (Codex's) is taken as given, its `bash -lc` or `powershell -Command` script lowered. A
+  known file tool (`Read`, `Edit`, `Write`, `MultiEdit`, `NotebookEdit`, `Grep`, `Glob`) is the tool and the place it names (a
+  search naming none, the tool alone); any other tool, its name and its arguments. A rule is a pattern of argv tokens (the
+  program by its name, `.exe` dropped and any case, unless it is given as a path, which only a rule naming that path matches;
+  a last `*` any remaining tokens, then `!<glob>` tokens none of them may match; `{repo}/<glob>` a place inside the line's
+  copy), a scope (the asking role in its repository, its room or the machine, and below) and an answer: `allow`, `role:<r>`
+  (that role's holder reviews it, as any question to a role, the owner at its exit) or `owner`. A `{repo}` token takes only a
+  literal path: never a provider's (`env:`, `HKLM:`), a stream's `:` past the drive, a device, long or network path, a home's
+  `~`, a variable, nor one with a part ending in a dot or a space; its full path, links and junctions followed, must lie in the
+  copy's root (any case on Windows), off its `.git`, `.claude` and `.mcp.json`. Each simple command takes the strictest answer
+  of the rules that match it (the owner, a role, allow), as Claude Code's ask beats its allow; every part of a compound must
+  be matched, and the strictest part decides the whole; a part no rule matches, or an ask that could not be lowered, is the
+  owner's. By default everything a harness asks goes to the owner: `full` never asks, and `ask` and `own` reach the ruler
+  whenever their harness asks. The ruler is not a security boundary, as no vendor's is: it decides who answers an ask, and the
+  agents' own sandboxes are the boundary; pushing rules into each agent's own matcher (Claude's `allowedTools`, Codex's
+  `.rules`) to spare asks is a later step. The seeds are rules of the same list, editable as any, allowing what Claude Code
+  allows unasked, all inside the copy: the file tools on `{repo}/**`, `Grep` and `Glob` naming no place or one in it, `ls` and
+  `dir` of it, and `git status|diff|log *` with no `--output` or `--no-index`; the record's first write writes them out. No
+  seed is the owner's. The owner's card for an ask a rule may name offers yes once, *Always…* (one menu whose items stand under
+  each scope: allowed, or reviewed by each role cast at its place) for the asking role in its repository, its room (only where
+  its place has one) or everywhere, and no; the rules' patterns are the card's field, a line a part (five at most), prefilled
+  with the narrow suggestion Claude Code's "don't ask again" makes (a tool of subcommands' words to its subcommand, and the
+  script a `run` names, then `*`; any other command exactly as asked), which the owner may widen; a part that runs another
+  command, or holds a word no pattern can say, offers none. Only the owner's channel answers a card. An always is a yes, and
+  only once the answer stands are its rules written, one a line (`rule.made` in the risk log); an allow broader than any
+  suggestion (a bare `*`, or one straight after a command) is said on the card (`work.answer.broad`), never refused. A rule's
   uses are counted in memory and written by the first use a minute or more past the record's last write (any write carries
   them), which alone refreshes Settings: a use never rewrites the file each time and never waits (where the record's lock is
   held elsewhere, the count waits for the next write), and a restart loses at most that minute's uses. Settings lists the
-  rules in one list (pattern, answer, scope, made, by, last used and uses), with *Save* (the pattern as edited,
-  `rule.changed`), a menu (*Change the answer…*) setting each other answer (allowed, the owner, a role cast at its place; `rule.changed`) and a
-  held *Remove* (`rule.removed`), the owner's channel alone. Holders answer YES or NO only; the tidy
-  that merges and drops rules comes with the assistant.
+  rules in one list, each labelled with its pattern, its answer and scope (made, by, last used and uses under it), with *Save*
+  (the pattern as edited), a menu (*Change the answer…*) setting each other answer (allowed, the owner, a role cast at its
+  place) and a held *Remove* (`rule.removed`), the owner's channel alone; a change is made of the record's own copy of the
+  rule (`rule.changed`), so its uses are counted once. Holders answer YES or NO only; the tidy that merges and drops rules
+  comes with the assistant.
 - A question to a role goes to its holder: Delivery's reader requirement and an intake agent both ask through here; the
   holder is resolved from the workspace's casting (a small declared table: role → agent kind and account rule), vacant
   when none, then up the line, then the final exit.
