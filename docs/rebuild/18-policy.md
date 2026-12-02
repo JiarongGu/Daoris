@@ -165,13 +165,13 @@ names of XACML and Cedar (their semantics, no library: the evaluator is small an
 - **PAP, the policy administration points: the writers.** Settings (drawn by Work's `SettingRows`, so the window's rows stay where they are) and the console's
   `policy set` and `policy remove` write statements through `Pdp`; the card's *Always* is the same write.
 - **Layering.** `access` references Kernel only; `work` and `lines` may reference `access` (`tools/references-census.ts`). The ceilings in `tools/units.json` are
-  measured from what moved: Access 270 / 220, and Work's fall to 2280 / 1750.
+  measured from what moved: Access 297 / 234, and Work's fall to 2327 / 1749.
 - **Moved with it.** `Globs` (the one glob) is Access's, as Lines' patterns and the statements' paths share it. The Views domain `risk`, the row kinds `rule` and `setting`
   and the per-kind row's class words (`none`, `owner`, `role:<r>`) stay as the window groups them; renaming them is the window's own slice.
 
 ## Size
 
-Measured: Access 257 / 206, and Work from 2731 / 1973 to 2278 / 1749 (the policy and its proposal machinery left Work; its tests moved or were rewritten, not added). Ceilings sit at the measured numbers plus a little room.
+Measured: Access 297 / 234, and Work from 2731 / 1973 to 2327 / 1749 (the policy and its proposal machinery left Work; its tests moved or were rewritten, not added). Ceilings sit at the measured numbers.
 
 ## After Fable's review (2026-12-03); these lines win over those above
 1. **Two forms, never crossing.** A statement whose action starts `daoris:` matches only a Daoris act's request; any
