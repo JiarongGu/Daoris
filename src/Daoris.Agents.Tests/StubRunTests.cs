@@ -181,7 +181,14 @@ public class StubRunTests : IDisposable
         await Assert.ThrowsAsync<InvalidOperationException>(() => h.Fleet.StartAsync(h.Request("x", account: account), CancellationToken.None));
         h.Accounts.Switch(account, false);
         await Assert.ThrowsAsync<InvalidOperationException>(() => h.Fleet.StartAsync(h.Request("x"), CancellationToken.None));
-        Assert.Contains(h.Fleet.Known, a => a.Id == TestAgents.Stub && a.Models.Contains("stub-large"));
+        Assert.Contains(h.Fleet.Known, a => a.Id == TestAgents.Stub && a.Models.Contains("stub-large") && a.Vendor == TestAgents.Stub.Value);   // the vendor each adapter states travels with the agent
+    }
+
+    [Fact]
+    public void Each_shipped_agent_states_the_vendor_of_the_model_behind_it()
+    {
+        Assert.Equal(("anthropic", "openai"), (AgentAdapter.For(AgentId.ClaudeCode)!.Vendor, AgentAdapter.For(AgentId.CodexAcp)!.Vendor));
+        Assert.All(AgentAdapter.Shipped, a => Assert.False(string.IsNullOrWhiteSpace(a.Vendor)));
     }
 
     static string[] Names(IEnumerable<RunFact> facts) => [.. facts.Select(f => f.GetType().Name)];

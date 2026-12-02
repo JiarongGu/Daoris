@@ -73,11 +73,11 @@ public class PortTests
         using var s = new Scratch();
         var work = s.Work();
         var answerers = new Answerers(work, new Places(OfRepo: r => $"machine/ws/{r.Value}"));
-        Assert.False(answerers.NeedsOwner(new RepoId("alpha"), "main", ["a.cs"]));
+        Assert.Null(answerers.Reviewer(new RepoId("alpha"), "main", ["a.cs"]));
 
         await work.Access.SetAsync(new Statement("*", "daoris:line.land", "machine/ws/alpha", null, Effect.Owner, null, default, ""), work.Actors.Owner, Ct);
 
-        Assert.Equal((true, false), (answerers.NeedsOwner(new RepoId("alpha"), "main", ["a.cs"]), answerers.NeedsOwner(new RepoId("beta"), "main", ["a.cs"])));
+        Assert.Equal(("owner", null), (answerers.Reviewer(new RepoId("alpha"), "main", ["a.cs"]), answerers.Reviewer(new RepoId("beta"), "main", ["a.cs"])));
         var asked = work.QuestionOf((await answerers.AskAsync(new RunId("r1"), new RepoId("alpha"), "c0ffee1", "owner", "no answerer is ready", Ct))!)!;
         Assert.Equal(("owner", true, "line.land", "machine/ws/alpha"), (asked.Held, asked.Asked.ToOwner, asked.Asked.ActKind, asked.Asked.Place));   // never vacant for a day first
         Assert.Equal((false, true, "alpha c0ffee1"), (asked.Asked.What.Contains("no answerer"), asked.Asked.WhereToLook.Contains("line's session"), asked.Asked.Evidence));   // Delivery's own state is no words of the holder's; the owner decides on the candidate
@@ -85,6 +85,19 @@ public class PortTests
         Assert.Equal(("work.kind.line.land", "work.land.detail", false), (card.Title.Words!.Key, card.Detail!.Words!.Key, System.Text.Json.JsonSerializer.Serialize(card).Contains("lands on the line")));   // the card in the catalogue's words
         var (decided, reviewed) = (work.QuestionOf((await answerers.AskAsync(new RunId("r2"), new RepoId("alpha"), "c0ffee2", "supervisor", "it still conflicts", Ct, "sent back", "stops", IAnswerers.Land))!)!, work.QuestionOf((await answerers.AskAsync(new RunId("r3"), new RepoId("alpha"), "c0ffee3", "reader", "no answerer is ready", Ct))!)!);
         Assert.Equal(("line.land", "alpha c0ffee2", "change.review"), (decided.Asked.ActKind, decided.Asked.Evidence, reviewed.Asked.ActKind));   // only the landing decision Delivery puts to a role is a landing's; a requirement passed up is a review
+    }
+
+    [Fact]
+    public async Task A_review_statement_on_a_landing_names_its_role_and_a_reader_of_a_makers_vendor_is_not_allowed_to_read_the_run()
+    {
+        using var s = new Scratch();
+        var work = s.Work();
+        var maker = work.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("builder", Agent: "claude-code", Vendor: "anthropic"));
+        var answerers = new Answerers(work, new Places(OfRepo: r => $"machine/ws/{r.Value}", MakersOfRun: _ => [maker.Id]));
+        await work.Access.SetAsync(new Statement("*", "daoris:line.land", "machine/ws/alpha", null, Effect.Review, "supervisor", default, ""), work.Actors.Owner, Ct);
+
+        Assert.Equal(("supervisor", null), (answerers.Reviewer(new RepoId("alpha"), "main", ["a.cs"]), answerers.Reviewer(new RepoId("beta"), "main", ["a.cs"])));
+        Assert.Equal((false, true), (answerers.Allows(new RunId("r1"), "anthropic"), answerers.Allows(new RunId("r1"), "openai")));
     }
 
     [Fact]

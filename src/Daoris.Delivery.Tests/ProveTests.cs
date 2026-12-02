@@ -145,17 +145,49 @@ public class ProveTests
     }
 
     [Fact]
-    public async Task A_reader_is_never_of_the_family_of_the_agent_the_builder_row_casts_which_is_the_agent_the_line_builds_with()
+    public async Task A_reader_is_never_of_a_vendor_that_made_the_runs_work()
     {
         using var rig = new Rig(Readers(), files: Brief("PASS"));
-        rig.Builder = new AgentId("stub");   // what the line builds with where nothing is cast: the casting overrides it
-        rig.Casting = new CastOnce("builder", new Casted("stub-quiet", "any", null, null));
-        rig.Open();
+        rig.Answerers.MakerVendors[0] = "stub-quiet";
         await rig.SignIn("a");
         var (run, _) = await Submitted(rig);
         await rig.Delivery.LookAsync(Bound);
 
         Assert.Equal(["agent:stub"], rig.All(run).OfType<Asked>().Select(a => a.Answerer));
+    }
+
+    [Fact]
+    public async Task A_run_handed_over_between_vendors_has_no_reader_allowed_and_its_reading_goes_to_the_holder_at_once()
+    {
+        using var rig = new Rig(Readers(), files: Brief("PASS"));
+        rig.Answerers.MakerVendors.Add("stub-quiet");   // both vendors made it
+        await rig.SignIn("a");
+        var (run, _) = await Submitted(rig);
+        await rig.Delivery.LookAsync(Bound);
+
+        Assert.Equal(["holder"], rig.All(run).OfType<Asked>().Select(a => a.Answerer));
+        Assert.Equal(["reader"], rig.Answerers.Asked);   // vacant at once: the question reaches the owner by its exit, never a timeout
+    }
+
+    [Fact]
+    public async Task A_review_statement_on_a_landing_adds_its_role_as_a_requirement_unless_a_declared_one_has_that_name()
+    {
+        using var rig = new Rig(Gates());
+        rig.Answerers.Role = "supervisor";
+        var (run, _) = await Submitted(rig);
+        await rig.Delivery.LookAsync(Bound).WaitAsync(TimeSpan.FromSeconds(30));
+        Assert.Equal((Step.Prove, "requirement:supervisor"), (rig.Delivery.Judge(run).Step, rig.Delivery.Judge(run).On));   // after the gate, the role's holder is asked
+        Assert.Equal(["supervisor"], rig.Answerers.Asked);
+
+        rig.Answerers.Give("supervisor", new HolderAnswer(Outcome.Pass, null));
+        await rig.UntilFact(run, f => f is Returned);
+
+        using var folded = new Rig(Gates());
+        folded.Answerers.Role = "checks";   // a gate of that name: asked once, as the gate
+        var (again, _) = await Submitted(folded);
+        await folded.Delivery.LookAsync(Bound);
+        Assert.Equal((Step.Done, 1), (folded.Delivery.Judge(again).Step, Asks(folded, again, "checks").Count()));
+        Assert.Empty(folded.Answerers.Asked);
     }
 
     [Fact]
@@ -233,7 +265,7 @@ public class ProveTests
     public async Task A_refusal_is_asked_of_another_family_then_of_the_roles_holder_whose_refusal_stops_the_run_and_returns_its_copy()
     {
         using var rig = new Rig(Readers(), max: 2, files: Brief("stub:refuse"));
-        rig.Builder = new AgentId("other"); rig.Open();
+        rig.Answerers.MakerVendors[0] = "other";
         await rig.SignIn("a");
         var (run, _) = await Submitted(rig);
         await rig.Delivery.LookAsync(Bound);
@@ -255,7 +287,7 @@ public class ProveTests
     public async Task A_broken_answer_is_asked_again_by_the_runs_timer_after_one_four_and_sixteen_minutes_and_then_counts_as_refused()
     {
         using var rig = new Rig(Readers("\"stub\""), files: Brief("I think it is fine"), bus: true);
-        rig.Builder = null; rig.Open();
+        rig.Answerers.MakerVendors.Clear();
         await rig.SignIn("a");
         var (run, _) = await Submitted(rig);   // only the bus wakes the run: no look is asked for, only the clock moves
         foreach (var (minutes, broken) in new[] { (1, 1), (4, 2), (16, 3) })
@@ -295,7 +327,7 @@ public class ProveTests
     public async Task A_candidate_that_arrives_while_the_run_waits_to_land_is_proved_again_only_for_what_changed(string how, int checks, int readings)
     {
         using var rig = new Rig(Both, files: Brief("PASS"));
-        rig.Builder = null; rig.Open();
+        rig.Answerers.MakerVendors.Clear();
         await rig.SignIn("a");
         var (run, _) = await Submitted(rig);
         var leases = rig.Leases;

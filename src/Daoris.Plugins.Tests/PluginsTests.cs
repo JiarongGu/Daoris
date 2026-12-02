@@ -110,7 +110,7 @@ public class PluginsTests
         Assert.Equal((Outcome.Pass, "opened stub request 1 for work at https://example.test/r.git under run-1/c0ffee"), (end.Outcome, end.Words));   // the remote and the key the frame carried
         var plugin = rig.Actors.Get(end.By)!;
         Assert.Equal(ActorKind.Plugin, plugin.Kind);
-        Assert.False(rig.Actors.SameFamily(plugin, rig.Owner));
+        Assert.True(Separation.Allows(plugin, [rig.Owner], false));
 
         var heard = rig.Heard("stub/heard", "s1");
         rig.Public("s1");

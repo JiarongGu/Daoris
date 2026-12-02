@@ -235,6 +235,31 @@ public class QuestionTests
     }
 
     [Fact]
+    public async Task A_review_never_stands_at_a_holder_of_a_makers_vendor_and_its_answer_is_refused_while_a_supervisors_say_is_not_barred_by_vendor()
+    {
+        static string? Vendor(string agent) => agent == "claude-code" ? "anthropic" : "openai";
+        using var s = new Scratch();
+        Cast(s, Row("reader", "machine", "claude-code"), Row("supervisor", "machine", "codex-acp"));
+        var work = s.Work(vendorOf: Vendor);
+        var claude = work.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("builder", Agent: "claude-code", Vendor: "anthropic"));
+        var codex = work.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("builder", Agent: "codex-acp", Vendor: "openai"));
+        var review = ToRole() with { ActKind = "change.review" };
+
+        var one = await work.AskAsync(review with { Makers = [claude.Id] }, Ct);   // the reader row is the makers' vendor: the walk goes up to the supervisor
+        Assert.Equal("codex-acp", work.Unanswered().Single(q => q.Id == one.Value).Holder!.Agent);
+        var both = await work.AskAsync(review with { Makers = [claude.Id, codex.Id], Subject = "run-2" }, Ct);   // a hand-over: both vendors made it, nobody is allowed
+        Assert.Equal("vacant", work.QuestionOf(both.Value)!.Held);
+        var say = await work.AskAsync(ToRole("reader") with { ActKind = "line.say", Makers = [claude.Id], Subject = "run-3" }, Ct);   // no review: the lineage rule alone
+        Assert.Equal("claude-code", work.Unanswered().Single(q => q.Id == say.Value).Holder!.Agent);
+
+        var sameVendor = work.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("reader", Agent: "claude-code", Vendor: "anthropic"));
+        await work.BindHolderAsync(one, sameVendor.Id, work.Unanswered().Single(q => q.Id == one.Value).Holder!, Ct);   // started all the same, as a holder of the makers' vendor
+        Assert.Equal("work.refused.own-work", await Refusal(() => work.AnswerAsync(one, Outcome.Pass, "fine", sameVendor, Ct)));
+        await work.BindHolderAsync(say, sameVendor.Id, work.Unanswered().Single(q => q.Id == say.Value).Holder!, Ct);
+        await work.AnswerAsync(say, Outcome.Pass, "go on", sameVendor, Ct);
+    }
+
+    [Fact]
     public async Task A_questions_facts_and_the_bus_items_opened_for_it_carry_one_correlation_its_asked_facts_own()
     {
         using var s = new Scratch();

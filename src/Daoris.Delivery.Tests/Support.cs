@@ -128,7 +128,6 @@ sealed class Rig : IDisposable
     public readonly Accounts Accounts;
     public readonly SpyAgents Spy;
     public readonly FakeAnswerers Answerers = new();
-    public AgentId? Builder = new AgentId("stub");
     readonly AgentFleet fleet;
     readonly int heavy;
     readonly TimeSpan minute;
@@ -180,7 +179,7 @@ sealed class Rig : IDisposable
         Answerers.Facts = id => All(new RunId(id));
         return Delivery = new Delivery(new DeliveryOptions(Wrap(Slots), _ => Repo.Folder, Scratch.Sub("state"), Leases, Clock)
         {
-            Agents = Spy, Answerers = Answerers, Casting = Casting, HeavyPlaces = heavy, Minute = minute, Builder = Builder, Inquirer = new AgentInquirer(Spy),
+            Agents = Spy, Answerers = Answerers, Casting = Casting, HeavyPlaces = heavy, Minute = minute, Inquirer = new AgentInquirer(Spy),
             Bus = Bus, Self = self, Routes = Routes,
         });
     }
@@ -330,6 +329,10 @@ sealed class FakeAnswerers : IAnswerers
     /// <summary>What a role answers at once where it is not the default.</summary>
     public Dictionary<string, HolderAnswer?> Roles { get; } = [];
     public bool Owner { get; set; }
+    /// <summary>The role a Review statement on a landing names; the owner's, when set, comes first.</summary>
+    public string? Role { get; set; }
+    /// <summary>The vendors that made the run's work, as the default builder of the rigs does: a reader of one is not allowed.</summary>
+    public List<string> MakerVendors { get; } = ["stub"];
     public List<string> Asked { get; } = [];
     public List<(string Why, string IfYes, string IfNo, string? Kind)> Words { get; } = [];
     public IReadOnlyList<string>? OwnerPaths { get; private set; }
@@ -376,11 +379,13 @@ sealed class FakeAnswerers : IAnswerers
         Question(id).TrySetResult(answer);
     }
 
-    public bool NeedsOwner(RepoId repo, string line, IReadOnlyList<string> paths)
+    public string? Reviewer(RepoId repo, string line, IReadOnlyList<string> paths)
     {
         OwnerPaths = paths;
-        return Owner;
+        return Owner ? "owner" : Role;
     }
+
+    public bool Allows(RunId run, string vendor) => !MakerVendors.Contains(vendor);
 }
 
 /// <summary>The process id a gate wrote in its copy, read only once the writer has let go and it parses: null until then. A read while the gate still

@@ -49,7 +49,7 @@ public class SetupTests
     const string Declared = """{ "paths": { "router": "docs/README.md" }, "gates": [ { "name": "checks", "run": "node t.ts" } ] }""";
     static readonly Dictionary<string, string?> Draft = new() { ["readers"] = "openai, anthropic", ["doctrine"] = "yes" };
 
-    static Setup Make(IDoctrine? doctrine = null, FakeCast? cast = null, string? builder = null) => new(doctrine ?? new FakeDoctrine(), (_, _, _) => throw new InvalidOperationException("nothing pushes here"), cast ?? new FakeCast(), _ => builder);
+    static Setup Make(IDoctrine? doctrine = null, FakeCast? cast = null, string? builder = null) => new(doctrine ?? new FakeDoctrine(), (_, _, _) => throw new InvalidOperationException("nothing pushes here"), cast ?? new FakeCast(), agent => agent switch { "claude-code" => "anthropic", "codex-acp" => "openai", _ => null }, _ => builder);
 
     static Dictionary<string, string> Tree(string folder) => Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
         .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}.git{Path.DirectorySeparatorChar}"))
@@ -334,7 +334,7 @@ public class SetupTests
         using var scratch = new Scratch();
         var repo = Repo.Seeded(scratch, Declared, null);
         var cast = new FakeCast();
-        var setup = Make(cast: cast, builder: "anthropic");
+        var setup = Make(cast: cast, builder: "claude-code");   // the vendors are the agents' own
 
         var family = await setup.PlanAsync(Rig.Id, repo.Folder, new Dictionary<string, string?> { ["readers"] = "anthropic" }, Rig.Bound);
         var agent = await setup.PlanAsync(Rig.Id, repo.Folder, new Dictionary<string, string?> { ["readers"] = "openai", ["cast/reader"] = "claude-code/any" }, Rig.Bound);
