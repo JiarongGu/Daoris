@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\Rebuild.props" />
+  <ItemGroup>
+    <InternalsVisibleTo Include="Daoris.Access.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Daoris.Kernel\Daoris.Kernel.csproj" />
+  </ItemGroup>
+</Project>

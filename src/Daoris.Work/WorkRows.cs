@@ -1,3 +1,4 @@
+using Request = Daoris.Access.Request;
 using Daoris.Kernel;
 using Daoris.Kernel.Rows;
 
@@ -78,7 +79,7 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
     /// <summary>The owner's answers: yes and no; to a permission ask, yes once, then (where a rule may name it) the items of one menu, *Always…*: under each place a rule
     /// may hold for the asking role (its repository, its room where the place has one, everywhere), allowed or reviewed by each role cast at its place; then no. Its
     /// rule's pattern is the card's field, prefilled with the suggestion.</summary>
-    static IReadOnlyList<Kernel.Rows.Act> Answers(Question a, Func<string?, IReadOnlyList<string>> reviewers) => a.ActKind != PermissionAct.Kind ? YesNo :
+    static IReadOnlyList<Kernel.Rows.Act> Answers(Question a, Func<string?, IReadOnlyList<string>> reviewers) => a.ActKind != Request.Ask ? YesNo :
     [
         new("yes", WorkWords.Say(WorkWords.ActOnce), true),
         .. a.Suggestion is not { } s ? [] : Policy.Scopes(Casting.Normalize(a.Place)).SelectMany(scope => new string?[] { null }.Concat(reviewers(a.Place)).Select(role =>
@@ -93,11 +94,11 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
     /// Settings its pattern first.</summary>
     internal static Words RuleWords(string answer, string role, string place, string? scope = null, string? pattern = null) =>
         new(pattern is null ? WorkWords.Rule : WorkWords.RuleWith, pattern is null ? null : new Dictionary<string, string> { ["pattern"] = pattern },
-            Said(("answer", AnswerWords(answer)), ("role", Wording.Role(role)), ("scope", ScopeWords(WorkWords.RuleScope, place, scope))));
+            Said(("answer", AnswerWords(answer)), ("role", role == "*" ? new Words(WorkWords.RuleAnyRole) : Wording.Role(role)), ("scope", ScopeWords(WorkWords.RuleScope, place, scope))));
 
     /// <summary>A rule's scope in words: the machine as everywhere; the card names a room as one, and Settings, which holds the place alone (a repository's and a
     /// workspace's look alike), says any other by its name.</summary>
-    static Words ScopeWords(string family, string place, string? scope) => place == "machine" ? new(family + "machine")
+    internal static Words ScopeWords(string family, string place, string? scope) => place == "machine" ? new(family + "machine")
         : new(family + (scope == "room" ? "room" : "place"), null, Said(("place", Wording.Place(place))));
 
     /// <summary>A rule's answer in words: allowed, reviewed by a role, asked of the owner.</summary>

@@ -53,24 +53,6 @@ public class ToolchainVerbTests
         Assert.Equal(before, home.Toolchain);
     }
 
-    [Fact]
-    public async Task The_update_is_the_act_agent_version_judged_by_work_and_a_role_the_policy_names_answers_it_first()
-    {
-        using var home = new Home();
-        home.Publish(Claude, "1.0.0");
-        await home.ServeAsync(home.FromRegistry);
-        Assert.Contains("1.0.0", await home.OkAsync("agent", "update", "claude-code"));   // the seed passes it
-
-        var proposed = await home.OkAsync("policy", "propose", "agent.version:machine:role:reviewer");
-        var parts = proposed.Trim().Split(' ');   // proposal <id> digest <digest>
-        await home.OkAsync("policy", "accept", parts[1], parts[3]);
-        home.Publish(Claude, "1.1.0");
-        var refused = await home.SeatAsync("agent", "update", "claude-code");
-
-        Assert.False(refused["ok"]!.GetValue<bool>());
-        Assert.Contains("reviewer", refused["text"]!.GetValue<string>());
-        Assert.Equal("1.0.0", Entry(home)["version"]!.GetValue<string>());
-    }
 
     [Fact]
     public async Task An_unknown_kind_is_refused_naming_the_kinds_that_ship()

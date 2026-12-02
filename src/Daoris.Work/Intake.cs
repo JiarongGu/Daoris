@@ -1,3 +1,5 @@
+using Request = Daoris.Access.Request;
+using Daoris.Access;
 using System.Text.Json;
 using Daoris.Kernel;
 
@@ -104,9 +106,9 @@ public sealed class Intake : IDisposable
         {
             var place = places.Of(new RepoId(piece.Repo!));
             if (work.QuestionsAbout(ask.Value).Any(q => q.Asked.Routing is { } w && w.Title == piece.Title && w.Repo == piece.Repo)) continue;
-            if (piece.Repo == routing.Named || work.Judge(new Act(Publish, place, answer.By, [])) is not { Class: not Class.None } verdict) { now.Add(piece); continue; }
-            var owner = verdict.Class == Class.Owner;
-            var question = new Question($"{asked.Asker}/{piece.Title}", "none", owner ? null : verdict.Role, owner, $"Publish a piece of the ask in {piece.Repo}, a repository the owner did not name: {piece.Title}",
+            if (piece.Repo == routing.Named || work.Access.Evaluate(Request.Act(Publish, place, answer.By)) is not { Effect: not Effect.Allow } decision) { now.Add(piece); continue; }
+            var owner = decision.Effect == Effect.Owner;
+            var question = new Question($"{asked.Asker}/{piece.Title}", "none", owner ? null : decision.Reviewer, owner, $"Publish a piece of the ask in {piece.Repo}, a repository the owner did not name: {piece.Title}",
                 $"the quest is published in {piece.Repo} and its line starts", $"the piece is not published; where no piece of the ask is, the ask becomes one quest for {routing.Named}",
                 "the ask's row on the Asks page", "the intake's routing of the ask", work.PastVacancy(time.Now), ask.Value)
             {

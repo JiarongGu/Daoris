@@ -1,4 +1,6 @@
+using Request = Daoris.Access.Request;
 using System.Text.Json;
+using Daoris.Access;
 using Daoris.Kernel;
 using Daoris.Kernel.Rows;
 
@@ -9,7 +11,7 @@ namespace Daoris.Work;
 public sealed class Work : IWork, IDisposable
 {
     readonly Ledger ledger;
-    readonly Policy policy;
+    readonly Pdp policy;
     readonly IClock clock;
     readonly IActors actors;
     readonly Questions questions;
@@ -32,7 +34,7 @@ public sealed class Work : IWork, IDisposable
     {
         clock = options.Clock ?? new SystemClock();
         ledger = new Ledger(options.Home, clock);
-        policy = new Policy(options.Home, clock);
+        policy = new Pdp(options.Home, clock);
         gone = options.Gone;
         asks = new WorkRows("ask", () => WorkRows.AskRows(Folded().Asks, Folded().Quests, Earlier()));   // read once the questions are open
         quests = new WorkRows("quest", () => WorkRows.QuestRows(Folded().Quests, clock.Now));
@@ -134,11 +136,11 @@ public sealed class Work : IWork, IDisposable
     public Task<QuestionId> AskAsync(Question question, Actor asker, CancellationToken ct)
     {
         question.Check();
-        if (question.ToOwner && question.ActKind != PermissionAct.Kind)
+        if (question.ToOwner && question.ActKind != Request.Ask)
         {
-            if (string.IsNullOrWhiteSpace(question.ActKind) || Judge(new Act(question.ActKind, Casting.Normalize(question.Place), question.Asker, question.Paths ?? [])) is not { Class: Class.Owner, Rule: not "unknown-kind" } verdict)
+            if (string.IsNullOrWhiteSpace(question.ActKind) || policy.Evaluate(Request.Act(question.ActKind, Casting.Normalize(question.Place), question.Asker, question.Paths ?? [])) is not { Effect: Effect.Owner, Reason: not Decision.Unknown } decision)
                 throw WorkWords.Refuse("the policy does not make this the owner's", WorkWords.RefusedNotOwners);
-            question = question with { Named = verdict.Paths };
+            question = question with { Named = decision.Statement?.Paths is { Count: > 0 } };
         }
         return Moved(() => questions.AskAsync(question, asker, ct));
     }
@@ -254,14 +256,7 @@ public sealed class Work : IWork, IDisposable
     /// <summary>The repository a quest works in (a line is named by its quest); null for a quest this home does not hold.</summary>
     internal string? RepoOf(string quest) => ledger.Quests().FirstOrDefault(q => q.Id == quest)?.Repo;
 
-    public Verdict Judge(Act act) => policy.Judge(act);
-
-    public Verdict Permit(PermissionAct ask) => policy.Permit(ask);
-
-    public Task<Proposal> ProposeAsync(IReadOnlyList<RiskRow> rows, CancellationToken ct) => Task.FromResult(policy.Propose(rows));
-
-    public Task AcceptAsync(string proposalId, string digest, Actor by, CancellationToken ct) =>
-        policy.AcceptAsync(proposalId, digest, by, ct);
+    public Pdp Access => policy;
 
     /// <summary>The owner's press on a question's row, from their channel alone: yes as pass, no as refused; a review's no is red, which sends the change back to its
     /// builder, as its holder's NO does. An "always" (offered only on a permission ask a rule may name) is a yes, then writes its rules, one a line of the card's field as
@@ -275,7 +270,7 @@ public sealed class Work : IWork, IDisposable
         try
         {
             var id = new QuestionId(row.Id["question/".Length..]);
-            List<AskRule> rules = [];
+            List<Statement> rules = [];
             if (always && QuestionOf(id.Value)?.Asked is { Suggestion: { } s } asked)
             {
                 var (scope, role) = press.Verb[Policy.Always.Length..].Split(':') is [var at, var r] ? (at, r) : (press.Verb[Policy.Always.Length..], null);
@@ -285,12 +280,12 @@ public sealed class Work : IWork, IDisposable
                 if (lines.Length > Suggestion.Most)   // never cut short in silence: nothing is answered
                     throw WorkWords.Refuse($"at most {Suggestion.Most} rules at once", WorkWords.RuleMany, ("most", $"{Suggestion.Most}"), ("count", $"{lines.Length}"));
                 rules = [.. (lines.Length > 0 ? lines : s.Patterns).Select(Policy.Checked)
-                    .Select(pattern => new AskRule(s.Role, place, pattern, role is null ? Policy.Allow : Policy.Reviewed + role, clock.Now, actors.Owner.Id))];
+                    .Select(pattern => new Statement(s.Role, pattern, place, null, role is null ? Effect.Allow : Effect.Review, role, clock.Now, actors.Owner.Id))];
             }
             var outcome = press.Verb != "no" ? Outcome.Pass : QuestionOf(id.Value)?.Asked.ActKind == Answerers.Review ? Outcome.Red : Outcome.Refused;
-            var broad = rules.Any(r => r.Answer == Policy.Allow && Policy.Broad(r.Pattern));
+            var broad = rules.Any(r => r.Effect == Effect.Allow && Policy.Broad(r.Action));
             await AnswerAsync(id, outcome, press.Verb, actors.Owner, null, broad ? "broad" : null, ct);
-            foreach (var rule in rules) await policy.RuleAsync(null, _ => rule, actors.Owner.Id, ct);   // only once the answer stands; one a part
+            foreach (var rule in rules) await Policy.Written(policy.SetAsync(rule, actors.Owner, ct));   // only once the answer stands; one a part
             return null;
         }
         catch (WorkRefusedException e) { return e.Reason; }

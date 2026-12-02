@@ -55,6 +55,7 @@ account design does in about 1,400 lines what 21,000 do today.
 | 9 | Window | A views service serving judged rows, and the page that draws them. | Daoris.Web; Modules Bridge and Loop | ~182k | 36k / 12k |
 | 10 | Doctrine | The canon (rules and entries), `daoris apply` and `daoris check` in C# (D381). | Daoris.Cli, Daoris.Devkit | ~13k | 1.5k / 0.8k |
 | 11 | Tools | Worktree set-up, land, the check runner, the censuses, publish, the window driver; no product rule. | tools, less the merge tool | ~47k | 4k / 2k |
+| 12 | Access | The one policy (D394): statements of a principal, an action, a place, paths and an effect; one strictest-wins evaluation; root's direct writes; `policy.json` and its facts. The decision point the other units ask; it knows no question, row or words. | Work's risk record and ask rules | 298 | 298 / 252 |
 
 **Recomputed at M1.** The first ceilings were drawn from old sizes at about one line for seven; the units came out at one
 for thirty to one for a hundred, so a ceiling eight times the measure could never trip the stop rule. A finished unit now
@@ -73,7 +74,8 @@ network process with its own trust rule.
 | Copies | 1,241 | 2,500 / 1,750 |
 | Delivery | 1,029 | 3,000 / 2,100 |
 | Lines | 1,228 | 3,000 / 2,319 (Daoris's own tools; the second M2 run's flow, `05-lines.md`) |
-| Work | 877 | 2,643 / 1,866 (the second M2 run's flow, `06-work.md`) |
+| Work | 877 | 2,387 / 1,768 (the policy leaves for Access, D394; the second M2 run's flow, `06-work.md`) |
+| Access (D394) | 298 | 298 / 252 |
 | Plugins (D387) | 0 | 1,200 / 850 |
 | Exchange | 0 | 2,500 / 1,750 |
 | Knowledge | 0 | none (D385) |

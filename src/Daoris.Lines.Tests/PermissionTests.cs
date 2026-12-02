@@ -291,7 +291,7 @@ public class PermissionTests
     {
         using var world = new World();
         Cast(world, """{"role":"reviewer","place":"machine","agent":"stub","account":"any"}""");
-        File.WriteAllText(Path.Combine(world.Scratch.Sub("work"), "risk.json"), """{"revision":0,"rows":[],"rules":[{"role":"builder","place":"machine","pattern":"Teleport *","answer":"role:permissions","made":"2026-01-01T00:00:00Z","by":"owner"}]}""");
+        File.WriteAllText(Path.Combine(world.Scratch.Sub("work"), "policy.json"), """{"revision":0,"statements":[{"principal":"builder","action":"Teleport *","resource":"machine","effect":"review","reviewer":"permissions","made":"2026-01-01T00:00:00Z","by":"owner"}]}""");
         var (_, _, ask) = await Open(world);
 
         var asking = ask(new PermissionAsk("Teleport", """{"to":"elsewhere"}"""));

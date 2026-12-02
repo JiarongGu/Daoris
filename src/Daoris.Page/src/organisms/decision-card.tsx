@@ -48,7 +48,7 @@ export function DecisionCard({ row, press }: { row: Row; press: Press }) {
   );
 }
 
-/// A child line of the card, drawn as its words (a policy proposal's changes, a holder tried, each said in the reader's language), or a child well: its detail the
+/// A child line of the card, drawn as its words (a holder tried, each said in the reader's language), or a child well: its detail the
 /// caption, its title the text it holds. A child of any other shape is not the card's.
 function Held({ id }: { id: string }) {
   const child = useRow(id);

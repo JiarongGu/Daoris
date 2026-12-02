@@ -90,7 +90,7 @@ public sealed class HostRuntime : IAsyncDisposable
         }
     }
 
-    /// <summary>The command line's pipe: whoever connects is anonymous (reads rows and does what the policy lets anyone); each press one line in, one line out.</summary>
+    /// <summary>The command line's pipe: whoever connects is anonymous (reads rows); each press one line in, one line out.</summary>
     static async Task ListenAsync(string name, Verbs verbs, HostLog log, CancellationToken ct)
     {
         try

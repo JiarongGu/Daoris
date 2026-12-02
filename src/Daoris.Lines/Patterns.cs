@@ -1,3 +1,4 @@
+using Daoris.Access;
 using Daoris.Copies;
 using Daoris.Work;
 using System.Globalization;
@@ -156,11 +157,7 @@ internal static class Patterns
         var rest = main is [.., "*"];
         if (rest) main.RemoveAt(main.Count - 1);
         if (main.Count == 0 || (rest ? argv.Count < main.Count : argv.Count != main.Count)) return false;
-        try
-        {
-            return main.Select((t, n) => Fits(t, argv[n], n == 0, cwd, root, argv[0] is "Grep" or "Glob")).All(fit => fit) && argv.Skip(main.Count).All(w => !not.Any(x => Globs.Match(x, w, false)));
-        }
-        catch (RegexMatchTimeoutException) { return false; }
+        return main.Select((t, n) => Fits(t, argv[n], n == 0, cwd, root, argv[0] is "Grep" or "Glob")).All(fit => fit) && argv.Skip(main.Count).All(w => !not.Any(x => Globs.Match(x, w, false)));   // a glob that overruns throws: the policy applies the statement only where it is stricter than allow
     }
 
     static bool Fits(string token, string word, bool first, string? cwd, string? root, bool search) => token.StartsWith("{repo}/", StringComparison.Ordinal)

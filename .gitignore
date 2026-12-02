@@ -26,6 +26,8 @@ TestResults/
 .merge_file_*
 
 # The rebuilt units (Daoris.Rebuild.slnx).
+src/Daoris.Access*/bin/
+src/Daoris.Access*/obj/
 src/Daoris.Kernel*/bin/
 src/Daoris.Kernel*/obj/
 src/Daoris.Agents*/bin/
