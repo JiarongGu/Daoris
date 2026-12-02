@@ -17,6 +17,8 @@ internal interface IDoor
     /// <summary>Asks the agent to stop its turn.</summary>
     void Interrupt();
     Task ReapAsync();
+    /// <summary>The mode the agent last reported running in; null where it reported none.</summary>
+    string? Mode { get; }
 }
 
 internal sealed record DoorStart(HeldProcesses Held, RunCore Core, AgentAdapter Adapter, TimeZoneInfo Zone, Func<ProcessSpec> Spec,

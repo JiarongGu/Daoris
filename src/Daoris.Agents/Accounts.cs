@@ -4,7 +4,7 @@ namespace Daoris.Agents;
 
 /// <summary>An account as judged now. Windows are those that hold now (the judge's one rule): one past its reset is not among them.</summary>
 public sealed record AccountView(AccountId Id, AgentId Agent, string Name, DateTimeOffset Added, bool On, bool AllowExtra, AccountState State,
-    DateTimeOffset? RetryAt, string? Note, IReadOnlyList<WindowFact> Windows, double Used, DateTimeOffset? LimitedUntil, string? Plan = null);
+    DateTimeOffset? RetryAt, string? Note, IReadOnlyList<WindowFact> Windows, double Used, DateTimeOffset? LimitedUntil, string? Plan = null, DateTimeOffset? SignedInAt = null);
 
 internal sealed record AccountsFile(IReadOnlyList<AccountFact> Accounts);
 
@@ -71,7 +71,7 @@ public sealed class Accounts
     {
         var now = clock.Now;
         return Load().Select(a => new AccountView(new AccountId(a.Id), new AgentId(a.Agent), a.Name, a.Added, a.On, a.AllowExtra,
-            AccountJudge.State(a, now), a.RetryAt, a.Note, [.. AccountJudge.Live(a, now)], AccountJudge.UsedShare(a, now), AccountJudge.LimitedUntil(a, now), a.Plan)).ToList();
+            AccountJudge.State(a, now), a.RetryAt, a.Note, [.. AccountJudge.Live(a, now)], AccountJudge.UsedShare(a, now), AccountJudge.LimitedUntil(a, now), a.Plan, a.SignedInAt)).ToList();
     }
 
     /// <summary>The accounts an agent runs under, in the order they were added, each as judged now.</summary>
@@ -106,7 +106,7 @@ public sealed class Accounts
                 l.ResetsAt ?? ResetClause.LiftsAt(null, l.At), l.At, "message")),
         },
         SignedOut s => a with { SignedIn = false, Note = s.Raw },
-        SignedIn => a with { SignedIn = true, Note = null },
+        SignedIn s => a with { SignedIn = true, Note = null, SignedInAt = s.At },
         Used u => a with { Plan = u.Plan ?? a.Plan, Windows = u.Windows.Aggregate(a.Windows, (windows, w) => With(windows, new WindowFact(w.Window, w.UsedShare, w.ResetsAt, u.At, "readout"))) },
         Ended { Kind: EndKind.Done } => a with { SignedIn = true, FailCount = 0, RetryAt = null },
         Ended { Kind: EndKind.Access } e => a with { SignedIn = false, Note = e.Raw },

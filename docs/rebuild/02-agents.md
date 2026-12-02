@@ -64,9 +64,12 @@ public sealed record StartRequest(AgentId Agent, AccountId? Account, string Work
     string? Model, string? Effort, string? ResumeConversation, IReadOnlyList<Tool> Tools,
     Func<PermissionAsk, CancellationToken, Task<PermissionVerdict>> AskPermission, RunMode Mode = RunMode.Build);
 
-// Read puts the agent in its own read-only mode before the prompt (`session/set_mode`: Claude's `plan`, Codex's `read-only`); an agent with
-// none (the API kind) refuses a Read start, naming itself. A mode that cannot be set fails the start; the permission callback is a second guard.
-public enum RunMode { Build, Read }
+// Each puts the agent in its own mode before the prompt (`session/set_mode`). Build is its ask mode (Claude's `default`, Codex's `workspace-write`),
+// whose asks reach AskPermission; Full its no-ask mode; Read its read-only mode (Claude's `plan`, Codex's `read-only`). An agent with no Read or
+// Full mode (the API kind) refuses such a start, naming itself; one with no ask mode starts a Build in its own default. A mode that cannot be set
+// fails the start; the permission callback is a second guard for Read. `Run.Mode` is the mode the agent reported once open (`ModeRan`: its id,
+// what its asks come to, and whether its own settings allow some acts unasked), never the one asked for.
+public enum RunMode { Build, Read, Full }
 
 public enum VerdictKind { AllowOnce, AllowForRun, Deny }
 public sealed record PermissionVerdict(VerdictKind Kind, string? Reason = null);   // who answers, and whether it waits on the owner, is the caller's
@@ -77,8 +80,9 @@ public interface IAgents
     Task<Run> StartAsync(StartRequest request, CancellationToken ct);  // refuses an unknown agent, a model not offered, an account of another agent or one off, naming what exists;
                                                            // refuses a resume under an account other than the conversation's, naming both (a conversation lives in its account's home)
     Task<Used?> ReadUsageAsync(AccountId account, CancellationToken ct);  // no model turn; one per account at a time, timed out, never at its limit; null when nothing was read
-    Task<bool?> SignInAsync(AccountId account, CancellationToken ct, Action<SignInPhase>? phase = null);   // through ACP: a session the agent takes is signed in; refused for want of authentication, it runs `authenticate`; `phase` hears Starting, then (only where `authenticate` runs) Browser and Checking
-                                                           // with the method `initialize` offered (the owner completes it in their browser), then asks again; records SignedIn or SignedOut; null: could not be asked
+    Task<bool?> SignInAsync(AccountId account, CancellationToken ct, Action<SignInPhase>? phase = null);   // through ACP: a session the agent takes is signed in; refused for want of authentication, it runs `authenticate`; `phase` hears Installing (only where no adapter is installed), Starting, then (only where `authenticate` runs) Browser and Checking
+                                                           // with the method `initialize` offered (the owner completes it in their browser), then asks again; records SignedIn or SignedOut; null: could not be asked;
+                                                           // AgentUnstarted: the adapter could not be installed (none installs it, the install failed, or passed its deadline) or the program did not start
 }
 
 public sealed class Run
@@ -212,7 +216,9 @@ public sealed class Accounts                              // over FileStore, the
 
 - `toolchain.json` in the home records per kind `{ package, version, path, cli, previous }`; `Toolchain` reads it at every launch (a switch is
   seen by a running host's next start) and `AgentFleetOptions.Toolchain` is how a fleet finds each kind's program. A kind that ships as a
-  package (`AgentAdapter.Package`: Claude's and Codex's adapters) with no record cannot start and says `agent update <kind>`; the
+  package (`AgentAdapter.Package`: Claude's and Codex's adapters) with no record cannot start a run and says `agent update <kind>`; a sign-in of
+  such a kind installs it first through `AgentFleetOptions.Install` (the host's update), one install per kind however many sign-ins wait on it, bound
+  by `InstallTimeout` (ten minutes), its start and end in the host log; the account card shows it as its own step; the
   OpenAI-compatible kind has no package. `cli` is the agent's own program found in the same install (`FindCli`: Claude's platform package
   of its SDK, Codex's CLI package, which the adapter depends on).
 - `ToolchainUpdater` over an `IToolInstaller` (`NpmInstaller`: `npm view <package> version` and `npm install --prefix <folder>
@@ -266,7 +272,7 @@ Slice 2 as built (`AgentFleet : IAgents`, `AcpDoor`, `Daoris.Agents.Stub`):
   the platform starts it.
 - The front desk (`Desk`, window slice 8, `13-window.md`) is the owner's conversation with one agent whose served tools only propose: each call is a
   proposal row, performed by the caller's act only on the owner's yes and refused once its target moved; it also judges *Get started*.
-- `StartRequest.Mode` is Build or Read; a Read start of an agent with no read-only mode is refused with its reason. A run also hands on
+- `StartRequest.Mode` is Build, Read or Full, each set as the agent's own mode (above); a Read or Full start of an agent with no such mode is refused with its reason. A run also hands on
   `MessageEnded` when the agent's message is cut by a call, so a starter can read its last message alone.
 
 ## Cut-over (after slice 2, on the owner-agreed rebuild rule D379)

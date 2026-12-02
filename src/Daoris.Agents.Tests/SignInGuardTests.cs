@@ -86,7 +86,7 @@ public class SignInGuardTests : IDisposable
         using var keyed = new Harness(endpointOf: _ => new ApiEndpoint(api.Url, "m", "sk-any"));
         var account = keyed.Accounts.Add(AgentId.OpenAiCompatible, "k", keyed.Home("k"));
 
-        Assert.Null(await keyed.Fleet.SignInAsync(account, CancellationToken.None));
+        await Assert.ThrowsAsync<AgentUnstarted>(() => keyed.Fleet.SignInAsync(account, CancellationToken.None));   // no reading: the agent is asked, and here it is on no path
         Assert.Null(keyed.Accounts.List().Single().Note);
     }
 
@@ -98,7 +98,7 @@ public class SignInGuardTests : IDisposable
         using var keyed = new Harness(endpointOf: _ => new ApiEndpoint(api.Url, "m", "sk-redirected"));
         var account = keyed.Accounts.Add(AgentId.OpenAiCompatible, "k", keyed.Home("k"));
 
-        Assert.Null(await keyed.Fleet.SignInAsync(account, CancellationToken.None));
+        await Assert.ThrowsAsync<AgentUnstarted>(() => keyed.Fleet.SignInAsync(account, CancellationToken.None));
         Assert.Empty(target.Seen);
     }
 
@@ -162,7 +162,7 @@ public class SignInGuardTests : IDisposable
         using var keyed = new Harness(endpointOf: _ => new ApiEndpoint(api.Url, "m", "sk-any"));
         var account = keyed.Accounts.Add(AgentId.OpenAiCompatible, "k", keyed.Home("k"));
 
-        Assert.Null(await keyed.Fleet.SignInAsync(account, CancellationToken.None));   // the agent could not be started: nothing said the key is wrong
+        Assert.Equal(UnstartedKind.NotStarted, (await Assert.ThrowsAsync<AgentUnstarted>(() => keyed.Fleet.SignInAsync(account, CancellationToken.None))).Kind);   // nothing said the key is wrong
         Assert.Null(keyed.Accounts.List().Single().Note);   // no words of a refusal were recorded
     }
 }

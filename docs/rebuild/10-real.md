@@ -34,9 +34,11 @@ headless. Tests first by shape in each (the land tool enforces it).
   `owner` → a question to the owner, the line's row NeedsYou; a timeout denies with its reason. A role with no holder
   walks up to the final exit.
 - Access is cast per role (`access` in `casting.json`): `restricted` (the default) starts the builder in its harness's
-  own approval mode, whose asks go through the judge as above; `full` starts it in the harness's no-ask mode (Claude's
-  bypass, Codex's full-access sandbox), where no ask arises and nothing is judged. A harness with no mode for the asked
-  access refuses the start with its reason. Readers and holders stay read-only.
+  own ask mode (Claude's `default`, Codex's `workspace-write`; with none set Claude runs `auto` and asks nothing), whose
+  asks go through the judge as above, and acts the agent's own settings allow pass unasked, the owner's configuration;
+  `full` starts it in the harness's no-ask mode (Claude's bypass, Codex's full-access sandbox), where no ask arises and
+  nothing is judged. A harness with no no-ask mode refuses a full start with its reason. The rail states the mode the
+  agent reported, never the one asked for. Readers and holders stay read-only.
 - A home with no `casting.json` casts the machine's Claude (through ACP) as the `permissions` holder and the machine's Codex,
   on model `gpt-6.2-sol`, as the `reader`, so a fresh home
   is usable and nothing waits on the owner unless the policy makes it theirs. The Host runs the holders.

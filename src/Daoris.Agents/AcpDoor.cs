@@ -25,6 +25,7 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
     Stderr? stderr;
     string conversation = s.Resume ?? "";
     string? acknowledged;
+    volatile string? mode;
     volatile bool replaying;
     // Under `turn`: which turn runs, whether it has been settled, what has been heard of it.
     int turnId, asking;
@@ -54,13 +55,15 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
 
     public void Say(string words) => Turn(words);
 
+    public string? Mode => mode;
+
     /// <summary>Asks whether the agent is signed in: initialize, then the agent's own `auth/status` where it offers one (Claude's adapter takes a
     /// session while signed out, so a session says nothing), else whether it takes a session. Signed out, the agent's own `authenticate` runs with
     /// the first method it offered that is not an API key (the owner completes it where it opens), and the question is asked again. True when signed
     /// in, false when still not, null when the agent could not be asked. Nothing reaches the run's core.</summary>
     public async Task<bool?> SignInAsync(Action<SignInPhase>? phase, CancellationToken ct)
     {
-        if (Launch() is not null) return null;
+        if (Launch() is { } unstarted) throw new AgentUnstarted(s.Adapter.Id, UnstartedKind.NotStarted, s.Clean(unstarted.Message));
         phase?.Invoke(SignInPhase.Starting);
         try
         {
@@ -148,8 +151,9 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
             opened = await Request(resume ? "session/resume" : "session/load", cwd, ct);
             replaying = false;
         }
-        if (s.ModeId is { } mode)   // not asked of a refusal: a reader that is not read-only must not start
-            await Request("session/set_mode", new JsonObject { ["sessionId"] = conversation, ["modeId"] = mode }, ct);
+        mode = AcpShapes.Mode(opened);
+        // Not asked of a refusal: a reader that is not read-only must not start. The mode that runs is the one the agent reports after it (an update it sends).
+        if (s.ModeId is { } asked) await Request("session/set_mode", new JsonObject { ["sessionId"] = conversation, ["modeId"] = asked }, ct);
         foreach (var (category, value) in new[] { (AcpShapes.ModelCategory, s.Model), (AcpShapes.EffortCategory, s.Effort) })
         {
             // The ids are the agent's own, named by the options its session offered (Claude: model, effort; Codex: model, reasoning_effort).
@@ -354,6 +358,7 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
     void Update(JsonObject update)
     {
         var kind = Str(update["sessionUpdate"]);
+        if (AcpShapes.ModeNow(update) is { } running) mode = running;
         string? text = null;
         var broke = false;
         RunFact? reported = null;

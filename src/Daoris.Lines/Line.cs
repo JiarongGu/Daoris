@@ -169,7 +169,8 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         var state = State;
         agent ??= AgentOf(state);
         // The model and effort are the cast row's for the build role, where the row is for the agent that opens (a model names one agent's own).
-        // The access is the role's whatever the agent: `restricted` (the default) is the harness's approval mode, whose asks go to the judge; `full` its no-ask mode.
+        // The access is the role's whatever the agent: `restricted` (the default) is the harness's ask mode, whose asks go to the judge; `full` its no-ask mode.
+        // What the part records is the mode the agent reported running in, never the one asked for.
         var cast = Options.Casting.Of(Decider.BuildRole, new RepoId(state.Started.Repo));
         var tier = cast is not null && cast.Agent == agent.Value ? cast : null;
         // A builder is an actor of its own; a part that goes on from an earlier one (a resume, a part after a restart, a hand-over) is of that part's family, the first of a line a fresh one.
@@ -181,7 +182,8 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
             cast?.Access == "full" ? RunMode.Full : RunMode.Build), ct);
         var part = new Part(state.Parts.Count + 1, started, Options.AccountName(started.Account)) { Resumed = resume is not null, Sent = resume is null ? "" : prompt, Actor = actor };
         figures[part.Id] = new PartFigures { Tools = tools.Sum(t => PartFigures.Estimate(t.Name + t.Description + string.Concat(t.Fields))) }.Sent(prompt, owner);   // published with the part, by its PartOpened below
-        Append(new PartOpened(part.Id, agent.Value, part.Name, started.Account.Value, started.Conversation, why, actor.Id, cast?.Access == "full" ? "full" : "restricted"));
+        Append(new PartOpened(part.Id, agent.Value, part.Name, started.Account.Value, started.Conversation, why, actor.Id,
+            started.Mode?.Asking.ToString().ToLowerInvariant() ?? "unreported", started.Mode?.Id, started.Mode?.PreAllowed == true));
         current = part;
         _ = Task.Run(() => PumpAsync(part));
     }

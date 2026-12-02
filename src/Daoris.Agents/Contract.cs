@@ -23,9 +23,19 @@ public sealed record PermissionVerdict(VerdictKind Kind, string? Reason = null)
     public static PermissionVerdict Deny(string reason) => new(VerdictKind.Deny, reason);
 }
 
-/// <summary>Build is the agent's own default, its approval mode: its permission asks arise. Full is its no-ask mode (Claude's bypass, Codex's full-access sandbox), set before the prompt: no ask arises; an agent with no such mode refuses the start. Read puts the agent in its own read-only mode (Claude's plan mode, Codex's read-only sandbox)
-/// before the prompt; an agent with no such mode refuses the start and says so.</summary>
+/// <summary>Each sets the agent's own mode before the prompt (`session/set_mode`). Build is its ask mode (Claude's `default`, Codex's `workspace-write`): each act the
+/// harness asks about reaches AskPermission, and acts the agent's own settings allow pass unasked (the owner's configuration); an agent with no such mode starts
+/// in its own default. Full is its no-ask mode (Claude's bypass, Codex's full-access sandbox): no ask arises; an agent with no such mode refuses the start.
+/// Read is its read-only mode (Claude's plan mode, Codex's read-only sandbox); an agent with no such mode refuses the start and says so.</summary>
 public enum RunMode { Build, Read, Full }
+
+/// <summary>What the agent's asks come to in a mode: each reaches AskPermission (Asks), none arises (Full), it only reads (ReadOnly), or the harness decides
+/// alone and none reaches Daoris (Own: Claude's `auto`, which it starts in when no mode is set).</summary>
+public enum Asking { Asks, Full, ReadOnly, Own }
+
+/// <summary>The mode a run's session reported once open, by the agent's own id (`session/new`'s `modes`, then each mode update), never the one asked for;
+/// PreAllowed where the settings the agent loads from the account's home allow some acts without asking.</summary>
+public sealed record ModeRan(string Id, Asking Asking, bool PreAllowed);
 
 public sealed record StartRequest(AgentId Agent, AccountId? Account, string WorkingDirectory, string Prompt,
     string? Model, string? Effort, string? ResumeConversation, IReadOnlyList<Tool> Tools,
@@ -48,15 +58,29 @@ public interface IAgents
     /// <summary>Signs the account in through the agent's own ACP door: true when the agent takes a session (signed in), false when it still
     /// refuses one for want of authentication, null when it could not be asked. A refusal makes the agent's `authenticate` run with the method it
     /// offers, which may open the owner's browser; the owner completes it there.</summary>
-    /// <paramref name="phase"/> hears each step as the sign-in reaches it, in order.
+    /// <paramref name="phase"/> hears each step as the sign-in reaches it, in order. A kind with no installed adapter is installed first, once however many
+    /// sign-ins wait on it; where it cannot be installed or started, <see cref="AgentUnstarted"/> says why.
     Task<bool?> SignInAsync(AccountId account, CancellationToken ct, Action<SignInPhase>? phase = null);
     /// <summary>The one way to ask an agent a question: a Read-mode run, every permission ask denied, ended at the deadline (TimedOut); a limit,
     /// sign-out or refusal is Refused, a crash Broken, a clean end Pass with the last message as said. It never reads the words.</summary>
     Task<InquiryAnswer> InquireAsync(Inquiry inquiry, CancellationToken ct);
 }
 
-/// <summary>The steps of a sign-in the owner can see: the agent starting, the owner completing the agent's own authentication (a browser it opens), and the check of who signed in.</summary>
-public enum SignInPhase { Starting, Browser, Checking }
+/// <summary>The steps of a sign-in the owner can see: the agent's adapter installed where none is (only then), the agent starting, the owner completing the
+/// agent's own authentication (a browser it opens), and the check of who signed in.</summary>
+public enum SignInPhase { Installing, Starting, Browser, Checking }
+
+public enum UnstartedKind { NotInstalled, InstallFailed, InstallLate, NotStarted }
+
+/// <summary>Why a sign-in could not start its agent: no adapter is installed and nothing installs it, its install failed (Why: the installer's words) or passed
+/// its deadline, or its program did not start (Why: the system's words).</summary>
+public sealed class AgentUnstarted(AgentId agent, UnstartedKind kind, string? why = null)
+    : InvalidOperationException($"{agent.Value} could not be started ({kind}){(why is null ? "" : ": " + why)}")
+{
+    public AgentId Agent { get; } = agent;
+    public UnstartedKind Kind { get; } = kind;
+    public string? Why { get; } = why;
+}
 
 public enum EndKind { Done, Limit, Access, Transient, Fatal, Cancelled }
 

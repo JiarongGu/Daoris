@@ -315,7 +315,7 @@ public class StubRunTests : IDisposable
         var (a, b) = (fleet.Accounts.Add(AgentId.ClaudeCode, "a", fleet.Home("a")), fleet.Accounts.Add(AgentId.ClaudeCode, "b", fleet.Home("b")));
 
         Assert.Equal(new bool?[] { true, true }, await Task.WhenAll(fleet.Fleet.SignInAsync(a, CancellationToken.None, Heard), fleet.Fleet.SignInAsync(b, CancellationToken.None, Heard)));
-        Assert.Equal((1, [SignInPhase.Installing, SignInPhase.Installing, SignInPhase.Starting, SignInPhase.Starting]), (installs, phases));
+        Assert.Equal((1, "Installing Installing Starting Starting"), (installs, string.Join(" ", phases)));
         Assert.Contains(log, line => line.Contains("claude-code"));
         static (UnstartedKind, string?) Why(AgentUnstarted e) => (e.Kind, e.Why);
         install = (_, _) => throw new InvalidOperationException("npm view failed: E404");

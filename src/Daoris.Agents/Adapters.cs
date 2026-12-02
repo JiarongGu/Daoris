@@ -36,6 +36,14 @@ internal abstract class AgentAdapter
     public virtual string? ReadModeId => null;
     /// <summary>The id of the agent's own no-ask mode (every permission pre-approved by the agent itself); null for an agent that has none.</summary>
     public virtual string? FullModeId => null;
+    /// <summary>The id of the agent's own ask mode (each act it asks about is sent as `session/request_permission`); null for an agent that has none.</summary>
+    public virtual string? AskModeId => null;
+    /// <summary>The file in the account's home whose allow rules the agent honours without asking (Claude's user settings); null for an agent that has none.</summary>
+    public virtual string? SettingsFile => null;
+
+    /// <summary>What a reported mode means for the run's asks, and whether the agent's own settings in `home` allow some acts without asking.</summary>
+    public ModeRan Ran(string mode, string home) => new(mode, mode == AskModeId ? Asking.Asks : mode == FullModeId ? Asking.Full : mode == ReadModeId ? Asking.ReadOnly : Asking.Own,
+        SettingsFile is { } file && AcpShapes.Allows(Path.Combine(home, file)));
     /// <summary>True for an agent whose turn can say no end: quiet with no call open ends the turn (CODEXWAKE1).</summary>
     public virtual bool QuietEndsTurn => false;
     /// <summary>The accounts this agent runs under.</summary>
@@ -114,6 +122,8 @@ internal sealed class ClaudeAdapter(string profile) : AgentAdapter
             : null;
     public override string? ReadModeId => "plan";
     public override string? FullModeId => "bypassPermissions";
+    public override string? AskModeId => "default";   // with none set it starts in `auto`, which asks nothing (recorded 2026-12-02)
+    public override string? SettingsFile => "settings.json";
     public override IReadOnlyList<string> Arguments => [];
     protected override IReadOnlyList<string> Openings => ["you(?:'|’)ve hit your ", "authentication required"];
 
@@ -166,7 +176,8 @@ internal sealed class CodexAdapter(string profile) : AgentAdapter
     public override string? FindCli(string install) =>
         new[] { Path.Combine(install, "node_modules", "@openai", "codex", "bin", "codex.js") }.FirstOrDefault(File.Exists);
     public override string? ReadModeId => "read-only";
-    public override string? FullModeId => "full-access";
+    public override string? FullModeId => "agent-full-access";
+    public override string? AskModeId => "workspace-write";
     public override bool QuietEndsTurn => true;
     protected override IReadOnlyList<string> Openings =>
         ["you(?:'|’)ve hit your usage limit", "you hit your spend cap set by the owner of your workspace", "not logged in"];

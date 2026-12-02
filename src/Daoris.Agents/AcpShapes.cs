@@ -4,7 +4,7 @@ using static Daoris.Agents.Json;
 namespace Daoris.Agents;
 
 /// <summary>Where the Agent Client Protocol's answers keep what the door reads, as recorded from the two adapters (claude-agent-acp 0.109.1 and 0.113.0,
-/// codex-acp 2.9.0 and 2.12.1; docs/rebuild/02-agents-harvest.md): the sign-in, the config ids, the model that ran, and what a turn reports as it runs (its context,
+/// codex-acp 2.9.0 and 2.12.1; docs/rebuild/02-agents-harvest.md): the sign-in, the config ids, the mode a session runs in, the model that ran, and what a turn reports as it runs (its context,
 /// its tool calls, Claude's live windows and the result's tokens).</summary>
 internal static class AcpShapes
 {
@@ -29,6 +29,28 @@ internal static class AcpShapes
     /// <summary>What a `session/set_config_option` answer says the option is now (`configOptions[]` with the id and its `currentValue`).</summary>
     public static string? CurrentValue(JsonNode? answered, string id) =>
         (answered?["configOptions"] as JsonArray)?.OfType<JsonObject>().FirstOrDefault(o => Str(o["id"]) == id) is { } option ? Str(option["currentValue"]) : null;
+
+    /// <summary>The mode a session open names: `modes.currentModeId`, else its `mode` config option's value; null where it names none.</summary>
+    public static string? Mode(JsonNode? opened) => Str(opened?["modes"]?["currentModeId"]) ?? ModeOption(opened?["configOptions"]);
+
+    /// <summary>The mode an update says the session runs in now: `current_mode_update` (the protocol's), or a `config_option_update` whose `mode` option
+    /// is there (Claude 0.114.0 sends this alone for `session/set_mode`, before its answer); null for any other update.</summary>
+    public static string? ModeNow(JsonObject update) => Str(update["sessionUpdate"]) switch
+    {
+        "current_mode_update" => Str(update["currentModeId"]),
+        "config_option_update" => ModeOption(update["configOptions"]),
+        _ => null,
+    };
+
+    static string? ModeOption(JsonNode? options) =>
+        (options as JsonArray)?.OfType<JsonObject>().FirstOrDefault(o => Str(o["category"]) == "mode") is { } mode ? Str(mode["currentValue"]) : null;
+
+    /// <summary>True where a settings file holds allow rules (`permissions.allow`, Claude's); a file that is not there or not read holds none.</summary>
+    public static bool Allows(string settings)
+    {
+        try { return File.Exists(settings) && JsonNode.Parse(File.ReadAllText(settings))?["permissions"]?["allow"] is JsonArray { Count: > 0 }; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException) { return false; }
+    }
 
     /// <summary>A `usage_update`'s context now (`used` of `size`, both adapters), or null for any other update.</summary>
     public static (long Used, long Size)? Context(JsonObject update) =>

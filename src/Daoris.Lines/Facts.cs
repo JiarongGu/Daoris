@@ -41,7 +41,10 @@ public abstract record LineFact;
 /// builder, never to a row. Base is the commit the copy stood on, which is not the builder's work.</summary>
 public sealed record Started(string Quest, string Repo, string Run, string Branch, string Title, string Brief, string AskWords, string Base,
     string CopyId, string CopyPath, string Agent) : LineFact;
-public sealed record PartOpened(int Part, string Agent, string Account, string AccountId, string Conversation, string Why, string? Actor = null, string? Access = null) : LineFact;
+/// <summary>Access is what the agent's asks came to in the mode it reported once open (asks, full, readonly, own; unreported where it named none), Mode that mode's
+/// own id, and PreAllowed whether its own settings allow some acts without asking.</summary>
+public sealed record PartOpened(int Part, string Agent, string Account, string AccountId, string Conversation, string Why, string? Actor = null, string? Access = null,
+    string? Mode = null, bool PreAllowed = false) : LineFact;
 /// <summary>A hand-over to this agent is asked for and waits for the turn that runs to end; a part opening clears it.</summary>
 public sealed record Handing(string Agent) : LineFact;
 /// <summary>Opening the next part failed; the line waits to place it, and the look tries again after a backoff counted from this fact.</summary>
@@ -113,7 +116,7 @@ public sealed record OwnerAnswered(string Question) : LineFact;
 
 /// <summary>A part as its facts leave it; Used is what its turns spent, summed (null where its agent reported none).</summary>
 internal sealed record PartView(int Id, string Agent, string Account, string AccountId, string Conversation, string Why, DateTimeOffset At, string? Tier, string? Ended, DateTimeOffset EndedAt, string? Actor = null, string? EndedWords = null, string? Access = null,
-    Spent? Used = null);
+    Spent? Used = null, string? Mode = null, bool PreAllowed = false);
 internal enum Phase { Held, Sending, Delivered, Withdrawn }
 internal sealed record WordView(int Id, string Words, Level Level, string By, string? Key, Phase Phase);
 internal sealed record TurnView(int Part, string Last);
@@ -160,7 +163,7 @@ internal sealed record LineState(
             {
                 PartOpened p => state with
                 {
-                    Parts = [.. state.Parts, new PartView(p.Part, p.Agent, p.Account, p.AccountId, p.Conversation, p.Why, at, null, null, at, p.Actor, null, p.Access)], Running = true, Waits = null, Failures = 0, FailedWhy = null, FailedAt = null, PlaceAsked = false, RetryAt = null,
+                    Parts = [.. state.Parts, new PartView(p.Part, p.Agent, p.Account, p.AccountId, p.Conversation, p.Why, at, null, null, at, p.Actor, null, p.Access, Mode: p.Mode, PreAllowed: p.PreAllowed)], Running = true, Waits = null, Failures = 0, FailedWhy = null, FailedAt = null, PlaceAsked = false, RetryAt = null,
                     HandingTo = state.HandingTo == p.Agent ? null : state.HandingTo, StoppedTurn = null, Woken = false,
                 },
                 OwnerAsked q => state with { OwnerAsks = [.. state.OwnerAsks, q.Question] },

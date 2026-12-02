@@ -46,7 +46,7 @@ public interface ILines
 
 ## Inside
 
-- **Facts.** A fact log per line (the kernel's): `PartOpened(agent, account, conversation, why, access)`, `Said(words, level, by)`,
+- **Facts.** A fact log per line (the kernel's): `PartOpened(agent, account, conversation, why, access, mode, preAllowed)`, `Said(words, level, by)`,
   `Delivered(said)`, `TurnEnded(part, used)`, `PartEnded(part, kind, used)`, `Submitted(commit)`, `Moved(why)`, `Stopped(reason)` (`used` is what the agent
   reported its turn spent, in Lines' own `Spent` record mapped at the part's pump, so a name changed in Agents never changes a stored fact); for a queued word the owner takes back,
   changes or sends now, `Withdrawn(word)`, `Reworded(word, words)` and `Hastened(word)` (one fact raises it to `now`, under the gate hold the decision runs in); and
@@ -102,7 +102,7 @@ public interface ILines
   its limit; `stop-turn` while it runs; its last message as an `output` row), and beside them a `word` row for each word the owner has queued (their own,
   ordinary, held: `send-now`, `remove`, `edit`), labelled with what it waits for; Delivery's findings and Daoris's own words are never offered. In the story a
   word taken back says so, a changed word shows what was told, and the owner's presses are window words. Beside them stand `Fact` rows (kind `fact`, about the line by `Subject`, no state mark) for the session rail: the repository, the access the builder
-  runs with (from the part that last opened) and, once it has landed, where. Each act is a short word with its sentence as the tip (`lines.act.<verb>` and `.tip`), and a
+  runs with (the mode its agent reported once the part that last opened was open, by the agent's own id, and whether its own settings allow some acts unasked) and, once it has landed, where. Each act is a short word with its sentence as the tip (`lines.act.<verb>` and `.tip`), and a
   word Daoris said itself (a nudge, a red gate it passed on) is worded in the story, not named by its raw author. Words in `src/Daoris.Lines/Words.json`.
 
 ## Behaviours to prove (with the stub agent, scratch repositories, and Work, Delivery and Copies wired)

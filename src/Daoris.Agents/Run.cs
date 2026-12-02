@@ -15,9 +15,10 @@ public sealed class Run
     int read;
 
     internal Run(AccountId account, string conversation, ChannelReader<RunFact> facts, Func<string, CancellationToken, Task> say,
-        Func<Task> cancel, Func<Task> finish)
+        Func<Task> cancel, Func<Task> finish, ModeRan? mode = null)
     {
         Account = account;
+        Mode = mode;
         Conversation = conversation;
         this.facts = facts;
         this.say = say;
@@ -27,6 +28,8 @@ public sealed class Run
 
     public AccountId Account { get; }
     public string Conversation { get; }
+    /// <summary>The mode the agent reported running in once open; null where it reported none.</summary>
+    public ModeRan? Mode { get; }
 
     public IAsyncEnumerable<RunFact> Facts =>
         Interlocked.Exchange(ref read, 1) == 0 ? facts.ReadAllAsync() : throw new InvalidOperationException("the facts of a run are read once");
