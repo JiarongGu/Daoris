@@ -54,6 +54,8 @@ public interface IRowSource
   and the user's home to `~` (`Acts.Scrubbed`); any other path it names stands. Rows never leave the desktop (a shared host exchanges records, not rows), and
   no token reaches that evidence: a plugin's token is behind its wall, given through its own row and kept in its data folder, and Daoris writes no
   part of a plugin row's press payload into a row (D390). A field marked confidential is never shown back.
+- **A form says how it is drawn.** `FormSpec` carries what the page needs, never the page reading a row's kind: `Confidential` masks the field, and
+  `Titled` draws the row's title over the field where the title is the one name of what it is for (a plugin's own form rows set it).
 - **Evidence is honest.** `How` says whether the value was read from the agent, said by it, measured here or guessed;
   `AsOf` is when; `Tier` is the model tier that ran, where a model ran.
 - **Words are keys.** Every `Words.Key` exists in the English and Chinese catalogues (`src/Daoris.Page/locales/`, made in

@@ -319,7 +319,7 @@ public class PluginsTests
         rig.On(Rig.Manifest("ok", extra: """, "rows": [ { "name": "settings" } ]"""));
 
         var row = await rig.Served(r => r.Id == "plugin-row/stub/settings/token");
-        Assert.Equal((Shape.Form, "keep", "token", true, "Paste it"), (row.Shape, row.Form!.Send.Verb, row.Form.Field, row.Form.Confidential, row.Form.FieldLabel.Args!["label"]));
+        Assert.Equal((Shape.Form, "keep", "token", true, "Paste it", true), (row.Shape, row.Form!.Send.Verb, row.Form.Field, row.Form.Confidential, row.Form.FieldLabel.Args!["label"], row.Form.Titled));   // its title drawn over the field
         Assert.Null((await rig.Plugins.Served.PressAsync(new Press(row.Id, "keep", JsonSerializer.SerializeToElement(new { token = given }), row.Version, rig.Owner), Rig.Bound)).Refusal);
         await rig.Served(r => r.Id == row.Id && r.Version > row.Version);   // its rows asked again once the press was answered
 
