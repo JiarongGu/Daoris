@@ -9,6 +9,7 @@ import { Box } from "../atoms/box.tsx";
 import { Button } from "../atoms/button.tsx";
 import { Field } from "../atoms/field.tsx";
 import { Text } from "../atoms/text.tsx";
+import { Time } from "../atoms/time.tsx";
 import { ActButton } from "../molecules/act-button.tsx";
 import { Note } from "../molecules/note.tsx";
 import { Pick } from "../molecules/pick.tsx";
@@ -17,7 +18,9 @@ import "./composer.css";
 /// One box that takes the owner's words, laid out as the row's form says: the field its words fill (with its label and how many lines it grows to), a row under it
 /// with the one of the row's children to pick (named by the payload key it fills) as chips, a folder press where the row takes a folder, and the form's act as the
 /// send press, and any other act the row offers beside it (the account form's second home) sent with the same words through the same press and the same note. The row's unit judges every press; this only lays out where the owner's words are written. Enter sends and Shift+Enter breaks a line; a key pressed
-/// while a composition (an input method's) is open never sends. A refusal is said under the box and the words stay; accepted, the box clears.
+/// while a composition (an input method's) is open never sends. A refusal is said under the box and the words stay; accepted, the box clears. A form of no lines
+/// draws its title in place of a plain field (a secret's name), with when what it holds was set (its `since`) in the reader's own time. A form's secret is a masked
+/// field after it, whose value is sent once and emptied however the send ends, so it never stays on the page; the browser's own eye shows it to the owner typing.
 export function Composer({ id }: { id: string }) {
   const row = useRow(id);
   const press = usePress();
@@ -36,6 +39,7 @@ export function Composer({ id }: { id: string }) {
       setRefusal(reply.refusal ? ui("page.refused", { words: say(reply.refusal) }) : "");
       if (!reply.refusal && takes) { setValues({}); toast("ok", ui("composer.sent", { act: say(act.label) })); }
     } catch { setRefusal(ui("page.refused", { words: ui("page.unreachable") })); }
+    finally { if (takes && form.secret) set(form.secret, ""); }
   };
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key !== "Enter" || e.shiftKey || composing(e.nativeEvent)) return;
@@ -45,7 +49,13 @@ export function Composer({ id }: { id: string }) {
   const folder = form.folder;
   return (
     <Box as="section" className="composer" label={show(row.title)}>
-      <Field bare label={say(form.fieldLabel)} value={words} lines={form.lines} onChange={(v) => set(form.field, v)} onKeyDown={onKeyDown} />
+      {form.lines > 0 ? <Field bare label={say(form.fieldLabel)} value={words} lines={form.lines} onChange={(v) => set(form.field, v)} onKeyDown={onKeyDown} /> : (
+        <Box className="composer-head">
+          <Text>{show(row.title)}</Text>
+          {row.since ? <Text tone="faint">{ui("composer.set")} <Time iso={row.since} brief /></Text> : null}
+        </Box>
+      )}
+      {form.secret && form.secretLabel ? <Field bare secret label={say(form.secretLabel)} value={values[form.secret] ?? ""} onChange={(v) => set(form.secret!, v)} onKeyDown={onKeyDown} /> : null}
       <Box className="composer-row">
         {form.pick && form.pickLabel ? <Pick label={say(form.pickLabel)} ids={row.children} picked={values[form.pick]} onPick={(v) => set(form.pick!, v)} /> : null}
         {folder && folders.can ? (

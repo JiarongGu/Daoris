@@ -52,7 +52,7 @@ public interface IRowSource
   desktop answers by opening the folder it reads from its own records. The one exception is what the owner decides on: the evidence under their card (Work's
   `evidence` row) shows what an agent asked to run as it wrote it, whole up to 64 Ki characters, with only the line's copy rewritten to a path relative to it
   and the user's home to `~` (`Acts.Scrubbed`); any other path it names stands. Rows never leave the desktop (a shared host exchanges records, not rows), and
-  when slice S lands its secret scrub applies to that evidence too.
+  no secret of the owner's reaches that evidence: slice S hands one only to a plugin granted it, behind the wall that scrubs whatever the plugin sends.
 - **Evidence is honest.** `How` says whether the value was read from the agent, said by it, measured here or guessed;
   `AsOf` is when; `Tier` is the model tier that ran, where a model ran.
 - **Words are keys.** Every `Words.Key` exists in the English and Chinese catalogues (`src/Daoris.Page/locales/`, made in
