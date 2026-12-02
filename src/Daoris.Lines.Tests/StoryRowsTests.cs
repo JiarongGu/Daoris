@@ -23,7 +23,7 @@ public class StoryRowsTests
     [Fact]
     public void A_word_Daoris_said_itself_is_worded_and_never_named_by_its_raw_author_and_the_owners_names_the_owner_through_the_one_wording_of_an_actor()
     {
-        var rows = Rows(new Said(1, "carry on", Level.Ordinary, "lines", Line.NudgeKey), new Said(2, "gate is red", Level.Ordinary, "delivery", null, "/home/me/x.red.txt"),
+        var rows = Rows(new Said(1, "carry on", Level.Ordinary, "lines", Line.NudgeKey), new Said(2, "gate is red", Level.Ordinary, "delivery", null, "lines/l.red-1.txt"),
             new Said(3, "gate is red", Level.Ordinary, "delivery", "red:2:moved"), new Said(4, "hi", Level.Ordinary, "reviewer", null),
             new Said(5, "Go on", Level.Ordinary, "lines", LineState.HeardKey("owner", "q0")), new Said(6, "carry on", Level.Ordinary, "owner", null));
 

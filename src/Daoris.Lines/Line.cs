@@ -129,8 +129,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
     public void Append(LineFact fact)
     {
         if (Life.IsCancellationRequested) return;   // the host is ending: what a dead process cannot write is not written
-        log.Append(fact);
-        lock (folded) { appended++; kept = null; }
+        lock (folded) { log.Append(fact); appended++; kept = null; }   // one step: whoever reads the fact in the log never folds without it
         owner.Changed();
     }
 
