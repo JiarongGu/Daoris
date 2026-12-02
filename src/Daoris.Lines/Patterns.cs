@@ -179,7 +179,7 @@ internal static class Patterns
     {
         if (root is null || word.Length == 0 || word.StartsWith('-') || word.IndexOfAny(['~', '$', '%', '*', '?', '[', ']']) >= 0 || word.Length > 2 && word.IndexOf(':', 2) >= 0
             || word.StartsWith(@"\\", StringComparison.Ordinal) || word.StartsWith("//", StringComparison.Ordinal) || cwd is null && !Path.IsPathFullyQualified(word)
-            || word.Split('/', '\\').Any(p => p == ".." || p != "." && (p.EndsWith('.') || p.EndsWith(' ')))) return null;
+            || word.Split('/', '\\').Any(p => p != "." && (p.EndsWith('.') || p.EndsWith(' ')))) return null;
         if (Resolved(word, cwd ?? root) is not { } path || !Within(path, root) || path.Split('/', '\\').Contains("..")) return null;
         var inside = Path.GetRelativePath(root, path).Replace('\\', '/');
         return inside == "." ? rootCounts ? "" : null : CopyPaths.Guarded(inside) ? null : inside;

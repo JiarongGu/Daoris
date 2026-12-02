@@ -111,7 +111,7 @@ public class BusTests
                 await Task.Delay(Timeout.Infinite, ct);
             }
             seen.Enqueue($"{p.Subject}{p.Seq}");
-            if (p.Seq == 3) a3.TrySetResult(true);
+            if (seen.Count == 3) a3.TrySetResult(true);   // b2 too: another subject's handler runs on its own thread and may not have run yet
         }
         using var reader = bus.Subscribe(new Subscriber("reader", ["note.written"], Handle));
         using var life = new CancellationTokenSource(Bound);

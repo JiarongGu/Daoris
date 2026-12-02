@@ -71,6 +71,7 @@ public class JudgeTests
         await Set(new RiskRow("line.land", "machine/ws/repo", "owner", null, ["*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*b"]));
         Assert.Equal(Class.Owner, Land(new string('a', 60)));   // a glob that overruns its time applies, as Patterns' do
         Assert.Equal(Class.Owner, work.Judge(new Act("line.land", "machine/other", "a", ["canon/x.md"])).Class);
+        await Set(new RiskRow("line.land", "machine/other", "none", null, ["*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*b"])); Assert.Equal(Class.Owner, work.Judge(new Act("line.land", "machine/other", "a", [new string('a', 60)])).Class);   // a none row whose glob overruns does not apply: what cannot be read is not a loosening
         var refused = await Assert.ThrowsAsync<WorkRefusedException>(() => work.ProposeAsync([new RiskRow("work.done", "machine", "owner", null, ["a"])], Ct));
         Assert.Equal("work.refused.paths", refused.Reason.Key);   // only a landing's row carries paths
     }
@@ -91,13 +92,12 @@ public class JudgeTests
     }
 
     [Fact]
-    public async Task A_policy_change_is_accepted_only_through_the_owners_channel_naming_the_digest_of_the_rows_as_stored_the_policy_change_kind_is_fixed_and_a_verdict_given_to_a_hold_is_recorded()
+    public async Task A_policy_change_is_accepted_only_through_the_owners_channel_naming_the_digest_of_the_rows_as_stored_and_the_policy_change_kind_is_fixed()
     {
         using var s = new Scratch();
         var work = s.Work();
         Judged(work, "work.done");
         Judged(work, "quest.publish");
-        Assert.Equal(1, Said(s, "risk.judged"));   // a pass is not
         var proposal = await work.ProposeAsync([new("work.done", "machine", "owner", null)], Ct);
 
         foreach (var channel in new[] { work.Actors.Mint(ActorKind.Agent, null, false, new ActorScope()), Actor.Anonymous })

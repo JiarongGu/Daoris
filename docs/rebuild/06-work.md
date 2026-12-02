@@ -17,7 +17,7 @@ production. Builders read this note and `06-work-harvest.md`.
   recorded), `role` (a role answers, never the act's author or anyone of its family) or `owner`. A row is identified by its kind, its place and its
   `paths` (globs from the repository, the ruler's glob; a landing's act carries the paths its change touches, a renamed file under both names). The walk:
   the narrowest place, then an exact kind over `*`, then a row whose paths matched over one without, then the stricter class. A row with paths applies only
-  to an act one of whose paths matches (a glob that overruns its time applies, as the ruler's does); one without applies to every act of its kind and place, so
+  to an act one of whose paths matches (a glob that overruns its time applies where its row holds, never where it passes); one without applies to every act of its kind and place, so
   a narrower place's row without paths, the owner's explicit choice, wins over a wider row with paths. Paths are for a kind whose acts name them (`line.land`);
   a row of another kind with paths is refused. One list is the record, and a home starts with one list of rows, written out with the record's first write and the
   owner's to change or delete like any: `quest.publish` the `supervisor`'s, and `line.land` at the machine with the paths `daoris.json` and
@@ -110,8 +110,8 @@ its inquiry as its own family and must be the one bound to the question.
   a refusal.
 - The risk record is one file in the home (`risk.json`): rows of kind, place, class, role for Daoris's own acts, and the one
   ruler's rules. The judge holds it in memory while the file's time and length are as it read them and it wrote nothing since,
-  so an ask reads no file and a change, a hand's among them, is read at once; it records `risk.judged` with the rule and
-  revision for each verdict it gives a hold.
+  so an ask reads no file and a change, a hand's among them, is read at once; a verdict is not journaled: the question a hold raises
+  carries the act and who answers it, and the journal keeps only the policy changes, the rule facts and whether the record could be read.
 - **One ruler for commands** (D391). A harness's permission ask (to run a command or a tool) is ruled by one list of rules, as
   Claude Code's own `permissions` and Codex's rules are, on argv: Lines lowers the ask (`Patterns`), Work keeps the rules and
   applies them. A shell tool's text (Claude's `Bash` and `PowerShell`; Codex's `exec_command`, which codex-acp 2.12.1 sends as
