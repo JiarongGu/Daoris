@@ -308,6 +308,6 @@ public class PermissionTests
 
         Assert.Equal(RowState.NeedsYou, question.State);
         Assert.Equal(RunMode.Build, world.Spy.Started.First(r => r.Prompt.Contains("stub:allowkeys")).Mode);
-        Assert.False(File.Exists(Path.Combine(world.StubHome, "mode")));
+        Assert.Equal("default", File.ReadAllText(Path.Combine(world.StubHome, "mode")));   // the harness's own ask mode, set before the prompt
     }
 }

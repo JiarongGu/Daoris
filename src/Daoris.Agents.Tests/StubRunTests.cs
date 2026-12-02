@@ -303,6 +303,34 @@ public class StubRunTests : IDisposable
         Assert.Equal("1", Git(h.Dir.Path, "rev-list", "--count", "HEAD").Trim());
     }
 
+    // A sign-in of a kind with no installed adapter installs it first, once for two accounts at once (test-only: the install points the toolchain at the
+    // stub, where the host runs npm); a failed or late install, no installer and a program that does not start are each said with their reason.
+    [Fact]
+    public async Task A_sign_in_installs_a_missing_adapter_first_once_for_two_accounts_and_one_that_cannot_be_installed_or_started_says_why()
+    {
+        var (gate, installs, waiting, log, phases, chain) = (new TaskCompletionSource(), 0, 0, new List<string>(), new List<SignInPhase>(), (Toolchain?)null);
+        Func<AgentId, CancellationToken, Task> install = async (kind, ct) => { Interlocked.Increment(ref installs); await gate.Task.WaitAsync(ct); chain!.Set(kind, new ToolEntry("stub", "stub", Harness.Stub)); };
+        using var fleet = new Harness(with: o => (chain = o.Toolchain) is null ? o : o with { Install = (kind, ct) => install(kind, ct), Log = line => { lock (log) log.Add(line); } });
+        void Heard(SignInPhase p) { lock (phases) phases.Add(p); if (p == SignInPhase.Installing && Interlocked.Increment(ref waiting) == 2) gate.SetResult(); }
+        var (a, b) = (fleet.Accounts.Add(AgentId.ClaudeCode, "a", fleet.Home("a")), fleet.Accounts.Add(AgentId.ClaudeCode, "b", fleet.Home("b")));
+
+        Assert.Equal(new bool?[] { true, true }, await Task.WhenAll(fleet.Fleet.SignInAsync(a, CancellationToken.None, Heard), fleet.Fleet.SignInAsync(b, CancellationToken.None, Heard)));
+        Assert.Equal((1, [SignInPhase.Installing, SignInPhase.Installing, SignInPhase.Starting, SignInPhase.Starting]), (installs, phases));
+        Assert.Contains(log, line => line.Contains("claude-code"));
+        static (UnstartedKind, string?) Why(AgentUnstarted e) => (e.Kind, e.Why);
+        install = (_, _) => throw new InvalidOperationException("npm view failed: E404");
+        var c = fleet.Accounts.Add(AgentId.CodexAcp, "c", fleet.Home("c"));
+        Assert.Equal((UnstartedKind.InstallFailed, "npm view failed: E404"), Why(await Assert.ThrowsAsync<AgentUnstarted>(() => fleet.Fleet.SignInAsync(c, CancellationToken.None))));
+        Assert.Contains(log, line => line.Contains("E404"));   // and logged
+
+        using var late = new Harness(with: o => o with { Install = (_, ct) => Task.Delay(Timeout.Infinite, ct), InstallTimeout = TimeSpan.FromMilliseconds(50) });
+        Assert.Equal(UnstartedKind.InstallLate, (await Assert.ThrowsAsync<AgentUnstarted>(() => late.Fleet.SignInAsync(late.Accounts.Add(AgentId.ClaudeCode, "a", late.Home("a")), CancellationToken.None))).Kind);
+        Assert.Equal(UnstartedKind.NotInstalled, (await Assert.ThrowsAsync<AgentUnstarted>(() => h.Fleet.SignInAsync(h.Accounts.Add(AgentId.ClaudeCode, "a", h.Home("a")), CancellationToken.None))).Kind);   // nothing installs it
+        var d = h.Accounts.Add(AgentId.OpenAiCompatible, "d", h.Home("d"));   // its program is on no path
+        Assert.Equal(UnstartedKind.NotStarted, (await Assert.ThrowsAsync<AgentUnstarted>(() => h.Fleet.SignInAsync(d, CancellationToken.None))).Kind);
+        Assert.Equal((null, AccountState.SignedOut), (await h.Fleet.ReadUsageAsync(d, CancellationToken.None), StateOf(d)));   // the account as it was
+    }
+
     static string Git(string folder, params string[] args)
     {
         var info = new System.Diagnostics.ProcessStartInfo("git") { WorkingDirectory = folder, RedirectStandardOutput = true, RedirectStandardError = true };

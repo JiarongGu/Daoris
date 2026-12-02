@@ -118,10 +118,12 @@ public class UsageAndSignInTests : IDisposable
     }
 
     [Fact]
-    public async Task Signing_in_asks_the_agent_for_a_session_and_authenticates_only_when_it_is_refused_for_want_of_it()
+    public async Task Signing_in_asks_the_agent_for_a_session_and_authenticates_only_when_it_is_refused_for_want_of_it_reporting_each_phase_it_reaches()
     {
         var account = h.Accounts.Add(TestAgents.Stub, "a", h.Home("a"));
-        Assert.True(await h.Fleet.SignInAsync(account, CancellationToken.None));
+        var seen = new List<SignInPhase>();
+        Assert.True(await h.Fleet.SignInAsync(account, CancellationToken.None, seen.Add));
+        Assert.Equal([SignInPhase.Starting], seen);   // signed in: the start alone
         Assert.Equal(AccountState.Ready, h.Accounts.List().Single().State);
         Assert.False(File.Exists(Path.Combine(h.Home("a"), "authenticated")));
 
@@ -135,31 +137,10 @@ public class UsageAndSignInTests : IDisposable
         Assert.Null(await h.Fleet.SignInAsync(account, CancellationToken.None));
         Assert.Equal(AccountState.SignedOut, h.Accounts.List().Single().State);
         File.Delete(Path.Combine(h.Home("a"), "login-crashed"));
-        Assert.True(await h.Fleet.SignInAsync(account, CancellationToken.None));
-        Assert.Equal("stub-login", File.ReadAllText(Path.Combine(h.Home("a"), "authenticated")));
-        Assert.Equal(AccountState.Ready, h.Accounts.List().Single().State);
-    }
-
-    [Fact]
-    public async Task A_sign_in_reports_its_phases_the_start_alone_where_the_agent_is_signed_in_and_the_browser_then_the_check_where_it_asked_for_authentication()
-    {
-        var account = h.Accounts.Add(TestAgents.Stub, "p", h.Home("p"));
-        var seen = new List<SignInPhase>();
-        Assert.True(await h.Fleet.SignInAsync(account, CancellationToken.None, seen.Add));
-        Assert.Equal([SignInPhase.Starting], seen);
-
-        File.WriteAllText(Path.Combine(h.Home("p"), "signed-out"), "");
         seen.Clear();
         Assert.True(await h.Fleet.SignInAsync(account, CancellationToken.None, seen.Add));
-        Assert.Equal([SignInPhase.Starting, SignInPhase.Browser, SignInPhase.Checking], seen);
-    }
-
-    [Fact]
-    public async Task An_agent_that_cannot_be_started_leaves_the_account_as_it_was_and_answers_null()
-    {
-        var account = h.Accounts.Add(AgentId.OpenAiCompatible, "d", h.Home("d"));
-        Assert.Null(await h.Fleet.SignInAsync(account, CancellationToken.None));
-        Assert.Null(await h.Fleet.ReadUsageAsync(account, CancellationToken.None));
-        Assert.Equal(AccountState.SignedOut, h.Accounts.List().Single().State);
+        Assert.Equal([SignInPhase.Starting, SignInPhase.Browser, SignInPhase.Checking], seen);   // it asked for authentication: the browser, then the check
+        Assert.Equal("stub-login", File.ReadAllText(Path.Combine(h.Home("a"), "authenticated")));
+        Assert.Equal(AccountState.Ready, h.Accounts.List().Single().State);
     }
 }

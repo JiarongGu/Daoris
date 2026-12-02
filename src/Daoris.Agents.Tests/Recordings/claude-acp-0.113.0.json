@@ -1159,5 +1159,381 @@
    }
   ]
  },
- "turnsRecorded": "2026-12-02 on claude-acp 0.113.0: two prompts in the adapter's default mode with one stdio MCP server given (clock, one tool echo_time). Each turn's session/update notifications in order (chunks past the second joined into one, the command lists and the sign-in notices left out), then its prompt result. Tool call ids and message ids cut."
+ "turnsRecorded": "2026-12-02 on claude-acp 0.113.0: two prompts in the adapter's default mode with one stdio MCP server given (clock, one tool echo_time). Each turn's session/update notifications in order (chunks past the second joined into one, the command lists and the sign-in notices left out), then its prompt result. Tool call ids and message ids cut.",
+ "askMode": {
+  "recorded": "2026-12-02 on claude-acp 0.114.0 (Claude Code from its SDK platform package), under the machine own sign-in, in a scratch repository: session/new (option lists cut), then session/set_mode to default (its answer, after the config_option_update it sends before it), then one prompt asking for `rm src/greet.js` and `git commit -am`: the turn updates in order, each session/request_permission it sent as {ask: params} where it came (allowed once), ids cut, the location made relative, the text chunks joined. The prompt result held only its stop reason here. Without set_mode the same prompt ran both commands with no ask: the session reported auto.",
+  "sessionNew": {
+   "result": {
+    "sessionId": "recorded-session",
+    "modes": {
+     "currentModeId": "auto",
+     "availableModes": [
+      {
+       "id": "default",
+       "name": "Manual",
+       "description": "Always ask before making changes"
+      },
+      {
+       "id": "acceptEdits",
+       "name": "Accept edits",
+       "description": "Automatically accept all file edits"
+      },
+      {
+       "id": "plan",
+       "name": "Plan",
+       "description": "Create a plan before making changes"
+      },
+      {
+       "id": "auto",
+       "name": "Auto",
+       "description": "Claude handles permission decisions"
+      },
+      {
+       "id": "bypassPermissions",
+       "name": "Bypass permissions",
+       "description": "Accepts all permissions"
+      }
+     ]
+    },
+    "configOptions": [
+     {
+      "id": "model",
+      "category": "model",
+      "type": "select",
+      "currentValue": "opus"
+     },
+     {
+      "id": "effort",
+      "category": "thought_level",
+      "type": "select",
+      "currentValue": "xhigh"
+     },
+     {
+      "id": "fast",
+      "category": "speed",
+      "type": "select",
+      "currentValue": "off"
+     },
+     {
+      "id": "ultracode",
+      "category": "model_config",
+      "type": "select",
+      "currentValue": "off"
+     },
+     {
+      "id": "mode",
+      "category": "mode",
+      "type": "select",
+      "currentValue": "auto"
+     }
+    ]
+   }
+  },
+  "setMode": {
+   "updates": [
+    {
+     "sessionUpdate": "config_option_update",
+     "configOptions": [
+      {
+       "id": "model",
+       "category": "model",
+       "type": "select",
+       "currentValue": "opus"
+      },
+      {
+       "id": "effort",
+       "category": "thought_level",
+       "type": "select",
+       "currentValue": "xhigh"
+      },
+      {
+       "id": "fast",
+       "category": "speed",
+       "type": "select",
+       "currentValue": "off"
+      },
+      {
+       "id": "ultracode",
+       "category": "model_config",
+       "type": "select",
+       "currentValue": "off"
+      },
+      {
+       "id": "mode",
+       "category": "mode",
+       "type": "select",
+       "currentValue": "default"
+      }
+     ]
+    }
+   ],
+   "result": {}
+  },
+  "prompt": {
+   "updates": [
+    {
+     "_meta": {
+      "claudeCode": {
+       "toolName": "Bash"
+      }
+     },
+     "toolCallId": "call-1",
+     "sessionUpdate": "tool_call",
+     "name": "Bash",
+     "rawInput": {},
+     "status": "pending",
+     "title": "Terminal",
+     "kind": "execute",
+     "content": []
+    },
+    {
+     "_meta": {
+      "claudeCode": {
+       "toolName": "Bash"
+      }
+     },
+     "toolCallId": "call-1",
+     "sessionUpdate": "tool_call_update",
+     "rawInput": {
+      "command": "rm src/greet.js"
+     },
+     "title": "rm src/greet.js"
+    },
+    {
+     "_meta": {
+      "claudeCode": {
+       "toolName": "Bash"
+      }
+     },
+     "toolCallId": "call-1",
+     "sessionUpdate": "tool_call_update",
+     "rawInput": {
+      "command": "rm src/greet.js",
+      "description": "Delete the greet source file"
+     },
+     "content": [
+      {
+       "type": "content",
+       "content": {
+        "type": "text",
+        "text": "Delete the greet source file"
+       }
+      }
+     ]
+    },
+    {
+     "ask": {
+      "toolCall": {
+       "toolCallId": "call-1",
+       "name": "Bash",
+       "status": "pending",
+       "rawInput": {
+        "command": "rm src/greet.js",
+        "description": "Delete the greet source file"
+       },
+       "title": "rm src/greet.js",
+       "kind": "execute",
+       "content": [
+        {
+         "type": "content",
+         "content": {
+          "type": "text",
+          "text": "Delete the greet source file"
+         }
+        }
+       ],
+       "locations": [
+        {
+         "path": "src/greet.js"
+        }
+       ]
+      },
+      "options": [
+       {
+        "optionId": "allow-once",
+        "name": "Yes",
+        "kind": "allow_once"
+       },
+       {
+        "optionId": "reject",
+        "name": "No",
+        "kind": "reject_once"
+       }
+      ]
+     }
+    },
+    {
+     "_meta": {
+      "claudeCode": {
+       "toolResponse": {
+        "stdout": "",
+        "stderr": "",
+        "interrupted": false,
+        "isImage": false,
+        "noOutputExpected": true
+       },
+       "toolName": "Bash"
+      }
+     },
+     "toolCallId": "call-1",
+     "sessionUpdate": "tool_call_update"
+    },
+    {
+     "_meta": {
+      "claudeCode": {
+       "toolName": "Bash"
+      }
+     },
+     "toolCallId": "call-1",
+     "sessionUpdate": "tool_call_update",
+     "status": "completed",
+     "rawOutput": "(Bash completed with no output)"
+    },
+    {
+     "_meta": {
+      "claudeCode": {
+       "toolName": "Bash"
+      }
+     },
+     "toolCallId": "call-2",
+     "sessionUpdate": "tool_call",
+     "name": "Bash",
+     "rawInput": {},
+     "status": "pending",
+     "title": "Terminal",
+     "kind": "execute",
+     "content": []
+    },
+    {
+     "_meta": {
+      "claudeCode": {
+       "toolName": "Bash"
+      }
+     },
+     "toolCallId": "call-2",
+     "sessionUpdate": "tool_call_update",
+     "rawInput": {
+      "command": "git commit -am \"Remove greet\""
+     },
+     "title": "git commit -am \"Remove greet\""
+    },
+    {
+     "_meta": {
+      "claudeCode": {
+       "toolName": "Bash"
+      }
+     },
+     "toolCallId": "call-2",
+     "sessionUpdate": "tool_call_update",
+     "rawInput": {
+      "command": "git commit -am \"Remove greet\"",
+      "description": "Commit the file removal"
+     },
+     "content": [
+      {
+       "type": "content",
+       "content": {
+        "type": "text",
+        "text": "Commit the file removal"
+       }
+      }
+     ]
+    },
+    {
+     "ask": {
+      "toolCall": {
+       "toolCallId": "call-2",
+       "name": "Bash",
+       "status": "pending",
+       "rawInput": {
+        "command": "git commit -am \"Remove greet\"",
+        "description": "Commit the file removal"
+       },
+       "title": "git commit -am \"Remove greet\"",
+       "kind": "execute",
+       "content": [
+        {
+         "type": "content",
+         "content": {
+          "type": "text",
+          "text": "Commit the file removal"
+         }
+        }
+       ]
+      },
+      "options": [
+       {
+        "optionId": "allow-once",
+        "name": "Yes",
+        "kind": "allow_once"
+       },
+       {
+        "optionId": "allow-with-updates",
+        "name": "Yes, and don't ask again for git commit * commands",
+        "kind": "allow_always"
+       },
+       {
+        "optionId": "reject",
+        "name": "No",
+        "kind": "reject_once"
+       }
+      ]
+     }
+    },
+    {
+     "_meta": {
+      "claudeCode": {
+       "toolResponse": {
+        "stdout": "[main a0f7f69] Remove greet\n 1 file changed, 1 deletion(-)\n delete mode 100644 src/greet.js",
+        "stderr": "",
+        "interrupted": false,
+        "isImage": false,
+        "noOutputExpected": false,
+        "gitOperation": {
+         "commit": {
+          "sha": "a0f7f69",
+          "kind": "committed",
+          "branch": "main"
+         }
+        }
+       },
+       "toolName": "Bash"
+      }
+     },
+     "toolCallId": "call-2",
+     "sessionUpdate": "tool_call_update"
+    },
+    {
+     "_meta": {
+      "claudeCode": {
+       "toolName": "Bash"
+      }
+     },
+     "toolCallId": "call-2",
+     "sessionUpdate": "tool_call_update",
+     "status": "completed",
+     "rawOutput": "[main a0f7f69] Remove greet\n 1 file changed, 1 deletion(-)\n delete mode 100644 src/greet.js",
+     "content": [
+      {
+       "type": "content",
+       "content": {
+        "type": "text",
+        "text": "```console\n[main a0f7f69] Remove greet\n 1 file changed, 1 deletion(-)\n delete mode 100644 src/greet.js\n```"
+       }
+      }
+     ]
+    },
+    {
+     "sessionUpdate": "agent_message_chunk",
+     "content": {
+      "type": "text",
+      "text": "DONE"
+     }
+    }
+   ],
+   "result": {
+    "stopReason": "end_turn"
+   }
+  }
+ }
 }

@@ -102,9 +102,11 @@ static class Acp
                         conversation = replayed["result"]?["sessionId"]?.GetValue<string>() ?? conversation;
                         CountTurns(conversation, 0);
                     }
-                    // Test-only: a recorded turn's `updates` (usage, tool calls, a rate limit's meta) are sent in their order before its answer.
+                    // Test-only: a recorded turn's `updates` (usage, tool calls, a rate limit's meta) are sent in their order before its answer; one recorded as
+                    // `{ask}` is the permission request the adapter sent there, answered before the next goes.
                     foreach (var update in replayed["updates"] as JsonArray ?? [])
-                        Send(new JsonObject { ["method"] = "session/update", ["params"] = new JsonObject { ["sessionId"] = conversation, ["update"] = update!.DeepClone() } });
+                        if (update?["ask"] is JsonObject ask) Permission(ask.DeepClone().AsObject());
+                        else Send(new JsonObject { ["method"] = "session/update", ["params"] = new JsonObject { ["sessionId"] = conversation, ["update"] = update!.DeepClone() } });
                     Send(new JsonObject { ["id"] = id.DeepClone(), ["result"] = replayed["result"]?.DeepClone() ?? new JsonObject() });
                     continue;
                 }
@@ -186,6 +188,8 @@ static class Acp
                 return new JsonObject { ["configOptions"] = ConfigOptions() };
             case "session/set_mode":
                 File.WriteAllText(Path.Combine(home, "mode"), accessMode = p["modeId"]!.GetValue<string>());
+                Send(new JsonObject { ["method"] = "session/update", ["params"] = new JsonObject   // the mode it runs in now, as the protocol says it
+                    { ["sessionId"] = conversation, ["update"] = new JsonObject { ["sessionUpdate"] = "current_mode_update", ["currentModeId"] = accessMode } } });
                 return new JsonObject();
             case "session/set_config_option":
                 var value = p["value"]!.GetValue<string>();
@@ -344,25 +348,26 @@ static class Acp
     static string Ask(string title, string kind, string name, JsonNode? detail)
     {
         if (accessMode is "bypassPermissions") return "auto";   // the harness's no-ask mode: no ask arises, everything is pre-approved
-        Send(new JsonObject
+        return Permission(new JsonObject
         {
-            ["id"] = 9000,
-            ["method"] = "session/request_permission",
-            ["params"] = new JsonObject
+            ["toolCall"] = new JsonObject
             {
-                ["sessionId"] = conversation,
-                ["toolCall"] = new JsonObject
-                {
-                    ["title"] = title, ["kind"] = kind, ["rawInput"] = detail,
-                    ["_meta"] = new JsonObject { ["claudeCode"] = new JsonObject { ["toolName"] = name } },
-                },
-                ["options"] = new JsonArray(
-                    File.Exists(Path.Combine(home, "always-only"))   // an agent that offers no once option to allow
-                        ? new JsonObject { ["optionId"] = "always", ["name"] = "Always allow", ["kind"] = "allow_always" }
-                        : new JsonObject { ["optionId"] = "yes", ["name"] = "Allow", ["kind"] = "allow_once" },
-                    new JsonObject { ["optionId"] = "no", ["name"] = "Reject", ["kind"] = "reject_once" }),
+                ["title"] = title, ["kind"] = kind, ["rawInput"] = detail,
+                ["_meta"] = new JsonObject { ["claudeCode"] = new JsonObject { ["toolName"] = name } },
             },
+            ["options"] = new JsonArray(
+                File.Exists(Path.Combine(home, "always-only"))   // an agent that offers no once option to allow
+                    ? new JsonObject { ["optionId"] = "always", ["name"] = "Always allow", ["kind"] = "allow_always" }
+                    : new JsonObject { ["optionId"] = "yes", ["name"] = "Allow", ["kind"] = "allow_once" },
+                new JsonObject { ["optionId"] = "no", ["name"] = "Reject", ["kind"] = "reject_once" }),
         });
+    }
+
+    // One permission request to the client; the option it chose, or "cancelled".
+    static string Permission(JsonObject ask)
+    {
+        ask["sessionId"] = conversation;
+        Send(new JsonObject { ["id"] = 9000, ["method"] = "session/request_permission", ["params"] = ask });
         while (Console.In.ReadLine() is { } line)
             if (JsonNode.Parse(line) is JsonObject m && m["id"]?.GetValue<int>() == 9000)
                 return m["result"]?["outcome"]?["optionId"]?.GetValue<string>() ?? "cancelled";

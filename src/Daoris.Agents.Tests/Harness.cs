@@ -23,14 +23,15 @@ sealed class Harness : IDisposable
     public readonly AgentFleet Fleet;
     readonly List<Run> runs = [];
 
-    public Harness(TimeSpan? readTimeout = null, Func<AccountId, ApiEndpoint?>? endpointOf = null)
+    public static readonly string Stub = Path.Combine(AppContext.BaseDirectory, "Daoris.Agents.Stub" + (OperatingSystem.IsWindows() ? ".exe" : ""));
+
+    public Harness(TimeSpan? readTimeout = null, Func<AccountId, ApiEndpoint?>? endpointOf = null, Func<AgentFleetOptions, AgentFleetOptions>? with = null)
     {
         Accounts = new Accounts(new FileStore(Dir.Sub("store")), Clock, TestAgents.All);
         var held = new HeldProcesses(Dir.Sub("records"), Clock);
-        var stub = Path.Combine(AppContext.BaseDirectory, "Daoris.Agents.Stub" + (OperatingSystem.IsWindows() ? ".exe" : ""));
-        Fleet = new AgentFleet(Accounts, held, Clock, new AgentFleetOptions
+        Fleet = new AgentFleet(Accounts, held, Clock, (with ?? (o => o))(new AgentFleetOptions
         {
-            Toolchain = TestAgents.Pointing(Dir.Sub("toolchain-home"), stub, "stub", "stub-quiet", "stub-replay"),
+            Toolchain = TestAgents.Pointing(Dir.Sub("toolchain-home"), Stub, "stub", "stub-quiet", "stub-replay"),
             Zone = TimeZoneInfo.Utc,
             EndpointOf = endpointOf ?? (_ => new ApiEndpoint("https://api.test", "m", "sk-sekret-1")),
             ReadTimeout = readTimeout ?? Guard,
@@ -38,7 +39,7 @@ sealed class Harness : IDisposable
             StatusWait = TimeSpan.FromSeconds(1),
             QuietEnd = QuietEnd,
             QuietPoll = TimeSpan.FromMilliseconds(20),
-        });
+        }));
     }
 
     /// <summary>How long the fake clock must move for a quiet turn to be taken as ended.</summary>
