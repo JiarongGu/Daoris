@@ -346,14 +346,16 @@ public class ViewsTests
         Assert.Contains("ok: done: ", (await Call("add_account", new { agent = "claude-code", name = "b" })));
         Assert.Contains("ok: done: ", (await Call("sign_in", new { account = "b" })));
         Assert.Contains("the settings are line, push, gates, readers, generated, doctrine", (await Call("set_setting", new { repository = "r", setting = "delivery.line", value = "main" })));
-        await Call("set_setting", new { repository = "r", setting = "push", value = "yes" });
+        await Call("set_setting", new { repository = "r", setting = "generated", value = "dist/**" });
         await Call("cast", new { repository = "r", role = "builder", agent = "claude-code" });
         var setUp = await page.OpenShowingAsync("repository/r", "the builder cast", r => (string?)r["id"] == "setup/r/cast/builder" && (string?)r["form"]?["initial"] != "");
         string Initial(string id) => (string)Row(setUp, id)!["form"]!["initial"]!;
-        Assert.Equal(("setup/r/push/yes", "setup/r/cast/builder/claude-code/any"), (Initial("setup/r/push"), Initial("setup/r/cast/builder")));
+        Assert.Equal(("dist/**", "setup/r/cast/builder/claude-code/any"), (Initial("setup/r/generated"), Initial("setup/r/cast/builder")));
         Assert.False(File.Exists(Path.Combine(repo.Folder, "daoris.json")));   // a draft writes nothing
+        await page.OpenShowingAsync("desk", "composer/desk");
 
-        Assert.Contains("ok: done: ", (await Call("apply_setup", new { repository = "r" })));
+        var applied = await Call("apply_setup", new { repository = "r" });
+        Assert.True(applied.Contains("ok: done: "), applied);
         Assert.True(File.Exists(Path.Combine(repo.Folder, "daoris.json")));
     }
 
@@ -361,7 +363,8 @@ public class ViewsTests
     static async Task<string> DeskCall(Page page, string tool, object fields)
     {
         var from = page.Changes.Count;
-        Assert.Null((await page.PressAsync("composer/desk", "say", new { words = $"stub:tool {tool} {JsonSerializer.Serialize(fields)}" }))["refusal"]);
+        var said = await page.PressAsync("composer/desk", "say", new { words = $"stub:tool {tool} {JsonSerializer.Serialize(fields)}" });
+        Assert.True(said["refusal"] is null, said["refusal"]?.ToJsonString());
         await page.ChangeAsync("the desk's turn ended", c => c["upsert"]!.AsArray().Any(r => (string?)r!["id"] == "composer/desk" && (string?)r["state"] == "Idle"), from);
         var rows = (await page.OpenAsync("desk"))["rows"]!.AsArray().OrderBy(r => (string?)r!["id"], StringComparer.Ordinal).ToList();
         return (string)rows.Last(r => (string?)r!["shape"] == "SaidAgent")!["title"]!["authored"]!;

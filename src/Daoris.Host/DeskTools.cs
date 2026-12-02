@@ -59,6 +59,7 @@ static class DeskTools
         async Task<string> Setting(string repo, string key, string value)
         {
             var id = $"setup/{repo}/{key}";
+            await setup.RefreshAsync(CancellationToken.None);   // a repository added a moment ago has its rows read now
             if (setup.Shown(id) is not { } shown) throw new ArgumentException($"{repo} has no set-up setting {key}");
             var picked = shown.Form?.Pick is not null ? $"{id}/{value}" : value;
             if (shown.Form?.Pick is not null && !shown.Children.Contains(picked)) throw new ArgumentException($"{value} is not one of {key}'s choices: {string.Join(", ", shown.Children.Select(c => c[(id.Length + 1)..]))}");
@@ -71,6 +72,7 @@ static class DeskTools
         async Task<string> Apply(string repo)
         {
             var id = $"setup/{repo}/apply";
+            await setup.RefreshAsync(CancellationToken.None);   // the plan as it reads now
             if (setup.Shown(id) is not { Acts.Count: > 0 } row) throw new ArgumentException($"{repo} has no plan ready to apply: nothing changes, or something stops it");
             var answer = await setup.PressAsync(new Daoris.Kernel.Rows.Press(id, "apply", null, row.Version, units.Actors.Owner), CancellationToken.None);
             if (answer.Refusal is { } refused) throw new Refusal(RowsText.Say(refused));
