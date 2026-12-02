@@ -369,14 +369,16 @@ public class ProveTests
         Assert.Equal(Step.Done, rig.Delivery.Judge(run).Step);
     }
 
-    // The builder's `run_check`: a gate the line declares, run by name in the run's copy with its declared command; a name it does not declare is refused, naming those it does.
+    // The builder's `run_check`: a gate the line declares at the main checkout's committed head, run by name in the run's copy with that command (the copy's own
+    // `daoris.json` changes nothing), keeping no log a run's row would show as its gate's; a name it does not declare is refused, naming those it does.
     [Fact]
-    public async Task A_declared_check_runs_by_name_in_the_runs_copy_and_an_undeclared_name_is_refused_naming_the_declared_ones()
+    public async Task A_declared_check_runs_by_name_in_the_runs_copy_with_mains_command_and_an_undeclared_name_is_refused_naming_the_declared_ones()
     {
         using var rig = new Rig(Gates(), files: Bad);
         var run = await rig.Delivery.StartAsync(Rig.Id, "quest work", "work", Bound);
+        File.WriteAllText(Path.Combine(rig.CopyPath("work"), "daoris.json"), """{ "gates": [ { "name": "checks", "run": "node -e 0" } ] }""");
         var red = await rig.Delivery.CheckAsync(run, "checks", TimeSpan.FromMinutes(1), Bound);
-        Assert.Equal((Outcome.Red, "broken: no ok.txt"), (red.Outcome, red.Output.Split('\n')[^1]));
+        Assert.Equal((Outcome.Red, "broken: no ok.txt", false), (red.Outcome, red.Output.Split('\n')[^1], Directory.Exists(rig.RunFolder(run))));
         rig.Commit("work", "ok.txt", "");
         Assert.Equal(Outcome.Pass, (await rig.Delivery.CheckAsync(run, "checks", TimeSpan.FromMinutes(1), Bound)).Outcome);
         Assert.Contains("checks", (await Assert.ThrowsAsync<ArgumentException>(() => rig.Delivery.CheckAsync(run, "deploy", TimeSpan.FromMinutes(1), Bound))).Message);

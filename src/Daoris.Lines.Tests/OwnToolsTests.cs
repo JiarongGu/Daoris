@@ -35,4 +35,22 @@ public class OwnToolsTests
         Assert.Equal(("staged: …/elsewhere.txt", "lines.call.refused.place"), (beyond.Title.Words!.Args!["words"], beyond.Detail!.Words!.Key));   // no machine path
         Assert.Equal(("deploy", "lines.call.refused.check"), ((await Row("run_check", RowState.Failed)).Title.Words!.Args!["words"], (await Row("run_check", RowState.Failed)).Detail!.Words!.Key));
     }
+
+    // The served tools are fixed when the part opens, before its agent says the mode it runs in: a part that reports a mode that must not write may read with git
+    // but neither commit, run a script nor run a check.
+    [Fact]
+    public async Task A_part_that_reports_a_read_only_mode_may_read_with_git_and_may_not_commit_run_a_script_or_run_a_check()
+    {
+        using var world = new World();
+        var line = await world.Start("Look", "just look\nstub:mode read");
+        await world.Until(line, f => f.OfType<PartMode>().Any(m => m.Access == "readonly") && f.OfType<Settled>().Any(), "the part reporting it only reads");
+        var copy = world.Facts(line).OfType<Started>().Single().CopyPath;
+        var tools = world.Spy.Started.First(r => r.WorkingDirectory == copy).Tools;
+        Task<string> Call(string tool, Dictionary<string, string> given) => tools.Single(t => t.Name == tool).Handler(given, World.Bound);
+
+        Assert.StartsWith("## ", await Call("git_status", []));
+        foreach (var (tool, given) in new[] { ("commit", new Dictionary<string, string> { ["message"] = "m" }), ("run_script", new() { ["path"] = "a.mjs" }), ("run_check", new() { ["name"] = "checks" }) })
+            Assert.StartsWith("This part runs read-only", (await Assert.ThrowsAsync<ArgumentException>(() => Call(tool, given))).Message);
+        Assert.Equal(3, world.Facts(line).OfType<Called>().Count(c => c.Reason == "lines.call.refused.readonly"));
+    }
 }

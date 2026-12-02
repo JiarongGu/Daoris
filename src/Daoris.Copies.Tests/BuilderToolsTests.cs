@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using Daoris.Kernel;
 using Xunit;
@@ -14,13 +15,13 @@ public class BuilderToolsTests
     static readonly TimeSpan Minute = TimeSpan.FromMinutes(1);
     static readonly string[] Identity = ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false"];
 
-    static async Task<(Scratch Scratch, Copies Copies, CopyLease Lease)> Held()
+    static async Task<(Scratch Scratch, Copies Copies, CopyLease Lease)> Held(int leastNode = 26)
     {
         var scratch = new Scratch();
         var repo = new Repo(scratch);
         repo.Commit(".gitignore", "dep\n", "ignore");
         repo.Commit("a.txt", "one\n", "base");
-        var copies = new Copies(new CopiesOptions(_ => repo.Folder, scratch.Sub("root"), scratch.Sub("state")));
+        var copies = new Copies(new CopiesOptions(_ => repo.Folder, scratch.Sub("root"), scratch.Sub("state")) { LeastNode = leastNode });
         return (scratch, copies, await copies.TakeAsync(new CopyRequest(Id, "q-1", "main", "test"), Bound));
     }
 
@@ -83,24 +84,49 @@ public class BuilderToolsTests
         {
             var outside = scratch.Sub("outside.txt");
             Directory.CreateDirectory(Path.Combine(lease.Path, "src"));
-            Write(lease, "ok.ts", "import fs from 'node:fs'; const n: number = 1; fs.writeFileSync('src/made.txt', String(n)); fs.writeFileSync('a.txt', 'two'); console.log('wrote');");
-            Write(lease, "out.mjs", $"import fs from 'node:fs'; fs.writeFileSync({JsonSerializer.Serialize(outside)}, 'x');");
-            Write(lease, "git.mjs", "import fs from 'node:fs'; fs.writeFileSync('.git', 'gitdir: elsewhere');");   // what the ruler guards: git's own, the agents' settings
-            Write(lease, "claude.mjs", "import fs from 'node:fs'; fs.mkdirSync('.claude'); fs.writeFileSync('.claude/settings.local.json', '{}');");
-            Write(lease, "child.mjs", "import { execFileSync } from 'node:child_process'; execFileSync('git', ['--version']);");
-            Write(lease, "net.mjs", "import net from 'node:net'; net.connect(9, '127.0.0.1');");
-
-            var ok = await copies.ScriptAsync(lease, "ok.ts", Minute, Bound);
-            Assert.Equal((Outcome.Pass, "wrote", "1"), (ok.Outcome, ok.Output.Trim(), File.ReadAllText(Path.Combine(lease.Path, "src", "made.txt"))));
-            foreach (var script in new[] { "out.mjs", "git.mjs", "claude.mjs", "child.mjs", "net.mjs" })
+            var (db, into) = (JsonSerializer.Serialize(scratch.Sub("x.db")), scratch.Sub("v.db").Replace("'", "''"));
+            using var victim = Process.Start(new ProcessStartInfo("node", ["-e", "setTimeout(() => {}, 120000)"]) { CreateNoWindow = true })!;   // a process of the same user
+            try
             {
-                var ran = await copies.ScriptAsync(lease, script, Minute, Bound);
-                Assert.Equal((Outcome.Red, true), (ran.Outcome, ran.Output.Contains("ERR_ACCESS_DENIED")));
+                Write(lease, "ok.ts", "import fs from 'node:fs'; const n: number = 1; fs.writeFileSync('src/made.txt', String(n)); fs.writeFileSync('a.txt', 'two'); "
+                    + "process.stdout.write('x'.repeat(100000) + '\\n'); console.log(Object.keys(process.env).sort().join(','));");   // a long line drains, never stalls
+                Write(lease, "out.mjs", $"import fs from 'node:fs'; fs.writeFileSync({JsonSerializer.Serialize(outside)}, 'x');");
+                Write(lease, "git.mjs", "import fs from 'node:fs'; fs.writeFileSync('.git', 'gitdir: elsewhere');");   // what the ruler guards: git's own, the agents' settings
+                Write(lease, "claude.mjs", "import fs from 'node:fs'; fs.mkdirSync('.claude'); fs.writeFileSync('.claude/settings.local.json', '{}');");
+                Write(lease, "child.mjs", "import { execFileSync } from 'node:child_process'; execFileSync('git', ['--version']);");
+                Write(lease, "net.mjs", "import net from 'node:net'; net.connect(9, '127.0.0.1');");
+                Write(lease, "db.mjs", $"import {{ DatabaseSync }} from 'node:sqlite'; new DatabaseSync({db}).exec('create table t(a)');");
+                Write(lease, "vacuum.mjs", $"const {{ DatabaseSync }} = process.getBuiltinModule('node:sqlite'); new DatabaseSync(':memory:').exec(\"vacuum into '{into}'\");");
+                Write(lease, "kill.mjs", $"import {{ kill }} from 'node:process'; kill({victim.Id});");
+                Write(lease, "nice.mjs", $"import os from 'node:os'; os.setPriority({victim.Id}, 19);");
+
+                var ok = await copies.ScriptAsync(lease, "ok.ts", Minute, Bound);
+                Assert.Equal((Outcome.Pass, "PATH,SystemRoot", "1"), (ok.Outcome, ok.Output.Split('\n')[^1], File.ReadAllText(Path.Combine(lease.Path, "src", "made.txt"))));
+                foreach (var script in new[] { "out.mjs", "git.mjs", "claude.mjs", "child.mjs", "net.mjs", "db.mjs", "vacuum.mjs", "kill.mjs", "nice.mjs" })
+                {
+                    var ran = await copies.ScriptAsync(lease, script, Minute, Bound);
+                    Assert.Equal((script, Outcome.Red, true), (script, ran.Outcome, ran.Output.Contains("ERR_ACCESS_DENIED") || ran.Output.Contains("ERR_UNKNOWN_BUILTIN_MODULE")));
+                }
+                Assert.Equal((false, false, false, false), (File.Exists(outside), Directory.Exists(Path.Combine(lease.Path, ".claude")), File.Exists(scratch.Sub("x.db")), File.Exists(scratch.Sub("v.db"))));
+                Assert.DoesNotContain("elsewhere", File.ReadAllText(Path.Combine(lease.Path, ".git")));
+                victim.Refresh();
+                Assert.Equal((false, ProcessPriorityClass.Normal), (victim.HasExited, victim.PriorityClass));
             }
-            Assert.Equal((false, false), (File.Exists(outside), Directory.Exists(Path.Combine(lease.Path, ".claude"))));
-            Assert.StartsWith("gitdir:", File.ReadAllText(Path.Combine(lease.Path, ".git")));
-            Assert.DoesNotContain("elsewhere", File.ReadAllText(Path.Combine(lease.Path, ".git")));
+            finally { victim.Kill(); }
         }
+    }
+
+    [Fact]
+    public async Task No_script_runs_under_a_node_older_than_the_least_and_a_failures_output_is_its_first_and_last_five_thousand_characters()
+    {
+        var (scratch, copies, lease) = await Held(leastNode: 99);
+        using (scratch) using (copies)
+        {
+            Write(lease, "ok.mjs", "console.log('ran');");
+            Assert.Equal("copies.refused.node", (await Assert.ThrowsAsync<CopyRefusedException>(() => copies.ScriptAsync(lease, "ok.mjs", Minute, Bound))).Reason.Key);
+        }
+        var failed = ToolOutput.Bound(new string('a', 6_000) + new string('m', 3_000) + new string('z', 6_000), true);
+        Assert.Equal(new string('a', 5_000) + "\n[5000 characters cut]\n" + new string('z', 5_000), failed);
     }
 
     [Fact]
