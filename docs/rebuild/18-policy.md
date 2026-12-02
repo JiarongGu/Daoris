@@ -165,13 +165,18 @@ names of XACML and Cedar (their semantics, no library: the evaluator is small an
 - **PAP, the policy administration points: the writers.** Settings (drawn by Work's `SettingRows`, so the window's rows stay where they are) and the console's
   `policy set` and `policy remove` write statements through `Pdp`; the card's *Always* is the same write.
 - **Layering.** `access` references Kernel only; `work` and `lines` may reference `access` (`tools/references-census.ts`). The ceilings in `tools/units.json` are
-  measured from what moved: Access 297 / 234, and Work's fall to 2385 / 1766 (on top of rail-everywhere).
+  measured from what moved: Access 298 / 252, and Work's fall to 2387 / 1768 (on top of rail-everywhere).
 - **Moved with it.** `Globs` (the one glob) is Access's, as Lines' patterns and the statements' paths share it. The Views domain `risk`, the row kinds `rule` and `setting`
   and the per-kind row's class words (`none`, `owner`, `role:<r>`) stay as the window groups them; renaming them is the window's own slice.
 
+## Not yet
+
+- A review effect on `daoris:line.land` is not enforced: `Answerers.NeedsOwner` asks only for owner, as before. The next slice, which makes the requirements statements, takes it up.
+- The statement facts are in `statements.jsonl`; an old home's `policy.jsonl` (proposal lines) and `risk.json` are never read (compatible-builds).
+
 ## Size
 
-Measured: Access 297 / 234, and Work from 2731 / 1973 to 2385 / 1766 (on top of rail-everywhere) (the policy and its proposal machinery left Work; its tests moved or were rewritten, not added). Ceilings sit at the measured numbers.
+Measured: Access 298 / 252, and Work from 2731 / 1973 to 2387 / 1768 (on top of rail-everywhere) (the policy and its proposal machinery left Work; its tests moved or were rewritten, not added). Ceilings sit at the measured numbers.
 
 ## After Fable's review (2026-12-03); these lines win over those above
 1. **Two forms, never crossing.** A statement whose action starts `daoris:` matches only a Daoris act's request; any

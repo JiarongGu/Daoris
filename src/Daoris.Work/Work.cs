@@ -34,7 +34,7 @@ public sealed class Work : IWork, IDisposable
     {
         clock = options.Clock ?? new SystemClock();
         ledger = new Ledger(options.Home, clock);
-        policy = options.Access ?? new Pdp(options.Home, clock);
+        policy = new Pdp(options.Home, clock);
         gone = options.Gone;
         asks = new WorkRows("ask", () => WorkRows.AskRows(Folded().Asks, Folded().Quests, Earlier()));   // read once the questions are open
         quests = new WorkRows("quest", () => WorkRows.QuestRows(Folded().Quests, clock.Now));

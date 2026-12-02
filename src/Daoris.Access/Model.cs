@@ -32,7 +32,7 @@ public sealed record Decision(Effect Effect, string? Reviewer, Statement? Statem
 
 /// <summary>Why the policy would not write: the channel is not root's, the statement is malformed or names a statement that is gone, files on an act that names none, an empty
 /// pattern, or a policy that cannot be read. The caller says it in its own words.</summary>
-public enum Refusal { Channel, Row, Paths, Field, Unreadable }
+public enum Refusal { Channel, Row, Gone, Paths, Field, Unreadable }
 
 public sealed class AccessRefusedException(Refusal reason, string message) : Exception(message)
 {

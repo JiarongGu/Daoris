@@ -106,7 +106,12 @@ sealed class SettingRows
         yield return Made(new Row(id, "setting", 0, title, source, RowState.Idle, null, null, null,
             statements.Any(s => Own(s, kind)) ? [new RowAct("clear", Say("work.setting.act.clear"), false)] : [], read, [.. options.Select(o => $"{id}/{o}")], Shape.Setting, "risk", null, form, value));
         if (!Pdp.Pathed.Contains(kind)) yield break;
-        var files = string.Join('\n', Landing(statements, kind)?.Paths ?? []);
+        var named = Landing(statements, kind);
+        if (named is not null)   // the statement for some files, beside the act's own: the files it names and its effect
+            yield return Made(new Row($"{id}/paths", "setting", 0, new Text(new Words("work.setting.policy.paths", new Dictionary<string, string> { ["paths"] = string.Join(", ", named.Paths!) },
+                new Dictionary<string, Words> { ["kind"] = new($"work.kind.{kind}") }), null), null, RowState.Idle, null, null, null, [], read, [], Shape.Setting, "risk", null, null,
+                named.Effect switch { Effect.Allow => "none", Effect.Review => $"role:{named.Reviewer}", _ => "owner" }));
+        var files = string.Join('\n', named?.Paths ?? []);
         yield return Made(new Row($"{id}/paths/files", "setting", 0, Text.Of("work.setting.policy.paths.field"), null, RowState.Idle, null, null, null, [], read, [], Shape.Setting, "risk", null,
             new FormSpec(new RowAct("set", Say("work.setting.act.set"), false), WorkRows.PatternField, Say("work.setting.policy.paths.field"), 3, Initial: files), files));
     }

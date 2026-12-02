@@ -103,7 +103,7 @@ its inquiry as its own family and must be the one bound to the question.
   a refusal.
 - The policy is one file in the home (`policy.json`, `{ revision, statements }`), read by Access's decision point and held in memory while the file's time and length are
   as it read them and it wrote nothing since, so an ask reads no file and a change, a hand's among them, is read at once; a decision is not journaled: the question a hold
-  raises carries the act and who answers it, and the log (`policy.jsonl`) keeps only the statement facts (`statement.made`, `statement.changed`, `statement.removed`, each
+  raises carries the act and who answers it, and the log (`statements.jsonl`) keeps only the statement facts (`statement.made`, `statement.changed`, `statement.removed`, each
   naming who wrote it and the old and the new statement) and whether the policy could be read (`policy.unreadable`, `policy.restored`).
 - **One ruler for commands** (D391, D394). A harness's permission ask (to run a command or a tool) is ruled by the same statements, as Claude Code's own `permissions` and
   Codex's rules are, on argv: Lines lowers the ask (`Patterns`) and supplies the predicates, Access keeps the statements and decides. A shell tool's text (Claude's `Bash` and

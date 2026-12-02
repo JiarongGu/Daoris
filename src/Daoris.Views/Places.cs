@@ -118,14 +118,13 @@ public static class Places
     static List<Row> SettingsOf(IReadOnlyCollection<Row> rows, string domain) =>
         [.. rows.Where(r => r.Shape == Shape.Setting && r.Kind is "setting" or "preference" && r.Subject == domain).OrderBy(r => r.Id, StringComparer.Ordinal)];
 
-    /// <summary>Settings, a list and a page: the side lists the domains as links with how many settings each holds, and the page is one domain. The risk policy's acts stand in
-    /// folds by the class each holds (the owner's open, the others closed) under what is proposed and waits, then the one list of the rules for permission asks, where
-    /// there are any; the machine's settings in one open fold. Each fold line shows its values.</summary>
+    /// <summary>Settings, a list and a page: the side lists the domains as links with how many settings each holds, and the page is one domain. The policy's acts stand in
+    /// folds by the effect each holds (the owner's open, the others closed), then the one list of the statements, where there are any; the machine's settings in one open
+    /// fold. Each fold line shows its values.</summary>
     static (Region Side, IReadOnlyList<Section> Main) SettingsPlace(string domain, IReadOnlyCollection<Row> rows)
     {
         var mine = SettingsOf(rows, domain);
         var side = new Region(Side, [.. Domains.Select(d => new Section($"side/settings/{d}", DomainTitle(d), Ids(SettingsOf(rows, d)), Opens: DomainPlace(d)))], []);
-        var proposals = rows.Where(r => r.Kind == "proposal" && r.Subject == domain).OrderBy(r => r.Id, StringComparer.Ordinal).ToList();
         var unreadable = rows.Where(r => r.Kind == "setting" && r.Shape == Shape.Item && r.State == RowState.Failed && r.Subject == domain).OrderBy(r => r.Id, StringComparer.Ordinal).ToList();
         var rules = OfKind(rows, "rule").Where(r => r.Subject == domain)   // the one ruler's rules, the seeds first
             .OrderBy(r => r.Since ?? DateTimeOffset.MinValue).ThenBy(r => r.Id, StringComparer.Ordinal).ToList();
@@ -134,7 +133,6 @@ public static class Places
             "risk" when unreadable.Count > 0 => [new Section("section/settings-unreadable", DomainTitle(domain), Ids(unreadable), State: RowState.Failed)],   // the record cannot be read: its reason, not folds that hold nothing
             "risk" =>
             [
-                .. proposals.Count > 0 ? [new Section("section/settings-proposal", "views.settings.proposal", Ids(proposals), State: RowState.NeedsYou, Draw: Shape.Card)] : Array.Empty<Section>(),
                 new Section("section/settings-owner", "views.settings.risk.owner", Ids(mine.Where(r => r.Class == "owner")), Fold: "fold-open"),
                 new Section("section/settings-role", "views.settings.risk.role", Ids(mine.Where(r => r.Class?.StartsWith("role:", StringComparison.Ordinal) == true)), Fold: "fold"),
                 new Section("section/settings-none", "views.settings.risk.none", Ids(mine.Where(r => r.Class == "none")), Fold: "fold"),

@@ -26,7 +26,7 @@ sealed class Verbs(Home home, Units units, Action pressed)
     internal static string? Unrooted(string root) => Directory.Exists(Path.Combine(root, ".git")) || File.Exists(Path.Combine(root, ".git")) ? null : $"{root} is not the root of a git repository";
 
     /// <summary>One verb for one actor, the one the channel it came through was opened to: the owner's seat, or the anonymous pipe. An anonymous
-    /// caller reads rows and updates the agents where the policy lets anyone; every other verb is the seat's.</summary>
+    /// caller reads rows; every other verb is the seat's.</summary>
     public async Task<string> RunAsync(string verb, string[] args, Actor by, CancellationToken ct)
     {
         if (by.Kind != ActorKind.Owner && verb != "rows")

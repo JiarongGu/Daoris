@@ -95,9 +95,9 @@ proof nor the proof of the merge result sees them differ, and a generated file t
 - **The reader**: an agent of another family than the builder's (Agents), started in the copy with a read-only answer to
   every permission ask, given the change against the line and the repository's brief; its last message begins `PASS` or
   `RED` and the rest are findings. A reading is keyed by the candidate's change: a clean replay keeps it.
-- **The owner**: a requirement only when unit 6's judge classes the landing (`line.land` at the repository's place, with
-  the change's paths) as `owner`; it is asked through unit 6. The condition lives in the home's risk record, never in this
-  tracked file, so a branch cannot loosen it (D392). The record's starting row puts a landing that changes (or renames away)
+- **The owner**: a requirement only when the policy (Access, asked through unit 6) classes the landing (`line.land` at the repository's place, with
+  the change's paths) as `owner`; it is asked through unit 6. The condition lives in the home's policy (`policy.json`, Access), never in this
+  tracked file, so a branch cannot loosen it (D392). The starting statement puts a landing that changes (or renames away)
   `daoris.json` or `daoris.lock` to the owner, because the next landing runs on the declaration read from the line's head; the owner may
   change or delete it, and adds what else they want guarded (gates run in the candidate's own copy, as a CI runs a pull request's code, and the reader
   takes `AGENTS.md` from the line, so a gate script or the brief is theirs to name). A record with no such row asks the owner for nothing.

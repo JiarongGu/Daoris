@@ -41,7 +41,7 @@ A write to `host.log` that fails is swallowed, counted and said on the error str
 |---|---|
 | `repo add <name> <path>` | registers a repository (its git root; refuses a path that is not one) |
 | `account add <agent> <name> [--machine]` / `account sign-in <account>` | Agents' accounts: one of its own home under this home, whose sign-in runs the agent's ACP authentication (the owner completes it in the browser it opens), or with `--machine` one that uses the agent's own sign-in on this machine (its own folder, whose sign-in reads the agent's state there; refused for a kind signed in by a key). No two accounts keep one folder |
-| `agent update [kind] [--version v]` / `agent rollback [kind]` | installs the latest (or the named) version of an agent's adapter and switches to it after a handshake, or goes back to the previous one; the seat's only; the act `agent.version` is judged by Work (seed: none), and a verdict naming a role refuses the press saying so |
+| `agent update [kind] [--version v]` / `agent rollback [kind]` | installs the latest (or the named) version of an agent's adapter and switches to it after a handshake, or goes back to the previous one; the seat's only, root's own press and never evaluated |
 | `ask <repo> "<words>"` | Work's ask, answered at once: with an intake cast, put to it (its answer publishes the quests and starts their lines); else one quest in that repository, whose line starts after the press returns |
 | `answer <question> yes|no "<words>"` | Work's answer as the owner's actor (the seat's) |
 | `say <line> "<words>"` / `stop <line> "<why>"` / `hand-over <line> <agent>` | Lines' |

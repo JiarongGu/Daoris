@@ -37,7 +37,7 @@ static class Policy
     /// <summary>The decision point's refusal of a write, in this unit's words.</summary>
     internal static WorkRefusedException Refused(AccessRefusedException e) => WorkWords.Refuse(e.Message, e.Reason switch
     {
-        Refusal.Channel => WorkWords.RefusedChannel, Refusal.Paths => WorkWords.RefusedPaths, Refusal.Field => WorkWords.RefusedField, Refusal.Unreadable => WorkWords.Unreadable, _ => WorkWords.RefusedRow,
+        Refusal.Channel => WorkWords.RefusedChannel, Refusal.Paths => WorkWords.RefusedPaths, Refusal.Field => WorkWords.RefusedField, Refusal.Unreadable => WorkWords.Unreadable, Refusal.Gone => WorkWords.RefusedNoStatement, _ => WorkWords.RefusedStatement,
     });
 
     /// <summary>A write to the decision point, its refusal said in this unit's words.</summary>

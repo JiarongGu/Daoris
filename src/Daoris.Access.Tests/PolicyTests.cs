@@ -97,9 +97,11 @@ public sealed class PolicyTests : IDisposable
         var work = s.Policy();
         await Set(work, "*", "machine", Effect.Owner);   // a harness pattern for every command
         Assert.Equal(Effect.Allow, Act(work, "work.done").Effect);   // the pattern `*` is no act's
-        Assert.Equal(Effect.Owner, Asked(work, "builder", Place, p => p == "daoris:x" || p == "daoris:*").Effect);   // a tool named so is a harness ask: `daoris:*` Allow does not pass it
-        await work.RemoveAsync("*", "*", "machine", null, s.Owner, Ct);
-        Assert.Equal(Effect.Owner, Asked(work, "builder", Place, p => p == "daoris:x" || p == "daoris:*").Effect);   // with no pattern of the owner's it is still no match
+        var named = Asked(work, "builder", Place, p => p == "daoris:*");   // a tool named so is a harness ask: the allow of `daoris:*` does not pass it
+        Assert.Equal((Effect.Owner, Decision.Unmatched, null), (named.Effect, named.Reason, named.Statement));
+        await work.RemoveAsync("*", "daoris:*", "machine", null, s.Owner, Ct);
+        var none = Act(work, "work.done");   // with no statement for acts an act is the owner's, and the pattern `*` is not one
+        Assert.Equal((Effect.Owner, Decision.Unmatched), (none.Effect, none.Reason));
     }
 
     [Fact]
@@ -196,11 +198,27 @@ public sealed class PolicyTests : IDisposable
             await Assert.ThrowsAsync<AccessRefusedException>(() => work.SetAsync(bad, s.Owner, Ct));
     }
 
+    [Fact]
+    public async Task A_statement_written_again_under_its_key_starts_its_uses_afresh_the_ones_counted_in_memory_included()
+    {
+        var clock = new FakeClock();
+        var work = s.Policy(clock);
+        await Set(work, "make *", "machine", Effect.Allow, principal: "builder");
+        Asked(work, "builder", Place, Part("make *"));   // counted in memory: the first write was within the minute
+        Asked(work, "builder", Place, Part("make *"));
+        Assert.Equal(2, work.Standing().Statements.Single(x => x.Action == "make *").Uses);
+
+        await Set(work, "make *", "machine", Effect.Allow, principal: "builder");
+        var again = work.Standing().Statements.Single(x => x.Action == "make *");
+        Assert.Equal(0, again.Uses);
+        Assert.Null(again.Used);
+    }
+
     static List<JsonNode> Statements(Scratch s) => [.. JsonNode.Parse(File.ReadAllText(Path.Combine(s.Path, "policy.json")))!["statements"]!.AsArray().Select(r => r!)];
 
     static List<JsonNode> Facts(Scratch s) =>
-        [.. File.ReadAllLines(Path.Combine(s.Path, "policy.jsonl")).Select(l => JsonNode.Parse(l)!["fact"]!).Where(f => ((string)f["type"]!).StartsWith("statement.", StringComparison.Ordinal))];
+        [.. File.ReadAllLines(Path.Combine(s.Path, "statements.jsonl")).Select(l => JsonNode.Parse(l)!["fact"]!).Where(f => ((string)f["type"]!).StartsWith("statement.", StringComparison.Ordinal))];
 
     static int Said(Scratch s, string type) =>
-        File.ReadAllLines(Path.Combine(s.Path, "policy.jsonl")).Count(l => l.Contains($"\"type\":\"{type}\""));
+        File.ReadAllLines(Path.Combine(s.Path, "statements.jsonl")).Count(l => l.Contains($"\"type\":\"{type}\""));
 }

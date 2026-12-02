@@ -10,7 +10,7 @@ static class WorkWords
     public const string RefusedEmpty = "work.refused.empty", RefusedAsk = "work.refused.ask", RefusedQuest = "work.refused.quest",
         RefusedTitle = "work.refused.title", RefusedState = "work.refused.state", RefusedClosed = "work.refused.closed",
         RefusedWord = "work.refused.word", RefusedReason = "work.refused.reason", RefusedChannel = "work.refused.channel",
-        RefusedRow = "work.refused.row", RefusedVerb = "work.refused.verb", RefusedField = "work.refused.field",
+        RefusedRow = "work.refused.row", RefusedStatement = "work.refused.statement", RefusedNoStatement = "work.refused.nostatement", RefusedVerb = "work.refused.verb", RefusedField = "work.refused.field",
         RefusedQuestion = "work.refused.question", RefusedAnswered = "work.refused.answered", RefusedOwnerOnly = "work.refused.owner-only",
         RefusedOwnWork = "work.refused.own-work", RefusedUnbound = "work.refused.unbound", RefusedActor = "work.refused.actor",
         RefusedNotOwners = "work.refused.not-owners", RefusedMoved = "work.refused.moved", RefusedVersion = "work.refused.version";

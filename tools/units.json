@@ -36,7 +36,7 @@
       ],
       "ceiling": {
         "production": 2500,
-        "tests": 1766
+        "tests": 1750
       }
     },
     {
@@ -74,8 +74,8 @@
         "src/Daoris.Access.Tests/"
       ],
       "ceiling": {
-        "production": 297,
-        "tests": 234
+        "production": 298,
+        "tests": 252
       }
     },
     {
@@ -87,8 +87,8 @@
         "src/Daoris.Work.Tests/"
       ],
       "ceiling": {
-        "production": 2385,
-        "tests": 1766
+        "production": 2387,
+        "tests": 1768
       }
     },
     {
@@ -114,7 +114,7 @@
       ],
       "ceiling": {
         "production": 2500,
-        "tests": 1766
+        "tests": 1750
       }
     },
     {

@@ -142,6 +142,8 @@ public class SettingsTests
         Effect Landing(string path) => work.Access.Evaluate(Request.Act("line.land", "machine/ws/repo", "a", [path])).Effect;
 
         Assert.Equal(("none", "daoris.json\ndaoris.lock"), ((await Shown(settings, "policy/line.land")).Class, (await Shown(settings, "policy/line.land/paths/files")).Form!.Initial));
+        var named = await Shown(settings, "policy/line.land/paths");   // the landing's statement for files is shown beside the act's own row
+        Assert.Equal(("owner", "daoris.json, daoris.lock"), (named.Class, named.Title.Words!.Args!["paths"]));
         await Press("policy/line.land/paths/files", "set", Said("canon/**\nsrc/**", "pattern"));   // the files of the landing statement: replaced at once
         Assert.Equal([Effect.Owner, Effect.Allow], [Landing("src/a.cs"), Landing("daoris.json")]);
         var written = JsonNode.Parse(File.ReadAllText(System.IO.Path.Combine(s.Path, "policy.json")))!["statements"]!.AsArray().Select(r => (string)r!["action"]!).Where(a => a.StartsWith("daoris:", StringComparison.Ordinal)).Order().ToList();

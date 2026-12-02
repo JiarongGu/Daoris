@@ -6,7 +6,7 @@ namespace Daoris.Access;
 
 /// <summary>The policy: its statements (none written: the starting statements) and the revision of its last change.</summary>
 sealed record PolicyFile(int Revision, IReadOnlyList<Statement>? Statements);
-/// <summary>The log of the policy (`policy.jsonl`): `statement.made`, `statement.changed` and `statement.removed` with who wrote it and the old and the new statement (what tidying and
+/// <summary>The log of the policy (`statements.jsonl`): `statement.made`, `statement.changed` and `statement.removed` with who wrote it and the old and the new statement (what tidying and
 /// Undo read), and `policy.unreadable` and `policy.restored`.</summary>
 sealed record PolicyFact(string Type, Statement? Old = null, Statement? New = null, string? By = null, int Revision = 0);
 
@@ -18,7 +18,7 @@ sealed record PolicyFact(string Type, Statement? Old = null, Statement? New = nu
 /// It knows no question, row or words of another unit: its callers (the enforcement points) ask, and say a refusal in their own words.</summary>
 public sealed class Pdp
 {
-    const string Record = "policy", Writing = "policy-write", Star = "*", All = Request.DaorisPrefix + "*", BuilderRole = "builder";
+    const string Record = "policy", Writing = "policy-write", Star = "*", All = Request.DaorisPrefix + "*";
     public const string Seeded = "seed";
     static readonly TimeSpan UsesWithin = TimeSpan.FromMinutes(1);
 
@@ -49,7 +49,7 @@ public sealed class Pdp
         .. new[]
         {
             "Edit {repo}/**", "Write {repo}/**", "MultiEdit {repo}/**", "NotebookEdit {repo}/**", "Read {repo}/**", "Grep {repo}/**", "Glob {repo}/**", "mcp__daoris__ask *", "mcp__daoris__quest *", "mcp__daoris__say *", "mcp__daoris__git_status *", "mcp__daoris__git_diff *", "mcp__daoris__git_log *", "mcp__daoris__run_check *", "mcp__daoris__commit *", "mcp__daoris__run_script *",
-        }.Select(p => Seed(BuilderRole, p, "machine", Effect.Allow)),
+        }.Select(p => Seed(CastRoles.Builder, p, "machine", Effect.Allow)),
     ];
 
     static IReadOnlyList<Statement> StatementsOf(PolicyFile file) => file.Statements ?? Starting;
@@ -73,7 +73,7 @@ public sealed class Pdp
         this.folder = folder;
         this.clock = clock;
         home = new FileStore(folder);
-        journal = new FactLog<PolicyFact>(folder, Record, clock);
+        journal = new FactLog<PolicyFact>(folder, "statements", clock);
         unreadableSaid = journal.Fold(false, (said, f) => f.Type switch { "policy.unreadable" => true, "policy.restored" => false, _ => said });
     }
 
@@ -177,9 +177,10 @@ public sealed class Pdp
         {
             if (Load() is not (var file, true)) throw new AccessRefusedException(Refusal.Unreadable, "the policy cannot be read");
             var all = StatementsOf(file);
-            var stored = old is null ? null : all.FirstOrDefault(s => Key(s) == Key(old)) ?? throw new AccessRefusedException(Refusal.Row, "the statement is gone");
+            var stored = old is null ? null : all.FirstOrDefault(s => Key(s) == Key(old)) ?? throw new AccessRefusedException(Refusal.Gone, "the statement is gone");
             var made = make(stored) is { } wanted ? Admitted(wanted) : null;
             var replaced = stored ?? (made is null ? null : all.FirstOrDefault(s => Key(s) == Key(made)));
+            lock (uses) { if (stored is null && made is not null) uses.Remove(Key(made)); else if (made is null) uses.Remove(Key(stored!)); }   // a statement written afresh or removed leaves no counted use behind
             Store(file with { Revision = file.Revision + 1, Statements = [.. all.Where(s => (stored is null || Key(s) != Key(stored)) && (made is null || Key(s) != Key(made))), .. made is null ? [] : new[] { made }] });
             journal.Append(new PolicyFact(made is null ? "statement.removed" : replaced is null ? "statement.made" : "statement.changed", replaced, made, by.Id, file.Revision + 1));
         }
