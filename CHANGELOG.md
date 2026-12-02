@@ -9,7 +9,7 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 - The window says each card in the owner's language and local time: an evidence well is captioned by its kind even when cut (a landing's commit is no longer
   captioned as a permission request), exit and vacancy details and "who waits until when" show the time in local time, a long Chinese detail is no longer
-  cut mid-sentence, and a Codex file-change ask is headed by its title. A permission ask's `cwd` counts only from Codex's `exec_command`, and a search of the
+  cut mid-sentence, and a Codex file-change ask shows its title as a line of its own. A permission ask's `cwd` counts only from Codex's `exec_command`, and a search of the
   copy's root is inside the copy.
 
 - The builder role has one name, `builder` (`CastRoles.Builder`): a casting row, a risk rule or an actor scope written with the old role `build` is not read

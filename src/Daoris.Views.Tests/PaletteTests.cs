@@ -24,6 +24,15 @@ public class PaletteTests
     static IEnumerable<string> Ids(Palette.Found found) => found.Rows.Select(r => r.Id);
 
     [Fact]
+    public void A_time_in_words_is_said_in_local_time_as_the_readers_language_writes_the_day_and_the_clock_so_a_search_matches_what_the_page_shows()
+    {
+        var at = new DateTimeOffset(2026, 12, 2, 3, 40, 37, TimeSpan.Zero);
+        var exit = new Text(new Words("views.strip.count", null, null, new Dictionary<string, DateTimeOffset> { ["count"] = at }), null);
+        Assert.Contains(at.LocalDateTime.ToString("yyyy年M月d日 HH:mm", System.Globalization.CultureInfo.InvariantCulture), Words.Say(exit, "zh-Hans"));
+        Assert.Contains(at.LocalDateTime.ToString("MMM d, yyyy, h:mm tt", System.Globalization.CultureInfo.InvariantCulture), Words.Say(exit, "en"));
+    }
+
+    [Fact]
     public void An_empty_query_lists_the_places_the_conversations_and_the_acts_a_row_offers_but_never_an_irreversible_one_or_one_that_needs_the_owners_words()
     {
         var rows = new[] { Line("a", "Orchard build", RowState.NeedsYou, 1), Line("b", "Weather outage", RowState.Working, 2), Question("question/1", "a", Yes, No, Erase, Name),

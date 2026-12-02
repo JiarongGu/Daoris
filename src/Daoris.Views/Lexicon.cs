@@ -36,7 +36,8 @@ public sealed partial class Lexicon
         var (args, parts, times) = (text.Words.Args, text.Words.Parts, text.Words.Times);
         // One pass: a place takes its part said in its own sentence (with its own parts, an actor's role), else its argument, and what was put in is never read for places again.
         return Place().Replace(sentence, m => parts is not null && parts.TryGetValue(m.Groups[1].Value, out var part) ? Say(new Text(part, null), lang)
-            : times is not null && times.TryGetValue(m.Groups[1].Value, out var at) ? at.LocalDateTime.ToString("g", System.Globalization.CultureInfo.InvariantCulture)
+            : times is not null && times.TryGetValue(m.Groups[1].Value, out var at) ? (lang.StartsWith("zh", StringComparison.OrdinalIgnoreCase) ? at.LocalDateTime.ToString("yyyy年M月d日 HH:mm", System.Globalization.CultureInfo.InvariantCulture)
+                : at.LocalDateTime.ToString("MMM d, yyyy, h:mm tt", System.Globalization.CultureInfo.InvariantCulture))   // as the page draws a time: the day and the clock, local, in the reader's language
             : args is not null && args.TryGetValue(m.Groups[1].Value, out var arg) ? arg : m.Value);
     }
 

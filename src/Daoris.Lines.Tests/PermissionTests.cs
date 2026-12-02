@@ -40,9 +40,10 @@ public class PermissionTests
         var asking = ask(new PermissionAsk("", """{"changes":"x"}""", "Edit notes.txt"));
         var question = await QuestionAbout(world, "changes: x");
         var well = await World.RowWhere(world.WorkRows("question"), r => r.Id == "evidence/" + question.Id["question/".Length..]);
-        Assert.StartsWith("Edit notes.txt\n", well.Title.Authored);   // not `?`
+        Assert.StartsWith("?\ntitle: Edit notes.txt\n", well.Title.Authored);   // the tool stays `?` as judged; the title is the agent's own line
         await world.Work.AnswerAsync(new QuestionId(question.Id["question/".Length..]), Outcome.Refused, "no", world.Actors.Owner, World.Bound);
         Assert.Equal(VerdictKind.Deny, (await asking).Kind);
+        Assert.Equal("?", (await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Class == "permission")).Title.Words!.Args!["tool"]);   // never the title, which anyone may write
     }
 
     [Fact]

@@ -100,9 +100,9 @@ public class PatternsTests
     [InlineData("rm build/tmp.txt", "Bash", "rm build/tmp.txt", true)]
     [InlineData("rm build/tmp.txt", "Bash", "rm -rf build", false)]
     [InlineData("rm -r {repo}/**", "exec_command", "rm -r build/out", true)]   // a place inside the line's copy
-    [InlineData("rm -r {repo}/**", "Bash", "rm -r ../other", false)]
-    [InlineData("rm -r {repo}/**", "Bash", "rm -r .git/hooks", false)]   // the copy's git, the agents' settings and servers are not the work
-    [InlineData("rm -r {repo}/**", "Bash", "rm -r build./x", false)]   // a part ending in a dot, which Windows drops
+    [InlineData("rm -r {repo}/**", "exec_command", "rm -r ../other", false)]
+    [InlineData("rm -r {repo}/**", "exec_command", "rm -r .git/hooks", false)]   // the copy's git, the agents' settings and servers are not the work
+    [InlineData("rm -r {repo}/**", "exec_command", "rm -r build./x", false)]   // a part ending in a dot, which Windows drops
     [InlineData("Edit {repo}/src/*.cs", "Edit", "src/a.cs", true)]
     [InlineData("Edit {repo}/src/*.cs", "Edit", "src/deeper/a.cs", false)]
     [InlineData("Edit {repo}/**", "Edit", ".claude/settings.local.json", false)]
@@ -135,8 +135,8 @@ public class PatternsTests
     [InlineData("PowerShell", "dir ^\"& echo PWNED ^\"", "dir *")]
     [InlineData("Bash", "cat {x,~/.ssh/id_rsa}", "cat *")]
     [InlineData("Bash", "cat src/{,../../../x}", "cat {repo}/**")]
-    [InlineData("Bash", "cat src/{a,..}/../x", "cat {repo}/**")]   // bash reads `src/a/../x src/../../x`; one path read whole stays in the copy
-    [InlineData("Bash", "type env:ANTHROPIC_API_KEY", "type {repo}/**")]
+    [InlineData("exec_command", "cat src/{a,..}/../x", "cat {repo}/**")]   // bash reads `src/a/../x src/../../x`; one path read whole stays in the copy
+    [InlineData("exec_command", "type env:ANTHROPIC_API_KEY", "type {repo}/**")]
     [InlineData("Edit", ".mcp.json::$DATA", "Edit {repo}/**")]
     [InlineData("Edit", ".git::$INDEX_ALLOCATION/config", "Edit {repo}/**")]
     [InlineData("Write", ".claude::$INDEX_ALLOCATION/settings.local.json", "Write {repo}/**")]
@@ -147,9 +147,9 @@ public class PatternsTests
     [InlineData("exec_command", "[\"bash\",\"-co\",\"pipefail\",\"-c\",\"ls\"]", "ls")]
     [InlineData("exec_command", "[\"./bash\",\"-c\",\"ls\"]", "ls")]
     [InlineData("exec_command", "[\"C:/tmp/pwsh.exe\",\"-Command\",\"ls\"]", "ls")]
-    [InlineData("Bash", "ls 'u?\\*'", "ls {repo}/**")]   // a wildcard the program expands, through a junction
-    [InlineData("PowerShell", "Get-Content 'u?\\secret.txt'", "Get-Content {repo}/**")]
-    [InlineData("Bash", "cat link/../secret.txt", "cat {repo}/**")]   // `..` taken after a link
+    [InlineData("exec_command", "ls 'u?\\*'", "ls {repo}/**")]   // a wildcard the program expands, through a junction
+    [InlineData("exec_command", "Get-Content 'u?\\secret.txt'", "Get-Content {repo}/**")]
+    [InlineData("exec_command", "cat link/../secret.txt", "cat {repo}/**")]   // `..` taken after a link
     [InlineData("Glob", "{\"pattern\":\"C:/elsewhere/.ssh/*\",\"path\":\"src\"}", "Glob {repo}/**")]   // a search pattern naming a place of its own
     [InlineData("Glob", "{\"pattern\":\"../../x/*\",\"path\":\"src\"}", "Glob {repo}/**")]
     public void A_way_past_the_ruler_reaches_the_owner(string tool, string said, string pattern)
@@ -166,6 +166,18 @@ public class PatternsTests
         Assert.Null(Lowered(Patterns.Read("exec_command", beyond, Copy)));   // Codex's does, and beyond the copy no rule matches
         var root = Read("Grep", JsonSerializer.Serialize(new { path = Copy }));
         Assert.Equal((true, false), (root.Matches(root.Parts![0], "Grep {repo}/**"), root.Matches(root.Parts[0], "Grep {repo}/src/**")));   // the root is inside, and only what a rule names at the root
+    }
+
+    [Fact]
+    public void The_copy_root_is_no_place_for_a_shell_word_or_a_write_whatever_rule_names_the_copy_so_its_git_and_settings_stay_the_owners()
+    {
+        var root = Copy.Replace('\\', '/');
+        foreach (var (tool, said, rule) in new[] { ("exec_command", "rm -r .", "rm -r {repo}/**"), ("exec_command", "rm -r ./", "rm -r {repo}/**"), ("exec_command", "git clean -fdx .", "git clean -fdx {repo}/**"),
+            ("exec_command", "tar -xf build/a.tar -C .", "tar -xf {repo}/** -C {repo}/**"), ("Bash", $"rm -r {root}", "rm -r {repo}/**"), ("Bash", $"rm -r {root}/", "rm -r {repo}/**"), ("Write", Copy, "Write {repo}/**") })
+        {
+            var asked = Read(tool, said);
+            Assert.False(asked.Parts is [var part] && asked.Matches(part, rule), said);
+        }
     }
 
     [Fact]

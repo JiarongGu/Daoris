@@ -115,7 +115,7 @@ its inquiry as its own family and must be the one bound to the question.
   array) is read only as exactly a shell named bare and its script (`bash|sh -c`, `powershell|pwsh [-NoProfile] -Command|-c`);
   any other array is opaque. A known file tool (`Read`, `Edit`, `Write`, `MultiEdit`, `NotebookEdit`, `Grep`, `Glob`) is the
   tool and the places it names (`Glob`'s pattern among them where it is whole or holds `..`); any other tool, its name and all
-  its arguments; a tool with no name is opaque (the door never names one by its title, a label anyone may write; the card heads it by the title for display only). An ask is
+  its arguments; a tool with no name is opaque (the door never names one by its title, a label anyone may write; the ask shows the title as its own `title:` line, for display only). An ask is
   placed from the directory `exec_command` says (Codex's `cwd`; no other tool's arguments say one): one outside the copy leaves it unmatchable, even by a rule naming it; one
   that says none (Claude's, whose shell keeps a `cd` across calls, while Daoris sees only the commands Claude asks about) has
   only its whole paths placed, so a relative place from it reaches the owner unless a rule names the command as written; the copy's root counts as a place inside it. A rule

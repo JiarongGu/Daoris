@@ -159,20 +159,20 @@ internal static class Patterns
         if (main.Count == 0 || (rest ? argv.Count < main.Count : argv.Count != main.Count)) return false;
         try
         {
-            return main.Select((t, n) => Fits(t, argv[n], n == 0, cwd, root)).All(fit => fit) && argv.Skip(main.Count).All(w => !not.Any(x => Glob(x, w, false)));
+            return main.Select((t, n) => Fits(t, argv[n], n == 0, cwd, root, argv[0] is "Grep" or "Glob")).All(fit => fit) && argv.Skip(main.Count).All(w => !not.Any(x => Glob(x, w, false)));
         }
         catch (RegexMatchTimeoutException) { return false; }
     }
 
-    static bool Fits(string token, string word, bool first, string? cwd, string? root) => token.StartsWith("{repo}/", StringComparison.Ordinal)
-        ? Place(word, token[7..], cwd, root) : first && Pathless(word) ? Verb(token) == Verb(word) : token == word;
+    static bool Fits(string token, string word, bool first, string? cwd, string? root, bool search) => token.StartsWith("{repo}/", StringComparison.Ordinal)
+        ? Place(word, token[7..], cwd, root, search) : first && Pathless(word) ? Verb(token) == Verb(word) : token == word;
 
     /// <summary>The path classifier: a word names a place inside the copy only when it is a literal path, never a provider's (`env:`, `HKLM:`), a stream's `:` past
     /// the drive, a device, long or network path (`\\?\`, `\\.\`, `\\host`), a home's `~`, a variable, a wildcard the program expands (`* ? [ ]`), a `..` (taken
     /// after any link on the way), nor one with a part ending in a dot or a space (which Windows drops); a relative one only from the directory the ask says. Then
     /// its full path, links and junctions followed, must lie in the copy's root (any case on Windows), off its `.git`, `.claude`, `.codex` and `.mcp.json`, where
-    /// the glob matches it.</summary>
-    static bool Place(string word, string glob, string? cwd, string? root) => Inside(word, cwd, root, rootCounts: true) is { } inside && Glob(glob, inside, true);
+    /// the glob matches it. The copy's root is no place but a search tool's own folder (`Grep`, `Glob`): never a shell word, never a write.</summary>
+    static bool Place(string word, string glob, string? cwd, string? root, bool search) => Inside(word, cwd, root, rootCounts: search) is { } inside && Glob(glob, inside, true);
 
     /// <summary>The place a word names inside the copy, as its path from the copy's root with `/`, by the classifier above (Daoris's own tools read their paths
     /// with it too); none where the word names no such place.</summary>
@@ -218,16 +218,16 @@ internal static class Patterns
     /// bare runs one, else its words joined), then each other argument a line as `name: value`, a text as written and any other value as its JSON; a detail that is
     /// no JSON object follows the tool as it came. Every character that could hide or reorder text (a control character but a line break or a tab, a format
     /// character such as a direction override or a zero-width one, a line or paragraph separator) reads `\u{XXXX}`, and so does anything beyond ASCII in a command.</summary>
-    public static string Readable(string tool, string detail, string? shownAs = null)
+    public static string Readable(string tool, string detail, string? title = null)
     {
-        if (Parse(detail) is not { ValueKind: JsonValueKind.Object } o) return Visible($"{shownAs ?? tool} {detail}", false);
+        if (Parse(detail) is not { ValueKind: JsonValueKind.Object } o) return Visible($"{tool} {detail}", false) + (title is null ? "" : "\n" + Titled(title));
         var command = !Shells.ContainsKey(tool) ? null : Text(o, "command") ?? (Argv(o) is { } argv ? Script(argv)?.Text ?? string.Join(' ', argv) : null);
-        return string.Join('\n', new[] { Visible(shownAs ?? tool, true) }.Concat(command is null ? [] : [Visible(command, true)]).Concat(o.EnumerateObject().Where(p => command is null || p.Name != "command")
+        return string.Join('\n', new[] { Visible(tool, true) }.Concat(title is null ? [] : [Titled(title)]).Concat(command is null ? [] : [Visible(command, true)]).Concat(o.EnumerateObject().Where(p => command is null || p.Name != "command")
             .Select(p => Visible($"{p.Name}: {(p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString() : JsonSerializer.Serialize(p.Value, Relaxed))}", false))));
     }
 
-    /// <summary>A label an agent gave a call, for display: one line, every character that could hide text read `{XXXX}`, cut to eighty.</summary>
-    public static string Label(string title) { var label = Visible(title.ReplaceLineEndings(" ").Trim(), true); return label.Length > 80 ? label[..80] + "..." : label; }
+    /// <summary>The agent's own label of a call, a line of the ask labelled as its own and never the tool's name: one line, cut to eighty characters first, then every character that could hide text read `\u{XXXX}`.</summary>
+    static string Titled(string title) => "title: " + Visible(string.Concat(title.ReplaceLineEndings(" ").Trim().EnumerateRunes().Take(80)), true);
 
     static string Visible(string text, bool ascii) => string.Concat(text.EnumerateRunes().Select(r => r.Value is '\n' or '\t' ? r.ToString()
         : Rune.GetUnicodeCategory(r) is UnicodeCategory.Control or UnicodeCategory.Format or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator
