@@ -38,7 +38,7 @@ harness's ask, below. The desk's proposal cards, with their yes, no and stalenes
 
 Each tool acts as the actor of its run (her conversation's), and each waits on the door's token. Only the words of a refusal
 the tool's own checks or the writer made reach her; any other failure is "the tool failed", so no machine path or system
-message does. `apply_setup` tells each step as it came out, with its why. The console and pipe's channel rule is unchanged: a
+message does. `apply_setup` tells each step by its name and outcome alone (a why can carry a path or a remote's address; the set-up page says it). The console and pipe's channel rule is unchanged: a
 press over them that is not the owner's still reads rows only. No record is added: what tells her acts is her conversation.
 
 ## Its asks

@@ -18,6 +18,13 @@ static class DeskTools
     /// <summary>What a tool tells the agent of a failure: the words of a refusal its own checks or a writer made, and nothing of any other (a path, a system message).</summary>
     internal static string Told(Exception e) => e is ArgumentException or Refusal ? "not done: " + e.Message : "not done: the tool failed";
 
+    /// <summary>What Apply did, each step by its name and outcome alone: a step's why can carry a path or a remote's address, so the agent is sent to the set-up page for it.</summary>
+    internal static string Applied(string repo, IReadOnlyList<SetupStep> steps)
+    {
+        var told = string.Join("; ", steps.Select(s => $"{s.Name} {s.Outcome.ToString().ToLowerInvariant()}"));
+        return steps.Any(s => s.Outcome == StepOutcome.Refused) ? $"apply of {repo} stopped, with what it did: {told}; the repository's set-up page says why" : $"done: {repo}'s plan is applied: {told}";
+    }
+
     public static Desk Open(Home home, Units units, Verbs verbs, SetupRows setup, IClock clock)
     {
         var machine = new Casts(units.Work, new Places(OfRepo: _ => "machine"));   // the assistant is cast at the machine, outside every repository
@@ -81,9 +88,7 @@ static class DeskTools
             if (setup.Shown(id) is not { Acts.Count: > 0 } row) throw new ArgumentException($"{repo} has no plan ready to apply: nothing changes, or something stops it");
             var answer = await setup.PressAsync(new Daoris.Kernel.Rows.Press(id, "apply", null, row.Version, by), ct);
             if (answer.Refusal is { } refused) throw new Refusal(RowsText.Say(refused));
-            var steps = setup.Applied(repo);
-            var told = string.Join("; ", steps.Select(s => $"{s.Name} {s.Outcome.ToString().ToLowerInvariant()}{(s.Why is { } why ? $" ({RowsText.Say(why)})" : "")}"));
-            return steps.Any(s => s.Outcome == StepOutcome.Refused) ? $"apply of {repo} stopped, with what it did: {told}" : $"done: {repo}'s plan is applied: {told}";
+            return Applied(repo, setup.Applied(repo));
         }
 
         var keys = string.Join(", ", Setup.Keys);

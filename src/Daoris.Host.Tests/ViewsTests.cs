@@ -339,6 +339,9 @@ public class ViewsTests
         Task<string> Call(string tool, object fields) => DeskCall(page, tool, fields);
 
         Assert.Equal(("not done: the tool failed", "not done: no room"), (DeskTools.Told(new IOException(@"C:\secret\file")), DeskTools.Told(new ArgumentException("no room"))));   // only a refusal's own words reach her, never a path or a system message
+        var told = DeskTools.Applied("r", [new Daoris.Delivery.SetupStep("commit", Daoris.Delivery.StepOutcome.Done), new Daoris.Delivery.SetupStep("push", Daoris.Delivery.StepOutcome.Refused, new Words("x", new Dictionary<string, string> { ["why"] = "https://user:secret@host/r.git" }))]);
+        Assert.Contains("commit done; push refused; the repository's set-up page says why", told);   // each step's name and outcome only, never its why
+        Assert.DoesNotContain("secret", told);
         Assert.Contains("not done: give the folder's full path", (await Call("add_repository", new { name = "r", path = "r" })));   // never read against the host's folder
         Assert.Contains("is not the root of a git repository", (await Call("add_repository", new { name = "r", path = home.Folder })));
         Assert.Contains("ok: done: ", await Call("add_repository", new { name = "r", path = repo.Folder }));

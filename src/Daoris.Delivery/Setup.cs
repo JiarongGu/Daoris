@@ -225,7 +225,7 @@ public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationT
             else
             {
                 choices.Add(new Choice(key, wanted, Source.Chosen, place, Clears: true));
-                casts.Add(new PlannedCast(role, now?.Holder, now?.Holder.Agent == agent ? now.Holder with { Account = account } : new Casted(agent, account, null, null), false));
+                casts.Add(new PlannedCast(role, now?.Holder, now?.Holder.Agent == agent ? now.Holder with { Account = account } : new Casted(agent, account, null, null, now?.Holder.Mode ?? "own"), false));
             }
             if (role == CastRoles.Builder) Mode(casts, now, draft, choices, stops, place);
         }

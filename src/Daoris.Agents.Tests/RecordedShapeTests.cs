@@ -99,7 +99,7 @@ public class RecordedShapeTests : IDisposable
         JsonObject Served(Action<JsonObject> change) { var turn = r.At("askMode.served").DeepClone().AsObject(); change(turn["updates"]!.AsArray().Single(u => u!["ask"] is not null)!["ask"]!["toolCall"]!.AsObject()); return turn; }
         Replay(h.Home("a"), SignedState(r, "signedIn").With("session/new", Ok(r.At("askMode.sessionNew.result"))).With("session/set_mode", r.At("askMode.setMode").DeepClone().AsObject())
             .With("session/prompt", Then(r.At("askMode.prompt").DeepClone().AsObject(), Served(_ => { }), Served(c => c["_meta"]!["claudeCode"]!["mcpServer"]!["source"] = "project"),
-                Served(c => c["_meta"]!["claudeCode"]!["toolName"] = "mcp__daoris__push"),   // a server of that name the agent set up itself, then a tool the run does not serve
+                Served(c => c["_meta"]!["claudeCode"]!["toolName"] = "mcp__daoris__push"), Served(c => c["_meta"]!["claudeCode"]!["toolName"] = "mcp__DAORIS__commit"),   // a server of that name the agent set up itself, then a tool the run does not serve
                 Served(c => { c.Remove("_meta"); c["rawInput"] = new JsonObject { ["server"] = "daoris", ["tool"] = "say", ["arguments"] = c["rawInput"]!.DeepClone() }; }),
                 Served(c => { c.Remove("_meta"); c.Remove("name"); c["title"] = "Edit notes.txt"; }))));   // a call with no name is judged as one, never by its title   // as Codex's recorded MCP call names one
         File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(h.Dir.Path, ".claude")).FullName, "settings.local.json"), """{"permissions":{"allow":["Bash(npm test:*)"]}}""");   // the repository's own allow rules, honoured
@@ -114,9 +114,10 @@ public class RecordedShapeTests : IDisposable
         Assert.Equal((shipped.AskModeId, new ModeRan(reported, Asking.Asks, PreAllowed: true)), (set, run.Mode));
         var recorded = r.At("askMode.prompt.updates").AsArray().Where(u => u!["ask"] is not null).Select(u => u!["ask"]!["toolCall"]!["rawInput"]!["command"]!.GetValue<string>());
         Assert.Equal(recorded, asks.Select(a => JsonNode.Parse(a.Detail)!["command"]!.GetValue<string>()));
-        for (var i = 0; i < 5; i++) { await run.SayAsync("say", CancellationToken.None); await facts.ThroughTurn(); }   // the five served asks
-        Assert.Equal(["Bash", "Bash", "mcp__daoris__say", "mcp__daoris__say", "mcp__daoris__push", "mcp__daoris__say", ""], asks.Select(a => a.Tool));   // in the ask mode the run's own served tool asks too, named the same whichever agent asks; Assert.Equal("Edit notes.txt", asks[^1].Title);   // a call with no name carries its title, for display only
-        Assert.Equal(Enumerable.Repeat("allow-once", 7), File.ReadAllLines(Path.Combine(h.Home("a"), "answers")));
+        for (var i = 0; i < 6; i++) { await run.SayAsync("say", CancellationToken.None); await facts.ThroughTurn(); }   // the six served asks
+        Assert.Equal(["Bash", "Bash", "mcp__daoris__say", "mcp__daoris(unserved)__say", "mcp__daoris(unserved)__push", "mcp__daoris(unserved)__commit", "mcp__daoris__say", ""], asks.Select(a => a.Tool));   // in the ask mode the run's own served tool asks too, named the same whichever agent asks
+        Assert.Equal("Edit notes.txt", asks[^1].Title);   // a call with no name carries its title, for display only
+        Assert.Equal(Enumerable.Repeat("allow-once", 8), File.ReadAllLines(Path.Combine(h.Home("a"), "answers")));
         await run.CancelAsync();
     }
 

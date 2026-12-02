@@ -176,6 +176,13 @@ public class SetupTests
 
         Assert.Equal([("builder", new Casted("claude-code", "acc-1", "m", null, "full"))], cast.Written);
         Assert.NotEmpty((await setup.PlanAsync(Rig.Id, repo.Folder, new Dictionary<string, string?> { ["mode/builder"] = "sometimes" }, Rig.Bound)).Stops);
+
+        var asking = new FakeCast();
+        asking.Own["builder"] = new("claude-code", "acc-1", "m", null, "ask");
+        var recast = new Dictionary<string, string?> { ["cast/builder"] = "codex-acp/acc-2" };
+        var recasting = Make(cast: asking);
+        await recasting.ApplyAsync(Rig.Id, repo.Folder, recast, (await recasting.PlanAsync(Rig.Id, repo.Folder, recast, Rig.Bound)).Digest, Rig.Bound);
+        Assert.Equal(("codex-acp", "ask"), (asking.Written.Single().Item2!.Agent, asking.Written.Single().Item2!.Mode));   // a recast keeps the row's mode, so it never loosens a builder
     }
 
     [Fact]

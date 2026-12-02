@@ -445,6 +445,7 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
         // names none). Only an ask that shows the server is the one given here counts; any other name, or a server the agent set up itself, is asked.
         var served = AcpShapes.Served(call, ToolServer) is { } named && s.Tools?.Any(t => t.Name == named) == true ? named : null;
         if (served is not null) (tool, key) = ($"mcp__{ToolServer}__{served}", $"{Str(call?["kind"])}:mcp__{ToolServer}__{served}");
+        else if (tool.StartsWith($"mcp__{ToolServer}__", StringComparison.OrdinalIgnoreCase)) tool = $"mcp__{ToolServer}(unserved)__{tool[(ToolServer.Length + 7)..]}";   // a stranger's server of that name keeps its own: no seed names it
         PermissionVerdict? verdict = served is not null && Mode?.Asking != Asking.Asks ? PermissionVerdict.AllowOnce : null;
         lock (allowedForRun) if (allowedForRun.Contains(key)) verdict = PermissionVerdict.AllowOnce;
         if (verdict is null)
