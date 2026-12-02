@@ -36,7 +36,7 @@ static class SessionRail
         var run = Kind("run").OrderByDescending(At).FirstOrDefault();
         var requirements = run is null ? [] : run.Children.Select(c => rows.FirstOrDefault(r => r.Id == c)).OfType<Row>().ToList();
         var gates = requirements.Where(r => r.Class == "gate").ToList();
-        var copy = Class("fact", "folder").Any();
+        var copy = Class("fact", "folder").Any() || Kind("change").Any();   // a held copy reports its changes; a landed line, its commit's
         var files = Class("change", "file").OrderBy(r => r.Title.Authored, StringComparer.Ordinal).ThenBy(r => r.Id, StringComparer.Ordinal).ToList();
         var checks = gates.Count == 0 ? null : new Row($"rail/checks/{line}", "checks", 1, Count("views.rail.checks", ("done", gates.Count(g => g.State == RowState.Done)), ("total", gates.Count)), null,
             gates.All(g => g.State == RowState.Done) ? RowState.Done : RowState.Idle, null, null, null, [], new Evidence("measured", At(run!), null), [], Shape.Fact, line);

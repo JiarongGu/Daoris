@@ -89,6 +89,19 @@ public sealed class SupervisorQuestions(Work work, Places? places = null, IClock
         return id.Value;
     }
 
+    /// <summary>The act a builder's `say` is: a word for its supervisor, whose card shows the words as written (its evidence) and says in the catalogue's words
+    /// what a yes and a no tell the builder.</summary>
+    public const string Said = "line.say";
+
+    public async Task<string?> TellAsync(string role, string line, string words, CancellationToken ct)
+    {
+        var place = work.RepoOf(line) is { } repo ? where.Of(new RepoId(repo)) : "machine";
+        var asked = new Question($"line:{line}", "none", "supervisor", false, $"{role}: {words}", "the builder is told you agree and goes on",
+            "the builder is told you do not, and waits for your word in its line", $"line/{line}", "", work.PastVacancy(time.Now), $"{line}/say-{Guid.NewGuid().ToString("N")[..8]}")
+        { Place = place, Makers = makersOf?.Invoke(line) ?? [], ActKind = Said, Evidence = words };   // its deadline a day past the vacancy: the exit comes first
+        return (await work.AskAsync(asked, Asker(line), ct)).Value;
+    }
+
     public Task<HolderAnswer> AnsweredAsync(string question, CancellationToken ct) => work.HolderAnswerAsync(question, ct);
 
     public async Task TakeAsync(string line, string question, CancellationToken ct) => await work.TakeAnswerAsync(new QuestionId(question), Asker(line), ct);

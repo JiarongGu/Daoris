@@ -131,11 +131,11 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
             static Dictionary<string, string> args(params (string, string)[] pairs) => pairs.ToDictionary(p => p.Item1, p => p.Item2);
             var asker = new Dictionary<string, Words> { ["asker"] = who(a.AskerActor) };
             var kinded = a.ActKind is not null;
-            var does = a.ActKind switch { Answerers.Land => WorkWords.LandDetail, Intake.Publish => WorkWords.PublishDetail, _ => a.Places is { Length: > 0 } ? WorkWords.PermissionDetail : WorkWords.PermissionDetailBare };
+            var does = a.ActKind switch { Answerers.Land => WorkWords.LandDetail, Intake.Publish => WorkWords.PublishDetail, SupervisorQuestions.Said => WorkWords.SayDetail, _ => a.Places is { Length: > 0 } ? WorkWords.PermissionDetail : WorkWords.PermissionDetailBare };
             var talking = a is { Role: not null, ToOwner: false, ActKind: null } && q.Held != "exit" && talk(a.AskerActor);   // at its exit it is the owner's decision card
             Text detail = q.Answer is { } done ? Answered(done, who, own(done.By))
                 : q.Taken ? Text.Of(WorkWords.WithdrawnDetail)
-                : q.Held == "exit" ? Text.Of(WorkWords.ExitDetail, args(("since", q.Since.ToString("u"))))
+                : q.Held == "exit" && !kinded ? Text.Of(WorkWords.ExitDetail, args(("since", q.Since.ToString("u"))))
                 : q.Held == "vacant" ? Text.Of(WorkWords.VacantDetail, args(("until", q.VacantUntil?.ToString("u") ?? "")))
                 : new Text(new Words(kinded ? does : WorkWords.QuestionDetail, does == WorkWords.PermissionDetail && kinded ? args(("places", a.Places!)) : null, asker), null);
             var state = q.Answer is { } ended ? ended.Outcome is Kernel.Outcome.Pass or Kernel.Outcome.Refused ? RowState.Done : RowState.Failed
@@ -153,7 +153,7 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
             static string n(int count) => count.ToString(System.Globalization.CultureInfo.InvariantCulture);
             if (a.Evidence is { } evidence)   // whole, or past its bound saying how long it was
                 rows.Add(Well($"evidence/{q.Id}", "evidence", evidence, new Text(a.EvidenceLength is { } whole ? new Words(WorkWords.EvidenceCut, args(("length", n(whole)), ("shown", n(evidence.Length))), asker)
-                    : new Words(WorkWords.Evidence, null, asker), null)));
+                    : new Words(a.ActKind == SupervisorQuestions.Said ? WorkWords.EvidenceSaid : WorkWords.Evidence, null, asker), null)));
             var requests = (q.Requests ?? []).Select(r => $"request/{r}").ToList();
             if (talking && q.Answer is { } told)   // the answer's words stand here once, where they are its answerer's own, the row saying who answered beneath them; else the row says it
             {

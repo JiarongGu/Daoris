@@ -6,7 +6,7 @@ namespace Daoris.Lines;
 /// (Brief.cs), not chrome.</summary>
 internal static class LinesWords
 {
-    public const string WaitsRun = "lines.waits.run", WaitsNobody = "lines.waits.nobody", WaitsSupervisor = "lines.waits.supervisor",
+    public const string WaitsRun = "lines.waits.run", WaitsNobody = "lines.waits.nobody", WaitsSupervisor = "lines.waits.supervisor", WaitsStalled = "lines.waits.stalled",
         WaitsEnded = "lines.waits.ended", WaitsFault = "lines.waits.fault", WaitsUncertain = "lines.waits.uncertain", WaitsPlace = "lines.waits.place", WaitsRetry = "lines.waits.retry", WaitsTransient = "lines.waits.transient", WaitsTransientSpent = "lines.waits.transient-spent", WaitsPermission = "lines.waits.permission", WaitsLimit = "lines.waits.limit",
         WaitsLimitUnknown = "lines.waits.limit-unknown", WaitsStopped = "lines.waits.stopped";
     public const string CallTool = "lines.call.tool", CallPermission = "lines.call.permission", CallPermissionBare = "lines.call.permission-bare", CallAnswered = "lines.call.answered", CallAnsweredBare = "lines.call.answered.bare",
@@ -24,7 +24,7 @@ internal static class LinesWords
         ActGoOnTip = "lines.act.go-on.tip", ActSendNowTip = "lines.act.send-now.tip", ActRemoveTip = "lines.act.remove.tip", ActEditTip = "lines.act.edit.tip";
     public const string StoryStarted = "lines.story.started", StoryPartOpened = "lines.story.part-opened", StorySaid = "lines.story.said", StoryTurn = "lines.story.turn",
         StoryPartEnded = "lines.story.part-ended", StorySubmitted = "lines.story.submitted", StoryStopped = "lines.story.stopped", StoryLanded = "lines.story.landed", StoryClosed = "lines.story.closed",
-        StorySaidLines = "lines.story.said-lines", StoryNudgeCommit = "lines.story.nudge.commit", StorySaidDelivery = "lines.story.said-delivery", StoryTurnStopped = "lines.story.turn-stopped", StoryFinishing = "lines.story.finishing", StoryTakenBack = "lines.story.taken-back";
+        StorySaidLines = "lines.story.said-lines", StoryNudgeCommit = "lines.story.nudge.commit", StorySaidDelivery = "lines.story.said-delivery", StorySaidDeliveryMoved = "lines.story.said-delivery-moved", StoryTurnStopped = "lines.story.turn-stopped", StoryFinishing = "lines.story.finishing", StoryTakenBack = "lines.story.taken-back";
     public const string RefusedVerb = "lines.refused.verb", RefusedRow = "lines.refused.row";
     /// <summary>Each act's refusals, `lines.refused.&lt;verb&gt;.&lt;reason&gt;`: the reason a line gives (<see cref="LineRefusedException.Reason"/>), or the words a press lacks.</summary>
     public const string RefusedSayWords = "lines.refused.say.words", RefusedSayNowWords = "lines.refused.say-now.words", RefusedEditWords = "lines.refused.edit.words",

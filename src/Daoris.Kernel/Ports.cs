@@ -29,6 +29,9 @@ public interface IAnswerers
 public interface ISupervision
 {
     Task<string?> AskAsync(string role, string line, string question, CancellationToken ct, string? about = null);
+    /// <summary>A builder's word for the role's holder (its `say`), each its own question: asked whoever holds the role, so one nobody holds waits vacant
+    /// until its exit, the owner, whose card it then is; null only where no work unit answers.</summary>
+    Task<string?> TellAsync(string role, string line, string words, CancellationToken ct);
     Task<HolderAnswer> AnsweredAsync(string question, CancellationToken ct);
     /// <summary>The line's receipt, once its own fact records what it did with the answer; taken before its answer, the question is withdrawn.</summary>
     Task TakeAsync(string line, string question, CancellationToken ct);

@@ -37,6 +37,7 @@ public sealed class LineRefusedException(string reason, string message, IReadOnl
 public sealed class NobodySupervises : ISupervision
 {
     public Task<string?> AskAsync(string role, string line, string question, CancellationToken ct, string? about = null) => Task.FromResult<string?>(null);
+    public Task<string?> TellAsync(string role, string line, string words, CancellationToken ct) => Task.FromResult<string?>(null);
     public Task<HolderAnswer> AnsweredAsync(string question, CancellationToken ct) => throw new InvalidOperationException("nobody was asked");
     public Task TakeAsync(string line, string question, CancellationToken ct) => Task.CompletedTask;
 }

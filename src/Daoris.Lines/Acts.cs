@@ -1,3 +1,4 @@
+using Daoris.Copies;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -40,8 +41,8 @@ internal static partial class Acts
         var json = Parse(detail);
         if (tool.StartsWith("mcp__daoris__", StringComparison.OrdinalIgnoreCase) && tool["mcp__daoris__".Length..] is "ask" or "say" or "quest") return new(null, []);
         if (Shell.Contains(tool)) return Command(json is null ? detail : Text(json, "command", "cmd") ?? detail, copy);
-        var root = Real(copy);
-        var paths = Named(json).Select(p => Real(Path.GetFullPath(p, copy))).ToList();
+        var root = CopyPaths.Real(copy);
+        var paths = Named(json).Select(p => CopyPaths.Real(Path.GetFullPath(p, copy))).ToList();
         if (paths.Count == 0) return Reads.Contains(tool) ? new(null, paths) : new(Unclassed, paths);
         var inside = paths.All(p => Within(p, root));
         if (Writes.Contains(tool)) return new(!inside ? Widen : paths.Any(UnderGit) ? Unclassed : null, paths);
@@ -54,29 +55,13 @@ internal static partial class Acts
     /// path leaves the line.</summary>
     public static string Shown(IReadOnlyList<string> paths, string copy)
     {
-        var root = Real(copy);
+        var root = CopyPaths.Real(copy);
         return string.Join(", ", paths.Select(p => Beyond(p) ? p : Within(p, root) ? Path.GetRelativePath(root, p).Replace('\\', '/') : "…/" + Path.GetFileName(p.TrimEnd('/', '\\'))));
-    }
-
-    /// <summary>What an agent asked to run as the owner's card shows it: as written, but for the copy's root, which reads as a path relative to the copy, and the
-    /// user's home, which reads `~`, however the input spells their separators (a JSON string doubles a backslash). Rows never leave the desktop; no other path is
-    /// rewritten.</summary>
-    public static string Scrubbed(string text, string copy)
-    {
-        const string separator = @"(?:\\\\|\\|/)";
-        foreach (var (root, home) in new[] { (copy, false), (Real(copy), false), (Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), true) })
-        {
-            var parts = root.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length < 2) continue;   // never a drive or the file system's root alone
-            var named = (root[0] is '/' or '\\' ? separator : "") + string.Join(separator, parts.Select(Regex.Escape)) + $"(?:(?<sep>{separator})|(?![\\w.-]))";
-            text = Regex.Replace(text, named, m => home ? "~" + m.Groups["sep"].Value : m.Groups["sep"].Success ? "" : ".", OperatingSystem.IsWindows() ? RegexOptions.IgnoreCase : RegexOptions.None);
-        }
-        return text;
     }
 
     static Classed Command(string command, string copy)
     {
-        var root = Real(copy);
+        var root = CopyPaths.Real(copy);
         var kinds = new HashSet<string>();
         var paths = new List<string>();
         var (segments, compound) = Lex(command);
@@ -202,7 +187,7 @@ internal static partial class Acts
     static string Resolve(string path, string copy)
     {
         if (Beyond(path)) return path;   // home or a variable: beyond the copy
-        try { return Real(Path.GetFullPath(path, copy)); }
+        try { return CopyPaths.Real(Path.GetFullPath(path, copy)); }
         catch (ArgumentException) { return path; }
     }
 
@@ -215,27 +200,6 @@ internal static partial class Acts
     }
 
     static bool UnderGit(string path) => path.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Contains(".git", StringComparer.OrdinalIgnoreCase);
-
-    /// <summary>The path as the file system has it: each part that is a link or junction is followed to where it leads, so a place in the copy
-    /// that leads out of it is outside.</summary>
-    static string Real(string full, int depth = 0)
-    {
-        var root = Path.GetPathRoot(full) ?? "";
-        var current = root;
-        foreach (var part in full[root.Length..].Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))
-        {
-            if (part.Length == 0) continue;
-            current = Path.Combine(current, part);
-            if (depth > 8) continue;
-            try
-            {
-                FileSystemInfo info = Directory.Exists(current) ? new DirectoryInfo(current) : new FileInfo(current);
-                if (info.LinkTarget is not null && info.ResolveLinkTarget(true)?.FullName is { } target) current = Real(target, depth + 1);
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* not readable as a link: it stays as named */ }
-        }
-        return current;
-    }
 
     static JsonElement? Parse(string detail)
     {

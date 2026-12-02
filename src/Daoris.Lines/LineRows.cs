@@ -155,12 +155,13 @@ internal sealed class LineRows : IRowSource
             { Waits: Line.PlaceWait } when limit is not null =>
                 (RowState.Waiting, Text.Of(limit.At is null ? LinesWords.WaitsLimitUnknown : LinesWords.WaitsLimit, Args(("account", limit.Account))), limit.At),
             { Waits: Line.PlaceWait } => (RowState.Waiting, Text.Of(LinesWords.WaitsPlace), null),
+            { Waits: Line.StallWait } => (RowState.NeedsYou, Text.Of(LinesWords.WaitsStalled), null),
             { Waits: { } w } => (RowState.NeedsYou, Text.Of(LinesWords.WaitsFault, Args(("why", w["fault:".Length..]))), null),
             { StoppedTurn: not null } => (RowState.NeedsYou, Text.Of(LinesWords.WaitsStopped), null),
             { Running: true } => (RowState.Working, null, null),
             { Uncertain.Count: > 0 } => (RowState.NeedsYou, Text.Of(LinesWords.WaitsUncertain, Args(("count", state.Uncertain.Count.ToString(CultureInfo.InvariantCulture)))), null),
             { Asked: "nobody" } => (RowState.NeedsYou, Text.Of(LinesWords.WaitsNobody), null),
-            { Asked: "supervisor" } => (RowState.Waiting, Text.Of(LinesWords.WaitsSupervisor), null),
+            { Asked: "supervisor" } => (RowState.Waiting, Text.Of(LinesWords.WaitsSupervisor), state.AskedUntil),
             _ => (RowState.Waiting, Text.Of(LinesWords.WaitsRun), (DateTimeOffset?)null),
         };
         // Stopping the line is held to confirm; finishing it (Daoris tells the builder to wrap up at the turn's end) and stopping its turn (while one runs) are presses of their own.
@@ -197,6 +198,14 @@ internal sealed class LineRows : IRowSource
         if (state.Parts.LastOrDefault(p => p.Access is not null)?.Access is { } access)
             yield return Fact("access", LinesWords.FactAccess, Text.Of(access == "full" ? LinesWords.AccessFull : LinesWords.AccessBuild));
         if (state.Landing is { } landed) yield return Fact("landed", LinesWords.FactLanded, Text.Written(landed.Line));
+        if (state.Work is not { } work) yield break;   // what landed, read from its commit, as a held copy's are (the rail's Changes): the copy is returned
+        Row Change(string id, string @class, Text title, Text detail, Dictionary<string, long>? figures = null) =>
+            new($"landed/{line}/{id}", "change", 0, title, detail, RowState.Idle, null, state.Since, null, [], new Evidence("read", state.Since, null), [], Shape.Fact, line, Class: @class, Figures: figures);
+        yield return Change("commit", "commit", Text.Written(work.Message), Text.Written(work.Commit[..Math.Min(7, work.Commit.Length)]));
+        foreach (var f in work.Files)
+            yield return Change($"file/{Uri.EscapeDataString(f.Path)}", "file", Text.Written(f.Path), f.Binary ? Text.Of("copies.file.binary")
+                : Text.Of("copies.file", Args(("added", f.Added.ToString(CultureInfo.InvariantCulture)), ("removed", f.Removed.ToString(CultureInfo.InvariantCulture)))),
+                new() { ["added"] = f.Added, ["removed"] = f.Removed });
     }
 
     /// <summary>A word the owner has queued, labelled with what it truly waits for: the turn's end, their next word after a stopped turn, or the line going on.</summary>

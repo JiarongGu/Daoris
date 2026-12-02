@@ -17,6 +17,7 @@ namespace Daoris.Lines;
 internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, FactLog<LineFact> log)
 {
     const int LastCap = 4_000, FindingsCap = 4_000, TurnBudget = 28_000, FailureCap = 300;
+    internal const string StallWait = "stalled";
     internal const string NudgeWords = "The run is waiting for a commit of your work on this branch. Commit what you have and end your turn.";
     /// <summary>What the nudge reminds the builder of, which its story entry words (`lines.story.nudge.commit`); the words above are told as written.</summary>
     internal const string NudgeKey = "nudge.commit";
@@ -39,8 +40,8 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         public int Id = id;
         public Run Run = run;
         public string Name = name;
-        public string Last = "";
-        public bool Superseded, Wrote, Resumed, TurnSeen;
+        public readonly System.Text.StringBuilder Last = new();
+        public bool Superseded, Wrote, Resumed, TurnSeen, Broke = true;   // Broke: the next chunk begins a new message
         public string Sent = "";
         public Spent? Turn;   // what the agent reported spending that no fact holds yet: the next turn's end or the part's end writes it
         public readonly TaskCompletionSource Ended = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -63,12 +64,13 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         new("quest", "Publish a quest for another repository this home knows, as a lane of your own ask: its title and its brief, which its builder "
             + "starts from. It is judged first, and its line starts once it is published.", ["repository", "title", "brief"],
             (a, ct) => Asks.QuestAsync(a["repository"], a["title"], a["brief"], actor, ct)),
-        new("say", "Tell your line's supervisor something it should know; nothing is returned but that it was told.", ["words"],
+        new("say", "Tell your line's supervisor something it should know; nothing is returned but that it was told. Its answer, when it gives one, comes to you as a word.", ["words"],
             async (a, ct) =>
             {
-                var told = await Options.Supervision.AskAsync(Decider.BuildRole, id, a["words"], ct) is not null;
-                Append(new Called("say", a["words"], told ? Daoris.Kernel.Outcome.Pass : null));
-                return told ? "told" : "nobody supervises the build role";   // what the builder reads; the row says it in the reader's language
+                var question = await Options.Supervision.TellAsync(Decider.BuildRole, id, CopyPaths.Scrubbed(a["words"], copy.Path), ct);
+                Append(new Called("say", a["words"], question is null ? null : Daoris.Kernel.Outcome.Pass));
+                if (question is not null) _ = Guarded(() => HeardAsync(question));
+                return question is null ? "nobody supervises the build role" : "told";   // what the builder reads; the row says it in the reader's language
             }),
     ];
 
@@ -207,11 +209,18 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
                 if (fact is AgentTurnEnded or ContextNow or ToolCalled or ServerGiven) Figure(part, f => f.Take(fact));
                 switch (fact)
                 {
-                    case AgentSaid said: part.Last = said.Text; break;
+                    case AgentSaid said:   // the turn's last message is built from its chunks; a call ends a message
+                        if (part.Broke) part.Last.Clear();
+                        part.Broke = false;
+                        part.Last.Append(said.Text);
+                        break;
+                    case MessageEnded: part.Broke = true; break;
                     case TierRan tier: Append(new PartTier(part.Id, tier.Ran)); break;
                     case TurnTokens tokens: part.Turn = part.Turn?.Plus(Spend(tokens)) ?? Spend(tokens); break;   // a late result's (after a quiet end) go with the next end
                     case AgentTurnEnded when !part.Superseded:
-                        Append(new TurnEnded(part.Id, part.Last.Length <= LastCap ? part.Last : part.Last[..LastCap], Interlocked.Exchange(ref part.Turn, null)));   // first, before anything can fail
+                        var last = part.Last.ToString();
+                        part.Broke = true;
+                        Append(new TurnEnded(part.Id, last.Length <= LastCap ? last : last[..LastCap], Interlocked.Exchange(ref part.Turn, null), last.Length <= LastCap ? null : Spill("last")(last)));   // first, before anything can fail
                         await Guarded(SettleAsync);
                         break;
                     case Ended ended:
@@ -395,7 +404,9 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
                 break;
             case Decision.Ask ask:
                 var supervised = await Options.Supervision.AskAsync(ask.Role, id, AskedOfSupervisor, Life);
-                Append(new Asked(ask.Role, supervised is not null));
+                var until = owner.Clock.Now + Options.AskWithin;   // the run waits on the builder, the builder on nobody: by this the owner is told
+                Append(new Asked(ask.Role, supervised is not null, Until: supervised is null ? null : until));
+                if (supervised is not null) owner.Due(id, until);
                 break;
         }
     }
@@ -685,15 +696,19 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
                             var findings = red.Findings;
                             if (findings.Length > FindingsCap)
                                 findings = findings[..FindingsCap] + $"\n[The rest of the findings is in the file {Spill("red")(red.Findings)}]";
-                            var key = $"red:{seen}";
-                            await Keep(state => state.Words.Any(w => w.Key == key) ? null : new Said(state.Words.Count + 1, $"{red.Requirement} is red: {findings}", Level.Ordinary, "delivery", key), Life);
+                            var key = $"red:{seen}" + (red.Moved ? ":moved" : "");   // a gate the candidate moved: the line's declaration runs it all the same
+                            var moved = red.Moved ? "\n\nThe gate runs as the line declares it; your change to it in daoris.json takes effect only once the owner moves it on the line." : "";
+                            await Keep(state => state.Words.Any(w => w.Key == key) ? null : new Said(state.Words.Count + 1, $"{red.Requirement} is red: {findings}{moved}", Level.Ordinary, "delivery", key), Life);
                             break;
                         case Landed landed:
                             if (State.Landing is null) Append(new LandedOn(landed.Witness, line!, candidate ?? State.Submitted!));
                             await LandedAsync();
                             break;
                         case DeliveryStopped stopped when !State.Over: await StopAsync(stopped.Reason, Life); break;
-                        case Returned: return;
+                        case Returned:
+                            try { if (State.Landing is { } on) await Options.Copies.TidyAsync(new RepoId(State.Started.Repo), on.Line, [State.Started.Branch, "prove/" + run.Value], Life); }   // what Daoris made for it
+                            catch (CopyRefusedException) { }   // git would not: the next landed line's tidy takes it up
+                            return;
                     }
                 }
                 catch (Exception e) when (e is not OperationCanceledException) { Fault(e); }
@@ -715,6 +730,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
             var quest = new QuestId(state.Started.Quest);
             await Options.Work.CloseAsync(quest, new Closing.Done(new BoundWitness(quest, landing.Line, landing.Tip, proof.Answer)), Life);
             await TakeOwedAsync();
+            if (!state.Changed) Append(new LandedFiles(await Options.Copies.WorkOfAsync(new RepoId(state.Started.Repo), landing.Tip, state.Started.Base, Life)));   // read from the landed commit
             Append(new Closed(landing.Tip));
             part = current;
         }
@@ -751,6 +767,16 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         await ReturnRetakenAsync();
     }
 
+    /// <summary>The supervisor's answer to the builder's `say` (the owner's at the question's exit), told to the builder as an ordinary word, then taken.</summary>
+    async Task HeardAsync(string question)
+    {
+        var answer = await Options.Supervision.AnsweredAsync(question, Life);
+        var key = $"say:{question}";
+        await Keep(state => state.Over || state.Words.Any(w => w.Key == key) ? null : new Said(state.Words.Count + 1,
+            $"Your supervisor answered {(answer.Outcome == Daoris.Kernel.Outcome.Pass ? "YES" : "NO")} to what you said{(string.IsNullOrWhiteSpace(answer.Findings) ? "." : ": " + answer.Findings)}", Level.Ordinary, "supervisor", key), Life);
+        await Options.Supervision.TakeAsync(id, question, Life);
+    }
+
     /// <summary>The look: finishes what a failure left undone.</summary>
     public Task LookAsync(CancellationToken ct) => Guarded(async () =>
     {
@@ -764,6 +790,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
             await RecoverAsync();   // a part not yet opened, a restart's part, a wait for an account, or a word for a stopped turn: ask again
         else if (state.Unsettled is not null) await SettleAsync();
         else if (state.HandingTo is not null) await WithGate(HandHeldAsync);   // a hand-over that waits for an account
+        else if (state is { Asked: "supervisor", AskedUntil: { } until, Waits: null, Running: false } && owner.Clock.Now >= until) Append(new Waits(StallWait));   // nobody moved: the owner
     });
 
     /// <summary>A line found on disk: its run is watched again and it is looked at once (a part this host did not start, a try or a reset due).</summary>

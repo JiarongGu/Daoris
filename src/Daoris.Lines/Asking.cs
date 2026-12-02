@@ -1,3 +1,4 @@
+using Daoris.Copies;
 using Daoris.Agents;
 using Daoris.Kernel;
 using Daoris.Work;
@@ -40,7 +41,7 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
         }
         var detail = ask.Detail.Length > DetailCap ? ask.Detail[..DetailCap] + "..." : ask.Detail;   // the holder's prompt is cut; the owner decides on the whole
         var words = $"Line {line}'s builder asks to use {ask.Tool}. Answer YES to allow it or NO to refuse it.\n{detail}";
-        var answered = await PutAsync(verdict.Class == Class.Role ? verdict.Role : null, classed.Kind, place, words, asker, ct, Acts.Scrubbed($"{ask.Tool} {ask.Detail}", copy()), Acts.Shown(classed.Paths, copy()));
+        var answered = await PutAsync(verdict.Class == Class.Role ? verdict.Role : null, classed.Kind, place, words, asker, ct, CopyPaths.Scrubbed($"{ask.Tool} {ask.Detail}", copy()), Acts.Shown(classed.Paths, copy()));
         append(new Called(classed.Kind, Acts.Shown(classed.Paths, copy()), answered.Outcome, Own(answered), verdict.Class == Class.Role ? $"role:{verdict.Role}" : "owner",
             answered.By, answered.Tier, answered.Requests));
         return answered.Outcome switch
@@ -100,7 +101,7 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
                 var place = Options.Casting.PlaceOf(repo);
                 var verdict = Options.Work.Judge(new Act(Publish, place, asker.Id, []));
                 answered = verdict.Class == Class.None ? null
-                    : await PutAsync(verdict.Class == Class.Role ? verdict.Role : null, Publish, place, $"Line {line}'s builder asks to publish a quest for {repository}: {title}\n{brief}", asker, ct, Acts.Scrubbed($"{repository}: {title}\n{brief}", copy()));
+                    : await PutAsync(verdict.Class == Class.Role ? verdict.Role : null, Publish, place, $"Line {line}'s builder asks to publish a quest for {repository}: {title}\n{brief}", asker, ct, CopyPaths.Scrubbed($"{repository}: {title}\n{brief}", copy()));
                 if (answered is { Outcome: not Outcome.Pass and var no }) { outcome = no; return $"not published: {no}: {answered.Words}"; }
                 outcome = Outcome.Broken;   // a fault from here on: the yes came, and nothing is published
                 quest = await Options.Work.LinkAsync(new QuestId(line), repo, title, brief, Lines.Taker, ct);

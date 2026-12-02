@@ -123,7 +123,7 @@ public class PortTests
         Assert.Null(await supervision.AskAsync("build", "l1", "two turns, no commit", Ct));
         File.WriteAllText(Path.Combine(s.Path, "casting.json"), """{"roles":[],"vacancyHours":0}""");   // a vacancy whose exit comes at once
         var told = await supervision.TellAsync("build", "l1", "the gate names a file this change removes", Ct);   // a builder's say waits on no holder: its exit is the owner's card
-        var said = await Rows.Of(work, "question", 2);
+        var said = await Rows.Of(work, "question", 3);   // the card, who was tried, and the words
         Assert.Equal((Daoris.Kernel.Rows.RowState.NeedsYou,"work.kind.line.say", "work.say.detail", 2), (said[$"question/{told}"].State, said[$"question/{told}"].Title.Words!.Key, said[$"question/{told}"].Detail!.Words!.Key, said[$"question/{told}"].Acts.Count));
         Assert.Equal("the gate names a file this change removes", said[$"evidence/{told}"].Title.Authored);
 

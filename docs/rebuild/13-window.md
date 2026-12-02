@@ -205,7 +205,7 @@ Ctrl+Alt+B, the choice kept for the window; below it the bar wears a chip, worde
 full sheet), with eight cards (`SessionRail` in Views, which chooses and counts the rows the units state about the line by `Subject`): *Environment* (the repository, which
 copy the line holds with *Open folder*, the access the builder runs with: facts, each a label and its value on one line with no state mark (`Shape.Fact`), no machine path among them), *Agents* (each part of the line with its state now, account, the tier that
 ran and its age, *Stop the turn* while it runs, and Delivery's readers and gate processes and Work's holders asked about the line), *Progress* (the delivery run's requirements as
-a checklist, the open gate offering *Stop*) and *Changes* (commits, changed files with `+2 −1` or *binary*, the gates line, which counts the gates alone, where the line landed) and *Calls* (slice 14, below), then
+a checklist, the open gate offering *Stop*) and *Changes* (commits, changed files with `+2 −1` or *binary*, a rename as one, a deletion listed, the gates line, which counts the gates alone, where the line landed; once it landed, the landed commit and its files, read from the commit) and *Calls* (slice 14, below), then
 *Context*, *MCP* and *Usage* (slice 15), a row a part named by it (*claude-code · part 3*), each card its newest ten parts and a row saying how many came before: the share of
 its context its agent last reported (a bar; opened, Daoris's own estimate of the brief with Daoris's own words (a nudge, a restart's), the tools served and the owner's own
 words, the rest *the agent's own*), how many servers Daoris gave its session (opened, each with the calls that ended through it, counted by call: *given*, *connected*, *answered*,

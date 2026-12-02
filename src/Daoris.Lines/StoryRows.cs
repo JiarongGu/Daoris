@@ -9,7 +9,7 @@ namespace Daoris.Lines;
 internal static class StoryRows
 {
     public const string StoryKind = "story";
-    /// <summary>The most characters of a saying or a last message a row holds; the fact keeps the whole.</summary>
+    /// <summary>The most characters of a saying a row holds; the fact keeps the whole. A last message stands as its turn kept it.</summary>
     public const int Cap = 2000;
 
     public static IEnumerable<Row> Of(string line, IReadOnlyList<(DateTimeOffset At, LineFact Fact)> facts)
@@ -85,13 +85,13 @@ internal static class StoryRows
     {
         Started s => (Say(LinesWords.StoryStarted, ("title", s.Title)), null),
         PartOpened p => (Say(LinesWords.StoryPartOpened, ("agent", p.Agent), ("account", p.Account)), null),
-        Said s => (Text.Written(Cut(s.Words)), s.By switch { "lines" => Say(LinesWords.StorySaidLines), "delivery" => Say(LinesWords.StorySaidDelivery), _ => new Text(new Words(LinesWords.StorySaid, null, new Dictionary<string, Words> { ["by"] = Speaker(line, s.By) }), null) }),
-        TurnEnded t => (Text.Written(Cut(t.Last)), Say(LinesWords.StoryTurn, ("part", t.Part.ToString(CultureInfo.InvariantCulture)))),
+        Said s => (Text.Written(Cut(s.Words)), s.By switch { "lines" => Say(LinesWords.StorySaidLines), "delivery" => Say(s.Key?.EndsWith(":moved", StringComparison.Ordinal) == true ? LinesWords.StorySaidDeliveryMoved : LinesWords.StorySaidDelivery), _ => new Text(new Words(LinesWords.StorySaid, null, new Dictionary<string, Words> { ["by"] = Speaker(line, s.By) }), null) }),
+        TurnEnded t => (Text.Written(t.Rest is null ? t.Last : t.Last + "…"), Say(LinesWords.StoryTurn, ("part", t.Part.ToString(CultureInfo.InvariantCulture)))),   // whole, as its turn kept it
         PartEnded e => (Say(LinesWords.StoryPartEnded, ("part", e.Part.ToString(CultureInfo.InvariantCulture)), ("how", e.How)), null),
-        Submitted s => (Say(LinesWords.StorySubmitted, ("commit", s.Commit)), null),
+        Submitted s => (Say(LinesWords.StorySubmitted, ("commit", Short(s.Commit))), Text.Written(s.Commit)),   // a rule says the short commit; its detail keeps the whole
         Stopped s => (Say(LinesWords.StoryStopped, ("why", s.Reason)), null),
-        LandedOn l => (Say(LinesWords.StoryLanded, ("tip", l.Tip)), null),
-        Closed c => (Say(LinesWords.StoryClosed, ("tip", c.Tip)), null),
+        LandedOn l => (Say(LinesWords.StoryLanded, ("tip", Short(l.Tip))), Text.Written(l.Tip)),
+        Closed c => (Say(LinesWords.StoryClosed, ("tip", Short(c.Tip))), Text.Written(c.Tip)),
         TurnStopped => (Say(LinesWords.StoryTurnStopped), null),
         Finishing => (Say(LinesWords.StoryFinishing), null),
         TakenBack => (Say(LinesWords.StoryTakenBack), null),
@@ -117,6 +117,8 @@ internal static class StoryRows
         Started => "start",
         _ => null,
     };
+
+    static string Short(string commit) => commit[..Math.Min(7, commit.Length)];
 
     static string FirstLine(string text)
     {

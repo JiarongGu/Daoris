@@ -169,7 +169,9 @@ public sealed class Intake : IDisposable
     static string Titled(string words)
     {
         var title = words.Split('\n')[0].Trim();
-        return title.Length > TitleCap ? title[..TitleCap] : title;
+        if (title.Length <= TitleCap) return title;
+        var cut = title.LastIndexOf(' ', TitleCap);   // at the last word that fits, never inside one (a title of one long word is cut at the bound)
+        return title[..(cut > 0 ? cut : char.IsHighSurrogate(title[TitleCap - 1]) ? TitleCap - 1 : TitleCap)].TrimEnd() + "…";
     }
 
     /// <summary>What the intake is told besides the question: its one job, and the form of its answer.</summary>
