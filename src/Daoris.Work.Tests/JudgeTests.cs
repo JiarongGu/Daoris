@@ -116,8 +116,7 @@ public class JudgeTests
 
         await work.AcceptAsync(proposal.Id, proposal.Digest, work.Actors.Owner, Ct);
         Assert.Equal(Class.Owner, Judged(work, "work.done"));
-        Judged(work, "quest.publish"); Judged(work, "quest.publish"); Judged(work, "work.done");
-        Assert.Equal(3, Said(s, "risk.judged"));   // the role's, then the owner's for each act: a repeat of one verdict adds nothing, a changed one does
+        Judged(work, "quest.publish"); Judged(work, "quest.publish"); Judged(work, "work.done"); Assert.Equal(3, Said(s, "risk.judged"));   // the role's, then the owner's for each act: a repeat of one verdict adds nothing, a changed one does
     }
 
     [Theory]

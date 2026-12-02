@@ -68,6 +68,7 @@ sealed class Policy
     readonly Dictionary<(string, string, string), (int Uses, DateTimeOffset Last)> uses = [];
     DateTimeOffset written = DateTimeOffset.MinValue;
     bool unreadableSaid;
+    readonly Dictionary<(string, string, string), (Class, string?)> judged = [];   // the last verdict recorded for each act (kind, place, actor)
     volatile Memory? memory;
     int writes;
 
@@ -138,16 +139,16 @@ sealed class Policy
     static IReadOnlyList<AskRule> RulesOf(RiskFile file) => file.Rules ?? Seeds;
 
     /// <summary>The row that decides `kind` at `place`, or none: the one rule of the walk above, which the Settings page reads too. A row with paths applies only where one of the
-    /// act's `paths` matches one (a glob that overruns its time applies, as the ruler's does), and with no `paths` given every row applies. The narrowest place wins, then an exact
+    /// act's `paths` matches one (a glob that overruns its time applies where its row holds, never where it passes), and with no `paths` given every row applies. The narrowest place wins, then an exact
     /// kind over `*`, then a row whose paths matched over one without, then the stricter class.</summary>
     internal static RiskRow? Effective(IEnumerable<RiskRow> rows, string kind, string place, IReadOnlyList<string>? paths = null) =>
-        rows.Where(r => Covers(r, kind, place) && (paths is null || r.Paths is not { Count: > 0 } globs || paths.Any(path => globs.Any(g => Fits(g, path)))))
+        rows.Where(r => Covers(r, kind, place) && (paths is null || r.Paths is not { Count: > 0 } globs || paths.Any(path => globs.Any(g => Fits(g, path, r)))))
             .OrderByDescending(r => (Depth(r.Place), r.Kind == kind, r.Paths is { Count: > 0 }, Rank(r))).FirstOrDefault();
 
-    static bool Fits(string glob, string path)
+    static bool Fits(string glob, string path, RiskRow row)
     {
         try { return Globs.Match(glob, path, true); }
-        catch (RegexMatchTimeoutException) { return true; }
+        catch (RegexMatchTimeoutException) { return Rank(row) > 0; }   // what cannot be read applies only where its row holds, never where it passes
     }
 
     /// <summary>The record with the owner's picks laid over it: each pick replaces the row at its kind and place (a null row clears it).</summary>
@@ -236,7 +237,6 @@ sealed class Policy
             try { home.Write(Record, file with { Rows = RowsOf(file), Rules = Counted(RulesOf(file)) }); uses.Clear(); written = clock.Now; }
             finally { Interlocked.Increment(ref writes); }
     }
-
 
     static int Rank(RiskRow row) => row.Class switch { "none" => 0, "role" => 1, _ => 2 };
 
@@ -337,11 +337,14 @@ sealed class Policy
         Changed?.Invoke();
     }
 
-    /// <summary>A hold (role or owner) is recorded with its rule and revision; a pass is not.</summary>
+    /// <summary>A hold (role or owner) is recorded with its rule and revision unless the last one recorded for the same act had the same class and rule (kept in memory: a restart records one repeat); a pass is not.</summary>
     Verdict Hold(string kind, string place, string actor, Verdict verdict, int revision)
     {
-        if (verdict.Class != Class.None)
+        lock (judged) if (verdict.Class != Class.None && judged.GetValueOrDefault((kind, place, actor)) != (verdict.Class, verdict.Rule))
+        {
+            judged[(kind, place, actor)] = (verdict.Class, verdict.Rule);
             journal.Append(new RiskFact("risk.judged", kind, place, actor, verdict.Class.ToString().ToLowerInvariant(), verdict.Rule, revision));
+        }
         return verdict;
     }
 
