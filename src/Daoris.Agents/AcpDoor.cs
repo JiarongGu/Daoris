@@ -403,7 +403,9 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
         var tool = Str(call?["_meta"]?["claudeCode"]?["toolName"]) ?? Str(call?["name"]) ?? Str(call?["title"]) ?? "a tool";
         var key = $"{Str(call?["kind"])}:{tool}";
         var options = (p?["options"] as JsonArray)?.OfType<JsonObject>().ToList() ?? [];
-        PermissionVerdict? verdict = null;
+        // A call of a tool this run serves is Daoris's own, governed by its handler: the door allows it, and the judge never hears it (Claude's ask mode
+        // asks about it as `mcp__daoris__<tool>`, recorded 2026-12-02).
+        PermissionVerdict? verdict = s.Tools?.Any(t => tool == $"mcp__{ToolServer}__{t.Name}") == true ? PermissionVerdict.AllowOnce : null;
         lock (allowedForRun) if (allowedForRun.Contains(key)) verdict = PermissionVerdict.AllowOnce;
         if (verdict is null)
         {

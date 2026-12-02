@@ -250,7 +250,8 @@ Slice 2 as built (`AgentFleet : IAgents`, `AcpDoor`, `Daoris.Agents.Stub`):
   `reasoning_effort` (a session open, new or resumed, returns them); an agent that offers none leaves the tier asked and not
   acknowledged, as does one that rejects `set_config_option` (-32602), and the open goes on. `Acknowledged` is the
   option's `currentValue` in the answer. `AllowForRun` is keyed by the tool's kind and
-  name (`_meta.claudeCode.toolName`, else `name`, else the title), never the title alone.
+  name (`_meta.claudeCode.toolName`, else `name`, else the title), never the title alone. A call of a tool the run serves (`mcp__daoris__<tool>`, which
+  Claude's ask mode asks about too) is Daoris's own: the door allows it and `AskPermission` never hears it.
 - What a turn reports as it runs (window slice 15): `ContextNow` from `usage_update`, `ToolCalled` as a call moves (one reading of its
   status, `AcpShapes.Call`, which also keeps the door's open calls), `ServerGiven`, and Claude's live windows as `Used`. A prompt result that holds
   usage is `TurnTokens` whatever its stop (a refusal, a limit, the agent's own cancel), and so is one that comes after a quiet end settled its turn;
