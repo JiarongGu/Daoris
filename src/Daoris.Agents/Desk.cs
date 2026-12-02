@@ -115,11 +115,18 @@ public sealed class Desk : IRowSource, IDisposable
         var actor = speaker ??= o.Actors.Mint(ActorKind.Agent, by, false, new ActorScope(Role: Role, Agent: who.Agent.Value));
         (turning, tier, turnStart) = (true, null, story.Count);   // a new turn's rows carry no tier until this turn's is reported
         story.Add(Said(Shape.SaidOwner, Text.Written(words), null, "owner"));
-        var prompt = (conversation is null ? Brief() + "\n\n" : "") + words;
+        var prompt = (conversation is null ? Brief() + "\n\n" : "") + Prompt(PlaceOf(press.Payload), words);
         feed.Refresh();
         _ = Task.Run(() => TurnAsync(who, actor, prompt));
         return Now(Composer);
     }
+
+    /// <summary>The place the window showed when the words were sent, as its payload carries it: one short line, else none.</summary>
+    internal static string? PlaceOf(JsonElement? payload) =>
+        payload is { ValueKind: JsonValueKind.Object } p && p.TryGetProperty("place", out var v) && v.ValueKind == JsonValueKind.String && v.GetString()?.Trim() is { Length: > 0 and <= 200 } place && !place.Any(char.IsControl) ? place : null;
+
+    /// <summary>The turn's prompt: the place the owner is looking at, where the window said one, then their words, so "this repository" needs no name.</summary>
+    internal static string Prompt(string? place, string words) => place is null ? words : $"(The owner's window is showing the place {place}.)\n{words}";
 
     /// <summary>One turn of the desk's agent: its words as they come, each message a row with the agent and the tier that ran; a turn that fails says so.</summary>
     async Task TurnAsync(DeskSeat who, Actor actor, string prompt)

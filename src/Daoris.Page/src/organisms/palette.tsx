@@ -3,7 +3,8 @@ import type { Row } from "../gen/contract.ts";
 import { comboOf, composing } from "../core/keys.ts";
 import { useBindings } from "../core/use-keys.ts";
 import { close, useOverlay } from "../core/overlay.ts";
-import { go } from "../core/router.ts";
+import { go, usePlace } from "../core/router.ts";
+import { showAssistant } from "../core/rail.ts";
 import { show, say, ui } from "../core/translate.ts";
 import { usePalette, usePress } from "../core/views.tsx";
 import { Box } from "../atoms/box.tsx";
@@ -24,16 +25,18 @@ function Open({ side }: { side: boolean }) {
   const rows = found?.rows;
   const table = useBindings();
   const press = usePress();
+  const place = usePlace();
   const active = Math.min(at, Math.max((rows?.length ?? 1) - 1, 0));
 
-  // Enter does what the row says: its first act is pressed, then the place it names is shown (the words put to the Daoris assistant show its place); a row that offers no
-  // act opens its place. A refusal is said here and the box stays open.
+  // Enter does what the row says: its first act is pressed (the words put to the Daoris assistant carry the place in view), then the place it names is shown, or for
+  // those words the rail opens on her; a row that offers no act opens its place. A refusal is said here and the box stays open.
   const choose = async (row: Row) => {
     const act = row.acts[0];
-    const reply = act ? await press(row.id, act.verb, row.version) : undefined;
+    const reply = act ? await press(row.id, act.verb, row.version, row.id === "command/ask" ? { place } : undefined) : undefined;
     if (reply?.refusal) { setRefusal(say(reply.refusal)); return; }
     if (row.opens) go(row.opens);
     close();
+    if (row.id === "command/ask") showAssistant();
   };
   const keyed = (event: KeyboardEvent) => {
     if (composing(event.nativeEvent) || !rows || rows.length === 0) return;   // an input method composing owns its keys

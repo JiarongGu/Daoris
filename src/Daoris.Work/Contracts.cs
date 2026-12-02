@@ -8,7 +8,16 @@ public sealed record WorkOptions(string Home, Bus Bus, IClock? Clock = null, IAc
 {
     /// <summary>Whether a subject's own row has left the window (a delivery run finished a day ago, as Delivery says): its ended questions leave with it.</summary>
     public Func<string, bool>? Gone { get; init; }
+
+    /// <summary>The roles the host casts at the machine outside any repository's set-up, and the agents and accounts each may be cast to; the window's Settings offers a form for each.</summary>
+    public MachineCasting? Machine { get; init; }
 }
+
+/// <summary>The roles cast at the machine outside set-up, and what may hold them now (read when the rows are built, so a new account shows).</summary>
+public sealed record MachineCasting(IReadOnlyList<string> Roles, Func<IReadOnlyList<CastOffer>> Offers);
+
+/// <summary>One pick of the casting form: an agent and one of its accounts (`Account` is the account's id, or `any`), `Name` the account's name as the owner gave it where it is one.</summary>
+public sealed record CastOffer(string Agent, string Account, string? Name = null);
 
 public sealed record AskId(string Value);
 /// <summary>The owner's words and what a done must show.</summary>

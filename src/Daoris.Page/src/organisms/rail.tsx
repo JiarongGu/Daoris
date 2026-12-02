@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { counted, show, ui } from "../core/translate.ts";
 import { close, overlay } from "../core/overlay.ts";
-import { openRailCard, toggleRail, useSheetOpen } from "../core/rail.ts";
+import { openRailCard, setRailTab, tabShown, toggleRail, useRailTab, useSheetOpen } from "../core/rail.ts";
 import { useRow } from "../core/views.tsx";
 import { Box } from "../atoms/box.tsx";
 import { Button } from "../atoms/button.tsx";
@@ -13,6 +13,7 @@ import { Card } from "../molecules/card.tsx";
 import { EvidenceLine } from "../molecules/evidence-line.tsx";
 import { LabelCount } from "../molecules/label-count.tsx";
 import { StateMark } from "../molecules/state-mark.tsx";
+import { Assistant } from "./assistant.tsx";
 import { RowView } from "./row-view.tsx";
 import "./rail.css";
 
@@ -77,9 +78,9 @@ function Detail({ id, back }: { id: string; back: () => void }) {
   );
 }
 
-/// The right region beside a session: the cards the core sends under `region/rail`, and one row's detail opened over them. Until the core has sent them it says it is
+/// The cards the core sends under `region/rail` for a session or an ask, and one row's detail opened over them. Until the core has sent them it says it is
 /// reading, which is not the same as having nothing to show.
-export function Rail() {
+function Cards() {
   const region = useRow("region/rail");
   const [opened, setOpened] = useState<string | null>(null);
   const [from, setFrom] = useState<string | null>(null);   // the card row whose press opened the detail: the focus goes back to it
@@ -89,12 +90,24 @@ export function Rail() {
     document.querySelector<HTMLElement>(`.rail [data-opener="${CSS.escape(from)}"]`)?.focus();
     setFrom(null);
   }, [opened, from]);
+  if (!region) return <Text tone="faint">{ui("rail.loading")}</Text>;
+  return opened ? <Detail id={opened} back={back} /> : <>{region.children.map((id) => <RailCard key={id} id={id} open={setOpened} />)}</>;
+}
+
+/// The right region of every place: where the place has cards (a session, an ask) two tabs, its cards and the Daoris assistant, the owner's last choice kept for the
+/// window; any other place has the assistant alone. Where the rail is a sheet it has its close press.
+export function Rail({ cards }: { cards: boolean }) {
+  const tab = tabShown(cards, useRailTab());
+  const tabButton = (name: "cards" | "assistant") => (
+    <Button size="sm" variant="ghost" aria-pressed={tab === name} onClick={() => setRailTab(name)}>{name === "assistant" ? <Icon name="desk" /> : null}{ui(`rail.tab.${name}`)}</Button>
+  );
   return (
     <Box as="aside" className="rail" label={ui("rail.label")}>
-      <Box className="rail-close"><Button size="sm" variant="ghost" onClick={close}><Icon name="close" />{ui("rail.close")}</Button></Box>
-      {!region ? <Text tone="faint">{ui("rail.loading")}</Text> : opened ? <Detail id={opened} back={back} /> : (
-        <>{region.children.map((id) => <RailCard key={id} id={id} open={setOpened} />)}</>
-      )}
+      <Box className="rail-tabs">
+        {cards ? <>{tabButton("cards")}{tabButton("assistant")}</> : null}
+        <Box className="rail-close"><Button size="sm" variant="ghost" onClick={close}><Icon name="close" />{ui("rail.close")}</Button></Box>
+      </Box>
+      {tab === "cards" ? <Cards /> : <Assistant />}
     </Box>
   );
 }

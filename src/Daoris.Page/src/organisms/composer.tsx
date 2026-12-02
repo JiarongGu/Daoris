@@ -17,10 +17,10 @@ import "./composer.css";
 /// One box that takes the owner's words, laid out as the row's form says: the field its words fill (with its label and how many lines it grows to), a row under it
 /// with the one of the row's children to pick (named by the payload key it fills) as chips, a folder press where the row takes a folder, and the form's act as the
 /// send press, and any other act the row offers beside it (the account form's second home) sent with the same words through the same press and the same note. The row's unit judges every press; this only lays out where the owner's words are written. Enter sends and Shift+Enter breaks a line; a key pressed
-/// while a composition (an input method's) is open never sends. A refusal is said under the box and the words stay; accepted, the box clears. A titled form
+/// while a composition (an input method's) is open never sends. `carry` is what the place adds to every send that takes words (the assistant's: the place in view). A refusal is said under the box and the words stay; accepted, the box clears. A titled form
 /// (`titled`, which its unit sets) draws the row's title over the field, where the title is the one name of what the field is for. A confidential form's field is masked, starts empty, and is
 /// emptied however the send ends, so what the owner gave never stays on the page; the browser's own eye shows it to the owner typing.
-export function Composer({ id }: { id: string }) {
+export function Composer({ id, carry }: { id: string; carry?: Record<string, string> }) {
   const row = useRow(id);
   const press = usePress();
   const folders = useFolderPicker();
@@ -34,7 +34,7 @@ export function Composer({ id }: { id: string }) {
   const submit = async (act: Act) => {
     const takes = act.needs || act === form.send || act === form.urgent;
     try {
-      const reply = await press(row.id, act.verb, row.version, takes ? { ...values, [form.field]: words } : undefined);
+      const reply = await press(row.id, act.verb, row.version, takes ? { ...carry, ...values, [form.field]: words } : undefined);
       setRefusal(reply.refusal ? ui("page.refused", { words: say(reply.refusal) }) : "");
       if (!reply.refusal && takes) { setValues({}); toast("ok", ui("composer.sent", { act: say(act.label) })); }
     } catch { setRefusal(ui("page.refused", { words: ui("page.unreachable") })); }

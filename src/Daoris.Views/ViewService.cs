@@ -207,7 +207,7 @@ public sealed class ViewService : IDisposable
             }
 
             // The title strip: the one count in the window of what waits on the owner (a press goes
-            // Home), and a toggle for each region the place has that the owner may show or hide. Whether a region is shown is the window's to keep.
+            // Home), and a toggle for each of the two regions the owner may show or hide (every place has both). Whether a region is shown is the window's to keep.
             Row Strip(Layout around)
             {
                 var items = new List<string>();
@@ -215,8 +215,8 @@ public sealed class ViewService : IDisposable
                 Put(around.Waiting > 0
                     ? Make("strip/waiting", Text.Of("views.strip.waiting", Counted(around.Waiting)), [], "strip", Shape.Status, Text.Of("views.strip.count", Counted(around.Waiting)), RowState.NeedsYou, opens: "home")
                     : Make("strip/waiting", Text.Of("views.strip.nothing"), [], "strip", Shape.Status, opens: "home"));
-                foreach (var (region, name) in new[] { (Places.Side, "side"), (Places.Beside, "rail") })
-                    if (around.Regions.Any(r => r.Id == region)) Put(Make($"strip/{name}", Text.Of($"views.strip.{name}"), [], "strip", Shape.Item));
+                foreach (var name in new[] { "side", "rail" })   // every place has both regions: the side, and the rail with the assistant in it
+                    Put(Make($"strip/{name}", Text.Of($"views.strip.{name}"), [], "strip", Shape.Item));
                 return Make("shell/strip", Text.Of("views.region"), items, "strip");
             }
 
@@ -233,7 +233,7 @@ public sealed class ViewService : IDisposable
             {
                 if (press.Verb != target.Verb) return new Answer(null, new Words("views.refused.act"));
                 if (target.RowId != HomePlace.Finished && (!known.TryGetValue(target.RowId, out var listed) || !(listed.Acts.Any(a => a.Verb == target.Verb && Palette.Takes(listed, a)) || target.Payload is not null && listed.Offers(target.Verb)))) return new Answer(null, new Words("views.refused.act"));   // the row no longer offers it
-                press = target with { Payload = target.Payload ?? press.Payload };   // a palette row that carries words (the ask to the desk) presses with them
+                press = target with { Payload = Joined(target.Payload, press.Payload) };   // a palette row that carries words (the ask to the desk) presses with them, and the place the window shows
             }
         if (press is { RowId: HomePlace.Finished, Verb: HomePlace.CaughtUpVerb })   // the one press Views answers itself: the seen mark moves to now
         {
@@ -245,6 +245,15 @@ public sealed class ViewService : IDisposable
         lock (gate) publishers.TryGetValue(press.RowId, out source);
         if (source is null) return new Answer(null, new Words("views.refused.row"));
         return await source.PressAsync(press with { By = by }, ct);   // the unit hears who pressed from the seat, never from the press
+    }
+
+    /// <summary>The palette row's own payload with what the window added beside it (the place in view): the row's keys stand, the window adds only those it lacks.</summary>
+    static System.Text.Json.JsonElement? Joined(System.Text.Json.JsonElement? own, System.Text.Json.JsonElement? sent)
+    {
+        if (own is not { ValueKind: System.Text.Json.JsonValueKind.Object } mine || sent is not { ValueKind: System.Text.Json.JsonValueKind.Object } added) return own ?? sent;
+        var merged = added.EnumerateObject().ToDictionary(p => p.Name, p => (object?)p.Value);
+        foreach (var p in mine.EnumerateObject()) merged[p.Name] = p.Value;
+        return System.Text.Json.JsonSerializer.SerializeToElement(merged);
     }
 
     /// <summary>The moment the owner's window last closed (the minimum when it never has): what "finished since you left" reads.</summary>

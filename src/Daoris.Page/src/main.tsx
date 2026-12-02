@@ -9,7 +9,6 @@ import { ViewsProvider } from "./core/views.tsx";
 import { Ask } from "./places/ask.tsx";
 import { Asks } from "./places/asks.tsx";
 import { Board } from "./places/board.tsx";
-import { Desk } from "./places/desk.tsx";
 import { Home } from "./places/home.tsx";
 import { Session } from "./places/session.tsx";
 import { Palette } from "./organisms/palette.tsx";
@@ -24,7 +23,6 @@ function Shown({ place }: { place: string }) {
   if (place.startsWith("ask/")) return <Ask key={place} place={place} />;   // a new ask starts its rail afresh
   switch (place) {
     case "asks": return <Asks place={place} />;
-    case "desk": return <Desk place={place} />;
     case "studio": return <Board place={place} />;
     case "home": return <Home place={place} />;
     default: return <Session key={place} place={place} />;   // a new place starts its rail afresh: no detail of the last line stays open

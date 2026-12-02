@@ -20,13 +20,15 @@ sealed class SettingRows
     readonly Policy policy;
     readonly Casting casting;
     readonly Evidence read;
+    readonly MachineCasting? machine;
     readonly Func<string?, Words> who;
     readonly Func<string?, IReadOnlyList<string>> reviewers;
     readonly object gate = new();
     readonly Dictionary<string, (string Signature, long Version)> made = [];
 
-    public SettingRows(Policy policy, Casting casting, IClock clock, Func<string?, Words> who, Func<string?, IReadOnlyList<string>> reviewers)
+    public SettingRows(Policy policy, Casting casting, IClock clock, Func<string?, Words> who, Func<string?, IReadOnlyList<string>> reviewers, MachineCasting? machine = null)
     {
+        this.machine = machine;
         this.policy = policy;
         this.casting = casting;
         this.who = who;
@@ -61,7 +63,10 @@ sealed class SettingRows
         }
         foreach (var (name, fallback, _, _) in Casting.Numbers) rows.Add(NumberRow(name, fallback));
         if (casting.Read() is { Readable: true } table)
+        {
+            foreach (var role in machine?.Roles ?? []) rows.AddRange(CastRows(role, table.Rows.FirstOrDefault(r => r.Role == role && r.Place == Machine)));
             foreach (var holder in table.Rows.Where(r => r.Role == CastRoles.Builder || !(CastRoles.All.Contains(r.Role) || r.Role == Intake.Role))) rows.AddRange(ModeRows(holder));
+        }
         return rows;
     }
 
@@ -165,6 +170,36 @@ sealed class SettingRows
         return (card, changes);
     }
 
+    /// <summary>The form that casts a role at the machine outside set-up: its agent with one of its accounts, each pick a line, the holder now (or that none is) the detail; it names no role of its own.</summary>
+    IEnumerable<Row> CastRows(string role, Holder? held)
+    {
+        var id = $"cast/{Machine}/{role}";
+        var offers = machine!.Offers();
+        foreach (var o in offers)
+            yield return Made(new Row($"{id}/{o.Agent}/{o.Account}", "choice", 0, o.Name is null ? Text.Of("work.setting.cast.any", new Dictionary<string, string> { ["agent"] = o.Agent }) : Text.Of("work.setting.cast.pick", new Dictionary<string, string> { ["agent"] = o.Agent, ["account"] = o.Name }),
+                null, RowState.Idle, null, null, null, [], read, [], Shape.Line, Roles));
+        var label = new Words("work.setting.cast", null, new Dictionary<string, Words> { ["role"] = Wording.Role(role) });
+        var form = new FormSpec(new RowAct("set", Say("work.setting.act.set"), false), "value", label, 0, "value", Say("work.setting.cast.label"), Initial: held is null ? null : $"{id}/{held.Agent}/{held.Account}");
+        yield return Made(new Row(id, "setting", 0, new Text(label, null), held is null ? Text.Of("work.setting.cast.vacant") : Text.Of("work.setting.cast.holder", new Dictionary<string, string> { ["agent"] = held.Agent, ["account"] = held.Account }), RowState.Idle, null, null, null,
+            held is null ? [] : [new RowAct("clear", Say("work.setting.act.clear"), false)], read, [.. offers.Select(o => $"{id}/{o.Agent}/{o.Account}")], Shape.Setting, Roles, null, form, held is null ? null : "cast"));
+    }
+
+    /// <summary>The pick of an agent and account for a role at the machine, written to its row (its mode and, with the same agent, its model and effort kept), or *Clear* removing the row.</summary>
+    Words? Cast(Row row, Press press)
+    {
+        if (press.By is not { Kind: ActorKind.Owner }) return Say(WorkWords.RefusedChannel);
+        var role = row.Id[$"cast/{Machine}/".Length..];
+        Casted? next = null;
+        if (press.Verb == "set")
+        {
+            if (machine!.Offers().FirstOrDefault(o => Field(press) == $"{row.Id}/{o.Agent}/{o.Account}") is not { } pick) return Say(WorkWords.RefusedField);
+            var h = casting.Read().Rows.FirstOrDefault(r => r.Role == role && r.Place == Machine);
+            var same = h?.Agent == pick.Agent;
+            next = new Casted(pick.Agent, pick.Account, same ? h!.Model : null, same ? h!.Effort : null, h?.Mode ?? "own");
+        }
+        return casting.Write(Machine, [(role, next)]) ? null : Say("work.setting.refused.unreadable");
+    }
+
     /// <summary>The harness mode of a casting row whose holder runs in one (the builder's, or a role cast at the machine outside set-up), its role and place in the reader's words, its holder the detail.</summary>
     IEnumerable<Row> ModeRows(Holder holder)
     {
@@ -201,7 +236,7 @@ sealed class SettingRows
 
     async Task<Words?> Pressed(Row row, Press press, CancellationToken ct)
     {
-        try { return row.Id == ProposalId || row.Kind == "rule" ? await Settle(row, press, ct) : row.Id.StartsWith("risk/", StringComparison.Ordinal) ? Propose(row, press) : row.Id.StartsWith("mode/", StringComparison.Ordinal) ? Mode(row, press) : Number(row, press); }
+        try { return row.Id == ProposalId || row.Kind == "rule" ? await Settle(row, press, ct) : row.Id.StartsWith("risk/", StringComparison.Ordinal) ? Propose(row, press) : row.Id.StartsWith("mode/", StringComparison.Ordinal) ? Mode(row, press) : row.Id.StartsWith("cast/", StringComparison.Ordinal) && row.Kind == "setting" ? Cast(row, press) : Number(row, press); }
         catch (WorkRefusedException e) { return e.Reason; }
     }
 

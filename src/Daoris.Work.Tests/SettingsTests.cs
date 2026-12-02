@@ -112,19 +112,20 @@ public class SettingsTests
         var settings = work.Rows.Single(r => r.Kind == "setting");
 
         var cast = await Shown(settings, "cast/machine/concierge");
-        Assert.Equal(("work.setting.cast.vacant", ["cast/machine/concierge/claude-code/any", "cast/machine/concierge/claude-code/a1"]), (cast.Detail!.Words!.Key, cast.Children));
+        Assert.Equal("work.setting.cast.vacant", cast.Detail!.Words!.Key);
+        Assert.Equal(["cast/machine/concierge/claude-code/any", "cast/machine/concierge/claude-code/a1"], cast.Children);
         Assert.Equal("work.refused.channel", (await settings.PressAsync(new Press(cast.Id, "set", Said("cast/machine/concierge/claude-code/a1"), cast.Version), Ct)).Refusal!.Key);
         Assert.Equal("work.refused.field", (await settings.PressAsync(new Press(cast.Id, "set", Said("cast/machine/concierge/codex/any"), cast.Version, work.Actors.Owner), Ct)).Refusal!.Key);   // only what is offered
-        Assert.Empty(new Casting(s.Path).Read().Rows);
+        Assert.DoesNotContain(new Casting(s.Path).Read().Rows, r => r.Role == "concierge");
         await settings.PressAsync(new Press(cast.Id, "set", Said("cast/machine/concierge/claude-code/a1"), cast.Version, work.Actors.Owner), Ct);
-        var held = new Casting(s.Path).Read().Rows.Single();
+        var held = new Casting(s.Path).Read().Rows.Single(r => r.Role == "concierge");
         Assert.Equal(("claude-code", "a1", "machine"), (held.Agent, held.Account, held.Place));
 
         var mode = await Shown(settings, "mode/machine/concierge");
         await settings.PressAsync(new Press(mode.Id, "set", Said("mode/machine/concierge/ask"), mode.Version, work.Actors.Owner), Ct);
         await settings.PressAsync(new Press(cast.Id, "set", Said("cast/machine/concierge/claude-code/any"), null, work.Actors.Owner), Ct);   // another account keeps the mode
 
-        held = new Casting(s.Path).Read().Rows.Single();
+        held = new Casting(s.Path).Read().Rows.Single(r => r.Role == "concierge");
         Assert.Equal(("any", "ask"), (held.Account, held.Mode));
     }
 

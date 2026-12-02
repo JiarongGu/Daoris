@@ -29,9 +29,9 @@ public static class Places
     /// <summary>How many of a line's story entries its panel shows, the newest; the page asks for more.</summary>
     public const int Tail = 50;
     const string SessionPrefix = "session/", RepositoryPrefix = "repository/";
-    /// <summary>The Daoris assistant place and the composer that puts words to it (published by the desk, which the host composes).</summary>
-    public const string Desk = "desk", DeskComposer = "composer/desk";
-    public const string Side = "region/side", Main = "region/main", Composer = "region/composer", Beside = "region/rail", Earlier = "side/earlier";
+    /// <summary>The kind of the Daoris assistant's story rows and the composer that puts words to it (published by the desk, which the host composes); it stands in the rail of every place.</summary>
+    public const string DeskKind = "desk", DeskComposer = "composer/desk";
+    public const string Side = "region/side", Main = "region/main", Composer = "region/composer", Beside = "region/rail", Assistant = "region/assistant", Earlier = "side/earlier";
 
     /// <summary>The activities, in the activity bar's order.</summary>
     public static readonly IReadOnlyList<string> Rail = ["home", "asks", "studio", "settings"];
@@ -46,7 +46,7 @@ public static class Places
 
     static string? DomainOf(string place) => Domains.FirstOrDefault(d => DomainPlace(d) == place);
 
-    public static bool Exists(string place) => Rail.Contains(place) || place == Desk || DomainOf(place) is not null || new[] { SessionPrefix, RepositoryPrefix, AskPage.Prefix }.Any(p => place.StartsWith(p, StringComparison.Ordinal) && place.Length > p.Length);
+    public static bool Exists(string place) => Rail.Contains(place) || DomainOf(place) is not null || new[] { SessionPrefix, RepositoryPrefix, AskPage.Prefix }.Any(p => place.StartsWith(p, StringComparison.Ordinal) && place.Length > p.Length);
 
     static DateTimeOffset At(Row row) => HomePlace.At(row);
 
@@ -77,7 +77,6 @@ public static class Places
     {
         var held = new[]
         {
-            DeskPin(rows),
             Of("side/waiting", "views.home.waiting", chosen.Waiting, waits: true),
             Of("side/moving", "views.home.moving", chosen.Moving),
             Of("side/finished", "views.home.finished", chosen.Finished),
@@ -86,13 +85,20 @@ public static class Places
         return new(Side, held.Any(s => s.Opens is null) ? held : [.. held, new Section("side/none", "views.side.conversations", [], Detail: Text.Of("views.side.empty"))], []);
     }
 
-    /// <summary>The Daoris assistant pinned first in a side, where there is one: a link to its place.</summary>
-    static Section? DeskPin(IReadOnlyCollection<Row> rows) => rows.All(r => r.Id != DeskComposer) ? null : new("side/desk", "views.side.desk", [], State: RowState.Idle, Opens: Desk);
+    /// <summary>The Daoris assistant, which stands in the rail of every place: her story in order (the desk numbers its entries), the steps left as her starters while nothing has been said, and the composer.</summary>
+    static Region AssistantOf(IReadOnlyCollection<Row> rows, IReadOnlyList<Row> steps)
+    {
+        var said = rows.Where(r => r.Kind == DeskKind).OrderBy(r => r.Id, StringComparer.Ordinal).ToList();
+        return new(Assistant,
+        [
+            new Section("section/desk", "views.desk.story", Ids(said)),
+            .. said.Count == 0 ? [new Section("section/starters", "views.desk.starters", Ids(steps.Where(s => s.State != RowState.Done)))] : Array.Empty<Section>(),
+        ], [.. Ids(rows.Where(r => r.Id == DeskComposer))]);
+    }
 
     /// <summary>The Studio's side: a link to each of its sections, with how many each holds.</summary>
-    static Region StudioSideOf(IReadOnlyList<Row> accounts, IReadOnlyList<Row> repositories, IReadOnlyCollection<Row> rows) => new(Side,
+    static Region StudioSideOf(IReadOnlyList<Row> accounts, IReadOnlyList<Row> repositories) => new(Side,
     [
-        .. DeskPin(rows) is { } pin ? [pin] : Array.Empty<Section>(),
         new Section("side/accounts", "views.studio.accounts", Ids(accounts), Opens: "studio"),
         new Section("side/repositories", "views.studio.repositories", Ids(repositories), Opens: "studio"),
     ], []);
@@ -116,7 +122,7 @@ public static class Places
     static (Region Side, IReadOnlyList<Section> Main) SettingsPlace(string domain, IReadOnlyCollection<Row> rows)
     {
         var mine = SettingsOf(rows, domain);
-        var side = new Region(Side, [.. DeskPin(rows) is { } pin ? [pin] : Array.Empty<Section>(), .. Domains.Select(d => new Section($"side/settings/{d}", DomainTitle(d), Ids(SettingsOf(rows, d)), Opens: DomainPlace(d)))], []);
+        var side = new Region(Side, [.. Domains.Select(d => new Section($"side/settings/{d}", DomainTitle(d), Ids(SettingsOf(rows, d)), Opens: DomainPlace(d)))], []);
         var proposals = rows.Where(r => r.Kind == "proposal" && r.Subject == domain).OrderBy(r => r.Id, StringComparer.Ordinal).ToList();
         var unreadable = rows.Where(r => r.Kind == "setting" && r.Shape == Shape.Item && r.State == RowState.Failed && r.Subject == domain).OrderBy(r => r.Id, StringComparer.Ordinal).ToList();
         var rules = OfKind(rows, "rule").Where(r => r.Subject == domain)   // the one ruler's rules, the seeds first
@@ -144,7 +150,7 @@ public static class Places
         IReadOnlyList<string> Own(string id) => Ids(rows.Where(r => r.Id == id));
         var chosen = HomePlace.Select(rows, seen);
         Layout Place(string name, string title, IReadOnlyList<Section> main, IReadOnlyList<string> composer, string? greeting = null, IReadOnlyList<Section>? pinned = null, Region? rail = null, IReadOnlyList<Row>? extra = null, Region? side = null, IReadOnlyDictionary<string, string>? opens = null, string? belongs = null) =>
-            new($"place/{name}", title, [side ?? SideOf(chosen, rows), new Region(Main, main, []), new Region(Composer, pinned ?? [], composer), .. rail is null ? [] : new[] { rail }],
+            new($"place/{name}", title, [side ?? SideOf(chosen, rows), new Region(Main, main, []), new Region(Composer, pinned ?? [], composer), .. rail is null ? [] : new[] { rail }, AssistantOf(rows, chosen.Steps ?? [])],
                 chosen.Owed, chosen.Moving.Count, OfKind(rows, "account").Count(), opens ?? chosen.Opens, belongs ?? (name.StartsWith(SessionPrefix, StringComparison.Ordinal) ? "home" : name), greeting) { Extra = extra ?? [] };
         var accounts = ByTitle(OfKind(rows, "account")).ToList();
         var repositories = ByTitle(OfKind(rows, "repository")).ToList();
@@ -175,19 +181,12 @@ public static class Places
                 .. stops.Count > 0 ? [new Section("section/setup-stops", "views.repository.stops", stops, State: RowState.Failed)] : Array.Empty<Section>(),
                 .. accepts.Count > 0 ? [new Section("section/setup-accepts", "views.repository.accepts", accepts)] : Array.Empty<Section>(),
                 .. steps.Count > 0 ? [new Section("section/setup-steps", "views.repository.steps", steps)] : Array.Empty<Section>(),
-            ], [], side: StudioSideOf(accounts, repositories, rows), belongs: "studio") with { TitleArgs = new Dictionary<string, string> { ["name"] = name } };
+            ], [], side: StudioSideOf(accounts, repositories), belongs: "studio") with { TitleArgs = new Dictionary<string, string> { ["name"] = name } };
         }
         // Get started: the steps the desk judged, in their order, while one is still to do; the empty desk offers those left as its starters.
         var started = chosen.Steps ?? [];
         switch (place)
         {
-            case Desk:
-                var said = rows.Where(r => r.Kind == Desk).OrderBy(r => r.Id, StringComparer.Ordinal).ToList();   // the desk numbers its entries in order
-                return Place(Desk, "views.place.desk",
-                [
-                    new Section("section/desk", "views.desk.story", Ids(said)),
-                    .. said.Count == 0 ? [new Section("section/starters", "views.desk.starters", Ids(started.Where(s => s.State != RowState.Done)))] : Array.Empty<Section>(),
-                ], Own(DeskComposer), belongs: "home");
             case "home":
                 return Place("home", "views.place.home",
                 [
@@ -207,7 +206,7 @@ public static class Places
                     new Section("section/repositories", "views.studio.repositories", Ids(repositories), Lead: Own("composer/repository")),
                     new Section("section/plugins", "views.studio.plugins", Ids(ByTitle(OfKind(rows, "plugin")))),   // added at the seat (`plugin add`), each with its switch
                     new Section("section/plugin-rows", "views.studio.plugin-rows", PluginRows(rows)),
-                ], [], side: StudioSideOf(accounts, repositories, rows), opens: repositories.ToDictionary(r => r.Id, r => $"{RepositoryPrefix}{r.Id["repository/".Length..]}"));   // a repository's line opens its set-up
+                ], [], side: StudioSideOf(accounts, repositories), opens: repositories.ToDictionary(r => r.Id, r => $"{RepositoryPrefix}{r.Id["repository/".Length..]}"));   // a repository's line opens its set-up
             default:
                 var line = place[SessionPrefix.Length..];
                 var story = rows.Where(r => r.Kind == "story" && r.Id.StartsWith($"story/{line}/", StringComparison.Ordinal)).OrderBy(At).ThenBy(r => r.Id, StringComparer.Ordinal).ToList();

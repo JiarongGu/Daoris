@@ -44,7 +44,7 @@
   "agents.account.done.sign-in": { "en": "{account} is signed in", "zh": "{account}已登录" },
   "agents.desk.composer": { "en": "Daoris assistant", "zh": "Daoris 助手" },
   "agents.desk.act.say": { "en": "Send", "zh": "发送" },
-  "agents.desk.form.words": { "en": "Tell the Daoris assistant what to add, set up or change", "zh": "告诉 Daoris 助手要添加、配置或更改什么" },
+  "agents.desk.form.words": { "en": "Tell the Daoris assistant…", "zh": "告诉 Daoris 助手…" },
   "agents.desk.answering": { "en": "The Daoris assistant is answering", "zh": "Daoris 助手正在回答" },
   "agents.desk.who": { "en": "Said by {by}", "zh": "发言：{by}" },
   "agents.desk.who.untold": { "en": "Said by {by} · its tier not reported", "zh": "发言：{by} · 未报告所用档位" },
