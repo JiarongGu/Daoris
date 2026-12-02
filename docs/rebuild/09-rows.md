@@ -14,7 +14,7 @@ public sealed record Text(Words? Words, string? Authored);   // exactly one, enf
 
 public enum RowState { Idle, Working, Waiting, NeedsYou, Done, Failed, Off, Todo }   // Todo: a step not yet done and not yet its turn (reads "To do"); Idle: an actor or place with nothing to do
 
-public sealed record Act(string Verb, Words Label, bool Confirm, bool Needs = false, Words? Tip = null);   // a press the row offers; the page shows only these: a short label, the sentence that says what it does as its tip
+public sealed record Act(string Verb, Words Label, bool Confirm, bool Needs = false, Words? Tip = null, Words? Menu = null, Words? Group = null);   // a press the row offers; the page shows only these: a short label, the sentence that says what it does as its tip; Menu and Group draw it as an item of a menu
 public sealed record Evidence(string How, DateTimeOffset AsOf, string? Tier);   // How: read, said, measured, guessed
 
 public sealed record Row(
@@ -56,6 +56,11 @@ public interface IRowSource
   part of a plugin row's press payload into a row (D390). A field marked confidential is never shown back.
 - **A form says how it is drawn.** `FormSpec` carries what the page needs, never the page reading a row's kind: `Confidential` masks the field, and
   `Titled` draws the row's title over the field where the title is the one name of what it is for (a plugin's own form rows set it).
+- **An act says how it is drawn.** An act with a `Menu` is an item of one menu button so labelled, which the row's acts of the same menu (by its key)
+  share in their order, under its `Group` heading where it has one (a permission card's *Always…*: allowed or reviewed by a role, for each scope,
+  `06-work.md`); the page never reads a row's kind or a verb's name to decide it. Choosing an item from the opened menu is its press, a held act's
+  included: opening the menu and choosing is the deliberate gesture a hold stands for. Enter or Space opens the menu, the arrows move among its items,
+  Enter chooses one, Esc closes it and gives the focus back to its button; it opens over the window, so no card or scroller cuts it.
 - **Evidence is honest.** `How` says whether the value was read from the agent, said by it, measured here or guessed;
   `AsOf` is when; `Tier` is the model tier that ran, where a model ran.
 - **No id is a row's text.** A role, a place, an outcome, a session's end and an unreported tier are catalogue words (`Wording.Role`, `Wording.Place`,

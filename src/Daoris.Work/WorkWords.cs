@@ -19,7 +19,8 @@ static class WorkWords
     public const string WaitsRequest = "work.waits.request", RequestTitle = "work.request", RequestEnded = "work.request.ended", RequestEndedBare = "work.request.ended.bare", TalkAsk = "work.talk.ask", TalkAsking = "work.talk.asking",
         WaitsOwner = "work.waits.owner", ActYes = "work.act.yes", ActNo = "work.act.no", ActOnce = "work.act.once", Unreadable = "work.setting.risk.unreadable",
         Rule = "work.rule", RuleReview = "work.rule.review", RulePattern = "work.rule.pattern", RuleSeed = "work.rule.seed", RuleDetail = "work.rule.detail", RuleUnused = "work.rule.unused",
-        RuleRemove = "work.rule.act.remove", RuleSet = "work.rule.act.set",
+        RuleRemove = "work.rule.act.remove", RuleSet = "work.rule.act.set", RuleAnswerAct = "work.rule.act.answer", RuleAnswerMenu = "work.rule.act.answers", Always = "work.act.always", AlwaysAllow = "work.act.always.allow",
+        AlwaysReview = "work.act.always.review",
         WaitsVacant = "work.waits.vacant", VacantDetail = "work.vacant.detail", QuestionDetail = "work.question.detail", ExitDetail = "work.exit.detail", AnswerDetail = "work.answer.detail", AnswerDetailBare = "work.answer.detail.bare",
         WithdrawnDetail = "work.withdrawn.detail", PromptTitle = "work.prompt", Evidence = "work.evidence", EvidenceCut = "work.evidence.cut", PermissionDetail = "work.permission.detail",
         PermissionDetailBare = "work.permission.detail.bare", LandDetail = "work.land.detail", PublishDetail = "work.publish.detail", LandDecideDetail = "work.land.decide.detail",
@@ -27,8 +28,9 @@ static class WorkWords
         ReviewDetail = "work.review.detail", ReviewExit = "work.review.exit", ReviewVacant = "work.review.vacant", SayExit = "work.say.exit", EvidenceSaid = "work.evidence.said";
     /// <summary>The families of keys a row names by a value: an act's kind (`work.kind.line.land`), why a holder was passed (`work.tried.turn`), why Daoris read
     /// or ended an answer as it did (`work.answer.unreadable`, `work.answer.deadline`, a panel holder's `work.answer.turn`, an owner's allow broader than any suggestion,
-    /// `work.answer.broad`), a rule's answer (`work.rule.allow`, `work.rule.owner`) and its scope (`work.rule.scope.room`); each value is the closed list its type documents.</summary>
-    public const string Kind = "work.kind.", Tried = "work.tried.", AnswerReason = "work.answer.", RuleAnswer = "work.rule.", RuleScope = "work.rule.scope.";
+    /// `work.answer.broad`), a rule's answer (`work.rule.allow`, `work.rule.owner`), its scope (`work.rule.scope.room`) and the heading of its scope in the card's menu
+    /// (`work.act.always.in.room`); each value is the closed list its type documents.</summary>
+    public const string Kind = "work.kind.", Tried = "work.tried.", AnswerReason = "work.answer.", RuleAnswer = "work.rule.", RuleScope = "work.rule.scope.", AlwaysIn = "work.act.always.in.";
 
     public static Words Say(string key, params (string Name, string Value)[] args) =>
         new(key, args.Length == 0 ? null : args.ToDictionary(a => a.Name, a => a.Value));

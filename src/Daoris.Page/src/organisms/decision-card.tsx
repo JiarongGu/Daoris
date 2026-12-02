@@ -41,7 +41,7 @@ export function DecisionCard({ row, press }: { row: Row; press: Press }) {
       {answered ? <Note>{ui("decision.answered", { act: answered })}</Note> : (<>
         {form ? <Field label={say(form.fieldLabel)} value={typed ?? form.initial ?? ""} lines={form.lines} onChange={setTyped} /> : null}
         <RowActs row={row} press={press} payload={form ? () => ({ [form.field]: typed ?? form.initial ?? "" }) : undefined}
-          done={(_, act) => { setAnswered(say(act.label)); toast("ok", ui("decision.sent", { act: say(act.label) })); }} />
+          done={(_, act) => { const said = say(act.tip ?? act.label); setAnswered(said); toast("ok", ui("decision.sent", { act: said })); }} />
       </>)}
     </Card>
   );

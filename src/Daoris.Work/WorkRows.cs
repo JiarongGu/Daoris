@@ -119,22 +119,28 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
     /// <summary>The payload key of the pattern an owner's "always" keeps, and of a rule's edit in Settings.</summary>
     internal const string PatternField = "pattern";
 
-    /// <summary>The owner's answers: yes and no; to a permission ask, yes once, then (where a rule may name it) always, allowed or reviewed by each role cast at its place,
+    /// <summary>The owner's answers: yes and no; to a permission ask, yes once, then (where a rule may name it) the items of one menu, *Always…*, under each scope: allowed or reviewed by each role cast at its place,
     /// for the asking role in each place a rule may hold (its repository, its room where the place has one, everywhere), then no. Its rule's pattern is the card's field,
     /// prefilled with the suggestion.</summary>
     static IReadOnlyList<Kernel.Rows.Act> Answers(Question a, Func<string?, IReadOnlyList<string>> reviewers) => a.ActKind != PermissionAct.Kind ? YesNo :
     [
         new("yes", WorkWords.Say(WorkWords.ActOnce), true),
         .. a.Suggestion is not { } s ? [] : Policy.Scopes(Casting.Normalize(a.Place)).SelectMany(scope => new string?[] { null }.Concat(reviewers(a.Place)).Select(role =>
-            new Kernel.Rows.Act(Policy.Always + scope.Scope + (role is null ? "" : ":" + role), RuleWords(role is null ? Policy.Allow : Policy.Reviewed + role, s.Role, scope.Place, scope.Scope), true))),
+            new Kernel.Rows.Act(Policy.Always + scope.Scope + (role is null ? "" : ":" + role), role is null ? WorkWords.Say(WorkWords.AlwaysAllow) : new Words(WorkWords.AlwaysReview, null, Said(("reviewer", Wording.Role(role)))),
+                true, Tip: RuleWords(role is null ? Policy.Allow : Policy.Reviewed + role, s.Role, scope.Place, scope.Scope), Menu: WorkWords.Say(WorkWords.Always), Group: scope.Scope == "machine"
+                    ? WorkWords.Say(WorkWords.AlwaysIn + "machine") : new Words(WorkWords.AlwaysIn + (scope.Scope == "room" ? "room" : "place"), null, Said(("place", Wording.Place(scope.Place))))))),
         YesNo[1],
     ];
 
     /// <summary>A rule in words, as the card's always and Settings say it: its answer (allowed, reviewed by a role, asked of the owner) for its role in its scope: the card names a
     /// room as one; Settings, which holds the place alone (a repository's and a workspace's look alike), says it by its name, the machine as everywhere.</summary>
     internal static Words RuleWords(string answer, string role, string place, string? scope = null) => new(WorkWords.Rule, null, Said(
-        ("answer", answer.StartsWith(Policy.Reviewed, StringComparison.Ordinal) ? new Words(WorkWords.RuleReview, null, Said(("reviewer", Wording.Role(answer[Policy.Reviewed.Length..])))) : new Words(WorkWords.RuleAnswer + answer)),
+        ("answer", AnswerWords(answer)),
         ("role", Wording.Role(role)), ("scope", place == "machine" ? new Words(WorkWords.RuleScope + "machine") : new Words(WorkWords.RuleScope + (scope == "room" ? "room" : "place"), null, Said(("place", Wording.Place(place)))))));
+
+    /// <summary>A rule's answer in words: allowed, reviewed by a role, asked of the owner.</summary>
+    internal static Words AnswerWords(string answer) => answer.StartsWith(Policy.Reviewed, StringComparison.Ordinal)
+        ? new(WorkWords.RuleReview, null, Said(("reviewer", Wording.Role(answer[Policy.Reviewed.Length..])))) : new(WorkWords.RuleAnswer + answer);
 
     /// <summary>The field a rule's pattern is typed in: the words that say what a pattern may hold.</summary>
     internal static FormSpec PatternForm(Kernel.Rows.Act send, string pattern) =>

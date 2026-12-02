@@ -120,12 +120,14 @@ public class HolderRowsTests
         Assert.Equal(("yes,no", null), (string.Join(",", card.Acts.Select(a => a.Verb)), card.Form));   // a compound command: once or no, no rule
         var named = Card(asked with { Place = "machine/ws/repo", Suggestion = new("build", "rm -rf build") })[0];
         Assert.Equal(["yes", "always-repository", "always-repository:supervisor", "always-room", "always-room:supervisor", "always-machine", "always-machine:supervisor", "no"], named.Acts.Select(a => a.Verb));
-        var room = named.Acts[4].Label.Parts!;   // always, reviewed by a role cast there, for the asking role in its room: said before the press
+        var (item, room) = (named.Acts[4], named.Acts[4].Tip!.Parts!);   // always, reviewed by a role cast there, for the asking role in its room: said before the press, an item of one menu under its scope
+        Assert.Equal(("work.act.always", "work.act.always.in.room", "ws", "work.act.always.review"), (item.Menu!.Key, item.Group!.Key, item.Group.Parts!["place"].Args!["name"], item.Label.Key));
+        Assert.All(new[] { named.Acts[0], named.Acts[^1] }, act => Assert.True(act.Menu is null && act.Group is null));   // once and no stand as buttons of their own
         Assert.Equal(("work.rule.review", "role.supervisor", "role.build", "work.rule.scope.room", "ws", true), (room["answer"].Key, room["answer"].Parts!["reviewer"].Key, room["role"].Key, room["scope"].Key, room["scope"].Parts!["place"].Args!["name"], named.Acts.All(a => a.Confirm)));
         Assert.Equal(("pattern", "rm -rf build", "always-repository"), (named.Form!.Field, named.Form.Initial, named.Form.Send.Verb));   // every always keeps the field's pattern, prefilled with the suggestion
         var exit = Card(asked with { Place = "machine/repo", Suggestion = new("build", "rm -rf build"), Role = "permissions", ToOwner = false }, "exit")[0].Acts;
         Assert.Equal(["yes", "always-repository", "always-repository:supervisor", "always-machine", "always-machine:supervisor", "no"], exit.Select(a => a.Verb));   // no room where the place has none; the exit is the owner's
-        var scope = exit[1].Label.Parts!["scope"];   // a repository under the machine is no room
+        var scope = exit[1].Tip!.Parts!["scope"];   // a repository under the machine is no room
         Assert.Equal(("work.rule.scope.place", "repo"), (scope.Key, scope.Parts!["place"].Args!["name"]));
         Assert.Equal([("work.kind.line.land", "work.land.detail", "", "work.evidence.land"), ("work.kind.quest.publish", "work.publish.detail", "", "work.evidence.piece"), ("work.land.decide", "work.land.decide.detail", "", "work.evidence.land"), ("work.land.decide", "work.land.decide.exit", "since", "work.evidence.land"), ("work.land.decide", "work.land.decide.vacant", "until", "work.evidence.land"), ("work.kind.change.review", "work.review.exit", "since", "work.evidence.land")], new[] { ("line.land", (string?)null, "owner"), ("quest.publish", null, "owner"), ("line.land", "supervisor", "role"), ("line.land", "supervisor", "exit"), ("line.land", "supervisor", "vacant"), ("change.review", "reader", "exit") }
             .Select(k => Card(asked with { ActKind = k.Item1, Role = k.Item2, ToOwner = k.Item2 is null }, k.Item3))

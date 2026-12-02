@@ -184,7 +184,7 @@ public class SettingsTests
         using (File.Open(System.IO.Path.Combine(s.Path, "risk.json"), FileMode.Open, FileAccess.Read, FileShare.None))
             Assert.Equal(Class.None, Asked("npm run lint").Class);   // from memory: an ask reads no file while the record is as it was
         Assert.All(new[] { Asked("npm run build", "machine/else"), Asked("curl x") }, verdict => Assert.Equal(Class.Owner, verdict.Class));   // nothing matches here: the owner
-        JsonNode Stored() => JsonNode.Parse(File.ReadAllText(System.IO.Path.Combine(s.Path, "risk.json")))!["rules"]!.AsArray().Single(r => (string)r!["pattern"]! == "npm *")!;
+        JsonNode Stored(string pattern = "npm *") => JsonNode.Parse(File.ReadAllText(System.IO.Path.Combine(s.Path, "risk.json")))!["rules"]!.AsArray().Single(r => (string)r!["pattern"]! == pattern)!;
         Assert.Equal(("build", "machine/ws", "allow", work.Actors.Owner.Id, clock.Now, 0), ((string)Stored()["role"]!, (string)Stored()["place"]!, (string)Stored()["answer"]!, (string)Stored()["by"]!, (DateTimeOffset)Stored()["made"]!, (int)Stored()["uses"]!));
         clock.Now += TimeSpan.FromMinutes(1);
         using (new FileStore(s.Path).Lock("risk-write", TimeSpan.Zero))   // held elsewhere: the use is counted and its write waits for the next, never for the lock
@@ -195,14 +195,19 @@ public class SettingsTests
 
         var rule = await RuleOf(feed, "npm *");   // a use never refreshes Settings: the written count does
         var title = rule.Title.Words!;   // as the card's always said it
-        Assert.Equal(("work.rule.allow", "work.rule.scope.place", "ws", "5", "actor.owner", "remove", "set"), (title.Parts!["answer"].Key, title.Parts["scope"].Key, title.Parts["scope"].Parts!["place"].Args!["name"],
-            rule.Detail!.Words!.Args!["uses"], rule.Detail.Words.Parts!["by"].Key, rule.Acts.Single(a => a.Confirm).Verb, rule.Form!.Send.Verb));
+        Assert.Equal(("work.rule.allow", "work.rule.scope.place", "ws", "5", "actor.owner", "answer:owner,answer:role:supervisor,remove", true, "set"), (title.Parts!["answer"].Key, title.Parts["scope"].Key, title.Parts["scope"].Parts!["place"].Args!["name"],
+            rule.Detail!.Words!.Args!["uses"], rule.Detail.Words.Parts!["by"].Key, string.Join(",", rule.Acts.Select(a => a.Verb)), rule.Acts.All(a => a.Confirm), rule.Form!.Send.Verb));   // its answer set to any other, held
+        Assert.Equal(["work.rule.act.answers", "work.rule.act.answers", null], rule.Acts.Select(a => a.Menu?.Key));   // the other answers are one menu's items, Remove a button of its own
         Assert.Equal("work.rule.seed", (await Listed("pwd")).Detail!.Words!.Parts!["by"].Key);   // the seeds are rules of the same list, Daoris's default
         Assert.Equal("work.refused.channel", (await settings.PressAsync(new Press(rule.Id, "set", Said("npm run *", "pattern"), rule.Version, work.Holder()), Ct)).Refusal!.Key);
         Assert.Null((await settings.PressAsync(new Press(rule.Id, "set", Said("npm run *", "pattern"), rule.Version, work.Actors.Owner), Ct)).Refusal);   // saved as edited
         Assert.Equal((Class.None, Class.Owner), (Asked("npm run lint").Class, Asked("npm ci").Class));
         rule = await Listed("npm run *");
+        Assert.Equal("work.refused.channel", (await settings.PressAsync(new Press(rule.Id, "answer:owner", null, rule.Version, work.Holder()), Ct)).Refusal!.Key);
+        Assert.Null((await settings.PressAsync(new Press(rule.Id, "answer:owner", null, rule.Version, work.Actors.Owner), Ct)).Refusal);   // the owner's, with no hand in risk.json
+        Assert.Equal(("owner", Class.Owner, "machine/ws npm run *"), ((string)Stored("npm run *")["answer"]!, Asked("npm run lint").Class, Asked("npm run lint").Rule));   // stored, and the next ask follows it
+        rule = await Listed("npm run *");
         Assert.Null((await settings.PressAsync(new Press(rule.Id, "remove", null, rule.Version, work.Actors.Owner), Ct)).Refusal);
-        Assert.Equal(Class.Owner, Asked("npm run lint").Class);
+        Assert.Equal("no rule", Asked("npm run lint").Rule);
     }
 }

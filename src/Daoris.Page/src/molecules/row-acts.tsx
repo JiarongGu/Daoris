@@ -4,6 +4,7 @@ import { say, ui } from "../core/translate.ts";
 import type { Press } from "../core/views.tsx";
 import { Box } from "../atoms/box.tsx";
 import { ActButton } from "./act-button.tsx";
+import { Menu } from "./menu.tsx";
 import { Note } from "./note.tsx";
 import "./row-acts.css";
 
@@ -21,23 +22,29 @@ export async function sendAct(row: Row, press: Press, verb: string, payload: Rec
 }
 
 /// The acts a row offers (or the `acts` given, the row's own among them), each a button named for its verb (the first primary), and the refusal said whole beside
-/// them, or through `refusal` where the caller says it once for presses of its own too. `payload`, where an act takes the owner's words, is read when the press is
-/// made; `done` hears the reply of a press that was accepted, with the act pressed.
+/// them, or through `refusal` where the caller says it once for presses of its own too. Acts that name one menu are one menu button where the first of them stands,
+/// their items under their group's heading (`09-rows.md`). `payload`, where an act takes the owner's words, is read when the press is made; `done` hears the reply of
+/// a press that was accepted, with the act pressed.
 export function RowActs({ row, press, primary = true, payload, done, acts = row.acts, refusal }: {
   row: Row; press: Press; primary?: boolean; payload?: () => Record<string, string>; done?: (reply: PressReply, act: Act) => void; acts?: Act[];
   refusal?: [string, (words: string) => void];
 }) {
   const own = useState("");
   const [said, tell] = refusal ?? own;
+  const pressed = async (act: Act) => {
+    const reply = await sendAct(row, press, act.verb, payload?.(), tell);
+    if (reply) done?.(reply, act);
+  };
   return (
     <>
       <Box className="row-acts">
-        {acts.map((act, i) => (
-          <ActButton key={act.verb} act={act} primary={primary && i === 0} press={async () => {
-            const reply = await sendAct(row, press, act.verb, payload?.(), tell);
-            if (reply) done?.(reply, act);
-          }} />
-        ))}
+        {acts.map((act, i) => {
+          if (!act.menu) return <ActButton key={act.verb} act={act} primary={primary && i === 0} press={() => pressed(act)} />;
+          const menu = act.menu.key;
+          if (acts.findIndex((a) => a.menu?.key === menu) !== i) return null;
+          return <Menu key={menu} label={say(act.menu)} items={acts.flatMap((a) => a.menu?.key === menu
+            ? [{ label: say(a.label), tip: a.tip ? say(a.tip) : undefined, group: a.group ? say(a.group) : undefined, choose: () => void pressed(a) }] : [])} />;
+        })}
       </Box>
       {refusal ? null : <Note tone="fail">{said}</Note>}
     </>

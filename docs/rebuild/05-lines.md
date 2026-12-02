@@ -64,7 +64,7 @@ public interface ILines
   unit's life, the caller's token ending only its own wait.
 - **Permission asks.** An ask the builder's harness raises (its ask mode does; `full` never asks) is read as a
   command text by `Patterns` (a shell's command; a file tool and the place it names; any other tool, its name and its arguments)
-  and put to Work's one ruler for commands for the `build` role at the line's place (`06-work.md`): there is no second ruler, no
+  and put to Work's one ruler for commands for the `build` role at the line's place (`06-work.md`, D391): there is no second ruler, no
   kind a command is classed into. A rule that allows it passes it at once, with nobody asked, counted by its tool on the rail's
   Calls card; one that gives it a role puts it to that role's holder; none matching, the owner answers on a card that offers a
   rule where one may name the ask (one plain command, never a compound or unparseable one nor one that runs another), its

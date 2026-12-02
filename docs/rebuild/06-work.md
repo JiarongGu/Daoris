@@ -2,7 +2,7 @@
 
 Purpose: keep what the owner asked and what it became, decide by one policy whether an act needs a yes and whose, ask
 every question with five outcomes and a named next party, and ask the owner only what the policy makes theirs. Ceiling:
-2,580 / 1,787 lines (`tools/units.json`), raised by the measured 80 / 37 over the 2,500 / 1,750 the M1 pass set when Work held
+2,598 / 1,794 lines (`tools/units.json`), raised by the measured 98 / 44 over the 2,500 / 1,750 the M1 pass set when Work held
 877 lines and only the holder runner stood open. Since then it holds the holder runner, intake, the supervisor's questions,
 the panel, the bus's requests and timers, Settings' rows and their proposals, and the one ruler for commands (its rules and
 seeds, the owner's card's always, Settings' list), which replaced the command kinds Lines classed. Tests at most 0.7 of
@@ -17,7 +17,7 @@ production. Builders read this note and `06-work-harvest.md`.
   classes every act `owner` and says so once; an unknown class reads `owner`. The record lives in the home, never in a
   repository: a branch cannot loosen it.
 - **The policy changes only by the owner's own act**: a window press or a press through the Host's owner pipe, naming the
-  proposal and its digest; a rule of the one ruler only by the owner's "always" on their card and their *Save* and held *Remove* in
+  proposal and its digest; a rule of the one ruler only by the owner's "always" on their card and their *Save*, answer and held *Remove* in
   Settings. An agent's word, a relayed quote or a file saying "approved" never changes it.
 - **The owner holds no role.** A role is a kind of answering (reader, intake, supervisor); its holder is an agent
   configuration. A role nobody holds is vacant and passes the question up its line (repository, then workspace, then
@@ -98,7 +98,7 @@ its inquiry as its own family and must be the one bound to the question.
   ruler's rules. The judge holds it in memory while the file's time and length are as it read them and it wrote nothing since,
   so an ask reads no file and a change, a hand's among them, is read at once; it records `risk.judged` with the rule and
   revision for each verdict it gives a hold.
-- **One ruler for commands.** A harness's permission ask (to run a command or a tool) is a command text, and one list of rules
+- **One ruler for commands** (D391). A harness's permission ask (to run a command or a tool) is a command text, and one list of rules
   answers it, as Claude Code's own `permissions` do. The text is a shell's command; a file tool and the place it names
   (`Edit build/out.txt`); any other tool, its name and its arguments. Lines reads it (`Patterns`), Work keeps the rules and
   rules. A rule is a pattern on the text (a wildcard: `*` any run of words, `*` inside a word any letters, `{repo}/<glob>` a
@@ -114,7 +114,7 @@ its inquiry as its own family and must be the one bound to the question.
   Claude Code allows unasked: edits and reads inside the copy and its read-only commands (`ls`, `dir`, `pwd`, `cat` and
   `type` of a place in the copy, a `git status|diff|log|show` that writes no file); the record's first write writes them
   out. The owner's card for an ask a rule may name offers yes once, always (allowed, or reviewed by each role cast at its
-  place) for the asking role in its repository, its room (only where its place has one) or everywhere, and no; the rule's
+  place, the items of one menu under each scope) for the asking role in its repository, its room (only where its place has one) or everywhere, and no; the rule's
   pattern is the card's field, prefilled with the narrow suggestion Claude Code's "don't ask again" makes (a tool of
   subcommands' words to its subcommand, and the script a `run` names, then `*`; any other command exactly as asked), which
   the owner may widen. An allow broader than any suggestion (a bare `*`, or one straight after a command) is said on the
@@ -123,7 +123,8 @@ its inquiry as its own family and must be the one bound to the question.
   them), which alone refreshes Settings: a use never rewrites the file each time and never waits (where the record's lock is
   held elsewhere, the count waits for the next write), and a restart loses at most that minute's uses. Settings lists the
   rules in one list (pattern, answer, scope, made, by, last used and uses), with *Save* (the pattern as edited,
-  `rule.changed`) and a held *Remove* (`rule.removed`), the owner's channel alone. Holders answer YES or NO only; the tidy
+  `rule.changed`), a menu (*Change the answer…*) setting each other answer (allowed, the owner, a role cast at its place; `rule.changed`) and a
+  held *Remove* (`rule.removed`), the owner's channel alone. Holders answer YES or NO only; the tidy
   that merges and drops rules comes with the assistant.
 - A question to a role goes to its holder: Delivery's reader requirement and an intake agent both ask through here; the
   holder is resolved from the workspace's casting (a small declared table: role → agent kind and account rule), vacant
