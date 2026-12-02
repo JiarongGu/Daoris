@@ -104,8 +104,11 @@ public interface IRoutes
 /// unit implements it; the composition wires it into the plugins.</summary>
 public interface ISecrets
 {
-    /// <summary>The value set under the name, or null where none is.</summary>
+    /// <summary>The value set under the name, or null where none is or the store will not read.</summary>
     string? Read(string name);
+
+    /// <summary>A secret's name: letters, digits, '-', '_' and '.', the one rule the store keeps a name by and a plugin's manifest asks by.</summary>
+    static bool Named(string name) => name.Length > 0 && name.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.');
 }
 
 /// <summary>The roles a casting row names, the one list: a repository's set-up casts them and the Settings page offers them to the risk policy.</summary>

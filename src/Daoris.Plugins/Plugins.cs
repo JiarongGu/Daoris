@@ -83,6 +83,9 @@ public sealed partial class Plugins : IRoutes, IAsyncDisposable
         return granted;
     }
 
+    /// <summary>Told that the owner kept, replaced or forgot a secret.</summary>
+    public void SecretChanged(string secret) { }
+
     /// <summary>The plugin's own folder for what it keeps, kept across updates; never its sign-in, which comes from the owner's secrets or a CLI's own login (D389).</summary>
     public string DataOf(string id) => Directory.CreateDirectory(Path.Combine(options.Folder, id, "data")).FullName;
 

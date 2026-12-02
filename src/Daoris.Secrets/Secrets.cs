@@ -10,6 +10,8 @@ namespace Daoris.Secrets;
 public sealed record SecretOptions(string Folder, IClock Clock)
 {
     public Func<string, IReadOnlyList<string>> GrantedTo { get; init; } = _ => [];
+    /// <summary>Told the name of a secret kept, replaced or forgotten.</summary>
+    public Action<string> Changed { get; init; } = _ => { };
 }
 
 /// <summary>The owner's secrets (slice S, D389): each name with its value and when it was set, kept in one file of the home on this desktop (`secrets.bin`),

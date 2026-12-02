@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Daoris.Host;
+using Daoris.Plugins.Tests;
 using Daoris.Views;
 using Shenora.Core.Events;
 using Shenora.Core.Ipc;
@@ -29,6 +30,7 @@ public class SweepTests
         string[][] steps = [["account", "add", "claude-code", "a"], ["account", "sign-in", "a"], ["plugin", "add", rig.Plugin()], ["repo", "add", "r", rig.Repo()]];
         foreach (var step in steps) await rig.Owner(step);
         await rig.Owner("plugin", "on", "stub", Daoris.Plugins.Manifest.Read(rig.Plugin()).Digest);
+        await rig.OpenShowingAsync("studio", "the secret granted to the plugin switched on", r => (string?)r["id"] == "secret/github-token" && $"{r["detail"]?["words"]?["args"]?["granted"]}" == "stub (opening pull requests)");
 
         var studio = (await rig.OpenShowingAsync("studio", "the plugin's row", r => $"{r["title"]?["authored"]}".Contains(Marker))).ToJsonString();
         await rig.Owner("ask", "r", "Add b.txt\nstub:build b.txt feature");
@@ -46,7 +48,7 @@ public class SweepTests
         {
             Assert.DoesNotContain(value, rows);
             Assert.DoesNotContain(value, studio);
-            Assert.Empty(Scratch.Holding(rig.Root, value));   // the store, logs, journal, facts, the repository, and the agents' prompts and environments
+            Assert.Empty(Leaks.In(rig.Root, value));   // in any form: the store, logs, journal, facts, the repository, and the agents' prompts and environments
         }
     }
 }

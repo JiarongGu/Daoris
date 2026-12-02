@@ -1,9 +1,11 @@
-using System.Text;
 using System.Text.Json;
 using Daoris.Kernel;
 using Daoris.Kernel.Rows;
 using Daoris.Kernel.Tests;
+using Daoris.Plugins;
+using Daoris.Plugins.Tests;
 using Xunit;
+using PluginsUnit = Daoris.Plugins.Plugins;
 
 namespace Daoris.Secrets.Tests;
 
@@ -16,6 +18,7 @@ public class SecretsTests
         public readonly string Root = Scratch.Folder("secrets-tests");
         public readonly FakeClock Clock = new();
         public readonly Actors Actors;
+        public readonly List<string> Changed = [];
         public Secrets Secrets;
 
         public Rig()
@@ -24,8 +27,8 @@ public class SecretsTests
             Secrets = Open();
         }
 
-        /// <summary>The store over the rig's folder, as a start of the host opens it; the stub plugin is granted github-token.</summary>
-        public Secrets Open() => new(new SecretOptions(Path.Combine(Root, "secrets"), Clock) { GrantedTo = name => name == "github-token" ? ["stub (opening pull requests)"] : [] });
+        /// <summary>The store over the rig's folder, as a start of the host opens it, telling the rig each secret it changes.</summary>
+        public Secrets Open() => new(new SecretOptions(Path.Combine(Root, "secrets"), Clock) { Changed = Changed.Add });
 
         public Task<Answer> Press(string row, string verb, object? payload, Actor by) =>
             Secrets.Rows.PressAsync(new Press(row, verb, payload is null ? null : JsonSerializer.SerializeToElement(payload), By: by), Bound);
@@ -44,16 +47,27 @@ public class SecretsTests
 
         var row = Scratch.Snapshot(rig.Secrets.Rows).Single(r => r.Id == "secret/github-token");
         Assert.Equal("github-token", row.Title.Authored);
-        Assert.Equal("stub (opening pull requests)", row.Detail!.Words!.Args!["granted"]);
-        Assert.Equal(rig.Clock.Now, row.Since);
+        Assert.Equal((new Words("secrets.row.alone"), rig.Clock.Now), (row.Detail!.Words, row.Since));   // when, as a time the reader's window draws; granted to: the sweep's
         Assert.DoesNotContain("a-known-value", JsonSerializer.Serialize(row));
         Assert.True(row.Form!.Secret is "value" && row.Acts.Single(a => a.Verb == "forget").Confirm);   // replaced through a masked field; forgotten by a held press
-        Assert.Empty(Scratch.Holding(rig.Root, "a-known-value"));   // encrypted at rest
+        Assert.Empty(Leaks.In(rig.Root, "a-known-value"));   // encrypted at rest
         Assert.Equal("a-known-value", rig.Open().Read("github-token"));   // and kept across a start
     }
 
+    [Theory]
+    [InlineData("a token", "v", "secrets.refused.name")]
+    [InlineData("api-key", " ", "secrets.refused.value")]
+    [InlineData(" api-key ", " a value with its spaces ", null)]   // the name is trimmed, never the value
+    public async Task A_secret_is_kept_under_a_plain_name_with_a_value_as_it_was_given(string name, string value, string? refused)
+    {
+        using var rig = new Rig();
+
+        Assert.Equal(refused, (await rig.Press("composer/secret", "set", new { name, value }, rig.Actors.Owner)).Refusal?.Key);
+        Assert.Equal(refused is null ? value : null, rig.Secrets.Read(name.Trim()));
+    }
+
     [Fact]
-    public async Task Replace_and_forget_are_the_owners_alone_and_forget_takes_it_from_the_store()
+    public async Task Replace_and_forget_are_the_owners_alone_on_a_secrets_own_row_and_each_change_reaches_the_plugins()
     {
         using var rig = new Rig();
         await rig.Press("composer/secret", "set", new { name = "api-key", value = "first" }, rig.Actors.Owner);
@@ -61,12 +75,40 @@ public class SecretsTests
 
         Assert.NotNull((await rig.Press("secret/api-key", "replace", new { value = "an-agents" }, agent)).Refusal);
         Assert.NotNull((await rig.Press("secret/api-key", "forget", null, agent)).Refusal);
+        Assert.Equal("secrets.refused.verb", (await rig.Press("composer/secret", "replace", new { name = "api-key", value = "by-the-form" }, rig.Actors.Owner)).Refusal?.Key);
+        Assert.Equal("secrets.refused.verb", (await rig.Press("secret/api-key", "set", new { value = "set-on-its-row" }, rig.Actors.Owner)).Refusal?.Key);
         Assert.Null((await rig.Press("secret/api-key", "replace", new { value = "second" }, rig.Actors.Owner)).Refusal);
         Assert.Equal("second", rig.Secrets.Read("api-key"));
 
         Assert.Null((await rig.Press("secret/api-key", "forget", null, rig.Actors.Owner)).Refusal);
         Assert.Null(rig.Open().Read("api-key"));
         Assert.DoesNotContain(Scratch.Snapshot(rig.Secrets.Rows), r => r.Id == "secret/api-key");
+        Assert.Equal(["api-key", "api-key", "api-key"], rig.Changed);   // kept, replaced, forgotten: a plugin that names it is ended and asks again
+    }
+
+    [Fact]
+    public async Task A_store_that_will_not_read_is_one_row_whose_held_start_over_sets_it_aside_and_the_plugins_built_over_it_still_start()
+    {
+        using var rig = new Rig();
+        var bus = new Bus(Path.Combine(rig.Root, "bus"), rig.Clock, rig.Actors.Mint(ActorKind.Job, null, false, new ActorScope("bus")));
+        PluginOptions Wired() => new(Path.Combine(rig.Root, "plugins"), bus, rig.Actors, rig.Clock) { Secrets = rig.Secrets, Granted = rig.Secrets.Refresh };   // as the host's units build them
+        var source = Directory.CreateDirectory(Path.Combine(rig.Root, "quiet")).FullName;
+        File.WriteAllText(Path.Combine(source, "plugin.json"), """{ "id": "quiet", "version": "1.0.0", "wire": 1 }""");
+        await using (var first = new PluginsUnit(Wired())) first.Add(source, rig.Actors.Owner);
+        File.WriteAllBytes(Path.Combine(rig.Root, "secrets", "secrets.bin"), [1, 2, 3]);
+        rig.Secrets = rig.Open();
+
+        await using var plugins = new PluginsUnit(Wired());   // attaching its plugin tells the secrets' rows again
+        var row = Assert.Single(Scratch.Snapshot(rig.Secrets.Rows));
+        var agent = rig.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("build"));
+
+        Assert.Equal(("secrets.store.unread", true), (row.Title.Words?.Key, row.Acts.Single(a => a.Verb == "start-over").Confirm));
+        Assert.Null(rig.Secrets.Read("github-token"));   // a plugin that asks is refused, saying why
+        Assert.Equal("secrets.refused.unread", (await rig.Press("composer/secret", "set", new { name = "a", value = "b" }, rig.Actors.Owner)).Refusal?.Key);
+        Assert.NotNull((await rig.Press(row.Id, "start-over", null, agent)).Refusal);
+        Assert.Null((await rig.Press(row.Id, "start-over", null, rig.Actors.Owner)).Refusal);
+        Assert.Equal([1, 2, 3], File.ReadAllBytes(Assert.Single(Directory.GetFiles(Path.Combine(rig.Root, "secrets"), "*.unread"))));   // set aside, never deleted
+        Assert.Equal(["composer/secret"], Scratch.Snapshot(rig.Secrets.Rows).Select(r => r.Id));   // and an empty store
     }
 }
 
@@ -84,24 +126,6 @@ static class Scratch
     {
         try { Directory.Delete(folder, true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
-
-    /// <summary>Every file under the folder whose bytes hold the value, as UTF-8 or as UTF-16; a file another process holds is read through its share.</summary>
-    public static List<string> Holding(string folder, string value) =>
-    [
-        .. Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Where(file =>
-        {
-            byte[] bytes;
-            try
-            {
-                using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                using var copy = new MemoryStream();
-                stream.CopyTo(copy);
-                bytes = copy.ToArray();
-            }
-            catch (IOException) { return false; }   // a file gone between the listing and the read
-            return bytes.AsSpan().IndexOf(Encoding.UTF8.GetBytes(value)) >= 0 || bytes.AsSpan().IndexOf(Encoding.Unicode.GetBytes(value)) >= 0;
-        }),
-    ];
 
     /// <summary>The rows a source holds now: its watch's snapshot, read until the watch would wait for a change.</summary>
     public static List<Row> Snapshot(IRowSource source)

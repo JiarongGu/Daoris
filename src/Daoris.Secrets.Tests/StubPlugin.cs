@@ -1,11 +1,13 @@
+using System.Text;
 using System.Text.Json.Nodes;
 
 namespace Daoris.Secrets.Tests;
 
 /// <summary>The sweep's stub plugin: this assembly run as `dotnet Daoris.Secrets.Tests.dll stub echo`. At its start it asks for the secret it was granted
 /// (`github-token`) and one it was not (`other-token`) by `secret.read@1`, each answered over its stdio by the request's id, and says whether the value it
-/// was handed is anywhere in its environment or its arguments. Then it echoes the value everywhere a plugin can: its error stream, a fact it emits, the title
-/// of its one row, and the words of its route's answers (a perform refused, and a state that says what was done was abandoned, so the supervisor is asked).</summary>
+/// was handed is anywhere in its environment or its arguments. Then it echoes the value everywhere a plugin can: its error stream (URI-escaped and in base64
+/// after `user:` as well), a fact it emits, the title of its one row, and the words of its route's answers (a perform refused, and a state that says what was
+/// done was abandoned, so the supervisor is asked).</summary>
 static class StubPlugin
 {
     static readonly Queue<JsonObject> Read = [];
@@ -19,7 +21,7 @@ static class StubPlugin
         var other = (string?)Ask("other-token")?["error"]?["message"] ?? "it was handed";
         var held = value.Length == 0 || Environment.GetEnvironmentVariables().Values.Cast<object?>().Any(v => $"{v}".Contains(value)) || Environment.GetCommandLineArgs().Any(a => a.Contains(value));
         var said = $"token {value}; in its environment: {(held ? "yes" : "no")}; other-token: {other}";
-        Console.Error.WriteLine($"stub plugin read its token {value}");
+        Console.Error.WriteLine($"stub plugin read its token {value} {Uri.EscapeDataString(value)} {Convert.ToBase64String(Encoding.UTF8.GetBytes("user:" + value))}");
         Send(new JsonObject { ["method"] = "emit", ["params"] = new JsonObject { ["kind"] = "read@1", ["subject"] = $"token {value}" } });
         while (Next() is { } frame)
         {

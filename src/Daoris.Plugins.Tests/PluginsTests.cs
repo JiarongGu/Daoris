@@ -18,6 +18,7 @@ public class PluginsTests
     [InlineData("outside", "outside its app folder")]
     [InlineData("reserved", "reserved")]
     [InlineData("purpose", "what it is for")]
+    [InlineData("secret-name", "not a secret's name")]
     public async Task A_manifest_that_does_not_read_is_refused_and_nothing_runs(string fault, string reason)
     {
         await using var rig = new Rig();
@@ -29,6 +30,7 @@ public class PluginsTests
             "outside" => """{ "id": "stub", "version": "1.0.0", "wire": 1, "command": [ "${data}/run.exe" ], "routes": [ { "name": "land" } ] }""",
             "reserved" => Rig.Manifest("ok").Replace("\"id\": \"stub\"", "\"id\": \"held\""),   // the unit's own folder beside the plugins'
             "purpose" => Rig.Manifest("ok", extra: """, "secrets": [ { "name": "github-token" } ]"""),   // the owner's switch names what a secret is for
+            "secret-name" => Rig.Manifest("ok", extra: """, "secrets": [ { "name": "a token", "for": "x" } ]"""),   // one the store could never keep
             _ => """{ "id": "stub", "version": "1.0.0", "wire": 1, "routes": [ { "name": "land" } ] }""",
         };
         var refused = Assert.Throws<PluginRefusedException>(() => rig.Plugins.Add(rig.Source(manifest), rig.Owner));

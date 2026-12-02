@@ -96,7 +96,7 @@ public class PlacesTests
         var home = Region(Places.Of("home", Studio, Noon, Places.Tail), "region/side").Sections;
         var session = Region(Places.Of("session/b", Studio, Noon, Places.Tail), "region/side").Sections;
 
-        Assert.Equal(["side/accounts", "side/repositories"], studio.Select(s => s.Id));
+        Assert.Equal(["side/accounts", "side/repositories", "side/secrets"], studio.Select(s => s.Id));
         Assert.All(studio, s => Assert.Equal("studio", s.Opens));
         Assert.Equal(["acct-a", "acct-b"], studio[0].Members);   // the count a link states is its section's members
         Assert.Equal(["side/moving"], home.Select(s => s.Id));
