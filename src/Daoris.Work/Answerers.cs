@@ -19,6 +19,9 @@ public sealed record Places(Func<RepoId, string>? OfRepo = null, Func<RunId, IRe
 /// `run/commit`), so an answer about one candidate is never read for the next.</summary>
 public sealed class Answerers(Work work, Places? places = null, IClock? clock = null) : IAnswerers
 {
+    /// <summary>The act of landing a run's candidate on its line; the owner's card for it decides on the repository and the commit, as its evidence.</summary>
+    public const string Land = "line.land";
+
     readonly Places where = places ?? new();
     readonly IClock time = clock ?? new SystemClock();
     readonly ConcurrentDictionary<string, Actor> runs = new();
@@ -30,7 +33,8 @@ public sealed class Answerers(Work work, Places? places = null, IClock? clock = 
         var (place, deadline, subject) = (where.Of(repo), work.PastVacancy(time.Now), $"{run.Value}/{commit}");   // asked whoever holds the role: one nobody holds waits vacant, and its exit reaches the owner
         var question = role == "owner"   // the policy made landing these paths the owner's: theirs at once, never a role's vacancy first
             ? new Question($"delivery:{run.Value}", "none", null, true, $"Land {repo.Value}'s change {commit[..Math.Min(7, commit.Length)]} on its line?", "the change lands on the line",
-                "the change does not land and the run stops", "the line's session, where its builder made the change", "the risk policy makes landing these paths the owner's", deadline, subject) { ActKind = "line.land" }
+                "the change does not land and the run stops", "the line's session, where its builder made the change", "the risk policy makes landing these paths the owner's", deadline, subject)
+                { ActKind = Land, Evidence = $"{repo.Value} {commit}" }
             : new Question($"delivery:{run.Value}", "none", role, false, $"{role}: {why}", ifYes, ifNo, "", "", deadline, subject);
         question = question with { Place = place, Makers = where.Makers(run) };
         return (await work.AskAsync(question, Asker(run), ct)).Value;   // the one asked before while its answer is untaken
@@ -41,7 +45,7 @@ public sealed class Answerers(Work work, Places? places = null, IClock? clock = 
     public async Task TakeAsync(RunId run, string question, CancellationToken ct) => await work.TakeAnswerAsync(new QuestionId(question), Asker(run), ct);
 
     public bool NeedsOwner(RepoId repo, string line, IReadOnlyList<string> paths) =>
-        work.Judge(new Act("line.land", where.Of(repo), $"line:{line}", paths)).Class == Class.Owner;
+        work.Judge(new Act(Land, where.Of(repo), $"line:{line}", paths)).Class == Class.Owner;
 }
 
 /// <summary>The kernel's casting ports, answered by this unit: the cast row of a role at a repository's place, read afresh on each call, and the rows a

@@ -48,20 +48,13 @@ public class JudgeTests
     }
 
     [Fact]
-    public void Each_verdict_given_to_a_hold_is_recorded_and_a_pass_is_not()
+    public async Task A_policy_change_is_accepted_only_through_the_owners_channel_naming_the_proposals_digest_and_a_verdict_given_to_a_hold_is_recorded()
     {
         using var s = new Scratch();
         var work = s.Work();
         Judged(work, "work.done");
         Judged(work, "data.delete");
-        Assert.Equal(1, Said(s, "risk.judged"));
-    }
-
-    [Fact]
-    public async Task A_policy_change_is_accepted_only_through_the_owners_channel_naming_the_proposals_digest()
-    {
-        using var s = new Scratch();
-        var work = s.Work();
+        Assert.Equal(1, Said(s, "risk.judged"));   // a pass is not
         var proposal = await work.ProposeAsync([new("work.done", "machine", "owner", null)], Ct);
 
         foreach (var channel in new[] { work.Actors.Mint(ActorKind.Agent, null, false, new ActorScope()), Actor.Anonymous })
@@ -116,7 +109,7 @@ public class JudgeTests
     }
 
     [Fact]
-    public async Task Accepting_recomputes_the_digest_from_the_rows_as_stored()
+    public async Task Accepting_recomputes_the_digest_from_the_rows_as_stored_and_the_policy_change_kind_is_fixed()
     {
         using var s = new Scratch();
         var work = s.Work();
@@ -126,13 +119,7 @@ public class JudgeTests
 
         await Assert.ThrowsAsync<WorkRefusedException>(() => work.AcceptAsync(proposal.Id, proposal.Digest, work.Actors.Owner, Ct));
         Assert.False(File.Exists(Path.Combine(s.Path, "risk.json")));
-    }
-
-    [Fact]
-    public async Task The_policy_change_kind_is_fixed()
-    {
-        using var s = new Scratch();
-        await Assert.ThrowsAsync<WorkRefusedException>(() => s.Work().ProposeAsync([new("policy.change", "machine", "none", null)], Ct));
+        await Assert.ThrowsAsync<WorkRefusedException>(() => work.ProposeAsync([new("policy.change", "machine", "none", null)], Ct));
     }
 
     static int Said(Scratch s, string type) =>

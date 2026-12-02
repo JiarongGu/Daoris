@@ -140,7 +140,7 @@ public class QuestionTests
         var row = await TheRow(work, id);
         Assert.Equal((RowState.NeedsYou, Deadline), (row.State, row.Deadline));
         Assert.Equal(["yes", "no"], row.Acts.Select(a => a.Verb));
-        Assert.Contains("it ships", row.Detail!.Words!.Args!["ifYes"]);
+        Assert.Equal(("work.kind.history.rewrite", false), (row.Title.Words!.Key, System.Text.Json.JsonSerializer.Serialize(row).Contains("it ships")));   // the asker's English is its holder's prompt's, never the owner's card
         Assert.Equal("work.refused.owner-only", await Refusal(() => work.AnswerAsync(id, Outcome.Pass, "no", work.Holder(), Ct)));   // it takes the owner's channel alone
 
         var pressed = await work.Rows.Single(r => r.Kind == "question").PressAsync(new Press(row.Id, "yes", null), Ct);
@@ -157,7 +157,24 @@ public class QuestionTests
         Assert.Equal("work.refused.not-owners", await Refusal(() => work.AskAsync(ToOwner(act: null), Ct)));
         Assert.Equal("work.refused.not-owners", await Refusal(() => work.AskAsync(ToOwner(act: "line.land"), Ct)));   // the seed passes it
         Assert.Equal("work.refused.not-owners", await Refusal(() => work.AskAsync(ToOwner(act: "made.up"), Ct)));    // unknown kinds read owner, but are no act
-        await work.AskAsync(ToOwner(act: "data.delete"), Ct);
+        var cut = await work.AskAsync(ToOwner(act: "data.delete") with { Evidence = new string('x', 70_000) }, Ct);
+        var well = (await Rows.Of(work, "question", 2))[$"evidence/{cut.Value}"];
+        Assert.Equal((65_536, "work.evidence.cut", "70000", "65536"), (well.Title.Authored!.Length, well.Detail!.Words!.Key, well.Detail.Words.Args!["length"], well.Detail.Words.Args["shown"]));   // past its bound, the card says how long it was
+    }
+
+    [Fact]
+    public void A_subjects_earlier_questions_are_counted_once_a_change_so_asking_for_each_lines_count_reads_no_log()
+    {
+        using var s = new Scratch();
+        var web = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web);
+        var facts = Enumerable.Range(0, 300).SelectMany(i => new[] { new QuestionFact("asked", $"n{i}", $"k{i}", ToOwner() with { Subject = $"l{i % 4}/{i}" }, "owner"), new QuestionFact("opened", $"n{i}"),
+            new QuestionFact("answered", $"n{i}", Outcome: Outcome.Pass, Words: "yes", By: "owner", Tier: "owner") });   // three hundred questions as the log holds them, about four lines
+        File.WriteAllText(Path.Combine(s.Path, "questions.jsonl"), string.Concat(facts.Select((fact, n) => System.Text.Json.JsonSerializer.Serialize(new { seq = n + 1L, at = Deadline, fact }, web) + "\n")));
+        var work = s.Work();
+        Assert.Equal(220, Enumerable.Range(0, 5).Sum(l => work.QuestionsEarlier($"l{l}")));
+        var reads = work.LogReads;
+        Assert.Equal([55L, 55L, 55L, 55L, 0L], Enumerable.Range(0, 5).Select(l => work.QuestionsEarlier($"l{l}")));   // what a refresh of the lines asks, line by line
+        Assert.Equal((1, 1), (reads, work.LogReads));
     }
 
     [Fact]
@@ -265,7 +282,7 @@ public class QuestionTests
         clock.Now = Deadline.AddMinutes(1);
 
         var answered = await waiting.WaitAsync(TimeSpan.FromSeconds(20));
-        Assert.Equal((id, Outcome.TimedOut), (answered.Id, answered.Outcome));
+        Assert.Equal((id, Outcome.TimedOut, "deadline"), (answered.Id, answered.Outcome, answered.Reason));   // said by its reason, never as an answerer's words
         life.Cancel();
         await bus;
     }

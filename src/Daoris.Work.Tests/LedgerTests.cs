@@ -10,39 +10,38 @@ public class LedgerTests
     static readonly RepoId Repo = new("alpha");
     static BoundWitness Landed(QuestId q, string tip = "abc123") => new(q, "main", tip, Landing.Landed);
 
-    static async Task<(Work Work, QuestId Quest)> Published(Scratch s, string words = "Make the thing, 做好它")
+    static async Task<(Work Work, QuestId Quest)> Published(Scratch s, FakeClock? clock = null)
     {
-        var work = s.Work();
-        var ask = await work.AskAsync(words, [new Requirement("it works", "a green test")], Ct);
+        var work = s.Work(clock);
+        var ask = await work.AskAsync("Make the thing, 做好它", [new Requirement("it works", "a green test")], Ct);
         return (work, await work.PublishAsync(ask, Repo, "the thing", "build it", Ct));
     }
 
     [Fact]
-    public async Task An_ask_keeps_the_owners_words_verbatim_and_publishing_it_makes_an_open_quest()
+    public async Task An_ask_keeps_the_owners_words_verbatim_publishing_it_makes_an_open_quest_of_a_title_no_other_has_and_a_question_about_else_sends_it_no_more()
     {
         using var s = new Scratch();
-        var (work, quest) = await Published(s);
+        var clock = new FakeClock();
+        var (work, quest) = await Published(s, clock);
 
         var ask = (await Rows.Of(work, "ask", 1)).Values.Single();
-        Assert.Equal("Make the thing, 做好它", ask.Title.Authored);
+        Assert.Equal(("Make the thing, 做好它", clock.Now), (ask.Title.Authored, ask.Evidence.AsOf));
         Assert.Equal([$"quest/{quest.Value}"], ask.Children);
         var row = (await Rows.Of(work, "quest", 1))[$"quest/{quest.Value}"];
-        Assert.Equal("the thing", row.Title.Authored);
-        Assert.Equal(RowState.Waiting, row.State);
+        Assert.Equal(("the thing", RowState.Waiting), (row.Title.Authored, row.State));
+        await Assert.ThrowsAsync<WorkRefusedException>(() => work.PublishAsync(new AskId(ask.Id[4..]), Repo, " The Thing ", "again", Ct));   // one title is one quest
+        using var bound = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        var asks = work.Rows.Single(r => r.Kind == "ask").Watch(bound.Token).GetAsyncEnumerator(bound.Token);
+        Assert.True(await asks.MoveNextAsync());
+        clock.Now += TimeSpan.FromHours(1);
+        await work.AskAsync(new Question("t", "m", "reader", false, "else?", "", "", "", "", clock.Now.AddHours(1), "elsewhere"), Ct);
+        var next = await work.AskAsync("a second ask", [], Ct);
+        Assert.True(await asks.MoveNextAsync());
+        Assert.Equal($"ask/{next.Value}", ((Upserted)asks.Current).Row.Id);   // the unchanged ask was not sent again
     }
 
     [Fact]
-    public async Task One_title_is_one_quest()
-    {
-        using var s = new Scratch();
-        var (work, _) = await Published(s);
-        var ask = new AskId((await Rows.Of(work, "ask", 1)).Keys.Single()[4..]);
-
-        await Assert.ThrowsAsync<WorkRefusedException>(() => work.PublishAsync(ask, Repo, " The Thing ", "again", Ct));
-    }
-
-    [Fact]
-    public async Task Of_two_takers_racing_one_wins_and_the_winner_taking_again_is_told_it_holds_the_quest()
+    public async Task Of_two_takers_racing_one_wins_the_winner_taking_again_is_told_it_holds_the_quest_and_a_fresh_instance_folds_the_same()
     {
         using var s = new Scratch();
         var (work, quest) = await Published(s);
@@ -55,7 +54,9 @@ public class LedgerTests
         Assert.False(await work.TakeAsync(quest, winner == "a" ? "b" : "a", Ct));
         Assert.Equal([(quest, Repo)], work.Held(winner));   // what a restart starts again where its start was cut short
         Assert.Empty(work.Held(winner == "a" ? "b" : "a"));
-        Assert.Equal(RowState.Working, (await Rows.Of(work, "quest", 1)).Values.Single().State);
+        var again = s.Work();
+        Assert.False(await again.TakeAsync(quest, "c", Ct));
+        Assert.Equal(RowState.Working, (await Rows.Of(again, "quest", 1)).Values.Single().State);
     }
 
     [Fact]
@@ -105,17 +106,5 @@ public class LedgerTests
         var row = (await Rows.Of(work, "quest", 1)).Values.Single();
         Assert.Equal(RowState.Off, row.State);
         Assert.Equal("not ours", row.Detail!.Authored);
-    }
-
-    [Fact]
-    public async Task A_fresh_instance_over_the_same_home_folds_the_same_states()
-    {
-        using var s = new Scratch();
-        var (work, quest) = await Published(s);
-        await work.TakeAsync(quest, "a", Ct);
-
-        var again = s.Work();
-        Assert.False(await again.TakeAsync(quest, "b", Ct));
-        Assert.Equal(RowState.Working, (await Rows.Of(again, "quest", 1)).Values.Single().State);
     }
 }

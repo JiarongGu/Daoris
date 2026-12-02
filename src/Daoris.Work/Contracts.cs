@@ -4,7 +4,11 @@ using Daoris.Kernel.Rows;
 namespace Daoris.Work;
 
 /// <summary>Where the home is (risk.json and the logs live under it, never in a repository), and the bus the composition shares.</summary>
-public sealed record WorkOptions(string Home, Bus Bus, IClock? Clock = null, IActors? Actors = null);
+public sealed record WorkOptions(string Home, Bus Bus, IClock? Clock = null, IActors? Actors = null)
+{
+    /// <summary>Whether a subject's own row has left the window (a delivery run finished a day ago, as Delivery says): its ended questions leave with it.</summary>
+    public Func<string, bool>? Gone { get; init; }
+}
 
 public sealed record AskId(string Value);
 /// <summary>The owner's words and what a done must show.</summary>
@@ -59,8 +63,10 @@ public interface IWork
     /// <summary>To a role's holder, up its line when vacant, or to the owner; the final exit when nobody can answer. Asked as <paramref name="asker"/>,
     /// the minted actor of whoever asks (a run's, an intake's, a part's), recorded on the question; an actor this home never minted asks nothing.</summary>
     Task<QuestionId> AskAsync(Question question, Actor asker, CancellationToken ct);
-    /// <summary>How many of a subject's ended questions (a line's, a run's, an ask's) no row shows: its row counts them.</summary>
+    /// <summary>How many of a subject's ended questions (a line's, an ask's) no row shows: its row counts them. Counted once a change, so asking line by line reads nothing.</summary>
     long QuestionsEarlier(string subject);
+    /// <summary>Raised after a change of the questions moved a subject's count of earlier questions, so a row that shows it is built again then.</summary>
+    event Action? EarlierChanged;
     /// <summary>The actor is the one the channel the answer came through was opened to, never named in the answer. The owner's questions take the owner;
     /// an answer from a family of the asker or of a maker of the work judged is refused as `own-work`. Tier is what the answering session ran on.</summary>
     Task AnswerAsync(QuestionId id, Daoris.Kernel.Outcome outcome, string words, Actor by, CancellationToken ct, string? tier = null);

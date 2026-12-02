@@ -39,8 +39,10 @@ static class AskPage
         var extra = new List<Row>();
         IReadOnlyList<string> Put(IEnumerable<Row> made) { var list = made.ToList(); extra.AddRange(list); return [.. list.Select(r => r.Id)]; }
 
-        // The owner's words, as they spoke them, and what the ask stands at.
-        var head = Put([Made($"head/{asked}", "head", Shape.Line, Text.Of("views.ask.title"), ask.Detail, ask.State, null, ask.Since, null, ask.Evidence, [], asked)]);
+        // The owner's words, as they spoke them, and what the ask stands at, with how many of the questions about it Work no longer shows.
+        var head = Put([Made($"head/{asked}", "head", Shape.Line, Text.Of("views.ask.title"), ask.Detail, ask.State, null, ask.Since, null, ask.Evidence, [], asked),
+            .. ask.Figures?.GetValueOrDefault("questions-earlier") is > 0 and var n ? [Made($"questions/earlier/{asked}", "earlier", Shape.Fact,
+                Text.Of("views.questions.earlier", new Dictionary<string, string> { ["count"] = n.ToString(System.Globalization.CultureInfo.InvariantCulture) }), null, RowState.Idle, null, null, null, ask.Evidence, [], asked)] : Array.Empty<Row>()]);
         var words = Put([Made($"words/{asked}", "words", Shape.SaidOwner, ask.Title, null, RowState.Idle, null, ask.Since, null, ask.Evidence, [], asked)]);
 
         // A requirement and its proofs; a proof opens the line that gave it where that line exists.

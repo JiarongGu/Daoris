@@ -18,7 +18,7 @@ public class HolderRowsTests
     [Fact]
     public void A_requirement_is_met_when_every_quest_landed_and_each_quest_stands_under_it_as_a_proof_in_the_order_published_with_how_and_when_it_is_known_and_an_ask_and_a_quest_say_when_and_where()
     {
-        var open = WorkRows.NeedRows([Ask], [Quest("q1", "api", Phase.Done, "main@abcdef0123"), Quest("q2", "docs", Phase.Open)], T);
+        var open = WorkRows.NeedRows([Ask], [Quest("q1", "api", Phase.Done, "main@abcdef0123"), Quest("q2", "docs", Phase.Open)]);
         var first = Assert.Single(open, r => r.Id == "need/a1/0");
         Assert.Equal((RowState.Working, "the file opens", "proof/a1/0/q1,proof/a1/0/q2"), (first.State, first.Detail!.Authored, string.Join(",", first.Children)));
         var landed = Assert.Single(open, r => r.Id == "proof/a1/0/q1");
@@ -27,12 +27,12 @@ public class HolderRowsTests
         Assert.Equal(("read", RowState.Waiting), (waiting.Evidence.How, waiting.State));
 
         // Every quest landed: the requirement reads that its quests landed, as read; nothing has checked what it should show.
-        var done = WorkRows.NeedRows([Ask], [Quest("q1", "api", Phase.Done, "main@abcdef0123"), Quest("q2", "docs", Phase.Done, "main@1234567890")], T).Where(r => r.Kind == "need").ToList();
-        Assert.All(done, r => Assert.Equal((RowState.Done, "read"), (r.State, r.Evidence.How)));
+        var done = WorkRows.NeedRows([Ask], [Quest("q1", "api", Phase.Done, "main@abcdef0123"), Quest("q2", "docs", Phase.Done, "main@1234567890")]).Where(r => r.Kind == "need").ToList();
+        Assert.All(done, r => Assert.Equal((RowState.Done, "read", T.AddMinutes(9)), (r.State, r.Evidence.How, r.Evidence.AsOf)));   // as of its newest quest, never the moment it was read
         Assert.Equal(("work.need.landed", "the file opens", "work.need.landed.bare"), (done[0].Detail!.Words!.Key, done[0].Detail!.Words!.Args!["shows"], done[1].Detail!.Words!.Key));
-        Assert.All(WorkRows.NeedRows([Ask], [Quest("q1", "api", Phase.Done, "main@abcdef0123"), Quest("q2", "docs", Phase.Declined)], T).Where(r => r.Kind == "need"), r => Assert.Equal(RowState.Failed, r.State));
+        Assert.All(WorkRows.NeedRows([Ask], [Quest("q1", "api", Phase.Done, "main@abcdef0123"), Quest("q2", "docs", Phase.Declined)]).Where(r => r.Kind == "need"), r => Assert.Equal(RowState.Failed, r.State));
 
-        Assert.Equal((T, "api"), (WorkRows.AskRows([Ask], [], T).Single().Since, WorkRows.QuestRows([Quest("q1", "api", Phase.Open)], T).Single().Class));
+        Assert.Equal((T, T, "api"), (WorkRows.AskRows([Ask], []).Single().Since, WorkRows.NeedRows([Ask], []).First().Evidence.AsOf, WorkRows.QuestRows([Quest("q1", "api", Phase.Open)], T).Single().Class));
     }
 
     [Fact]
@@ -74,35 +74,36 @@ public class HolderRowsTests
         var talk = WorkRows.QuestionRows([answered], t, Who, Own, id => id == "builder");
         var exits = WorkRows.QuestionRows([q with { Held = "exit", Tried = [new Tried("reviewer", "m", "turn"), new Tried("supervisor", "m", "unset")] }], t, Who, Own, _ => true);
         var exit = exits.Single(r => r.Kind == "question");
-        var rows = WorkRows.RequestRows([q], requests.GetValueOrDefault, Who, Own, _ => null).OrderBy(r => r.Id, StringComparer.Ordinal).ToList();
+        var rows = WorkRows.RequestRows([q], requests.GetValueOrDefault, Who, Own, id => id == "builder", _ => null).OrderBy(r => r.Id, StringComparer.Ordinal).ToList();
         requests["rq-2"] = requests["rq-2"] with { End = new RequestEnd(Outcome.Pass, "yes", "holder", "stub-large", t.AddMinutes(40)) };
-        var settled = WorkRows.RequestRows([answered], requests.GetValueOrDefault, Who, Own, _ => null).Single(r => r.Id == "request/rq-2");
+        var settled = WorkRows.RequestRows([answered], requests.GetValueOrDefault, Who, Own, id => id == "builder", _ => null).Single(r => r.Id == "request/rq-2");
         var unread = WorkRows.QuestionRows([q with { Answer = new QuestionAnswer(new QuestionId("q1"), Outcome.Broken, "the holder's last words began with neither YES nor NO: hm", "holder", "x", Reason: "unreadable") }], t, Who, Own, _ => false).Single();
+        var job = WorkRows.QuestionRows([q with { Answer = new QuestionAnswer(new QuestionId("q1"), Outcome.Refused, "Daoris's own English", "work", "none") }], t, Who, Own, id => id == "builder").Single(r => r.Kind == "answer");
 
         Assert.Null(card.WaitsOn);   // the wait at a holder is its open request's to say, and the requests stand under the question
         Assert.Equal(["request/rq-1", "request/rq-2"], card.Children);
         var open = rows.Single(r => r.State == RowState.Waiting);
         Assert.Equal(("work.waits.request", "actor.holder", "actor.owner", t.AddMinutes(45)), (open.WaitsOn!.Words!.Key, open.WaitsOn.Words.Parts!["who"].Key, open.WaitsOn.Words.Parts["next"].Key, open.Deadline));
         Assert.Equal([("request/rq-1", RowState.Failed, t), ("request/rq-2", RowState.Waiting, t.AddMinutes(30))], rows.Select(r => (r.Id, r.State, r.Since!.Value)));
-        Assert.All(rows, r => Assert.Equal(("request", "line-1"), (r.Kind, r.Subject)));
+        Assert.All(rows, r => Assert.Equal(("request", "line-1", null), (r.Kind, r.Subject, r.Class)));   // no call holds a request while its question waits
         Assert.Equal(("work.request.ended.bare", "actor.bus", "outcome.timedout", null), (rows[0].Detail!.Words!.Key, rows[0].Detail!.Words!.Parts!["by"].Key, rows[0].Detail!.Words!.Parts!["outcome"].Key, rows[0].Deadline));   // the outcome is the catalogue's word, a job's own English is not shown, and an ended request waits on nothing
         Assert.Equal((Shape.Fold, "work.talk.ask", "actor.builder", "outcome.pass", "stub-large"), (talk[0].Shape, talk[0].Title.Words!.Key, talk[0].Title.Words!.Parts!["asker"].Key, talk[0].Title.Words!.Parts!["outcome"].Key, talk[0].Evidence.Tier));
-        Assert.Equal(("work.request.ended.bare", "yes", "work.answer.detail.bare"), (settled.Detail!.Words!.Key, talk.Single(r => r.Kind == "answer").Title.Authored, talk.Single(r => r.Kind == "answer").Detail!.Words!.Key));   // ended by the answer, a request says its outcome alone: the words stand once, in the answer
-        Assert.Equal(("work.answer.unreadable", "actor.holder", "outcome.broken"), (unread.Detail!.Words!.Key, unread.Detail.Words.Parts!["by"].Key, unread.Detail.Words.Parts["outcome"].Key));   // Daoris's reading of an answer is never the holder's own words
+        Assert.Equal(("work.request.ended.bare", "call", "yes", "work.answer.detail.bare"), (settled.Detail!.Words!.Key, settled.Class, talk.Single(r => r.Kind == "answer").Title.Authored, talk.Single(r => r.Kind == "answer").Detail!.Words!.Key));   // ended by the answer, a request says its outcome alone (the words stand once, in the answer) and its call holds it
+        Assert.Equal(("work.answer.unreadable", "actor.holder", "outcome.broken", "work.answer.detail.bare"), (unread.Detail!.Words!.Key, unread.Detail.Words.Parts!["by"].Key, unread.Detail.Words.Parts["outcome"].Key, job.Title.Words?.Key));   // Daoris's reading of an answer, or a job's English, is never an answer's own words
         Assert.Equal((Shape.Card, RowState.NeedsYou), (exit.Shape, exit.State));   // an agent's ask nobody could answer is the owner's decision card
-        Assert.Equal([("work.tried.turn", "reviewer"), ("work.tried.unset", "supervisor")], exit.Children.Where(c => c.StartsWith("tried/", StringComparison.Ordinal)).Select(c => exits.Single(r => r.Id == c).Title.Words!).Select(w => (w.Key, w.Args!["role"])));   // what was tried, each in the catalogue's words
+        Assert.Equal([("work.tried.turn", "reviewer"), ("work.tried.unset", "supervisor")], exit.Children.Take(2).Select(c => exits.Single(r => r.Id == c).Title.Words!).Select(w => (w.Key, w.Args!["role"])));   // what was tried, first under the detail that names it, each in the catalogue's words
     }
 
     [Fact]
-    public void A_subjects_open_questions_and_its_twenty_newest_ended_stand_as_rows_the_rest_counted_on_its_row_and_their_requests_follow_them()
+    public void A_subjects_open_questions_and_its_twenty_newest_ended_stand_as_rows_the_rest_counted_on_its_row_their_requests_follow_them_and_a_left_runs_leave_with_it()
     {
         var asked = new Question("asker", "m", "reviewer", false, "is it right?", "", "", "", "", T.AddHours(1), "a1");
         QuestionState State(int n, string subject = "a1") => new($"q{n}", $"q{n}", asked with { Subject = subject }, "role", null, [], n == 1 ? null : new(new QuestionId($"q{n}"), Outcome.Pass, "yes", "h", "m"), n, T, null, Last: n, Requests: [$"r{n}"]);
-        var (shown, earlier) = WorkRows.Bounded([.. Enumerable.Range(1, 25).Select(n => State(n)), State(26, "a2")]);
-        var kept = new[] { 1 }.Concat(Enumerable.Range(6, 21)).ToList();   // the open one, the newest twenty of a1 and a2's one
+        var (shown, earlier) = WorkRows.Bounded([.. Enumerable.Range(1, 25).Select(n => State(n, n % 2 == 0 ? "a1/piece" : "a1")), State(26, "a2"), State(27, "run-1/c1"), State(28, "run-1/c2")], run => run == "run-1");
+        var kept = new[] { 1 }.Concat(Enumerable.Range(6, 21)).ToList();   // the open one, the newest twenty of a1 (what it was asked about among them) and a2's one; run-1's left with its row
         Assert.Equal(kept.Select(n => $"question/q{n}").ToHashSet(), WorkRows.QuestionRows(shown, T, id => new Words("actor." + id), _ => false, _ => false).Select(r => r.Id).ToHashSet());
-        Assert.Equal(kept.Select(n => $"request/r{n}").ToHashSet(), WorkRows.RequestRows(shown, id => new RequestState(id, new Request("role:reviewer@m", T, "q"), "b", null, T), id => new Words("actor." + id), _ => false, _ => null).Select(r => r.Id).ToHashSet());
-        Assert.Equal(4, WorkRows.AskRows([Ask], [], T, earlier).Single().Figures!["questions-earlier"]);
+        Assert.Equal(kept.Select(n => $"request/r{n}").ToHashSet(), WorkRows.RequestRows(shown, id => new RequestState(id, new Request("role:reviewer@m", T, "q"), "b", null, T), id => new Words("actor." + id), _ => false, _ => false, _ => null).Select(r => r.Id).ToHashSet());
+        Assert.Equal((4L, false), (WorkRows.AskRows([Ask], [], earlier).Single().Figures!["questions-earlier"], earlier.ContainsKey("run-1")));
     }
 
     [Fact]
@@ -115,5 +116,7 @@ public class HolderRowsTests
         Assert.Equal(("work.kind.data.delete", "work.permission.detail", "build", "actor.builder", RowState.NeedsYou), (card.Title.Words!.Key, card.Detail!.Words!.Key, card.Detail.Words.Args!["places"], card.Detail.Words.Parts!["asker"].Key, card.State));
         Assert.Equal((Shape.Well, "rm -rf build", "work.evidence", "evidence/q1"), (well.Shape, well.Title.Authored, well.Detail!.Words!.Key, card.Children.Single()));
         Assert.DoesNotContain("YES", System.Text.Json.JsonSerializer.Serialize(card));   // the holder's instruction is the holder's alone
+        Assert.Equal(["work.land.detail", "work.publish.detail"], new[] { "line.land", "quest.publish" }.Select(kind => WorkRows.QuestionRows([new QuestionState("q1", "q1", asked with { ActKind = kind }, "owner", null, [], null, 1, T, null)],
+            T, id => new Words("actor." + id), _ => true, _ => true).Single(r => r.Kind == "question").Detail!.Words!.Key));   // a landing and a publishing each say what yes and no do
     }
 }

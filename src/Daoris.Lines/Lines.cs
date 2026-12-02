@@ -38,7 +38,11 @@ public sealed class Lines : ILines, IDisposable
             return Task.CompletedTask;
         }));
         options.Accounts.Changed += AccountsChanged;
+        options.Work.EarlierChanged += EarlierChanged;
     }
+
+    /// <summary>Work's questions moved a line's count of earlier questions: the lines' rows are built again then (outside Work's call), not at the lines' next change.</summary>
+    void EarlierChanged() => _ = Task.Run(Changed);
 
     /// <summary>An account changed: each line that waits to be placed, or to be handed over, is looked at again (outside the writer's call).</summary>
     void AccountsChanged() => _ = Task.Run(() =>
@@ -154,6 +158,7 @@ public sealed class Lines : ILines, IDisposable
     public void Dispose()
     {
         Options.Accounts.Changed -= AccountsChanged;
+        Options.Work.EarlierChanged -= EarlierChanged;
         woken?.Dispose();
         Life.Cancel();
         foreach (var line in Open()) line.Release();

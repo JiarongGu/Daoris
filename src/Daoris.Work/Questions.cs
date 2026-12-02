@@ -60,8 +60,12 @@ sealed class Questions
     /// <summary>Marks the version of a row that became the exit by the clock alone, so it differs from every version a fact gives.</summary>
     const long ExitVersion = 1L << 40;
 
+    /// <summary>How many times the log was folded whole: a test's seam, read by nothing else.</summary>
+    internal int Reads;
+
     List<QuestionState> Fold()
     {
+        Interlocked.Increment(ref Reads);
         var states = new List<QuestionState>();
         foreach (var (seq, at, f) in log.Read())
         {
@@ -114,7 +118,7 @@ sealed class Questions
         if (States().LastOrDefault(q => q.Key == key) is { Taken: false } latest) return new QuestionId(latest.Id);
 
         var id = "n-" + Guid.NewGuid().ToString("N")[..8];
-        question = question with { Place = place, AskerActor = asker.Id };
+        question = (question with { Place = place, AskerActor = asker.Id }).Bounded();
         var table = question.ToOwner ? null : Cast();
         var (holder, tried) = table?.Walk(question.Role!, place, question.Agent) ?? (null, []);
         var cause = Cite(Append(new QuestionFact("asked", id, key, question, table is null ? "owner" : holder is null ? "vacant" : "role", holder, tried), asker));
@@ -169,13 +173,13 @@ sealed class Questions
     /// <summary>The holder of a role's question could not answer (it could not start, ran out of time or was refused): its request ends, and the
     /// question goes to the next up the line, or waits vacant until its exit when there is none. Why is kept in what was tried. Refused when the
     /// question was answered or no longer stands at the holder that failed. The move cites the bus fact that caused it, else the question's last. A
-    /// question put to one agent's row is answered `Refused` with why instead: nobody stands in for that holder. What was tried keeps the reason, a word of
-    /// the catalogue's (<see cref="Tried"/>); why, in Daoris's words, ends the holder's request.</summary>
+    /// question put to one agent's row is answered `Refused` with why instead, ended by that reason: nobody stands in for that holder. What was tried keeps the
+    /// reason, a word of the catalogue's (<see cref="Tried"/>); why, in Daoris's words, ends the holder's request and is the asker's to read.</summary>
     public async Task MoveUpAsync(QuestionId id, Holder failed, string why, CancellationToken ct, string[]? cause = null, string reason = "fault")
     {
         using var _ = await locks.LockAsync("questions", Wait, ct);
         var q = Standing(id, failed);
-        if (q.Asked.Agent is not null) { Settle(q, Outcome.Refused, why, self, "none", cause ?? Cite(q.Last)); return; }
+        if (q.Asked.Agent is not null) { Settle(q, Outcome.Refused, why, self, "none", cause ?? Cite(q.Last), reason); return; }
         var table = Cast();
         var (next, tried) = table.Above(failed, Casting.Normalize(q.Asked.Place));
         cause ??= Cite(q.Last);
@@ -264,12 +268,12 @@ sealed class Questions
         if (q.Timer is { } timer) bus.Cancel(timer, self);
     }
 
-    /// <summary>A question whose deadline came unanswered is answered `TimedOut` by this unit, citing the deadline's fact where it is the cause.</summary>
+    /// <summary>A question whose deadline came unanswered is answered `TimedOut` by this unit, by that reason, citing the deadline's fact where it is the cause.</summary>
     async Task ExpireAsync(string id, CancellationToken ct, string[]? cause = null)
     {
         using var _ = await locks.LockAsync("questions", Wait, ct);
         if (States().FirstOrDefault(s => s.Id == id) is { Answer: null, Taken: false } q && q.Asked.Deadline <= clock.Now)
-            Settle(q, Outcome.TimedOut, "no answer came by its deadline", self, "none", cause ?? Cite(q.Last));
+            Settle(q, Outcome.TimedOut, "no answer came by its deadline", self, "none", cause ?? Cite(q.Last), "deadline");
     }
 
     /// <summary>The question's answer, read from its facts. The wait names the question's deadline timer and its `question.answered` fact, and ends

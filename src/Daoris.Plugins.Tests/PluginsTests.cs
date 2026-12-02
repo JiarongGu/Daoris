@@ -59,6 +59,18 @@ public class PluginsTests
     }
 
     [Fact]
+    public async Task A_plugin_whose_installed_manifest_no_longer_reads_says_why_on_its_row_in_the_catalogues_words()
+    {
+        await using var rig = new Rig();
+        rig.Plugins.Add(rig.Source(Rig.Manifest("ok")), rig.Owner);
+        File.WriteAllText(Path.Combine(rig.Sub("plugins/stub"), "app", "plugin.json"), "{ cut");
+        await rig.Restart();   // its row read afresh
+
+        var detail = (await rig.Row("stub")).Detail!.Words!;
+        Assert.Equal(("plugins.version.unread", "1.0.0", true), (detail.Key, detail.Args!["version"], detail.Parts!["why"].Key.StartsWith("plugins.refused.", StringComparison.Ordinal)));
+    }
+
+    [Fact]
     public async Task A_relative_command_starts_the_program_in_its_app_folder_never_one_it_wrote_into_its_data()
     {
         static string Answers(string words) => "require('readline').createInterface({ input: process.stdin }).on('line', l => { const p = JSON.parse(l).params; "

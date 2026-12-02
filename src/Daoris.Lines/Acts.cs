@@ -58,6 +58,22 @@ internal static partial class Acts
         return string.Join(", ", paths.Select(p => Beyond(p) ? p : Within(p, root) ? Path.GetRelativePath(root, p).Replace('\\', '/') : "…/" + Path.GetFileName(p.TrimEnd('/', '\\'))));
     }
 
+    /// <summary>What an agent asked to run as the owner's card shows it: as written, but for the copy's root, which reads as a path relative to the copy, and the
+    /// user's home, which reads `~`, however the input spells their separators (a JSON string doubles a backslash). Rows never leave the desktop; no other path is
+    /// rewritten.</summary>
+    public static string Scrubbed(string text, string copy)
+    {
+        const string separator = @"(?:\\\\|\\|/)";
+        foreach (var (root, home) in new[] { (copy, false), (Real(copy), false), (Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), true) })
+        {
+            var parts = root.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length < 2) continue;   // never a drive or the file system's root alone
+            var named = (root[0] is '/' or '\\' ? separator : "") + string.Join(separator, parts.Select(Regex.Escape)) + $"(?:(?<sep>{separator})|(?![\\w.-]))";
+            text = Regex.Replace(text, named, m => home ? "~" + m.Groups["sep"].Value : m.Groups["sep"].Success ? "" : ".", OperatingSystem.IsWindows() ? RegexOptions.IgnoreCase : RegexOptions.None);
+        }
+        return text;
+    }
+
     static Classed Command(string command, string copy)
     {
         var root = Real(copy);

@@ -32,16 +32,17 @@ public sealed class Work : IWork, IDisposable
         clock = options.Clock ?? new SystemClock();
         ledger = new Ledger(options.Home, clock);
         policy = new Policy(options.Home, clock);
-        asks = new WorkRows("ask", () => WorkRows.AskRows(Folded().Asks, Folded().Quests, clock.Now, WorkRows.Bounded(questions!.States()).Earlier));   // read once the questions are open
+        gone = options.Gone;
+        asks = new WorkRows("ask", () => WorkRows.AskRows(Folded().Asks, Folded().Quests, Earlier()));   // read once the questions are open
         quests = new WorkRows("quest", () => WorkRows.QuestRows(Folded().Quests, clock.Now));
-        needs = new WorkRows("need", () => WorkRows.NeedRows(Folded().Asks, Folded().Quests, clock.Now));
+        needs = new WorkRows("need", () => WorkRows.NeedRows(Folded().Asks, Folded().Quests));
         actors = options.Actors ?? new Actors(Path.Combine(options.Home, "actors"), clock);
         self = actors.Mint(ActorKind.Job, null, false, new ActorScope("work"));   // what this unit writes on its own: a deadline's answer, a move up
         Bus = options.Bus;
         questions = new Questions(options.Home, clock, actors, Bus, self);
         panel = new Panel(this, questions.Casting, clock);
-        questionRows = new WorkRows("question", () => WorkRows.QuestionRows(WorkRows.Bounded(questions.States()).Shown, clock.Now, actors.Describe, Own, id => actors.Get(id ?? "") is { Kind: ActorKind.Agent, Line: not null }), PressQuestion);
-        requests = new WorkRows("request", () => WorkRows.RequestRows(WorkRows.Bounded(questions.States()).Shown, Bus.Request, actors.Describe, Own, Next));
+        questionRows = new WorkRows("question", () => WorkRows.QuestionRows(WorkRows.Bounded(questions.States(), gone).Shown, clock.Now, actors.Describe, Own, Talk), PressQuestion);
+        requests = new WorkRows("request", () => WorkRows.RequestRows(WorkRows.Bounded(questions.States(), gone).Shown, Bus.Request, actors.Describe, Own, Talk, Next));
         holders = new WorkRows("holder", () => WorkRows.HolderRows(questions.States(), clock.Now));
         settings = new SettingRows(policy, questions.Casting, clock);
         policy.Changed += settings.Refresh;   // a verb of the policy, the console's or the window's, shows at once
@@ -55,15 +56,36 @@ public sealed class Work : IWork, IDisposable
 
     public void Dispose() => subscription.Dispose();
 
-    /// <summary>The questions and the holders they stand at are one fold, so they are read together; an ask's row counts the questions about it no longer shown.</summary>
+    /// <summary>The questions and the holders they stand at are one fold, so they are read together; each subject's earlier questions are counted once here, an
+    /// ask's row counts its own, and a count that moved is told (<see cref="EarlierChanged"/>), after the rows.</summary>
     void RefreshQuestions()
     {
+        var counted = WorkRows.Bounded(questions.States(), gone).Earlier;
+        bool moved;
+        lock (earlierGate)
+        {
+            moved = earlier is { } was && (was.Count != counted.Count || was.Any(c => counted.GetValueOrDefault(c.Key) != c.Value));
+            earlier = counted;
+        }
         questionRows.Refresh();
         asks.Refresh();
         holders.Refresh();
         requests.Refresh();
         settings.Refresh();   // a casting read or a bus event: the machine's settings and the record are read again
+        if (moved) EarlierChanged?.Invoke();
     }
+
+    readonly Func<string, bool>? gone;
+    readonly object earlierGate = new();
+    IReadOnlyDictionary<string, long>? earlier;
+
+    /// <summary>Each subject's count of earlier questions as the last change left it (counted at the first ask where no change came yet).</summary>
+    IReadOnlyDictionary<string, long> Earlier()
+    {
+        lock (earlierGate) return earlier ??= WorkRows.Bounded(questions.States(), gone).Earlier;
+    }
+
+    public event Action? EarlierChanged;
 
     public IActors Actors => actors;
 
@@ -74,6 +96,9 @@ public sealed class Work : IWork, IDisposable
 
     /// <summary>Whether an actor's words are its own to show: an agent's or a plugin's, not the owner's press or a unit's job.</summary>
     bool Own(string? id) => actors.Get(id ?? "")?.Kind is ActorKind.Agent or ActorKind.Plugin;
+
+    /// <summary>Whether an actor is a line's agent, whose asks are agents' talk and calls of its line.</summary>
+    bool Talk(string? id) => actors.Get(id ?? "") is { Kind: ActorKind.Agent, Line: not null };
 
     /// <summary>Who a holder's question goes to next: the holder above it up its line as the casting reads now; none where the owner is (its exit).</summary>
     Words? Next(QuestionState q) => q.Holder is { } h && questions.Casting.Read().Above(h, Casting.Normalize(q.Asked.Place)).Holder is { } up
@@ -115,8 +140,12 @@ public sealed class Work : IWork, IDisposable
     /// <summary>The holder could not answer: the question moves up its line, or is the final exit.</summary>
     internal Task MoveUpAsync(QuestionId id, Holder failed, string why, CancellationToken ct, string reason = "fault") => Moved(() => questions.MoveUpAsync(id, failed, why, ct, reason: reason));
 
-    /// <summary>How many of a subject's ended questions no row shows (<see cref="WorkRows.Bounded"/>): its row counts them.</summary>
-    public long QuestionsEarlier(string subject) => WorkRows.Bounded(questions.States()).Earlier.GetValueOrDefault(subject);
+    /// <summary>How many of a subject's ended questions no row shows (<see cref="WorkRows.Bounded"/>): its row counts them. Read from the count the last change
+    /// made, so a refresh of every line reads no log.</summary>
+    public long QuestionsEarlier(string subject) => Earlier().GetValueOrDefault(subject);
+
+    /// <summary>How many times the question log was read: a test's seam, read by nothing else.</summary>
+    internal int LogReads => questions.Reads;
 
     internal string? BoundSession(QuestionId id) => questions.BoundSession(id);
 
@@ -251,12 +280,11 @@ public sealed class Work : IWork, IDisposable
     readonly object foldGate = new();
     (IReadOnlyList<AskState> Asks, IReadOnlyList<QuestState> Quests)? folded;
 
-    /// <summary>A write to the ledger: the asks, quests and requirements are read again, once, and the questions with them.</summary>
+    /// <summary>A write to the ledger: the asks, quests and requirements are read again, once, and the questions with them (the asks among those).</summary>
     async Task<T> Changed<T>(Func<Task<T>> write)
     {
         var result = await write();
         lock (foldGate) folded = null;
-        asks.Refresh();
         quests.Refresh();
         needs.Refresh();
         RefreshQuestions();

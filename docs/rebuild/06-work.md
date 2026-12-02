@@ -36,7 +36,8 @@ every question with five outcomes and a named next party, and ask the owner only
   with a reason. Open → Taken (an atomic take) → Done | Declined; a builder's linked quest is published taken by the lines, in one fact; nothing
   leaves a close; one title is one quest.
 - **A question to the owner carries** what it is in the asker's words, what yes does, what no does, where to look, how it
-  is known, who asked on which model; construction refuses one without them. One wait is one row, counted once.
+  is known, who asked on which model; construction refuses one without them. Those words are its holder's prompt's: the owner's card says the act's kind
+  and what yes and no do in the catalogue's words, over the evidence it decides on (`13-window.md`, follow-ups). One wait is one row, counted once.
 
 ## The contract
 

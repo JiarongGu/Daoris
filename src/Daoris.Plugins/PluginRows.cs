@@ -69,8 +69,7 @@ sealed class PluginRows(Plugins plugins, IClock clock) : IRowSource
                     now[id] = was;
                     continue;
                 }
-                var detail = Text.Of("plugins.version", new Dictionary<string, string> { ["version"] = p.Version, ["declares"] = Declares(p.Id) });
-                var row = new Row(id, Kind, ++version, Text.Written(p.Id), detail, state, null, null, null,
+                var row = new Row(id, Kind, ++version, Text.Written(p.Id), Declares(p.Id, p.Version), state, null, null, null,
                     [new Act(act, new Words("plugins.act." + act), act == "off")], new Evidence("read", read, null), [], Subject: p.Id);
                 now[id] = (shows, row);
                 Send(new Upserted(row));
@@ -80,11 +79,12 @@ sealed class PluginRows(Plugins plugins, IClock clock) : IRowSource
         }
     }
 
-    /// <summary>What the plugin declares, as its row names it: the entries of its surface (`routes/land`), which switching it on grants.</summary>
-    string Declares(string id)
+    /// <summary>The version and what the plugin declares, as its row names them: the entries of its surface (`routes/land`), which switching it on grants; where its
+    /// installed manifest no longer reads, why, in the catalogue's words (its message is the log's).</summary>
+    Text Declares(string id, string version)
     {
-        try { return string.Join(", ", plugins.Installed(id).Surface.Keys.Order(StringComparer.Ordinal)); }
-        catch (PluginRefusedException e) { return e.Message; }
+        try { return Text.Of("plugins.version", new Dictionary<string, string> { ["version"] = version, ["declares"] = string.Join(", ", plugins.Installed(id).Surface.Keys.Order(StringComparer.Ordinal)) }); }
+        catch (PluginRefusedException e) { return new(new Words("plugins.version.unread", new Dictionary<string, string> { ["version"] = version }, new Dictionary<string, Words> { ["why"] = e.Reason }), null); }
     }
 
     void Send(RowChange change)

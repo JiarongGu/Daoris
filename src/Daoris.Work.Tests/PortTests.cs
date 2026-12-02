@@ -80,7 +80,9 @@ public class PortTests
         Assert.False(answerers.NeedsOwner(new RepoId("beta"), "main", ["a.cs"]));
         var asked = work.QuestionOf((await answerers.AskAsync(new RunId("r1"), new RepoId("alpha"), "c0ffee1", "owner", "no answerer is ready", Ct))!)!;
         Assert.Equal(("owner", true, "line.land", "machine/ws/alpha"), (asked.Held, asked.Asked.ToOwner, asked.Asked.ActKind, asked.Asked.Place));   // never vacant for a day first
-        Assert.Equal((false, true), (asked.Asked.What.Contains("no answerer"), asked.Asked.WhereToLook.Contains("line's session")));   // Delivery's own state is no words of the card's; the line is where to look
+        Assert.Equal((false, true, "alpha c0ffee1"), (asked.Asked.What.Contains("no answerer"), asked.Asked.WhereToLook.Contains("line's session"), asked.Asked.Evidence));   // Delivery's own state is no words of the holder's; the owner decides on the candidate
+        var card = (await Rows.Of(work, "question", 1)).Values.Single();
+        Assert.Equal(("work.kind.line.land", "work.land.detail", false), (card.Title.Words!.Key, card.Detail!.Words!.Key, System.Text.Json.JsonSerializer.Serialize(card).Contains("lands on the line")));   // the card in the catalogue's words
     }
 
     [Fact]

@@ -124,11 +124,12 @@ public class RailCardsTests
     }
 
     [Fact]
-    public void The_calls_card_holds_this_lines_calls_oldest_first_a_call_once_with_its_request_under_it_counts_those_open_and_says_how_many_came_before_its_fifty()
+    public void The_calls_card_holds_this_lines_calls_oldest_first_a_call_once_with_its_request_under_it_counts_those_open_and_says_how_many_calls_and_questions_came_before()
     {
         var rows = new[]
         {
-            Line(), R("call/q1/2", "call", 2, RowState.Done, @class: "permission", children: ["request/rq-0"]), R("request/rq-0", "request", 1, RowState.Done), R("request/rq-1", "request", 1, RowState.Waiting),
+            R("line/q1", "line", 0, RowState.Working, figures: new Dictionary<string, long> { ["questions-earlier"] = 3 }), R("call/q1/2", "call", 2, RowState.Done, @class: "permission", children: ["request/rq-0"]),
+            R("request/rq-0", "request", 1, RowState.Done, @class: "call"), R("request/rq-1", "request", 1, RowState.Waiting), R("request/rq-2", "request", 0, RowState.Done, @class: "call"),   // its call no longer shown: counted with it
             R("call/q1/1", "call", 3, RowState.Done, @class: "tool"), R("call/q2/1", "call", 0, subject: "q2"), R("run-1/route/1", "call", 4, RowState.Failed, @class: "route"),
         };
         var many = Enumerable.Range(0, 55).Select(i => R($"call/q1/{i:D6}", "call", i)).Prepend(R("line/q1", "line", 0, RowState.Working, figures: new Dictionary<string, long> { ["calls-earlier"] = 7 })).ToList();
@@ -137,7 +138,9 @@ public class RailCardsTests
         var bounded = Places.Of("session/q1", many, Noon, Places.Tail);
         var newest = bounded.Regions.Single(r => r.Id == "region/rail").Sections.Single(s => s.Id == "rail/calls").Members;
 
-        Assert.Equal(["request/rq-1", "call/q1/2", "call/q1/1", "run-1/route/1"], card.Members);   // the request a call answered stands under that call alone
+        Assert.Equal(["rail/questions/earlier/q1", "request/rq-1", "call/q1/2", "call/q1/1", "run-1/route/1"], card.Members);   // the request a call answered stands under that call alone
+        var questions = Places.Of("session/q1", rows, Noon, Places.Tail).Extra.Single(r => r.Id == card.Members[0]).Title;   // the questions about the line Work no longer shows
+        Assert.Equal(("views.questions.earlier", "3"), (questions.Words!.Key, Arg(questions, "count")));
         Assert.Equal(("views.rail.calls.open", "1"), (card.Detail!.Words!.Key, Arg(card.Detail, "count")));
         Assert.Equal((51, "call/q1/000005", "call/q1/000054"), (newest.Count, newest[1], newest[^1]));
         Assert.Equal(("views.rail.calls.earlier", "12"), (bounded.Extra.Single(r => r.Id == newest[0]).Title.Words!.Key, Arg(bounded.Extra.Single(r => r.Id == newest[0]).Title, "count")));   // five held back here, seven the line no longer shows

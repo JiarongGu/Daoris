@@ -7,13 +7,16 @@ using Daoris.Kernel.Rows;
 using Daoris.Work;
 using Xunit;
 
-
 namespace Daoris.Lines.Tests;
 
 [Trait("Category", "Process")]
 public class LinesTests
 {
     static CancellationToken Bound => World.Bound;
+
+    /// <summary>A line's state from its facts, after its start.</summary>
+    static LineState Of(params LineFact[] facts) =>
+        LineState.Of(facts.Select(f => (DateTimeOffset.UnixEpoch, f)).Prepend((DateTimeOffset.UnixEpoch, (LineFact)new Started("q", "r", "run", "q", "T", "B", "A", "base", "c", "p", "stub"))));
 
     [Fact]
     public async Task An_ask_becomes_a_quest_and_a_line_the_builder_commits_the_run_lands_it_returns_the_copy_and_the_quest_is_done()
@@ -77,7 +80,7 @@ public class LinesTests
 
         var facts = world.Facts(line);
         Assert.Equal(2, facts.OfType<TurnEnded>().Count());
-        Assert.Equal(1, facts.OfType<Said>().Count(s => s.By == "lines"));
+        Assert.Equal(Line.NudgeKey, facts.OfType<Said>().Single(s => s.By == "lines").Key);   // one nudge, which its story line words by what it reminded of
         Assert.Single(facts.OfType<Delivered>());
         Assert.Equal(("build", line), Assert.Single(world.Supervision.Asked));
         Assert.False(facts.OfType<Asked>().Single().Supervised);
@@ -91,6 +94,10 @@ public class LinesTests
         Assert.Equal("lines.waits.nobody", row.WaitsOn!.Words!.Key);
         var context = await World.RowWhere(world.Lines.Rows, r => r.Id == $"context/{line.Value}/1");
         Assert.Equal([$"context/{line.Value}/1/brief", $"context/{line.Value}/1/tools", $"context/{line.Value}/1/own"], context.Children);   // the nudge is Daoris's own words, with the brief: the owner said none
+
+        var counted = World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.Figures?.GetValueOrDefault("questions-earlier") == 1);   // watched from before, the line quiet: Work's change counts it
+        for (var i = 0; i < 21; i++) await world.Work.AnswerAsync(await world.Work.AskAsync(new Question($"t{i}", "m", null, true, "?", "y", "n", "l", "h", world.Clock.Now.AddHours(1), line.Value) { ActKind = "data.delete" }, world.Actors.Owner, Bound), Daoris.Kernel.Outcome.Pass, "yes", world.Actors.Owner, Bound);
+        await counted;
     }
 
     [Fact]
@@ -228,8 +235,6 @@ public class LinesTests
     [Fact]
     public void Each_trigger_comes_to_one_decision_a_pure_function_of_the_facts()
     {
-        var started = new Started("q", "r", "run", "q", "T", "B", "A", "base", "c", "p", "stub");
-        LineState Of(params LineFact[] facts) => LineState.Of(facts.Select(f => (DateTimeOffset.UnixEpoch, f)).Prepend((DateTimeOffset.UnixEpoch, (LineFact)started)));
         var open = new PartOpened(1, "stub", "a", "a-id", "conv", "start");
         LineFact[] ended() => [new TurnEnded(1, "")];
 
@@ -248,8 +253,6 @@ public class LinesTests
     [Fact]
     public void A_word_has_two_receipts_a_sending_without_delivered_is_uncertain_shown_and_never_said_again_unasked()
     {
-        var started = new Started("q", "r", "run", "q", "T", "B", "A", "base", "c", "p", "stub");
-        LineState Of(params LineFact[] facts) => LineState.Of(facts.Select(f => (DateTimeOffset.UnixEpoch, f)).Prepend((DateTimeOffset.UnixEpoch, (LineFact)started)));
         var open = new PartOpened(1, "stub", "a", "a-id", "conv", "start");
         var said = new Said(1, "w", Level.Ordinary, "owner", null);
 
@@ -268,8 +271,6 @@ public class LinesTests
     [Fact]
     public void A_live_line_states_the_form_it_takes_words_in_and_a_line_that_is_over_states_none()
     {
-        var started = new Started("q", "r", "run", "q", "T", "B", "A", "base", "c", "p", "stub");
-        LineState Of(params LineFact[] facts) => LineState.Of(facts.Select(f => (DateTimeOffset.UnixEpoch, f)).Prepend((DateTimeOffset.UnixEpoch, (LineFact)started)));
 
         var live = LineRows.Describe("q", Of()).First();
         var over = LineRows.Describe("q", Of(new Stopped("done with it"))).First();
