@@ -126,7 +126,7 @@ public class PortTests
         var told = await supervision.TellAsync("builder", "l1", "the gate names a file this change removes", Ct);   // a builder's say waits on no holder: its exit is the owner's card
         var (said, card) = (await Rows.Of(work, "question", 3), $"question/{told}");   // the card, who was tried, and the words; the exit's lead, then what was tried
         Assert.Equal((Daoris.Kernel.Rows.RowState.NeedsYou, "work.kind.line.say", "work.say.exit", true, Daoris.Kernel.Rows.Shape.Card, 2, "the gate names a file this change removes"),
-            (said[card].State, said[card].Title.Words!.Key, said[card].Detail!.Words!.Key, said[card].Detail!.Words!.Args!.ContainsKey("since"), said[card].Shape, said[card].Acts.Count, said[$"evidence/{told}"].Title.Authored));
+            (said[card].State, said[card].Title.Words!.Key, said[card].Detail!.Words!.Key, said[card].Detail!.Words!.Times!.ContainsKey("since"), said[card].Shape, said[card].Acts.Count, said[$"evidence/{told}"].Title.Authored));
         Cast(s, "supervisor", "machine");
         var id = new QuestionId((await supervision.AskAsync("builder", "l1", "two turns, no commit", Ct))!);
         var talk = await supervision.TellAsync("builder", "l1", "and another thing", Ct) is var held ? (await Rows.Of(work, "question", 6))[$"question/{held}"] : null!;   // while a supervisor holds it, it is agents' talk

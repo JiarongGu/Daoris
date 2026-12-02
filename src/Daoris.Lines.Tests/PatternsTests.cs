@@ -155,6 +155,16 @@ public class PatternsTests
     }
 
     [Fact]
+    public void Only_the_shell_tool_codex_runs_has_a_working_directory_and_a_search_of_the_copy_root_itself_is_a_place_inside_the_copy()
+    {
+        var beyond = JsonSerializer.Serialize(new { command = "ls", cwd = Path.Combine(Copy, "..", "elsewhere") });
+        Assert.Equal(("ls", (string?)null), (Lowered(Patterns.Read("Bash", beyond, Copy)), Patterns.Read("Bash", beyond, Copy).Cwd));   // no other tool's `cwd` says where it runs
+        Assert.Null(Lowered(Patterns.Read("exec_command", beyond, Copy)));   // Codex's does, and beyond the copy no rule matches
+        var root = Read("Grep", JsonSerializer.Serialize(new { path = Copy }));
+        Assert.Equal((true, false), (root.Matches(root.Parts![0], "Grep {repo}/**"), root.Matches(root.Parts[0], "Grep {repo}/src/**")));   // the root is inside, and only what a rule names at the root
+    }
+
+    [Fact]
     public void An_ask_is_placed_from_the_directory_it_says_one_outside_the_copy_matching_nothing_and_one_saying_none_placing_only_whole_paths()
     {
         var beyond = Read("exec_command", "npm test", Path.Combine(Copy, "..", "elsewhere"));   // run beyond the copy: no rule, even one naming it

@@ -33,6 +33,19 @@ public class PermissionTests
     static void Cast(World world, string rows) => File.WriteAllText(Path.Combine(world.Scratch.Sub("work"), "casting.json"), "{\"vacancyHours\":0,\"roles\":[" + rows + "]}");
 
     [Fact]
+    public async Task An_ask_with_no_tool_name_goes_to_the_owner_headed_by_its_title_which_is_for_display_and_never_names_a_tool_a_rule_matches()
+    {
+        using var world = new World();
+        var (_, _, ask) = await Open(world);
+        var asking = ask(new PermissionAsk("", """{"changes":"x"}""", "Edit notes.txt"));
+        var question = await QuestionAbout(world, "changes: x");
+        var well = await World.RowWhere(world.WorkRows("question"), r => r.Id == "evidence/" + question.Id["question/".Length..]);
+        Assert.StartsWith("Edit notes.txt\n", well.Title.Authored);   // not `?`
+        await world.Work.AnswerAsync(new QuestionId(question.Id["question/".Length..]), Outcome.Refused, "no", world.Actors.Owner, World.Bound);
+        Assert.Equal(VerdictKind.Deny, (await asking).Kind);
+    }
+
+    [Fact]
     public async Task A_write_inside_the_lines_copy_passes_by_the_seed_rules_with_nobody_asked_writing_no_fact_counted_on_one_row_of_its_tool()
     {
         using var world = new World();

@@ -23,3 +23,14 @@ test("in Chinese a value of Latin letters or digits beside a Han character is sp
   } finally { setLanguage("en"); }
   assert.equal(say(detail), "By Daoris’s default · used 7 times, last");
 });
+
+test("a time argument of words is the reader's local time in the reader's language, never the instant's raw text", () => {
+  (globalThis as { document?: unknown }).document ??= { documentElement: {} };
+  const iso = "2026-12-02T03:40:37+00:00";
+  const detail = { key: "work.exit.detail" as const, times: { since: iso } };
+  const local = (lang: string) => new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
+  assert.ok(say(detail).includes(local("en")));
+  assert.ok(!say(detail).includes("03:40:37"));
+  setLanguage("zh-Hans");
+  try { assert.ok(say(detail).includes(local("zh-Hans"))); } finally { setLanguage("en"); }
+});
