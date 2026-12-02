@@ -19,8 +19,8 @@ import "./composer.css";
 /// with the one of the row's children to pick (named by the payload key it fills) as chips, a folder press where the row takes a folder, and the form's act as the
 /// send press, and any other act the row offers beside it (the account form's second home) sent with the same words through the same press and the same note. The row's unit judges every press; this only lays out where the owner's words are written. Enter sends and Shift+Enter breaks a line; a key pressed
 /// while a composition (an input method's) is open never sends. A refusal is said under the box and the words stay; accepted, the box clears. A form of no lines
-/// draws its title in place of a plain field (a secret's name), with when what it holds was set (its `since`) in the reader's own time. A form's secret is a masked
-/// field after it, whose value is sent once and emptied however the send ends, so it never stays on the page; the browser's own eye shows it to the owner typing.
+/// draws its title in place of a plain field, with when what it holds was set (its `since`) in the reader's own time. A confidential form's field is masked, starts
+/// empty, and is emptied however the send ends, so what the owner gave never stays on the page; the browser's own eye shows it to the owner typing.
 export function Composer({ id }: { id: string }) {
   const row = useRow(id);
   const press = usePress();
@@ -30,7 +30,7 @@ export function Composer({ id }: { id: string }) {
   const form = row?.form;
   if (!row || !form) return null;
   const set = (key: string, value: string) => setValues((was) => ({ ...was, [key]: value }));
-  const words = values[form.field] ?? form.initial ?? "";
+  const words = values[form.field] ?? (form.confidential ? "" : form.initial ?? "");
   // The one press of every act of this form, the send and the others alike: a refusal is the one note. An act that takes the owner's words (the send, the urgent send, an account's second home) carries them and, accepted, clears them with the old refusal; any other act of the row (finish, stop) carries none and leaves them.
   const submit = async (act: Act) => {
     const takes = act.needs || act === form.send || act === form.urgent;
@@ -39,7 +39,7 @@ export function Composer({ id }: { id: string }) {
       setRefusal(reply.refusal ? ui("page.refused", { words: say(reply.refusal) }) : "");
       if (!reply.refusal && takes) { setValues({}); toast("ok", ui("composer.sent", { act: say(act.label) })); }
     } catch { setRefusal(ui("page.refused", { words: ui("page.unreachable") })); }
-    finally { if (takes && form.secret) set(form.secret, ""); }
+    finally { if (takes && form.confidential) set(form.field, ""); }
   };
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key !== "Enter" || e.shiftKey || composing(e.nativeEvent)) return;
@@ -49,13 +49,12 @@ export function Composer({ id }: { id: string }) {
   const folder = form.folder;
   return (
     <Box as="section" className="composer" label={show(row.title)}>
-      {form.lines > 0 ? <Field bare label={say(form.fieldLabel)} value={words} lines={form.lines} onChange={(v) => set(form.field, v)} onKeyDown={onKeyDown} /> : (
+      {form.lines > 0 ? <Field bare confidential={form.confidential} label={say(form.fieldLabel)} value={words} lines={form.lines} onChange={(v) => set(form.field, v)} onKeyDown={onKeyDown} /> : (
         <Box className="composer-head">
           <Text>{show(row.title)}</Text>
           {row.since ? <Text tone="faint">{ui("composer.set")} <Time iso={row.since} brief /></Text> : null}
         </Box>
       )}
-      {form.secret && form.secretLabel ? <Field bare secret label={say(form.secretLabel)} value={values[form.secret] ?? ""} onChange={(v) => set(form.secret!, v)} onKeyDown={onKeyDown} /> : null}
       <Box className="composer-row">
         {form.pick && form.pickLabel ? <Pick label={say(form.pickLabel)} ids={row.children} picked={values[form.pick]} onPick={(v) => set(form.pick!, v)} /> : null}
         {folder && folders.can ? (

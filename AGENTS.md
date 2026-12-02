@@ -15,7 +15,8 @@ Every change keeps these:
 - Window chrome translates through the English and Chinese catalogues; authored content, configuration included, stays
   as written.
 - A feature that uses a model says which tier actually ran.
-- A secret the owner gives Daoris reaches only what they granted it to, never an agent.
+- What Daoris holds or relays reaches only the actors the owner's access settings allow; a confidential field is never shown back or
+  written out by Daoris.
 
 The doctrine below is what this product gives every repository it serves, tried here first. Where the product makes
 its own agents act against it, file that as a product defect.

@@ -36,9 +36,9 @@ steward's scratch. Budget about 2,000 production lines across the Kernel, a new 
 
 A folder with `plugin.json`: `id` (lower-case letters, digits and `-`; never `held` or `emitted`, the unit's own folders beside the
 plugins', its processes' records and what they emit), `version`, `wire` (an integer; this build speaks 1), the
-`command` that starts it where it speaks, and its sections (`agents`, `servers`, `tools`, `routes`, `subscribes`, `rows`, and how it signs
-in: `secrets`, each `{ name, for }`, and `cli`, each a host CLI's name), all read before anything runs: a part it does not know, a wire it
-does not speak, an entry with no plain name, a secret that does not say what it is for, a section its own process
+`command` that starts it where it speaks, and its sections (`agents`, `servers`, `tools`, `routes`, `subscribes`, `rows`, and the access
+it asks: `cli`, each a host CLI's name), all read before anything runs: a part it does not know, a wire it
+does not speak, an entry with no plain name, a section its own process
 serves (`tools`, `routes`, `subscribes`, `rows`) with no command, or a command whose program lies outside its own folder is refused
 with its reason, and nothing is installed. Its surface is the command and each entry with its declaration (`routes/land`); a grant
 names the surface's digest.
@@ -57,15 +57,15 @@ names the surface's digest.
 - **The process and the wire.** A plugin that speaks runs beside the Host on the Kernel's one line peer (`LinePeer`: JSON-RPC lines
   over stdio, moved out of the ACP door, which speaks it too), wire 1: `deliver` to it (a request with its id, the key it
   performs under (a route's), its kind and body, and the actor that asked; or a fact it subscribes to, as its journal pointer: ids and codes only),
-  `answer { request, outcome, words }` (and `rows` where it answers `rows.read@1`) and `emit { kind, subject }` from it, and its one request, `secret.read@1 { name }`, answered by its id (slice S). Each start mints a `Plugin` actor of a family of its own (scope
+  `answer { request, outcome, words }` (and `rows` where it answers `rows.read@1`) and `emit { kind, subject }` from it. Each start mints a `Plugin` actor of a family of its own (scope
   `plugin:<id>`): what it emits is that actor's, its kind prefixed `<id>/` by the Host (never a core kind; a kind with a `/` is
   refused), and it ends only the requests delivered to it. It is started when something is due to it and ended after five minutes
   with nothing open or delivered (a request the bus ended, at its deadline or otherwise, is no longer open); its end, a crash among
   them, ends what it had open `Broken`, and a start ends `Broken` what a host before it left open to a plugin. Its environment is
   made, never inherited: what starts a program (`SystemRoot`, `PATH`, `PATHEXT`, `ComSpec`), `TEMP` and `TMP` inside its data
   folder, and its own names (`DAORIS_PLUGIN_ID`, `DAORIS_PLUGIN_DATA`, `DAORIS_PLUGIN_WIRE`), so no key, token or home of the Host's
-  reaches it; a plugin whose granted surface names a host CLI in `cli` also gets the profile that CLI finds the owner's own login by
-  (`USERPROFILE`, `HOMEDRIVE`, `HOMEPATH`, `APPDATA`, `LOCALAPPDATA`, `HOME` where set). The program its command starts is a file of its app folder (a relative path is resolved there, never in its data
+  reaches it; a plugin whose granted surface names a host CLI in `cli` is also granted the user's profile environment, where that CLI
+  finds the owner's own login (`USERPROFILE`, `HOMEDRIVE`, `HOMEPATH`, `APPDATA`, `LOCALAPPDATA`, `HOME` where set). The program its command starts is a file of its app folder (a relative path is resolved there, never in its data
   folder or the Host's) or a path the manifest declares absolute, which the owner saw in its surface; `${plugin}` and `${data}` in its
   command are its app and data folders, and a program in its data folder is refused, so nothing it wrote there runs as it.
 - **A bounded wire.** Frames to a plugin wait in a queue of its own (256) that one writer drains, each write within 30 seconds; a line
@@ -88,18 +88,19 @@ names the surface's digest.
 - **Subscriptions.** A switched-on plugin's `subscribes` are kind names, read through a subscriber of its own (`plugin.<id>`) from
   its durable cursor; a delivery is a wake, never evidence.
 - **Rows.** A switched-on plugin's `rows` entries are asked `rows.read@1` (answerer `plugin:<id>`, subject `plugin/<id>`, a minute), and the `rows` its answer
-  carries are served through Views (the Studio's, `13-window.md`, bounded and refused whole past the bounds); a press on one is a `rows.press@1` request asked as the
-  presser, with the row's own id and the verb.
+  carries are served through Views (the Studio's, `13-window.md`, bounded and refused whole past the bounds); a row may be a form the owner fills
+  (`form { verb, label, field, prompt, confidential }`); a press on one is a `rows.press@1` request asked as the presser, with the row's own
+  id and the verb, its payload in the frame to the plugin alone, never in a fact, the journal, a log or a row (D390).
 - **Read and granted, served later:** `agents`, `servers` and `tools`. The two pull-request plugins become routes (`plugins/daoris-<host>/`
   at the repository's root, each a unit of its own, TypeScript run by the toolchain's Node, D388); the event
   relay ends; the in-app browser waits for a desktop browser window.
 
 What the owner settled for plugins:
 
-- A plugin's sign-in comes from slice S (D388, D389), in one of two ways: a secret the owner enters in the window through a masked field,
-  handed only to a plugin whose manifest's `secrets` asks for it and which the owner granted; or a host CLI's own login (`gh`,
-  `az`) that the manifest declares and the owner grants, which gives the plugin's process the profile variables that CLI needs. Never
-  to an agent; a plugin keeps no copy of its own, and a sign-in refused by its host is said on that plugin's row.
+- A plugin's sign-in comes from slice S (D388, D390), in one of two ways: a token the owner gives the plugin's own settings row, through
+  a confidential field, which the plugin keeps in its own data folder; or a host CLI's own login (`gh`, `az`) that the manifest declares
+  and the owner grants, which gives the plugin's process the user's profile environment. Never to an agent: a token is behind the
+  plugin's wall, and a sign-in refused by its host is said on that plugin's row.
 - Daoris holds no knowledge of any particular plugin: everything a plugin offers is contributed through its manifest, and a missing
   capability extends the plugin framework, never a special case in the core.
 - Daoris's own plugins are named `daoris-<name>` (`daoris-azure-devops`: the whole host integration, not only pull requests).
@@ -174,52 +175,27 @@ correlation, drawn as story rows.
      why, a repository with none, one that is a path on this machine (a `git` block, nothing pushed or performed) or one that keeps an
      `@`; every red Delivery writes reaches the builder (a gate's on the merge result, a landing conflict's, a decision's yes), Lines
      reading the run's `Red` facts alone; the stub answers a state apart from a perform under the same key.
-   - **S, the sign-in** (built, D389), both of its ways. The store is a unit of its own (`Daoris.Secrets`) behind the Kernel's `ISecrets`
-     (`Read`, and `Named`, the one rule a secret's name keeps: letters, digits, `-`, `_` and `.`): each name with its value and when it was
-     set, in one file of the home (`secrets/secrets.bin`) encrypted at rest with DPAPI (CurrentUser), written whole beside it, flushed to
-     the disk and moved over it. A store that will not read (cut short, another user's) stops nothing: the Host starts, every read finds
-     no value (a plugin that asks is refused, saying it is not set or the store will not read), nothing writes over it, and the Secrets
-     section is one row that says so in the catalogue's words with *Start over* (held, the owner's), which sets the file aside beside it
-     (`secrets.bin.<when>.unread`), deletes nothing, and starts an empty store. The owner keeps a secret in the Studio's Secrets section
-     (its side links it, as it links the accounts and the repositories) through a form whose value is a masked field (`FormSpec.Secret`:
-     drawn hidden, which the browser's own eye shows to the owner typing, never echoed, emptied once sent, however the send ends; the
-     name is trimmed, the value kept as typed); a secret's row is a small form that says only its name, when it was set (the row's
-     `Since`, drawn in the reader's own time) and what it is granted to, whose masked field replaces the value, and *Forget* (held) takes
-     it from the store; replace and forget are a secret's own row's alone, every press is the owner's alone, and no command-line verb
-     takes a value. A plugin's manifest asks for one by `secrets: [{ name, for }]` (in the digest, a name the store could keep, and its
-     row says "it reads the secret github-token (opening pull requests)"); what a secret is granted to is read from the plugins switched
-     on with the surface granted, the one record of the owner's grant. The plugin asks `secret.read@1 { name }` over its stdio and is
-     answered by the request's id, with the value or a refusal that says why (not asked for in its granted surface, or not set or the
-     store will not read); never in its arguments, environment or the journal. A secret kept, replaced or forgotten ends each running
-     plugin whose granted surface names it, which asks again at its next start. The plugins unit knows, in memory alone, each value it
-     handed out and, at a plugin's start, each value its granted surface names (so a copy it kept is caught too), in every form it may be
-     echoed in: as it is, URI-escaped (as .NET and as `encodeURIComponent` write it), JSON-escaped (as `JSON.stringify` and as .NET write
-     it), and in base64 at each of the three byte offsets it can start at (`base64("user:" + value)` among them), cut to the six or more
-     characters the value alone decides. It scrubs each to the marker `[secret <name>]` from whatever the plugin sends as free text (its
-     answers' words, its rows, the subjects it emits, a method it names, its error stream, the line peer's log) before anything reads it,
-     and masks a value cut across the end of one line of its error stream and the start of the next where each part is four characters
-     or more. What the wire matches (a request's id, an outcome, a key, a kind, a secret's name) is never scrubbed, so a short value
-     cannot break it. Not caught: a value cut into smaller pieces, across more lines or across a frame's fields, encoded another way, or
-     named as a fact's kind; the scrub is the wall's guard against an echo, never against a plugin that means to leak what it holds.
-     Copies cuts the user-info of any address in its refusals' words, git's among them, where it makes each refusal. Or `cli: ["gh"]`
-     (or `az`), in the digest too, gives that plugin's made environment the profile the CLI finds the owner's login by, and nothing else
-     of the Host's. An agent's environment is the Host's (`LaunchEnvironment`), which never holds a secret. Proofs: a secret set through
-     the masked form is kept encrypted and kept across a start, its row says only its name, when and to what it is granted (the Host's
-     own composition names the plugin switched on); a name is the store's and a value is needed and kept as typed; replace and forget
-     are the owner's alone, on a secret's own row, and each change ends the running plugin that names it; a store of three bytes is one
-     row whose *Start over* sets it aside, and the plugins built over it as the Host builds them start; a secret with no purpose, or
-     whose name the store could not keep, is refused; secrets and `cli` change the digest and the row names them; a `cli` grant gives
-     the profile, none withholds it; a refusal from git that quotes an address keeps no user-info; a value is scrubbed in every form
-     above from a plugin's answer, error stream (cut across two lines among it), method and what it emits, whether handed now or kept from
-     before, and a short value (`rq-`, `Pass`) leaves the wire reading; and the sweep: a known secret set through the window's press
-     channel, a stub plugin granted it that echoes it in its rows, its route's answers, what it emits and its error stream, and a stub
-     agent's line beside it that lands through that route, so the route's words reach the supervisor's prompt, after which no form of the
-     value is in any file under the scratch folder (the store's encrypted), row, log, journal line, agent environment or prompt, and a
-     secret it was not granted is refused it with why. Not built: a sign-in its host refused said on the plugin's row (P2, with the
-     first plugin that meets one); a plugin's own tools served to agents (slice T).
+   - **S, the sign-in** (built, D390, which supersedes D389's secret store). Access, never a kind of data: no code branches on what a
+     resource is (a token, an account number, an image). A token is a resource behind its plugin's wall: the plugin serves its own
+     settings row through `rows.read@1`, a row of its answer may be a form (`form { verb, label, field, prompt, confidential }`, its
+     words as written), and the owner gives it there. The press reaches the plugin as `rows.press@1` with its payload whole, whatever it
+     holds, in the frame to the plugin alone: the request names the row and the verb, and Daoris writes no part of a payload into a
+     fact, the journal, a log or a row. The plugin keeps what it was given in its own data folder, which only its process is pointed to
+     and whose path no agent or row is handed. `FormSpec.Confidential` is a property of any field: drawn masked (the browser's own eye
+     shows it to the owner typing), starting empty (never its `Initial`) and emptied however the send ends. Or `cli: ["gh"]` (or `az`),
+     in the digest, is the access the owner grants a plugin to the user's profile environment, where that CLI finds the owner's own
+     login (`USERPROFILE`, `HOMEDRIVE`, `HOMEPATH`, `APPDATA`, `LOCALAPPDATA`, `HOME`), and nothing else of the Host's. An agent's
+     environment is the Host's (`LaunchEnvironment`), which holds no plugin's token. D389's store file (`secrets/secrets.bin`) is no
+     longer read: a home that has one starts without it, and the file stays where it is. Copies' refusals carry git's words as git gave
+     them; the address handed to a route keeps P1's normalisation (no user-info). Proofs: what the owner gives a plugin's own form,
+     marked confidential, reaches that plugin as given and is in no file under the home but its data folder, and in no row, log or
+     journal; a `cli` grant changes the digest, its row names it, and it gives the profile where none withholds it. Next (slice T and
+     the configuration wall): which windows each agent is given (served tools, a plugin's tools, MCP servers), set by the owner;
+     whatever sits behind a window, a token included, the agent never sees. Nothing here builds an access table or a store beyond that.
+     Not built: a sign-in its host refused said on the plugin's row (P2, with the first plugin that meets one).
    - **P2, `plugins/daoris-github`**: TypeScript run by the toolchain's Node, no build step and no packages; wire 1, perform (find or
-     open the pull request from the pushed branch, keyed by `<run>/<commit>`) and state under the key; its token from S, a refused
-     one said; tests with `node --test` against a fake GitHub in the test itself, run by the checks. The old work wire (`apiVersion`,
+     open the pull request from the pushed branch, keyed by `<run>/<commit>`) and state under the key; its token given through its own settings row and
+     kept in its data folder (S), a refused one said; tests with `node --test` against a fake GitHub in the test itself, run by the checks. The old work wire (`apiVersion`,
      `hooks` on `work/perform` and `work/state`, `steps`), its token file and `DAORIS_HOST_TOKEN` end.
    - **P3, `plugins/daoris-azure-devops`**: its pull-request core alone (find or open by key, state, a refused token) against a
      fake server; release stages, auto-complete and the browser stand-in are not in it.

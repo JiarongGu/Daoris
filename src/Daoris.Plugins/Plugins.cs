@@ -15,10 +15,6 @@ public sealed record PluginOptions(string Folder, Bus Bus, IActors Actors, ICloc
     public int Queue { get; init; } = 256;
     /// <summary>How long one frame's write may take; past it the plugin is not reading, and is ended Broken.</summary>
     public TimeSpan WriteBound { get; init; } = TimeSpan.FromSeconds(30);
-    /// <summary>The owner's secrets, a granted one handed to the plugin that asks for it (D389); with none, every ask is refused.</summary>
-    public ISecrets? Secrets { get; init; }
-    /// <summary>Told when what the plugins are granted may have changed (one added, switched, updated or accepted), so a secret's row says it again.</summary>
-    public Action Granted { get; init; } = () => { };
 }
 
 /// <summary>An installed plugin: its version, the folder it was added from, the surface digest the owner granted, and its one switch.</summary>
@@ -70,33 +66,8 @@ public sealed partial class Plugins : IRoutes, IAsyncDisposable
 
     public PluginState? Get(string id) => Fold().GetValueOrDefault(id);
 
-    /// <summary>What the owner's secret is granted to: each plugin switched on with its surface granted that asks for it, with what for. The grant is the
-    /// owner's switch on that surface; nothing else records it.</summary>
-    public IReadOnlyList<string> GrantedTo(string secret)
-    {
-        var granted = new List<string>();
-        foreach (var plugin in List().Where(p => p.On))
-        {
-            try { granted.AddRange(Serving(plugin.Id).Asks().Where(a => a.Name == secret).Select(a => $"{plugin.Id} ({a.For})")); }
-            catch (PluginRefusedException) { }   // its surface is not the one granted: it is granted nothing now
-        }
-        return granted;
-    }
-
-    /// <summary>Told that the owner kept, replaced or forgot a secret: each running plugin whose granted surface names it is ended (what it had open ends
-    /// Broken), so it holds no value the owner took back and asks again at its next start.</summary>
-    public void SecretChanged(string secret)
-    {
-        string[] ids;
-        lock (gate) ids = [.. running.Keys];
-        foreach (var id in ids)
-        {
-            try { if (Serving(id).Surface.ContainsKey("secrets/" + secret)) Stop(id, $"the secret {secret} changed"); }
-            catch (PluginRefusedException) { }   // switched off or updated meanwhile: ended by that
-        }
-    }
-
-    /// <summary>The plugin's own folder for what it keeps, kept across updates; never its sign-in, which comes from the owner's secrets or a CLI's own login (D389).</summary>
+    /// <summary>The plugin's own folder for what it keeps, kept across updates, a token the owner gave its own row among it: only its process reaches it, and
+    /// its path is handed to no agent and no row (D390).</summary>
     public string DataOf(string id) => Directory.CreateDirectory(Path.Combine(options.Folder, id, "data")).FullName;
 
     string AppOf(string id) => Path.Combine(options.Folder, id, "app");
