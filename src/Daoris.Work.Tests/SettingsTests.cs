@@ -93,6 +93,8 @@ public class SettingsTests
         Assert.Equal(("ask", "m"), (new Casting(s.Path).Read().Rows.Single().Mode, new Casting(s.Path).Read().Rows.Single().Model));
         using (new FileStream(System.IO.Path.Combine(s.Path, "casting.json"), FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete))
             Assert.Equal("ask", new Casting(s.Path).Read().Rows.Single().Mode);   // a writer holds it open: a read shares it, so neither refuses the other
+        using (new FileStream(System.IO.Path.Combine(s.Path, "casting.json.tmp"), FileMode.Create, FileAccess.Write, FileShare.None))   // another edit's temp in hand: a write takes its own
+            Assert.True(new Casting(s.Path).WriteSetting("turnMinutes", 5));
         await settings.PressAsync(new Press(mode.Id, "set", Said("mode/machine/r/builder/own"), null, work.Actors.Owner), Ct);
         Assert.DoesNotContain("\"mode\"", File.ReadAllText(System.IO.Path.Combine(s.Path, "casting.json")));
     }
