@@ -148,7 +148,7 @@ public class QuestionTests
         var pressed = await work.Rows.Single(r => r.Kind == "question").PressAsync(new Press(row.Id, "yes", null, null, work.Actors.Owner), Ct);   // through the owner's channel, which alone answers a card
         Assert.Equal(RowState.Done, pressed.Row!.State);
         var answered = await work.Answer(id);
-        Assert.Equal((Outcome.Pass, "owner"), (answered.Outcome, answered.Tier));
+        Assert.Equal((Outcome.Pass, null, null), (answered.Outcome, answered.Tier, pressed.Row!.Evidence.Tier));   // the owner is no model: their answer has no tier
     }
 
     [Fact]

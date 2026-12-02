@@ -19,9 +19,10 @@ public class RailFactsTests
 
         Assert.All(facts.Values, f => Assert.Equal("q", f.Subject));
         Assert.Equal("r", facts["repo"].Detail!.Authored);
-        Assert.Equal(("lines.access.full", "bypassPermissions"), (facts["access"].Detail!.Words!.Key, facts["access"].Detail!.Words!.Args!["mode"]));   // the mode that ran, as reported
+        // The mode that ran, in words; the agent's own id for it, as reported, only in the row under it
+        Assert.Equal(("lines.access.full", null, "bypassPermissions"), (facts["access"].Detail!.Words!.Key, facts["access"].Detail!.Words!.Args, facts.Values.Single(f => f.Id == facts["access"].Children.Single()).Title.Authored));
         Assert.Equal("lines.access.asks-allowed", LineRows.Describe("q", Of(open with { Access = "asks", Mode = "default", PreAllowed = true })).Single(r => r.Class == "access").Detail!.Words!.Key);
-        Assert.Equal(("lines.access.review", "agent"), LineRows.Describe("q", Of(open, new PartMode(1, "review", "agent", false))).Single(r => r.Class == "access").Detail!.Words! is var w ? (w.Key, w.Args!["mode"]) : default);   // the mode it reported later; Codex's own
+        Assert.Equal(("lines.access.review", "agent"), LineRows.Describe("q", Of(open, new PartMode(1, "review", "agent", false))) is var later ? (later.Single(r => r.Class == "access").Detail!.Words!.Key, later.Single(r => r.Id == "fact/q/access/said").Title.Authored) : default);   // the mode it reported later; Codex's own
         Assert.Equal("main", facts["landed"].Detail!.Authored);
         Assert.Equal(["repo"], before);   // no part has opened and nothing has landed: only what is known is stated
         var work = new LandedFiles("abc1234def", "add b", [new LandedChange("b.txt", 1, 0, false)]);

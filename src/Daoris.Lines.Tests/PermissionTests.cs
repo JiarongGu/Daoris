@@ -80,11 +80,14 @@ public class PermissionTests
     {
         using var world = new World();
         var (_, copy, ask) = await Open(world);
-        string Input(string at, string home) => System.Text.Json.JsonSerializer.Serialize(new { command = $"git push --force origin main {new string('x', 5000)} {at}build {home}notes" });
+        string Command(string at, string home) => $"git push --force origin main && echo 'done' {new string('x', 5000)} {at}build {home}notes";
+        var input = System.Text.Json.JsonSerializer.Serialize(new { command = Command(copy + Path.DirectorySeparatorChar, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) + Path.DirectorySeparatorChar), description = "Push \"it\"" });
 
-        var asking = ask(new PermissionAsk("Bash", Input(copy + Path.DirectorySeparatorChar, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) + Path.DirectorySeparatorChar)));
+        var asking = ask(new PermissionAsk("Bash", input));
         var question = await QuestionAbout(world, "git push --force");
-        Assert.Equal("Bash " + Input("", "~" + Path.DirectorySeparatorChar), (await World.RowWhere(world.WorkRows("question"), r => r.Id == "evidence/" + question.Id["question/".Length..])).Title.Authored);   // as written, but the copy relative and the home `~`: the one exception 09-rows.md makes, rows never leaving the desktop
+        // The tool, then its command decoded as written and each other argument by name: as written, but the copy relative and the home `~` (the one exception
+        // 09-rows.md makes, rows never leaving the desktop)
+        Assert.Equal($"Bash\n{Command("", "~" + Path.DirectorySeparatorChar)}\ndescription: Push \"it\"", (await World.RowWhere(world.WorkRows("question"), r => r.Id == "evidence/" + question.Id["question/".Length..])).Title.Authored);
         await world.Work.AnswerAsync(new QuestionId(question.Id["question/".Length..]), Outcome.Pass, "go on", world.Actors.Owner, World.Bound);
         Assert.Equal(VerdictKind.AllowOnce, (await asking).Kind);
 

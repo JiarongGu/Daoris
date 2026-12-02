@@ -219,7 +219,8 @@ public class AccountRowsTests : IDisposable
         await using var mirror = new Mirror(rows);
         var row = (await mirror.Until(m => m.ContainsKey(id.Value)))[id.Value];
 
-        var pressing = rows.PressAsync(Press(row, "sign-in"), Guard());
+        var pressed = await rows.PressAsync(Press(row, "sign-in"), Guard()).WaitAsync(Harness.Guard);   // the press answers at once: the install and each step after it are the card's phases
+        Assert.Equal((null, RowState.Working), (pressed.Refusal, pressed.Row!.State));
         Assert.Equal(AccountWords.PhaseInstall, (await mirror.Until(m => Phases(m, id) == "install:Working start:Todo browser:Todo check:Todo"))[id.Value + "/phase/install"].Title.Words!.Key);
         clock.Now += Min(2);
         report!(SignInPhase.Starting);
@@ -238,7 +239,6 @@ public class AccountRowsTests : IDisposable
 
         accounts.Record(id, new SignedIn(clock.Now));
         release.SetResult(true);
-        Assert.Null((await pressing).Refusal);
         var done = await mirror.Until(m => m[id.Value].Children.Count == 0 && !m.Keys.Any(k => k.Contains("/phase/")));
         Assert.Equal(AccountState.Ready, accounts.List().Single().State);
         Assert.Equal(Shape.Account, done[id.Value].Shape);

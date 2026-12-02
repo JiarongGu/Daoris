@@ -337,15 +337,7 @@ public class ViewsTests
         var repo = home.NewRepo();
         foreach (var step in new[] { new[] { "account", "add", "claude-code", "a" }, ["account", "sign-in", "a"] }) await page.Runtime.PressAsync(step, page.Runtime.Seat.Owner, CancellationToken.None);
         await page.OpenShowingAsync("desk", "composer/desk");
-        // One tool call a turn: what the agent heard of it, and the card it made where it made one.
-        async Task<(string Heard, JsonNode? Card)> Call(string tool, object fields)
-        {
-            var from = page.Changes.Count;
-            Assert.Null((await page.PressAsync("composer/desk", "say", new { words = $"stub:tool {tool} {JsonSerializer.Serialize(fields)}" }))["refusal"]);
-            await page.ChangeAsync("the desk's turn ended", c => c["upsert"]!.AsArray().Any(r => (string?)r!["id"] == "composer/desk" && (string?)r["state"] == "Idle"), from);
-            var rows = (await page.OpenAsync("desk"))["rows"]!.AsArray().OrderBy(r => (string?)r!["id"], StringComparer.Ordinal).ToList();
-            return ((string)rows.Last(r => (string?)r!["shape"] == "SaidAgent")!["title"]!["authored"]!, rows.LastOrDefault(r => (string?)r!["shape"] == "Card" && (string?)r["state"] == "NeedsYou"));
-        }
+        Task<(string Heard, JsonNode? Card)> Call(string tool, object fields) => DeskCall(page, tool, fields);
         async Task Yes(JsonNode card) => Assert.Equal("Done", (string?)(await page.PressAsync((string)card["id"]!, "confirm", (long)card["version"]!))["row"]?["state"]);
         string Initial(JsonNode place, string id) => (string)Row(place, id)!["form"]!["initial"]!;
 
@@ -372,5 +364,49 @@ public class ViewsTests
         Assert.NotEmpty(steps);
         Assert.All(steps, r => Assert.Equal("Todo", (string?)r!["state"]));   // a change to be made is a step to do; a setting, an option or a region is not
         Assert.All(setUp["rows"]!.AsArray().Where(r => (string?)r!["shape"] is "Setting" or "Region"), r => Assert.Equal("Idle", (string?)r!["state"]));
+    }
+
+    /// <summary>One tool call of the desk's agent a turn: what the agent heard of it, and the card it made where it made one.</summary>
+    static async Task<(string Heard, JsonNode? Card)> DeskCall(Page page, string tool, object fields)
+    {
+        var from = page.Changes.Count;
+        Assert.Null((await page.PressAsync("composer/desk", "say", new { words = $"stub:tool {tool} {JsonSerializer.Serialize(fields)}" }))["refusal"]);
+        await page.ChangeAsync("the desk's turn ended", c => c["upsert"]!.AsArray().Any(r => (string?)r!["id"] == "composer/desk" && (string?)r["state"] == "Idle"), from);
+        var rows = (await page.OpenAsync("desk"))["rows"]!.AsArray().OrderBy(r => (string?)r!["id"], StringComparer.Ordinal).ToList();
+        return ((string)rows.Last(r => (string?)r!["shape"] == "SaidAgent")!["title"]!["authored"]!, rows.LastOrDefault(r => (string?)r!["shape"] == "Card" && (string?)r["state"] == "NeedsYou"));
+    }
+
+    [Fact]
+    public async Task The_desk_reads_who_builds_and_who_reviews_with_their_modes_the_declaration_and_the_accounts_and_the_set_up_offers_the_reader_families_by_name()
+    {
+        using var home = new Home();
+        await using var page = new Page(home);
+        var repo = home.NewRepo();
+        foreach (var step in new[] { new[] { "account", "add", "claude-code", "a" }, ["account", "sign-in", "a"], ["repo", "add", "r", repo.Folder] }) await page.Runtime.PressAsync(step, page.Runtime.Seat.Owner, CancellationToken.None);
+        var (build, reader) = (CastRoles.All[0], CastRoles.All[1]);
+        File.WriteAllText(Path.Combine(home.Folder, "work", "casting.json"), $$"""{"roles":[{"role":"{{build}}","place":"machine/r","agent":"claude-code","account":"any","mode":"ask"},{"role":"{{reader}}","place":"machine","agent":"codex-acp","account":"any","model":"m"}]}""");
+        File.WriteAllText(Path.Combine(repo.Folder, "daoris.json"), """{"gates":[{"name":"syntax","run":"node --check a.js"}],"delivery":{"readers":{"families":["openai"]}}}""");
+        repo.Git("add", "-A");
+        repo.Git("commit", "-q", "-m", "declare");
+        await page.OpenShowingAsync("desk", "composer/desk");
+
+        // Read-only tools: what a set-up question needs, read now, and no card is made.
+        var (setup, card) = await DeskCall(page, "read_setup", new { repository = "r" });
+        Assert.Null(card);
+        Assert.All(new[] { $"{build}: claude-code, any account, mode ask, cast at r", $"{reader}: codex-acp, any account, model m, mode own, cast at the machine", "gates: syntax (node --check a.js)", "readers: openai" },
+            said => Assert.Contains(said, setup));
+        Assert.Contains("a: claude-code", (await DeskCall(page, "read_accounts", new { })).Heard);
+
+        // The readers are picked among the families of the agents this home knows, each by its name, never typed.
+        var setUp = await page.OpenShowingAsync("repository/r", "setup/r/readers");
+        var readers = Row(setUp, "setup/r/readers")!;
+        Assert.Equal(("setup/r/readers/openai", 0), ((string?)readers["form"]!["initial"], (int)readers["form"]!["lines"]!));
+        Assert.Equal("host.setup.family.anthropic", (string?)Row(setUp, "setup/r/readers/anthropic")!["title"]!["words"]!["key"]);
+        Assert.Null((await page.PressAsync("setup/r/generated", "set", new { value = "dist/**" }))["refusal"]);
+        var apply = Row(await page.OpenShowingAsync("repository/r", "the plan to apply", r => (string?)r["id"] == "setup/r/apply" && r["acts"]!.AsArray().Count > 0), "setup/r/apply")!;
+        Assert.Null((await page.PressAsync("setup/r/apply", "apply", (long)apply["version"]!))["refusal"]);
+        var steps = (await page.OpenShowingAsync("repository/r", "the steps Apply took", r => (string?)r["id"] == "step/r/05"))["rows"]!.AsArray().Where(r => (string?)r!["kind"] == "step").ToList();
+        Assert.All(steps.Where(s => (string?)s!["detail"]?["words"]?["key"] == "host.setup.step.skipped"), s => Assert.Equal("Idle", (string?)s!["state"]));   // a skipped step says so once, with no mark beside it
+        Assert.Equal(3, steps.Count(s => (string?)s!["detail"]?["words"]?["key"] == "host.setup.step.skipped"));
     }
 }

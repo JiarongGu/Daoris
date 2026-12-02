@@ -69,6 +69,12 @@ public class BuilderToolsTests
             Assert.Equal((made, made), (await copies.HeadOfAsync(lease, Bound), Repo.GitIn(lease.Path, true, "rev-parse", "q-1").Trim()));
             Assert.Equal("", Repo.GitIn(lease.Path, true, "status", "--porcelain"));
             Assert.Equal("the work\n\nCo-Authored-By: t <t@example.invalid>", Repo.GitIn(lease.Path, true, "log", "-1", "--format=%B").Trim());
+            // By the repository's own identity, read from its config through the copy, never the machine's global one; with none of its own, Daoris's.
+            Assert.Equal("t <t@example.invalid> | t <t@example.invalid>", Repo.GitIn(lease.Path, true, "log", "-1", "--format=%an <%ae> | %cn <%ce>").Trim());
+            Repo.GitIn(lease.Path, true, "config", "--unset", "user.name");
+            Write(lease, "b.txt", "b\n");
+            await copies.CommitAsync(lease, "by nobody named", Bound);
+            Assert.Equal("Daoris <daoris@daoris.invalid>", Repo.GitIn(lease.Path, true, "log", "-1", "--format=%an <%ae>").Trim());
             Assert.Equal("copies.refused.empty", (await Assert.ThrowsAsync<CopyRefusedException>(() => copies.CommitAsync(lease, "again", Bound))).Reason.Key);
             Repo.GitIn(lease.Path, true, "checkout", "-q", "--detach");
             Write(lease, "late.txt", "late\n");

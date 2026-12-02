@@ -99,6 +99,7 @@ public class RailCardsTests
         Assert.Equal("views.rail.not-reported", Card(none, "rail/changes").Detail!.Words!.Key);
         Assert.Equal("views.rail.changes", Card(copy, "rail/changes").Detail!.Words!.Key);   // a copy is held and nothing differs: the figures are +0 -0
         Assert.Equal("views.rail.changes", Card([Line(), R("landed/l/file/1", "change", 0, @class: "file", figures: Counts(1, 0))], "rail/changes").Detail!.Words!.Key);   // landed, its copy returned
+        Assert.Equal("views.rail.changes.landing", Card([Line(), R("fact/q1/landed", "fact", @class: "landed")], "rail/changes").Detail!.Words!.Key);   // landed, its copy not yet returned: read once it is
         Assert.DoesNotContain(Card(copy, "rail/changes").Members, m => m.StartsWith("r/k-1/file"));
         Assert.Null(Card(none, "rail/progress").Detail);   // no run yet: an empty card, not a report that is missing
     }

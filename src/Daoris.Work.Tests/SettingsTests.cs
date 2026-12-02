@@ -203,7 +203,7 @@ public class SettingsTests
 
         var rule = await RuleOf(feed, "npm *");   // a use never refreshes Settings: the written count does
         var title = rule.Title.Words!;   // as the card's always said it
-        Assert.Equal(("work.rule.with", "npm *"), (title.Key, title.Args!["pattern"]));   // its label leads with its pattern
+        Assert.Equal(("work.rule.with", "npm *", clock.Now, false), (title.Key, title.Args!["pattern"], rule.Since, rule.Detail!.Words!.Args!.ContainsKey("used")));   // its label leads with its pattern; its last use is the row's time, which the window draws in local time
         Assert.Equal(("work.rule.allow", "work.rule.scope.place", "ws", "5", "actor.owner", "answer:owner,answer:role:supervisor,remove", true, "set"), (title.Parts!["answer"].Key, title.Parts["scope"].Key, title.Parts["scope"].Parts!["place"].Args!["name"],
             rule.Detail!.Words!.Args!["uses"], rule.Detail.Words.Parts!["by"].Key, string.Join(",", rule.Acts.Select(a => a.Verb)), rule.Acts.All(a => a.Confirm), rule.Form!.Send.Verb));   // its answer set to any other, held
         Assert.Equal(["work.rule.act.answers", "work.rule.act.answers", null], rule.Acts.Select(a => a.Menu?.Key));   // the other answers are one menu's items, Remove a button of its own

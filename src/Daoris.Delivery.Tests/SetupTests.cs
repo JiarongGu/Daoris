@@ -260,15 +260,17 @@ public class SetupTests
     }
 
     [Fact]
-    public async Task A_repository_with_no_git_identity_stops_a_plan_that_commits()
+    public async Task A_repository_with_no_git_identity_of_its_own_is_committed_to_as_daoris_never_by_the_machines_global_one()
     {
         using var scratch = new Scratch();
         var repo = Repo.Seeded(scratch, Declared, null);
         repo.Git("config", "user.name", "");
+        var setup = Make();
 
-        var plan = await Make().PlanAsync(Rig.Id, repo.Folder, Draft, Rig.Bound);
+        var plan = await setup.PlanAsync(Rig.Id, repo.Folder, Draft, Rig.Bound);
+        await setup.ApplyAsync(Rig.Id, repo.Folder, Draft, plan.Digest, Rig.Bound);
 
-        Assert.Equal("delivery.setup.stop.identity", Assert.Single(plan.Stops).Key);
+        Assert.Equal((0, "Daoris <daoris@daoris.invalid>"), (plan.Stops.Count, repo.Git("log", "-1", "--format=%an <%ae>").Trim()));
     }
 
     [Fact]

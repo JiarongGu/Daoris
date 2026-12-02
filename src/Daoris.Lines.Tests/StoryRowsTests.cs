@@ -34,10 +34,10 @@ public class StoryRowsTests
     public void The_owners_word_names_the_owner_through_the_one_wording_of_an_actor_and_a_sessions_end_a_runs_stop_a_moved_gates_red_and_a_says_answer_are_the_catalogues_words()
     {
         var rows = Rows(new Said(1, "carry on", Level.Ordinary, "owner", null), new PartEnded(1, "Done"), new Stopped("reader: Refused from the role's holder", new Words("delivery.stop.holder")),
-            new Said(2, "syntax is red: boom", Level.Ordinary, "delivery", "red:4:moved", "syntax", "lines/l.red-1.txt"), new Said(3, "Go on", Level.Ordinary, "lines", LineState.HeardKey("owner", "q0")));
+            new Said(2, "syntax is red: boom\n\nThe gate runs as the line declares it; your change to it in daoris.json takes effect only once the owner moves it on the line.", Level.Ordinary, "delivery", "red:4:moved", "syntax", "lines/l.red-1.txt"), new Said(3, "Go on", Level.Ordinary, "lines", LineState.HeardKey("owner", "q0")));
 
         Assert.Equal(("lines.story.said", "actor.owner", "lines.end.done", "delivery.stop.holder"), (rows[0].Detail!.Words!.Key, rows[0].Detail!.Words!.Parts!["by"].Key, rows[1].Title.Words!.Parts!["how"].Key, rows[2].Title.Words!.Parts!["why"].Key));
-        Assert.Equal(("lines.story.red.gate-moved", "boom…"), (rows[3].Detail!.Words!.Key, rows[3].Title.Authored));   // the line's declaration runs it; the rest of its output is in a file only the builder is told
+        Assert.Equal(("lines.story.red.gate-moved", "boom…"), (rows[3].Detail!.Words!.Key, rows[3].Title.Authored));   // the line's declaration runs it, said in words (the builder's English is its own); the rest of its output is in a file only the builder is told
         Assert.Equal(("lines.story.heard.owner", "Go on"), (rows[4].Title.Words!.Key, rows.Single(r => r.Id == rows[4].Children.Single()).Title.Authored));   // who answered the builder's say
     }
 
