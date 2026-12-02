@@ -252,7 +252,7 @@ sealed class SetupRows(Home home, Units units, IClock clock, Action<string> log)
     /// is, as written; never a word the owner types.</summary>
     List<Row> ReaderOptions(string id, string repo, string value) =>
         [.. units.Fleet.Known.Select(a => Families.Of(a.Id)).Append(value).Where(f => f.Length > 0).Distinct().Order(StringComparer.Ordinal)
-            .Select(f => Make($"{id}/{f}", "choice", repo, f is "anthropic" or "openai" ? Say($"host.setup.family.{f}") : Text.Written(f)))];
+            .Select(f => Make($"{id}/{f}", "choice", repo, f is "anthropic" or "openai" or "openai-compatible" ? Say($"host.setup.family.{f}") : Text.Written(f)))];
 
     /// <summary>Words with parts said in the reader's language (a role, a place) beside their arguments, made new so the depth of their parts is checked.</summary>
     internal static Text Parted(Text text, params (string Name, Words Part)[] parts) => new(new Words(text.Words!.Key, text.Words.Args, parts.ToDictionary(p => p.Name, p => p.Part)), null);
