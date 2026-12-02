@@ -179,7 +179,7 @@ internal static class Patterns
             || word.Split('/', '\\').Any(p => p == ".." || p != "." && (p.EndsWith('.') || p.EndsWith(' ')))) return null;
         if (Resolved(word, cwd ?? root) is not { } path || !Within(path, root) || path.Split('/', '\\').Contains("..")) return null;
         var inside = Path.GetRelativePath(root, path).Replace('\\', '/');
-        return inside != "." && !Guarded(inside) ? inside : null;
+        return inside != "." && !CopyPaths.Guarded(inside) ? inside : null;
     }
 
     /// <summary>A path's full form from a directory, links and junctions followed; none where it cannot be read as a path or its links cannot be followed.</summary>
@@ -225,14 +225,6 @@ internal static class Patterns
         root = root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         return path.Equals(root, compare) || path.StartsWith(root + Path.DirectorySeparatorChar, compare);
     }
-
-    /// <summary>A place in the copy whose write changes more than the work: git's own (`.git`), and the agents' own settings and servers (`.claude`, `.codex`,
-    /// `.mcp.json`), where a builder in ask mode could switch its asks off.</summary>
-    static bool Guarded(string path) => path.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) is var parts
-        && (parts.Contains(".git", StringComparer.OrdinalIgnoreCase)
-            || parts.Contains(".claude", StringComparer.OrdinalIgnoreCase)
-            || parts.Contains(".codex", StringComparer.OrdinalIgnoreCase)
-            || parts[^1].Equals(".mcp.json", StringComparison.OrdinalIgnoreCase));
 
     static JsonElement? Parse(string detail)
     {

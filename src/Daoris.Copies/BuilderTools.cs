@@ -85,8 +85,10 @@ internal static class BuilderTools
         return string.Join('\n', commits.Take(Math.Clamp(count, 1, MostLog)).Select(c => $"{c.Sha[..7]} {c.Author.When:yyyy-MM-dd} {c.Author.Name}: {c.MessageShort}"));
     });
 
-    /// <summary>A script of the copy (`run_script`), run by the Node on PATH, the one the agents' programs run under, with `--permission`: it reads and writes the copy
-    /// alone and is granted no child process, worker, addon, WASI, inspector or network, in an environment of only PATH and SystemRoot (so no NODE_OPTIONS). Node
+    /// <summary>A script of the copy (`run_script`), run by the Node on PATH, the one the agents' programs run under, with `--permission`: it reads the copy alone and
+    /// writes within each entry at its top but the places the ruler guards (Node has no denial, so the grant is entry by entry: none goes to `.git`, `.claude`,
+    /// `.codex` or `.mcp.json`, and no new entry is made at the top), and is granted no child process, worker, addon, WASI, inspector or network, in an
+    /// environment of only PATH and SystemRoot (so no NODE_OPTIONS). Node
     /// calls its model a seat belt for trusted code, not a sandbox against malicious code: it checks a path as named, so a link in the copy that leads out of it would
     /// carry a read or a write past it, and none runs while one stands anywhere in the copy, an ignored folder too. Ended, its tree with it, at the timeout.</summary>
     public static async Task<Ran> RunAsync(HeldProcesses processes, string copy, string path, TimeSpan timeout, CancellationToken ct)
@@ -96,7 +98,8 @@ internal static class BuilderTools
             throw CopyWords.Refuse($"\"{path}\" is not a TypeScript or JavaScript file in this copy ({string.Join(", ", Scripts)}).", CopyWords.RefusedScript);
         if (LinkOut(copy) is { } link) throw CopyWords.Refuse($"\"{link}\" is a link that leads out of this copy, so no script runs while it stands.", CopyWords.RefusedLinkOut);
         var environment = new Dictionary<string, string?> { ["PATH"] = Environment.GetEnvironmentVariable("PATH"), ["SystemRoot"] = Environment.GetEnvironmentVariable("SystemRoot") };
-        var spec = new ProcessSpec("node", ["--permission", $"--allow-fs-read={copy}", $"--allow-fs-write={copy}", file], copy, environment, true, "") { MaxLine = ToolOutput.Inline };
+        var writable = new DirectoryInfo(copy).EnumerateFileSystemInfos().Where(e => !CopyPaths.Guarded(e.Name)).Select(e => $"--allow-fs-write={e.FullName}");
+        var spec = new ProcessSpec("node", ["--permission", $"--allow-fs-read={copy}", .. writable, file], copy, environment, true, "") { MaxLine = ToolOutput.Inline };
         await using var process = processes.Start(spec, "copies:script");
         var output = new ToolOutput();
         async Task Pump(IAsyncEnumerable<string> lines)

@@ -92,7 +92,9 @@ public interface ILines
     hook, the message as written and the author the repository's own; an empty change, a copy off its branch, an open operation or a link is refused. The
     next turn's end submits it as any commit.
   - `run_script { path, timeout? }`: Copies' `ScriptAsync`, a `.ts`/`.mts`/`.cts`/`.js`/`.mjs`/`.cjs` file of the copy run by the Node on PATH (the one the
-    agents' programs run under) with `--permission`, `--allow-fs-read` and `--allow-fs-write` set to the copy, nothing else allowed, and an environment of
+    agents' programs run under) with `--permission`, `--allow-fs-read` set to the copy and `--allow-fs-write` to each entry at its top but the places the
+    ruler guards (`CopyPaths.Guarded`: `.git`, which would point the git tools at another repository, and `.claude`, `.codex`, `.mcp.json`, where the agent's
+    asks could be switched off; Node has no denial, so a script makes no new entry at the copy's top), nothing else allowed, and an environment of
     PATH and SystemRoot alone (no `NODE_OPTIONS`). Measured on Node 26.13.1: a read or write beyond the copy, a child process, a worker, an addon, the
     inspector, a symbolic link made, and the network (`net`, `fetch`, `dns`, which Node 26 closes under `--permission` unless `--allow-net` is given; none is)
     all fail with `ERR_ACCESS_DENIED` (an addon `ERR_DLOPEN_DISABLED`); type stripping runs. Node calls its model a seat belt for trusted code, not a sandbox

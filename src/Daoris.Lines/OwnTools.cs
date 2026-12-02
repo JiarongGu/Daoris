@@ -52,7 +52,8 @@ internal sealed class OwnTools(LinesOptions options, RunId run, Func<CopyLease> 
             (a, ct) => CallAsync("commit", a, a["message"], async ct => new Ran(Outcome.Pass, (await options.Copies.CommitAsync(copy(), a["message"], ct))[..7]),
                 r => $"Committed {r.Output} on {copy().Branch}.", ct)),
         new("run_script", "Runs a TypeScript or JavaScript file inside the copy with Node, under Node's permission model.\nUse this for a short script that reads or writes the copy's files.\n"
-            + "The script may read and write inside the copy only, and may not start a process or a worker, load an addon or WASI, or reach the network. `path` is a .ts, .mts, .cts, "
+            + "The script may read inside the copy only and write only within the files and folders already at its top, never .git, .claude, .codex or .mcp.json (so no new "
+            + "file at the copy's top); it may not start a process or a worker, load an addon or WASI, or reach the network. `path` is a .ts, .mts, .cts, "
             + ".js, .mjs or .cjs file inside the copy. `timeout` is in milliseconds (120000 if left out, at most 600000). A failed script returns the start and the end of its output.",
             ["path", Timeout, Description],
             (a, ct) => CallAsync("run_script", a, Patterns.Shown([a["path"]], copy().Path), async ct => await options.Copies.ScriptAsync(copy(), Place(a["path"]), Limit(a), ct),

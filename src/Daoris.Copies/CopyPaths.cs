@@ -22,6 +22,14 @@ public static class CopyPaths
         return text => rewrites.Aggregate(text, (said, r) => r.Named.Replace(said, m => r.Home ? "~" + m.Groups["sep"].Value : m.Groups["sep"].Success ? "" : "."));
     }
 
+    /// <summary>A place in the copy (its path from the copy's root) whose write changes more than the work: git's own (`.git`), and the agents' own settings and
+    /// servers (`.claude`, `.codex`, `.mcp.json`), where a builder in ask mode could switch its asks off. The one ruler places nothing here, and a script writes none.</summary>
+    public static bool Guarded(string path) => path.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) is var parts
+        && (parts.Contains(".git", StringComparer.OrdinalIgnoreCase)
+            || parts.Contains(".claude", StringComparer.OrdinalIgnoreCase)
+            || parts.Contains(".codex", StringComparer.OrdinalIgnoreCase)
+            || parts[^1].Equals(".mcp.json", StringComparison.OrdinalIgnoreCase));
+
     /// <summary>A path with each link on it followed, so a place named through a junction is known by where it is; none where links nest deeper than eight, so a
     /// path whose links were not all followed is never read as where it is named.</summary>
     public static string? Real(string full, int depth = 0)
