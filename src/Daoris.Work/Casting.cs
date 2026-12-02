@@ -159,15 +159,22 @@ sealed class Casting(string home)
     bool Edit(Action<JsonObject> change)
     {
         var path = Path.Combine(home, "casting.json");
-        JsonObject file;
-        try { file = File.Exists(path) && Read().Readable ? JsonNode.Parse(FileStore.Text(path))!.AsObject() : File.Exists(path) ? throw new JsonException() : new JsonObject { ["roles"] = new JsonArray([.. Fresh.Select(Node)]) }; }
-        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException or InvalidOperationException) { return false; }   // unreadable, or gone or broken since it was looked at
-        change(file);
+        var temp = $"{path}.{Guid.NewGuid():N}.tmp";
         Directory.CreateDirectory(home);
-        var temp = $"{path}.{Guid.NewGuid():N}.tmp";   // its own: two edits at once never share one
-        File.WriteAllText(temp, file.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
-        File.Move(temp, path, true);
-        return true;
+        try
+        {
+            using (new FileStore(home).Lock("casting", TimeSpan.FromSeconds(2)))   // one edit at a time, so none loses another's change
+            {
+                if (File.Exists(path) && !Read().Readable) return false;
+                var file = File.Exists(path) ? JsonNode.Parse(FileStore.Text(path)) as JsonObject : new JsonObject { ["roles"] = new JsonArray([.. Fresh.Select(Node)]) };   // a second read, under the lock
+                if (file is null) return false;
+                change(file);
+                File.WriteAllText(temp, file.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
+                File.Move(temp, path, true);
+            }
+            return true;
+        }
+        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException or TimeoutException) { File.Delete(temp); return false; }   // the lock not given, the file gone or broken since it was looked at, the write refused
     }
 
     static JsonObject Node(Holder h)
