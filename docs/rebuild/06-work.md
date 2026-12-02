@@ -120,8 +120,9 @@ its inquiry as its own family and must be the one bound to the question.
   of the rules that match it (the owner, a role, allow), as Claude Code's ask beats its allow; every part of a compound must
   be matched, and the strictest part decides the whole; a part no rule matches, or an ask that could not be lowered, is the
   owner's. By default everything a harness asks goes to the owner: `full` never asks, and `ask` and `own` reach the ruler
-  whenever their harness asks. The ruler is not a security boundary, as no vendor's is: it decides who answers an ask, and the
-  agents' own sandboxes are the boundary; pushing rules into each agent's own matcher (Claude's `allowedTools`, Codex's
+  whenever their harness asks. The ruler is a line of defence in its own right, built to hold alone where the vendors leave the
+  last wall to a sandbox: it fails closed on anything it cannot lower or classify; a sandbox, where an agent runs one, is a
+  further layer, and neither excuses the other. Pushing rules into each agent's own matcher (Claude's `allowedTools`, Codex's
   `.rules`) to spare asks is a later step. The seeds are rules of the same list, editable as any, allowing what Claude Code
   allows unasked, all inside the copy: the file tools on `{repo}/**`, `Grep` and `Glob` naming no place or one in it, `ls` and
   `dir` of it, and `git status|diff|log *` with no `--output` or `--no-index`; the record's first write writes them out. No

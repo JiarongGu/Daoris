@@ -26,7 +26,8 @@ headless. Tests first by shape in each (the land tool enforces it).
   Its seeds allow what Claude Code allows unasked, all inside the copy: the file tools on places in it but its `.git`,
   `.claude` and `.mcp.json` (the agent's own settings and servers, by which a builder in ask mode could switch its asks off),
   its searches and listing, and `git status|diff|log` with no `--output` or `--no-index`. A part nothing matches, or an ask
-  that could not be lowered, is the owner's. The ruler decides who answers; the agents' own sandboxes are the boundary.
+  that could not be lowered, is the owner's. The ruler holds on its own, failing closed; an agent's sandbox, where it runs
+  one, is a further layer, and neither excuses the other.
 - An allow-once verdict never chooses the agent's `allow_always` option; where only that is offered, the ask is rejected.
 - allow → allowed once (an allowance for the run is the agent's by tool, so a later ask beyond the copy would pass
   unseen); a role → a question to the role's holder (Work), the agent waiting on the answer within the ask's deadline;
