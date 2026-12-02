@@ -105,7 +105,7 @@ public sealed class Work : IWork, IDisposable
     Words? Next(QuestionState q) => q.Holder is { } h && questions.Casting.Read().Above(h, Casting.Normalize(q.Asked.Place)).Holder is { } up
         ? Kernel.Actors.Worded(ActorKind.Agent, up.Role, null, up.Agent) : null;
 
-    /// <summary>Whether the owner has asked for anything in this home (the front desk's last step of *Get started*).</summary>
+    /// <summary>Whether the owner has asked for anything in this home (the Daoris assistant place's last step of *Get started*).</summary>
     public bool Asked => ledger.Asks().Count > 0;
 
     public Task<AskId> AskAsync(string words, IReadOnlyList<Requirement> requirements, CancellationToken ct) =>

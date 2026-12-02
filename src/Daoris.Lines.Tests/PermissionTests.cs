@@ -76,6 +76,7 @@ public class PermissionTests
 
         var place = System.Text.Json.JsonSerializer.Serialize(new { file_path = Path.Combine(copy, "sub", "a.txt"), content = "x" });
         for (var i = 0; i < 3; i++) Assert.Equal(VerdictKind.AllowOnce, (await ask(new PermissionAsk("Write", place))).Kind);
+        Assert.Equal(VerdictKind.AllowOnce, (await ask(new PermissionAsk("mcp__daoris__quest", """{"title":"t"}"""))).Kind);   // a builder's own served tool, which an ask mode asks about, is seeded
 
         var counted = await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Class == "allowed" && r.Title.Words!.Args!["count"] == "3");
         Assert.Equal(("Write", 0), (counted.Title.Words!.Args!["tool"], world.Facts(line).OfType<Called>().Count()));

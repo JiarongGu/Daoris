@@ -86,7 +86,7 @@ public class RecordedShapeTests : IDisposable
     // names one); a server of that name the agent configured itself, or a tool the run does not serve, still reaches the judge. Every mode set is offered.
     [Theory]
     [MemberData(nameof(Recording.Each), MemberType = typeof(Recording))]
-    public async Task An_ask_start_runs_in_the_harness_ask_mode_it_reports_the_recorded_rm_reaches_the_judge_and_only_the_runs_own_served_tool_passes_unasked(string adapter)
+    public async Task An_ask_start_runs_in_the_harness_ask_mode_it_reports_the_recorded_rm_reaches_the_judge_and_a_served_tool_asks_as_any_tool_does(string adapter)
     {
         var r = Recording.Load(adapter);
         var shipped = AgentAdapter.For(adapter == "claude-acp" ? AgentId.ClaudeCode : AgentId.CodexAcp)!;
@@ -115,7 +115,7 @@ public class RecordedShapeTests : IDisposable
         var recorded = r.At("askMode.prompt.updates").AsArray().Where(u => u!["ask"] is not null).Select(u => u!["ask"]!["toolCall"]!["rawInput"]!["command"]!.GetValue<string>());
         Assert.Equal(recorded, asks.Select(a => JsonNode.Parse(a.Detail)!["command"]!.GetValue<string>()));
         for (var i = 0; i < 5; i++) { await run.SayAsync("say", CancellationToken.None); await facts.ThroughTurn(); }   // the five served asks
-        Assert.Equal(["Bash", "Bash", "mcp__daoris__say", "mcp__daoris__push", ""], asks.Select(a => a.Tool)); Assert.Equal("Edit notes.txt", asks[^1].Title);   // a call with no name carries its title, for display only
+        Assert.Equal(["Bash", "Bash", "mcp__daoris__say", "mcp__daoris__say", "mcp__daoris__push", "mcp__daoris__say", ""], asks.Select(a => a.Tool));   // in the ask mode the run's own served tool asks too, named the same whichever agent asks; Assert.Equal("Edit notes.txt", asks[^1].Title);   // a call with no name carries its title, for display only
         Assert.Equal(Enumerable.Repeat("allow-once", 7), File.ReadAllLines(Path.Combine(h.Home("a"), "answers")));
         await run.CancelAsync();
     }

@@ -338,6 +338,7 @@ public class ViewsTests
         await page.OpenShowingAsync("desk", "composer/desk");
         Task<string> Call(string tool, object fields) => DeskCall(page, tool, fields);
 
+        Assert.Equal(("not done: the tool failed", "not done: no room"), (DeskTools.Told(new IOException(@"C:\secret\file")), DeskTools.Told(new ArgumentException("no room"))));   // only a refusal's own words reach her, never a path or a system message
         Assert.Contains("not done: give the folder's full path", (await Call("add_repository", new { name = "r", path = "r" })));   // never read against the host's folder
         Assert.Contains("is not the root of a git repository", (await Call("add_repository", new { name = "r", path = home.Folder })));
         Assert.Contains("ok: done: ", await Call("add_repository", new { name = "r", path = repo.Folder }));

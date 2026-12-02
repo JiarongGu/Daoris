@@ -51,12 +51,12 @@ sealed class Policy
 
     static IReadOnlyList<RiskRow> RowsOf(RiskFile file) => file.Rows ?? Starting;
 
-    /// <summary>The rules a home starts with, as argv prefix rules: the file tools on places inside the copy (a search only where it names its place there), and no
+    /// <summary>The rules a home starts with, as argv prefix rules: the file tools on places inside the copy (a search only where it names its place there), the builder's own served tools (Daoris's own, which their handlers govern), and no
     /// shell. A seed is an allow nobody chose, so ask mode starts from the files of the copy and grows by the owner's answers. Rules of the same list, editable as
     /// any: the record's first write writes them out. No seed is the owner's: what no rule matches is theirs.</summary>
     static readonly IReadOnlyList<AskRule> Seeds = [.. new[]
     {
-        "Edit {repo}/**", "Write {repo}/**", "MultiEdit {repo}/**", "NotebookEdit {repo}/**", "Read {repo}/**", "Grep {repo}/**", "Glob {repo}/**",
+        "Edit {repo}/**", "Write {repo}/**", "MultiEdit {repo}/**", "NotebookEdit {repo}/**", "Read {repo}/**", "Grep {repo}/**", "Glob {repo}/**", "mcp__daoris__ask *", "mcp__daoris__quest *", "mcp__daoris__say *",
     }.Select(p => new AskRule(CastRoles.Builder, "machine", p, Allow, default, Seeded))];
 
     readonly string folder;

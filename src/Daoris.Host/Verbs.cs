@@ -17,8 +17,8 @@ sealed class Verbs(Home home, Units units, Action pressed)
     /// <summary>A name from a folder's: what the rule does not allow becomes '-', and the ends lose '-', '.' and '_'.</summary>
     public static string NameOf(string path) => Unnamed.Replace(Path.GetFileName(path.TrimEnd('\\', '/')).ToLowerInvariant(), "-").Trim('-', '.', '_');
 
-    /// <summary>Why `name` breaks the one rule for `what` ("a repository", "an account"), or null: what `repo add` and `account add` refuse, and what the front
-    /// desk refuses before it proposes either.</summary>
+    /// <summary>Why `name` breaks the one rule for `what` ("a repository", "an account"), or null: what `repo add` and `account add` refuse (the
+    /// Daoris assistant's tools reach them through the verbs).</summary>
     internal static string? Misnamed(string name, string what) => Name.IsMatch(name) ? null : $"'{name}' is not {what} name (lower-case letters, digits, '.', '_' and '-')";
 
     /// <summary>Why `root` is not a git repository's root, or null.</summary>
@@ -89,6 +89,8 @@ sealed class Verbs(Home home, Units units, Action pressed)
     /// <summary>An update applied, or the change it would make to the surface granted, with the press that accepts it.</summary>
     static string Offered(string id, Daoris.Plugins.PluginUpdate update) => update.Applied ? $"plugin {id} updated to {update.Version}"
         : string.Join('\n', [$"plugin {id} {update.Version} changes what it declares:", .. update.Changes, $"accept it with: plugin accept {id} {update.Digest}"]);
+
+    internal void Pressed() => pressed();
 
     internal string AddRepository(string name, string path)
     {

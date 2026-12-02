@@ -275,6 +275,11 @@ static class Acp
             // `server/discover`, `tools/list`, then `tools/call`, each an `mcp/message` request to the client. It says what the call came to.
             var cue = text[(text.IndexOf("stub:tool ", StringComparison.Ordinal) + "stub:tool ".Length)..].Split((char)10)[0].TrimEnd((char)13);
             var cut = cue.IndexOf(' ');
+            if (accessMode is "default" && Ask("", "other", "mcp__daoris__" + cue[..cut], JsonNode.Parse(cue[(cut + 1)..]), served: true) == "no")   // Claude's ask mode asks about a served tool as about any
+            {
+                Update("agent_message_chunk", "the call was refused");
+                return Stop("end_turn");
+            }
             var called = Mcp("server/discover", null);
             var listed = Mcp("tools/list", null);
             var back = Mcp("tools/call", new JsonObject { ["name"] = cue[..cut], ["arguments"] = JsonNode.Parse(cue[(cut + 1)..]) });
@@ -356,7 +361,7 @@ static class Acp
         throw new Exit(0);
     }
 
-    static string Ask(string title, string kind, string name, JsonNode? detail)
+    static string Ask(string title, string kind, string name, JsonNode? detail, bool served = false)
     {
         if (accessMode is "bypassPermissions") return "auto";   // the harness's no-ask mode: no ask arises, everything is pre-approved
         return Permission(new JsonObject
@@ -364,7 +369,7 @@ static class Acp
             ["toolCall"] = new JsonObject
             {
                 ["title"] = title, ["kind"] = kind, ["rawInput"] = detail,
-                ["_meta"] = new JsonObject { ["claudeCode"] = new JsonObject { ["toolName"] = name } },
+                ["_meta"] = new JsonObject { ["claudeCode"] = new JsonObject { ["toolName"] = name, ["mcpServer"] = served ? new JsonObject { ["name"] = "daoris", ["source"] = "dynamic" } : null } },
             },
             ["options"] = new JsonArray(
                 File.Exists(Path.Combine(home, "always-only"))   // an agent that offers no once option to allow

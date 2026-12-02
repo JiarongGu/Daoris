@@ -35,7 +35,7 @@ headless. Tests first by shape in each (the land tool enforces it).
   walks up to the final exit.
 - The harness's own access limits are cast per role, `mode` in the role's row of `casting.json` (owner, 2026-12-02), picked in set-up and Settings'
   *Roles* for the builder (a holder answers read-only): `own`
-  (the default, for every role and the front desk) sets none, so the harness runs its own default (Claude's `auto`, which
+  (the default, for every role) sets none, so the harness runs its own default (Claude's `auto`, which
   decides alone; Codex's `agent`, its own review), as long-running work needs; `full` its full access (Claude's
   `bypassPermissions`, Codex's `agent-full-access`), where no ask arises; `ask` its ask mode (Claude's `default`, Codex's
   `workspace-write`), whose asks go through the one ruler as above, and acts the agent's own settings allow pass unasked, the

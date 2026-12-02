@@ -15,6 +15,9 @@ namespace Daoris.Host;
 /// (a repository's declaration and who holds each role there, the accounts) with nothing changed.</summary>
 static class DeskTools
 {
+    /// <summary>What a tool tells the agent of a failure: the words of a refusal its own checks or a writer made, and nothing of any other (a path, a system message).</summary>
+    internal static string Told(Exception e) => e is ArgumentException or Refusal ? "not done: " + e.Message : "not done: the tool failed";
+
     public static Desk Open(Home home, Units units, Verbs verbs, SetupRows setup, IClock clock)
     {
         var machine = new Casts(units.Work, new Places(OfRepo: _ => "machine"));   // the assistant is cast at the machine, outside every repository
@@ -30,11 +33,11 @@ static class DeskTools
         static void Check(string? why) { if (why is not null) throw new ArgumentException(why); }
         string Registered(IReadOnlyDictionary<string, string> f) => home.Repositories().ContainsKey(f["repository"]) ? f["repository"] : throw new ArgumentException($"no repository named {f["repository"]}");
 
-        // A tool that acts: what its writer did is said as done, and what the writer refuses (or the call's own checks) as not done, in the writer's words.
+        // A tool that acts: what it answers is its own sentence (done, or why not); what a writer or the call's own checks refuse is not done, in their words.
         static Tool Act(string name, string description, IReadOnlyList<Field> fields, Func<IReadOnlyDictionary<string, string>, CancellationToken, Task<string>> run) => new(name, description, fields, async (f, ct) =>
         {
-            try { return "done: " + await run(f, ct); }
-            catch (Exception e) when (e is not OperationCanceledException) { return "not done: " + e.Message; }
+            try { return await run(f, ct); }
+            catch (Exception e) when (e is not OperationCanceledException) { return Told(e); }
         });
 
         // `repo add`'s own checks and the name free, with a full path (a relative one would be read against the host's folder).
@@ -43,7 +46,8 @@ static class DeskTools
             Check(Path.IsPathFullyQualified(path) ? null : "give the folder's full path, never one relative to somewhere");
             Check(home.Repositories().ContainsKey(name) ? $"a repository named {name} is registered; give this one another name" : null);
             verbs.AddRepository(name, path);
-            return Task.FromResult($"repository {name} is registered");
+            verbs.Pressed();   // the Studio's list, the composer's picks and *Get started* read the new repository, as after the verb
+            return Task.FromResult($"done: repository {name} is registered");
         }
 
         // `account add`'s own checks, and an agent the window signs in.
@@ -52,37 +56,40 @@ static class DeskTools
             var signable = units.Fleet.Known.Where(a => !a.KeySigned).Select(a => a.Id.Value).ToList();
             Check(signable.Contains(agent) ? null : $"{agent} is not an agent the window signs in; those are {string.Join(", ", signable)}");
             verbs.AddAccount(agent, name, false);
-            return Task.FromResult($"account {name} of {agent} is added; sign it in next");
+            verbs.Pressed();
+            return Task.FromResult($"done: account {name} of {agent} is added; sign it in next");
         }
 
         // A set-up setting: the row the window sets, which changes the draft only; a pick is the id of one of the row's own options, as the window sends it.
-        async Task<string> Setting(string repo, string key, string value)
+        async Task<string> Setting(string repo, string key, string value, Actor by, CancellationToken ct)
         {
             var id = $"setup/{repo}/{key}";
-            await setup.RefreshAsync(CancellationToken.None);   // a repository added a moment ago has its rows read now
+            await setup.RefreshAsync(ct);   // a repository added a moment ago has its rows read now
             if (setup.Shown(id) is not { } shown) throw new ArgumentException($"{repo} has no set-up setting {key}");
             var picked = shown.Form?.Pick is not null ? $"{id}/{value}" : value;
             if (shown.Form?.Pick is not null && !shown.Children.Contains(picked)) throw new ArgumentException($"{value} is not one of {key}'s choices: {string.Join(", ", shown.Children.Select(c => c[(id.Length + 1)..]))}");
-            var answer = await setup.PressAsync(new Daoris.Kernel.Rows.Press(id, "set", JsonSerializer.SerializeToElement(new { value = picked }), By: units.Actors.Owner), CancellationToken.None);
+            var answer = await setup.PressAsync(new Daoris.Kernel.Rows.Press(id, "set", JsonSerializer.SerializeToElement(new { value = picked }), By: by), ct);
             if (answer.Refusal is { } refused) throw new Refusal(RowsText.Say(refused));
-            return $"{key} of {repo} is {value} in its draft; nothing is written until apply_setup";
+            return $"done: {key} of {repo} is {value} in its draft; nothing is written until apply_setup";
         }
 
-        // Apply, as the window presses it: the plan as it reads now, under its own digest, which Delivery refuses to apply if the plan moved meanwhile.
-        async Task<string> Apply(string repo)
+        // Apply, as the window presses it: the plan as it reads now, under its own digest, which Delivery refuses to apply if the plan moved meanwhile. Each step is told as it came out.
+        async Task<string> Apply(string repo, Actor by, CancellationToken ct)
         {
             var id = $"setup/{repo}/apply";
-            await setup.RefreshAsync(CancellationToken.None);   // the plan as it reads now
+            await setup.RefreshAsync(ct);   // the plan as it reads now
             if (setup.Shown(id) is not { Acts.Count: > 0 } row) throw new ArgumentException($"{repo} has no plan ready to apply: nothing changes, or something stops it");
-            var answer = await setup.PressAsync(new Daoris.Kernel.Rows.Press(id, "apply", null, row.Version, units.Actors.Owner), CancellationToken.None);
+            var answer = await setup.PressAsync(new Daoris.Kernel.Rows.Press(id, "apply", null, row.Version, by), ct);
             if (answer.Refusal is { } refused) throw new Refusal(RowsText.Say(refused));
             var steps = setup.Applied(repo);
-            return steps.FirstOrDefault(s => s.Outcome == StepOutcome.Refused) is { } bad ? throw new Refusal($"apply stopped at its {bad.Name} step") : $"{repo}'s plan is applied ({steps.Count(s => s.Outcome == StepOutcome.Done)} steps done)";
+            var told = string.Join("; ", steps.Select(s => $"{s.Name} {s.Outcome.ToString().ToLowerInvariant()}{(s.Why is { } why ? $" ({RowsText.Say(why)})" : "")}"));
+            return steps.Any(s => s.Outcome == StepOutcome.Refused) ? $"apply of {repo} stopped, with what it did: {told}" : $"done: {repo}'s plan is applied: {told}";
         }
 
         var keys = string.Join(", ", Setup.Keys);
         var roles = string.Join(", ", CastRoles.All);
-        Tool[] acts =
+        // The tools as one run is served them: what they do is done as the actor of that run, and each waits on the door's token.
+        Tool[] Acts(Actor by) =>
         [
             Act("add_repository", "Register a git repository of this machine: a name (lower-case letters, digits, '.', '_', '-') and the full path of its root.", ["name", "path"], (f, _) => Repository(f["name"], f["path"])),
             Act("add_account", "Add an account of an agent (claude-code or codex-acp) by a name; it is signed in afterwards.", ["agent", "name"], (f, _) => Account(f["agent"], f["name"])),
@@ -90,13 +97,13 @@ static class DeskTools
             {
                 var id = units.Accounts.List().FirstOrDefault(a => a.Name == f["account"])?.Id ?? throw new Refusal($"there is no account named {f["account"]}");
                 if (await units.AccountRows.StartSignInAsync(id) is { } busy) throw new Refusal(RowsText.Say(busy));
-                return $"sign-in of {f["account"]} is started; the owner finishes it in the agent's own page";
+                return $"done: sign-in of {f["account"]} is started; the owner finishes it in the agent's own page";
             }),
             Act("set_setting", $"Set a value of one of a repository's set-up settings, by its key: {keys}. It changes the draft only, until apply_setup. A setting that offers choices takes one of them, and a refusal names them.", ["repository", "setting", "value"],
-                (f, _) => Setup.Keys.Contains(f["setting"]) ? Setting(Registered(f), f["setting"], f["value"]) : throw new ArgumentException($"there is no set-up setting {f["setting"]}; the settings are {keys}")),
+                (f, ct) => Setup.Keys.Contains(f["setting"]) ? Setting(Registered(f), f["setting"], f["value"], by, ct) : throw new ArgumentException($"there is no set-up setting {f["setting"]}; the settings are {keys}")),
             Act("cast", $"Cast who holds a role ({roles}) at a repository: an agent, with any of its accounts. It changes the draft only, until apply_setup.", ["repository", "role", "agent"],
-                (f, _) => CastRoles.All.Contains(f["role"]) ? Setting(Registered(f), $"cast/{f["role"]}", $"{f["agent"]}/any") : throw new ArgumentException($"there is no role {f["role"]}; the roles are {roles}")),
-            Act("apply_setup", "Apply a repository's set-up draft: its plan as it reads now is written, committed and cast.", ["repository"], (f, _) => Apply(Registered(f))),
+                (f, ct) => CastRoles.All.Contains(f["role"]) ? Setting(Registered(f), $"cast/{f["role"]}", $"{f["agent"]}/any", by, ct) : throw new ArgumentException($"there is no role {f["role"]}; the roles are {roles}")),
+            Act("apply_setup", "Apply a repository's set-up draft: its plan as it reads now is written, committed and cast.", ["repository"], (f, ct) => Apply(Registered(f), by, ct)),
         ];
         // What a set-up question needs, read now and changed by nothing: what a repository's daoris.json declares, who holds each role at its place (the narrowest
         // row that covers it, with its account, model, effort and mode, and where it is cast), and each account's state. No machine path is said.
@@ -127,7 +134,7 @@ static class DeskTools
                 (_, _) => Answer(() => string.Join('\n', units.Accounts.List().Select(a => $"{a.Name}: {a.Agent.Value}, {a.State}").DefaultIfEmpty("no accounts")))),
         ];
         var folder = home.Sub("desk");
-        var front = new Desk(units.Accounts, units.Fleet, clock, new DeskOptions(folder, units.Actors, [.. acts, .. reads], Read, Cast,
+        var front = new Desk(units.Accounts, units.Fleet, clock, new DeskOptions(folder, units.Actors, by => [.. Acts(by), .. reads], Read, Cast,
             (ask, by, who, ct) => RoleAsk.PermitAsync(units.Work, clock, RoleAsk.Within, Desk.Role, "machine", folder, who.Agent.Value, ask, by, ct)));
         setup.Pressed += () => _ = Task.Run(front.Refresh);   // an Apply moves what Get started reads; never inside the set-up's press
         return front;

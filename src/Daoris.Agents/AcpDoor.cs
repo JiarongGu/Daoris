@@ -440,9 +440,12 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
         var tool = Str(call?["_meta"]?["claudeCode"]?["toolName"]) ?? Str(call?["name"]) ?? "";   // a call with no name is judged as one: its title is a label anyone may write
         var key = $"{Str(call?["kind"])}:{tool}";
         var options = (p?["options"] as JsonArray)?.OfType<JsonObject>().ToList() ?? [];
-        // A call of a tool this run serves is Daoris's own, governed by its handler: the door allows it, and the judge never hears it (Claude's ask mode asks
-        // about it, recorded 2026-12-02). Only an ask that shows the server is the one given here counts; any other name, or a server the agent set up itself, is asked.
-        PermissionVerdict? verdict = AcpShapes.Served(call, ToolServer) is { } served && s.Tools?.Any(t => t.Name == served) == true ? PermissionVerdict.AllowOnce : null;
+        // A call of a tool this run serves is Daoris's own, governed by its handler: the door allows it, and the judge never hears it, unless the run is in the ask mode, where
+        // the agent asks about it as about any tool (Claude's does, recorded 2026-12-02) and the ask is the judge's, named `mcp__daoris__<tool>` whichever agent asks (Codex's
+        // names none). Only an ask that shows the server is the one given here counts; any other name, or a server the agent set up itself, is asked.
+        var served = AcpShapes.Served(call, ToolServer) is { } named && s.Tools?.Any(t => t.Name == named) == true ? named : null;
+        if (served is not null) (tool, key) = ($"mcp__{ToolServer}__{served}", $"{Str(call?["kind"])}:mcp__{ToolServer}__{served}");
+        PermissionVerdict? verdict = served is not null && Mode?.Asking != Asking.Asks ? PermissionVerdict.AllowOnce : null;
         lock (allowedForRun) if (allowedForRun.Contains(key)) verdict = PermissionVerdict.AllowOnce;
         if (verdict is null)
         {

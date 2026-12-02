@@ -61,7 +61,7 @@ sealed class SettingRows
         }
         foreach (var (name, fallback, _, _) in Casting.Numbers) rows.Add(NumberRow(name, fallback));
         if (casting.Read() is { Readable: true } table)
-            foreach (var holder in table.Rows.Where(r => r.Role == CastRoles.Builder)) rows.AddRange(ModeRows(holder));
+            foreach (var holder in table.Rows.Where(r => r.Role == CastRoles.Builder || !(CastRoles.All.Contains(r.Role) || r.Role == Intake.Role))) rows.AddRange(ModeRows(holder));
         return rows;
     }
 
@@ -165,7 +165,7 @@ sealed class SettingRows
         return (card, changes);
     }
 
-    /// <summary>A builder's casting row's harness mode, its role and place in the reader's words, its holder the detail.</summary>
+    /// <summary>The harness mode of a casting row whose holder runs in one (the builder's, or a role cast at the machine outside set-up), its role and place in the reader's words, its holder the detail.</summary>
     IEnumerable<Row> ModeRows(Holder holder)
     {
         var id = $"mode/{holder.Place}/{holder.Role}";

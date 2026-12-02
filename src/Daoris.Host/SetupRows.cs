@@ -109,7 +109,7 @@ sealed class SetupRows(Home home, Units units, IClock clock, Action<string> log)
 
     static Answer Refuse(string key) => new(null, new Words(key));
 
-    /// <summary>A row as last sent, or null: what the front desk reads a setting's value from.</summary>
+    /// <summary>A row as last sent, or null: what the Daoris assistant reads a setting for its tools.</summary>
     internal Row? Shown(string id) => feed.Find(id);
 
     /// <summary>What the last Apply of a repository did, step by step.</summary>

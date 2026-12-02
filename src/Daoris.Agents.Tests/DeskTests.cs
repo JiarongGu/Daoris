@@ -29,7 +29,7 @@ public sealed class DeskTests : IDisposable
             registered.Add(fields["name"]);
             return Task.FromResult($"done: {fields["name"]} is registered");
         });
-        desk = new Desk(h.Accounts, h.Fleet, h.Clock, new DeskOptions(h.Dir.Sub("desk"), actors, [tool], () => machine, () => cast,
+        desk = new Desk(h.Accounts, h.Fleet, h.Clock, new DeskOptions(h.Dir.Sub("desk"), actors, _ => [tool], () => machine, () => cast,
             (ask, by, _, _) => { asked.Add((ask, by)); return Task.FromResult(PermissionVerdict.AllowOnce); }));
         rows = desk.Watch(life.Token).GetAsyncEnumerator();
     }
@@ -75,8 +75,11 @@ public sealed class DeskTests : IDisposable
         Assert.NotNull(said.Evidence.Tier);   // the turn says which tier ran once the agent reports it
         Assert.Equal(("actor.holder", "role.assistant"), (said.Detail!.Words!.Parts!["by"].Key, said.Detail.Words.Parts["by"].Parts!["role"].Key));   // the one wording of a role's actor
 
-        Assert.Contains("no room", (await Say("go on\nstub:tool add_repository {\"name\":\"refused\"}")).Title.Authored);   // a writer's refusal is told as it is
+        File.WriteAllText(Path.Combine(h.Home("a"), "no-usage"), "");   // the next turn names no model that ran
+        var refused = await Say("go on\nstub:tool add_repository {\"name\":\"refused\"}");
+        Assert.Contains("no room", refused.Title.Authored);   // a refusal is told as it is
         Assert.Equal(["orchard"], registered);
+        Assert.Equal((null, "agents.desk.who.untold"), (refused.Evidence.Tier, refused.Detail?.Words?.Key));   // a new turn carries no tier from the last; one that reports none says so
     }
 
     [Fact]
@@ -88,6 +91,46 @@ public sealed class DeskTests : IDisposable
         Assert.Equal(("Bash", Desk.Role, ActorKind.Agent), (ask.Tool, by.Role, by.Kind));
         Assert.Equal("yes", File.ReadAllLines(Path.Combine(h.Home("a"), "answers"))[0]);
         Assert.False(File.Exists(Path.Combine(h.Home("a"), "mode")));   // no row, no mode: the agent runs its own default
+    }
+
+    [Fact]
+    public async Task In_the_ask_mode_a_served_tool_asks_as_any_tool_does_and_in_the_others_the_door_allows_it_unasked()
+    {
+        await Say("add\nstub:tool add_repository {\"name\":\"orchard\"}");
+        Assert.Empty(asked);   // her own mode: no ask for a served tool
+        Assert.Equal(["orchard"], registered);
+
+        cast = new DeskSeat(TestAgents.Stub, null, null, "ask");
+        desk.Dispose();
+        using var other = new Desk(h.Accounts, h.Fleet, h.Clock, new DeskOptions(h.Dir.Sub("desk2"), actors, _ => [new Tool("add_repository", "Add.", ["name"], (f, _) => { registered.Add(f["name"]); return Task.FromResult("done"); })], () => machine, () => cast,
+            (ask, by, _, _) => { asked.Add((ask, by)); return Task.FromResult(PermissionVerdict.Deny("no rule, and the owner said no")); }));
+        using var watch = new CancellationTokenSource(Harness.Guard);
+        await using var seen = other.Watch(watch.Token).GetAsyncEnumerator();
+        await other.PressAsync(new Press(Desk.Composer, "say", JsonSerializer.SerializeToElement(new { words = "add\nstub:tool add_repository {\"name\":\"pear\"}" }), null, actors.Owner), CancellationToken.None);
+        while (await seen.MoveNextAsync()) if (seen.Current is Upserted { Row: { Id: Desk.Composer, State: RowState.Idle } } && asked.Count > 0) break;   // the turn ends once the ask is answered
+
+        Assert.Equal("mcp__daoris__add_repository", Assert.Single(asked).Ask.Tool);   // named the same whichever agent asks, so one rule covers it
+        Assert.Equal(["orchard"], registered);   // refused by the ruler, so not called
+    }
+
+    [Fact]
+    public async Task An_ask_still_waiting_when_the_host_stops_is_withdrawn()
+    {
+        await h.SignedIn(TestAgents.Stub, "a");
+        TaskCompletionSource waiting = new(), withdrawn = new();
+        using var other = new Desk(h.Accounts, h.Fleet, h.Clock, new DeskOptions(h.Dir.Sub("desk3"), actors, _ => [], () => machine, null, async (_, _, _, ct) =>
+        {
+            waiting.SetResult();
+            try { await Task.Delay(Timeout.Infinite, ct); }
+            catch (OperationCanceledException) { withdrawn.SetResult(); throw; }
+            return PermissionVerdict.AllowOnce;
+        }));
+        Assert.Null((await other.PressAsync(new Press(Desk.Composer, "say", JsonSerializer.SerializeToElement(new { words = "stub:ask Bash {\"command\":\"ls\"}" }), null, actors.Owner), CancellationToken.None)).Refusal);
+        await waiting.Task.WaitAsync(Harness.Guard);
+
+        other.Dispose();
+
+        await withdrawn.Task.WaitAsync(Harness.Guard);
     }
 
     [Fact]

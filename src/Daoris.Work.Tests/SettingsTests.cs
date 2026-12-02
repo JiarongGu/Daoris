@@ -104,6 +104,20 @@ public class SettingsTests
         Assert.DoesNotContain("\"mode\"", File.ReadAllText(System.IO.Path.Combine(s.Path, "casting.json")));
     }
 
+    [Fact]
+    public async Task A_role_cast_at_the_machine_outside_set_up_offers_its_mode_as_the_builders_does()
+    {
+        using var s = new Scratch();
+        File.WriteAllText(System.IO.Path.Combine(s.Path, "casting.json"), """{"roles":[{"role":"concierge","place":"machine","agent":"claude-code","account":"any"}]}""");
+        using var work = s.Work();
+        var settings = work.Rows.Single(r => r.Kind == "setting");
+
+        var mode = await Shown(settings, "mode/machine/concierge");
+        await settings.PressAsync(new Press(mode.Id, "set", Said("mode/machine/concierge/ask"), mode.Version, work.Actors.Owner), Ct);
+
+        Assert.Equal("ask", new Casting(s.Path).Read().Rows.Single(r => r.Role == "concierge").Mode);
+    }
+
     /// <summary>Holds a pick on <c>spend.money</c> (owner) as the window's standing proposal and returns its card.</summary>
     static async Task<Row> Picked(IRowSource settings, string kind = "spend.money", string option = "owner")
     {

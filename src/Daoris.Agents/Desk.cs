@@ -42,7 +42,7 @@ public sealed record DeskSeat(AgentId Agent, AccountId? Account, string? Model, 
 /// <summary>`Folder` is where the desk's agent runs (a folder of its own: its brief names no other); `Actors` mints its actor; `Tools` are the tools it is served, each
 /// doing what it says when called and answering in text; `Cast` is the `assistant` role's row, null where nobody is cast, and then the first ready account answers;
 /// `Permit` answers a permission ask of its harness for the actor that asked (denied where none is given).</summary>
-public sealed record DeskOptions(string Folder, IActors Actors, IReadOnlyList<Tool> Tools, Func<Machine> Machine, Func<DeskSeat?>? Cast = null,
+public sealed record DeskOptions(string Folder, IActors Actors, Func<Actor, IReadOnlyList<Tool>> Tools, Func<Machine> Machine, Func<DeskSeat?>? Cast = null,
     Func<PermissionAsk, Actor, DeskSeat, CancellationToken, Task<PermissionVerdict>>? Permit = null);
 
 /// <summary>The Daoris assistant's place (`17-assistant.md`; the code keeps the desk's name): the owner's conversation with one agent cast as the `assistant` role at
@@ -109,8 +109,9 @@ public sealed class Desk : IRowSource, IDisposable
         var words = press.Payload is { ValueKind: JsonValueKind.Object } payload && payload.TryGetProperty("words", out var w) && w.ValueKind == JsonValueKind.String ? w.GetString()?.Trim() : null;
         if (string.IsNullOrEmpty(words)) return Refuse(DeskWords.RefusedPayload);
         if (turning) return Refuse(DeskWords.RefusedBusy);
-        var who = seat ?? Choose();
+        var who = Choose();   // the row is read at each turn: a change to it applies from this one
         if (who is null) return Refuse(DeskWords.RefusedNone);   // the first account is the Studio form's: no agent can act for it
+        if (seat is { } before && before.Agent != who.Agent) (conversation, speaker) = (null, null);   // another agent starts a conversation of its own
         var actor = speaker ??= o.Actors.Mint(ActorKind.Agent, by, false, new ActorScope(Role: Role, Agent: who.Agent.Value));
         (turning, tier, turnStart) = (true, null, story.Count);   // a new turn's rows carry no tier until this turn's is reported
         story.Add(Said(Shape.SaidOwner, Text.Written(words), null, "owner"));
@@ -124,12 +125,12 @@ public sealed class Desk : IRowSource, IDisposable
     async Task TurnAsync(DeskSeat who, Actor actor, string prompt)
     {
         Ended? end = null;
+        using var turn = CancellationTokenSource.CreateLinkedTokenSource(life.Token);   // an ask still waiting when the turn or the host ends is withdrawn
         try
         {
             var resume = conversation;
             var run = await agents.StartAsync(new StartRequest(who.Agent, resume is null ? who.Account : null, Directory.CreateDirectory(o.Folder).FullName, prompt,
-                resume is null ? who.Model : null, null, resume, o.Tools,
-                (ask, ct) => o.Permit is { } permit ? permit(ask, actor, who, ct) : Task.FromResult(PermissionVerdict.Deny("no ruler answers the assistant's asks")), Modes.Of(who.Mode)), life.Token);
+                resume is null ? who.Model : null, null, resume, o.Tools(actor), (ask, ct) => PermitAsync(ask, actor, who, ct, turn.Token), Modes.Of(who.Mode)), life.Token);
             lock (gate) (seat, conversation) = (who, run.Conversation.Length > 0 ? run.Conversation : resume);
             int? at = null;
             var message = new StringBuilder();
@@ -171,7 +172,19 @@ public sealed class Desk : IRowSource, IDisposable
         }
         catch (OperationCanceledException) when (life.IsCancellationRequested) { }
         catch (Exception e) when (e is ArgumentException or InvalidOperationException or KeyNotFoundException) { Failed(e.Message); }
-        finally { lock (gate) { turning = false; feed.Refresh(); } }
+        finally
+        {
+            turn.Cancel();
+            lock (gate) { turning = false; feed.Refresh(); }
+        }
+    }
+
+    async Task<PermissionVerdict> PermitAsync(PermissionAsk ask, Actor actor, DeskSeat who, CancellationToken ct, CancellationToken over)
+    {
+        if (o.Permit is not { } permit) return PermissionVerdict.Deny("no ruler answers the assistant's asks");
+        using var bound = CancellationTokenSource.CreateLinkedTokenSource(ct, over);
+        try { return await permit(ask, actor, who, bound.Token); }
+        catch (OperationCanceledException) when (over.IsCancellationRequested) { return PermissionVerdict.Deny("the turn is over: take up nothing more"); }
     }
 
     void Failed(string why)
