@@ -54,5 +54,6 @@ static class RowsText
 
     /// <summary>Chrome as its key and arguments, as the rows print it.</summary>
     public static string Say(Words words) => words.Key + (words.Args is { Count: > 0 } a ? " " + string.Join(' ', a.Select(p => $"{p.Key}={p.Value}")) : "")
+        + (words.Times is { Count: > 0 } times ? " " + string.Join(' ', times.Select(p => $"{p.Key}={p.Value:O}")) : "")
         + (words.Parts is { Count: > 0 } parts ? " " + string.Join(' ', parts.Select(p => $"{p.Key}=({Say(p.Value)})")) : "");
 }

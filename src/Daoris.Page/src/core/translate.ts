@@ -21,20 +21,20 @@ const han = /\p{Script=Han}/u, latin = /[A-Za-z0-9]/;
 const spaced = (a: string, b: string) => (han.test(a) && latin.test(b)) || (latin.test(a) && han.test(b));
 
 /// A catalogue key with its arguments: `{name}` in the sentence is replaced by the argument of that name.
-export function ui(key: Key, args: Record<string, string> = {}, parts: Record<string, Words> = {}): string {
+export function ui(key: Key, args: Record<string, string> = {}, parts: Record<string, Words> = {}, times: Record<string, string> = {}): string {
   const sentence = catalogue[key] ?? key;   // a key a unit sent that no catalogue holds shows as itself
-  // One pass, as the core's lexicon: a place takes its part said in its own sentence (with its own parts, one level down: an actor's role), else its argument; what was
+  // One pass, as the core's lexicon: a place takes its part said in its own sentence (with its own parts, one level down: an actor's role), else its time in local time, else its argument; what was
   // put in is never read for places again. In Chinese, where a value meets its sentence a Han character and a Latin letter or digit are spaced, as a sentence
   // written whole would space them ("在 inkwell 始终允许").
   const pieces = sentence.split(/(\{\w+\})/).map((piece, i) => {
     const name = piece.slice(1, -1);
-    return i % 2 === 0 ? piece : parts[name] ? ui(parts[name].key, parts[name].args, parts[name].parts) : args[name] ?? piece;
+    return i % 2 === 0 ? piece : parts[name] ? ui(parts[name].key, parts[name].args, parts[name].parts, parts[name].times) : times[name] ? instant(times[name]) : args[name] ?? piece;
   });
   return lang === "zh-Hans" ? pieces.reduce((said, piece) => said + (said && piece && spaced(said.at(-1)!, piece[0]!) ? " " : "") + piece, "") : pieces.join("");
 }
 
 export function say(words: Words): string {
-  return ui(words.key, words.args, words.parts);
+  return ui(words.key, words.args, words.parts, words.times);
 }
 
 /// A row's text: authored content as written, chrome as its words.

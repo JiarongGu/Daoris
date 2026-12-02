@@ -127,17 +127,17 @@ public class PermissionTests
         var (_, copy, ask) = await Open(world);
         var cwd = System.Text.Json.JsonSerializer.Serialize(copy);
         string Rm(string at) => $$"""{"command":"rm -r {{at}}","cwd":{{cwd}},"description":"stub:say {{said}}"}""";   // the stub holder reads its answer in the description
-        var first = ask(new PermissionAsk("Bash", Rm("build/x")));
+        var first = ask(new PermissionAsk("exec_command", Rm("build/x")));
         var card = await QuestionAbout(world, "build/x");   // nothing matches: the owner's, who widens the rule to a review
         var pattern = System.Text.Json.JsonSerializer.SerializeToElement(new Dictionary<string, string> { ["pattern"] = "rm -r {repo}/**" });
         Assert.Null((await world.WorkRows("question").PressAsync(new Press(card.Id, "always-machine:reviewer", pattern, card.Version, world.Actors.Owner), World.Bound)).Refusal);
         Assert.Equal(VerdictKind.AllowOnce, (await first).Kind);
 
-        Assert.Equal(expected, (await ask(new PermissionAsk("Bash", Rm("build/out")))).Kind);
+        Assert.Equal(expected, (await ask(new PermissionAsk("exec_command", Rm("build/out")))).Kind);
         Assert.NotEqual(RowState.NeedsYou, (await QuestionAbout(world, "build/out")).State);   // a role's question never needed the owner
         // The rail's Calls card: the ask with the ruler's verdict (the role it gave the ask to) and who settled it, the holder's own actor.
         var call = await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Class == "permission" && r.Title.Words!.Parts!["verdict"].Key == "lines.verdict.role");
-        Assert.Equal(("Bash", "reviewer"), (call.Title.Words!.Args!["tool"], call.Title.Words.Parts!["verdict"].Parts!["role"].Args!["role"]));
+        Assert.Equal(("exec_command", "reviewer"), (call.Title.Words!.Args!["tool"], call.Title.Words.Parts!["verdict"].Parts!["role"].Args!["role"]));
         Assert.Equal(("actor.holder", expected == VerdictKind.AllowOnce ? "outcome.pass" : "outcome.red"), (call.Detail!.Words!.Parts!["by"].Key, call.Detail.Words.Parts["outcome"].Key));
         Assert.Equal(expected == VerdictKind.AllowOnce ? RowState.Done : RowState.Failed, call.State);
         Assert.StartsWith("request/", Assert.Single(call.Children));   // the request its question opened stands under it

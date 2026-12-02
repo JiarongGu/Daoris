@@ -22,7 +22,8 @@ public sealed record Field(string Name, FieldKind Kind = FieldKind.Text, bool Op
 /// each of its kind; the handler reads text as given and any other kind as its JSON (`true`, `12`, `["a"]`), and its text is the model's answer.</summary>
 public sealed record Tool(string Name, string Description, IReadOnlyList<Field> Fields, Func<IReadOnlyDictionary<string, string>, CancellationToken, Task<string>> Handler);
 
-public sealed record PermissionAsk(string Tool, string Detail);
+/// <summary>A permission ask: the tool by its name and its arguments as the agent sent them; <paramref name="Title"/> is the label the agent gave the call, for display only (a label anyone may write): it never names a tool a rule matches.</summary>
+public sealed record PermissionAsk(string Tool, string Detail, string Title = "");
 
 public enum VerdictKind { AllowOnce, AllowForRun, Deny }
 

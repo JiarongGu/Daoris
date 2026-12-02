@@ -23,7 +23,11 @@ public class PatternsTests
             [Shells.Contains(tool) || said.StartsWith('[') ? "command" : tool == "WebFetch" ? "url" : "file_path"] =
                 said.StartsWith('[') ? JsonDocument.Parse(said).RootElement.Clone() : JsonSerializer.SerializeToElement(said),
         };
-        if (cwd is not null && Placed.Contains(tool)) arguments["cwd"] = JsonSerializer.SerializeToElement(Path.GetFullPath(cwd, copy ?? Copy));
+        var from = cwd is null ? null : Path.GetFullPath(cwd, copy ?? Copy);
+        if (from is not null && tool == "exec_command") arguments["cwd"] = JsonSerializer.SerializeToElement(from);   // only Codex's shell tool says where it runs
+        else if (from is not null && !Shells.Contains(tool))   // Claude's file tools say none and send their place whole
+            foreach (var name in new[] { "file_path", "path" })
+                if (arguments.TryGetValue(name, out var place) && place.ValueKind == JsonValueKind.String) arguments[name] = JsonSerializer.SerializeToElement(Path.GetFullPath(place.GetString()!, from));
         return Patterns.Read(tool, JsonSerializer.Serialize(arguments), copy ?? Copy);
     }
 
@@ -58,7 +62,7 @@ public class PatternsTests
     [InlineData("Bash", "[\"bash\",\"-lc\",\"ls\"]", null)]
     [InlineData("", "{\"command\":\"ls\"}", null)]   // a tool with no name
     public void A_shells_text_lowers_to_argv_only_in_the_literal_subset_its_recogniser_reads_its_own_argv_only_as_exactly_a_shell_and_its_script(string tool, string said, string? argv) =>
-        Assert.Equal(argv, Lowered(Read(tool, said)));
+        Assert.Equal(argv, Lowered(Read(tool, said, null)));
 
     [Fact]
     public void Codexs_command_text_lowers_by_the_machines_shell_PowerShell_on_Windows() =>
@@ -85,7 +89,7 @@ public class PatternsTests
     [InlineData("Bash", "a && b && c && d && e && f", null)]   // more than five parts
     [InlineData("Bash", "npm test > out.txt", null)]   // one that could not be lowered
     public void The_card_suggests_the_narrow_pattern_Claude_Code_would_a_part_each_or_none(string tool, string said, string? suggested) =>
-        Assert.Equal(suggested, Read(tool, said).Suggested is { } all ? string.Join(" ; ", all) : null);
+        Assert.Equal(suggested, Read(tool, said, null).Suggested is { } all ? string.Join(" ; ", all) : null);
 
     [Theory]
     [InlineData("npm test *", "Bash", "npm test -- --watch=false", true)]
@@ -95,7 +99,7 @@ public class PatternsTests
     [InlineData("git push *", "Bash", "./tools/git push origin work", false)]   // a program given by its path matches only a rule naming that path
     [InlineData("rm build/tmp.txt", "Bash", "rm build/tmp.txt", true)]
     [InlineData("rm build/tmp.txt", "Bash", "rm -rf build", false)]
-    [InlineData("rm -r {repo}/**", "Bash", "rm -r build/out", true)]   // a place inside the line's copy
+    [InlineData("rm -r {repo}/**", "exec_command", "rm -r build/out", true)]   // a place inside the line's copy
     [InlineData("rm -r {repo}/**", "Bash", "rm -r ../other", false)]
     [InlineData("rm -r {repo}/**", "Bash", "rm -r .git/hooks", false)]   // the copy's git, the agents' settings and servers are not the work
     [InlineData("rm -r {repo}/**", "Bash", "rm -r build./x", false)]   // a part ending in a dot, which Windows drops
@@ -111,7 +115,7 @@ public class PatternsTests
     [InlineData("Write {repo}/**", "Write", "\\\\host\\share\\x.txt", false)]   // a network one
     [InlineData("Glob {repo}/**", "Glob", "{\"pattern\":\"**/*.cs\",\"path\":\"src\"}", true)]   // a search's place, its pattern within it
     [InlineData("cat {repo}/**", "Bash", "cat /etc/hosts", false)]
-    [InlineData("cat {repo}/**", "Bash", "cat a.txt", true)]
+    [InlineData("cat {repo}/**", "exec_command", "cat a.txt", true)]
     [InlineData("git status * !--output* !--no-index", "Bash", "git status", true)]   // after a last star, the tokens none may match
     [InlineData("git diff * !--output* !--no-index", "Bash", "git diff --stat", true)]
     [InlineData("git diff * !--output* !--no-index", "Bash", "git diff --output=../out.txt", false)]

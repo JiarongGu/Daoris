@@ -312,7 +312,7 @@ let go. No new shape was needed.
   instruction, and the asker's English (`IfYes`, `IfNo`, `WhereToLook`, `HowKnown`) are its holder's prompt's, and a question with no kind waiting at a holder says
   only who asked. The evidence stands under the card as a well, captioned by what is decided on (*The commit to land*, a review's too, *The piece as the intake wrote it*,
   *What the builder said*, else *What … asked to run*), whole up to 64 Ki characters (`Question.EvidenceCap`): one longer is cut when asked
-  and its caption says how long it was and how much is shown (`work.evidence.cut`); the holder's prompt keeps its own cut. A well under a card is drawn as everywhere:
+  and its caption (each kind's own, with a `.cut` variant) says how long it was and how much is shown; the holder's prompt keeps its own cut. A well under a card is drawn as everywhere:
   its caption (the row's detail) above it, its text (the title) in it; what Daoris put to a holder is such a well, captioned *The words sent to the holder, as written*. At an exit
   or a vacancy, whose detail ends naming them, what was tried stands first under the card, then the wells, then the requests.
 - **Asks grow the configuration.** The owner's card for a permission ask a rule may name (Home's, and the session's pinned card) answers it with held acts in the

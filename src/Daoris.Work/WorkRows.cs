@@ -130,19 +130,19 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
             string[]? decided = a.ActKind == Answerers.Review ? [WorkWords.ReviewDetail, WorkWords.ReviewExit, WorkWords.ReviewVacant]
                 : a is { ActKind: Answerers.Land, ToOwner: false } ? [WorkWords.LandDecideDetail, WorkWords.LandDecideExit, WorkWords.LandDecideVacant]
                 : a.ActKind == SupervisorQuestions.Said ? [WorkWords.SayExit, WorkWords.SayExit, WorkWords.SayExit] : null;
-            var held = q.Held switch { "exit" => args(("since", q.Since.ToString("u"))), "vacant" => args(("until", q.VacantUntil?.ToString("u") ?? "")), _ => null };
+            var held = q.Held switch { "exit" => new Dictionary<string, DateTimeOffset> { ["since"] = q.Since }, "vacant" when q.VacantUntil is { } until => new Dictionary<string, DateTimeOffset> { ["until"] = until }, _ => null };   // typed times, drawn in the reader's local time
             var does = decided is { } keys ? keys[q.Held switch { "exit" => 1, "vacant" => 2, _ => 0 }]
                 : a.ActKind switch { Answerers.Land => WorkWords.LandDetail, Intake.Publish => WorkWords.PublishDetail, _ => a.Places is { Length: > 0 } ? WorkWords.PermissionDetail : WorkWords.PermissionDetailBare };
             // An agent's ask to a role, and a builder's say however it is asked, are agents' talk while a holder has it; vacant or at the exit, each is the owner's card.
             var talking = a is { Role: not null, ToOwner: false } && q.Held is not ("exit" or "vacant") && (a.ActKind is null && talk(a.AskerActor) || a.ActKind == SupervisorQuestions.Said);
             Text detail = q.Answer is { } done ? Answered(done, who, own(done.By))
                 : q.Taken ? Text.Of(WorkWords.WithdrawnDetail)
-                : decided is null && q.Held is "exit" or "vacant" ? Text.Of(q.Held == "exit" ? WorkWords.ExitDetail : WorkWords.VacantDetail, held)
-                : new Text(new Words(kinded ? does : WorkWords.QuestionDetail, decided is not null ? held : does == WorkWords.PermissionDetail && kinded ? args(("places", a.Places!)) : null, asker), null);
+                : decided is null && q.Held is "exit" or "vacant" ? new Text(new Words(q.Held == "exit" ? WorkWords.ExitDetail : WorkWords.VacantDetail, null, null, held), null)
+                : new Text(new Words(kinded ? does : WorkWords.QuestionDetail, decided is null && does == WorkWords.PermissionDetail && kinded ? args(("places", a.Places!)) : null, asker, decided is not null ? held : null), null);
             var state = q.Answer is { } ended ? ended.Outcome is Kernel.Outcome.Pass or Kernel.Outcome.Refused ? RowState.Done : RowState.Failed
                 : q.Taken ? RowState.Off : q.Held == "role" ? RowState.Waiting : RowState.NeedsYou;   // a vacant one stands on Home and the strip with whom it waits for and until when, as its exit will
             var open = q is { Answer: null, Taken: false };
-            var waits = !open || q.Held == "role" ? null : q.Held == "vacant" ? new Text(new Words(WorkWords.WaitsVacant, args(("until", q.VacantUntil?.ToString("u") ?? "")), Said(("role", Wording.Role(a.Role ?? "")))), null)
+            var waits = !open || q.Held == "role" ? null : q.Held == "vacant" ? new Text(new Words(WorkWords.WaitsVacant, null, Said(("role", Wording.Role(a.Role ?? ""))), q.VacantUntil is { } wait ? new Dictionary<string, DateTimeOffset> { ["until"] = wait } : null), null)
                 : Text.Of(WorkWords.WaitsOwner);
             var rows = new List<Row>();
             Row Well(string id, string kind, string text, Text caption) => new(id, kind, q.Version, Text.Written(text), caption, RowState.Idle, null, q.Since, null, [], new Evidence("said", q.Since, null), [], Shape.Well, a.Subject);
@@ -153,9 +153,9 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
             if (q.Prompt is { } prompt) rows.Add(Well($"prompt/{q.Id}", "prompt", prompt, Text.Of(WorkWords.PromptTitle)));
             static string n(int count) => count.ToString(System.Globalization.CultureInfo.InvariantCulture);
             if (a.Evidence is { } evidence)   // whole, or past its bound saying how long it was; captioned by what is decided on: a commit to land, a piece, else what was asked to run
-                rows.Add(Well($"evidence/{q.Id}", "evidence", evidence, new Text(a.EvidenceLength is { } whole ? new Words(WorkWords.EvidenceCut, args(("length", n(whole)), ("shown", n(evidence.Length)), ("lines", n(evidence.Count(c => c == (char)10) + 1))), asker)
-                    : a.ActKind switch { Answerers.Land or Answerers.Review => new Words(WorkWords.EvidenceLand), Intake.Publish => new Words(WorkWords.EvidencePiece), SupervisorQuestions.Said => new Words(WorkWords.EvidenceSaid),
-                        _ => new Words(WorkWords.Evidence, args(("lines", n(evidence.Count(c => c == (char)10) + 1))), asker) }, null)));   // its lines counted, so none can hide past the well's end
+                rows.Add(Well($"evidence/{q.Id}", "evidence", evidence, new Text(new Words(a.ActKind switch { Answerers.Land or Answerers.Review => a.EvidenceLength is null ? WorkWords.EvidenceLand : WorkWords.EvidenceLandCut,
+                    Intake.Publish => a.EvidenceLength is null ? WorkWords.EvidencePiece : WorkWords.EvidencePieceCut, SupervisorQuestions.Said => a.EvidenceLength is null ? WorkWords.EvidenceSaid : WorkWords.EvidenceSaidCut, _ => a.EvidenceLength is null ? WorkWords.Evidence : WorkWords.EvidenceCut },
+                    args(("lines", n(evidence.Count(c => c == (char)10) + 1)), ("length", n(a.EvidenceLength ?? 0)), ("shown", n(evidence.Length))), asker), null)));   // its lines counted, so none can hide past the well's end; past its bound each kind's caption has its cut variant
             var requests = (q.Requests ?? []).Select(r => $"request/{r}").ToList();
             if (talking && q.Answer is { } told)   // the answer's words stand here once, where they are its answerer's own, the row saying who answered beneath them; else the row says it
             {

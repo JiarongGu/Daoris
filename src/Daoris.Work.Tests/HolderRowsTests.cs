@@ -111,7 +111,7 @@ public class HolderRowsTests
     [Fact]
     public void The_owners_card_for_a_permission_ask_says_what_it_is_its_places_and_what_yes_and_no_do_in_the_catalogues_words_what_it_asked_to_run_in_a_well_and_offers_a_rule_where_one_may_name_it()
     {
-        static IReadOnlyList<Row> Card(Question q, string held = "owner") => WorkRows.QuestionRows([new QuestionState("q1", "q1", q, held, null, [], null, 1, T, null)], T, id => new Words("actor." + id), _ => true, _ => true, _ => ["supervisor"]);
+        static IReadOnlyList<Row> Card(Question q, string held = "owner") => WorkRows.QuestionRows([new QuestionState("q1", "q1", q, held, null, [], null, 1, T, null, held == "vacant" ? T.AddHours(1) : null)], T, id => new Words("actor." + id), _ => true, _ => true, _ => ["supervisor"]);
         var asked = new Question("line:l:ask-1", "m", null, true, "Line l's builder asks to use Bash. Answer YES to allow it or NO to refuse it.\nrm -rf build", "on", "off", "line/l", "door", T.AddHours(1), "l")
             { ActKind = PermissionAct.Kind, Places = "build", Evidence = "rm -rf build", AskerActor = "builder" };
         var rows = Card(asked);
@@ -139,7 +139,7 @@ public class HolderRowsTests
     [Fact]
     public void An_evidence_well_past_its_bound_is_captioned_by_what_is_decided_on_and_says_how_long_it_was_a_commit_to_land_a_piece_or_what_was_asked_to_run()
     {
-        var asked = new Question("asker", "m", null, true, "w", "", "", "", "", T.AddHours(1), "a1") { Evidence = new string('x', 100), EvidenceLength = 70_000, AskerActor = "builder" };
+        var asked = new Question("asker", "m", null, true, "w", "y", "n", "there", "read", T.AddHours(1), "a1") { Evidence = new string('x', 100), EvidenceLength = 70_000, AskerActor = "builder" };
         string Caption(string? kind) => WorkRows.QuestionRows([new QuestionState("q1", "q1", asked with { ActKind = kind }, "owner", null, [], null, 1, T, null)], T, id => new Words("actor." + id), _ => true, _ => true, _ => ["supervisor"])
             .Single(r => r.Kind == "evidence").Detail!.Words!.Key;
         Assert.Equal(["work.evidence.cut", "work.evidence.land.cut", "work.evidence.piece.cut"], new[] { PermissionAct.Kind, Answerers.Land, Intake.Publish }.Select(Caption));

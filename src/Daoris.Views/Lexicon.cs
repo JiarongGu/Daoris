@@ -33,9 +33,10 @@ public sealed partial class Lexicon
         if (text.Authored is { } written) return written;
         var key = text.Words!.Key;
         var sentence = words.TryGetValue(key, out var each) && each.TryGetValue(lang.StartsWith("zh", StringComparison.OrdinalIgnoreCase) ? "zh" : "en", out var said) ? said : key;
-        var (args, parts) = (text.Words.Args, text.Words.Parts);
+        var (args, parts, times) = (text.Words.Args, text.Words.Parts, text.Words.Times);
         // One pass: a place takes its part said in its own sentence (with its own parts, an actor's role), else its argument, and what was put in is never read for places again.
         return Place().Replace(sentence, m => parts is not null && parts.TryGetValue(m.Groups[1].Value, out var part) ? Say(new Text(part, null), lang)
+            : times is not null && times.TryGetValue(m.Groups[1].Value, out var at) ? at.LocalDateTime.ToString("g", System.Globalization.CultureInfo.InvariantCulture)
             : args is not null && args.TryGetValue(m.Groups[1].Value, out var arg) ? arg : m.Value);
     }
 

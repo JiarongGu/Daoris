@@ -115,8 +115,7 @@ public class RecordedShapeTests : IDisposable
         var recorded = r.At("askMode.prompt.updates").AsArray().Where(u => u!["ask"] is not null).Select(u => u!["ask"]!["toolCall"]!["rawInput"]!["command"]!.GetValue<string>());
         Assert.Equal(recorded, asks.Select(a => JsonNode.Parse(a.Detail)!["command"]!.GetValue<string>()));
         for (var i = 0; i < 5; i++) { await run.SayAsync("say", CancellationToken.None); await facts.ThroughTurn(); }   // the five served asks
-        Assert.Equal(["Bash", "Bash", "mcp__daoris__say", "mcp__daoris__push", ""], asks.Select(a => a.Tool));
-        Assert.Equal("Edit notes.txt", asks[^1].Title);   // a call with no name carries its title, for display only
+        Assert.Equal(["Bash", "Bash", "mcp__daoris__say", "mcp__daoris__push", ""], asks.Select(a => a.Tool)); Assert.Equal("Edit notes.txt", asks[^1].Title);   // a call with no name carries its title, for display only
         Assert.Equal(Enumerable.Repeat("allow-once", 7), File.ReadAllLines(Path.Combine(h.Home("a"), "answers")));
         await run.CancelAsync();
     }

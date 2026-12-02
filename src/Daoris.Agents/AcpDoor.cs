@@ -447,7 +447,7 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
         if (verdict is null)
         {
             lock (turn) { asking++; lastHeard = s.Core.Now; heard = true; }
-            try { verdict = await s.Ask(new PermissionAsk(tool, call?["rawInput"]?.ToJsonString() ?? ""), CancellationToken.None); }
+            try { verdict = await s.Ask(new PermissionAsk(tool, call?["rawInput"]?.ToJsonString() ?? "", Str(call?["title"]) ?? ""), CancellationToken.None); }
             catch (Exception) { verdict = PermissionVerdict.Deny("the ask failed"); }
             finally { lock (turn) { asking--; lastHeard = s.Core.Now; } }
         }
