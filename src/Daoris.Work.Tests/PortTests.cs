@@ -130,7 +130,7 @@ public class PortTests
             (said[card].State, said[card].Title.Words!.Key, said[card].Detail!.Words!.Key, said[card].Detail!.Words!.Args!.ContainsKey("since"), said[card].Shape, said[card].Acts.Count, said[$"evidence/{told}"].Title.Authored));
         Cast(s, "supervisor", "machine");
         var id = new QuestionId((await supervision.AskAsync("build", "l1", "two turns, no commit", Ct))!);
-        var talk = (await Rows.Of(work, "question", 6))[$"question/{await supervision.TellAsync("build", "l1", "and another thing", Ct)}"];   // while a supervisor holds it, it is agents' talk
+        var talk = await supervision.TellAsync("build", "l1", "and another thing", Ct) is var held ? (await Rows.Of(work, "question", 6))[$"question/{held}"] : null!;   // while a supervisor holds it, it is agents' talk
         Assert.Equal((Daoris.Kernel.Rows.Shape.Fold, null, "work.kind.line.say"), (talk.Shape, talk.Detail, talk.Title.Words!.Key));
         Assert.Equal("role.supervisor", (await Rows.Of(work, "request", 2)).Values.First().WaitsOn!.Words!.Parts!["who"].Parts!["role"].Key);   // its request says who answers
         await work.BindHolderAsync(id, builder.Id, work.Unanswered().Single(q => q.Id == id.Value).Holder!, Ct);   // even a maker bound as the holder

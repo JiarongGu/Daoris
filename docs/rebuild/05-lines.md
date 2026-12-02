@@ -69,7 +69,8 @@ public interface ILines
   wake set again at each look and settling (a sooner wake takes the line's one timer), and at its end, with no commit since, it needs the owner (`lines.waits.stalled`).
 - **Reds.** The line reads its run's facts (Delivery's `Watch`); a red's findings become an ordinary word; an idle part
   is resumed with them at once. A red on a gate the candidate moved in its own `daoris.json` says that the line's declaration runs it, in the word and in
-  the story (`lines.story.said-delivery-moved`). A red is Delivery's `Red` fact, which every send back to Build writes (a check's or a reader's, a gate's
+  the story (`lines.story.red.gate-moved`). Findings past their bound are cut, the whole in a file the word names and the builder's brief keeps; the story row
+  shows an ellipsis, never the file. A red is Delivery's `Red` fact, which every send back to Build writes (a check's or a reader's, a gate's
   on the merge result, a landing conflict's, a decision's yes), so each is said once.
 - **Limits and moves.** A part that ends limited (Agents' `Ended(Limit)`) gets the next part on another ready account of
   the same agent, briefed (carrying the conversation file across accounts is a later member of Agents); none ready → the
