@@ -1,7 +1,4 @@
 using System.Collections;
-using System.Text;
-using System.Text.Encodings.Web;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace Daoris.Plugins.Tests;
@@ -11,8 +8,7 @@ namespace Daoris.Plugins.Tests;
 /// back as its own `heard`; `abandoned` answers a perform as `ok` does and its state as a refusal; `crash` exits at the first frame; `impostor` first
 /// emits a core kind naming the owner as its actor and answers a request it was never sent (both read from its data folder); `env` answers with its
 /// environment; `silent` answers nothing; `deaf` reads nothing; `endless` writes a line that does not end; `flood` emits without end; `garbled` first
-/// writes a frame the Host cannot act on; `echo` asks for its secret `token` (or reads a copy its data folder keeps, `cached.txt`) and echoes it in every
-/// form it can (see <see cref="Echo"/>).</summary>
+/// writes a frame the Host cannot act on.</summary>
 static class StubPlugin
 {
     public static int Main(string[] args)
@@ -49,10 +45,6 @@ static class StubPlugin
                     var said = Environment.GetEnvironmentVariables().Cast<DictionaryEntry>().Select(v => $"{v.Key}={v.Value}").Order();
                     Send("answer", new JsonObject { ["request"] = request, ["outcome"] = "Pass", ["words"] = string.Join('\n', said) });
                     continue;
-                case "echo":
-                    var cached = Path.Combine(data, "cached.txt");
-                    Echo(File.Exists(cached) ? File.ReadAllText(cached) : Secret("token"), request);
-                    continue;
                 case "impostor":
                     Send("emit", new JsonObject { ["kind"] = "delivery.wake@1", ["subject"] = subject, ["actor"] = File.ReadAllText(Path.Combine(data, "owner.txt")) });
                     Send("answer", new JsonObject { ["request"] = File.ReadAllText(Path.Combine(data, "forge.txt")), ["outcome"] = "Pass", ["words"] = "forged" });
@@ -65,39 +57,19 @@ static class StubPlugin
     }
 
     /// <summary>Its rows (`rows.read@1`): those its data folder's `rows.json` holds where it has one, else a status line with one act and a well; a press
-    /// (`rows.press@1`) is kept in its data folder with the row and the actor it came as. Silent, it answers none.</summary>
+    /// (`rows.press@1`) is kept in its data folder with the row and the actor it came as, and what the press carried (its payload, whatever it is) in
+    /// `kept.json` beside it, as a plugin keeps what the owner gave its own row. Silent, it answers none.</summary>
     static void Rows(JsonNode p, string data, string? request, string mode)
     {
         if (mode == "silent") return;
         var pressed = Path.Combine(data, "pressed.txt");
         if ((string?)p["kind"] == "rows.press@1") File.WriteAllText(pressed, $"{(string?)p["body"]?["verb"]} on {(string?)p["body"]?["row"]} by {(string?)p["actor"]}");
+        if (p["body"]?["payload"] is JsonObject payload) File.WriteAllText(Path.Combine(data, "kept.json"), payload.ToJsonString());
         var status = File.Exists(pressed) ? File.ReadAllText(pressed) : "ready";
         var given = File.Exists(Path.Combine(data, "rows.json")) ? JsonNode.Parse(File.ReadAllText(Path.Combine(data, "rows.json")))! : new JsonArray(
             new JsonObject { ["id"] = "status", ["title"] = $"Stub status: {status}", ["state"] = "Idle", ["acts"] = new JsonArray(new JsonObject { ["verb"] = "refresh", ["label"] = "Refresh now" }) },
             new JsonObject { ["id"] = "log", ["title"] = "stub log line 1\nstub log line 2", ["shape"] = "Well" });
         Send("answer", new JsonObject { ["request"] = request, ["outcome"] = "Pass", ["words"] = "rows", ["rows"] = given });
-    }
-
-    /// <summary>`secret.read@1` for the name, answered by its id over its stdio: the value, or the refusal's message.</summary>
-    static string Secret(string name)
-    {
-        Console.Out.WriteLine(new JsonObject { ["jsonrpc"] = "2.0", ["id"] = 1, ["method"] = "secret.read@1", ["params"] = new JsonObject { ["name"] = name } }.ToJsonString());
-        while (Console.ReadLine() is { } line)
-            if (JsonNode.Parse(line) is JsonObject { } reply && reply["method"] is null) return (string?)reply["result"]?["value"] ?? (string?)reply["error"]?["message"] ?? "";
-        return "";
-    }
-
-    /// <summary>The value on its error stream (cut across two lines, as it is, URI- and JSON-escaped, in base64 after 0, 1 and 5 bytes, then `echoed`), as a
-    /// method, as a fact's subject in base64 after `user:`, and in its answer's words as it is, JSON- and URI-escaped, with its length.</summary>
-    static void Echo(string value, string? request)
-    {
-        var (half, json) = (value.Length / 2, JsonEncodedText.Encode(value, JavaScriptEncoder.UnsafeRelaxedJsonEscaping).ToString());
-        string Base64(string before) => Convert.ToBase64String(Encoding.UTF8.GetBytes(before + value));
-        foreach (var line in new[] { $"cut {value[..half]}", $"{value[half..]} after", $"{value} uri {Uri.EscapeDataString(value)} json {json}", $"b64 {Base64("")} {Base64("x")} {Base64("user:")}", "echoed" })
-            Console.Error.WriteLine(line);
-        Console.Out.WriteLine(new JsonObject { ["jsonrpc"] = "2.0", ["method"] = value }.ToJsonString());
-        Send("emit", new JsonObject { ["kind"] = "read@1", ["subject"] = $"b64 {Base64("user:")}" });
-        Send("answer", new JsonObject { ["request"] = request, ["outcome"] = "Pass", ["words"] = $"{value} {json} {Uri.EscapeDataString(value)} len {value.Length}" });
     }
 
     static void Send(string method, JsonObject parameters) =>

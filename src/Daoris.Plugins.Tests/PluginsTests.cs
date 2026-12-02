@@ -17,8 +17,6 @@ public class PluginsTests
     [InlineData("speechless", "command")]
     [InlineData("outside", "outside its app folder")]
     [InlineData("reserved", "reserved")]
-    [InlineData("purpose", "what it is for")]
-    [InlineData("secret-name", "not a secret's name")]
     public async Task A_manifest_that_does_not_read_is_refused_and_nothing_runs(string fault, string reason)
     {
         await using var rig = new Rig();
@@ -29,8 +27,6 @@ public class PluginsTests
             "section" => Rig.Manifest("ok", extra: """, "panels": [ { "name": "board" } ]"""),
             "outside" => """{ "id": "stub", "version": "1.0.0", "wire": 1, "command": [ "${data}/run.exe" ], "routes": [ { "name": "land" } ] }""",
             "reserved" => Rig.Manifest("ok").Replace("\"id\": \"stub\"", "\"id\": \"held\""),   // the unit's own folder beside the plugins'
-            "purpose" => Rig.Manifest("ok", extra: """, "secrets": [ { "name": "github-token" } ]"""),   // the owner's switch names what a secret is for
-            "secret-name" => Rig.Manifest("ok", extra: """, "secrets": [ { "name": "a token", "for": "x" } ]"""),   // one the store could never keep
             _ => """{ "id": "stub", "version": "1.0.0", "wire": 1, "routes": [ { "name": "land" } ] }""",
         };
         var refused = Assert.Throws<PluginRefusedException>(() => rig.Plugins.Add(rig.Source(manifest), rig.Owner));
@@ -299,16 +295,36 @@ public class PluginsTests
     }
 
     [Fact]
-    public async Task The_secrets_a_plugin_asks_for_and_the_cli_it_signs_in_by_join_its_digest_and_its_row_names_them_for_the_owners_switch()
+    public async Task The_cli_whose_profile_a_plugin_is_granted_joins_its_digest_and_its_row_names_it_for_the_owners_switch()
     {
         await using var rig = new Rig();
         var plain = Manifest.Read(rig.Source(Rig.Manifest("ok"))).Digest;
-        rig.Plugins.Add(rig.Source(Rig.Manifest("ok", extra: """, "secrets": [ { "name": "github-token", "for": "opening pull requests" } ], "cli": [ "gh" ]""")), rig.Owner);
+        rig.Plugins.Add(rig.Source(Rig.Manifest("ok", extra: """, "cli": [ "gh" ]""")), rig.Owner);
 
         var grants = (await rig.Row("stub")).Detail!.Words!.Parts!["grants"];
 
         Assert.NotEqual(plain, rig.Plugins.Installed("stub").Digest);
-        Assert.Equal(("plugins.grants.both", "github-token (opening pull requests)", "gh"), (grants.Key, grants.Args!["secrets"], grants.Args["cli"]));
+        Assert.Equal(("plugins.grants.cli", "gh"), (grants.Key, grants.Args!["cli"]));
+    }
+
+    [Fact]
+    public async Task What_the_owner_gives_a_plugins_own_form_reaches_that_plugin_alone_and_daoris_writes_it_into_no_file_row_log_or_journal()
+    {
+        await using var rig = new Rig();
+        var given = "given-" + Guid.NewGuid().ToString("N");
+        var data = rig.Plugins.DataOf("stub");
+        File.WriteAllText(Path.Combine(data, "rows.json"), """[ { "id": "token", "title": "Its token", "form": { "verb": "keep", "label": "Keep", "field": "token", "prompt": "Paste it", "confidential": true } } ]""");
+        rig.On(Rig.Manifest("ok", extra: """, "rows": [ { "name": "settings" } ]"""));
+
+        var row = await rig.Served(r => r.Id == "plugin-row/stub/settings/token");
+        Assert.Equal((Shape.Form, "keep", "token", true, "Paste it"), (row.Shape, row.Form!.Send.Verb, row.Form.Field, row.Form.Confidential, row.Form.FieldLabel.Args!["label"]));
+        Assert.Null((await rig.Plugins.Served.PressAsync(new Press(row.Id, "keep", JsonSerializer.SerializeToElement(new { token = given }), row.Version, rig.Owner), Rig.Bound)).Refusal);
+        await rig.Served(r => r.Id == row.Id && r.Version > row.Version);   // its rows asked again once the press was answered
+
+        Assert.Equal($$"""{"token":"{{given}}"}""", File.ReadAllText(Path.Combine(data, "kept.json")));   // the press's payload, as the owner gave it
+        Assert.Equal(Path.Combine(data, "kept.json"), Assert.Single(Leaks.In(rig.Sub(""), given)));   // the plugin's own keeping alone: no actor, bus, journal or held record
+        Assert.DoesNotContain(given, JsonSerializer.Serialize(rig.Snapshot(rig.Plugins.Served)) + JsonSerializer.Serialize(rig.Snapshot(rig.Plugins.Rows)));
+        lock (rig.Logged) Assert.DoesNotContain(rig.Logged, l => l.Contains(given));
     }
 
     [Fact]
