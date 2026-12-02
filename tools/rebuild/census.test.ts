@@ -4,18 +4,19 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { census, run } from "../size-census.ts";
+import { count, run as sleeps } from "../sleeps-census.ts";
+import { blocks, judge, run as duplicates, type Block } from "../duplicates-census.ts";
 
 const fixtures = join(import.meta.dirname, "..", "..", "_fixtures");
 
-// A scratch git repository: every file is staged except those named in untracked.
-function tree(units: object, cutOvers: object[], files: Record<string, number>, untracked: string[] = []) {
+// A scratch git repository with config as its tools/units.json and the files given (a number is that many lines):
+// every file is staged except those named in untracked.
+function tree(config: object, files: Record<string, string | number>, untracked: string[] = []) {
   mkdirSync(fixtures, { recursive: true });
   const root = mkdtempSync(join(fixtures, "census-"));
-  mkdirSync(join(root, "tools"));
-  writeFileSync(join(root, "tools", "units.json"), JSON.stringify({ units: [units], cutOvers }));
-  for (const [path, n] of Object.entries(files)) {
+  for (const [path, text] of Object.entries({ "tools/units.json": JSON.stringify(config), ...files })) {
     mkdirSync(join(root, path, ".."), { recursive: true });
-    writeFileSync(join(root, path), "x\n".repeat(n));
+    writeFileSync(join(root, path), typeof text === "number" ? "x\n".repeat(text) : text);
   }
   const git = (...args: string[]) => assert.equal(spawnSync("git", args, { cwd: root, timeout: 60000 }).status, 0);
   git("init", "-q");
@@ -24,36 +25,82 @@ function tree(units: object, cutOvers: object[], files: Record<string, number>, 
 }
 
 const unit = (extra = {}) => ({ id: "u", paths: ["src/A/"], tests: ["src/A.Tests/"], ceiling: { production: 10, tests: 5 }, ...extra });
+const sized = (u = unit(), cutOvers: object[] = []) => ({ units: [u], cutOvers });
 
 test("counts production and tests apart, skipping other files and folders that do not exist", () => {
-  const root = tree(unit(), [], { "src/A/a.cs": 4, "src/A/a.test.ts": 1, "src/A.Tests/t.cs": 2, "src/A/notes.md": 50 });
+  const root = tree(sized(), { "src/A/a.cs": 4, "src/A/a.test.ts": 1, "src/A.Tests/t.cs": 2, "src/A/notes.md": 50 });
   const { rows } = census(root);
   assert.deepEqual([rows[0].production, rows[0].tests, rows[0].over], [4, 3, false]);
 });
 
 test("an untracked file never counts, whether source or build output, and the total follows", () => {
   const files = { "src/A/a.cs": 4, "src/A/new.cs": 50, "src/A/obj/gen.cs": 99, "src/A.Tests/t.cs": 2, "tools/x.ts": 3 };
-  const { rows, total } = census(tree(unit(), [], files, ["src/A/new.cs", "src/A/obj"]));
+  const { rows, total } = census(tree(sized(), files, ["src/A/new.cs", "src/A/obj"]));
   assert.deepEqual([rows[0].production, rows[0].tests, total], [4, 2, 9]);
 });
 
 test("a unit over either ceiling fails, unless it is not yet enforced", () => {
   const files = { "src/A/a.cs": 11 };
-  assert.equal(run(tree(unit(), [], files)), 1);
-  assert.equal(run(tree(unit({ enforced: false }), [], files)), 0);
-  assert.equal(run(tree(unit(), [], { "src/A.Tests/t.cs": 6 })), 1);
+  assert.equal(run(tree(sized(), files)), 1);
+  assert.equal(run(tree(sized(unit({ enforced: false })), files)), 0);
+  assert.equal(run(tree(sized(), { "src/A.Tests/t.cs": 6 })), 1);
 });
 
 test("a cut-over refuses a total that did not fall, and records one that did", () => {
   const files = { "src/A/a.cs": 4 };
-  const refused = tree(unit(), [{ unit: "baseline", at: "c0", total: 4 }], files);
+  const refused = tree(sized(unit(), [{ unit: "baseline", at: "c0", total: 4 }]), files);
   assert.equal(run(refused, "u", "c1"), 1);
   assert.equal(JSON.parse(readFileSync(join(refused, "tools", "units.json"), "utf8")).cutOvers.length, 1);
 
-  const fell = tree(unit(), [{ unit: "baseline", at: "c0", total: 5000 }], files);
+  const fell = tree(sized(unit(), [{ unit: "baseline", at: "c0", total: 5000 }]), files);
   assert.equal(run(fell, "u", "c1"), 0);
   const last = JSON.parse(readFileSync(join(fell, "tools", "units.json"), "utf8")).cutOvers.at(-1);
-  assert.equal(last.unit, "u");
-  assert.equal(last.at, "c1");
-  assert.ok(last.total < 5000);
+  assert.deepEqual([last.unit, last.at, last.total < 5000], ["u", "c1", true]);
+});
+
+const delay = "await Task.Delay(50);\n";
+const waits = (ceiling?: number) => ({ ...sized(), sleeps: ceiling });
+
+test("counts each delay, sleep and real timer in a unit's test files, and nothing in production, other files or untracked ones", () => {
+  const root = tree(waits(9), {
+    "src/A.Tests/a.cs": delay + "Thread.Sleep(1);\n" + "using var t = new PeriodicTimer(x); var u = new System.Threading.Timer(f); var v = new System.Timers.Timer(1);\n",
+    "src/A.Tests/b.cs": "// no waiting here\nawait source.Task;\n",
+    "src/A.Tests/obj/gen.cs": delay,
+    "src/A.Tests/notes.md": delay,
+    "src/A/prod.cs": delay,
+  }, ["src/A.Tests/obj"]);
+  assert.equal(count(root), 5);
+});
+
+test("a sleeps count above the recorded ceiling fails and one at or below it passes", () => {
+  const files = { "src/A.Tests/a.cs": delay + delay };
+  assert.deepEqual([sleeps(tree(waits(2), files)), sleeps(tree(waits(3), files)), sleeps(tree(waits(1), files))], [0, 0, 1]);
+});
+
+test("a sleeps ceiling that is not recorded fails, so the census cannot be skipped by leaving it out", () => {
+  assert.equal(sleeps(tree(waits(), { "src/A.Tests/a.cs": "" })), 1);
+});
+
+// Nine lines of code; b.ts holds them indented, split by a comment and a blank line, inside braces.
+const nine = Array.from({ length: 9 }, (_, i) => `total += Weigh(item${i}, ${i});`);
+const two = { "src/A/a.cs": nine.join("\n"), "src/A/b.ts": ["{", ...nine.slice(0, 4).map((l) => `    ${l}`), "// the rest", "", ...nine.slice(4), "}"].join("\n") };
+const listed = (known: object[], files: Record<string, string>) => tree(sized(), { "tools/duplicates.json": JSON.stringify({ known }), ...files });
+const at = (b: Block) => [...b.places.map((p) => `${p.file}:${p.from}-${p.to}`), b.lines];
+
+test("two files sharing a nine-line block are reported by both places and its length, as is one file holding it twice, and tests are not read", () => {
+  assert.deepEqual(blocks(listed([], { ...two, "src/A.Tests/t.cs": nine.join("\n") })).map(at), [["src/A/a.cs:1-9", "src/A/b.ts:2-12", 9]]);
+  assert.deepEqual(blocks(listed([], { "src/A/a.cs": [...nine, ...nine].join("\n") })).map(at), [["src/A/a.cs:1-9", "src/A/a.cs:10-18", 9]]);
+});
+
+test("a block the list holds passes and one it does not fails; a listed pair that no longer occurs is stale and fails", () => {
+  const [block] = blocks(listed([], two));
+  const known = [{ places: ["src/A/b.ts", "src/A/a.cs"], anchor: block.anchor, reason: "by design" }];
+  assert.deepEqual([duplicates(listed([], two)), duplicates(listed(known, two))], [1, 0]);
+  const gone = listed(known, { "src/A/a.cs": nine.join("\n") });
+  assert.deepEqual([judge(gone).stale, duplicates(gone)], [known, 1]);
+});
+
+test("comments, blank lines and braces do not make a match", () => {
+  const thin = ["/// <summary>A</summary>", "{", ...nine.slice(0, 4), "", "/* a", " * b */", "// c", "});", ...nine.slice(4, 7), "}"].join("\n");
+  assert.deepEqual(blocks(listed([], { "src/A/a.cs": thin, "src/A/b.cs": thin })), []);
 });

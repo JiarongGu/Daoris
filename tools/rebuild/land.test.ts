@@ -20,6 +20,7 @@ function git(cwd: string, ...args: string[]) {
 }
 
 function commit(dir: string, file: string, text: string, message: string) {
+  mkdirSync(join(dir, file, ".."), { recursive: true });
   writeFileSync(join(dir, file), text);
   git(dir, "add", "-A");
   git(dir, "commit", "-m", message);
@@ -50,16 +51,11 @@ function declareUnit(main: string) {
   git(main, "commit", "-m", "units" + trailer);
 }
 
-function commitAt(dir: string, path: string, text: string, message: string) {
-  mkdirSync(join(dir, path, ".."), { recursive: true });
-  commit(dir, path, text, message);
-}
-
 test("a slice whose first commit touches production is refused: its tests come first", () => {
   const { main, tree } = scratch();
   declareUnit(main);
-  commitAt(tree, "src/U/a.cs", "code\n", "feat: code" + trailer);
-  commitAt(tree, "src/U.Tests/t.cs", "test\n", "test: t" + trailer);
+  commit(tree, "src/U/a.cs", "code\n", "feat: code" + trailer);
+  commit(tree, "src/U.Tests/t.cs", "test\n", "test: t" + trailer);
   const r = land("rw/x", { main, checks: ok });
   assert.equal(r.ok, false);
   assert.match(r.message, /tests first/);
@@ -69,8 +65,8 @@ test("a slice whose first commit touches production is refused: its tests come f
 test("a slice whose first commit holds its tests alone lands", () => {
   const { main, tree } = scratch();
   declareUnit(main);
-  commitAt(tree, "src/U.Tests/t.cs", "test\n", "test: t" + trailer);
-  commitAt(tree, "src/U/a.cs", "code\n", "feat: code" + trailer);
+  commit(tree, "src/U.Tests/t.cs", "test\n", "test: t" + trailer);
+  commit(tree, "src/U/a.cs", "code\n", "feat: code" + trailer);
   const r = land("rw/x", { main, checks: ok });
   assert.equal(r.ok, true, r.message);
 });
@@ -142,6 +138,6 @@ test("red checks refuse, green checks fast-forward main", () => {
 test("the check set skips the dotnet build and test steps while the solution is absent", () => {
   const { main } = scratch();
   const names = steps(main).filter((s) => !s.when || s.when()).map((s) => s.name);
-  assert.deepEqual(names, ["census", "references", "sleeps", "decisions", "kit-tests"]);
+  assert.deepEqual(names, ["census", "references", "sleeps", "duplicates", "decisions", "kit-tests"]);
   assert.equal(typeof check, "function");
 });
