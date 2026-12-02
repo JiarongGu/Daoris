@@ -1,7 +1,7 @@
-// Project references as the layering rule: each unit's projects may reference only what this table allows.
-// See docs/rebuild/07-boundaries.md.
-import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+// Project references as the layering rule: each unit's projects may reference only what this table allows; and one feed publishes
+// rows. See docs/rebuild/07-boundaries.md and docs/rebuild/09-rows.md.
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { join, relative } from "node:path";
 import { loadConfig, type Unit } from "./size-census.ts";
 
 const table: Record<string, string[]> = {
@@ -24,12 +24,33 @@ type Scope = Pick<Unit, "id" | "paths" | "tests">;
 
 const projectOf = (folder: string) => folder.replaceAll("\\", "/").replace(/\/$/, "").split("/").at(-1)!;
 
-function csprojs(root: string, dir: string): string[] {
+// The files under a folder (or the one file a unit names) with the extension, past what a build writes (obj, bin).
+function filesOf(root: string, dir: string, extension: string): string[] {
   const at = join(root, dir);
   if (!existsSync(at)) return [];
+  if (!statSync(at).isDirectory()) return at.endsWith(extension) ? [at] : [];
   return readdirSync(at, { withFileTypes: true, recursive: true })
-    .filter((e) => e.isFile() && e.name.endsWith(".csproj") && !/[\\/](obj|bin)([\\/]|$)/.test(e.parentPath))
+    .filter((e) => e.isFile() && e.name.endsWith(extension) && !/[\\/](obj|bin)([\\/]|$)/.test(e.parentPath))
     .map((e) => join(e.parentPath, e.name));
+}
+
+const csprojs = (root: string, dir: string) => filesOf(root, dir, ".csproj");
+
+// The one feed: a row change made or channelled in the units' production code anywhere but here is a second feed.
+const feed = "src/Daoris.Kernel/Rows/RowFeed.cs";
+const publishes = /Channel<RowChange>|<RowChange>\(|new (Upserted|Removed)\(/;
+
+// Each line of the units' production code that publishes rows itself: one line each, naming the file and the line.
+export function feeds(root: string, units: Pick<Unit, "paths">[]): string[] {
+  const found: string[] = [];
+  for (const file of units.flatMap((u) => u.paths.flatMap((p) => filesOf(root, p, ".cs")))) {
+    const name = relative(root, file).replaceAll("\\", "/");
+    if (name === feed) continue;
+    readFileSync(file, "utf8").split("\n").forEach((line, i) => {
+      if (publishes.test(line)) found.push(`${name}:${i + 1} publishes rows itself: a row source publishes through the kernel's RowFeed (docs/rebuild/09-rows.md)`);
+    });
+  }
+  return found;
 }
 
 const referencesOf = (file: string) =>
@@ -59,7 +80,8 @@ export function violations(root: string, units: Scope[]): string[] {
 }
 
 export function run(root: string): number {
-  const found = violations(root, loadConfig(root).units);
+  const units = loadConfig(root).units;
+  const found = [...violations(root, units), ...feeds(root, units)];
   for (const line of found) console.log(line);
   return found.length === 0 ? 0 : 1;
 }

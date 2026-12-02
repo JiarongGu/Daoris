@@ -330,6 +330,57 @@ public class PluginsTests
     }
 
     [Fact]
+    public async Task A_served_answer_the_same_as_the_last_sends_nothing_however_later_it_was_asked()
+    {
+        await using var rig = new Rig();
+        var served = (ServedRows)rig.Plugins.Served;
+        static System.Text.Json.Nodes.JsonArray Said(string title) => [new System.Text.Json.Nodes.JsonObject { ["id"] = "status", ["title"] = title }];
+        await using var watched = served.Watch(Rig.Bound).GetAsyncEnumerator();
+        var watching = watched.MoveNextAsync();   // watching before the first answer, so its snapshot is empty and each send is heard
+        async Task<Row> Next() => await watched.MoveNextAsync() ? ((Upserted)watched.Current).Row : throw new InvalidOperationException("the watch ended");
+
+        Assert.Null(served.Take("stub", "status", Said("ready"), rig.Owner, rig.Clock.Now));
+        Assert.Null(served.Take("stub", "status", Said("ready"), rig.Owner, rig.Clock.Now.AddMinutes(1)));   // the same answer, asked again later
+        Assert.Null(served.Take("stub", "status", Said("done"), rig.Owner, rig.Clock.Now.AddMinutes(2)));
+
+        Assert.True(await watching);
+        var first = ((Upserted)watched.Current).Row;
+        Assert.Equal("plugin-entry/stub/status", (await Next()).Id);
+        var changed = await Next();   // the next change is the third answer's: the second sent nothing
+        Assert.Equal(("ready", "done", first.Version + 1), (first.Title.Authored, changed.Title.Authored, changed.Version));
+    }
+
+    [Fact]
+    public async Task A_plugin_rows_reading_time_alone_does_not_move_its_version()
+    {
+        await using var rig = new Rig();
+        rig.Plugins.Add(rig.Source(Rig.Manifest("ok")), rig.Owner);
+        var row = await rig.Row("stub");
+
+        rig.Clock.Now = rig.Clock.Now.AddMinutes(5);
+        var again = await rig.Row("stub");   // read again by the watch, five minutes on
+
+        Assert.Equal((row.Version, row.Evidence.AsOf), (again.Version, again.Evidence.AsOf));
+    }
+
+    [Fact]
+    public async Task A_switch_pressed_on_a_row_read_before_another_process_accepted_an_update_is_refused_as_it_would_grant_what_the_owner_never_read()
+    {
+        await using var rig = new Rig();
+        var source = rig.Source(Rig.Manifest("ok"));
+        rig.Plugins.Add(source, rig.Owner);
+        var row = await rig.Row("stub");
+        File.WriteAllText(Path.Combine(source, "plugin.json"), Rig.Manifest("ok", "2.0.0", """[ { "name": "land" }, { "name": "release" } ]"""));
+        await using (var cli = new Plugins(new PluginOptions(rig.Sub("plugins"), rig.Bus, rig.Actors, rig.Reads)))   // the command line: another process over the same folder
+            cli.Accept("stub", cli.Update("stub", rig.Owner).Digest, rig.Owner);
+
+        var refused = (await rig.Plugins.Rows.PressAsync(new Press(row.Id, "on", null, row.Version, rig.Owner), Rig.Bound)).Refusal;
+
+        Assert.Equal("plugins.refused.changed", refused?.Key);
+        Assert.False(rig.Plugins.Get("stub")!.On);
+    }
+
+    [Fact]
     public async Task A_routes_state_is_asked_apart_from_its_perform_under_the_same_key_and_its_answer_ends_the_request()
     {
         await using var rig = new Rig();

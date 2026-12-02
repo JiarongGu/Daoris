@@ -16,7 +16,9 @@ authorises.
 - A project reference census: `tools/rebuild-checks.ts` gains a step that reads each new project's references and fails
   on any not in this table: Kernel → nothing; Agents → Kernel; Copies → Kernel; Work → Kernel; Delivery → Kernel, Agents,
   Copies; Lines → Kernel, Agents, Copies, Delivery, Work; Plugins → Kernel; Host → any unit. A test project may also reference what its
-  unit references and the stub agent.
+  unit references and the stub agent. The same census holds one feed: a line of the units' production code that channels or makes a
+  row change (`Channel<RowChange>`, `new Upserted(`, `new Removed(`) anywhere but the kernel's `RowFeed` fails, naming its file and line
+  (`09-rows.md`).
 
 ## 2. One way to ask an agent a question
 

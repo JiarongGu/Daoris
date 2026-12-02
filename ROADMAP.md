@@ -82,7 +82,7 @@ network process with its own trust rule.
 | Views | 0 | 2,000 / 1,400 |
 | Page | 0 | 8,000 / 3,000 (D382) |
 | Doctrine (rebuilt in C#, D381) | 5,945 | 1,500 / 800 |
-| Tools | 221 | 1,500 / 800 |
+| Tools | 221 | 1,500 / 809 (the one-feed rule's test, `07-boundaries.md`) |
 
 The total ceiling is about 36,500 production and 23,800 test lines since D381 and D382 cut the doctrine, the window and the page;
 Desktop and Page are recomputed after their first slice. The order of what is left follows the old sizes: the window (about

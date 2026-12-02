@@ -151,7 +151,7 @@ public class AccountRowsTests : IDisposable
         Assert.Equal(100, limited.Values.Where(r => r.Kind == "window").Max(r => r.Figures!["share"]));
         clock.Now += Min(31);   // the limits and the five-hour window have reset
         rows.Refresh();
-        var lapsed = await mirror.Until(m => !m.ContainsKey($"{id.Value}/window/limit"));
+        var lapsed = await mirror.Until(m => !m.ContainsKey($"{id.Value}/window/limit") && m.Values.Where(r => r.Kind == "window").All(r => m[id.Value].Children.Contains(r.Id)));   // each removal of the refresh heard
         Assert.Equal(40, Assert.Single(lapsed.Values, r => r.Kind == "window").Figures!["share"]);
     }
 

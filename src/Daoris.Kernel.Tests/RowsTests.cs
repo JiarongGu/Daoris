@@ -62,4 +62,21 @@ public class RowsTests
         Assert.Equal(("a", 101L, "second"), (changed.Row.Id, changed.Row.Version, changed.Row.Title.Authored));
         Assert.Equal(new Removed("b", 101), await Next());   // the next is the removal: a was sent once
     }
+
+    [Fact]
+    public void A_row_whose_compared_content_binds_a_digest_it_does_not_show_moves_its_version_with_that_digest_alone()
+    {
+        var row = new Row("apply", "k", 0, Text.Written("Apply"), null, RowState.Idle, null, null, null, [], new Evidence("read", default, null), []);
+        var digest = "one";
+        var feed = new RowFeed(100);
+        string Bound(Row r) => RowFeed.Content(r) + digest;
+
+        feed.Apply([row], Bound);
+        feed.Apply([row], Bound);   // nothing moved: nothing is sent
+        Assert.Equal(100, feed.Find("apply")!.Version);
+        digest = "two";
+        feed.Apply([row], Bound);   // the same row as shown, a new plan behind it
+
+        Assert.Equal(101, feed.Find("apply")!.Version);
+    }
 }

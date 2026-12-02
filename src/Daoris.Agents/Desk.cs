@@ -1,6 +1,5 @@
 using System.Text;
 using System.Text.Json;
-using System.Threading.Channels;
 using Daoris.Kernel;
 using Daoris.Kernel.Rows;
 
@@ -93,10 +92,8 @@ public sealed class Desk : IRowSource, IDisposable
     readonly IAgents agents;
     readonly IClock clock;
     readonly DeskOptions o;
-    readonly object gate = new();
-    readonly List<Channel<RowChange>> watchers = [];
-    readonly Dictionary<string, (string Content, Row Row)> known = [];
-    readonly Dictionary<string, long> high = [];
+    readonly RowFeed feed;
+    readonly object gate;   // the feed's, so a build reads the story and the proposals as a press leaves them
     readonly List<Row> story = [];
     readonly Dictionary<string, Pending> proposals = [];
     readonly List<string> heard = [];   // what came of the agent's proposals since its last turn, told with the owner's next words
@@ -114,6 +111,8 @@ public sealed class Desk : IRowSource, IDisposable
         (this.accounts, this.agents, this.clock, o) = (accounts, agents, clock, options);
         begun = clock.Now;
         started = [.. Started()];
+        feed = new(begun.ToUnixTimeMilliseconds(), Rows);
+        gate = feed.Gate;
         accounts.Changed += () => _ = Task.Run(Refresh);   // never inside the writer's call
     }
 
@@ -121,23 +120,7 @@ public sealed class Desk : IRowSource, IDisposable
 
     public void Dispose() => life.Cancel();
 
-    public async IAsyncEnumerable<RowChange> Watch([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
-    {
-        var channel = Channel.CreateUnbounded<RowChange>();
-        List<Row> snapshot;
-        lock (gate)
-        {
-            Publish();
-            snapshot = [.. known.Values.Select(k => k.Row)];
-            watchers.Add(channel);
-        }
-        try
-        {
-            foreach (var row in snapshot) yield return new Upserted(row);
-            await foreach (var change in channel.Reader.ReadAllAsync(ct)) yield return change;
-        }
-        finally { lock (gate) watchers.Remove(channel); }
-    }
+    public IAsyncEnumerable<RowChange> Watch(CancellationToken ct) => feed.Watch(ct);
 
     /// <summary>Reads each open proposal's target again (one that moved is stale, and the agent hears so) and the steps, and sends what changed.</summary>
     public void Refresh()
@@ -146,7 +129,7 @@ public sealed class Desk : IRowSource, IDisposable
         {
             foreach (var p in proposals.Values.Where(p => p.State == Standing.Open && Moved(p))) Settle(p, Standing.Stale, "went stale, as what it is about moved");
             started = [.. Started()];
-            Publish();
+            feed.Refresh();
         }
     }
 
@@ -157,13 +140,12 @@ public sealed class Desk : IRowSource, IDisposable
         Pending? p;
         lock (gate)
         {
-            Publish();
-            if (!known.TryGetValue(press.RowId, out var shown) || !shown.Row.Offers(press.Verb)) return Refuse(DeskWords.RefusedVerb);
+            if (feed.Find(press.RowId) is not { } shown || !shown.Offers(press.Verb)) return Refuse(DeskWords.RefusedVerb);
             if (press.RowId == Composer) return Say(press, by);
             p = proposals[press.RowId];
             if (press.Verb == "decline") { Settle(p, Standing.Declined, "was declined by the owner", by); return Now(press.RowId); }
             if (press.Verb == "confirm" && Moved(p)) { Settle(p, Standing.Stale, "went stale, as what it is about moved"); return Refuse(DeskWords.RefusedStale); }
-            if (press.Verb == "confirm") { p.State = Standing.Working; Publish(); }   // taken now, so a second yes finds nothing to confirm
+            if (press.Verb == "confirm") { p.State = Standing.Working; feed.Refresh(); }   // taken now, so a second yes finds nothing to confirm
         }
         if (press.Verb == OpenFolder)
         {
@@ -190,7 +172,7 @@ public sealed class Desk : IRowSource, IDisposable
         {
             p.State = Standing.Open;
             heard.Add($"{p.Call} {heardAs}");
-            Publish();
+            feed.Refresh();
         }
     }
 
@@ -207,7 +189,7 @@ public sealed class Desk : IRowSource, IDisposable
         var told = string.Join('\n', heard.Select(h => $"Since your last turn: your proposal {h}."));
         heard.Clear();
         var prompt = (conversation is null ? Brief() + "\n\n" : "") + (told.Length > 0 ? told + "\n\n" : "") + words;
-        Publish();
+        feed.Refresh();
         _ = Task.Run(() => TurnAsync(who, actor, prompt));
         return Now(Composer);
     }
@@ -241,7 +223,7 @@ public sealed class Desk : IRowSource, IDisposable
                                     if (story[i].Shape is Shape.SaidAgent or Shape.Card)
                                         story[i] = story[i] with { Evidence = story[i].Evidence with { Tier = tier }, Detail = story[i].Detail is { Words: { Key: DeskWords.WhoUntold } w } ? new Text(new Words(DeskWords.Who, w.Args, w.Parts), null) : story[i].Detail };
                                 }
-                                Publish();
+                                feed.Refresh();
                             }
                             break;
                         case Said s:
@@ -251,7 +233,7 @@ public sealed class Desk : IRowSource, IDisposable
                                 var row = Said(Shape.SaidAgent, Text.Written(message.ToString()), who, "turn");
                                 if (at is { } i) story[i] = row with { Id = story[i].Id, Since = story[i].Since };
                                 else { at = story.Count; story.Add(row); }
-                                Publish();
+                                feed.Refresh();
                             }
                             break;
                         case MessageEnded: (at, message) = (null, new StringBuilder()); break;
@@ -265,7 +247,7 @@ public sealed class Desk : IRowSource, IDisposable
         }
         catch (OperationCanceledException) when (life.IsCancellationRequested) { }
         catch (Exception e) when (e is ArgumentException or InvalidOperationException or KeyNotFoundException) { Failed(e.Message); }
-        finally { lock (gate) { turning = false; Publish(); } }
+        finally { lock (gate) { turning = false; feed.Refresh(); } }
     }
 
     void Failed(string why)
@@ -284,7 +266,7 @@ public sealed class Desk : IRowSource, IDisposable
                 var id = $"desk/{story.Count + 1:D4}";
                 proposals[id] = new Pending(proposal, proposal.Target(), $"{tool.Name} {JsonSerializer.Serialize(fields)}", by, who.Agent.Value);
                 story.Add(new Row(id, RowKind, 0, proposal.Title, null, RowState.NeedsYou, null, clock.Now, null, [], new Evidence("said", clock.Now, null), [], Shape.Card));
-                Publish();
+                feed.Refresh();
             }
             return Task.FromResult("proposed to the owner as a card: nothing is done unless they confirm it, and you hear their answer with their next words");
         }
@@ -307,7 +289,7 @@ public sealed class Desk : IRowSource, IDisposable
         p.State = state;
         heard.Add($"{p.Call} {heardAs}");
         if (by is not null) o.Record?.Invoke($"desk: {p.Call} proposed by {p.By.Id} ({p.Agent} at the front desk), {(state == Standing.Done ? "confirmed" : "declined")} by the owner {by.Id}");
-        Publish();
+        feed.Refresh();
     }
 
     /// <summary>The machine as the agent reads it: what it has, with no folder named.</summary>
@@ -351,24 +333,16 @@ public sealed class Desk : IRowSource, IDisposable
             .. p.Proposal.OpenFolder is null ? Array.Empty<Act>() : [new Act(OpenFolder, new Words(DeskWords.ActOpenFolder), false)]],
     };
 
-    /// <summary>Sends each row that differs from the last sent, with a higher version; the story only grows.</summary>
-    void Publish()
+    /// <summary>The desk's rows, the feed's build under its lock: the composer, the story with each card as its proposal stands, and the steps as last read.
+    /// The story only grows.</summary>
+    List<Row> Rows()
     {
         var composer = new Row(Composer, "composer", 0, Text.Of(DeskWords.Composer), turning ? Text.Of(DeskWords.Answering) : null, turning ? RowState.Working : RowState.Idle,
             null, null, null, [], new Evidence("measured", begun, null), [], Shape.Form, Form: new FormSpec(new Act("say", new Words(DeskWords.ActSay), false), "words", new Words(DeskWords.FormWords), 3));
-        foreach (var fresh in story.Select(r => proposals.TryGetValue(r.Id, out var p) ? Proposed(r, p) : r).Concat(started).Prepend(composer))
-        {
-            var content = JsonSerializer.Serialize(fresh);
-            if (known.TryGetValue(fresh.Id, out var last) && last.Content == content) continue;
-            var version = high.TryGetValue(fresh.Id, out var seen) ? seen + 1 : begun.ToUnixTimeMilliseconds();
-            high[fresh.Id] = version;
-            var row = fresh with { Version = version };
-            known[row.Id] = (content, row);
-            foreach (var watcher in watchers) watcher.Writer.TryWrite(new Upserted(row));
-        }
+        return [composer, .. story.Select(r => proposals.TryGetValue(r.Id, out var p) ? Proposed(r, p) : r), .. started];
     }
 
-    Answer Now(string id) => new(known[id].Row, null);
+    Answer Now(string id) => new(feed.Find(id) ?? throw new KeyNotFoundException(id), null);
 
     static Answer Refuse(string key) => new(null, new Words(key));
 }

@@ -27,6 +27,7 @@ sealed class PluginRows(Plugins plugins, IClock clock) : IRowSource
         {
             if (press.Verb is not ("on" or "off") || plugins.Get(id) is not { } plugin) throw Manifest.Refuse($"no plugin row offers {press.Verb}", "plugins.refused.verb", ("verb", press.Verb));
             var on = press.Verb == "on";
+            Refresh();   // read as the plugins stand now, so a grant accepted elsewhere (the command line) since the row was read moves its version
             if (on && press.Version != feed.Find(press.RowId)?.Version)   // on grants what the row the owner read declares
                 throw Manifest.Refuse($"{id} changed since its row was read: read what it declares again", "plugins.refused.changed", ("plugin", id));
             plugins.Switch(id, on, press.By ?? Actor.Anonymous, on ? plugin.Granted : null);

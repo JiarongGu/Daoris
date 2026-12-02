@@ -46,7 +46,10 @@ public interface IRowSource
   or the source's order for top-level rows of a kind.
 - **Versions only rise.** The page replaces a row when a higher version arrives and ignores a lower one. A source keeps the
   highest version each id has had, a removal's included, so a row that comes back is above all of them.
-- **One feed publishes.** Every row source publishes through the kernel's `RowFeed`: a source builds its rows and answers
+- **One feed publishes.** Every row source publishes through the kernel's `RowFeed`, the twelve of eight units: Agents'
+  accounts and front desk, Copies' copies, Delivery's runs, Lines' lines, Work's kinds (one source class), the Host's
+  composers, set-up and stalled subjects, Views' preferences, and the plugins' rows and served rows. The references census
+  is red on a row change made or channelled anywhere else in the units' production code. A source builds its rows and answers
   its presses, and the feed does the rest, once for every unit: the watchers (a snapshot, then each change), the refresh
   that compares each built row with the one last sent by its content (its version aside) and sends it again only where
   that changed or its build's own version rose, at a version above every one its id had and never below its build's, a
