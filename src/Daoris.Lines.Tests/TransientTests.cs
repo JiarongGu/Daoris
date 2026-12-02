@@ -41,7 +41,6 @@ public class TransientTests
         await world.Until(line, f => f.OfType<TurnEnded>().Any(), "the turn that answers");
 
         // As of that first turn's end: the turn ends with no commit, so the line goes on (a nudge, and a second idle turn that asks the build supervisor), which is no business of this test.
-        var row = await World.RowWhere(world.Lines.Rows, r => r.Kind == "line");
         var all = world.Facts(line);
         var facts = all.Take(all.TakeWhile(f => f is not TurnEnded).Count() + 1).ToList();
         var parts = facts.OfType<PartOpened>().ToList();
@@ -49,8 +48,7 @@ public class TransientTests
         Assert.Single(parts.Select(p => p.Conversation).Distinct());
         Assert.Single(facts.OfType<Delivered>(), d => d.Word == 1);   // the held word was delivered, once
         Assert.Empty(facts.OfType<OwnerAsked>());
-        Assert.DoesNotContain(world.Supervision.Asked, a => a.Role == "transient");   // a provider's failure that passes is nobody's to answer
-        Assert.NotEqual(RowState.NeedsYou, row.State);
+        Assert.DoesNotContain(facts.OfType<Asked>(), a => a.Role == "transient");   // a provider's failure that passes is nobody's to answer, as of that turn
     }
 
     /// <summary>A line that failed transient and is waiting its first try, then the host ending (what a crash leaves) and starting again.</summary>

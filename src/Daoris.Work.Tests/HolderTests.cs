@@ -50,8 +50,8 @@ public class HolderTests
         public Rig(params string[] cast) => Recast("\"vacancyHours\":0", cast);
 
         /// <summary>Writes the casting: its settings, then its rows.</summary>
-        public void Recast(string settings, params string[] cast) =>
-            File.WriteAllText(System.IO.Path.Combine(Scratch.Path, "casting.json"), "{" + settings + ",\"roles\":[" + string.Join(",", cast) + "]}");
+        public void Recast(string settings, params string[] cast)   // replaced whole, so a read or the watch never sees it cut
+        { var path = System.IO.Path.Combine(Scratch.Path, "casting.json"); File.WriteAllText(path + ".new", "{" + settings + ",\"roles\":[" + string.Join(",", cast) + "]}"); File.Move(path + ".new", path, true); }
 
         public Work Work() => Scratch.Work(Clock);
 

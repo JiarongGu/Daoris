@@ -306,15 +306,15 @@ public class StubRunTests : IDisposable
     public async Task A_build_cue_writes_the_named_file_and_commits_it_on_the_current_branch_then_ends_its_turn()
     {
         await h.SignedIn(TestAgents.Stub, "a");
+        var copy = Directory.CreateDirectory(h.Dir.Sub("copy")).FullName;   // a folder of its own: the scratch root holds the harness's store and records, written all the while, and `git add -A` there reads them
         foreach (var args in new string[][] { ["init", "-q", "-b", "work"], ["config", "user.name", "t"], ["config", "user.email", "t@example.invalid"] })
-            Git(h.Dir.Path, args);
-        var (_, facts) = await h.Start(h.Request("make it\nstub:build out.txt hello there\nthanks"));
+            Git(copy, args);
+        var (_, facts) = await h.Start(h.Request("make it\nstub:build out.txt hello there\nthanks") with { WorkingDirectory = copy });
         var turn = await facts.ThroughTurn();
 
         Assert.IsType<TurnEnded>(turn[^1]);
-        Assert.Equal("hello there", Git(h.Dir.Path, "show", "HEAD:out.txt").Trim());
-        Assert.Equal("work", Git(h.Dir.Path, "rev-parse", "--abbrev-ref", "HEAD").Trim());
-        Assert.Equal("1", Git(h.Dir.Path, "rev-list", "--count", "HEAD").Trim());
+        Assert.Equal("hello there", Git(copy, "show", "HEAD:out.txt").Trim());
+        Assert.Equal("work 1", Git(copy, "rev-parse", "--abbrev-ref", "HEAD").Trim() + " " + Git(copy, "rev-list", "--count", "HEAD").Trim());
     }
 
     // A sign-in of a kind with no installed adapter installs it first, once for two accounts at once (test-only: the install points the toolchain at the
