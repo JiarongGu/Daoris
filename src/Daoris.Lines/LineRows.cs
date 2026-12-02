@@ -107,6 +107,7 @@ internal sealed class LineRows : IRowSource
             { Uncertain.Count: > 0 } => (RowState.NeedsYou, Text.Of(LinesWords.WaitsUncertain, Args(("count", state.Uncertain.Count.ToString(CultureInfo.InvariantCulture)))), null),
             { Asked: "nobody" } => (RowState.NeedsYou, Text.Of(LinesWords.WaitsNobody), null),
             { Asked: "supervisor" } => (RowState.Waiting, Text.Of(LinesWords.WaitsSupervisor), state.AskedUntil),
+            { SaidDone: true, Submitted: null, Running: false } => (RowState.NeedsYou, Text.Of(LinesWords.WaitsDone), null),   // the builder said nothing needs changing: Finish ends it
             _ => (RowState.Waiting, Text.Of(LinesWords.WaitsRun), (DateTimeOffset?)null),
         };
         // Stopping the line is held to confirm; finishing it (Daoris tells the builder to wrap up at the turn's end) and stopping its turn (while one runs) are presses of their own.

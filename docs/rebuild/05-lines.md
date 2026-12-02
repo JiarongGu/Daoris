@@ -2,11 +2,11 @@
 
 Purpose: carry one quest's work across agent sessions (parts): start the builder on the run's copy, hand it what it must
 know, submit its commit, bring a red's findings back to it, keep every word until a turn takes it, move it at a limit,
-hand it to another agent, and pick it up after a restart. Ceiling: 3,000 / 2,304 lines (`tools/units.json`), the tests raised by the measured 68 over the 2,100 the M1 pass set,
+hand it to another agent, and pick it up after a restart. Ceiling: 3,000 / 2,319 lines (`tools/units.json`), the tests raised by the measured 68 over the 2,100 the M1 pass set,
 for the one ruler's recogniser (D391): each way past it a review found is a case that must reach the owner; and by the measured 39
 of Daoris's own tools' one test (every part served them, each call a row, a place beyond the copy and an undeclared check refused) and 18 of
 the review's (a part that reports a read-only mode may not write). Tests at most 0.7
-of production. The tests rose again by the measured 79 of the flow the second M2 run found (the owner's stop of a run, an ask that changes
+of production. The tests rose again by the measured 94 of the flow the second M2 run found and its review (the owner's stop of a run, an ask that changes
 nothing, a part once its line is Done, a stopped line's tidy), three tests that each hold a whole line.
 Builders read this note and `05-lines-harvest.md`.
 
@@ -62,7 +62,8 @@ public interface ILines
   the owner's acts, each recorded with their actor: `Finishing(word, by)` (Daoris's words to wrap up, held for the end of a turn, which it never starts) and
   `TurnStopped(part, by)` (the part's turn is cancelled and nothing is told: the line waits for the owner's next word, which goes on in the same conversation; a
   word of anyone else is held, and the stopped turn counts toward no streak). Daoris's words to an agent are never kept as the owner's.
-- **Start.** Work's `TakeAsync` (as `lines`; taking again what it holds is told so); Delivery's `StartAsync` (its copy); the builder from the `builder` role's casting (Work, the one name `CastRoles.Builder`), in the harness mode its row names (`own`, setting none, unless it says `full` or `ask`)
+- **Start.** Work's `TakeAsync` (as `lines`; taking again what it holds is told so); Delivery's `StartAsync` (its copy); the builder from the `builder` role's casting (Work, the one name `CastRoles.Builder`), in the harness mode its row names (`own`, setting none, unless it says `full` or `ask`; picked in set-up and Settings' *Roles*, a change applies from the
+  next part)
   and Agents' account choice; the first prompt is the standing words (the quest, its requirements, the copy's branch,
   "commit your work on this branch and end your turn when it is ready", the maker's `Co-Authored-By` line) and the brief. A start heard again
   is the line there is (or the start in flight), and one whose quest this unit took but whose line never began goes on; a start runs for the
@@ -128,7 +129,8 @@ public interface ILines
   last submitted is submitted to Delivery. A turn that ends with no new commit while the run waits on Build gets one
   ordinary word saying the run waits for a commit; after two such turns in a row the line asks the `builder` role's
   supervisor through Work, never waiting silently. Neither comes once the builder said, through its `done` tool, that its ask needs no commit (refused,
-  said so, where its branch holds a commit), nor while the owner's *Finish* is held. The run waits on Build while nothing is submitted, or once a red about the last submit was said since it (a
+  said so, where its copy holds a change, committed or not), until a commit is submitted after all; the line then needs the owner (`lines.waits.done`: Finish
+  ends it). The owner's stop of the run is a red no streak counts: the builder waits for the owner's word. The run waits on Build while nothing is submitted, or once a red about the last submit was said since it (a
   red about a candidate since replaced counts for nothing); where a supervisor was asked, the line waits for its holder's turn (the casting's `turnMinutes`), its
   wake set again at each look and settling (a sooner wake takes the line's one timer), and at its end, with no commit since, it needs the owner (`lines.waits.stalled`).
 - **Reds.** The line reads its run's facts (Delivery's `Watch`); a red's findings become an ordinary word; an idle part
@@ -168,8 +170,8 @@ public interface ILines
   next episode.
 - **Rows.** Kind `line`: Title the quest; State Working (a turn runs), Waiting (on a turn's end, an account's reset, the
   run's next step, the instant in its Deadline), NeedsYou (a question of the owner's, a turn they stopped), Done, Failed; Since the moment it came to stand
-  where it stands (a word or a tier does not move it). Acts `hand-over`, `finish` (until one is held; where the builder said `done` and the line is idle with nothing committed, it ends the line Done with
-  nothing to land, the quest closed by the owner's act, `Closing.Unchanged`, its story `lines.story.unchanged`), `stop-turn` (while a turn runs), `stop` (confirm) and,
+  where it stands (a word or a tier does not move it). Acts `hand-over`, `finish` (until one is held; where the builder said `done` and the line is idle with its copy unchanged, it ends the line Done with
+  nothing to land, decided and written in one hold of the gate, the quest closed by the owner's act, `Closing.Unchanged`, its story `lines.story.unchanged`), `stop-turn` (while a turn runs), `stop` (confirm) and,
   where the last part ended at its limit and another account of the agent is ready, `go-on`; that limit wait names the account, its reset as the Deadline (or
   says none is known). The form sends `say` at the turn's end, and its urgent send `say-now` now. A refusal is `lines.refused.<verb>.<reason>`. Children: one
   `part` row each (agent, tier ran, account by its name, started, ended with its kind; what it does now as WaitsOn: thinking, between turns, a permission, at
@@ -200,6 +202,11 @@ public interface ILines
    message and the red, and fits its bound.
 5. A word said while a turn runs waits for its end and is delivered once; a `now` word stops the turn first.
 6. A restart in the middle of a turn resumes the same conversation with a restart word.
+
+## Follow-ups
+
+- A part's end at Done races the landing (the review of the second M2 run, NIT 8): a turn's end that comes as the line closes may still settle once. It is
+  older than this flow and left as it is.
 
 ## Slices
 

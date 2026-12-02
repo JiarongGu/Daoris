@@ -207,7 +207,7 @@ internal sealed record LineState(
                 Said s => state with
                 {
                     Words = [.. state.Words, new WordView(s.Word, WithRest(s.Words, s.Rest), s.Level, s.By, s.Key, Phase.Held)], Woken = state.Woken || state.StoppedTurn is not null && s.By == LinesOptions.Owner,
-                    Redded = state.Redded || s.By == "delivery" && (s.Commit is null || s.Commit == state.Submitted),   // a red about a candidate since replaced marks nothing
+                    Redded = state.Redded || s.By == "delivery" && s.Red != Daoris.Delivery.Delivery.OwnerStop && (s.Commit is null || s.Commit == state.Submitted),   // the owner's stop counts toward no streak: the builder waits for their word   // a red about a candidate since replaced marks nothing
                 },
                 Finishing f => state with { Words = [.. state.Words, new WordView(f.Word, Line.FinishWords, Level.Ordinary, "lines", FinishKey, Phase.Held)] },
                 Hastened h => state with { Words = [.. state.Words.Select(w => w.Id == h.Word ? w with { Level = Level.Now } : w)], Woken = state.Woken || state.StoppedTurn is not null },
@@ -225,7 +225,7 @@ internal sealed record LineState(
                 },
                 Settled => state with { Unsettled = null, Waits = null },
                 PartEnded e => state with { Running = false, OwnerAsks = [], Parts = [.. state.Parts.Select(p => p.Id == e.Part ? p with { Ended = e.How, EndedAt = at, EndedWords = e.Words } : p)] },
-                Submitted s => state with { Submitted = s.Commit, Streak = 0, Asked = null, AskedUntil = null, Redded = false },
+                Submitted s => state with { Submitted = s.Commit, Streak = 0, Asked = null, AskedUntil = null, Redded = false, SaidDone = false },   // work to deliver: its later idle turns are nudged as any
                 Asked { Role: "place" } => state with { PlaceAsked = true },
                 Asked { Role: "transient" } a => state with { TransientAsk = a.Supervised ? "supervisor" : "nobody", TransientQuestion = a.Question, TransientAsks = a.Question is null || (state.TransientAsks ?? []).Contains(a.Question) ? state.TransientAsks : [.. state.TransientAsks ?? [], a.Question] },
                 Decided { Role: "transient" } d => d.Outcome == Daoris.Kernel.Outcome.Pass ? state with { Tries = 0, RetryAt = null, TransientAsk = null, TransientQuestion = null }

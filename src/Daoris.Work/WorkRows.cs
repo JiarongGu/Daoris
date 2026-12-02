@@ -232,15 +232,16 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
             {
                 var proofs = mine.Select(q => new Row($"proof/{a.Id}/{i}/{q.Id}", "proof", q.Version, Text.Written(q.Title),
                     q.Phase == Phase.Declined ? Text.Written(q.Reason!) : q.Phase == Phase.Done ? q.Witness is null ? Text.Of(WorkWords.ProofUnchanged) : Text.Of(WorkWords.ProofLanded, new Dictionary<string, string> { ["commit"] = Tip(q.Witness) }) : Text.Of(WorkWords.ProofOpen),
-                    StateOf(q.Phase), null, q.Since, null, [], new Evidence(q.Phase == Phase.Done ? "measured" : "read", q.Since, null), [], Shape.Line, q.Id, Class: q.Repo)).ToList();
-                var need = new Row($"need/{a.Id}/{i}", "need", a.Version, Text.Written(r.Words), Described(r, state), state, null, null, null, [], known, [.. proofs.Select(p => p.Id)], Shape.Need, a.Id);
+                    StateOf(q.Phase), null, q.Since, null, [], new Evidence(q.Phase == Phase.Done && q.Witness is not null ? "measured" : "read", q.Since, null), [], Shape.Line, q.Id, Class: q.Repo)).ToList();
+                var need = new Row($"need/{a.Id}/{i}", "need", a.Version, Text.Written(r.Words), Described(r, state, mine.Any(q => q is { Phase: Phase.Done, Witness: null })), state, null, null, null, [], known, [.. proofs.Select(p => p.Id)], Shape.Need, a.Id);
                 return proofs.Prepend(need);
             });
         }).ToList();
 
     /// <summary>What a requirement says under its words: what it should show, as the owner put it, until every quest landed; then that they did, with what it should show, which no one has checked.</summary>
-    static Text? Described(Requirement r, RowState state) =>
+    static Text? Described(Requirement r, RowState state, bool unchanged) =>
         state != RowState.Done ? (r.Shows is null ? null : Text.Written(r.Shows))
+        : unchanged ? r.Shows is null ? Text.Of(WorkWords.NeedUnchangedBare) : Text.Of(WorkWords.NeedUnchanged, new Dictionary<string, string> { ["shows"] = r.Shows })   // one finished with nothing landed
         : r.Shows is null ? Text.Of(WorkWords.NeedLandedBare) : Text.Of(WorkWords.NeedLanded, new Dictionary<string, string> { ["shows"] = r.Shows });
 
     public static IReadOnlyList<Row> QuestRows(IReadOnlyList<QuestState> quests, DateTimeOffset now) =>

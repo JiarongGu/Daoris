@@ -186,7 +186,7 @@ sealed class Questions
         var (next, tried) = table.Above(failed, Casting.Normalize(q.Asked.Place));
         cause ??= Cite(q.Last);
         var (request, until) = Next(table, q.Asked, q.Id, next, q.VacantUntil, self, cause);
-        Append(new QuestionFact("moved", q.Id, Held: next is null ? "vacant" : "role", Holder: next, Tried: [.. q.Tried, new Tried(failed.Role, failed.Place, reason), .. tried], Until: until, Request: request), self, cause);
+        Append(new QuestionFact("moved", q.Id, Held: next is null ? "vacant" : "role", Holder: next, Tried: [.. q.Tried, new Tried(failed.Role, failed.Place, reason, failed.Agent), .. tried], Until: until, Request: request), self, cause);
         if (q.Request is { } ended) bus.End(ended, Outcome.Refused, why, self);
     }
 
@@ -201,14 +201,14 @@ sealed class Questions
         var changed = false;
         foreach (var q in Fold().Where(q => q is { Answer: null, Taken: false, Held: "vacant" } && q.VacantUntil > clock.Now))
         {
-            var failed = q.Tried.Where(t => t.Reason is not ("unset" or "unreadable")).ToList();   // a holder that failed is not the one it moves to
-            var (holder, _) = table.Walk(q.Asked.Role!, Casting.Normalize(q.Asked.Place), q.Asked.Agent, h => failed.Any(t => t.Role == h.Role && t.Place == h.Place));
+            var failed = q.Tried.Where(t => t.Reason is not ("unset" or "unreadable")).ToList();   // a holder that failed is not the one it moves to; another agent cast there is
+            var (holder, _) = table.Walk(q.Asked.Role!, Casting.Normalize(q.Asked.Place), q.Asked.Agent, h => failed.Any(t => t.Role == h.Role && t.Place == h.Place && t.Agent == h.Agent));
             if (holder is not null)
             {
                 var (request, until) = Next(table, q.Asked, q.Id, holder, q.VacantUntil, self, Cite(q.Last));   // the first vacancy keeps its deadline
                 Append(new QuestionFact("moved", q.Id, Held: "role", Holder: holder, Tried: q.Tried, Until: until, Request: request), self, Cite(q.Last));
             }
-            else if (q.VacantFrom is { } from && Min(from + TimeSpan.FromHours(table.VacancyHours), q.Asked.Deadline) is var counted && counted != q.VacantUntil)
+            else if (table.Readable && q.VacantFrom is { } from && Min(from + TimeSpan.FromHours(table.VacancyHours), q.Asked.Deadline) is var counted && counted != q.VacantUntil)
             {
                 var cause = Cite(Append(new QuestionFact("moved", q.Id, Held: "vacant", Tried: q.Tried, Until: counted), self, Cite(q.Last)));
                 bus.Set(VacancyKind, q.Id, counted, self, cause);

@@ -167,7 +167,7 @@ sealed class SetupRows(Home home, Units units, IClock clock, Action<string> log)
             var id = $"setup/{repo}/{choice.Key}";
             var role = choice.Key.StartsWith("cast/", StringComparison.Ordinal) ? choice.Key["cast/".Length..] : null;
             var options = role is not null ? CastOptions(id, repo)
-                : choice.Key.StartsWith("mode/", StringComparison.Ordinal) ? [.. CastRoles.Modes.Select(o => Make($"{id}/{o}", "choice", repo, Say($"host.setup.option.mode.{o}")))]
+                : choice.Key.StartsWith("mode/", StringComparison.Ordinal) ? [.. CastRoles.Modes.Select(o => Make($"{id}/{o}", "choice", repo, Say($"mode.{o}")))]
                 : Picked.Contains(choice.Key) ? [.. (choice.Fixed ? [choice.Value] : new[] { "yes", "no" }).Select(o => Make($"{id}/{o}", "choice", repo, Say($"host.setup.option.{o}")))] : new List<Row>();
             rows.AddRange(options);
             var pick = role is not null || options.Count > 0;
@@ -202,7 +202,7 @@ sealed class SetupRows(Home home, Units units, IClock clock, Action<string> log)
                 changes.Add(Make(Next(), "plan", repo, Parted(Holder($"host.setup.cast.to", change.After), ("role", Wording.Role(change.Role)), ("place", Wording.Place(plan.Place))),
                     Holder("host.setup.cast.was", change.Before), shape: Shape.Item, state: RowState.Todo, @class: "change"));
             if (!change.Removes && change.After is { } moded && moded.Mode != (change.Before?.Mode ?? "own"))
-                changes.Add(Make(Next(), "plan", repo, Parted(Say("host.setup.mode.to"), ("role", Wording.Role(change.Role)), ("mode", new Words($"host.setup.option.mode.{moded.Mode}"))),
+                changes.Add(Make(Next(), "plan", repo, Parted(Say("host.setup.mode.to"), ("role", Wording.Role(change.Role)), ("mode", new Words($"mode.{moded.Mode}"))),
                     shape: Shape.Item, state: RowState.Todo, @class: "change"));
         }
         rows.AddRange(changes);

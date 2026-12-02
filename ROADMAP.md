@@ -72,8 +72,8 @@ network process with its own trust rule.
 | Agents | 1,640 | 3,500 / 2,810 (a served tool's typed fields, `02-agents.md`) |
 | Copies | 1,241 | 2,500 / 1,750 |
 | Delivery | 1,029 | 3,000 / 2,100 |
-| Lines | 1,228 | 3,000 / 2,304 (Daoris's own tools; the second M2 run's flow, `05-lines.md`) |
-| Work | 877 | 2,641 / 1,864 (the second M2 run's flow, `06-work.md`) |
+| Lines | 1,228 | 3,000 / 2,319 (Daoris's own tools; the second M2 run's flow, `05-lines.md`) |
+| Work | 877 | 2,643 / 1,866 (the second M2 run's flow, `06-work.md`) |
 | Plugins (D387) | 0 | 1,200 / 850 |
 | Exchange | 0 | 2,500 / 1,750 |
 | Knowledge | 0 | none (D385) |

@@ -71,7 +71,7 @@ static class Decider
         if (line.Running) return new Decision.Wait("turn");   // a word already started the next turn
         if (HandOver(line, reach) is { } hand) return hand;
         if (pending.Count > 0) return new Decision.Resume();
-        if (line.SaidDone || line.Finishing) return new Decision.Wait("done");   // the builder said its ask needs no commit, or the owner is finishing: nobody asks for one
+        if (line.SaidDone) return new Decision.Wait("done");   // the builder said its ask needs no commit: nobody asks for one
         return line.Streak switch
         {
             0 => new Decision.Wait("run"),

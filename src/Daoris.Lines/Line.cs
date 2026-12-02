@@ -79,10 +79,10 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
             async (a, ct) =>
             {
                 var why = CopyPaths.Scrubbed(a["why"], copy.Path);
-                if (State.Submitted is not null || await Options.Copies.HeadOfAsync(copy, ct) != State.Started.Base)
+                if (!await UnchangedAsync(ct))
                 {
                     Append(new Called("done", why, Daoris.Kernel.Outcome.Refused, Reason: LinesWords.RefusedCommitted));
-                    return "Not noted: your branch holds commits, which land through delivery. End your turn and they are submitted.";
+                    return "Not noted: your copy holds a change, committed or not. Commit what is wanted (it lands through delivery) and discard the rest.";
                 }
                 Append(new SaidDone(why));
                 Append(new Called("done", why, Daoris.Kernel.Outcome.Pass));
@@ -90,6 +90,10 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
             }),
         .. Own.Tools,
     ];
+
+    /// <summary>Whether the copy holds no change: nothing committed past its base, nothing submitted, and nothing uncommitted (git's status names no path).</summary>
+    async Task<bool> UnchangedAsync(CancellationToken ct) =>
+        State.Submitted is null && await Options.Copies.HeadOfAsync(copy, ct) == State.Started.Base && !(await Options.Copies.StatusAsync(copy, ct)).Contains('\n');
 
     OwnTools? own;
     /// <summary>Daoris's own tools on this line's copy and run alone.</summary>
@@ -367,20 +371,25 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
     public Task SendNowAsync(int word, CancellationToken ct) => Keep(state => { Queued(state, word); return new Hastened(word); }, ct);
 
     /// <summary>The owner's *Finish*: Daoris's words to wrap up, held for the end of a turn, which this never starts. A line whose builder said its ask needs no
-    /// commit, idle with nothing committed, ends Done with nothing to land instead.</summary>
+    /// commit, idle with its copy unchanged, ends Done with nothing to land instead, decided and written in one hold of the gate.</summary>
     public async Task FinishAsync(CancellationToken ct)
     {
+        Part? ending = null;
         var unchanged = false;
         await WithGate(async () =>
         {
             var state = State;
             if (state.Over) throw Refused("over", "the line is over");
-            unchanged = state is { SaidDone: true, Running: false, Submitted: null } && await Options.Copies.HeadOfAsync(copy, ct) == state.Started.Base;
-            if (unchanged) return;
+            if (state is { SaidDone: true, Running: false } && await UnchangedAsync(ct))
+            {
+                Append(new Stopped("The owner finished the line with nothing to land.", null, true));
+                (ending, unchanged) = (current, true);
+                return;
+            }
             if (state.Finishing) throw Refused("asked", "finishing is asked already");
             Append(new Finishing(state.Words.Count + 1, Options.Actors.Owner.Id));
         }, ct);
-        if (unchanged) await StopAsync("The owner finished the line with nothing to land.", ct, unchanged: true);
+        if (unchanged) await EndedAsync(ending, ct);
     }
 
     /// <summary>The owner's *Stop the turn*: the running turn is cancelled, nothing is told, and the line waits for their next word.</summary>
@@ -811,9 +820,9 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         Append(new Tidied(kept.Count == 0 ? null : kept));
     }
 
-    /// <summary>Stops the part and the run (which returns its copy), then declines the quest with the reason, or, unchanged (the owner's Finish of a line that changed
-    /// nothing), closes it Done with nothing landed; `said` is the reason in the catalogue's words, where the run or the window gave them.</summary>
-    public async Task StopAsync(string reason, CancellationToken ct, Daoris.Kernel.Rows.Words? said = null, bool unchanged = false)
+    /// <summary>Stops the part and the run (which returns its copy), then declines the quest with the reason; `said` is the reason in the catalogue's words, where the run
+    /// or the window gave them.</summary>
+    public async Task StopAsync(string reason, CancellationToken ct, Daoris.Kernel.Rows.Words? said = null)
     {
         Part? part;
         await gate.WaitAsync(ct);
@@ -821,12 +830,19 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         {
             var state = State;
             if (state.Stopped is not null || state.Tip is not null) return;
-            Append(new Stopped(reason, said, unchanged));
+            Append(new Stopped(reason, said));
             part = current;
         }
         finally { gate.Release(); }
+        await EndedAsync(part, ct);
+    }
+
+    /// <summary>A line just stopped or finished unchanged: its part ends, then its run, copy and quest are released (declined, or closed with nothing landed); what
+    /// its release could not do, the fault's timer does again.</summary>
+    async Task EndedAsync(Part? part, CancellationToken ct)
+    {
         await EndPartAsync(part);
-        await Guarded(() => ReleaseAsync(ct));   // the line is stopped; what its release could not do, the fault's timer does again
+        await Guarded(() => ReleaseAsync(ct));
     }
 
     async Task ReleaseAsync(CancellationToken ct)

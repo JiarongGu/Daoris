@@ -158,7 +158,7 @@ sealed class SettingRows
     {
         var id = $"mode/{holder.Place}/{holder.Role}";
         foreach (var mode in CastRoles.Modes)
-            yield return Made(new Row($"{id}/{mode}", "choice", 0, Text.Of($"work.setting.mode.{mode}"), null, RowState.Idle, null, null, null, [], read, [], Shape.Line, Roles));
+            yield return Made(new Row($"{id}/{mode}", "choice", 0, Text.Of($"mode.{mode}"), null, RowState.Idle, null, null, null, [], read, [], Shape.Line, Roles));
         var label = new Words("work.setting.mode", null, new Dictionary<string, Words> { ["role"] = Wording.Role(holder.Role), ["place"] = Wording.Place(holder.Place) });
         var form = new FormSpec(new RowAct("set", Say("work.setting.act.set"), false), "value", label, 0, "value", Say("work.setting.mode.pick"), Initial: $"{id}/{holder.Mode}");
         yield return Made(new Row(id, "setting", 0, new Text(label, null), Text.Of("work.setting.mode.holder", new Dictionary<string, string> { ["agent"] = holder.Agent }), RowState.Idle, null, null, null,
@@ -168,6 +168,7 @@ sealed class SettingRows
     /// <summary>The pick of a builder row's mode, written to that row as it stands (own as no mode at all).</summary>
     Words? Mode(Row row, Press press)
     {
+        if (press.By is not { Kind: ActorKind.Owner }) return Say(WorkWords.RefusedChannel);   // as Accept and Remove
         var (place, role) = (row.Id["mode/".Length..row.Id.LastIndexOf('/')], row.Id[(row.Id.LastIndexOf('/') + 1)..]);
         if (Field(press) is not { } picked || !picked.StartsWith(row.Id + "/", StringComparison.Ordinal) || !CastRoles.Modes.Contains(picked[(row.Id.Length + 1)..])) return Say(WorkWords.RefusedField);
         if (casting.Read().Rows.FirstOrDefault(r => r.Place == place && r.Role == role) is not { } h) return Say(WorkWords.RefusedRow);

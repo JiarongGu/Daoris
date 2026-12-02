@@ -79,14 +79,14 @@ public sealed class FleetAccounts(Accounts accounts, Func<LineId, AccountId?>? p
     }
 }
 
-/// <summary>What the lines work with. State is where each line keeps its fact log; Builder is the agent the `build` role casts.</summary>
+/// <summary>What the lines work with. State is where each line keeps its fact log; Builder is the agent the `builder` role casts.</summary>
 public sealed record LinesOptions(IWork Work, IDelivery Delivery, ICopies Copies, IAgents Agents, string State, AgentId Builder, IActors Actors)
 {
     /// <summary>The owner's name on a word; only that name's `now` stops a turn.</summary>
     public const string Owner = "owner";
 
     public IClock? Clock { get; init; }
-    /// <summary>The agents the `build` role casts after Builder, in order: where a part goes when no account of the one before is ready.</summary>
+    /// <summary>The agents the `builder` role casts after Builder, in order: where a part goes when no account of the one before is ready.</summary>
     public IReadOnlyList<AgentId> Then { get; init; } = [];
     public ILineAccounts Accounts { get; init; } = new NoAccounts();
     public ISupervision Supervision { get; init; } = new NobodySupervises();

@@ -2,7 +2,7 @@
 
 Purpose: keep what the owner asked and what it became, decide by one policy whether an act needs a yes and whose, ask
 every question with five outcomes and a named next party, and ask the owner only what the policy makes theirs. Ceiling:
-2,641 / 1,864 lines (`tools/units.json`), raised by the measured 1 / 56 of the second M2 run's flow (a vacancy a casting change
+2,643 / 1,866 lines (`tools/units.json`), raised by the measured 3 / 58 of the second M2 run's flow (a vacancy a casting change
 walks again, the builder's mode in Settings), and before by the measured 140 / 58 over the 2,500 / 1,750 the M1 pass set when Work held
 877 lines and only the holder runner stood open. Since then it holds the holder runner, intake, the supervisor's questions,
 the panel, the bus's requests and timers, Settings' rows and their proposals, and the one ruler for commands (its rules and
@@ -24,10 +24,10 @@ production. Builders read this note and `06-work-harvest.md`.
 - **The owner holds no role.** A role is a kind of answering (reader, intake, supervisor); its holder is an agent
   configuration. A role nobody holds is vacant and passes the question up its line (repository, then workspace, then
   machine supervisor). A question nobody could answer waits as vacant (no agent holds it yet: Home and the strip show it as the owner's to mind, whom it
-  waits for and until when, with nothing to answer before its exit; a holder cast meanwhile takes it, walked to past each holder that failed it, seen by a watch on `casting.json`, which the owner edits by hand; a touch of the file, or an error of the watch, is one
+  waits for and until when, with nothing to answer before its exit; a holder cast meanwhile takes it, walked to past each holder that failed it (another agent cast in its place takes it), seen by a watch on `casting.json`, which the owner edits by hand; a touch of the file, or an error of the watch, is one
   read on a bus timer two seconds later, read again a few times while it cannot be read) for `vacancyHours` (the casting's, a day unless
   it says), counted from when it became vacant and kept in the question's facts and as a timer on the bus, so a restart keeps the count; each
-  change of the casting counts it again with the hours it says then, so a vacancy of 0 sends it to the owner at once. Only then it reaches the owner once, as the final exit: one notice with the
+  change of the casting counts it again with the hours it says then (a casting that cannot be read counts nothing again), so a vacancy of 0 sends it to the owner at once. Only then it reaches the owner once, as the final exit: one notice with the
   whole story (what, who held it and how long, why each could not, the one answer needed), told once, kept by the home.
 - **An ask becomes quests without the owner's dispatch.** Where the casting holds an `intake` role, `Intake` puts the ask to it as a
   role question keyed by the ask, through the holder runner, and the press returns at once: the agent reads the ask, splits it and names
@@ -153,7 +153,7 @@ its inquiry as its own family and must be the one bound to the question.
   a role cast at its place) and a held *Remove* (`rule.removed`), the owner's channel alone; a change is made of the record's
   own copy of the rule (`rule.changed`), so its uses are counted once. Holders answer YES or NO only; the tidy that merges and
   drops rules comes with the assistant. Settings' *Roles* offers each builder casting row's harness mode (`mode/<place>/builder`: own, full, ask), the pick
-  written to that row and `own` never written; a holder of any other role answers read-only, so it has none.
+  (the owner's channel alone) written to that row, `own` never written, and a change applying from the builder's next part; a holder of any other role answers read-only, so it has none.
 - A question to a role goes to its holder: Delivery's reader requirement and an intake agent both ask through here; the
   holder is resolved from the workspace's casting (a small declared table: role → agent kind and account rule), vacant
   when none, then up the line, then the final exit.

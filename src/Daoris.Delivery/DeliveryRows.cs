@@ -34,7 +34,7 @@ internal sealed class DeliveryRows(Func<IReadOnlyList<Row>> build, Func<string, 
         var state = waiting.Step switch
         {
             Step.Done => RowState.Done,
-            Step.Stopped => RowState.Failed,
+            Step.Stopped => run.Candidate is null ? RowState.Off : RowState.Failed,   // stopped with nothing delivered (a line finished unchanged, or stopped before a commit) failed nothing
             _ => waiting.On switch
             {
                 "builder" or "code" => RowState.Working, "conflict" or "abandoned" or "requirement:owner" => RowState.NeedsYou, _ => RowState.Waiting,
