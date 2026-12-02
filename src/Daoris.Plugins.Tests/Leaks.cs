@@ -8,7 +8,7 @@ static class Leaks
     /// <summary>Every file under the folder whose bytes hold the words, as UTF-8 or as UTF-16; a file another process holds is read through its share.</summary>
     public static List<string> In(string folder, string words) =>
     [
-        .. Directory.EnumerateFiles(folder, "*", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true }).Where(file =>
+        .. Directory.EnumerateFiles(folder, "*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = 0, IgnoreInaccessible = true }).Where(file =>
         {
             byte[] bytes;
             try

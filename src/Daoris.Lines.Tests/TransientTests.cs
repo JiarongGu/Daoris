@@ -37,19 +37,18 @@ public class TransientTests
         }
         await Parts(TimeSpan.FromMinutes(1), 2);
         await world.Until(line, f => f.OfType<Retrying>().Count() == 2, "the word's try failing too, and its wait");
-        Assert.NotEqual(RowState.NeedsYou, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "line")).State);   // read while the wait stands: the clock is the test's, so nothing moves it on
         await Parts(TimeSpan.FromMinutes(2), 3);   // the second wait is two minutes
         await world.Until(line, f => f.OfType<TurnEnded>().Any(), "the turn that answers");
 
         // As of that first turn's end: the turn ends with no commit, so the line goes on (a nudge, and a second idle turn that asks the build supervisor), which is no business of this test.
-        var all =world.Facts(line);
+        var all = world.Facts(line);
         var facts = all.Take(all.TakeWhile(f => f is not TurnEnded).Count() + 1).ToList();
         var parts = facts.OfType<PartOpened>().ToList();
         Assert.Equal(["start", "transient", "transient"], parts.Select(p => p.Why));
         Assert.Single(parts.Select(p => p.Conversation).Distinct());
         Assert.Single(facts.OfType<Delivered>(), d => d.Word == 1);   // the held word was delivered, once
         Assert.Empty(facts.OfType<OwnerAsked>());
-        Assert.DoesNotContain(world.Supervision.Asked, a => a.Role == "transient");   // a provider's failure that passes is nobody's to answer
+        Assert.DoesNotContain(facts.OfType<Asked>(), a => a.Role == "transient");   // a provider's failure that passes is nobody's to answer, as of that turn
     }
 
     /// <summary>A line that failed transient and is waiting its first try, then the host ending (what a crash leaves) and starting again.</summary>

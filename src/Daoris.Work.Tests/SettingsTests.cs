@@ -93,8 +93,13 @@ public class SettingsTests
         Assert.Equal(("ask", "m"), (new Casting(s.Path).Read().Rows.Single().Mode, new Casting(s.Path).Read().Rows.Single().Model));
         using (new FileStream(System.IO.Path.Combine(s.Path, "casting.json"), FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete))
             Assert.Equal("ask", new Casting(s.Path).Read().Rows.Single().Mode);   // a writer holds it open: a read shares it, so neither refuses the other
-        using (new FileStream(System.IO.Path.Combine(s.Path, "casting.json.tmp"), FileMode.Create, FileAccess.Write, FileShare.None))   // another edit's temp in hand: a write takes its own
-            Assert.True(new Casting(s.Path).WriteSetting("turnMinutes", 5));
+        var casting = System.IO.Path.Combine(s.Path, "casting.json");
+        using (new FileStream(casting, FileMode.Open, FileAccess.Read, FileShare.Read))   // held without delete sharing: the replace cannot be made
+            Assert.False(new Casting(s.Path).WriteSetting("turnMinutes", 5));
+        using (new FileStore(s.Path).Lock("casting", TimeSpan.FromSeconds(1)))   // another edit between its read and its write: this one waits its bound, then refuses
+            Assert.False(new Casting(s.Path).WriteSetting("turnMinutes", 5));
+        Assert.Equal(["casting.json"], Directory.GetFiles(s.Path, "casting*").Select(System.IO.Path.GetFileName));   // nothing lost, no temp or lock left behind
+        Assert.True(new Casting(s.Path).WriteSetting("turnMinutes", 5));
         await settings.PressAsync(new Press(mode.Id, "set", Said("mode/machine/r/builder/own"), null, work.Actors.Owner), Ct);
         Assert.DoesNotContain("\"mode\"", File.ReadAllText(System.IO.Path.Combine(s.Path, "casting.json")));
     }
