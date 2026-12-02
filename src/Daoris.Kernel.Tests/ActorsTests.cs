@@ -40,7 +40,7 @@ public class ActorsTests
         Assert.Equal("actor.job.delivery", Say(job.Id));
         Assert.Equal("actor.job.background", Say(actors.Mint(ActorKind.Job, null, false, new ActorScope()).Id));
         Assert.Equal("actor.job role=role.named:odd", Say(actors.Mint(ActorKind.Job, null, false, new ActorScope("odd")).Id));
-        Assert.Equal("actor.desk agent=codex", Say(actors.Mint(ActorKind.Agent, null, false, new ActorScope("desk", Agent: "codex")).Id));
+        Assert.Equal("actor.holder agent=codex role=role.assistant", Say(actors.Mint(ActorKind.Agent, null, false, new ActorScope("assistant", Agent: "codex")).Id));   // a role like any, named by the catalogue
         Assert.Equal("actor.unnamed.alone", Say(actors.Mint(ActorKind.Agent, null, false, new ActorScope()).Id));
         Assert.Equal("actor.plugin plugin=stub", Say(actors.Mint(ActorKind.Plugin, null, false, new ActorScope("plugin:stub")).Id));
         Assert.Equal("actor.owner", Say(actors.Owner.Id));

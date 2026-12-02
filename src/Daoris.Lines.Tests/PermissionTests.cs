@@ -33,6 +33,26 @@ public class PermissionTests
     static void Cast(World world, string rows) => File.WriteAllText(Path.Combine(world.Scratch.Sub("work"), "casting.json"), "{\"vacancyHours\":0,\"roles\":[" + rows + "]}");
 
     [Fact]
+    public async Task A_role_outside_any_line_is_ruled_by_the_same_rules_a_rule_for_it_answers_and_none_puts_the_ask_to_the_owner_whose_always_writes_that_rule()
+    {
+        using var world = new World();
+        var actor = world.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("assistant", Agent: "stub"));
+        Task<PermissionVerdict> Ask(string role, string command) => RoleAsk.PermitAsync(world.Work, world.Clock, TimeSpan.FromMinutes(1), role, "machine", world.Scratch.Path, "stub",
+            new PermissionAsk("Bash", $$"""{"command":"{{command}}"}"""), actor, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(60));
+
+        var asking = Ask("assistant", "rm build/tmp.txt");   // no rule is for her: the owner's question, with the one's always
+        var card = await QuestionAbout(world, "rm build/tmp.txt");
+        Assert.Equal("always-machine", card.Form!.Send.Verb);
+        Assert.Null((await world.WorkRows("question").PressAsync(new Press(card.Id, card.Form.Send.Verb, null, card.Version, world.Actors.Owner), World.Bound)).Refusal);
+        Assert.Equal(VerdictKind.AllowOnce, (await asking).Kind);
+
+        Assert.Equal(VerdictKind.AllowOnce, (await Ask("assistant", "rm build/tmp.txt")).Kind);   // her rule answers, nobody asked
+        var other = Ask("builder", "rm build/tmp.txt");   // a rule for one role is not another's
+        await world.Work.AnswerAsync(new QuestionId((await QuestionAbout(world, "rm build/tmp.txt")).Id["question/".Length..]), Outcome.Refused, "no", world.Actors.Owner, World.Bound);
+        Assert.Equal(VerdictKind.Deny, (await other).Kind);
+    }
+
+    [Fact]
     public async Task An_ask_with_no_tool_name_goes_to_the_owner_headed_by_its_title_which_is_for_display_and_never_names_a_tool_a_rule_matches()
     {
         using var world = new World();

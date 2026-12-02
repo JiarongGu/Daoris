@@ -329,7 +329,7 @@ public class ViewsTests
     }
 
     [Fact]
-    public async Task The_desks_tools_propose_only_what_yes_would_take_and_each_yes_performs_the_windows_own_press()
+    public async Task The_assistant_does_a_config_act_alone_where_no_row_restricts_its_kind_and_a_setting_or_cast_changes_only_the_draft_which_apply_then_writes()
     {
         using var home = new Home();
         await using var page = new Page(home);
@@ -337,32 +337,51 @@ public class ViewsTests
         foreach (var step in new[] { new[] { "account", "add", "claude-code", "a" }, ["account", "sign-in", "a"] }) await page.Runtime.PressAsync(step, page.Runtime.Seat.Owner, CancellationToken.None);
         await page.OpenShowingAsync("desk", "composer/desk");
         Task<(string Heard, JsonNode? Card)> Call(string tool, object fields) => DeskCall(page, tool, fields);
-        async Task Yes(JsonNode card) => Assert.Equal("Done", (string?)(await page.PressAsync((string)card["id"]!, "confirm", (long)card["version"]!))["row"]?["state"]);
-        string Initial(JsonNode place, string id) => (string)Row(place, id)!["form"]!["initial"]!;
 
-        Assert.Contains("not proposed: give the folder's full path", (await Call("propose_repository", new { name = "r", path = "r" })).Heard);   // never read against the host's folder
-        Assert.Contains("is not the root of a git repository", (await Call("propose_repository", new { name = "r", path = home.Folder })).Heard);
-        var repository = (await Call("propose_repository", new { name = "r", path = repo.Folder })).Card!;
-        Assert.Equal(("host.desk.repository", "r"), ((string?)repository["title"]!["words"]!["key"], (string?)repository["title"]!["words"]!["args"]!["folder"]));
-        Assert.DoesNotContain(JsonSerializer.Serialize(repo.Folder).Trim('"'), repository.ToJsonString());   // no machine path in any field: the folder is opened by an act
-        Assert.Null((await page.PressAsync((string)repository["id"]!, "open-folder", (long)repository["version"]!))["refusal"]);
-        Assert.Equal([repo.Folder], page.Opened);
-        await Yes(repository);
-        Assert.Contains("not proposed: a repository named r is registered", (await Call("propose_repository", new { name = "r", path = repo.Folder })).Heard);
-        Assert.Contains("not proposed: an account named a exists", (await Call("propose_account", new { agent = "claude-code", name = "a" })).Heard);
-        var account = (await Call("propose_account", new { agent = "claude-code", name = "b" })).Card!;
-        var signIn = (await Call("propose_sign_in", new { account = "b" })).Card!;   // proposed before the account it signs in is added: not stale once it is
-        await Yes(account);
-        await Yes(signIn);
-        Assert.Contains("the settings are line, push, gates, readers, generated, doctrine", (await Call("propose_setting", new { repository = "r", setting = "delivery.line", value = "main" })).Heard);
-        await Yes((await Call("propose_setting", new { repository = "r", setting = "push", value = "yes" })).Card!);
-        await Yes((await Call("propose_cast", new { repository = "r", role = "builder", agent = "claude-code" })).Card!);
+        Assert.Contains("not done: give the folder's full path", (await Call("add_repository", new { name = "r", path = "r" })).Heard);   // never read against the host's folder
+        Assert.Contains("is not the root of a git repository", (await Call("add_repository", new { name = "r", path = home.Folder })).Heard);
+        var added = await Call("add_repository", new { name = "r", path = repo.Folder });
+        Assert.Contains("done at once", added.Heard);
+        Assert.Null(added.Card);
+        Assert.Contains("not done: a repository named r is registered", (await Call("add_repository", new { name = "r", path = repo.Folder })).Heard);
+        Assert.Contains("not done: an account named a exists", (await Call("add_account", new { agent = "claude-code", name = "a" })).Heard);
+        Assert.Contains("done at once", (await Call("add_account", new { agent = "claude-code", name = "b" })).Heard);
+        Assert.Contains("done at once", (await Call("sign_in", new { account = "b" })).Heard);
+        Assert.Contains("the settings are line, push, gates, readers, generated, doctrine", (await Call("set_setting", new { repository = "r", setting = "delivery.line", value = "main" })).Heard);
+        await Call("set_setting", new { repository = "r", setting = "push", value = "yes" });
+        await Call("cast", new { repository = "r", role = "builder", agent = "claude-code" });
         var setUp = await page.OpenShowingAsync("repository/r", "the builder cast", r => (string?)r["id"] == "setup/r/cast/builder" && (string?)r["form"]?["initial"] != "");
-        Assert.Equal(("setup/r/push/yes", "setup/r/cast/builder/claude-code/any"), (Initial(setUp, "setup/r/push"), Initial(setUp, "setup/r/cast/builder")));
-        var steps = setUp["rows"]!.AsArray().Where(r => (string?)r!["kind"] == "plan" && (string?)r["class"] is "change" or "accept").ToList();
-        Assert.NotEmpty(steps);
-        Assert.All(steps, r => Assert.Equal("Todo", (string?)r!["state"]));   // a change to be made is a step to do; a setting, an option or a region is not
-        Assert.All(setUp["rows"]!.AsArray().Where(r => (string?)r!["shape"] is "Setting" or "Region"), r => Assert.Equal("Idle", (string?)r!["state"]));
+        string Initial(string id) => (string)Row(setUp, id)!["form"]!["initial"]!;
+        Assert.Equal(("setup/r/push/yes", "setup/r/cast/builder/claude-code/any"), (Initial("setup/r/push"), Initial("setup/r/cast/builder")));
+        Assert.False(File.Exists(Path.Combine(repo.Folder, "daoris.json")));   // a draft writes nothing
+
+        Assert.Contains("done at once", (await Call("apply_setup", new { repository = "r" })).Heard);
+        Assert.True(File.Exists(Path.Combine(repo.Folder, "daoris.json")));
+    }
+
+    [Fact]
+    public async Task With_an_owner_row_for_the_kind_the_same_call_is_a_card_that_performs_nothing_until_yes_and_a_target_that_moved_makes_yes_stale()
+    {
+        using var home = new Home();
+        await using var page = new Page(home);
+        var repo = home.NewRepo();
+        Directory.CreateDirectory(Path.Combine(home.Folder, "work"));
+        File.WriteAllText(Path.Combine(home.Folder, "work", "risk.json"), """{"revision":1,"rows":[{"kind":"config.repository","place":"machine","class":"owner"},{"kind":"config.setup","place":"machine","class":"owner"}]}""");
+        foreach (var step in new[] { new[] { "account", "add", "claude-code", "a" }, ["account", "sign-in", "a"] }) await page.Runtime.PressAsync(step, page.Runtime.Seat.Owner, CancellationToken.None);
+        await page.OpenShowingAsync("desk", "composer/desk");
+        async Task<JsonNode?> Press(JsonNode card, string verb) => await page.PressAsync((string)card["id"]!, verb, (long)card["version"]!);
+
+        var first = (await DeskCall(page, "add_repository", new { name = "r", path = repo.Folder })).Card!;
+        var second = (await DeskCall(page, "add_repository", new { name = "r", path = repo.Folder })).Card!;   // both wait: nothing is registered yet
+        Assert.Contains("waits on the owner", (await DeskCall(page, "add_repository", new { name = "q", path = repo.Folder })).Heard);
+        Assert.Equal("Done", (string?)(await Press(first, "confirm"))!["row"]?["state"]);
+        Assert.Equal("agents.desk.refused.stale", (string?)(await Press(second, "confirm"))!["refusal"]?["key"]);   // the name was taken meanwhile
+
+        await DeskCall(page, "set_setting", new { repository = "r", setting = "push", value = "yes" });   // a draft: no card
+        var apply = (await DeskCall(page, "apply_setup", new { repository = "r" })).Card!;
+        await DeskCall(page, "set_setting", new { repository = "r", setting = "generated", value = "dist/**" });   // the plan moved
+        Assert.Equal("agents.desk.refused.stale", (string?)(await Press(apply, "confirm"))!["refusal"]?["key"]);
+        Assert.False(File.Exists(Path.Combine(repo.Folder, "daoris.json")));
     }
 
     /// <summary>One tool call of the desk's agent a turn: what the agent heard of it, and the card it made where it made one.</summary>

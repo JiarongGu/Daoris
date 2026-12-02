@@ -29,6 +29,11 @@ public class SettingsTests
         using var s = new Scratch();
         using var work = s.Work();
         var settings = work.Rows.Single(r => r.Kind == "setting");
+        foreach (var kind in new[] { "config.repository", "config.account", "config.setup" })   // the assistant's acts: no row is none, and Settings offers one to tighten
+        {
+            await Shown(settings, "risk/" + kind);
+            Assert.Equal(Class.None, work.Judge(new Act(kind, "machine", "a", [])).Class);
+        }
         var spend = await Shown(settings, "risk/spend.money");
         Assert.Equal(("none", "work.setting.risk.source.default"), (spend.Class, spend.Detail!.Words!.Key));
 
