@@ -65,7 +65,7 @@ public interface IRowSource
 - **No machine path, credential or account secret in any field.** A shared host may relay rows; a row is safe to show
   anyone the owner shows the window to. A folder is the owner's to open, so a row names the slot or the repository and offers the act `open-folder`, which the
   desktop answers by opening the folder it reads from its own records. The one exception is what the owner decides on: the evidence under their card (Work's
-  `evidence` row) shows what an agent asked to run as it wrote it, whole up to 64 Ki characters, with only the line's copy rewritten to a path relative to it
+  `evidence` row) shows what an agent asked to run as it wrote it, decoded (the tool, a shell's command, then each other argument as `name: value`, never the agent's JSON escapes: Lines' `Patterns.Readable`), whole up to 64 Ki characters, with only the line's copy rewritten to a path relative to it
   and the user's home to `~` (`CopyPaths.Scrubbed`, in Copies: the one rewrite, which a gate's output, the red that relays it to the builder and a builder's `say` share); any other path it names stands. Rows never leave the desktop (a shared host exchanges records, not rows), and
   no token reaches that evidence: a plugin's token is behind its wall, given through its own row and kept in its data folder, and Daoris writes no
   part of a plugin row's press payload into a row (D390). A field marked confidential is never shown back.

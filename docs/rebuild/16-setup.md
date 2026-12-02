@@ -10,7 +10,7 @@ weight stays behind (workspaces, driving, adoption quests, presets, receipts, ac
 A repository's line in the Studio opens its set-up (`repository/<name>`, a place of the Studio's), one setting row per value:
 - **How work lands**: the line (`delivery.line`, default `main`) and whether to push it (`delivery.push`, default no).
 - **The checks**: `gates`, one `name: command` a line; none by default.
-- **Who reads the changes**: `delivery.readers.families`, by commas; none by default.
+- **Who reads the changes**: `delivery.readers.families`, picked among the families of the agents the home knows, each by its name ("Anthropic (Claude)", "OpenAI (Codex)"), never typed; a declared list none of them is shows as written; none by default.
 - **Generated paths**: `delivery.generated`, one glob a line.
 - **Daoris's doctrine**: whether to run `daoris apply`; yes where the repository holds a `daoris.lock`, and then fixed:
   nothing un-adopts it, so neither *No* nor *Clear* is offered.
@@ -34,7 +34,7 @@ its `daoris.json` or `daoris.lock`, or the casting of its roles moved; Apply rea
 - **What stops it**: a `daoris.json` Delivery cannot parse, a value that is not well formed (a stop in words, and nothing is
   computed from it), the doctrine refusing (an edited managed part), a casting change where `casting.json` cannot be read;
   and where the plan changes files (a plan of casting rows alone changes none), uncommitted work in the checkout, a line
-  that does not exist, a main checkout on another branch, a repository that names no git identity to commit as, and a
+  that does not exist, a main checkout on another branch, and a
   planned path the repository ignores (named, with the shallowest part of it git ignores; nothing is force-added).
 - **What it warns of**, never a stop (the owner decides): a reader family that is the builder's (it never reads its builder's work), and a reader role cast to
   an agent of the builder's family (the holder path passes over no family, so that agent would read its own family's work), each a short title and a detail
@@ -58,8 +58,8 @@ refresh never reads the checkout while Apply runs. Each step is done, refused wi
 2. **Declaration**: `daoris.json` as the plan showed it.
 3. **Doctrine**: the doctrine command shipped with Daoris (`doctrine/` beside the host) runs `daoris apply` in the main
    checkout, a held process with a two-minute deadline, naming each file it writes.
-4. **Commit**: the changed files must be exactly the planned ones, committed once on the line as the repository's own git
-   identity (`user.name` and `user.email` as git reads them there); the commit is made through the library, so the
+4. **Commit**: the changed files must be exactly the planned ones, committed once on the line by the repository's own
+   identity (`user.name` and `user.email` in its own config, never the machine's global one), else Daoris's neutral one (Copies' `CommitIdentity`, the one source for every commit Daoris makes); the commit is made through the library, so the
    repository's hooks do not run.
 5. **Push**: only where chosen, through Copies.
 6. **Casting**: the rows the plan shows, and only those, into the home's `casting.json` through Work, every other row kept; a

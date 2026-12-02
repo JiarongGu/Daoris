@@ -107,9 +107,11 @@ public sealed class AccountRows : IRowSource
             {
                 // The agent's own authentication, the one the host's `account sign-in` runs; where it needs the owner it opens a browser.
                 if (Check(press) is { } no) return no;
-                // A sign-in that did not come to pass says its sentence once, in the step it stopped at; only a refusal before any step is the press's.
-                var verdict = await SignInAsync(id, ct);
-                if (verdict.Busy) return new Answer(null, verdict.Words);
+                // A sign-in that did not come to pass says its sentence once, in the step it stopped at; only a refusal before any step is the press's. The press
+                // answers at once: an adapter's install and each step after it are the card's phases, and the sign-in runs on, bounded by the fleet's own timeouts.
+                var signing = SignInAsync(id, CancellationToken.None);
+                if (signing.IsCompleted && (await signing).Busy) return new Answer(null, (await signing).Words);
+                _ = signing.ContinueWith(t => t.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);   // a fault leaves its step failed on the card
             }
             else
                 lock (gate)   // offered and done under one hold, so no refresh slips between

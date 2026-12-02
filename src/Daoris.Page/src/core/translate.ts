@@ -15,12 +15,22 @@ export function setLanguage(choice: string): void {
   document.documentElement.lang = lang;
 }
 
+const han = /\p{Script=Han}/u, latin = /[A-Za-z0-9]/;
+
+/// Whether Chinese typography spaces two neighbours: a Han character beside a Latin letter or a digit.
+const spaced = (a: string, b: string) => (han.test(a) && latin.test(b)) || (latin.test(a) && han.test(b));
+
 /// A catalogue key with its arguments: `{name}` in the sentence is replaced by the argument of that name.
 export function ui(key: Key, args: Record<string, string> = {}, parts: Record<string, Words> = {}): string {
   const sentence = catalogue[key] ?? key;   // a key a unit sent that no catalogue holds shows as itself
   // One pass, as the core's lexicon: a place takes its part said in its own sentence (with its own parts, one level down: an actor's role), else its argument; what was
-  // put in is never read for places again.
-  return sentence.replace(/\{(\w+)\}/g, (whole, name: string) => parts[name] ? ui(parts[name].key, parts[name].args, parts[name].parts) : args[name] ?? whole);
+  // put in is never read for places again. In Chinese, where a value meets its sentence a Han character and a Latin letter or digit are spaced, as a sentence
+  // written whole would space them ("在 inkwell 始终允许").
+  const pieces = sentence.split(/(\{\w+\})/).map((piece, i) => {
+    const name = piece.slice(1, -1);
+    return i % 2 === 0 ? piece : parts[name] ? ui(parts[name].key, parts[name].args, parts[name].parts) : args[name] ?? piece;
+  });
+  return lang === "zh-Hans" ? pieces.reduce((said, piece) => said + (said && piece && spaced(said.at(-1)!, piece[0]!) ? " " : "") + piece, "") : pieces.join("");
 }
 
 export function say(words: Words): string {

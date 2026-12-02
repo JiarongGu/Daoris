@@ -90,7 +90,7 @@ internal static class StoryRows
         PartOpened p => (Say(LinesWords.StoryPartOpened, ("agent", p.Agent), ("account", p.Account)), null),
         // A red Delivery relays: what is red in words (a gate by its name, and that the line's declaration runs it where the candidate moved it), its output under it
         // as written; where the rest of it is in a file, an ellipsis (the file is the builder's alone).
-        Said { By: "delivery", Red: { } red } s => (Text.Written(Cut((s.Words.StartsWith(red + IsRed, StringComparison.Ordinal) ? s.Words[(red.Length + IsRed.Length)..] : s.Words) + (s.Rest is null ? "" : "…"))),
+        Said { By: "delivery", Red: { } red } s => (Text.Written(Cut((s.Words.StartsWith(red + IsRed, StringComparison.Ordinal) ? s.Words[(red.Length + IsRed.Length)..] : s.Words).Replace(GateMoved, "", StringComparison.Ordinal) + (s.Rest is null ? "" : "…"))),
             red switch { "reader" => Say(LinesWords.StoryRedReader), "conflict" => Say(LinesWords.StoryRedConflict), "route" => Say(LinesWords.StoryRedRoute),
                 _ => Say(s.Key?.EndsWith(":moved", StringComparison.Ordinal) == true ? LinesWords.StoryRedGateMoved : LinesWords.StoryRedGate, ("gate", red)) }),
         Said s => (Text.Written(Cut(s.Words)), s.By switch { "lines" => Say(LinesWords.StorySaidLines), _ => new Text(new Words(LinesWords.StorySaid, null, new Dictionary<string, Words> { ["by"] = Speaker(line, s.By) }), null) }),
@@ -108,6 +108,9 @@ internal static class StoryRows
 
     /// <summary>What joins a requirement's name to its findings in the word Delivery's red is relayed to the builder in.</summary>
     public const string IsRed = " is red: ";
+
+    /// <summary>What the builder is told after a red of a gate its candidate moved; the story says it in the catalogue's words (`lines.story.red.gate-moved`) instead.</summary>
+    public const string GateMoved = "\n\nThe gate runs as the line declares it; your change to it in daoris.json takes effect only once the owner moves it on the line.";
 
     /// <summary>A speaker of a line's story as the one wording of an actor says it: the owner, else an agent of that name on the line.</summary>
     static Words Speaker(string line, string by) => by == LinesOptions.Owner ? Kernel.Actors.Worded(ActorKind.Owner) : Kernel.Actors.Worded(ActorKind.Agent, by, line);

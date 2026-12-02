@@ -139,12 +139,17 @@ internal sealed class LineRows : IRowSource
         // Where the line runs, for the rail: its repository, the access its builder has (from the part that last opened) and, once it has, where it landed.
         Row Fact(string name, string key, Text detail) => new($"fact/{line}/{name}", "fact", 0, Text.Of(key), detail, RowState.Idle, null, null, null, [], new Evidence("read", state.Since, null), [], Shape.Fact, line, Class: name);
         yield return Fact("repo", LinesWords.FactRepo, Text.Written(state.Started.Repo));
-        if (state.Parts.LastOrDefault(p => p.Access is not null) is { Access: { } access } opened)   // the mode the agent last reported, by its own id
+        if (state.Parts.LastOrDefault(p => p.Access is not null) is { Access: { } access } opened)   // the mode the agent last reported, in words; its own id for it under it
+        {
+            var said = opened.Mode is { Length: > 0 } mode ? new Row($"fact/{line}/access/said", "fact", 0, Text.Written(mode), Text.Of(LinesWords.AccessSaid), RowState.Idle, null, null, null, [],
+                new Evidence("read", state.Since, null), [], Shape.Line, line, Class: "access-said") : null;
             yield return Fact("access", LinesWords.FactAccess, Text.Of(access switch
             {
                 "full" => LinesWords.AccessFull, "readonly" => LinesWords.AccessRead, "own" => LinesWords.AccessOwn, "review" => LinesWords.AccessReview,
                 "asks" => opened.PreAllowed ? LinesWords.AccessAsksAllowed : LinesWords.AccessAsks, _ => LinesWords.AccessUnreported,
-            }, new Dictionary<string, string> { ["mode"] = opened.Mode ?? "" }));
+            })) with { Children = said is null ? [] : [said.Id] };
+            if (said is not null) yield return said;
+        }
         if (state.Landing is { } landed) yield return Fact("landed", LinesWords.FactLanded, Text.Written(landed.Line));
         if (state is not { Work: { } work, Tidied: true }) yield break;   // what landed, as a held copy's are (the rail's Changes), once the copy that stated them is returned
         Row Change(string id, string @class, Text title, Text detail, Dictionary<string, long>? figures = null) =>

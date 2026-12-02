@@ -34,7 +34,7 @@ static class LineMerge
         if (common == tip.Sha) return (theirs, []);
         var merged = Generated.Merge(repo, tip, theirs, generated, now);
         if (merged.Status == MergeTreeStatus.Conflicts) return (null, Generated.ConflictPaths(merged));
-        var who = new Signature("Daoris", "daoris@daoris.invalid", now);
+        var who = CommitIdentity.Of(repo, now);
         return (repo.ObjectDatabase.CreateCommit(who, who, $"merge {theirs.Sha[..8]} into {line}\n", merged.Tree, [tip, theirs], false), []);
     }
 

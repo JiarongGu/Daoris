@@ -222,7 +222,7 @@ public sealed class Accounts                              // over FileStore, the
   seen by a running host's next start) and `AgentFleetOptions.Toolchain` is how a fleet finds each kind's program. A kind that ships as a
   package (`AgentAdapter.Package`: Claude's and Codex's adapters) with no record cannot start a run and says `agent update <kind>`; a sign-in of
   such a kind installs it first through `AgentFleetOptions.Install` (the host's update), one install per kind however many sign-ins wait on it, bound
-  by `InstallTimeout` (ten minutes), its start and end in the host log; the account card shows it as its own step, and where it fails, a short cause in
+  by `InstallTimeout` (ten minutes), its start and end in the host log; the sign-in press answers at once and the account card shows the install as its own step, and where it fails, a short cause in
   catalogue words (whatever the installer threw is `InstallFailed`, its whole text, which may name a machine path, in the host log); the
   OpenAI-compatible kind has no package. `cli` is the agent's own program found in the same install (`FindCli`: Claude's platform package
   of its SDK, Codex's CLI package, which the adapter depends on).

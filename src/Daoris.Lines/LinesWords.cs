@@ -15,7 +15,7 @@ internal static class LinesWords
         CallRan = "lines.call.ran", CallRanBare = "lines.call.ran.bare", RefusedPlace = "lines.call.refused.place", RefusedCheck = "lines.call.refused.check", RefusedReadOnly = "lines.call.refused.readonly";
     public const string FactRepo = "lines.fact.repo", FactAccess = "lines.fact.access", FactLanded = "lines.fact.landed", FactAccount = "lines.fact.account", AccessFull = "lines.access.full",
         AccessAsks = "lines.access.asks", AccessAsksAllowed = "lines.access.asks-allowed", AccessRead = "lines.access.read", AccessOwn = "lines.access.own", AccessReview = "lines.access.review",
-        AccessUnreported = "lines.access.unreported";
+        AccessUnreported = "lines.access.unreported", AccessSaid = "lines.access.said";
     public const string PartTool = "lines.part.tool", PartName = "lines.part.name", NotReported = "lines.not-reported", NotKept = "lines.not-kept", McpGiven = "lines.mcp.given", ContextShare = "lines.context.share", Tokens = "lines.tokens", SentBrief = "lines.sent.brief", SentTools = "lines.sent.tools",
         SentWords = "lines.sent.words", SentEstimate = "lines.sent.estimate", SentOwn = "lines.sent.own", ServerGiven = "lines.server.given", ServerConnected = "lines.server.connected",
         ServerAnswered = "lines.server.answered", ServerFailed = "lines.server.failed";

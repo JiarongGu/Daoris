@@ -208,6 +208,18 @@ internal static class Patterns
             : Within(p, root) ? Path.GetRelativePath(root, p).Replace('\\', '/') : "…/" + Path.GetFileName(p.TrimEnd('/', '\\'))));
     }
 
+    static readonly JsonSerializerOptions Relaxed = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
+    /// <summary>An ask as a person reads it, decoded and as written: the tool, then a shell tool's command, then each other argument a line as `name: value`, a text
+    /// as written and any other value as its JSON; a detail that is no JSON object follows the tool as it came.</summary>
+    public static string Readable(string tool, string detail)
+    {
+        if (Parse(detail) is not { ValueKind: JsonValueKind.Object } o) return $"{tool} {detail}";
+        var command = Shells.ContainsKey(tool) ? Text(o, "command") : null;
+        return string.Join('\n', new[] { tool }.Concat(command is null ? [] : [command]).Concat(o.EnumerateObject().Where(p => command is null || p.Name != "command")
+            .Select(p => $"{p.Name}: {(p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString() : JsonSerializer.Serialize(p.Value, Relaxed))}")));
+    }
+
     static bool Pathless(string word) => word.IndexOfAny(['/', '\\']) < 0;
 
     static string Verb(string word)

@@ -167,7 +167,8 @@ sealed class SetupRows(Home home, Units units, IClock clock, Action<string> log)
             var id = $"setup/{repo}/{choice.Key}";
             var role = choice.Key.StartsWith("cast/", StringComparison.Ordinal) ? choice.Key["cast/".Length..] : null;
             var options = role is not null ? CastOptions(id, repo)
-                : Picked.Contains(choice.Key) ? [.. (choice.Fixed ? [choice.Value] : new[] { "yes", "no" }).Select(o => Make($"{id}/{o}", "choice", repo, Say($"host.setup.option.{o}")))] : new List<Row>();
+                : Picked.Contains(choice.Key) ? [.. (choice.Fixed ? [choice.Value] : new[] { "yes", "no" }).Select(o => Make($"{id}/{o}", "choice", repo, Say($"host.setup.option.{o}")))]
+                : choice.Key == "readers" ? ReaderOptions(id, repo, choice.Value) : new List<Row>();
             rows.AddRange(options);
             var pick = role is not null || options.Count > 0;
             var form = new FormSpec(new Act("set", new Words("host.setup.act.set"), false), "value", new Words(role is null ? $"host.setup.key.{choice.Key}" : $"host.setup.key.cast.{role}"),
@@ -224,7 +225,7 @@ sealed class SetupRows(Home home, Units units, IClock clock, Action<string> log)
         {
             var id = $"step/{repo}/{s++:D2}";
             rows.Add(Make(id, "step", repo, Say($"host.setup.step.{step.Name}"), step.Why is { } why ? new Text(why, null) : step.Outcome == StepOutcome.Skipped ? Say("host.setup.step.skipped") : null,
-                step.Outcome switch { StepOutcome.Done => RowState.Done, StepOutcome.Refused => RowState.Failed, _ => RowState.Off }));
+                step.Outcome switch { StepOutcome.Done => RowState.Done, StepOutcome.Refused => RowState.Failed, _ => RowState.Idle }));   // a skipped step says so once, with no mark
             if (step.Left is { Count: > 0 } left) rows.Add(Make($"{id}-left", "step", repo, Say("host.setup.step.left", ("files", string.Join(", ", left))), shape: Shape.Item));
         }
         return rows;
@@ -246,6 +247,12 @@ sealed class SetupRows(Home home, Units units, IClock clock, Action<string> log)
         return [.. units.Fleet.Known.Where(a => !a.KeySigned).SelectMany(a => new[] { Make($"{id}/{a.Id.Value}/any", "choice", repo, Say("host.setup.option.any", ("agent", a.Id.Value))) }
             .Concat(accounts.Where(c => c.Agent == a.Id).Select(c => Make($"{id}/{a.Id.Value}/{c.Id.Value}", "choice", repo, Say("host.setup.option.account", ("agent", a.Id.Value), ("name", c.Name))))))];
     }
+
+    /// <summary>The families the changes may be read by: each of the agents this home knows, by its name ("Anthropic (Claude)"), and a declared list none of them
+    /// is, as written; never a word the owner types.</summary>
+    List<Row> ReaderOptions(string id, string repo, string value) =>
+        [.. units.Fleet.Known.Select(a => Families.Of(a.Id)).Append(value).Where(f => f.Length > 0).Distinct().Order(StringComparer.Ordinal)
+            .Select(f => Make($"{id}/{f}", "choice", repo, f is "anthropic" or "openai" ? Say($"host.setup.family.{f}") : Text.Written(f)))];
 
     /// <summary>Words with parts said in the reader's language (a role, a place) beside their arguments, made new so the depth of their parts is checked.</summary>
     internal static Text Parted(Text text, params (string Name, Words Part)[] parts) => new(new Words(text.Words!.Key, text.Words.Args, parts.ToDictionary(p => p.Name, p => p.Part)), null);

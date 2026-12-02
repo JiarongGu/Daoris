@@ -10,7 +10,8 @@ namespace Daoris.Host;
 /// <summary>The front desk as this host composes it: its agent is the casting's `desk` role at the machine (else the first ready account), its tools propose the
 /// window's own presses (a repository, an account, a sign-in, a set-up setting, a role cast), each performed on the owner's yes through the very verb or set-up
 /// press the window uses, as the actor that pressed, and *Get started* reads the machine from the home, the set-up's declarations, the casting and Work's asks. A
-/// tool refuses in words, to the agent, what yes would refuse, so a card never says other than what yes does; no card names a machine path.</summary>
+/// tool refuses in words, to the agent, what yes would refuse, so a card never says other than what yes does; no card names a machine path. Its read tools answer
+/// a set-up question (a repository's declaration and who holds each role there, the accounts) with no card and nothing changed.</summary>
 static class DeskTools
 {
     public static Desk Open(Home home, Units units, Verbs verbs, SetupRows setup, IClock clock, Action<string>? openFolder, Action<string> record)
@@ -85,7 +86,32 @@ static class DeskTools
                 f => CastRoles.All.Contains(f["role"]) ? Setting(Registered(f), $"cast/{f["role"]}", $"{f["agent"]}/any", SetupRows.Parted(Say("host.desk.cast", ("repository", f["repository"]), ("agent", f["agent"])), ("role", Wording.Role(f["role"]))))
                     : throw new ArgumentException($"there is no role {f["role"]}; the roles are {roles}")),
         ];
-        var front = new Desk(units.Accounts, units.Fleet, clock, new DeskOptions(home.Sub("desk"), units.Actors, tools, Read, Cast, record));
+        // What a set-up question needs, read now and changed by nothing: what a repository's daoris.json declares, who holds each role at its place (the narrowest
+        // row that covers it, with its account, model, effort and mode, and where it is cast), and each account's state. No machine path is said.
+        string NameOf(string id) => units.Accounts.List().FirstOrDefault(a => a.Id.Value == id)?.Name ?? id;
+        string Held(string role, RepoId repo) => seats.Seat(role, repo).Holder is { } seat
+            ? $"{role}: {seat.Holder.Agent}, {(seat.Holder.Account == "any" ? "any account" : $"account {NameOf(seat.Holder.Account)}")}{(seat.Holder.Model is { } m ? $", model {m}" : "")}"
+                + $"{(seat.Holder.Effort is { } e ? $", effort {e}" : "")}, mode {seat.Holder.Mode}, cast at {(seat.Place == "machine" ? "the machine" : seat.Place["machine/".Length..])}"
+            : $"{role}: nobody";
+        string SetUp(string name)
+        {
+            if (!home.Repositories().TryGetValue(name, out var main)) throw new ArgumentException($"no repository named {name}; those are {string.Join(", ", home.Repositories().Keys)}");
+            var file = Path.Combine(main, Declaration.File);
+            var declared = Declaration.Parse(File.Exists(file) ? File.ReadAllText(file) : null);
+            return string.Join('\n', [$"{name}, as its {Declaration.File} declares: line {declared.Line}, push {(declared.Push ? "yes" : "no")}",
+                $"gates: {(declared.Gates.Count == 0 ? "none" : string.Join("; ", declared.Gates.Select(g => $"{g.Name} ({g.Run})")))}",
+                $"readers: {(declared.Readers is { Families.Count: > 0 } r ? string.Join(", ", r.Families) : "none")}",
+                "Who holds each role here, as this machine's casting says:", .. CastRoles.All.Select(role => Held(role, new RepoId(name)))]);
+        }
+        static Task<string> Answer(Func<string> read) { try { return Task.FromResult(read()); } catch (ArgumentException e) { return Task.FromResult("not read: " + e.Message); } }
+        Tool[] reads =
+        [
+            new("read_setup", $"Read how a repository is set up now, by its name: what its daoris.json declares (line, push, gates, readers) and who holds each role there ({roles}) with its account, model and mode. Changes nothing.",
+                ["repository"], (f, _) => Answer(() => SetUp(f["repository"]))),
+            new("read_accounts", "Read each account: its name, its agent and its state now. Changes nothing.", [],
+                (_, _) => Answer(() => string.Join('\n', units.Accounts.List().Select(a => $"{a.Name}: {a.Agent.Value}, {a.State}").DefaultIfEmpty("no accounts")))),
+        ];
+        var front = new Desk(units.Accounts, units.Fleet, clock, new DeskOptions(home.Sub("desk"), units.Actors, tools, Read, Cast, record, reads));
         setup.Pressed += () => _ = Task.Run(front.Refresh);   // an Apply moves what Get started reads; never inside the set-up's press
         return front;
     }

@@ -61,7 +61,7 @@ refused with why. A repository with no `origin` has nothing to fetch.
 A builder's own tools (`05-lines.md`, *Daoris's own tools*) act on its held copy through members of this contract too, each refusing a copy not held:
 `StatusAsync`, `DiffAsync` and `LogAsync` read it in-process under the keeper's gate (paths relative to the copy, taken literally; options fixed, so no
 index fallback, output file, external diff or pager exists to ask for); `CommitAsync` commits everything changed on its branch beside Save, with no hook and
-the same refusals plus an empty change, a copy off its branch and an author git does not know; and `ScriptAsync` runs a script of the copy under Node's
+the same refusals plus an empty change and a copy off its branch, by the repository's own identity read from its own config through the copy, else Daoris's, never the machine's global one (`CommitIdentity`, the one source of every commit Daoris makes: a save, a merge, Apply's commit); and `ScriptAsync` runs a script of the copy under Node's
 permission model, outside the gate, writing none of the places the ruler guards at the copy's top (`CopyPaths.Guarded`, the one list both read), and none
 while a link in the copy leads out of it, with `node:sqlite` off, a preload refusing the calls on other processes, and a Node resolved once and no older
 than `LeastNode` (`05-lines.md`). The reads, like a commit, open the copy only where the library can be trusted with it (`SlotGit.OpenTrusted`). What they hand back is bounded by `ToolOutput`.

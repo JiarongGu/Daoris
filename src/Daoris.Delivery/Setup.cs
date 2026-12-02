@@ -229,8 +229,9 @@ public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationT
         return casts;
     }
 
-    /// <summary>What stops a change of the repository's files: a folder that is no checkout, a line that does not exist or is not checked out, uncommitted work, no
-    /// identity to commit as, and a planned path the repository ignores (named with the rule that ignores it: its shallowest ignored part).</summary>
+    /// <summary>What stops a change of the repository's files: a folder that is no checkout, a line that does not exist or is not checked out, uncommitted work,
+    /// and a planned path the repository ignores (named with the rule that ignores it: its shallowest ignored part). Its commit is by the repository's own identity,
+    /// else Daoris's (`CommitIdentity`), so none is missing.</summary>
     static IEnumerable<Words> Blocks(Repository? git, string main, string line, IReadOnlyList<PlannedFile> files)
     {
         if (git is null)
@@ -245,7 +246,6 @@ public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationT
         }
         var dirty = Changed(git);
         if (dirty.Count > 0) yield return Say(DeliveryWords.SetupDirty, ("files", Listed(dirty)));
-        if (Identity(git) is null) yield return Say(DeliveryWords.SetupIdentity);
         string? Rule(string path)
         {
             if (git.Index[path] is not null || !git.Ignore.IsPathIgnored(path)) return null;
@@ -257,11 +257,6 @@ public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationT
         foreach (var ignored in files.Select(f => (f.Path, Rule: Rule(f.Path))).Where(f => f.Rule is not null).GroupBy(f => f.Rule!))
             yield return Say(DeliveryWords.SetupIgnored, ("files", Listed(ignored.Select(f => f.Path))), ("rule", ignored.Key));
     }
-
-    /// <summary>Who commits: the repository's own configured identity, as git would commit there; null where it names none.</summary>
-    static Signature? Identity(Repository git) =>
-        git.Config.Get<string>("user.name")?.Value is { Length: > 0 } name && git.Config.Get<string>("user.email")?.Value is { Length: > 0 } email
-            ? new Signature(name, email, DateTimeOffset.Now) : null;
 
     /// <summary>Apply's steps, in order. The plan is read again first, and one whose digest differs from the plan shown refuses with nothing written; each
     /// step after a refusal is skipped. A refusal or a fault after the check puts back what Apply wrote (the files the plan and the doctrine name) as they
@@ -303,7 +298,7 @@ public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationT
                 var planned = plan.Files.Select(f => f.Path).ToHashSet();
                 if (!changed.SetEquals(planned))
                     return Stop("commit", Say(DeliveryWords.SetupUnplanned, ("files", Listed(changed.Except(planned).Concat(planned.Except(changed))))), PutBack(main, ours));
-                if (Identity(git) is not { } by) return Stop("commit", Say(DeliveryWords.SetupIdentity), PutBack(main, ours));
+                var by = Daoris.Copies.CommitIdentity.Of(git, DateTimeOffset.Now);
                 Commands.Stage(git, planned);
                 git.Commit(plan.Message, by, by);
             }

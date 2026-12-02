@@ -75,7 +75,7 @@ sealed class Questions
             else if (f.Type == "opened" && i >= 0 && !states[i].Opened)
                 states[i] = states[i] with { VacantUntil = f.Until, Request = f.Request, Timer = f.Timer, Opened = true, Version = seq, Last = seq, Requests = With(states[i].Requests, f.Request) };
             else if (f.Type == "answered" && i >= 0 && states[i].Answer is null)
-                states[i] = states[i] with { Answer = new QuestionAnswer(new QuestionId(f.Id), f.Outcome!.Value, f.Words!, f.By!, f.Tier!, Reason: f.Reason), Version = seq, Last = seq };
+                states[i] = states[i] with { Answer = new QuestionAnswer(new QuestionId(f.Id), f.Outcome!.Value, f.Words!, f.By!, f.Tier, Reason: f.Reason), Version = seq, Last = seq };
             else if (f.Type == "taken" && i >= 0 && !states[i].Taken)
                 states[i] = states[i] with { Taken = true, Version = seq, Last = seq };
             else if (f.Type == "holder" && i >= 0 && states[i].Answer is null)
@@ -179,7 +179,7 @@ sealed class Questions
     {
         using var _ = await locks.LockAsync("questions", Wait, ct);
         var q = Standing(id, failed);
-        if (q.Asked.Agent is not null) { Settle(q, Outcome.Refused, why, self, "none", cause ?? Cite(q.Last), reason); return; }
+        if (q.Asked.Agent is not null) { Settle(q, Outcome.Refused, why, self, null, cause ?? Cite(q.Last), reason); return; }
         var table = Cast();
         var (next, tried) = table.Above(failed, Casting.Normalize(q.Asked.Place));
         cause ??= Cite(q.Last);
@@ -257,11 +257,11 @@ sealed class Questions
                 throw WorkWords.Refuse("the asker, its makers and their family do not answer this question", WorkWords.RefusedOwnWork);
             if (q.Session != by.Id) throw WorkWords.Refuse("no holder was started as this actor for the question", WorkWords.RefusedUnbound);
         }
-        Settle(q, outcome, words, by, by.Kind == ActorKind.Owner ? "owner" : tier ?? "unreported", Cite(q.Last), reason);
+        Settle(q, outcome, words, by, by.Kind == ActorKind.Owner ? null : tier ?? "unreported", Cite(q.Last), reason);   // the owner is no model: no tier
     }
 
     /// <summary>The answer, then the request it stood at ended with it and the deadline's timer cancelled: every wait on the question ends.</summary>
-    void Settle(QuestionState q, Outcome outcome, string words, Actor by, string tier, string[] cause, string? reason = null)
+    void Settle(QuestionState q, Outcome outcome, string words, Actor by, string? tier, string[] cause, string? reason = null)
     {
         Append(new QuestionFact("answered", q.Id, Outcome: outcome, Words: words, By: by.Id, Tier: tier, Reason: reason), by, cause);
         if (q.Request is { } request) bus.End(request, outcome, words, by, tier);
@@ -273,7 +273,7 @@ sealed class Questions
     {
         using var _ = await locks.LockAsync("questions", Wait, ct);
         if (States().FirstOrDefault(s => s.Id == id) is { Answer: null, Taken: false } q && q.Asked.Deadline <= clock.Now)
-            Settle(q, Outcome.TimedOut, "no answer came by its deadline", self, "none", cause ?? Cite(q.Last), "deadline");
+            Settle(q, Outcome.TimedOut, "no answer came by its deadline", self, null, cause ?? Cite(q.Last), "deadline");
     }
 
     /// <summary>The question's answer, read from its facts. The wait names the question's deadline timer and its `question.answered` fact, and ends

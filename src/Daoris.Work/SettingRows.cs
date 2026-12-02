@@ -109,21 +109,20 @@ sealed class SettingRows
         "rule/" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes($"{rule.Role}\n{rule.Place}\n{rule.Pattern}")))[..12].ToLowerInvariant();
 
     /// <summary>The rules of the one ruler, one list: each labelled with its pattern and its answer for its role in its scope, as the card's "always" said it; who
-    /// made it (Daoris's default for a seed) and when, its uses and the last; its pattern in a field the owner's channel saves; the items of one menu setting each other
-    /// answer (allowed, the owner, a role cast at its place); and a held *Remove*.</summary>
+    /// made it (Daoris's default for a seed), its uses and the last, which is the row's time (the window draws it in the reader's own time); its pattern in a field
+    /// the owner's channel saves; the items of one menu setting each other answer (allowed, the owner, a role cast at its place); and a held *Remove*.</summary>
     IEnumerable<Row> RuleRows(IReadOnlyList<AskRule> rules)
     {
         var cast = rules.Select(r => r.Place).Distinct().ToDictionary(p => p, p => reviewers(p));   // one casting read a place
         return rules.Select(r =>
         {
-            var detail = new Words(r.Used is null ? WorkWords.RuleUnused : WorkWords.RuleDetail,
-                new Dictionary<string, string> { ["uses"] = r.Uses.ToString(CultureInfo.InvariantCulture), ["used"] = r.Used?.ToString("u", CultureInfo.InvariantCulture) ?? "" },
+            var detail = new Words(r.Used is null ? WorkWords.RuleUnused : WorkWords.RuleDetail, new Dictionary<string, string> { ["uses"] = r.Uses.ToString(CultureInfo.InvariantCulture) },
                 new Dictionary<string, Words> { ["by"] = r.By == Policy.Seeded ? new Words(WorkWords.RuleSeed) : who(r.By) });
             var answers = new[] { Policy.Allow, Policy.Owner }.Concat(cast[r.Place].Select(x => Policy.Reviewed + x)).Where(a => a != r.Answer)
                 .Select(a => new RowAct(Answering + a, new Words(WorkWords.RuleAnswerAct, null, new Dictionary<string, Words> { ["answer"] = WorkRows.AnswerWords(a) }), true,
                     Menu: Say(WorkWords.RuleAnswerMenu)));
             return Made(new Row(RuleId(r), "rule", 0, new Text(WorkRows.RuleWords(r.Answer, r.Role, r.Place, pattern: r.Pattern), null), new Text(detail, null),
-                RowState.Idle, null, r.By == Policy.Seeded ? null : r.Made, null, [.. answers, new RowAct("remove", Say(WorkWords.RuleRemove), true)], read, [], Shape.Setting, "risk",
+                RowState.Idle, null, r.Used, null, [.. answers, new RowAct("remove", Say(WorkWords.RuleRemove), true)], read, [], Shape.Setting, "risk",
                 Form: WorkRows.PatternForm(new RowAct("set", Say(WorkWords.RuleSet), false), [r.Pattern])));
         });
     }

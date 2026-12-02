@@ -22,7 +22,7 @@ static class Generated
             changed = true;
         }
         if (!changed) return repo.ObjectDatabase.MergeCommits(tip, theirs, options);
-        var who = new Signature("Daoris", "daoris@daoris.invalid", now);
+        var who = CommitIdentity.Of(repo, now);
         var taken = repo.ObjectDatabase.CreateCommit(who, who, "the line's copy of the generated paths\n", repo.ObjectDatabase.CreateTree(definition), [theirs], false);
         return repo.ObjectDatabase.MergeCommits(tip, taken, options);
     }

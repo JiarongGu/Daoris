@@ -16,7 +16,7 @@ internal static class CopyWords
         RefusedRestore = "copies.refused.restore", RefusedGit = "copies.refused.git", RefusedName = "copies.refused.name",
         RefusedKeeper = "copies.refused.keeper", RefusedConflict = "copies.refused.conflict", RefusedCheckout = "copies.refused.checkout",
         RefusedLineHeld = "copies.refused.line-held", RefusedGlob = "copies.refused.glob", RefusedMoved = CopyRefusedException.Moved, RefusedDiverged = "copies.refused.diverged",
-        RefusedRemove = "copies.refused.remove", RefusedEmpty = "copies.refused.empty", RefusedBranch = "copies.refused.branch", RefusedAuthor = "copies.refused.author",
+        RefusedRemove = "copies.refused.remove", RefusedEmpty = "copies.refused.empty", RefusedBranch = "copies.refused.branch",
         RefusedScript = "copies.refused.script", RefusedLinkOut = "copies.refused.link-out", RefusedNode = "copies.refused.node";
     public const string Stranger = "copies.stranger", Unusable = "copies.unusable";
 

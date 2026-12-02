@@ -42,9 +42,10 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
             return PermissionVerdict.AllowOnce;
         }
         var places = Patterns.Shown(asked.Places, copy());
-        var detail = ask.Detail.Length > DetailCap ? ask.Detail[..DetailCap] + "..." : ask.Detail;   // the holder's prompt is cut; the owner decides on the whole
+        var shown = Patterns.Readable(tool, ask.Detail);   // decoded, as written: never the agent's JSON escapes
+        var detail = shown.Length > DetailCap ? shown[..DetailCap] + "..." : shown;   // the holder's prompt is cut; the owner decides on the whole
         var words = $"Line {line}'s builder asks to use {tool}. Answer YES to allow it or NO to refuse it.\n{detail}";
-        var answered = await PutAsync(verdict.Class == Class.Role ? verdict.Role : null, PermissionAct.Kind, place, words, asker, ct, CopyPaths.Scrubbed($"{tool} {ask.Detail}", copy()), places,
+        var answered = await PutAsync(verdict.Class == Class.Role ? verdict.Role : null, PermissionAct.Kind, place, words, asker, ct, CopyPaths.Scrubbed(shown, copy()), places,
             asked.Suggested is { } patterns ? new Suggestion(Decider.BuildRole, patterns) : null);
         append(new Called(tool, places, answered.Outcome, Own(answered), verdict.Class == Class.Role ? $"role:{verdict.Role}" : "owner",
             answered.By, answered.Tier, answered.Requests));

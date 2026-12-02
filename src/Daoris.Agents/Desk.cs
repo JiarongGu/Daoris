@@ -60,8 +60,10 @@ public sealed record DeskTool(string Name, string Description, IReadOnlyList<Fie
 public sealed record DeskSeat(AgentId Agent, AccountId? Account, string? Model);
 
 /// <summary>`Folder` is where the desk's agent runs (a folder of its own: its brief names no other); `Actors` mints the desk's actor; `Cast` the `desk` role's
-/// holder, null where nobody is cast, and then the first ready account answers; `Record` is told who proposed and who answered each card the owner settles.</summary>
-public sealed record DeskOptions(string Folder, IActors Actors, IReadOnlyList<DeskTool> Tools, Func<Machine> Machine, Func<DeskSeat?>? Cast = null, Action<string>? Record = null);
+/// holder, null where nobody is cast, and then the first ready account answers; `Record` is told who proposed and who answered each card the owner settles;
+/// `Reads` are tools served as they are, each only reading what a question needs (the set-up, the accounts) and answering in text: no card, nothing changed.</summary>
+public sealed record DeskOptions(string Folder, IActors Actors, IReadOnlyList<DeskTool> Tools, Func<Machine> Machine, Func<DeskSeat?>? Cast = null, Action<string>? Record = null,
+    IReadOnlyList<Tool>? Reads = null);
 
 /// <summary>The front desk (`14-window-design.md` §2): the owner's conversation with one agent whose tools only propose. The conversation is an `Agent` actor of
 /// its own (role `desk`, started by the owner), minted when it begins. A served tool's call becomes a proposal row (a decision card: what it is, what yes and no
@@ -202,7 +204,7 @@ public sealed class Desk : IRowSource, IDisposable
         {
             var resume = conversation;
             var run = await agents.StartAsync(new StartRequest(who.Agent, resume is null ? who.Account : null, Directory.CreateDirectory(o.Folder).FullName, prompt,
-                resume is null ? who.Model : null, null, resume, [.. o.Tools.Select(t => Serve(t, actor, who))], (_, _) => Task.FromResult(PermissionVerdict.Deny("the front desk proposes and changes nothing itself")), RunMode.Own), life.Token);
+                resume is null ? who.Model : null, null, resume, [.. o.Tools.Select(t => Serve(t, actor, who)), .. o.Reads ?? []], (_, _) => Task.FromResult(PermissionVerdict.Deny("the front desk proposes and changes nothing itself")), RunMode.Own), life.Token);
             lock (gate) (seat, conversation) = (who, run.Conversation.Length > 0 ? run.Conversation : resume);
             int? at = null;
             var message = new StringBuilder();
@@ -298,8 +300,9 @@ public sealed class Desk : IRowSource, IDisposable
         var m = o.Machine();
         static string Listed(IEnumerable<string> names) => string.Join(", ", names.DefaultIfEmpty("none"));
         return "You are the front desk of Daoris, which runs AI coding agents for its owner on this machine. You help the owner add repositories and accounts, set a "
-            + "repository up and change its settings by calling your tools: each call only shows the owner a card, and their yes alone performs it. Propose only what "
-            + "they asked for. The first account is added in the Studio's form, never by you. Answer briefly, in the owner's language.\n"
+            + "repository up and change its settings by calling your tools: each propose_ call only shows the owner a card, and their yes alone performs it. Propose only what "
+            + "they asked for. To answer how something is set up (who builds or reviews where, its checks, the accounts), call your read_ tools first: they change nothing. "
+            + "The first account is added in the Studio's form, never by you. Answer briefly, in the owner's language.\n"
             + $"Accounts: {Listed(accounts.List().Select(a => $"{a.Name} ({a.Agent.Value}, {a.State})"))}.\nRepositories: {Listed(m.Repositories)}.\n"
             + $"Not set up: {Listed(m.NotSetUp)}. Builder not cast: {Listed(m.Uncast)}. Asked anything yet: {(m.Asked ? "yes" : "no")}.";
     }

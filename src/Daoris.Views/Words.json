@@ -75,6 +75,7 @@
   "views.studio.plugin-rows": { "en": "From plugins", "zh": "来自插件" },
   "views.rail.progress": { "en": "{done} of {total} done", "zh": "已完成 {done} / {total}" },
   "views.rail.changes": { "en": "+{added} −{removed}", "zh": "+{added} −{removed}" },
+  "views.rail.changes.landing": { "en": "Read once the landing is done", "zh": "在落地完成后读取" },
   "views.rail.checks": { "en": "Gates: {done} of {total} passed", "zh": "检查项：通过 {done} / {total}" },
   "views.rail.not-reported": { "en": "Not reported", "zh": "未报告" },
   "views.rail.card.context": { "en": "Context", "zh": "上下文" },

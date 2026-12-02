@@ -209,8 +209,7 @@ public class ViewsTests
         var signed = await page.PressAsync((string)command["id"]!, "sign-in", (long)command["version"]!);
 
         Assert.Equal(("palette", "Command"), ((string?)palette["place"], (string?)command["shape"]));
-        Assert.Equal("agents.account.detail.ready", (string?)signed["row"]!["detail"]!["words"]!["key"]);   // the account's own row, answered
-        Assert.DoesNotContain(signed["row"]!["acts"]!.AsArray(), a => (string?)a!["verb"] == "sign-in");
+        Assert.DoesNotContain(signed["row"]!["acts"]!.AsArray(), a => (string?)a!["verb"] == "sign-in");   // the account's own row, answered at once: in flight or done
         await page.ChangeAsync("the studio, still the open place, pushing the account ready", c => c["upsert"]!.AsArray().Any(r => (string?)r!["id"] == account && (string?)r["detail"]?["words"]?["key"] == "agents.account.detail.ready"), from);
     }
 
@@ -382,12 +381,12 @@ public class ViewsTests
         using var home = new Home();
         await using var page = new Page(home);
         var repo = home.NewRepo();
-        foreach (var step in new[] { new[] { "account", "add", "claude-code", "a" }, ["account", "sign-in", "a"], ["repo", "add", "r", repo.Folder] }) await page.Runtime.PressAsync(step, page.Runtime.Seat.Owner, CancellationToken.None);
         var (build, reader) = (CastRoles.All[0], CastRoles.All[1]);
         File.WriteAllText(Path.Combine(home.Folder, "work", "casting.json"), $$"""{"roles":[{"role":"{{build}}","place":"machine/r","agent":"claude-code","account":"any","mode":"ask"},{"role":"{{reader}}","place":"machine","agent":"codex-acp","account":"any","model":"m"}]}""");
         File.WriteAllText(Path.Combine(repo.Folder, "daoris.json"), """{"gates":[{"name":"syntax","run":"node --check a.js"}],"delivery":{"readers":{"families":["openai"]}}}""");
         repo.Git("add", "-A");
         repo.Git("commit", "-q", "-m", "declare");
+        foreach (var step in new[] { new[] { "account", "add", "claude-code", "a" }, ["account", "sign-in", "a"], ["repo", "add", "r", repo.Folder] }) await page.Runtime.PressAsync(step, page.Runtime.Seat.Owner, CancellationToken.None);
         await page.OpenShowingAsync("desk", "composer/desk");
 
         // Read-only tools: what a set-up question needs, read now, and no card is made.

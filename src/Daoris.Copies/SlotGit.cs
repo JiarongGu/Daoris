@@ -111,7 +111,7 @@ static class SlotGit
 
     static string WriteSave(Repository repo, Tree tree, Commit parent, string branch, DateTimeOffset now)
     {
-        var signature = new Signature("Daoris", "daoris@daoris.invalid", now);
+        var signature = CommitIdentity.Of(repo, now);
         var commit = repo.ObjectDatabase.CreateCommit(signature, signature, $"daoris save\n\n{BranchLine}{branch}\n", tree, [parent], false);
         var id = Guid.NewGuid().ToString("N");
         repo.Refs.Add(SaveRefs + id, commit.Id);
@@ -204,15 +204,15 @@ static class SlotGit
     });
 
     /// <summary>The builder's `commit`: every tracked change, deletion and untracked file not ignored, committed on the slot's branch with the message as written,
-    /// its author the repository's own `user.name` and `user.email`. Refuses what Save refuses, a slot off its branch, an author git does not know and a change that
-    /// holds nothing, each before the index is touched.</summary>
+    /// by the repository's own identity (`CommitIdentity`). Refuses what Save refuses, a slot off its branch and a change that holds nothing, each before the index
+    /// is touched.</summary>
     public static string Commit(string slotPath, string branch, string message, DateTimeOffset now) => Guard(() =>
     {
         using var slot = OpenTrusted(slotPath);
         if (slot.Info.IsHeadDetached || slot.Head.FriendlyName != branch) throw CopyWords.Refuse($"The copy is not on its branch {branch}, so nothing was committed.", CopyWords.RefusedBranch);
         if (Operation(slot) is { } operation) throw CopyWords.Refuse($"a {operation} is open in the copy", CopyWords.RefusedOperation, ("operation", operation));
         if (SlotFiles.Unsavable(slotPath, path => slot.Ignore.IsPathIgnored(path)) is { } refused) throw refused;
-        var author = slot.Config.BuildSignature(now) ?? throw CopyWords.Refuse("Git knows no author here: set user.name and user.email.", CopyWords.RefusedAuthor);
+        var author = CommitIdentity.Of(slot, now);
         if (!slot.RetrieveStatus(new StatusOptions { IncludeUntracked = true, RecurseUntrackedDirs = true }).Any(e => e.State is not (FileStatus.Unaltered or FileStatus.Ignored)))
             throw CopyWords.Refuse("Nothing changed in the copy, so there is nothing to commit.", CopyWords.RefusedEmpty);
         Commands.Stage(slot, "*");

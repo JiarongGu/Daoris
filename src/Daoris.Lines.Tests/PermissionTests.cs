@@ -61,7 +61,7 @@ public class PermissionTests
         var (line, _, ask) = await Open(world);
 
         var asking = ask(new PermissionAsk(tool, detail));
-        var question = await QuestionAbout(world, detail);
+        var question = await QuestionAbout(world, System.Text.Json.Nodes.JsonNode.Parse(detail)!.AsObject().Single().Value!.GetValue<string>());   // its argument as written, never escaped
         Assert.Equal(RowState.NeedsYou, question.State);
         Assert.Equal((true, false), (question.Title.Words!.Key.StartsWith("work.kind.", StringComparison.Ordinal), System.Text.Json.JsonSerializer.Serialize(question).Contains("YES")));   // the owner's card speaks the policy's words; YES and NO are the holder's
         await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.State == RowState.NeedsYou);

@@ -46,7 +46,6 @@
   "delivery.setup.stop.missing": { "en": "The doctrine command is not where Daoris ships it: {path}", "zh": "守则命令不在 Daoris 附带它的位置：{path}" },
   "delivery.setup.stop.late": { "en": "daoris apply --plan gave no answer within two minutes and was stopped", "zh": "daoris apply --plan 两分钟内没有回应，已被停止" },
   "delivery.setup.stop.ignored": { "en": "This repository ignores {files} (git ignores {rule}), so they cannot be committed: stop ignoring them first", "zh": "该仓库忽略了 {files}（git 忽略 {rule}），因此无法提交：请先取消忽略" },
-  "delivery.setup.stop.identity": { "en": "This repository names no git identity to commit as (user.name and user.email): set one first", "zh": "该仓库没有可用于提交的 git 身份（user.name 和 user.email）：请先设置" },
   "delivery.setup.stop.casting": { "en": "This machine's casting.json cannot be read: mend it first, then apply again", "zh": "无法读取本机的 casting.json：请先修好它，再应用" },
   "delivery.setup.moved": { "en": "The plan moved since it was shown: read it again before you apply", "zh": "计划在显示之后有了变化：请重新查看后再应用" },
   "delivery.setup.refused.doctrine": { "en": "daoris apply failed, and the files it and the plan name were put back: {said}", "zh": "daoris apply 失败，它和计划所列的文件已复原：{said}" },

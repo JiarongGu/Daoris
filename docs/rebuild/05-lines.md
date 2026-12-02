@@ -2,10 +2,10 @@
 
 Purpose: carry one quest's work across agent sessions (parts): start the builder on the run's copy, hand it what it must
 know, submit its commit, bring a red's findings back to it, keep every word until a turn takes it, move it at a limit,
-hand it to another agent, and pick it up after a restart. Ceiling: 3,000 / 2,225 lines (`tools/units.json`), the tests raised by the measured 68 over the 2,100 the M1 pass set,
+hand it to another agent, and pick it up after a restart. Ceiling: 3,000 / 2,229 lines (`tools/units.json`), the tests raised by the measured 68 over the 2,100 the M1 pass set,
 for the one ruler's recogniser (D391): each way past it a review found is a case that must reach the owner; and by the measured 39
 of Daoris's own tools' one test (every part served them, each call a row, a place beyond the copy and an undeclared check refused) and 18 of
-the review's (a part that reports a read-only mode may not write). Tests at most 0.7
+the review's (a part that reports a read-only mode may not write); and by the measured 4 of the second M2 run's words (the access line's mode in words with the agent's id under it, a card's evidence decoded, a moved gate's relay worded). Tests at most 0.7
 of production.
 Builders read this note and `05-lines-harvest.md`.
 
@@ -92,7 +92,7 @@ public interface ILines
     unknown name is refused naming the declared ones. The command is the repository's, but the code it runs is the copy's, which the builder may have
     changed: the same trust as the gate a landing runs, so it is not confined to the copy.
   - `commit { message }`: Copies' `CommitAsync`, everything changed (changes, deletions, new files not ignored) on the line's branch, in-process with no
-    hook, the message as written and the author the repository's own; an empty change, a copy off its branch, an open operation or a link is refused. The
+    hook, the message as written, by the repository's own identity else Daoris's, never the machine's global one (Copies' `CommitIdentity`); an empty change, a copy off its branch, an open operation or a link is refused. The
     next turn's end submits it as any commit.
   - `run_script { path, timeout? }`: Copies' `ScriptAsync`, a `.ts`/`.mts`/`.cts`/`.js`/`.mjs`/`.cjs` file of the copy, run through the kernel's one bounded
     run with `--permission`, `--allow-fs-read` set to the copy and `--allow-fs-write` to each entry at its top but the places the ruler guards
@@ -171,9 +171,9 @@ public interface ILines
   its limit; `stop-turn` while it runs; its last message as an `output` row), and beside them a `word` row for each word the owner has queued (their own,
   ordinary, held: `send-now`, `remove`, `edit`), labelled with what it waits for; Delivery's findings and Daoris's own words are never offered. In the story a
   word taken back says so, a changed word shows what was told, and the owner's presses are window words. Beside them stand `Fact` rows (kind `fact`, about the line by `Subject`, no state mark) for the session rail: the repository, the access the builder
-  runs with (the mode its agent last reported for the part that last opened, by the agent's own id and what its asks come to, Codex's own review worded as its
-  own, and whether its own settings allow some acts unasked) and, once it has landed, where. Each act is a short word with its sentence as the tip (`lines.act.<verb>` and `.tip`), and a
-  word Daoris said itself (a nudge, a red gate it passed on) is worded in the story, not named by its raw author. Words in `src/Daoris.Lines/Words.json`. Once the line
+  runs with (the mode its agent last reported for the part that last opened, named in words by what its asks come to: full, ask, its own, read-only; Codex's own review worded as its
+  own, and whether its own settings allow some acts unasked; the agent's own id for the mode only in a row under it) and, once it has landed, where. Each act is a short word with its sentence as the tip (`lines.act.<verb>` and `.tip`), and a
+  word Daoris said itself (a nudge, a red gate it passed on, and that a moved gate runs as the line declares it, which the builder is told in English) is worded in the story, not named by its raw author. Words in `src/Daoris.Lines/Words.json`. Once the line
   landed and its copy is returned it states what landed as kind `change` rows (the commit and each file, as a held copy's), and a story rule names a commit by its short id, the whole
   in its detail. A builder's `say` is its own question to the supervisor (`ISupervision.TellAsync`, act `line.say`), its words as rows show them (`CopyPaths.Scrubbed`):
   agents' talk while a supervisor holds it, and one nobody answers is, at its exit, the owner's card with the words as written. The say's own fact (`Called`) keeps
