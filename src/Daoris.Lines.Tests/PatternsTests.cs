@@ -195,4 +195,17 @@ public class PatternsTests
         }
         finally { foreach (var link in links) Directory.Delete(link); }
     }
+
+    [Fact]
+    public void The_readable_ask_hides_nothing_a_character_that_hides_or_reorders_text_and_anything_beyond_ascii_in_a_command_reads_as_its_code_and_every_line_stays()
+    {
+        var command = "rm -rf \u0441rc\u202E/txt.exe\0\u200B" + new string('\n', 200) + "\u001B[2Jecho \u4F60";
+        var shown = Patterns.Readable("Bash", JsonSerializer.Serialize(new { command, description = "tidy \u202Eup\r\n" }));
+
+        Assert.Equal("Bash\nrm -rf \\u{0441}rc\\u{202E}/txt.exe\\u{0000}\\u{200B}" + new string('\n', 200) + "\\u{001B}[2Jecho \\u{4F60}\ndescription: tidy \\u{202E}up\\u{000D}\n", shown);
+        Assert.Equal(204, shown.Split('\n').Length);   // nothing folded away
+        // Codex's own argv: a shell named bare reads as its script, any other as its words
+        Assert.Equal("exec_command\ngit status && ls", Patterns.Readable("exec_command", """{"command":["bash","-c","git status && ls"]}"""));
+        Assert.Equal("exec_command\nbash -lc ls\ncwd: x", Patterns.Readable("exec_command", """{"command":["bash","-lc","ls"],"cwd":"x"}"""));
+    }
 }

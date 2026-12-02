@@ -78,7 +78,12 @@ static class DeskTools
             new("propose_sign_in", "Propose signing an account in through its agent's own sign-in, by the account's name.", ["account"],
                 // An account not added yet reads as signed out, so a sign-in proposed beside the account's own adding is not stale once that is done.
                 f => new DeskProposal(Say("host.desk.sign-in", ("name", f["account"])), Say("host.desk.sign-in.yes"), "studio",
-                    () => units.Accounts.List().FirstOrDefault(a => a.Name == f["account"]) is { State: not AccountState.SignedOut } a ? a.State.ToString() : "signed out", Verb("account", "sign-in", f["account"]))),
+                    () => units.Accounts.List().FirstOrDefault(a => a.Name == f["account"]) is { State: not AccountState.SignedOut } a ? a.State.ToString() : "signed out",
+                    async (_, _) =>   // started as the Studio's press starts it, answered at once: the install and each step are the account card's phases
+                    {
+                        var id = units.Accounts.List().FirstOrDefault(a => a.Name == f["account"])?.Id ?? throw new Refusal($"there is no account named {f["account"]}");
+                        if (await units.AccountRows.StartSignInAsync(id) is { } busy) throw new Refusal(RowsText.Say(busy));
+                    })),
             new("propose_setting", $"Propose a value for one of a repository's set-up settings, by its key: {keys}. A setting that offers choices takes one of them, and a refusal names them.", ["repository", "setting", "value"],
                 f => Setup.Keys.Contains(f["setting"]) ? Setting(Registered(f), f["setting"], f["value"], Say("host.desk.setting", ("repository", f["repository"]), ("setting", f["setting"]), ("value", f["value"])))
                     : throw new ArgumentException($"there is no set-up setting {f["setting"]}; the settings are {keys}")),
@@ -96,9 +101,12 @@ static class DeskTools
         string SetUp(string name)
         {
             if (!home.Repositories().TryGetValue(name, out var main)) throw new ArgumentException($"no repository named {name}; those are {string.Join(", ", home.Repositories().Keys)}");
-            var file = Path.Combine(main, Declaration.File);
-            var declared = Declaration.Parse(File.Exists(file) ? File.ReadAllText(file) : null);
-            return string.Join('\n', [$"{name}, as its {Declaration.File} declares: line {declared.Line}, push {(declared.Push ? "yes" : "no")}",
+            var text = Declaration.Committed(main);   // what a landing runs: the declaration at the main checkout's committed head
+            Declaration declared;
+            try { declared = Declaration.Parse(text); }
+            catch (JsonException e) { throw new ArgumentException($"{name}'s committed {Declaration.File} cannot be read ({e.Message}), so nothing it declares is known"); }
+            return string.Join('\n', [(text is null ? $"{name} has no {Declaration.File} committed, so Daoris's defaults hold" : $"{name}, as its committed {Declaration.File} declares")
+                + $": line {declared.Line}, push {(declared.Push ? "yes" : "no")}",
                 $"gates: {(declared.Gates.Count == 0 ? "none" : string.Join("; ", declared.Gates.Select(g => $"{g.Name} ({g.Run})")))}",
                 $"readers: {(declared.Readers is { Families.Count: > 0 } r ? string.Join(", ", r.Families) : "none")}",
                 "Who holds each role here, as this machine's casting says:", .. CastRoles.All.Select(role => Held(role, new RepoId(name)))]);

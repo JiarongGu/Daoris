@@ -257,7 +257,7 @@ sealed class Questions
                 throw WorkWords.Refuse("the asker, its makers and their family do not answer this question", WorkWords.RefusedOwnWork);
             if (q.Session != by.Id) throw WorkWords.Refuse("no holder was started as this actor for the question", WorkWords.RefusedUnbound);
         }
-        Settle(q, outcome, words, by, by.Kind == ActorKind.Owner ? null : tier ?? "unreported", Cite(q.Last), reason);   // the owner is no model: no tier
+        Settle(q, outcome, words, by, by.Kind == ActorKind.Owner ? null : tier, Cite(q.Last), reason);   // the owner is no model: no tier; an agent that told none, none (its card says so in words)
     }
 
     /// <summary>The answer, then the request it stood at ended with it and the deadline's timer cancelled: every wait on the question ends.</summary>

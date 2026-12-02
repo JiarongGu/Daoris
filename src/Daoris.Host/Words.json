@@ -63,7 +63,7 @@
   "host.setup.cast.was.any": { "en": "Now {agent} · any account", "zh": "目前为 {agent} · 任一账号" },
   "host.setup.cast.was.vacant": { "en": "Now vacant", "zh": "目前空缺" },
   "host.setup.plan.unread": { "en": "The plan could not be read: {why}", "zh": "无法读取计划：{why}" },
-  "host.setup.accept.commit": { "en": "You accept one commit on {line}, with this message", "zh": "你接受在 {line} 上的一次提交，提交信息如下" },
+  "host.setup.accept.commit": { "en": "You accept one commit on {line} as {author}, with this message", "zh": "你接受以 {author} 的身份在 {line} 上的一次提交，提交信息如下" },
   "host.setup.accept.push": { "en": "You accept that {line} is pushed to its remote", "zh": "你接受将 {line} 推送到远端" },
   "host.setup.accept.doctrine": { "en": "You accept the doctrine’s managed block and skills, which daoris check managed then holds", "zh": "你接受守则的托管区块和技能，此后由 daoris check managed 维护" },
   "host.setup.accept.casting": { "en": "You accept the rows written to this machine’s casting.json", "zh": "你接受写入本机 casting.json 的各行" },

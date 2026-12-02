@@ -1,9 +1,9 @@
 # Wave 1, the pilot: unit 2 (Agents) with the kernel's first slice
 
 Purpose: run another maker's agent as a process under one of the owner's accounts, tell what it says and what happens
-to it as facts, and say which tier ran. Ceiling: Agents 3,500 / 2,810 lines (`tools/units.json`, the M1 pass's 3,500 / 2,800),
+to it as facts, and say which tier ran. Ceiling: Agents 3,500 / 2,818 lines (`tools/units.json`, the M1 pass's 3,500 / 2,800),
 the tests raised by the measured 10 of a served tool's typed fields (`Field`: text, a flag, a number or a list, optional where it says; `05-lines.md`,
-*Daoris's own tools*); the kernel slice counts toward the kernel's. Builders read this note and its harvest sheet, `02-agents-harvest.md`; they never
+*Daoris's own tools*) and 8 of a builder's run naming who commits in its launch environment; the kernel slice counts toward the kernel's. Builders read this note and its harvest sheet, `02-agents-harvest.md`; they never
 read the old code under `src/Daoris.Desktop`.
 
 ## Projects
@@ -170,7 +170,7 @@ is unit 6's (the request's `AskPermission`). This unit reports facts and never d
 - **Launch environment**, in order: inherited variables cleared; every other agent's credential and home dropped; API
   key variables dropped by name (a session never bills pay-per-use), every `DAORIS_` variable stripped; the account's home
   variable; the pin and update switches; `ENABLE_TOOL_SEARCH=false`; the agent's own program from its install
-  (Claude: `CLAUDE_CODE_EXECUTABLE` and the program of its usage command; Codex: the program of its usage command); for the third kind its endpoint variables. Homes are created before the start.
+  (Claude: `CLAUDE_CODE_EXECUTABLE` and the program of its usage command; Codex: the program of its usage command); for the third kind its endpoint variables; and for a run given who commits (`StartRequest.CommitAs`, a builder's: Copies' `CommitIdentity` of its copy) `GIT_AUTHOR_NAME`, `GIT_AUTHOR_EMAIL`, `GIT_COMMITTER_NAME` and `GIT_COMMITTER_EMAIL`, so a commit in the agent's own shell is by the repository, never the machine's global identity (it limits nothing). Homes are created before the start.
 - **Accounts**, the fresh design: one `accounts.json` of latest facts through `FileStore` (per account: agent, name, added,
   folder, on, signedIn, failCount, retryAt, note; per window: used share, resetsAt, observedAt, source). No history.
   State is derived, never stored, first match wins: Off, Signed out, Extra billing, Limited, Unclear, Near limit, Ready.

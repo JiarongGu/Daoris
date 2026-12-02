@@ -56,11 +56,13 @@ public sealed record PlannedCast(string Role, Casted? Before, Casted? After, boo
 public sealed record SetupWarning(Words Title, Words Why);
 
 /// <summary>The plan of one repository's set-up: the values, the files and the casting rows it writes, what stops it, the tip it was read at and the
-/// repository's place; what it warns of (it never stops it: the owner decides) and the message of the commit it makes. `Digest` binds an Apply to the plan it
+/// repository's place; what it warns of (it never stops it: the owner decides), the message of the commit it makes and who it commits as (`Author`, the repository's own identity else Daoris's). `Digest` binds an Apply to the plan it
 /// was shown: the line's tip, each file's text after, each casting row.</summary>
 public sealed record SetupPlan(string Line, bool Push, bool Adopt, IReadOnlyList<Choice> Choices, IReadOnlyList<PlannedFile> Files, IReadOnlyList<PlannedCast> Casts,
     IReadOnlyList<Words> Stops, string? Head, string Place, IReadOnlyList<SetupWarning> Warnings, string Message)
 {
+    public string? Author { get; init; }
+
     /// <summary>Apply is offered only when something changes and nothing stops it.</summary>
     public bool Ready => Stops.Count == 0 && Files.Count + Casts.Count > 0;
 
@@ -155,7 +157,7 @@ public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationT
             }
             if (files.Count > 0) stops.AddRange(Blocks(git, main, Of("line"), files));   // a plan of casting rows alone changes no file of the repository
             return new SetupPlan(Of("line"), Of("push") == "yes", Of("doctrine") == "yes", choices, files, casts, stops, head, place, Unread(repo, Of("readers"), choices),
-                MessageOf(before is null, files.Any(f => f.After is null), changed));
+                MessageOf(before is null, files.Any(f => f.After is null), changed)) { Author = git is null ? null : Daoris.Copies.CommitIdentity.Of(git, DateTimeOffset.Now).Name };
         }
     }
 

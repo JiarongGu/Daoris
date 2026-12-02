@@ -15,4 +15,12 @@ public static class CommitIdentity
         return own.Get<string>("user.name", ConfigurationLevel.Local)?.Value is { Length: > 0 } name && own.Get<string>("user.email", ConfigurationLevel.Local)?.Value is { Length: > 0 } email
             ? new Signature(name, email, now) : new Signature("Daoris", "daoris@daoris.invalid", now);
     }
+
+    /// <summary>The same identity for a checkout or a copy by its folder, as a builder's run is given it, so a commit in the agent's own shell is by it too.</summary>
+    public static (string Name, string Email) In(string folder)
+    {
+        using var git = new Repository(folder);
+        var who = Of(git, DateTimeOffset.Now);
+        return (who.Name, who.Email);
+    }
 }

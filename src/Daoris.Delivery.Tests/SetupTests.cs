@@ -112,7 +112,7 @@ public class SetupTests
         Assert.Equal(["AGENTS.md", "daoris.json"], repo.Git("diff", "--name-only", "HEAD~1", "HEAD").Split('\n', StringSplitOptions.RemoveEmptyEntries));
         Assert.Equal(plan.Files[0].After, File.ReadAllText(Path.Combine(repo.Folder, "daoris.json")));
         Assert.Equal("", repo.Git("status", "--porcelain"));
-        Assert.Equal("t <t@example.invalid>", repo.Git("log", "-1", "--format=%an <%ae>").Trim());   // the repository's own identity
+        Assert.Equal(("t <t@example.invalid>", "t"), (repo.Git("log", "-1", "--format=%an <%ae>").Trim(), plan.Author));   // the repository's own identity, which the plan says it commits as
     }
 
     [Fact]
@@ -270,7 +270,7 @@ public class SetupTests
         var plan = await setup.PlanAsync(Rig.Id, repo.Folder, Draft, Rig.Bound);
         await setup.ApplyAsync(Rig.Id, repo.Folder, Draft, plan.Digest, Rig.Bound);
 
-        Assert.Equal((0, "Daoris <daoris@daoris.invalid>"), (plan.Stops.Count, repo.Git("log", "-1", "--format=%an <%ae>").Trim()));
+        Assert.Equal((0, "Daoris", "Daoris <daoris@daoris.invalid>"), (plan.Stops.Count, plan.Author, repo.Git("log", "-1", "--format=%an <%ae>").Trim()));   // said in the plan as an item, never a stop
     }
 
     [Fact]

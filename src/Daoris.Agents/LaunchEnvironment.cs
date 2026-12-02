@@ -4,7 +4,7 @@ using Daoris.Kernel;
 namespace Daoris.Agents;
 
 internal sealed record LaunchInput(string Home, string WorkingDirectory, IReadOnlyDictionary<string, string> Inherited,
-    string? Cli = null, ApiEndpoint? Endpoint = null, string? Program = null);
+    string? Cli = null, ApiEndpoint? Endpoint = null, string? Program = null, (string Name, string Email)? CommitAs = null);
 
 /// <summary>The one place a launch is worked out: what a started agent inherits, what it is given, where it is created. A session
 /// never inherits another agent's credentials or home, a pay-per-use key, or the host's own variables.</summary>
@@ -37,6 +37,8 @@ internal static class LaunchEnvironment
         }
         if (adapter.HomeVariable is { } home) environment[home] = input.Home;
         foreach (var (name, value) in adapter.Needs(input)) environment[name] = value;
+        if (input.CommitAs is { } who)   // who a commit in the agent's own shell is by: the repository's identity, never the machine's global one; it limits nothing
+            foreach (var role in new[] { "AUTHOR", "COMMITTER" }) (environment[$"GIT_{role}_NAME"], environment[$"GIT_{role}_EMAIL"]) = (who.Name, who.Email);
 
         return new ProcessSpec(Started(input.Program ?? adapter.Program), adapter.Arguments, input.WorkingDirectory, environment,
             ClearInherited: true, Stdin: null);

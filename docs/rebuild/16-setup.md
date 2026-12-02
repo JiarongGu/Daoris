@@ -41,7 +41,7 @@ its `daoris.json` or `daoris.lock`, or the casting of its roles moved; Apply rea
   that says where the reader requirement goes when no family named can read: the reader role's holder, then the supervisor, then the owner. The builder's family
   is one source the composition wires into Setup and Delivery alike: the family of the agent every line builds with (`Units.Builder`); a builder chosen per run
   after a hand-over is a follow-up. The readers row and the reader role's row each name the other.
-- **What the owner accepts**: one commit on the line with its message (the first set-up's where the repository had no declaration, else what changes: *set
+- **What the owner accepts**: one commit on the line, as whom it commits (the repository's own identity, else Daoris's: an item, never a stop), with its message (the first set-up's where the repository had no declaration, else what changes: *set
   the syntax gate*); the push where chosen; the doctrine's managed block
   and skills; the rows written to this machine's casting.
 

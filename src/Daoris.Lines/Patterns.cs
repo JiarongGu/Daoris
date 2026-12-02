@@ -1,5 +1,6 @@
 using Daoris.Copies;
 using Daoris.Work;
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -62,15 +63,18 @@ internal static class Patterns
     }
 
     /// <summary>A shell tool's own argv, read only as exactly a shell named bare and its script, which that shell's recogniser lowers; any other is opaque.</summary>
-    static IReadOnlyList<IReadOnlyList<string>>? Unwrap(IReadOnlyList<string> argv)
+    static IReadOnlyList<IReadOnlyList<string>>? Unwrap(IReadOnlyList<string> argv) => Script(argv) is { } s ? Lower(s.Text, s.PowerShell) : null;
+
+    /// <summary>The script of a shell named bare in a shell tool's own argv (`bash|sh -c`, `powershell|pwsh [-NoProfile] -Command|-c`), and whether PowerShell reads it; none for any other argv.</summary>
+    static (string Text, bool PowerShell)? Script(IReadOnlyList<string> argv)
     {
         if (argv.Count is < 3 or > 4 || !Pathless(argv[0]) || argv.Any(w => w.Any(c => c is < ' ' or > '~'))) return null;
         var program = Verb(argv[0]);
-        if (program is "bash" or "sh") return argv is [_, "-c", var script] ? Lower(script, false) : null;
+        if (program is "bash" or "sh") return argv is [_, "-c", var script] ? (script, false) : null;
         static bool Command(string flag) => flag.Equals("-Command", StringComparison.OrdinalIgnoreCase) || flag.Equals("-c", StringComparison.OrdinalIgnoreCase);
         var flags = argv.Skip(1).SkipLast(1).ToList();
         return program is "powershell" or "pwsh" && (flags is [var c] && Command(c) || flags is [var n, var d] && n.Equals("-NoProfile", StringComparison.OrdinalIgnoreCase) && Command(d))
-            ? Lower(argv[^1], true) : null;
+            ? (argv[^1], true) : null;
     }
 
     /// <summary>Lowers a shell's text to its simple commands, each an argv, when every word is in the literal subset; else none.</summary>
@@ -210,15 +214,21 @@ internal static class Patterns
 
     static readonly JsonSerializerOptions Relaxed = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
-    /// <summary>An ask as a person reads it, decoded and as written: the tool, then a shell tool's command, then each other argument a line as `name: value`, a text
-    /// as written and any other value as its JSON; a detail that is no JSON object follows the tool as it came.</summary>
+    /// <summary>An ask as a person reads it, decoded but never prettier than the truth: the tool, then a shell tool's command (an argv its script where a shell named
+    /// bare runs one, else its words joined), then each other argument a line as `name: value`, a text as written and any other value as its JSON; a detail that is
+    /// no JSON object follows the tool as it came. Every character that could hide or reorder text (a control character but a line break or a tab, a format
+    /// character such as a direction override or a zero-width one, a line or paragraph separator) reads `\u{XXXX}`, and so does anything beyond ASCII in a command.</summary>
     public static string Readable(string tool, string detail)
     {
-        if (Parse(detail) is not { ValueKind: JsonValueKind.Object } o) return $"{tool} {detail}";
-        var command = Shells.ContainsKey(tool) ? Text(o, "command") : null;
-        return string.Join('\n', new[] { tool }.Concat(command is null ? [] : [command]).Concat(o.EnumerateObject().Where(p => command is null || p.Name != "command")
-            .Select(p => $"{p.Name}: {(p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString() : JsonSerializer.Serialize(p.Value, Relaxed))}")));
+        if (Parse(detail) is not { ValueKind: JsonValueKind.Object } o) return Visible($"{tool} {detail}", false);
+        var command = !Shells.ContainsKey(tool) ? null : Text(o, "command") ?? (Argv(o) is { } argv ? Script(argv)?.Text ?? string.Join(' ', argv) : null);
+        return string.Join('\n', new[] { Visible(tool, true) }.Concat(command is null ? [] : [Visible(command, true)]).Concat(o.EnumerateObject().Where(p => command is null || p.Name != "command")
+            .Select(p => Visible($"{p.Name}: {(p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString() : JsonSerializer.Serialize(p.Value, Relaxed))}", false))));
     }
+
+    static string Visible(string text, bool ascii) => string.Concat(text.EnumerateRunes().Select(r => r.Value is '\n' or '\t' ? r.ToString()
+        : Rune.GetUnicodeCategory(r) is UnicodeCategory.Control or UnicodeCategory.Format or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator
+            || ascii && r.Value > '~' ? $"\\u{{{r.Value:X4}}}" : r.ToString()));
 
     static bool Pathless(string word) => word.IndexOfAny(['/', '\\']) < 0;
 

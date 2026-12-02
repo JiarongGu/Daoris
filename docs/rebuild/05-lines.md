@@ -2,10 +2,10 @@
 
 Purpose: carry one quest's work across agent sessions (parts): start the builder on the run's copy, hand it what it must
 know, submit its commit, bring a red's findings back to it, keep every word until a turn takes it, move it at a limit,
-hand it to another agent, and pick it up after a restart. Ceiling: 3,000 / 2,229 lines (`tools/units.json`), the tests raised by the measured 68 over the 2,100 the M1 pass set,
+hand it to another agent, and pick it up after a restart. Ceiling: 3,000 / 2,242 lines (`tools/units.json`), the tests raised by the measured 68 over the 2,100 the M1 pass set,
 for the one ruler's recogniser (D391): each way past it a review found is a case that must reach the owner; and by the measured 39
 of Daoris's own tools' one test (every part served them, each call a row, a place beyond the copy and an undeclared check refused) and 18 of
-the review's (a part that reports a read-only mode may not write); and by the measured 4 of the second M2 run's words (the access line's mode in words with the agent's id under it, a card's evidence decoded, a moved gate's relay worded). Tests at most 0.7
+the review's (a part that reports a read-only mode may not write); and by the measured 4 of the second M2 run's words (the access line's mode in words with the agent's id under it, a card's evidence decoded, a moved gate's relay worded) and 13 of the review's (decoded evidence hides nothing: a character that hides or reorders text and anything beyond ASCII in a command read as its code; a shell argv shown as its script). Tests at most 0.7
 of production.
 Builders read this note and `05-lines-harvest.md`.
 
@@ -74,7 +74,7 @@ public interface ILines
   (`06-work.md`, D391): there is no second ruler, no kind a command is classed into. Rules that allow every part pass it at
   once, with nobody asked, counted by its tool on the rail's Calls card; a part a rule gives a role puts it to that role's
   holder; a part no rule matches, or an ask that could not be lowered, is the owner's, on a card that offers a rule a part, its
-  pattern prefilled with Claude Code's narrow suggestion. An answer allows the ask once, never for the run.
+  pattern prefilled with Claude Code's narrow suggestion. An answer allows the ask once, never for the run. What it asks to run is shown decoded (`Patterns.Readable`, `09-rows.md`), and in a holder's prompt it stands between two fence lines made fresh for the ask, named as the agent's words, so none of it can pose as Daoris's own line.
 - **Daoris's own tools** (`OwnTools`, the owner 2026-12-02: "when a class of shell commands turns out to be common, make it an MCP tool"). Every builder
   part is served six beside `ask`, `quest` and `say`, on its own connection, so each passes the permission door unasked as a tool the run serves (D391): they
   put back, as windows that cannot be bent, the shell seeds D391 took out. Each is typed (Agents' `Field`: text, a flag, a number, a list; optional where it

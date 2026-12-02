@@ -33,9 +33,12 @@ public sealed record Declaration(string Line, bool Push, IReadOnlyList<Gate> Gat
     }
 
     /// <summary>The declaration at the head of the repository's main checkout.</summary>
-    public static Declaration At(string mainPath)
+    public static Declaration At(string mainPath) => Parse(Committed(mainPath));
+
+    /// <summary>The text of the declaration committed at the head of the main checkout; null where none is committed.</summary>
+    public static string? Committed(string mainPath)
     {
         using var repo = new Repository(mainPath);
-        return Parse((repo.Head.Tip?[File]?.Target as Blob)?.GetContentText());
+        return (repo.Head.Tip?[File]?.Target as Blob)?.GetContentText();
     }
 }

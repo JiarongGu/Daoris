@@ -91,6 +91,8 @@ public class HolderRowsTests
         Assert.Equal(("work.request.ended.bare", "call", "yes", "work.answer.detail.bare"), (settled.Detail!.Words!.Key, settled.Class, talk.Single(r => r.Kind == "answer").Title.Authored, talk.Single(r => r.Kind == "answer").Detail!.Words!.Key));   // ended by the answer, a request says its outcome alone (the words stand once, in the answer) and its call holds it
         Assert.Equal(("work.answer.unreadable", "actor.holder", "outcome.broken", "work.answer.detail.bare"), (unread.Detail!.Words!.Key, unread.Detail.Words.Parts!["by"].Key, unread.Detail.Words.Parts["outcome"].Key, job.Title.Words?.Key));   // Daoris's reading of an answer, or a job's English, is never an answer's own words
         Assert.Equal((Shape.Card, RowState.NeedsYou), (exit.Shape, exit.State));   // an agent's ask nobody could answer is the owner's decision card
+        var untold = WorkRows.QuestionRows([q with { Answer = new QuestionAnswer(new QuestionId("q1"), Outcome.Pass, "YES", "holder", null) }], t, Who, Own, _ => false).Single(r => r.Kind == "question");
+        Assert.Equal(("work.answer.detail.untold", null), (untold.Detail!.Words!.Key, untold.Evidence.Tier));   // an agent that told no tier: said in words, no stored word
         Assert.Equal([("work.tried.turn", "reviewer"), ("work.tried.unset", "role.supervisor")], exit.Children.Take(2).Select(c => exits.Single(r => r.Id == c).Title.Words!).Select(w => (w.Key, w.Parts!["role"].Args?["role"] ?? w.Parts["role"].Key)));   // what was tried, first under the detail that names it, each in the catalogue's words
     }
 

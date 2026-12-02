@@ -196,7 +196,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
     }
 
     IDoor Door(AgentAdapter adapter, StartRequest request, AccountFact fact, RunCore core) =>
-        new AcpDoor(new DoorStart(held, core, adapter, o.Zone, () => LaunchEnvironment.Prepare(adapter, Input(adapter, fact, request.WorkingDirectory)),
+        new AcpDoor(new DoorStart(held, core, adapter, o.Zone, () => LaunchEnvironment.Prepare(adapter, Input(adapter, fact, request.WorkingDirectory) with { CommitAs = request.CommitAs }),
             Owner(adapter, new AccountId(fact.Id)), request.WorkingDirectory, request.Model, request.Effort, request.ResumeConversation, request.AskPermission,
             o.QuietEnd, o.QuietPoll, o.EndpointOf(new AccountId(fact.Id))?.Key, ModeId(adapter, request.Mode), request.Tools, o.StatusWait,
             mode => adapter.Ran(mode, fact.Folder, request.WorkingDirectory)));

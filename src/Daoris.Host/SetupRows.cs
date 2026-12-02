@@ -204,7 +204,7 @@ sealed class SetupRows(Home home, Units units, IClock clock, Action<string> log)
         foreach (var stop in plan.Stops) rows.Add(Make(Next(), "plan", repo, new Text(stop, null), state: RowState.Failed, shape: Shape.Item, @class: "stop"));
         if (plan.Ready)
         {
-            if (plan.Files.Count > 0) rows.Add(Make(Next(), "plan", repo, Say("host.setup.accept.commit", ("line", plan.Line)), Text.Written(plan.Message), shape: Shape.Item, state: RowState.Todo, @class: "accept"));
+            if (plan.Files.Count > 0) rows.Add(Make(Next(), "plan", repo, Say("host.setup.accept.commit", ("line", plan.Line), ("author", plan.Author ?? "")), Text.Written(plan.Message), shape: Shape.Item, state: RowState.Todo, @class: "accept"));
             if (plan.Files.Count > 0 && plan.Push) rows.Add(Make(Next(), "plan", repo, Say("host.setup.accept.push", ("line", plan.Line)), shape: Shape.Item, state: RowState.Todo, @class: "accept"));
             if (plan.Files.Any(f => f.After is null)) rows.Add(Make(Next(), "plan", repo, Say("host.setup.accept.doctrine"), shape: Shape.Item, state: RowState.Todo, @class: "accept"));
             if (plan.Casts.Count > 0) rows.Add(Make(Next(), "plan", repo, Say("host.setup.accept.casting"), shape: Shape.Item, state: RowState.Todo, @class: "accept"));
@@ -248,11 +248,14 @@ sealed class SetupRows(Home home, Units units, IClock clock, Action<string> log)
             .Concat(accounts.Where(c => c.Agent == a.Id).Select(c => Make($"{id}/{a.Id.Value}/{c.Id.Value}", "choice", repo, Say("host.setup.option.account", ("agent", a.Id.Value), ("name", c.Name))))))];
     }
 
-    /// <summary>The families the changes may be read by: each of the agents this home knows, by its name ("Anthropic (Claude)"), and a declared list none of them
-    /// is, as written; never a word the owner types.</summary>
-    List<Row> ReaderOptions(string id, string repo, string value) =>
-        [.. units.Fleet.Known.Select(a => Families.Of(a.Id)).Append(value).Where(f => f.Length > 0).Distinct().Order(StringComparer.Ordinal)
-            .Select(f => Make($"{id}/{f}", "choice", repo, f is "anthropic" or "openai" or "openai-compatible" ? Say($"host.setup.family.{f}") : Text.Written(f)))];
+    /// <summary>The families the changes may be read by: each of the agents this home knows, by its name in the catalogue (`host.setup.family.<family>`, "Anthropic
+    /// (Claude)"), and a declared list none of them is, as written; never a word the owner types.</summary>
+    List<Row> ReaderOptions(string id, string repo, string value)
+    {
+        var known = units.Fleet.Known.Select(a => Families.Of(a.Id)).ToHashSet(StringComparer.Ordinal);
+        return [.. known.Append(value).Where(f => f.Length > 0).Distinct().Order(StringComparer.Ordinal)
+            .Select(f => Make($"{id}/{f}", "choice", repo, known.Contains(f) ? Say($"host.setup.family.{f}") : Text.Written(f)))];
+    }
 
     /// <summary>Words with parts said in the reader's language (a role, a place) beside their arguments, made new so the depth of their parts is checked.</summary>
     internal static Text Parted(Text text, params (string Name, Words Part)[] parts) => new(new Words(text.Words!.Key, text.Words.Args, parts.ToDictionary(p => p.Name, p => p.Part)), null);

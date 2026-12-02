@@ -107,11 +107,8 @@ public sealed class AccountRows : IRowSource
             {
                 // The agent's own authentication, the one the host's `account sign-in` runs; where it needs the owner it opens a browser.
                 if (Check(press) is { } no) return no;
-                // A sign-in that did not come to pass says its sentence once, in the step it stopped at; only a refusal before any step is the press's. The press
-                // answers at once: an adapter's install and each step after it are the card's phases, and the sign-in runs on, bounded by the fleet's own timeouts.
-                var signing = SignInAsync(id, CancellationToken.None);
-                if (signing.IsCompleted && (await signing).Busy) return new Answer(null, (await signing).Words);
-                _ = signing.ContinueWith(t => t.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);   // a fault leaves its step failed on the card
+                // A sign-in that did not come to pass says its sentence once, in the step it stopped at; only a refusal before any step is the press's.
+                if (await StartSignInAsync(id) is { } busy) return new Answer(null, busy);
             }
             else
                 lock (gate)   // offered and done under one hold, so no refresh slips between
@@ -133,6 +130,17 @@ public sealed class AccountRows : IRowSource
     // A refusal when the row is not shown now or does not offer the verb now; null when it does.
     Answer? Check(Press press) => feed.Find(press.RowId) is not { } row ? Gone(press)
         : row.Acts.Any(a => a.Verb == press.Verb) ? null : Refuse(AccountWords.RefusedVerb, ("verb", press.Verb));
+
+    /// <summary>The sign-in the press and the front desk's yes start, answered at once: an adapter's install and each step after it are the card's phases, and it
+    /// runs on, bounded by the fleet's own timeouts (a fault leaves its step failed on the card). What refuses it before any step (one in flight) is returned;
+    /// an account not known throws <see cref="KeyNotFoundException"/>.</summary>
+    public async Task<Words?> StartSignInAsync(AccountId id)
+    {
+        var signing = SignInAsync(id, CancellationToken.None);
+        if (signing.IsCompleted) return await signing is { Busy: true } busy ? busy.Words : null;
+        _ = signing.ContinueWith(t => t.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+        return null;
+    }
 
     /// <summary>The one sign-in of an account, for the press and for the host's verb: the agent's own authentication (where it needs the owner it opens a
     /// browser, and the owner completes it there), judged here with its words. A second one for an account while one is in flight is refused.

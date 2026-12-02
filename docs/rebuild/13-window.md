@@ -150,7 +150,7 @@ rule and free, of an agent the window signs in; a setting by its key among the s
 `Setup.Roles`. No card names a machine path: a repository's names the folder by its own name and offers *Open folder*, which opens the folder held on the proposal
 through the desktop. A sign-in reads an account not yet added as signed out, so one proposed beside the account's adding is not stale once that is done. A press reaches the desk with the actor of the channel it came through (`Press.By`, which Views sets from the seat), and only the owner's is answered.
 *Yes* reads the proposal's target again (a repository or account of that name, the account's state, the set-up setting's value) and, where it moved, refuses and says
-the proposal is stale; else it runs the very verb or set-up press the window uses (`repo add`, `account add`, `account sign-in`, the setting's `set`, a role's cast as
+the proposal is stale; else it runs the very verb or set-up press the window uses (`repo add`, `account add`, the Studio's sign-in press, which answers at once with the install and each step on the account card, the setting's `set`, a role's cast as
 its set-up setting) as that actor, judged where it always is, and the card settles to what came of it (Done for an answer, Off when stale), the host's log recording who
 proposed it and which owner answered. A yes that is refused puts the card back, and so does one cut short; a setting goes into the repository's set-up draft, and Apply
 stays the owner's held press on the plan. The agent hears each answer, refusal and interruption with the owner's next words. With no agent ready the desk takes no

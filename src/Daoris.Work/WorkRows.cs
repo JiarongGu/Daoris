@@ -153,9 +153,9 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
             if (q.Prompt is { } prompt) rows.Add(Well($"prompt/{q.Id}", "prompt", prompt, Text.Of(WorkWords.PromptTitle)));
             static string n(int count) => count.ToString(System.Globalization.CultureInfo.InvariantCulture);
             if (a.Evidence is { } evidence)   // whole, or past its bound saying how long it was; captioned by what is decided on: a commit to land, a piece, else what was asked to run
-                rows.Add(Well($"evidence/{q.Id}", "evidence", evidence, new Text(a.EvidenceLength is { } whole ? new Words(WorkWords.EvidenceCut, args(("length", n(whole)), ("shown", n(evidence.Length))), asker)
+                rows.Add(Well($"evidence/{q.Id}", "evidence", evidence, new Text(a.EvidenceLength is { } whole ? new Words(WorkWords.EvidenceCut, args(("length", n(whole)), ("shown", n(evidence.Length)), ("lines", n(evidence.Count(c => c == (char)10) + 1))), asker)
                     : a.ActKind switch { Answerers.Land or Answerers.Review => new Words(WorkWords.EvidenceLand), Intake.Publish => new Words(WorkWords.EvidencePiece), SupervisorQuestions.Said => new Words(WorkWords.EvidenceSaid),
-                        _ => new Words(WorkWords.Evidence, null, asker) }, null)));
+                        _ => new Words(WorkWords.Evidence, args(("lines", n(evidence.Count(c => c == (char)10) + 1))), asker) }, null)));   // its lines counted, so none can hide past the well's end
             var requests = (q.Requests ?? []).Select(r => $"request/{r}").ToList();
             if (talking && q.Answer is { } told)   // the answer's words stand here once, where they are its answerer's own, the row saying who answered beneath them; else the row says it
             {
@@ -179,9 +179,12 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
 
     /// <summary>How a question was answered: the outcome and who answered as catalogue words, with the words it was answered with only where <paramref name="said"/>
     /// (they are an agent's or a plugin's own, and no other row says them); one Daoris read rather than its answerer said is said by its reason.</summary>
+    // An agent's answer that told no tier says so in words, never by a stored word: the owner, a job and a plugin have none to tell.
     static Text Answered(QuestionAnswer done, Func<string?, Words> who, bool said) => done.Reason is { } reason
         ? new(new Words(WorkWords.AnswerReason + reason, null, new Dictionary<string, Words> { ["outcome"] = done.Outcome.Worded(), ["by"] = who(done.By) }), null)
-        : Ended(WorkWords.AnswerDetail, WorkWords.AnswerDetailBare, done.Outcome, done.Words, done.By, who, said);
+        : done.Tier is null && who(done.By).Key is var by && (by.StartsWith("actor.agent", StringComparison.Ordinal) || by.StartsWith("actor.holder", StringComparison.Ordinal))
+            ? Ended(WorkWords.AnswerUntold, WorkWords.AnswerUntoldBare, done.Outcome, done.Words, done.By, who, said)
+            : Ended(WorkWords.AnswerDetail, WorkWords.AnswerDetailBare, done.Outcome, done.Words, done.By, who, said);
 
     /// <summary>How an answer or a request ended: the outcome and who ended it, as catalogue words, and the words it was ended with only where <paramref name="said"/>
     /// says they are that actor's own (an agent's or a plugin's) and stand nowhere else; the owner's press and a unit's job say it by the outcome alone, so no English of Daoris's shows.</summary>
