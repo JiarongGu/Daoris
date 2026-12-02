@@ -28,7 +28,7 @@ public sealed class Lines : ILines, IDisposable
         Options = options;
         Clock = options.Clock ?? new SystemClock();
         Folder = Path.Combine(options.State, "lines");
-        rows = new LineRows(() => [.. Open().Select(l => { var (facts, state) = l.Folded; return (l.Id, state, facts, l.Allowed, l.Figures); })], new Deeds(this), Clock, options.Actors.Describe);   // each line folded once a change, not once a refresh
+        rows = new LineRows(() => [.. Open().Select(l => { var (facts, state) = l.Folded; return (l.Id, state, facts, l.Allowed, l.Figures); })], new Deeds(this), Clock, options.Actors.Describe, line => options.Work.QuestionsEarlier(line));   // each line folded once a change, not once a refresh
         self = options.Bus is null ? null : options.Actors.Mint(ActorKind.Job, null, false, new ActorScope("lines"));
         Restore();
         // A line's timer wakes it: what it does then runs on its own (opening a part may take a minute). A timer for a line this home does not hold parks its subject.
@@ -38,7 +38,11 @@ public sealed class Lines : ILines, IDisposable
             return Task.CompletedTask;
         }));
         options.Accounts.Changed += AccountsChanged;
+        options.Work.EarlierChanged += EarlierChanged;
     }
+
+    /// <summary>Work's questions moved a line's count of earlier questions: the lines' rows are built again then (outside Work's call), not at the lines' next change.</summary>
+    void EarlierChanged() => _ = Task.Run(Changed);
 
     /// <summary>An account changed: each line that waits to be placed, or to be handed over, is looked at again (outside the writer's call).</summary>
     void AccountsChanged() => _ = Task.Run(() =>
@@ -154,6 +158,7 @@ public sealed class Lines : ILines, IDisposable
     public void Dispose()
     {
         Options.Accounts.Changed -= AccountsChanged;
+        Options.Work.EarlierChanged -= EarlierChanged;
         woken?.Dispose();
         Life.Cancel();
         foreach (var line in Open()) line.Release();

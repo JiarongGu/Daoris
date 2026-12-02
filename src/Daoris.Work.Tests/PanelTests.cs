@@ -62,8 +62,9 @@ public class PanelTests
         Assert.Contains("Not placed by the synthesis: P2.", answer.Words);
         Assert.Contains("2 of 4", answer.Words);
         Assert.Contains("does not read", answer.Words);   // why one was left out, said to the builder
-        var unread = work.Bus.Journal().Where(p => p.Kind == "question.asked@1").Select(p => work.QuestionOf(p.Subject)!).Single(q => q.Asked.Agent == "gemini").Answer!;
-        Assert.Equal((Outcome.Broken, """[{"idea":"half a proposal"}]"""), (unread.Outcome, unread.Words));   // the holder's own words are its question's answer, never Daoris's
+        var asked = work.Bus.Journal().Where(p => p.Kind == "question.asked@1").Select(p => work.QuestionOf(p.Subject)!).ToList();
+        var unread = asked.Single(q => q.Asked.Agent == "gemini").Answer!;
+        Assert.Equal((Outcome.Broken, """[{"idea":"half a proposal"}]""", "refused"), (unread.Outcome, unread.Words, asked.Single(q => q.Asked.Agent == "qwen").Answer!.Reason));   // the holder's own words are its question's answer; a row that failed ends its own by its reason
     }
 
     [Fact]

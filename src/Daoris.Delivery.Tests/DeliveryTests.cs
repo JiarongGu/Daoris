@@ -28,8 +28,10 @@ public class DeliveryTests
         Assert.Equal(commit, ((Landed)facts[2]).Witness);
         Assert.Equal(commit, ((Submitted)facts[1]).Candidate.Commit);
         var row = Assert.Single(await rig.Rows(1));
-        Assert.Equal((RowState.Done, "quest work"), (row.State, row.Subject));   // the run names its quest by Subject; its own words head the card
+        Assert.Equal((RowState.Done, "quest work", false), (row.State, row.Subject, rig.Delivery.Gone(run.Value)));   // the run names its quest by Subject; its own words head the card
         await rig.Delivery.StartAsync(Rig.Id, "next", "next", Bound);   // the only copy this repository may hold was freed
+        rig.Clock.Now += TimeSpan.FromDays(1) + TimeSpan.FromMinutes(1);
+        Assert.Equal((false, true), ((await rig.Rows(1)).Any(r => r.Id == run.Value), rig.Delivery.Gone(run.Value)));   // a day after it finished its row is gone, and a question about it with it
     }
 
     [Fact]

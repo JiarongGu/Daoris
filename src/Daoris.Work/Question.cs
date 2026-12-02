@@ -45,6 +45,22 @@ public sealed record Question
     public IReadOnlyList<string>? Makers { get; init; }
     /// <summary>The agent kind of the one row of its role it is put to (a panel's question): its holder's failure is its answer, never a move up its line.</summary>
     public string? Agent { get; init; }
+    /// <summary>What the owner decides on, as its asker wrote it (a permission ask's tool and its whole input, a landing's repository and commit, a piece's title and
+    /// brief): their card shows it in a well, whole up to <see cref="EvidenceCap"/> characters; one longer is cut to that bound when asked, and
+    /// <see cref="EvidenceLength"/> keeps how long it was, which the card says. With <see cref="ActKind"/> the card is said in the policy's words, never in
+    /// <see cref="What"/>, which is the holder's.</summary>
+    public string? Evidence { get; init; }
+    /// <summary>How many characters the evidence had where it was cut to its bound; null where it is whole.</summary>
+    [System.Text.Json.Serialization.JsonInclude]
+    public int? EvidenceLength { get; internal init; }
+    /// <summary>The bound of what a card shows of the evidence, 64 Ki characters: a safety bound, not a summary.</summary>
+    public const int EvidenceCap = 64 * 1024;
+    /// <summary>The places the act names, relative to the asker's copy, as the owner's card says them.</summary>
+    public string? Places { get; init; }
+
+    /// <summary>The question as it is kept: its evidence cut to its bound (never inside a surrogate pair), saying how long it was.</summary>
+    internal Question Bounded() => Evidence is { Length: > EvidenceCap } whole
+        ? this with { Evidence = whole[..(char.IsHighSurrogate(whole[EvidenceCap - 1]) ? EvidenceCap - 1 : EvidenceCap)], EvidenceLength = whole.Length } : this;
 
     /// <summary>Also run when a question is asked, so a copy made with `with` is held to the same words.</summary>
     internal void Check()
@@ -59,8 +75,15 @@ public sealed record Question
 }
 
 /// <summary>How a question ended; Tier is what the answering session reported (`owner` for the owner); Requests the bus requests it opened, in order, whose rows
-/// stand under a call that asked it.</summary>
-public sealed record QuestionAnswer(QuestionId Id, Outcome Outcome, string Words, string By, string Tier, IReadOnlyList<string>? Requests = null);
+/// stand under a call that asked it. Reason is set where Daoris read the answer rather than its answerer saying it (`unreadable`, `repeated`, `broke`) or ended it
+/// itself: at its deadline (`deadline`), or where the one holder a panel's question was put to could not answer (its reason, as <see cref="Tried"/> words it). The
+/// row says it by the catalogue's `work.answer.&lt;reason&gt;`, never by the words, which are the asker's to read.</summary>
+public sealed record QuestionAnswer(QuestionId Id, Outcome Outcome, string Words, string By, string Tier, IReadOnlyList<string>? Requests = null, string? Reason = null);
+
+/// <summary>A holder a question could not stand at, and why, as a reason the catalogue words (`work.tried.<reason>`): nobody is cast there (`unset`), the casting
+/// cannot be read (`unreadable`), its run was refused (`refused`), ran out of time (`timed-out`), did not start (`not-started`) or failed (`fault`), or no
+/// answer came within its turn (`turn`).</summary>
+public sealed record Tried(string Role, string Place, string Reason);
 
 /// <summary>Who a role is cast to: its agent kind and account rule (`any` or an account), the model and effort it asks for when the row
 /// names them and its access (`restricted` (the default): the agent's approval mode, whose asks the judge answers; `full`: its no-ask mode), at the place the cast row names.</summary>

@@ -33,6 +33,14 @@ internal static class StoryRows
             // An agent's words (or any other speaker's) name who spoke and the tier that ran; the owner's are the owner's; the rest of the story is steps and short lines.
             var turn = fact as TurnEnded;
             var shape = fact switch { Said { By: LinesOptions.Owner } => Shape.SaidOwner, Said => Shape.SaidAgent, TurnEnded => Shape.SaidAgent, _ => Shape.Rule };
+            if (fact is Said { By: "lines", Key: { } nudge })
+            {
+                // Daoris's nudge is one line in the reader's language that says what it reminded the builder of, opening to the words it was told, as written.
+                var told = $"said/{line}/{i.ToString("D6", CultureInfo.InvariantCulture)}";
+                yield return new Row($"story/{line}/{i.ToString("D6", CultureInfo.InvariantCulture)}", StoryKind, 0, Say("lines.story." + nudge), null, RowState.Idle, null, at, null, [], new Evidence("said", at, null), [told], Shape.Fold, Class: Class(fact));
+                yield return new Row(told, StoryKind, 0, title, detail, RowState.Idle, null, at, null, [], new Evidence("said", at, null), [], Shape.SaidAgent);
+                continue;
+            }
             if (turn is not null && agents.TryGetValue(turn.Part, out var agent)) detail = Text.Written(agent);
             var number = i.ToString("D6", CultureInfo.InvariantCulture);
             var evidence = new Evidence("read", at, turn is not null ? tiers.GetValueOrDefault(turn.Part) : null);

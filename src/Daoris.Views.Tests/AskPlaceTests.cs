@@ -15,7 +15,7 @@ public class AskPlaceTests
 
     static Row[] Rows() =>
     [
-        R("ask/a1", "ask", 0, RowState.Working, title: Text.Written("export it and say so"), detail: Text.Of("work.ask.progress"), children: ["quest/q1", "quest/q2", "quest/q3"]),
+        R("ask/a1", "ask", 0, RowState.Working, title: Text.Written("export it and say so"), detail: Text.Of("work.ask.progress"), figures: new Dictionary<string, long> { ["questions-earlier"] = 4 }, children: ["quest/q1", "quest/q2", "quest/q3"]),
         R("ask/a0", "ask", -60, RowState.Done, title: Text.Written("an older ask")),
         R("quest/q1", "quest", 1, RowState.Working, @class: "api", title: Text.Written("Add export")),
         R("quest/q2", "quest", 2, RowState.Waiting, @class: "docs", title: Text.Written("Add docs"), waits: Text.Of("work.waits.taker")),
@@ -48,6 +48,8 @@ public class AskPlaceTests
         Assert.Equal(["section/ask", "section/words", "section/needs", "section/lanes", "section/waits"], page.Regions.Single(r => r.Id == "region/main").Sections.Select(s => s.Id));
         var words = Extra(page, "words/a1");
         Assert.Equal((Shape.SaidOwner, "export it and say so"), (words.Shape, words.Title.Authored));
+        var earlier = Extra(page, Section(page, "section/ask").Members[^1]).Title.Words!;   // the questions about the ask no row shows, counted under its header
+        Assert.Equal(("views.questions.earlier", "4"), (earlier.Key, earlier.Args!["count"]));
         Assert.Equal(["need/a1/0"], Section(page, "section/needs").Members);
         Assert.Equal(("session/q1", null), (Extra(page, "proof/a1/0/q1").Opens, Extra(page, "proof/a1/0/q2").Opens));
     }

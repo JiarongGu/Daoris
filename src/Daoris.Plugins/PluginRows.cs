@@ -40,15 +40,15 @@ sealed class PluginRows(Plugins plugins, IClock clock) : IRowSource
         var id = press.RowId.StartsWith("plugin/", StringComparison.Ordinal) ? press.RowId["plugin/".Length..] : "";
         try
         {
-            if (press.Verb is not ("on" or "off") || plugins.Get(id) is not { } plugin) throw Manifest.Refuse($"no plugin row offers {press.Verb}");
+            if (press.Verb is not ("on" or "off") || plugins.Get(id) is not { } plugin) throw Manifest.Refuse($"no plugin row offers {press.Verb}", "plugins.refused.verb", ("verb", press.Verb));
             var on = press.Verb == "on";
             lock (gate)
                 if (on && press.Version != shown.GetValueOrDefault(press.RowId).Row?.Version)   // on grants what the row the owner read declares
-                    throw Manifest.Refuse($"{id} changed since its row was read: read what it declares again");
+                    throw Manifest.Refuse($"{id} changed since its row was read: read what it declares again", "plugins.refused.changed", ("plugin", id));
             plugins.Switch(id, on, press.By ?? Actor.Anonymous, on ? plugin.Granted : null);
             lock (gate) return Task.FromResult(new Answer(shown[press.RowId].Row, null));
         }
-        catch (PluginRefusedException e) { return Task.FromResult(new Answer(null, new Words("plugins.refused", new Dictionary<string, string> { ["why"] = e.Message }))); }
+        catch (PluginRefusedException e) { return Task.FromResult(new Answer(null, e.Reason)); }
     }
 
     /// <summary>Reads every plugin again and tells the watchers each row whose state, version or act changed. It asks the plugins unit whether one runs
@@ -80,13 +80,14 @@ sealed class PluginRows(Plugins plugins, IClock clock) : IRowSource
     }
 
     /// <summary>What the plugin declares, as its row names it, which switching it on grants: the entries of its surface (`routes/land`), and apart from them how
-    /// it signs in: the owner's secrets it reads, each with what it is for, and the CLIs whose own login it uses.</summary>
+    /// it signs in: the owner's secrets it reads, each with what it is for, and the CLIs whose own login it uses. Where its installed manifest no longer reads,
+    /// why, in the catalogue's words (its message is the log's).</summary>
     Text Detail(PluginState p)
     {
         var args = new Dictionary<string, string> { ["version"] = p.Version };
         Manifest manifest;
         try { manifest = plugins.Installed(p.Id); }
-        catch (PluginRefusedException e) { return Text.Of("plugins.version", new Dictionary<string, string>(args) { ["declares"] = e.Message }); }
+        catch (PluginRefusedException e) { return new(new Words("plugins.version.unread", args, new Dictionary<string, Words> { ["why"] = e.Reason }), null); }
         args["declares"] = string.Join(", ", manifest.Surface.Keys.Where(k => !k.StartsWith("secrets/", StringComparison.Ordinal) && !k.StartsWith("cli/", StringComparison.Ordinal)).Order(StringComparer.Ordinal));
         var (secrets, cli) = (string.Join("; ", manifest.Asks().Select(a => $"{a.Name} ({a.For})")), string.Join(", ", manifest.Of("cli")));
         if (secrets.Length + cli.Length == 0) return Text.Of("plugins.version", args);
@@ -144,12 +145,12 @@ sealed class ServedRows(Plugins plugins, Func<string?, Words> describe) : IRowSo
         lock (gate) found = held.SelectMany(e => e.Value.Rows.Select(r => (e.Key.Plugin, e.Key.Entry, r.Row, r.Own))).FirstOrDefault(r => r.Row.Id == press.RowId);
         try
         {
-            if (found.Row is null || !found.Row.Offers(press.Verb)) throw Manifest.Refuse($"no plugin row offers {press.Verb}");
+            if (found.Row is null || !found.Row.Offers(press.Verb)) throw Manifest.Refuse($"no plugin row offers {press.Verb}", "plugins.refused.verb", ("verb", press.Verb));
             if (press.Version is { } seen && seen != found.Row.Version) return Task.FromResult(new Answer(null, new Words("plugins.row.moved")));
             plugins.PressRow(found.Plugin, found.Entry, found.Own, press.Verb, press.By ?? Actor.Anonymous);
             return Task.FromResult(new Answer(found.Row, null));
         }
-        catch (PluginRefusedException e) { return Task.FromResult(new Answer(null, new Words("plugins.refused", new Dictionary<string, string> { ["why"] = e.Message }))); }
+        catch (PluginRefusedException e) { return Task.FromResult(new Answer(null, e.Reason)); }
     }
 
     /// <summary>The entry's rows become those the plugin's answer gave; an answer past the bounds, or with a row this unit does not draw, changes nothing and is

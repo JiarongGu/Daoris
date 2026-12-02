@@ -72,6 +72,7 @@
   "views.rail.card.calls": { "en": "Calls", "zh": "调用" },
   "views.rail.calls.open": { "en": "{count} open", "zh": "{count} 个未结" },
   "views.rail.calls.earlier": { "en": "{count} earlier calls", "zh": "更早的调用 {count} 个" },
+  "views.questions.earlier": { "en": "{count} earlier questions", "zh": "更早的提问 {count} 个" },
   "views.studio.plugin-rows": { "en": "From plugins", "zh": "来自插件" },
   "views.rail.progress": { "en": "{done} of {total} done", "zh": "已完成 {done} / {total}" },
   "views.rail.changes": { "en": "+{added} −{removed}", "zh": "+{added} −{removed}" },

@@ -57,8 +57,7 @@ test('a worktree holding a link to a folder is removed and the folder keeps ever
   mkdirSync(join(tree, 'web'));
   link(shared, join(tree, 'web', 'node_modules'));
   const result = removeWorktree(repo, tree);
-  assert.equal(result.ok, true, result.why);
-  assert.equal(result.links.length, 2);
+  assert.deepEqual([result.ok, result.links.length], [true, 2], result.why);
   assert.equal(existsSync(tree), false);
   assert.deepEqual(readdirSync(shared).sort(), ['a.txt', 'deep']);
   assert.equal(existsSync(join(shared, 'deep', 'b.txt')), true);
@@ -81,9 +80,7 @@ test('a dangling link is removed', () => {
   link(gone, join(tree, 'node_modules'));
   rmSync(gone, { recursive: true });
   const result = removeWorktree(repo, tree);
-  assert.equal(result.ok, true, result.why);
-  assert.equal(existsSync(tree), false);
-  assert.equal(existsSync(join(shared, 'a.txt')), true);
+  assert.deepEqual([result.ok, existsSync(tree), existsSync(join(shared, 'a.txt'))], [true, false, true], result.why);
 });
 
 test('a link that cannot be removed stops the removal before git removes anything', () => {
@@ -129,8 +126,7 @@ test('a worktree holding a path past 260 characters is removed whole, its link a
   mkdirSync(long(deep), { recursive: true });
   writeFileSync(long(join(deep, 'leaf.txt')), 'leaf');
   const result = removeWorktree(repo, tree, { force: true });
-  assert.equal(result.ok, true, result.why);
-  assert.equal(result.links.length, 1);
+  assert.deepEqual([result.ok, result.links.length], [true, 1], result.why);
   assert.equal(existsSync(tree), false);
   assert.deepEqual(readdirSync(shared).sort(), ['a.txt', 'deep']);
   assert.equal(existsSync(join(shared, 'deep', 'b.txt')), true);
@@ -138,13 +134,16 @@ test('a worktree holding a path past 260 characters is removed whole, its link a
   assert.doesNotMatch(git(repo, 'worktree', 'list'), /case\d+\/tree/);
 });
 
-test('a worktree with changes is kept unless forced', () => {
-  const { repo, tree } = fixture();
+test('a worktree with changes is kept unless forced, and a path that is none of the repository\'s worktrees, the main checkout among them, is refused naming those there are', () => {
+  const { repo, tree, shared } = fixture();
+  const stray = removeWorktree(repo, join(repo, 'side'));   // a branch's name where a worktree's path belongs
+  assert.ok(!stray.ok && /case\d+[\\/]tree/.test(stray.why), stray.why);
+  link(shared, join(repo, 'node_modules'));
+  const main = removeWorktree(tree, repo);   // `--repo <a worktree>`: the main checkout is still none of its worktrees, and nothing under it is touched
+  assert.ok(!main.ok && lstatSync(join(repo, 'node_modules')).isSymbolicLink() && existsSync(join(repo, 'tracked.txt')), main.why);
   writeFileSync(join(tree, 'tracked.txt'), 'changed\n');
   const refused = removeWorktree(repo, tree);
-  assert.equal(refused.ok, false);
-  assert.equal(existsSync(tree), true);
+  assert.deepEqual([refused.ok, existsSync(tree)], [false, true]);
   const forced = removeWorktree(repo, tree, { force: true });
-  assert.equal(forced.ok, true, forced.why);
-  assert.equal(existsSync(tree), false);
+  assert.deepEqual([forced.ok, existsSync(tree)], [true, false], forced.why);
 });

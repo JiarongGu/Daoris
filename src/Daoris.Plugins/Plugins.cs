@@ -96,7 +96,7 @@ public sealed partial class Plugins : IRoutes, IAsyncDisposable
         var manifest = Manifest.Read(source);
         lock (gate)
         {
-            if (Get(manifest.Id) is not null) throw Manifest.Refuse($"a plugin named {manifest.Id} is installed: update it instead");
+            if (Get(manifest.Id) is not null) throw Manifest.Refuse($"a plugin named {manifest.Id} is installed: update it instead", "plugins.refused.installed", ("plugin", manifest.Id));
             Install(source, manifest.Id);
             facts.Append(new PluginFact("added", manifest.Id, by.Id, source, manifest.Version, manifest.Digest));
         }
@@ -110,7 +110,7 @@ public sealed partial class Plugins : IRoutes, IAsyncDisposable
     {
         Seat(by, on ? "switch a plugin on" : "switch a plugin off");
         var plugin = Known(id);
-        if (on && digest != plugin.Granted) throw Manifest.Refuse($"{id} goes on with the digest of what it declares, as `plugin on {id}` shows it");
+        if (on && digest != plugin.Granted) throw Manifest.Refuse($"{id} goes on with the digest of what it declares, as `plugin on {id}` shows it", "plugins.refused.digest", ("plugin", id));
         if (plugin.On == on) return;
         facts.Append(new PluginFact("switched", id, by.Id, On: on));
         if (!on) Stop(id, "switched off");
@@ -135,7 +135,7 @@ public sealed partial class Plugins : IRoutes, IAsyncDisposable
         Seat(by, "accept a plugin's update");
         var plugin = Known(id);
         var offered = Manifest.Read(plugin.Source);
-        if (offered.Digest != digest) throw Manifest.Refuse($"{id}'s source changed since its update was shown: update it again to see what it changes");
+        if (offered.Digest != digest) throw Manifest.Refuse($"{id}'s source changed since its update was shown: update it again to see what it changes", "plugins.refused.source", ("plugin", id));
         Apply(plugin, offered, by);
         return Get(id)!;
     }
@@ -167,7 +167,7 @@ public sealed partial class Plugins : IRoutes, IAsyncDisposable
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            throw Manifest.Refuse($"{id}'s folder could not be copied, and what was installed stands: {e.Message}");
+            throw Manifest.Refuse($"{id}'s folder could not be copied, and what was installed stands: {e.Message}", "plugins.refused.copy", ("plugin", id));
         }
         DataOf(id);
     }
@@ -191,17 +191,17 @@ public sealed partial class Plugins : IRoutes, IAsyncDisposable
     Manifest Serving(string id)
     {
         var plugin = Known(id);
-        if (!plugin.On) throw Manifest.Refuse($"the plugin {id} is off: the owner switches it on");
+        if (!plugin.On) throw Manifest.Refuse($"the plugin {id} is off: the owner switches it on", "plugins.refused.off", ("plugin", id));
         var manifest = Installed(id);
-        if (manifest.Digest != plugin.Granted) throw Manifest.Refuse($"the plugin {id}'s surface is not the one granted: the owner accepts its update first");
+        if (manifest.Digest != plugin.Granted) throw Manifest.Refuse($"the plugin {id}'s surface is not the one granted: the owner accepts its update first", "plugins.refused.surface", ("plugin", id));
         return manifest;
     }
 
-    PluginState Known(string id) => Get(id) ?? throw Manifest.Refuse($"no plugin named {id} is installed");
+    PluginState Known(string id) => Get(id) ?? throw Manifest.Refuse($"no plugin named {id} is installed", "plugins.refused.unknown", ("plugin", id));
 
     static void Seat(Actor by, string what)
     {
-        if (by.Kind != ActorKind.Owner) throw Manifest.Refuse($"only the owner, at the seat, may {what}");
+        if (by.Kind != ActorKind.Owner) throw Manifest.Refuse($"only the owner, at the seat, may {what}", "plugins.refused.owner");
     }
 
     Dictionary<string, PluginState> Fold() => facts.Fold(new Dictionary<string, PluginState>(), (all, f) =>

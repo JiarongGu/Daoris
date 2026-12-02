@@ -48,15 +48,28 @@ public class PluginsTests
 
         Assert.False(rig.Plugins.Add(source, rig.Owner).On);
         Assert.Throws<PluginRefusedException>(() => rig.Perform());
-        Assert.Throws<PluginRefusedException>(() => rig.Plugins.Switch("stub", true, rig.Agent, rig.Plugins.Installed("stub").Digest));
+        Assert.Equal("plugins.refused.owner", Assert.Throws<PluginRefusedException>(() => rig.Plugins.Switch("stub", true, rig.Agent, rig.Plugins.Installed("stub").Digest)).Reason.Key);
         Assert.Throws<PluginRefusedException>(() => rig.Plugins.Switch("stub", true, rig.Owner, "a digest it was never shown"));
         Assert.False(rig.Plugins.Get("stub")!.On);
 
         var row = await rig.Row("stub");   // what it declares, which its row's switch grants as the row was read
         Assert.Contains("routes/land", row.Detail!.Words!.Args!["declares"]);
-        Assert.NotNull((await rig.Plugins.Rows.PressAsync(new Press(row.Id, "on", null, row.Version - 1, rig.Owner), Rig.Bound)).Refusal);
+        var stale = (await rig.Plugins.Rows.PressAsync(new Press(row.Id, "on", null, row.Version - 1, rig.Owner), Rig.Bound)).Refusal!;
+        Assert.Equal(("plugins.refused.changed", "stub"), (stale.Key, stale.Args!["plugin"]));   // a refusal is the catalogue's words, never English made here
         Assert.Null((await rig.Plugins.Rows.PressAsync(new Press(row.Id, "on", null, row.Version, rig.Owner), Rig.Bound)).Refusal);
         Assert.Equal(Outcome.Pass, (await rig.Land()).Outcome);
+    }
+
+    [Fact]
+    public async Task A_plugin_whose_installed_manifest_no_longer_reads_says_why_on_its_row_in_the_catalogues_words()
+    {
+        await using var rig = new Rig();
+        rig.Plugins.Add(rig.Source(Rig.Manifest("ok")), rig.Owner);
+        File.WriteAllText(Path.Combine(rig.Sub("plugins/stub"), "app", "plugin.json"), "{ cut");
+        await rig.Restart();   // its row read afresh
+
+        var detail = (await rig.Row("stub")).Detail!.Words!;
+        Assert.Equal(("plugins.version.unread", "1.0.0", true), (detail.Key, detail.Args!["version"], detail.Parts!["why"].Key.StartsWith("plugins.refused.", StringComparison.Ordinal)));
     }
 
     [Fact]

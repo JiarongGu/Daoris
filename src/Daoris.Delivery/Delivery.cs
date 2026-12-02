@@ -364,15 +364,22 @@ public sealed partial class Delivery : IDelivery, IDisposable
         catch (InvalidOperationException) { return null; }
     }
 
+    /// <summary>Whether a run's row has left the window (it finished more than a day ago), as the last build of the rows found it: what was asked about the run
+    /// leaves with it.</summary>
+    public bool Gone(string run) => gone.Contains(run);
+
+    volatile IReadOnlySet<string> gone = new HashSet<string>();
+
     IReadOnlyList<Row> BuildRows()
     {
         var built = new List<Row>();
+        var left = new HashSet<string>();
         foreach (var id in RunIds())
         {
             RunState run;
             try { run = Fold(id); }
             catch (InvalidOperationException) { continue; }   // a log with no copy taken is not a run
-            if (run.Freed && clock.Now - run.FreedAt > Finished) continue;
+            if (run.Freed && clock.Now - run.FreedAt > Finished && left.Add(id)) continue;
             var queue = options.Leases.Of(LandKind(run.Taken.Repo, run.Taken.Line));
             var place = queue.FirstOrDefault(v => v.Holder == id)?.Place ?? 0;
             var requirements = Requirements(run);
@@ -387,6 +394,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
             built.AddRange(DeliveryRows.Actors(id, run, requirements));
             if (options.Bus is { } bus && DeliveryRows.Route(id, run, bus.Request) is { } call) built.Add(call);
         }
+        gone = left;
         return built;
     }
 }

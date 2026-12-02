@@ -23,7 +23,12 @@ public class PermissionTests
         return (line, copy, ask => request.AskPermission(ask, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(60)));
     }
 
-    static Task<Row> QuestionAbout(World world, string words) => World.RowWhere(world.WorkRows("question"), r => r.Title.Authored?.Contains(words) == true);
+    /// <summary>The question whose evidence (what the builder asked to run, as the owner's card shows it) holds the words.</summary>
+    static async Task<Row> QuestionAbout(World world, string words)
+    {
+        var seen = await World.RowWhere(world.WorkRows("question"), r => r.Kind == "evidence" && r.Title.Authored?.Contains(words) == true);
+        return await World.RowWhere(world.WorkRows("question"), r => r.Id == "question/" + seen.Id["evidence/".Length..]);
+    }
 
     static async Task Propose(World world, params RiskRow[] rows)
     {
@@ -58,6 +63,7 @@ public class PermissionTests
         var asking = ask(new PermissionAsk(tool, detail));
         var question = await QuestionAbout(world, detail);
         Assert.Equal(RowState.NeedsYou, question.State);
+        Assert.Equal((true, false), (question.Title.Words!.Key.StartsWith("work.kind.", StringComparison.Ordinal), System.Text.Json.JsonSerializer.Serialize(question).Contains("YES")));   // the owner's card speaks the policy's words; YES and NO are the holder's
         await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.State == RowState.NeedsYou);
         Assert.False(asking.IsCompleted);
 
@@ -72,13 +78,15 @@ public class PermissionTests
     }
 
     [Fact]
-    public async Task The_owners_yes_allows_the_ask_once()
+    public async Task The_owners_yes_allows_the_ask_once_and_its_card_shows_what_was_asked_to_run_whole_the_copy_relative_and_the_home_as_a_tilde()
     {
         using var world = new World();
-        var (_, _, ask) = await Open(world);
+        var (_, copy, ask) = await Open(world);
+        string Input(string at, string home) => System.Text.Json.JsonSerializer.Serialize(new { command = $"git push --force origin main {new string('x', 5000)} {at}build {home}notes" });
 
-        var asking = ask(new PermissionAsk("Bash", """{"command":"git push --force origin main"}"""));
+        var asking = ask(new PermissionAsk("Bash", Input(copy + Path.DirectorySeparatorChar, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) + Path.DirectorySeparatorChar)));
         var question = await QuestionAbout(world, "git push --force");
+        Assert.Equal("Bash " + Input("", "~" + Path.DirectorySeparatorChar), (await World.RowWhere(world.WorkRows("question"), r => r.Id == "evidence/" + question.Id["question/".Length..])).Title.Authored);   // as written, but the copy relative and the home `~`: the one exception 09-rows.md makes, rows never leaving the desktop
         await world.Work.AnswerAsync(new QuestionId(question.Id["question/".Length..]), Outcome.Pass, "go on", world.Actors.Owner, World.Bound);
 
         Assert.Equal(VerdictKind.AllowOnce, (await asking).Kind);
@@ -243,7 +251,7 @@ public class PermissionTests
         var verdict = await ask(new PermissionAsk("Teleport", $$"""{"to":"stub:say {{said}}"}"""));
 
         Assert.Equal(expected, verdict.Kind);
-        var held = await World.RowWhere(world.WorkRows("question"), r => r.Title.Authored!.Contains("Teleport"));
+        var held = await QuestionAbout(world, "Teleport");
         Assert.NotEqual(RowState.NeedsYou, held.State);   // a role's question never needed the owner
     }
 
@@ -265,9 +273,12 @@ public class PermissionTests
     }
 
     [Fact]
-    public async Task A_full_builder_starts_in_the_agents_no_ask_mode_and_no_ask_is_raised_or_judged()
+    public async Task A_full_builder_starts_in_the_agents_no_ask_mode_and_no_ask_is_raised_or_judged_and_a_harness_with_no_such_mode_refuses_a_full_start_with_its_reason()
     {
         using var world = new World();
+        var refused = await Assert.ThrowsAsync<ArgumentException>(() => world.Fleet.StartAsync(
+            new StartRequest(AgentId.OpenAiCompatible, null, world.Scratch.Sub("x"), "hi", null, null, null, [], (_, _) => Task.FromResult(PermissionVerdict.AllowOnce), RunMode.Full), World.Bound));
+        Assert.Contains("no-ask mode", refused.Message);
         Cast(world, """{"role":"build","place":"machine","agent":"stub","account":"any","access":"full"}""");
         var line = await world.Start("Ask", "stub:allowkeys");
 
@@ -293,19 +304,10 @@ public class PermissionTests
         Cast(world, """{"role":"build","place":"machine","agent":"stub","account":"any"}""");   // no access named: restricted
 
         var line = await world.Start("Ask", "stub:allowkeys");
-        var question = await World.RowWhere(world.WorkRows("question"), r => r.Title.Authored!.Contains("Write"));   // the stub's ask names no place: unclassed, the permissions role's; nobody holds it here, so it is the final exit
+        var question = await QuestionAbout(world, "Write");   // the stub's ask names no place: unclassed, the permissions role's; nobody holds it here, so it is the final exit
 
         Assert.Equal(RowState.NeedsYou, question.State);
         Assert.Equal(RunMode.Build, world.Spy.Started.First(r => r.Prompt.Contains("stub:allowkeys")).Mode);
         Assert.False(File.Exists(Path.Combine(world.StubHome, "mode")));
-    }
-
-    [Fact]
-    public async Task A_harness_with_no_no_ask_mode_refuses_a_full_start_with_its_reason()
-    {
-        using var world = new World();
-        var refused = await Assert.ThrowsAsync<ArgumentException>(() => world.Fleet.StartAsync(
-            new StartRequest(AgentId.OpenAiCompatible, null, world.Scratch.Sub("x"), "hi", null, null, null, [], (_, _) => Task.FromResult(PermissionVerdict.AllowOnce), RunMode.Full), World.Bound));
-        Assert.Contains("no-ask mode", refused.Message);
     }
 }

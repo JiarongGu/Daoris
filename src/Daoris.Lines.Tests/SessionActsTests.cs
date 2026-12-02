@@ -127,7 +127,8 @@ public class SessionActsTests
 
         Assert.Equal(50, calls.Count);   // the newest fifty, so a long line re-sends no more
         Assert.Equal(("word 10", "word 59"), (calls[0].Title.Words?.Args?["words"], calls[^1].Title.Words?.Args?["words"]));
-        Assert.Equal(10, LineRows.Describe("q", Of(facts)).First().Figures?["calls-earlier"]);
+        var figures = LineRows.Describe("q", Of(facts), questionsEarlier: 3).First().Figures!;
+        Assert.Equal((10L, 3L), (figures["calls-earlier"], figures["questions-earlier"]));   // and the questions about it Work no longer shows
     }
 }
 

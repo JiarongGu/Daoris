@@ -74,11 +74,11 @@ public sealed partial class Plugins
 
     public string Ask(string kind, RouteCall call, string subject, Actor asker, DateTimeOffset deadline)
     {
-        if (kind is not (RouteCall.Perform or RouteCall.State)) throw Manifest.Refuse($"'{kind}' is not a route's request");
+        if (kind is not (RouteCall.Perform or RouteCall.State)) throw Manifest.Refuse($"'{kind}' is not a route's request", "plugins.refused.route-kind", ("kind", kind));
         var slash = call.Route.IndexOf('/');
-        if (slash <= 0) throw Manifest.Refuse($"'{call.Route}' is not <plugin>/<route>");
+        if (slash <= 0) throw Manifest.Refuse($"'{call.Route}' is not <plugin>/<route>", "plugins.refused.route-name", ("route", call.Route));
         var id = call.Route[..slash];
-        if (!Serving(id).Surface.ContainsKey("routes/" + call.Route[(slash + 1)..])) throw Manifest.Refuse($"the plugin {id} declares no route '{call.Route[(slash + 1)..]}'");
+        if (!Serving(id).Surface.ContainsKey("routes/" + call.Route[(slash + 1)..])) throw Manifest.Refuse($"the plugin {id} declares no route '{call.Route[(slash + 1)..]}'", "plugins.refused.route", ("plugin", id), ("route", call.Route[(slash + 1)..]));
         var request = options.Bus.Open(new Request(Answerer + id, deadline, subject), asker);
         var frame = new JsonObject { ["request"] = request, ["key"] = call.Key, ["kind"] = kind, ["subject"] = subject, ["actor"] = asker.Id, ["body"] = JsonSerializer.SerializeToNode(call, Web) };
         try { Deliver(id, frame, request); }
@@ -288,8 +288,8 @@ public sealed partial class Plugins
     /// <summary>The secret's value for the plugin whose surface, switched on and granted, asks for it by name; refused, saying why, where it does not or none is set.</summary>
     string Hand(Running r, string name)
     {
-        if (!Serving(r.Id).Surface.ContainsKey("secrets/" + name)) throw Manifest.Refuse($"the plugin {r.Id} was not granted the secret {name}: its manifest does not ask for it");
-        var value = options.Secrets?.Read(name) ?? throw Manifest.Refuse($"the secret {name} that the plugin {r.Id} asks for is not set: keep it in the Studio's Secrets");
+        if (!Serving(r.Id).Surface.ContainsKey("secrets/" + name)) throw Manifest.Refuse($"the plugin {r.Id} was not granted the secret {name}: its manifest does not ask for it", "plugins.refused.secret", ("plugin", r.Id), ("name", name));
+        var value = options.Secrets?.Read(name) ?? throw Manifest.Refuse($"the secret {name} that the plugin {r.Id} asks for is not set: keep it in the Studio's Secrets", "plugins.refused.unset", ("plugin", r.Id), ("name", name));
         lock (gate) handed[value] = name;
         return value;
     }

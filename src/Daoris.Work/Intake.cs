@@ -109,7 +109,10 @@ public sealed class Intake : IDisposable
             var question = new Question($"{asked.Asker}/{piece.Title}", "none", owner ? null : verdict.Role, owner, $"Publish a piece of the ask in {piece.Repo}, a repository the owner did not name: {piece.Title}",
                 $"the quest is published in {piece.Repo} and its line starts", $"the piece is not published; where no piece of the ask is, the ask becomes one quest for {routing.Named}",
                 "the ask's row on the Asks page", "the intake's routing of the ask", work.PastVacancy(time.Now), ask.Value)
-            { Place = place, ActKind = Publish, Detail = piece.Brief, Makers = [answer.By], Routing = routing with { Title = piece.Title, Brief = piece.Brief, Repo = piece.Repo } };
+            {
+                Place = place, ActKind = Publish, Detail = piece.Brief, Evidence = $"{piece.Title}\n{piece.Brief}", Makers = [answer.By],   // the owner decides on the piece as the intake wrote it
+                Routing = routing with { Title = piece.Title, Brief = piece.Brief, Repo = piece.Repo },
+            };
             var asker = work.Actors.Mint(ActorKind.Job, null, false, new ActorScope(Role));
             try { await work.AskAsync(question, asker, ct); }
             catch { work.Actors.End(asker, "not asked"); throw; }
