@@ -92,6 +92,19 @@
       }
     },
     {
+      "id": "secrets",
+      "paths": [
+        "src/Daoris.Secrets/"
+      ],
+      "tests": [
+        "src/Daoris.Secrets.Tests/"
+      ],
+      "ceiling": {
+        "production": 400,
+        "tests": 500
+      }
+    },
+    {
       "id": "exchange",
       "paths": [
         "src/Daoris.Exchange/"

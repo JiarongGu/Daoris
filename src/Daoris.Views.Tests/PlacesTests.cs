@@ -83,6 +83,7 @@ public class PlacesTests
         Assert.Equal(["composer/account"], accounts.Lead);
         Assert.Equal(["acct-a", "acct-b"], accounts.Members);
         Assert.Equal(["composer/repository"], Region(studio, "region/main").Sections.Single(s => s.Id == "section/repositories").Lead);
+        Assert.Equal(["composer/secret"], Region(Places.Of("studio", [.. Studio, Of("composer/secret", "composer", RowState.Idle, 0, Shape.Form)], Noon, Places.Tail), "region/main").Sections.Single(s => s.Id == "section/secrets").Lead);
         var served = Places.Of("studio", [.. Studio, Of("plugin-row/stub/status/zeta", "plugin-row", RowState.Idle), Of("plugin-row/stub/status/alpha", "plugin-row", RowState.Working),
             Of("plugin-entry/stub/status", "plugin-entry", RowState.Idle, 0, Shape.Line, "stub", "plugin-row/stub/status/zeta", "plugin-row/stub/status/alpha")], Noon, Places.Tail);
         Assert.Equal(["plugin-row/stub/status/zeta", "plugin-row/stub/status/alpha"], Region(served, "region/main").Sections.Single(s => s.Id == "section/plugin-rows").Members);   // a plugin's rows, in the order its entry gave
@@ -95,7 +96,7 @@ public class PlacesTests
         var home = Region(Places.Of("home", Studio, Noon, Places.Tail), "region/side").Sections;
         var session = Region(Places.Of("session/b", Studio, Noon, Places.Tail), "region/side").Sections;
 
-        Assert.Equal(["side/accounts", "side/repositories"], studio.Select(s => s.Id));
+        Assert.Equal(["side/accounts", "side/repositories", "side/secrets"], studio.Select(s => s.Id));
         Assert.All(studio, s => Assert.Equal("studio", s.Opens));
         Assert.Equal(["acct-a", "acct-b"], studio[0].Members);   // the count a link states is its section's members
         Assert.Equal(["side/moving"], home.Select(s => s.Id));

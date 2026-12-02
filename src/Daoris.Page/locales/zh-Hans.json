@@ -33,6 +33,7 @@
   "decision.sent": "已回答：{act}",
   "toast.dismiss": "忽略",
   "composer.sent": "已发送：{act}",
+  "composer.set": "设置于",
   "composer.choose-folder": "选择文件夹…",
   "composer.nothing-to-pick": "还没有可选项，请先添加",
   "palette.label": "搜索一切",
