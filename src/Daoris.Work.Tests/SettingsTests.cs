@@ -113,6 +113,31 @@ public class SettingsTests
     }
 
     [Fact]
+    public async Task A_rows_paths_are_shown_and_set_through_a_proposal_the_class_pick_keeps_them_and_the_owner_accepts()
+    {
+        using var s = new Scratch();
+        using var work = s.Work();
+        var settings = work.Rows.Single(r => r.Kind == "setting");
+        var paths = await Shown(settings, "risk/line.land/paths");
+        Assert.Equal("daoris.json\ndaoris.lock", paths.Form!.Initial);   // the seed's, as the record's first row
+
+        await settings.PressAsync(new Press(paths.Id, "set", Said("canon/**\nsrc/**", "pattern"), paths.Version), Ct);
+        var card = await Shown(settings, "proposal/policy");
+        Assert.Equal(["proposal/policy/line.land/machine"], card.Children);
+        await settings.PressAsync(new Press(card.Id, "accept", null, card.Version, work.Actors.Owner), Ct);
+        Assert.Equal("canon/**\nsrc/**", (await Shown(settings, "risk/line.land/paths")).Form!.Initial);
+        Assert.Equal([Class.Owner, Class.None], [Landing(work, "src/a.cs"), Landing(work, "daoris.json")]);
+
+        var risk = await Shown(settings, "risk/line.land");
+        await settings.PressAsync(new Press(risk.Id, "set", Said("risk/line.land/role:supervisor"), risk.Version), Ct);   // a class pick keeps the paths
+        card = await Shown(settings, "proposal/policy");
+        await settings.PressAsync(new Press(card.Id, "accept", null, card.Version, work.Actors.Owner), Ct);
+        Assert.Equal(("canon/**\nsrc/**", Class.Role), ((await Shown(settings, "risk/line.land/paths")).Form!.Initial, Landing(work, "src/a.cs")));
+    }
+
+    static Class Landing(Work work, string path) => work.Judge(new Act("line.land", "machine/ws/repo", "a", [path])).Class;
+
+    [Fact]
     public async Task Only_the_classes_that_would_take_are_offered_and_the_record_beats_the_seed_at_equal_strictness()
     {
         using var s = new Scratch();

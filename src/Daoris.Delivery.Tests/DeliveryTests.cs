@@ -181,11 +181,10 @@ public class DeliveryTests
     public void A_declaration_is_read_with_defaults_where_it_is_absent()
     {
         var none = Declaration.Parse(null);
-        Assert.Equal(("main", false, null, 0, 0), (none.Line, none.Push, none.Readers, none.Owner.Count, none.Requirements.Count));
+        Assert.Equal(("main", false, null, 0), (none.Line, none.Push, none.Readers, none.Requirements.Count));
         var full = Declaration.Parse("""
             { "gates": [ { "name": "checks", "run": "node tools/rebuild-checks.ts", "heavy": true, "minutes": 15 } ],
-              "delivery": { "line": "release", "push": true, "readers": { "families": ["openai", "anthropic"], "minutes": 20 },
-                            "owner": [ { "paths": ["canon/**"], "why": "the doctrine" } ] } }
+              "delivery": { "line": "release", "push": true, "readers": { "families": ["openai", "anthropic"], "minutes": 20 } } }
             """);
         Assert.Equal(("release", true), (full.Line, full.Push));
         Assert.Equal((new Gate("checks", "node tools/rebuild-checks.ts", true, 15), "openai,anthropic"), (Assert.Single(full.Gates), string.Join(",", full.Readers!.Families)));

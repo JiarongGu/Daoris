@@ -338,6 +338,25 @@ public class ProveTests
     }
 
     [Fact]
+    public async Task A_change_to_the_declaration_needs_the_owner_by_the_home_risk_record_as_the_seed_and_a_change_to_another_file_does_not()
+    {
+        using var rig = new Rig();
+        var clock = new FakeClock();
+        var actors = new Actors(rig.Scratch.Sub("work-actors"), clock);
+        using var work = new Daoris.Work.Work(new Daoris.Work.WorkOptions(rig.Scratch.Sub("work-home"), new Bus(rig.Scratch.Sub("work-bus"), clock, actors.Mint(ActorKind.Job, null, false, new ActorScope("bus"))), clock, actors));
+        rig.Answerers.Judge = new Daoris.Work.Answerers(work, clock: clock);   // the home's own record, its seed unchanged
+
+        var (other, _) = await Submitted(rig);
+        await rig.Delivery.LookAsync(Bound);
+        var (run, commit) = await rig.Build("declaring", "daoris.json", "{ \"gates\": [] }\n");
+        await rig.Delivery.SubmitAsync(run, commit, Bound);
+        await rig.Delivery.LookAsync(Bound);
+
+        Assert.NotEqual((Step.Prove, "requirement:owner"), (rig.Delivery.Judge(other).Step, rig.Delivery.Judge(other).On));
+        Assert.Equal((Step.Prove, "requirement:owner"), (rig.Delivery.Judge(run).Step, rig.Delivery.Judge(run).On));
+    }
+
+    [Fact]
     public async Task A_yes_to_the_question_about_one_candidate_never_passes_the_next_whose_question_is_its_own()
     {
         using var rig = new Rig();

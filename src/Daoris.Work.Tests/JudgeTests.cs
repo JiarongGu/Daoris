@@ -50,6 +50,23 @@ public class JudgeTests
     }
 
     [Fact]
+    public async Task A_row_with_paths_applies_only_to_an_act_naming_one_a_row_without_still_applies_and_the_seed_asks_the_owner_for_the_declaration_until_the_owner_changes_it()
+    {
+        using var s = new Scratch();
+        var work = s.Work();
+        Class Land(params string[] paths) => work.Judge(new Act("line.land", "machine/ws/repo", "a", paths)).Class;
+        async Task Set(params RiskRow[] rows) { var p = await work.ProposeAsync(rows, Ct); await work.AcceptAsync(p.Id, p.Digest, work.Actors.Owner, Ct); }
+
+        Assert.Equal([Class.Owner, Class.Owner, Class.None, Class.None, Class.None], [Land("daoris.json"), Land("a.cs", "daoris.lock"), Land("a.cs"), Land("x/daoris.json"), Land()]);   // the seed
+        await Set(new RiskRow("line.land", "machine", "owner", null, ["canon/**"]));   // the owner changes it
+        Assert.Equal([Class.None, Class.Owner], [Land("daoris.json"), Land("canon/a.md")]);
+        await Set(new RiskRow("line.land", "machine", "owner", null));   // a row without paths still applies, to an act with none too
+        Assert.Equal([Class.Owner, Class.Owner], [Land("a.cs"), Land()]);
+        await Set();   // and removing it is honoured
+        Assert.Equal([Class.None, Class.None], [Land("daoris.json"), Land("a.cs")]);
+    }
+
+    [Fact]
     public async Task A_policy_change_is_accepted_only_through_the_owners_channel_naming_the_digest_of_the_rows_as_stored_the_policy_change_kind_is_fixed_and_a_verdict_given_to_a_hold_is_recorded()
     {
         using var s = new Scratch();
