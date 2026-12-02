@@ -56,6 +56,8 @@ public sealed class Copies : ICopies, IDisposable
         if (result.ExitCode != 0) throw CopyWords.Refuse($"git push failed: {(result.TimedOut ? "timed out" : result.Error.Trim())}", CopyWords.RefusedGit);
     }
 
+    public Task FetchLineAsync(RepoId repo, string line, CancellationToken ct) => throw new NotImplementedException();
+
     public Task<string> RemoteAsync(RepoId repo, CancellationToken ct) => Task.Run(() =>
     {
         string? url;

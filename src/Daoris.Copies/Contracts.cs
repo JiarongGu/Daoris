@@ -59,6 +59,9 @@ public interface ICopies
     Task<string> MergeToLineAsync(RepoId repo, string candidate, string line, CancellationToken ct, PathGlobs? generated = null, string? onTip = null);
     /// <summary>Sends the line to the repository's `origin` through the network git; only a caller that was told to push calls it.</summary>
     Task PushAsync(RepoId repo, string line, CancellationToken ct);
+    /// <summary>Brings `origin`'s line here through the network git, fast-forward only: the line (and its checkout) moves where it is behind origin's and
+    /// stays where it is level or ahead. One that diverged from it is never moved: it refuses, saying so. With no `origin` there is nothing to fetch.</summary>
+    Task FetchLineAsync(RepoId repo, string line, CancellationToken ct);
     /// <summary>The address of the repository's push remote (`origin`'s push URL, where PushAsync sends), read in-process with any user-info (a user, a
     /// password, a token) left out: what a route's plugin is told. Refuses, saying why, where there is none or it names a path on this machine.</summary>
     Task<string> RemoteAsync(RepoId repo, CancellationToken ct);

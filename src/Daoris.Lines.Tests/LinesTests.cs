@@ -42,8 +42,11 @@ public class LinesTests
         Assert.Equal("a", part.Detail!.Words!.Args!["account"]);
     }
 
-    [Fact]
-    public async Task A_reds_findings_reach_the_idle_builder_once_and_its_fix_is_submitted_as_a_new_candidate()
+    [Theory]
+    [InlineData("checks", "b.txt is wrong.")]
+    [InlineData("checks", "checks fails on the merge with 'main' (at 0a1b2c3d), though it passed on the change alone:")]   // no answer goes before it
+    [InlineData("route", "stub/land says it was abandoned: closed, and the supervisor allowed another try. Revise the change and submit it again.")]
+    public async Task A_reds_findings_reach_the_idle_builder_once_and_its_fix_is_submitted_as_a_new_candidate(string requirement, string findings)
     {
         using var world = new World();
         var line = await world.Start("Add b", "stub:build b.txt feature");
@@ -51,11 +54,11 @@ public class LinesTests
         await world.Until(line, f => f.OfType<Settled>().Any(), "the first turn's end");
         var first = world.Facts(line).OfType<Submitted>().Single().Commit;
 
-        world.Delivery.Inject(new Answered("checks", Outcome.Red, "b.txt is wrong.\nstub:build fix.txt fixed"));
+        world.Delivery.Inject(new Red(requirement, findings + "\nstub:build fix.txt fixed"));
         await world.Until(line, f => f.OfType<Submitted>().Count() == 2, "the fix submitted");
 
         var facts = world.Facts(line);
-        Assert.Equal(1, facts.OfType<Said>().Count(s => s.By == "delivery"));
+        Assert.StartsWith($"{requirement} is red: {findings}", Assert.Single(facts.OfType<Said>(), s => s.By == "delivery").Words);   // told once
         Assert.Single(facts.OfType<Delivered>());
         Assert.Equal("2", world.Turns(line));
         Assert.NotEqual(first, facts.OfType<Submitted>().Last().Commit);
@@ -172,7 +175,7 @@ public class LinesTests
         using var world = new World();
         var line = await world.Start("Add b", "stub:build b.txt feature");
         await world.Until(line, f => f.OfType<Settled>().Any(), "the first turn's end");
-        world.Delivery.Inject(new Answered("checks", Outcome.Red, new string('r', 10_000)));
+        world.Delivery.Inject(new Red("checks", new string('r', 10_000)));
         await world.Until(line, f => f.OfType<Said>().Any(s => s.By == "delivery"), "the red kept");
 
         var word = world.Facts(line).OfType<Said>().Single(s => s.By == "delivery").Words;

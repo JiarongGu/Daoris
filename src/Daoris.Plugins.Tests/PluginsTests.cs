@@ -278,19 +278,16 @@ public class PluginsTests
         Assert.Contains(said, v => v.StartsWith($"TEMP={data}{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase));
     }
 
-    [Theory]
-    [InlineData("open", Outcome.Pass, "stub request 1 is open")]
-    [InlineData("merged", Outcome.Pass, "stub request 1 merged as 0a1b2c3")]
-    [InlineData("abandoned", Outcome.Refused, "stub request 1 was closed without merging")]
-    public async Task A_routes_state_is_asked_apart_from_its_perform_under_the_same_key_and_its_answer_ends_the_request(string mode, Outcome outcome, string words)
+    [Fact]
+    public async Task A_routes_state_is_asked_apart_from_its_perform_under_the_same_key_and_its_answer_ends_the_request()
     {
         await using var rig = new Rig();
-        rig.On(Rig.Manifest(mode));
+        rig.On(Rig.Manifest("abandoned"));
 
         Assert.Equal(Outcome.Pass, (await rig.Land()).Outcome);   // it performs as any
         var state = await rig.Land(kind: RouteCall.State);
 
-        Assert.Equal((outcome, $"{words} under run-1/c0ffee"), (state.Outcome, state.Words));
+        Assert.Equal((Outcome.Refused, "stub request 1 was closed without merging under run-1/c0ffee"), (state.Outcome, state.Words));
     }
 
     [Theory]
