@@ -37,7 +37,7 @@ public class ChangeRowsTests
         Assert.All(rows.Where(r => r.Kind is "fact" or "change"), r => Assert.Equal("work", r.Subject));
         var folder = rows.Single(r => r.Kind == "fact" && r.Class == "folder");
         Assert.All(rows, r => Assert.DoesNotContain(lease.Path, System.Text.Json.JsonSerializer.Serialize(r)));   // no row carries a machine path
-        Assert.Equal((Shape.Fact, "k-1"), (folder.Shape, folder.Detail!.Authored));
+        Assert.Equal((Shape.Fact, "copies.fact.folder.held"), (folder.Shape, folder.Detail!.Words!.Key));   // the copy's id is no row's text
         Assert.All(rows.Where(r => r.Kind is "fact" or "change"), r => Assert.Equal(Shape.Fact, r.Shape));
         var open = Assert.Single(folder.Acts);
         Assert.Equal("open-folder", open.Verb);

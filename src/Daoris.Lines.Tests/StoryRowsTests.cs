@@ -27,19 +27,19 @@ public class StoryRowsTests
     [Fact]
     public void A_word_Daoris_said_itself_is_worded_and_never_named_by_its_raw_author()
     {
-        var rows = Rows(new Said(1, "carry on", Level.Ordinary, "lines", Line.NudgeKey), new Said(2, "gate is red", Level.Ordinary, "delivery", null), new Said(3, "hi", Level.Ordinary, "reviewer", null));
+        var rows = Rows(new Said(1, "carry on", Level.Ordinary, "lines", Line.NudgeKey), new Said(2, "syntax is red: boom", Level.Ordinary, "delivery", null, "syntax"), new Said(3, "hi", Level.Ordinary, "reviewer", null));
 
         Assert.Equal((Shape.Fold, "lines.story.nudge.commit", "carry on"), (rows[0].Shape, rows[0].Title.Words!.Key, rows.Single(r => r.Id == rows[0].Children.Single()).Title.Authored));   // what Daoris reminded the builder of, the words it was told under it as written
-        Assert.Equal(["lines.story.said-lines", "lines.story.said-delivery", "lines.story.said"], rows.Skip(1).Select(r => r.Detail!.Words!.Key));
-        Assert.Equal(("actor.agent.alone", "reviewer"), (rows[^1].Detail!.Words!.Parts!["by"].Key, rows[^1].Detail!.Words!.Parts!["by"].Args!["role"]));
+        Assert.Equal(["lines.story.said-lines", "lines.story.red.gate", "lines.story.said"], rows.Skip(1).Select(r => r.Detail!.Words!.Key));   // a relayed red: the gate named in words, its output as written
+        Assert.Equal(("syntax", "boom", "actor.agent.alone", "role.named", "reviewer"), (rows[2].Detail!.Words!.Args!["gate"], rows[2].Title.Authored, rows[^1].Detail!.Words!.Parts!["by"].Key, rows[^1].Detail!.Words!.Parts!["by"].Parts!["role"].Key, rows[^1].Detail!.Words!.Parts!["by"].Parts!["role"].Args!["role"]));
     }
 
     [Fact]
-    public void The_owners_word_names_the_owner_through_the_one_wording_of_an_actor()
+    public void The_owners_word_names_the_owner_through_the_one_wording_of_an_actor_and_a_sessions_end_is_the_catalogues_word()
     {
-        var by = Rows(new Said(1, "carry on", Level.Ordinary, "owner", null)).Single().Detail!.Words!;
+        var rows = Rows(new Said(1, "carry on", Level.Ordinary, "owner", null), new PartEnded(1, "Done"));
 
-        Assert.Equal(("lines.story.said", "actor.owner"), (by.Key, by.Parts!["by"].Key));
+        Assert.Equal(("lines.story.said", "actor.owner", "lines.end.done"), (rows[0].Detail!.Words!.Key, rows[0].Detail!.Words!.Parts!["by"].Key, rows[1].Title.Words!.Parts!["how"].Key));
     }
 
     [Fact]

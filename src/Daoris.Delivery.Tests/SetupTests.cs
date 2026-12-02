@@ -287,4 +287,47 @@ public class SetupTests
         Assert.Equal(new Choice("gates", "", Source.Default), cleared.Choices.Single(c => c.Key == "gates"));
         Assert.Empty(Declaration.Parse(cleared.Files.Single().After).Gates);
     }
+
+    [Fact]
+    public async Task A_repository_with_no_declaration_is_planned_one_with_every_choice_at_its_default_and_apply_is_offered()
+    {
+        using var scratch = new Scratch();
+        var repo = Repo.Seeded(scratch, null, null);
+
+        var plan = await Make().PlanAsync(Rig.Id, repo.Folder, new Dictionary<string, string?>(), Rig.Bound);
+
+        Assert.True(plan.Ready);
+        Assert.Equal(("daoris.json", null, "main"), (plan.Files.Single().Path, plan.Files[0].Before, Declaration.Parse(plan.Files[0].After).Line));
+    }
+
+    [Fact]
+    public async Task A_reader_that_could_never_read_is_warned_of_in_words_and_the_owner_still_decides()
+    {
+        using var scratch = new Scratch();
+        var repo = Repo.Seeded(scratch, Declared, null);
+        var cast = new FakeCast();
+        cast.Wider["builder"] = new Casted("claude-code", "any", null, null);
+        var setup = Make(cast: cast);
+
+        var family = await setup.PlanAsync(Rig.Id, repo.Folder, new Dictionary<string, string?> { ["readers"] = "anthropic" }, Rig.Bound);
+        var agent = await setup.PlanAsync(Rig.Id, repo.Folder, new Dictionary<string, string?> { ["readers"] = "openai", ["cast/reader"] = "claude-code/any" }, Rig.Bound);
+
+        Assert.Equal(("delivery.setup.warn.family", "anthropic"), (Assert.Single(family.Warnings).Key, family.Warnings[0].Args!["family"]));
+        Assert.Equal(("delivery.setup.warn.cast", "claude-code"), (Assert.Single(agent.Warnings).Key, agent.Warnings[0].Args!["agent"]));
+        Assert.True(family.Ready && agent.Ready);   // a warning never stops the plan
+    }
+
+    [Fact]
+    public async Task Apply_of_a_later_change_commits_a_message_that_says_what_it_changes()
+    {
+        using var scratch = new Scratch();
+        var repo = Repo.Seeded(scratch, Declared, null);
+        var draft = new Dictionary<string, string?> { ["gates"] = "syntax: node --check a.js" };
+        var setup = Make();
+        var plan = await setup.PlanAsync(Rig.Id, repo.Folder, draft, Rig.Bound);
+
+        await setup.ApplyAsync(Rig.Id, repo.Folder, draft, plan.Digest, Rig.Bound);
+
+        Assert.Equal("chore(daoris): set the syntax gate", repo.Git("log", "-1", "--format=%s").Trim());
+    }
 }

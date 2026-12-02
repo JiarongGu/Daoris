@@ -116,7 +116,8 @@ public class HolderRowsTests
         Assert.Equal(("work.kind.data.delete", "work.permission.detail", "build", "actor.builder", RowState.NeedsYou), (card.Title.Words!.Key, card.Detail!.Words!.Key, card.Detail.Words.Args!["places"], card.Detail.Words.Parts!["asker"].Key, card.State));
         Assert.Equal((Shape.Well, "rm -rf build", "work.evidence", "evidence/q1"), (well.Shape, well.Title.Authored, well.Detail!.Words!.Key, card.Children.Single()));
         Assert.DoesNotContain("YES", System.Text.Json.JsonSerializer.Serialize(card));   // the holder's instruction is the holder's alone
-        Assert.Equal(["work.land.detail", "work.publish.detail"], new[] { "line.land", "quest.publish" }.Select(kind => WorkRows.QuestionRows([new QuestionState("q1", "q1", asked with { ActKind = kind }, "owner", null, [], null, 1, T, null)],
-            T, id => new Words("actor." + id), _ => true, _ => true).Single(r => r.Kind == "question").Detail!.Words!.Key));   // a landing and a publishing each say what yes and no do
+        Assert.Equal([("work.land.detail", "work.evidence.land"), ("work.publish.detail", "work.evidence.piece"), ("work.land.decide.detail", "work.evidence.land")], new[] { ("line.land", (string?)null), ("quest.publish", null), ("line.land", "supervisor") }
+            .Select(k => WorkRows.QuestionRows([new QuestionState("q1", "q1", asked with { ActKind = k.Item1, Role = k.Item2, ToOwner = k.Item2 is null }, k.Item2 is null ? "owner" : "exit", null, [], null, 1, T, null)], T, id => new Words("actor." + id), _ => true, _ => true))
+            .Select(r => (r.Single(x => x.Kind == "question").Detail!.Words!.Key, r.Single(x => x.Kind == "evidence").Detail!.Words!.Key)));   // a landing, a publishing and Delivery's decision each say what yes and no do, over what is decided on
     }
 }
