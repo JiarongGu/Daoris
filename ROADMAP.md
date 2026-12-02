@@ -75,7 +75,6 @@ network process with its own trust rule.
 | Lines | 1,228 | 3,000 / 2,100 |
 | Work | 877 | 2,500 / 1,750 |
 | Plugins (D387) | 0 | 1,200 / 850 |
-| Secrets (D389) | 0 | 400 / 500 |
 | Exchange | 0 | 2,500 / 1,750 |
 | Knowledge | 0 | none (D385) |
 | Host | 0 | 1,500 / 1,000 |
@@ -85,7 +84,7 @@ network process with its own trust rule.
 | Doctrine (rebuilt in C#, D381) | 5,945 | 1,500 / 800 |
 | Tools | 221 | 1,500 / 800 |
 
-The total ceiling is about 36,900 production and 24,300 test lines since D381 and D382 cut the doctrine, the window and the page (and D389 added the secrets' store);
+The total ceiling is about 36,500 production and 23,800 test lines since D381 and D382 cut the doctrine, the window and the page;
 Desktop and Page are recomputed after their first slice. The order of what is left follows the old sizes: the window (about
 182,000 lines before) and the doctrine first, then Shell and Exchange; Knowledge needs no code (D385); the bus, plugins and agents' talk follow D387 (`docs/rebuild/15-bus.md`). C# drives; TypeScript draws the window and writes Daoris's own plugins, each a process beside the Host (D388).
 Two boundaries are corrected before the next slices build on them: Work stands on the kernel alone (the ports it
