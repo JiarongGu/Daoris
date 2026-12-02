@@ -148,7 +148,7 @@ sealed class SetupRows(Home home, Units units, IClock clock, Action<string> log)
             }
         }
         // A row is sent again only where it changed; the Apply row's content carries the plan's digest, so its version moves with the plan it applies.
-        feed.Apply(fresh, row => row.Id.EndsWith("/apply", StringComparison.Ordinal) && plans.TryGetValue(row.Subject!, out var held) ? held.Plan.Digest : "");
+        feed.Apply(fresh, row => RowFeed.Content(row) + (row.Id.EndsWith("/apply", StringComparison.Ordinal) && plans.TryGetValue(row.Subject!, out var held) ? held.Plan.Digest : ""));
     }
 
     Row Make(string id, string kind, string repo, Text title, Text? detail = null, RowState state = RowState.Idle, IReadOnlyList<Act>? acts = null,

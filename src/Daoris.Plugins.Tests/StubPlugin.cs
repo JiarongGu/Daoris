@@ -58,7 +58,7 @@ static class StubPlugin
 
     /// <summary>Its rows (`rows.read@1`): those its data folder's `rows.json` holds where it has one, else a status line with one act and a well; a press
     /// (`rows.press@1`) is kept in its data folder with the row and the actor it came as, and what the press carried (its payload, whatever it is) in
-    /// `kept.json` beside it, as a plugin keeps what the owner gave its own row. Silent, it answers none.</summary>
+    /// `kept.json` beside it, as a plugin keeps what the owner gave its own row; a form row then says it is kept (Done). Silent, it answers none.</summary>
     static void Rows(JsonNode p, string data, string? request, string mode)
     {
         if (mode == "silent") return;
@@ -69,6 +69,8 @@ static class StubPlugin
         var given = File.Exists(Path.Combine(data, "rows.json")) ? JsonNode.Parse(File.ReadAllText(Path.Combine(data, "rows.json")))! : new JsonArray(
             new JsonObject { ["id"] = "status", ["title"] = $"Stub status: {status}", ["state"] = "Idle", ["acts"] = new JsonArray(new JsonObject { ["verb"] = "refresh", ["label"] = "Refresh now" }) },
             new JsonObject { ["id"] = "log", ["title"] = "stub log line 1\nstub log line 2", ["shape"] = "Well" });
+        if (File.Exists(Path.Combine(data, "kept.json")) && given is JsonArray rows)
+            foreach (var row in rows.OfType<JsonObject>().Where(r => r["form"] is not null)) row["state"] = "Done";
         Send("answer", new JsonObject { ["request"] = request, ["outcome"] = "Pass", ["words"] = "rows", ["rows"] = given });
     }
 

@@ -46,18 +46,18 @@ public interface IRowSource
   or the source's order for top-level rows of a kind.
 - **Versions only rise.** The page replaces a row when a higher version arrives and ignores a lower one. A source keeps the
   highest version each id has had, a removal's included, so a row that comes back is above all of them.
-- **One feed publishes.** A source builds its rows and answers its presses; the kernel's `RowFeed` does the rest, once for
-  every unit: the watchers (a snapshot, then each change), the refresh that compares each built row with the one last sent
-  by its content (its version aside) and sends it again only where that changed or its build's own version rose, at a
-  version above every one its id had and never below its build's, a first sight at the clock the source gives it, and the
-  removal of a row the build no longer holds. Its one lock holds every call, a build included, and a source takes it around
-  its own state where a build reads that state or a press must be judged and done at one moment. A source whose reading is
-  slow (a copy's git) builds outside the lock and hands its rows to `Apply`; one whose row must move with something it
-  does not show (the plan an Apply row applies) adds that to the row's content there. The Kernel's ceiling (2,086 / 1,400,
-  `tools/units.json`) is the measured lines since it holds this feed, which seven units' sources each repeated before.
-  The plugins' two sources and the stalled subjects still number their rows on one counter each and compare what they
-  show their own way (a plugin's state and grant, a subject's moment parked; a plugin's answer republished whole), so they
-  keep their own watchers until their versions move to the feed's rule.
+- **One feed publishes.** Every row source publishes through the kernel's `RowFeed`: a source builds its rows and answers
+  its presses, and the feed does the rest, once for every unit: the watchers (a snapshot, then each change), the refresh
+  that compares each built row with the one last sent by its content (its version aside) and sends it again only where
+  that changed or its build's own version rose, at a version above every one its id had and never below its build's, a
+  first sight at the clock the source gives it, and the removal of a row the build no longer holds. A row the same as
+  the last sent is never sent again, so nothing waits on a send that changed nothing. Its one lock holds every call, a
+  build included, and a source takes it around its own state where a build reads that state or a press must be judged and
+  done at one moment. A source whose reading is slow (a copy's git) or whose rows come in answers (a plugin's) hands them
+  to `Apply`, with what it compares where that differs: less where a row says when it was read or asked (a plugin's
+  rows; a row nothing else changed keeps the reading that saw it change), more where its version must move with something
+  it does not show (the plan an Apply row applies, the digest switching a plugin on grants). The Kernel's ceiling (2,090 /
+  1,400, `tools/units.json`) is the measured lines since it holds this feed, which eight units' sources each repeated before.
 - **Acts are the only buttons.** A press names a verb the row offered; anything else is refused with its words.
 - **No machine path, credential or account secret in any field.** A shared host may relay rows; a row is safe to show
   anyone the owner shows the window to. A folder is the owner's to open, so a row names the slot or the repository and offers the act `open-folder`, which the

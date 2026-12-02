@@ -99,7 +99,7 @@ sealed class Units : IDisposable
         foreach (var (quest, repo) in Work.Held(LinesUnit.Taker)) StartLine(quest, repo);   // a start a host's end cut short goes on; a line held is itself
         AccountRows = new AccountRows(Accounts, Fleet, clock);
         Setup = new Setup(new DoctrineCommand(new HeldProcesses(home.Sub("setup/held"), clock)), Copies.PushAsync, new Casts(Work, places), _ => BuildersFamily);
-        Sources = [AccountRows, Copies.Rows, .. Work.Rows, Delivery.Rows, Lines.Rows, Plugins.Rows, Plugins.Served, new StalledRows(Bus)];   // the last: each subject the bus parked
+        Sources = [AccountRows, Copies.Rows, .. Work.Rows, Delivery.Rows, Lines.Rows, Plugins.Rows, Plugins.Served, new StalledRows(Bus, clock)];   // the last: each subject the bus parked
     }
 
     /// <summary>Ends the lines' parts as the end of the process would, and lets go of what the units hold.</summary>

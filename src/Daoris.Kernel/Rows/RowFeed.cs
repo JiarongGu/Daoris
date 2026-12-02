@@ -62,15 +62,19 @@ public sealed class RowFeed(long start, Func<IReadOnlyList<Row>>? build = null)
     /// <summary>The highest version the id has had, a removal's included.</summary>
     public long Last(string id) { lock (Gate) return high[id]; }
 
-    /// <summary>Takes every row the source shows now: sends each that changed, and the removal of each it no longer holds. `binds` adds to a row's content what
-    /// its version must move with though the row does not show it (the plan an Apply row applies).</summary>
-    public void Apply(IReadOnlyList<Row> current, Func<Row, string>? binds = null)
+    /// <summary>What the feed compares of a row unless its source says otherwise: all it says, its version aside.</summary>
+    public static string Content(Row row) => JsonSerializer.Serialize(row with { Version = 0 });
+
+    /// <summary>Takes every row the source shows now: sends each that changed, and the removal of each it no longer holds. `compared` is what a source that
+    /// compares otherwise gives every time in place of <see cref="Content"/>: less, where a row says when it was read (a row nothing else changed keeps the
+    /// reading that saw it change), or more, what its version must move with though the row does not show it (the plan an Apply row applies).</summary>
+    public void Apply(IReadOnlyList<Row> current, Func<Row, string>? compared = null)
     {
         lock (Gate)
         {
             foreach (var fresh in current)
             {
-                var content = JsonSerializer.Serialize(fresh with { Version = 0 }) + binds?.Invoke(fresh);
+                var content = compared?.Invoke(fresh) ?? Content(fresh);
                 if (known.TryGetValue(fresh.Id, out var last) && last.Content == content && last.Row.Version >= fresh.Version) continue;
                 var row = fresh with { Version = Math.Max(fresh.Version, high.TryGetValue(fresh.Id, out var seen) ? seen + 1 : start) };
                 high[row.Id] = row.Version;

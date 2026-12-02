@@ -321,7 +321,7 @@ public class PluginsTests
         var row = await rig.Served(r => r.Id == "plugin-row/stub/settings/token");
         Assert.Equal((Shape.Form, "keep", "token", true, "Paste it", true), (row.Shape, row.Form!.Send.Verb, row.Form.Field, row.Form.Confidential, row.Form.FieldLabel.Args!["label"], row.Form.Titled));   // its title drawn over the field
         Assert.Null((await rig.Plugins.Served.PressAsync(new Press(row.Id, "keep", JsonSerializer.SerializeToElement(new { token = given }), row.Version, rig.Owner), Rig.Bound)).Refusal);
-        await rig.Served(r => r.Id == row.Id && r.Version > row.Version);   // its rows asked again once the press was answered
+        await rig.Served(r => r.Id == row.Id && r.State == RowState.Done);   // the plugin kept what was given, and its row, asked again, says so
 
         Assert.Equal($$"""{"token":"{{given}}"}""", File.ReadAllText(Path.Combine(data, "kept.json")));   // the press's payload, as the owner gave it
         Assert.Equal(Path.Combine(data, "kept.json"), Assert.Single(Leaks.In(rig.Sub(""), given)));   // the plugin's own keeping alone: no actor, bus, journal or held record
