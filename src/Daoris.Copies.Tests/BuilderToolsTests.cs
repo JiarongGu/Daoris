@@ -76,25 +76,30 @@ public class BuilderToolsTests
     }
 
     [Fact]
-    public async Task A_script_runs_in_the_copy_under_nodes_permission_model_where_a_write_beyond_it_a_child_process_and_the_network_fail()
+    public async Task A_script_runs_in_the_copy_under_nodes_permission_model_where_a_write_beyond_it_or_to_a_guarded_place_a_child_process_and_the_network_fail()
     {
         var (scratch, copies, lease) = await Held();
         using (scratch) using (copies)
         {
             var outside = scratch.Sub("outside.txt");
-            Write(lease, "ok.ts", "import fs from 'node:fs'; const n: number = 1; fs.writeFileSync('made.txt', String(n)); console.log('wrote');");
+            Directory.CreateDirectory(Path.Combine(lease.Path, "src"));
+            Write(lease, "ok.ts", "import fs from 'node:fs'; const n: number = 1; fs.writeFileSync('src/made.txt', String(n)); fs.writeFileSync('a.txt', 'two'); console.log('wrote');");
             Write(lease, "out.mjs", $"import fs from 'node:fs'; fs.writeFileSync({JsonSerializer.Serialize(outside)}, 'x');");
+            Write(lease, "git.mjs", "import fs from 'node:fs'; fs.writeFileSync('.git', 'gitdir: elsewhere');");   // what the ruler guards: git's own, the agents' settings
+            Write(lease, "claude.mjs", "import fs from 'node:fs'; fs.mkdirSync('.claude'); fs.writeFileSync('.claude/settings.local.json', '{}');");
             Write(lease, "child.mjs", "import { execFileSync } from 'node:child_process'; execFileSync('git', ['--version']);");
             Write(lease, "net.mjs", "import net from 'node:net'; net.connect(9, '127.0.0.1');");
 
             var ok = await copies.ScriptAsync(lease, "ok.ts", Minute, Bound);
-            Assert.Equal((Outcome.Pass, "wrote", "1"), (ok.Outcome, ok.Output.Trim(), File.ReadAllText(Path.Combine(lease.Path, "made.txt"))));
-            foreach (var script in new[] { "out.mjs", "child.mjs", "net.mjs" })
+            Assert.Equal((Outcome.Pass, "wrote", "1"), (ok.Outcome, ok.Output.Trim(), File.ReadAllText(Path.Combine(lease.Path, "src", "made.txt"))));
+            foreach (var script in new[] { "out.mjs", "git.mjs", "claude.mjs", "child.mjs", "net.mjs" })
             {
                 var ran = await copies.ScriptAsync(lease, script, Minute, Bound);
                 Assert.Equal((Outcome.Red, true), (ran.Outcome, ran.Output.Contains("ERR_ACCESS_DENIED")));
             }
-            Assert.False(File.Exists(outside));
+            Assert.Equal((false, false), (File.Exists(outside), Directory.Exists(Path.Combine(lease.Path, ".claude"))));
+            Assert.StartsWith("gitdir:", File.ReadAllText(Path.Combine(lease.Path, ".git")));
+            Assert.DoesNotContain("elsewhere", File.ReadAllText(Path.Combine(lease.Path, ".git")));
         }
     }
 
