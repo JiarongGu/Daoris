@@ -18,7 +18,6 @@
     <ProjectReference Include="..\Daoris.Delivery\Daoris.Delivery.csproj" />
     <ProjectReference Include="..\Daoris.Lines\Daoris.Lines.csproj" />
     <ProjectReference Include="..\Daoris.Plugins\Daoris.Plugins.csproj" />
-    <ProjectReference Include="..\Daoris.Secrets\Daoris.Secrets.csproj" />
     <ProjectReference Include="..\Daoris.Views\Daoris.Views.csproj" />
   </ItemGroup>
   <!-- The doctrine command ships with Daoris: built by this step, never referenced, so nothing of it lands in the root of the host or of what runs it (its

@@ -22,10 +22,6 @@ internal static class CopyWords
     public static Words Say(string key, params (string Name, string Value)[] args) =>
         new(key, args.Length == 0 ? null : args.ToDictionary(a => a.Name, a => a.Value));
 
-    static readonly System.Text.RegularExpressions.Regex UserInfo = new(@"\b([A-Za-z][A-Za-z0-9+.-]*://)[^\s/@'""]+@");
-
-    /// <summary>A refusal of this unit, the one place each is made: its message (git's words, or a host's it relays, among them) has the user-info of every
-    /// address in it cut (`https://user:token@host/x` is said `https://host/x`) before a row, a log or an agent reads it (D389).</summary>
     public static CopyRefusedException Refuse(string message, string key, params (string Name, string Value)[] args) =>
-        new(Say(key, args), UserInfo.Replace(message, "$1"));
+        new(Say(key, args), message);
 }
