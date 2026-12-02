@@ -57,7 +57,8 @@ public interface ILines
   the owner's acts, each recorded with their actor: `Finishing(word, by)` (Daoris's words to wrap up, held for the end of a turn, which it never starts) and
   `TurnStopped(part, by)` (the part's turn is cancelled and nothing is told: the line waits for the owner's next word, which goes on in the same conversation; a
   word of anyone else is held, and the stopped turn counts toward no streak). Daoris's words to an agent are never kept as the owner's.
-- **Start.** Work's `TakeAsync` (as `lines`; taking again what it holds is told so); Delivery's `StartAsync` (its copy); the builder from the `build` role's casting (Work), in the harness mode its row names (`own`, setting none, unless it says `full` or `ask`)
+- **Start.** Work's `TakeAsync` (as `lines`; taking again what it holds is told so); Delivery's `StartAsync` (its copy); the builder from the `build` role's casting (Work), in the harness mode its row names (`own`, setting none, unless it says `full` or `ask`; an ask the harness raises is classed by `Acts` and judged by Work with its match for the `build` role, so a rule the owner's "always" wrote passes it at once, with nobody asked, counted as the policy's allowed asks are)
+
   and Agents' account choice; the first prompt is the standing words (the quest, its requirements, the copy's branch,
   "commit your work on this branch and end your turn when it is ready", the maker's `Co-Authored-By` line) and the brief. A start heard again
   is the line there is (or the start in flight), and one whose quest this unit took but whose line never began goes on; a start runs for the

@@ -13,7 +13,8 @@ every question with five outcomes and a named next party, and ask the owner only
   classes every act `owner` and says so once; an unknown class reads `owner`. The record lives in the home, never in a
   repository: a branch cannot loosen it.
 - **The policy changes only by the owner's own act**: a window press or a press through the Host's owner pipe, naming the
-  proposal and its digest. An agent's word, a relayed quote or a file saying "approved" never changes it.
+  proposal and its digest; a rule of the record only by the owner's "always" on their card and their held *Remove* in
+  Settings. An agent's word, a relayed quote or a file saying "approved" never changes it.
 - **The owner holds no role.** A role is a kind of answering (reader, intake, supervisor); its holder is an agent
   configuration. A role nobody holds is vacant and passes the question up its line (repository, then workspace, then
   machine supervisor). A question nobody could answer waits as vacant (a wait an agent holds, never the owner's; a holder cast
@@ -89,9 +90,20 @@ its inquiry as its own family and must be the one bound to the question.
   answer it missed by asking again, and its next ask after the receipt is a new question. Taken before it is answered (what it asked about has
   changed), the question is withdrawn: the request it stands at ends, its deadline is cancelled, nobody may answer it, and a wait on it reads
   a refusal.
-- The risk record is one file in the home (`risk.json`): rows of kind, place, class, role; the judge reads it on every
-  call (no cache that outlives a change) and records `risk.judged` with the rule and revision for each verdict it gives a
-  hold.
+- The risk record is one file in the home (`risk.json`): rows of kind, place, class, role, and the rules the owner's
+  "always" wrote; the judge reads it on every call (no cache that outlives a change) and records `risk.judged` with the
+  rule and revision for each verdict it gives a hold.
+- **Asks grow the configuration.** A permission ask carries its match (`Allowing`: the asking role, the tool, and the
+  match as Claude Code's prefix rules name one: a command's first word, or its first two for a tool of subcommands such
+  as `git push`; a file tool's act kind; none for a compound command). The owner answers its card once (yes), always for
+  the role in its repository, in its room (the workspace above it, only where the place has one) or everywhere, or no; an
+  always writes one rule (role, place, tool, match; made, by whose answer, last used, uses; `rule.made` in the risk log)
+  before its yes. The judge passes an ask a rule fits (its role, its place or one below, its tool, its match or one that
+  begins with it) before it reads anything else, so nobody is asked. A rule's uses are counted in memory and written by
+  the first use a minute or more past the record's last write (any write carries them): a hit never rewrites the file
+  each time, and a restart loses at most that minute's uses. Settings lists the rules; the owner's held *Remove* takes
+  one away (`rule.removed`). Holders answer YES or NO only; the tidy that merges and drops rules comes with the assistant.
+
 - A question to a role goes to its holder: Delivery's reader requirement and an intake agent both ask through here; the
   holder is resolved from the workspace's casting (a small declared table: role → agent kind and account rule), vacant
   when none, then up the line, then the final exit.

@@ -44,7 +44,7 @@ public sealed class Work : IWork, IDisposable
         questionRows = new WorkRows("question", () => WorkRows.QuestionRows(WorkRows.Bounded(questions.States(), gone).Shown, clock.Now, actors.Describe, Own, Talk), PressQuestion);
         requests = new WorkRows("request", () => WorkRows.RequestRows(WorkRows.Bounded(questions.States(), gone).Shown, Bus.Request, actors.Describe, Own, Talk, Next));
         holders = new WorkRows("holder", () => WorkRows.HolderRows(questions.States(), clock.Now));
-        settings = new SettingRows(policy, questions.Casting, clock);
+        settings = new SettingRows(policy, questions.Casting, clock, actors.Describe);
         policy.Changed += settings.Refresh;   // a verb of the policy, the console's or the window's, shows at once
         subscription = Bus.Subscribe(new Subscriber("work", ["question.deadline", "question.vacancy", "request.ended", "casting.read"], async (told, ct) =>
         {
@@ -252,14 +252,17 @@ public sealed class Work : IWork, IDisposable
         policy.AcceptAsync(proposalId, digest, by, ct);
 
     /// <summary>The owner's press on a question's row: the window's own pipe, yes as pass, no as refused; a review's no is red, which sends the change back to its
-    /// builder, as its holder's NO does.</summary>
+    /// builder, as its holder's NO does. An "always" (offered only on a permission ask with a match) writes its rule first, so the asker's next ask finds it, then is a yes.</summary>
     async Task<Words?> PressQuestion(Row row, Press press, CancellationToken ct)
     {
-        if (press.Verb is not ("yes" or "no")) return WorkWords.Say(WorkWords.RefusedVerb);   // never read as a "no"
+        var always = press.Verb.StartsWith(Policy.Always, StringComparison.Ordinal);
+        if (press.Verb is not ("yes" or "no") && !always) return WorkWords.Say(WorkWords.RefusedVerb);   // never read as a "no"
         try
         {
             var id = new QuestionId(row.Id["question/".Length..]);
-            await AnswerAsync(id, press.Verb == "yes" ? Outcome.Pass : QuestionOf(id.Value)?.Asked.ActKind == Answerers.Review ? Outcome.Red : Outcome.Refused, press.Verb, actors.Owner, ct);
+            if (always && QuestionOf(id.Value)?.Asked is { Allowing: { } a } asked)
+                await policy.RuleAsync(new(a.Role, Policy.Scopes(Casting.Normalize(asked.Place)).Single(s => Policy.Always + s.Scope == press.Verb).Place, a.Tool, a.Match, clock.Now, actors.Owner.Id), true, actors.Owner.Id, ct);
+            await AnswerAsync(id, press.Verb != "no" ? Outcome.Pass : QuestionOf(id.Value)?.Asked.ActKind == Answerers.Review ? Outcome.Red : Outcome.Refused, press.Verb, actors.Owner, ct);
             return null;
         }
         catch (WorkRefusedException e) { return e.Reason; }

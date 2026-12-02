@@ -116,6 +116,16 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
 
     static readonly IReadOnlyList<Kernel.Rows.Act> YesNo = [new Kernel.Rows.Act("yes", WorkWords.Say(WorkWords.ActYes), true), new Kernel.Rows.Act("no", WorkWords.Say(WorkWords.ActNo), true)];
 
+    /// <summary>The owner's answers: yes and no; to a permission ask with a match, yes once, then always for the asking role in each place it may hold (its repository,
+    /// its room where the place has one, everywhere), each saying what it allows before the press, then no.</summary>
+    static IReadOnlyList<Kernel.Rows.Act> Answers(Question a) => a.Allowing is not { } allowing ? YesNo :
+    [
+        new("yes", WorkWords.Say(WorkWords.ActOnce), true),
+        .. Policy.Scopes(Casting.Normalize(a.Place)).Select(s => new Kernel.Rows.Act(Policy.Always + s.Scope, new Words(WorkWords.ActAlways + s.Scope,
+            new Dictionary<string, string> { ["match"] = allowing.Match }, Said(("role", Wording.Role(allowing.Role)), ("place", Wording.Place(s.Place)))), true)),
+        YesNo[1],
+    ];
+
     /// <summary>One wait is one row: the holder's (Waiting), the owner's or the final exit's (NeedsYou, with yes and no), then Done or
     /// Failed by how it ended. Under it stand, while nobody can answer it, each holder tried and why (its detail ends naming them), what was put to the holder (a well under its
     /// caption), what the asker asked to run (a well under its caption, where the question carries it) and the bus's requests it opened; a wait at a holder is its open request's to say.
@@ -175,7 +185,7 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
             var title = talking && !kinded ? new Text(new Words(q.Answer is null ? WorkWords.TalkAsking : WorkWords.TalkAsk, null, parts), null)   // a say's talk keeps its kind's title
                 : a is { ActKind: Answerers.Land, ToOwner: false } ? Text.Of(WorkWords.LandDecide) : kinded ? Text.Of(WorkWords.Kind + a.ActKind) : Text.Written(a.What);   // a landing's decision has a title of its own
             var children = rows.Where(r => r.Kind is not "answer").Select(r => r.Id).Concat(requests).Concat(rows.Where(r => r.Kind is "answer").Select(r => r.Id));
-            var card = new Row($"question/{q.Id}", "question", q.Version, title, talking ? null : detail, state, waits, q.Since, a.Deadline, open && q.Held is "owner" or "exit" ? YesNo : [],
+            var card = new Row($"question/{q.Id}", "question", q.Version, title, talking ? null : detail, state, waits, q.Since, a.Deadline, open && q.Held is "owner" or "exit" ? Answers(a) : [],
                 new Evidence("said", q.Since, q.Answer?.Tier), [.. children], talking ? Shape.Fold : Shape.Card, a.Subject);
             return rows.Prepend(card);
         }).ToList();

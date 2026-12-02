@@ -9,7 +9,9 @@ namespace Daoris.Work;
 /// <summary>The settings this unit owns, as rows the window draws and presses (kind `setting`): one row per act the risk policy classes (`risk/&lt;act&gt;`, its class at the
 /// machine as the pick, its source as the detail) and the casting's two numbers (`machine/vacancyHours`, `machine/turnMinutes`, each with its source and *Clear*).
 /// A press on a policy row proposes: the owner's picks are laid over the record as it stands and proposed to the policy, which keeps the one standing proposal in its log
-/// (`proposal/policy`, a decision card whose held *Accept* is the owner's channel alone, judged by the policy itself and never by this class). Nothing here judges an act.</summary>
+/// (`proposal/policy`, a decision card whose held *Accept* is the owner's channel alone, judged by the policy itself and never by this class). The rules the owner's
+/// "always" made stand under their role and place (`rules/&lt;role&gt;@&lt;place&gt;`), each with its match, when it was made, by whom, its uses and the last, and a held
+/// *Remove* the owner's channel alone takes. Nothing here judges an act.</summary>
 sealed class SettingRows
 {
     const string Machine = "machine", ProposalId = "proposal/policy";
@@ -17,13 +19,15 @@ sealed class SettingRows
     readonly Policy policy;
     readonly Casting casting;
     readonly Evidence read;
+    readonly Func<string?, Words> who;
     readonly object gate = new();
     readonly Dictionary<string, (string Signature, long Version)> made = [];
 
-    public SettingRows(Policy policy, Casting casting, IClock clock)
+    public SettingRows(Policy policy, Casting casting, IClock clock, Func<string?, Words> who)
     {
         this.policy = policy;
         this.casting = casting;
+        this.who = who;
         read = new Evidence("read", clock.Now, null);
         Source = new WorkRows("setting", Build, Pressed);
     }
@@ -39,11 +43,12 @@ sealed class SettingRows
     IReadOnlyList<Row> Build()
     {
         var rows = new List<Row>();
-        var (_, record, readable) = policy.Standing();
-        if (!readable) rows.Add(Made(new Row("risk/unreadable", "setting", 0, Text.Of("work.setting.risk.unreadable"), Text.Of("work.setting.risk.unreadable.detail"), RowState.Failed, null, null, null, [], read, [], Shape.Item, "risk")));
+        var (_, record, rules, readable) = policy.Standing();
+        if (!readable) rows.Add(Made(new Row("risk/unreadable", "setting", 0, Text.Of(WorkWords.Unreadable), Text.Of("work.setting.risk.unreadable.detail"), RowState.Failed, null, null, null, [], read, [], Shape.Item, "risk")));
         else
         {
             foreach (var kind in Policy.Settable) rows.AddRange(RiskRows(kind, record));
+            rows.AddRange(RuleRows(rules));
             if (policy.Open() is { } open)
             {
                 var (card, changes) = ProposalRow(open);
@@ -98,6 +103,15 @@ sealed class SettingRows
             own ? [new RowAct("clear", Say("work.setting.act.clear"), false)] : [], read, [.. options.Select(o => $"{id}/{o}")], Shape.Setting, "risk", null, form, value));
     }
 
+    static string RuleId(Allowance rule) => $"rule/{rule.Role}@{rule.Place}/{rule.Tool}:{rule.Match}";
+
+    /// <summary>The rules by role and place, each group a lane its rules stand under: a rule's tool and match, since when it was made, by whom, its uses and the last.</summary>
+    IEnumerable<Row> RuleRows(IReadOnlyList<Allowance> rules) => rules.OrderBy(r => (r.Role, r.Place, r.Tool, r.Match)).GroupBy(r => (r.Role, r.Place)).SelectMany(g => g.Select(r => Made(new Row(RuleId(r), "rule", 0,
+        Text.Of(WorkWords.Rule, new Dictionary<string, string> { ["tool"] = r.Tool, ["match"] = r.Match }), new Text(new Words(r.Used is null ? WorkWords.RuleUnused : WorkWords.RuleDetail, new Dictionary<string, string>
+        { ["uses"] = r.Uses.ToString(CultureInfo.InvariantCulture), ["used"] = r.Used?.ToString("u", CultureInfo.InvariantCulture) ?? "" }, new Dictionary<string, Words> { ["by"] = who(r.By) }), null),
+        RowState.Idle, null, r.Made, null, [new RowAct("remove", Say(WorkWords.RuleRemove), true)], read, [], Shape.Item, "risk"))).Append(Made(new Row($"rules/{g.Key.Role}@{g.Key.Place}", "rules", 0,
+        new Text(new Words(WorkWords.Rules, null, new Dictionary<string, Words> { ["role"] = Wording.Role(g.Key.Role), ["place"] = Wording.Place(g.Key.Place) }), null), null, RowState.Idle, null, null, null, [], read, [.. g.Select(RuleId)], Shape.Lane, "risk"))));
+
     /// <summary>A risk option in words: a role by the one wording of a role, never its id.</summary>
     static Words Option(string option) => option.StartsWith("role:", StringComparison.Ordinal)
         ? new Words("work.setting.option.role", null, new Dictionary<string, Words> { ["role"] = Wording.Role(option[5..]) }) : new Words($"work.setting.option.{option}");
@@ -134,7 +148,7 @@ sealed class SettingRows
 
     async Task<Words?> Pressed(Row row, Press press, CancellationToken ct)
     {
-        try { return row.Id == ProposalId ? await Settle(press, ct) : row.Id.StartsWith("risk/", StringComparison.Ordinal) ? Propose(row, press) : Number(row, press); }
+        try { return row.Id == ProposalId || row.Kind == "rule" ? await Settle(row, press, ct) : row.Id.StartsWith("risk/", StringComparison.Ordinal) ? Propose(row, press) : Number(row, press); }
         catch (WorkRefusedException e) { return e.Reason; }
     }
 
@@ -143,8 +157,9 @@ sealed class SettingRows
     Words? Propose(Row row, Press press)
     {
         var kind = row.Id["risk/".Length..];
-        var (_, record, readable) = policy.Standing();
+        var (_, record, _, readable) = policy.Standing();
         if (!readable) return Say(WorkWords.RefusedRow);
+
         RiskRow? wanted = null;
         if (press.Verb == "set")
         {
@@ -160,10 +175,17 @@ sealed class SettingRows
     }
 
     /// <summary>Accept is the policy's: it takes the standing proposal's id and digest, the policy's own copy, and the channel the press came through, and refuses any but the
-    /// owner's. What binds the press to the card the owner saw is its version, which an accept without is refused.</summary>
-    async Task<Words?> Settle(Press press, CancellationToken ct)
+    /// owner's. What binds the press to the card the owner saw is its version, which an accept without is refused. A rule's held *Remove* is the owner's channel's alone too.</summary>
+    async Task<Words?> Settle(Row row, Press press, CancellationToken ct)
     {
         if (press.By is not { Kind: ActorKind.Owner } by) return Say(WorkWords.RefusedChannel);
+        if (row.Kind == "rule")
+        {
+            if (policy.Standing().Rules.FirstOrDefault(r => RuleId(r) == row.Id) is not { } rule) return Say(WorkWords.RefusedRow);
+            await policy.RuleAsync(rule, false, by.Id, ct);
+            return null;
+        }
+
         if (press.Verb == "accept" && press.Version is null) return Say(WorkWords.RefusedVersion);
         if (policy.Open() is not { } open) return Say(WorkWords.RefusedProposal);
         if (press.Verb == "decline") policy.Decline(open.Proposal.Id);

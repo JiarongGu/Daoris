@@ -8,8 +8,8 @@ namespace Daoris.Lines;
 
 /// <summary>What a line asks of others: its builder's permission asks, judged by Work and put to a role's holder or the owner, and the
 /// builder's own `ask` to a role. The wait is on the question's answer, woken by its fact and ended by its deadline, never under the line's gate;
-/// a question to the owner is a fact of the line while it stands, so its row says it needs them. An ask the policy allows writes no fact: it is counted
-/// by its kind, in memory, one row a kind.</summary>
+/// a question to the owner is a fact of the line while it stands, so its row says it needs them. An ask the policy allows (a rule the owner's "always" wrote among it)
+/// writes no fact: it is counted by its kind, in memory, one row a kind.</summary>
 internal sealed class Asking(Lines owner, string line, Func<LineState> state, Action<LineFact> append, Func<string> copy)
 {
     const int DetailCap = 1_000;
@@ -25,14 +25,16 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
     }
 
     /// <summary>The verdict on one permission ask: inside the copy and known to the table it is allowed once; otherwise the judge reads the
-    /// act. A pass is allowed once, a role's or the owner's answer decides, and no answer by the deadline denies with its reason. An ask is
+    /// act, with its match for the builder's role, which a rule of the owner's "always" passes before anyone is asked. A pass is allowed once, a role's or the
+    /// owner's answer decides (the owner's card offers "always" where the ask has a match), and no answer by the deadline denies with its reason. An ask is
     /// allowed once and never for the run: the agent's run-wide allowance is by tool, and a tool's next ask may name a place beyond the copy.</summary>
     public async Task<PermissionVerdict> PermitAsync(PermissionAsk ask, Actor asker, CancellationToken ct)
     {
         var classed = Acts.Classify(ask.Tool, ask.Detail, copy());
         if (classed.Kind is null) return PermissionVerdict.AllowOnce;
         var place = Options.Casting.PlaceOf(new RepoId(state().Started.Repo));
-        var verdict = Options.Work.Judge(new Act(classed.Kind, place, $"line:{line}", classed.Paths));
+        var allowing = classed.Match is { } match ? new Allowing(Decider.BuildRole, ask.Tool, match) : null;
+        var verdict = Options.Work.Judge(new Act(classed.Kind, place, $"line:{line}", classed.Paths) { Allowing = allowing });
         if (verdict.Class == Class.None)
         {
             lock (allowed) allowed[classed.Kind] = (allowed.GetValueOrDefault(classed.Kind).Count + 1, owner.Clock.Now);
@@ -41,7 +43,7 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
         }
         var detail = ask.Detail.Length > DetailCap ? ask.Detail[..DetailCap] + "..." : ask.Detail;   // the holder's prompt is cut; the owner decides on the whole
         var words = $"Line {line}'s builder asks to use {ask.Tool}. Answer YES to allow it or NO to refuse it.\n{detail}";
-        var answered = await PutAsync(verdict.Class == Class.Role ? verdict.Role : null, classed.Kind, place, words, asker, ct, CopyPaths.Scrubbed($"{ask.Tool} {ask.Detail}", copy()), Acts.Shown(classed.Paths, copy()));
+        var answered = await PutAsync(verdict.Class == Class.Role ? verdict.Role : null, classed.Kind, place, words, asker, ct, CopyPaths.Scrubbed($"{ask.Tool} {ask.Detail}", copy()), Acts.Shown(classed.Paths, copy()), allowing);
         append(new Called(classed.Kind, Acts.Shown(classed.Paths, copy()), answered.Outcome, Own(answered), verdict.Class == Class.Role ? $"role:{verdict.Role}" : "owner",
             answered.By, answered.Tier, answered.Requests));
         return answered.Outcome switch
@@ -125,21 +127,22 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
     /// <summary>A question of the line's builder to a role or (no role) the owner: each ask its own, asked from the line's place and by its deadline; the
     /// actors of the line's parts made the work asked about, so none of their families answers it. What it asked to run (evidence) and the places it names
     /// are the owner's card's, which says the rest in the catalogue's words; the words are the holder's.</summary>
-    Question Asked(string? role, string? actKind, string place, string words, string? evidence = null, string? places = null)
+    Question Asked(string? role, string? actKind, string place, string words, string? evidence = null, string? places = null, Allowing? allowing = null)
     {
         var s = state();
         var asker = $"line:{line}:ask-{Guid.NewGuid().ToString("N")[..8]}";   // each ask is its own question
         var agent = s.Parts.LastOrDefault()?.Agent ?? s.Started.Agent;
         return new Question(asker, agent, role, role is null, words, "the builder goes on with it", "the builder is refused and goes on without it",
             $"line/{line}", "the builder asked through its agent's permission door", owner.Clock.Now + Options.AskWithin, line)
-        { Place = place, ActKind = actKind, Makers = [.. s.Parts.Select(p => p.Actor).OfType<string>()], Evidence = evidence, Places = places };
+        { Place = place, ActKind = actKind, Makers = [.. s.Parts.Select(p => p.Actor).OfType<string>()], Evidence = evidence, Places = places, Allowing = allowing };
     }
 
     /// <summary>Puts a question to the role's holder (or the owner when no role), waits for its answer and takes it; a wait given up takes it unanswered,
     /// withdrawing it. It is asked as the part whose connection it came over.</summary>
-    async Task<QuestionAnswer> PutAsync(string? role, string? actKind, string place, string words, Actor askerActor, CancellationToken ct, string? evidence = null, string? places = null)
+    async Task<QuestionAnswer> PutAsync(string? role, string? actKind, string place, string words, Actor askerActor, CancellationToken ct, string? evidence = null, string? places = null, Allowing? allowing = null)
     {
-        var question = Asked(role, actKind, place, words, evidence, places);
+        var question = Asked(role, actKind, place, words, evidence, places, allowing);
+
         var id = await Options.Work.AskAsync(question, askerActor, ct);
         if (role is null) append(new OwnerAsked(id.Value));
         try { return await Options.Work.AnsweredAsync(id, ct); }

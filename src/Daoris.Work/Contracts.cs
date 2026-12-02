@@ -14,8 +14,15 @@ public sealed record AskId(string Value);
 /// <summary>The owner's words and what a done must show.</summary>
 public sealed record Requirement(string Words, string? Shows);
 /// <summary>An act: its kind (from the door it uses), its place ("machine", "machine/workspace", "machine/workspace/repository")
-/// and its actor.</summary>
-public sealed record Act(string Kind, string Place, string Actor, IReadOnlyList<string> Paths);
+/// and its actor; a permission ask's also as an owner's "always" names it, which a rule of the record passes before anything else is read.</summary>
+public sealed record Act(string Kind, string Place, string Actor, IReadOnlyList<string> Paths, Allowing? Allowing = null);
+
+/// <summary>A permission ask as Claude Code's "don't ask again" names it: the asking role, the tool, its match (a command's prefix, a file tool's act kind).</summary>
+public sealed record Allowing(string Role, string Tool, string Match);
+
+/// <summary>A rule the owner's "always" wrote: role, place (and below), tool, match; made when and by whose answer, last used and how often, which a tidy reads.</summary>
+
+public sealed record Allowance(string Role, string Place, string Tool, string Match, DateTimeOffset Made, string By, DateTimeOffset? Used = null, int Uses = 0);
 public enum Class { None, Role, Owner }
 public sealed record Verdict(Class Class, string? Role, string Rule, string Reason);
 

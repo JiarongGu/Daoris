@@ -57,6 +57,8 @@ public sealed record Question
     public const int EvidenceCap = 64 * 1024;
     /// <summary>The places the act names, relative to the asker's copy, as the owner's card says them.</summary>
     public string? Places { get; init; }
+    /// <summary>A permission ask's match: with it the owner's card offers to allow it always, for the asking role in a place it names.</summary>
+    public Allowing? Allowing { get; init; }
 
     /// <summary>The question as it is kept: its evidence cut to its bound (never inside a surrogate pair), saying how long it was.</summary>
     internal Question Bounded() => Evidence is { Length: > EvidenceCap } whole

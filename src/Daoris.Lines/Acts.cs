@@ -6,8 +6,12 @@ using System.Text.RegularExpressions;
 namespace Daoris.Lines;
 
 /// <summary>What a builder's permission ask comes to as an act of the closed kinds: `Kind` null is nothing the policy restricts, else a kind
-/// Work's judge reads. Paths are the places the ask names, resolved against the copy.</summary>
-internal sealed record Classed(string? Kind, IReadOnlyList<string> Paths);
+/// Work's judge reads. Paths are the places the ask names, resolved against the copy. Match is the ask as an owner's "always" names it, as Claude Code's
+/// prefix rules do: a command's first word, or its first two for a tool of subcommands (`git push`, `npm test`); a file tool's kind; none for a compound command.</summary>
+internal sealed record Classed(string? Kind, IReadOnlyList<string> Paths)
+{
+    public string? Match { get; init; }
+}
 
 /// <summary>The act classifier, an allow-list. `none` (a null kind) is given only to a file tool's write or edit whose real path (links and
 /// junctions followed) stays inside the line's copy and outside any `.git`, `.claude` or `.mcp.json`, to a read inside the copy, and to the few read-only commands named
@@ -29,6 +33,8 @@ internal static partial class Acts
     static readonly HashSet<string> ReadOnlyVerbs = new(["ls", "dir", "cat", "type"], StringComparer.OrdinalIgnoreCase);
     static readonly HashSet<string> ReadOnlyGit = new(["status", "diff", "log", "show"], StringComparer.Ordinal);
     static readonly HashSet<string> GitOptionsWithAnArgument = new(["-c", "-C", "--git-dir", "--work-tree", "--namespace", "--exec-path"], StringComparer.Ordinal);
+    /// <summary>The tools whose second word is a subcommand, so a match names it too.</summary>
+    static readonly HashSet<string> Subcommanded = new(["git", "npm", "npx", "pnpm", "yarn", "dotnet", "cargo", "go", "gh", "docker", "kubectl", "pip"], StringComparer.Ordinal);
 
     [GeneratedRegex(@"^-[a-zA-Z]*f[a-zA-Z]*$")] private static partial Regex ShortWithForce();
     [GeneratedRegex(@"(?:^|/)(?:main|master|trunk|develop)$|^release|^origin/|^refs/")] private static partial Regex SharedBranch();
@@ -40,6 +46,12 @@ internal static partial class Acts
     {
         var json = Parse(detail);
         if (Shell.Contains(tool)) return Command(json is null ? detail : Text(json, "command", "cmd") ?? detail, copy);
+        var classed = Files(tool, json, copy);
+        return classed with { Match = classed.Kind };
+    }
+
+    static Classed Files(string tool, JsonElement? json, string copy)
+    {
         var root = CopyPaths.Real(copy);
         var paths = Named(json).Select(p => CopyPaths.Real(Path.GetFullPath(p, copy))).ToList();
         if (paths.Count == 0) return Reads.Contains(tool) ? new(null, paths) : new(Unclassed, paths);
@@ -94,8 +106,10 @@ internal static partial class Acts
                 if (!Within(path, root)) kinds.Add(deleting ? Delete : Widen);
             }
         }
-        return new(Strictest.FirstOrDefault(kinds.Contains) ?? (readOnly ? null : Unclassed), paths);
+        return new(Strictest.FirstOrDefault(kinds.Contains) ?? (readOnly ? null : Unclassed), paths)
+            { Match = compound || segments.Count != 1 ? null : Verb(segments[0][0]) is var first && Subcommanded.Contains(first) && segments[0].Count > 1 && !segments[0][1].StartsWith('-') ? $"{first} {segments[0][1]}" : first };
     }
+
 
     /// <summary>`git`'s own options (`-c` and `-C` take a word), then its subcommand and the words after it; whether `-c` was used, since a
     /// configuration can make any word run anything.</summary>

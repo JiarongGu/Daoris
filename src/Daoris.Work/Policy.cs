@@ -5,7 +5,7 @@ using Daoris.Kernel;
 
 namespace Daoris.Work;
 
-sealed record RiskFile(int Revision, IReadOnlyList<RiskRow>? Rows);
+sealed record RiskFile(int Revision, IReadOnlyList<RiskRow>? Rows, IReadOnlyList<Allowance>? Allowed = null);
 sealed record RiskFact(string Type, string? Kind = null, string? Place = null, string? Actor = null, string? Class = null, string? Rule = null,
     int Revision = 0, string? Proposal = null, string? Digest = null, string? By = null);
 /// <summary>One thing the owner picked: the row at a kind and place the proposal sets (null clears it). A proposal's picks are what it changes, kept apart from the rows it
@@ -16,12 +16,16 @@ sealed record PolicyFact(string Type, string Id, string Digest = "", IReadOnlyLi
 /// <summary>The newest proposal not yet closed, with when it was made.</summary>
 sealed record OpenProposal(Proposal Proposal, DateTimeOffset At, IReadOnlyList<RiskPick> Picks);
 
-/// <summary>The one judge. The record is `risk.json` in the home, read on every call; the seed is the base layer and a row of the
-/// record at a place at least as narrow overrides it. Unreadable gives every act `owner`, said once; an unknown class reads owner.</summary>
+/// <summary>The one judge. The record is `risk.json` in the home, read on every call: its rules (what the owner's "always" allowed) pass a permission ask they fit
+/// first; then the seed is the base layer and a row of the record at a place at least as narrow overrides it. Unreadable gives every act `owner`, said once; an
+/// unknown class reads owner. A rule's uses are counted in memory and written by the first use a minute or more past the record's last write (any write carries
+/// them): a hit never rewrites the file each time, and a restart loses at most that minute's uses.</summary>
 sealed class Policy
 {
     public const string PolicyChange = "policy.change";
-    const string Record = "risk";
+    const string Record = "risk", Writing = "risk-write";
+    internal const string Always = "always-";   // the verb of the owner's "always" at a scope: `always-repository`, `always-room`, `always-machine`
+    static readonly TimeSpan UsesWithin = TimeSpan.FromMinutes(1);
 
     /// <summary>The closed list of act kinds, compared exactly; a kind outside it is the owner's. A later slice adds its own here.</summary>
     static readonly HashSet<string> Kinds = new(StringComparer.Ordinal)
@@ -45,11 +49,15 @@ sealed class Policy
     readonly FactLog<RiskFact> journal;
     readonly FactLog<PolicyFact> proposals;
     readonly object gate = new();
+    readonly IClock clock;
+    readonly Dictionary<(string, string, string, string), (int Uses, DateTimeOffset Last)> uses = [];
+    DateTimeOffset written = DateTimeOffset.MinValue;
     bool unreadableSaid;
 
     public Policy(string folder, IClock clock)
     {
         this.folder = folder;
+        this.clock = clock;
         home = new FileStore(folder);
         journal = new FactLog<RiskFact>(folder, "risk", clock);
         proposals = new FactLog<PolicyFact>(folder, "policy", clock);
@@ -66,6 +74,11 @@ sealed class Policy
             return Hold(act, new Verdict(Class.Owner, null, "unreadable", "the risk record cannot be read, so every act is the owner's"), 0);
         }
         if (unreadableSaid) { journal.Append(new RiskFact("risk.restored", Revision: file.Revision)); unreadableSaid = false; }
+        if (act.Allowing is { } asked && (file.Allowed ?? []).FirstOrDefault(r => Fits(r, asked, act.Place)) is { } allowed)
+        {
+            Used(allowed);
+            return new Verdict(Class.None, null, $"always {allowed.Place}", $"the owner always allows {allowed.Tool} {allowed.Match} for the {allowed.Role} here");
+        }
 
         if (!Kinds.Contains(act.Kind))
             return Hold(act, new Verdict(Class.Owner, null, "unknown-kind", $"'{act.Kind}' is not a kind the policy knows, so the owner's"), file.Revision);
@@ -112,12 +125,59 @@ sealed class Policy
     /// <summary>The acts the owner may set, in order (the policy change is fixed).</summary>
     internal static IReadOnlyList<string> Settable => [.. Kinds.Where(k => k != PolicyChange).OrderBy(k => k, StringComparer.Ordinal)];
 
-    /// <summary>The record as the file holds it, with whether it can be read.</summary>
-    internal (int Revision, IReadOnlyList<RiskRow> Rows, bool Readable) Standing()
+    /// <summary>The record as the file holds it, its rules with the uses counted since it was written, and whether it can be read.</summary>
+    internal (int Revision, IReadOnlyList<RiskRow> Rows, IReadOnlyList<Allowance> Rules, bool Readable) Standing()
     {
         var (file, readable) = Load();
-        return (file.Revision, file.Rows ?? [], readable);
+        return (file.Revision, file.Rows ?? [], Counted(file.Allowed), readable);
     }
+
+    /// <summary>Where an owner's "always" may hold for an ask at a place: its repository (below the machine), its room (the workspace above it, where it has one), everywhere.</summary>
+    internal static IReadOnlyList<(string Scope, string Place)> Scopes(string place) =>
+        [.. new[] { ("repository", place, 1), ("room", string.Join('/', place.Split('/').Take(2)), 2) }.Where(s => Depth(place) > s.Item3).Select(s => (s.Item1, s.Item2)), ("machine", "machine")];
+
+    /// <summary>A rule fits an ask of its role and tool at its place or below whose match is its own or begins with it (a rule of `git` covers `git push`).</summary>
+    static bool Fits(Allowance rule, Allowing asked, string place) =>
+        rule.Role == asked.Role && string.Equals(rule.Tool, asked.Tool, StringComparison.OrdinalIgnoreCase) && Under(place, rule.Place)
+        && (asked.Match == rule.Match || asked.Match.StartsWith(rule.Match + " ", StringComparison.Ordinal));
+
+    static (string, string, string, string) Key(Allowance rule) => (rule.Role, rule.Place, rule.Tool, rule.Match);
+
+    /// <summary>The owner's "always" makes a rule (the same one made again is made afresh) and their held *Remove* takes one away, with its uses; `by` is whose act.</summary>
+    internal async Task RuleAsync(Allowance rule, bool made, string by, CancellationToken ct)
+    {
+        using (await home.LockAsync(Writing, TimeSpan.FromSeconds(30), ct))
+        {
+            if (Load() is not (var file, true)) throw WorkWords.Refuse("the risk record cannot be read", WorkWords.Unreadable);
+            Store(file with { Allowed = [.. (file.Allowed ?? []).Where(r => Key(r) != Key(rule)), .. made ? [rule] : Array.Empty<Allowance>()] });
+            journal.Append(new RiskFact(made ? "rule.made" : "rule.removed", rule.Tool, rule.Place, Rule: $"{rule.Role} {rule.Match}", By: by));
+        }
+        Changed?.Invoke();
+    }
+
+    /// <summary>A use of a rule, counted in memory; the first a minute or more past the record's last write writes them all (a lock held elsewhere leaves them to the next).</summary>
+    void Used(Allowance rule)
+    {
+        bool due;
+        lock (uses) (uses[Key(rule)], due) = ((uses.GetValueOrDefault(Key(rule)).Uses + 1, clock.Now), clock.Now - written >= UsesWithin);
+        if (due)
+            try { using var _ = home.Lock(Writing, TimeSpan.FromSeconds(30)); if (Load() is (var file, true)) Store(file); }
+            catch (Exception e) when (e is IOException or TimeoutException) { }
+        Changed?.Invoke();
+    }
+
+    /// <summary>The rules with the uses counted since the record was last written.</summary>
+    IReadOnlyList<Allowance> Counted(IReadOnlyList<Allowance>? rules)
+    {
+        lock (uses) return [.. (rules ?? []).Select(r => uses.TryGetValue(Key(r), out var u) ? r with { Uses = r.Uses + u.Uses, Used = u.Last } : r)];
+    }
+
+    /// <summary>The one write of the record, under its writing lock, carrying the uses counted since the last.</summary>
+    void Store(RiskFile file)
+    {
+        lock (uses) { home.Write(Record, file with { Allowed = Counted(file.Allowed) }); uses.Clear(); written = clock.Now; }
+    }
+
 
     static int Rank(RiskRow row) => row.Class switch { "none" => 0, "role" => 1, _ => 2 };
 
@@ -196,14 +256,14 @@ sealed class Policy
     public async Task AcceptAsync(string id, string digest, Actor by, CancellationToken ct)
     {
         if (by.Kind != ActorKind.Owner) throw WorkWords.Refuse("only the owner's own channel changes the policy", WorkWords.RefusedChannel);
-        using var _ = await home.LockAsync("risk-write", TimeSpan.FromSeconds(30), ct);
+        using var _ = await home.LockAsync(Writing, TimeSpan.FromSeconds(30), ct);
         var proposal = proposals.Read().Select(e => e.Fact).FirstOrDefault(f => f.Type == "proposed" && f.Id == id)
             ?? throw WorkWords.Refuse($"no proposal {id}", WorkWords.RefusedProposal);
         if (!string.Equals(Digest(proposal.Rows ?? []), digest, StringComparison.OrdinalIgnoreCase)) throw WorkWords.Refuse("the digest does not match", WorkWords.RefusedDigest);
-        var current = Load().File.Revision;
-        if (current != proposal.BaseRevision) throw WorkWords.Refuse("the policy moved since this was proposed", WorkWords.RefusedStale);
-        home.Write(Record, new RiskFile(current + 1, proposal.Rows));
-        journal.Append(new RiskFact("policy.changed", Revision: current + 1, Proposal: id, Digest: proposal.Digest, By: by.Id));
+        var file = Load().File;
+        if (file.Revision != proposal.BaseRevision) throw WorkWords.Refuse("the policy moved since this was proposed", WorkWords.RefusedStale);
+        Store(file with { Revision = file.Revision + 1, Rows = proposal.Rows });
+        journal.Append(new RiskFact("policy.changed", Revision: file.Revision + 1, Proposal: id, Digest: proposal.Digest, By: by.Id));
         proposals.Append(new PolicyFact("accepted", id));
         Changed?.Invoke();
     }
@@ -225,13 +285,16 @@ sealed class Policy
         try
         {
             var file = JsonSerializer.Deserialize<RiskFile>(File.ReadAllText(path), new JsonSerializerOptions(JsonSerializerDefaults.Web));
-            return file is not null && (file.Rows ?? []).All(Valid) ? (file, true) : (empty, false);
+            return file is not null && (file.Rows ?? []).All(Valid) && (file.Allowed ?? []).All(r => r is { Role.Length: > 0, Place.Length: > 0, Tool.Length: > 0, Match.Length: > 0, By.Length: > 0 })
+                ? (file, true) : (empty, false);
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return (empty, false); }
     }
 
-    static bool Covers(RiskRow row, string kind, string place) =>
-        (row.Kind == kind || row.Kind == "*") && (place == row.Place || place.StartsWith(row.Place + "/", StringComparison.Ordinal));
+    static bool Covers(RiskRow row, string kind, string place) => (row.Kind == kind || row.Kind == "*") && Under(place, row.Place);
+
+    static bool Under(string place, string at) => place == at || place.StartsWith(at + "/", StringComparison.Ordinal);
+
 
     static int Depth(string place) => place.Split('/').Length;
 }
