@@ -337,7 +337,7 @@ sealed class Policy
         if (!File.Exists(path)) return (empty, !File.Exists(path + ".spare"));
         try
         {
-            var file = JsonSerializer.Deserialize<RiskFile>(File.ReadAllText(path), new JsonSerializerOptions(JsonSerializerDefaults.Web));
+            var file = JsonSerializer.Deserialize<RiskFile>(FileStore.Text(path), new JsonSerializerOptions(JsonSerializerDefaults.Web));
             return file is not null && (file.Rows ?? []).All(Valid) && (file.Rules ?? []).All(r => r is { Role.Length: > 0, Place.Length: > 0, Pattern.Length: > 0, Answer: { } answer, By.Length: > 0 }
                 && (answer is Allow or Owner || answer.StartsWith(Reviewed, StringComparison.Ordinal) && answer.Length > Reviewed.Length)) ? (file, true) : (empty, false);
         }

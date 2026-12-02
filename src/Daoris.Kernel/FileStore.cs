@@ -124,13 +124,14 @@ public sealed class FileStore
         return Path.Combine(root, name + extension);
     }
 
+    /// <summary>A file's whole text, opened sharing every access: a reader never refuses a writer's write or replace, nor is refused by it.</summary>
+    public static string Text(string path) { using var reader = new StreamReader(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)); return reader.ReadToEnd(); }
+
     static int? HolderOf(string path)
     {
         try
         {
-            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            using var reader = new StreamReader(stream);
-            var text = reader.ReadToEnd();
+            var text = Text(path);
             return text.StartsWith("pid:") && int.TryParse(text.AsSpan(4), out var pid) ? pid : null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }

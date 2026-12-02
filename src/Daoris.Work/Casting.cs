@@ -99,7 +99,7 @@ sealed class Casting(string home)
         if (!File.Exists(path)) return new(Fresh, true);
         try
         {
-            var file = JsonSerializer.Deserialize<CastFile>(File.ReadAllText(path), Strict);
+            var file = JsonSerializer.Deserialize<CastFile>(FileStore.Text(path), Strict);
             var rows = file?.Roles ?? [];
             var hours = file?.VacancyHours is { } h && Valid("vacancyHours", h) ? h : DefaultVacancyHours;
             var turn = file?.TurnMinutes is { } m && Valid("turnMinutes", m) ? m : DefaultTurnMinutes;
@@ -147,7 +147,7 @@ sealed class Casting(string home)
     {
         try
         {
-            using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(home, "casting.json")));
+            using var doc = JsonDocument.Parse(FileStore.Text(Path.Combine(home, "casting.json")));
             return doc.RootElement.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : null;
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException or InvalidOperationException) { return null; }
@@ -160,7 +160,7 @@ sealed class Casting(string home)
     {
         var path = Path.Combine(home, "casting.json");
         if (File.Exists(path) && !Read().Readable) return false;
-        var file = File.Exists(path) ? JsonNode.Parse(File.ReadAllText(path))!.AsObject() : new JsonObject { ["roles"] = new JsonArray([.. Fresh.Select(Node)]) };
+        var file = File.Exists(path) ? JsonNode.Parse(FileStore.Text(path))!.AsObject() : new JsonObject { ["roles"] = new JsonArray([.. Fresh.Select(Node)]) };
         change(file);
         Directory.CreateDirectory(home);
         File.WriteAllText(path + ".tmp", file.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
