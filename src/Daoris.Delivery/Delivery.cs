@@ -240,14 +240,13 @@ public sealed partial class Delivery : IDelivery, IDisposable
         options.Bus.Wake(WakeKind, id, at, options.Self);
     }
 
-    /// <summary>Ends, as withdrawn, each request the run no longer waits on: a superseded candidate's, those of a run that landed or stopped. The first end wins, so one that was answered stands. A
-    /// review withdrawn this way withdraws its question (Work hears the end).</summary>
+    /// <summary>Ends, as withdrawn, each request the run no longer waits on (a superseded candidate's, an ended run's); one answered stands, and a review's question is withdrawn (Work hears the end).</summary>
     void Withdraw(string id)
     {
         foreach (var request in Fold(id).Stale ?? []) options.Bus.End(request, Outcome.Refused, Withdrawn, options.Self, evidence: Withdrawn);
     }
 
-    /// <summary>The request as the bus holds it, except that an end by the bus itself (a check nobody served by its term, an orphan) is a broken answer, never a timeout of the check.</summary>
+    /// <summary>The request as the bus holds it, except that the bus's own end (an orphan past its term) is a broken answer, never a timeout of the check.</summary>
     RequestState? Lookup(string request) =>
         options.Bus.Request(request) is { End: { Outcome: Outcome.TimedOut } end } held && options.Actors.Get(end.By)?.Role == "bus" ? held with { End = end with { Outcome = Outcome.Broken } } : options.Bus.Request(request);
 
@@ -319,7 +318,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
     /// <summary>Whether a rule denies landing this run's paths, asked with the run and its candidate as the subject: the check writes one fact for each subject and rule, wherever it is first acted on.</summary>
     bool Denies(string id, RunState run) => options.Reviews.Resolver(new RepoId(run.Taken.Repo), run.Taken.Line, run.Paths, once: $"{id}/{run.Candidate!.Commit}") == IReviews.Denied;
 
-    /// <summary>The agent of a reading, for the rows: that of the session which ended its request, else (still open) the agent now seated for its role.</summary>
+    /// <summary>The agent of a reading, for the rows: its ender's, else (still open) the one now seated for its role.</summary>
     Func<RequestState, string?> AgentOf(RunState run) => state =>
         state.End is { } end ? options.Actors.Get(end.By)?.Agent
         : state.Asked.Answerer.StartsWith("role:", StringComparison.Ordinal) ? options.Seats.Of(state.Asked.Answerer["role:".Length..], new RepoId(run.Taken.Repo))?.Agent : null;

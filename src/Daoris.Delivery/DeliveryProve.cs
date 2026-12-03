@@ -10,11 +10,10 @@ public sealed partial class Delivery
 {
     const int DefaultCheckMinutes = 15, DefaultReaderMinutes = 20;
 
-    /// <summary>The kind of the bus request a check is.</summary>
     internal const string CheckKind = "check";
-    /// <summary>The evidence of an end by the run itself, of a request it no longer wants answered (the candidate was superseded, the run ended): such a reply is no answer.</summary>
+    /// <summary>The evidence of an end by the run itself of a request it no longer wants answered (superseded candidate, ended run): no answer.</summary>
     public const string Withdrawn = "withdrawn";
-    /// <summary>How long past its check's limit the bus waits before it ends a check nobody ended: only an orphan is ended so.</summary>
+    /// <summary>How long past its check's limit the bus waits before it ends a check nobody ended: only an orphan is.</summary>
     static readonly TimeSpan CheckGrace = TimeSpan.FromMinutes(1);
 
     /// <summary>The copy Prove works in: its own, a clean checkout at the candidate on a branch of its own, never the builder's working copy.
@@ -110,7 +109,7 @@ public sealed partial class Delivery
     Task<bool> NotGivenAsync(string id, RunState run, string requirement, string why, CancellationToken ct) =>
         AskReviewAsync(id, run, requirement, IReviews.Root, $"{requirement} could not be given: {why}", "the check passes and the run goes on", "the change goes back to its builder as a red", ct);
 
-    /// <summary>Why a reading cannot start: nobody is seated for its role, or the sessions that made the work are not all known (then no reader is told of it, and none is chosen). Null for a command.</summary>
+    /// <summary>Why a reading cannot start: nobody is seated for its role, or the makers are not all known. Null for a command.</summary>
     string? Unreadable(string id, RunState run, Check check)
     {
         if (check.Role is not { } role) return null;
@@ -136,8 +135,7 @@ public sealed partial class Delivery
         return EndCheck(id, request, need, run.Candidate, result, by);
     }
 
-    /// <summary>Opens the request of a check about what it judges (`&lt;repo&gt;/&lt;name&gt;@&lt;key&gt;`), as the unit's own job, its term the check's limit and a minute (so the bus ends only an orphan), and names it
-    /// in the run's log; null where the run moved on meanwhile.</summary>
+    /// <summary>Opens the request of a check about what it judges (`&lt;repo&gt;/&lt;name&gt;@&lt;key&gt;`) as the unit's own job and names it in the run's log; null where the run moved on meanwhile.</summary>
     string? OpenCheck(string id, string requirement, string answerer, string key, TimeSpan span, string commit)
     {
         lock (sync)   // the look and the open are one step: a submit cannot come between them
@@ -149,8 +147,8 @@ public sealed partial class Delivery
         }
     }
 
-    /// <summary>Ends the check's request with its outcome, findings, tier and who answered, unless the run moved on while it was asked (then the request was withdrawn, and this answer is for what no
-    /// longer is). Separation lives here, in the one function that ends a check: an answer from a session that made the work is refused, never a pass. A red is written for the builder.</summary>
+    /// <summary>Ends the check's request with its outcome, findings, tier and who answered, unless the run moved on meanwhile. Separation lives here, in the one function that ends a check: an answer from a
+    /// session that made the work is refused, never a pass. A red is written for the builder.</summary>
     bool EndCheck(string id, string request, Need need, Candidate asked, Result result, Actor by)
     {
         lock (sync)   // the look and the end are one step: a submit cannot come between them

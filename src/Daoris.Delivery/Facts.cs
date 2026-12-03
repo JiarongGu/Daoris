@@ -21,9 +21,8 @@ public abstract record RunFact;
 public sealed record Taken(string Repo, string Quest, string Branch, string Line, string CopyId, string CopyPath) : RunFact;
 /// <summary>Paths are the files the candidate changes against the line (what the owner's condition reads).</summary>
 public sealed record Submitted(Candidate Candidate, IReadOnlyList<string>? Paths = null) : RunFact;
-/// <summary>A requirement put to a bus request for one candidate, named by its Commit: a fact for another is ignored. The request is a check (Delivery opens and ends it: a declared command or a
-/// reading, its subject `&lt;repo&gt;/&lt;name&gt;@&lt;tree or change&gt;`) or a review (Work opens and ends it, its question behind). Its answerer, deadline, outcome, findings, tier and time are the request's
-/// and its reply's; this fact is the one thing the run keeps, so the run waits on the request's end.</summary>
+/// <summary>A requirement put to a bus request for one candidate, named by its Commit: a check (Delivery opens and ends it, its subject `&lt;repo&gt;/&lt;name&gt;@&lt;tree or change&gt;`) or a review (Work opens
+/// and ends it). Its answerer, deadline, outcome, findings, tier and time are the request's and its reply's; this is all the run keeps of it.</summary>
 public sealed record Requested(string Requirement, string Request, string Commit) : RunFact;
 /// <summary>The run goes back to Build: what the requirement found, for the builder; Question, where a decision's yes sent it (the request that carried it). Moved: a check red on a
 /// candidate whose own `daoris.json` declares that check otherwise, which runs as the line declares it all the same. The requirement `stopped` is the owner's stop of the run.</summary>
@@ -49,22 +48,13 @@ public sealed record Routed(string Route, string Commit, string Ask, string? Req
 /// the owner sets where the requirement is made, so no code tells one by its name.</summary>
 public sealed record Need(string Name, bool Review = false);
 
-/// <summary>A request the run named that is still open for the candidate now.</summary>
-internal sealed record Pending(string Requirement, RequestState State)
-{
-    public string Request => State.Id;
-    public DateTimeOffset Deadline => State.Asked.Deadline;
-    /// <summary>A check Delivery runs, else a review Work holds.</summary>
-    public bool Check => State.Asked.Kind == Delivery.CheckKind;
-    /// <summary>Who is asked: `check:&lt;name&gt;` or `role:&lt;role&gt;` for a check, `holder` for a review.</summary>
-    public string Who => Check ? State.Asked.Answerer : "holder";
-}
-
-/// <summary>A request the run named that has ended with an answer, as the bus holds it (a withdrawn one is never one). A check is bound to what it judged by its subject (the tree, or the change, after the `@`);
-/// a review by the candidate it was asked about.</summary>
+/// <summary>A request the run named, as the bus holds it: still open for the candidate now, or ended with an answer (a withdrawn one is never one). A check is bound to what it judged by its subject (the
+/// tree, or the change, after the `@`); a review by the candidate it was asked about. Who is `check:&lt;name&gt;` or `role:&lt;role&gt;` for a check, `holder` for a review.</summary>
 internal sealed record Given(string Requirement, RequestState State, string Commit, Candidate? Of)
 {
     Reply End => State.End!;
+    public string Request => State.Id;
+    public DateTimeOffset Deadline => State.Asked.Deadline;
     public bool Check => State.Asked.Kind == Delivery.CheckKind;
     public Outcome Outcome => End.Outcome;
     public string? Findings => End.Words.Length == 0 ? null : End.Words;
@@ -83,15 +73,13 @@ internal sealed record Given(string Requirement, RequestState State, string Comm
 /// fits); History holds the answers given for the candidate now; Open the request still open for it.</summary>
 internal sealed record RunState(
     Taken Taken, DateTimeOffset TakenAt, Candidate? Candidate, DateTimeOffset CandidateAt, IReadOnlyList<string> Paths,
-    IReadOnlyDictionary<string, Given> Kept, IReadOnlyList<Given> History, Pending? Open, DateTimeOffset OpenAt, Red? Red, DateTimeOffset RedAt,
+    IReadOnlyDictionary<string, Given> Kept, IReadOnlyList<Given> History, Given? Open, DateTimeOffset OpenAt, Red? Red, DateTimeOffset RedAt,
     Landed? Landed, DateTimeOffset LandedAt, bool Freed, DateTimeOffset FreedAt, Stopped? Stopped, DateTimeOffset StoppedAt,
     Blocked? Block, DateTimeOffset BlockedAt, int Conflicts = 0, bool Conflicted = false, int Attempts = 0, DateTimeOffset? FirstSubmittedAt = null,
     Deciding? Deciding = null, Routed? Routing = null, IReadOnlyList<string>? Stale = null)
 {
-    // Attempts counts the candidates submitted (the run's card says which one it is on) and FirstSubmittedAt is when the first came: where the run's card stands in the line's story.
-    // Conflicts is the landing conflicts in a row: each attempt (a submitted candidate) that ended in a conflict adds one, an attempt that
-    // ended any other way starts the count again. Conflicted says whether the candidate now judged has conflicted. Deciding is the conflict's open
-    // question. Stale holds the requests still open that the run no longer waits on (a superseded candidate's, a run's that ended): the run ends them as withdrawn.
+    // Attempts counts the candidates submitted and FirstSubmittedAt is when the first came. Conflicts is the landing conflicts in a row (an attempt that ended any other way starts the count again);
+    // Conflicted says whether the candidate now judged has conflicted. Stale holds the requests still open that the run no longer waits on: the run ends them as withdrawn.
 
     /// <summary>What a requirement's answer is given for: the content for a check, the change for a review.</summary>
     public static string KeyOf(Need need, Candidate candidate) => need.Review ? candidate.Change : candidate.Tree;
@@ -99,7 +87,7 @@ internal sealed record RunState(
     public bool Passes(Need need) =>
         Candidate is not null && Kept.TryGetValue(need.Name, out var reply) && reply.Fits(need, Candidate);
 
-    /// <summary>The answer of a review, or a red of a check, for the candidate now that the run has not yet acted on: the run writes the red, or stops. Null once it has.</summary>
+    /// <summary>A review's answer or a check's red for the candidate now that the run has not yet acted on (it writes the red, or stops); null once it has.</summary>
     public Given? Said => Red is null && Stopped is null ? History.LastOrDefault(h => h.Outcome == Outcome.Red || !h.Check && h.Outcome != Outcome.Pass) : null;
 
     public static RunState Of(IEnumerable<(DateTimeOffset At, RunFact Fact)> facts, Func<string, RequestState?> request)
@@ -143,19 +131,18 @@ internal sealed record RunState(
         return Requests(state ?? throw new InvalidOperationException("a run's log starts with the copy it took"), asked, candidates, live, deciding, request);
     }
 
-    /// <summary>What the requests the facts name came to: each is open, answered or withdrawn, as the bus holds it.</summary>
     static RunState Requests(RunState state, List<(Requested Fact, DateTimeOffset At)> asked, Dictionary<string, Candidate> candidates, HashSet<string> live, List<string> deciding, Func<string, RequestState?> request)
     {
         var active = state.Stopped is null && state.Landed is null;
         var (kept, history, stale) = (new Dictionary<string, Given>(), new List<Given>(), new List<string>());
-        Pending? open = null;
+        Given? open = null;
         var openAt = state.OpenAt;
         foreach (var (fact, at) in asked)
         {
             if (request(fact.Request) is not { } held) continue;
             if (held.End is null)
             {
-                if (active && live.Contains(fact.Request) && fact.Commit == state.Candidate?.Commit) (open, openAt) = (new Pending(fact.Requirement, held), at);
+                if (active && live.Contains(fact.Request) && fact.Commit == state.Candidate?.Commit) (open, openAt) = (new Given(fact.Requirement, held, fact.Commit, null), at);
                 else stale.Add(fact.Request);
                 continue;
             }

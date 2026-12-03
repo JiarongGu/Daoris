@@ -127,11 +127,16 @@ A repository with a declaration and no doctrine is rewritten by the set-up: its 
 ## Size (a signal, not a gate)
 
 Planned for the whole slice: Delivery about 70 out and 40 in, Kernel about 8 lower, Work about 20 higher, Agents about 6 lower, Host about 10
-lower, Doctrine about 25 higher. Measured after the form half (the bus half is CHECKSBUS1), production / tests, before to after:
+lower, Doctrine about 25 higher. Measured after the form half, production / tests, before to after:
 
 - **Delivery** 1914 / 2031 to 1970 / 2164 (the old-form refusal, the set-up's rewrite and warning, the guards; the receipts are still there).
 - **Doctrine** 532 / 352 to 577 / 374. **Agents** 3193 / 2807 to 3188 / 2799. **Host** 1287 / 1096 to 1277 / 1096. **Lines** tests 2585 to 2589.
 - **Kernel** and **Work** unchanged.
+
+Measured after the bus half (CHECKSBUS1), against the ceilings the form half left: **Delivery** 2000 / 2277 (30 and 113 over: the receipts went, about 70 lines, but the request's
+two ends, the fold over the bus's lookup, the withdrawal and the reader's own session cost more than the estimate of 40, and its tests, the fakes of a request and of a review among them,
+grew with them), **Kernel** 2072 / 1098 (3 under), **Work** 2355 / 2137 (tests 31 over: the review's request and its withdrawal), **Host** 1277 / 1096, **Lines** 2933 / 2589. The two
+Delivery figures and Work's tests are over their ceilings and need the owner's redraw of them.
 
 ## Rollout
 
@@ -168,7 +173,6 @@ A repository is rewritten (by `daoris apply` or the set-up) only once the deskto
 
 ## Not yet
 
-- The bus half of this note (the `Requested` fact, the request per check, `IReviews`, separation at the end of a check request, the restart rule, the withdrawal) was not built in the first pass of the slice: `TASKS.md` CHECKSBUS1. The form, the reader's seat, the rename, the old-form refusal and the rewrites were.
 - Lines, the panel and intake hear a question by `IWork.AnsweredAsync` and `TakeAnswerAsync`; after this slice Delivery
   hears one by its request. That is two ways for one job until Lines moves: the next slice on the asking paths, a TASKS
   row.
