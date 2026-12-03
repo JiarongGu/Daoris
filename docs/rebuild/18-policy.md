@@ -12,11 +12,14 @@ below.
 
 ## The model
 
+Since D396 (`21-gate.md`) the words are `Gate`, `Rule`, `Call` and the effects allow, ask(resolver) and deny; the section "After D396" at the end wins over the lines below
+where they differ.
+
 ```
-Statement(Principal, Action, Resource, Paths?, Effect, Reviewer?, Made, By, Used?, Uses)
-Request(Principal, Actor, Actions, Resource, Paths?)      // what is being decided
-Decision(Effect, Reviewer?, Statement?, Reason)           // what the evaluation says
-enum Effect { Allow, Review, Owner }                      // strictest last; Deny comes when an owner asks for it
+Rule(Role, Act, Pattern?, Place, Paths?, Effect, Resolver?, Made, By, Used?, Uses)
+Call(Role?, Actor, Act, Place, Parts?, Paths?)            // what is being decided
+Decision(Effect, Resolver?, Rule?, Reason)                // what the evaluation says
+enum Effect { Allow, Ask, Deny }                          // an ask names a role or the owner; deny is the strictest
 ```
 
 **Principal** is a role, or `*` for any role. A statement written for a role applies only to requests made in it.
@@ -214,3 +217,13 @@ Measured: Access 298 / 252, and Work from 2731 / 1973 to 2387 / 1768 (on top of 
     08-host.md:49, and fix the usage strings at HostApp.cs:14 and Verbs.cs:57. The `policy` fact log, the `work.policy.*`
     words and the digest, stale and proposal refusal words go. Rewrite JudgeTests, PortTests (76-96), SettingsTests
     (27-207) and Lines Support.cs (80-81).
+
+## After D396 (`21-gate.md`); these lines win over those above
+1. **Words.** `Pdp` is `Gate`, `Statement` is `Rule`, Access's `Request` is `Call`, `Evaluate` is `Decide` (writes the fact) and `Explain` (writes none).
+2. **Acts.** `land`, `ask.quest` and `run` (a command or a tool, with a `Pattern`), and `*` for every act with no pattern. The ten acts nothing enforced, the `daoris:` prefix, the
+   two forms and `Pathed` are gone: paths belong to `land`, a pattern to `run`. "Two forms, never crossing" holds as a rule of `run` meeting only commands.
+3. **Roles.** A rule names a role for any act; the `*`-only restriction on Daoris acts is gone, and a call carries its role.
+4. **Effects.** `allow`, `ask(resolver)`, `deny`; strictest wins: allow, ask of a role, ask of the owner, deny. A deny, which D394 rejected for want of an asker, refuses with
+   no question and never refuses root, who is not evaluated.
+5. **Ledger.** One `decided` fact per decision but a plain allow of a `run`, in `rules.jsonl`. The file is `{ revision, rules }`; an old file reads as no rules.
+6. **Size.** Access's ceilings are the measured ones, set in `tools/units.json`.

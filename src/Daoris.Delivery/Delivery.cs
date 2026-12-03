@@ -207,7 +207,11 @@ public sealed partial class Delivery : IDelivery, IDisposable
                     await ProveAsync(id, linked.Token);
                     state = Fold(id);
                     step = Step.Land;
-                    if (state.Stopped is null && Judgement.Of(state, Requirements(state)).Step == Step.Land) await LandAsync(id, state, linked.Token);
+                    if (state.Stopped is null && Judgement.Of(state, Requirements(state)).Step == Step.Land)
+                    {
+                        if (options.Answerers.Reviewer(new RepoId(state.Taken.Repo), state.Taken.Line, state.Paths, record: true) == IAnswerers.Denied) Append(id, new Stopped("a rule denies landing these paths"));   // decided once, here, where it is acted on
+                        else await LandAsync(id, state, linked.Token);
+                    }
                 }
                 catch (OperationCanceledException) when (stop.IsCancellationRequested && !ct.IsCancellationRequested) { }   // stopped: Return follows
                 finally { lock (sync) stops.Remove(id); }
@@ -333,7 +337,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
     IReadOnlyList<string> Requirements(RunState run)
     {
         var declared = Declaration.At(options.Locate(new RepoId(run.Taken.Repo))).Requirements;
-        return run.Candidate is null || options.Answerers.Reviewer(new RepoId(run.Taken.Repo), run.Taken.Line, run.Paths) is not { } role || declared.Contains(role) ? declared : [.. declared, role];
+        return run.Candidate is null || options.Answerers.Reviewer(new RepoId(run.Taken.Repo), run.Taken.Line, run.Paths) is not { } role || role == IAnswerers.Denied || declared.Contains(role) ? declared : [.. declared, role];
     }
 
     const int TailBytes = 16 * 1024;

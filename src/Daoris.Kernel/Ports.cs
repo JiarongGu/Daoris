@@ -10,7 +10,7 @@ public sealed record HolderAnswer(Outcome Outcome, string? Findings, string? By 
 public interface IAnswerers
 {
     /// <summary>The act kind of the one landing decision Delivery puts to a role (a conflict its rebases did not settle, a route's landing abandoned); a requirement passed up names none, and is asked as a review.</summary>
-    public const string Land = "line.land";
+    public const string Land = "land", Denied = "deny";
     /// <summary>Puts a requirement on the run's candidate (its <paramref name="commit"/>) to the holder of the role that answers it, after the machine's answerers have not, at the place of the
     /// run's <paramref name="repo"/>: the question's id (the one asked before about that candidate while it is untaken). A role nobody holds waits vacant until its exit, its deadline past it;
     /// `owner` is the owner's question at once. Null only where no work unit answers. IfYes and IfNo, where given, say what a yes and a no do; <paramref name="kind"/> is <see cref="Land"/> for a landing's decision; <paramref name="paths"/> are the paths the change touches, which the owner's card for a landing reads its words from.</summary>
@@ -19,8 +19,8 @@ public interface IAnswerers
     Task<HolderAnswer> AnsweredAsync(string question, CancellationToken ct);
     /// <summary>The run's receipt: the next ask about the same candidate is a new question. Taken before its answer, the question is withdrawn.</summary>
     Task TakeAsync(RunId run, string question, CancellationToken ct);
-    /// <summary>Who the policy makes review (Access's Review effect on a request) landing these paths on the line, judged at the place of the <paramref name="repo"/>: `owner`, a role's name, or null where none must (a string, so neither side sees Access).</summary>
-    string? Reviewer(RepoId repo, string line, IReadOnlyList<string> paths);
+    /// <summary>Who the policy makes decide landing these paths on the line (an ask of a resolver), judged at the place of the <paramref name="repo"/>: `owner`, a role's name, <see cref="Denied"/> where a rule denies it, or null where none must (a string, so neither side sees Access). It is written as a decision only where <paramref name="record"/> is set, at the landing, since a run's requirements read it on every look.</summary>
+    string? Reviewer(RepoId repo, string line, IReadOnlyList<string> paths, bool record = false);
 }
 
 /// <summary>Who answers for a role when a line asks, by the line's id: the question's id, or null when nobody supervises it. An ask whose answer the

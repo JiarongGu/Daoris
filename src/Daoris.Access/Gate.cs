@@ -1,0 +1,255 @@
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Daoris.Kernel;
+
+namespace Daoris.Access;
+
+/// <summary>The policy: its rules (none written: the starting rules) and the revision of its last change.</summary>
+sealed record PolicyFile(int Revision, IReadOnlyList<Rule>? Rules);
+/// <summary>One decision as the ledger keeps it: who called (role, actor), the act, the place and paths, what was decided, by which resolver and rule, and why.</summary>
+sealed record Verdict(string? Role, string Actor, string Act, string Place, IReadOnlyList<string>? Paths, Effect Effect, string? Resolver, string Reason, string? Rule);
+/// <summary>The log of the gate (`rules.jsonl`): `rule.made`, `rule.changed` and `rule.removed` with who wrote it and the old and the new rule (what tidying and Undo read), `decided` (D396),
+/// and `policy.unreadable` and `policy.restored`.</summary>
+sealed record PolicyFact(string Type, Rule? Old = null, Rule? New = null, string? By = null, int Revision = 0, Verdict? Verdict = null);
+
+/// <summary>The gate (D394, D396; XACML's decision point, Cedar's authorizer), IAM's shape: rules of a role, an act, a place, paths and an effect; one evaluation whose combining
+/// algorithm is strictest-wins (allow, then an ask of a role, then an ask of the owner, then deny; the owner where no rule matches); the ledger, one `decided` fact per decision but a
+/// plain allow of a `run`; and the one write path (root's presses write at once, each a fact, the root channel checked on each write). The policy is `policy.json` in the home, held in
+/// memory while the file is as it was read. Unreadable gives every call the owner, said once. A `run` rule's uses are counted in memory and written by the first use a minute or more past
+/// the last write (any write carries them): a use never rewrites the file each time, never waits, and a restart loses at most that minute's uses. It knows no question, row or words of
+/// another unit: its callers (the enforcement points) ask, and say a refusal in their own words.</summary>
+public sealed class Gate
+{
+    const string Record = "policy", Writing = "policy-write", Star = Call.Any;
+    public const string Seeded = "seed", Owner = "owner";
+    static readonly TimeSpan UsesWithin = TimeSpan.FromMinutes(1);
+
+    /// <summary>The closed list of the acts a rule may name besides `run` and `*`, compared exactly; a call outside it is the owner's, before any rule. A later slice adds its own here.</summary>
+    static readonly string[] Kinds = [Call.Land, Call.Quest];
+
+    /// <summary>The acts the owner may set, in order.</summary>
+    public static IReadOnlyList<string> Actions { get; } = [.. Kinds.Order(StringComparer.Ordinal)];
+
+    static Rule Seed(string role, string act, string place, Effect effect, string? resolver = null, string[]? paths = null, string? pattern = null) => new(role, act, pattern, place, paths, effect, resolver, default, Seeded);
+
+    /// <summary>The rules a home starts with, written out with the policy's first write and root's to change or delete like any: an act passes; publishing a quest for another repository
+    /// is the `supervisor`'s to review (agents review agents); landing a change to the declaration's own files is the owner's, so a branch cannot loosen the declaration the next landing runs
+    /// on; and the builder's file tools on places inside its copy (a search only where it names its place there) and its own served tools (Daoris's own, which their handlers govern), and no
+    /// shell. A starting allow is one nobody chose, so ask mode starts from the files of the copy and grows by the owner's answers.</summary>
+    static readonly IReadOnlyList<Rule> Starting =
+    [
+        Seed(Star, Star, "machine", Effect.Allow),
+        Seed(Star, Call.Quest, "machine", Effect.Ask, "supervisor"),
+        Seed(Star, Call.Land, "machine", Effect.Ask, Owner, paths: ["daoris.json", "daoris.lock"]),
+        .. new[]
+        {
+            "Edit {repo}/**", "Write {repo}/**", "MultiEdit {repo}/**", "NotebookEdit {repo}/**", "Read {repo}/**", "Grep {repo}/**", "Glob {repo}/**", "mcp__daoris__ask *", "mcp__daoris__quest *", "mcp__daoris__say *", "mcp__daoris__git_status *", "mcp__daoris__git_diff *", "mcp__daoris__git_log *", "mcp__daoris__run_check *", "mcp__daoris__commit *", "mcp__daoris__run_script *",
+        }.Select(p => Seed(CastRoles.Builder, Call.Run, "machine", Effect.Allow, pattern: p)),
+    ];
+
+    static IReadOnlyList<Rule> RulesOf(PolicyFile file) => file.Rules ?? Starting;
+
+    readonly string folder;
+    readonly FileStore home;
+    readonly FactLog<PolicyFact> journal;
+    readonly IClock clock;
+    readonly Dictionary<string, (int Uses, DateTimeOffset Last)> uses = [];
+    DateTimeOffset written = DateTimeOffset.MinValue;
+    bool unreadableSaid;
+    volatile Memory? memory;
+    int writes;
+
+    /// <summary>The policy as last read, with the file's stamp then (its time and length, or whether a spare stands where it is missing) and how many writes of
+    /// this policy came before the read.</summary>
+    sealed record Memory((DateTime, long, bool) Stamp, int Writes, PolicyFile File, bool Readable);
+
+    public Gate(string folder, IClock clock)
+    {
+        this.folder = folder;
+        this.clock = clock;
+        home = new FileStore(folder);
+        journal = new FactLog<PolicyFact>(folder, "rules", clock);
+        unreadableSaid = journal.Fold(false, (said, f) => f.Type switch { "policy.unreadable" => true, "policy.restored" => false, _ => said });
+    }
+
+    /// <summary>How strict a rule is: allow, an ask of a role, an ask of the owner, deny.</summary>
+    static int Rank(Rule rule) => rule.Effect switch { Effect.Allow => 0, Effect.Deny => 3, _ => rule.Resolver == Owner ? 2 : 1 };
+
+    static Decision Decided(Rule? rule) => rule is null ? new(Effect.Ask, Owner, null, Decision.Unmatched)
+        : new(rule.Effect, rule.Effect == Effect.Ask ? rule.Resolver : null, rule, Decision.Matched);
+
+    /// <summary>The decision, written as a `decided` fact (none for a plain allow of a `run`, by far the commonest) and, for a `run`, the use of each rule that matched counted.</summary>
+    public Decision Decide(Call call)
+    {
+        var used = new List<Rule>();
+        var decision = Walk(call, used);
+        foreach (var rule in used) Used(rule);
+        if (call.Act != Call.Run || decision.Effect != Effect.Allow)
+            journal.Append(new PolicyFact("decided", Verdict: new(call.Role, call.Actor, call.Act, call.Place, call.Paths, decision.Effect, decision.Resolver, decision.Reason, decision.Rule is null ? null : Key(decision.Rule).Replace('\n', ' '))));
+        return decision;
+    }
+
+    /// <summary>The same decision, written nowhere: what Settings reads to say which rule decides, and a question's re-check of the decision its asker made.</summary>
+    public Decision Explain(Call call) => Walk(call, null);
+
+    /// <summary>The one evaluation: of the rules whose role, act, place and paths match the call, the strictest wins (deny, then an ask of the owner, then of a role, then allow), the owner where
+    /// none does, for an act the closed list does not name (before any rule) and where the policy cannot be read. A `run` meets only rules of the act `run`, a Daoris act only the others.
+    /// Every simple command of a compound must be matched; the strictest part decides the whole. A pattern or glob that overruns its time matches only a rule stricter than allow. The rules
+    /// that matched a `run` are put in <paramref name="used"/>.</summary>
+    Decision Walk(Call call, List<Rule>? used)
+    {
+        var run = call.Act == Call.Run;
+        if (!run && !Kinds.Contains(call.Act)) return new(Effect.Ask, Owner, null, Decision.Unknown);
+        if (Readable() is not { } file) return new(Effect.Ask, Owner, null, Decision.Unreadable);
+        var here = RulesOf(file).Where(s => (s.Act == Call.Run) == run && (s.Role == Star || s.Role == call.Role) && Under(call.Place, s.Place)).ToList();
+        if (!run) return Decided(here.Where(s => s.Act == Star || s.Act == call.Act).Where(s => Fits(s, call.Paths)).MaxBy(Rank));
+        var ruled = (call.Parts ?? []).Select(part => here.Where(s => Matches(part, s)).MaxBy(Rank)).ToList();   // each part's strictest rule
+        if (ruled.Count == 0 || ruled.Any(r => r is null)) return Decided(null);
+        used?.AddRange(ruled!);
+        return Decided(ruled.MaxBy(r => Rank(r!)));
+    }
+
+    static bool Matches(Func<string, bool> part, Rule rule)
+    {
+        try { return part(rule.Pattern!); }
+        catch (RegexMatchTimeoutException) { return Rank(rule) > 0; }   // what cannot be read applies only where its rule holds, never where it passes
+    }
+
+    static bool Fits(Rule rule, IReadOnlyList<string>? paths)
+    {
+        if (rule.Paths is not { Count: > 0 } globs) return true;
+        return (paths ?? []).Any(path => globs.Any(glob =>
+        {
+            try { return Globs.Match(glob, path, true); }
+            catch (RegexMatchTimeoutException) { return Rank(rule) > 0; }
+        }));
+    }
+
+    /// <summary>The policy where it can be read, saying once when it cannot and once when it can again.</summary>
+    PolicyFile? Readable()
+    {
+        var (file, readable) = Load();
+        if (!readable) { if (!unreadableSaid) { journal.Append(new PolicyFact("policy.unreadable")); unreadableSaid = true; } return null; }
+        if (unreadableSaid) { journal.Append(new PolicyFact("policy.restored", Revision: file.Revision)); unreadableSaid = false; }
+        return file;
+    }
+
+    /// <summary>Tells each time a write changed the policy (a rule made, changed or removed, the uses written), so the rows that show it are read again.</summary>
+    public event Action? Changed;
+
+    /// <summary>The policy as the file holds it, its rules with the uses counted since it was written, and whether it can be read.</summary>
+    public (int Revision, IReadOnlyList<Rule> Rules, bool Readable) Standing()
+    {
+        var (file, readable) = Load();
+        return (file.Revision, Counted(RulesOf(file)), readable);
+    }
+
+    /// <summary>A rule's identity: its role, act, pattern, place and paths. Writing the same key again replaces the rule.</summary>
+    public static string Key(Rule s) => string.Join('\n', [s.Role, s.Act, s.Pattern ?? "", s.Place, .. s.Paths ?? []]);
+
+    /// <summary>A rule's paths as the gate's globs read them: forward-slashed, with no leading `./`, none where none remain.</summary>
+    public static IReadOnlyList<string>? Clean(IEnumerable<string>? paths)
+    {
+        var kept = (paths ?? []).Select(g => g.Trim().Replace('\\', '/')).Select(g => { while (g.StartsWith("./", StringComparison.Ordinal)) g = g[2..]; return g; }).Where(g => g.Length > 0).Distinct().ToList();
+        return kept.Count == 0 ? null : kept;
+    }
+
+    /// <summary>Whether a rule is well formed as the file holds it: a role, an act (the closed list's, `run` or `*`), a place, a defined effect (an ask names its resolver, no other
+    /// does), a pattern for a `run` and for no other act, paths for a landing and for no other act, and who made it.</summary>
+    static bool Valid(Rule? s) =>
+        s is { Role.Length: > 0, Act.Length: > 0, Place.Length: > 0, By.Length: > 0 }
+        && Enum.IsDefined(s.Effect) && (s.Effect == Effect.Ask) == !string.IsNullOrWhiteSpace(s.Resolver)
+        && (s.Act == Call.Run) == !string.IsNullOrWhiteSpace(s.Pattern) && (s.Act is Call.Run or Star || Kinds.Contains(s.Act))
+        && (s.Paths ?? []).All(g => !string.IsNullOrWhiteSpace(g)) && (s.Paths is not { Count: > 0 } || s.Act == Call.Land);
+
+    /// <summary>What root may write: a valid rule in its clean form. Only a landing's rule names files, only a `run` rule a pattern.</summary>
+    static Rule Admitted(Rule s)
+    {
+        var made = s with { Role = s.Role.Trim(), Act = s.Act.Trim(), Pattern = s.Pattern?.Trim() is { Length: > 0 } p ? p : null, Place = s.Place.Trim(), Paths = Clean(s.Paths), Resolver = s.Effect == Effect.Ask ? s.Resolver?.Trim() : null };
+        if (made.Act == Call.Run && made.Pattern is null) throw new AccessRefusedException(Refusal.Field, "a rule for a run needs a pattern");
+        if (made.Paths is not null && made.Act != Call.Land) throw new AccessRefusedException(Refusal.Paths, "only a landing's rule names files");
+        if (!Valid(made with { By = "-" })) throw new AccessRefusedException(Refusal.Row, "a rule names a known act, a place and an effect");
+        return made;
+    }
+
+    /// <summary>Root's write, at once: the rule replaces the one of its key, made now by `by`, its uses afresh.</summary>
+    public Task SetAsync(Rule rule, Actor by, CancellationToken ct) => ChangeAsync(null, _ => rule with { Made = clock.Now, By = by.Id, Used = null, Uses = 0 }, by, ct);
+
+    /// <summary>Root's removal of the rule of that key, with its uses.</summary>
+    public Task RemoveAsync(string role, string act, string? pattern, string place, IReadOnlyList<string>? paths, Actor by, CancellationToken ct) =>
+        ChangeAsync(new Rule(role, act, pattern, place, Clean(paths), Effect.Allow, null, default, ""), _ => null, by, ct);
+
+    /// <summary>The one write: root's `by` (the channel is checked here, for every write) takes away the rule `old` names and puts `make` of the policy's own copy of it (its uses
+    /// counted once; a rule of the same key is replaced). The first change writes the starting rules out with it, and the fact names who and the old and the new rule.</summary>
+    public async Task ChangeAsync(Rule? old, Func<Rule?, Rule?> make, Actor by, CancellationToken ct)
+    {
+        if (by.Kind != ActorKind.Owner) throw new AccessRefusedException(Refusal.Channel, "only the owner's own channel changes the policy");
+        using (await home.LockAsync(Writing, TimeSpan.FromSeconds(30), ct))
+        {
+            if (Load() is not (var file, true)) throw new AccessRefusedException(Refusal.Unreadable, "the policy cannot be read");
+            var all = RulesOf(file);
+            var stored = old is null ? null : all.FirstOrDefault(s => Key(s) == Key(old)) ?? throw new AccessRefusedException(Refusal.Gone, "the rule is gone");
+            var made = make(stored) is { } wanted ? Admitted(wanted) : null;
+            var replaced = stored ?? (made is null ? null : all.FirstOrDefault(s => Key(s) == Key(made)));
+            lock (uses) { if (stored is null && made is not null) uses.Remove(Key(made)); else if (made is null) uses.Remove(Key(stored!)); }   // a rule written afresh or removed leaves no counted use behind
+            Store(file with { Revision = file.Revision + 1, Rules = [.. all.Where(s => (stored is null || Key(s) != Key(stored)) && (made is null || Key(s) != Key(made))), .. made is null ? [] : new[] { made }] });
+            journal.Append(new PolicyFact(made is null ? "rule.removed" : replaced is null ? "rule.made" : "rule.changed", replaced, made, by.Id, file.Revision + 1));
+        }
+        Changed?.Invoke();
+    }
+
+    /// <summary>A use of a rule, counted in memory; the first a minute or more past the last write writes them all, and only that write tells Settings. It never waits:
+    /// where the lock is held elsewhere, the count waits for the next write.</summary>
+    void Used(Rule rule)
+    {
+        bool due;
+        lock (uses) (uses[Key(rule)], due) = ((uses.GetValueOrDefault(Key(rule)).Uses + 1, clock.Now), clock.Now - written >= UsesWithin);
+        if (!due) return;
+        try { using var _ = home.Lock(Writing, TimeSpan.Zero); if (Load() is (var file, true)) Store(file); else return; }
+        catch (Exception e) when (e is IOException or TimeoutException or UnauthorizedAccessException) { return; }
+        Changed?.Invoke();
+    }
+
+    /// <summary>The rules with the uses counted since the policy was last written.</summary>
+    IReadOnlyList<Rule> Counted(IReadOnlyList<Rule> rules)
+    {
+        lock (uses) return [.. rules.Select(s => uses.TryGetValue(Key(s), out var u) ? s with { Uses = s.Uses + u.Uses, Used = u.Last } : s)];
+    }
+
+    /// <summary>The one write of the policy, under its writing lock, carrying its rules (the starting ones, where none were written) and the uses counted since the last; what
+    /// memory holds is read again after it.</summary>
+    void Store(PolicyFile file)
+    {
+        lock (uses)
+            try { home.Write(Record, file with { Rules = Counted(RulesOf(file)) }); uses.Clear(); written = clock.Now; }
+            finally { Interlocked.Increment(ref writes); }
+    }
+
+    /// <summary>The policy, from memory while the file is as it was read and this policy wrote nothing since, so an ask reads no file; a change, a hand's among
+    /// them, is read at once.</summary>
+    (PolicyFile File, bool Readable) Load()
+    {
+        var path = Path.Combine(folder, Record + ".json");
+        var (before, info) = (Volatile.Read(ref writes), new FileInfo(path));
+        var stamp = info.Exists ? (info.LastWriteTimeUtc, info.Length, true) : (default(DateTime), 0L, File.Exists(path + ".spare"));
+        if (memory is { } held && held.Stamp == stamp && held.Writes == before) return (held.File, held.Readable);
+        var read = Read(path);
+        memory = new(stamp, before, read.File, read.Readable);
+        return read;
+    }
+
+    static (PolicyFile File, bool Readable) Read(string path)
+    {
+        // The main file alone: the store's spare is an older policy and never stands in for it. A file of the old shape (`statements`) holds no rules: the starting rules stand (D396).
+        var empty = new PolicyFile(0, null);
+        if (!File.Exists(path)) return (empty, !File.Exists(path + ".spare"));
+        try
+        {
+            var file = JsonSerializer.Deserialize<PolicyFile>(FileStore.Text(path), new JsonSerializerOptions(JsonSerializerDefaults.Web));
+            return file is not null && (file.Rules ?? []).All(Valid) ? (file, true) : (empty, false);
+        }
+        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return (empty, false); }
+    }
+
+    static bool Under(string place, string at) => place == at || place.StartsWith(at + "/", StringComparison.Ordinal);
+}

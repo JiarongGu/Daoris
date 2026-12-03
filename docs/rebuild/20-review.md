@@ -6,7 +6,7 @@ the session. The session belongs to the one doing the work. Separation of duties
 that made the work. Even the same model in a fresh session reaches its own conclusions.
 
 - A **check** (检查) is of a result: a gate, a declared reader, a holder reading a change (`change.check`).
-- A **review** (审查) is of a request: Access's Review effect on a permission ask, a landing or a quest. The word stays for that alone.
+- A **review** (审查) is of a request: Access's `ask(resolver)` effect on a permission ask, a landing or a quest. The word stays for that alone.
 
 ## The rule, in one place (Kernel, `Separation`)
 
@@ -39,7 +39,7 @@ name a declaration's reader picks match, drawn in set-up's picker); no rule read
 1. A check is never answered from a session that made the work; a hand-over part and a helper keep the session, a fresh session of the same model answers.
 2. A run's makers are its line's part actors, wired as production wires them (a Host test), and a hand-over keeps the session (a Lines test).
 3. A check of a run with no known makers is vacant for separation, never a holder's.
-4. A Review on `daoris:line.land` adds its role as a requirement, folded when a declared one has its name.
+4. An ask of a resolver on `land` (D396) adds its role as a requirement, folded when a declared one has its name.
 
 ## Rejected
 

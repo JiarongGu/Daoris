@@ -1,4 +1,3 @@
-using Request = Daoris.Access.Request;
 using Daoris.Access;
 using System.Collections.Concurrent;
 using Daoris.Kernel;
@@ -39,7 +38,7 @@ public sealed class Answerers(Work work, Places? places = null, IClock? clock = 
         var question = role == "owner"   // the policy made landing these paths the owner's: theirs at once, never a role's vacancy first
             ? new Question($"delivery:{run.Value}", "none", null, true, $"Land {repo.Value}'s change {commit[..Math.Min(7, commit.Length)]} on its line?", "the change lands on the line",
                 "the change does not land and the run stops", "the line's session, where its builder made the change", "the risk policy makes landing these paths the owner's", deadline, subject)
-                { ActKind = Land, Evidence = $"{repo.Value} {commit}", Paths = paths }
+                { ActKind = Land, Principal = CastRoles.Builder, Evidence = $"{repo.Value} {commit}", Paths = paths }
             : new Question($"delivery:{run.Value}", "none", role, false, $"{role}: {why}", ifYes, ifNo, "", "", deadline, subject)
                 { ActKind = kind ?? Check, Evidence = $"{repo.Value} {commit}", NoChecker = unknown };   // a decision code could not make (a conflict, an abandoned route) is a landing's, a requirement a check, both of this commit
         question = question with { Place = place, Makers = makers };
@@ -50,8 +49,11 @@ public sealed class Answerers(Work work, Places? places = null, IClock? clock = 
 
     public async Task TakeAsync(RunId run, string question, CancellationToken ct) => await work.TakeAnswerAsync(new QuestionId(question), Asker(run), ct);
 
-    public string? Reviewer(RepoId repo, string line, IReadOnlyList<string> paths) =>
-        work.Access.Evaluate(Request.Act(Land, where.Of(repo), $"line:{line}", paths)) is var decision && decision.Effect == Effect.Allow ? null : decision.Effect == Effect.Owner ? "owner" : decision.Reviewer;
+    public string? Reviewer(RepoId repo, string line, IReadOnlyList<string> paths, bool record = false)
+    {
+        var call = Call.Of(Land, where.Of(repo), $"line:{line}", CastRoles.Builder, paths);   // a landing is the line's builder's act
+        return (record ? work.Access.Decide(call) : work.Access.Explain(call)) is var decision && decision.Effect == Effect.Allow ? null : decision.Effect == Effect.Deny ? IAnswerers.Denied : decision.Resolver;
+    }
 
 }
 

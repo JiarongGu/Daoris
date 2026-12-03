@@ -1,4 +1,3 @@
-using Request = Daoris.Access.Request;
 using Daoris.Access;
 using System.Text.Json;
 using Daoris.Kernel;
@@ -24,7 +23,7 @@ public sealed record Routing(string Named, IReadOnlyDictionary<string, string> R
 /// it has there by its own, and a piece asked once is not asked again, so an answer heard twice (a restart before its receipt) starts what the first left.</summary>
 public sealed class Intake : IDisposable
 {
-    public const string Role = "intake", Publish = "quest.publish";
+    public const string Role = "intake", Publish = Call.Quest;
     const int TitleCap = 80;
     const string Named = "the repository the owner named: ", Registered = "registered repositories (name: path):", Listed = "registered repositories:";
 
@@ -106,13 +105,14 @@ public sealed class Intake : IDisposable
         {
             var place = places.Of(new RepoId(piece.Repo!));
             if (work.QuestionsAbout(ask.Value).Any(q => q.Asked.Routing is { } w && w.Title == piece.Title && w.Repo == piece.Repo)) continue;
-            if (piece.Repo == routing.Named || work.Access.Evaluate(Request.Act(Publish, place, answer.By)) is not { Effect: not Effect.Allow } decision) { now.Add(piece); continue; }
-            var owner = decision.Effect == Effect.Owner;
-            var question = new Question($"{asked.Asker}/{piece.Title}", "none", owner ? null : decision.Reviewer, owner, $"Publish a piece of the ask in {piece.Repo}, a repository the owner did not name: {piece.Title}",
+            if (piece.Repo == routing.Named || work.Access.Decide(Call.Of(Publish, place, answer.By, Role)) is not { Effect: not Effect.Allow } decision) { now.Add(piece); continue; }
+            if (decision.Effect == Effect.Deny) continue;   // denied: the piece is not published, and nobody is asked
+            var owner = decision.Resolver == Gate.Owner;
+            var question = new Question($"{asked.Asker}/{piece.Title}", "none", owner ? null : decision.Resolver, owner, $"Publish a piece of the ask in {piece.Repo}, a repository the owner did not name: {piece.Title}",
                 $"the quest is published in {piece.Repo} and its line starts", $"the piece is not published; where no piece of the ask is, the ask becomes one quest for {routing.Named}",
                 "the ask's row on the Asks page", "the intake's routing of the ask", work.PastVacancy(time.Now), ask.Value)
             {
-                Place = place, ActKind = Publish, Detail = piece.Brief, Evidence = $"{piece.Title}\n{piece.Brief}", Makers = [answer.By],   // the owner decides on the piece as the intake wrote it
+                Place = place, ActKind = Publish, Principal = Role, Detail = piece.Brief, Evidence = $"{piece.Title}\n{piece.Brief}", Makers = [answer.By],   // the owner decides on the piece as the intake wrote it
                 Routing = routing with { Title = piece.Title, Brief = piece.Brief, Repo = piece.Repo },
             };
             var asker = work.Actors.Mint(ActorKind.Job, null, false, new ActorScope(Role));

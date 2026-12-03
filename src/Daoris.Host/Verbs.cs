@@ -150,17 +150,18 @@ sealed class Verbs(Home home, Units units, Action pressed)
         return "answered";
     }
 
-    const string PolicyUsage = "policy set [--role <role>] <action> <place> allow|owner|review:<reviewer> [paths...] | policy remove [--role <role>] <action> <place> [paths...]";
+    const string PolicyUsage = "policy set [--role <role>] <act> <place> allow|deny|owner|ask:<role> [paths...] | policy remove [--role <role>] <act> <place> [paths...]; an act is land, ask.quest, * or run:<pattern>";
 
-    /// <summary>A statement from the console, written at once as root: an action (`daoris:&lt;kind&gt;`, or a harness pattern as one word), its place, its effect and, for a
-    /// landing, the paths it names. `--role` names the principal of a harness statement (any role where none).</summary>
+    /// <summary>A rule from the console, written at once as root: an act (`land`, `ask.quest`, `*` or `run:&lt;pattern&gt;`), its place, its effect and, for a
+    /// landing, the paths it names. `--role` names the role the rule is for (any role where none).</summary>
     async Task<string> SetPolicyAsync(string[] words, Actor by, CancellationToken ct)
     {
         var (role, rest) = Principal(words);
         if (rest is not [var action, var place, var effect, .. var paths]) throw new Refusal(PolicyUsage);
-        var (kind, reviewer) = effect.Split(':', 2) is [var k, var r] ? (k, r) : (effect, null);
-        var chosen = kind switch { "allow" => Effect.Allow, "owner" => Effect.Owner, "review" when reviewer is not null => Effect.Review, _ => throw new Refusal(PolicyUsage) };
-        await units.Work.Access.SetAsync(new Statement(role, action, place, paths.Length == 0 ? null : paths, chosen, reviewer, default, ""), by, ct);
+        var (kind, resolver) = effect.Split(':', 2) is [var k, var r] ? (k, r) : (effect, null);
+        var (chosen, who) = (kind, resolver) switch { ("allow", null) => (Effect.Allow, null), ("deny", null) => (Effect.Deny, null), ("owner", null) => (Effect.Ask, Gate.Owner), ("ask", not null) => (Effect.Ask, resolver), _ => throw new Refusal(PolicyUsage) };
+        var (act, pattern) = Acted(action);
+        await units.Work.Access.SetAsync(new Rule(role, act, pattern, place, paths.Length == 0 ? null : paths, chosen, who, default, ""), by, ct);
         return $"set {action} at {place}: {effect}";
     }
 
@@ -168,9 +169,12 @@ sealed class Verbs(Home home, Units units, Action pressed)
     {
         var (role, rest) = Principal(words);
         if (rest is not [var action, var place, .. var paths]) throw new Refusal(PolicyUsage);
-        await units.Work.Access.RemoveAsync(role, action, place, paths.Length == 0 ? null : paths, by, ct);
+        var (act, pattern) = Acted(action);
+        await units.Work.Access.RemoveAsync(role, act, pattern, place, paths.Length == 0 ? null : paths, by, ct);
         return $"removed {action} at {place}";
     }
+
+    static (string Act, string? Pattern) Acted(string word) => word.StartsWith("run:", StringComparison.Ordinal) ? (Call.Run, word["run:".Length..]) : (word, null);
 
     static (string Role, string[] Tail) Principal(string[] words) => words is ["--role", var role, .. var rest] ? (role, rest) : ("*", words);
 }

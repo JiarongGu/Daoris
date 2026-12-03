@@ -213,7 +213,7 @@ public class HostTests
 
         await home.OkAsync("ask", "r", "Add b.txt\nstub:build b.txt feature");
 
-        await home.UntilAsync("the owner's landing card", t => Regex.IsMatch(t, @"(?m)^question/\S+\tquestion\tNeedsYou\t.*work\.kind\.line\.land") && Regex.IsMatch(t, @"(?m)^\s*evidence/\S+\tevidence\t.*\tr [0-9a-f]{40}\b"), "rows", "question");   // its kind, over the candidate it decides on
+        await home.UntilAsync("the owner's landing card", t => Regex.IsMatch(t, @"(?m)^question/\S+\tquestion\tNeedsYou\t.*work\.kind.land") && Regex.IsMatch(t, @"(?m)^\s*evidence/\S+\tevidence\t.*\tr [0-9a-f]{40}\b"), "rows", "question");   // its kind, over the candidate it decides on
         Assert.False(File.Exists(Path.Combine(repo.Folder, "b.txt")));   // nothing lands before their yes
     }
 

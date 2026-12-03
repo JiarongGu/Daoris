@@ -364,3 +364,4 @@ public class PermissionTests
         Assert.Empty(world.Linked);
         Assert.Equal(RowState.Failed, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Detail?.Words?.Key == "lines.call.refused.denied")).State);
     }
+}

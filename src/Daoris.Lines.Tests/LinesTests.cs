@@ -124,7 +124,7 @@ public class LinesTests
         Assert.Equal([$"context/{line.Value}/1/brief", $"context/{line.Value}/1/tools", $"context/{line.Value}/1/own"], context.Children);   // the nudge is Daoris's own words, with the brief: the owner said none
 
         var counted = World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.Figures?.GetValueOrDefault("questions-earlier") == 1);   // watched from before, the line quiet: Work's change counts it
-        for (var i = 0; i < 21; i++) await world.Work.AnswerAsync(await world.Work.AskAsync(new Question($"t{i}", "m", null, true, "?", "y", "n", "l", "h", world.Clock.Now.AddHours(1), line.Value) { ActKind = Daoris.Access.Request.Ask }, world.Actors.Owner, Bound), Daoris.Kernel.Outcome.Pass, "yes", world.Actors.Owner, Bound);
+        for (var i = 0; i < 21; i++) await world.Work.AnswerAsync(await world.Work.AskAsync(new Question($"t{i}", "m", null, true, "?", "y", "n", "l", "h", world.Clock.Now.AddHours(1), line.Value) { ActKind = Daoris.Access.Call.Run }, world.Actors.Owner, Bound), Daoris.Kernel.Outcome.Pass, "yes", world.Actors.Owner, Bound);
         await counted;
 
         await world.Lines.SayAsync(line, "think some more", Level.Ordinary, world.Actors.Owner, Bound);   // the supervisor is asked once for a streak of commitless turns

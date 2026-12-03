@@ -5,24 +5,24 @@ every question with five outcomes and a named next party, and ask the owner only
 2,645 / 1,868 lines (`tools/units.json`), raised by the measured 3 / 58 of the second M2 run's flow (a vacancy a casting change
 walks again, the builder's mode in Settings) and a measured 2 / 2 of an agent's answer that told no tier, said in words, and before by the measured 140 / 58 over the 2,500 / 1,750 the M1 pass set when Work held
 877 lines and only the holder runner stood open. Since then it holds the holder runner, intake, the supervisor's questions,
-the panel, the bus's requests and timers, Settings' rows for the policy (D394: the policy itself is Access's), and the asking of the one ruler for commands (its statements' words and
-starting statements, the owner's card's always, Settings' list, its lines unfolded where they ran past 200 characters), which replaced the command
+the panel, the bus's requests and timers, Settings' rows for the policy (D394: the policy itself is Access's), and the asking of the one ruler for commands (its rules' words and
+starting rules, the owner's card's always, Settings' list, its lines unfolded where they ran past 200 characters), which replaced the command
 kinds Lines classed. Tests at most 0.7 of
 production. Builders read this note and `06-work-harvest.md`.
 
 ## What stays from the settled rules (D354, D356, D32, D336; the harvest has the sources)
-- **One policy for every yes** (D394; the unit `Daoris.Access`, `18-policy.md`). The policy is one list of statements in IAM's shape, held by Access, the decision
-  point; this unit asks it and puts what it says to a role or the owner. A Daoris act of its own (its kind, from the actor and channel it comes through, never from
-  anyone's words; never a command) is the request `daoris:<kind>` at a place (machine, workspace, repository); the statements that match decide, the strictest
-  effect winning: `allow` (passes, recorded), `review` (the reviewer role answers, never from a session that made the work) or `owner`; no statement
-  matching is the owner's, as is an act the closed list does not name and an unreadable policy. A statement's paths (globs from the repository, the ruler's glob; a
-  landing's act carries the paths its change touches, a renamed file under both names) apply it only when one of them matches; a glob that overruns its time applies only a statement
-  stricter than allow. Paths are for a landing's statements alone. A home starts with statements, written out with the policy's first write and root's to change
-  or delete like any: `* daoris:* machine allow`, `daoris:quest.publish` the `supervisor`'s to review, and `daoris:line.land` at the machine with the paths `daoris.json` and
+- **One gate for every yes** (D394, D396; the unit `Daoris.Access`, `18-policy.md`, `21-gate.md`). The policy is one list of rules in IAM's shape, held by Access's `Gate`; this unit asks it
+  and puts what it says to a role or the owner. A Daoris act of its own (its verb, from the actor and channel it comes through, never from anyone's words; never a command) is the `Call`
+  `land` or `ask.quest` at a place (machine, workspace, repository), made in a role (the builder's for a landing and a quest, `intake` for the intake's pieces); the rules that match decide,
+  the strictest effect winning: `allow` (passes), `ask(resolver)` (a role answers, never from a session that made the work, or the owner) or `deny` (refused, nobody asked); no rule
+  matching is the owner's, as is an act the closed list does not name and an unreadable policy. A rule names a role or `*` for any act. A rule's paths (globs from the repository; a
+  landing carries the paths its change touches, a renamed file under both names) apply it only when one of them matches; a glob that overruns its time applies only a rule
+  stricter than allow. Paths are for a landing's rules alone. A home starts with rules, written out with the policy's first write and root's to change
+  or delete like any: `* * machine allow` (the act `*` is every act with no pattern), `ask.quest` the `supervisor`'s to ask, and `land` at the machine with the paths `daoris.json` and
   `daoris.lock` the owner's (D392; the owner adds the gate scripts and the brief to its globs where they want them guarded). Settings shows each act's effect at the machine
-  with the statement that decides it, and for a landing the files of its statement as a line a glob; a press writes at once. The console's `policy set <action> <place>
-  allow|owner|review:<role> [paths…]` and `policy remove <action> <place> [paths…]` write the same statements. The landing's card says the owner is asked because the
-  change touches files the settings name only where the deciding statement has paths. The policy lives in the home, never in a repository: a branch cannot loosen it.
+  with the rule that decides it, and for a landing the files of its rule as a line a glob; a press writes at once. The console's `policy set <act> <place>
+  allow|deny|owner|ask:<role> [paths…]` (an act is `land`, `ask.quest`, `*` or `run:<pattern>`) and `policy remove <act> <place> [paths…]` write the same rules. The landing's card says the owner is asked because the
+  change touches files the settings name only where the deciding rule has paths. The policy lives in the home, never in a repository: a branch cannot loosen it. A deny never refuses a press of the owner.
 - **The policy changes only by root's own act** (D394, superseding D354 point 6): a window press or a press at the host's seat, each a direct write whose channel Access
   checks (the owner's actor; an agent's or anonymous channel changes nothing), with no proposal and no accept: the owner's "always" on their card, their *Save*, effect
   menu and held *Remove* in Settings, a pick on an act's row, the seat's `policy` line. Root is never evaluated. An agent's word, a relayed quote or a file saying
@@ -60,7 +60,7 @@ public sealed record AskId(string Value);
 public sealed record QuestId(string Value);
 public sealed record QuestionId(string Value);
 public sealed record Requirement(string Words, string? Shows);            // the owner's words and what a done must show
-// `Statement`, `Request`, `Decision` and `Effect` are Access's (D394, `18-policy.md`); `IWork.Access` is the one decision point this unit asks.
+// `Rule`, `Call`, `Decision` and `Effect` are Access's (D394, `18-policy.md`); `IWork.Access` is the one decision point this unit asks.
 
 public sealed record Question(string Asker, string Model, string? Role, bool ToOwner, string What, string IfYes,
     string IfNo, string WhereToLook, string HowKnown, DateTimeOffset Deadline, string Subject);   // all required when ToOwner
@@ -72,7 +72,7 @@ public interface IWork
     Task<QuestId> PublishAsync(AskId ask, RepoId repo, string title, string brief, CancellationToken ct);
     Task<bool> TakeAsync(QuestId quest, string taker, CancellationToken ct);
     Task CloseAsync(QuestId quest, Closing closing, CancellationToken ct);     // Done(witness) | Declined(reason)
-    Pdp Access { get; }                                                          // the decision point (D394): evaluate, and root's writes
+    Gate Access { get; }                                                         // the gate (D394, D396): decide, explain, and root's writes
     Task<QuestionId> AskAsync(Question question, Actor asker, CancellationToken ct);   // to a role's holder, or the owner
     Task AnswerAsync(QuestionId id, Outcome outcome, string words, Actor by, CancellationToken ct, string? tier = null);
     Task<Answered> AnsweredAsync(QuestionId id, CancellationToken ct);         // read from its facts; TimedOut at its deadline
@@ -101,12 +101,11 @@ its inquiry as its own session and must be the one bound to the question.
   answer it missed by asking again, and its next ask after the receipt is a new question. Taken before it is answered (what it asked about has
   changed), the question is withdrawn: the request it stands at ends, its deadline is cancelled, nobody may answer it, and a wait on it reads
   a refusal.
-- The policy is one file in the home (`policy.json`, `{ revision, statements }`), read by Access's decision point and held in memory while the file's time and length are
-  as it read them and it wrote nothing since, so an ask reads no file and a change, a hand's among them, is read at once; a decision is not journaled: the question a hold
-  raises carries the act and who answers it, and the log (`statements.jsonl`) keeps only the statement facts (`statement.made`, `statement.changed`, `statement.removed`, each
-  naming who wrote it and the old and the new statement) and whether the policy could be read (`policy.unreadable`, `policy.restored`).
-- **One ruler for commands** (D391, D394). A harness's permission ask (to run a command or a tool) is ruled by the same statements, as Claude Code's own `permissions` and
-  Codex's rules are, on argv: Lines lowers the ask (`Patterns`) and supplies the predicates, Access keeps the statements and decides. A shell tool's text (Claude's `Bash` and
+- The policy is one file in the home (`policy.json`, `{ revision, rules }`; an old file of `rules` holds no rule, so the home starts from the starting rules, D396), read by the gate and held in memory while the file's time and length are
+  as it read them and it wrote nothing since, so an ask reads no file and a change, a hand's among them, is read at once; the log (`rules.jsonl`) keeps the rule facts (`rule.made`, `rule.changed`, `rule.removed`, each
+  naming who wrote it and the old and the new rule), one `decided` fact per decision but a plain allow of a `run` (a landing's is written once, at the landing, where Delivery acts on it) and whether the policy could be read (`policy.unreadable`, `policy.restored`).
+- **One ruler for commands** (D391, D394). A harness's permission ask (to run a command or a tool) is ruled by the same rules, as Claude Code's own `permissions` and
+  Codex's rules are, on argv: Lines lowers the ask (`Patterns`) and supplies the predicates, Access keeps the rules and decides. A shell tool's text (Claude's `Bash` and
   `PowerShell`; Codex's `exec_command`, which codex-acp 2.12.1 sends as
   `rawInput {command, cwd}` with the command a string, read in the machine's shell, PowerShell on Windows) lowers to its simple
   commands, each an argv, only when it is all Codex's literal subset, which a small recogniser per shell reads with no parser:
@@ -120,43 +119,43 @@ its inquiry as its own session and must be the one bound to the question.
   any other array is opaque. A known file tool (`Read`, `Edit`, `Write`, `MultiEdit`, `NotebookEdit`, `Grep`, `Glob`) is the
   tool and the places it names (`Glob`'s pattern among them where it is whole or holds `..`); any other tool, its name and all
   its arguments; a tool with no name is opaque (the door never names one by its title, a label anyone may write; the ask shows the title as its own `title:` line, for display only). An ask is
-  placed from the directory `exec_command` says (Codex's `cwd`; no other tool's arguments say one): one outside the copy leaves it unmatchable, even by a statement naming it; one
+  placed from the directory `exec_command` says (Codex's `cwd`; no other tool's arguments say one): one outside the copy leaves it unmatchable, even by a rule naming it; one
   that says none (Claude's, whose shell keeps a `cd` across calls, while Daoris sees only the commands Claude asks about) has
-  only its whole paths placed, so a relative place from it reaches the owner unless a statement names the command as written; the copy's root counts as a place inside it. A harness
-  statement's action is a pattern of argv tokens (the program by its name, `.exe` dropped and any case, unless it is given as a path, which only a
-  statement naming that path matches; a last `*` any remaining tokens, then `!<glob>` tokens none of them may match; `{repo}/<glob>`
+  only its whole paths placed, so a relative place from it reaches the owner unless a rule names the command as written; the copy's root counts as a place inside it. A harness
+  rule's pattern is a pattern of argv tokens (the program by its name, `.exe` dropped and any case, unless it is given as a path, which only a
+  rule naming that path matches; a last `*` any remaining tokens, then `!<glob>` tokens none of them may match; `{repo}/<glob>`
   a place inside the line's copy), with a principal (the asking role, or `*` for any role), a place (the repository, the room or the machine, and below) and an
   effect: `allow`, `review` by a role (that role's holder reviews it, as any question to a role, the owner at its exit) or `owner`. A
   `{repo}` token takes only a literal path: never a provider's (`env:`, `HKLM:`), a stream's `:` past the drive, a device, long
   or network path, a home's `~`, a variable, a wildcard the program expands (`* ? [ ]`), a `..` (taken after any link on the
   way), nor one with a part ending in a dot or a space; its full path, links and junctions followed (where they nest past
   eight, no place), must lie in the copy's root (any case on Windows), off its `.git`, `.claude`, `.codex` and `.mcp.json`.
-  Each simple command takes the strictest effect of the statements that match it (the owner, a role, allow), as Claude Code's ask
-  beats its allow; a pattern that overruns its time matches only a statement stricter than allow; every part of a compound must be matched, and the strictest part decides the whole; a part no statement matches,
-  or an ask that could not be lowered, is the owner's. A Daoris act and a harness ask never cross: a statement whose action starts `daoris:` meets only an act. By default everything a harness asks goes to the owner: `full` never
+  Each simple command takes the strictest effect of the rules that match it (the owner, a role, allow), as Claude Code's ask
+  beats its allow; a pattern that overruns its time matches only a rule stricter than allow; every part of a compound must be matched, and the strictest part decides the whole; a part no rule matches,
+  or an ask that could not be lowered, is the owner's. A Daoris act and a harness `run` never cross: a rule of the act `run` meets only a command, any other only an act. By default everything a harness asks goes to the owner: `full` never
   asks, and `ask` and `own` reach the ruler whenever their harness asks. The ruler is a line of defence in its own right, built
   to hold alone where the vendors leave the last wall to a sandbox: it fails closed on anything it cannot lower or classify; a
-  sandbox, where an agent runs one, is a further layer, and neither excuses the other. Pushing statements into each agent's own
-  matcher (Claude's `allowedTools`, Codex's `.rules`) to spare asks is a later step. The builder's starting statements are of the same list,
+  sandbox, where an agent runs one, is a further layer, and neither excuses the other. Pushing rules into each agent's own
+  matcher (Claude's `allowedTools`, Codex's `.rules`) to spare asks is a later step. The builder's starting rules are of the same list,
   editable as any: the file tools on `{repo}/**`, a search only where it names its place there, its served tools, and no shell. A starting allow is an
   allow nobody chose, so ask mode starts from the files of the copy and grows by the owner's answers; the policy's first write
-  writes them out. The owner's card for an ask a statement may name offers yes once, *Always…* (one menu
+  writes them out. The owner's card for an ask a rule may name offers yes once, *Always…* (one menu
   whose items stand under each scope: allowed, or reviewed by each role cast at its place) for the asking role in its
   repository, its room (only where its place has one) or everywhere, and no; the patterns are the card's field, a line a
   part (five at most; more are refused with the reason, never cut short), prefilled with the narrow suggestion Claude Code's
   "don't ask again" makes (a tool of subcommands' words to its subcommand, and the script a `run` names, then `*`; any other
   command exactly as asked), which the owner may widen; a part that runs another command or moves the shell's directory (`cd`,
   `Set-Location`, `pushd`, `popd`), or holds a word no pattern can say, offers none. Only the owner's channel answers a card.
-  An always is a yes, and only once the answer stands are its statements written, one a line (`statement.made`); an allow
+  An always is a yes, and only once the answer stands are its rules written, one a line (`rule.made`); an allow
   broader than any suggestion (a bare `*`, or one straight after a command) is said on the card (`work.answer.broad`), never
-  refused. A harness statement's uses are counted in memory and written by the first use a minute or more past the policy's last write (any
+  refused. A harness rule's uses are counted in memory and written by the first use a minute or more past the policy's last write (any
   write carries them), which alone refreshes Settings: a use never rewrites the file each time and never waits (where the
   policy's lock is held elsewhere, the count waits for the next write), and a restart loses at most that minute's uses; a Daoris act's evaluation counts none,
-  being polled while rows are built. Settings lists the statements in one list, each labelled with its action, effect and place (made, by, last used and uses
-  under it), with *Save* (the pattern as edited, a harness statement's), a menu (*Change the effect…*) setting each other effect (allowed, the owner,
-  a role cast at its place) and a held *Remove* (`statement.removed`), the owner's channel alone; a change is made of the policy's own
-  copy of the statement (`statement.changed`), so its uses are counted once. Holders answer YES or NO only; the tidy that merges and
-  drops statements comes with the assistant. Settings' *Roles* offers each builder casting row's harness mode (`mode/<place>/builder`: own, full, ask), the pick
+  being polled while rows are built. Settings lists the rules in one list, each labelled with its action, effect and place (made, by, last used and uses
+  under it), with *Save* (the pattern as edited, a harness rule's), a menu (*Change the effect…*) setting each other effect (allowed, the owner,
+  a role cast at its place) and a held *Remove* (`rule.removed`), the owner's channel alone; a change is made of the policy's own
+  copy of the rule (`rule.changed`), so its uses are counted once. Holders answer YES or NO only; the tidy that merges and
+  drops rules comes with the assistant. Settings' *Roles* offers each builder casting row's harness mode (`mode/<place>/builder`: own, full, ask), the pick
   drops rules comes with the assistant. Settings' *Roles* offers each builder casting row's harness mode (`mode/<place>/builder`: own, full, ask), the pick
   (the owner's channel alone) written to that row, `own` never written, and a change applying from the builder's next part; a holder of any other role answers read-only, so it has none.
 - A question to a role goes to its holder: Delivery's reader requirement and an intake agent both ask through here; the
@@ -173,7 +172,7 @@ its inquiry as its own session and must be the one bound to the question.
 
 1. An ask keeps the owner's words; publishing it makes a quest; two takers race and one wins; a close by an agent's word
    is refused, a close with a landed witness is Done.
-2. The decision, which is Access's (`Daoris.Access.Tests`): the starting statements, the strictest matching statement winning, an unreadable policy and an act the list does not name giving `owner`, a write refused unless it came from the owner's actor.
+2. The decision, which is Access's (`Daoris.Access.Tests`): the starting rules, the strictest matching rule winning, an unreadable policy and an act the list does not name giving `owner`, a write refused unless it came from the owner's actor.
 3. A question to a role reaches its holder; a vacant role passes up; nobody → one final-exit notice, never repeated after
    a restart.
 4. An owner question missing a field is refused at construction; one answered from its asker's session is refused.

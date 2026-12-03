@@ -3,7 +3,6 @@ using Daoris.Agents;
 using Daoris.Kernel;
 using Daoris.Work;
 using Daoris.Access;
-using Request = Daoris.Access.Request;
 using Outcome = Daoris.Kernel.Outcome;
 
 namespace Daoris.Lines;
@@ -51,8 +50,14 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
             return PermissionVerdict.AllowOnce;
         }
         var decision = ruling.Decision;
-        var answered = await PutAsync(decision.Effect == Effect.Review ? decision.Reviewer : null, Request.Ask, place, ruling.Words, asker, ct, ruling.Evidence, ruling.Places, ruling.Suggestion);
-        append(new Called(ruling.Tool, ruling.Places, answered.Outcome, Own(answered), decision.Effect == Effect.Review ? $"role:{decision.Reviewer}" : "owner",
+        if (decision.Effect == Effect.Deny)
+        {
+            append(new Called(ruling.Tool, ruling.Places, Outcome.Refused, Reason: LinesWords.RefusedDenied));   // nobody is asked
+            return PermissionVerdict.Deny("a rule denies it");
+        }
+        var role = decision.Resolver == Gate.Owner ? null : decision.Resolver;
+        var answered = await PutAsync(role, Call.Run, place, ruling.Words, asker, ct, ruling.Evidence, ruling.Places, ruling.Suggestion);
+        append(new Called(ruling.Tool, ruling.Places, answered.Outcome, Own(answered), role is null ? "owner" : $"role:{role}",
             answered.By, answered.Tier, answered.Requests));
         return RoleAsk.Mapped(answered);
     }
@@ -81,7 +86,7 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
         };
     }
 
-    /// <summary>The builder's linked `quest`: work for another repository the home knows, under a title no other quest has, judged as `quest.publish`
+    /// <summary>The builder's linked `quest`: work for another repository the home knows, under a title no other quest has, judged as `ask.quest`
     /// (its actor the builder) and, passed or answered yes, published as a lane of the line's own ask (its correlation the ask's), taken for the lines in
     /// the same write and handed to the composition to start. The same quest asked again is the one there is, started again and asked of nobody. Its call
     /// is written however it ends, with the requests its question opened.</summary>
@@ -104,9 +109,10 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
             if (quest is null)
             {
                 var place = Options.Casting.PlaceOf(repo);
-                var decision = Options.Work.Access.Evaluate(Request.Act(Publish, place, asker.Id));
+                var decision = Options.Work.Access.Decide(Call.Of(Publish, place, asker.Id, CastRoles.Builder));
+                if (decision.Effect == Effect.Deny) { outcome = Outcome.Refused; reason = LinesWords.RefusedDenied; return "not published: denied by a rule"; }   // nobody is asked
                 answered = decision.Effect == Effect.Allow ? null
-                    : await PutAsync(decision.Effect == Effect.Review ? decision.Reviewer : null, Publish, place, $"Line {line}'s builder asks to publish a quest for {repository}: {title}\n{brief}", asker, ct, CopyPaths.Scrubbed($"{repository}: {title}\n{brief}", copy()));
+                    : await PutAsync(decision.Resolver == Gate.Owner ? null : decision.Resolver, Publish, place, $"Line {line}'s builder asks to publish a quest for {repository}: {title}\n{brief}", asker, ct, CopyPaths.Scrubbed($"{repository}: {title}\n{brief}", copy()));
                 if (answered is { Outcome: not Outcome.Pass and var no }) { outcome = no; return $"not published: {no}: {answered.Words}"; }
                 outcome = Outcome.Broken;   // a fault from here on: the yes came, and nothing is published
                 quest = await Options.Work.LinkAsync(new QuestId(line), repo, title, brief, Lines.Taker, ct);
@@ -117,11 +123,11 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
         }
         finally
         {
-            append(new Called("quest", asked, outcome, answered is null ? null : Own(answered), By: answered?.By, Tier: answered?.Tier, Requests: answered?.Requests));
+            append(new Called("quest", asked, outcome, answered is null ? null : Own(answered), By: answered?.By, Tier: answered?.Tier, Requests: answered?.Requests, Reason: reason));
         }
     }
 
-    const string Publish = "quest.publish";
+    const string Publish = Call.Quest;
 
     /// <summary>The answer's words where they are its answerer's own (an agent's or a plugin's, and not Daoris's reading of them); the owner's press and a unit's job
     /// are said by the outcome alone.</summary>
@@ -137,7 +143,7 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
         var agent = s.Parts.LastOrDefault()?.Agent ?? s.Started.Agent;
         return new Question(asker, agent, role, role is null, words, "the builder goes on with it", "the builder is refused and goes on without it",
             $"line/{line}", "the builder asked through its agent's permission door", owner.Clock.Now + Options.AskWithin, line)
-        { Place = place, ActKind = actKind, Makers = [.. s.Parts.Select(p => p.Actor).OfType<string>()], Evidence = evidence, Places = places, Suggestion = suggestion };
+        { Place = place, ActKind = actKind, Principal = CastRoles.Builder, Makers = [.. s.Parts.Select(p => p.Actor).OfType<string>()], Evidence = evidence, Places = places, Suggestion = suggestion };
     }
 
     /// <summary>Puts a question to the role's holder (or the owner when no role), waits for its answer and takes it; a wait given up takes it unanswered,

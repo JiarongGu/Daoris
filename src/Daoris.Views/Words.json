@@ -53,7 +53,7 @@
   "views.palette.settings": { "en": "Settings", "zh": "设置" },
   "views.setting.theme": { "en": "Theme", "zh": "主题" },
   "views.setting.language": { "en": "Language", "zh": "语言" },
-  "views.setting.risk": { "en": "Risk policy", "zh": "风险策略" },
+  "views.setting.risk": { "en": "Permissions", "zh": "权限" },
   "views.setting.machine": { "en": "Machine settings", "zh": "本机设置" },
   "views.setting.roles": { "en": "Roles", "zh": "角色" },
   "views.place.repository": { "en": "Set up {name}", "zh": "配置 {name}" },

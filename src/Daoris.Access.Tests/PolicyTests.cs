@@ -34,7 +34,7 @@ public sealed class PolicyTests : IDisposable
         var quest = Act(work, "ask.quest");
         Assert.Equal((Effect.Ask, "supervisor"), (quest.Effect, quest.Resolver));
 
-        foreach (var unknown in new[] { "work.done", "anything.else", "Land", "run" })   // a closed list: `*` allows none of them
+        foreach (var unknown in new[] { "work.done", "anything.else", "Land", "daoris:land" })   // a closed list: `*` allows none of them
         {
             var d = Act(work, unknown);
             Assert.Equal((Effect.Ask, Gate.Owner, Decision.Unknown), (d.Effect, d.Resolver, d.Reason));

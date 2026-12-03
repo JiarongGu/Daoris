@@ -1,5 +1,4 @@
 using Daoris.Access;
-using 
 using Daoris.Kernel;
 using Daoris.Kernel.Rows;
 using Xunit;

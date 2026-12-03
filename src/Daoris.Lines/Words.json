@@ -131,6 +131,7 @@
   "lines.call.unsupervised": { "en": "Nobody supervises the builder role, so nobody was told", "zh": "无人主管构建者角色，未告知任何人" },
   "lines.call.allowed": { "en": "{tool} ×{count}: a rule allows it", "zh": "{tool} ×{count}：规则允许" },
   "lines.call.refused.own": { "en": "Not published, and nobody asked: that is this line's own repository", "zh": "未发布，也未询问任何人：那是本线自己的仓库" },
+  "lines.call.refused.denied": { "en": "Refused by a rule, and nobody asked", "zh": "被规则拒绝，也未询问任何人" },
   "lines.call.refused.unknown": { "en": "Not published, and nobody asked: this home does not know that repository", "zh": "未发布，也未询问任何人：本机不认识该仓库" },
   "lines.call.refused.title": { "en": "Not published, and nobody asked: another quest has that title", "zh": "未发布，也未询问任何人：已有同名任务" },
   "lines.call.refused.no-panel": { "en": "Nobody asked: no panel is cast here", "zh": "未询问任何人：此处未指派头脑风暴小组" },

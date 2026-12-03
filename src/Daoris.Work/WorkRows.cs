@@ -1,4 +1,4 @@
-using Request = Daoris.Access.Request;
+using Daoris.Access;
 using Daoris.Kernel;
 using Daoris.Kernel.Rows;
 
@@ -79,7 +79,7 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
     /// <summary>The owner's answers: yes and no; to a permission ask, yes once, then (where a rule may name it) the items of one menu, *Always…*: under each place a rule
     /// may hold for the asking role (its repository, its room where the place has one, everywhere), allowed or reviewed by each role cast at its place; then no. Its
     /// rule's pattern is the card's field, prefilled with the suggestion.</summary>
-    static IReadOnlyList<Kernel.Rows.Act> Answers(Question a, Func<string?, IReadOnlyList<string>> reviewers) => a.ActKind != Request.Ask ? YesNo :
+    static IReadOnlyList<Kernel.Rows.Act> Answers(Question a, Func<string?, IReadOnlyList<string>> reviewers) => a.ActKind != Call.Run ? YesNo :
     [
         new("yes", WorkWords.Say(WorkWords.ActOnce), true),
         .. a.Suggestion is not { } s ? [] : Policy.Scopes(Casting.Normalize(a.Place)).SelectMany(scope => new string?[] { null }.Concat(reviewers(a.Place)).Select(role =>
