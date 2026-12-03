@@ -13,7 +13,7 @@ public class LedgerTests
     {
         var work = s.Work(clock);
         var said = await work.SayAsync("Make the thing, 做好它", work.Actors.Owner, Ct);
-        return (work, said, await work.OpenAsync(said, Repo, "the thing", "build it", work.Actors.Owner, Ct));
+        return (work, said, await work.Opened(said, Repo, "the thing", "build it"));
     }
 
     [Fact]
@@ -28,7 +28,7 @@ public class LedgerTests
         Assert.Equal([$"session/{session.Value}"], row.Children);
         var open = (await Rows.Of(work, "session", 1))[$"session/{session.Value}"];
         Assert.Equal(("the thing", RowState.Working, null), (open.Title.Authored, open.State, open.WaitsOn));   // nobody takes a session: it is open until it exits
-        await Assert.ThrowsAsync<WorkRefusedException>(() => work.OpenAsync(said, Repo, " The Thing ", "again", work.Actors.Owner, Ct));   // one title is one session
+        Assert.NotEqual(session, await work.Opened(said, Repo, " The Thing ", "again"));   // a title names nothing: the id does
         using var bound = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         var asks = work.Rows.Single(r => r.Kind == "ask").Watch(bound.Token).GetAsyncEnumerator(bound.Token);
         Assert.True(await asks.MoveNextAsync());
@@ -88,7 +88,7 @@ public class LedgerTests
     {
         using var s = new Scratch();
         var (work, said, session) = await Opened(s);
-        var other = await work.OpenAsync(said, Repo, "second", "x", work.Actors.Owner, Ct);
+        var other = await work.Opened(said, Repo, "second", "x");
 
         await work.ExitAsync(session, "main@abc123", null, work.Actors.Owner, Ct);
         await Assert.ThrowsAsync<WorkRefusedException>(() => work.ExitAsync(other, "main@abc123", null, work.Actors.Owner, Ct));
@@ -110,5 +110,41 @@ public class LedgerTests
         Assert.Equal(RowState.Off, row.State);
         Assert.Equal("not ours", row.Detail!.Authored);
         await Assert.ThrowsAsync<WorkRefusedException>(() => work.ExitAsync(new SessionId("s-nobody"), null, "x", work.Actors.Owner, Ct));
+    }
+
+    [Fact]
+    public async Task Words_said_at_a_repository_open_one_session_there_at_once_titled_by_their_first_line_cut_at_its_width_the_words_its_brief_its_start_handed_on_and_nobody_asked()
+    {
+        using var s = new Scratch();
+        var started = new List<(SessionId, RepoId)>();
+        var work = s.Work(start: (session, repo) => started.Add((session, repo)));
+        var words = "Add b.txt to the repo\nthen say so";
+        var said = await work.SayAsync(words, work.Actors.Owner, Ct);
+
+        var session = (await work.PartAsync(PartAsk.OfWords(Repo, said, words), work.Actors.Owner, Ct)).Session!;
+
+        var open = (await Rows.Of(work, "session", 1))[$"session/{session.Value}"];
+        Assert.Equal(("Add b.txt to the repo", words), (open.Title.Authored, open.Detail!.Authored));
+        Assert.Equal([(session, Repo)], started);
+        Assert.Empty(work.Bus.Unended());   // no question, and no request nobody would hear
+        var wide = PartAsk.OfWords(Repo, said, string.Join(' ', Enumerable.Repeat("word", 40))).Title;
+        Assert.EndsWith("…", wide);
+        Assert.InRange(wide.Length, 70, 81);
+    }
+
+    [Fact]
+    public async Task The_same_words_said_twice_are_two_sessions_of_one_title_each()
+    {
+        using var s = new Scratch();
+        var work = s.Work();
+        var sessions = new List<SessionId>();
+        for (var i = 0; i < 2; i++)
+        {
+            var said = await work.SayAsync("Add b.txt", work.Actors.Owner, Ct);
+            sessions.Add((await work.PartAsync(PartAsk.OfWords(Repo, said, "Add b.txt"), work.Actors.Owner, Ct)).Session!);
+        }
+
+        Assert.NotEqual(sessions[0], sessions[1]);
+        Assert.Equal(["Add b.txt", "Add b.txt"], (await Rows.Of(work, "session", 2)).Values.Select(r => r.Title.Authored));
     }
 }

@@ -14,7 +14,7 @@ public class QuestionTests
         new(asker, "sonnet", role, false, what, "", "", "", "", Deadline, "run-1") { Place = place };
 
     static Question ToOwner(string what = "Force-push main?", string? act = Call.Run) =>
-        new("intake-1", "opus", null, true, what, "it ships", "it stays", "the run's row", "read from the diff", Deadline, "run-1") { Place = "machine/ws/repo", ActKind = act };
+        new("session-1", "opus", null, true, what, "it ships", "it stays", "the run's row", "read from the diff", Deadline, "run-1") { Place = "machine/ws/repo", ActKind = act };
 
     static void Cast(Scratch s, params string[] rows) =>
         File.WriteAllText(Path.Combine(s.Path, "casting.json"), "{\"vacancyHours\":0,\"roles\":[" + string.Join(",", rows) + "]}");   // no wait: a vacant role is the exit at once, but for the test of the wait

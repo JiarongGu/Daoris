@@ -102,7 +102,6 @@ sealed class FlakyWork(IWork inner) : IWork
     }
 
     public Task<SaidId> SayAsync(string words, Actor by, CancellationToken ct) => inner.SayAsync(words, by, ct);
-    public Task<SessionId> OpenAsync(SaidId said, RepoId repo, string title, string brief, Actor by, CancellationToken ct) => inner.OpenAsync(said, repo, title, brief, by, ct);
     public IReadOnlyDictionary<string, SessionWords> WordsOfSessions() => inner.WordsOfSessions();
     public IReadOnlyList<(SessionId Session, RepoId Repo)> Open() => inner.Open();
     public Task<Asked> AskAsync(Question question, Actor asker, CancellationToken ct) => inner.AskAsync(question, asker, ct);
@@ -115,7 +114,7 @@ sealed class FlakyWork(IWork inner) : IWork
     public Task<PanelAnswer> PanelAsync(Question question, Actor asker, CancellationToken ct) => inner.PanelAsync(question, asker, ct);
     public SessionId? PartOf(SessionId from, RepoId repo, string title) => inner.PartOf(from, repo, title);
     public IReadOnlyList<(SessionId Part, string Repo, string Title)> PartsOf(SessionId from) => inner.PartsOf(from);
-    public Task<SessionId> AskPartAsync(SessionId from, RepoId repo, string title, string brief, Actor by, CancellationToken ct) => inner.AskPartAsync(from, repo, title, brief, by, ct);
+    public Task<Parted> PartAsync(PartAsk ask, Actor by, CancellationToken ct) => inner.PartAsync(ask, by, ct);
     public Task<Reply> ReplyAsync(SessionId part, CancellationToken ct) => inner.ReplyAsync(part, ct);
     public IReadOnlyList<IRowSource> Rows => inner.Rows;
 }
@@ -218,7 +217,7 @@ sealed class World : IDisposable
         Spy = new SpyAgents(Fleet);
         // The composition: Work answers Delivery's port (nobody holds a role here, and no policy makes a landing the owner's).
         var actors = new Actors(Path.Combine(Scratch.Sub("work"), "actors"), Clock);
-        var work = new WorkUnit(new WorkOptions(Scratch.Sub("work"), new Bus(Path.Combine(Scratch.Sub("work"), "bus"), Clock, actors.Mint(ActorKind.Job, null, new ActorScope("bus"))), Clock, actors));
+        var work = new WorkUnit(new WorkOptions(Scratch.Sub("work"), new Bus(Path.Combine(Scratch.Sub("work"), "bus"), Clock, actors.Mint(ActorKind.Job, null, new ActorScope("bus"))), Clock, actors) { Start = (session, repo) => _ = Lines!.StartPart(session, repo) });
         Taking = new MovingCopies(Copies, () => { });
         Delivery = new WatchedDelivery(new DeliveryUnit(new DeliveryOptions(Copies, repo => Locate(repo.Value), Scratch.Sub("delivery"),
             new Leases(new FileStore(Scratch.Sub("leases")), Clock), Clock) { Inquirer = new AgentInquirer(Spy), Reviews = new Daoris.Work.Reviews(work, new NobodySeats(), Clock), Permits = work.Access, Seats = new BuilderCastOver(() => null, () => false, () => null, new NobodySeats(), () => ReaderAgent), Bus = work.Bus, Self = actors.Mint(ActorKind.Job, null, new ActorScope("delivery")), Actors = actors }));
@@ -284,7 +283,7 @@ sealed class World : IDisposable
     public async Task<SessionId> Session(string title, string brief, string ask = "Add a file.")
     {
         var said = await Work.SayAsync(ask, Actors.Owner, Bound);
-        return await Work.OpenAsync(said, Id, title, brief, Actors.Owner, Bound);
+        return (await Work.PartAsync(new PartAsk(Id, title, brief) { Said = said }, Actors.Owner, Bound)).Session!;
     }
 
     public async Task<SessionId> Start(string title, string brief) => await Lines.StartAsync(await Session(title, brief), Id, Bound);

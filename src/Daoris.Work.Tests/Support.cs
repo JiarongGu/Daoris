@@ -17,12 +17,12 @@ sealed class Scratch : IDisposable
     }
 
     /// <summary>A work unit over this home as the host composes one: its actors, and a bus of its own under the home.</summary>
-    public Work Work(FakeClock? clock = null, (IReadOnlyList<string> Roles, Func<IReadOnlyList<(string Agent, string Account, string? Name)>> Offers)? machine = null)
+    public Work Work(FakeClock? clock = null, (IReadOnlyList<string> Roles, Func<IReadOnlyList<(string Agent, string Account, string? Name)>> Offers)? machine = null, Action<SessionId, RepoId>? start = null)
     {
         clock ??= new FakeClock();
         var actors = new Actors(System.IO.Path.Combine(Path, "actors"), clock);
         var bus = new Bus(System.IO.Path.Combine(Path, "bus"), clock, actors.Mint(ActorKind.Job, null, new ActorScope("bus")));
-        return new(new WorkOptions(Path, bus, clock, actors) { Machine = machine });
+        return new(new WorkOptions(Path, bus, clock, actors) { Machine = machine, Start = start });
     }
 
     public void Dispose()
@@ -33,6 +33,14 @@ sealed class Scratch : IDisposable
 
 static class WorkExtensions
 {
+    /// <summary>The owner's words at a repository, opened as a session of the said, as the console's `open` does.</summary>
+    public static async Task<SessionId> Opened(this Work work, SaidId said, RepoId repo, string title, string brief) =>
+        (await work.PartAsync(new PartAsk(repo, title, brief) { Said = said }, work.Actors.Owner, CancellationToken.None)).Session!;
+
+    /// <summary>A part the session <paramref name="from"/> asks of a repository, as the owner (root's, so nobody is asked).</summary>
+    public static async Task<SessionId> Part(this Work work, SessionId from, RepoId repo, string title, string brief) =>
+        (await work.PartAsync(new PartAsk(repo, title, brief) { From = from }, work.Actors.Owner, CancellationToken.None)).Session!;
+
     /// <summary>The question's answer, heard from its request within a bound.</summary>
     public static async Task<QuestionAnswer> Answer(this IWork work, Asked asked)
     {

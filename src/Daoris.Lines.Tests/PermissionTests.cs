@@ -246,8 +246,6 @@ public class PermissionTests
 
         Assert.Contains("not a repository this home knows", await Ask(tool, "nowhere", "x"));
         Assert.Contains("this line's own", await Ask(tool, World.Id.Value, "x"));
-        Assert.Contains("already a session", await Ask(tool, "other", "x", "Look"));   // the line's own session's title, checked before anyone is asked
-        Assert.Equal(RowState.Failed, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Detail?.Words?.Key == "lines.call.refused.title")).State);
         Assert.Contains("not asked: Red", await Ask(tool, "other", "write the docs\nstub:say NO not there"));   // the seed puts it to the supervisor
         var late = Ask(tool, "other", "write the docs\nstub:hold");
         await QuestionAbout(world, "stub:hold");
@@ -340,7 +338,7 @@ public class PermissionTests
     {
         using var world = new World();
         var (line, _, _) = await Open(world);
-        var part = await world.Work.AskPartAsync(new SessionId(line.Value), new RepoId("other"), "Docs", "x", world.Actors.Owner, World.Bound);   // asked, and the kill came before the call was written
+        var part = (await world.Work.PartAsync(new PartAsk(new RepoId("other"), "Docs", "x") { From = new SessionId(line.Value) }, world.Actors.Owner, World.Bound)).Session!;   // asked, and the kill came before the call was written
         world.Reopen();
         await world.Work.ExitAsync(part, "main@abc123", null, world.Actors.Owner, World.Bound);
         await world.Until(line, f => f.OfType<Said>().Any(s => s.Key == $"heard.part/{part.Value}" && s.Words.Contains("main@abc123")), "the part's reply as a word");

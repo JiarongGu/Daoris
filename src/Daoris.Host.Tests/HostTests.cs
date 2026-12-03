@@ -125,7 +125,7 @@ public class HostTests
         Assert.Equal(1, elsewhere.Exit);
         Assert.Contains("no permission for operate", elsewhere.Error);
         Assert.DoesNotContain("x at", await home.OkAsync("rows") + (await home.OkAsync("repo", "add", "y", repo.Folder)));
-        foreach (var verb in new[] { new[] { "answer", "q", "yes", "ok" }, ["policy", "remove", "ask.part", "machine"], ["ask", "r", "words"], ["stop", "l", "why"] })
+        foreach (var verb in new[] { new[] { "answer", "q", "yes", "ok" }, ["policy", "remove", "ask.part", "machine"], ["open", "r", "words"], ["stop", "l", "why"] })
         {
             var refused = await home.RunAsync(verb);
             Assert.Equal(1, refused.Exit);
@@ -144,7 +144,7 @@ public class HostTests
         await home.ServeAsync();
         await SetUp(home, repo);
 
-        Assert.Matches(@"^session s-[0-9a-f]{8}$", (await home.OkAsync("ask", "r", "Add b.txt\nstub:build b.txt feature")).Trim());   // the one id, said once
+        Assert.Matches(@"^session s-[0-9a-f]{8}$", (await home.OkAsync("open", "r", "Add b.txt\nstub:build b.txt feature")).Trim());   // the one id, said once
 
         var rows = await home.UntilAsync("the session done", SessionDone, "rows");
         Assert.Matches(@"(?m)^line/[^\t]+\tline\t", rows);
@@ -165,7 +165,7 @@ public class HostTests
         await SetUp(home, repo);
         await home.OkAsync("policy", "set", "land", "machine/r", "ask:supervisor");   // the landing's requirement: the supervisor reviews
 
-        await home.OkAsync("ask", "r", "Add b.txt\nstub:build b.txt feature");
+        await home.OkAsync("open", "r", "Add b.txt\nstub:build b.txt feature");
 
         var path = Path.Combine(home.Folder, "work", "questions.jsonl");
         await home.UntilAsync("the check asked", _ => TryRead(path, out var text) && text.Contains("change.check"), "rows");
@@ -182,23 +182,21 @@ public class HostTests
     }
 
     [Fact]
-    public async Task With_an_intake_role_cast_one_ask_about_two_repositories_publishes_two_sessions_the_unnamed_ones_on_the_supervisors_yes_and_the_owner_dispatches_nothing()
+    public async Task A_say_naming_no_registered_repository_opens_nothing_and_the_same_words_said_twice_at_one_are_two_sessions()
     {
         using var home = new Home();
-        var first = home.NewRepo("r");
-        Directory.CreateDirectory(Path.Combine(home.Folder, "work"));
-        File.WriteAllText(Path.Combine(home.Folder, "work", "casting.json"), """{"roles":[{"role":"intake","place":"machine","agent":"claude-code","account":"any"},{"role":"supervisor","place":"machine","agent":"claude-code","account":"any"}]}""");
+        var repo = home.NewRepo();
         await home.ServeAsync();
-        await SetUp(home, first);
-        await home.OkAsync("repo", "add", "s", home.NewRepo("s").Folder);
+        await SetUp(home, repo);
 
-        // The stand-in agent answers the intake with the plan it is told to say: YES, then a session for each repository.
-        await home.OkAsync("ask", "r", """both repositories need a note stub:say YES [{"repo":"r","title":"Note in r","brief":"add the note to r"},{"repo":"s","title":"Note in s","brief":"add the note to s stub:say YES it belongs there"}]""");
+        var nowhere = await home.OwnerPressAsync("open", "nowhere", "Add b.txt");
+        Assert.False(nowhere["ok"]!.GetValue<bool>());
+        Assert.DoesNotContain("\tsession\t", await home.OkAsync("rows", "session"));   // nothing was opened
 
-        var sessions = await home.UntilAsync("both sessions published", t => Regex.Matches(t, @"(?m)^session/[^\t]+\tsession\t").Count == 2, "rows", "session");   // the press returned at once: the answer publishes them
-        Assert.Equal(2, Regex.Matches(sessions, @"(?m)^session/[^\t]+\tsession\t").Count);
-        Assert.Contains("Note in r", sessions);
-        Assert.Contains("Note in s", sessions);
+        var first = (await home.OkAsync("open", "r", "Add b.txt\nstub:hold")).Trim();
+        var second = (await home.OkAsync("open", "r", "Add b.txt\nstub:hold")).Trim();   // no question is asked: each answers with its session at once
+        Assert.NotEqual(first, second);
+        Assert.Equal(2, Regex.Matches(await home.OkAsync("rows", "session"), @"(?m)^session/[^\t]+\tsession\t").Count);
     }
 
     [Fact]
@@ -210,7 +208,7 @@ public class HostTests
         await SetUp(home, repo);
         await home.OkAsync("policy", "set", "land", "machine/r", "owner");
 
-        await home.OkAsync("ask", "r", "Add b.txt\nstub:build b.txt feature");
+        await home.OkAsync("open", "r", "Add b.txt\nstub:build b.txt feature");
 
         await home.UntilAsync("the owner's landing card", t => Regex.IsMatch(t, @"(?m)^question/\S+\tquestion\tNeedsYou\t.*work\.kind.land") && Regex.IsMatch(t, @"(?m)^\s*evidence/\S+\tevidence\t.*\tr [0-9a-f]{40}\b"), "rows", "question");   // its kind, over the candidate it decides on
         Assert.False(File.Exists(Path.Combine(repo.Folder, "b.txt")));   // nothing lands before their yes
@@ -223,7 +221,7 @@ public class HostTests
         var repo = home.NewRepo();
         var host = await home.ServeAsync();
         await SetUp(home, repo);
-        await home.OkAsync("ask", "r", "Add b.txt\nstub:hold\nstub:build b.txt feature");   // the builder holds until `release` exists
+        await home.OkAsync("open", "r", "Add b.txt\nstub:hold\nstub:build b.txt feature");   // the builder holds until `release` exists
         await home.UntilAsync("the builder's turn", rows => Regex.IsMatch(rows, @"^\s*line/\S+\tline\tWorking\t", RegexOptions.Multiline), "rows");   // the ask returns before its line starts
         var agents = Path.Combine(home.Folder, "agents");
 

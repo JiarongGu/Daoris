@@ -19,7 +19,7 @@ public class HolderRowsTests
     public void A_said_row_counts_its_ended_sessions_and_stands_waiting_with_none_working_with_one_open_and_done_with_all_ended_and_a_session_says_where_and_how_it_stands()
     {
         Row Of(params SessionState[] sessions) => WorkRows.AskRows([Said], sessions).Single();
-        Assert.Equal((RowState.Waiting, T), (Of().State, Of().Since));   // the intake is still routing it
+        Assert.Equal((RowState.Idle, T), (Of().State, Of().Since));   // no session was opened for it: nothing waits
         var mixed = Of(Session("s1", "api", true, "main@abcdef0123"), Session("s2", "docs"));
         Assert.Equal((RowState.Working, "1", "2", "session/s1,session/s2"), (mixed.State, mixed.Detail!.Words!.Args!["done"], mixed.Detail.Words.Args["total"], string.Join(",", mixed.Children)));
         Assert.Equal(("work.ask.progress", T.AddMinutes(9)), (mixed.Detail.Words.Key, mixed.Evidence.AsOf));   // known as of its newest session, never the moment it was read
