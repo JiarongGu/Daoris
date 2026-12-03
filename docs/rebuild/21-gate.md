@@ -29,7 +29,7 @@ What stays:
   today. The file tools are `run` patterns too, so a distinct `write` has no point of its own and is not kept.
 
 `write`, `reach`, `spend`, `open` and `configure` have no enforcement point today and are not kept; each comes with the slice
-that builds its point (`open` and `configure` with the assistant's slice, `reach` and `spend` with the scheduler's). A rule
+that builds its point (`open` is not kept, `ask.part` being the one act for calling another repository, and `configure` is a held act, D397; `reach` and `spend` come with the scheduler's). A rule
 of act `*` applies to every act that carries no pattern (today's `daoris:*`).
 
 ## The prefix and the two forms
@@ -80,7 +80,7 @@ the builder's sixteen `run` allows.
 
 ## What the gate decides
 
-Daoris's own acts (`land`, `ask.part`, and later `open`, `spend`, `configure`) for every session, and commands only for roles
+Daoris's own acts (`land`, `ask.part`, and later `spend`) for every session, and commands only for roles
 cast `ask`. This is today's behaviour, kept as the owner's answer to Q1 (D396).
 
 ## Behaviours (one test each)

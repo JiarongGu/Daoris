@@ -78,7 +78,7 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
     internal const string PatternField = "pattern";
 
     /// <summary>The owner's answers: yes and no; to a permission ask, yes once, then (where a rule may name it) the items of one menu, *Always…*: under each place a rule
-    /// may hold for the asking role (its repository, its group where the place has one, everywhere), allowed or reviewed by each role cast at its place; then no. Its
+    /// may hold for the asking role (its repository, its group where the place has one, everywhere), allowed or reviewed by each role cast at its place (allowed alone for a held act); then no. Its
     /// rule's pattern is the card's field, prefilled with the suggestion.</summary>
     static IReadOnlyList<Kernel.Rows.Act> Answers(Question a, Func<string?, IReadOnlyList<string>> reviewers) => a.ActKind != Call.Run && a.Suggestion is null ? YesNo :
     [

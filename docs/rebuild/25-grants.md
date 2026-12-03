@@ -40,7 +40,7 @@ was and looser than the writer; no rule counts as an ask of the owner, a tighten
 
 Revocation removes the role's `grant` rule and nothing more: the rules it wrote stand, each with its `By`. Revoking those is a removal like any, by root or a holder.
 
-The assistant is a role like any: it holds `configure` or `grant` only by a rule. None is seeded, so today's behaviour stays.
+The assistant is a role like any: it holds `configure` or `grant` only by a rule. None is seeded, so her first `configure` is the owner's card (D401).
 
 ## Refusals
 
@@ -56,7 +56,7 @@ Only root skips a decision. A holder of `answer` still meets `Separation.Allows`
 
 1. Root holds every act; anonymous holds none; a role holds an act only by a rule of its own or `*`, never by an act `*` rule, and a `deny` of the act, or of `*`, takes it from every role it names.
 2. A deny on `configure` for `*` does not stop root: its writes and its holds pass.
-3. A role holding `grant` writes a rule only for an act it holds, at places within its own; another act or a wider place is refused; root's write is unbounded.
+3. A holder of `grant` (with no restriction of its own on it at the place or below) tightens any role; it loosens a held act only where it holds that act, and the loosening of a pattern act is root's alone (D401); root's write is unbounded.
 4. Removing a role's `grant` leaves the rules it wrote, with their `By`.
 5. A rule on a held act with `ask`, a pattern or paths is refused at the write.
 6. Work: a settings press, an answer and a close refuse a caller without the act, saying so, and pass one that holds it.

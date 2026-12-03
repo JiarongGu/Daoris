@@ -28,6 +28,8 @@ public sealed record PartAsk(RepoId Repo, string Title, string Brief)
     public SaidId? Said { get; init; }
     public SessionId? From { get; init; }
     public Func<string?, Task<QuestionAnswer>>? Put { get; init; }
+    /// <summary>Writes the said where the caller has not (her turn's words), called once the decision lets the part open.</summary>
+    public Func<Task<SaidId>>? Saying { get; init; }
 
     /// <summary>The owner's words as a session: its title the first line, its brief the words verbatim.</summary>
     public static PartAsk OfWords(RepoId repo, SaidId said, string words) => new(repo, Ledger.TitleOf(words), words) { Said = said };
@@ -37,8 +39,16 @@ public sealed record PartAsk(RepoId Repo, string Title, string Brief)
 /// no, or `Refused` with no answer where a rule denies it).</summary>
 public sealed record Parted(SessionId? Session, QuestionAnswer? Answered, Daoris.Kernel.Outcome Outcome);
 
-/// <summary>An act of a caller that is not root, to be decided at a place and, where the gate says ask, put as a card: `Words` and `Evidence` are what the card says, `Agent` the model behind the caller, `Within` how long the answer may take.</summary>
-public sealed record ActAsk(string Act, string Place, string Words, string Agent, TimeSpan Within, string? Evidence = null);
+/// <summary>An act of a caller that is not root, decided at its repository's place (the machine where it names none) and, where the gate says ask, put as a card: `Words` and `Evidence` are what the card says, `Agent` the model behind the caller, `Within` how long the answer may take.</summary>
+public sealed record ActAsk(string Act, RepoId? Repo, string Words, string Agent, TimeSpan Within, string? Evidence = null)
+{
+    /// <summary>The role the question is for where it is not the caller's own, the places and paths the act names, the card's suggestion where the act is a `run`, and a caller's own way of putting the question (a builder's facts around it).</summary>
+    public string? Role { get; init; }
+    public string? Places { get; init; }
+    public IReadOnlyList<string>? Paths { get; init; }
+    public Suggestion? Suggestion { get; init; }
+    public Func<string?, Task<QuestionAnswer>>? Put { get; init; }
+}
 
 /// <summary>How an act was decided: `Pass` where it may go on (allowed, or the card's yes); a no, a timeout, or `Refused` with no answer where a rule denies it.</summary>
 public sealed record Acted(Daoris.Kernel.Outcome Outcome, QuestionAnswer? Answered);
@@ -78,6 +88,8 @@ public interface IWork
     /// <summary>An act decided as the caller's own role at a place: root goes on, allow goes on, deny refuses with no card, an ask is put as a card and its answer decides (a held act's card offers an always
     /// that writes the role's allow at the place).</summary>
     Task<Acted> ActAsync(ActAsk ask, Actor by, CancellationToken ct);
+    /// <summary>Where an act at a repository is decided, "machine/..." (the machine for none): the resource's own place, never the caller's.</summary>
+    string PlaceOf(RepoId? repo);
     /// <summary>The card of an ask put to `resolver` (a role's holder; null the owner) and its answer, the question withdrawn if the wait is given up: what a caller whose gate decision named it puts.</summary>
     Task<QuestionAnswer> PutAsync(ActAsk ask, string? resolver, Actor by, CancellationToken ct);
     /// <summary>Until the part's request ended, then its reply: the landed `line@tip` as evidence, or the reason it was given up, or `TimedOut` at its term.</summary>

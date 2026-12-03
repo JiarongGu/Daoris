@@ -14,7 +14,7 @@ sealed record PolicyFact(string Type, Rule? Old = null, Rule? New = null, string
 
 /// <summary>The gate (D394, D396; XACML's decision point, Cedar's authorizer), IAM's shape: rules of a role, an act, a place, paths and an effect; one evaluation whose combining
 /// algorithm is strictest-wins (allow, then an ask of a role, then an ask of the owner, then deny; the owner where no rule matches); the ledger, one `decided` fact per decision but a
-/// plain allow of a `run`; and the held acts (D397: root holds every one, a role only by a rule, and `grant` bounds the rules it writes) and the one write path (each write at once, a fact, checked against the writer's `grant`). The policy is `policy.json` in the home, held in
+/// plain allow of a `run`; and the held acts (D397: root holds every one, a role only by a rule; decided as any act is, D401) and the one write path (each write at once, a fact, bounded as D401 says: a tightening by a holder of `grant`, a loosening of a held act only where the writer holds it, of a pattern act by root alone). The policy is `policy.json` in the home, held in
 /// memory while the file is as it was read. Unreadable gives every call the owner, said once. A `run` rule's uses are counted in memory and written by the first use a minute or more past
 /// the last write (any write carries them): a use never rewrites the file each time, never waits, and a restart loses at most that minute's uses. It knows no question, row or words of
 /// another unit: its callers (the enforcement points) ask, and say a refusal in their own words.</summary>
@@ -24,7 +24,7 @@ public sealed class Gate : IPermits
     public const string Seeded = "seed", Owner = "owner";
     static readonly TimeSpan UsesWithin = TimeSpan.FromMinutes(1);
 
-    /// <summary>The closed list of the acts a rule may name besides `run` and `*`, compared exactly; a call outside it is the owner's, before any rule. A later slice adds its own here.</summary>
+    /// <summary>The closed list of the acts a rule may name besides `run`, `*` and the held acts (`Acts.Held`), compared exactly; a call outside it is the owner's, before any rule. A later slice adds its own here.</summary>
     static readonly string[] Kinds = [Call.Land, Call.Part];
 
     /// <summary>The acts the owner may set, in order.</summary>
@@ -85,43 +85,39 @@ public sealed class Gate : IPermits
     static Decision Held(string? role, string act, string place, IReadOnlyList<Rule> rules)
     {
         var here = rules.Where(s => (s.Act == act || s.Act == Star && s.Effect == Effect.Deny) && (s.Role == Star || s.Role == role) && Under(place, s.Place)).ToList();
-        return Decided(here.FirstOrDefault(s => s.Effect == Effect.Deny) ?? here.FirstOrDefault(s => s.Effect == Effect.Allow));
+        return Decided(here.FirstOrDefault(s => s.Effect == Effect.Deny) ?? (role is null ? null : here.FirstOrDefault(s => s.Effect == Effect.Allow)));   // a caller with no role holds nothing by a rule, as Holds says
     }
 
-    /// <summary>The one bound on a write by anyone but root (D401): the writer holds `grant` at the rule's place, and the write loosens no role, for the rule's act, pattern, paths and place, beyond what the
-    /// writer is decided itself there. The role is decided as a call before the write, after it (the walk over the rules the write leaves) and the writer before; refused where the role ends looser than it was
-    /// and looser than the writer, and no rule counts as an ask of the owner. A pattern is compared by its text: the writer covers it by the same text, or by a pattern with no `!` whose tokens lead it and end in `*`.
-    /// A tightening, or no change, always passes.</summary>
-    Refusal? Unbound(Actor by, Rule rule, IReadOnlyList<Rule> before, IReadOnlyList<Rule> after)
+    /// <summary>The one bound on a write by anyone but root (D401). Each change a write makes is classed by its own rule's key (role, act, pattern, paths, place), the old rule to the new. A tightening (an added ask
+    /// of the owner or deny, the removal of an allow, a replacement of strictly higher rank) passes for a holder of `grant` at the rule's place with no rule of its own role or `*` stricter than allow for `grant` there or
+    /// below. Everything else is a loosening (a lower rank, the same rank put to another resolver, the removal of an ask or a deny, a new allow or ask of a role): of a held act it passes only where the writer holds that
+    /// act at the place with no restriction of its own there or below; of a pattern act (`run`, `land`, `ask.part`, `*`) it is root's alone, because whether one pattern lies within another cannot be checked soundly
+    /// here. Delegating a pattern act waits for a named need.</summary>
+    Refusal? Unbound(Actor by, Rule? old, Rule? made, IReadOnlyList<Rule> rules)
     {
-        if (!Holds(by, Acts.Grant, rule.Place)) return Refusal.Permission;
-        var paths = rule.Paths ?? [.. before.Concat(after).SelectMany(s => s.Paths ?? []).Distinct()];   // a rule for every landing is decided over each path some rule names
-        Call Probe(string act, string? role) => new(role, "bound", act, rule.Place, act == Call.Run ? [p => Covers(p, rule.Pattern!)] : null, act == Call.Land ? paths : null);
-        foreach (var act in rule.Act == Star ? [.. Kinds, .. Acts.Held] : new[] { rule.Act })
-        {
-            var role = rule.Role == Star ? null : rule.Role;
-            var (was, now, writer) = (Rank(Walk(Probe(act, role), null, before)), Rank(Walk(Probe(act, role), null, after)), Rank(Walk(Probe(act, by.Role), null, before)));
-            if (now < was && now < writer) return Refusal.Wider;
-        }
-        return null;
+        var rule = made ?? old!;
+        if (!Clear(by.Role, Acts.Grant, rule.Place, rules)) return Refusal.Permission;
+        if (Tightens(old, made)) return null;
+        return Acts.Held.Contains(rule.Act) && Clear(by.Role, rule.Act, rule.Place, rules) ? null : Refusal.Wider;
     }
 
-    static bool Covers(string existing, string written)
-    {
-        if (existing == written) return true;
-        if (existing.Contains('!')) return false;
-        string[] have = existing.Split(' ', StringSplitOptions.RemoveEmptyEntries), want = written.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        return have.Length > 0 && have[^1] == Star && want.Length >= have.Length && have[..^1].SequenceEqual(want[..(have.Length - 1)]);
-    }
+    static bool Tightens(Rule? old, Rule? made) =>
+        made is null ? old?.Effect == Effect.Allow
+        : old is null ? made.Effect == Effect.Deny || made.Effect == Effect.Ask && made.Resolver == Owner
+        : Rank(made) > Rank(old) || Rank(made) == Rank(old) && made.Resolver == old.Resolver;   // no change loosens nothing
 
-    /// <summary>Whether `by` may write this rule now, as a write would be judged: what the answer of a card that writes a rule is held to before it stands.</summary>
-    public bool MayWrite(Actor by, Rule rule) =>
-        IsRoot(by) || Readable() is { } file && RulesOf(file) is var before && Unbound(by, rule, before, [.. before.Where(s => Key(s) != Key(rule)), rule]) is null;
+    /// <summary>Whether the role holds the act at the place and no rule of its role or `*` is stricter than allow for it there or below.</summary>
+    static bool Clear(string? role, string act, string place, IReadOnlyList<Rule> rules) =>
+        role is not null && Held(role, act, place, rules).Effect == Effect.Allow
+        && !rules.Any(s => (s.Act == act || s.Act == Star && s.Effect == Effect.Deny) && (s.Role == Star || s.Role == role) && Rank(s) > 0 && Under(s.Place, place));
+
+    /// <summary>Why `by` may not write this rule now, as a write would be judged (null: it may); what the answer of a card that writes a rule is held to before it stands.</summary>
+    public Refusal? WhyNot(Actor by, Rule rule) =>
+        IsRoot(by) ? null : Readable() is not { } file ? Refusal.Unreadable : Unbound(by, RulesOf(file).FirstOrDefault(s => Key(s) == Key(rule)), rule, RulesOf(file));
 
     /// <summary>How strict a rule is: allow, an ask of a role, an ask of the owner, deny.</summary>
     static int Rank(Rule rule) => Strictness(rule.Effect, rule.Resolver);
 
-    static int Rank(Decision decision) => Strictness(decision.Effect, decision.Resolver);
 
     /// <summary>The strictness of an effect: allow 0, an ask of a role 1, an ask of the owner 2, deny 3.</summary>
     public static int Strictness(Effect effect, string? resolver) => effect switch { Effect.Allow => 0, Effect.Deny => 3, _ => resolver == Owner ? 2 : 1 };
@@ -154,12 +150,12 @@ public sealed class Gate : IPermits
     /// none does, for an act the closed list does not name (before any rule) and where the policy cannot be read. A `run` meets only rules of the act `run`, a Daoris act only the others.
     /// Every simple command of a compound must be matched; the strictest part decides the whole. A pattern or glob that overruns its time matches only a rule stricter than allow. The rules
     /// that matched a `run` are put in <paramref name="used"/>.</summary>
-    Decision Walk(Call call, List<Rule>? used, IReadOnlyList<Rule>? given = null)
+    Decision Walk(Call call, List<Rule>? used)
     {
         var run = call.Act == Call.Run;
         var held = Acts.Held.Contains(call.Act);
         if (!run && !held && !Kinds.Contains(call.Act)) return new(Effect.Ask, Owner, null, Decision.Unknown);
-        var rules = given ?? (Readable() is { } file ? RulesOf(file) : null);
+        var rules = Readable() is { } file ? RulesOf(file) : null;
         if (rules is null) return new(Effect.Ask, Owner, null, Decision.Unreadable);
         if (held) return Held(call.Role, call.Act, call.Place, rules);
         var here = rules.Where(s => (s.Act == Call.Run) == run && (s.Role == Star || s.Role == call.Role) && Under(call.Place, s.Place)).ToList();
@@ -216,7 +212,7 @@ public sealed class Gate : IPermits
         return kept.Count == 0 ? null : kept;
     }
 
-    /// <summary>Whether a rule is well formed as the file holds it: a role, an act (the closed list's, `run` or `*`), a place, a defined effect (an ask names its resolver, no other
+    /// <summary>Whether a rule is well formed as the file holds it: a role, an act (the closed list's, a held act, `run` or `*`), a place, a defined effect (an ask names its resolver, no other
     /// does), a pattern for a `run` and for no other act, paths for a landing and for no other act, and who made it.</summary>
     static bool Valid(Rule? s) =>
         s is { Role.Length: > 0, Act.Length: > 0, Place.Length: > 0, By.Length: > 0 }
@@ -255,8 +251,13 @@ public sealed class Gate : IPermits
             var made = make(stored) is { } wanted ? Admitted(wanted) : null;
             var rest = all.Where(s => (stored is null || Key(s) != Key(stored)) && (made is null || Key(s) != Key(made))).ToList();
             if (!IsRoot(by))
-                foreach (var rule in new[] { stored, made }.OfType<Rule>())
-                    if (Unbound(by, rule, all, made is null ? rest : [.. rest, made]) is { } refused) throw new AccessRefusedException(refused, refused == Refusal.Wider ? rule.Role : $"no permission for {Acts.Grant} at {rule.Place}");
+            {
+                var changes = new List<(Rule? Was, Rule? Now)>();
+                if (stored is not null) changes.Add((stored, made is not null && Key(made) == Key(stored) ? made : null));
+                if (made is not null && (stored is null || Key(made) != Key(stored))) changes.Add((all.FirstOrDefault(s => Key(s) == Key(made)), made));
+                foreach (var (was, now) in changes)
+                    if (Unbound(by, was, now, all) is { } refused) throw new AccessRefusedException(refused, refused == Refusal.Wider ? (now ?? was)!.Role : $"no permission for {Acts.Grant} at {(now ?? was)!.Place}");
+            }
             var replaced = stored ?? (made is null ? null : all.FirstOrDefault(s => Key(s) == Key(made)));
             lock (uses) { if (stored is null && made is not null) uses.Remove(Key(made)); else if (made is null) uses.Remove(Key(stored!)); }   // a rule written afresh or removed leaves no counted use behind
             Store(file with { Revision = file.Revision + 1, Rules = [.. rest, .. made is null ? [] : new[] { made }] });

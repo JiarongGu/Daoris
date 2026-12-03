@@ -1,3 +1,4 @@
+using Daoris.Kernel;
 using Daoris.Kernel.Rows;
 
 namespace Daoris.Work;
@@ -33,6 +34,11 @@ static class WorkWords
 
     public static Words Say(string key, params (string Name, string Value)[] args) =>
         new(key, args.Length == 0 ? null : args.ToDictionary(a => a.Name, a => a.Value));
+
+    /// <summary>A write that would loosen a role beyond what its writer may set: the role in the reader's language.</summary>
+    public static Words WiderWords(string role) => new(RefusedWider, null, new Dictionary<string, Words> { ["role"] = role == "*" ? new Words(RuleAnyRole) : Wording.Role(role) });
+
+    public static WorkRefusedException Wider(string role) => new(WiderWords(role), $"that would loosen {role} beyond what you may set");
 
     public static WorkRefusedException NoPermission(string act) => Refuse($"no permission for {act}", RefusedPermission, ("act", act));
 

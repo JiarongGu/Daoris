@@ -125,21 +125,27 @@ public sealed class Work : IWork, IDisposable
     static readonly TimeSpan PartTerm = TimeSpan.FromDays(7);
     readonly object partGate = new();
 
+    public string PlaceOf(RepoId? repo) => repo is null ? "machine" : placeOf?.Invoke(repo) ?? "machine";
+
     public async Task<Acted> ActAsync(ActAsk ask, Actor by, CancellationToken ct)
     {
         if (policy.IsRoot(by)) return new(Outcome.Pass, null);
-        var decision = policy.Decide(Call.Of(ask.Act, ask.Place, by.Id, by.Role));
-        if (decision.Effect != Effect.Ask) return new(decision.Effect == Effect.Allow ? Outcome.Pass : Outcome.Refused, null);
-        var answered = await PutAsync(ask, decision.Resolver == Gate.Owner ? null : decision.Resolver, by, ct);
+        var decision = policy.Decide(Call.Of(ask.Act, PlaceOf(ask.Repo), by.Id, by.Role, ask.Paths));
+        if (decision.Effect != Effect.Ask) return new(decision.Effect == Effect.Allow ? Outcome.Pass : Outcome.Refused, null);   // a deny refuses with no card
+        var resolver = decision.Resolver == Gate.Owner ? null : decision.Resolver;
+        var answered = await (ask.Put is { } put ? put(resolver) : PutAsync(ask, resolver, by, ct));
         return new(answered.Outcome, answered);
     }
 
     public async Task<QuestionAnswer> PutAsync(ActAsk ask, string? resolver, Actor by, CancellationToken ct)
     {
-        var role = by.Role ?? "caller";
-        var question = new Question($"{role}:ask-{Guid.NewGuid().ToString("N")[..8]}", ask.Agent, resolver, resolver is null, ask.Words, "it goes on", "it is refused and goes on without it", role, $"the {role} asked through its own tools",
-            clock.Now + ask.Within, role)
-        { Place = Casting.Normalize(ask.Place), ActKind = ask.Act, Principal = by.Role, Evidence = ask.Evidence, Suggestion = Acts.Held.Contains(ask.Act) && by.Role is not null ? new Suggestion(by.Role, [], ask.Act) : null };
+        var role = ask.Role ?? by.Role ?? "caller";
+        var question = new Question($"{role}:ask-{Guid.NewGuid().ToString("N")[..8]}", ask.Agent, resolver, resolver is null, ask.Words, $"the {role} goes on with it", $"the {role} is refused and goes on without it", role,
+            $"the {role} asked through its agent's own door", clock.Now + ask.Within, role)
+        {
+            Place = Casting.Normalize(PlaceOf(ask.Repo)), ActKind = ask.Act, Principal = ask.Role ?? by.Role, Evidence = ask.Evidence, Places = ask.Places, Paths = ask.Paths,
+            Suggestion = ask.Suggestion ?? (Acts.Held.Contains(ask.Act) && by.Role is not null ? new Suggestion(by.Role, [], ask.Act) : null),
+        };
         var id = await AskAsync(question, by, ct);
         try { return await HeardAsync(id, ct); }
         finally { await WithdrawAsync(id, by, CancellationToken.None); }
@@ -147,15 +153,16 @@ public sealed class Work : IWork, IDisposable
 
     public async Task<Parted> PartAsync(PartAsk ask, Actor by, CancellationToken ct)
     {
-        var found = ask.From is { } from ? ledger.PartOf(from, ask.Repo.Value, ask.Title) : null;   // the cycle refusal, before anyone is asked
+        var said = ask.From is { } from && ledger.Sessions().FirstOrDefault(x => x.Id == from.Value) is { } row ? row.Said : ask.Said?.Value;   // the asker's said where it has a row, else the caller's
+        var found = ask.From is { } asker ? ledger.PartOf(asker, ask.Repo.Value, ask.Title, said) : null;   // the cycle refusal, before anyone is asked; a part is found again only under its said
         QuestionAnswer? answered = null;
-        if (found is null && !policy.IsRoot(by) && policy.Decide(Call.Of(Call.Part, placeOf?.Invoke(ask.Repo) ?? "machine", by.Id, by.Role)) is var decision and not { Effect: Effect.Allow })
+        if (found is null)
         {
-            if (decision.Effect == Effect.Deny) return new Parted(null, null, Outcome.Refused);   // nobody is asked
-            answered = await (ask.Put ?? throw new ArgumentException("a part the policy asks about is put to someone"))(decision.Resolver == Gate.Owner ? null : decision.Resolver);
-            if (answered.Outcome != Outcome.Pass) return new Parted(null, answered, answered.Outcome);
+            var acted = await ActAsync(new ActAsk(Call.Part, ask.Repo, "", "", default) { Put = ask.Put }, by, ct);
+            if (acted.Outcome != Outcome.Pass) return new Parted(null, acted.Answered, acted.Outcome);
+            answered = acted.Answered;
         }
-        var part = found ?? await Changed(() => ledger.OpenAsync(ask.Said, ask.Repo.Value, ask.Title, ask.Brief, by.Id, ct, ask.From));
+        var part = found ?? await Changed(async () => await ledger.OpenAsync(ask.Said ?? (ask.Saying is { } saying ? await saying() : null), ask.Repo.Value, ask.Title, ask.Brief, by.Id, ct, ask.From));
         if (ask.From is not null)   // root's say is the head of its thread: no request waits on it
         {
             Requested(part);
@@ -164,6 +171,10 @@ public sealed class Work : IWork, IDisposable
         start?.Invoke(part, ask.Repo);
         return new Parted(part, answered, Outcome.Pass);
     }
+
+    /// <summary>How a session exited, as the ledger holds it: what a reader of a part's outcome reads first.</summary>
+    public (bool Exited, string? Landed, string? Reason) ExitOf(SessionId session) =>
+        ledger.Sessions().FirstOrDefault(s => s.Id == session.Value) is { } s ? (s.Exited, s.Landed, s.Reason) : (false, null, null);
 
     /// <summary>The reply of the part's request where it ended, else null: what a reader that waits for nothing asks.</summary>
     public Reply? ReplyOf(SessionId part) => Bus.Find(Part, part.Value)?.End;
@@ -320,7 +331,7 @@ public sealed class Work : IWork, IDisposable
 
     /// <summary>A press on a question's row, yes as pass, no as refused (made red where Work answers a check, from any channel). An "always" (offered only on a permission ask a rule may name) is a yes, then writes its rules, one a line of the card's field as
     /// the owner left it (the suggestions where it says none; five at most), each answered allow or by the role its
-    /// verb names; an allow broader than any suggestion is said on the card, never refused.</summary>
+    /// verb names; an allow broader than any suggestion is said on the card, never refused; an always its answerer may not set (a loosening of a pattern act is root's alone, D401) is refused as that, before the answer stands.</summary>
     async Task<Words?> PressQuestion(Row row, Press press, CancellationToken ct)
     {
         var always = press.Verb.StartsWith(Policy.Always, StringComparison.Ordinal);
@@ -342,7 +353,8 @@ public sealed class Work : IWork, IDisposable
                     : [.. (lines.Length > 0 ? lines : s.Patterns).Select(Policy.Checked)
                     .Select(pattern => new Rule(s.Role, Call.Run, pattern, place, null, role is null ? Effect.Allow : Effect.Ask, role, clock.Now, by.Id))];
             }
-            if (rules.FirstOrDefault(r => !policy.MayWrite(by, r)) is not null) return WorkWords.Say(WorkWords.RefusedPermission, ("act", Acts.Grant));   // before the answer stands, so a yes is never given half
+            foreach (var rule in rules)   // before the answer stands, so a yes is never given half
+                if (policy.WhyNot(by, rule) is { } why) return why == Refusal.Wider ? WorkWords.WiderWords(rule.Role) : WorkWords.Say(WorkWords.RefusedPermission, ("act", Acts.Grant));
             var outcome = press.Verb != "no" ? Outcome.Pass : Outcome.Refused;   // a no on a check is red where Work answers it, from any channel
             var broad = rules.Any(r => r is { Effect: Effect.Allow, Pattern: { } p } && Policy.Broad(p));
             await AnswerAsync(id, outcome, press.Verb, by, null, broad ? "broad" : null, ct);

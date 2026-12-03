@@ -81,6 +81,8 @@ decided at the machine. The card's *always* then offers that repository, its gro
 (`Work.cs`). This binds where her row's mode is `ask`. In `own`, the default, her harness decides and the gate hears
 nothing (D396, the owner's first question there); the note does not change that default.
 
+A rule at a repository's place governs her file tools; her shell commands are decided at the machine, because the paths a shell command names are not parsed (a known limit, not built).
+
 **Otherwise ask that repository.** Calling outside help is itself a permission, and it is one act for every role:
 `ask.part`, the builder's (`Asking.cs`). No `open` act is added. Her tool is `open_session(repository, title,
 brief)` in her catalogue, and it is the same call.
@@ -149,33 +151,13 @@ Once: it is done this time. Always (this repository, its group, or the machine):
 Permissions. Root's own presses never ask. The gate's ledger writes its `decided` fact as for any decision; nothing of
 her own is recorded.
 
-**Never wider.** Two tools give the tidying its first acts: `set_rule` and `remove_rule`, through the console's own
-parser (`Verbs.cs`) as her actor. A writer that is not root must hold `grant` at the rule's place (D397), and
-then one rule bounds every write, for every role alike:
+**Never wider.** Two tools give the tidying its first acts: `set_rule` and `remove_rule`, through the console's own parser (`Verbs.cs`) as her actor. One bound holds every write by anyone but root, for every role alike (D401), and it classes the change by its own rule's key (role, act, pattern, paths, place):
 
-> A write may loosen a role, for the rule's act, pattern, paths and place, only as far as the writer itself is
-> decided for that same act, pattern, paths and place.
+- A **tightening** is an added ask of the owner or deny, the removal of an allow, or a replacement of strictly higher rank. A **loosening** is everything else: a lower rank, the same rank put to another resolver, the removal of an ask or a deny, a new allow or ask of a role.
+- A non-root writer must hold `grant` at the rule's place, with no rule of its own role or `*` stricter than allow for `grant` there or at any place below it (else it is refused as `Permission`).
+- A tightening then passes, for any role. A loosening of a **held act** passes only where the writer itself holds that act at the place, with no restriction of its own on it there or below. A loosening of a **pattern act** (`run`, `land`, `ask.part`, `*`) is refused as `Wider`: root's alone.
 
-The gate decides the rule as a call, three times: for the rule's role before the write, for it after (the same walk
-over the rules as the write would leave them), and for the writer's role before. Each is a `Gate.Strictness`
-(`Gate.cs`): allow, a role's ask, the owner's ask, deny; no matching rule is the owner's ask, and a held act not
-held is too. The write is refused where the role ends looser than it was and looser than the writer. A write that
-tightens, or leaves the role where it was, always passes. A rule of `*` is decided as a role with no rules of its own.
-
-What falls out, with no case of its own: an allow for herself where she is asked is refused; removing her own deny is
-refused; a deny for herself passes; an allow for a builder of what she is only asked for is refused, and of what she
-is allowed passes; a held act is given only by one who holds it there, which was D397's separate clause.
-
-**How exact the pattern comparison is.** A `run` rule's pattern is decided as written, its tokens read literally. The
-writer counts as allowed for it where a rule of hers has the same pattern text, or a pattern with no `!` exclusion
-that matches those literal tokens, a last `*` being met only by a last `*`. That is narrower than meaning: a pattern
-of hers that covers the written one by another spelling, any `{repo}` or `!` form but the identical text, and a
-wildcard anywhere but last are not recognised, so the write is refused and she asks the owner. It errs only that way.
-A landing rule's paths are compared as text in the same manner.
-
-Root's writes meet no bound. `grant` is not seeded; her first rule write asks for it as `configure` does. The bound is
-one function in the gate, called from `ChangeAsync` (`Gate.cs`), in place of both halves of `Grants`
-(`Gate.cs`); the walk takes the rules it reads as a parameter.
+What falls out, with no case of its own: she may deny herself or another role, may not remove a deny or allow herself what she is only asked for, and her card's *always* for a pattern is refused when she presses it (root sets it). Delegating a pattern act waits for a named need: whether one pattern lies within another cannot be checked soundly (a narrower deny of the writer's own, a `!` token, another spelling of the same words, every place under the rule's place). Root's writes meet no bound. `grant` is not seeded; her first rule write asks for it as `configure` does. The bound is `Gate.Unbound`, called from `ChangeAsync` in place of both halves of `Grants`.
 
 ## 5. Who splits
 
@@ -210,7 +192,7 @@ ask decided at the repository of its paths; `Desk` hands its tools the turn's wo
 
 Without (b), (a) is whole: one door, one open path, no intake. Reverting (b) leaves her tools as they are today.
 
-**As built (b).** The decide-then-ask is Work's own, not the body of `RoleAsk.PermitAsync`: `Work.ActAsync(ActAsk, by)` (root goes on, allow goes on, deny refuses with no card, an ask is put) and `Work.PutAsync(ActAsk, resolver, by)`, which her `open_session` also uses as the `Put` of its part; `ActAsk` carries the act, place, words, agent, term and evidence, and `Acted` the outcome. A held act's card is a `Suggestion` with an `Act`: its *always* writes `<role> configure <place> allow` and offers no reviewer variants and no pattern field. The bound is `Gate.Unbound`, refusing as `Refusal.Wider` (its message the role; a missing `grant` stays `Permission`); a rule with no paths is decided over every path some rule names; `Gate.MayWrite` is what a card's *always* is held to, in place of `Grants`. `Work.Talk` had to change (an actor is a line's agent only where its session is a ledger row; the actor wording needed none: `actor.agent` reads right for her), and `Work.ReplyOf` is the non-waiting reply `read_sessions` reads. `DeskTurn` carries the agent too. `RoleAsk.At` returns the place and the root, and `Rule` reads the ask again against that root so `{repo}` is the repository. The settings row `policy/ask.part` (rules for any role) no longer holds the starting rule, so it shows the builder's; the tests that wrote `* ask.part allow` over the seed write `builder`. The stub agent answers one tool call a line, in order, so a turn can open two sessions. **What an old home keeps:** a `policy.json` already written keeps its `*` rule for `ask.part` (her parts go to the supervisor there until that row names `builder` or is removed), and has no `configure` rule for her, so her first change asks.
+**As built (b).** The decide-then-ask is Work's own, not the body of `RoleAsk.PermitAsync`: `Work.ActAsync(ActAsk, by)` (root goes on, allow goes on, deny refuses with no card, an ask is put) and `Work.PutAsync(ActAsk, resolver, by)`, which her `open_session` also uses as the `Put` of its part; `ActAsk` carries the act, the repository (null: the machine; Work derives the place with `PlaceOf`, as `PartAsync` does), words, agent, term and evidence, and `Acted` the outcome; `PartAsync` decides through `ActAsync` too, and `RoleAsk.PermitAsync` puts its question through `PutAsync`: one put, hear and withdraw. A held act's card is a `Suggestion` with an `Act`: its *always* writes `<role> configure <place> allow` and offers no reviewer variants and no pattern field. The bound is `Gate.Unbound`, refusing as `Refusal.Wider` (its message the role, said through `Wording.Role`; a missing `grant`, or a restriction of the writer's own on it at the place or below, is `Permission`); `Gate.WhyNot` is what a card's *always* is held to, in place of `Grants`. The first design (a probe deciding the rule as a call, comparing patterns by text) was unsound and is gone; section 4 says what replaced it. `Work.Talk` had to change (an actor is a line's agent only where its session is a ledger row; the actor wording needed none: `actor.agent` reads right for her), and `Work.ReplyOf` is the non-waiting reply `read_sessions` reads. `DeskTurn` carries the agent too. `RoleAsk.At` returns the place and the root, and `Rule` reads the ask again against that root so `{repo}` is the repository. The settings row `policy/ask.part` reads and writes the `builder ask.part machine` rule, the seed's key; the tests that wrote `* ask.part allow` over the seed write `builder`. The stub agent answers one tool call a line, in order, so a turn can open two sessions. **What an old home keeps:** a `policy.json` already written keeps its `*` rule for `ask.part` (her parts go to the supervisor there until that row names `builder` or is removed), and has no `configure` rule for her, so her first change asks. A part is found again only under its said (a later turn of hers asking the same title opens anew; a builder's said is its chain's); her said is written at the first open the gate lets pass (`PartAsk.Saying`); `read_sessions` reads the ledger's exit first (reasons scrubbed of repository paths) and a reply only while the session is open; her tools that write the declaration (`apply_setup`, and `set_setting` of `checks`) are also decided as `land` of `daoris.json` and `daoris.lock`, which the seed puts to the owner; `session.json` is kept in the desk's state folder, a kept id that is a ledger session is never taken (the host log says so), and a conversation the agent cannot resume is dropped, the session kept, as a recast to another agent or account starts a fresh one.
 
 ## 7. Stored data
 
@@ -268,10 +250,7 @@ Only the words this slice makes false; slice 11 redraws the places.
   `read_sessions` lists the part asked before with its reply, the turn resumes the kept conversation, and an answer
   from her session to a question about her own part is refused. A configuring tool with no rule is the owner's card: once does it and asks again
   next time, always writes the rule and does not, no leaves it undone, a deny refuses with no card. A rule at one
-  repository's place covers neither another repository nor the machine. The bound: an allow for another role of what
-  the writer is only asked for is refused, and of what the writer is allowed passes; an allow for itself and the
-  removal of its own deny are refused; a tightening passes whatever the writer is; a pattern the writer covers only
-  by another spelling is refused; root is unbounded. A harness ask naming a path in one repository is decided at its
+  repository's place covers neither another repository nor the machine. The bound: the four loosenings of a pattern act a text probe misses (a narrower deny of the writer's own, a `!` token, another spelling, a landing's paths) are refused; a deny of its own for `grant` at a place below, or at the place, refuses a write there; re-routing an `ask(supervisor)` to another role and removing the `builder ask.part` seed are refused; a tightening of another role passes; a held act is loosened where the writer holds it and refused where a deny of its own lies below; root is unbounded. A harness ask naming a path in one repository is decided at its
   place, and one naming none or two at the machine.
 
 ## 10. Size
@@ -306,7 +285,7 @@ Host grows because the assistant's tools live there, and that file is the next t
   gain a session with no repository and no exit.
 - **Root's say carries no `From` and no request.** Root is the head of the thread, not a session that waits; a
   request nobody hears would time out weekly on a session still running.
-- **"Never wider" refuses a loosening, not a difference.** Read literally, "leave no role looser than the writer"
+- **"Never wider" refuses a loosening, not a difference.** Read literally, "leave no role looser than the writer" would refuse tightening a role that stays looser than her. The bound classes the change instead: a tightening passes, a loosening of a held act needs the act held, and a pattern act's loosening is root's.
   would refuse tightening a role that stays looser than her. The bound is on what the write loosens.
 
 ## 12. Rejected
@@ -324,9 +303,7 @@ Host grows because the assistant's tools live there, and that file is the next t
 
 ## 13. Risks, and retiring a landing
 
-- **The bound's pattern comparison is by text and literal tokens**, so it refuses some writes a reader would call
-  equal. Each such refusal is an ask to the owner, never a widening. Widen the comparison when a tidy she should have
-  made is refused twice.
+- **A pattern act is loosened by root alone**, so a tidy she should have made (an allow for a role) is refused with `Wider`, never done by her. Widen the bound when a named need for delegating one is met.
 - **An always that changes nothing, handed to the next slice (grant lifetimes).** Strictest wins, so an always that
   writes an allow beneath a stricter rule that also matches leaves the next decision as it was. The card must not
   offer an always that cannot take effect, or must name the row to change. Not solved here; the two cards of this

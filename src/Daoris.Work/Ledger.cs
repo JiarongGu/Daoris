@@ -51,20 +51,20 @@ sealed class Ledger
         var saids = Read().Saids;
         var found = saids.FirstOrDefault(s => s.Id == said?.Value) ?? throw WorkWords.Refuse($"nothing said as {said?.Value}", WorkWords.RefusedAsk);
         if (string.IsNullOrWhiteSpace(title)) throw WorkWords.Refuse("a session has a title", WorkWords.RefusedEmpty);
-        if (from is not null && PartOf(from, repo, title) is { } there) return there;
+        if (from is not null && PartOf(from, repo, title, found.Id) is { } there) return there;
         var id = "s-" + Guid.NewGuid().ToString("N")[..8];
         log.Append(new LedgerFact("opened", By: by, Session: id, Said: found.Id, Repo: repo, Title: title.Trim(), Brief: brief, From: from?.Value));
         return new SessionId(id);
     }
 
-    /// <summary>The part <paramref name="from"/> asked of the repository under this title, else null; refused where the repository is that of a session up the chain of asks
+    /// <summary>The part <paramref name="from"/> asked of the repository under this title in this said (a later turn's same title is a new part), else null; refused where the repository is that of a session up the chain of asks
     /// from <paramref name="from"/> (its own included): the part would close a cycle back into a session that asked it.</summary>
-    public SessionId? PartOf(SessionId from, string repo, string title)
+    public SessionId? PartOf(SessionId from, string repo, string title, string? said)
     {
         var all = Sessions();
         for (var s = all.FirstOrDefault(x => x.Id == from.Value); s is not null; s = s.From is null ? null : all.FirstOrDefault(x => x.Id == s.From))
             if (s.Repo == repo) throw WorkWords.Refuse($"asking {repo} would close a cycle: {s.Title} was asked from there", WorkRefusedException.Cycle);
-        return all.FirstOrDefault(s => s.From == from.Value && s.Repo == repo && Same(s.Title, title)) is { } there ? new SessionId(there.Id) : null;
+        return said is not null && all.FirstOrDefault(s => s.From == from.Value && s.Repo == repo && Same(s.Title, title) && s.Said == said) is { } there ? new SessionId(there.Id) : null;
     }
 
     internal static bool Same(string a, string b) => string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);

@@ -39,14 +39,20 @@ public sealed record Machine(IReadOnlyList<string> Repositories, IReadOnlyList<s
 /// <summary>What a turn of hers is, as her tools are handed it: the owner's words that began it, who said them, and the agent that answers it.</summary>
 public sealed record DeskTurn(string Words, Actor By, string Agent);
 
-/// <summary>Her session and her agent's conversation, kept in her folder (`session.json`): the id is hers across restarts, the conversation resumed while the same agent is cast.</summary>
-sealed record DeskSession(string Id, string? Agent, string? Conversation);
+/// <summary>Her session and her agent's conversation, kept in the desk's state folder (`session.json`), never the agent's working directory: the id is hers across restarts, the conversation resumed while the same agent is cast.</summary>
+sealed record DeskSession(string Id, string? Agent, string? Account, string? Conversation);
 
 /// <summary>`Folder` is where the desk's agent runs (a folder of its own: its brief names no other); `Actors` mints its actor; `Tools` are the tools it is served for a turn, each
 /// doing what it says when called and answering in text; `Cast` is the `assistant` role's row, null where nobody is cast, and then the first ready account answers;
 /// `Permit` answers a permission ask of its harness for the actor that asked (denied where none is given).</summary>
 public sealed record DeskOptions(string Folder, IActors Actors, Func<Actor, DeskTurn, IReadOnlyList<Tool>> Tools, Func<Machine> Machine, Func<Seat?>? Cast = null,
-    Func<PermissionAsk, Actor, Seat, CancellationToken, Task<PermissionVerdict>>? Permit = null);
+    Func<PermissionAsk, Actor, Seat, CancellationToken, Task<PermissionVerdict>>? Permit = null)
+{
+    /// <summary>Where her kept session lives (the working folder where none is given); `Taken` says an id is a session of the ledger's, which she never takes (a new one begins); `Log` is the host's.</summary>
+    public string? State { get; init; }
+    public Func<string, bool>? Taken { get; init; }
+    public Action<string>? Log { get; init; }
+}
 
 /// <summary>The Daoris assistant's place (`17-assistant.md`; the code keeps the desk's name): the owner's conversation with one agent cast as the `assistant` role at
 /// the machine. The conversation is an `Agent` actor of that role, started by the owner, minted at each start in her one stable session (`session.json` in her folder keeps its id and her agent's conversation, which a restart resumes); the tools it is served act when called, and its harness runs
@@ -79,7 +85,7 @@ public sealed class Desk : IRowSource, IDisposable
     public Desk(Accounts accounts, IAgents agents, IClock clock, DeskOptions options)
     {
         (this.accounts, this.agents, this.clock, o) = (accounts, agents, clock, options);
-        store = new FileStore(o.Folder);
+        store = new FileStore(o.State ?? o.Folder);
         begun = clock.Now;
         started = [.. Started()];
         feed = new(begun.ToUnixTimeMilliseconds(), Rows);
@@ -117,13 +123,14 @@ public sealed class Desk : IRowSource, IDisposable
         if (turning) return Refuse(DeskWords.RefusedBusy);
         var who = Choose();   // the row is read at each turn: a change to it applies from this one
         if (who is null) return Refuse(DeskWords.RefusedNone);   // the first account is the Studio form's: no agent can act for it
-        kept ??= store.Read<DeskSession>("session") ?? new DeskSession("s-" + Guid.NewGuid().ToString("N")[..8], null, null);
-        if (kept.Agent != who.Agent) { (conversation, speaker) = (null, null); Keep(kept with { Agent = who.Agent, Conversation = null }); }   // another agent starts a conversation of its own, in the same session
+        kept ??= Loaded();
+        if (kept.Agent != who.Agent || kept.Account != who.Account) { (conversation, speaker) = (null, null); Keep(kept with { Agent = who.Agent, Account = who.Account, Conversation = null }); }   // another agent or account starts a conversation of its own, in the same session
         else conversation ??= kept.Conversation;
         var actor = speaker ??= o.Actors.Mint(ActorKind.Agent, by, new ActorScope(Role: Role, Session: kept.Id, Agent: who.Agent));
         (turning, tier, turnStart) = (true, null, story.Count);   // a new turn's rows carry no tier until this turn's is reported
         story.Add(Said(Shape.SaidOwner, Text.Written(words), null, "owner"));
-        var prompt = (conversation is null ? Brief() + "\n\n" : "") + Prompt(PlaceOf(press.Payload), words);
+        var place = PlaceOf(press.Payload);
+        Func<bool, string> prompt = fresh => (fresh ? Brief() + "\n\n" : "") + Prompt(place, words);
         feed.Refresh();
         _ = Task.Run(() => TurnAsync(who, actor, prompt, new DeskTurn(words, by, who.Agent)));
         return Now(Composer);
@@ -141,26 +148,41 @@ public sealed class Desk : IRowSource, IDisposable
     static string Prompt(string? place, string words) => place is null ? words : $"(The owner's window is showing the place \"{place}\".)\n{words}";
 
     /// <summary>One turn of the desk's agent: its words as they come, each message a row with the agent and the tier that ran; a turn that fails says so.</summary>
+    /// <summary>Her kept session, or a new one where none is kept or its id is a session of the ledger's (the host log says so).</summary>
+    DeskSession Loaded()
+    {
+        var read = store.Read<DeskSession>("session");
+        if (read is not null && o.Taken?.Invoke(read.Id) != true) return read;
+        if (read is not null) o.Log?.Invoke($"the assistant's kept session {read.Id} is a session of the ledger's: a new one begins");
+        return new DeskSession("s-" + Guid.NewGuid().ToString("N")[..8], null, null, null);
+    }
+
     void Keep(DeskSession now) => store.Write("session", kept = now);
 
-    async Task TurnAsync(Seat who, Actor actor, string prompt, DeskTurn told)
+    async Task TurnAsync(Seat who, Actor actor, Func<bool, string> prompt, DeskTurn told)
     {
         Ended? end = null;
         using var turn = CancellationTokenSource.CreateLinkedTokenSource(life.Token);   // an ask still waiting when the turn or the host ends is withdrawn
         try
         {
-            var resume = conversation;
-            var run = await agents.StartAsync(new StartRequest(new AgentId(who.Agent), resume is null && who.Account != "any" ? new AccountId(who.Account) : null, Directory.CreateDirectory(o.Folder).FullName, prompt,
-                resume is null ? who.Model : null, resume is null ? who.Effort : null, resume, o.Tools(actor, told), (ask, ct) => PermitAsync(ask, actor, who, ct, turn.Token), Modes.Of(who.Mode)), life.Token);
-            lock (gate)
+            var start = (string text, string? resuming) => agents.StartAsync(new StartRequest(new AgentId(who.Agent), resuming is null && who.Account != "any" ? new AccountId(who.Account) : null, Directory.CreateDirectory(o.Folder).FullName, text,
+                resuming is null ? who.Model : null, resuming is null ? who.Effort : null, resuming, o.Tools(actor, told), (ask, ct) => PermitAsync(ask, actor, who, ct, turn.Token), Modes.Of(who.Mode)), life.Token);
+            for (var resuming = conversation; ; resuming = null)   // the kept conversation first; one that cannot be resumed is dropped and a fresh one starts, the session kept
             {
-                (seat, conversation) = (who, run.Conversation.Length > 0 ? run.Conversation : resume);
-                if (conversation != kept!.Conversation) Keep(kept with { Conversation = conversation });
-            }
+            var text = prompt(resuming is null);
+            var run = resuming is null ? await start(text, null) : await Tried(() => start(text, resuming));
+            if (run is null) { Forget(); continue; }   // the agent would not start it (the account is off, the conversation is gone)
+            end = null;
+            var spoke = false;
             int? at = null;
             var message = new StringBuilder();
             try
             {
+                lock (gate)   // kept inside the try that cancels the run, so a failed write leaks nothing
+                {
+                    (seat, conversation) = (who, run.Conversation.Length > 0 ? run.Conversation : resuming);
+                    if (conversation != kept!.Conversation) Keep(kept with { Conversation = conversation });
+                }
                 await foreach (var fact in run.Facts.WithCancellation(life.Token))
                 {
                     switch (fact)
@@ -177,6 +199,7 @@ public sealed class Desk : IRowSource, IDisposable
                             }
                             break;
                         case Said s:
+                            spoke = true;
                             message.Append(s.Text);
                             lock (gate)
                             {
@@ -193,16 +216,29 @@ public sealed class Desk : IRowSource, IDisposable
                 }
             }
             finally { if (end is null) await run.CancelAsync(); }
+            if (resuming is not null && !spoke && end is { Kind: not (EndKind.Done or EndKind.Cancelled) }) { Forget(); continue; }   // it started and failed before a word: not resumable
+            break;
+            }
             if (end is { Kind: not (EndKind.Done or EndKind.Cancelled) }) Failed(end.Raw ?? end.Kind.ToString());
         }
         catch (OperationCanceledException) when (life.IsCancellationRequested) { }
         catch (Exception e) when (e is ArgumentException or InvalidOperationException or KeyNotFoundException) { Failed(e.Message); }
+        catch (IOException) { Failed("her session could not be kept"); }
         finally
         {
             turn.Cancel();
             lock (gate) { turning = false; feed.Refresh(); }
         }
     }
+
+    static async Task<T?> Tried<T>(Func<Task<T>> start) where T : class
+    {
+        try { return await start(); }
+        catch (Exception e) when (e is not OperationCanceledException) { return null; }
+    }
+
+    /// <summary>The kept conversation is dropped, the session kept.</summary>
+    void Forget() { lock (gate) { conversation = null; Keep(kept! with { Conversation = null }); } }
 
     async Task<PermissionVerdict> PermitAsync(PermissionAsk ask, Actor actor, Seat who, CancellationToken ct, CancellationToken over)
     {

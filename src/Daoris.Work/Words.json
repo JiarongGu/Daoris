@@ -65,7 +65,7 @@
   "work.kind.land": { "en": "A line is landed", "zh": "把一条线并入主线" },
   "work.kind.configure": { "en": "Configuration is changed", "zh": "要更改配置" },
   "work.configure.detail": { "en": "{asker} asks to change configuration here. Yes lets it do this once; always lets it change configuration here without asking; no refuses it, and it goes on without it.", "zh": "{asker}请求在此更改配置。同意则允许其执行一次；始终允许则今后在此更改配置不再询问；不同意则拒绝，它会在不做此事的情况下继续。" },
-  "work.refused.wider": { "en": "That would leave {role} looser than you are allowed yourself", "zh": "这会让{role}比你自己获准的更宽松" },
+  "work.refused.wider": { "en": "That would loosen {role} beyond what you may set yourself; root sets it", "zh": "这会把{role}放得比你能设置的更宽松；由 root 来设置" },
   "work.kind.ask.part": { "en": "A part is asked of another repository", "zh": "向另一个仓库请求一个子会话" },
   "work.kind.run": { "en": "A command or tool asks to run", "zh": "命令或工具请求运行" },
   "work.setting.option.none": { "en": "Allow: done, nobody asked", "zh": "直接放行" },

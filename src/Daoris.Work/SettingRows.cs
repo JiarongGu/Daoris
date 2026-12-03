@@ -84,13 +84,16 @@ sealed class SettingRows
     /// <summary>The effects the owner may pick for an act, allow and owner and each role but the panel, which answers a brainstorm, never an act.</summary>
     static List<string> Offered() => ["none", "owner", "deny", .. CastRoles.All.Where(r => r != Panel.Role).Select(r => $"role:{r}")];
 
-    static bool Own(Rule s, string kind) => s.Role == "*" && s.Act == kind && s.Place == Machine && s.Paths is not { Count: > 0 };
+    /// <summary>The role an act's own row is the rule of: the builder's for a part (the starting rule names it), any role's for the rest.</summary>
+    static string RowRole(string kind) => kind == Call.Part ? CastRoles.Builder : "*";
+
+    static bool Own(Rule s, string kind) => s.Role == RowRole(kind) && s.Act == kind && s.Place == Machine && s.Paths is not { Count: > 0 };
 
     /// <summary>An act's effect at the machine, as its own entry: each effect a choice and the setting row naming the one that holds now and the rule that gave it (the star
     /// rule too). A landing, whose acts name the files they change, has a second entry for the files of its rule with files, a line a glob.</summary>
     IEnumerable<Row> PolicyRows(string kind, IReadOnlyList<Rule> rules)
     {
-        var decision = policy.Explain(Call.Of(kind, Machine, "settings"));
+        var decision = policy.Explain(Call.Of(kind, Machine, "settings", kind == Call.Part ? CastRoles.Builder : null));
         foreach (var role in rules.Where(s => s.Role != "*" && s.Act != Call.Run).Select(s => s.Role).Distinct())   // the strictest any role meets: a rule of one role is no "none"
             if (policy.Explain(Call.Of(kind, Machine, "settings", role)) is var d && Gate.Strictness(d.Effect, d.Resolver) > Gate.Strictness(decision.Effect, decision.Resolver)) decision = d;
         var title = Text.Of($"work.kind.{kind}");
@@ -259,11 +262,11 @@ sealed class SettingRows
             else if (files is not null) await policy.ChangeAsync(named, s => s! with { Paths = files }, by, ct);
             return null;
         }
-        if (press.Verb == "clear") { await policy.RemoveAsync("*", kind, null, Machine, null, by, ct); return null; }
+        if (press.Verb == "clear") { await policy.RemoveAsync(RowRole(kind), kind, null, Machine, null, by, ct); return null; }
         var prefix = row.Id + "/";
         if (Field(press) is not { } picked || !picked.StartsWith(prefix, StringComparison.Ordinal) || !Offered().Contains(picked[prefix.Length..]) || Wanted(picked[prefix.Length..]) is not { } wanted)
             return Say(WorkWords.RefusedField);
-        await policy.SetAsync(new Rule("*", kind, null, Machine, null, wanted.Effect, wanted.Resolver, default, ""), by, ct);
+        await policy.SetAsync(new Rule(RowRole(kind), kind, null, Machine, null, wanted.Effect, wanted.Resolver, default, ""), by, ct);
         return null;
     }
 

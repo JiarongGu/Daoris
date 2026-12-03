@@ -139,4 +139,21 @@ public class ActTests
         await Press(work, card, "no");
         Assert.Equal(Outcome.Refused, (await asking.WaitAsync(Guard)).Outcome);
     }
+
+    [Fact]
+    public async Task What_she_asked_is_listed_after_a_restart_with_how_it_ended_and_the_reply_of_its_request()
+    {
+        using var s = new Scratch();
+        var work = s.Work();
+        var by = Assistant(work);
+        var said = await work.SayAsync("words", work.Actors.Owner, Ct);
+        var from = new SessionId(by.Session);
+        var part = (await work.PartAsync(new PartAsk(new RepoId("alpha"), "the api", "add it") { Said = said, From = from }, by, Ct)).Session!;
+        await work.ExitAsync(part, "main@abc123", null, work.Actors.Owner, Ct);
+
+        var restarted = s.Work();
+        Assert.Equal([part], restarted.PartsOf(from).Select(p => p.Part));
+        Assert.Equal((true, "main@abc123"), (restarted.ExitOf(part).Exited, restarted.ExitOf(part).Landed));
+        Assert.Equal("main@abc123", (await restarted.ReplyAsync(part, Ct)).Evidence);
+    }
 }

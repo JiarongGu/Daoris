@@ -62,7 +62,7 @@ is still written by hand until it is.
 
 ## Her acts (D401, `28-words.md`)
 
-She is a role like any other; no rule or code names her. `configure` is a held act decided at the machine for `add_repository`, `add_account` and `sign_in` and at the repository's place for the other three: with no rule it is the owner's card, whose *always* writes `assistant configure <place> allow`; root's own presses never ask. `open_session` is `ask.part`, allowed by the starting rules because the seed names builders; the sessions she opens in one turn hang under one `said` of the owner's words, her reply arrives on the part request and she reads it with `read_sessions` (nothing wakes her). Her session is stable: `desk/session.json` holds its id and her agent's conversation, her actor is minted again with that `Session` at each start and the conversation is resumed.
+She is a role like any other; no rule or code names her. `configure` is a held act decided at the machine for `add_repository`, `add_account` and `sign_in` and at the repository's place for the other three: with no rule it is the owner's card, whose *always* writes `assistant configure <place> allow`; root's own presses never ask. `open_session` is `ask.part`, allowed by the starting rules because the seed names builders; the sessions she opens in one turn hang under one `said` of the owner's words, her reply arrives on the part request and she reads it with `read_sessions` (nothing wakes her). Her session is stable: `session.json`, in the desk's state folder, holds its id and her agent's conversation, her actor is minted again with that `Session` at each start and the conversation is resumed.
 
 ## Behaviours (one test each)
 
@@ -86,6 +86,6 @@ She is a role like any other; no rule or code names her. `configure` is a held a
 
 ## Not yet (slice C and after)
 
-Her rules scoped by repository; the mark on acts taken after a turn read repository, agent or plugin text, and the guard
+A rule at a repository's place governs her file tools; her shell commands are decided at the machine, because the paths a shell command names are not parsed (a known limit, not built). The mark on acts taken after a turn read repository, agent or plugin text, and the guard
 the owner can switch on; a configuration file changed outside Daoris shown on Home with *Revert*; its memory and board;
 a role holder answering its acts; questions the owner classes to it; delegates (the steward's door, v4-v5).
