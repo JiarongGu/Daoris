@@ -54,9 +54,10 @@ public sealed class LifetimeTests : IDisposable
     }
 
     [Fact]
-    public async Task A_session_allow_decides_only_calls_of_its_session_for_a_held_act_and_a_command_and_the_sessions_end_removes_it_with_a_fact_and_touches_no_other()
+    public async Task A_session_allow_decides_only_calls_of_its_open_session_for_a_held_act_and_a_command_and_when_the_session_closes_it_matches_nothing_and_leaves_the_standing_rules_and_the_next_write_sweeps_it_with_a_fact()
     {
-        var gate = s.Policy(clock);
+        HashSet<string> open = ["s-1", "s-2"];
+        var gate = new Gate(s.Path, clock, id => open.Contains(id));
         await gate.SetAsync(Allow("assistant", Acts.Configure, Repo, session: "s-1"), s.Root, Ct);
         await gate.SetAsync(Allow("assistant", Acts.Configure, Repo, session: "s-2"), s.Root, Ct);   // a rule of its own beside the first
         await gate.SetAsync(Allow("builder", Call.Run, "machine", session: "s-1", pattern: "ls *"), s.Root, Ct);
@@ -65,11 +66,13 @@ public sealed class LifetimeTests : IDisposable
         Assert.Equal([Effect.Allow, Effect.Ask], [Ran("s-1").Effect, Ran("s-2").Effect]);
         Assert.Contains("s-1", File.ReadAllText(Path.Combine(s.Path, "decided.jsonl")));   // the decision says whose session it was
 
-        await gate.EndAsync("s-1");
-        Assert.Equal([Effect.Ask, Effect.Allow], [Configure(gate, "s-1").Effect, Configure(gate, "s-2").Effect]);
+        open.Remove("s-1");   // the reader says it closed: nothing was told to the gate
+        Assert.Equal([Effect.Ask, Effect.Allow, Effect.Ask], [Configure(gate, "s-1").Effect, Configure(gate, "s-2").Effect, Ran("s-1").Effect]);
         Assert.Equal(["s-2"], gate.Standing().Rules.Where(r => r.Session is not null).Select(r => r.Session));
-        Assert.Equal(2, Facts("rules", "rule.expired"));
-        await gate.EndAsync("s-1");   // again: nothing to remove, nothing said
+        Assert.Equal(0, Facts("rules", "rule.expired"));   // no exit sweeps it
+        await gate.SetAsync(Allow("assistant", Acts.Configure, "machine/other"), s.Root, Ct);
+        Assert.Equal(2, Facts("rules", "rule.expired"));   // the one write path sweeps both, once
+        await gate.SetAsync(Allow("assistant", Acts.Configure, "machine/more"), s.Root, Ct);
         Assert.Equal(2, Facts("rules", "rule.expired"));
     }
 

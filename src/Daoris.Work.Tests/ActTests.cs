@@ -112,14 +112,45 @@ public class ActTests
     }
 
     [Fact]
-    public async Task A_session_rule_whose_session_is_not_open_in_the_ledger_is_gone_after_the_next_start()
+    public async Task A_session_rule_whose_session_is_not_open_in_the_ledger_matches_nothing_and_is_not_in_the_settings_with_no_sweep_and_no_restart()
     {
         using var s = new Scratch();
-        using (var first = s.Work())
-            await first.Access.SetAsync(new Rule("builder", Acts.Configure, null, "machine/r", null, Effect.Allow, null, default, "", Session: "s-exited"), first.Actors.Root, Ct);   // its exit was never written: a kill between the two
-        using var again = s.Work();
-        Assert.DoesNotContain(again.Access.Standing().Rules, r => r.Session is not null);
+        using var work = s.Work();
+        await work.Access.SetAsync(new Rule("assistant", Acts.Configure, null, "machine/r", null, Effect.Allow, null, default, "", Session: "s-desk0001"), work.Actors.Root, Ct);   // its session never opened here
+        Assert.DoesNotContain(work.Access.Standing().Rules, r => r.Session is not null);
+        Assert.Equal(Effect.Ask, work.Access.Decide(Call.Of(Acts.Configure, "machine/r", "a", "assistant", session: "s-desk0001")).Effect);
     }
+
+    [Fact]
+    public async Task A_command_is_decided_and_put_by_the_same_act_as_any_allowed_or_denied_with_no_card_else_root_is_asked_and_only_what_changes_the_decision_is_offered()
+    {
+        using var s = new Scratch();
+        var work = s.Work();
+        var by = Assistant(work);
+        ActAsk Run(string command) => new(Call.Run, null, $"asks to run {command}", "stub", TimeSpan.FromMinutes(5), command) { Parts = [p => p == command], Patterns = [command] };
+        Task Rule(string pattern, Effect effect, string? resolver = null) => work.Access.SetAsync(new Rule("assistant", Call.Run, pattern, "machine", null, effect, resolver, default, ""), work.Actors.Root, Ct);
+
+        await Rule("ls", Effect.Allow);
+        await Rule("rm *", Effect.Deny);
+        Assert.Equal((Outcome.Pass, false), await Acted(work.ActAsync(Run("ls"), by, Ct)));   // allowed: no card
+        Assert.Equal((Outcome.Refused, false), await Acted(work.ActAsync(Run("rm *"), by, Ct)));   // denied: no card
+
+        var unruled = work.ActAsync(Run("make docs"), by, Ct);   // no rule: root, and every answer would change the decision
+        var card = await Card(work);
+        Assert.Equal(["yes", "for-60", "for-1440", "always-machine", "no"], card.Acts.Select(x => x.Verb));
+        await Press(work, card, "no");
+        Assert.Equal(Outcome.Refused, (await unruled.WaitAsync(Guard)).Outcome);
+
+        await Rule("make docs", Effect.Ask, "root");   // an ask of root stands at the machine: only the always that replaces it changes anything
+        var asked = work.ActAsync(Run("make docs"), by, Ct);
+        card = await Card(work);
+        Assert.Equal(["yes", "always-machine", "no"], card.Acts.Select(x => x.Verb));
+        await Press(work, card, "always-machine");
+        Assert.Equal(Outcome.Pass, (await asked.WaitAsync(Guard)).Outcome);
+        Assert.Equal((Outcome.Pass, false), await Acted(work.ActAsync(Run("make docs"), by, Ct)));   // the always took the ask's place
+    }
+
+    static async Task<(Outcome, bool)> Acted(Task<Acted> acting) => await acting.WaitAsync(Guard) is var acted ? (acted.Outcome, acted.Answered is not null) : default;
 
     [Fact]
     public async Task A_card_for_an_asker_whose_session_the_ledger_does_not_hold_offers_no_session_grant()

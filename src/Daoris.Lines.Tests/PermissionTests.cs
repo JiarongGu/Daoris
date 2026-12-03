@@ -188,26 +188,26 @@ public class PermissionTests
     }
 
     [Fact]
-    public async Task Each_answer_a_card_may_offer_is_tried_as_it_would_be_written_so_one_a_same_key_ask_would_leave_unchanged_is_hidden_and_one_that_would_replace_it_is_not()
+    public async Task Each_answer_a_card_may_offer_is_tried_as_it_would_be_written_so_one_a_same_key_ask_would_leave_unchanged_is_not_offered_and_one_that_would_replace_it_is()
     {
         using var world = new World();
-        var clock = new SystemClock();
-        var actors = new Actors(world.Scratch.Sub("gate-actors"), clock);
-        var asker = actors.Mint(ActorKind.Agent, null, new ActorScope("builder", Session: "s-1"));
-        const string Place = "machine/ws/repo";
-        async Task<IReadOnlyList<string>> HiddenWith(string at)
+        var (line, _, ask) = await Open(world);
+        var place = world.Work.PlaceOf(new RepoId(world.Facts(line).OfType<Started>().Single().Repo));
+        async Task<IReadOnlyList<string>> VerbsWith(string at, string command)
         {
-            var gate = new Gate(world.Scratch.Sub("gate-" + at.Replace('/', '-')), clock);
-            await gate.SetAsync(new Rule("builder", Call.Run, "make docs", at, null, Effect.Ask, "supervisor", default, ""), actors.Root, World.Bound);
-            var call = Call.Running("builder", Place, "a", [p => p == "make docs"], asker.Session);
-            return RoleAsk.Suggested(gate, call, "builder", ["make docs"], Place).Hidden!;
+            await world.Work.Access.SetAsync(new Rule("builder", Call.Run, command, at, null, Effect.Ask, "root", default, ""), world.Actors.Root, World.Bound);
+            var asking = ask(new PermissionAsk("Bash", $$"""{"command":"{{command}}"}"""));
+            var card = await QuestionAbout(world, command);
+            await world.Work.AnswerAsync(new QuestionId(card.Id["question/".Length..]), Outcome.Refused, "no", world.Actors.Root, World.Bound);
+            await asking;
+            return card.Acts.Select(a => a.Verb).ToList();
         }
-        var atRepo = await HiddenWith(Place);   // the ask sits where the repository's always would land: that answer replaces it
-        Assert.DoesNotContain("always@machine/ws/repo", atRepo);
-        Assert.All(new[] { "session@machine/ws/repo", "for@machine/ws/repo", "always@machine/ws", "always@machine" }, hidden => Assert.Contains(hidden, atRepo));   // each changes nothing
-        var atMachine = await HiddenWith("machine");   // here only the everywhere answer replaces it
-        Assert.DoesNotContain("always@machine", atMachine);
-        Assert.All(new[] { "always@machine/ws/repo", "always@machine/ws", "for@machine/ws/repo" }, hidden => Assert.Contains(hidden, atMachine));
+        var atRepo = await VerbsWith(place, "make docs");   // the ask sits where the repository's always would land: that answer replaces it
+        Assert.Contains("always-repository", atRepo);
+        Assert.All(new[] { "session", "for-60", "for-1440", "always-machine" }, hidden => Assert.DoesNotContain(hidden, atRepo));   // each changes nothing
+        var atMachine = await VerbsWith("machine", "make code");   // here only the everywhere answer replaces it
+        Assert.Contains("always-machine", atMachine);
+        Assert.All(new[] { "always-repository", "for-60" }, hidden => Assert.DoesNotContain(hidden, atMachine));
     }
 
     [Theory]
