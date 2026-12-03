@@ -17,7 +17,7 @@ public class TimerTests
     {
         using var rig = new Rig();
         var (run, commit) = await rig.Build("work", "b.txt", "feature\n");
-        await rig.Delivery.SubmitAsync(run, commit, Bound);
+        await rig.Delivery.LandAsync(run, Rig.Id, commit, Bound);
         var other = await rig.Leases.TakeAsync("land.r.main", 1, "someone else", "landing", "other", Bound);
         using var caller = new CancellationTokenSource();
         var looking = rig.Delivery.LookAsync(caller.Token);
@@ -26,7 +26,7 @@ public class TimerTests
         caller.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => looking);   // the caller's wait ends, not the act
         await other.DisposeAsync();
-        await rig.UntilFact(run, f => f is Returned);
+        await rig.UntilEnded(run);
     }
 
     [Fact]
@@ -37,12 +37,12 @@ public class TimerTests
         rig.Wrap = inner => new MovingCopies(inner, () => { if (calls++ == 0) throw new TaskCanceledException("a git call gave up"); });
         rig.Open();
         var (run, commit) = await rig.Build("work", "b.txt", "feature\n");
-        await rig.Delivery.SubmitAsync(run, commit, Bound);   // its timer wakes the run: no look is asked for
+        await rig.Delivery.LandAsync(run, Rig.Id, commit, Bound);   // its timer wakes the run: no look is asked for
         await rig.UntilFact(run, f => f is Blocked { On: "fault" });
 
         await rig.UntilDue(run, rig.Clock.Now + TimeSpan.FromMinutes(1));
         rig.Clock.Now += TimeSpan.FromMinutes(1);
-        await rig.UntilFact(run, f => f is Returned);
+        await rig.UntilEnded(run);
     }
 
     [Fact]
@@ -50,7 +50,7 @@ public class TimerTests
     {
         using var rig = new Rig(Push, bus: true);   // no remote: the push fails
         var (run, commit) = await rig.Build("work", "b.txt", "feature\n");
-        await rig.Delivery.SubmitAsync(run, commit, Bound);   // its timer wakes the run: no look is asked for
+        await rig.Delivery.LandAsync(run, Rig.Id, commit, Bound);   // its timer wakes the run: no look is asked for
         await rig.UntilFact(run, f => f is Blocked { On: "push" });
 
         await rig.Open().LookAsync(Bound);   // a restart judges the run once, and it is blocked again

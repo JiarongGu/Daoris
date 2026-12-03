@@ -80,9 +80,7 @@ public class TransientTests
         using var world = new World();
         var quest = await world.Quest("Add b", "Only think about it.");
         await world.Work.TakeAsync(quest, "lines", Bound);
-        await world.Delivery.StartAsync(quest, World.Id, Bound);
-        var taken = world.RunFacts(quest).OfType<Taken>().Single();
-        var copy = new CopyLease(taken.CopyId, World.Id, quest.Value, taken.CopyPath);
+        var copy = await world.Copies.TakeAsync(new CopyRequest(World.Id, quest.Value, "main", quest.Value), Bound);   // the session's own copy, as its start takes it
         var log = new Daoris.Kernel.FactLog<LineFact>(Path.Combine(world.Scratch.Sub("lines-state"), "sessions"), quest.Value, world.Clock);
         log.Append(new Started(World.Id.Value, "Add b", "Only think about it.", "Add a file.", await world.Copies.HeadOfAsync(copy, Bound), copy.Id, copy.Path, "stub"));
         log.Append(new PartOpened(1, "stub", "a", world.A.Value, "", "start"));   // the session never opened: no conversation

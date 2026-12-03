@@ -159,9 +159,7 @@ public class MovesTests
         using var world = new World(max: 1);
         var quest = await world.Quest("Add b", "stub:build b.txt feature");
         await world.Work.TakeAsync(quest, "lines", Bound);   // what the start did before it died: took the quest, started the run, wrote the line's first fact
-        await world.Delivery.StartAsync(quest, World.Id, Bound);
-        var taken = world.RunFacts(quest).OfType<Taken>().Single();
-        var copy = new CopyLease(taken.CopyId, World.Id, quest.Value, taken.CopyPath);
+        var copy = await world.Copies.TakeAsync(new CopyRequest(World.Id, quest.Value, "main", quest.Value), Bound);   // the session's own copy, as its start takes it
         new Daoris.Kernel.FactLog<LineFact>(Path.Combine(world.Scratch.Sub("lines-state"), "sessions"), quest.Value, world.Clock).Append(new Started(World.Id.Value,
             "Add b", "stub:build b.txt feature", "Add a file.", await world.Copies.HeadOfAsync(copy, Bound), copy.Id, copy.Path, "stub"));
 

@@ -43,9 +43,9 @@ public class LinesTests
 
         var quest = await world.Quest("Add b", "stub:wait");
         var line = await world.Lines.StartAsync(quest, World.Id, Bound);
-        var taken = world.RunFacts(line).OfType<Taken>().Single();
         Assert.Matches("^s-[0-9a-f]{8}$", line.Value);
-        Assert.Equal((line.Value, line.Value, true), (taken.Quest, taken.Branch, File.Exists(Path.Combine(world.Scratch.Sub("lines-state"), "sessions", line.Value + ".jsonl"))));
+        Assert.Equal((true, 0), (File.Exists(Path.Combine(world.Scratch.Sub("lines-state"), "sessions", line.Value + ".jsonl")), world.Landings().Length));   // no commit, no landing log
+        Assert.Contains($"refs/heads/{line.Value}", world.Repo.Git("worktree", "list", "--porcelain"));   // the session took its copy itself: its branch is its id
         Assert.Equal(line.Value, world.Actors.Get(world.Facts(line).OfType<PartOpened>().First().Actor!)!.Session);   // the part's actor serves the session by its id
     }
 
@@ -182,7 +182,7 @@ public class LinesTests
     }
 
     [Fact]
-    public async Task A_stopped_line_stops_its_run_returns_its_copy_and_declines_its_quest_with_the_reason()
+    public async Task A_stopped_line_that_never_committed_has_no_landing_returns_its_own_copy_and_declines_its_quest_with_the_reason()
     {
         using var world = new World(max: 1);
         var quest = await world.Quest("Never mind", "stub:wait");
@@ -191,8 +191,22 @@ public class LinesTests
 
         var declined = await World.RowWhere(world.WorkRows("quest"), r => r.Id == $"quest/{quest.Value}" && r.State == RowState.Off);
         Assert.Equal("not wanted any more", declined.Detail!.Authored);
-        Assert.Equal(Step.Stopped, world.Delivery.Judge(line).Step);
-        await world.Copies.TakeAsync(new CopyRequest(World.Id, "next", "main", "test"), Bound);   // the copy was returned
+        Assert.Empty(world.Landings());   // no commit, no landing log: stopping one is a no-op for Delivery
+        await world.Copies.TakeAsync(new CopyRequest(World.Id, "next", "main", "test"), Bound);   // the session returned its copy
+    }
+
+    [Fact]
+    public async Task A_session_takes_its_copy_again_after_a_restart_and_returns_it_itself_at_its_exit_with_no_landing_log_to_return_it()
+    {
+        using var world = new World(max: 1);
+        var line = await world.Start("Add w", "stub:wait");
+        world.Reopen();
+        await world.Until(line, f => f.OfType<PartOpened>().Count() == 2, "the part after the restart, on the copy taken again");
+
+        await world.Lines.StopAsync(line, "not wanted any more", world.Actors.Owner, Bound);
+
+        await world.Copies.TakeAsync(new CopyRequest(World.Id, "next", "main", "test"), Bound);   // the only copy there is was returned, by the session
+        Assert.Empty(world.Landings());
     }
 
     [Fact]

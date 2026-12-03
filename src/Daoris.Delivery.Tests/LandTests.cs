@@ -21,12 +21,12 @@ public class LandTests
         var (run, _) = await rig.Build("work", "y.txt", "y\n");
         var commit = rig.Commit("work", "daoris.json", Checks.Replace("gate.mjs", "other.mjs"));   // the builder moves the gate too: the line's declaration runs it all the same
         var moved = rig.Repo.Commit("x.txt", "x\n", "the line moves on");
-        await rig.Delivery.SubmitAsync(run, commit, Bound);
+        await rig.Delivery.LandAsync(run, Rig.Id, commit, Bound);
         await rig.Delivery.LookAsync(Bound);
 
         var red = Assert.Single(rig.All(run).OfType<Red>());
         Assert.Equal((true, true), (red.Findings.Contains("x and y together"), red.Moved));   // a red on the merge says the gate was moved, as one on the change does
-        Assert.Equal((Step.Build, "builder"), (rig.Delivery.Judge(run).Step, rig.Delivery.Judge(run).On));
+        Assert.Equal((Step.Red, ""), (rig.Delivery.Judge(run).Step, rig.Delivery.Judge(run).On));
         Assert.Equal(moved, rig.Repo.Git("rev-parse", "main").Trim());
         Assert.Empty(rig.All(run).OfType<Landed>());
     }
@@ -40,7 +40,7 @@ public class LandTests
         rig.Open();
         var (run, commit) = await rig.Build("work", "y.txt", "y\n");
         rig.Repo.Commit("x.txt", "x\n", "the line moves on");
-        await rig.Delivery.SubmitAsync(run, commit, Bound);
+        await rig.Delivery.LandAsync(run, Rig.Id, commit, Bound);
         await rig.Delivery.LookAsync(Bound);
 
         Assert.Equal(Step.Done, rig.Delivery.Judge(run).Step);
@@ -62,7 +62,7 @@ public class LandTests
         using var rig = new Rig(Checks, files: [("gate.mjs", HangsAsMerged)], minute: TimeSpan.FromMinutes(30));   // the gate's own deadline is far off: only the stop can end it
         var (run, commit) = await rig.Build("work", "y.txt", "y\n");
         var moved = rig.Repo.Commit("x.txt", "x\n", "the line moves on");
-        await rig.Delivery.SubmitAsync(run, commit, Bound);
+        await rig.Delivery.LandAsync(run, Rig.Id, commit, Bound);
         var looking = rig.Delivery.LookAsync(Bound);
         string? pid = null;
         int? id;
@@ -78,7 +78,7 @@ public class LandTests
         await looking;
         await rig.Delivery.LookAsync(Bound);   // a look after it lands nothing either
         Assert.True(process.HasExited);
-        Assert.Equal(owner ? Step.Build : Step.Stopped, rig.Delivery.Judge(run).Step);
+        Assert.Equal(owner ? Step.Red : Step.Stopped, rig.Delivery.Judge(run).Step);
         Assert.Empty(rig.All(run).OfType<Landed>());
         Assert.Equal(moved, rig.Repo.Git("rev-parse", "main").Trim());
     }
@@ -89,19 +89,19 @@ public class LandTests
         using var rig = new Rig();
         var (run, commit) = await rig.Build("work", "a.txt", "theirs\n");
         var edit = rig.Repo.Commit("a.txt", "ours\n", "line edit");
-        await rig.Delivery.SubmitAsync(run, commit, Bound);
+        await rig.Delivery.LandAsync(run, Rig.Id, commit, Bound);
         await rig.Delivery.LookAsync(Bound);
 
         var red = Assert.Single(rig.All(run).OfType<Red>());
         Assert.Contains("a.txt", red.Findings);
         Assert.Contains(edit[..8], red.Findings);   // where the line stands now: what to rebase onto
-        Assert.Equal((Step.Build, "builder"), (rig.Delivery.Judge(run).Step, rig.Delivery.Judge(run).On));
+        Assert.Equal((Step.Red, ""), (rig.Delivery.Judge(run).Step, rig.Delivery.Judge(run).On));
         Assert.Empty(rig.Reviews.Asked);
 
         // The builder rebases and submits again: the run lands.
         var copy = rig.CopyPath("work");
         Repo.GitIn(copy, "merge", "-X", "theirs", "main");
-        await rig.Delivery.SubmitAsync(run, Repo.GitIn(copy, "rev-parse", "HEAD").Trim(), Bound);
+        await rig.Delivery.LandAsync(run, Rig.Id, Repo.GitIn(copy, "rev-parse", "HEAD").Trim(), Bound);
         await rig.Delivery.LookAsync(Bound);
         Assert.Equal(Step.Done, rig.Delivery.Judge(run).Step);
     }
@@ -114,7 +114,7 @@ public class LandTests
         var edit = rig.Repo.Commit("a.txt", "ours\n", "line edit");
         for (var i = 0; i < 3; i++)
         {
-            await rig.Delivery.SubmitAsync(run, i == 0 ? commit : rig.Commit("work", "a.txt", "theirs " + i + "\n"), Bound);
+            await rig.Delivery.LandAsync(run, Rig.Id, i == 0 ? commit : rig.Commit("work", "a.txt", "theirs " + i + "\n"), Bound);
             await rig.Delivery.LookAsync(Bound);
         }
 
@@ -134,7 +134,7 @@ public class LandTests
         var edit = rig.Repo.Commit("a.txt", "ours\n", "line edit");
         for (var i = 0; i < 3; i++)
         {
-            await rig.Delivery.SubmitAsync(run, i == 0 ? commit : rig.Commit("work", "a.txt", "theirs " + i + "\n"), Bound);
+            await rig.Delivery.LandAsync(run, Rig.Id, i == 0 ? commit : rig.Commit("work", "a.txt", "theirs " + i + "\n"), Bound);
             await rig.Delivery.LookAsync(Bound).WaitAsync(TimeSpan.FromSeconds(60));   // no look awaits the decision
         }
         return (run, edit);
@@ -155,11 +155,11 @@ public class LandTests
         Assert.Contains("rebase", ifYes);
         Assert.Contains("stops", ifNo);
         Assert.Equal(3, rig.All(run).OfType<Red>().Count(r => r.Requirement == "conflict"));
-        Assert.Equal((Step.Build, "builder"), (rig.Delivery.Judge(run).Step, rig.Delivery.Judge(run).On));
+        Assert.Equal((Step.Red, ""), (rig.Delivery.Judge(run).Step, rig.Delivery.Judge(run).On));
 
         var copy = rig.CopyPath("work");   // the builder rebases this time
         Repo.GitIn(copy, "merge", "-X", "theirs", "main");
-        await rig.Delivery.SubmitAsync(run, Repo.GitIn(copy, "rev-parse", "HEAD").Trim(), Bound);
+        await rig.Delivery.LandAsync(run, Rig.Id, Repo.GitIn(copy, "rev-parse", "HEAD").Trim(), Bound);
         await rig.Delivery.LookAsync(Bound);
         Assert.Equal(Step.Done, rig.Delivery.Judge(run).Step);
     }
@@ -202,7 +202,7 @@ public class LandTests
         var copy = rig.CopyPath("work");
         async Task Submit(string commit, Delivery? at = null)
         {
-            await rig.Delivery.SubmitAsync(run, commit, Bound);
+            await rig.Delivery.LandAsync(run, Rig.Id, commit, Bound);
             await (at ?? rig.Delivery).LookAsync(Bound);
         }
 
@@ -217,7 +217,7 @@ public class LandTests
         Assert.Equal(3, rig.All(run).OfType<Red>().Count(r => r.Requirement == "conflict"));
         Assert.Empty(rig.All(run).OfType<Blocked>());
         Assert.Empty(rig.Reviews.Asked);
-        Assert.Equal((Step.Build, "builder"), (again.Judge(run).Step, again.Judge(run).On));
+        Assert.Equal((Step.Red, ""), (again.Judge(run).Step, again.Judge(run).On));
 
         await Submit(rig.Commit("work", "a.txt", "theirs 3\n"), again);   // the third in a row: out of tries
         Assert.Equal((Step.Land, "conflict"), (again.Judge(run).Step, again.Judge(run).On));
@@ -230,7 +230,7 @@ public class LandTests
         var (run, _) = await rig.Build("work", "api.lock", "theirs\n");
         var commit = rig.Commit("work", "b.txt", "feature\n");
         rig.Repo.Commit("api.lock", "ours\n", "the line regenerates it");
-        await rig.Delivery.SubmitAsync(run, commit, Bound);
+        await rig.Delivery.LandAsync(run, Rig.Id, commit, Bound);
         await rig.Delivery.LookAsync(Bound);
 
         Assert.Equal(Step.Done, rig.Delivery.Judge(run).Step);

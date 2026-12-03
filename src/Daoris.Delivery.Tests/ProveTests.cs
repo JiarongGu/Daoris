@@ -32,17 +32,18 @@ public class ProveTests
 
     static string Tree(Rig rig, string commit) => rig.Repo.Git("rev-parse", commit + "^{tree}").Trim();
 
-    /// <summary>Every copy the repository may hold is free again: the builder's, and the one Prove took.</summary>
+    /// <summary>Every copy the repository may hold is free again: the session returns its own (Delivery never does), and Prove returned the one it took.</summary>
     static async Task Free(Rig rig)
     {
-        await rig.Delivery.StartAsync(new SessionId("n1"), Rig.Id, Bound);
-        await rig.Delivery.StartAsync(new SessionId("n2"), Rig.Id, Bound);
+        foreach (var lease in rig.Held.Values) await rig.Slots.ReturnAsync(lease, Bound);
+        await rig.Take(new SessionId("n1"));
+        await rig.Take(new SessionId("n2"));
     }
 
     static async Task<(SessionId Run, string Commit)> Submitted(Rig rig, string file = "b.txt")
     {
         var (run, commit) = await rig.Build("work", file, "feature\n");
-        await rig.Delivery.SubmitAsync(run, commit, Bound);
+        await rig.Delivery.LandAsync(run, Rig.Id, commit, Bound);
         return (run, commit);
     }
 
@@ -57,13 +58,13 @@ public class ProveTests
         var lines = red.Findings.Split('\n');
         Assert.Equal(("checks", 40, "line 22", "broken: no ok.txt"), (red.Requirement, lines.Length, lines[0], lines[^1]));
         Assert.Contains("line 1", File.ReadAllText(Directory.GetFiles(rig.RunFolder(run)).Single()));   // the whole output is kept
-        Assert.Equal((Step.Build, "builder"), (rig.Delivery.Judge(run).Step, rig.Delivery.Judge(run).On));
+        Assert.Equal((Step.Red, ""), (rig.Delivery.Judge(run).Step, rig.Delivery.Judge(run).On));
         Assert.IsType<Red>((await rig.Facts(run, 4))[3]);   // what a Watch hands the builder
 
         var fixedCommit = rig.Commit("work", "ok.txt", "");
         File.WriteAllText(Path.Combine(rig.CopyPath("work"), "stray.txt"), "uncommitted");   // neither this nor a commit after the submit reaches Prove
         rig.Commit("work", "late.txt", "after the submit");   // (it runs in a copy of its own, at the candidate)
-        await rig.Delivery.SubmitAsync(run, fixedCommit, Bound);
+        await rig.Delivery.LandAsync(run, Rig.Id, fixedCommit, Bound);
         await rig.Delivery.LookAsync(Bound);
         Assert.Equal(2, Asks(rig, run, "checks").Count);
         Assert.Equal(Step.Done, rig.Delivery.Judge(run).Step);
@@ -79,7 +80,7 @@ public class ProveTests
         var red = rig.All(run).OfType<Red>().Single();
         Assert.Equal(("src/a.js is missing\n~/x", false), (red.Findings, red.Moved));   // the one rewrite the owner's card uses: no machine path
 
-        await rig.Delivery.SubmitAsync(run, rig.Commit("work", "daoris.json", Gates(script: "other.cjs")), Bound);   // main's declaration still runs the gate
+        await rig.Delivery.LandAsync(run, Rig.Id, rig.Commit("work", "daoris.json", Gates(script: "other.cjs")), Bound);   // main's declaration still runs the gate
         await rig.Delivery.LookAsync(Bound);
         Assert.True(rig.All(run).OfType<Red>().Last().Moved);
     }
@@ -105,7 +106,7 @@ public class ProveTests
         Assert.Equal(Outcome.TimedOut, Assert.Single(slow.Checks(stuck, "checks")).State.End!.Outcome);
         Assert.Equal(["root"], slow.Reviews.Asked);   // not given: root's at once, with no other answerer tried first
         slow.Reviews.Give("root", new Said(Outcome.TimedOut, "nobody answered"));   // root that does not answer in time stops the run
-        await slow.UntilFact(stuck, f => f is Returned);
+        await slow.UntilEnded(stuck);
         Assert.Equal(Step.Stopped, slow.Delivery.Judge(stuck).Step);
         await Free(slow);
     }
@@ -120,7 +121,7 @@ public class ProveTests
 
         var start = Assert.Single(rig.Spy.Started);
         Assert.Equal("stub-quiet", start.Agent.Value);   // the seat's agent
-        Assert.NotEqual(rig.All(run).OfType<Taken>().Single().CopyPath, start.WorkingDirectory);   // in a copy of Prove's own
+        Assert.NotEqual(rig.Held["work"].Path, start.WorkingDirectory);   // in a copy of Prove's own
         Assert.Equal((RunMode.Read, "read"), (start.Mode, File.ReadAllText(Path.Combine(rig.Home("a"), "mode"))));   // read-only by the agent's own mode
         Assert.Contains("+feature", start.Prompt);   // the change
         Assert.EndsWith("|PASS", start.Prompt);   // and the brief; only the last of the reader's messages is its verdict
@@ -170,7 +171,7 @@ public class ProveTests
         Assert.Equal(["supervisor"], rig.Reviews.Asked);
 
         rig.Reviews.Give("supervisor", new Said(Outcome.Pass, null));
-        await rig.UntilFact(run, f => f is Returned);
+        await rig.UntilEnded(run);
 
         using var folded = new Rig(Gates(), files: Files);
         folded.Reviews.Role = "checks";   // a gate of that name: asked once, as the gate
@@ -218,7 +219,7 @@ public class ProveTests
         await rig.Delivery.LookAsync(Bound);
 
         Assert.Equal("the loop never ends", rig.All(run).OfType<Red>().Single().Findings);
-        Assert.Equal(Step.Build, rig.Delivery.Judge(run).Step);
+        Assert.Equal(Step.Red, rig.Delivery.Judge(run).Step);
         var rows = await rig.Rows(2);
         var child = Assert.Single(rows, r => r.Kind == "requirement");
         Assert.Equal([child.Id], rows.Single(r => r.Kind == "run").Children);
@@ -304,7 +305,7 @@ public class ProveTests
         Assert.Equal((Step.Prove, "requirement:reader"), (rig.Delivery.Judge(run).Step, rig.Delivery.Judge(run).On));   // its question waits, vacant where nobody holds the role
 
         rig.Reviews.Give("root", new Said(Outcome.TimedOut, "no answer came"));   // the answer wakes the run
-        await rig.UntilFact(run, f => f is Returned);
+        await rig.UntilEnded(run);
         var facts = rig.All(run);
         Assert.Equal([Outcome.Refused, Outcome.TimedOut], rig.Requests(run).Select(r => r.State.End!.Outcome));
         Assert.Equal(("root", (string?)null), (Assert.Single(rig.Reviews.Asked), rig.Reviews.Words.Single().Kind));   // a check passed up names no landing's kind
@@ -384,7 +385,7 @@ public class ProveTests
             case "replayed": rig.Repo.Commit("c.txt", "later\n", "line moves on"); Repo.GitIn(copy, "rebase", "main"); break;
             default: rig.Commit("work", "d.txt", "more\n"); break;
         }
-        await rig.Delivery.SubmitAsync(run, Repo.GitIn(copy, "rev-parse", "HEAD").Trim(), Bound);
+        await rig.Delivery.LandAsync(run, Rig.Id, Repo.GitIn(copy, "rev-parse", "HEAD").Trim(), Bound);
         await other.DisposeAsync();
         await looking;
         Assert.False(File.Exists(Path.Combine(rig.Repo.Folder, "b.txt")));   // the wait did not land the candidate it had judged
@@ -406,7 +407,7 @@ public class ProveTests
         Assert.Equal(["b.txt"], rig.Reviews.OwnerPaths);
 
         rig.Reviews.Give("owner", new Said(Outcome.Pass, null));   // its answer wakes the run: no look is asked for
-        await rig.UntilFact(run, f => f is Returned);
+        await rig.UntilEnded(run);
         Assert.Equal(Step.Done, rig.Delivery.Judge(run).Step);
     }
 
@@ -414,11 +415,11 @@ public class ProveTests
     public async Task A_declaration_main_comes_to_refuse_holds_its_run_on_a_requirement_nothing_meets_with_the_sentence_and_no_act_or_look_throws()
     {
         using var rig = new Rig(Gates(), files: Files);
-        var run = new SessionId("refused"); await rig.Delivery.StartAsync(run, Rig.Id, Bound);
+        var run = new SessionId("refused"); await rig.Take(run);
         var commit = rig.Commit("refused", "b.txt", "feature\n");
         rig.Repo.Commit("daoris.json", """{ "gates": [ { "name": "checks", "run": "node gate.mjs" } ] }""", "the old form again");
 
-        await rig.Delivery.SubmitAsync(run, commit, Bound);   // every append refreshes the rows, which read the declaration
+        await rig.Delivery.LandAsync(run, Rig.Id, commit, Bound);   // every append refreshes the rows, which read the declaration
         await rig.Delivery.LookAsync(Bound);
 
         Assert.Equal((Step.Prove, "requirement:daoris.json"), (rig.Delivery.Judge(run).Step, rig.Delivery.Judge(run).On));
@@ -435,7 +436,7 @@ public class ProveTests
         await rig.Delivery.LookAsync(Bound);
         rig.Seats = new CastOnce("reader", new Seat("reader", "machine", "stub", "any"));
         rig.Open();
-        await rig.Delivery.SubmitAsync(run, rig.Commit("work", "c.txt", "more\n"), Bound);
+        await rig.Delivery.LandAsync(run, Rig.Id, rig.Commit("work", "c.txt", "more\n"), Bound);
         await rig.Delivery.LookAsync(Bound);
 
         Assert.Equal(["stub-quiet", "stub"], rig.Spy.Started.Select(s => s.Agent.Value));
@@ -445,11 +446,11 @@ public class ProveTests
     public async Task A_rename_names_both_paths_to_the_policy_so_moving_the_declaration_away_is_judged_as_changing_it()
     {
         using var rig = new Rig("{ \"checks\": [] }\n");
-        var run = new SessionId("rename"); await rig.Delivery.StartAsync(run, Rig.Id, Bound);
+        var run = new SessionId("rename"); await rig.Take(run);
         var copy = rig.CopyPath("rename");
         Repo.GitIn(copy, "mv", "daoris.json", "daoris.old.json");
         Repo.GitIn(copy, "commit", "-q", "-m", "move the declaration");
-        await rig.Delivery.SubmitAsync(run, Repo.GitIn(copy, "rev-parse", "HEAD").Trim(), Bound);
+        await rig.Delivery.LandAsync(run, Rig.Id, Repo.GitIn(copy, "rev-parse", "HEAD").Trim(), Bound);
         await rig.Delivery.LookAsync(Bound);
         Assert.Equal(["daoris.json", "daoris.old.json"], rig.Reviews.OwnerPaths);
     }
@@ -461,7 +462,7 @@ public class ProveTests
         rig.Reviews.Owner = true;
         var (run, first) = await Submitted(rig);
         await rig.Delivery.LookAsync(Bound);   // the owner is asked about the first candidate
-        await rig.Delivery.SubmitAsync(run, rig.Commit("work", "c.txt", "more\n"), Bound);
+        await rig.Delivery.LandAsync(run, Rig.Id, rig.Commit("work", "c.txt", "more\n"), Bound);
         await rig.Delivery.LookAsync(Bound);   // and about the second, while the first's is open
 
         Assert.Equal(Delivery.Withdrawn, rig.Reviews.RequestOf("owner", first).End!.Evidence);   // the new candidate ended the old one's request
@@ -488,8 +489,8 @@ public class ProveTests
         Assert.Equal(["root"], rig.Reviews.Asked);
 
         rig.Reviews.Give("root", new Said(said, yes ? null : "not good enough"));
-        await rig.UntilFact(run, f => f is Returned or Red);
-        Assert.Equal(yes ? Step.Done : Step.Build, rig.Delivery.Judge(run).Step);
+        await rig.UntilFact(run, f => f is Landed or Stopped or Red);
+        Assert.Equal(yes ? Step.Done : Step.Red, rig.Delivery.Judge(run).Step);
         if (!yes) Assert.Equal(("reader", "not good enough"), (rig.All(run).OfType<Red>().Single().Requirement, rig.All(run).OfType<Red>().Single().Findings));
     }
 
@@ -532,12 +533,12 @@ public class ProveTests
     public async Task A_declared_check_runs_by_name_in_the_runs_copy_with_mains_command_and_an_undeclared_name_is_refused_naming_the_declared_ones()
     {
         using var rig = new Rig(Gates(), files: Bad);
-        var run = new SessionId("work"); await rig.Delivery.StartAsync(run, Rig.Id, Bound);
-        File.WriteAllText(Path.Combine(rig.CopyPath("work"), "daoris.json"), """{ "checks": [ { "name": "checks", "run": "node -e 0" } ] }""");
-        var red = await rig.Delivery.CheckAsync(run, "checks", TimeSpan.FromMinutes(1), Bound);
+        var run = new SessionId("work"); var path = (await rig.Take(run)).Path;
+        File.WriteAllText(Path.Combine(path, "daoris.json"), """{ "checks": [ { "name": "checks", "run": "node -e 0" } ] }""");
+        var red = await rig.Delivery.CheckAsync(run, Rig.Id, path, "checks", TimeSpan.FromMinutes(1), Bound);
         Assert.Equal((Outcome.Red, "broken: no ok.txt", false), (red.Outcome, red.Output.Split('\n')[^1], Directory.Exists(rig.RunFolder(run))));
         rig.Commit("work", "ok.txt", "");
-        Assert.Equal(Outcome.Pass, (await rig.Delivery.CheckAsync(run, "checks", TimeSpan.FromMinutes(1), Bound)).Outcome);
-        Assert.Contains("checks", (await Assert.ThrowsAsync<ArgumentException>(() => rig.Delivery.CheckAsync(run, "deploy", TimeSpan.FromMinutes(1), Bound))).Message);
+        Assert.Equal(Outcome.Pass, (await rig.Delivery.CheckAsync(run, Rig.Id, path, "checks", TimeSpan.FromMinutes(1), Bound)).Outcome);
+        Assert.Contains("checks", (await Assert.ThrowsAsync<ArgumentException>(() => rig.Delivery.CheckAsync(run, Rig.Id, path, "deploy", TimeSpan.FromMinutes(1), Bound))).Message);
     }
 }
