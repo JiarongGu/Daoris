@@ -15,7 +15,7 @@ that made the work. Even the same model in a fresh session reaches its own concl
   sub-agents, senior and junior workers, now or later) keep the session. A checker or a holder starts its own.
 - `Separation.Allows(checker, makers)` is true when the checker's session is none of the makers' sessions. It applies on every check and every review; the owner
   is root, never a maker, and bypasses it; an anonymous caller shares no session.
-- **The makers of a run** are the actors of its line's parts, hand-overs included (`Places.MakersOfRun`, wired late in Host's `Units.cs`). A run's id is derived
+- **The makers of a run** are the actors of its line's parts, hand-overs included (`Answerers`' `makersOfRun`, wired late in Host's `Units.cs`). A run's id is derived
   from its quest's, not its line's, so Lines maps a run to the line that holds it (`Lines.MakersOfRun`). A supervisor question's makers are its line's
   (`Lines.MakersOf`).
 - **Where it applies**: where an answer is accepted (`Questions.AnswerAsync`). A holder is started as its own session, so choosing one needs no exclusion.

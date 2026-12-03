@@ -326,11 +326,9 @@ sealed class FakeAnswerers : IAnswerers
     readonly Dictionary<string, string> last = [];   // each role's question asked last
 
     public HolderAnswer? Answer { get; set; }
-    /// <summary>What a role answers at once where it is not the default.</summary>
-    public Dictionary<string, HolderAnswer?> Roles { get; } = [];
+    public Dictionary<string, HolderAnswer?> Roles { get; } = [];   // what a role answers at once where it is not the default
     public bool Owner { get; set; }
-    /// <summary>The role a Review statement on a landing names; the owner's, when set, comes first.</summary>
-    public string? Role { get; set; }
+    public string? Role { get; set; }   // the role a review rule on a landing names; the owner's, when set, comes first
     public List<string> Asked { get; } = [];
     public List<(string Why, string IfYes, string IfNo, string? Kind)> Words { get; } = [];
     public IReadOnlyList<string>? OwnerPaths { get; private set; }

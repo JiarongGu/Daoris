@@ -12,7 +12,7 @@ converted to the next. This slice leaves one record and one port, and the word *
   `Wider` and `Of` answer from that one reading, so a plan reads once), `Of(role, repo)` (`Read().Of`) and `Write(repo, put, removed)`. Every member has the
   default of nobody seated, so a test's stand-in and `NobodySeats` give only what they use.
 - **Work**: `casting.json` keeps the shape it has (`roles`, each row `role`, `place`, `agent`, `account`, optional `model`, `effort`, `mode`; the
-  two numbers); its rows now read straight into `Seat`. `Casting.Seat`, `Work.Seat` and `Work.Cast` go (`Work.HolderOf` stays, for the supervisor walk): `Seats` answers
+  two numbers); its rows now read straight into `Seat`. `Casting.Seat`, `Work.Seat` and `Work.Cast` go (`Work.Seated` answers whether a role has a holder; the supervisor walk is `SeatWalk.Walk` over the one `SeatTable`): `Seats` answers
   `ISeats` from the table. The machine form takes its roles and offers as one option, `Machine` (a tuple), not
   `MachineCasting` and `CastOffer`.
 - **Agents**: the assistant's `Cast` option returns a `Seat`; the turn converts its account (`any` is none) once, where it starts the agent.

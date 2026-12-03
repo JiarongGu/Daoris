@@ -10,6 +10,13 @@ sealed record CastFile(IReadOnlyList<Seat>? Roles, double? VacancyHours = null, 
 /// <summary>The walk up a question's line over one reading of the seats.</summary>
 static class SeatWalk
 {
+    /// <summary>The rows of a role that cover the place, the narrowest first, the table's order kept among equals.</summary>
+    public static IEnumerable<Seat> Covering(this SeatTable table, string role, string place) =>
+        table.Rows.Where(r => r.Role == role && (place == r.Place || place.StartsWith(r.Place + "/", StringComparison.Ordinal))).OrderByDescending(r => r.Place.Split('/').Length);
+
+    /// <summary>Every holder of a role at a place, one an agent kind: of each kind's rows that cover the place, the narrowest (a panel's holders).</summary>
+    public static IReadOnlyList<Seat> All(this SeatTable table, string role, string place) => [.. table.Covering(role, place).GroupBy(r => r.Agent).Select(g => g.First())];
+
     /// <summary>The holder of the question's role, else the supervisor of its repository, its group, then the machine; what was
     /// tried, and why each could not, goes with a miss. A normalized place always ends at the machine. A question put to one agent's row
     /// (<paramref name="agent"/>) stands there or nowhere. A holder <paramref name="failed"/> names is passed over, as one that already could not answer.</summary>

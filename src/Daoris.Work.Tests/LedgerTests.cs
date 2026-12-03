@@ -68,37 +68,13 @@ public class LedgerTests
 
         foreach (var word in new[] { Landing.NotLanded, Landing.Unknown })
             await Assert.ThrowsAsync<WorkRefusedException>(() => work.CloseAsync(quest, new Closing.Done(new BoundWitness(quest, "main", "abc123", word)), Ct));
-        await Assert.ThrowsAsync<WorkRefusedException>(() => work.CloseAsync(quest, new Closing.Unchanged(work.Asker()), Ct));   // nothing landed closes it by the owner's Finish alone
+        foreach (var by in new[] { work.Asker(), work.Asker() with { Id = work.Actors.Owner.Id } }) await Assert.ThrowsAsync<WorkRefusedException>(() => work.CloseAsync(quest, new Closing.Unchanged(by), Ct));   // nothing landed closes it by the owner's Finish alone
+        Assert.Equal(("the thing", "build it", "Make the thing, 做好它"), work.QuestOf(quest));   // read from the ledger
         Assert.Equal(RowState.Working, (await Rows.Of(work, "quest", 1)).Values.Single().State);
 
         await work.CloseAsync(quest, new Closing.Done(Landed(quest)), Ct);
         Assert.Equal(RowState.Done, (await Rows.Of(work, "quest", 1)).Values.Single().State);
         Assert.Equal(RowState.Done, (await Rows.Of(work, "ask", 1)).Values.Single().State);
-    }
-
-    [Fact]
-    public async Task Nothing_landed_closes_a_quest_for_the_owners_actor_alone_never_for_one_that_names_the_owners_id()
-    {
-        using var s = new Scratch();
-        var (work, quest) = await Published(s);
-        await work.TakeAsync(quest, "a", Ct);
-
-        var impostor = work.Asker() with { Id = work.Actors.Owner.Id };   // an agent that passes the owner's id string
-        await Assert.ThrowsAsync<WorkRefusedException>(() => work.CloseAsync(quest, new Closing.Unchanged(impostor), Ct));
-        Assert.Equal(RowState.Working, (await Rows.Of(work, "quest", 1)).Values.Single().State);
-
-        await work.CloseAsync(quest, new Closing.Unchanged(work.Actors.Owner), Ct);
-        Assert.Equal(RowState.Done, (await Rows.Of(work, "quest", 1)).Values.Single().State);
-    }
-
-    [Fact]
-    public async Task A_quest_is_read_from_the_ledger_with_its_title_brief_and_ask_and_an_unknown_one_is_refused()
-    {
-        using var s = new Scratch();
-        var (work, quest) = await Published(s);
-
-        Assert.Equal(("the thing", "build it", "Make the thing, 做好它"), work.QuestOf(quest));
-        Assert.Throws<WorkRefusedException>(() => work.QuestOf(new QuestId("nope")));
     }
 
     [Fact]

@@ -3,10 +3,9 @@ namespace Daoris.Kernel;
 /// <summary>What the role's holder answered to a requirement, and the actor that answered (the owner's at a question's exit).</summary>
 public sealed record HolderAnswer(Outcome Outcome, string? Findings, string? By = null);
 
-/// <summary>What Delivery needs of the work unit: a question to the holder of a role as the last party of an ask, and who must review a landing. A question
-/// is waited on as a fact, never inside a look: its answer comes as the question's answered fact, or `TimedOut` at its deadline, and the run takes it (the receipt)
-/// only once its own fact records what it did with it, so a kill between the two loses nothing. A question is about one candidate: a new candidate's is its own,
-/// and the run takes the one it superseded. Work implements it; the composition wires it into Delivery.</summary>
+/// <summary>What Delivery needs of the work unit: a question to the holder of a role as the last party of an ask, and who must review a landing. A question is waited on as a fact,
+/// never inside a look: its answer comes as the question's answered fact, or `TimedOut` at its deadline, and the run takes it (the receipt) only once its own fact records what it did with it,
+/// so a kill between the two loses nothing. A question is about one candidate: a new candidate's is its own, and the run takes the one it superseded. Work implements it.</summary>
 public interface IAnswerers
 {
     /// <summary>The act kind of the one landing decision Delivery puts to a role (a conflict its rebases did not settle, a route's landing abandoned); a requirement passed up names none, and is asked as a review.</summary>
@@ -26,13 +25,11 @@ public interface IAnswerers
 /// <summary>A seat: a role at a place and who fills it: the agent kind, the account rule (`any` or an account), the model and effort the row asks for, and the harness
 /// mode (`own`, the default: none is set; `full`; `ask`).</summary>
 public sealed record Seat(string Role, string Place, string Agent, string Account, string? Model = null, string? Effort = null, string Mode = "own");
-/// <summary>The seats as one reading of them: every row, whether they are a fresh home's (it has no casting file yet), and whether they can be read at all (a table with any row
-/// missing a field or carrying an unknown one is unreadable as a whole: it fills nothing). VacancyHours is how long a vacant role waits for a holder before its question is the
-/// final exit; TurnMinutes how long one holder has before the question moves up its line. A plan reads them once and asks this.</summary>
+/// <summary>The seats as one reading of them: every row, whether they are a fresh home's (no casting file yet) and whether they can be read at all (one bad row makes the whole table unreadable:
+/// it fills nothing). VacancyHours is how long a vacant role waits for a holder before its question is the final exit, TurnMinutes how long one holder has before it moves up. A plan reads them once.</summary>
 public sealed record SeatTable(IReadOnlyList<Seat> Rows, bool Fresh = false, bool Readable = true, double VacancyHours = SeatTable.DefaultVacancyHours, double TurnMinutes = SeatTable.DefaultTurnMinutes)
 {
     public const double DefaultVacancyHours = 24, DefaultTurnMinutes = 30;
-
     /// <summary>The seat of the role at exactly this place; null when it has none.</summary>
     public Seat? Own(string role, string place) => Rows.FirstOrDefault(r => r.Role == role && r.Place == place);
 
@@ -42,12 +39,6 @@ public sealed record SeatTable(IReadOnlyList<Seat> Rows, bool Fresh = false, boo
     /// <summary>Who fills the role at the place: its own seat, else the wider one.</summary>
     public Seat? Of(string role, string place) => Own(role, place) ?? Wider(role, place);
 
-    /// <summary>The rows of a role that cover the place, the narrowest first, the table's order kept among equals.</summary>
-    public IEnumerable<Seat> Covering(string role, string place) =>
-        Rows.Where(r => r.Role == role && (place == r.Place || place.StartsWith(r.Place + "/", StringComparison.Ordinal))).OrderByDescending(r => r.Place.Split('/').Length);
-
-    /// <summary>Every holder of a role at a place, one an agent kind: of each kind's rows that cover the place, the narrowest (a panel's holders).</summary>
-    public IReadOnlyList<Seat> All(string role, string place) => [.. Covering(role, place).GroupBy(r => r.Agent).Select(g => g.First())];
 }
 
 /// <summary>Where a repository sits and who fills a role there, as a start, a set-up and the assistant read it: the narrowest row that covers the place. Work implements it; the

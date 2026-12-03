@@ -94,7 +94,7 @@ proof nor the proof of the merge result sees them differ, and a generated file t
   the merge result: the gate runs as the line declares it all the same. A gate's row says it ran in a proof copy of its own, never the builder's.
 - **The reader**: an agent of a family the declaration names (`AgentInfo.Family`, which each adapter states; Agents; no built-in exclusion of the builder's family), asked through `IInquirer`, started in the copy with a read-only answer to
   every permission ask, given the change against the line and the repository's brief; its last message begins `PASS` or
-  `RED` and the rest are findings. A reading is keyed by the candidate's change: a clean replay keeps it.
+  `RED` and the rest are findings. A review of the change (the reader, or the role or the owner the policy asks) is keyed by the candidate's change, a clean replay keeps it; which requirement is a review is an attribute set where the requirements are made (`Need.Review`), never read from its name.
 - **The owner**: a requirement only when the policy (Access, asked through unit 6) classes the landing (`land` at the repository's place, with
   the change's paths) as `owner`; it is asked through unit 6. The condition lives in the home's policy (`policy.json`, Access), never in this
   tracked file, so a branch cannot loosen it (D392). The starting rule puts a landing that changes (or renames away)

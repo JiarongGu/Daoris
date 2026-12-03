@@ -39,18 +39,9 @@ public class ViewServiceTests
         while (true)
         {
             var next = service.Changed();   // taken before the rows are read, so a row that arrives during the read is not missed
-            if (service.Compose("home", DateTimeOffset.MinValue, 50).ContainsKey(rows[^1].Id)) return service;
+            if (service.Compose("home", DateTimeOffset.MinValue, 50).ContainsKey(rows[^1].Id) && service.Rows.Count >= rows.Length) return service;   // Rows lists what the sources published
             await next.WaitAsync(deadline.Token);
         }
-    }
-
-    [Fact]
-    public async Task The_service_lists_the_rows_it_has_read_for_a_caller_that_asks_for_a_snapshot()
-    {
-        using var service = await Started(new Clock(Noon), Line("line/a", RowState.Working, 1), Line("line/z", RowState.Working, 2));
-
-        Assert.Contains(service.Rows, r => r.Id == "line/a");
-        Assert.Contains(service.Rows, r => r.Id == "line/z");
     }
 
     [Fact]

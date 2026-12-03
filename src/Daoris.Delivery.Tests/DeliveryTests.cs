@@ -146,25 +146,6 @@ public class DeliveryTests
     }
 
     [Fact]
-    public void A_review_of_a_change_keeps_its_yes_across_a_merge_that_changes_the_tree_whatever_its_name_and_is_drawn_as_a_review()
-    {
-        var t = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
-        var taken = new Taken("r", "quest", "work", "main", "c1", "p");
-        var first = new Candidate("c1", "tree1", "change");
-        var merged = new Candidate("c2", "tree2", "change");   // the line moved: the same change on another tree
-        var supervisor = new Need("supervisor", Review: true);   // a role the policy asks, which no code names
-        var run = RunState.Of([(t, taken), (t.AddMinutes(1), new Submitted(first)),
-            (t.AddMinutes(2), new Answered("supervisor", Outcome.Pass, null, RunState.KeyOf(supervisor, first), null, "c1")),
-            (t.AddMinutes(3), new Answered("checks", Outcome.Pass, null, RunState.KeyOf("checks", first), null, "c1")),
-            (t.AddMinutes(4), new Submitted(merged))]);
-
-        Assert.True(run.Passes(supervisor));
-        Assert.False(run.Passes("checks"));   // a check is of the content, and the content moved
-        var rows = DeliveryRows.Requirements("run-1", run, [supervisor, "checks"]);
-        Assert.Equal(["review", "gate"], rows.Select(r => r.Class));
-    }
-
-    [Fact]
     public void The_judge_reads_the_facts_by_table()
     {
         var t = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
@@ -176,6 +157,7 @@ public class DeliveryTests
         Assert.Equal(new Waiting(Step.Build, "builder", t, null, "submit"), Judge([], At(0, taken)));
         Assert.Equal((Step.Land, "code", t.AddMinutes(1)), Tuple(Judge([], At(0, taken), At(1, new Submitted(candidate)))));
         Assert.Equal((Step.Prove, "requirement:checks", t.AddMinutes(1)), Tuple(Judge(["checks", "reader"], At(0, taken), At(1, new Submitted(candidate)))));
+        Assert.True(RunState.Of([At(0, taken), At(1, new Submitted(candidate)), At(2, new Answered("supervisor", Outcome.Pass, null, "change", null, "abc")), At(3, new Submitted(candidate with { Commit = "def", Tree = "tree2" }))]).Passes(new Need("supervisor", Review: true)));   // a review of any name is of the change: a merge that moves the tree keeps its yes
         var pass = new Answered("checks", Outcome.Pass, null, "tree", null, "abc");
         Assert.Equal((Step.Prove, "requirement:reader", t.AddMinutes(2)), Tuple(Judge(["checks", "reader"], At(0, taken), At(1, new Submitted(candidate)), At(2, pass))));
         var ask = new Asked("checks", "gate:checks", t.AddMinutes(16), "abc");

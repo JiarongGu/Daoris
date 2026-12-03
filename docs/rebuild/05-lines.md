@@ -39,7 +39,7 @@ Builders read this note and `05-lines-harvest.md`.
 public sealed record LineId(string Value);            // the quest's id
 public enum Level { Ordinary, Now }
 
-public interface ILines
+public sealed class Lines : IDisposable   // the unit itself: there is no interface over it, its one consumer is the host
 {
     Task<LineId> StartAsync(QuestId quest, RepoId repo, CancellationToken ct);   // takes the quest, starts its run, opens the builder
     Task SayAsync(LineId line, string words, Level level, string by, CancellationToken ct);

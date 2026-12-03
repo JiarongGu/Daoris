@@ -111,10 +111,9 @@ public sealed class Actors : IActors
     });
 }
 
-/// <summary>Separation of duties, written once: neither a check (of a result: a gate, a reader, a holder reading a change) nor a review (of a request) is ever
-/// answered from a session that made the work, whatever the model: even the same one in a fresh session reaches its own conclusions. A session is the Daoris session
-/// an actor serves; a part handed over to another agent keeps it, and so does any helper a part starts (`Mint`'s inherit flag is the one way): none of them checks or reviews the session's work. A checker or holder starts its own. The owner is root and never a maker; an anonymous caller
-/// shares no session.</summary>
+/// <summary>Separation of duties, written once: neither a check (of a result: a gate, a reader, a holder reading a change) nor a review (of a request) is ever answered from a session that made
+/// the work, whatever the model: even the same one in a fresh session reaches its own conclusions. A session is the Daoris session an actor serves; a part handed over to another agent keeps it, and so does
+/// any helper a part starts (`Mint`'s inherit flag is the one way). A checker or holder starts its own; the owner is root and never a maker, and an anonymous caller shares no session.</summary>
 public static class Separation
 {
     public static bool Allows(Actor checker, IEnumerable<Actor> makers) => makers.All(m => m.Session != checker.Session);

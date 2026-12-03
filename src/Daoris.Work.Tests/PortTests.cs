@@ -11,7 +11,6 @@ public class PortTests
     static void Cast(Scratch s, string role, string place) =>
         File.WriteAllText(Path.Combine(s.Path, "casting.json"), $$"""{"roles":[{"role":"{{role}}","place":"{{place}}","agent":"claude","account":"any"}]}""");
 
-    /// <summary>The answerers of a composition that knows the run's makers: one agent, the tests' asker. A check of a run with none known is the owner's.</summary>
     static Answerers Made(Work work, Func<RepoId, string>? of = null, IClock? clock = null) => new(work, new Seats(work, of), _ => [work.Asker().Id], clock);
 
     static string Id(Daoris.Kernel.Rows.Row row) => row.Id["question/".Length..];
