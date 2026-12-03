@@ -23,9 +23,9 @@ The owner's rule: there is no owner or guest, only whether you have the permissi
 | `operate` | press the seat's rows and type the console's verbs (anything but reading rows) | Host `Verbs.cs:35`, `ViewService.cs:231`, the assistant's desk `Desk.cs:100` (the desk is reached only through the views' press, which asks for `operate`: its own check was the same one twice, and it keeps only a press with no caller) |
 | `configure` | press a setting: a machine's seat, a builder's mode, a rule's row | `SettingRows.cs:183,212,238` |
 | `grant` | write or remove a rule (bounded, below) | `Gate.cs:199` |
-| `answer` | answer a question that is not one's own to answer, and press its card | `Questions.cs` (once, for every channel), `Intake.cs:108` |
-| `close` | close a quest with nothing landed, finish a line (checked once, where the press enters: `Line.cs`) | `Line.cs` |
-| `interrupt` | say a word at a level that interrupts a turn; the turn it stops is recorded under that actor | `Lines.cs` (was root's alone) |
+| `answer` | answer a question that is not one's own to answer, and press its card | `Questions.cs:281-291` (once, for every channel; the card's press and the console reach it) |
+| `close` | close a quest with nothing landed: finish a line, stop a whole line, stop a run (each checked once, where its press enters, at the line's or run's repository place) | `Line.cs`, `Lines.cs`, `Delivery.cs` |
+| `interrupt` | say a word at a level, or send a queued word now, which interrupts a turn; the turn it stops is recorded under that actor | `Lines.cs`, `Line.cs` (was root's alone) |
 | `plugin.switch` | switch a plugin on or off | Plugins (host verbs and rows) |
 | `plugin.accept` | add a plugin, accept or apply an update: grants its surface | Plugins |
 
@@ -50,7 +50,7 @@ the host's and the lines' own sentences), in English and Chinese, naming the act
 
 ## Holding an act is not being root
 
-Only root skips a decision. A holder of `answer` still meets `Separation.Allows` (it never answers a check or review of work its own session made), and an intake answer by a holder still has each piece decided for `ask.part`, so the supervisor's review and a deny stand. Without `answer`, the question's bound session answers, as before. A machine number needs `configure` like every other setting. A record names who acted: only root's word is the owner's, carries a level and locks an account pick; any other actor's is recorded under its role (else its id), and a stopped turn names whoever pressed.
+Only root skips a decision. A holder of `answer` still meets `Separation.Allows` (it never answers a check or review of work its own session made), and an intake answer by a holder still has each piece decided for `ask.part`, so the supervisor's review and a deny stand. Without `answer`, the question's bound session answers, as before. A machine number needs `configure` like every other setting. A record names who acted: only root's word is the owner's and locks an account pick, and a word carries a level only for an actor holding `interrupt` (root, or a rule at the line's repository place); any other actor's is recorded under its role (else its id), and a stopped turn names whoever pressed.
 
 ## Behaviours (one test each)
 

@@ -377,13 +377,26 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
     public Task RewordAsync(int word, string words, CancellationToken ct) => WithGate(() => { Queued(State, word); Append(new Reworded(word, words)); return Task.CompletedTask; }, ct);
 
     /// <summary>A queued word goes now: one fact raises it, under the same gate hold as the decision any word of the owner's at that level gets.</summary>
-    public Task SendNowAsync(int word, Actor by, CancellationToken ct) => Keep(state => { Queued(state, word); return new Hastened(word); }, ct, by);
+    /// <summary>Whether the actor holds the act at this line's repository place, where a rule for it is read.</summary>
+    internal bool Holds(Actor by, string act) => Options.Work.Access.Holds(by, act, Options.Seats.PlaceOf(new RepoId(State.Started.Repo)));
+
+    /// <summary>Refuses an actor that does not hold the act: the check of a press, made once where it enters.</summary>
+    internal void Require(Actor by, string act)
+    {
+        if (!Holds(by, act)) throw Refused("permission", $"no permission for {act}", ("act", act));
+    }
+
+    public Task SendNowAsync(int word, Actor by, CancellationToken ct)
+    {
+        Require(by, Acts.Interrupt);   // a word raised to now interrupts a turn, as a word said at that level does
+        return Keep(state => { Queued(state, word); return new Hastened(word); }, ct, by);
+    }
 
     /// <summary>The owner's *Finish*: Daoris's words to wrap up, held for the end of a turn, which this never starts. A line whose builder said its ask needs no
     /// commit, idle with its copy unchanged, ends Done with nothing to land instead, decided and written in one hold of the gate.</summary>
     public async Task FinishAsync(Actor by, CancellationToken ct)
     {
-        if (!Options.Work.Access.Holds(by, Acts.Close)) throw Refused("permission", $"no permission for {Acts.Close}", ("act", Acts.Close));
+        Require(by, Acts.Close);
         Part? ending = null;
         var unchanged = false;
         await WithGate(async () =>

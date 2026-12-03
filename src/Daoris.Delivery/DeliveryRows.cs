@@ -6,7 +6,7 @@ namespace Daoris.Delivery;
 
 /// <summary>The runs as rows (kind "run"): one per open run and one per run finished in the last day, judged from the run's facts and published through the
 /// kernel's <see cref="RowFeed"/>.</summary>
-internal sealed class DeliveryRows(Func<IReadOnlyList<Row>> build, Func<string, Actor, CancellationToken, Task> stop, IClock clock) : IRowSource
+internal sealed class DeliveryRows(Func<IReadOnlyList<Row>> build, Func<string, Actor, CancellationToken, Task> stop, Func<string, Actor, bool> mayStop, IClock clock) : IRowSource
 {
     public const string RowKind = "run", RequirementKind = "requirement";
 
@@ -20,7 +20,10 @@ internal sealed class DeliveryRows(Func<IReadOnlyList<Row>> build, Func<string, 
     {
         if (feed.Find(press.RowId) is not { } row) return Refuse(DeliveryWords.RefusedRow, ("id", press.RowId));
         if (row.Acts.All(a => a.Verb != press.Verb)) return Refuse(DeliveryWords.RefusedVerb, ("verb", press.Verb));
-        await stop(press.RowId[..(press.RowId.IndexOf('/') is var cut and > 0 ? cut : press.RowId.Length)], press.By ?? Actor.Anonymous, ct);   // a requirement or an actor of the run sends the run back
+        var run = press.RowId[..(press.RowId.IndexOf('/') is var cut and > 0 ? cut : press.RowId.Length)];
+        var by = press.By ?? Actor.Anonymous;
+        if (!mayStop(run, by)) return Refuse(DeliveryWords.RefusedPermission, ("act", Acts.Close));   // the one check of the press: it sends the work back with nothing landed
+        await stop(run, by, ct);   // a requirement or an actor of the run sends the run back
         return new Answer(feed.Find(press.RowId) ?? throw new KeyNotFoundException(press.RowId), null);
     }
 

@@ -82,9 +82,13 @@ public sealed class Lines : IDisposable
     sealed class Deeds(Lines lines) : ILineDeeds
     {
         public Task SayAsync(string line, string words, Level level, Actor by, CancellationToken ct) => lines.SayAsync(new LineId(line), words, level, by, ct);
-        public Task StopAsync(string line, Actor by, CancellationToken ct) =>
-            by.Kind == ActorKind.Owner ? lines.Find(new LineId(line)).StopAsync("The owner stopped this line.", ct, new Words(LinesWords.StoppedOwner))
-                : lines.Find(new LineId(line)).StopAsync($"{by.Role ?? by.Id} stopped this line.", ct, new Words(LinesWords.StoppedBy, new Dictionary<string, string> { ["by"] = by.Role ?? by.Id }));   // worded by who pressed
+        public Task StopAsync(string line, Actor by, CancellationToken ct)
+        {
+            var found = lines.Find(new LineId(line));
+            found.Require(by, Acts.Close);   // it declines the quest with nothing landed
+            return by.Kind == ActorKind.Owner ? found.StopAsync("The owner stopped this line.", ct, new Words(LinesWords.StoppedOwner))
+                : found.StopAsync($"{by.Role ?? by.Id} stopped this line.", ct, new Words(LinesWords.StoppedBy, new Dictionary<string, string> { ["by"] = by.Role ?? by.Id }));   // worded by who pressed
+        }
         public Task HandOverAsync(string line, string agent, Actor by, CancellationToken ct) => lines.HandOverAsync(new LineId(line), new AgentId(agent), by, ct);
         public Task WithdrawAsync(string line, int word, CancellationToken ct) => lines.Find(new LineId(line)).WithdrawAsync(word, ct);
         public Task RewordAsync(string line, int word, string words, CancellationToken ct) => lines.Find(new LineId(line)).RewordAsync(word, words, ct);
@@ -186,13 +190,18 @@ public sealed class Lines : IDisposable
 
     /// <summary>A word to the line from <paramref name="by"/>: only an actor holding `interrupt` (root, or by a rule) carries a level, and root's word is recorded as the owner's; any other actor's is recorded under its role (else its id), and is an ordinary word unless it holds `interrupt`.</summary>
     public Task SayAsync(LineId line, string words, Level level, Actor by, CancellationToken ct) =>
-        Find(line).SayAsync(words, Speaker(by), by, Options.Work.Access.Holds(by, Acts.Interrupt) ? level : Level.Ordinary, ct);
+        Find(line).SayAsync(words, Speaker(by), by, Find(line).Holds(by, Acts.Interrupt) ? level : Level.Ordinary, ct);
 
     public Task HandOverAsync(LineId line, AgentId agent, Actor by, CancellationToken ct) => Find(line).HandOverAsync(agent, Speaker(by), ct);
 
     string Speaker(Actor by) => Options.Work.Access.IsRoot(by) ? LinesOptions.Owner : by.Role ?? by.Id;
 
-    public Task StopAsync(LineId line, string reason, CancellationToken ct) => Find(line).StopAsync(reason, ct);
+    public Task StopAsync(LineId line, string reason, Actor by, CancellationToken ct)
+    {
+        var found = Find(line);
+        found.Require(by, Acts.Close);   // it declines the quest with nothing landed
+        return found.StopAsync(reason, ct);
+    }
 
     /// <summary>Ends the parts still open, as the end of the process would.</summary>
     public void Dispose()

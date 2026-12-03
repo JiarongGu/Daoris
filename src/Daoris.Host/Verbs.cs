@@ -48,7 +48,7 @@ sealed class Verbs(Home home, Units units, Action pressed)
                 ("ask", [var repo, var words]) => await AskAsync(repo, words, ct),
                 ("answer", [var question, var yesNo, var words]) => await AnswerAsync(question, yesNo, words, by, ct),
                 ("say", [var line, var words]) => await Done(units.Lines.SayAsync(new LineId(line), words, Level.Ordinary, by, ct), "said"),
-                ("stop", [var line, var why]) => await Done(units.Lines.StopAsync(new LineId(line), why, ct), "stopped"),
+                ("stop", [var line, var why]) => await Done(units.Lines.StopAsync(new LineId(line), why, by, ct), "stopped"),
                 ("hand-over", [var line, var agent]) => await Done(units.Lines.HandOverAsync(new LineId(line), new AgentId(agent), by, ct), "handed over"),
                 ("policy", ["set", .. var statement]) => await SetPolicyAsync(statement, by, ct),
                 ("policy", ["remove", .. var statement]) => await RemovePolicyAsync(statement, by, ct),

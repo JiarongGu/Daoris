@@ -207,7 +207,7 @@ public class SessionPressTests
         using var world = new World();
         var line = await world.Start("Wait", "stub:wait");
         await world.Lines.SayAsync(line, "look at the second file", Level.Ordinary, world.Actors.Owner, Bound);
-        Assert.Null((await world.Lines.Rows.PressAsync(Of($"word/{line.Value}/1", "send-now"), Bound)).Refusal);
+        Assert.Null((await world.Lines.Rows.PressAsync(Of($"word/{line.Value}/1", "send-now") with { By = world.Actors.Owner }, Bound)).Refusal);
         await world.Until(line, f => f.OfType<Requested>().Any(), "the turns after the word");
 
         world.Reopen();

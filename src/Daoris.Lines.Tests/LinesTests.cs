@@ -171,7 +171,7 @@ public class LinesTests
         using var world = new World(max: 1);
         var quest = await world.Quest("Never mind", "stub:wait");
         var line = await world.Lines.StartAsync(quest, World.Id, Bound);
-        await world.Lines.StopAsync(line, "not wanted any more", Bound);
+        await world.Lines.StopAsync(line, "not wanted any more", world.Actors.Owner, Bound);
 
         var declined = await World.RowWhere(world.WorkRows("quest"), r => r.Id == $"quest/{quest.Value}" && r.State == RowState.Off);
         Assert.Equal("not wanted any more", declined.Detail!.Authored);

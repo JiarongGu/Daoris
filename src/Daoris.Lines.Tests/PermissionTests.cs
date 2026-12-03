@@ -362,7 +362,7 @@ public class PermissionTests
             "the owner's no told to the builder as its card says a no does");
         await world.Until(line, f => f.OfType<PartOpened>().Count() == 2, "the restarted part");
         Assert.Equal("told", await world.Spy.Started.Last().Tools.Single(t => t.Name == "say").Handler(new Dictionary<string, string> { ["words"] = "one more" }, World.Bound));
-        await world.Lines.StopAsync(line, "done", World.Bound);
+        await world.Lines.StopAsync(line, "done", world.Actors.Owner, World.Bound);
         Assert.Equal("withdrawn by its asker", (await world.Work.AnsweredAsync(new QuestionId(world.Questions(line)[1]), World.Bound)).Words);   // the open say withdrawn by the line's end
         await world.Until(line, f => f.OfType<PartEnded>().Count() == 2, "the part ended");
         Assert.NotNull(world.Actors.Get(world.Facts(line).OfType<PartOpened>().Last().Actor!)!.Ended);

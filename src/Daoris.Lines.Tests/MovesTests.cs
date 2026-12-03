@@ -352,7 +352,7 @@ public class MovesTests
         Assert.Single(makers.Select(m => m.Session).Distinct());   // a hand-over keeps the session, so the part handed over to cannot check the work either
         Assert.Equal(makers.Select(m => m.Id), world.Lines.MakersOfRun(world.Facts(line).OfType<Started>().Single().Run));   // a run's id is not its line's
 
-        await world.Lines.StopAsync(line, "enough", Bound);
+        await world.Lines.StopAsync(line, "enough", world.Actors.Owner, Bound);
         Assert.Equal("stopped", (await Assert.ThrowsAsync<LineRefusedException>(() => world.Lines.HandOverAsync(line, TestAgents.Stub, world.Actors.Owner, Bound))).Reason);
     }
 

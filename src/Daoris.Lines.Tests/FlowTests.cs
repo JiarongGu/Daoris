@@ -90,9 +90,9 @@ public class FlowTests
         Assert.Equal(("lines.refused.send-now.permission", "interrupt"), (refused.Key, refused.Args!["act"]));
 
         await Grant(world, "interrupt", "machine/ws/r");   // a rule at the repository's place
+        Assert.Null((await world.Lines.Rows.PressAsync(new Press($"word/{line.Value}/1", "send-now", null, null, helper), Bound)).Refusal);
         await world.Lines.SayAsync(line, "now", Level.Now, helper, Bound);
         Assert.Equal(Level.Now, world.Facts(line).OfType<Said>().Single(s => s.Words == "now").Level);
-        Assert.Null((await world.Lines.Rows.PressAsync(new Press($"word/{line.Value}/1", "send-now", null, null, helper), Bound)).Refusal);
     }
 
     [Fact]

@@ -18,7 +18,7 @@ internal static class DeliveryWords
         SetupDoctrine = "delivery.setup.stop.doctrine", SetupMissing = "delivery.setup.stop.missing", SetupLate = "delivery.setup.stop.late", SetupIgnored = "delivery.setup.stop.ignored", SetupCastUnreadable = "delivery.setup.stop.casting",
         SetupMoved = "delivery.setup.moved", SetupRefusedDoctrine = "delivery.setup.refused.doctrine", SetupRefusedLate = "delivery.setup.refused.late", SetupUnplanned = "delivery.setup.refused.unplanned",
         SetupFault = "delivery.setup.refused.fault", SetupRefusedCasting = "delivery.setup.refused.casting", SetupRefusedPush = "delivery.setup.refused.push", SetupWarnReader = "delivery.setup.warn.reader";
-    public const string RefusedVerb = "delivery.refused.verb", RefusedRow = "delivery.refused.row";
+    public const string RefusedVerb = "delivery.refused.verb", RefusedRow = "delivery.refused.row", RefusedPermission = "delivery.refused.permission";
     /// <summary>Why Delivery stopped a run, as the line's story says it.</summary>
     public const string StopHolder = "delivery.stop.holder", StopConflict = "delivery.stop.conflict",
         StopAbandoned = "delivery.stop.abandoned", RequirementCheck = "delivery.requirement.check", RequirementReview = "delivery.requirement.review";

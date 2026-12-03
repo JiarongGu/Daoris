@@ -21,6 +21,8 @@ public sealed record DeliveryOptions(ICopies Copies, Func<RepoId, string> Locate
     public required Actor Self { get; init; }
     /// <summary>The actors of the home: a reader is minted as a session of its own, and the sessions that made a run's work are read through them.</summary>
     public required IActors Actors { get; init; }
+    /// <summary>Whether a presser holds an act: a press that stops a run holds `close`, as it declines the work with nothing landed.</summary>
+    public required IPermits Permits { get; init; }
     /// <summary>The actors that made a run's work (a line's parts): none of their sessions answers a check or a review of it; none known, no reader starts and a check is root's.</summary>
     public Func<RunId, IReadOnlyList<string>>? Makers { get; init; }
     /// <summary>Who each role a check names is cast to: the reading is of that seat's agent, account, model and effort, read afresh at each ask.</summary>
@@ -70,7 +72,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
         clock = options.Clock ?? new SystemClock();
         held = options.Held ?? new HeldProcesses(Path.Combine(options.State, "processes"));
         folder = Path.Combine(options.State, "runs");
-        rows = new DeliveryRows(BuildRows, SendBackAsync, clock);
+        rows = new DeliveryRows(BuildRows, SendBackAsync, (id, by) => options.Permits.Holds(by, Acts.Close, options.Seats.PlaceOf(new RepoId(Fold(id).Taken.Repo))), clock);
         woken = options.Bus.Subscribe(new Subscriber("delivery", [WakeKind[..WakeKind.IndexOf('@')]], (told, _) =>
         {
             Wake(told.Subject);   // the act runs on its own: a check may take a quarter of an hour, past any handler's bound
