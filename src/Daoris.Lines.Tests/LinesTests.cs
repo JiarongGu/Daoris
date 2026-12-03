@@ -465,7 +465,7 @@ public class LinesTests
         Assert.Equal([1], one);
         Assert.True(alone.Length < Brief.FileAbove);
         Assert.Contains("word.txt", alone);
-        Assert.Equal(100_000, Assert.Single(spilled).Length);
+        Assert.Equal(100_000 + "root says: ".Length, Assert.Single(spilled).Length);
 
         var words = new SessionWords(new string('t', 5_000), new string('b', 100_000), new string('a', 100_000));
         var started = new Started("r", "base", "c", "p", "stub", "main");

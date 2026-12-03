@@ -59,8 +59,8 @@ public sealed class FleetAccounts(Accounts accounts, Func<SessionId, AccountId?>
 /// <summary>What the lines work with. State is where each line keeps its fact log; Builder is the agent the `builder` role casts.</summary>
 public sealed record LinesOptions(IWork Work, IDelivery Delivery, ICopies Copies, IAgents Agents, string State, AgentId Builder, IActors Actors)
 {
-    /// <summary>Root's name on a word; only that name's `now` stops a turn.</summary>
-    public const string Root = "root";
+    /// <summary>Whether a word is Daoris's own note (its units `lines` and `delivery`), untagged in a brief; every other speaker is tagged alike.</summary>
+    public static bool Own(string by) => by is "lines" or "delivery";
 
     public IClock? Clock { get; init; }
     public ILineAccounts Accounts { get; init; } = new NoAccounts();

@@ -32,7 +32,7 @@ internal static class StoryRows
             if (title is null) continue;
             // An agent's words (or any other speaker's) name who spoke and the tier that ran; root's are root's; the rest of the story is steps and short lines.
             var turn = fact as TurnEnded;
-            var shape = fact switch { Said { By: LinesOptions.Root } => Shape.SaidRoot, Said => Shape.SaidAgent, TurnEnded => Shape.SaidAgent, _ => Shape.Rule };
+            var shape = fact switch { Said s0 => LinesOptions.Own(s0.By) ? Shape.SaidAgent : Shape.SaidRoot, TurnEnded => Shape.SaidAgent, _ => Shape.Rule };
             if (fact is Said { By: "lines", Key: { } nudge })
             {
                 // Daoris's nudge is one line in the reader's language that says what it reminded the builder of, opening to the words it was told, as written.
@@ -94,7 +94,7 @@ internal static class StoryRows
         Said { By: "delivery", Red: { } red } s => (Text.Written(Cut((s.Words.StartsWith(red + IsRed, StringComparison.Ordinal) ? s.Words[(red.Length + IsRed.Length)..] : s.Words).Replace(CheckMoved, "", StringComparison.Ordinal) + (s.Rest is null ? "" : "…"))),
             red switch { _ when s.Key?.EndsWith(":review", StringComparison.Ordinal) == true => Say(LinesWords.StoryRedReview, ("review", red)), "conflict" => Say(LinesWords.StoryRedConflict), "route" => Say(LinesWords.StoryRedRoute),
                 _ => Say(s.Key?.EndsWith(":moved", StringComparison.Ordinal) == true ? LinesWords.StoryRedCheckMoved : LinesWords.StoryRedCheck, ("check", red)) }),
-        Said s => (Text.Written(Cut(s.Words)), s.By switch { "lines" => Say(LinesWords.StorySaidLines), _ => new Text(new Words(LinesWords.StorySaid, null, new Dictionary<string, Words> { ["by"] = Speaker(line, s.By) }), null) }),
+        Said s => (Text.Written(Cut(s.Words)), s.By switch { "lines" => Say(LinesWords.StorySaidLines), _ => new Text(new Words(LinesWords.StorySaid, null, new Dictionary<string, Words> { ["by"] = Speaker(s.By) }), null) }),
         TurnEnded t => (Text.Written(t.Rest is null ? t.Last : t.Last + "…"), Say(LinesWords.StoryTurn, ("part", t.Part.ToString(CultureInfo.InvariantCulture)))),   // whole, as its turn kept it
         PartEnded e => (new Text(new Words(LinesWords.StoryPartEnded, new Dictionary<string, string> { ["part"] = e.Part.ToString(CultureInfo.InvariantCulture) }, new Dictionary<string, Words> { ["how"] = LinesWords.Ended(e.How) }), null), null),
         Submitted s => (Say(LinesWords.StorySubmitted, ("commit", Short(s.Commit))), Text.Written(s.Commit)),   // a rule says the short commit; its detail keeps the whole
@@ -114,8 +114,8 @@ internal static class StoryRows
     /// <summary>What the builder is told after a red of a check its candidate moved; the story says it in the catalogue's words (`lines.story.red.check-moved`) instead.</summary>
     public const string CheckMoved = "\n\nThe check runs as the line declares it; your change to it in daoris.json takes effect only once root moves it on the line.";
 
-    /// <summary>A speaker of a line's story as the one wording of an actor says it: root, else an agent of that name on the line.</summary>
-    static Words Speaker(string line, string by) => by == LinesOptions.Root ? Kernel.Actors.Worded(ActorKind.Root) : Kernel.Actors.Worded(ActorKind.Agent, by, true);
+    /// <summary>A speaker of a story as the one wording of an actor says it, by the name `Actor.Called` gave: a kind's own, else a role.</summary>
+    static Words Speaker(string by) => Enum.TryParse<ActorKind>(by, true, out var kind) && kind != ActorKind.Job ? Kernel.Actors.Worded(kind, null, true) : Kernel.Actors.Worded(ActorKind.Agent, by, true);
 
     /// <summary>A word root took back, as its story entry stands in for it.</summary>
     sealed record TakenBack : LineFact;
@@ -123,8 +123,8 @@ internal static class StoryRows
     /// <summary>What a story entry is among its kind, which the window counts by: root's words and acts, an agent's turn, a part's boundary, an outside effect, a failure, or a closing word.</summary>
     static string? Class(LineFact fact) => fact switch
     {
-        Said { By: LinesOptions.Root } or TurnStopped or Finishing or TakenBack => "root",
-        Said => "said",
+        Said s => LinesOptions.Own(s.By) ? "said" : "root",
+        TurnStopped or Finishing or TakenBack => "root",
         TurnEnded => "turn",
         PartOpened or PartEnded { How: "Done" or "Cancelled" } => "part",
         PartEnded or Stopped => "failure",

@@ -85,8 +85,8 @@ public sealed class Lines : IDisposable
         public Task SayAsync(string line, string words, Level level, Actor by, CancellationToken ct) => lines.SayAsync(new SessionId(line), words, level, by, ct);
         public Task StopAsync(string line, Actor by, CancellationToken ct) => lines.StopAsync(new SessionId(line), null, by, ct);
         public Task HandOverAsync(string line, string agent, Actor by, CancellationToken ct) => lines.HandOverAsync(new SessionId(line), new AgentId(agent), by, ct);
-        public Task WithdrawAsync(string line, int word, CancellationToken ct) => lines.Find(new SessionId(line)).WithdrawAsync(word, ct);
-        public Task RewordAsync(string line, int word, string words, CancellationToken ct) => lines.Find(new SessionId(line)).RewordAsync(word, words, ct);
+        public Task WithdrawAsync(string line, int word, Actor by, CancellationToken ct) => lines.Find(new SessionId(line)).WithdrawAsync(word, by, ct);
+        public Task RewordAsync(string line, int word, string words, Actor by, CancellationToken ct) => lines.Find(new SessionId(line)).RewordAsync(word, words, by, ct);
         public Task SendNowAsync(string line, int word, Actor by, CancellationToken ct) => lines.Find(new SessionId(line)).SendNowAsync(word, by, ct);
         public Task StopTurnAsync(string line, Actor by, CancellationToken ct) => lines.Find(new SessionId(line)).StopTurnAsync(by, ct);
         public Task FinishAsync(string line, Actor by, CancellationToken ct) => lines.Find(new SessionId(line)).FinishAsync(by, ct);
@@ -185,7 +185,7 @@ public sealed class Lines : IDisposable
     public Task SayAsync(SessionId line, string words, Level level, Actor by, CancellationToken ct) =>
         Find(line).SayAsync(words, by.Called, by, Find(line).Holds(by, Acts.Interrupt) ? level : Level.Ordinary, ct);
 
-    public Task HandOverAsync(SessionId line, AgentId agent, Actor by, CancellationToken ct) => Find(line).HandOverAsync(agent, by.Called, ct);
+    public Task HandOverAsync(SessionId line, AgentId agent, Actor by, CancellationToken ct) => Find(line).HandOverAsync(agent, by, ct);
 
     /// <summary>Stops the line, which declines its session with nothing landed; <paramref name="reason"/> as the presser gave it, else worded by who pressed.</summary>
     public Task StopAsync(SessionId line, string? reason, Actor by, CancellationToken ct)
