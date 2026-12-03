@@ -155,8 +155,8 @@ public class PermissionTests
 
         var again = ask(new PermissionAsk("Bash", """{"command":"rm build/tmp.txt"}"""));   // once is once: the next asks again
         var card = await QuestionAbout(world, "rm build/tmp.txt");
-        Assert.Equal(("rm build/tmp.txt", "always-machine"), (card.Form!.Initial, card.Form.Send.Verb));   // the exact command; the home places this repository at the machine
-        Assert.Null((await world.WorkRows("question").PressAsync(new Press(card.Id, "always-machine", null, card.Version, world.Actors.Root), World.Bound)).Refusal);
+        Assert.Equal(("rm build/tmp.txt", "always-repository"), (card.Form!.Initial, card.Form.Send.Verb));   // the exact command; the one place the repository sits at, Work's
+        Assert.Null((await world.WorkRows("question").PressAsync(new Press(card.Id, "always-repository", null, card.Version, world.Actors.Root), World.Bound)).Refusal);
         Assert.Equal(VerdictKind.AllowOnce, (await again).Kind);
         Assert.Equal(VerdictKind.AllowOnce, (await ask(new PermissionAsk("Bash", """{"command":"rm build/tmp.txt"}"""))).Kind);   // no card: the rule passed it
         await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Class == "allowed" && r.Title.Words!.Args!["count"] == "1");
