@@ -167,8 +167,8 @@ its inquiry as its own session and must be the one bound to the question.
 
 ## Behaviours to prove
 
-1. Words keep the owner's words; opening makes an open session, restarted by the next start if it has no line; an exit by an agent's word
-   is refused, an exit on a landed `line@tip` is Done.
+1. Words keep the owner's words; opening makes an open session, restarted by the next start if it has no line; the ledger checks that a landed reference is a `line@tip` no other exit holds, and Lines exits as landed only on a landed proof (never an agent's word):
+   a proof that does not say landed never exits it.
 2. The decision, which is Access's (`Daoris.Access.Tests`): the starting rules, the strictest matching rule winning, an unreadable policy and an act the list does not name giving `owner`, a write refused unless it came from the owner's actor.
 3. A question to a role reaches its holder; a vacant role passes up; nobody → one final-exit notice, never repeated after
    a restart.

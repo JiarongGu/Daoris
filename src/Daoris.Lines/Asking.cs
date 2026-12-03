@@ -120,7 +120,7 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
                 part = await Options.Work.AskPartAsync(new SessionId(line), repo, title, brief, ct);
             }
             outcome = Outcome.Pass;
-            owner.StartPart(part, repo);
+            _ = owner.StartPart(part, repo);
             return $"asked part {part.Value} of {repository}; its line starts, and how it ended comes to you as a word";
         }
         finally

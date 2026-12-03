@@ -20,7 +20,7 @@ public sealed record Routing(string Named, IReadOnlyDictionary<string, string> R
 /// published and nothing of it is still to be routed (a routing question unanswered, or answered and not yet routed: its asker's actor has not ended; no intake is held, or the intake settled nothing: it said `NO`, could not answer, named no
 /// registered repository or its deadline came; or each piece it routed elsewhere ended without a yes), the ask is one quest for the repository the owner
 /// named, titled from its first words. A repository that has a quest of the ask is published to no more by the intake's answer, nor a piece of a title
-/// it has there by its own, and a piece asked once is not asked again, so an answer heard twice (a restart before the quests' lines were started) starts what the first left.</summary>
+/// it has there by its own, and a piece asked once is not asked again, so an answer heard twice (a restart before the sessions' lines were started) starts what the first left.</summary>
 public sealed class Intake : IDisposable
 {
     public const string Role = "intake";
@@ -37,7 +37,7 @@ public sealed class Intake : IDisposable
     readonly ISeats seats;
     readonly SemaphoreSlim one = new(1, 1);
 
-    /// <summary><paramref name="start"/> is handed the quests an ask became, each time it is heard: the composition starts a line for each quest not yet taken.</summary>
+    /// <summary><paramref name="start"/> is handed the sessions an ask became, each time it is heard: the composition starts a line for each session that has none.</summary>
     public Intake(Work work, IClock? clock = null, Func<IReadOnlyList<Routed>, CancellationToken, Task>? start = null, ISeats? seats = null)
     {
         this.work = work;

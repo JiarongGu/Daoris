@@ -16,7 +16,7 @@ import { Setting } from "./setting.tsx";
 import { Entry } from "./transcript.tsx";
 
 /// The one renderer of a row: its shape picks the organism, so a unit that publishes a new kind of row needs no change here. A card is a decision card, a form a
-/// composer, a setting its row, an account its card, a run the delivery run's card, a requirement its line, a need an ask's requirement with its proofs, a lane a quest's line of work in an ask (a line with its run drawn under it), an agent its rail row, a digest the since-you-left row, an item a line with no state mark, a fact its label and value on one line, a well its text as
+/// composer, a setting its row, an account its card, a run the delivery run's card, a requirement its line, a lane a session's row in an ask (a line with its run drawn under it), an agent its rail row, a digest the since-you-left row, an item a line with no state mark, a fact its label and value on one line, a well its text as
 /// written under its detail, the said, fold and rule shapes are the transcript's entries, and any other a line. It is drawn again whenever the store holds a newer
 /// version of that row, and of that row alone.
 export function RowView({ id }: { id: string }) {

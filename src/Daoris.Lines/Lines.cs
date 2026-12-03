@@ -130,7 +130,7 @@ public sealed class Lines : IDisposable
 
     /// <summary>Starts the line of a session opened (a part a builder asked, or one a host's end cut short), outside the caller, for the unit's life. A start that fails in a way that may pass (IO, a timeout) is
     /// tried again at one, four and sixteen minutes; any other failure, or the last, gives the session up, so its asker is told.</summary>
-    public void StartPart(SessionId part, RepoId repo) => _ = Task.Run(async () =>
+    public Task StartPart(SessionId part, RepoId repo) => Task.Run(async () =>
     {
         Exception? last = null;
         for (var tries = 1; tries <= 4; tries++)   // the first try, then those at one, four and sixteen minutes
@@ -140,6 +140,7 @@ public sealed class Lines : IDisposable
             catch (OperationCanceledException) when (Life.IsCancellationRequested) { return; }
             catch (Exception e)
             {
+                if (!Options.Work.Open().Any(o => o.Session == part)) return;   // it exited: nothing to start, nothing to give up
                 last = e;
                 if (e is not (IOException or TimeoutException) || tries == 4) break;   // only a failure that may pass is tried again
                 if (!await Paused(at + Line.Backoff(tries))) return;

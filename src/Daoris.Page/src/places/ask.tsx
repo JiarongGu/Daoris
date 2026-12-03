@@ -8,7 +8,7 @@ import { SideList } from "../organisms/side-list.tsx";
 import { Reading } from "../templates/reading.tsx";
 import { Shell } from "../templates/shell.tsx";
 
-/// One ask: a bar saying where it stands (the ask's own state and how many of its quests closed), then the owner's words, the requirements each with its proofs, a lane
+/// One ask: a bar saying where it stands (the ask's own state and how many of its sessions ended), then the owner's words, a group of sessions
 /// for each repository and what waits on what, as the core sends them; beside it the session rail, its Progress and Changes cards grouped by repository (a chip in the bar
 /// where the rail is hidden). An ask that is not there has only its header, which says so.
 export function Ask({ place }: { place: string }) {

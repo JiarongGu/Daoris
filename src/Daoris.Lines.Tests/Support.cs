@@ -16,6 +16,30 @@ using WorkUnit = Daoris.Work.Work;
 
 namespace Daoris.Lines.Tests;
 
+/// <summary>The real copies, except that where <see cref="Says"/> is set the proof that a candidate is on a line is that answer: what Lines sees when the line does not hold the commit.</summary>
+sealed class ProofCopies(ICopies inner) : ICopies
+{
+    public Landing? Says;
+    public Task<CopyLease> TakeAsync(CopyRequest request, CancellationToken ct) => inner.TakeAsync(request, ct);
+    public Task<string> HeadOfAsync(CopyLease copy, CancellationToken ct) => inner.HeadOfAsync(copy, ct);
+    public Task ReturnAsync(CopyLease copy, CancellationToken ct) => inner.ReturnAsync(copy, ct);
+    public async Task<Proof> IsOnAsync(RepoId repo, string candidate, string line, CancellationToken ct, PathGlobs? generated = null) =>
+        Says is { } said ? new Proof(said, "said", "", []) : await inner.IsOnAsync(repo, candidate, line, ct, generated);
+    public Task<MergeResult> MergeResultAsync(RepoId repo, string candidate, string line, CancellationToken ct, PathGlobs? generated = null) => inner.MergeResultAsync(repo, candidate, line, ct, generated);
+    public Task<string> MergeToLineAsync(RepoId repo, string candidate, string line, CancellationToken ct, PathGlobs? generated = null, string? onTip = null) => inner.MergeToLineAsync(repo, candidate, line, ct, generated, onTip);
+    public Task PushAsync(RepoId repo, string line, CancellationToken ct) => inner.PushAsync(repo, line, ct);
+    public Task FetchLineAsync(RepoId repo, string line, CancellationToken ct) => inner.FetchLineAsync(repo, line, ct);
+    public Task<string> RemoteAsync(RepoId repo, CancellationToken ct) => inner.RemoteAsync(repo, ct);
+    public Task<LandedWork> WorkOfAsync(RepoId repo, string commit, string from, CancellationToken ct) => inner.WorkOfAsync(repo, commit, from, ct);
+    public Task<IReadOnlyList<string>> TidyAsync(RepoId repo, string line, IReadOnlyList<string> branches, IReadOnlyList<string> spare, CancellationToken ct) => inner.TidyAsync(repo, line, branches, spare, ct);
+    public Task<string> StatusAsync(CopyLease copy, CancellationToken ct) => inner.StatusAsync(copy, ct);
+    public Task<string> DiffAsync(CopyLease copy, bool staged, IReadOnlyList<string> paths, CancellationToken ct) => inner.DiffAsync(copy, staged, paths, ct);
+    public Task<string> LogAsync(CopyLease copy, int count, IReadOnlyList<string> paths, CancellationToken ct) => inner.LogAsync(copy, count, paths, ct);
+    public Task<string> CommitAsync(CopyLease copy, string message, CancellationToken ct) => inner.CommitAsync(copy, message, ct);
+    public Task<Ran> ScriptAsync(CopyLease copy, string path, TimeSpan timeout, CancellationToken ct) => inner.ScriptAsync(copy, path, timeout, ct);
+    public IRowSource Rows => inner.Rows;
+}
+
 /// <summary>A delivery that also lets a test say what a check answered, as the proof being built beside this unit will: every other call is
 /// the real one's. Disposing it is the host's end, which ends the acts it carries.</summary>
 sealed class WatchedDelivery(IDelivery inner) : IDelivery, IDisposable
@@ -140,6 +164,7 @@ sealed class World : IDisposable
     public readonly AccountId? B;
     public readonly string StubHome;
     public Slots Copies = null!;
+    public ProofCopies SeenCopies = null!;
     public WatchedDelivery Delivery = null!;
     public FlakyWork Work = null!;
     public AgentFleet Fleet = null!;
@@ -201,7 +226,7 @@ sealed class World : IDisposable
         _ = Task.WhenAll(work.Bus.RunAsync(holders.Token), new HolderRunner(work, new AgentInquirer(Spy), Clock, new HolderOptions(_ => Repo.Folder)).RunAsync(holders.Token)).ContinueWith(_ => { }, TaskScheduler.Default);
         Actors = work.Actors; Bus = work.Bus;
         Work = new FlakyWork(work);
-        Lines = new Lines(new LinesOptions(Work, Delivery, Copies, Flaky, Scratch.Sub("lines-state"), TestAgents.Stub, work.Actors)
+        Lines = new Lines(new LinesOptions(Work, Delivery, SeenCopies = new ProofCopies(Copies), Flaky, Scratch.Sub("lines-state"), TestAgents.Stub, work.Actors)
         {
             Clock = Clock, Bus = work.Bus, Turn = () => work.Turn,
             AccountName = id => Accounts.List().Single(a => a.Id == id).Name,

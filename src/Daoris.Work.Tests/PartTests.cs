@@ -93,6 +93,20 @@ public class PartTests
     }
 
     [Fact]
+    public async Task A_part_whose_session_exits_with_nothing_to_land_is_a_pass_with_no_evidence()
+    {
+        using var s = new Scratch();
+        var (work, asker) = await Asker(s);
+        var part = await work.AskPartAsync(asker, Beta, "the api", "x", Ct);
+
+        await work.ExitAsync(part, null, null, Ct);
+
+        var reply = await work.ReplyAsync(part, Ct);
+        Assert.Equal((Outcome.Pass, null), (reply.Outcome, reply.Evidence));
+        Assert.Equal("finished with nothing to land", reply.Words);
+    }
+
+    [Fact]
     public async Task A_part_not_answered_by_its_term_is_a_timed_out_reply_once_and_asked_for_again_its_landing_is_the_next_reply()
     {
         using var s = new Scratch();

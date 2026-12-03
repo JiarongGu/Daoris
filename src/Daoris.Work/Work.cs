@@ -361,7 +361,7 @@ public sealed class Work : IWork, IDisposable
 
     async Task Changed(Func<Task> write) => await Changed<object?>(async () => { await write(); return null; });
 
-    /// <summary>A write to the questions alone: the asks, quests and requirements stand as they were.</summary>
+    /// <summary>A write to the questions alone: the saids and sessions stand as they were.</summary>
     async Task<T> Moved<T>(Func<Task<T>> write)
     {
         var result = await write();

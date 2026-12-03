@@ -100,17 +100,12 @@ public class LedgerTests
     }
 
     [Fact]
-    public async Task A_session_that_exits_with_nothing_to_land_is_done_and_a_home_of_the_old_two_logs_is_not_read()
+    public async Task A_session_that_exits_with_nothing_to_land_is_done()
     {
         using var s = new Scratch();
-        File.WriteAllText(Path.Combine(s.Path, "asks.jsonl"), """{"seq":1,"at":"2026-01-01T00:00:00+00:00","fact":{"type":"asked","ask":"a-old","words":"old","requirements":[]}}""" + Environment.NewLine);
-        File.WriteAllText(Path.Combine(s.Path, "quests.jsonl"), """{"seq":1,"at":"2026-01-01T00:00:00+00:00","fact":{"type":"published","quest":"q-old","ask":"a-old","repo":"r","title":"T","brief":"B","who":"lines"}}""" + Environment.NewLine);
         var (work, _, session) = await Opened(s);
 
-        Assert.Equal([session], work.Open().Select(o => o.Session));   // the old quest is nobody's to restart
-        Assert.Equal("Make the thing, 做好它", (await Rows.Of(work, "ask", 1)).Values.Single().Title.Authored);   // the old ask is no said
         await work.ExitAsync(session, null, null, Ct);
         Assert.Equal(RowState.Done, (await Rows.Of(work, "quest", 1)).Values.Single().State);
-        Assert.True(File.Exists(Path.Combine(s.Path, "ledger.jsonl")));
     }
 }

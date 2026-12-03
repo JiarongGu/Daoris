@@ -24,7 +24,7 @@ Builders read this note and `05-lines-harvest.md`.
   by stopping the turn first (now, the owner only). A red's findings and any agent's answer are ordinary. Nothing an
   agent says starts, reopens or extends a line by itself; an answer may take a line on at most twice in a row.
 - A new part is told a brief: a pure function of the line's facts, no model, opening by saying it is not the agent's
-  memory: the ask as written and its requirements, the quest's brief, each earlier part's last message, the last red's
+  memory: the ask as written, the session's brief, each earlier part's last message, the last red's
   findings, the copy's uncommitted paths and commits, and what was left out. Bound by weight (a Han, kana or Hangul
   character weighs 3), oldest turns cut first, the cut said. Never handed: thoughts, tool output (but the last red's,
   bounded), a model's summary, an account's name. The first prompt fits 32,767 characters; past 30,000 the brief goes to a
@@ -64,9 +64,9 @@ public sealed class Lines : IDisposable   // the unit itself: there is no interf
   word of anyone else is held, and the stopped turn counts toward no streak). Daoris's words to an agent are never kept as the owner's.
 - **Start.** No take: the session is open in Work's ledger from its `opened` fact (a start of one that exited is refused); Delivery's `StartAsync` (its copy); the builder from the `builder` role's casting (Work, the one name `CastRoles.Builder`), in the harness mode its row names (`own`, setting none, unless it says `full` or `ask`; picked in set-up and Settings' *Roles*, a change applies from the
   next part)
-  and Agents' account choice; the first prompt is the standing words (the quest, its requirements, the copy's branch,
+  and Agents' account choice; the first prompt is the standing words (the session, the copy's branch,
   "commit your work on this branch and end your turn when it is ready"; no commit trailer, the repository's own brief and the agent's harness say that) and the brief. A start heard again
-  is the line there is (or the start in flight), and one whose quest this unit took but whose line never began goes on; a start runs for the
+  is the line there is (or the start in flight), and one opened and not exited whose line never began is started; a start runs for the
   unit's life, the caller's token ending only its own wait.
 - **Permission asks.** An ask the builder's harness raises (`ask` and `own` whenever their harness asks; `full` never) is
   lowered by `Patterns` to argv, a simple command each (a shell tool's text by its shell's recogniser, only in Codex's literal

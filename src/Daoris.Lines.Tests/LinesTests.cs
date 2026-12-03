@@ -49,6 +49,38 @@ public class LinesTests
         Assert.Equal(line.Value, world.Actors.Get(world.Facts(line).OfType<PartOpened>().First().Actor!)!.Session);   // the part's actor serves the session by its id
     }
 
+    [Theory]
+    [InlineData(Landing.NotLanded)]
+    [InlineData(Landing.Unknown)]
+    public async Task A_landing_whose_proof_says_the_line_does_not_hold_the_commit_never_exits_the_session_as_landed(Landing proof)
+    {
+        using var world = new World(max: 1);
+        world.SeenCopies.Says = proof;   // what Lines is told, whatever Delivery landed
+        var quest = await world.Quest("Add b", "stub:build b.txt feature");
+        var line = await world.Lines.StartAsync(quest, World.Id, Bound);
+        await world.Until(line, f => f.OfType<Submitted>().Any(), "the commit submitted");
+        await world.Delivery.LookAsync(Bound);
+
+        await world.Until(line, f => f.OfType<Waits>().Any(), "the refused exit is a wait");
+        Assert.Contains((quest, World.Id), world.Work.Open());
+        Assert.NotEqual(RowState.Done, (await World.RowWhere(world.WorkRows("quest"), r => r.Id == $"quest/{quest.Value}")).State);
+        Assert.DoesNotContain(world.Facts(line), f => f is Closed);
+    }
+
+    [Fact]
+    public async Task Starting_a_session_that_exited_is_done_at_once_it_writes_no_second_exit_and_is_not_tried_again()
+    {
+        using var world = new World(max: 1);
+        var session = await world.Quest("Add b", "stub:wait");
+        await world.Work.ExitAsync(session, null, "not wanted", Bound);
+
+        await world.Lines.StartPart(session, World.Id).WaitAsync(TimeSpan.FromSeconds(30));   // no wait is set by the clock, which never moves here
+
+        Assert.Empty(world.Logged);   // a second exit would be refused and logged
+        await Assert.ThrowsAsync<WorkRefusedException>(() => world.Work.ExitAsync(session, null, "another", Bound));   // the first exit stands
+        Assert.Equal("not wanted", (await World.RowWhere(world.WorkRows("quest"), r => r.Id == $"quest/{session.Value}")).Detail!.Authored);
+    }
+
     [Fact]
     public async Task A_session_that_exited_is_not_started_and_no_line_or_copy_is_made_for_it()
     {
