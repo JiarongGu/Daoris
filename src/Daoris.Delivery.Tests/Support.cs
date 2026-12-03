@@ -396,7 +396,7 @@ sealed class FakeReviews(Bus bus, Actor self, IClock clock) : IReviews
     }
 
     /// <summary>The bus request of the question asked of a role about a candidate.</summary>
-    public RequestState RequestOf(string role, string commit) { lock (requests) return bus.Request(requests[Id(role, commit)])!; }
+    public RequestState RequestOf(string role, string commit, string? what = null) { lock (requests) return bus.Request(requests[Id(role, commit, what)])!; }
 
     public int Recorded { get; private set; }
 

@@ -42,6 +42,7 @@ public sealed class Work : IWork, IDisposable
         self = actors.Mint(ActorKind.Job, null, false, new ActorScope("work"));   // what this unit writes on its own: a deadline's answer, a holder's failure
         Bus = options.Bus;
         questions = new Questions(options.Home, clock, actors, Bus, self, policy);
+        questions.Reconcile();   // an answer a kill cut off from its request's end is ended now
         panel = new Panel(this, questions.Casting, clock);
         questionRows = new WorkRows("question", () => WorkRows.QuestionRows(WorkRows.Bounded(questions.States(), gone).Shown, actors.Describe, Own, Talk, Reviewers), PressQuestion);
         requests = new WorkRows("request", () => WorkRows.RequestRows(WorkRows.Bounded(questions.States(), gone).Shown, Bus.Request, actors.Describe, Own, Talk));

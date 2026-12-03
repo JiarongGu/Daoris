@@ -9,7 +9,7 @@ namespace Daoris.Work;
 /// land the change, with the line's session as where to look; root's card for a check not given, theirs at once too), at the place of the run's repository (the composition's places), and who the policy makes
 /// review a landing (the owner, or a role), judged at that place. Each question has one bus request, opened with it and ended with its answer (who answered, the tier), whose id the port returns; the
 /// request ended first withdraws the question. A review of a run whose makers (which Delivery names) are not known is the owner's, never any holder's. A run's questions are asked as the run's own actor
-/// (a job scoped to Delivery and the run, minted once per run in this process), each about one candidate (its subject is `run/commit`).</summary>
+/// (a job scoped to Delivery and the run, minted once per run in this process), each about one candidate and what is asked of it (its subject is `run/commit/requirement`, or `/land` for a decision).</summary>
 public sealed class Answerers(Work work, ISeats seats, IClock? clock = null) : IReviews
 {
     /// <summary>The act of landing a run's candidate on its line; the owner's card for it decides on the repository and the commit, as its evidence. A requirement
@@ -21,9 +21,9 @@ public sealed class Answerers(Work work, ISeats seats, IClock? clock = null) : I
 
     Actor Asker(RunId run) => runs.GetOrAdd(run.Value, r => work.Actors.Mint(ActorKind.Job, null, false, new ActorScope("delivery", r)));
 
-    public async Task<string> AskAsync(RunId run, RepoId repo, string commit, string role, string why, CancellationToken ct, string ifYes = "", string ifNo = "", string? kind = null, IReadOnlyList<string>? paths = null, IReadOnlyList<string>? makers = null)
+    public async Task<string> AskAsync(RunId run, RepoId repo, string commit, string role, string why, CancellationToken ct, string ifYes = "", string ifNo = "", string? kind = null, IReadOnlyList<string>? paths = null, IReadOnlyList<string>? makers = null, string? requirement = null)
     {
-        var (place, deadline, subject) = (seats.PlaceOf(repo), work.PastVacancy(time.Now), $"{run.Value}/{commit}");   // asked whoever holds the role: one nobody holds waits vacant, and its exit reaches the owner
+        var (place, deadline, subject) = (seats.PlaceOf(repo), work.PastVacancy(time.Now), $"{run.Value}/{commit}/{(kind == IReviews.Land ? "land" : requirement ?? role)}");   // asked whoever holds the role: one nobody holds waits vacant, and its exit reaches the owner
         makers ??= [];   // the sessions that made the run's work: they never answer a question about it
         var unknown = role is not ("owner" or IReviews.Root) && kind is null && (makers.Count == 0 || makers.Any(m => work.Actors.Get(m) is null));   // a check of a run whose makers are not all known (none, or any one unreadable) fails toward the owner, never to anyone
         var question = role == "owner"   // the policy made landing these paths the owner's: theirs at once, never a role's vacancy first

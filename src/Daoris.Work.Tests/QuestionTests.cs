@@ -181,10 +181,11 @@ public class QuestionTests
             new QuestionFact("answered", $"n{i}", Outcome: Outcome.Pass, Words: "yes", By: "owner", Tier: "owner") });   // three hundred questions as the log holds them, about four lines
         File.WriteAllText(Path.Combine(s.Path, "questions.jsonl"), string.Concat(facts.Select((fact, n) => System.Text.Json.JsonSerializer.Serialize(new { seq = n + 1L, at = Deadline, fact }, web) + "\n")));
         var work = s.Work();
+        var start = work.LogReads;   // the start's own reconcile read the log once
         Assert.Equal(220, Enumerable.Range(0, 5).Sum(l => work.QuestionsEarlier($"l{l}")));
         var reads = work.LogReads;
         Assert.Equal([55L, 55L, 55L, 55L, 0L], Enumerable.Range(0, 5).Select(l => work.QuestionsEarlier($"l{l}")));   // what a refresh of the lines asks, line by line
-        Assert.Equal((1, 1), (reads, work.LogReads));
+        Assert.Equal((1, 1), (reads - start, work.LogReads - start));
     }
 
     [Fact]

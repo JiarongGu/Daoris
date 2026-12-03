@@ -13,8 +13,8 @@ public interface IReviews
     /// request Work opened for the question (the one asked before about that candidate). A role nobody holds waits vacant until its exit, its deadline past it; `owner` is the owner's question at once, and
     /// <see cref="Root"/> is the owner's card for a check not given. IfYes and IfNo, where given, say what a yes and a no do; <paramref name="kind"/> is <see cref="Land"/> for a landing's decision;
     /// <paramref name="paths"/> are the paths the change touches, which the owner's card for a landing reads its words from; <paramref name="makers"/> are the sessions that made the work (none known: a
-    /// review of it is the owner's, never a holder's), which never answer it.</summary>
-    Task<string> AskAsync(RunId run, RepoId repo, string commit, string role, string why, CancellationToken ct, string ifYes = "", string ifNo = "", string? kind = null, IReadOnlyList<string>? paths = null, IReadOnlyList<string>? makers = null);
+    /// review of it is the owner's, never a holder's), which never answer it. The question's subject names what it is asked for (<paramref name="requirement"/>, else the role; `land` for a landing's decision), so an answer to one is never read for another on the same candidate.</summary>
+    Task<string> AskAsync(RunId run, RepoId repo, string commit, string role, string why, CancellationToken ct, string ifYes = "", string ifNo = "", string? kind = null, IReadOnlyList<string>? paths = null, IReadOnlyList<string>? makers = null, string? requirement = null);
     /// <summary>Who the policy makes decide landing these paths on the line (an ask of a resolver), judged at the place of the <paramref name="repo"/>: `owner`, a role's name, <see cref="Denied"/> where a rule denies it, or null where none must (a string, so neither side sees Access). It is written as a decision only where <paramref name="once"/> (the run and candidate) is given, once for each rule that decided, at the act's start, since a run's requirements read it on every look.</summary>
     string? Resolver(RepoId repo, string line, IReadOnlyList<string> paths, string? once = null);
 }

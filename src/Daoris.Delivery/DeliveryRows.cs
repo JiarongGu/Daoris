@@ -118,7 +118,7 @@ internal sealed class DeliveryRows(Func<IReadOnlyList<Row>> build, Func<string, 
 
     /// <summary>One row per requirement (kind "requirement"): its outcome and what answered it, which check ran or which agent read at which
     /// tier, and when. A pass kept from an earlier candidate that still fits shows as it was given.</summary>
-    public static IReadOnlyList<Row> Requirements(string runId, RunState run, IReadOnlyList<Need> requirements, Func<RequestState, string?> agent) =>
+    public static IReadOnlyList<Row> Requirements(string runId, RunState run, IReadOnlyList<Need> requirements, Func<RequestState, string?> agent, Func<string?, Words> who) =>
     [
         .. requirements.Select(need =>
         {
@@ -134,8 +134,8 @@ internal sealed class DeliveryRows(Func<IReadOnlyList<Row>> build, Func<string, 
                 _ => RowState.Failed,
             };
             var how = answerer.StartsWith("check:", StringComparison.Ordinal) ? "measured" : answerer.Length > 0 ? "said" : "read";
-            // Who answered is worded by the one wording of an actor: a check is run by this unit's job, a reader is the role's holder on the agent that read ("agent:{id}[:{account}]").
-            Text? detail = answerer.Length == 0 ? null : answerer == "holder" ? Text.Of(DeliveryWords.EvidenceHolder)
+            // Who answered is worded by the one wording of an actor: a check is run by this unit's job, a reader is the agent that read (its session's, from the request's end), and a review says who answered it (root, or a role's holder).
+            Text? detail = answerer.Length == 0 ? null : answerer == "holder" ? (open is null && reply is { } said ? new Text(new Words(DeliveryWords.EvidenceReview, null, new Dictionary<string, Words> { ["by"] = who(said.State.End!.By) }), null) : Text.Of(DeliveryWords.EvidenceHolder))
                 : answerer.StartsWith("check:", StringComparison.Ordinal) ? new Text(new Words(DeliveryWords.EvidenceCheck, null, new Dictionary<string, Words> { ["by"] = Kernel.Actors.Worded(ActorKind.Job, "delivery") }), null)
                 : new Text(new Words(DeliveryWords.EvidenceAgent, null, new Dictionary<string, Words> { ["by"] = Kernel.Actors.Worded(ActorKind.Agent, "reader", null, agent((open?.State ?? reply!.State))) }), null);
             var title = name switch

@@ -10,7 +10,7 @@ internal static class DeliveryWords
         WaitsLease = "delivery.waits.lease", WaitsLanding = "delivery.waits.landing", WaitsConflict = "delivery.waits.conflict", WaitsGit = "delivery.waits.git", WaitsFault = "delivery.waits.fault",
         WaitsPush = "delivery.waits.push", WaitsRoute = "delivery.waits.route", WaitsAbandoned = "delivery.waits.abandoned";
     public const string RequirementReader = "delivery.requirement.reader", RequirementOwner = "delivery.requirement.owner",
-        EvidenceCheck = "delivery.evidence.check", EvidenceAgent = "delivery.evidence.agent", EvidenceHolder = "delivery.evidence.holder";
+        EvidenceCheck = "delivery.evidence.check", EvidenceAgent = "delivery.evidence.agent", EvidenceHolder = "delivery.evidence.holder", EvidenceReview = "delivery.evidence.review";
     public const string RunTitle = "delivery.run.title", RunCommit = "delivery.run.commit";
     public const string ProcessRunning = "delivery.process.running", ReaderReading = "delivery.reader.reading", ReaderTier = "delivery.reader.tier";
     public const string ActStop = "delivery.act.stop";

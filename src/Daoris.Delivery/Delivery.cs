@@ -11,7 +11,7 @@ public sealed record DeliveryOptions(ICopies Copies, Func<RepoId, string> Locate
 {
     /// <summary>Starts the checks; null keeps one under State.</summary>
     public HeldProcesses? Held { get; init; }
-    /// <summary>The way a reading agent is asked a question; null leaves a role check with no answerer.</summary>
+    /// <summary>The way a reading agent is asked a question; null: a reading is root's, as for a seat nobody holds.</summary>
     public IInquirer? Inquirer { get; init; }
     /// <summary>The reviews whose record is Work's question: a role's or the owner's review of a landing, a landing's decision, and root's card for a check not given.</summary>
     public required IReviews Reviews { get; init; }
@@ -373,7 +373,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
             var queue = options.Leases.Of(LandKind(run.Taken.Repo, run.Taken.Line));
             var place = queue.FirstOrDefault(v => v.Holder == id)?.Place ?? 0;
             var requirements = Requirements(run);
-            var children = DeliveryRows.Requirements(id, run, requirements, AgentOf(run));
+            var children = DeliveryRows.Requirements(id, run, requirements, AgentOf(run), options.Actors.Describe);
             var outputs = children.Select(c => (c, Output: CheckOutput(id, c, run.Taken.Quest))).ToList();
             children = [.. outputs.Select(o => o.Output is null ? o.c : o.c with { Children = [o.Output.Id] })];
             var judged = Judgement.Of(run, requirements);

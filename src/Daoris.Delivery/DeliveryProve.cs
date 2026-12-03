@@ -5,7 +5,7 @@ namespace Daoris.Delivery;
 
 /// <summary>Prove: each open requirement, in order, is one bus request, and the run waits on its end. A declared check or a reading is a request Delivery opens and ends (kind `check`, its subject
 /// `&lt;repo&gt;/&lt;name&gt;@&lt;tree or change&gt;`); a review the policy makes the landing's is one Work opens and ends. Pass goes on to the next requirement; Red sends the run back to Build with the findings;
-/// Broken is asked again after 1, 4 and 16 minutes; a check not given (refused, timed out, broken for good, a reader nobody is seated for or the makers unknown) is root's at once: yes passes it, no is a red.</summary>
+/// Broken is asked again after 1, 4 and 16 minutes; a check not given (refused, timed out, broken for good, a reader nobody is seated for or the makers unknown) is root's at once: yes passes it, no (the card's red or the console's refusal) is a red, and no answer in time stops the run.</summary>
 public sealed partial class Delivery
 {
     const int DefaultCheckMinutes = 15, DefaultReaderMinutes = 20;
@@ -53,7 +53,7 @@ public sealed partial class Delivery
             {
                 lock (sync)
                     if (Standing(id, run.Candidate.Commit))
-                        Append(id, said.Outcome == Outcome.Red ? new Red(said.Requirement, said.Findings ?? "", run.Candidate.Commit)
+                        Append(id, said.Outcome == Outcome.Red || said.Outcome == Outcome.Refused && said.Answerer == IReviews.Root ? new Red(said.Requirement, said.Findings ?? "", run.Candidate.Commit)
                             : new Stopped($"{said.Requirement} did not pass: {said.Outcome}", Said: DeliveryWords.Parted(DeliveryWords.StopHolder, ("requirement", DeliveryWords.Requirement(Named(needs, said.Requirement))), ("outcome", said.Outcome.Worded()))));
                 continue;
             }
@@ -96,7 +96,7 @@ public sealed partial class Delivery
     async Task<bool> AskReviewAsync(string id, RunState run, string requirement, string role, string why, string ifYes = "", string ifNo = "", CancellationToken ct = default)
     {
         var commit = run.Candidate!.Commit;
-        var request = await options.Reviews.AskAsync(new RunId(id), new RepoId(run.Taken.Repo), commit, role, why, ct, ifYes, ifNo, paths: run.Paths, makers: Makers(id));   // the vacancy carries one nobody holds
+        var request = await options.Reviews.AskAsync(new RunId(id), new RepoId(run.Taken.Repo), commit, role, why, ct, ifYes, ifNo, paths: run.Paths, makers: Makers(id), requirement: requirement);   // the vacancy carries one nobody holds
         lock (sync)
         {
             if (Standing(id, commit)) Append(id, new Requested(requirement, request, commit));   // the open request waits on its answer
@@ -147,8 +147,9 @@ public sealed partial class Delivery
         }
     }
 
-    /// <summary>Ends the check's request with its outcome, findings, tier and who answered, unless the run moved on meanwhile. Separation lives here, in the one function that ends a check: an answer from a
-    /// session that made the work is refused, never a pass. A red is written for the builder.</summary>
+    /// <summary>Ends the check's request with its outcome, findings, tier and who answered, unless the run moved on meanwhile. Separation is applied here, where the run's candidate's check ends (the merged tree's check, an
+    /// orphan and a withdrawal end theirs by the unit's own job, which is never a maker's): an answer from a session that made the work is refused, never a pass. The reader's minted session is
+    /// not handed to the inquirer (`InquiryAsk` carries no actor, and a new field is a new port), so this guards the identity the unit minted, not the process that read. A red is written for the builder.</summary>
     bool EndCheck(string id, string request, Need need, Candidate asked, Result result, Actor by)
     {
         lock (sync)   // the look and the end are one step: a submit cannot come between them

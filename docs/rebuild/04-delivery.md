@@ -106,7 +106,7 @@ proof nor the proof of the merge result sees them differ, and a generated file t
   takes `AGENTS.md` from the line, so a check's script or the brief is theirs to name). A record with no such row asks the owner for nothing.
 
 Five outcomes, each with its next party: `Pass` → the next requirement; `Red` → Build, with the findings (unit 5 tells the
-builder); `Refused` and `TimedOut` → root's card at once (D398: no other answerer is tried; yes passes the check, no is a red to Build, any other answer stops the run and returns its copy); `Broken` → asked again
+builder); `Refused` and `TimedOut` → root's card at once (D398: no other answerer is tried; yes passes the check, no (the card's, or the console's refusal) is a red to Build, and a timeout stops the run and returns its copy); `Broken` → asked again
 after 1, 4 and 16 minutes, then root's. Every check is one bus request of kind `check` that Delivery opens and ends, its subject `<repo>/<name>@<tree or change>`; a review is one Work opens and ends, its question behind. After a restart, a check still open is ended `Broken` (one the bus ended at its term counts so too), and a reply written before the kill is read again with nothing more written: there is no receipt. A review is about one candidate (its subject the run and the commit): a new candidate's is its own, and the run ends the requests of the one it superseded (and of a run that ended) as withdrawn, which withdraws a review's question where it is still unanswered, so an answer
 about one candidate never passes the next and none is left open.
 

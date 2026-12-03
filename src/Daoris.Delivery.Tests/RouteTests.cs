@@ -137,7 +137,7 @@ public class RouteTests
             Recheck(rig, run);   // the decision's wait is rechecked too
             await rig.UntilFact(run, f => f is Returned);
             Assert.Equal(merged, Assert.Single(rig.All(run).OfType<Landed>()).Witness);
-            Assert.Equal(Delivery.Withdrawn, rig.Reviews.RequestOf("supervisor", commit).End!.Evidence);   // the landing withdrew it
+            Assert.Equal(Delivery.Withdrawn, rig.Reviews.RequestOf("supervisor", commit, "land").End!.Evidence);   // the landing withdrew it
         }
         Assert.Equal([RouteCall.Perform, RouteCall.State], ((StatedRoutes)rig.Routes!).Asked);   // never asked again: the wait has ended
     }

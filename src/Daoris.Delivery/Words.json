@@ -18,6 +18,7 @@
   "delivery.evidence.check": { "en": "Checked by {by} in a proof copy of its own, never the builder's", "zh": "由{by}在单独的验证副本中检查，而不是在构建者的副本中" },
   "delivery.evidence.agent": { "en": "Read by {by}", "zh": "由{by}检查" },
   "delivery.evidence.holder": { "en": "Answered by the role's holder", "zh": "由角色持有者回答" },
+  "delivery.evidence.review": { "en": "Answered by {by}", "zh": "由{by}回答" },
   "delivery.run.title": { "en": "Delivery run · attempt {attempt}", "zh": "交付 · 第 {attempt} 次尝试" },
   "delivery.run.commit": { "en": "commit {commit}", "zh": "提交 {commit}" },
   "delivery.process.running": { "en": "Check process running", "zh": "检查进程运行中" },

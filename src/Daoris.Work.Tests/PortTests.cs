@@ -105,7 +105,7 @@ public class PortTests
         work.Bus.End(withdrawn, Outcome.Refused, "withdrawn", work.Asker(), evidence: "withdrawn");   // its asker no longer wants it
 
         using var bound = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-        while (!Asked(work, withdrawn).Taken) await Task.Delay(20, bound.Token);   // the unit hears the end
+        await work.Bus.WaitAsync(new Wait(Timer: Asked(work, withdrawn).Timer), bound.Token);   // the unit hears the end: it withdraws the question and cancels its deadline
         Assert.Equal(Outcome.Refused, (await work.AnsweredAsync(new QuestionId(Asked(work, withdrawn).Id), Ct)).Outcome);   // a withdrawn question reads as refused
         Assert.Equal(Outcome.Pass, Asked(work, answered).Answer!.Outcome);
     }

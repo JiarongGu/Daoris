@@ -244,6 +244,14 @@ sealed class Questions
         catch (WorkRefusedException) { }   // answered, or moved on, meanwhile
     }
 
+    /// <summary>A kill between a question's answer (or its withdrawal) and the end of its review request leaves the request open: at the start it is ended with what the question recorded.</summary>
+    public void Reconcile()
+    {
+        foreach (var q in Fold().Where(q => q.Review is not null && (q.Answer is not null || q.Taken)))
+            if (bus.Request(q.Review!) is { End: null })
+                _ = q.Answer is { } a ? bus.End(q.Review!, a.Outcome, a.Words, actors.Get(a.By) ?? self, a.Tier) : bus.End(q.Review!, Outcome.Refused, Withdrawn, self);
+    }
+
     /// <summary>The asker's receipt, written by its own actor once it has acted on the answer: the next ask with the question's key is a new question.
     /// Taken before its answer came (what it asked about has changed), the question is withdrawn: the request it stands at ends and its deadline is
     /// cancelled, so every wait on it ends and nobody answers it. True when this wrote it; false when it was taken already.</summary>
