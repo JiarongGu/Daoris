@@ -73,7 +73,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
         rows = new DeliveryRows(BuildRows, SendBackAsync, (id, by) => options.Permits.Holds(by, Acts.Close, options.Seats.PlaceOf(new RepoId(Fold(id).Land.Repo))), clock);
         woken = options.Bus.Subscribe(new Subscriber("delivery", [WakeKind[..WakeKind.IndexOf('@')]], (told, _) =>
         {
-            Wake(told.Subject);   // the act landings on its own: a check may take a quarter of an hour, past any handler's bound
+            Wake(told.Subject);   // the act runs on its own: a check may take a quarter of an hour, past any handler's bound
             return Task.CompletedTask;
         }));
     }
@@ -117,20 +117,20 @@ public sealed partial class Delivery : IDelivery, IDisposable
         var state = Fold(session.Value);
         if (state.Stopped is null && state.Landed is null) Append(session.Value, new Stopped(reason));
         lock (sync) { if (stops.TryGetValue(session.Value, out var running)) running.Cancel(); }   // ends the check's process tree, or the reader
-        await ActAsync(session.Value, ct);   // an act in flight acts once more when what it landings has ended
+        await ActAsync(session.Value, ct);   // an act in flight acts once more when what it runs has ended
     }
 
-    /// <summary>The requirement of the red the owner's stop of a session writes.</summary>
+    /// <summary>The requirement of the red a press that sends a candidate back writes.</summary>
     public const string OwnerStop = "stopped";
 
-    /// <summary>A press that stops a session, by whoever pressed it: its candidate goes back to its builder as a red naming who stopped it, what proves or lands it ends, and what it asked is withdrawn. The session
-    /// goes on with the session's next commit; only the line's own stop ends the session.</summary>
+    /// <summary>A press on a landing, by whoever pressed it: its candidate goes back to its builder as a red naming who sent it back, what proves or lands it ends, and what it asked is withdrawn. The session
+    /// goes on with the session's next commit: the session is not stopped; only the line's own stop ends it.</summary>
     async Task SendBackAsync(string id, Actor by, CancellationToken ct)
     {
         if (Fold(id) is { Stopped: null, Landed: null, Red: null, Candidate: { } candidate })
         {
             var who = options.Permits.IsRoot(by) ? "The owner" : by.Role ?? by.Id;   // worded by who pressed
-            Append(id, new Red(OwnerStop, $"{who} stopped this session before it landed. Go on as {who} says next; whatever you commit is submitted again.", candidate.Commit));
+            Append(id, new Red(OwnerStop, $"{who} sent this candidate back before it landed. The session goes on: whatever you commit is submitted again.", candidate.Commit));
         }
         lock (sync) { if (stops.TryGetValue(id, out var running)) running.Cancel(); }   // ends the check's process tree, or the reader
         await ActAsync(id, ct);   // takes what the session asked, owed now
@@ -155,13 +155,13 @@ public sealed partial class Delivery : IDelivery, IDisposable
     /// <summary>Acts once at each landing: what the start does, so each open landing is judged once; a wake does it for one landing.</summary>
     public async Task LookAsync(CancellationToken ct)
     {
-        await Task.WhenAll(RunIds().Select(id => ActAsync(id, ct)));
+        await Task.WhenAll(LandingIds().Select(id => ActAsync(id, ct)));
         rows.Refresh();
     }
 
     // ---- acts ----
 
-    /// <summary>A wake of one landing: its act landings on its own, or once more after the one in flight.</summary>
+    /// <summary>A wake of one landing: its act runs on its own, or once more after the one in flight.</summary>
     void Wake(string id) => _ = ActAsync(id, life.Token).ContinueWith(t => _ = t.Exception, TaskContinuationOptions.NotOnRanToCompletion);
 
     /// <summary>The landing's act, or the one in flight, which then acts once more: it ends when nothing woke the landing while it acted. It acts for the unit's
@@ -288,7 +288,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
     LandingState Fold(string id) => LandingState.Of(Log(id).Read().Select(e => (e.At, e.Fact)), Lookup);
 
     /// <summary>The landings: the logs whose first fact is `Land`. A log of an earlier build opens with something else, and is no landing: it is not acted on, timed or drawn.</summary>
-    IEnumerable<string> RunIds() =>
+    IEnumerable<string> LandingIds() =>
         Directory.Exists(folder) ? Directory.GetFiles(folder, "*.jsonl").Select(f => Path.GetFileNameWithoutExtension(f)).Where(id => Log(id).Read().FirstOrDefault().Fact is Land) : [];
 
     void Append(string id, LandingFact fact) => Told(id, Log(id).Append(fact), fact);
@@ -351,7 +351,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
     {
         var built = new List<Row>();
         var left = new HashSet<string>();
-        foreach (var id in RunIds())
+        foreach (var id in LandingIds())
         {
             LandingState landing;
             try { landing = Fold(id); }

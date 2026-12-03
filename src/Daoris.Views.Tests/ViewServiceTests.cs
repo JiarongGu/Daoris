@@ -72,7 +72,7 @@ public class ViewServiceTests
 
         var rows = service.Compose("ask/a1", service.Since, 50);
 
-        Assert.Equal(["landing-1"], rows["session/q1"].Children);
+        Assert.Equal(["landing-1"], rows["session-card/q1"].Children);
         Assert.Equal(Shape.Landing, rows["landing-1"].Shape);
         Assert.Contains("landing-1/checks", rows.Keys);
     }

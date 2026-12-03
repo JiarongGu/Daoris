@@ -116,7 +116,7 @@ public class DeliveryTests
         Assert.Null((await rig.Delivery.Rows.PressAsync(new Press(session.Value, "stop", null, null, by), Bound)).Refusal);
 
         var findings = Assert.Single(rig.All(session).OfType<Red>()).Findings;
-        Assert.Equal((owner, !owner), (findings.StartsWith("The owner stopped"), findings.StartsWith("assistant stopped")));
+        Assert.Equal((owner, !owner, false), (findings.StartsWith("The owner sent"), findings.StartsWith("assistant sent"), findings.Contains("stopped")));   // only the candidate went back: the session goes on
     }
 
     [Fact]

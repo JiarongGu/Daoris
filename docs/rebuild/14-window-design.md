@@ -198,7 +198,7 @@ One CSS file beside each component, in tokens only. A layer imports only the lay
 | `row-list`, `section` | empty, loading, with earlier entries | reused |
 | `decision-card` (mark and who asks, title, what each answer does and where to look, evidence, acts) | waiting, sending, refused, settled, withdrawn | reused, restyled; also draws a proposal |
 | `transcript` (said-owner, said-agent, tool fold, step rule, read mark) | empty, live, ended | new; replaces the story's `row-line`s |
-| `run-card` (a delivery run: head, one line per requirement, findings under it) | running, passed, failed, waits on you, older attempt folded | new |
+| `landing-card` (a landing: head, one line per requirement, findings under it) | running, passed, failed, waits on you, older attempt folded | new |
 | a session row (a session's row in an ask: a `row-line`, `nested`, with its landing's card drawn under it, no component of its own) | as the line's | new (slice 10) |
 | `composer` (words, picks, send; a folder press for a repository) | empty, typing, sending, refused, nothing to pick, queued words | replaces `composer` and its `forms` table: the row's children say what to pick |
 | `account-card` (state, limits, acts) and `sign-in` (the three steps, the phases, link and code, the tool's own output) | signed out, signing in (each phase), ready, at a limit, off, failed | built (slice 5) as `account-card`, whose phase list is the sign-in's steps; the three steps of adding are the account composer (agent, name, which home), and the link and code wait |
@@ -316,7 +316,7 @@ Each is small, visible in the window, tests first where it has a behaviour, and 
 | # | Slice | What the owner sees | Net lines |
 |---|---|---|---|
 | 1 | **Tokens and shell.** Port the tokens and base rules; atoms restyled; `shell` with the activity bar, the sidebar and the status bar from `place/shell` and region rows; theme by `data-theme`. The CSS check: no value outside `tokens.css`. | The new frame, light and dark, the same places inside it | +700 |
-| 2 | **Transcript.** Shapes for story rows; `prose`, `fold`, `said-head`, `transcript`, `run-card`; follow-the-foot scrolling; `reading` template. | A session reads as a conversation with its run inline | +800 |
+| 2 | **Transcript.** Shapes for story rows; `prose`, `fold`, `said-head`, `transcript`, `landing-card`; follow-the-foot scrolling; `reading` template. | A session reads as a conversation with its landing inline | +800 |
 | 3 | **Decision card and acts.** Restyle; the held press's fill; `note`, `toasts`; settled and withdrawn states. | Answering feels finished, on Home and in a session | +300 |
 | 4 | **Home and the composer.** One `composer` with `pick`; Home's sections, greeting, *Caught up*; `side-list` with the sections. | Open the window, type, follow | +450 |
 | 5 | **Studio and the account flow.** `account-card`, `sign-in`, `phase-list`, repository lines; Agents sends phase rows; a per-account switch (built). The account's plan, windows and *Read again* move to slice 15; rename and grouping by agent come later; the link and device code before Codex accounts. | Add an account in three steps and watch it sign in (its allowance reading is slice 15) | +850 |

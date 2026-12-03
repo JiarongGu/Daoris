@@ -225,7 +225,7 @@ sealed class Rig : IDisposable
 
     public string Home(string name) => Scratch.Sub("home-" + name);
 
-    public string RunFolder(SessionId session) => Path.Combine(Scratch.Sub("state"), "landings", session.Value);
+    public string LandingFolder(SessionId session) => Path.Combine(Scratch.Sub("state"), "landings", session.Value);
 
     public FactLog<LandingFact> Log(SessionId session) => new(Path.Combine(Scratch.Sub("state"), "landings"), session.Value, Clock);
 

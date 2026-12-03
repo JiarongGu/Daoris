@@ -119,7 +119,7 @@ public sealed record Retrying(int Part, int Try, DateTimeOffset At) : LineFact;
 public sealed record Stopped(string Reason, Daoris.Kernel.Rows.Words? Said = null, string? By = null, string? Actor = null) : LineFact;
 /// <summary>The builder said, through its `done` tool, that its ask needs no commit, and why: no word asks it to commit after.</summary>
 public sealed record SaidDone(string Why) : LineFact;
-/// <summary>A stopped line's run is stopped, its copy returned and its session declined.</summary>
+/// <summary>A stopped line's landing is stopped, its copy returned and its session declined.</summary>
 public sealed record Released : LineFact;
 /// <summary>The landing put the candidate on the line at this tip; the session is not closed until Closed. Before is the line's tip before it landed, where the
 /// landing knows it.</summary>

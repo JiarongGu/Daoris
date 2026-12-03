@@ -56,15 +56,23 @@ public class AskPlaceTests
 
         Assert.Equal(["session-group/a1/api", "session-group/a1/docs"], Section(page, "section/sessions").Members);
         var group = Extra(page, "session-group/a1/api");
-        Assert.Equal((Shape.Region, "api", "session/q1,session/q3"), (group.Shape, group.Title.Authored, string.Join(",", group.Children)));   // in the order the sessions were published
-        var session = Extra(page, "session/q1");
+        Assert.Equal((Shape.Region, "api", "session-card/q1,session-card/q3"), (group.Shape, group.Title.Authored, string.Join(",", group.Children)));   // in the order the sessions were published
+        var session = Extra(page, "session-card/q1");
         Assert.Equal(("Add export", RowState.Working, "session/q1", "landing-1", "line.detail", Noon.AddMinutes(3)), (session.Title.Authored, session.State, session.Opens, string.Join(",", session.Children), session.Detail!.Words!.Key, session.Since));   // the landing is named, not copied; the moment is the line's
-        Assert.DoesNotContain(page.Extra, r => r.Id == "session/q1/run");
+        Assert.DoesNotContain(page.Extra, r => r.Id == "session-card/q1/run");
         var closed = Places.Of("ask/a1", Rows().Select(r => r.Id == "session/q1" ? r with { State = RowState.Done } : r).ToArray(), Noon, Places.Tail);
-        var over = Extra(closed, "session/q1");   // a closed session drops the line's detail and evidence and takes the session's
+        var over = Extra(closed, "session-card/q1");   // a closed session drops the line's detail and evidence and takes the session's
         Assert.Equal((RowState.Done, null, null, Noon.AddMinutes(1), "session/q1"), (over.State, over.Detail, over.WaitsOn, over.Since, over.Opens));
-        var bare = Extra(page, "session/q2");   // no line yet: the session's own state and wait, nothing to open, no landing
+        var bare = Extra(page, "session-card/q2");   // no line yet: the session's own state and wait, nothing to open, no landing
         Assert.Equal((RowState.Working, null, null, 0), (bare.State, bare.WaitsOn, bare.Opens, bare.Children.Count));
+    }
+
+    [Fact]
+    public void No_row_the_page_makes_shares_an_id_with_another_it_makes_or_with_an_input_row()
+    {
+        var made = Page(Rows()).Extra.Select(r => r.Id).ToList();
+
+        Assert.Equal((made.Count, 0), (made.Distinct().Count(), made.Intersect(Rows().Select(r => r.Id)).Count()));
     }
 
     [Fact]

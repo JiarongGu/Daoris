@@ -146,7 +146,7 @@ accounts, repositories and plugins are untouched. The owner says the words again
 
 **What an old home loses (landing (b), as built):** Work's ledger. Between (a) and (b) its asks and quests (ids `q-…`) were still read and a taken one started
 again as a new session; (b) reads neither `asks.jsonl` nor `quests.jsonl`, so every ask, every quest (taken ones included) and the asks page's rows of them are
-gone, so the host's start restarts no session of an old home. `Lines.Restore` asks the ledger: a line in flight in an (a)-era home has no open session in the new ledger, so it is held, resumed by nothing, and a look of it (a saved timer, an account change) opens nothing (it did fault on its exit, a wait retried every sixteen minutes, until the restart walk asked the ledger once). "Land with no session in flight" is still the guard; an old
+gone, so the host's start restarts no session of an old home. `Lines.Restore` asks the ledger once: a line in flight in an (a)-era home has no open session in the new ledger, so it is held, resumed by nothing, and a look of it (a saved timer, an account change) opens nothing (it did fault on its exit, a wait retried every sixteen minutes, until the restart walk asked the ledger once). "Land with no session in flight" is still the guard; an old
 home is emptied of in-flight lines first. The old files stay on disk for the developer to delete, and the owner says the words again.
 
 **Landing (b), as built, and the word clean-up after (c).** (b) left `started` carrying `title`, `brief` and `askWords`, and the lane, row and page ids with their old
@@ -159,9 +159,10 @@ the asks page's row is `session/<id>` of kind `session` (`Shape.Session`, group 
 asked as `session:<id>`. The rest is as written: the ledger is `said`, `opened`, `exited` in one `ledger.jsonl`; `Lines` refuses to start a session that exited (the
 take's one other job); `Shape.Need` and the `need` and `proof` rows went with the page's `need.tsx`.
 
-**What an old home loses (the word clean-up, as built):** the window's remembered row ids of the old names (`quest/…`, `lane/…`, kind `run`), and a pending question's
-asker `line:<id>` (a question asked since is `session:<id>`); no reader for either. A session log written before it reads on: the reader ignores the three copies in its
-`started`.
+**What an old home loses (the word clean-up, as built):** a pending question's asker `line:<id>` (a question asked since is `session:<id>`); no reader for it. A session
+log whose session the ledger lacks (an older home's, from before (b)) is skipped by `Lines.Restore`, which reads the ledger once for all of them: the line is not held, not
+drawn and not tidied; delete such files by hand (`lines/sessions/`). A session log written since (b), whose `started` still holds the three copies, reads on: the reader
+ignores them.
 
 **What an old home loses (landing (c), as built):** a landing log written before it (first fact `taken`, last `returned`) is not read: it has no `land`, so its row is
 not drawn and nothing acts on it, and a landing that was still proving is not landed. Delete such files by hand (`delivery/landings/`), as with the earlier ones. A copy

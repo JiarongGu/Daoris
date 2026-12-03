@@ -109,7 +109,7 @@ public sealed class Intake : IDisposable
             if (decision.Effect == Effect.Deny) continue;   // denied: the piece is not published, and nobody is asked
             var owner = decision.Resolver == Gate.Owner;
             var question = new Question($"{asked.Asker}/{piece.Title}", "none", owner ? null : decision.Resolver, owner, $"Publish a piece of the ask in {piece.Repo}, a repository the owner did not name: {piece.Title}",
-                $"the quest is published in {piece.Repo} and its line starts", $"the piece is not published; where no piece of the ask is, the ask becomes one quest for {routing.Named}",
+                $"the session is published in {piece.Repo} and its line starts", $"the piece is not published; where no piece of the ask is, the ask becomes one session for {routing.Named}",
                 "the ask's row on the Asks page", "the intake's routing of the ask", work.PastVacancy(time.Now), ask.Value)
             {
                 Place = place, ActKind = Call.Part, Principal = Role, Detail = piece.Brief, Evidence = $"{piece.Title}\n{piece.Brief}",   // the owner decides on the piece as the intake wrote it

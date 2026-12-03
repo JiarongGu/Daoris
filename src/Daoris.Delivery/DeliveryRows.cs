@@ -79,7 +79,7 @@ internal sealed class DeliveryRows(Func<IReadOnlyList<Row>> build, Func<string, 
 
     static readonly IReadOnlyList<Act> Stops = [new Act("stop", DeliveryWords.Say(DeliveryWords.ActStop), true)];
 
-    /// <summary>What works for the landing, as actors the rail lists with the others: the process of the check that landings now (kind "process", with the landing's stop) and the
+    /// <summary>What works for the landing, as actors the rail lists with the others: the process of the check that runs now (kind "process", with the landing's stop) and the
     /// agent that reads (kind "reader"; the tier that ran once it has answered). Each is about the landing's session, like its requirements.</summary>
     public static IReadOnlyList<Row> Actors(string id, LandingState landing, IReadOnlyList<Need> requirements, Func<RequestState, string?> agent)
     {

@@ -11,7 +11,7 @@ public sealed partial class Delivery
 {
     const int FindingLines = 40;
 
-    /// <summary>The builder's `run_check`: a check the repository declares at the main checkout's committed head (as a landing landings it, never the copy's own
+    /// <summary>The builder's `run_check`: a check the repository declares at the main checkout's committed head (as a landing runs it, never the copy's own
     /// `daoris.json`), by name, run by the one check runner in the path the session passes (its copy), under the machine's `heavy` places where it is heavy; the timeout covers the wait
     /// for that place too. Its output is bounded as <see cref="ToolOutput"/> says and kept nowhere else: no log, so a landing's row never shows a check's as its
     /// check's. A name the line does not declare is refused, naming those it does.</summary>
@@ -74,7 +74,7 @@ public sealed partial class Delivery
         }
     }
 
-    /// <summary>Whether the candidate's own declaration (its copy's `daoris.json`) names the check otherwise, or not at all: it still landings as the line declares it.</summary>
+    /// <summary>Whether the candidate's own declaration (its copy's `daoris.json`) names the check otherwise, or not at all: it still runs as the line declares it.</summary>
     static bool Moved(Check check, string copyPath)
     {
         try

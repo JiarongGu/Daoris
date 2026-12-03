@@ -57,7 +57,7 @@ public class ProveTests
         var red = rig.All(session).OfType<Red>().Single();
         var lines = red.Findings.Split('\n');
         Assert.Equal(("checks", 40, "line 22", "broken: no ok.txt"), (red.Requirement, lines.Length, lines[0], lines[^1]));
-        Assert.Contains("line 1", File.ReadAllText(Directory.GetFiles(rig.RunFolder(session)).Single()));   // the whole output is kept
+        Assert.Contains("line 1", File.ReadAllText(Directory.GetFiles(rig.LandingFolder(session)).Single()));   // the whole output is kept
         Assert.Equal((Step.Red, ""), (rig.Delivery.Judge(session).Step, rig.Delivery.Judge(session).On));
         Assert.IsType<Red>((await rig.Facts(session, 4))[3]);   // what a Watch hands the builder
 
@@ -94,7 +94,7 @@ public class ProveTests
         var other = await leases.TakeAsync("heavy", 1, "someone else", "tests", "other", Bound);
         var looking = rig.Delivery.LookAsync(Bound);
         while (leases.Of("heavy").Count < 2) await Task.Delay(50, Bound);
-        Assert.False(Directory.Exists(rig.RunFolder(session)) && Directory.GetFiles(rig.RunFolder(session)).Length > 0);   // not started without a place
+        Assert.False(Directory.Exists(rig.LandingFolder(session)) && Directory.GetFiles(rig.LandingFolder(session)).Length > 0);   // not started without a place
         Assert.Empty(Asks(rig, session, "checks"));   // and its deadline has not begun
         await other.DisposeAsync();
         await looking;
@@ -533,7 +533,7 @@ public class ProveTests
         var session = new SessionId("work"); var path = (await rig.Take(session)).Path;
         File.WriteAllText(Path.Combine(path, "daoris.json"), """{ "checks": [ { "name": "checks", "run": "node -e 0" } ] }""");
         var red = await rig.Delivery.CheckAsync(session, Rig.Id, path, "checks", TimeSpan.FromMinutes(1), Bound);
-        Assert.Equal((Outcome.Red, "broken: no ok.txt", false), (red.Outcome, red.Output.Split('\n')[^1], Directory.Exists(rig.RunFolder(session))));
+        Assert.Equal((Outcome.Red, "broken: no ok.txt", false), (red.Outcome, red.Output.Split('\n')[^1], Directory.Exists(rig.LandingFolder(session))));
         rig.Commit("work", "ok.txt", "");
         Assert.Equal(Outcome.Pass, (await rig.Delivery.CheckAsync(session, Rig.Id, path, "checks", TimeSpan.FromMinutes(1), Bound)).Outcome);
         Assert.Contains("checks", (await Assert.ThrowsAsync<ArgumentException>(() => rig.Delivery.CheckAsync(session, Rig.Id, path, "deploy", TimeSpan.FromMinutes(1), Bound))).Message);

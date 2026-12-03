@@ -29,7 +29,7 @@
   "delivery.setup.stop.unparsed": { "en": "daoris.json cannot be read: {why}", "zh": "无法读取 daoris.json：{why}" },
   "delivery.stop.holder": { "en": "{requirement} did not pass: {outcome}", "zh": "{requirement}未通过：{outcome}" },
   "delivery.stop.conflict": { "en": "The change conflicts with {line} in {paths}, and the decision was no", "zh": "改动与 {line} 在 {paths} 处冲突，决定是不再重试" },
-  "delivery.stop.abandoned": { "en": "The route abandoned the landing ({why}), and the decision was no", "zh": "路由放弃了这次合入（{why}），决定是不再重试" },
+  "delivery.stop.abandoned": { "en": "The route abandoned the landing ({why}), and the decision was no", "zh": "路由放弃了这次并入（{why}），决定是不再重试" },
   "delivery.requirement.review": { "en": "The {name} review", "zh": "{name} 审阅" },
   "delivery.requirement.check": { "en": "The {name} check", "zh": "{name} 检查" },
   "delivery.setup.stop.not-git": { "en": "{path} is not a git checkout", "zh": "{path} 不是 git 检出" },

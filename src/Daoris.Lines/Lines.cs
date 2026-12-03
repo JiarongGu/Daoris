@@ -65,13 +65,13 @@ public sealed class Lines : IDisposable
     void Restore()
     {
         if (!Directory.Exists(Folder)) return;
-        var open = Options.Work.Open().Select(o => o.Session.Value).ToHashSet();
+        var (open, told) = (Options.Work.Open().Select(o => o.Session.Value).ToHashSet(), Options.Work.Told());
         foreach (var file in Directory.GetFiles(Folder, "*.jsonl"))
         {
             var session = Path.GetFileNameWithoutExtension(file);
             var log = new FactLog<LineFact>(Folder, session, Clock);
             if (log.Read().FirstOrDefault().Fact is not Started started) continue;
-            if (Options.Work.SessionOf(new SessionId(session)) is not { } words) continue;   // a log whose session the ledger does not hold has nothing to carry on
+            if (!told.TryGetValue(session, out var words)) continue;   // a log whose session the ledger does not hold has nothing to carry on
             lines[session] = new Line(this, session, words, new CopyLease(started.CopyId, new RepoId(started.Repo), session, started.CopyPath), log);
         }
         foreach (var line in lines.Values.Where(l => open.Contains(l.Id) || l.State.Over || l.State.Landing is not null)) line.Resume();   // an over or landed line still closes and tidies what a kill left
@@ -169,7 +169,7 @@ public sealed class Lines : IDisposable
 
     async Task<SessionId> StartNewAsync(SessionId session, RepoId repo, CancellationToken ct)
     {
-        if (Options.Work.SessionOf(session) is not { } words || !Options.Work.Open().Any(o => o.Session == session)) throw new InvalidOperationException($"{session.Value} has exited: it is not started");
+        if (!Options.Work.Told().TryGetValue(session.Value, out var words) || !Options.Work.Open().Any(o => o.Session == session)) throw new InvalidOperationException($"{session.Value} has exited: it is not started");
         var declared = Options.Delivery.LineOf(repo);
         var copy = await Options.Copies.TakeAsync(new CopyRequest(repo, session.Value, declared, session.Value), ct);   // the session's own copy: holder and branch are its id; a start heard again finds it held
         var line = new Line(this, session.Value, words, copy, new FactLog<LineFact>(Folder, session.Value, Clock));

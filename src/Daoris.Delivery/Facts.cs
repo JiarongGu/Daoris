@@ -24,7 +24,7 @@ public sealed record Submitted(Candidate Candidate, IReadOnlyList<string>? Paths
 /// and ends it). Its answerer, deadline, outcome, findings, tier and time are the request's and its reply's; this is all the landing keeps of it.</summary>
 public sealed record Requested(string Requirement, string Request, string Commit) : LandingFact;
 /// <summary>The act ends for this candidate, and the session is told: what the requirement found; Question, where a decision's yes sent it (the request that carried it). Moved: a check red on a
-/// candidate whose own `daoris.json` declares that check otherwise, which landings as the line declares it all the same. The requirement `stopped` is the owner's stop of the landing.</summary>
+/// candidate whose own `daoris.json` declares that check otherwise, which runs as the line declares it all the same. The requirement `stopped` is the owner's stop of the landing.</summary>
 public sealed record Red(string Requirement, string Findings, string Commit = "", string? Question = null, bool Moved = false, bool Review = false) : LandingFact;
 /// <summary>Why code could not act at a step; written once per reason, so its time is when the wait began.</summary>
 public sealed record Blocked(Step Step, string On, string Why, IReadOnlyList<string> Paths) : LandingFact;
@@ -97,13 +97,13 @@ internal sealed record LandingState(
         var deciding = new List<string>();
         foreach (var (at, fact) in facts)
         {
-            if (fact is Land land && state is null)   // the first `Land` is the act; a second is ignored and never resets what the landing folded
+            if (fact is Land land)   // LandAsync writes one `Land`, under its lock, and it opens the fold
             {
                 state = new LandingState(land, at, null, at, [], new Dictionary<string, Given>(), [], null, at, null, at, null, at, null, at, null, at);
                 (asked, candidates, live, deciding) = ([], [], [], []);
                 continue;
             }
-            if (state is null || fact is Land) continue;
+            if (state is null) continue;
             if (fact is not (Blocked or Daoris.Delivery.Deciding)) state = state with { Block = null };
             var current = state.Candidate?.Commit;
             switch (fact)

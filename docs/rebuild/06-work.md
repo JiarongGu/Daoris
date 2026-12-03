@@ -75,7 +75,7 @@ public interface IWork
     Task AnswerAsync(QuestionId id, Outcome outcome, string words, Actor by, CancellationToken ct, string? tier = null);
     Task<QuestionAnswer> HeardAsync(Asked asked, CancellationToken ct);        // the reply of its request; TimedOut at its deadline
     Task<bool> WithdrawAsync(Asked asked, Actor asker, CancellationToken ct);  // the asker needs it no more: its requests end, refused
-    IRowSource Rows { get; }                                                     // kinds `ask`, `quest`, `question`, `holder`
+    IRowSource Rows { get; }                                                     // kinds `ask`, `session`, `question`, `holder`
 }
 ```
 
@@ -160,7 +160,7 @@ its inquiry as its own session and must be the one bound to the question.
   when none (a holder that failed leaves it vacant, nobody above is asked in its place), then the final exit.
 - The owner answers through `AnswerAsync` as the owner's actor; for M1 that is a press typed at the seat, the console that runs the Host
   (the shell's window comes in wave 4).
-- Rows: `ask` (what was said, since when, its sessions as children, how many of them ended), `quest` (a session: working until it exits, Done when it landed or had nothing to land, Off when given up; its repository as its `Class`; nothing waits for a taker), `question` (Waiting
+- Rows: `ask` (what was said, since when, its sessions as children, how many of them ended), `session` (a session: working until it exits, Done when it landed or had nothing to land, Off when given up; its repository as its `Class`; nothing waits for a taker), `question` (Waiting
   on its role's holder; NeedsYou while vacant, its deadline the vacancy's end and no act, and when the owner's, with its deadline and the acts `yes` / `no`), its title the question's own words and its answer's detail the outcome, who answered (an actor worded by `Describe`, never its id) and the holder's words, with the prompt Daoris put to a holder (bound with it, cut at 2,000 characters and written to the question log once for a holder; the holder's reply that merely repeats it is not quoted; an intake's lists its repositories by name, never by folder, which ride only the prompt sent to the agent) as a child row of kind `prompt` and shape `Well` (its title the words "what the holder was told", its detail the prompt) that the card folds under a press, only a child of that shape, and `holder` (an `Agent` row about the line a role question stands at, Working while the question stands: the role, the agent and account it is cast to,
   the tier it runs at; it goes with the answer). Words in
   `src/Daoris.Work/Words.json`.

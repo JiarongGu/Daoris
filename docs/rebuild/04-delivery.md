@@ -154,20 +154,20 @@ withdraws the question. `Landed` is written on Copies' proof alone, never on the
 
 ## Rows
 
-Kind `landing`, one per open landing and one per landing finished in the last day: Title the session (authored); State Working
+Kind `landing`, one per open landing and one per landing finished in the last day: Title `delivery.landing.title` ("Landing · attempt {attempt}"), Detail `delivery.landing.commit`; State Working
 (Prove, Land under way), Waiting (a requirement's answer or a lease, with its place), NeedsYou (an owner
 requirement, a spent conflict or an abandoned route, each a decision), Done, Failed (stopped); `WaitsOn`, `Since`, `Deadline` from the judge; acts `stop` (confirm) while a candidate is in hand
 (Prove, Land): the owner's stop sends it back to the session as a `Red` (`stopped`), ending what proves or lands it and withdrawing what it asked (a red clears the open
 ask); only the line's stop ends a landing (`StopAsync`). The last look before the line is written (`Standing`) and the merge's checks both find such a red and land
-nothing. A run stopped with nothing delivered is Off, not Failed. Children: one
+nothing. A landing stopped with nothing delivered is Off, not Failed. Children: one
 row per requirement (kind `requirement`), each with its outcome and evidence (which agent and tier read it, which check
-ran, and when), and each names its session by `Subject`; the requirement a check runs for offers `stop` (the run's). Beside them stand what works for the run, as actors the
+ran, and when), and each names its session by `Subject`; the requirement a check runs for offers `stop` (the landing's). Beside them stand what works for the landing, as actors the
 session rail lists: a row of kind `process` for the check that runs now and one of kind `reader` for the agent that reads (the tier that ran once it has answered); and, for
-each requirement a command check answered, a row of kind `output` (a `well` of the last forty lines of the output the run keeps, as its child). A run queued for its line's landing lease also has a row of kind `wait` from the moment it stands in the queue (about its session by `Subject`, its `Class` the session of the landing ahead of it, read from that run), which goes when the run holds the lease. Words in `src/Daoris.Delivery/Words.json`.
+each requirement a command check answered, a row of kind `output` (a `well` of the last forty lines of the output the landing keeps, as its child). A landing queued for its line's landing lease also has a row of kind `wait` from the moment it stands in the queue (about its session by `Subject`, its `Class` the session of the landing ahead of it, read from that landing), which goes when the landing holds the lease. Words in `src/Daoris.Delivery/Words.json`.
 
 ## Behaviours to prove (tests first, through the contract, with the stub agent and scratch repositories)
 
-1. A submitted candidate with no requirements lands, is proved on the line and lands; the run's row ends Done, and the session returns its own copy.
+1. A submitted candidate with no requirements lands, is proved on the line and lands; the landing's row ends Done, and the session returns its own copy.
 2. A red check ends the act for that candidate with the check's findings; a new commit runs the checks again; a candidate with the
    same tree reuses the verdict.
 3. A reading's `RED` returns findings; a refusal goes to root, whose refusal stops it.

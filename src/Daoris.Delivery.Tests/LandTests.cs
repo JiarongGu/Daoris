@@ -107,7 +107,7 @@ public class LandTests
     }
 
     /// <summary>A session whose first two submits conflicted and a third that does too: the tries are spent and the decision is asked.</summary>
-    static async Task<(SessionId Run, string Edit)> SpentRebases(Rig rig)
+    static async Task<(SessionId Session, string Edit)> SpentRebases(Rig rig)
     {
         var (session, commit) = await rig.Build("work", "a.txt", "theirs\n");
         var edit = rig.Repo.Commit("a.txt", "ours\n", "line edit");

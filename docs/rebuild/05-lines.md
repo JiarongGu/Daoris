@@ -41,7 +41,7 @@ public enum Level { Ordinary, Now }
 
 public sealed class Lines : IDisposable   // the unit itself: there is no interface over it, its one consumer is the host
 {
-    Task<SessionId> StartAsync(SessionId quest, RepoId repo, CancellationToken ct);   // takes the quest and its own copy, opens the builder
+    Task<SessionId> StartAsync(SessionId session, RepoId repo, CancellationToken ct);   // takes the session and its own copy, opens the builder
     Task SayAsync(SessionId line, string words, Level level, string by, CancellationToken ct);
     Task HandOverAsync(SessionId line, AgentId agent, string by, CancellationToken ct);   // the next part on another agent, briefed
     Task StopAsync(SessionId line, string reason, CancellationToken ct);

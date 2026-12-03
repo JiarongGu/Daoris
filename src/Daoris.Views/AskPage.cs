@@ -57,7 +57,7 @@ static class AskPage
                 var over = session.State is RowState.Done or RowState.Off;
                 var from = over || line is null ? session : line;   // a closed session drops the line's detail and evidence
                 var detail = over ? session.State == RowState.Off ? session.Detail : null : line?.Detail;
-                cards.AddRange(Put([Made($"session/{key}", "session", Shape.Session, session.Title, detail, from.State, over ? null : from.WaitsOn, from.Since, over ? null : from.Deadline, from.Evidence, landing is null ? [] : [landing.Id], key, line is null ? null : $"session/{key}")]));
+                cards.AddRange(Put([Made($"session-card/{key}", "session-card", Shape.Session, session.Title, detail, from.State, over ? null : from.WaitsOn, from.Since, over ? null : from.Deadline, from.Evidence, landing is null ? [] : [landing.Id], key, line is null ? null : $"session/{key}")]));
             }
             groups.AddRange(Put([Made($"session-group/{asked}/{repo.Key}", "session-group", Shape.Region, Text.Written(repo.Key), null, RowState.Idle, null, null, null, ask.Evidence, cards, asked)]));
         }
