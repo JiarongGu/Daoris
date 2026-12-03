@@ -27,19 +27,21 @@ sealed class FakeDoctrine(string[]? names = null, Action<string>? meanwhile = nu
 }
 
 /// <summary>The machine's cast as a stand-in: the repository's own rows at `machine/r`, a wider row per role at `machine`, and each write it took.</summary>
-sealed class FakeCast : ICastSetup
+sealed class FakeCast : ISeats
 {
-    public readonly Dictionary<string, Casted> Own = [], Wider = [];
-    public readonly List<(string Role, Casted? Holder)> Written = [];
+    public readonly Dictionary<string, Seat> Own = [], Wider = [];
+    public readonly List<Seat> Put = [];
+    public readonly List<string> Removed = [];
 
     public string PlaceOf(RepoId repo) => $"machine/{repo.Value}";
 
-    public CastSeat Seat(string role, RepoId repo) =>
-        new(Own.TryGetValue(role, out var own) ? new(PlaceOf(repo), own) : null, Wider.TryGetValue(role, out var wider) ? new("machine", wider) : null, false);
+    Seat? ISeats.Own(string role, RepoId repo) => Own.GetValueOrDefault(role);
+    Seat? ISeats.Wider(string role, RepoId repo) => Wider.GetValueOrDefault(role);
 
-    public bool Write(RepoId repo, IReadOnlyList<(string Role, Casted? Holder)> rows)
+    public bool Write(RepoId repo, IReadOnlyList<Seat> put, IReadOnlyList<string> removed)
     {
-        Written.AddRange(rows);
+        Put.AddRange(put);
+        Removed.AddRange(removed);
         return true;
     }
 }
@@ -154,7 +156,7 @@ public class SetupTests
         Assert.True(plan.Ready);
         Assert.Empty(plan.Files);
         Assert.Equal(StepOutcome.Done, steps.Single(s => s.Name == "casting").Outcome);
-        Assert.Equal([("builder", new Casted("claude-code", "acc-1", null, null))], cast.Written);
+        Assert.Equal([new Seat("builder", "machine/r", "claude-code", "acc-1")], cast.Put);
         Assert.Equal("mine\n", File.ReadAllText(Path.Combine(repo.Folder, "mine.txt")));
         Assert.Equal(head, repo.Git("rev-parse", "HEAD"));
     }
@@ -165,7 +167,7 @@ public class SetupTests
         using var scratch = new Scratch();
         var repo = Repo.Seeded(scratch, Declared, null);
         var cast = new FakeCast();
-        cast.Own["builder"] = new("claude-code", "acc-1", "m", null);
+        cast.Own["builder"] = new("builder", "machine/r", "claude-code", "acc-1", "m", null);
         var setup = Make(cast: cast);
         var shown = await setup.PlanAsync(Rig.Id, repo.Folder, new Dictionary<string, string?>(), Rig.Bound);
         Assert.Equal(["mode/builder"], shown.Choices.Where(c => c.Key.StartsWith("mode/", StringComparison.Ordinal) && c.Value == "own").Select(c => c.Key));   // only a role somebody holds
@@ -174,15 +176,15 @@ public class SetupTests
         var plan = await setup.PlanAsync(Rig.Id, repo.Folder, draft, Rig.Bound);
         await setup.ApplyAsync(Rig.Id, repo.Folder, draft, plan.Digest, Rig.Bound);
 
-        Assert.Equal([("builder", new Casted("claude-code", "acc-1", "m", null, "full"))], cast.Written);
+        Assert.Equal([new Seat("builder", "machine/r", "claude-code", "acc-1", "m", null, "full")], cast.Put);
         Assert.NotEmpty((await setup.PlanAsync(Rig.Id, repo.Folder, new Dictionary<string, string?> { ["mode/builder"] = "sometimes" }, Rig.Bound)).Stops);
 
         var asking = new FakeCast();
-        asking.Own["builder"] = new("claude-code", "acc-1", "m", null, "ask");
+        asking.Own["builder"] = new("builder", "machine/r", "claude-code", "acc-1", "m", null, "ask");
         var recast = new Dictionary<string, string?> { ["cast/builder"] = "codex-acp/acc-2" };
         var recasting = Make(cast: asking);
         await recasting.ApplyAsync(Rig.Id, repo.Folder, recast, (await recasting.PlanAsync(Rig.Id, repo.Folder, recast, Rig.Bound)).Digest, Rig.Bound);
-        Assert.Equal(("codex-acp", "ask"), (asking.Written.Single().Item2!.Agent, asking.Written.Single().Item2!.Mode));   // a recast keeps the row's mode, so it never loosens a builder
+        Assert.Equal(("codex-acp", "ask"), (asking.Put.Single().Agent, asking.Put.Single().Mode));   // a recast keeps the row's mode, so it never loosens a builder
     }
 
     [Fact]
@@ -191,9 +193,9 @@ public class SetupTests
         using var scratch = new Scratch();
         var repo = Repo.Seeded(scratch, Declared, null);
         var cast = new FakeCast();
-        cast.Own["builder"] = new("claude-code", "acc-1", null, null);
-        cast.Own["supervisor"] = new("claude-code", "any", null, null);
-        cast.Wider["reader"] = new("codex-acp", "any", "gpt-6.2-sol", "high");
+        cast.Own["builder"] = new("builder", "machine/r", "claude-code", "acc-1", null, null);
+        cast.Own["supervisor"] = new("supervisor", "machine/r", "claude-code", "any", null, null);
+        cast.Wider["reader"] = new("reader", "machine", "codex-acp", "any", "gpt-6.2-sol", "high");
         var setup = Make(cast: cast);
         // The builder is picked as it is, the reader moves to another account of its agent, and the supervisor's own row is cleared.
         var draft = new Dictionary<string, string?> { ["cast/builder"] = "claude-code/acc-1", ["cast/reader"] = "codex-acp/acc-2", ["cast/supervisor"] = null };
@@ -202,7 +204,8 @@ public class SetupTests
         await setup.ApplyAsync(Rig.Id, repo.Folder, draft, plan.Digest, Rig.Bound);
 
         Assert.Equal(["reader", "supervisor"], plan.Casts.Select(c => c.Role));
-        Assert.Equal([("reader", new Casted("codex-acp", "acc-2", "gpt-6.2-sol", "high")), ("supervisor", null)], cast.Written);
+        Assert.Equal([new Seat("reader", "machine/r", "codex-acp", "acc-2", "gpt-6.2-sol", "high")], cast.Put);
+        Assert.Equal(["supervisor"], cast.Removed);
         Assert.Equal(new Choice("cast/builder", "claude-code/acc-1", Source.Cast, "machine/r", Clears: true), plan.Choices.Single(c => c.Key == "cast/builder"));
     }
 

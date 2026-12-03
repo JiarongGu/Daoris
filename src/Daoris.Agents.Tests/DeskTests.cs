@@ -16,7 +16,7 @@ public sealed class DeskTests : IDisposable
     readonly Dictionary<string, Row> latest = [];   // each row as last sent, of those read so far
     readonly Actors actors;
     Machine machine = new([], [], [], false);
-    DeskSeat? cast;   // the casting row of the `assistant` role: where none is cast, the first ready account answers
+    Seat? cast;   // the casting row of the `assistant` role: where none is cast, the first ready account answers
     readonly Desk desk;
     readonly IAsyncEnumerator<RowChange> rows;
 
@@ -111,7 +111,7 @@ public sealed class DeskTests : IDisposable
         Assert.Empty(asked);   // her own mode: no ask for a served tool
         Assert.Equal(["orchard"], registered);
 
-        cast = new DeskSeat(TestAgents.Stub, null, null, "ask");
+        cast = new Seat(Desk.Role, "machine", TestAgents.Stub.Value, "any", null, null, "ask");
         desk.Dispose();
         using var other = new Desk(h.Accounts, h.Fleet, h.Clock, new DeskOptions(h.Dir.Sub("desk2"), actors, _ => [new Tool("add_repository", "Add.", ["name"], (f, _) => { registered.Add(f["name"]); return Task.FromResult("done"); })], () => machine, () => cast,
             (ask, by, _, _) => { asked.Add((ask, by)); return Task.FromResult(PermissionVerdict.Deny("no rule, and the owner said no")); }));
@@ -147,7 +147,7 @@ public sealed class DeskTests : IDisposable
     [Fact]
     public async Task The_mode_of_the_assistants_row_is_the_mode_its_harness_starts_in()
     {
-        cast = new DeskSeat(TestAgents.Stub, null, null, "full");
+        cast = new Seat(Desk.Role, "machine", TestAgents.Stub.Value, "any", null, null, "full");
 
         await Say("hello");
 

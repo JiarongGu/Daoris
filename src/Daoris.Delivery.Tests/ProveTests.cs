@@ -134,7 +134,7 @@ public class ProveTests
     public async Task A_reader_starts_with_the_model_and_effort_casting_gives_the_reader_role_only_when_the_row_is_for_its_agent(string agent, string? model, string? effort)
     {
         using var rig = new Rig(Readers("\"stub-quiet\""), files: [.. Files, ("AGENTS.md", "stub:say PASS")]);
-        rig.Casting = new CastOnce("reader", new Casted(agent, "any", "stub-large", "high"));
+        rig.Seats = new CastOnce("reader", new Seat("reader", "machine", agent, "any", "stub-large", "high"));
         rig.Open();
         await rig.SignIn("a");
         var (_, _) = await Submitted(rig);

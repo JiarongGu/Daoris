@@ -104,11 +104,11 @@ public class SettingsTests
     public async Task Casting_a_role_the_host_offers_at_the_machine_keeps_its_mode_and_with_the_same_agent_its_model_and_effort_and_names_no_role()
     {
         using var s = new Scratch();
-        using var work = s.Work(machine: new MachineCasting(["concierge"], () => [new("claude-code", "any"), new("claude-code", "a1", "Work"), new("codex-acp", "any")]));
+        using var work = s.Work(machineRoles: ["concierge"], offers: () => [("claude-code", "any", null), ("claude-code", "a1", "Work"), ("codex-acp", "any", null)]);
         var settings = work.Rows.Single(r => r.Kind == "setting");
         const string Id = "cast/machine/concierge";
         Task<Answer> Cast(string pick, Row row, bool owner = true) => settings.PressAsync(new Press(row.Id, "set", Said($"{Id}/{pick}"), null, owner ? work.Actors.Owner : null), Ct);
-        Casted Held() { var h = new Casting(s.Path).Read().Rows.Single(r => r.Role == "concierge"); return new(h.Agent, h.Account, h.Model, h.Effort, h.Mode); }
+        Seat Held() => new Casting(s.Path).Read().Rows.Single(r => r.Role == "concierge");
 
         var cast = await Shown(settings, Id);
         Assert.Equal("work.setting.cast.vacant", cast.Detail!.Words!.Key);
@@ -118,17 +118,17 @@ public class SettingsTests
         Assert.DoesNotContain(new Casting(s.Path).Read().Rows, r => r.Role == "concierge");
 
         await Cast("claude-code/a1", cast);
-        Assert.Equal(new Casted("claude-code", "a1", null, null, "own"), Held());
+        Assert.Equal(new Seat("concierge", "machine", "claude-code", "a1"), Held());
         Assert.Equal(("work.setting.cast.holder", "Work"), ((await Shown(settings, Id)).Detail!.Words!.Key, (await Shown(settings, Id)).Detail!.Words!.Args!["account"]));   // the account by its name, never its id
         var mode = await Shown(settings, "mode/machine/concierge");
         await settings.PressAsync(new Press(mode.Id, "set", Said("mode/machine/concierge/ask"), mode.Version, work.Actors.Owner), Ct);
-        new Casting(s.Path).Write("machine", [("concierge", new Casted("claude-code", "a1", "m", "high", "ask"))]);
+        new Casting(s.Path).Write("machine", [new Seat("concierge", "machine", "claude-code", "a1", "m", "high", "ask")], []);
 
         await Cast("claude-code/any", cast);
-        Assert.Equal(new Casted("claude-code", "any", "m", "high", "ask"), Held());   // another account of the same agent: model, effort and mode stay
+        Assert.Equal(new Seat("concierge", "machine", "claude-code", "any", "m", "high", "ask"), Held());   // another account of the same agent: model, effort and mode stay
         Assert.Equal("work.setting.cast.holder.any", (await Shown(settings, Id)).Detail!.Words!.Key);
         await Cast("codex-acp/any", cast);
-        Assert.Equal(new Casted("codex-acp", "any", null, null, "ask"), Held());   // another agent: its model and effort do not carry over, the mode does
+        Assert.Equal(new Seat("concierge", "machine", "codex-acp", "any", null, null, "ask"), Held());   // another agent: its model and effort do not carry over, the mode does
     }
 
     [Fact]
@@ -183,7 +183,7 @@ public class SettingsTests
             Assert.Equal(Outcome.Pass, (await work.Answer(id)).Outcome);   // the ask that made it is allowed as a yes is
             return await Shown(questions, card.Id);
         }
-        Assert.Equal("work.answer.broad", (await Always("always-room", "npm *")).Detail!.Words!.Key);   // an allow broader than any suggestion is said on the card
+        Assert.Equal("work.answer.broad", (await Always("always-group", "npm *")).Detail!.Words!.Key);   // an allow broader than any suggestion is said on the card
         Assert.NotEqual("work.answer.broad", (await Always("always-machine:supervisor", "npm test *")).Detail!.Words!.Key);
         await Always("always-repository", "", "make docs *", "make lint *");   // a compound's always: a statement a part, the suggestions kept where the field says none
         Assert.Equal((Effect.Allow, Effect.Allow), (Asked("make docs html").Effect, Asked("make lint").Effect));
@@ -202,7 +202,7 @@ public class SettingsTests
         await using var feed = settings.Watch(deadline.Token).GetAsyncEnumerator();
         Assert.Equal("work.rule.unused", (await RuleOf(feed, "npm *")).Detail!.Words!.Key);   // as Settings is opened
 
-        Assert.All(new[] { "npm run build", "npm ci" }, command => Assert.Equal(Effect.Allow, Asked(command).Effect));   // as the owner left it, at its room and below
+        Assert.All(new[] { "npm run build", "npm ci" }, command => Assert.Equal(Effect.Allow, Asked(command).Effect));   // as the owner left it, at its group and below
         var role = Asked("npm test -- --watch=false");
         Assert.Equal((Effect.Review, "supervisor"), (role.Effect, role.Reviewer));   // both match: the stricter
         using (File.Open(System.IO.Path.Combine(s.Path, "policy.json"), FileMode.Open, FileAccess.Read, FileShare.None))
