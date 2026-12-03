@@ -34,7 +34,7 @@ public class ViewServiceTests
 
     static async Task<ViewService> Started(Clock clock, params Row[] rows)
     {
-        var service = new ViewService([new Unit(rows)], Scratch(), clock, _ => { }, Lexicon.Of([typeof(ViewService).Assembly]));
+        var service = new ViewService(Grants.Gate(), [new Unit(rows)], Scratch(), clock, _ => { }, Lexicon.Of([typeof(ViewService).Assembly]));
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         while (true)
         {
@@ -127,12 +127,27 @@ public class ViewServiceTests
     }
 
     [Fact]
+    public async Task A_press_needs_operate_the_refusal_names_the_act_and_a_rule_gives_it_to_a_role()
+    {
+        var (gate, clock) = (Grants.Gate(), new Clock(Noon));
+        using var service = new ViewService(gate, [], Scratch(), clock, _ => { }, Lexicon.Of([typeof(ViewService).Assembly]));
+        var actors = new Actors(Scratch(), clock);
+        var helper = actors.Mint(ActorKind.Agent, null, false, new ActorScope("assistant"));
+        var press = new Press("word/a/1", "remove", null);
+        var refused = (await service.PressAsync(helper, press, CancellationToken.None)).Refusal!;
+        Assert.Equal(("views.refused.permission", Acts.Operate), (refused.Key, refused.Args!["act"]));
+        Assert.Equal("views.refused.permission", (await service.PressAsync(Actor.Anonymous, press, CancellationToken.None)).Refusal!.Key);
+        await gate.SetAsync(new Daoris.Access.Rule("assistant", Acts.Operate, null, "machine", null, Daoris.Access.Effect.Allow, null, default, ""), actors.Owner, CancellationToken.None);
+        Assert.NotEqual("views.refused.permission", (await service.PressAsync(helper, press, CancellationToken.None)).Refusal?.Key);
+    }
+
+    [Fact]
     public async Task Her_words_carry_the_place_the_window_shows_as_Views_recorded_it_whatever_the_press_said()
     {
         var clock = new Clock(Noon);
         var composer = Line("composer/desk", RowState.Idle, 0) with { Kind = "composer", Shape = Shape.Form };
         var unit = new Queue("composer", composer);
-        using var service = new ViewService([unit], Scratch(), clock, _ => { }, Lexicon.Of([typeof(ViewService).Assembly]));
+        using var service = new ViewService(Grants.Gate(), [unit], Scratch(), clock, _ => { }, Lexicon.Of([typeof(ViewService).Assembly]));
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         while (true)
         {
@@ -154,7 +169,7 @@ public class ViewServiceTests
         var word = Line("word/a/1", RowState.Waiting, 1) with { Kind = "word", Subject = "a" };
         var unit = new Queue("line", Line("line/a", RowState.Working, 0), word);
         var other = new Queue("word");   // a unit named for the row's kind that never published it
-        using var service = new ViewService([other, unit], Scratch(), clock, _ => { }, Lexicon.Of([typeof(ViewService).Assembly]));
+        using var service = new ViewService(Grants.Gate(), [other, unit], Scratch(), clock, _ => { }, Lexicon.Of([typeof(ViewService).Assembly]));
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         while (true)
         {

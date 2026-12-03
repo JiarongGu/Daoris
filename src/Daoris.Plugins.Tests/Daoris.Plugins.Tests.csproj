@@ -16,5 +16,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Daoris.Plugins\Daoris.Plugins.csproj" />
+    <ProjectReference Include="..\Daoris.Access\Daoris.Access.csproj" />
   </ItemGroup>
 </Project>

@@ -169,7 +169,7 @@ public class ViewsTests
         var elsewhere = await page.PressAsync(id, "yes", version);
 
         Assert.Equal("work.refused.version", (string?)stale["refusal"]!["key"]);
-        Assert.Equal("views.refused.channel", anonymous.Refusal!.Key);
+        Assert.Equal("views.refused.permission", anonymous.Refusal!.Key);
         Assert.Equal("views.refused.place", (string?)elsewhere["refusal"]!["key"]);
         Assert.Equal(version, (long)WaitingQuestion(await page.OpenAsync())!["version"]!);   // none of them answered it
     }

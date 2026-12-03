@@ -261,7 +261,7 @@ public sealed class PolicyTests : IDisposable
         foreach (var channel in new[] { agent, Actor.Anonymous })
         {
             var refused = await Assert.ThrowsAsync<AccessRefusedException>(() => work.SetAsync(made, channel, Ct));
-            Assert.Equal(Refusal.Channel, refused.Reason);
+            Assert.Equal(Refusal.Permission, refused.Reason);
             await Assert.ThrowsAsync<AccessRefusedException>(() => work.RemoveAsync("*", "*", null, "machine", null, channel, Ct));
         }
         Assert.Equal(Effect.Allow, Act(work, "land").Effect);   // nothing written

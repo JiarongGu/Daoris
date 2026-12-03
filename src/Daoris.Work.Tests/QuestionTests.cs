@@ -128,6 +128,19 @@ public class QuestionTests
     }
 
     [Fact]
+    public async Task A_question_to_the_owner_is_answered_by_a_caller_holding_answer_and_a_rule_is_what_gives_it()
+    {
+        using var s = new Scratch();
+        var work = s.Work();
+        var id = await work.AskAsync(ToOwner(), Ct);
+        var refused = await Assert.ThrowsAsync<WorkRefusedException>(() => work.AnswerAsync(id, Outcome.Pass, "go", work.Holder(), Ct));
+        Assert.Equal(("work.refused.permission", Acts.Answer), (refused.Reason.Key, refused.Reason.Args!["act"]));
+        await work.Access.SetAsync(new Rule("reader", Acts.Answer, null, "machine", null, Effect.Allow, null, default, ""), work.Actors.Owner, Ct);
+        await work.AnswerAsync(id, Outcome.Pass, "go", work.Holder(), Ct);
+        Assert.Equal(Outcome.Pass, (await work.Answer(id)).Outcome);
+    }
+
+    [Fact]
     public async Task The_owners_question_is_a_needs_you_row_and_a_press_of_yes_answers_it_as_the_owner()
     {
         using var s = new Scratch();
@@ -138,7 +151,7 @@ public class QuestionTests
         Assert.Equal((RowState.NeedsYou, Deadline), (row.State, row.Deadline));
         Assert.Equal(["yes", "no"], row.Acts.Select(a => a.Verb));
         Assert.Equal(("work.kind.run", false), (row.Title.Words!.Key, System.Text.Json.JsonSerializer.Serialize(row).Contains("it ships")));   // the asker's English is its holder's prompt's, never the owner's card
-        Assert.Equal("work.refused.owner-only", await Refusal(() => work.AnswerAsync(id, Outcome.Pass, "no", work.Holder(), Ct)));   // it takes the owner's channel alone
+        Assert.Equal("work.refused.permission", await Refusal(() => work.AnswerAsync(id, Outcome.Pass, "no", work.Holder(), Ct)));   // it takes the owner's channel alone
 
         var pressed = await work.Rows.Single(r => r.Kind == "question").PressAsync(new Press(row.Id, "yes", null, null, work.Actors.Owner), Ct);   // through the owner's channel, which alone answers a card
         Assert.Equal(RowState.Done, pressed.Row!.State);

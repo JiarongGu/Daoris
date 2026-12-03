@@ -60,6 +60,19 @@ public class LedgerTests
     }
 
     [Fact]
+    public async Task Nothing_landed_closes_a_quest_for_a_caller_holding_close_and_a_rule_is_what_gives_it()
+    {
+        using var s = new Scratch();
+        var (work, quest) = await Published(s);
+        await work.TakeAsync(quest, "a", Ct);
+        var by = work.Asker();
+        await Assert.ThrowsAsync<WorkRefusedException>(() => work.CloseAsync(quest, new Closing.Unchanged(by), Ct));
+        await work.Access.SetAsync(new Daoris.Access.Rule("builder", Acts.Close, null, "machine", null, Daoris.Access.Effect.Allow, null, default, ""), work.Actors.Owner, Ct);
+        await work.CloseAsync(quest, new Closing.Unchanged(by), Ct);
+        Assert.Equal(RowState.Done, (await Rows.Of(work, "quest", 1)).Values.Single().State);
+    }
+
+    [Fact]
     public async Task A_close_by_an_agents_word_is_refused_and_a_landed_witness_is_done()
     {
         using var s = new Scratch();
