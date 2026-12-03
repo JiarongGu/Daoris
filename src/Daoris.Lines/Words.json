@@ -84,6 +84,7 @@
   "lines.refused.send-now.gone": { "en": "That word is no longer queued: it was told, taken back, or sent now", "zh": "这句话已不在队列中：它已发出、已撤回或正在立即发送" },
   "lines.refused.stop-turn.idle": { "en": "No turn runs to stop", "zh": "没有正在进行的一轮可停止" },
   "lines.refused.finish.over": { "en": "The line is over; there is nothing to finish", "zh": "这条线已结束，没有需要收尾的" },
+  "lines.refused.finish.owner": { "en": "Only the owner finishes a line", "zh": "只有所有者可以为一条线收尾" },
   "lines.refused.finish.asked": { "en": "Finishing is asked already; the builder is told at the end of the turn", "zh": "已经要求收尾；构建者会在本轮结束时得知" },
   "lines.refused.hand-over.agent": { "en": "Handing over needs the agent's name", "zh": "移交需要智能体的名称" },
   "lines.refused.hand-over.closed": { "en": "Cannot hand over: the quest is closed", "zh": "无法移交：任务已关闭" },

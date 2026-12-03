@@ -8,7 +8,7 @@ namespace Daoris.Kernel;
 /// <summary>Starts processes and keeps a record file for each while it lives, so a host that died cannot leave a stray unnoticed.</summary>
 public sealed class HeldProcesses
 {
-    static readonly TimeSpan SameStart = TimeSpan.FromSeconds(2);
+    static readonly TimeSpan SameStart = TimeSpan.FromSeconds(2), Drain = TimeSpan.FromSeconds(5);   // Drain: what the pumps get once the process ended, so a grandchild holding a pipe cannot hold the run
 
     readonly FileStore records;
 
@@ -33,13 +33,13 @@ public sealed class HeldProcesses
         try
         {
             var code = await process.Exited.WaitAsync(bound.Token);
-            await pumping;
+            await Task.WhenAny(pumping, Task.Delay(Drain));
             return code;
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
             await process.EndTreeAsync();
-            await pumping;
+            await Task.WhenAny(pumping, Task.Delay(Drain));
             return null;
         }
     }

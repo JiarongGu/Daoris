@@ -51,10 +51,7 @@ public sealed record Routed(string Route, string Commit, string Ask, string? Req
 
 /// <summary>What a candidate must pass: a check of the content (a declared gate) or a review of the change (the reader, or a role or the owner the policy asks), which
 /// the owner sets where the requirement is made, so no code tells one by its name.</summary>
-public sealed record Need(string Name, bool Review = false)
-{
-    public static implicit operator Need(string name) => new(name);
-}
+public sealed record Need(string Name, bool Review = false);
 
 /// <summary>An answer as the fold keeps it, with who gave it and when.</summary>
 internal sealed record Response(string Requirement, string Answerer, Outcome Outcome, string? Findings, string Key, string? Tier, DateTimeOffset At);

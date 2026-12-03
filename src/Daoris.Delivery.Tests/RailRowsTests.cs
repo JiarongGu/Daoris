@@ -41,8 +41,8 @@ public class RailRowsTests
         var stopped = RunState.Of([(t, taken), (t.AddMinutes(1), new Submitted(new Candidate("abc", "tree", "change"))), (t.AddMinutes(2), new Asked("checks", "gate:checks", null, "abc")),
             (t.AddMinutes(3), new Stopped("the owner stopped it"))]);
 
-        var requirements = DeliveryRows.Requirements("run-1", stopped, ["checks"]);
-        var actors = DeliveryRows.Actors("run-1", stopped, ["checks"]);
+        var requirements = DeliveryRows.Requirements("run-1", stopped, [new("checks")]);
+        var actors = DeliveryRows.Actors("run-1", stopped, [new("checks")]);
 
         Assert.Empty(actors);
         Assert.DoesNotContain(requirements, r => r.Offers("stop") || r.State == RowState.Working);

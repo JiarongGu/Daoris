@@ -72,8 +72,7 @@ public class SettingsTests
         File.WriteAllText(System.IO.Path.Combine(s.Path, "casting.json"), "{\"roles\":[],\"vacancyHours\":1e9,\"turnMinutes\":1e9}");
         var table = new Casting(s.Path).Read();
         Assert.Equal((SeatTable.DefaultVacancyHours, SeatTable.DefaultTurnMinutes), (table.VacancyHours, table.TurnMinutes));
-        File.WriteAllText(System.IO.Path.Combine(s.Path, "casting.json"), "{\"roles\":[],\"vacancyHours\":48,\"bogus\":1}");   // an unknown key leaves the table unreadable, the number still the file's, as Settings shows it
-        Assert.Equal(48, new Casting(s.Path).Read().VacancyHours);
+        File.WriteAllText(System.IO.Path.Combine(s.Path, "casting.json"), "{\"roles\":[],\"vacancyHours\":48,\"bogus\":1}"); Assert.Equal(48, new Casting(s.Path).Read().VacancyHours);   // an unknown key leaves the table unreadable, the number still the file's, as Settings shows it
     }
 
     [Fact]

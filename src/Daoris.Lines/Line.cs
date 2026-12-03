@@ -381,8 +381,9 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
 
     /// <summary>The owner's *Finish*: Daoris's words to wrap up, held for the end of a turn, which this never starts. A line whose builder said its ask needs no
     /// commit, idle with its copy unchanged, ends Done with nothing to land instead, decided and written in one hold of the gate.</summary>
-    public async Task FinishAsync(CancellationToken ct)
+    public async Task FinishAsync(Actor by, CancellationToken ct)
     {
+        if (by.Kind != ActorKind.Owner) throw Refused("owner", "only the owner finishes a line");
         Part? ending = null;
         var unchanged = false;
         await WithGate(async () =>
@@ -391,12 +392,12 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
             if (state.Over) throw Refused("over", "the line is over");
             if (state is { SaidDone: true, Running: false } && await UnchangedAsync(ct))
             {
-                Append(new Stopped("The owner finished the line with nothing to land.", null, true));
+                Append(new Stopped("The owner finished the line with nothing to land.", null, by.Id));
                 (ending, unchanged) = (current, true);
                 return;
             }
             if (state.Finishing) throw Refused("asked", "finishing is asked already");
-            Append(new Finishing(state.Words.Count + 1, Options.Actors.Owner.Id));
+            Append(new Finishing(state.Words.Count + 1, by.Id));
         }, ct);
         if (unchanged) await EndedAsync(ending, ct);
     }
@@ -857,7 +858,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         var state = State;
         if (state.Stopped is not { } reason || state.Released) return;
         await Options.Delivery.StopAsync(run, reason, ct);
-        await Options.Work.CloseAsync(new QuestId(state.Started.Quest), state.Unchanged ? new Closing.Unchanged(Options.Actors.Owner) : new Closing.Declined(string.IsNullOrWhiteSpace(reason) ? "stopped" : reason), ct);
+        await Options.Work.CloseAsync(new QuestId(state.Started.Quest), state.UnchangedBy is { } by ? new Closing.Unchanged(Options.Actors.Get(by) ?? Actor.Anonymous) : new Closing.Declined(string.IsNullOrWhiteSpace(reason) ? "stopped" : reason), ct);
         await TakeOwedAsync();
         Append(new Released());
         await ReturnRetakenAsync();

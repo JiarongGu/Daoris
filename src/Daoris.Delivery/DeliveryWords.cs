@@ -21,13 +21,13 @@ internal static class DeliveryWords
     public const string RefusedVerb = "delivery.refused.verb", RefusedRow = "delivery.refused.row";
     /// <summary>Why Delivery stopped a run, as the line's story says it.</summary>
     public const string StopHolder = "delivery.stop.holder", StopConflict = "delivery.stop.conflict",
-        StopAbandoned = "delivery.stop.abandoned", RequirementGate = "delivery.requirement.gate";
+        StopAbandoned = "delivery.stop.abandoned", RequirementGate = "delivery.requirement.gate", RequirementReview = "delivery.requirement.review";
 
     public static Words Say(string key, params (string Name, string Value)[] args) =>
         new(key, args.Length == 0 ? null : args.ToDictionary(a => a.Name, a => a.Value));
 
-    /// <summary>A requirement in words: the reader's and the owner's by their own words, a gate by its name.</summary>
-    public static Words Requirement(string name) => name switch { "reader" => new(RequirementReader), "owner" => new(RequirementOwner), _ => Say(RequirementGate, ("name", name)) };
+    /// <summary>A requirement in words: the reader's and the owner's by their own words, any other review as a review by its name, a gate as a gate by its name.</summary>
+    public static Words Requirement(Need need) => need.Name switch { "reader" when need.Review => new(RequirementReader), "owner" when need.Review => new(RequirementOwner), _ => Say(need.Review ? RequirementReview : RequirementGate, ("name", need.Name)) };
 
     /// <summary>Words whose parts are words themselves, said in the reader's language in their place.</summary>
     public static Words Parted(string key, params (string Name, Words Part)[] parts) => new(key, null, parts.ToDictionary(p => p.Name, p => p.Part));

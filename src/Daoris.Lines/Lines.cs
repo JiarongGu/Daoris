@@ -88,7 +88,7 @@ public sealed class Lines : IDisposable
         public Task RewordAsync(string line, int word, string words, CancellationToken ct) => lines.Find(new LineId(line)).RewordAsync(word, words, ct);
         public Task SendNowAsync(string line, int word, CancellationToken ct) => lines.Find(new LineId(line)).SendNowAsync(word, ct);
         public Task StopTurnAsync(string line, CancellationToken ct) => lines.Find(new LineId(line)).StopTurnAsync(ct);
-        public Task FinishAsync(string line, CancellationToken ct) => lines.Find(new LineId(line)).FinishAsync(ct);
+        public Task FinishAsync(string line, Actor by, CancellationToken ct) => lines.Find(new LineId(line)).FinishAsync(by, ct);
 
         /// <summary>Goes on now where an account of the same agent is ready: a hand-over to the agent it is on, which the owner may make over any pick.</summary>
         public Task GoOnAsync(string line, CancellationToken ct) =>

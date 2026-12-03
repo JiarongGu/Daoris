@@ -65,7 +65,7 @@ public sealed class Lines : IDisposable   // the unit itself: there is no interf
 - **Start.** Work's `TakeAsync` (as `lines`; taking again what it holds is told so); Delivery's `StartAsync` (its copy); the builder from the `builder` role's casting (Work, the one name `CastRoles.Builder`), in the harness mode its row names (`own`, setting none, unless it says `full` or `ask`; picked in set-up and Settings' *Roles*, a change applies from the
   next part)
   and Agents' account choice; the first prompt is the standing words (the quest, its requirements, the copy's branch,
-  "commit your work on this branch and end your turn when it is ready", the maker's `Co-Authored-By` line) and the brief. A start heard again
+  "commit your work on this branch and end your turn when it is ready"; no commit trailer, the repository's own brief and the agent's harness say that) and the brief. A start heard again
   is the line there is (or the start in flight), and one whose quest this unit took but whose line never began goes on; a start runs for the
   unit's life, the caller's token ending only its own wait.
 - **Permission asks.** An ask the builder's harness raises (`ask` and `own` whenever their harness asks; `full` never) is

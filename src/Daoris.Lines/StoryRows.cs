@@ -98,7 +98,7 @@ internal static class StoryRows
         TurnEnded t => (Text.Written(t.Rest is null ? t.Last : t.Last + "…"), Say(LinesWords.StoryTurn, ("part", t.Part.ToString(CultureInfo.InvariantCulture)))),   // whole, as its turn kept it
         PartEnded e => (new Text(new Words(LinesWords.StoryPartEnded, new Dictionary<string, string> { ["part"] = e.Part.ToString(CultureInfo.InvariantCulture) }, new Dictionary<string, Words> { ["how"] = LinesWords.Ended(e.How) }), null), null),
         Submitted s => (Say(LinesWords.StorySubmitted, ("commit", Short(s.Commit))), Text.Written(s.Commit)),   // a rule says the short commit; its detail keeps the whole
-        Stopped { Unchanged: true } => (Say(LinesWords.StoryUnchanged), null),
+        Stopped { By: not null } => (Say(LinesWords.StoryUnchanged), null),
         Stopped s => (s.Said is { } why ? new Text(new Words(LinesWords.StoryStopped, null, new Dictionary<string, Words> { ["why"] = why }), null) : Say(LinesWords.StoryStopped, ("why", s.Reason)), null),   // a run's stop in its own words
         LandedOn l => (Say(LinesWords.StoryLanded, ("tip", Short(l.Tip))), Text.Written(l.Tip)),
         Closed c => (Say(LinesWords.StoryClosed, ("tip", Short(c.Tip))), Text.Written(c.Tip)),

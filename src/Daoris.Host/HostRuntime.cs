@@ -32,7 +32,7 @@ public sealed class HostRuntime : IAsyncDisposable
             OwnerRows? owner = null;
             Desk? front = null;
             var setup = new SetupRows(home, units, new SystemClock(), log.Write);
-            verbs = new Verbs(home, units, () => views!.Rows, () => { owner?.Refresh(); _ = setup.RefreshAsync(life.Token); front?.Refresh(); });
+            verbs = new Verbs(home, units, () => { owner?.Refresh(); _ = setup.RefreshAsync(life.Token); front?.Refresh(); });
             // Each long-running task says its own fault the moment it ends with one, not when the host stops.
             Task Said(string name, Task task) =>
                 task.ContinueWith(t => { if (t.IsFaulted) log.Write($"{name}: {t.Exception!.GetBaseException()}"); }, TaskScheduler.Default);
@@ -78,7 +78,7 @@ public sealed class HostRuntime : IAsyncDisposable
     {
         if (Interlocked.Exchange(ref stopping, 1) != 0) return;
         life.Cancel();
-        try { await Task.WhenAll(starting, listening, holding); }
+        try { await Task.WhenAll(starting, listening, holding).WaitAsync(TimeSpan.FromSeconds(30)); }
         catch { }   // a task that faulted has said so in the log; what it held is still let go below
         finally
         {

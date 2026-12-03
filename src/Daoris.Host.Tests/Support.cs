@@ -53,10 +53,10 @@ sealed class Repo
         foreach (var a in args) info.ArgumentList.Add(a);
         using var process = Process.Start(info)!;
         var error = process.StandardError.ReadToEndAsync();
-        var output = process.StandardOutput.ReadToEnd();
+        var output = process.StandardOutput.ReadToEndAsync();
         if (!process.WaitForExit(30_000)) { process.Kill(true); throw new TimeoutException($"git {string.Join(' ', args)}"); }
-        if (process.ExitCode != 0) throw new InvalidOperationException($"git {string.Join(' ', args)}: {error.Result}");
-        return output;
+        if (process.ExitCode != 0) throw new InvalidOperationException($"git {string.Join(' ', args)}: {error.WaitAsync(TimeSpan.FromSeconds(30)).GetAwaiter().GetResult()}");
+        return output.WaitAsync(TimeSpan.FromSeconds(30)).GetAwaiter().GetResult();
     }
 }
 
@@ -137,7 +137,8 @@ sealed class Home : IDisposable
         using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(60));
         try { await process.WaitForExitAsync(stop.Token); }
         catch (OperationCanceledException) { process.Kill(true); throw new TimeoutException("daoris-host " + string.Join(' ', args) + " did not end"); }
-        return new Ran(process.ExitCode, await output, await error);
+        await Task.WhenAll(output, error).WaitAsync(TimeSpan.FromSeconds(30));   // a grandchild holding a pipe fails the test, never holds it
+        return new Ran(process.ExitCode, output.Result, error.Result);
     }
 
     Server? seat;

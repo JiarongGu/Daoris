@@ -65,7 +65,7 @@ public sealed partial class Delivery
         }
     }
 
-    static Need Named(IReadOnlyList<Need> needs, string name) => needs.FirstOrDefault(n => n.Name == name) ?? name;   // one the policy no longer asks keeps its answer as a check
+    static Need Named(IReadOnlyList<Need> needs, string name) => needs.FirstOrDefault(n => n.Name == name) ?? new Need(name);   // one the policy no longer asks is kept as a check
 
     /// <summary>Asks the next party; false where nothing can be asked now (a broken answer is being waited out, or the owner has not looked).</summary>
     async Task<bool> AskNextAsync(string id, RunState run, Need need, ProveCopy copy, CancellationToken ct)
@@ -75,7 +75,7 @@ public sealed partial class Delivery
         var last = mine.LastOrDefault();
         if (last?.Answerer == "holder")
         {
-            Append(id, new Stopped($"{requirement}: {last.Outcome} from the role's holder", Said: DeliveryWords.Parted(DeliveryWords.StopHolder, ("requirement", DeliveryWords.Requirement(requirement)), ("outcome", last.Outcome.Worded()))));
+            Append(id, new Stopped($"{requirement}: {last.Outcome} from the role's holder", Said: DeliveryWords.Parted(DeliveryWords.StopHolder, ("requirement", DeliveryWords.Requirement(need)), ("outcome", last.Outcome.Worded()))));
             return true;
         }
 

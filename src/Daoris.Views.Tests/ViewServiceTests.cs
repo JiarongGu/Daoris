@@ -39,7 +39,7 @@ public class ViewServiceTests
         while (true)
         {
             var next = service.Changed();   // taken before the rows are read, so a row that arrives during the read is not missed
-            if (service.Compose("home", DateTimeOffset.MinValue, 50).ContainsKey(rows[^1].Id) && service.Rows.Count >= rows.Length) return service;   // Rows lists what the sources published
+            if (service.Compose("home", DateTimeOffset.MinValue, 50).ContainsKey(rows[^1].Id)) return service;
             await next.WaitAsync(deadline.Token);
         }
     }

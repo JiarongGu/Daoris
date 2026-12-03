@@ -162,7 +162,7 @@ public class SessionPressTests
         var row = $"line/{line.Value}";
 
         Assert.Null((await world.Lines.Rows.PressAsync(Of(row, "stop-turn"), Bound)).Refusal);   // the part has ended when the press returns
-        Assert.Null((await world.Lines.Rows.PressAsync(Of(row, "finish"), Bound)).Refusal);   // a line with no turn running: nothing starts
+        Assert.Null((await world.Lines.Rows.PressAsync(Of(row, "finish") with { By = world.Actors.Owner }, Bound)).Refusal);   // a line with no turn running: nothing starts
 
         var facts = world.Facts(line);
         Assert.Single(facts.OfType<PartOpened>());   // nothing reopened the conversation
@@ -187,12 +187,12 @@ public class SessionPressTests
         using var world = new World();
         var line = await world.Start("Hold", "stub:hold");   // the first turn is held until `release` exists
         var row = $"line/{line.Value}";
-        Assert.Null((await world.Lines.Rows.PressAsync(Of(row, "finish"), Bound)).Refusal);
+        Assert.Null((await world.Lines.Rows.PressAsync(Of(row, "finish") with { By = world.Actors.Owner }, Bound)).Refusal);
         Assert.Empty(world.Facts(line).OfType<Sending>());   // no new turn now
 
         File.WriteAllText(Path.Combine(world.StubHome, "release"), "");
         await world.Until(line, f => f.OfType<Requested>().Any(), "the turns after the finish");
-        Assert.Null((await world.Lines.Rows.PressAsync(Of(row, "finish"), Bound)).Refusal);   // again, on the idle line: nothing starts
+        Assert.Null((await world.Lines.Rows.PressAsync(Of(row, "finish") with { By = world.Actors.Owner }, Bound)).Refusal);   // again, on the idle line: nothing starts
 
         var facts = world.Facts(line);
         Assert.Single(facts.OfType<TurnEnded>(), t => t.Last.Contains(Line.FinishWords, StringComparison.Ordinal));

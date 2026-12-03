@@ -36,7 +36,7 @@ internal static class LinesWords
     /// <summary>Each act's refusals, `lines.refused.&lt;verb&gt;.&lt;reason&gt;`: the reason a line gives (<see cref="LineRefusedException.Reason"/>), or the words a press lacks.</summary>
     public const string RefusedSayWords = "lines.refused.say.words", RefusedSayNowWords = "lines.refused.say-now.words", RefusedEditWords = "lines.refused.edit.words",
         RefusedEditGone = "lines.refused.edit.gone", RefusedRemoveGone = "lines.refused.remove.gone", RefusedSendNowGone = "lines.refused.send-now.gone",
-        RefusedStopTurnIdle = "lines.refused.stop-turn.idle", RefusedFinishOver = "lines.refused.finish.over", RefusedFinishAsked = "lines.refused.finish.asked",
+        RefusedStopTurnIdle = "lines.refused.stop-turn.idle", RefusedFinishOver = "lines.refused.finish.over", RefusedFinishAsked = "lines.refused.finish.asked", RefusedFinishOwner = "lines.refused.finish.owner",
         RefusedHandOverAgent = "lines.refused.hand-over.agent", RefusedHandOverClosed = "lines.refused.hand-over.closed", RefusedHandOverStopped = "lines.refused.hand-over.stopped",
         RefusedHandOverUnknown = "lines.refused.hand-over.unknown", RefusedHandOverSame = "lines.refused.hand-over.same", RefusedHandOverNoAccount = "lines.refused.hand-over.no-account",
         RefusedGoOnClosed = "lines.refused.go-on.closed", RefusedGoOnStopped = "lines.refused.go-on.stopped", RefusedGoOnSame = "lines.refused.go-on.same";

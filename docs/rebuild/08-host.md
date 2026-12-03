@@ -61,5 +61,5 @@ A write to `host.log` that fails is swallowed, counted and said on the error str
 ## Slices
 
 1. The home, the lock, composition, recovery, the pipe and the presses: behaviours 1 to 5 (the look timer it had is gone with bus slice 2).
-2. Later, with the desktop: the views service in place of `rows`' direct read; the update swap (a running host handing
+2. Later, with the desktop: the update swap (a running host handing
    over to the next build).

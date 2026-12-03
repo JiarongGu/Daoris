@@ -68,7 +68,6 @@ public class HostTests
 
         Assert.False(reply["ok"]!.GetValue<bool>());
         Assert.Contains("no console seat", reply["text"]!.GetValue<string>());
-        Assert.DoesNotContain("repository r", (await home.RunAsync("rows")).Out);
     }
 
     [Fact]
@@ -78,7 +77,7 @@ public class HostTests
         var runtime = HostRuntime.Start(home.Folder);
         await runtime.DisposeAsync();
 
-        var refused = await Assert.ThrowsAnyAsync<Exception>(() => runtime.PressAsync(["rows"], runtime.Seat.Owner, CancellationToken.None));
+        var refused = await Assert.ThrowsAnyAsync<Exception>(() => runtime.PressAsync(["rows"], runtime.Seat.Owner, Bounded.Token));
 
         Assert.Contains("stopping", refused.Message);
         await using var again = HostRuntime.Start(home.Folder);   // the lock was released

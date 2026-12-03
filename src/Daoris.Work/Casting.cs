@@ -72,17 +72,16 @@ sealed class Casting(string home)
     {
         var path = Path.Combine(home, "casting.json");
         if (!File.Exists(path)) return new(Starting, Fresh: true);
+        var (hours, turn) = (Within("vacancyHours"), Within("turnMinutes"));   // the one reading of the numbers, the Settings rows' too: an unreadable table keeps them
         try
         {
             var file = JsonSerializer.Deserialize<CastFile>(FileStore.Text(path), Strict);
             var rows = file?.Roles ?? [];
-            var hours = file?.VacancyHours is { } h && Valid("vacancyHours", h) ? h : SeatTable.DefaultVacancyHours;
-            var turn = file?.TurnMinutes is { } m && Valid("turnMinutes", m) ? m : SeatTable.DefaultTurnMinutes;
             if (rows.Any(r => r is not { Role.Length: > 0, Place.Length: > 0, Agent.Length: > 0, Account.Length: > 0 } || r.Role.Trim().Length == 0 || r.Mode is not (null or "own" or "full" or "ask")))
                 return new([], Readable: false, VacancyHours: hours, TurnMinutes: turn);
             return new([.. rows.Select(r => r with { Place = Normalize(r.Place), Mode = r.Mode ?? "own" })], VacancyHours: hours, TurnMinutes: turn);
         }
-        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return new([], Readable: false); }
+        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return new([], Readable: false, VacancyHours: hours, TurnMinutes: turn); }
     }
 
     /// <summary>Removes the named roles' own seats at a place and writes the seats there in one write; every other row and key stays as it was. The panel is a row an agent:
@@ -99,6 +98,9 @@ sealed class Casting(string home)
             foreach (var seat in put) { Drop(seat.Role, seat.Role == Panel.Role ? seat.Agent : null); roles.Add(Node(seat with { Place = at })); }
         });
     }
+
+    /// <summary>The number the file holds under a name when it is within its range, else the default.</summary>
+    double Within(string name) => Setting(name) is { } v && Valid(name, v) ? v : Numbers.First(n => n.Name == name).Default;
 
     /// <summary>The number the file itself holds under a top-level name (`vacancyHours`, `turnMinutes`), or null where it holds none or cannot be read.</summary>
     public double? Setting(string name)

@@ -113,7 +113,7 @@ public class ViewsTests
             ["repo", "add", "r", repo.Folder], ["account", "add", "claude-code", "a"], ["account", "sign-in", "a"],
             ["ask", "r", "Needs a review\nstub:tool ask {\"role\":\"reviewer\",\"words\":\"may I\"}"],
         ];
-        foreach (var step in steps) await page.Runtime.PressAsync(step, page.Runtime.Seat.Owner, CancellationToken.None);
+        foreach (var step in steps) await page.Runtime.PressAsync(step, page.Runtime.Seat.Owner, Bounded.Token);
         var opened = await page.OpenAsync();
         if (WaitingQuestion(opened) is null)   // not asked yet: the module pushes the question's row to the open place when it arrives
             await page.ChangeAsync("a question that needs the owner", c => c["upsert"]!.AsArray().Any(r => (string?)r!["kind"] == "question" && (string?)r["state"] == "NeedsYou"));
@@ -164,7 +164,7 @@ public class ViewsTests
         var version = (long)question["version"]!;
 
         var stale = await page.PressAsync(id, "yes", version - 1);
-        var anonymous = await page.Runtime.Seat.Views.PressAsync(Actor.Anonymous, new Kernel.Rows.Press(id, "yes", null, version), CancellationToken.None);
+        var anonymous = await page.Runtime.Seat.Views.PressAsync(Actor.Anonymous, new Kernel.Rows.Press(id, "yes", null, version), Bounded.Token);
         await page.OpenAsync("studio");
         var elsewhere = await page.PressAsync(id, "yes", version);
 
@@ -281,7 +281,7 @@ public class ViewsTests
         var repo = home.NewRepo();
         await page.OpenShowingAsync("asks", "composer/ask");
         foreach (var step in new[] { new[] { "repo", "add", "r", repo.Folder }, ["account", "add", "claude-code", "a"], ["account", "sign-in", "a"] })
-            await page.Runtime.PressAsync(step, page.Runtime.Seat.Owner, CancellationToken.None);
+            await page.Runtime.PressAsync(step, page.Runtime.Seat.Owner, Bounded.Token);
         await page.ChangeAsync("the repository among the composer's choices", c => c["upsert"]!.AsArray().Any(r => (string?)r!["id"] == "composer/ask" && r["children"]!.AsArray().Any(k => (string?)k == "repository/r")));
         var from = page.Changes.Count;
 
@@ -334,7 +334,7 @@ public class ViewsTests
         using var home = new Home();
         await using var page = new Page(home);
         var repo = home.NewRepo();
-        foreach (var step in new[] { new[] { "account", "add", "claude-code", "a" }, ["account", "sign-in", "a"] }) await page.Runtime.PressAsync(step, page.Runtime.Seat.Owner, CancellationToken.None);
+        foreach (var step in new[] { new[] { "account", "add", "claude-code", "a" }, ["account", "sign-in", "a"] }) await page.Runtime.PressAsync(step, page.Runtime.Seat.Owner, Bounded.Token);
         await page.OpenShowingAsync("home", "composer/desk");
         Task<string> Call(string tool, object fields) => DeskCall(page, tool, fields);
 
@@ -385,7 +385,7 @@ public class ViewsTests
         File.WriteAllText(Path.Combine(repo.Folder, "daoris.json"), """{"gates":[{"name":"syntax","run":"node --check a.js"}],"delivery":{"readers":{"families":["openai"]}}}""");
         repo.Git("add", "-A");
         repo.Git("commit", "-q", "-m", "declare");
-        foreach (var step in new[] { new[] { "account", "add", "claude-code", "a" }, ["account", "sign-in", "a"], ["repo", "add", "r", repo.Folder] }) await page.Runtime.PressAsync(step, page.Runtime.Seat.Owner, CancellationToken.None);
+        foreach (var step in new[] { new[] { "account", "add", "claude-code", "a" }, ["account", "sign-in", "a"], ["repo", "add", "r", repo.Folder] }) await page.Runtime.PressAsync(step, page.Runtime.Seat.Owner, Bounded.Token);
         await page.OpenShowingAsync("home", "composer/desk");
 
         // Read-only tools: what a set-up question needs, read now, and no card is made.

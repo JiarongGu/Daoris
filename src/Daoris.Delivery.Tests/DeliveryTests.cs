@@ -138,7 +138,7 @@ public class DeliveryTests
         var first = new Candidate("abcdef0123", "tree", "change");
         var run = RunState.Of([(t, taken), (t.AddMinutes(1), new Submitted(first)), (t.AddMinutes(5), new Submitted(first with { Commit = "fedcba9876" }))]);
 
-        var row = DeliveryRows.Describe("run-1", run, Judgement.Of(run, ["checks"]), 0, []);
+        var row = DeliveryRows.Describe("run-1", run, Judgement.Of(run, [new("checks")]), 0, []);
 
         Assert.Equal(("quest", "delivery.run.title", "2", "fedcba9"), (row.Subject, row.Title.Words!.Key, row.Title.Words.Args!["attempt"], row.Detail!.Words!.Args!["commit"]));
         Assert.Equal(t.AddMinutes(1), row.Since);   // when its first candidate came: a step moves what it waits on, never where the run stands in the story
@@ -156,20 +156,20 @@ public class DeliveryTests
 
         Assert.Equal(new Waiting(Step.Build, "builder", t, null, "submit"), Judge([], At(0, taken)));
         Assert.Equal((Step.Land, "code", t.AddMinutes(1)), Tuple(Judge([], At(0, taken), At(1, new Submitted(candidate)))));
-        Assert.Equal((Step.Prove, "requirement:checks", t.AddMinutes(1)), Tuple(Judge(["checks", "reader"], At(0, taken), At(1, new Submitted(candidate)))));
+        Assert.Equal((Step.Prove, "requirement:checks", t.AddMinutes(1)), Tuple(Judge([new("checks"), new("reader", true)], At(0, taken), At(1, new Submitted(candidate)))));
         Assert.True(RunState.Of([At(0, taken), At(1, new Submitted(candidate)), At(2, new Answered("supervisor", Outcome.Pass, null, "change", null, "abc")), At(3, new Submitted(candidate with { Commit = "def", Tree = "tree2" }))]).Passes(new Need("supervisor", Review: true)));   // a review of any name is of the change: a merge that moves the tree keeps its yes
         Assert.Equal("delivery.requirement.review", DeliveryWords.Requirement(new Need("supervisor", Review: true)).Key);   // a role's review is worded as a review, never as a gate
         var pass = new Answered("checks", Outcome.Pass, null, "tree", null, "abc");
-        Assert.Equal((Step.Prove, "requirement:reader", t.AddMinutes(2)), Tuple(Judge(["checks", "reader"], At(0, taken), At(1, new Submitted(candidate)), At(2, pass))));
+        Assert.Equal((Step.Prove, "requirement:reader", t.AddMinutes(2)), Tuple(Judge([new("checks"), new("reader", true)], At(0, taken), At(1, new Submitted(candidate)), At(2, pass))));
         var ask = new Asked("checks", "gate:checks", t.AddMinutes(16), "abc");
-        Assert.Equal(new Waiting(Step.Prove, "requirement:checks", t.AddMinutes(2), t.AddMinutes(16), "answer"), Judge(["checks"], At(0, taken), At(1, new Submitted(candidate)), At(2, ask)));
+        Assert.Equal(new Waiting(Step.Prove, "requirement:checks", t.AddMinutes(2), t.AddMinutes(16), "answer"), Judge([new("checks")], At(0, taken), At(1, new Submitted(candidate)), At(2, ask)));
         Assert.Equal(new Waiting(Step.Build, "builder", t.AddMinutes(3), null, "fix"),   // a red goes back to the builder
-            Judge(["checks"], At(0, taken), At(1, new Submitted(candidate)), At(2, ask), At(3, new Red("checks", "why", "abc"))));
+            Judge([new("checks")], At(0, taken), At(1, new Submitted(candidate)), At(2, ask), At(3, new Red("checks", "why", "abc"))));
         var broken = new Answered("checks", Outcome.Broken, null, "tree", null, "abc");
-        Waiting Retry(int streak) => Judge(["checks"], [At(0, taken), At(1, new Submitted(candidate)), .. Enumerable.Range(0, streak).SelectMany(i => new[] { At(2 + 2 * i, ask), At(3 + 2 * i, broken) })]);
+        Waiting Retry(int streak) => Judge([new("checks")], [At(0, taken), At(1, new Submitted(candidate)), .. Enumerable.Range(0, streak).SelectMany(i => new[] { At(2 + 2 * i, ask), At(3 + 2 * i, broken) })]);
         Assert.Equal([1, 4, 16], new[] { 1, 2, 3 }.Select(s => (Retry(s).Deadline!.Value - Retry(s).Since).TotalMinutes));   // asked again after these minutes
         Assert.Null(Retry(4).Deadline);   // and then it counts as refused
-        Assert.Equal(Step.Prove, Judge(["checks"], At(0, taken), At(1, new Submitted(candidate with { Commit = "def" })), At(2, new Red("checks", "late", "abc"))).Step);   // a red for an earlier candidate is ignored
+        Assert.Equal(Step.Prove, Judge([new("checks")], At(0, taken), At(1, new Submitted(candidate with { Commit = "def" })), At(2, new Red("checks", "late", "abc"))).Step);   // a red for an earlier candidate is ignored
         var blocked = new Blocked(Step.Land, "conflict", "clash", ["a.txt"]);
         Assert.Equal((Step.Land, "conflict", t.AddMinutes(2)), Tuple(Judge([], At(0, taken), At(1, new Submitted(candidate)), At(2, blocked))));
         Assert.Equal((Step.Return, "code", t.AddMinutes(3)), Tuple(Judge([], At(0, taken), At(1, new Submitted(candidate)), At(2, blocked), At(3, new Landed("w")))));

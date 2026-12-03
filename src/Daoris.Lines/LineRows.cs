@@ -45,7 +45,7 @@ internal sealed class LineRows : IRowSource
             {
                 case "stop": await deeds.StopAsync(line, ct); break;
                 case "stop-turn": await deeds.StopTurnAsync(line, ct); break;
-                case "finish": await deeds.FinishAsync(line, ct); break;
+                case "finish": await deeds.FinishAsync(line, press.By ?? Actor.Anonymous, ct); break;
                 case "go-on": await deeds.GoOnAsync(line, ct); break;
                 case "hand-over":
                     if (string.IsNullOrWhiteSpace(Payload("agent"))) return Refuse(LinesWords.RefusedHandOverAgent);
@@ -90,7 +90,7 @@ internal sealed class LineRows : IRowSource
         var (rowState, waits, deadline) = state switch
         {
             { Tip: not null } => (RowState.Done, null, null),
-            { Unchanged: true } => (RowState.Done, null, null),
+            { UnchangedBy: not null } => (RowState.Done, null, null),
             { Stopped: not null } => (RowState.Failed, null, null),
             { OwnerAsks.Count: > 0 } => (RowState.NeedsYou, Text.Of(LinesWords.WaitsPermission), null),
             { Waits: Line.RetryWait } => (RowState.Waiting, Text.Of(LinesWords.WaitsTransient, Args(("try", state.Tries.ToString(CultureInfo.InvariantCulture)))), state.RetryAt),
@@ -270,6 +270,6 @@ internal interface ILineDeeds
     Task RewordAsync(string line, int word, string words, CancellationToken ct);
     Task SendNowAsync(string line, int word, CancellationToken ct);
     Task StopTurnAsync(string line, CancellationToken ct);
-    Task FinishAsync(string line, CancellationToken ct);
+    Task FinishAsync(string line, Actor by, CancellationToken ct);
     LimitView? Limit(string line, LineState state);
 }

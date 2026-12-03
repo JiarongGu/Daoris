@@ -1,4 +1,3 @@
-using Daoris.Kernel.Rows;
 using System.Text.RegularExpressions;
 using Daoris.Access;
 using Daoris.Agents;
@@ -11,7 +10,7 @@ namespace Daoris.Host;
 
 /// <summary>What the owner's verified presses do: each verb over the composed units, on the owner's channel; the facts a verb writes wake what they
 /// make due. One that is refused says why; <paramref name="pressed"/> is told after each verb that is not a read.</summary>
-sealed class Verbs(Home home, Units units, Func<IReadOnlyList<Row>> viewed, Action pressed)
+sealed class Verbs(Home home, Units units, Action pressed)
 {
     // The one rule for a repository's or an account's name, and the name a folder's own becomes under it.
     static readonly Regex Name = new("^[a-z0-9][a-z0-9._-]*$"), Unnamed = new("[^a-z0-9._-]+");
@@ -39,7 +38,7 @@ sealed class Verbs(Home home, Units units, Func<IReadOnlyList<Row>> viewed, Acti
         {
             var text = (verb, args) switch
             {
-                ("rows", _) => RowsText.Of(viewed(), args.FirstOrDefault()),
+                ("rows", _) => await RowsText.OfAsync(units.Sources, args.FirstOrDefault(), ct),
                 ("repo", ["add", var name, var path]) => AddRepository(name, path),
                 ("account", ["add", var agent, var name]) => AddAccount(agent, name, false),
                 ("account", ["add", var agent, var name, "--machine"]) => AddAccount(agent, name, true),
