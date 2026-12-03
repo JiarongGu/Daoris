@@ -236,7 +236,7 @@ public class PermissionTests
     }
 
     [Fact]
-    public async Task The_builders_ask_part_is_judged_as_ask_part_and_a_yes_opens_a_part_taken_for_its_line_whose_landed_reference_reaches_the_asker_as_its_next_word_across_a_restart_and_a_part_that_would_close_a_cycle_is_refused()
+    public async Task The_builders_ask_part_is_judged_as_ask_part_and_a_yes_opens_a_part_session_whose_landed_reference_reaches_the_asker_as_its_next_word_across_a_restart_and_a_part_that_would_close_a_cycle_is_refused()
     {
         using var world = new World();
         Cast(world, """{"role":"supervisor","place":"machine","agent":"stub","account":"any"}""");
@@ -246,7 +246,7 @@ public class PermissionTests
 
         Assert.Contains("not a repository this home knows", await Ask(tool, "nowhere", "x"));
         Assert.Contains("this line's own", await Ask(tool, World.Id.Value, "x"));
-        Assert.Contains("already a quest", await Ask(tool, "other", "x", "Look"));   // the line's own quest's title, checked before anyone is asked
+        Assert.Contains("already a session", await Ask(tool, "other", "x", "Look"));   // the line's own quest's title, checked before anyone is asked
         Assert.Equal(RowState.Failed, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Detail?.Words?.Key == "lines.call.refused.title")).State);
         Assert.Contains("not asked: Red", await Ask(tool, "other", "write the docs\nstub:say NO not there"));   // the seed puts it to the supervisor
         var late = Ask(tool, "other", "write the docs\nstub:hold");

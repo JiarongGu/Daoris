@@ -2,9 +2,9 @@ using Daoris.Kernel.Rows;
 
 namespace Daoris.Views;
 
-/// <summary>The asks as places: the list (the asks newest first, each opening its page) and one ask's page, from the rows the units published. An ask names its quests, in the order they were
-/// published; a quest names its repository (`Class`); a line, its run, its changes and a wait name the quest by `Subject`. Views chooses, groups by repository and words; the states and waits are the
-/// units'. A lane takes its state, wait, deadline, evidence and moment from one row, the line where the line is alive (else the quest), and shows its delivery run by that run's own id, never a copy.
+/// <summary>The asks as places: the list (the asks newest first, each opening its page) and one ask's page, from the rows the units published. An ask names its sessions, in the order they were
+/// published; a session names its repository (`Class`); a line, its run, its changes and a wait name the session by `Subject`. Views chooses, groups by repository and words; the states and waits are the
+/// units'. A session row (a lane) takes its state, wait, deadline, evidence and moment from one row, the line where the line is alive (else the session), and shows its delivery run by that run's own id, never a copy.
 /// A wait between two lanes of the ask is a row Delivery publishes about a run queued behind the run of another quest.</summary>
 static class AskPage
 {
@@ -24,9 +24,6 @@ static class AskPage
     static Row Made(string id, string kind, Shape shape, Text title, Text? detail, RowState state, Text? waits, DateTimeOffset? since, DateTimeOffset? deadline, Evidence evidence, IReadOnlyList<string> children, string? subject, string? opens = null) =>
         new(id, kind, 1, title, detail, state, waits, since, deadline, [], evidence, children, shape, subject, opens);
 
-    /// <summary>A requirement's place in its ask, the number its id ends in (ten sorts after nine).</summary>
-    static int Index(Row need) => int.TryParse(need.Id[(need.Id.LastIndexOf('/') + 1)..], out var i) ? i : 0;
-
     public static Page Of(string place, IReadOnlyCollection<Row> rows)
     {
         var ask = rows.FirstOrDefault(r => r.Id == place && r.Kind == "ask");
@@ -45,12 +42,8 @@ static class AskPage
                 Text.Of("views.questions.earlier", new Dictionary<string, string> { ["count"] = n.ToString(System.Globalization.CultureInfo.InvariantCulture) }), null, RowState.Idle, null, null, null, ask.Evidence, [], asked)] : Array.Empty<Row>()]);
         var words = Put([Made($"words/{asked}", "words", Shape.SaidOwner, ask.Title, null, RowState.Idle, null, ask.Since, null, ask.Evidence, [], asked)]);
 
-        // A requirement and its proofs; a proof opens the line that gave it where that line exists.
-        var needs = rows.Where(r => r.Kind == "need" && r.Subject == asked).OrderBy(Index).ToList();
-        foreach (var proof in needs.SelectMany(n => n.Children).Select(c => rows.FirstOrDefault(r => r.Id == c && r.Kind == "proof")).OfType<Row>())
-            extra.Add(rows.Any(r => r.Kind == "line" && r.Subject == proof.Subject) ? proof with { Opens = $"session/{proof.Subject}" } : proof);
 
-        // A lane for each quest, under its repository: the one row that gives its state, and the delivery run under it by its id.
+        // A row for each session, under its repository: the one row that gives its state, and the delivery run under it by its id.
         var groups = new List<string>();
         var titles = quests.ToDictionary(Key, q => q.Title);
         foreach (var repo in quests.GroupBy(q => q.Class ?? "").OrderBy(g => g.Key, StringComparer.Ordinal))
@@ -80,7 +73,6 @@ static class AskPage
         [
             new("section/ask", "views.ask.header", head),
             new("section/words", "views.ask.words", words),
-            new("section/needs", "views.ask.needs", Places.Ids(needs), Detail: needs.Count == 0 ? Text.Of("views.ask.needs.none") : null),
             new("section/lanes", "views.ask.lanes", groups, Detail: quests.Count == 0 ? Text.Of("views.ask.lanes.none") : null),
             new("section/waits", "views.ask.waits", edges, Detail: edges.Count == 0 ? Text.Of("views.ask.waits.none") : null),
         ];

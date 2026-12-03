@@ -13,8 +13,8 @@ public sealed record Routing(string Named, IReadOnlyDictionary<string, string> R
 
 /// <summary>An ask becomes quests with no press of the owner's. Where the casting holds an `intake` role, the ask is put to it as one role question
 /// keyed by the ask, and the call returns at once: its agent reads the ask, splits it and names the registered repository each piece belongs to (its last
-/// message begins `YES` and one JSON array of `{repo, title, brief}`), and the question's answered fact publishes the quests here, each carrying the
-/// ask's requirements, and hands them to the composition to start. A piece for a repository the owner did not name is the act `ask.part` of the
+/// message begins `YES` and one JSON array of `{repo, title, brief}`), and the question's answered fact publishes the sessions here
+/// and hands them to the composition to start. A piece for a repository the owner did not name is the act `ask.part` of the
 /// holder that routed it: published with the rest where the policy passes it, else put to the role or the owner the policy names as a question of its
 /// own (its deadline a day past the casting's vacancy, so one nobody holds reaches the owner in time), whose yes publishes it. Where nothing of the ask is
 /// published and nothing of it is still to be routed (a routing question unanswered, or answered and not yet routed: its asker's actor has not ended; no intake is held, or the intake settled nothing: it said `NO`, could not answer, named no
@@ -50,10 +50,10 @@ public sealed class Intake : IDisposable
     public void Dispose() => heard.Dispose();
 
     /// <summary>The quests published and handed on; none yet where the intake has the ask (its answer publishes them).</summary>
-    public async Task<IReadOnlyList<Routed>> AskAsync(string words, IReadOnlyList<Requirement> requirements, RepoId named, IReadOnlyDictionary<string, string> registered, CancellationToken ct)
+    public async Task<IReadOnlyList<Routed>> AskAsync(string words, Actor by, RepoId named, IReadOnlyDictionary<string, string> registered, CancellationToken ct)
     {
-        var ask = await work.AskAsync(words, requirements, ct);
-        if (!work.Seated(Role, "machine")) return await PublishAsync(ask, requirements, [new Piece(named.Value, Titled(words), words)], ct);
+        var ask = await work.SayAsync(words, by, ct);
+        if (!work.Seated(Role, "machine")) return await PublishAsync(ask, [new Piece(named.Value, Titled(words), words)], ct);
         var asker = work.Actors.Mint(ActorKind.Job, null, new ActorScope(Role));   // the intake's own actor, a job minted for this ask: it ends once the answer is routed
         var question = new Question($"intake:{ask.Value}", "none", Role, false, words, "", "", "", "", time.Now + Patience, ask.Value)
         {
@@ -80,13 +80,13 @@ public sealed class Intake : IDisposable
         try
         {
             if (work.QuestionOf(id) is not { Answer: { } answer, Asked: { Routing: { } routing, AskerActor: { } by } asked }) return;
-            var ask = new AskId(asked.Subject);
-            var (of, quests) = work.AskOf(ask);
+            var ask = new SaidId(asked.Subject);
+            var (of, quests) = work.SaidOf(ask);
             IReadOnlyList<Piece> pieces = routing.Title is { } title ? (answer.Outcome == Outcome.Pass ? [new Piece(routing.Repo, title, routing.Brief)] : [])
                 : await JudgedAsync(ask, asked, routing, answer, answer.Outcome == Outcome.Pass ? Read(answer.Words, routing.Registered) : [], ct);
             if (pieces.Count == 0 && quests.Count == 0 && !work.QuestionsAbout(ask.Value).Any(q => q is { Taken: false, Asked.Routing: not null } && q.Id != id && (q.Answer is null || work.Actors.Get(q.Asked.AskerActor ?? "")?.Ended is null)))
                 pieces = [new Piece(routing.Named, Titled(of?.Words ?? asked.What), of?.Words ?? asked.What)];
-            await PublishAsync(ask, of?.Requirements ?? [], pieces, ct, titled: routing.Title is not null);
+            await PublishAsync(ask, pieces, ct, titled: routing.Title is not null);
             var asker = work.Actors.Get(by) ?? throw new InvalidOperationException($"{by} is not an actor of this home");
             work.Actors.End(asker, "routed");
         }
@@ -96,7 +96,7 @@ public sealed class Intake : IDisposable
     /// <summary>The pieces published now: the named repository's, and each other one whose act the policy passes. Each other piece is asked of the
     /// party the policy names, as a job of its own, the holder that routed it among the makers (it never answers for its own routing); a piece asked
     /// already (an answer heard again) is neither.</summary>
-    async Task<IReadOnlyList<Piece>> JudgedAsync(AskId ask, Question asked, Routing routing, QuestionAnswer answer, IReadOnlyList<Piece> pieces, CancellationToken ct)
+    async Task<IReadOnlyList<Piece>> JudgedAsync(SaidId ask, Question asked, Routing routing, QuestionAnswer answer, IReadOnlyList<Piece> pieces, CancellationToken ct)
     {
         var now = new List<Piece>();
         foreach (var piece in pieces)
@@ -120,16 +120,16 @@ public sealed class Intake : IDisposable
         return now;
     }
 
-    /// <summary>The pieces not yet published, each a quest of the ask carrying its requirements, and every quest of the ask handed on. Published already
+    /// <summary>The pieces not yet published, each a session of the said, and every session of it handed on. Published already
     /// is a piece whose repository has a quest of the ask, or (<paramref name="titled"/>: a piece's own question) one of its title there.</summary>
-    async Task<IReadOnlyList<Routed>> PublishAsync(AskId ask, IReadOnlyList<Requirement> requirements, IReadOnlyList<Piece> pieces, CancellationToken ct, bool titled = false)
+    async Task<IReadOnlyList<Routed>> PublishAsync(SaidId ask, IReadOnlyList<Piece> pieces, CancellationToken ct, bool titled = false)
     {
-        var quests = work.AskOf(ask).Quests;
+        var quests = work.SaidOf(ask).Sessions;
         var routed = quests.Select(q => new Routed(new RepoId(q.Repo), new SessionId(q.Id))).ToList();
         foreach (var piece in Unique([.. pieces.Where(p => !quests.Any(q => q.Repo == p.Repo && (!titled || Ledger.Same(q.Title, p.Title!))))]))
         {
             var repo = new RepoId(piece.Repo!);
-            routed.Add(new Routed(repo, await work.PublishAsync(ask, repo, piece.Title!, Ledger.Briefed(piece.Brief!, requirements), ct)));
+            routed.Add(new Routed(repo, await work.OpenAsync(ask, repo, piece.Title!, piece.Brief!, ct)));
         }
         await start(routed, ct);
         return routed;

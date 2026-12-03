@@ -62,7 +62,7 @@ public sealed class Lines : IDisposable   // the unit itself: there is no interf
   the owner's acts, each recorded with their actor: `Finishing(word, by)` (Daoris's words to wrap up, held for the end of a turn, which it never starts) and
   `TurnStopped(part, by)` (the part's turn is cancelled and nothing is told: the line waits for the owner's next word, which goes on in the same conversation; a
   word of anyone else is held, and the stopped turn counts toward no streak). Daoris's words to an agent are never kept as the owner's.
-- **Start.** Work's `TakeAsync` (as `lines`; taking again what it holds is told so); Delivery's `StartAsync` (its copy); the builder from the `builder` role's casting (Work, the one name `CastRoles.Builder`), in the harness mode its row names (`own`, setting none, unless it says `full` or `ask`; picked in set-up and Settings' *Roles*, a change applies from the
+- **Start.** No take: the session is open in Work's ledger from its `opened` fact (a start of one that exited is refused); Delivery's `StartAsync` (its copy); the builder from the `builder` role's casting (Work, the one name `CastRoles.Builder`), in the harness mode its row names (`own`, setting none, unless it says `full` or `ask`; picked in set-up and Settings' *Roles*, a change applies from the
   next part)
   and Agents' account choice; the first prompt is the standing words (the quest, its requirements, the copy's branch,
   "commit your work on this branch and end your turn when it is ready"; no commit trailer, the repository's own brief and the agent's harness say that) and the brief. A start heard again
@@ -171,7 +171,7 @@ public sealed class Lines : IDisposable   // the unit itself: there is no interf
 - **Rows.** Kind `line`: Title the quest; State Working (a turn runs), Waiting (on a turn's end, an account's reset, the
   run's next step, the instant in its Deadline), NeedsYou (a question of the owner's, a turn they stopped), Done, Failed; Since the moment it came to stand
   where it stands (a word or a tier does not move it). Acts `hand-over`, `finish` (until one is held; where the builder said `done` and the line is idle with its copy unchanged, it ends the line Done with
-  nothing to land, decided and written in one hold of the gate, the quest closed by the owner's act, `Closing.Unchanged`, its story `lines.story.unchanged`), `stop-turn` (while a turn runs), `stop` (confirm) and,
+  nothing to land, decided and written in one hold of the gate, the session exited by the owner's act, an exit with neither a landed reference nor a reason, its story `lines.story.unchanged`), `stop-turn` (while a turn runs), `stop` (confirm) and,
   where the last part ended at its limit and another account of the agent is ready, `go-on`; that limit wait names the account, its reset as the Deadline (or
   says none is known). The form sends `say` at the turn's end, and its urgent send `say-now` now. A refusal is `lines.refused.<verb>.<reason>`. Children: one
   `part` row each (agent, tier ran, account by its name, started, ended with its kind; what it does now as WaitsOn: thinking, between turns, a permission, at

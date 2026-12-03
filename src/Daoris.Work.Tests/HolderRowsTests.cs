@@ -100,7 +100,7 @@ public class HolderRowsTests
         var kept = new[] { 1 }.Concat(Enumerable.Range(6, 21)).Append(29).ToList();   // the open one, the newest twenty of a1 (what it was asked about among them) and a2's one; the reviews of run-1 left with its row, a question of the session's line (the same first segment) stays while the line's row stands
         Assert.Equal(kept.Select(n => $"question/q{n}").ToHashSet(), WorkRows.QuestionRows(shown, id => new Words("actor." + id), _ => false, _ => false).Select(r => r.Id).ToHashSet());
         Assert.Equal(kept.Select(n => $"request/r{n}").ToHashSet(), WorkRows.RequestRows(shown, id => new RequestState(id, new Daoris.Kernel.Request("role:reviewer@m", T, "q"), null, T), id => new Words("actor." + id), _ => false, _ => false).Select(r => r.Id).ToHashSet());
-        Assert.Equal((4L, false), (WorkRows.AskRows([Ask], [], earlier).Single().Figures!["questions-earlier"], earlier.ContainsKey("run-1")));
+        Assert.Equal((4L, false), (WorkRows.AskRows([Said], [], earlier).Single().Figures!["questions-earlier"], earlier.ContainsKey("run-1")));
     }
 
     [Fact]

@@ -9,5 +9,3 @@ public sealed record SessionId(string Value);
 /// <summary>Whether a candidate is part of a line.</summary>
 public enum Landing { Landed, NotLanded, Unknown }
 
-/// <summary>Code's proof that a session's work is on a line: the session it is for, the line, its tip and the answer.</summary>
-public sealed record BoundWitness(SessionId Session, string Line, string Tip, Landing Answer);

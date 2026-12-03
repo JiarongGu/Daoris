@@ -117,7 +117,7 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
                     : await PutAsync(decision.Resolver == Gate.Owner ? null : decision.Resolver, Call.Part, place, $"Line {line}'s builder asks {repository} for a part: {title}\n{brief}", asker, ct, CopyPaths.Scrubbed($"{repository}: {title}\n{brief}", copy()));
                 if (answered is { Outcome: not Outcome.Pass and var no }) { outcome = no; return $"not asked: {no}: {answered.Words}"; }
                 outcome = Outcome.Broken;   // a fault from here on: the yes came, and nothing is asked
-                part = await Options.Work.AskPartAsync(new SessionId(line), repo, title, brief, Lines.Taker, ct);
+                part = await Options.Work.AskPartAsync(new SessionId(line), repo, title, brief, ct);
             }
             outcome = Outcome.Pass;
             owner.StartPart(part, repo);

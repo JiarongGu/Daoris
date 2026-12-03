@@ -87,15 +87,15 @@ sealed class Units : IDisposable
         });
         Holders = new HolderRunner(Work, new AgentInquirer(Fleet), clock, new HolderOptions(place =>
             home.Repositories().TryGetValue(place.Split('/').Last(), out var path) ? path : Directory.CreateDirectory(home.Sub("holders")).FullName) { Log = log });   // a holder reads the repository its place names, else a folder of its own
-        // The quests an ask became start their lines outside the bus's handler (a start may take minutes), for the host's life; a quest heard again is
+        // The sessions an ask became start their lines outside the bus's handler (a start may take minutes), for the host's life; a session heard again is
         // the line it already has.
         Intake = new Intake(Work, clock, (routed, _) =>
         {
             foreach (var (repo, quest) in routed) StartLine(quest, repo);
             return Task.CompletedTask;
         }, seats: seats);   // a piece routed elsewhere is judged at its repository's place
-        void StartLine(SessionId quest, RepoId repo) => Lines!.StartPart(quest, repo);   // the lines exist before any of them can publish; a start that fails is tried again, or the quest given up
-        foreach (var (quest, repo) in Work.Held(LinesUnit.Taker)) StartLine(quest, repo);   // a start a host's end cut short goes on; a line held is itself
+        void StartLine(SessionId quest, RepoId repo) => Lines!.StartPart(quest, repo);   // the lines exist before any of them can publish; a start that fails is tried again, or the session given up
+        foreach (var (session, repo) in Work.Open()) StartLine(session, repo);   // every session opened and not exited: one with no line yet (a host's end cut short its start, or nobody began it) starts, one with a line is that line
         AccountRows = new AccountRows(Accounts, Fleet, clock);
         Setup = new Setup(new DoctrineCommand(new HeldProcesses(home.Sub("setup/held"))), Copies.PushAsync, seats);
         Sources = [AccountRows, Copies.Rows, .. Work.Rows, Delivery.Rows, Lines.Rows, Plugins.Rows, Plugins.Served, new StalledRows(Bus, clock)];   // the last: each subject the bus parked

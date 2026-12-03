@@ -13,7 +13,6 @@ import { RowLine } from "./row-line.tsx";
 import { RunCard } from "./run-card.tsx";
 import { Section } from "./section.tsx";
 import { Setting } from "./setting.tsx";
-import { NeedRow } from "./need.tsx";
 import { Entry } from "./transcript.tsx";
 
 /// The one renderer of a row: its shape picks the organism, so a unit that publishes a new kind of row needs no change here. A card is a decision card, a form a
@@ -34,7 +33,6 @@ export function RowView({ id }: { id: string }) {
     case "Agent": return <AgentRow row={row} press={press} />;
     case "Requirement": return <RequirementRow row={row} />;
     case "Digest": return <Digest row={row} />;
-    case "Need": return <NeedRow row={row} />;
     case "Lane": return <Box as="article" className="row" data={id}><RowLine row={row} press={press} nested /></Box>;
     case "Fact": return <Box as="article" className="row" data={id}><FactRow row={row} press={press} /></Box>;
     case "Item": return <Box as="article" className="row" data={id}><RowLine row={row} press={press} item /></Box>;

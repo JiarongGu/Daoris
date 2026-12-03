@@ -136,15 +136,23 @@ an older build over a purged home is not supported.
 | (a) | `lines/<quest>.jsonl` | `sessions/<id>.jsonl`; `started` loses `quest`, `run`, `branch` |
 | (a) | `runs/run-<hash>.jsonl` | `landings/<id>.jsonl` |
 | (b) | `asks.jsonl`, `quests.jsonl` | one `ledger.jsonl`: `said`, `opened`, `exited` |
-| (b) | a session's log | `started` loses `title`, `brief`, `askWords` |
+| (b) | a session's log | `started` loses `title`, `brief`, `askWords` (not built in (b): see the as-built paragraph) |
 | (c) | a landing's log | first fact `land {repo, branch, line}`; no `taken`, no `returned` |
 
 **What an old home loses (landing (a), as built):** every line's story (`lines/lines/`) and every landing record (`delivery/runs/runs/`), which nothing reads
-and which stay on disk for the developer to delete. Work's ledger is not purged: its asks and quests (ids `q-…`) are still read, and a quest it holds taken
-is started again at the next start as a new session under its old id, with a new log, copy and landing. Only "land with no session in flight" guards that, so
-an old home is emptied of its taken quests by hand first. Its branches
+and which stay on disk for the developer to delete. Its branches
 keep their commits in the repository, and Copies frees the slots of a host that ended (`Line.cs:697`). Rules, seats,
 accounts, repositories and plugins are untouched. The owner says the words again. Land with no session in flight.
+
+**What an old home loses (landing (b), as built):** Work's ledger. Between (a) and (b) its asks and quests (ids `q-…`) were still read and a taken one started
+again as a new session; (b) reads neither `asks.jsonl` nor `quests.jsonl`, so every ask, every quest (taken ones included) and the asks page's rows of them are
+gone, and nothing of an old home is restarted. They stay on disk for the developer to delete. Land with no session in flight, and the owner says the words again.
+
+**Landing (b), as built, differs from the note in one place:** `started` still carries `title`, `brief` and `askWords`. Three pure folds read them
+(`Brief.Of`, `LineRows`, `StoryRows`' `started` word), so removing them means passing the session's words into each fold and every test that builds a `Started`;
+that is its own change and nothing in (b) depends on it. The rest is as written: the ledger is `said`, `opened`, `exited` in one `ledger.jsonl`; `Lines` refuses
+to start a session that exited (the take's one other job); the lane, row and page ids keep their names (`lane/…`, `Shape.Lane`, row kind `quest`), only the
+words change; `Shape.Need` and the `need` and `proof` rows went with the page's `need.tsx`.
 
 ## 6. The window
 

@@ -14,22 +14,13 @@ public sealed record WorkOptions(string Home, Bus Bus, IClock? Clock = null, IAc
     public (IReadOnlyList<string> Roles, Func<IReadOnlyList<(string Agent, string Account, string? Name)>> Offers)? Machine { get; init; }
 }
 
-public sealed record AskId(string Value);
-/// <summary>The owner's words and what a done must show.</summary>
-public sealed record Requirement(string Words, string? Shows);
+/// <summary>What the owner said, as the ledger's `said` fact names it.</summary>
+public sealed record SaidId(string Value);
 /// <summary>What the owner's card offers a rule for: the asking role and the narrow patterns Claude Code's "don't ask again" would suggest, one a simple command of the
 /// ask (five at most), which the owner may widen.</summary>
 public sealed record Suggestion(string Role, IReadOnlyList<string> Patterns)
 {
     public const int Most = 5;
-}
-/// <summary>A close: Done only on code's proof (a landed witness bound to the quest) or, where the work changed nothing, by the owner's own Finish (Unchanged, By
-/// the owner's actor); Declined only with a reason. An agent's word is none of them.</summary>
-public abstract record Closing
-{
-    public sealed record Done(BoundWitness Witness) : Closing;
-    public sealed record Unchanged(Actor By) : Closing;
-    public sealed record Declined(string Reason) : Closing;
 }
 
 /// <summary>What the unit says when it will not act: the reason as words for a row, English for the caller.</summary>
@@ -41,27 +32,30 @@ public sealed class WorkRefusedException(Words reason, string message) : Excepti
 
 public interface IWork
 {
-    /// <summary>The owner's words, verbatim.</summary>
-    Task<AskId> AskAsync(string words, IReadOnlyList<Requirement> requirements, CancellationToken ct);
-    Task<SessionId> PublishAsync(AskId ask, RepoId repo, string title, string brief, CancellationToken ct);
-    /// <summary>The part <paramref name="from"/> already asked of the repository under this title, else null; checked before anyone is asked. Refused (`cycle`) where a quest up
-    /// the chain from <paramref name="from"/>, itself included, is the repository's; refused (`title`) where another quest holds the title.</summary>
+    /// <summary>What <paramref name="by"/> said, verbatim: the ledger's `said`.</summary>
+    Task<SaidId> SayAsync(string words, Actor by, CancellationToken ct);
+    /// <summary>A session for what was said: the ledger's `opened`. It is open until it exits, and nobody takes it: whoever starts its line finds it here (<see cref="Open"/>).</summary>
+    Task<SessionId> OpenAsync(SaidId said, RepoId repo, string title, string brief, CancellationToken ct);
+    /// <summary>The sessions opened and not exited, each with its repository: what a host's start looks at for a line to start.</summary>
+    IReadOnlyList<(SessionId Session, RepoId Repo)> Open();
+    /// <summary>The part <paramref name="from"/> already asked of the repository under this title, else null; checked before anyone is asked. Refused (`cycle`) where a session up
+    /// the chain from <paramref name="from"/>, itself included, is the repository's; refused (`title`) where another session holds the title.</summary>
     SessionId? PartOf(SessionId from, RepoId repo, string title);
     /// <summary>The parts <paramref name="from"/> asked, each with its repository and title: what its session is owed a reply for, read from the ledger.</summary>
     IReadOnlyList<(SessionId Part, string Repo, string Title)> PartsOf(SessionId from);
-    /// <summary>The quest's title and brief and the owner's words of its ask, read from the ledger; refused (`quest`) where there is none.</summary>
-    (string Title, string Brief, string Ask) QuestOf(SessionId quest);
-    /// <summary>The session of <paramref name="from"/> asks the repository for work: a quest of the same ask taken by <paramref name="taker"/> in the same write, and the one `part`
-    /// request about it on the bus (a term of a week). The same part asked again is the one it asked.</summary>
-    Task<SessionId> AskPartAsync(SessionId from, RepoId repo, string title, string brief, string taker, CancellationToken ct);
+    /// <summary>The session's title and brief and the words of what was said, read from the ledger; refused (`quest`) where there is none.</summary>
+    (string Title, string Brief, string Said) QuestOf(SessionId session);
+    /// <summary>The session of <paramref name="from"/> asks the repository for work: a session of the same said, and the one `part` request about it on the bus (a term of a
+    /// week). The same part asked again is the one it asked.</summary>
+    Task<SessionId> AskPartAsync(SessionId from, RepoId repo, string title, string brief, CancellationToken ct);
     /// <summary>Until the part's request ended, then its reply: the landed `line@tip` as evidence, or the reason it was given up, or `TimedOut` at its term.</summary>
     Task<Reply> ReplyAsync(SessionId part, CancellationToken ct);
     /// <summary>A brainstorm: the question to each agent cast to the `panel` role at its place in one round, then the supervisor's synthesis of
     /// their lists; asked as <paramref name="asker"/>, its questions taken once read.</summary>
     Task<PanelAnswer> PanelAsync(Question question, Actor asker, CancellationToken ct);
-    /// <summary>Atomic: of two takers one wins; the other gets false. The winner taking again is told it holds the quest (true).</summary>
-    Task<bool> TakeAsync(SessionId quest, string taker, CancellationToken ct);
-    Task CloseAsync(SessionId quest, Closing closing, CancellationToken ct);
+    /// <summary>The session exits: landed (<paramref name="landed"/>, `line@tip`, which no other session's exit holds), or given up (<paramref name="reason"/>), or with neither: nothing
+    /// to land. The same exit again is one; a different one is refused (`closed`). It ends the part's request.</summary>
+    Task ExitAsync(SessionId session, string? landed, string? reason, CancellationToken ct);
     /// <summary>The policy decision point (D394) that the enforcement points evaluate against and root's writes go through: this unit asks what it decides, and never decides.</summary>
     Daoris.Access.Gate Access { get; }
     /// <summary>To a role's holder, vacant when none holds it or its holder failed, or to the owner; the final exit when nobody can answer. Asked as <paramref name="asker"/>,

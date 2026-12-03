@@ -45,7 +45,7 @@ sealed class Verbs(Home home, Units units, Action pressed)
                 ("account", ["sign-in", var account]) => await SignInAsync(account, ct),
                 ("agent", ["update", .. var rest]) => await UpdateAgentsAsync(rest, ct),
                 ("agent", ["rollback", .. var rest]) when rest.Length <= 1 => await RollBackAgentsAsync(rest, ct),
-                ("ask", [var repo, var words]) => await AskAsync(repo, words, ct),
+                ("ask", [var repo, var words]) => await AskAsync(repo, words, by, ct),
                 ("answer", [var question, var yesNo, var words]) => await AnswerAsync(question, yesNo, words, by, ct),
                 ("say", [var line, var words]) => await Done(units.Lines.SayAsync(new SessionId(line), words, Level.Ordinary, by, ct), "said"),
                 ("stop", [var line, var why]) => await Done(units.Lines.StopAsync(new SessionId(line), why, by, ct), "stopped"),
@@ -136,13 +136,13 @@ sealed class Verbs(Home home, Units units, Action pressed)
     async Task<string> RollBackAgentsAsync(string[] rest, CancellationToken ct) =>
         await units.Updater.RollbackAsync(rest.Length == 1 ? new AgentId(rest[0]) : null, ct);
 
-    async Task<string> AskAsync(string repo, string words, CancellationToken ct)
+    async Task<string> AskAsync(string repo, string words, Actor by, CancellationToken ct)
     {
         if (!home.Repositories().ContainsKey(repo)) throw new Refusal($"no repository named {repo}");
-        // The one path of an ask: the intake role splits and routes it where one is cast (its answer publishes the quests and starts their lines, so
+        // The one path of an ask: the intake role splits and routes it where one is cast (its answer opens the sessions and starts their lines, so
         // the press returns at once), else it is one session for the repository named, started now.
-        var routed = await units.Intake.AskAsync(words, [new Requirement(words, null)], new RepoId(repo), home.Repositories(), ct);
-        return routed.Count == 0 ? "asked the intake: its answer publishes the quests and starts their lines"
+        var routed = await units.Intake.AskAsync(words, by, new RepoId(repo), home.Repositories(), ct);
+        return routed.Count == 0 ? "asked the intake: its answer opens the sessions and starts their lines"
             : string.Join('\n', routed.Select(r => $"session {r.Quest.Value}"));
     }
 

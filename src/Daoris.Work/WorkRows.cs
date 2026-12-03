@@ -57,13 +57,13 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
         return ([.. questions.Where(q => !ids.Contains(q.Id))], earlier.GroupBy(SubjectOf).ToDictionary(g => g.Key, g => (long)g.Count()));
     }
 
-    /// <summary>An ask with the quests it became, known as of the newest of it and them (never the moment it is read, so a row nothing changed is not sent
+    /// <summary>What was said with the sessions opened for it, known as of the newest of it and them (never the moment it is read, so a row nothing changed is not sent
     /// again), counting the questions about it no row shows.</summary>
-    public static IReadOnlyList<Row> AskRows(IReadOnlyList<AskState> asks, IReadOnlyList<QuestState> quests, IReadOnlyDictionary<string, long>? earlier = null) =>
+    public static IReadOnlyList<Row> AskRows(IReadOnlyList<SaidState> asks, IReadOnlyList<SessionState> quests, IReadOnlyDictionary<string, long>? earlier = null) =>
         asks.Select(a =>
         {
-            var mine = quests.Where(q => q.Ask == a.Id).ToList();
-            var closed = mine.Count(q => q.Phase is Phase.Done or Phase.Declined);
+            var mine = quests.Where(q => q.Said == a.Id).ToList();
+            var closed = mine.Count(q => q.Exited);
             var state = mine.Count == 0 ? RowState.Waiting :   // the intake is still routing it
                 closed == mine.Count ? RowState.Done : RowState.Working;
             var detail = Text.Of(WorkWords.AskProgress, new Dictionary<string, string> { ["done"] = closed.ToString(), ["total"] = mine.Count.ToString() });
@@ -214,43 +214,12 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
                 Class: q.Answer is not null && talk(q.Asked.AskerActor) ? "call" : null);   // its end alone raises its version
         })];
 
-    /// <summary>The short commit of a witness, which the ledger keeps as `line@tip`.</summary>
-    static string Tip(string? witness)
-    {
-        var all = witness ?? "";
-        var tip = all[(all.LastIndexOf('@') + 1)..];
-        return tip[..Math.Min(7, tip.Length)];
-    }
+    static RowState StateOf(SessionState s) => !s.Exited ? RowState.Working : s.Reason is null ? RowState.Done : RowState.Off;
 
-    static RowState StateOf(Phase phase) => phase switch { Phase.Open => RowState.Waiting, Phase.Taken => RowState.Working, Phase.Done => RowState.Done, _ => RowState.Off };
-
-    /// <summary>Each requirement of an ask (kind "need", about the ask) with, under it, a proof row for each quest of the ask (about the quest, its Class the repository): landed
-    /// as a commit, which is code's measure, or not yet. The requirement is met when every quest landed, failed when all closed and one did not, and working until then;
-    /// it is known as of its newest quest, or its ask with none yet.</summary>
-    public static IReadOnlyList<Row> NeedRows(IReadOnlyList<AskState> asks, IReadOnlyList<QuestState> quests) =>
-        asks.SelectMany(a =>
-        {
-            var mine = quests.Where(q => q.Ask == a.Id).ToList();   // the ledger lists the quests as they were published
-            var state = mine.Count == 0 ? RowState.Waiting : mine.All(q => q.Phase == Phase.Done) ? RowState.Done : mine.All(q => q.Phase is Phase.Done or Phase.Declined) ? RowState.Failed : RowState.Working;
-            var known = new Evidence("read", mine.Count == 0 ? a.Since : mine.Max(q => q.Since), null);   // read from the ledger: nothing checks what a requirement should show
-            return a.Requirements.SelectMany((r, i) =>
-            {
-                var proofs = mine.Select(q => new Row($"proof/{a.Id}/{i}/{q.Id}", "proof", q.Version, Text.Written(q.Title),
-                    q.Phase == Phase.Declined ? Text.Written(q.Reason!) : q.Phase == Phase.Done ? q.Witness is null ? Text.Of(WorkWords.ProofUnchanged) : Text.Of(WorkWords.ProofLanded, new Dictionary<string, string> { ["commit"] = Tip(q.Witness) }) : Text.Of(WorkWords.ProofOpen),
-                    StateOf(q.Phase), null, q.Since, null, [], new Evidence(q.Phase == Phase.Done && q.Witness is not null ? "measured" : "read", q.Since, null), [], Shape.Line, q.Id, Class: q.Repo)).ToList();
-                var need = new Row($"need/{a.Id}/{i}", "need", a.Version, Text.Written(r.Words), Described(r, state, mine.Any(q => q is { Phase: Phase.Done, Witness: null })), state, null, null, null, [], known, [.. proofs.Select(p => p.Id)], Shape.Need, a.Id);
-                return proofs.Prepend(need);
-            });
-        }).ToList();
-
-    /// <summary>What a requirement says under its words: what it should show, as the owner put it, until every quest landed; then that they did, with what it should show, which no one has checked.</summary>
-    static Text? Described(Requirement r, RowState state, bool unchanged) =>
-        state != RowState.Done ? (r.Shows is null ? null : Text.Written(r.Shows))
-        : unchanged ? r.Shows is null ? Text.Of(WorkWords.NeedUnchangedBare) : Text.Of(WorkWords.NeedUnchanged, new Dictionary<string, string> { ["shows"] = r.Shows })   // one finished with nothing landed
-        : r.Shows is null ? Text.Of(WorkWords.NeedLandedBare) : Text.Of(WorkWords.NeedLanded, new Dictionary<string, string> { ["shows"] = r.Shows });
-
-    public static IReadOnlyList<Row> QuestRows(IReadOnlyList<QuestState> quests) =>
-        quests.Select(q => new Row($"quest/{q.Id}", "quest", q.Version, Text.Written(q.Title),
-            Text.Written(q.Phase == Phase.Declined ? q.Reason! : q.Brief), StateOf(q.Phase),
-            q.Phase == Phase.Open ? Text.Of(WorkWords.WaitsTaker) : null, q.Since, null, [], new Evidence("read", q.Since, null), [], Class: q.Repo)).ToList();
+    /// <summary>A session as a row (kind "quest", its Class the repository): working until it exits, done when it landed or had nothing to land, off when it was given up (its
+    /// reason is the detail). Nobody takes a session, so nothing waits for a taker.</summary>
+    public static IReadOnlyList<Row> QuestRows(IReadOnlyList<SessionState> sessions) =>
+        sessions.Select(s => new Row($"quest/{s.Id}", "quest", s.Version, Text.Written(s.Title),
+            Text.Written(s.Reason ?? s.Brief), StateOf(s), null, s.Since, null, [], new Evidence("read", s.Since, null), [], Class: s.Repo)).ToList();
 }
+

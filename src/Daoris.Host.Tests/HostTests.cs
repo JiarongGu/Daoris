@@ -259,7 +259,7 @@ public class HostTests
         var at = DateTimeOffset.UtcNow.ToString("O");
         File.WriteAllLines(Path.Combine(home.Folder, "work", "ledger.jsonl"),
         [
-            $$$"""{"seq":1,"at":"{{{at}}}","fact":{"type":"said","said":"a-0001","words":"Add b.txt","by":"owner"}}""",
+            $$$"""{"seq":1,"at":"{{{at}}}","fact":{"type":"said","id":"a-0001","words":"Add b.txt","by":"owner"}}""",
             $$$"""{"seq":2,"at":"{{{at}}}","fact":{"type":"opened","session":"s-00000001","said":"a-0001","repo":"r","title":"Add b.txt","brief":"stub:build b.txt feature"}}""",
         ]);
 

@@ -800,7 +800,7 @@ internal sealed class Line(Lines owner, string id, CopyLease copy, FactLog<LineF
         catch (Exception e) when (e is not OperationCanceledException) { Fault(e); }
     });
 
-    /// <summary>Closes the quest on the landed tip, bound to it by Copies' proof; then lets the builder's part go.</summary>
+    /// <summary>Exits the session on the landed tip, once Copies' proof says the line holds it; then lets the builder's part go.</summary>
     async Task LandedAsync()
     {
         Part? part;
@@ -810,8 +810,8 @@ internal sealed class Line(Lines owner, string id, CopyLease copy, FactLog<LineF
             var state = State;
             if (state.Tip is not null || state.Landing is not { } landing) return;
             var proof = await Options.Copies.IsOnAsync(new RepoId(state.Started.Repo), landing.Candidate, landing.Line, Life);
-            var quest = Session;
-            await Options.Work.CloseAsync(quest, new Closing.Done(new BoundWitness(quest, landing.Line, landing.Tip, proof.Answer)), Life);
+            if (proof.Answer != Landing.Landed) throw new InvalidOperationException($"{landing.Line}@{landing.Tip} is not on the line: {proof.Answer}");
+            await Options.Work.ExitAsync(Session, $"{landing.Line}@{landing.Tip}", null, Life);
             await WithdrawUnwantedAsync();
             if (!state.Changed && await Options.Copies.WorkOfAsync(new RepoId(state.Started.Repo), landing.Tip, landing.Before ?? state.Started.Base, Life) is var work)   // the line before it landed to after
                 Append(new LandedFiles(work.Commit, work.Message, [.. work.Files.Select(f => new LandedChange(f.Path, f.Added, f.Removed, f.Binary))]));
@@ -873,7 +873,7 @@ internal sealed class Line(Lines owner, string id, CopyLease copy, FactLog<LineF
         var state = State;
         if (state.Stopped is not { } reason || state.Released) return;
         await Options.Delivery.StopAsync(Session, reason, ct);
-        await Options.Work.CloseAsync(Session, state.UnchangedBy is { } by ? new Closing.Unchanged(Options.Actors.Get(by) ?? Actor.Anonymous) : new Closing.Declined(string.IsNullOrWhiteSpace(reason) ? "stopped" : reason), ct);
+        await Options.Work.ExitAsync(Session, null, state.UnchangedBy is not null ? null : string.IsNullOrWhiteSpace(reason) ? "stopped" : reason, ct);
         await WithdrawUnwantedAsync();
         Append(new Released());
         await ReturnRetakenAsync();

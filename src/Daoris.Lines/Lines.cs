@@ -113,13 +113,11 @@ public sealed class Lines : IDisposable
 
     internal void Changed() => rows.Refresh();
 
-    /// <summary>Who a line takes its quest as: a quest Work says this taker holds with no line here is one whose start was cut short.</summary>
-    public const string Taker = "lines";
 
     readonly Dictionary<string, Task<SessionId>> starting = [];
 
-    /// <summary>A quest whose line this home holds, or is starting, is that line: a start heard again starts nothing more. One this unit took whose line
-    /// never began (a host that ended between) is started now.</summary>
+    /// <summary>A session whose line this home holds, or is starting, is that line: a start heard again starts nothing more. One opened and not exited whose line
+    /// never began (a host that ended between) is started now; one that exited is refused.</summary>
     public Task<SessionId> StartAsync(SessionId quest, RepoId repo, CancellationToken ct)
     {
         lock (sync)
@@ -130,8 +128,8 @@ public sealed class Lines : IDisposable
         }
     }
 
-    /// <summary>Starts the line of a quest this unit took (a part a builder asked, or one a host's end cut short), outside the caller, for the unit's life. A start that fails in a way that may pass (IO, a timeout) is
-    /// tried again at one, four and sixteen minutes; any other failure, or the last, gives the quest up, so its asker is told.</summary>
+    /// <summary>Starts the line of a session opened (a part a builder asked, or one a host's end cut short), outside the caller, for the unit's life. A start that fails in a way that may pass (IO, a timeout) is
+    /// tried again at one, four and sixteen minutes; any other failure, or the last, gives the session up, so its asker is told.</summary>
     public void StartPart(SessionId part, RepoId repo) => _ = Task.Run(async () =>
     {
         Exception? last = null;
@@ -150,10 +148,10 @@ public sealed class Lines : IDisposable
         for (var tries = 1; last is not null && tries <= 4; tries++)   // the decline is written on the same schedule, each failure logged
         {
             var at = Clock.Now;
-            try { await Options.Work.CloseAsync(part, new Closing.Declined($"its line did not start: {last.Message}"), CancellationToken.None); return; }
+            try { await Options.Work.ExitAsync(part, null, $"its line did not start: {last.Message}", CancellationToken.None); return; }
             catch (Exception e) when (e is not OperationCanceledException)
             {
-                Options.Log($"quest {part.Value} could not be given up (try {tries}): {e.Message}");
+                Options.Log($"session {part.Value} could not be given up (try {tries}): {e.Message}");
                 if (tries == 4 || !await Paused(at + Line.Backoff(tries))) return;
             }
         }
@@ -175,7 +173,7 @@ public sealed class Lines : IDisposable
     async Task<SessionId> StartNewAsync(SessionId quest, RepoId repo, CancellationToken ct)
     {
         var (title, brief, ask) = Options.Work.QuestOf(quest);
-        if (!await Options.Work.TakeAsync(quest, Taker, ct)) throw new InvalidOperationException($"{quest.Value} is already taken");
+        if (!Options.Work.Open().Any(o => o.Session == quest)) throw new InvalidOperationException($"{quest.Value} has exited: it is not started");
         await Options.Delivery.StartAsync(quest, repo, ct);
         var taken = await TakenAsync(quest, ct);
         var copy = new CopyLease(taken.CopyId, repo, quest.Value, taken.CopyPath);

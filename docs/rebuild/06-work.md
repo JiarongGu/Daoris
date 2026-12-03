@@ -38,7 +38,7 @@ production. Builders read this note and `06-work-harvest.md`.
 - **An ask becomes quests without the owner's dispatch.** Where the casting holds an `intake` role, `Intake` puts the ask to it as a
   role question keyed by the ask, through the holder runner, and the press returns at once: the agent reads the ask, splits it and names
   the registered repository of each piece (its last message: `YES` and one JSON array of repo, title, brief); the question's answered
-  fact publishes a quest for each, carrying the ask's requirements, and the composition starts their lines outside the bus's handler, for the host's life; then the answer is taken by the actor that asked
+  fact publishes a session for each, and the composition starts their lines outside the bus's handler, for the host's life; then the answer is taken by the actor that asked
   (the routing it reads is the question's own field, never the words its holder is told). A piece for a repository the owner did not name is the act
   `ask.part` of the holder that routed it: published with the rest where the policy passes it, else put to the party it names as a question of
   its own (its deadline a day past the casting's vacancy, so one nobody holds reaches the owner in time), whose yes publishes it. A repository that
@@ -46,9 +46,9 @@ production. Builders read this note and `06-work-harvest.md`.
   is not asked again, so an answer heard twice starts only what the first left. Where none is held, or the intake settles nothing (`NO`, no answer by
   its deadline, no registered repository named), or each piece it routed elsewhere ended without a yes, the ask is one quest for the repository the
   owner named. The `ask` verb and the window's ask press take this one path.
-- **An agent's word never closes work.** A quest is Done only on code's proof (Delivery's landed witness) or, where its
-  work changed nothing, by the owner's own *Finish* (`Closing.Unchanged`, refused for any actor but the owner), Declined only with a reason. Open → Taken (an atomic take) → Done | Declined; a builder's part (`ask_part`) is published taken by the lines, in one fact, with its one `part` request (`23-part.md`), ended by the quest's close; nothing
-  leaves a close; one title is one quest.
+- **An agent's word never exits a session as landed.** A session exits as landed only on a `line@tip` code proved landed (Delivery's witness, checked by Lines against Copies) or, where its
+  work changed nothing, by the owner's own *Finish* (an exit with neither a landed reference nor a reason), and with a reason otherwise. A session is open from its `opened` fact until its `exited` one (no take: D399, `27-session.md`); a builder's part (`ask_part`) is opened with its one `part` request (`23-part.md`), ended by the session's exit; nothing
+  leaves an exit; one title is one session.
 - **A question to the owner carries** what it is in the asker's words, what yes does, what no does, where to look, how it
   is known, who asked on which model; construction refuses one without them. Those words are its holder's prompt's: the owner's card says the act's kind
   and what yes and no do in the catalogue's words, over the evidence it decides on (`13-window.md`, follow-ups). One wait is one row, counted once.
@@ -56,10 +56,9 @@ production. Builders read this note and `06-work-harvest.md`.
 ## The contract
 
 ```csharp
-public sealed record AskId(string Value);
-public sealed record SessionId(string Value);                             // Kernel's: `s-<8 hex>`, minted here when a quest is published; the one id of the piece of work
+public sealed record SaidId(string Value);                               // what the owner said: the ledger's `said` fact
+public sealed record SessionId(string Value);                             // Kernel's: `s-<8 hex>`, minted here when a session is opened; the one id of the piece of work
 public sealed record QuestionId(string Value);
-public sealed record Requirement(string Words, string? Shows);            // the owner's words and what a done must show
 // `Rule`, `Call`, `Decision` and `Effect` are Access's (D394, `18-policy.md`); `IWork.Access` is the one decision point this unit asks.
 
 public sealed record Question(string Asker, string Model, string? Role, bool ToOwner, string What, string IfYes,
@@ -68,10 +67,9 @@ public sealed record Answered(QuestionId Id, Outcome Outcome, string Words, stri
 
 public interface IWork
 {
-    Task<AskId> AskAsync(string words, IReadOnlyList<Requirement> requirements, CancellationToken ct);  // the owner's words, verbatim
-    Task<SessionId> PublishAsync(AskId ask, RepoId repo, string title, string brief, CancellationToken ct);
-    Task<bool> TakeAsync(SessionId quest, string taker, CancellationToken ct);
-    Task CloseAsync(SessionId quest, Closing closing, CancellationToken ct);     // Done(witness) | Declined(reason)
+    Task<SaidId> SayAsync(string words, Actor by, CancellationToken ct);       // the words, verbatim: `said`
+    Task<SessionId> OpenAsync(SaidId said, RepoId repo, string title, string brief, CancellationToken ct);   // `opened`: open until it exits
+    Task ExitAsync(SessionId session, string? landed, string? reason, CancellationToken ct);   // `exited`: landed `line@tip`, a reason, or neither
     Gate Access { get; }                                                         // the gate (D394, D396): decide, explain, and root's writes
     Task<Asked> AskAsync(Question question, Actor asker, CancellationToken ct);   // to a role's holder, or the owner; the question's id and its `review` request's
     Task AnswerAsync(QuestionId id, Outcome outcome, string words, Actor by, CancellationToken ct, string? tier = null);
@@ -90,8 +88,8 @@ its inquiry as its own session and must be the one bound to the question.
 
 ## Inside
 
-- Asks, quests and questions are fact logs (the kernel's); every state is a fold. A take is a compare-and-set under the
-  quest's lock. Question facts are enveloped for the bus (`15-bus.md`): a holder's turn is a request to it for the casting's
+- Said, opened and exited facts (one `ledger.jsonl`) and questions are fact logs (the kernel's); every state is a fold. A write to the ledger is read, judged and appended under the
+  ledger's lock. Question facts are enveloped for the bus (`15-bus.md`): a holder's turn is a request to it for the casting's
   `turnMinutes` (30 unless it says, never past the question's deadline), and one the bus ends `TimedOut` makes the question the owner's; the question's deadline is the term of its asker's request, and its vacancy is a timer. A question is `asked`, then `opened` once the bus holds what it opened
   for it, citing the asked fact; one asked with no `opened` (a kill came between) was never asked. Every question opens one bus request of kind `review`
   with it (its term the question's deadline); the asker waits on that request and reads its reply (outcome, words, who, tier), and the
@@ -162,15 +160,15 @@ its inquiry as its own session and must be the one bound to the question.
   when none (a holder that failed leaves it vacant, nobody above is asked in its place), then the final exit.
 - The owner answers through `AnswerAsync` as the owner's actor; for M1 that is a press typed at the seat, the console that runs the Host
   (the shell's window comes in wave 4).
-- Rows: `ask` (the owner's words, since when it was asked, its quests as children), `quest` (state, its repository as its `Class`), `need` (shape `Need`: one requirement of the ask, its `Shows` as detail, Done when every quest landed, Failed when all closed and one did not, with a `proof` row about each quest under it: landed as a short commit, which is code's measure, or not yet, how and when it is known; the requirement itself is read, never measured: when all landed it says so, as nothing checked its `Shows`; the proofs follow the order the quests were published), `question` (Waiting
+- Rows: `ask` (what was said, since when, its sessions as children, how many of them ended), `quest` (a session: working until it exits, Done when it landed or had nothing to land, Off when given up; its repository as its `Class`; nothing waits for a taker), `question` (Waiting
   on its role's holder; NeedsYou while vacant, its deadline the vacancy's end and no act, and when the owner's, with its deadline and the acts `yes` / `no`), its title the question's own words and its answer's detail the outcome, who answered (an actor worded by `Describe`, never its id) and the holder's words, with the prompt Daoris put to a holder (bound with it, cut at 2,000 characters and written to the question log once for a holder; the holder's reply that merely repeats it is not quoted; an intake's lists its repositories by name, never by folder, which ride only the prompt sent to the agent) as a child row of kind `prompt` and shape `Well` (its title the words "what the holder was told", its detail the prompt) that the card folds under a press, only a child of that shape, and `holder` (an `Agent` row about the line a role question stands at, Working while the question stands: the role, the agent and account it is cast to,
   the tier it runs at; it goes with the answer). Words in
   `src/Daoris.Work/Words.json`.
 
 ## Behaviours to prove
 
-1. An ask keeps the owner's words; publishing it makes a quest; two takers race and one wins; a close by an agent's word
-   is refused, a close with a landed witness is Done.
+1. Words keep the owner's words; opening makes an open session, restarted by the next start if it has no line; an exit by an agent's word
+   is refused, an exit on a landed `line@tip` is Done.
 2. The decision, which is Access's (`Daoris.Access.Tests`): the starting rules, the strictest matching rule winning, an unreadable policy and an act the list does not name giving `owner`, a write refused unless it came from the owner's actor.
 3. A question to a role reaches its holder; a vacant role passes up; nobody → one final-exit notice, never repeated after
    a restart.

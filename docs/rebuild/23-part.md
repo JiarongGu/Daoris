@@ -12,14 +12,14 @@ section 6): if a kind-specific record or port proves necessary, the slice stops 
   renamed `Reply` and gains `Evidence` (what the verdict stands on). `Bus.End` takes the evidence; `Bus.Find(kind,
   subject)` reads the one request of that kind about that subject. There is no new record: the reply is the request's
   end, in the same log. There is no separate `Ack`: the asker's receipt is the word it keeps (below).
-- **Work.** `LinkAsync` and `Linked` are gone. `AskPartAsync(from, repo, title, brief, taker)` publishes a quest under the
-  asking quest's ask, taken by the taker in the same write, and opens the request (`part`, the quest as subject, a term of a week); the same part asked again is the one there is. `PartOf` is the check made before
-  anyone is asked: the part already asked, else null, refused as a title another quest holds or as a cycle (the
-  repository asked is the repository of any quest up the chain of `From`, the asker's own included). `CloseAsync` ends
-  the part's request: a landed witness is `Pass` with evidence `line@tip`, a decline is `Refused` with the reason as written, a
-  finish with nothing to land is `Pass` with no evidence; the term ends it `TimedOut` through the bus. `CloseAsync` is
-  idempotent for the same close: a quest closed in the ledger with this very close and its request still open has the request ended by the retry; a different close is refused as closed. `ReplyAsync`
-  opens the request where a kill came before it, ends it where the quest closed, waits for the end, and after a `TimedOut`
+- **Work.** `LinkAsync` and `Linked` are gone. `AskPartAsync(from, repo, title, brief)` opens a session under the
+  asking session's said, and opens the request (`part`, the session as subject, a term of a week); the same part asked again is the one there is. `PartOf` is the check made before
+  anyone is asked: the part already asked, else null, refused as a title another session holds or as a cycle (the
+  repository asked is the repository of any session up the chain of `From`, the asker's own included). `ExitAsync` ends
+  the part's request: a landed `line@tip` is `Pass` with evidence `line@tip`, a reason is `Refused` with the reason as written, a
+  finish with nothing to land is `Pass` with no evidence; the term ends it `TimedOut` through the bus. `ExitAsync` is
+  idempotent for the same exit: a session exited in the ledger with this very exit and its request still open has the request ended by the retry; a different exit is refused as closed. `ReplyAsync`
+  opens the request where a kill came before it, ends it where the session exited, waits for the end, and after a `TimedOut`
   opens the next (the part may still be running), so a landing after the term is a later reply.
 - **Lines.** The tool is `ask_part` (its act for the gate is `ask.part`; the agents' tool names admit no dot). It checks
   the repository, the title and the cycle, asks the gate (`ask.part`, renamed from `ask.quest`, with its statement
@@ -28,12 +28,12 @@ section 6): if a kind-specific record or port proves necessary, the slice stops 
   the asker's next word, written once, whatever the order of a kill.
 - **Deleted.** `LinkAsync`, `Linked`, `LinesOptions.StartQuest` and the host's wiring of it, the "lane" of the tool's
   words, the `ask.quest` act and its word (the act was `quest.publish` before slice 1; no kind of that name is left).
-  The asks page keeps its lane rows (the part is a quest of the asker's ask, under its repository, with its state).
+  The asks page keeps its lane rows (the part is a session of the asker's said, under its repository, with its state).
 
 ## Tests
 
 - Kernel: a request keeps its kind and its reply the evidence across a restart; `Find`.
-- Work: a part is a taken quest with one request, asked again is the same, its close is the reply (landed reference or
+- Work: a part is a session with one request, asked again is the same, its close is the reply (landed reference or
   reason); a cycle through the chain and a taken title are refused before anything is opened.
 - Lines: one test proves the asker is told the landed reference, a restart in the middle loses nothing, and a cycle is
   refused.

@@ -15,7 +15,7 @@ public sealed class Work : IWork, IDisposable
     readonly IActors actors;
     readonly Questions questions;
     readonly Panel panel;
-    readonly WorkRows asks, quests, needs, questionRows, holders, requests;
+    readonly WorkRows asks, quests, questionRows, holders, requests;
     readonly SettingRows settings;
     readonly IDisposable subscription;
     readonly Actor self;
@@ -35,9 +35,8 @@ public sealed class Work : IWork, IDisposable
         ledger = new Ledger(options.Home, clock);
         policy = new Gate(options.Home, clock);
         gone = options.Gone;
-        asks = new WorkRows("ask", () => WorkRows.AskRows(Folded().Asks, Folded().Quests, Earlier()));   // read once the questions are open
-        quests = new WorkRows("quest", () => WorkRows.QuestRows(Folded().Quests));
-        needs = new WorkRows("need", () => WorkRows.NeedRows(Folded().Asks, Folded().Quests));
+        asks = new WorkRows("ask", () => WorkRows.AskRows(Folded().Saids, Folded().Sessions, Earlier()));   // read once the questions are open
+        quests = new WorkRows("quest", () => WorkRows.QuestRows(Folded().Sessions));
         actors = options.Actors ?? new Actors(Path.Combine(options.Home, "actors"), clock);
         self = actors.Mint(ActorKind.Job, null, new ActorScope("work"));   // what this unit writes on its own: a deadline's answer, a holder's failure
         Bus = options.Bus;
@@ -98,7 +97,7 @@ public sealed class Work : IWork, IDisposable
     /// <summary>The bus this unit's questions ride; whoever composes it runs its waiter.</summary>
     public Bus Bus { get; }
 
-    public IReadOnlyList<IRowSource> Rows => [asks, quests, needs, questionRows, holders, requests, settings.Source];
+    public IReadOnlyList<IRowSource> Rows => [asks, quests, questionRows, holders, requests, settings.Source];
 
     /// <summary>Whether an actor's words are its own to show: an agent's or a plugin's, not the owner's press or a unit's job.</summary>
     bool Own(string? id) => actors.Get(id ?? "")?.Kind is ActorKind.Agent or ActorKind.Plugin;
@@ -107,31 +106,33 @@ public sealed class Work : IWork, IDisposable
     bool Talk(string? id) => actors.Get(id ?? "") is { Kind: ActorKind.Agent, InSession: true };
 
     /// <summary>Whether the owner has asked for anything in this home (the Daoris assistant place's last step of *Get started*).</summary>
-    public bool Asked => ledger.Asks().Count > 0;
+    public bool Asked => ledger.Saids().Count > 0;
 
-    public Task<AskId> AskAsync(string words, IReadOnlyList<Requirement> requirements, CancellationToken ct) =>
-        Changed(() => ledger.Ask(words, requirements));
+    public Task<SaidId> SayAsync(string words, Actor by, CancellationToken ct) =>
+        Changed(() => ledger.Say(words, by.Id));
 
-    public Task<SessionId> PublishAsync(AskId ask, RepoId repo, string title, string brief, CancellationToken ct) =>
-        Changed(() => ledger.PublishAsync(ask, repo.Value, title, brief, ct));
+    public Task<SessionId> OpenAsync(SaidId said, RepoId repo, string title, string brief, CancellationToken ct) =>
+        Changed(() => ledger.OpenAsync(said, repo.Value, title, brief, ct));
+
+    public IReadOnlyList<(SessionId Session, RepoId Repo)> Open() => [.. ledger.Sessions().Where(s => !s.Exited).Select(s => (new SessionId(s.Id), new RepoId(s.Repo)))];
 
     public SessionId? PartOf(SessionId from, RepoId repo, string title) => ledger.PartOf(from, repo.Value, title);
 
-    public IReadOnlyList<(SessionId Part, string Repo, string Title)> PartsOf(SessionId from) => [.. ledger.Quests().Where(q => q.From == from.Value).Select(q => (new SessionId(q.Id), q.Repo, q.Title))];
+    public IReadOnlyList<(SessionId Part, string Repo, string Title)> PartsOf(SessionId from) => [.. ledger.Sessions().Where(s => s.From == from.Value).Select(s => (new SessionId(s.Id), s.Repo, s.Title))];
 
-    public (string Title, string Brief, string Ask) QuestOf(SessionId quest)
+    public (string Title, string Brief, string Said) QuestOf(SessionId session)
     {
-        var q = ledger.Quests().FirstOrDefault(x => x.Id == quest.Value) ?? throw WorkWords.Refuse($"no quest {quest.Value}", WorkWords.RefusedQuest);
-        return (q.Title, q.Brief, ledger.Asks().First(a => a.Id == q.Ask).Words);
+        var s = ledger.Sessions().FirstOrDefault(x => x.Id == session.Value) ?? throw WorkWords.Refuse($"no session {session.Value}", WorkWords.RefusedQuest);
+        return (s.Title, s.Brief, ledger.Saids().First(a => a.Id == s.Said).Words);
     }
 
     const string Part = "part";
     static readonly TimeSpan PartTerm = TimeSpan.FromDays(7);
     readonly object partGate = new();
 
-    public async Task<SessionId> AskPartAsync(SessionId from, RepoId repo, string title, string brief, string taker, CancellationToken ct)
+    public async Task<SessionId> AskPartAsync(SessionId from, RepoId repo, string title, string brief, CancellationToken ct)
     {
-        var part = await Changed(() => ledger.PublishAsync(null, repo.Value, title, brief, ct, from, taker));
+        var part = await Changed(() => ledger.OpenAsync(null, repo.Value, title, brief, ct, from));
         Requested(part);
         Replied(part);
         return part;
@@ -149,8 +150,8 @@ public sealed class Work : IWork, IDisposable
 
     Request PartRequest(SessionId part)
     {
-        var q = ledger.Quests().First(x => x.Id == part.Value);
-        return new Request("part:" + q.Repo, clock.Now + PartTerm, part.Value, Part);
+        var s = ledger.Sessions().First(x => x.Id == part.Value);
+        return new Request("part:" + s.Repo, clock.Now + PartTerm, part.Value, Part);
     }
 
     /// <summary>The part's latest request, opened where it has none.</summary>
@@ -163,33 +164,21 @@ public sealed class Work : IWork, IDisposable
         }
     }
 
-    /// <summary>Whether the ledger recorded this very close: the same landed witness, the same nothing landed, the same reason.</summary>
-    bool Closed(SessionId quest, Closing closing) => ledger.Quests().FirstOrDefault(q => q.Id == quest.Value) is { } q && closing switch
+    /// <summary>Ends the part's open request with what its session's exit says: landed (a pass, its evidence the landed reference), nothing to land (a pass), given up (refused, the reason).</summary>
+    void Replied(SessionId session)
     {
-        Closing.Done done => q.Phase == Phase.Done && q.Witness == $"{done.Witness.Line}@{done.Witness.Tip}",
-        Closing.Unchanged => q.Phase == Phase.Done && q.Witness is null,
-        Closing.Declined declined => q.Phase == Phase.Declined && q.Reason == declined.Reason,
-        _ => false,
-    };
-
-    /// <summary>Ends the part's open request with what its quest's close says: landed (a pass, its evidence the witness), nothing to land (a pass), given up (refused, the reason).</summary>
-    void Replied(SessionId quest)
-    {
-        if (Bus.Find(Part, quest.Value) is not { End: null } open || ledger.Quests().FirstOrDefault(q => q.Id == quest.Value) is not { } q) return;
-        if (q is { Phase: Phase.Done, Witness: { } witness }) Bus.End(open.Id, Outcome.Pass, $"landed as {witness}", self, null, witness);
-        else if (q.Phase == Phase.Done) Bus.End(open.Id, Outcome.Pass, "finished with nothing to land", self);
-        else if (q.Phase == Phase.Declined) Bus.End(open.Id, Outcome.Refused, q.Reason ?? "", self);
+        if (Bus.Find(Part, session.Value) is not { End: null } open || ledger.Sessions().FirstOrDefault(s => s.Id == session.Value) is not { Exited: true } s) return;
+        if (s.Landed is { } landed) Bus.End(open.Id, Outcome.Pass, $"landed as {landed}", self, null, landed);
+        else if (s.Reason is null) Bus.End(open.Id, Outcome.Pass, "finished with nothing to land", self);
+        else Bus.End(open.Id, Outcome.Refused, s.Reason, self);
     }
 
     public Task<PanelAnswer> PanelAsync(Question question, Actor asker, CancellationToken ct) => panel.AskAsync(question, asker, ct);
 
-    public Task<bool> TakeAsync(SessionId quest, string taker, CancellationToken ct) => Changed(() => ledger.TakeAsync(quest, taker, ct));
-
-    public async Task CloseAsync(SessionId quest, Closing closing, CancellationToken ct)
+    public async Task ExitAsync(SessionId session, string? landed, string? reason, CancellationToken ct)
     {
-        try { await Changed(() => ledger.CloseAsync(quest, closing, ct)); }
-        catch (WorkRefusedException e) when (e.Reason.Key == WorkWords.RefusedClosed && Bus.Find(Part, quest.Value) is { End: null } && Closed(quest, closing)) { }   // closed so already, its request not ended: the retry ends it
-        Replied(quest);   // a part's asker is told how it ended
+        await Changed(() => ledger.ExitAsync(session, landed, reason, ct));   // the same exit again is no change: a kill before the request ended is mended by its retry
+        Replied(session);   // a part's asker is told how it ended
     }
 
     /// <summary>A question reaches the owner only for an act the judge classes owner, or a permission ask the ruler gives them (Lines asks it so); the flag alone is never enough.</summary>
@@ -294,9 +283,9 @@ public sealed class Work : IWork, IDisposable
     /// <summary>A role holder's turn on a question (the casting's `turnMinutes`), read now.</summary>
     public TimeSpan Turn => TimeSpan.FromMinutes(questions.Casting.Read().TurnMinutes);
 
-    /// <summary>An ask's words and requirements, and the quests it became so far.</summary>
-    internal (AskState? Ask, IReadOnlyList<QuestState> Quests) AskOf(AskId ask) =>
-        (ledger.Asks().FirstOrDefault(a => a.Id == ask.Value), [.. ledger.Quests().Where(q => q.Ask == ask.Value)]);
+    /// <summary>What was said, and the sessions opened for it so far.</summary>
+    internal (SaidState? Said, IReadOnlyList<SessionState> Sessions) SaidOf(SaidId said) =>
+        (ledger.Saids().FirstOrDefault(a => a.Id == said.Value), [.. ledger.Sessions().Where(s => s.Said == said.Value)]);
 
     public Task<bool> WithdrawAsync(Asked asked, Actor asker, CancellationToken ct) => Moved(() => questions.WithdrawAsync(asked, asker, ct));
 
@@ -346,29 +335,24 @@ public sealed class Work : IWork, IDisposable
 
     internal bool Seated(string role, string place) => questions.Seated(role, place);
 
-    /// <summary>The titles of every quest published: what a new title may not repeat.</summary>
-    internal IReadOnlyList<string> QuestTitles() => [.. ledger.Quests().Select(q => q.Title)];
+    /// <summary>The titles of every session opened: what a new title may not repeat.</summary>
+    internal IReadOnlyList<string> QuestTitles() => [.. ledger.Sessions().Select(s => s.Title)];
 
-    /// <summary>The quests <paramref name="taker"/> holds (taken and not closed), each with the repository it works in.</summary>
-    public IReadOnlyList<(SessionId Quest, RepoId Repo)> Held(string taker) =>
-        [.. ledger.Quests().Where(q => q.Phase == Phase.Taken && q.Taker == taker).Select(q => (new SessionId(q.Id), new RepoId(q.Repo)))];
-
-    /// <summary>The ledger's asks and quests, read once per change and shared by the three kinds of rows built from them.</summary>
-    (IReadOnlyList<AskState> Asks, IReadOnlyList<QuestState> Quests) Folded()
+    /// <summary>The ledger's saids and sessions, read once per change and shared by the two kinds of rows built from them.</summary>
+    (IReadOnlyList<SaidState> Saids, IReadOnlyList<SessionState> Sessions) Folded()
     {
         lock (foldGate) return folded ??= ledger.Read();
     }
 
     readonly object foldGate = new();
-    (IReadOnlyList<AskState> Asks, IReadOnlyList<QuestState> Quests)? folded;
+    (IReadOnlyList<SaidState> Saids, IReadOnlyList<SessionState> Sessions)? folded;
 
-    /// <summary>A write to the ledger: the asks, quests and requirements are read again, once, and the questions with them (the asks among those).</summary>
+    /// <summary>A write to the ledger: the saids and sessions are read again, once, and the questions with them (the saids among those).</summary>
     async Task<T> Changed<T>(Func<Task<T>> write)
     {
         var result = await write();
         lock (foldGate) folded = null;
         quests.Refresh();
-        needs.Refresh();
         RefreshQuestions();
         return result;
     }
