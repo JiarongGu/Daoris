@@ -8,14 +8,14 @@ namespace Daoris.Work;
 static class Policy
 {
     internal const string Allow = "allow", Owner = "owner", Reviewed = "role:";   // the words of a statement's effect in a row: `role:<r>` is a review
-    internal const string Always = "always-";   // the verb of the owner's "always" at a scope, a role's after a colon: `always-machine`, `always-room:supervisor`
+    internal const string Always = "always-";   // the verb of the owner's "always" at a scope, a role's after a colon: `always-machine`, `always-group:supervisor`
 
     /// <summary>The acts the owner may set, in order.</summary>
     internal static IReadOnlyList<string> Settable => Pdp.Actions;
 
-    /// <summary>Where an owner's "always" may hold for an ask at a place: its repository (below the machine), its room (the workspace above it, where it has one), everywhere.</summary>
+    /// <summary>Where an owner's "always" may hold for an ask at a place: its repository (below the machine), its group (the workspace above it, where it has one), everywhere.</summary>
     internal static IReadOnlyList<(string Scope, string Place)> Scopes(string place) =>
-        [.. new[] { ("repository", place, 1), ("room", string.Join('/', place.Split('/').Take(2)), 2) }.Where(s => place.Split('/').Length > s.Item3).Select(s => (s.Item1, s.Item2)), ("machine", "machine")];
+        [.. new[] { ("repository", place, 1), ("group", string.Join('/', place.Split('/').Take(2)), 2) }.Where(s => place.Split('/').Length > s.Item3).Select(s => (s.Item1, s.Item2)), ("machine", "machine")];
 
     /// <summary>A pattern broader than any the card suggests: a bare `*`, or one straight after a command, with no subcommand.</summary>
     internal static bool Broad(string pattern) => pattern.Split(' ', StringSplitOptions.RemoveEmptyEntries) is ["*", ..] or [_, "*", ..];

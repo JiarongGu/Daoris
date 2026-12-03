@@ -18,7 +18,7 @@ public sealed record Request(string? Principal, string Actor, string Action, IRe
     public static Request Harness(string role, string place, string actor, IReadOnlyList<Func<string, bool>> parts) => new(role, actor, Ask, parts, place, null);
 }
 
-/// <summary>One statement of the policy: for a principal (a role, or `*` for any) an action on a resource (a place: `machine`, a room or a repository's, covering every place under
+/// <summary>One statement of the policy: for a principal (a role, or `*` for any) an action on a resource (a place: `machine`, a group or a repository's, covering every place under
 /// it) and its effect. The action is a Daoris act (`daoris:&lt;kind&gt;` or `daoris:*`, for principal `*` only) or a harness pattern of argv tokens (a last `*` any remaining tokens,
 /// then `!&lt;glob&gt;` tokens none of them may match; `{repo}/&lt;glob&gt;` a place inside the line's copy). Paths (globs from the repository, a landing's alone) must match one of the
 /// request's paths. Review names its reviewer. Made when and by whom (`seed` for the starting statements), last used and how often: what tidying reads.</summary>

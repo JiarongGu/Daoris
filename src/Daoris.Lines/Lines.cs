@@ -140,7 +140,7 @@ public sealed class Lines : ILines, IDisposable
         var copy = new CopyLease(taken.CopyId, repo, quest.Value, taken.CopyPath);
         var line = new Line(this, quest.Value, run, copy, new FactLog<LineFact>(Folder, quest.Value, Clock));
         line.Append(new Started(quest.Value, repo.Value, run.Value, quest.Value, title, brief, ask, await Options.Copies.HeadOfAsync(copy, ct),
-            copy.Id, copy.Path, Options.Casting.Of(CastRoles.Builder, repo)?.Agent ?? Options.Builder.Value));   // the builder row covering the repository, else the default
+            copy.Id, copy.Path, Options.Seats.Of(CastRoles.Builder, repo)?.Agent ?? Options.Builder.Value));   // the builder row covering the repository, else the default
         lock (sync) lines[quest.Value] = line;   // found by a look only once its first fact is written
         line.Watch();
         await line.OpenFirstPartAsync(ct);

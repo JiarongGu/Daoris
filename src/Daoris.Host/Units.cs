@@ -45,7 +45,7 @@ sealed class Units : IDisposable
     public readonly IReadOnlyList<IRowSource> Sources;
 
     /// <summary>What may hold a role cast at the machine: each agent this home knows, on any account or on one of its own.</summary>
-    IReadOnlyList<CastOffer> CastOffers() => [.. Fleet.Known.SelectMany(a => new[] { new CastOffer(a.Id.Value, "any") }.Concat(Accounts.Of(a.Id).Select(x => new CastOffer(a.Id.Value, x.Id.Value, x.Name))))];
+    IReadOnlyList<(string Agent, string Account, string? Name)> Offers() => [.. Fleet.Known.SelectMany(a => new[] { (a.Id.Value, "any", (string?)null) }.Concat(Accounts.Of(a.Id).Select(x => (a.Id.Value, x.Id.Value, (string?)x.Name))))];
 
     public Units(Home home, Action<string> log, CancellationToken life, string? profile = null, Action<string>? openFolder = null)
     {
@@ -61,16 +61,16 @@ sealed class Units : IDisposable
         Copies = new Slots(new CopiesOptions(locate, home.Sub("copies/slots"), home.Sub("copies/state"), clock) { OpenFolder = openFolder });
         Actors = new Actors(home.Sub("actors"), clock);   // a new epoch: the actors of the one before are ended as interrupted
         Bus = new Bus(home.Sub("bus"), clock, Actors.Mint(ActorKind.Job, null, false, new ActorScope("bus")), log);
-        Work = new WorkUnit(new WorkOptions(home.Sub("work"), Bus, clock, Actors) { Gone = run => Delivery?.Gone(run) == true, Machine = new MachineCasting([Desk.Role], CastOffers) });   // a run's ended questions leave with its row; the assistant is cast at the machine, by the Settings form
+        Work = new WorkUnit(new WorkOptions(home.Sub("work"), Bus, clock, Actors) { Gone = run => Delivery?.Gone(run) == true, MachineRoles = [Desk.Role], Offers = Offers });   // a run's ended questions leave with its row; the assistant is cast at the machine, by the Settings form
         Accounts.Changed += () => _ = Task.Run(Work.RefreshSettings);   // never inside the writer's call
-        var casts = new Casts(Work, places);
+        var seats = new Seats(Work, places);
         Plugins = new PluginsUnit(new PluginOptions(home.Sub("plugins"), Bus, Actors, clock) { Log = log });
         Delivery = new DeliveryUnit(new DeliveryOptions(Copies, locate, home.Sub("delivery/runs"), new Leases(new FileStore(home.Sub("delivery/leases")), clock), clock)
         {
             Agents = Fleet,
             Held = new HeldProcesses(home.Sub("delivery/held")),
             Answerers = new Answerers(Work, places, clock),   // a requirement asked, and a landing judged, at the place of the run's repository
-            Casting = casts,
+            Seats = seats,
             Inquirer = new AgentInquirer(Fleet),
             Bus = Bus,
             Self = Actors.Mint(ActorKind.Job, null, false, new ActorScope("delivery")),
@@ -80,7 +80,7 @@ sealed class Units : IDisposable
         {
             Clock = clock,
             Supervision = new SupervisorQuestions(Work, places, clock, line => Lines?.MakersOf(line) ?? []), Turn = () => Work.Turn,   // a line asks the supervisor at its repository's place, for a holder's turn
-            Casting = casts,
+            Seats = seats,
             Accounts = new FleetAccounts(Accounts),
             AccountName = id => Accounts.List().FirstOrDefault(a => a.Id == id)?.Name ?? id.Value,
             Bus = Bus,
@@ -102,7 +102,7 @@ sealed class Units : IDisposable
         }, TaskScheduler.Default);
         foreach (var (quest, repo) in Work.Held(LinesUnit.Taker)) StartLine(quest, repo);   // a start a host's end cut short goes on; a line held is itself
         AccountRows = new AccountRows(Accounts, Fleet, clock);
-        Setup = new Setup(new DoctrineCommand(new HeldProcesses(home.Sub("setup/held"))), Copies.PushAsync, casts);
+        Setup = new Setup(new DoctrineCommand(new HeldProcesses(home.Sub("setup/held"))), Copies.PushAsync, seats);
         Sources = [AccountRows, Copies.Rows, .. Work.Rows, Delivery.Rows, Lines.Rows, Plugins.Rows, Plugins.Served, new StalledRows(Bus, clock)];   // the last: each subject the bus parked
     }
 

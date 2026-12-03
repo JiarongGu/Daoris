@@ -47,7 +47,7 @@ public sealed class Work : IWork, IDisposable
         questionRows = new WorkRows("question", () => WorkRows.QuestionRows(WorkRows.Bounded(questions.States(), gone).Shown, clock.Now, actors.Describe, Own, Talk, Reviewers), PressQuestion);
         requests = new WorkRows("request", () => WorkRows.RequestRows(WorkRows.Bounded(questions.States(), gone).Shown, Bus.Request, actors.Describe, Own, Talk, Next));
         holders = new WorkRows("holder", () => WorkRows.HolderRows(questions.States(), clock.Now));
-        settings = new SettingRows(policy, questions.Casting, clock, actors.Describe, Reviewers, options.Machine);
+        settings = new SettingRows(policy, questions.Casting, clock, actors.Describe, Reviewers, options.MachineRoles, options.Offers);
         policy.Changed += settings.Refresh;   // a verb of the policy, the console's or the window's, shows at once
         subscription = Bus.Subscribe(new Subscriber("work", ["question.deadline", "question.vacancy", "request.ended", "casting.read"], async (told, ct) =>
         {
@@ -146,10 +146,10 @@ public sealed class Work : IWork, IDisposable
     }
 
     /// <summary>Written when a holder is started for a role's question: only that session may answer it.</summary>
-    public Task BindHolderAsync(QuestionId id, string session, Holder holder, CancellationToken ct, string? prompt = null) => Moved(() => questions.BindHolderAsync(id, session, holder, ct, prompt));
+    public Task BindHolderAsync(QuestionId id, string session, Seat holder, CancellationToken ct, string? prompt = null) => Moved(() => questions.BindHolderAsync(id, session, holder, ct, prompt));
 
     /// <summary>The holder could not answer: the question moves up its line, or is the final exit.</summary>
-    internal Task MoveUpAsync(QuestionId id, Holder failed, string why, CancellationToken ct, string reason = "fault") => Moved(() => questions.MoveUpAsync(id, failed, why, ct, reason: reason));
+    internal Task MoveUpAsync(QuestionId id, Seat failed, string why, CancellationToken ct, string reason = "fault") => Moved(() => questions.MoveUpAsync(id, failed, why, ct, reason: reason));
 
     /// <summary>How many of a subject's ended questions no row shows (<see cref="WorkRows.Bounded"/>): its row counts them. Read from the count the last change
     /// made, so a refresh of every line reads no log.</summary>
@@ -247,11 +247,8 @@ public sealed class Work : IWork, IDisposable
 
     public Task<bool> TakeAnswerAsync(QuestionId id, Actor asker, CancellationToken ct) => Moved(() => questions.TakeAsync(id, asker, ct));
 
-    /// <summary>A role at a place as a set-up reads it.</summary>
-    internal CastSeat Seat(string role, string place) => questions.Casting.Seat(role, place);
-
-    /// <summary>Writes each role's own row at a place in the home's `casting.json` (a null holder removes it); false where the cast cannot be read.</summary>
-    internal bool Cast(string place, IReadOnlyList<(string Role, Casted? Holder)> rows) => questions.Casting.Write(place, rows);
+    /// <summary>The seats the home's `casting.json` holds, for the port that answers them.</summary>
+    internal Casting Casting => questions.Casting;
 
     /// <summary>The repository a quest works in (a line is named by its quest); null for a quest this home does not hold.</summary>
     internal string? RepoOf(string quest) => ledger.Quests().FirstOrDefault(q => q.Id == quest)?.Repo;
@@ -297,7 +294,7 @@ public sealed class Work : IWork, IDisposable
         .Select(r => r.Role).Except([CastRoles.Builder, Intake.Role, Panel.Role, "assistant"]).Distinct().Order(StringComparer.Ordinal)];
 
     /// <summary>The holder of a role at a place, else null: what Delivery and Lines ask before they put a question to one.</summary>
-    internal Holder? HolderOf(string role, string place) => questions.Walk(role, place).Holder;
+    internal Seat? HolderOf(string role, string place) => questions.Walk(role, place).Holder;
 
     /// <summary>The titles of every quest published: what a new title may not repeat.</summary>
     internal IReadOnlyList<string> QuestTitles() => [.. ledger.Quests().Select(q => q.Title)];

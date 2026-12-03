@@ -12,7 +12,7 @@ converted to the next. This slice leaves one record and one port, and the word *
   `Of(role, repo)` (the narrowest covering row, `Own` else `Wider`), `Fresh`, `Readable` and `Write(repo, put, removed)`. Every member has the
   default of nobody seated, so a test's stand-in and `NobodySeats` give only what they use.
 - **Work**: `casting.json` keeps the shape it has (`roles`, each row `role`, `place`, `agent`, `account`, optional `model`, `effort`, `mode`; the
-  two numbers); its rows now read straight into `Seat`. `Casting.Seat` and `Work.Seat`, `Work.Cast` and `Work.HolderOf` go: `Casts` answers
+  two numbers); its rows now read straight into `Seat`. `Casting.Seat`, `Work.Seat` and `Work.Cast` go (`Work.HolderOf` stays, for the supervisor walk): `Seats` answers
   `ISeats` from the table. The machine form takes its roles and offers as two plain options, `MachineRoles` and `Offers` (tuples), not
   `MachineCasting` and `CastOffer`.
 - **Agents**: the assistant's `Cast` option returns a `Seat`; the turn converts its account (`any` is none) once, where it starts the agent.
@@ -34,3 +34,7 @@ behaviour is added, so no new test is.
 ## Measure
 
 The change is net negative in production lines. Ceilings go to the measured sizes; a unit that grew by a line is raised to its measure alone.
+
+## Found on the way
+
+`Daoris.Views` already has a `Seat` (the window's pair of the view service and its owner). Host spells it `Views.Seat`; the two meanings are named apart in a later slice (the window's words).

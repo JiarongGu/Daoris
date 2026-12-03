@@ -136,7 +136,7 @@ public class SetupTests
         Assert.All([chose, landed], steps => Assert.All(steps.Skip(1), s => Assert.Equal(StepOutcome.Skipped, s.Outcome)));
         Assert.Equal(tree, Tree(repo.Folder).Where(f => f.Key != "b.txt").ToDictionary());
         Assert.Equal(head, repo.Git("rev-parse", "HEAD").Trim());
-        Assert.Empty(cast.Written);
+        Assert.Empty(cast.Put);
     }
 
     [Fact]

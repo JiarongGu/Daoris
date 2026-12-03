@@ -167,7 +167,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
     AccountId? CastAccount()
     {
         var state = State;
-        if (Options.Casting.Of(CastRoles.Builder, new RepoId(state.Started.Repo)) is not { Account: not "any" } cast || cast.Agent != state.Started.Agent) return null;
+        if (Options.Seats.Of(CastRoles.Builder, new RepoId(state.Started.Repo)) is not { Account: not "any" } cast || cast.Agent != state.Started.Agent) return null;
         return Options.Accounts.Of(AgentOf(state)).Select(a => a.Id).FirstOrDefault(id => Options.AccountName(id) == cast.Account);
     }
 
@@ -206,7 +206,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         // The model and effort are the cast row's for the builder role, where the row is for the agent that opens (a model names one agent's own).
         // The harness mode is the role's whatever the agent: `own` (the default) sets none, `full` is its full access, `ask` its ask mode, whose asks go to the
         // judge. What the part records is the mode the agent reported running in, never the one asked for.
-        var cast = Options.Casting.Of(CastRoles.Builder, new RepoId(state.Started.Repo));
+        var cast = Options.Seats.Of(CastRoles.Builder, new RepoId(state.Started.Repo));
         var tier = cast is not null && cast.Agent == agent.Value ? cast : null;
         // A builder is an actor of its own; a part that goes on from an earlier one (a resume, a part after a restart, a hand-over) keeps that part's session, the first of a line a fresh one.
         var previous = state.Parts.LastOrDefault()?.Actor is { } before ? Options.Actors.Get(before) : null;

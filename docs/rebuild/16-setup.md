@@ -69,8 +69,8 @@ owner's, left as it is and named under the step.
 ## Where it lives
 
 - **Delivery** (`Setup`): the choices from `daoris.json` and the casting, the plan with its digest, Apply's steps; the
-  doctrine is its port `IDoctrine`, the casting the kernel's `ICastSetup`.
-- **Work**: `Casts` answers `ICastSetup`: a role's rows at a repository's place, its own and the wider one (`CastSeat`), and
+  doctrine is its port `IDoctrine`, the seats the kernel's `ISeats`.
+- **Work**: `Seats` answers `ISeats` (`22-seat.md`): a role's seat at a repository's place, its own and the wider one, and
   the rows a set-up writes, in one write. The host names a repository's place `machine/<name>`, so these rows are the ones
   Delivery and Lines find, and a line asks its supervisor at the place of its quest's repository.
 - **Doctrine**: `daoris apply --plan`, and `daoris apply` naming what it writes.

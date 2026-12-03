@@ -43,7 +43,7 @@ public sealed class HostRuntime : IAsyncDisposable
             desk = front = DeskTools.Open(home, units, verbs, setup, new SystemClock());
             views = new ViewService([.. units.Sources, owner, setup, desk], home.Sub("views"), new SystemClock(), log.Write, Catalogues());
             holding = Task.WhenAll(Said("bus", units.Bus.RunAsync(life.Token)), Said("holders", units.Holders.RunAsync(life.Token)));
-            Seat = new Seat(views, units.Actors.Owner);
+            Seat = new Views.Seat(views, units.Actors.Owner);
         }
         catch
         {
@@ -61,7 +61,7 @@ public sealed class HostRuntime : IAsyncDisposable
     internal Home Home { get; }
 
     /// <summary>The views and the owner: what the owner's own window is given. A press through it is the owner's.</summary>
-    public Seat Seat { get; }
+    public Views.Seat Seat { get; }
 
     /// <summary>The name of the command line's pipe.</summary>
     public string Pipe => Home.Pipe;

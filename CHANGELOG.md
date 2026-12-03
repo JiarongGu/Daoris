@@ -7,6 +7,7 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 ## Unreleased
 
+- A role at a place and who fills it is one record and one port: `Seat` and `ISeats` (the kernel route's slice 2) replace `Holder`, `Casted`, `Seated`, `CastSeat`, `CastRow`, `CastOffer`, `MachineCasting`, `DeskSeat`, `ICasting` and `ICastSetup`, with no change to `casting.json` or to what a seat does. A workspace is a *group* (分组), not a *room*, in the code, the policy card's scopes (`always-group`) and the window's words.
 - Separation of duties is written once (`Separation.Allows`, D395): neither a check (of a result) nor a review (of a request) is answered from a session that made the work, a hand-over or a helper keeping its part's session; a run's makers are the parts of the line that holds it, and a check of a run whose makers are not known is the owner's; a Review statement on a landing is enforced as a requirement; Delivery's readers follow the declaration alone, and set-up's family warnings are gone.
 - Cleanup of what nothing used: Copies no longer saves or restores on request (return, settle, switch and discard still write saves) and no longer
   walks a slot's files for a byte budget nobody set; the plugins' own owner check is gone (the host's verbs and the views' seat make it); the agent

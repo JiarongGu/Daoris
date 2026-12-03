@@ -77,7 +77,7 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
     internal const string PatternField = "pattern";
 
     /// <summary>The owner's answers: yes and no; to a permission ask, yes once, then (where a rule may name it) the items of one menu, *Always…*: under each place a rule
-    /// may hold for the asking role (its repository, its room where the place has one, everywhere), allowed or reviewed by each role cast at its place; then no. Its
+    /// may hold for the asking role (its repository, its group where the place has one, everywhere), allowed or reviewed by each role cast at its place; then no. Its
     /// rule's pattern is the card's field, prefilled with the suggestion.</summary>
     static IReadOnlyList<Kernel.Rows.Act> Answers(Question a, Func<string?, IReadOnlyList<string>> reviewers) => a.ActKind != Request.Ask ? YesNo :
     [
@@ -96,10 +96,10 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
         new(pattern is null ? WorkWords.Rule : WorkWords.RuleWith, pattern is null ? null : new Dictionary<string, string> { ["pattern"] = pattern },
             Said(("answer", AnswerWords(answer)), ("role", role == "*" ? new Words(WorkWords.RuleAnyRole) : Wording.Role(role)), ("scope", ScopeWords(WorkWords.RuleScope, place, scope))));
 
-    /// <summary>A rule's scope in words: the machine as everywhere; the card names a room as one, and Settings, which holds the place alone (a repository's and a
+    /// <summary>A rule's scope in words: the machine as everywhere; the card names a group as one, and Settings, which holds the place alone (a repository's and a
     /// workspace's look alike), says any other by its name.</summary>
     internal static Words ScopeWords(string family, string place, string? scope) => place == "machine" ? new(family + "machine")
-        : new(family + (scope == "room" ? "room" : "place"), null, Said(("place", Wording.Place(place))));
+        : new(family + (scope == "group" ? "group" : "place"), null, Said(("place", Wording.Place(place))));
 
     /// <summary>A rule's answer in words: allowed, reviewed by a role, asked of the owner.</summary>
     internal static Words AnswerWords(string answer) => answer.StartsWith(Policy.Reviewed, StringComparison.Ordinal)

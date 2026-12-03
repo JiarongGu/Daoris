@@ -111,7 +111,7 @@ public sealed partial class HolderRunner(Work work, IInquirer inquirer, IClock c
         }
     }
 
-    async Task Settle(QuestionId id, Holder holder, Actor actor, InquiryReply reply, string fence, bool round)
+    async Task Settle(QuestionId id, Seat holder, Actor actor, InquiryReply reply, string fence, bool round)
     {
         var couldNot = reply.Outcome is Outcome.Refused or Outcome.TimedOut;
         if (reply.Session is not { Length: > 0 } session || couldNot)
@@ -143,7 +143,7 @@ public sealed partial class HolderRunner(Work work, IInquirer inquirer, IClock c
 
     /// <summary>The asker's words and place, with what its yes and no do where it says (its English, which no row shows), sit between two fence lines the prompt
     /// names as the asker's, not instructions; the fence is made fresh each time, so the words cannot close it. The answer form is stated outside it.</summary>
-    static string Prompt(QuestionState q, Holder holder, string fence, string? detail)
+    static string Prompt(QuestionState q, Seat holder, string fence, string? detail)
     {
         var (intake, panel) = (holder.Role == Intake.Role, q.Asked.Agent is not null);   // a round of a brainstorm is put to one agent's row
         var text = $"You hold the role \"{holder.Role}\". Read what you need and change nothing.\n"

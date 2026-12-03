@@ -125,7 +125,7 @@ its inquiry as its own session and must be the one bound to the question.
   only its whole paths placed, so a relative place from it reaches the owner unless a statement names the command as written; the copy's root counts as a place inside it. A harness
   statement's action is a pattern of argv tokens (the program by its name, `.exe` dropped and any case, unless it is given as a path, which only a
   statement naming that path matches; a last `*` any remaining tokens, then `!<glob>` tokens none of them may match; `{repo}/<glob>`
-  a place inside the line's copy), with a principal (the asking role, or `*` for any role), a place (the repository, the room or the machine, and below) and an
+  a place inside the line's copy), with a principal (the asking role, or `*` for any role), a place (the repository, the group or the machine, and below) and an
   effect: `allow`, `review` by a role (that role's holder reviews it, as any question to a role, the owner at its exit) or `owner`. A
   `{repo}` token takes only a literal path: never a provider's (`env:`, `HKLM:`), a stream's `:` past the drive, a device, long
   or network path, a home's `~`, a variable, a wildcard the program expands (`* ? [ ]`), a `..` (taken after any link on the
@@ -142,7 +142,7 @@ its inquiry as its own session and must be the one bound to the question.
   allow nobody chose, so ask mode starts from the files of the copy and grows by the owner's answers; the policy's first write
   writes them out. The owner's card for an ask a statement may name offers yes once, *Always…* (one menu
   whose items stand under each scope: allowed, or reviewed by each role cast at its place) for the asking role in its
-  repository, its room (only where its place has one) or everywhere, and no; the patterns are the card's field, a line a
+  repository, its group (only where its place has one) or everywhere, and no; the patterns are the card's field, a line a
   part (five at most; more are refused with the reason, never cut short), prefilled with the narrow suggestion Claude Code's
   "don't ask again" makes (a tool of subcommands' words to its subcommand, and the script a `run` names, then `*`; any other
   command exactly as asked), which the owner may widen; a part that runs another command or moves the shell's directory (`cd`,

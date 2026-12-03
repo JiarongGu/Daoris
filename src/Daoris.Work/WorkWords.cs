@@ -28,8 +28,8 @@ static class WorkWords
         CheckDetail = "work.check.detail", CheckExit = "work.check.exit", CheckVacant = "work.check.vacant", SayExit = "work.say.exit", EvidenceSaid = "work.evidence.said", EvidenceLandCut ="work.evidence.land.cut", EvidencePieceCut = "work.evidence.piece.cut", EvidenceSaidCut = "work.evidence.said.cut";
     /// <summary>The families of keys a row names by a value: an act's kind (`work.kind.line.land`), why a holder was passed (`work.tried.turn`), why Daoris read
     /// or ended an answer as it did (`work.answer.unreadable`, `work.answer.deadline`, a panel holder's `work.answer.turn`, an owner's allow broader than any suggestion,
-    /// `work.answer.broad`), a rule's answer (`work.rule.allow`, `work.rule.owner`), its scope (`work.rule.scope.room`) and the heading of its scope in the card's menu
-    /// (`work.act.always.in.room`); each value is the closed list its type documents.</summary>
+    /// `work.answer.broad`), a rule's answer (`work.rule.allow`, `work.rule.owner`), its scope (`work.rule.scope.group`) and the heading of its scope in the card's menu
+    /// (`work.act.always.in.group`); each value is the closed list its type documents.</summary>
     public const string Kind = "work.kind.", Tried = "work.tried.", AnswerReason = "work.answer.", RuleAnswer = "work.rule.", RuleScope = "work.rule.scope.", AlwaysIn = "work.act.always.in.";
 
     public static Words Say(string key, params (string Name, string Value)[] args) =>

@@ -29,7 +29,7 @@ enum Effect { Allow, Review, Owner }                      // strictest last; Den
 
 A request carries one action, or, for a compound command, one per lowered part.
 
-**Resource** is the place: `machine`, a room, or a repository's `machine/<room>/<name>`. A statement covers its place and
+**Resource** is the place: `machine`, a group, or a repository's `machine/<group>/<name>`. A statement covers its place and
 every place under it.
 
 **Paths** is the one condition. It holds globs that must match one of the request's paths, as D392's rows do today,

@@ -52,23 +52,27 @@ public sealed class Answerers(Work work, Places? places = null, IClock? clock = 
 
     public string? Reviewer(RepoId repo, string line, IReadOnlyList<string> paths) =>
         work.Access.Evaluate(Request.Act(Land, where.Of(repo), $"line:{line}", paths)) is var decision && decision.Effect == Effect.Allow ? null : decision.Effect == Effect.Owner ? "owner" : decision.Reviewer;
-
 }
 
-/// <summary>The kernel's casting ports, answered by this unit: the cast row of a role at a repository's place, read afresh on each call, and the rows a
-/// repository's set-up reads and writes there.</summary>
-public sealed class Casts(Work work, Places? places = null) : ICasting, ICastSetup
+/// <summary>The kernel's seats port, answered by this unit: the seat of a role at a repository's place, read afresh on each call, and the rows a repository's set-up reads
+/// and writes there.</summary>
+public sealed class Seats(Work work, Places? places = null) : ISeats
 {
     readonly Places where = places ?? new();
 
     public string PlaceOf(RepoId repo) => where.Of(repo);
 
-    public Casted? Of(string role, RepoId repo) =>
-        work.HolderOf(role, where.Of(repo)) is { } holder && holder.Role == role ? new Casted(holder.Agent, holder.Account, holder.Model, holder.Effort, holder.Mode) : null;
+    public Seat? Own(string role, RepoId repo) => work.Casting.Own(role, where.Of(repo));
 
-    public CastSeat Seat(string role, RepoId repo) => work.Seat(role, where.Of(repo));
+    public Seat? Wider(string role, RepoId repo) => work.Casting.Wider(role, where.Of(repo));
 
-    public bool Write(RepoId repo, IReadOnlyList<(string Role, Casted? Holder)> rows) => work.Cast(where.Of(repo), rows);
+    public Seat? Of(string role, RepoId repo) => work.HolderOf(role, where.Of(repo)) is { } seat && seat.Role == role ? seat : null;
+
+    public bool Fresh => work.Casting.Fresh;
+
+    public bool Readable => work.Casting.Read().Readable;
+
+    public bool Write(RepoId repo, IReadOnlyList<Seat> put, IReadOnlyList<string> removed) => work.Casting.Write(where.Of(repo), put, removed);
 }
 
 /// <summary>The kernel's supervisor port, answered by this unit: the question goes to the supervisor the builder role reports to, asked as the line's
