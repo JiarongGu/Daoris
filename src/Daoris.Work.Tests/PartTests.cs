@@ -9,7 +9,7 @@ public class PartTests
     static readonly CancellationToken Ct = CancellationToken.None;
     static readonly RepoId Alpha = new("alpha"), Beta = new("beta"), Gamma = new("gamma");
 
-    static async Task<(Work Work, QuestId Asker)> Asker(Scratch s)
+    static async Task<(Work Work, SessionId Asker)> Asker(Scratch s)
     {
         var work = s.Work();
         var ask = await work.AskAsync("Make the thing", [new Requirement("it works", null)], Ct);
@@ -51,7 +51,7 @@ public class PartTests
         var gamma = await work.AskPartAsync(beta, Gamma, "the store", "add it", "lines", Ct);
 
         var open = work.Bus.Unended().Count;
-        string Refusal(QuestId from, RepoId repo, string title) => Assert.Throws<WorkRefusedException>(() => work.PartOf(from, repo, title)).Reason.Key;
+        string Refusal(SessionId from, RepoId repo, string title) => Assert.Throws<WorkRefusedException>(() => work.PartOf(from, repo, title)).Reason.Key;
         Assert.Equal("work.refused.cycle", Refusal(gamma, Alpha, "back to the first"));   // through its chain, back into the session that asked it
         Assert.Equal("work.refused.cycle", Refusal(gamma, Beta, "back to the second"));
         Assert.Null(work.PartOf(gamma, new RepoId("delta"), "somewhere new"));
@@ -59,7 +59,7 @@ public class PartTests
         Assert.Equal(open, work.Bus.Unended().Count);   // a refusal opened no request
     }
 
-    static BoundWitness Landed(QuestId part, string tip = "abc123") => new(part, "main", tip, Landing.Landed);
+    static BoundWitness Landed(SessionId part, string tip = "abc123") => new(part, "main", tip, Landing.Landed);
 
     [Fact]
     public async Task A_kill_between_the_quest_and_its_request_is_mended_when_the_reply_is_awaited_and_a_close_cut_short_after_the_ledger_is_finished_by_its_retry()

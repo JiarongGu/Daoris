@@ -34,7 +34,7 @@ public class SettingsTests
         var spend = await Shown(settings, "policy/land");
         Assert.Equal(("none", "work.setting.policy.source", "work.kind.*"), (spend.Class, spend.Detail!.Words!.Key, spend.Detail.Words.Parts!["action"].Key));   // the starting statement decides
 
-        var agent = work.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("builder"));
+        var agent = work.Actors.Mint(ActorKind.Agent, null, new ActorScope("builder"));
         Assert.Equal("work.refused.permission", (await settings.PressAsync(new Press(spend.Id, "set", Said("policy/land/owner"), spend.Version, agent), Ct)).Refusal!.Key);
         Assert.Equal("work.refused.permission", (await settings.PressAsync(new Press(spend.Id, "set", Said("policy/land/owner"), spend.Version), Ct)).Refusal!.Key);
         Assert.Equal(Effect.Allow, Spend());

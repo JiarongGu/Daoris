@@ -1,6 +1,7 @@
 using Daoris.Agents.Tests;
 using Daoris.Copies;
 using Daoris.Delivery;
+using Daoris.Kernel;
 using Daoris.Kernel.Rows;
 using Daoris.Work;
 using Xunit;
@@ -52,11 +53,11 @@ public class TransientTests
     }
 
     /// <summary>A line that failed transient and is waiting its first try, then the host ending (what a crash leaves) and starting again.</summary>
-    static async Task<LineId> FailedAndReopened(World world, string brief, Action<Daoris.Kernel.FactLog<LineFact>>? tamper = null)
+    static async Task<SessionId> FailedAndReopened(World world, string brief, Action<Daoris.Kernel.FactLog<LineFact>>? tamper = null)
     {
         var line = await world.Start("Add w", brief);
         await world.Until(line, f => f.OfType<Retrying>().Any(), "the transient end and its first wait");
-        tamper?.Invoke(new Daoris.Kernel.FactLog<LineFact>(Path.Combine(world.Scratch.Sub("lines-state"), "lines"), line.Value, world.Clock));
+        tamper?.Invoke(new Daoris.Kernel.FactLog<LineFact>(Path.Combine(world.Scratch.Sub("lines-state"), "sessions"), line.Value, world.Clock));
         world.Reopen();
         return line;
     }
@@ -79,16 +80,16 @@ public class TransientTests
         using var world = new World();
         var quest = await world.Quest("Add b", "Only think about it.");
         await world.Work.TakeAsync(quest, "lines", Bound);
-        var run = await world.Delivery.StartAsync(World.Id, quest.Value, quest.Value, Bound);
-        var taken = world.RunFacts(run).OfType<Taken>().Single();
+        await world.Delivery.StartAsync(quest, World.Id, Bound);
+        var taken = world.RunFacts(quest).OfType<Taken>().Single();
         var copy = new CopyLease(taken.CopyId, World.Id, quest.Value, taken.CopyPath);
-        var log = new Daoris.Kernel.FactLog<LineFact>(Path.Combine(world.Scratch.Sub("lines-state"), "lines"), quest.Value, world.Clock);
-        log.Append(new Started(quest.Value, World.Id.Value, run.Value, quest.Value, "Add b", "Only think about it.", "Add a file.", await world.Copies.HeadOfAsync(copy, Bound), copy.Id, copy.Path, "stub"));
+        var log = new Daoris.Kernel.FactLog<LineFact>(Path.Combine(world.Scratch.Sub("lines-state"), "sessions"), quest.Value, world.Clock);
+        log.Append(new Started(World.Id.Value, "Add b", "Only think about it.", "Add a file.", await world.Copies.HeadOfAsync(copy, Bound), copy.Id, copy.Path, "stub"));
         log.Append(new PartOpened(1, "stub", "a", world.A.Value, "", "start"));   // the session never opened: no conversation
         log.Append(new PartEnded(1, "Transient", "API Error: 529 overloaded_error"));
         log.Append(new Retrying(1, 1, world.Clock.Now.AddMinutes(1)));
         world.Reopen();
-        var line = new LineId(quest.Value);
+        var line = new SessionId(quest.Value);
 
         world.Clock.Now += TimeSpan.FromSeconds(61);   // only the clock moves: the bus's timer wakes the line
         await world.Until(line, f => f.OfType<TurnEnded>().Any(), "the briefed part's turn");
@@ -133,7 +134,7 @@ public class TransientTests
     }
 
     /// <summary>Spends the five tries: each wait comes, its try fails again.</summary>
-    static async Task SpendAsync(World world, LineId line)
+    static async Task SpendAsync(World world, SessionId line)
     {
         foreach (var minutes in new[] { 1, 2, 4, 8, 16 })
         {

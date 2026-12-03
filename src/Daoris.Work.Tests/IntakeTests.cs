@@ -207,7 +207,7 @@ public class IntakeTests
         var work = s.Work(clock);
         using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(60));
         var timers = work.Bus.RunAsync(stop.Token);
-        var handed = new List<QuestId>();
+        var handed = new List<SessionId>();
         var heard = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var intake = new Intake(work, clock, (routed, _) =>
         {

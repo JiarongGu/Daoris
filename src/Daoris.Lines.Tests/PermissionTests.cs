@@ -15,7 +15,7 @@ public class PermissionTests
 {
 
     /// <summary>A line whose builder is quiet, and the callback its builder's start was given.</summary>
-    static async Task<(LineId Line, string Copy, Func<PermissionAsk, Task<PermissionVerdict>> Ask)> Open(World world)
+    static async Task<(SessionId Line, string Copy, Func<PermissionAsk, Task<PermissionVerdict>> Ask)> Open(World world)
     {
         var line = await world.Start("Look", "just look");
         await world.Until(line, f => f.OfType<Settled>().Any(), "the first turn's end");
@@ -37,7 +37,7 @@ public class PermissionTests
     public async Task A_role_outside_any_line_is_ruled_by_the_same_rules_a_rule_for_it_answers_and_none_puts_the_ask_to_the_owner_whose_always_writes_that_rule()
     {
         using var world = new World();
-        var actor = world.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("assistant", Agent: "stub"));
+        var actor = world.Actors.Mint(ActorKind.Agent, null, new ActorScope("assistant", Agent: "stub"));
         Task<PermissionVerdict> Ask(string role, string command) => RoleAsk.PermitAsync(world.Work, world.Clock, TimeSpan.FromMinutes(1), role, "machine", world.Scratch.Path, "stub",
             new PermissionAsk("Bash", $$"""{"command":"{{command}}"}"""), actor, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(60));
 
@@ -253,21 +253,21 @@ public class PermissionTests
         await QuestionAbout(world, "stub:hold");
         world.Clock.Now += TimeSpan.FromMinutes(11);
         Assert.Contains("not asked: TimedOut", await late);
-        var asker = new QuestId(line.Value);
+        var asker = new SessionId(line.Value);
         Assert.Null(world.Work.PartOf(asker, new RepoId("other"), "Docs"));   // none of the three was asked of the repository
 
         await world.Work.Access.SetAsync(new Rule("*", "ask.part", null, "machine", null, Effect.Allow, null, default, ""), world.Actors.Owner, CancellationToken.None);
         var asked = await Ask(tool, "other", "write the docs\nstub:hold");
         Assert.Equal(asked, await Ask(tool, "other", "asked again"));   // the same part asked again is the one there is, and nobody is asked
         var row = await World.RowWhere(world.WorkRows("quest"), r => r.Title.Authored == "Docs");
-        var part = new QuestId(row.Id["quest/".Length..]);
+        var part = new SessionId(row.Id["quest/".Length..]);
         Assert.Contains($"quest/{line.Value}", (await World.RowWhere(world.WorkRows("ask"), r => r.Children.Contains(row.Id))).Children);   // a lane of the asker's ask: the asks page shows it
         Assert.Equal(RowState.Working, row.State);   // taken for the lines as it is asked
         Assert.Contains("a file is added", row.Detail!.Authored);   // the ask's requirements ride its brief
 
         // The part's own builder, in its own line, asks back into the asker's repository: refused, nothing asked.
         await World.RowWhere(world.Lines.Rows, r => r.Kind == "part" && r.Id.Contains(part.Value, StringComparison.Ordinal));   // its line is open
-        var copy = world.Facts(new LineId(part.Value)).OfType<Started>().Single().CopyPath;
+        var copy = world.Facts(new SessionId(part.Value)).OfType<Started>().Single().CopyPath;
         var back = world.Spy.Started.First(r => r.WorkingDirectory == copy).Tools.Single(t => t.Name == "ask_part");
         Assert.Contains("cycle", await Ask(back, World.Id.Value, "back to you", "Back"));
         Assert.Equal(RowState.Failed, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Detail?.Words?.Key == "lines.call.refused.cycle")).State);
@@ -299,7 +299,7 @@ public class PermissionTests
 
         world.Delivery.StartFails.Enqueue(new InvalidOperationException("already taken"));   // not a failure that may pass: given up at once
         await Ask("More");
-        var more = new QuestId((await World.RowWhere(world.WorkRows("quest"), r => r.Title.Authored == "More")).Id["quest/".Length..]);
+        var more = new SessionId((await World.RowWhere(world.WorkRows("quest"), r => r.Title.Authored == "More")).Id["quest/".Length..]);
         var reply = await world.Work.ReplyAsync(more, World.Bound);
         Assert.Equal(Outcome.Refused, reply.Outcome);
         Assert.Contains("did not start", reply.Words);
@@ -319,7 +319,7 @@ public class PermissionTests
         for (var i = 1; i <= 4; i++) world.Delivery.StartFails.Enqueue(new IOException($"try {i}"));
         world.Delivery.StartFails.Enqueue(new IOException("a fifth, never asked for"));
         await tool.Handler(new Dictionary<string, string> { ["repository"] = "other", ["title"] = "Docs", ["brief"] = "stub:hold" }, World.Bound);
-        var docs = new QuestId((await World.RowWhere(world.WorkRows("quest"), r => r.Title.Authored == "Docs")).Id["quest/".Length..]);
+        var docs = new SessionId((await World.RowWhere(world.WorkRows("quest"), r => r.Title.Authored == "Docs")).Id["quest/".Length..]);
         world.Work.FailNextClose = true;   // the decline's own close fails once
         for (var i = 1; i <= 4; i++)
         {
@@ -340,7 +340,7 @@ public class PermissionTests
     {
         using var world = new World();
         var (line, _, _) = await Open(world);
-        var part = await world.Work.AskPartAsync(new QuestId(line.Value), new RepoId("other"), "Docs", "x", Lines.Taker, World.Bound);   // asked, and the kill came before the call was written
+        var part = await world.Work.AskPartAsync(new SessionId(line.Value), new RepoId("other"), "Docs", "x", Lines.Taker, World.Bound);   // asked, and the kill came before the call was written
         world.Reopen();
         await world.Work.CloseAsync(part, new Closing.Done(new BoundWitness(part, "main", "abc123", Landing.Landed)), World.Bound);
         await world.Until(line, f => f.OfType<Said>().Any(s => s.Key == $"heard.part/{part.Value}" && s.Words.Contains("main@abc123")), "the part's reply as a word");
@@ -354,7 +354,7 @@ public class PermissionTests
 
         var opened = world.Facts(line).OfType<PartOpened>().Single();
         var builder = world.Actors.Get(opened.Actor!)!;
-        Assert.Equal((ActorKind.Agent, "builder", line.Value, true, false), (builder.Kind, builder.Role, builder.Line, builder.Ended is null, !Separation.Allows(builder, [world.Actors.Owner])));   // the part runs on
+        Assert.Equal((ActorKind.Agent, "builder", line.Value, true, false), (builder.Kind, builder.Role, builder.Session, builder.Ended is null, !Separation.Allows(builder, [world.Actors.Owner])));   // the part runs on
         var say = world.Spy.Started.Last().Tools.Single(t => t.Name == "say");
         Assert.Equal(("words", "told"), (string.Join(",", say.Fields.Select(f => f.Name)), await say.Handler(new Dictionary<string, string> { ["words"] = $"stuck at {Path.Combine(copy, "src")}" }, World.Bound)));   // nobody holds the role: it waits for its exit
         Assert.Equal(("stuck at src", "lines.call.told"), (world.Facts(line).OfType<Called>().Single().Asked, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "call")).Detail!.Words!.Key));   // as rows show it; a key, never the English the agent reads
@@ -437,7 +437,7 @@ public class PermissionTests
     public async Task A_rule_that_denies_refuses_a_command_and_a_quest_at_once_with_nobody_asked_and_the_call_says_it_was_denied()
     {
         using var world = new World();
-        var actor = world.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("assistant", Agent: "stub"));
+        var actor = world.Actors.Mint(ActorKind.Agent, null, new ActorScope("assistant", Agent: "stub"));
         await world.Work.Access.SetAsync(new Rule("assistant", "run", "rm *", "machine", null, Effect.Deny, null, default, ""), world.Actors.Owner, CancellationToken.None);
         var verdict = await RoleAsk.PermitAsync(world.Work, world.Clock, TimeSpan.FromMinutes(1), "assistant", "machine", world.Scratch.Path, "stub",
             new PermissionAsk("Bash", """{"command":"rm build/tmp.txt"}"""), actor, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(60));   // no question waits: it came back
@@ -448,7 +448,7 @@ public class PermissionTests
         await world.Work.Access.SetAsync(new Rule("*", "ask.part", null, "machine", null, Effect.Deny, null, default, ""), world.Actors.Owner, CancellationToken.None);
         var quest = world.Spy.Started.First(r => r.WorkingDirectory == own).Tools.Single(t => t.Name == "ask_part");
         Assert.Contains("denied by a rule", await quest.Handler(new Dictionary<string, string> { ["repository"] = "other", ["title"] = "Docs", ["brief"] = "write the docs" }, World.Bound).WaitAsync(TimeSpan.FromSeconds(60)));
-        Assert.Null(world.Work.PartOf(new QuestId(line.Value), new RepoId("other"), "Docs"));   // nothing was asked of the repository
+        Assert.Null(world.Work.PartOf(new SessionId(line.Value), new RepoId("other"), "Docs"));   // nothing was asked of the repository
         Assert.Equal(RowState.Failed, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Detail?.Words?.Key == "lines.call.refused.denied")).State);
     }
 

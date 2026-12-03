@@ -236,7 +236,7 @@ public class QuestionTests
     {
         using var s = new Scratch();
         var work = s.Work();
-        var maker = work.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("builder"));
+        var maker = work.Actors.Mint(ActorKind.Agent, null, new ActorScope("builder"));
         await work.Access.SetAsync(new Rule("builder", Acts.Answer, null, "machine", null, Effect.Allow, null, default, ""), work.Actors.Owner, Ct);
         var id = await work.AskAsync(ToOwner() with { Makers = [maker.Id] }, work.Asker(), Ct);
         Assert.Equal("work.refused.own-work", await Refusal(() => work.AnswerAsync(id, Outcome.Pass, "mine", maker, Ct)));
@@ -250,15 +250,15 @@ public class QuestionTests
         using var s = new Scratch();
         Cast(s, Row("reader", "machine"));
         var work = s.Work();
-        var asker = work.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("builder"));
-        var maker = work.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("builder"));
+        var asker = work.Actors.Mint(ActorKind.Agent, null, new ActorScope("builder"));
+        var maker = work.Actors.Mint(ActorKind.Agent, null, new ActorScope("builder", "s-m"));
         var id = await work.AskAsync(ToRole() with { Makers = [maker.Id] }, asker, Ct);
 
         Assert.Equal("work.refused.unbound", await Refusal(() => work.AnswerAsync(id, Outcome.Pass, "x", work.Holder(), Ct)));   // nobody was started yet
         await work.BindAsync(id);
         Assert.Equal("work.refused.unbound", await Refusal(() => work.AnswerAsync(id, Outcome.Pass, "x", Actor.Anonymous, Ct)));
-        Assert.Equal("work.refused.unbound", await Refusal(() => work.AnswerAsync(id, Outcome.Pass, "x", work.Actors.Mint(ActorKind.Agent, null, false, new ActorScope()), Ct)));
-        var helper = work.Actors.Mint(ActorKind.Agent, maker, true, new ActorScope("helper"));   // inherits the maker's family
+        Assert.Equal("work.refused.unbound", await Refusal(() => work.AnswerAsync(id, Outcome.Pass, "x", work.Actors.Mint(ActorKind.Agent, null, new ActorScope()), Ct)));
+        var helper = work.Actors.Mint(ActorKind.Agent, maker, new ActorScope("helper", "s-m"));   // the maker's session
         foreach (var by in new[] { asker, maker, helper })
             Assert.Equal("work.refused.own-work", await Refusal(() => work.AnswerAsync(id, Outcome.Pass, "mine", by, Ct)));
 
@@ -276,10 +276,10 @@ public class QuestionTests
         using var s = new Scratch();
         Cast(s, Row("reader", "machine"));
         var work = s.Work();
-        var part = work.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("builder", Agent: "claude-code"));
-        var handed = work.Actors.Mint(ActorKind.Agent, part, true, new ActorScope("builder", Agent: "codex-acp"));   // a hand-over keeps the session
-        var helper = work.Actors.Mint(ActorKind.Agent, handed, true, new ActorScope("helper"));   // so does a helper a part starts
-        var fresh = work.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("reader", Agent: "claude-code"));   // the same model in a session of its own
+        var part = work.Actors.Mint(ActorKind.Agent, null, new ActorScope("builder", "s-1", Agent: "claude-code"));
+        var handed = work.Actors.Mint(ActorKind.Agent, part, new ActorScope("builder", "s-1", Agent: "codex-acp"));   // a hand-over is minted with the session's id
+        var helper = work.Actors.Mint(ActorKind.Agent, handed, new ActorScope("helper", "s-1"));   // so is a helper a part starts
+        var fresh = work.Actors.Mint(ActorKind.Agent, null, new ActorScope("reader", Agent: "claude-code"));   // the same model in a session of its own
         var id = await work.AskAsync(ToRole() with { ActKind = "change.check", Makers = [part.Id, handed.Id] }, Ct);
         await work.BindHolderAsync(id, fresh.Id, work.Unanswered().Single().Holder!, Ct);
 
@@ -377,7 +377,7 @@ public class QuestionTests
         using var s = new Scratch();
         Cast(s, Row("reader", "machine"));
         var work = s.Work();
-        Actor Mint(string line) => work.Actors.Mint(ActorKind.Job, null, false, new ActorScope("lines", line));
+        Actor Mint(string line) => work.Actors.Mint(ActorKind.Job, null, new ActorScope("lines", line));
         var asked = await work.AskAsync(ToRole(), Mint("L1"), Ct);
 
         Assert.Equal("work.refused.not-asker", await Refusal(() => work.WithdrawAsync(asked, Mint("L2"), Ct)));   // another session's
@@ -391,7 +391,7 @@ public class QuestionTests
         using var s = new Scratch();
         Cast(s, Row("reader", "machine"));
         var first = s.Work();
-        var asked = await first.AskAsync(ToRole(), first.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("builder")), Ct);   // asked as an agent: a builder's part
+        var asked = await first.AskAsync(ToRole(), first.Actors.Mint(ActorKind.Agent, null, new ActorScope("builder")), Ct);   // asked as an agent: a builder's part
 
         var restarted = s.Work();   // the host was killed; its actors are ended as interrupted
 

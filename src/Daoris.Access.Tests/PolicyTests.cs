@@ -256,7 +256,7 @@ public sealed class PolicyTests : IDisposable
     public async Task Root_writes_a_rule_at_once_the_same_key_replaces_it_afresh_each_write_is_a_fact_naming_its_maker_and_a_channel_that_is_not_root_changes_nothing()
     {
         var work = s.Policy();
-        var agent = s.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("builder"));
+        var agent = s.Actors.Mint(ActorKind.Agent, null, new ActorScope("builder"));
         var made = Rule("land", "machine", Effect.Ask);
         foreach (var channel in new[] { agent, Actor.Anonymous })
         {

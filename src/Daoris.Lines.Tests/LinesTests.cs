@@ -16,7 +16,7 @@ public class LinesTests
 
     /// <summary>A line's state from its facts, after its start.</summary>
     static LineState Of(params LineFact[] facts) =>
-        LineState.Of(facts.Select(f => (DateTimeOffset.UnixEpoch, f)).Prepend((DateTimeOffset.UnixEpoch, (LineFact)new Started("q", "r", "run", "q", "T", "B", "A", "base", "c", "p", "stub"))));
+        LineState.Of(facts.Select(f => (DateTimeOffset.UnixEpoch, f)).Prepend((DateTimeOffset.UnixEpoch, (LineFact)new Started("r", "T", "B", "A", "base", "c", "p", "stub"))));
 
     [Fact]
     public async Task A_line_builds_with_the_agent_the_builder_row_casts_and_with_the_default_builder_where_no_row_covers_it()
@@ -32,6 +32,24 @@ public class LinesTests
     }
 
     [Fact]
+    public async Task A_log_of_the_old_shape_under_the_old_folder_is_not_read_and_a_start_names_its_log_branch_and_copy_holder_by_the_one_id()
+    {
+        using var world = new World(max: 1);
+        var old = Path.Combine(world.Scratch.Sub("lines-state"), "lines");
+        Directory.CreateDirectory(old);
+        File.WriteAllText(Path.Combine(old, "q-old.jsonl"), """{"seq":1,"at":"2026-01-01T00:00:00+00:00","fact":{"type":"started","quest":"q-old","repo":"r","run":"run-0","branch":"q-old","title":"T","brief":"B","askWords":"A","base":"b","copyId":"c","copyPath":"p","agent":"stub"}}""" + Environment.NewLine);
+        world.Reopen();
+        Assert.Throws<ArgumentException>(() => world.Lines.Facts(new SessionId("q-old")));   // no reader of the old shape: the old home's sessions are lost
+
+        var quest = await world.Quest("Add b", "stub:wait");
+        var line = await world.Lines.StartAsync(quest, World.Id, Bound);
+        var taken = world.RunFacts(line).OfType<Taken>().Single();
+        Assert.Matches("^s-[0-9a-f]{8}$", line.Value);
+        Assert.Equal((line.Value, line.Value, true), (taken.Quest, taken.Branch, File.Exists(Path.Combine(world.Scratch.Sub("lines-state"), "sessions", line.Value + ".jsonl"))));
+        Assert.Equal(line.Value, world.Actors.Get(world.Facts(line).OfType<PartOpened>().First().Actor!)!.Session);   // the part's actor serves the session by its id
+    }
+
+    [Fact]
     public async Task An_ask_becomes_a_quest_and_a_line_the_builder_commits_the_run_lands_it_returns_the_copy_and_the_quest_is_done()
     {
         using var world = new World(max: 1);
@@ -39,15 +57,14 @@ public class LinesTests
         Assert.True(await world.Work.TakeAsync(quest, "lines", Bound));   // a host that ended between its take and its line: the line starts now
         var line = await world.Lines.StartAsync(quest, World.Id, Bound);
         Assert.Equal(line, await world.Lines.StartAsync(quest, World.Id, Bound));   // heard again: nothing more starts
-        var run = world.RunOf(line);
 
         await world.Until(line, f => f.OfType<Submitted>().Any(), "the builder's commit submitted");
-        Assert.Equal((Step.Land, 1, 1), (world.Delivery.Judge(run).Step, world.Facts(line).OfType<Started>().Count(), Directory.GetFiles(Path.Combine(world.Scratch.Sub("runs"), "runs"), "*.jsonl").Length));   // one line, one run
+        Assert.Equal((Step.Land, 1, 1), (world.Delivery.Judge(line).Step, world.Facts(line).OfType<Started>().Count(), Directory.GetFiles(Path.Combine(world.Scratch.Sub("runs"), "landings"), "*.jsonl").Length));   // one line, one run
         Assert.Equal("told", await world.Spy.Started.Last().Tools.Single(t => t.Name == "say").Handler(new Dictionary<string, string> { ["words"] = "done, I think" }, Bound));   // left open
         await world.Delivery.LookAsync(Bound);   // the run proves nothing here (no gate is declared), lands the candidate and returns the copy
         var done = await World.RowWhere(world.WorkRows("quest"), r => r.Id == $"quest/{quest.Value}" && r.State == RowState.Done);
 
-        Assert.Equal((RowState.Done, Step.Done), (done.State, world.Delivery.Judge(run).Step));
+        Assert.Equal((RowState.Done, Step.Done), (done.State, world.Delivery.Judge(line).Step));
         Assert.Equal(("feature", Landing.Landed), (File.ReadAllText(Path.Combine(world.Repo.Folder, "b.txt")), (await world.Copies.IsOnAsync(World.Id, world.Facts(line).OfType<Submitted>().Single().Commit, "main", Bound)).Answer));
         await world.Copies.TakeAsync(new CopyRequest(World.Id, "next", "main", "test"), Bound);   // the one copy this repository may hold was returned
 
@@ -70,7 +87,7 @@ public class LinesTests
         var line = await world.Start("Change " + file, $"stub:build {file} feature");
         await world.Until(line, f => f.OfType<Submitted>().Any(), "the builder's commit submitted");
         await world.Delivery.LookAsync(Bound);
-        Assert.Equal(on, world.Delivery.Judge(world.RunOf(line)).On);
+        Assert.Equal(on, world.Delivery.Judge(line).On);
         if (on != "")   // and the owner's card exists, saying the settings named the files
             Assert.Equal("work.land.detail.paths", (await World.RowWhere(world.WorkRows("question"), r => r.Kind == "question" && r.State == RowState.NeedsYou)).Detail!.Words!.Key);
     }
@@ -83,7 +100,6 @@ public class LinesTests
     {
         using var world = new World();  var landing = await new Leases(new FileStore(world.Scratch.Sub("leases")), world.Clock).TakeAsync("land.r.main", 1, "someone else", "landing", "other", Bound);   // the run waits for its line, as the delivery now wakes it at once: the red reaches the builder first
         var line = await world.Start("Add b", "stub:build b.txt feature");
-        var run = world.RunOf(line);
         await world.Until(line, f => f.OfType<Settled>().Any(), "the first turn's end");
         var first = world.Facts(line).OfType<Submitted>().Single().Commit;
 
@@ -175,7 +191,7 @@ public class LinesTests
 
         var declined = await World.RowWhere(world.WorkRows("quest"), r => r.Id == $"quest/{quest.Value}" && r.State == RowState.Off);
         Assert.Equal("not wanted any more", declined.Detail!.Authored);
-        Assert.Equal(Step.Stopped, world.Delivery.Judge(world.RunOf(line)).Step);
+        Assert.Equal(Step.Stopped, world.Delivery.Judge(line).Step);
         await world.Copies.TakeAsync(new CopyRequest(World.Id, "next", "main", "test"), Bound);   // the copy was returned
     }
 
@@ -192,7 +208,7 @@ public class LinesTests
 
         var word = world.Facts(line).OfType<Said>().Single(s => s.By == "delivery").Words;
         Assert.InRange(word.Length, 4_000, 4_500);
-        var file = Directory.GetFiles(Path.Combine(world.Scratch.Sub("lines-state"), "lines"), "*.red-*.txt").Single();
+        var file = Directory.GetFiles(Path.Combine(world.Scratch.Sub("lines-state"), "sessions"), "*.red-*.txt").Single();
         Assert.Equal((false, true, true), (word.Contains(file), LineState.Of(world.Facts(line).Select(f => (world.Clock.Now, f))).Words.Single(w => w.By == "delivery").Words.Contains(file), File.ReadAllText(file).Length >= 10_000));   // the builder is told the file, no row shows it
 
         // The run waits on the builder, which ends its turns with no commit: nudged once, then its supervisor is asked, and the line waits for its holder's turn.
@@ -202,7 +218,7 @@ public class LinesTests
         Assert.Null(world.Bus.Request(stall.Request!)!.End);   // the question's request stands open while the holder's turn is out
         var row = await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.Deadline is not null);
         Assert.Equal(("lines.waits.supervisor", (DateTimeOffset?)until, world.Clock.Now.AddMinutes(5)), (row.WaitsOn!.Words!.Key, row.Deadline, until));
-        world.Lines.Options.Bus!.Wake("line.due@1", line.Value, world.Clock.Now.AddMinutes(1), world.Actors.Mint(ActorKind.Job, null, false, new ActorScope("lines")));   // a sooner wake takes the line's one timer
+        world.Lines.Options.Bus!.Wake("line.due@1", line.Value, world.Clock.Now.AddMinutes(1), world.Actors.Mint(ActorKind.Job, null, new ActorScope("lines")));   // a sooner wake takes the line's one timer
         world.Clock.Now += TimeSpan.FromMinutes(1);
         await world.UntilDue(line, until);   // the look it brings sets the stall's again
         world.Clock.Now = until;
@@ -253,7 +269,7 @@ public class LinesTests
     {
         using var world = new World();
         var line = await world.Start("Add n", "stub:wait");   // the turn runs until it is cancelled
-        await world.Lines.SayAsync(line, "a claim", Level.Now, world.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("helper")), Bound);
+        await world.Lines.SayAsync(line, "a claim", Level.Now, world.Actors.Mint(ActorKind.Agent, null, new ActorScope("helper")), Bound);
         Assert.Equal(Level.Ordinary, world.Facts(line).OfType<Said>().Single().Level);
         Assert.False(world.Facts(line).OfType<PartEnded>().Any());
 
@@ -326,9 +342,9 @@ public class LinesTests
         Assert.Contains("word.txt", alone);
         Assert.Equal(100_000, Assert.Single(spilled).Length);
 
-        var started = new Started("q", "r", "run", "q", new string('t', 5_000), new string('b', 100_000), new string('a', 100_000), "base", "c", "p", "stub");
+        var started = new Started("r", new string('t', 5_000), new string('b', 100_000), new string('a', 100_000), "base", "c", "p", "stub");
         var state = LineState.Of([(DateTimeOffset.UnixEpoch, (LineFact)started)]);
-        var prompt = Brief.Prompt(Brief.Standing(started), Brief.Of(state, 40_000), _ => "brief.md");
+        var prompt = Brief.Prompt(Brief.Standing("q", started), Brief.Of(state, 40_000), _ => "brief.md");
         Assert.True(prompt.Length < Brief.PromptLimit);
         Assert.Contains("characters left out", Brief.Of(state, 40_000));
 

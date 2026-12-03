@@ -12,7 +12,7 @@ public class RouteTests
     /// <summary>A rig whose repository lands through the stub's route, and the run built. Its origin is fetched from a bare repository beside it (the
     /// host) and pushed to an address with a token in it on no real host; pushed to that bare folder instead, with `push` declared, where
     /// <paramref name="hosted"/> is false.</summary>
-    static async Task<(Rig Rig, RunId Run, string Commit)> Routing(Func<Bus, IRoutes> routes, bool hosted = true)
+    static async Task<(Rig Rig, SessionId Run, string Commit)> Routing(Func<Bus, IRoutes> routes, bool hosted = true)
     {
         var rig = new Rig($$"""{ "delivery": { "route": "stub/land", "push": {{(hosted ? "false" : "true")}} } }""", bus: true);
         Repo.GitIn(rig.Scratch.Path, "clone", "-q", "--bare", rig.Repo.Folder, Host(rig));
@@ -35,7 +35,7 @@ public class RouteTests
     }
 
     /// <summary>The run's next wake on the bus, the clock moved to it: its recheck.</summary>
-    static void Recheck(Rig rig, RunId run) => rig.Clock.Now = Assert.Single(rig.Bus!.Pending("delivery.wake@1", run.Value));
+    static void Recheck(Rig rig, SessionId run) => rig.Clock.Now = Assert.Single(rig.Bus!.Pending("delivery.wake@1", run.Value));
 
     [Fact]
     public async Task A_landing_through_a_route_is_believed_only_where_the_line_holds_the_candidate_which_a_merge_on_its_host_reaches_by_the_rechecks_fetch()

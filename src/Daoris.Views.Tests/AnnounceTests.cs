@@ -100,7 +100,7 @@ public class AnnounceTests
         Assert.Equal(["question/q1"], said.Waits.Select(w => w.Row));
 
         await Until(service, rows => rows.ContainsKey("preference/language"));
-        var owner = new Actor("owner", ActorKind.Owner, null, "owner", null, null, null, "e");
+        var owner = new Actor("owner", ActorKind.Owner, null, "owner", null, null, "e");
         var pick = JsonSerializer.SerializeToElement(new Dictionary<string, string> { ["value"] = "preference/language/zh-Hans" });
         await service.PressAsync(owner, new Press("preference/language", "set", pick, service.Compose("settings/language", service.Since, 50)["preference/language"].Version), CancellationToken.None);
         unit.Put(Question("q2"));
@@ -191,7 +191,7 @@ public class AnnounceTests
             lock (told) { told.Add((message.Type, (JsonElement)message.Payload!)); arrived.SetResult(); arrived = new(TaskCreationOptions.RunContinuationsAsynchronously); }
             return Task.CompletedTask;
         });
-        using var module = new ViewsModule(new Seat(service, new Actor("owner", ActorKind.Owner, null, "owner", null, null, null, "e")), bus);
+        using var module = new ViewsModule(new Seat(service, new Actor("owner", ActorKind.Owner, null, "owner", null, null, "e")), bus);
         async Task<JsonElement> Told(string type, Func<JsonElement, bool> accept)
         {
             using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
@@ -262,7 +262,7 @@ public class AnnounceTests
     {
         var log = new List<string>();
         using var service = new ViewService(new FakePermits(), [new Live()], Scratch(), new Clock(), log.Add, Lexicon.Of([typeof(ViewService).Assembly]));
-        using var module = new ViewsModule(new Seat(service, new Actor("owner", ActorKind.Owner, null, "owner", null, null, null, "e")), new EventBus());
+        using var module = new ViewsModule(new Seat(service, new Actor("owner", ActorKind.Owner, null, "owner", null, null, "e")), new EventBus());
 
         var answer = await module.HandleMessageAsync(new IpcRequest { Id = "1", Module = ViewsModule.Name, Type = "FAULT", Payload = JsonSerializer.SerializeToElement(new { message = "Maximum update depth exceeded.", stack = "at Frame" }) });
 

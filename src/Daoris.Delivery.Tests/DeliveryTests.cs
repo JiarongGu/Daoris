@@ -28,8 +28,8 @@ public class DeliveryTests
         Assert.Equal(commit, ((Landed)facts[2]).Witness);
         Assert.Equal(commit, ((Submitted)facts[1]).Candidate.Commit);
         var row = Assert.Single(await rig.Rows(1));
-        Assert.Equal((RowState.Done, "quest work", false), (row.State, row.Subject, rig.Delivery.Gone(run.Value)));   // the run names its quest by Subject; its own words head the card
-        await rig.Delivery.StartAsync(Rig.Id, "next", "next", Bound);   // the only copy this repository may hold was freed
+        Assert.Equal((RowState.Done, "work", false), (row.State, row.Subject, rig.Delivery.Gone(run.Value)));   // the run names its quest by Subject; its own words head the card
+        await rig.Delivery.StartAsync(new SessionId("next"), Rig.Id, Bound);   // the only copy this repository may hold was freed
         rig.Clock.Now += TimeSpan.FromDays(1) + TimeSpan.FromMinutes(1);
         Assert.Equal((false, true), ((await rig.Rows(1)).Any(r => r.Id == run.Value), rig.Delivery.Gone(run.Value)));   // a day after it finished its row is gone, and a question about it with it
     }
@@ -38,10 +38,10 @@ public class DeliveryTests
     public async Task A_start_heard_again_for_its_quest_is_the_run_there_is_so_a_host_killed_mid_start_leaves_no_orphan()
     {
         using var rig = new Rig(max: 1);
-        var run = await rig.Delivery.StartAsync(Rig.Id, "q1", "q1", Bound);
+        var run = new SessionId("q1"); await rig.Delivery.StartAsync(run, Rig.Id, Bound);
         using var quick = new CancellationTokenSource(TimeSpan.FromSeconds(10));   // a second run would wait for the one copy
 
-        Assert.Equal(run, await rig.Delivery.StartAsync(Rig.Id, "q1", "q1", quick.Token));
+        await rig.Delivery.StartAsync(run, Rig.Id, quick.Token);
         Assert.IsType<Taken>(Assert.Single(await rig.Facts(run, 1)));
     }
 
@@ -92,9 +92,9 @@ public class DeliveryTests
     public async Task A_stopped_run_frees_its_copy_and_one_with_no_candidate_offers_the_owner_no_stop()
     {
         using var rig = new Rig(max: 1);
-        var run = await rig.Delivery.StartAsync(Rig.Id, "first", "first", Bound);
+        var run = new SessionId("first"); await rig.Delivery.StartAsync(run, Rig.Id, Bound);
         await rig.Delivery.StopAsync(run, "no longer wanted", Bound);
-        var second = await rig.Delivery.StartAsync(Rig.Id, "second", "second", Bound);   // the copy was freed
+        var second = new SessionId("second"); await rig.Delivery.StartAsync(second, Rig.Id, Bound);   // the copy was freed
 
         Assert.Equal((Step.Stopped, Step.Build), (rig.Delivery.Judge(run).Step, rig.Delivery.Judge(second).Step));
         Assert.NotNull((await rig.Delivery.Rows.PressAsync(new Press(second.Value, "stop", null), Bound)).Refusal);   // nothing to send back: only its line's stop ends a run
@@ -108,7 +108,7 @@ public class DeliveryTests
         using var rig = new Rig();
         var (run, commit) = await rig.Build("work", "y.txt", "y\n");
         await rig.Delivery.SubmitAsync(run, commit, Bound);
-        var by = owner ? rig.Actors.Owner : rig.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("assistant"));
+        var by = owner ? rig.Actors.Owner : rig.Actors.Mint(ActorKind.Agent, null, new ActorScope("assistant"));
         rig.Permits.Closers.Add(by.Id);
 
         Assert.Null((await rig.Delivery.Rows.PressAsync(new Press(run.Value, "stop", null, null, by), Bound)).Refusal);
@@ -123,7 +123,7 @@ public class DeliveryTests
         using var rig = new Rig();
         var (run, commit) = await rig.Build("work", "y.txt", "y\n");
         await rig.Delivery.SubmitAsync(run, commit, Bound);
-        var by = rig.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("assistant"));
+        var by = rig.Actors.Mint(ActorKind.Agent, null, new ActorScope("assistant"));
 
         var refusal = (await rig.Delivery.Rows.PressAsync(new Press(run.Value, "stop", null, null, by), Bound)).Refusal!;
 
@@ -242,7 +242,7 @@ public class DeliveryTests
     public async Task A_run_in_a_repository_whose_declaration_is_in_the_old_form_is_blocked_and_lands_nothing()
     {
         using var rig = new Rig("""{ "gates": [ { "name": "checks", "run": "node gate.mjs" } ] }""");
-        var refused = await Assert.ThrowsAsync<DeclarationRefused>(() => rig.Delivery.StartAsync(Rig.Id, "quest old", "old", Rig.Bound));
+        var refused = await Assert.ThrowsAsync<DeclarationRefused>(() => rig.Delivery.StartAsync(new SessionId("old"), Rig.Id, Rig.Bound));
         Assert.Contains("daoris apply", refused.Message);
         Assert.Empty(rig.Repo.Git("branch", "--list", "old"));
     }

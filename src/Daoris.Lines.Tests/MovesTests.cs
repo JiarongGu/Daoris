@@ -39,7 +39,6 @@ public class MovesTests
         using var world = new World(reader: "stub-quiet", declaration: Declared("node gate.mjs"), files: Repository);
         var quest = await world.Quest("Add b", "stub:build b.txt feature");
         var line = await world.Lines.StartAsync(quest, World.Id, Bound);
-        var run = world.RunOf(line);
         var started = world.Facts(line).OfType<Started>().Single();
 
         await world.Until(line, f => f.OfType<Submitted>().Any(), "the builder's commit submitted");
@@ -48,12 +47,12 @@ public class MovesTests
         await World.RowWhere(world.WorkRows("quest"), r => r.Id == $"quest/{quest.Value}" && r.State == RowState.Done);
         await Free(world);   // both copies are back before the repository is read: what returns them still writes to it, and a read beside that fails
 
-        var answers = world.RunFacts(run).OfType<Daoris.Delivery.Requested>().Select(r => (r.Requirement, world.Bus.Request(r.Request)!.End!.Outcome)).ToList();
+        var answers = world.RunFacts(line).OfType<Daoris.Delivery.Requested>().Select(r => (r.Requirement, world.Bus.Request(r.Request)!.End!.Outcome)).ToList();
         Assert.Equal([("checks", Outcome.Pass), ("reader", Outcome.Pass)], answers);
         var read = Assert.Single(world.Spy.Started, s => s.Mode == RunMode.Read);
         Assert.Equal("stub-quiet", read.Agent.Value);   // the seat's agent
         Assert.NotEqual(started.CopyPath, read.WorkingDirectory);   // in the copy Prove took, not the builder's
-        Assert.Single(world.RunFacts(run).OfType<Landed>());
+        Assert.Single(world.RunFacts(line).OfType<Landed>());
         var facts = world.Facts(line);
         Assert.Equal("main", Assert.Single(facts.OfType<LandedOn>()).Line);
         Assert.Single(facts.OfType<Closed>());
@@ -72,7 +71,6 @@ public class MovesTests
         {
             var quest = await world.Quest("Add b", "stub:build b.txt feature");
             var line = await world.Lines.StartAsync(quest, World.Id, Bound);
-            var run = world.RunOf(line);
             await world.Until(line, f => f.OfType<Submitted>().Any(), "the builder's commit submitted");
 
             var looking = world.Delivery.LookAsync(Bound);
@@ -89,9 +87,9 @@ public class MovesTests
             await world.Until(line, f => f.OfType<Closed>().Any(), "the line closed");   // the line writes it after the quest's close
             await World.RowWhere(world.WorkRows("quest"), r => r.Id == $"quest/{quest.Value}" && r.State == RowState.Done);
 
-            var answers = world.RunFacts(run).OfType<Daoris.Delivery.Requested>().Select(r => (r.Requirement, world.Bus.Request(r.Request)!.End!.Outcome)).ToList();
+            var answers = world.RunFacts(line).OfType<Daoris.Delivery.Requested>().Select(r => (r.Requirement, world.Bus.Request(r.Request)!.End!.Outcome)).ToList();
             Assert.Equal([("checks", Outcome.Broken), ("checks", Outcome.Pass), ("reader", Outcome.Pass)], answers);
-            var landed = Assert.Single(world.RunFacts(run).OfType<Landed>());
+            var landed = Assert.Single(world.RunFacts(line).OfType<Landed>());
             var facts = world.Facts(line);
             Assert.Equal(landed.Witness, Assert.Single(facts.OfType<LandedOn>()).Tip);
             Assert.Single(facts.OfType<Closed>());
@@ -161,14 +159,14 @@ public class MovesTests
         using var world = new World(max: 1);
         var quest = await world.Quest("Add b", "stub:build b.txt feature");
         await world.Work.TakeAsync(quest, "lines", Bound);   // what the start did before it died: took the quest, started the run, wrote the line's first fact
-        var run = await world.Delivery.StartAsync(World.Id, quest.Value, quest.Value, Bound);
-        var taken = world.RunFacts(run).OfType<Taken>().Single();
+        await world.Delivery.StartAsync(quest, World.Id, Bound);
+        var taken = world.RunFacts(quest).OfType<Taken>().Single();
         var copy = new CopyLease(taken.CopyId, World.Id, quest.Value, taken.CopyPath);
-        new Daoris.Kernel.FactLog<LineFact>(Path.Combine(world.Scratch.Sub("lines-state"), "lines"), quest.Value, world.Clock).Append(new Started(quest.Value, World.Id.Value,
-            run.Value, quest.Value, "Add b", "stub:build b.txt feature", "Add a file.", await world.Copies.HeadOfAsync(copy, Bound), copy.Id, copy.Path, "stub"));
+        new Daoris.Kernel.FactLog<LineFact>(Path.Combine(world.Scratch.Sub("lines-state"), "sessions"), quest.Value, world.Clock).Append(new Started(World.Id.Value,
+            "Add b", "stub:build b.txt feature", "Add a file.", await world.Copies.HeadOfAsync(copy, Bound), copy.Id, copy.Path, "stub"));
 
         world.Reopen();
-        var line = new LineId(quest.Value);
+        var line = new SessionId(quest.Value);
         await world.Until(line, f => f.OfType<Submitted>().Any(), "the builder's commit");
 
         var facts = world.Facts(line);
@@ -290,7 +288,7 @@ public class MovesTests
         var line = await world.Start("Think", "Only think about it.");
         await world.Until(line, f => f.OfType<Settled>().Any(), "the first turn's end");
 
-        Assert.Equal("picked", (await Assert.ThrowsAsync<LineRefusedException>(() => world.Lines.HandOverAsync(line, TestAgents.StubQuiet, world.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("helper")), Bound))).Reason);
+        Assert.Equal("picked", (await Assert.ThrowsAsync<LineRefusedException>(() => world.Lines.HandOverAsync(line, TestAgents.StubQuiet, world.Actors.Mint(ActorKind.Agent, null, new ActorScope("helper")), Bound))).Reason);
         await world.Lines.HandOverAsync(line, TestAgents.StubQuiet, world.Actors.Owner, Bound);
         await world.Until(line, f => f.OfType<PartOpened>().Count() == 2, "the owner's hand-over");
     }
@@ -315,7 +313,7 @@ public class MovesTests
         using var world = new World();
         var line = await world.Start("Add w", "stub:hold");
         await world.Lines.SayAsync(line, "first", Level.Ordinary, world.Actors.Owner, Bound);
-        var log = new Daoris.Kernel.FactLog<LineFact>(Path.Combine(world.Scratch.Sub("lines-state"), "lines"), line.Value, world.Clock);
+        var log = new Daoris.Kernel.FactLog<LineFact>(Path.Combine(world.Scratch.Sub("lines-state"), "sessions"), line.Value, world.Clock);
         log.Append(new Said(2, "half sent", Level.Ordinary, "owner", null));   // the crash fell between the two receipts
         log.Append(new Sending(2));
 
@@ -349,8 +347,7 @@ public class MovesTests
         Assert.Equal(world.Spy.Started[0].WorkingDirectory, world.Spy.Started[1].WorkingDirectory);   // the same copy
         var makers = world.Lines.MakersOf(line.Value).Select(m => world.Actors.Get(m)!).ToList();   // each part's actor, its agent
         Assert.Equal(["stub", "stub-quiet"], makers.Select(m => m.Agent));
-        Assert.Single(makers.Select(m => m.Session).Distinct());   // a hand-over keeps the session, so the part handed over to cannot check the work either
-        Assert.Equal(makers.Select(m => m.Id), world.Lines.MakersOfRun(world.Facts(line).OfType<Started>().Single().Run));   // a run's id is not its line's
+        Assert.Equal([line.Value], makers.Select(m => m.Session).Distinct());   // a hand-over is minted with the session id, so the part handed over to cannot check the work either
 
         await world.Lines.StopAsync(line, "enough", world.Actors.Owner, Bound);
         Assert.Equal("stopped", (await Assert.ThrowsAsync<LineRefusedException>(() => world.Lines.HandOverAsync(line, TestAgents.Stub, world.Actors.Owner, Bound))).Reason);
@@ -360,7 +357,7 @@ public class MovesTests
     public void A_limit_goes_to_another_ready_account_then_the_roles_next_agent_then_waits_for_the_earliest_reset_and_never_leaves_a_picked_account()
     {
         var now = DateTimeOffset.UnixEpoch;
-        var started = new Started("q", "r", "run", "q", "T", "B", "A", "base", "c", "p", "stub");
+        var started = new Started("r", "T", "B", "A", "base", "c", "p", "stub");
         LineState Of(params LineFact[] facts) => LineState.Of(facts.Select(f => (now, f)).Prepend((now, (LineFact)started)));
         var limited = Of(new PartOpened(1, "stub", "a", "a-id", "conv", "start"), new PartEnded(1, "Limit"));
         AccountReading Ready(string id) => new(new AccountId(id), true, null);
@@ -386,7 +383,7 @@ public class MovesTests
     [Fact]
     public void A_brief_whose_ask_and_quest_are_in_han_characters_still_fits_the_bound_by_weight_and_says_what_it_cut()
     {
-        var started = new Started("q", "r", "run", "q", "T", new string('简', 8_000), new string('问', 8_000), "base", "c", "p", "stub");
+        var started = new Started("r", "T", new string('简', 8_000), new string('问', 8_000), "base", "c", "p", "stub");
         var state = LineState.Of([(DateTimeOffset.UnixEpoch, (LineFact)started)]);
         var brief = Brief.Of(state, 10_000);
         Assert.True(Brief.Weight(brief) <= 10_000);

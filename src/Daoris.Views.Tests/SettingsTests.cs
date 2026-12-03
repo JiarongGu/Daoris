@@ -57,7 +57,7 @@ public class SettingsTests
             if (rows.ContainsKey("preference/language")) break;
             await next.WaitAsync(deadline.Token);
         }
-        var owner = new Actor("owner", ActorKind.Owner, null, "owner", null, null, null, "e");
+        var owner = new Actor("owner", ActorKind.Owner, null, "owner", null, null, "e");
         Assert.Equal("system", rows["preference/language"].Class);
 
         var answer = await service.PressAsync(owner, new Press("preference/language", "set", Said("preference/language/zh-Hans"), rows["preference/language"].Version), CancellationToken.None);

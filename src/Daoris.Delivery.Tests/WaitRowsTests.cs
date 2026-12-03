@@ -22,7 +22,7 @@ public class WaitRowsTests
         Row? wait = null;
         while (wait is null && await changes.MoveNextAsync()) wait = (changes.Current as Upserted)?.Row is { Kind: "wait" } row ? row : null;
 
-        Assert.Equal(("quest behind", "quest ahead", RowState.Waiting), (wait!.Subject, wait.Class, wait.State));
+        Assert.Equal(("behind", "ahead", RowState.Waiting), (wait!.Subject, wait.Class, wait.State));
         await holder.DisposeAsync();
         await looking;
         var gone = false;

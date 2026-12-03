@@ -12,7 +12,7 @@ public sealed class GrantTests : IDisposable
 
     public void Dispose() => s.Dispose();
 
-    Actor Role(string role) => s.Actors.Mint(ActorKind.Agent, null, false, new ActorScope(role));
+    Actor Role(string role) => s.Actors.Mint(ActorKind.Agent, null, new ActorScope(role));
 
     static Rule Give(string role, string act, string place = "machine", Effect effect = Effect.Allow) => new(role, act, null, place, null, effect, null, default, "");
 
@@ -129,6 +129,6 @@ public sealed class GrantTests : IDisposable
         Assert.Equal(Refusal.Permission, (await Assert.ThrowsAsync<AccessRefusedException>(() => gate.SetAsync(Give("assistant", Acts.Configure, Ws), by, Ct))).Reason);   // the same key as the deny
         Assert.Equal(Refusal.Permission, (await Assert.ThrowsAsync<AccessRefusedException>(() => gate.RemoveAsync("assistant", Acts.Configure, null, Ws, null, by, Ct))).Reason);
         Assert.Equal(Effect.Deny, gate.Standing().Rules.Single(r => r.Place == Ws).Effect);
-        Assert.Throws<ArgumentException>(() => s.Actors.Mint(ActorKind.Owner, null, false, new ActorScope()));
+        Assert.Throws<ArgumentException>(() => s.Actors.Mint(ActorKind.Owner, null, new ActorScope()));
     }
 }

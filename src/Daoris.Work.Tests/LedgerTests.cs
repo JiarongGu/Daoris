@@ -8,9 +8,9 @@ public class LedgerTests
 {
     static readonly CancellationToken Ct = CancellationToken.None;
     static readonly RepoId Repo = new("alpha");
-    static BoundWitness Landed(QuestId q, string tip = "abc123") => new(q, "main", tip, Landing.Landed);
+    static BoundWitness Landed(SessionId q, string tip = "abc123") => new(q, "main", tip, Landing.Landed);
 
-    static async Task<(Work Work, QuestId Quest)> Published(Scratch s, FakeClock? clock = null)
+    static async Task<(Work Work, SessionId Quest)> Published(Scratch s, FakeClock? clock = null)
     {
         var work = s.Work(clock);
         var ask = await work.AskAsync("Make the thing, 做好它", [new Requirement("it works", "a green test")], Ct);

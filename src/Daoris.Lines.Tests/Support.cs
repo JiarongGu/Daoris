@@ -29,7 +29,7 @@ sealed class WatchedDelivery(IDelivery inner) : IDelivery, IDisposable
         lock (subscribers) foreach (var s in subscribers) s.Writer.TryWrite(fact);
     }
 
-    public async IAsyncEnumerable<RunFact> Watch(RunId run, [EnumeratorCancellation] CancellationToken ct)
+    public async IAsyncEnumerable<RunFact> Watch(SessionId run, [EnumeratorCancellation] CancellationToken ct)
     {
         var merged = Channel.CreateUnbounded<RunFact>();
         lock (subscribers) subscribers.Add(merged);
@@ -50,18 +50,18 @@ sealed class WatchedDelivery(IDelivery inner) : IDelivery, IDisposable
     /// <summary>Failures the next starts throw, one each; Failures counts those thrown.</summary>
     public readonly Queue<Exception> StartFails = new();
     public readonly SemaphoreSlim Failures = new(0);
-    public Task<RunId> StartAsync(RepoId repo, string quest, string branch, CancellationToken ct)
+    public Task StartAsync(SessionId session, RepoId repo, CancellationToken ct)
     {
-        lock (StartFails) if (StartFails.TryDequeue(out var fail)) { Failures.Release(); return Task.FromException<RunId>(fail); }
-        return inner.StartAsync(repo, quest, branch, ct);
+        lock (StartFails) if (StartFails.TryDequeue(out var fail)) { Failures.Release(); return Task.FromException(fail); }
+        return inner.StartAsync(session, repo, ct);
     }
     public bool FailNextSubmit;
-    public Task SubmitAsync(RunId run, string commit, CancellationToken ct) =>
+    public Task SubmitAsync(SessionId run, string commit, CancellationToken ct) =>
         FailNextSubmit ? Task.Run(() => { FailNextSubmit = false; throw new IOException("the submit failed once"); }) : inner.SubmitAsync(run, commit, ct);
-    public Task StopAsync(RunId run, string reason, CancellationToken ct) => inner.StopAsync(run, reason, ct);
-    public Waiting Judge(RunId run) => inner.Judge(run);
+    public Task StopAsync(SessionId run, string reason, CancellationToken ct) => inner.StopAsync(run, reason, ct);
+    public Waiting Judge(SessionId run) => inner.Judge(run);
     public Task LookAsync(CancellationToken ct) => inner.LookAsync(ct);
-    public Task<Ran> CheckAsync(RunId run, string name, TimeSpan timeout, CancellationToken ct) => inner.CheckAsync(run, name, timeout, ct);
+    public Task<Ran> CheckAsync(SessionId run, string name, TimeSpan timeout, CancellationToken ct) => inner.CheckAsync(run, name, timeout, ct);
     public IRowSource Rows => inner.Rows;
 }
 
@@ -72,7 +72,7 @@ sealed class FlakyWork(IWork inner) : IWork
     /// <summary>While set, a close waits for it: the slow call a landing makes under its line's lock.</summary>
     public Task? HoldClose;
 
-    public async Task CloseAsync(QuestId quest, Closing closing, CancellationToken ct)
+    public async Task CloseAsync(SessionId quest, Closing closing, CancellationToken ct)
     {
         if (HoldClose is { } hold) await hold.WaitAsync(ct);
         if (FailNextClose) { FailNextClose = false; throw new IOException("the close failed once"); }
@@ -80,9 +80,9 @@ sealed class FlakyWork(IWork inner) : IWork
     }
 
     public Task<AskId> AskAsync(string words, IReadOnlyList<Requirement> requirements, CancellationToken ct) => inner.AskAsync(words, requirements, ct);
-    public Task<QuestId> PublishAsync(AskId ask, RepoId repo, string title, string brief, CancellationToken ct) => inner.PublishAsync(ask, repo, title, brief, ct);
-    public (string Title, string Brief, string Ask) QuestOf(QuestId quest) => inner.QuestOf(quest);
-    public Task<bool> TakeAsync(QuestId quest, string taker, CancellationToken ct) => inner.TakeAsync(quest, taker, ct);
+    public Task<SessionId> PublishAsync(AskId ask, RepoId repo, string title, string brief, CancellationToken ct) => inner.PublishAsync(ask, repo, title, brief, ct);
+    public (string Title, string Brief, string Ask) QuestOf(SessionId quest) => inner.QuestOf(quest);
+    public Task<bool> TakeAsync(SessionId quest, string taker, CancellationToken ct) => inner.TakeAsync(quest, taker, ct);
     public Task<Asked> AskAsync(Question question, Actor asker, CancellationToken ct) => inner.AskAsync(question, asker, ct);
     public long QuestionsEarlier(string subject) => inner.QuestionsEarlier(subject);
     public event Action? EarlierChanged { add => inner.EarlierChanged += value; remove => inner.EarlierChanged -= value; }
@@ -91,10 +91,10 @@ sealed class FlakyWork(IWork inner) : IWork
     public Task<bool> WithdrawAsync(Asked asked, Actor asker, CancellationToken ct) => inner.WithdrawAsync(asked, asker, ct);
     public Daoris.Access.Gate Access => inner.Access;
     public Task<PanelAnswer> PanelAsync(Question question, Actor asker, CancellationToken ct) => inner.PanelAsync(question, asker, ct);
-    public QuestId? PartOf(QuestId from, RepoId repo, string title) => inner.PartOf(from, repo, title);
-    public IReadOnlyList<(QuestId Part, string Repo, string Title)> PartsOf(QuestId from) => inner.PartsOf(from);
-    public Task<QuestId> AskPartAsync(QuestId from, RepoId repo, string title, string brief, string taker, CancellationToken ct) => inner.AskPartAsync(from, repo, title, brief, taker, ct);
-    public Task<Reply> ReplyAsync(QuestId part, CancellationToken ct) => inner.ReplyAsync(part, ct);
+    public SessionId? PartOf(SessionId from, RepoId repo, string title) => inner.PartOf(from, repo, title);
+    public IReadOnlyList<(SessionId Part, string Repo, string Title)> PartsOf(SessionId from) => inner.PartsOf(from);
+    public Task<SessionId> AskPartAsync(SessionId from, RepoId repo, string title, string brief, string taker, CancellationToken ct) => inner.AskPartAsync(from, repo, title, brief, taker, ct);
+    public Task<Reply> ReplyAsync(SessionId part, CancellationToken ct) => inner.ReplyAsync(part, ct);
     public IReadOnlyList<IRowSource> Rows => inner.Rows;
 }
 
@@ -131,9 +131,9 @@ sealed class World : IDisposable
     /// <summary>Where the lines' repository sits for their seats, where not the default.</summary>
     public string? PlaceOverride { get; set; }
     /// <summary>The supervisor's questions the line asked, in order.</summary>
-    public IReadOnlyList<Asked> Questions(LineId line) => [.. Facts(line).Select(f => f switch { Requested { Topic: not "grant", Question: { } q, Request: { } r } => new Asked(q, r), Called { Question: { } q, Request: { } r } => new Asked(q, r), _ => null }).OfType<Asked>()];
+    public IReadOnlyList<Asked> Questions(SessionId line) => [.. Facts(line).Select(f => f switch { Requested { Topic: not "grant", Question: { } q, Request: { } r } => new Asked(q, r), Called { Question: { } q, Request: { } r } => new Asked(q, r), _ => null }).OfType<Asked>()];
     /// <summary>The owner answers the line's last question to the supervisor (the owner's answer is the question's exit).</summary>
-    public Task Answer(LineId line, Outcome outcome, string words) => Work.AnswerAsync(Questions(line)[^1], outcome, words, Actors.Owner, Bound);
+    public Task Answer(SessionId line, Outcome outcome, string words) => Work.AnswerAsync(Questions(line)[^1], outcome, words, Actors.Owner, Bound);
     public Accounts Accounts { get; private set; }
     int hosts;
     public readonly AccountId A;
@@ -193,9 +193,9 @@ sealed class World : IDisposable
         Spy = new SpyAgents(Fleet);
         // The composition: Work answers Delivery's port (nobody holds a role here, and no policy makes a landing the owner's).
         var actors = new Actors(Path.Combine(Scratch.Sub("work"), "actors"), Clock);
-        var work = new WorkUnit(new WorkOptions(Scratch.Sub("work"), new Bus(Path.Combine(Scratch.Sub("work"), "bus"), Clock, actors.Mint(ActorKind.Job, null, false, new ActorScope("bus"))), Clock, actors));
+        var work = new WorkUnit(new WorkOptions(Scratch.Sub("work"), new Bus(Path.Combine(Scratch.Sub("work"), "bus"), Clock, actors.Mint(ActorKind.Job, null, new ActorScope("bus"))), Clock, actors));
         Delivery = new WatchedDelivery(new DeliveryUnit(new DeliveryOptions(Copies, repo => Locate(repo.Value), Scratch.Sub("runs"),
-            new Leases(new FileStore(Scratch.Sub("leases")), Clock), Clock) { Inquirer = new AgentInquirer(Spy), Reviews = new Daoris.Work.Reviews(work, new NobodySeats(), Clock), Permits = work.Access, Seats = new BuilderCastOver(() => null, () => false, () => null, new NobodySeats(), () => ReaderAgent), Bus = work.Bus, Self = actors.Mint(ActorKind.Job, null, false, new ActorScope("delivery")), Actors = actors, Makers = run => Lines?.MakersOfRun(run.Value) ?? [] }));
+            new Leases(new FileStore(Scratch.Sub("leases")), Clock), Clock) { Inquirer = new AgentInquirer(Spy), Reviews = new Daoris.Work.Reviews(work, new NobodySeats(), Clock), Permits = work.Access, Seats = new BuilderCastOver(() => null, () => false, () => null, new NobodySeats(), () => ReaderAgent), Bus = work.Bus, Self = actors.Mint(ActorKind.Job, null, new ActorScope("delivery")), Actors = actors, Makers = session => Lines?.MakersOf(session.Value) ?? [] }));
         // Work's bus runs its timers, and its role holders are run by Agents' inquirer over the same fleet: the composition wires the port.
         holders = new CancellationTokenSource();
         _ = Task.WhenAll(work.Bus.RunAsync(holders.Token), new HolderRunner(work, new AgentInquirer(Spy), Clock, new HolderOptions(_ => Repo.Folder)).RunAsync(holders.Token)).ContinueWith(_ => { }, TaskScheduler.Default);
@@ -245,23 +245,22 @@ sealed class World : IDisposable
     }
 
     /// <summary>The run's facts as its log holds them.</summary>
-    public IReadOnlyList<RunFact> RunFacts(RunId run) =>
-        [.. new FactLog<RunFact>(Path.Combine(Scratch.Sub("runs"), "runs"), run.Value, Clock).Read().Select(e => e.Fact)];
+    public IReadOnlyList<RunFact> RunFacts(SessionId run) =>
+        [.. new FactLog<RunFact>(Path.Combine(Scratch.Sub("runs"), "landings"), run.Value, Clock).Read().Select(e => e.Fact)];
 
     /// <summary>An ask, published as a quest.</summary>
-    public async Task<QuestId> Quest(string title, string brief, string ask = "Add a file.")
+    public async Task<SessionId> Quest(string title, string brief, string ask = "Add a file.")
     {
         var asked = await Work.AskAsync(ask, [new Requirement("a file is added", null)], Bound);
         return await Work.PublishAsync(asked, Id, title, brief, Bound);
     }
 
-    public async Task<LineId> Start(string title, string brief) => await Lines.StartAsync(await Quest(title, brief), Id, Bound);
+    public async Task<SessionId> Start(string title, string brief) => await Lines.StartAsync(await Quest(title, brief), Id, Bound);
 
-    public IReadOnlyList<LineFact> Facts(LineId line) => Lines.Facts(line);
+    public IReadOnlyList<LineFact> Facts(SessionId line) => Lines.Facts(line);
 
-    public RunId RunOf(LineId line) => new(Facts(line).OfType<Started>().Single().Run);
 
-    public string Turns(LineId line)
+    public string Turns(SessionId line)
     {
         // Opened for sharing: the stub may be replacing the count as a turn begins.
         using var stream = new FileStream(Path.Combine(StubHome, "conversations", Facts(line).OfType<PartOpened>().First().Conversation), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
@@ -269,7 +268,7 @@ sealed class World : IDisposable
     }
 
     /// <summary>Waits for what the line's facts will show; a wait that never ends fails the test instead of hanging it.</summary>
-    public async Task Until(LineId line, Func<IReadOnlyList<LineFact>, bool> done, string what)
+    public async Task Until(SessionId line, Func<IReadOnlyList<LineFact>, bool> done, string what)
     {
         using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(40));
         while (!done(Facts(line)))
@@ -280,7 +279,7 @@ sealed class World : IDisposable
     }
 
     /// <summary>Until the line's one timer on the bus is due at <paramref name="at"/>: what a "not before" asks, read where it is kept.</summary>
-    public Task UntilDue(LineId line, DateTimeOffset at) =>
+    public Task UntilDue(SessionId line, DateTimeOffset at) =>
         Until(line, _ => Lines.Options.Bus!.Pending("line.due@1", line.Value) is [var due] && due == at, $"the line's timer due at {at:u}");
 
     /// <summary>The first row of a kind that satisfies the test, from the snapshot or a later change.</summary>

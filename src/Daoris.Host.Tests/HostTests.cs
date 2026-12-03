@@ -254,7 +254,7 @@ public class HostTests
         using var home = new Home();
         var clock = new SystemClock();   // a timer an earlier host left, due now, for a line this home does not hold
         var actors = new Actors(Path.Combine(home.Folder, "actors"), clock);
-        var job = actors.Mint(ActorKind.Job, null, false, new ActorScope("bus"));
+        var job = actors.Mint(ActorKind.Job, null, new ActorScope("bus"));
         new Bus(Path.Combine(home.Folder, "bus"), clock, job).Set("line.due@1", "gone", clock.Now, job);
         await home.ServeAsync();
 

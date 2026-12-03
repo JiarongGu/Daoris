@@ -21,7 +21,7 @@ public class FlowTests
     {
         using var world = new World();
         var line = await world.Start("Hold", "stub:hold");   // the first turn is held until `release` exists
-        var helper = world.Actors.Mint(Daoris.Kernel.ActorKind.Agent, null, false, new Daoris.Kernel.ActorScope("assistant"));
+        var helper = world.Actors.Mint(Daoris.Kernel.ActorKind.Agent, null, new Daoris.Kernel.ActorScope("assistant"));
         await world.Work.Access.SetAsync(new Daoris.Access.Rule("assistant", Daoris.Kernel.Acts.Operate, null, "machine", null, Daoris.Access.Effect.Allow, null, default, ""), world.Actors.Owner, Bound);
         await world.Lines.SayAsync(line, "from the assistant", Level.Now, helper, Bound);
         var said = world.Facts(line).OfType<Said>().Single(s => s.Words == "from the assistant");
@@ -38,7 +38,7 @@ public class FlowTests
     {
         using var world = new World(declaration: """{ "checks": [ { "name": "reader", "role": "reader" } ] }""");   // a reader nobody is seated for: the run waits on it
         var line = await world.Start("Add b", "stub:build b.txt feature");
-        var run = world.RunOf(line);
+        var run = line;
         await world.Until(line, f => f.OfType<Submitted>().Any(), "the commit submitted");
         await world.Delivery.LookAsync(Bound);
         Assert.Null((await Press(world, world.Delivery.Rows, run.Value, "stop")).Refusal);
@@ -69,7 +69,7 @@ public class FlowTests
     {
         using var world = new World();
         var line = await world.Start("Hold", "stub:hold");
-        var helper = world.Actors.Mint(Daoris.Kernel.ActorKind.Agent, null, false, new Daoris.Kernel.ActorScope("assistant"));
+        var helper = world.Actors.Mint(Daoris.Kernel.ActorKind.Agent, null, new Daoris.Kernel.ActorScope("assistant"));
 
         var refused = (await Press(world, world.Lines.Rows, $"line/{line.Value}", "stop", helper)).Refusal!;
 
@@ -82,7 +82,7 @@ public class FlowTests
     {
         using var world = new World { PlaceOverride = "machine/ws/r" };
         var line = await world.Start("Wait", "stub:wait");
-        var helper = world.Actors.Mint(Daoris.Kernel.ActorKind.Agent, null, false, new Daoris.Kernel.ActorScope("assistant"));
+        var helper = world.Actors.Mint(Daoris.Kernel.ActorKind.Agent, null, new Daoris.Kernel.ActorScope("assistant"));
         await Grant(world, Daoris.Kernel.Acts.Operate, "machine");
         await world.Lines.SayAsync(line, "later", Level.Ordinary, world.Actors.Owner, Bound);
 
@@ -100,7 +100,7 @@ public class FlowTests
     {
         using var world = new World();
         var line = await world.Start("Hold", "stub:hold");
-        var helper = world.Actors.Mint(Daoris.Kernel.ActorKind.Agent, null, false, new Daoris.Kernel.ActorScope("assistant"));
+        var helper = world.Actors.Mint(Daoris.Kernel.ActorKind.Agent, null, new Daoris.Kernel.ActorScope("assistant"));
         await Grant(world, "close", "machine");
 
         Assert.Null((await Press(world, world.Lines.Rows, $"line/{line.Value}", "stop", helper)).Refusal);
@@ -114,7 +114,7 @@ public class FlowTests
     {
         using var world = new World();
         var line = await world.Start("Hold", "stub:hold");
-        var helper = world.Actors.Mint(Daoris.Kernel.ActorKind.Agent, null, false, new Daoris.Kernel.ActorScope("assistant"));
+        var helper = world.Actors.Mint(Daoris.Kernel.ActorKind.Agent, null, new Daoris.Kernel.ActorScope("assistant"));
         foreach (var act in new[] { Daoris.Kernel.Acts.Operate, "interrupt" })
             await world.Work.Access.SetAsync(new Daoris.Access.Rule("assistant", act, null, "machine", null, Daoris.Access.Effect.Allow, null, default, ""), world.Actors.Owner, Bound);
         await world.Until(line, f => f.OfType<PartOpened>().Any(), "the part opened");
@@ -139,7 +139,7 @@ public class FlowTests
 
         Assert.DoesNotContain(world.Facts(line).OfType<Said>(), s => s.Key == Line.NudgeKey);   // it said it is done: no word asks it to commit
         await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.State == RowState.NeedsYou && r.WaitsOn?.Words?.Key == "lines.waits.done");   // the owner is told Finish ends it
-        var refused = (await Press(world, world.Lines.Rows, $"line/{line.Value}", "finish", world.Actors.Mint(Daoris.Kernel.ActorKind.Agent, null, false, new Daoris.Kernel.ActorScope("builder")))).Refusal!;
+        var refused = (await Press(world, world.Lines.Rows, $"line/{line.Value}", "finish", world.Actors.Mint(Daoris.Kernel.ActorKind.Agent, null, new Daoris.Kernel.ActorScope("builder")))).Refusal!;
         Assert.Equal(("lines.refused.finish.permission", "close"), (refused.Key, refused.Args!["act"]));   // no permission for close
         Assert.Null((await Press(world, world.Lines.Rows, $"line/{line.Value}", "finish")).Refusal);
         await World.RowWhere(world.WorkRows("quest"), r => r.State == RowState.Done);

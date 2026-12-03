@@ -21,7 +21,7 @@ sealed class Scratch : IDisposable
     {
         clock ??= new FakeClock();
         var actors = new Actors(System.IO.Path.Combine(Path, "actors"), clock);
-        var bus = new Bus(System.IO.Path.Combine(Path, "bus"), clock, actors.Mint(ActorKind.Job, null, false, new ActorScope("bus")));
+        var bus = new Bus(System.IO.Path.Combine(Path, "bus"), clock, actors.Mint(ActorKind.Job, null, new ActorScope("bus")));
         return new(new WorkOptions(Path, bus, clock, actors) { Machine = machine });
     }
 
@@ -43,10 +43,10 @@ static class WorkExtensions
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Work, Actor> holders = new(), askers = new();
 
     /// <summary>The one agent actor a Work's tests start as the holder of its questions: its own family.</summary>
-    public static Actor Holder(this Work work) => holders.GetValue(work, w => w.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("reader")));
+    public static Actor Holder(this Work work) => holders.GetValue(work, w => w.Actors.Mint(ActorKind.Agent, null, new ActorScope("reader")));
 
     /// <summary>The one job actor a Work's tests ask its questions as, where the test is not about who asks (a job outlives a restart; an asking agent does not).</summary>
-    public static Actor Asker(this Work work) => askers.GetValue(work, w => w.Actors.Mint(ActorKind.Job, null, false, new ActorScope("builder")));
+    public static Actor Asker(this Work work) => askers.GetValue(work, w => w.Actors.Mint(ActorKind.Job, null, new ActorScope("builder")));
 
     /// <summary>A question asked as the tests' asker.</summary>
     public static Task<Asked> AskAsync(this Work work, Question question, CancellationToken ct) => work.AskAsync(question, work.Asker(), ct);

@@ -34,7 +34,7 @@ public class OwnerRowsTests
         var home = new Daoris.Host.Home(scratch.Sub("home"));
         using var units = new Units(home, _ => { }, CancellationToken.None, scratch.Sub("profile"));
         var verbs = new Verbs(home, units, () => { });
-        var helper = units.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("assistant"));
+        var helper = units.Actors.Mint(ActorKind.Agent, null, new ActorScope("assistant"));
         var refused = await Assert.ThrowsAnyAsync<Exception>(() => verbs.RunAsync("stop", ["l", "why"], helper, Bounded.Token));
         Assert.Contains(Acts.Operate, refused.Message);
         Assert.NotNull(await verbs.RunAsync("rows", [], helper, Bounded.Token));

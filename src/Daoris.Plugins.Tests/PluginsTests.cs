@@ -59,7 +59,7 @@ public class PluginsTests
     public async Task Adding_updating_and_accepting_need_plugin_accept_and_switching_needs_plugin_switch_each_refusal_naming_its_act_and_a_rule_gives_it()
     {
         await using var rig = new Rig();
-        var helper = rig.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("assistant"));
+        var helper = rig.Actors.Mint(ActorKind.Agent, null, new ActorScope("assistant"));
         var source = rig.Source(Rig.Manifest("ok"));
         void Needs(string act, Action call) { var refused = Assert.Throws<PluginRefusedException>(call).Reason; Assert.Equal(("plugins.refused.permission", act), (refused.Key, refused.Args!["act"])); }
         Needs(Acts.PluginAccept, () => rig.Plugins.Add(source, helper));
@@ -67,7 +67,7 @@ public class PluginsTests
         rig.Permits.Give(helper, Acts.PluginAccept);
         var added = rig.Plugins.Add(source, helper);
         Needs(Acts.PluginAccept, () => rig.Plugins.Update("stub", Actor.Anonymous));
-        Needs(Acts.PluginAccept, () => rig.Plugins.Accept("stub", "d", rig.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("other"))));
+        Needs(Acts.PluginAccept, () => rig.Plugins.Accept("stub", "d", rig.Actors.Mint(ActorKind.Agent, null, new ActorScope("other"))));
         Needs(Acts.PluginSwitch, () => rig.Plugins.Switch("stub", true, helper, added.Granted));
         rig.Permits.Give(helper, Acts.PluginSwitch);
         rig.Plugins.Switch("stub", true, helper, added.Granted);
@@ -523,7 +523,7 @@ sealed class Rig : IAsyncDisposable
         root = Path.Combine(at, "_fixtures", "plugins-tests", Guid.NewGuid().ToString("N")[..10]);
         Reads = new HoldingClock(Clock);
         Actors = new Actors(Sub("actors"), Clock);
-        Bus = new Bus(Sub("bus"), Clock, Actors.Mint(ActorKind.Job, null, false, new ActorScope("bus")));
+        Bus = new Bus(Sub("bus"), Clock, Actors.Mint(ActorKind.Job, null, new ActorScope("bus")));
         _ = Bus.RunAsync(running.Token).ContinueWith(_ => { }, TaskScheduler.Default);
         this.shape = shape ?? (o => o);
         Plugins = Open();

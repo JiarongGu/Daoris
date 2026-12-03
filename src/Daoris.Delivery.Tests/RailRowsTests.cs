@@ -81,7 +81,7 @@ public class RailRowsTests
         var requirement = Assert.Single(rows, r => r.Kind == "requirement");
         var output = Assert.Single(rows, r => r.Kind == "output");
         Assert.Equal([output.Id], requirement.Children);
-        Assert.Equal((Shape.Well, "quest work"), (output.Shape, output.Subject));
+        Assert.Equal((Shape.Well, "work"), (output.Shape, output.Subject));
         Assert.Contains("broken: no ok.txt", output.Title.Authored);
     }
 }

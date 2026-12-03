@@ -28,18 +28,18 @@ public class ProveTests
     static (string, string)[] Brief(string says) => [.. Files, ("AGENTS.md", "stub:say " + says)];
 
     /// <summary>The checks asked of a requirement (a review of it is counted apart).</summary>
-    static List<(Requested Fact, RequestState State)> Asks(Rig rig, RunId run, string requirement) => rig.Checks(run, requirement);
+    static List<(Requested Fact, RequestState State)> Asks(Rig rig, SessionId run, string requirement) => rig.Checks(run, requirement);
 
     static string Tree(Rig rig, string commit) => rig.Repo.Git("rev-parse", commit + "^{tree}").Trim();
 
     /// <summary>Every copy the repository may hold is free again: the builder's, and the one Prove took.</summary>
     static async Task Free(Rig rig)
     {
-        await rig.Delivery.StartAsync(Rig.Id, "n1", "n1", Bound);
-        await rig.Delivery.StartAsync(Rig.Id, "n2", "n2", Bound);
+        await rig.Delivery.StartAsync(new SessionId("n1"), Rig.Id, Bound);
+        await rig.Delivery.StartAsync(new SessionId("n2"), Rig.Id, Bound);
     }
 
-    static async Task<(RunId Run, string Commit)> Submitted(Rig rig, string file = "b.txt")
+    static async Task<(SessionId Run, string Commit)> Submitted(Rig rig, string file = "b.txt")
     {
         var (run, commit) = await rig.Build("work", file, "feature\n");
         await rig.Delivery.SubmitAsync(run, commit, Bound);
@@ -414,7 +414,7 @@ public class ProveTests
     public async Task A_declaration_main_comes_to_refuse_holds_its_run_on_a_requirement_nothing_meets_with_the_sentence_and_no_act_or_look_throws()
     {
         using var rig = new Rig(Gates(), files: Files);
-        var run = await rig.Delivery.StartAsync(Rig.Id, "quest refused", "refused", Bound);
+        var run = new SessionId("refused"); await rig.Delivery.StartAsync(run, Rig.Id, Bound);
         var commit = rig.Commit("refused", "b.txt", "feature\n");
         rig.Repo.Commit("daoris.json", """{ "gates": [ { "name": "checks", "run": "node gate.mjs" } ] }""", "the old form again");
 
@@ -445,7 +445,7 @@ public class ProveTests
     public async Task A_rename_names_both_paths_to_the_policy_so_moving_the_declaration_away_is_judged_as_changing_it()
     {
         using var rig = new Rig("{ \"checks\": [] }\n");
-        var run = await rig.Delivery.StartAsync(Rig.Id, "quest rename", "rename", Bound);
+        var run = new SessionId("rename"); await rig.Delivery.StartAsync(run, Rig.Id, Bound);
         var copy = rig.CopyPath("rename");
         Repo.GitIn(copy, "mv", "daoris.json", "daoris.old.json");
         Repo.GitIn(copy, "commit", "-q", "-m", "move the declaration");
@@ -532,7 +532,7 @@ public class ProveTests
     public async Task A_declared_check_runs_by_name_in_the_runs_copy_with_mains_command_and_an_undeclared_name_is_refused_naming_the_declared_ones()
     {
         using var rig = new Rig(Gates(), files: Bad);
-        var run = await rig.Delivery.StartAsync(Rig.Id, "quest work", "work", Bound);
+        var run = new SessionId("work"); await rig.Delivery.StartAsync(run, Rig.Id, Bound);
         File.WriteAllText(Path.Combine(rig.CopyPath("work"), "daoris.json"), """{ "checks": [ { "name": "checks", "run": "node -e 0" } ] }""");
         var red = await rig.Delivery.CheckAsync(run, "checks", TimeSpan.FromMinutes(1), Bound);
         Assert.Equal((Outcome.Red, "broken: no ok.txt", false), (red.Outcome, red.Output.Split('\n')[^1], Directory.Exists(rig.RunFolder(run))));

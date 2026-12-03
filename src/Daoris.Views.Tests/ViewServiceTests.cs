@@ -132,7 +132,7 @@ public class ViewServiceTests
         var (gate, clock) = (new FakePermits(), new Clock(Noon));
         using var service = new ViewService(gate, [], Scratch(), clock, _ => { }, Lexicon.Of([typeof(ViewService).Assembly]));
         var actors = new Actors(Scratch(), clock);
-        var helper = actors.Mint(ActorKind.Agent, null, false, new ActorScope("assistant"));
+        var helper = actors.Mint(ActorKind.Agent, null, new ActorScope("assistant"));
         var press = new Press("word/a/1", "remove", null);
         var refused = (await service.PressAsync(helper, press, CancellationToken.None)).Refusal!;
         Assert.Equal(("views.refused.permission", Acts.Operate), (refused.Key, refused.Args!["act"]));

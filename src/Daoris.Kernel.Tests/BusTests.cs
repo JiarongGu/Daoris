@@ -17,14 +17,14 @@ public class BusTests
         public Rig()
         {
             Actors = new Actors(Scratch.Sub("actors"), Clock);
-            Job = Actors.Mint(ActorKind.Job, null, false, new ActorScope("bus"));
+            Job = Actors.Mint(ActorKind.Job, null, new ActorScope("bus"));
         }
 
         public Bus Bus(Action<string>? log = null) => new(Scratch.Sub("bus"), Clock, Job, log);
 
         public FactLog<string> Notes() => new(Scratch.Sub("unit"), "notes", Clock);
 
-        public Actor Agent() => Actors.Mint(ActorKind.Agent, null, false, new ActorScope());
+        public Actor Agent() => Actors.Mint(ActorKind.Agent, null, new ActorScope());
 
         public void Dispose() => Scratch.Dispose();
     }
