@@ -377,9 +377,12 @@ sealed class FakeAnswerers : IAnswerers
         Question(id).TrySetResult(answer);
     }
 
-    public string? Reviewer(RepoId repo, string line, IReadOnlyList<string> paths)
+    public int Recorded { get; private set; }
+
+    public string? Reviewer(RepoId repo, string line, IReadOnlyList<string> paths, bool record = false)
     {
         OwnerPaths = paths;
+        if (record) Recorded++;
         return Owner ? "owner" : Role;
     }
 

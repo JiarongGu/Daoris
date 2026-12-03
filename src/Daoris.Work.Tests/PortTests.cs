@@ -1,5 +1,5 @@
 using Daoris.Access;
-using Request = Daoris.Access.Request;
+using 
 using Daoris.Kernel;
 using Xunit;
 
@@ -78,16 +78,19 @@ public class PortTests
         var answerers = new Answerers(work, Made(work, r => $"machine/ws/{r.Value}"));
         Assert.Null(answerers.Reviewer(new RepoId("alpha"), "main", ["a.cs"]));
 
-        await work.Access.SetAsync(new Statement("*", "daoris:line.land", "machine/ws/alpha", null, Effect.Owner, null, default, ""), work.Actors.Owner, Ct);
+        await work.Access.SetAsync(new Rule("*", "land", null, "machine/ws/alpha", null, Effect.Ask, Gate.Owner, default, ""), work.Actors.Owner, Ct);
 
         Assert.Equal(("owner", null), (answerers.Reviewer(new RepoId("alpha"), "main", ["a.cs"]), answerers.Reviewer(new RepoId("beta"), "main", ["a.cs"])));
+        await work.Access.SetAsync(new Rule("builder", "land", null, "machine/ws/beta", null, Effect.Deny, null, default, ""), work.Actors.Owner, Ct);   // a rule of a role for a landing, and a deny
+        Assert.Equal((IAnswerers.Denied, 1), (answerers.Reviewer(new RepoId("beta"), "main", ["a.cs"], record: true), Directory.GetFiles(s.Path, "rules.jsonl", SearchOption.AllDirectories).Sum(f => File.ReadAllLines(f).Count(l => l.Contains("\"type\":\"decided\"")))));   // decided once, where it is recorded
+        await work.Access.RemoveAsync("builder", "land", null, "machine/ws/beta", null, work.Actors.Owner, Ct);
         var asked = work.QuestionOf((await answerers.AskAsync(new RunId("r1"), new RepoId("alpha"), "c0ffee1", "owner", "no answerer is ready", Ct))!)!;
-        Assert.Equal(("owner", true, "line.land", "machine/ws/alpha"), (asked.Held, asked.Asked.ToOwner, asked.Asked.ActKind, asked.Asked.Place));   // never vacant for a day first
+        Assert.Equal(("owner", true, "land", "machine/ws/alpha"), (asked.Held, asked.Asked.ToOwner, asked.Asked.ActKind, asked.Asked.Place));   // never vacant for a day first
         Assert.Equal((false, true, "alpha c0ffee1"), (asked.Asked.What.Contains("no answerer"), asked.Asked.WhereToLook.Contains("line's session"), asked.Asked.Evidence));   // Delivery's own state is no words of the holder's; the owner decides on the candidate
         var card = (await Rows.Of(work, "question", 1)).Values.Single();
-        Assert.Equal(("work.kind.line.land", "work.land.detail", false), (card.Title.Words!.Key, card.Detail!.Words!.Key, System.Text.Json.JsonSerializer.Serialize(card).Contains("lands on the line")));   // the card in the catalogue's words
+        Assert.Equal(("work.kind.land", "work.land.detail", false), (card.Title.Words!.Key, card.Detail!.Words!.Key, System.Text.Json.JsonSerializer.Serialize(card).Contains("lands on the line")));   // the card in the catalogue's words
         var (decided, reviewed) = (work.QuestionOf((await answerers.AskAsync(new RunId("r2"), new RepoId("alpha"), "c0ffee2", "supervisor", "it still conflicts", Ct, "sent back", "stops", IAnswerers.Land))!)!, work.QuestionOf((await answerers.AskAsync(new RunId("r3"), new RepoId("alpha"), "c0ffee3", "reader", "no answerer is ready", Ct))!)!);
-        Assert.Equal(("line.land", "alpha c0ffee2", "change.check"), (decided.Asked.ActKind, decided.Asked.Evidence, reviewed.Asked.ActKind));   // only the landing decision Delivery puts to a role is a landing's; a requirement passed up is a check
+        Assert.Equal(("land", "alpha c0ffee2", "change.check"), (decided.Asked.ActKind, decided.Asked.Evidence, reviewed.Asked.ActKind));   // only the landing decision Delivery puts to a role is a landing's; a requirement passed up is a check
     }
 
     [Fact]
@@ -99,7 +102,7 @@ public class PortTests
         var maker = work.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("builder", Agent: "claude-code"));
         var places = new Places(OfRepo: r => $"machine/ws/{r.Value}", MakersOfRun: run => run.Value == "r1" ? [maker.Id] : run.Value == "r2" ? [maker.Id, "actor-forgotten"] : []);
         var answerers = new Answerers(work, places);
-        await work.Access.SetAsync(new Statement("*", "daoris:line.land", "machine/ws/alpha", null, Effect.Review, "supervisor", default, ""), work.Actors.Owner, Ct);
+        await work.Access.SetAsync(new Rule("*", "land", null, "machine/ws/alpha", null, Effect.Ask, "supervisor", default, ""), work.Actors.Owner, Ct);
         Assert.Equal(("supervisor", null), (answerers.Reviewer(new RepoId("alpha"), "main", ["a.cs"]), answerers.Reviewer(new RepoId("beta"), "main", ["a.cs"])));
 
         var held = work.QuestionOf((await answerers.AskAsync(new RunId("r1"), new RepoId("alpha"), "c1", "reader", "why", Ct))!)!;
@@ -114,8 +117,8 @@ public class PortTests
         using var s = new Scratch();
         var work = s.Work();
         var answerers = new Answerers(work, Made(work, r => $"machine/ws/{r.Value}"));
-        await work.Access.SetAsync(new Statement("*", "daoris:line.land", "machine/ws/alpha", ["a.cs"], Effect.Owner, null, default, ""), work.Actors.Owner, Ct);
-        await work.Access.SetAsync(new Statement("*", "daoris:line.land", "machine/ws/beta", null, Effect.Owner, null, default, ""), work.Actors.Owner, Ct);
+        await work.Access.SetAsync(new Rule("*", "land", null, "machine/ws/alpha", ["a.cs"], Effect.Ask, Gate.Owner, default, ""), work.Actors.Owner, Ct);
+        await work.Access.SetAsync(new Rule("*", "land", null, "machine/ws/beta", null, Effect.Ask, Gate.Owner, default, ""), work.Actors.Owner, Ct);
         await answerers.AskAsync(new RunId("r1"), new RepoId("alpha"), "c0ffee1", "owner", "", Ct, paths: ["a.cs"]);
         await answerers.AskAsync(new RunId("r2"), new RepoId("beta"), "c0ffee2", "owner", "", Ct, paths: ["a.cs"]);
         var cards = await Rows.Of(work, "question", 4);

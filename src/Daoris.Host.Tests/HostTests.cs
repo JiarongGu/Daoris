@@ -104,11 +104,12 @@ public class HostTests
         using var home = new Home();
         await home.ServeAsync();
 
-        Assert.Contains("daoris:line.land", await home.OkAsync("policy", "set", "daoris:line.land", "machine/r", "review:supervisor", "docs/**", "src/**"));
-        var refusals = new[] { new[] { "set", "daoris:nonsense", "machine", "owner" }, ["set", "daoris:work.done", "machine", "sometimes"], ["set", "daoris:work.done", "machine", "review"], ["set", "daoris:work.done", "machine", "owner", "a.cs"], ["remove", "daoris:work.done", "machine/nowhere"] };
+        Assert.Contains("land", await home.OkAsync("policy", "set", "land", "machine/r", "ask:supervisor", "docs/**", "src/**"));
+        var refusals = new[] { new[] { "set", "nonsense", "machine", "owner" }, ["set", "ask.quest", "machine", "sometimes"], ["set", "ask.quest", "machine", "ask"], ["set", "ask.quest", "machine", "owner", "a.cs"], ["remove", "ask.quest", "machine/nowhere"] };
         foreach (var verb in refusals) Assert.False((await home.SeatAsync(["policy", .. verb]))["ok"]!.GetValue<bool>(), string.Join(' ', verb));
-        Assert.Contains("daoris:line.land", await home.OkAsync("policy", "remove", "daoris:line.land", "machine/r", "docs/**", "src/**"));
-        Assert.False((await home.SeatAsync("policy", "remove", "daoris:line.land", "machine/r", "docs/**", "src/**"))["ok"]!.GetValue<bool>());   // already gone
+        Assert.Contains("ask.quest", await home.OkAsync("policy", "set", "ask.quest", "machine/r", "deny"));   // a deny is a rule like any
+        Assert.Contains("land", await home.OkAsync("policy", "remove", "land", "machine/r", "docs/**", "src/**"));
+        Assert.False((await home.SeatAsync("policy", "remove", "land", "machine/r", "docs/**", "src/**"))["ok"]!.GetValue<bool>());   // already gone
     }
 
     [Fact]
@@ -125,13 +126,13 @@ public class HostTests
         Assert.Equal(1, elsewhere.Exit);
         Assert.Contains("seat", elsewhere.Error);
         Assert.DoesNotContain("x at", await home.OkAsync("rows") + (await home.OkAsync("repo", "add", "y", repo.Folder)));
-        foreach (var verb in new[] { new[] { "answer", "q", "yes", "ok" }, ["policy", "remove", "daoris:work.done", "machine"], ["ask", "r", "words"], ["stop", "l", "why"] })
+        foreach (var verb in new[] { new[] { "answer", "q", "yes", "ok" }, ["policy", "remove", "ask.quest", "machine"], ["ask", "r", "words"], ["stop", "l", "why"] })
         {
             var refused = await home.RunAsync(verb);
             Assert.Equal(1, refused.Exit);
             Assert.Contains("seat", refused.Error);
         }
-        var anonymousPipe = await home.OwnerPressAsync("policy", "set", "daoris:work.done", "machine", "owner");
+        var anonymousPipe = await home.OwnerPressAsync("policy", "set", "ask.quest", "machine", "owner");
         Assert.False(anonymousPipe["ok"]!.GetValue<bool>());   // the pipe is no owner's door whatever it says
         Assert.Equal(0, (await home.RunAsync("rows")).Exit);   // reads are anonymous's
     }
@@ -163,7 +164,7 @@ public class HostTests
         var repo = home.NewRepo();
         await home.ServeAsync();
         await SetUp(home, repo);
-        await home.OkAsync("policy", "set", "daoris:line.land", "machine/r", "review:supervisor");   // the landing's requirement: the supervisor reviews
+        await home.OkAsync("policy", "set", "land", "machine/r", "ask:supervisor");   // the landing's requirement: the supervisor reviews
 
         await home.OkAsync("ask", "r", "Add b.txt\nstub:build b.txt feature");
 
@@ -208,7 +209,7 @@ public class HostTests
         var repo = home.NewRepo();
         await home.ServeAsync();
         await SetUp(home, repo);
-        await home.OkAsync("policy", "set", "daoris:line.land", "machine/r", "owner");
+        await home.OkAsync("policy", "set", "land", "machine/r", "owner");
 
         await home.OkAsync("ask", "r", "Add b.txt\nstub:build b.txt feature");
 

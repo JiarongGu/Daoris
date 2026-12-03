@@ -75,7 +75,7 @@ sealed class FlakyWork(IWork inner) : IWork
     public Task AnswerAsync(QuestionId id, Daoris.Kernel.Outcome outcome, string words, Actor by, CancellationToken ct, string? tier = null) => inner.AnswerAsync(id, outcome, words, by, ct, tier);
     public Task<QuestionAnswer> AnsweredAsync(QuestionId id, CancellationToken ct) => inner.AnsweredAsync(id, ct);
     public Task<bool> TakeAnswerAsync(QuestionId id, Actor asker, CancellationToken ct) => inner.TakeAnswerAsync(id, asker, ct);
-    public Daoris.Access.Pdp Access => inner.Access;
+    public Daoris.Access.Gate Access => inner.Access;
     public Task<PanelAnswer> PanelAsync(Question question, Actor asker, CancellationToken ct) => inner.PanelAsync(question, asker, ct);
     public Task<QuestId> LinkAsync(QuestId from, RepoId repo, string title, string brief, string taker, CancellationToken ct) => inner.LinkAsync(from, repo, title, brief, taker, ct);
     public QuestId? Linked(QuestId from, RepoId repo, string title) => inner.Linked(from, repo, title);

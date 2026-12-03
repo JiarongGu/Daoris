@@ -151,7 +151,7 @@ public class LandTests
         await rig.UntilFact(run, f => f is Red { Requirement: "conflict" }, 3);
         Assert.Equal(["supervisor"], rig.Answerers.Asked);
         var (why, ifYes, ifNo, kind) = Assert.Single(rig.Answerers.Words);
-        Assert.Equal(("line.land", true), (kind, why.Contains("a.txt")));   // the one question Delivery asks as a landing's decision
+        Assert.Equal(("land", true), (kind, why.Contains("a.txt")));   // the one question Delivery asks as a landing's decision
         Assert.Contains("rebase", ifYes);
         Assert.Contains("stops", ifNo);
         Assert.Equal(3, rig.All(run).OfType<Red>().Count(r => r.Requirement == "conflict"));

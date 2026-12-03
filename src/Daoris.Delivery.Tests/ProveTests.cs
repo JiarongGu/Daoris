@@ -145,7 +145,7 @@ public class ProveTests
     }
 
     [Fact]
-    public async Task A_review_statement_on_a_landing_adds_its_role_as_a_requirement_unless_a_declared_one_has_that_name()
+    public async Task A_review_rule_on_a_landing_adds_its_role_as_a_requirement_unless_a_declared_one_has_that_name()
     {
         using var rig = new Rig(Gates(), files: Files);
         rig.Answerers.Role = "supervisor";
@@ -166,6 +166,19 @@ public class ProveTests
         Assert.Single(listed, c => c.EndsWith("checks"));
         Assert.Single(Assert.Single(await rig.Rows(3), r => r.Kind == "run").Children!, c => c.EndsWith("supervisor"));
         Assert.Empty(folded.Answerers.Asked);
+    }
+
+    [Fact]
+    public async Task A_landing_a_rule_denies_stops_the_run_with_no_question_and_is_decided_once_at_the_landing()
+    {
+        using var rig = new Rig(Gates(), files: Files);
+        rig.Answerers.Role = IAnswerers.Denied;
+        var (run, _) = await Submitted(rig);
+        await rig.Delivery.LookAsync(Bound).WaitAsync(TimeSpan.FromSeconds(30));
+        Assert.Equal(Step.Stopped, rig.Delivery.Judge(run).Step);
+        Assert.Empty(rig.Answerers.Asked);   // a deny is no card
+        Assert.Equal(1, rig.Answerers.Recorded);
+        Assert.Single(rig.All(run).OfType<Stopped>());
     }
 
     [Fact]

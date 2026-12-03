@@ -1,3 +1,4 @@
+using Daoris.Access;
 using Daoris.Agents;
 using Daoris.Kernel;
 using Daoris.Kernel.Rows;
@@ -344,4 +345,22 @@ public class PermissionTests
         var opened = world.Facts(line).OfType<PartOpened>().Single();
         Assert.Equal((("asks", "default"), new PartMode(1, "full", "bypassPermissions", false)), ((opened.Access, opened.Mode), world.Facts(line).OfType<PartMode>().Single()));
     }
-}
+
+    [Fact]
+    public async Task A_rule_that_denies_refuses_a_command_and_a_quest_at_once_with_nobody_asked_and_the_call_says_it_was_denied()
+    {
+        using var world = new World();
+        var actor = world.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("assistant", Agent: "stub"));
+        await world.Work.Access.SetAsync(new Rule("assistant", "run", "rm *", "machine", null, Effect.Deny, null, default, ""), world.Actors.Owner, CancellationToken.None);
+        var verdict = await RoleAsk.PermitAsync(world.Work, world.Clock, TimeSpan.FromMinutes(1), "assistant", "machine", world.Scratch.Path, "stub",
+            new PermissionAsk("Bash", """{"command":"rm build/tmp.txt"}"""), actor, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(60));   // no question waits: it came back
+        Assert.Equal(VerdictKind.Deny, verdict.Kind);
+
+        Cast(world, """{"role":"supervisor","place":"machine","agent":"stub","account":"any"}""");
+        await Open(world);
+        await world.Work.Access.SetAsync(new Rule("*", "ask.quest", null, "machine", null, Effect.Deny, null, default, ""), world.Actors.Owner, CancellationToken.None);
+        var quest = world.Spy.Started.Last().Tools.Single(t => t.Name == "quest");
+        Assert.Contains("denied by a rule", await quest.Handler(new Dictionary<string, string> { ["repository"] = "other", ["title"] = "Docs", ["brief"] = "write the docs" }, World.Bound).WaitAsync(TimeSpan.FromSeconds(60)));
+        Assert.Empty(world.Linked);
+        Assert.Equal(RowState.Failed, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Detail?.Words?.Key == "lines.call.refused.denied")).State);
+    }

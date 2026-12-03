@@ -1,5 +1,5 @@
 using Daoris.Access;
-using Request = Daoris.Access.Request;
+using 
 using Daoris.Kernel;
 using Daoris.Kernel.Rows;
 using Xunit;
@@ -14,7 +14,7 @@ public class QuestionTests
     static Question ToRole(string role = "reader", string place = "machine/ws/repo", string asker = "builder-1", string what = "Is this change sound?") =>
         new(asker, "sonnet", role, false, what, "", "", "", "", Deadline, "run-1") { Place = place };
 
-    static Question ToOwner(string what = "Force-push main?", string? act = Request.Ask) =>
+    static Question ToOwner(string what = "Force-push main?", string? act = Call.Run) =>
         new("intake-1", "opus", null, true, what, "it ships", "it stays", "the run's row", "read from the diff", Deadline, "run-1") { Place = "machine/ws/repo", ActKind = act };
 
     static void Cast(Scratch s, params string[] rows) =>
@@ -144,7 +144,7 @@ public class QuestionTests
         var row = await TheRow(work, id);
         Assert.Equal((RowState.NeedsYou, Deadline), (row.State, row.Deadline));
         Assert.Equal(["yes", "no"], row.Acts.Select(a => a.Verb));
-        Assert.Equal(("work.kind.permission.ask", false), (row.Title.Words!.Key, System.Text.Json.JsonSerializer.Serialize(row).Contains("it ships")));   // the asker's English is its holder's prompt's, never the owner's card
+        Assert.Equal(("work.kind.run", false), (row.Title.Words!.Key, System.Text.Json.JsonSerializer.Serialize(row).Contains("it ships")));   // the asker's English is its holder's prompt's, never the owner's card
         Assert.Equal("work.refused.owner-only", await Refusal(() => work.AnswerAsync(id, Outcome.Pass, "no", work.Holder(), Ct)));   // it takes the owner's channel alone
 
         var pressed = await work.Rows.Single(r => r.Kind == "question").PressAsync(new Press(row.Id, "yes", null, null, work.Actors.Owner), Ct);   // through the owner's channel, which alone answers a card
@@ -159,7 +159,7 @@ public class QuestionTests
         using var s = new Scratch();
         var work = s.Work();
         Assert.Equal("work.refused.not-owners", await Refusal(() => work.AskAsync(ToOwner(act: null), Ct)));
-        Assert.Equal("work.refused.not-owners", await Refusal(() => work.AskAsync(ToOwner(act: "line.land"), Ct)));   // the seed passes it
+        Assert.Equal("work.refused.not-owners", await Refusal(() => work.AskAsync(ToOwner(act: "land"), Ct)));   // the seed passes it
         Assert.Equal("work.refused.not-owners", await Refusal(() => work.AskAsync(ToOwner(act: "made.up"), Ct)));    // unknown kinds read owner, but are no act
         var cut = await work.AskAsync(ToOwner() with { Evidence = new string('x', 70_000) }, Ct);
         var well = (await Rows.Of(work, "question", 2))[$"evidence/{cut.Value}"];
@@ -186,9 +186,9 @@ public class QuestionTests
     {
         using var s = new Scratch();
         var work = s.Work();
-        var decision = work.Access.Evaluate(Request.Act("quest.publish", "machine/ws/repo", "line:l1"));
-        Assert.Equal((Effect.Review, "supervisor", "daoris:quest.publish"), (decision.Effect, decision.Reviewer, decision.Statement!.Action));   // an act the policy knows, not an unknown one
-        Assert.Equal("work.refused.not-owners", await Refusal(() => work.AskAsync(ToOwner(act: "quest.publish"), Ct)));   // no question to the owner may name it
+        var decision = work.Access.Decide(Call.Of("ask.quest", "machine/ws/repo", "line:l1"));
+        Assert.Equal((Effect.Ask, "supervisor", "ask.quest"), (decision.Effect, decision.Resolver, decision.Rule!.Act));   // an act the policy knows, not an unknown one
+        Assert.Equal("work.refused.not-owners", await Refusal(() => work.AskAsync(ToOwner(act: "ask.quest"), Ct)));   // no question to the owner may name it
     }
 
     [Fact]
