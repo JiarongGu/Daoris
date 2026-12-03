@@ -123,5 +123,5 @@ public sealed class Actors : IActors
 /// a part starts is minted with it. A checker or holder is minted with none and is its own; the owner is root and never a maker, and an anonymous caller shares no session.</summary>
 public static class Separation
 {
-    public static bool Allows(Actor checker, IEnumerable<Actor> makers) => makers.All(m => m.Session != checker.Session);
+    public static bool Allows(Actor checker, string session) => checker.Session != session;
 }

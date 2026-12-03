@@ -19,12 +19,10 @@ public sealed record DeliveryOptions(ICopies Copies, Func<RepoId, string> Locate
     public required Bus Bus { get; init; }
     /// <summary>The minted job actor that opens the checks, ends a declared one, and sets the run's timers.</summary>
     public required Actor Self { get; init; }
-    /// <summary>The actors of the home: a reader is minted as a session of its own, and the sessions that made a run's work are read through them.</summary>
+    /// <summary>The actors of the home: a reader is minted as a session of its own, never the run's (a run, a line and a session have one id).</summary>
     public required IActors Actors { get; init; }
     /// <summary>Whether a presser holds an act: a press that stops a run holds `close`, as it declines the work with nothing landed.</summary>
     public required IPermits Permits { get; init; }
-    /// <summary>The actors that made a run's work (a line's parts): none of their sessions answers a check or a review of it; none known, no reader starts and a check is root's.</summary>
-    public Func<SessionId, IReadOnlyList<string>>? Makers { get; init; }
     /// <summary>Who each role a check names is cast to: the reading is of that seat's agent, account, model and effort, read afresh at each ask.</summary>
     public ISeats Seats { get; init; } = new NobodySeats();
     /// <summary>How many checks marked heavy run at once on this machine.</summary>
@@ -94,10 +92,14 @@ public sealed partial class Delivery : IDelivery, IDisposable
     public async Task LandAsync(SessionId session, RepoId repo, string commit, CancellationToken ct)
     {
         var id = session.Value;
-        var first = Log(id).Read().FirstOrDefault().Fact;
-        if (first is null) Append(id, new Land(repo.Value, LineOf(repo)));   // the first candidate says what the act is for
-        else if (first is not Land) throw new InvalidOperationException($"{id} has a log that is no landing");
-        var state = Fold(id);
+        RunState state;
+        lock (sync)   // the one read of the log's first fact and the one `Land` it may append
+        {
+            var first = Log(id).Read().FirstOrDefault().Fact;
+            if (first is null) Append(id, new Land(repo.Value, LineOf(repo)));   // the first candidate says what the act is for
+            else if (first is not Land) throw new InvalidOperationException($"{id} has a log that is no landing");
+            state = Fold(id);
+        }
         if (state.Land.Repo != repo.Value) throw new ArgumentException($"{id} lands on {state.Land.Repo}, not {repo.Value}", nameof(repo));
         if (state.Stopped is not null || state.Landed is not null) throw new InvalidOperationException("the landing has ended");
         var (candidate, paths) = await Task.Run(() => Candidates.Describe(options.Locate(new RepoId(state.Land.Repo)), state.Land.Line, commit), ct);
@@ -126,7 +128,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
     {
         if (Fold(id) is { Stopped: null, Landed: null, Red: null, Candidate: { } candidate })
         {
-            var who = by.Kind == ActorKind.Owner ? "The owner" : by.Role ?? by.Id;   // worded by who pressed
+            var who = options.Permits.IsRoot(by) ? "The owner" : by.Role ?? by.Id;   // worded by who pressed
             Append(id, new Red(OwnerStop, $"{who} stopped this run before it landed. Go on as {who} says next; whatever you commit is submitted again.", candidate.Commit));
         }
         lock (sync) { if (stops.TryGetValue(id, out var running)) running.Cancel(); }   // ends the check's process tree, or the reader
@@ -249,7 +251,6 @@ public sealed partial class Delivery : IDelivery, IDisposable
     RequestState? Lookup(string request) =>
         options.Bus.Request(request) is { Asked.Kind: CheckKind, End: { Outcome: Outcome.TimedOut } end } held && options.Actors.Get(end.By)?.Role == "bus" ? held with { End = end with { Outcome = Outcome.Broken } } : options.Bus.Request(request);
 
-    IReadOnlyList<string> Makers(string id) => options.Makers?.Invoke(new SessionId(id)) ?? [];
 
     /// <summary>A block code may get past later (a fault, git, a push, a route's wait or its abandoned landing) is looked at again after 1, 4 and 16
     /// minutes, then every 16: once a round, so a block written again before its recheck comes (a route's request ending) leaves the wake there is. A new

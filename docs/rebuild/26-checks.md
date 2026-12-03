@@ -118,10 +118,8 @@ A repository with a declaration and no doctrine is rewritten by the set-up: its 
   is not serving (replacing `DeliveryProve.cs:57-61`), and it is asked again. A reply written before the kill is read
   with nothing more written.
 - **Separation, in one place.** Delivery's one function that ends a check request refuses an answerer whose session is a
-  maker's (`Separation.Allows`, `Kernel/Actors.cs:121-124`). A declared check is answered by Delivery's job actor. A
-  reader is minted as its own session, as a holder is (`Work/HolderRunner.cs:87`). The makers come through the hook that
-  moves from `Answerers` to `DeliveryOptions` (`Host/Units.cs:71`). Makers unknown: no reader starts and the check is
-  root's, as `Reviews.cs` does today. Root's answer and a role's review keep Work's check at
+  the run's own (`Separation.Allows`, `Kernel/Actors.cs`): a run, a line and a session have one id. A declared check is answered by Delivery's job actor. A
+  reader is minted as its own session, as a holder is (`Work/HolderRunner.cs:87`). No list of makers is kept (D399 made the run's id the session's). Root's answer and a role's review keep Work's check at
   `Questions.AnswerAsync`.
 
 ## Size (a signal, not a gate)
@@ -154,8 +152,7 @@ A review's question is keyed by the candidate and what is asked of it (`run/comm
    reads only a red as a send back, and a review the bus ends past its deadline stays `TimedOut` (only a check's bus end reads as broken).
 5. A kill while a check runs: after the reopen it is asked again; a reply written before the kill is read; an orphan
    the bus timed out is not root's.
-6. A reply from a maker's session is never a pass; makers unknown, no reader starts (Delivery); the makers are wired
-   as production wires them (Host).
+6. A reply from the run's own session is never a pass (Delivery); the check is asked in the run's session as production wires it (Host).
 7. A new candidate ends the old one's open requests, and the card of a withdrawn review goes (Work).
 8. A question asked through the port ends its request with who answered and the tier (Work).
 9. An old-form declaration is refused with the sentence; its run is blocked and lands nothing.

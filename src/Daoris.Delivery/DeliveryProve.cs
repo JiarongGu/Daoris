@@ -5,7 +5,7 @@ namespace Daoris.Delivery;
 
 /// <summary>Prove: each open requirement, in order, is one bus request, and the run waits on its end. A declared check or a reading is a request Delivery opens and ends (kind `check`, its subject
 /// `&lt;repo&gt;/&lt;name&gt;@&lt;tree or change&gt;`); a review the policy makes the landing's is one Work opens and ends. Pass goes on to the next requirement; Red ends the act for the candidate with the findings, the session told;
-/// Broken is asked again after 1, 4 and 16 minutes; a check not given (refused, timed out, broken for good, a reader nobody is seated for or the makers unknown) is root's at once: yes passes it, no (the card's red or the console's refusal) is a red, and no answer in time stops the run.</summary>
+/// Broken is asked again after 1, 4 and 16 minutes; a check not given (refused, timed out, broken for good,a reader nobody is seated for) is root's at once: yes passes it, no (the card's red or the console's refusal) is a red, and no answer in time stops the run.</summary>
 public sealed partial class Delivery
 {
     const int DefaultCheckMinutes = 15, DefaultReaderMinutes = 20;
@@ -96,7 +96,7 @@ public sealed partial class Delivery
     async Task<bool> AskReviewAsync(string id, RunState run, string requirement, string role, string why, string ifYes = "", string ifNo = "", CancellationToken ct = default)
     {
         var commit = run.Candidate!.Commit;
-        var request = await options.Reviews.AskAsync(new SessionId(id), new RepoId(run.Land.Repo), commit, role, why, ct, ifYes, ifNo, paths: run.Paths, makers: Makers(id), requirement: requirement);   // the vacancy carries one nobody holds
+        var request = await options.Reviews.AskAsync(new SessionId(id), new RepoId(run.Land.Repo), commit, role, why, ct, ifYes, ifNo, paths: run.Paths, requirement: requirement);   // the vacancy carries one nobody holds
         lock (sync)
         {
             if (Standing(id, commit)) Append(id, new Requested(requirement, request, commit));   // the open request waits on its answer
@@ -109,12 +109,11 @@ public sealed partial class Delivery
     Task<bool> NotGivenAsync(string id, RunState run, string requirement, string why, CancellationToken ct) =>
         AskReviewAsync(id, run, requirement, IReviews.Root, $"{requirement} could not be given: {why}", "the check passes and the run goes on", "the change goes back to its builder as a red", ct);
 
-    /// <summary>Why a reading cannot start: nobody is seated for its role, or the makers are not all known. Null for a command.</summary>
+    /// <summary>Why a reading cannot start: nobody is seated for its role. Null for a command.</summary>
     string? Unreadable(string id, RunState run, Check check)
     {
         if (check.Role is not { } role) return null;
-        if (options.Inquirer is null || options.Seats.Of(role, new RepoId(run.Land.Repo)) is null) return $"nobody is seated as {role}";
-        return Makers(id) is { Count: > 0 } makers && makers.All(m => options.Actors.Get(m) is not null) ? null : "the sessions that made the work are not known";
+        return options.Inquirer is null || options.Seats.Of(role, new RepoId(run.Land.Repo)) is null ? $"nobody is seated as {role}" : null;
     }
 
     async Task<bool> AskCheckAsync(string id, RunState run, Need need, Check check, ProveCopy copy, CancellationToken ct)
@@ -155,8 +154,7 @@ public sealed partial class Delivery
         lock (sync)   // the look and the end are one step: a submit cannot come between them
         {
             if (!Standing(id, asked.Commit)) return false;
-            var makers = Makers(id).Select(options.Actors.Get).OfType<Actor>().ToList();
-            if (!Separation.Allows(by, makers)) result = new Result(Outcome.Refused, "the answer came from a session that made the work", result.Tier);
+            if (!Separation.Allows(by, id)) result = new Result(Outcome.Refused, "the answer came from a session that made the work", result.Tier);
             options.Bus.End(request, result.Outcome, result.Findings ?? "", by, result.Tier);
             if (result.Outcome == Outcome.Red) Append(id, new Red(need.Name, result.Findings ?? "", asked.Commit, Moved: result.Moved));
             return true;

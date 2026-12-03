@@ -72,12 +72,12 @@ public class LinesTests
     {
         using var world = new World(max: 1);
         var session = await world.Quest("Add b", "stub:wait");
-        await world.Work.ExitAsync(session, null, "not wanted", Bound);
+        await world.Work.ExitAsync(session, null, "not wanted", world.Actors.Owner, Bound);
 
         await world.Lines.StartPart(session, World.Id).WaitAsync(TimeSpan.FromSeconds(30));   // no wait is set by the clock, which never moves here
 
         Assert.Empty(world.Logged);   // a second exit would be refused and logged
-        await Assert.ThrowsAsync<WorkRefusedException>(() => world.Work.ExitAsync(session, null, "another", Bound));   // the first exit stands
+        await Assert.ThrowsAsync<WorkRefusedException>(() => world.Work.ExitAsync(session, null, "another", world.Actors.Owner, Bound));   // the first exit stands
         Assert.Equal("not wanted", (await World.RowWhere(world.WorkRows("quest"), r => r.Id == $"quest/{session.Value}")).Detail!.Authored);
     }
 
@@ -101,22 +101,27 @@ public class LinesTests
     }
 
     [Fact]
-    public async Task A_restarted_home_holds_no_line_for_a_session_that_exited_and_does_not_resume_its_log()
+    public async Task A_restarted_home_does_not_resume_the_log_of_a_session_that_exited_while_it_resumes_one_still_open()
     {
-        using var world = new World(max: 1);
-        var line = await world.Start("Add b", "stub:hold");   // the first turn is held until `release` exists
-        await world.Until(line, f => f.OfType<PartOpened>().Any(), "the part opened");
-        await world.Work.ExitAsync(line, null, "not wanted", Bound);   // the ledger says it is over; the line's log does not yet
+        using var world = new World();
+        var gone = await world.Start("Add b", "stub:hold");   // the first turn is held until `release` exists
+        var kept = await world.Start("Add c", "stub:hold");
+        await world.Until(gone, f => f.OfType<PartOpened>().Any(), "the part opened");
+        await world.Until(kept, f => f.OfType<PartOpened>().Any(), "the other part opened");
+        await world.Work.ExitAsync(gone, null, "not wanted", world.Actors.Owner, Bound);   // the ledger says it is over; the line's log does not yet
 
         world.Reopen();
+        await world.Until(kept, f => f.OfType<PartOpened>().Count() == 2, "the open session's part opened again");   // resumed: its lost part ended first
 
-        Assert.Throws<ArgumentException>(() => world.Lines.Facts(line));   // the ledger is asked once: no line is held, none is resumed
+        Assert.Equal((1, 1), (world.Facts(kept).OfType<PartEnded>().Count(), world.Facts(gone).OfType<PartOpened>().Count()));
+        Assert.DoesNotContain(world.Facts(gone), f => f is PartEnded);   // never resumed: nothing was written to its log
     }
 
     [Fact]
     public async Task A_say_the_builder_left_open_is_withdrawn_when_the_landing_is_seen_while_the_quests_close_still_waits()
     {
         using var world = new World(max: 1);
+        var landing = await new Leases(new FileStore(world.Scratch.Sub("leases")), world.Clock).TakeAsync("land.r.main", 1, "someone else", "landing", "other", Bound);   // the run waits for its line: delivery asks for the land at once, and would land before the say stands
         var close = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         world.Work.HoldExit = close.Task;   // the close under the line's lock does not return
         var line = await world.Start("Add b", "stub:build b.txt feature");
@@ -124,6 +129,7 @@ public class LinesTests
         Assert.Equal("told", await world.Spy.Started.Last().Tools.Single(t => t.Name == "say").Handler(new Dictionary<string, string> { ["words"] = "done, I think" }, Bound));
         var said = world.Questions(line).Single();
 
+        await landing.DisposeAsync();
         await world.Delivery.LookAsync(Bound);
         await world.Until(line, f => f.OfType<LandedOn>().Any(), "the landing seen");
         Assert.Equal("withdrawn by its asker", (await world.Work.HeardAsync(said, Bound).WaitAsync(TimeSpan.FromSeconds(20))).Words);   // a wait that must end: a hang is the failure
@@ -138,7 +144,7 @@ public class LinesTests
     {
         using var world = new World(max: 1);
         var session = await world.Quest("Add b", "stub:wait");
-        await world.Work.ExitAsync(session, null, "not wanted", Bound);
+        await world.Work.ExitAsync(session, null, "not wanted", world.Actors.Owner, Bound);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => world.Lines.StartAsync(session, World.Id, Bound));
         Assert.Throws<ArgumentException>(() => world.Lines.Facts(session));
@@ -149,6 +155,7 @@ public class LinesTests
     public async Task An_ask_becomes_a_quest_and_a_line_the_builder_commits_the_run_lands_it_returns_the_copy_and_the_quest_is_done()
     {
         using var world = new World(max: 1);
+        var landing = await new Leases(new FileStore(world.Scratch.Sub("leases")), world.Clock).TakeAsync("land.r.main", 1, "someone else", "landing", "other", Bound);   // the run waits for its line: delivery asks for the land at once, and would land before the say stands
         var quest = await world.Quest("Add b", "stub:build b.txt feature");
         var line = await world.Lines.StartAsync(quest, World.Id, Bound);
         Assert.Equal(line, await world.Lines.StartAsync(quest, World.Id, Bound));   // heard again: nothing more starts
@@ -156,6 +163,7 @@ public class LinesTests
         await world.Until(line, f => f.OfType<Submitted>().Any(), "the builder's commit submitted");
         Assert.Equal((Step.Land, 1, 1), (world.Delivery.Judge(line).Step, world.Facts(line).OfType<Started>().Count(), Directory.GetFiles(Path.Combine(world.Scratch.Sub("runs"), "landings"), "*.jsonl").Length));   // one line, one run
         Assert.Equal("told", await world.Spy.Started.Last().Tools.Single(t => t.Name == "say").Handler(new Dictionary<string, string> { ["words"] = "done, I think" }, Bound));   // left open
+        await landing.DisposeAsync();
         await world.Delivery.LookAsync(Bound);   // the run proves nothing here (no gate is declared), lands the candidate and returns the copy
         var done = await World.RowWhere(world.WorkRows("quest"), r => r.Id == $"quest/{quest.Value}" && r.State == RowState.Done);
 

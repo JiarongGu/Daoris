@@ -159,8 +159,8 @@ internal sealed class Line(Lines owner, string id, CopyLease copy, FactLog<LineF
 
     // ---- parts ----
 
-    /// <summary>Opens the builder of a line that has no part; a failure is a wait its timer retries, and is told to the caller too.</summary>
-    public Task OpenFirstPartAsync(CancellationToken ct) => WithGate(() => OpenFirstHeldAsync(true), ct);
+    /// <summary>Opens the builder of a line that has no part; a failure is a wait its own timer retries, never the caller's concern.</summary>
+    public Task OpenFirstPartAsync(CancellationToken ct) => WithGate(OpenFirstHeldAsync, ct);
 
     /// <summary>The account the builder row names (by its name) among the accounts of the agent the line starts on; none where the row says `any` or names none.</summary>
     AccountId? CastAccount()
@@ -171,15 +171,11 @@ internal sealed class Line(Lines owner, string id, CopyLease copy, FactLog<LineF
     }
 
     /// <summary>The same, the gate held; a line a look found part-less may have been given its part meanwhile.</summary>
-    async Task OpenFirstHeldAsync(bool rethrow)
+    async Task OpenFirstHeldAsync()
     {
         if (State.Parts.Count > 0) return;
         try { await OpenPartAsync("start", BriefedPrompt(State), null, Options.Accounts.PickedFor(Session) ?? CastAccount(), Life); }
-        catch (Exception e) when (e is not OperationCanceledException)
-        {
-            Failed(e);
-            if (rethrow) throw;
-        }
+        catch (Exception e) when (e is not OperationCanceledException) { Failed(e); }
     }
 
     /// <summary>Opening a part failed: the line waits to be placed with the reason, and its timer tries again after a backoff.</summary>
@@ -756,7 +752,7 @@ internal sealed class Line(Lines owner, string id, CopyLease copy, FactLog<LineF
             var placed = await Asks.SupervisorAsync($"The next part of the line could not be opened: {state.FailedWhy}", $"place-{state.Asks.Count(a => a.Kind == "place")}", Life);
             Append(new Requested("place", placed?.Value, Request: placed?.Request));
         }
-        if (state.Parts.Count == 0) await OpenFirstHeldAsync(false);
+        if (state.Parts.Count == 0) await OpenFirstHeldAsync();
         else if (state.Waits == PlaceWait && state.Open is null) await PlaceHeldAsync();
         else if (state.StoppedTurn is not null && state.Open is null) await ActAsync(Decider.Decide(state, Trigger.WordKept));   // a word that came for a stopped turn goes now
     }));
@@ -808,6 +804,7 @@ internal sealed class Line(Lines owner, string id, CopyLease copy, FactLog<LineF
                         case Landed landed:
                             if (State.Landing is null) Append(new LandedOn(landed.Witness, line!, candidate ?? State.Submitted!, landed.Before));
                             Asks.End();   // the landing is seen: no ask of its builder waits on the slower calls the line makes under its lock
+                            await WithdrawUnwantedAsync();   // nor does a say it left open
                             await LandedAsync();
                             break;
                         case DeliveryStopped stopped when !State.Over: await StopAsync(stopped.Reason, Life, stopped.Said); break;
@@ -822,7 +819,6 @@ internal sealed class Line(Lines owner, string id, CopyLease copy, FactLog<LineF
     /// <summary>Exits the session on the landed tip, once Copies' proof says the line holds it; then lets the builder's part go.</summary>
     async Task LandedAsync()
     {
-        Part? part;
         await gate.WaitAsync(Life);
         try
         {
@@ -832,15 +828,12 @@ internal sealed class Line(Lines owner, string id, CopyLease copy, FactLog<LineF
             await ReturnCopyAsync();
             var proof = await Options.Copies.IsOnAsync(new RepoId(state.Started.Repo), landing.Candidate, landing.Line, Life);
             if (proof.Answer != Landing.Landed) throw new InvalidOperationException($"{landing.Line}@{landing.Tip} is not on the line: {proof.Answer}");
-            await Options.Work.ExitAsync(Session, $"{landing.Line}@{landing.Tip}", null, Life);
-            await WithdrawUnwantedAsync();
+            await Options.Work.ExitAsync(Session, $"{landing.Line}@{landing.Tip}", null, owner.Self, Life);
             if (!state.Changed && await Options.Copies.WorkOfAsync(new RepoId(state.Started.Repo), landing.Tip, landing.Before ?? state.Started.Base, Life) is var work)   // the line before it landed to after
                 Append(new LandedFiles(work.Commit, work.Message, [.. work.Files.Select(f => new LandedChange(f.Path, f.Added, f.Removed, f.Binary))]));
             Append(new Closed(landing.Tip));
-            part = current;
         }
         finally { gate.Release(); }
-        await EndPartAsync(part);
         await FinishedAsync();
     }
 
@@ -898,7 +891,7 @@ internal sealed class Line(Lines owner, string id, CopyLease copy, FactLog<LineF
         {
             await ReturnCopyAsync();
             await Options.Delivery.StopAsync(Session, reason, ct);
-            await Options.Work.ExitAsync(Session, null, state.UnchangedBy is not null ? null : string.IsNullOrWhiteSpace(reason) ? "stopped" : reason, ct);
+            await Options.Work.ExitAsync(Session, null, state.UnchangedBy is not null ? null : string.IsNullOrWhiteSpace(reason) ? "stopped" : reason, owner.Self, ct);
             await WithdrawUnwantedAsync();
             Append(new Released());
         }

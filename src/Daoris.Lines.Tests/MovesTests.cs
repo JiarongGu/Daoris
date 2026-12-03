@@ -342,7 +342,7 @@ public class MovesTests
         Assert.Single(facts.OfType<PartEnded>());   // the old part ended first
         Assert.Contains("not your memory", facts.OfType<TurnEnded>().Single(t => t.Part == 2).Last);
         Assert.Equal(world.Spy.Started[0].WorkingDirectory, world.Spy.Started[1].WorkingDirectory);   // the same copy
-        var makers = world.Lines.MakersOf(line.Value).Select(m => world.Actors.Get(m)!).ToList();   // each part's actor, its agent
+        var makers = facts.OfType<PartOpened>().Select(p => world.Actors.Get(p.Actor!)!).ToList();   // each part's actor, its agent
         Assert.Equal(["stub", "stub-quiet"], makers.Select(m => m.Agent));
         Assert.Equal([line.Value], makers.Select(m => m.Session).Distinct());   // a hand-over is minted with the session id, so the part handed over to cannot check the work either
 

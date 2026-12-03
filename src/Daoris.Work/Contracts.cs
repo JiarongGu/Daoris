@@ -34,8 +34,8 @@ public interface IWork
 {
     /// <summary>What <paramref name="by"/> said, verbatim: the ledger's `said`.</summary>
     Task<SaidId> SayAsync(string words, Actor by, CancellationToken ct);
-    /// <summary>A session for what was said: the ledger's `opened`. It is open until it exits, and nobody takes it: whoever starts its line finds it here (<see cref="Open"/>).</summary>
-    Task<SessionId> OpenAsync(SaidId said, RepoId repo, string title, string brief, CancellationToken ct);
+    /// <summary>A session for what was said, opened by <paramref name="by"/>: the ledger's `opened`. It is open until it exits, and nobody takes it: whoever starts its line finds it here (<see cref="Open"/>).</summary>
+    Task<SessionId> OpenAsync(SaidId said, RepoId repo, string title, string brief, Actor by, CancellationToken ct);
     /// <summary>The sessions opened and not exited, each with its repository: what a host's start looks at for a line to start.</summary>
     IReadOnlyList<(SessionId Session, RepoId Repo)> Open();
     /// <summary>The part <paramref name="from"/> already asked of the repository under this title, else null; checked before anyone is asked. Refused (`cycle`) where a session up
@@ -47,15 +47,15 @@ public interface IWork
     (string Title, string Brief, string Said) QuestOf(SessionId session);
     /// <summary>The session of <paramref name="from"/> asks the repository for work: a session of the same said, and the one `part` request about it on the bus (a term of a
     /// week). The same part asked again is the one it asked.</summary>
-    Task<SessionId> AskPartAsync(SessionId from, RepoId repo, string title, string brief, CancellationToken ct);
+    Task<SessionId> AskPartAsync(SessionId from, RepoId repo, string title, string brief, Actor by, CancellationToken ct);
     /// <summary>Until the part's request ended, then its reply: the landed `line@tip` as evidence, or the reason it was given up, or `TimedOut` at its term.</summary>
     Task<Reply> ReplyAsync(SessionId part, CancellationToken ct);
     /// <summary>A brainstorm: the question to each agent cast to the `panel` role at its place in one round, then the supervisor's synthesis of
     /// their lists; asked as <paramref name="asker"/>, its questions taken once read.</summary>
     Task<PanelAnswer> PanelAsync(Question question, Actor asker, CancellationToken ct);
     /// <summary>The session exits: landed (<paramref name="landed"/>, `line@tip`, which no other session's exit holds), or given up (<paramref name="reason"/>), or with neither: nothing
-    /// to land. The same exit again is one; a different one is refused (`closed`). It ends the part's request.</summary>
-    Task ExitAsync(SessionId session, string? landed, string? reason, CancellationToken ct);
+    /// to land, by <paramref name="by"/>. The same exit again is one; a different one is refused (`closed`). It ends the part's request.</summary>
+    Task ExitAsync(SessionId session, string? landed, string? reason, Actor by, CancellationToken ct);
     /// <summary>The policy decision point (D394) that the enforcement points evaluate against and root's writes go through: this unit asks what it decides, and never decides.</summary>
     Daoris.Access.Gate Access { get; }
     /// <summary>To a role's holder, vacant when none holds it or its holder failed, or to the owner; the final exit when nobody can answer. Asked as <paramref name="asker"/>,

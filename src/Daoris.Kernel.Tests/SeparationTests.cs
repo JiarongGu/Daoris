@@ -13,8 +13,7 @@ public class SeparationTests
         var helper = actors.Mint(ActorKind.Agent, part, new ActorScope("helper", "s-1"));   // a helper a part starts is minted with the session's id
         var fresh = actors.Mint(ActorKind.Agent, null, new ActorScope("reader", Agent: "claude-code"));   // the same model, a session of its own
 
-        Assert.Equal((false, false, true), (Separation.Allows(helper, [part]), Separation.Allows(part, [helper]), Separation.Allows(fresh, [part])));
-        Assert.True(Separation.Allows(fresh, [part, helper]));
-        Assert.True(Separation.Allows(Actor.Anonymous, [part]));
+        Assert.Equal((false, false, true), (Separation.Allows(helper, part.Session), Separation.Allows(part, helper.Session), Separation.Allows(fresh, part.Session)));
+        Assert.True(Separation.Allows(Actor.Anonymous, part.Session));
     }
 }

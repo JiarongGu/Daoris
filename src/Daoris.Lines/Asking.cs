@@ -117,7 +117,7 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
                     : await PutAsync(decision.Resolver == Gate.Owner ? null : decision.Resolver, Call.Part, place, $"Line {line}'s builder asks {repository} for a part: {title}\n{brief}", asker, ct, CopyPaths.Scrubbed($"{repository}: {title}\n{brief}", copy()));
                 if (answered is { Outcome: not Outcome.Pass and var no }) { outcome = no; return $"not asked: {no}: {answered.Words}"; }
                 outcome = Outcome.Broken;   // a fault from here on: the yes came, and nothing is asked
-                part = await Options.Work.AskPartAsync(new SessionId(line), repo, title, brief, ct);
+                part = await Options.Work.AskPartAsync(new SessionId(line), repo, title, brief, asker, ct);
             }
             outcome = Outcome.Pass;
             _ = owner.StartPart(part, repo);
@@ -135,7 +135,7 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
     string? Own(QuestionAnswer answered) => answered.Reason is null && Options.Actors.Get(answered.By)?.Kind is ActorKind.Agent or ActorKind.Plugin ? answered.Words : null;
 
     /// <summary>A question of the line's builder to a role or (no role) the owner: each ask its own, asked from the line's place and by its deadline; the
-    /// actors of the line's parts made the work asked about, so none of their sessions answers it. What it asked to run (evidence) and the places it names
+    /// asking part serves the line's session, which made the work asked about, so no actor of that session answers it. What it asked to run (evidence) and the places it names
     /// are the owner's card's, which says the rest in the catalogue's words; the words are the holder's.</summary>
     Question Asked(string? role, string? actKind, string place, string words, string? evidence = null, string? places = null, Suggestion? suggestion = null)
     {
@@ -144,7 +144,7 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
         var agent = s.Parts.LastOrDefault()?.Agent ?? s.Started.Agent;
         return new Question(asker, agent, role, role is null, words, "the builder goes on with it", "the builder is refused and goes on without it",
             $"line/{line}", "the builder asked through its agent's permission door", owner.Clock.Now + RoleAsk.Within, line)
-        { Place = place, ActKind = actKind, Principal = CastRoles.Builder, Makers = [.. s.Parts.Select(p => p.Actor).OfType<string>()], Evidence = evidence, Places = places, Suggestion = suggestion };
+        { Place = place, ActKind = actKind, Principal = CastRoles.Builder, Evidence = evidence, Places = places, Suggestion = suggestion };
     }
 
     /// <summary>Puts a question to the role's holder (or the owner when no role) and waits for its request's reply; a wait given up withdraws it. It is asked as the part whose connection it came over.</summary>
@@ -177,7 +177,7 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
         var repo = new RepoId(state().Started.Repo);
         if (Options.Seats.Of("supervisor", repo) is null) return null;
         var question = new Question($"line:{line}", "none", "supervisor", false, $"{CastRoles.Builder}: {words}", "", "", "", "", owner.Clock.Now + TimeSpan.FromDays(1), $"{line}/{about}")
-        { Place = Options.Seats.PlaceOf(repo), Makers = owner.MakersOf(line) };
+        { Place = Options.Seats.PlaceOf(repo) };
         return await Options.Work.AskAsync(question, Supervisor, ct);
     }
 
@@ -188,7 +188,7 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
         var repo = new RepoId(state().Started.Repo);
         var question = new Question($"line:{line}", "none", "supervisor", false, $"{CastRoles.Builder}: {words}", "the builder is told you agree and goes on",
             "the builder is told you do not, and waits for your word in its line", $"line/{line}", "", owner.Clock.Now + TimeSpan.FromDays(1), $"{line}/say-{Guid.NewGuid().ToString("N")[..8]}")
-        { Place = Options.Seats.PlaceOf(repo), Makers = owner.MakersOf(line), ActKind = Question.Say, Evidence = words };
+        { Place = Options.Seats.PlaceOf(repo), ActKind = Question.Say, Evidence = words };
         return Options.Work.AskAsync(question, Supervisor, ct);
     }
 

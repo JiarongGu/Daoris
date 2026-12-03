@@ -49,12 +49,10 @@ public sealed record Question
     public string? Shown { get; init; }
     /// <summary>What an intake routes its answer by; its holder is told it in Detail.</summary>
     public Routing? Routing { get; init; }
-    /// <summary>The actor that asked, recorded from the one the question was asked as: no actor of its session answers.</summary>
+    /// <summary>The actor that asked, recorded from the one the question was asked as: its session is the one that made the work asked about, and no actor of it answers.</summary>
     [System.Text.Json.Serialization.JsonInclude]
     public string? AskerActor { get; internal init; }
-    /// <summary>The actors that made the work asked about; none of their sessions answers.</summary>
-    public IReadOnlyList<string>? Makers { get; init; }
-    /// <summary>A check of work whose makers are not known: no holder can be told from them, so none is chosen and it stands vacant, until its exit reaches the owner.</summary>
+    /// <summary>A decision code could not make (root's card): no holder is chosen, so it stands vacant until its exit reaches the owner.</summary>
     public bool NoChecker { get; init; }
     /// <summary>The agent kind of the one row of its role it is put to (a panel's question): its holder's failure is its answer, never a vacancy.</summary>
     public string? Agent { get; init; }

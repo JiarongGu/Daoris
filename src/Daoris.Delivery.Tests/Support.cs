@@ -134,9 +134,8 @@ sealed class Rig : IDisposable
     public readonly FakeReviews Reviews;
     public readonly Actors Actors;
     public readonly FakePermits Permits = new();
-    /// <summary>The session that made the run's work: the makers the unit is told of (null: unknown, as a run no line holds).</summary>
+    /// <summary>The session that made the run's work, which a reader minted with its id would share.</summary>
     public readonly Actor Maker;
-    public IReadOnlyList<string>? MakerIds { get; set; }
     /// <summary>What the unit mints its readers through: a test wraps it to make a reader that answers from the makers' session.</summary>
     public Func<IActors, IActors> WrapActors { get; set; } = actors => actors;
     readonly AgentFleet fleet;
@@ -170,7 +169,6 @@ sealed class Rig : IDisposable
         Bus = new Bus(Scratch.Sub("bus"), Clock, BusActor);
         self = Actors.Mint(ActorKind.Job, null, new ActorScope("delivery"));
         Maker = Actors.Mint(ActorKind.Agent, null, new ActorScope("builder", "work", Agent: "stub"));   // the session of the runs the tests build on branch `work`: a reader minted with its id would share it
-        MakerIds = [Maker.Id];
         Reviews = new FakeReviews(Bus, self, Clock);
         if (bus) _ = Bus.RunAsync(running.Token).ContinueWith(_ => { }, TaskScheduler.Default);
         Delivery = Open();
@@ -194,7 +192,7 @@ sealed class Rig : IDisposable
         return Delivery = new Delivery(new DeliveryOptions(Wrap(Slots), Locate, Scratch.Sub("state"), Leases, Clock)
         {
             Reviews = Reviews, Permits = Permits, Seats = Seats, HeavyPlaces = heavy, Minute = minute, Inquirer = new AgentInquirer(Spy),
-            Bus = Bus, Self = self, Actors = WrapActors(Actors), Makers = _ => MakerIds ?? [], Routes = Routes,
+            Bus = Bus, Self = self, Actors = WrapActors(Actors), Routes = Routes,
         });
     }
 
@@ -402,16 +400,14 @@ sealed class FakeReviews(Bus bus, Actor self, IClock clock) : IReviews
     public List<string> Asked { get; } = [];
     public List<(string Why, string IfYes, string IfNo, string? Kind)> Words { get; } = [];
     public IReadOnlyList<string>? OwnerPaths { get; private set; }
-    public IReadOnlyList<string>? Makers { get; private set; }
 
     /// <summary>The subject of the question asked of a role about a candidate: what it is asked for (a requirement, or the landing's decision) is part of it.</summary>
     public static string Id(string role, string commit, string? what = null) => $"q-{role}-{commit[..Math.Min(8, commit.Length)]}" + (what is null || what == role ? "" : "-" + what);
 
-    public Task<string> AskAsync(SessionId run, RepoId repo, string commit, string role, string why, CancellationToken ct, string ifYes = "", string ifNo = "", string? kind = null, IReadOnlyList<string>? paths = null, IReadOnlyList<string>? makers = null, string? requirement = null)
+    public Task<string> AskAsync(SessionId run, RepoId repo, string commit, string role, string why, CancellationToken ct, string ifYes = "", string ifNo = "", string? kind = null, IReadOnlyList<string>? paths = null, string? requirement = null)
     {
         Asked.Add(role);
         Words.Add((why, ifYes, ifNo, kind));
-        Makers = makers;
         var id = Id(role, commit, kind == IReviews.Land ? "land" : requirement);
         string request;
         lock (requests)

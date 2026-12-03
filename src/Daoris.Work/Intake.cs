@@ -36,11 +36,14 @@ public sealed class Intake : IDisposable
     readonly IDisposable heard;
     readonly ISeats seats;
     readonly SemaphoreSlim one = new(1, 1);
+    /// <summary>The intake's own actor, which the sessions it opens are opened by.</summary>
+    readonly Actor self;
 
     /// <summary><paramref name="start"/> is handed the sessions an ask became, each time it is heard: the composition starts a line for each session that has none.</summary>
     public Intake(Work work, IClock? clock = null, Func<IReadOnlyList<Routed>, CancellationToken, Task>? start = null, ISeats? seats = null)
     {
         this.work = work;
+        self = work.Actors.Mint(ActorKind.Job, null, new ActorScope(Role));
         this.seats = seats ?? new NobodySeats();
         time = clock ?? new SystemClock();
         this.start = start ?? ((_, _) => Task.CompletedTask);
@@ -84,7 +87,7 @@ public sealed class Intake : IDisposable
             var (of, quests) = work.SaidOf(ask);
             IReadOnlyList<Piece> pieces = routing.Title is { } title ? (answer.Outcome == Outcome.Pass ? [new Piece(routing.Repo, title, routing.Brief)] : [])
                 : await JudgedAsync(ask, asked, routing, answer, answer.Outcome == Outcome.Pass ? Read(answer.Words, routing.Registered) : [], ct);
-            if (pieces.Count == 0 && quests.Count == 0 && !work.QuestionsAbout(ask.Value).Any(q => q is { Taken: false, Asked.Routing: not null } && q.Id != id && (q.Answer is null || work.Actors.Get(q.Asked.AskerActor ?? "")?.Ended is null)))
+            if (pieces.Count == 0 && quests.Count == 0 && !work.QuestionsAbout(ask.Value).Any(q => q is { Withdrawn: false, Asked.Routing: not null } && q.Id != id && (q.Answer is null || work.Actors.Get(q.Asked.AskerActor ?? "")?.Ended is null)))
                 pieces = [new Piece(routing.Named, Titled(of?.Words ?? asked.What), of?.Words ?? asked.What)];
             await PublishAsync(ask, pieces, ct, titled: routing.Title is not null);
             var asker = work.Actors.Get(by) ?? throw new InvalidOperationException($"{by} is not an actor of this home");
@@ -110,10 +113,10 @@ public sealed class Intake : IDisposable
                 $"the quest is published in {piece.Repo} and its line starts", $"the piece is not published; where no piece of the ask is, the ask becomes one quest for {routing.Named}",
                 "the ask's row on the Asks page", "the intake's routing of the ask", work.PastVacancy(time.Now), ask.Value)
             {
-                Place = place, ActKind = Call.Part, Principal = Role, Detail = piece.Brief, Evidence = $"{piece.Title}\n{piece.Brief}", Makers = [answer.By],   // the owner decides on the piece as the intake wrote it
+                Place = place, ActKind = Call.Part, Principal = Role, Detail = piece.Brief, Evidence = $"{piece.Title}\n{piece.Brief}",   // the owner decides on the piece as the intake wrote it
                 Routing = routing with { Title = piece.Title, Brief = piece.Brief, Repo = piece.Repo },
             };
-            var asker = work.Actors.Mint(ActorKind.Job, null, new ActorScope(Role));
+            var asker = work.Actors.Mint(ActorKind.Job, null, new ActorScope(Role, work.Actors.Get(answer.By)?.Session));   // in the session of the answer it judges: no actor of that session answers the piece
             try { await work.AskAsync(question, asker, ct); }
             catch { work.Actors.End(asker, "not asked"); throw; }
         }
@@ -129,7 +132,7 @@ public sealed class Intake : IDisposable
         foreach (var piece in Unique([.. pieces.Where(p => !quests.Any(q => q.Repo == p.Repo && (!titled || Ledger.Same(q.Title, p.Title!))))]))
         {
             var repo = new RepoId(piece.Repo!);
-            routed.Add(new Routed(repo, await work.OpenAsync(ask, repo, piece.Title!, piece.Brief!, ct)));
+            routed.Add(new Routed(repo, await work.OpenAsync(ask, repo, piece.Title!, piece.Brief!, self, ct)));
         }
         await start(routed, ct);
         return routed;

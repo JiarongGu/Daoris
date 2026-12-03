@@ -157,7 +157,7 @@ public class HostTests
     }
 
     [Fact]
-    public async Task A_check_a_review_statement_puts_to_a_role_names_the_builder_of_the_runs_line_as_its_maker()
+    public async Task A_check_a_review_statement_puts_to_a_role_is_asked_in_the_session_of_the_runs_line()
     {
         using var home = new Home();
         var repo = home.NewRepo();
@@ -170,9 +170,10 @@ public class HostTests
         var path = Path.Combine(home.Folder, "work", "questions.jsonl");
         await home.UntilAsync("the check asked", _ => TryRead(path, out var text) && text.Contains("change.check"), "rows");
         TryRead(path, out var asked);
-        var maker = Regex.Match(asked.Split('\n').First(l => l.Contains("change.check")), "\"[Mm]akers\":\\[\"(actor-[0-9a-f]+)\"").Groups[1].Value;   // the run's id is not its line's: the host maps one to the other
-        Assert.NotEqual("", maker);
-        Assert.Contains(ActorFacts(home), f => f["id"]!.GetValue<string>() == maker && f["role"]?.GetValue<string>() == "builder");
+        var asker = Regex.Match(asked.Split('\n').First(l => l.Contains("change.check")), "\"[Aa]skerActor\":\"(actor-[0-9a-f]+)\"").Groups[1].Value;
+        Assert.NotEqual("", asker);
+        var session = ActorFacts(home).First(f => f["id"]!.GetValue<string>() == asker && f["session"] is not null)["session"]!.GetValue<string>();   // the run, the line and the session have one id: no list of makers carries it
+        Assert.True(File.Exists(Path.Combine(home.Folder, "lines", "sessions", session + ".jsonl")));
     }
 
     static bool TryRead(string path, out string text)

@@ -236,23 +236,23 @@ public class QuestionTests
     {
         using var s = new Scratch();
         var work = s.Work();
-        var maker = work.Actors.Mint(ActorKind.Agent, null, new ActorScope("builder"));
+        var maker = work.Actors.Mint(ActorKind.Agent, null, new ActorScope("builder", work.Asker().Session));   // the session that asked
         await work.Access.SetAsync(new Rule("builder", Acts.Answer, null, "machine", null, Effect.Allow, null, default, ""), work.Actors.Owner, Ct);
-        var id = await work.AskAsync(ToOwner() with { Makers = [maker.Id] }, work.Asker(), Ct);
+        var id = await work.AskAsync(ToOwner(), work.Asker(), Ct);
         Assert.Equal("work.refused.own-work", await Refusal(() => work.AnswerAsync(id, Outcome.Pass, "mine", maker, Ct)));
         await work.AnswerAsync(id, Outcome.Pass, "root", work.Actors.Owner, Ct);
         Assert.Equal(Outcome.Pass, (await work.Answer(id)).Outcome);
     }
 
     [Fact]
-    public async Task Only_the_actor_started_for_a_role_question_answers_it_and_never_a_family_of_its_asker_or_makers()
+    public async Task Only_the_actor_started_for_a_role_question_answers_it_and_never_one_of_the_askers_session()
     {
         using var s = new Scratch();
         Cast(s, Row("reader", "machine"));
         var work = s.Work();
-        var asker = work.Actors.Mint(ActorKind.Agent, null, new ActorScope("builder"));
+        var asker = work.Actors.Mint(ActorKind.Agent, null, new ActorScope("builder", "s-m"));
         var maker = work.Actors.Mint(ActorKind.Agent, null, new ActorScope("builder", "s-m"));
-        var id = await work.AskAsync(ToRole() with { Makers = [maker.Id] }, asker, Ct);
+        var id = await work.AskAsync(ToRole(), asker, Ct);
 
         Assert.Equal("work.refused.unbound", await Refusal(() => work.AnswerAsync(id, Outcome.Pass, "x", work.Holder(), Ct)));   // nobody was started yet
         await work.BindAsync(id);
@@ -265,9 +265,6 @@ public class QuestionTests
         await work.AnswerAsync(id, Outcome.Pass, "fine", work.Holder(), Ct);
         Assert.Equal("work.refused.answered", await Refusal(() => work.AnswerAsync(id, Outcome.Red, "again", work.Holder(), Ct)));
 
-        var unknown = await work.AskAsync(ToRole(asker: "builder-2") with { Makers = ["session-of-nobody"] }, Ct);   // a maker this home never minted cannot be checked
-        await work.BindAsync(unknown);
-        Assert.Equal("work.refused.own-work", await Refusal(() => work.AnswerAsync(unknown, Outcome.Pass, "x", work.Holder(), Ct)));
     }
 
     [Fact]
@@ -280,7 +277,7 @@ public class QuestionTests
         var handed = work.Actors.Mint(ActorKind.Agent, part, new ActorScope("builder", "s-1", Agent: "codex-acp"));   // a hand-over is minted with the session's id
         var helper = work.Actors.Mint(ActorKind.Agent, handed, new ActorScope("helper", "s-1"));   // so is a helper a part starts
         var fresh = work.Actors.Mint(ActorKind.Agent, null, new ActorScope("reader", Agent: "claude-code"));   // the same model in a session of its own
-        var id = await work.AskAsync(ToRole() with { ActKind = "change.check", Makers = [part.Id, handed.Id] }, Ct);
+        var id = await work.AskAsync(ToRole() with { ActKind = "change.check" }, work.Actors.Mint(ActorKind.Job, null, new ActorScope("delivery", "s-1")), Ct);   // asked as the run's session, which made the work
         await work.BindHolderAsync(id, fresh.Id, work.Unanswered().Single().Holder!, Ct);
 
         foreach (var by in new[] { part, handed, helper })
@@ -340,7 +337,7 @@ public class QuestionTests
         var heard = await second.Answer(answered);
         Assert.Equal((Outcome.Pass, "sound", work.Holder().Id, "stub-large"), (heard.Outcome, heard.Words, heard.By, heard.Tier));
         Assert.Equal((Outcome.Refused, "withdrawn by its asker"), ((await second.Answer(withdrawn)).Outcome, (await second.Answer(withdrawn)).Words));   // a withdrawal is a refusal read the same way
-        Assert.Equal((false, true), (second.QuestionOf(answered.Value)!.Taken, second.QuestionOf(withdrawn.Value)!.Taken));   // the answered one stays answered, the withdrawn one is withdrawn
+        Assert.Equal((false, true), (second.QuestionOf(answered.Value)!.Withdrawn, second.QuestionOf(withdrawn.Value)!.Withdrawn));   // the answered one stays answered, the withdrawn one is withdrawn
         Assert.Equal(Outcome.Refused, second.Bus.Request(second.QuestionOf(withdrawn.Value)!.Request!)!.End!.Outcome);   // the holder's request ended with it
     }
 
@@ -355,7 +352,7 @@ public class QuestionTests
         work.Bus.End(asked.Request, Outcome.Pass, "forged", work.Asker());   // not Work's answer: nothing was recorded
 
         var heard = await work.Answer(asked);
-        Assert.Equal((Outcome.Refused, true), (heard.Outcome, work.QuestionOf(asked.Value)!.Taken));   // withdrawn, never a pass
+        Assert.Equal((Outcome.Refused, true), (heard.Outcome, work.QuestionOf(asked.Value)!.Withdrawn));   // withdrawn, never a pass
     }
 
     [Fact]
@@ -381,7 +378,7 @@ public class QuestionTests
         var asked = await work.AskAsync(ToRole(), Mint("L1"), Ct);
 
         Assert.Equal("work.refused.not-asker", await Refusal(() => work.WithdrawAsync(asked, Mint("L2"), Ct)));   // another session's
-        Assert.False(work.QuestionOf(asked.Value)!.Taken);
+        Assert.False(work.QuestionOf(asked.Value)!.Withdrawn);
         Assert.True(await work.WithdrawAsync(asked, Mint("L1"), Ct));   // the same line's supervisor, minted again
     }
 
@@ -395,7 +392,7 @@ public class QuestionTests
 
         var restarted = s.Work();   // the host was killed; its actors are ended as interrupted
 
-        Assert.True(restarted.QuestionOf(asked.Value)!.Taken);
+        Assert.True(restarted.QuestionOf(asked.Value)!.Withdrawn);
         Assert.Equal(Outcome.Refused, restarted.Bus.Request(asked.Request)!.End!.Outcome);
     }
 

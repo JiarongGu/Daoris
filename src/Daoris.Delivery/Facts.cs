@@ -97,13 +97,13 @@ internal sealed record RunState(
         var deciding = new List<string>();
         foreach (var (at, fact) in facts)
         {
-            if (fact is Land land)
+            if (fact is Land land && state is null)   // the first `Land` is the act; a second never resets what the run folded
             {
                 state = new RunState(land, at, null, at, [], new Dictionary<string, Given>(), [], null, at, null, at, null, at, null, at, null, at);
                 (asked, candidates, live, deciding) = ([], [], [], []);
                 continue;
             }
-            if (state is null) continue;
+            if (state is null || fact is Land) continue;
             if (fact is not (Blocked or Daoris.Delivery.Deciding)) state = state with { Block = null };
             var current = state.Candidate?.Commit;
             switch (fact)

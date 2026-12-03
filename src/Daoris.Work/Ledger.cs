@@ -2,7 +2,7 @@ using Daoris.Kernel;
 
 namespace Daoris.Work;
 
-/// <summary>One fact of the ledger: `said` (Id, Words, By), `opened` (Session, Said, Repo, Title, Brief, From: the session whose part this is) or `exited` (Session, then Landed
+/// <summary>One fact of the ledger: `said` (Id, Words, By), `opened` (Session, Said, Repo, Title, Brief, From: the session whose part this is, and By) or `exited` (Session, By, then Landed
 /// as `line@tip`, or Reason, or neither: nothing to land).</summary>
 sealed record LedgerFact(string Type, string? Id = null, string? Words = null, string? By = null, string? Session = null, string? Said = null, string? Repo = null,
     string? Title = null, string? Brief = null, string? From = null, string? Landed = null, string? Reason = null);
@@ -44,7 +44,7 @@ sealed class Ledger
 
     /// <summary>A session for the said. Where <paramref name="from"/> is given it is a part that session asked, of that session's said; the same part asked again (from that
     /// session, of that repository, under that title) is the one it opened.</summary>
-    public async Task<SessionId> OpenAsync(SaidId? said, string repo, string title, string brief, CancellationToken ct, SessionId? from = null)
+    public async Task<SessionId> OpenAsync(SaidId? said, string repo, string title, string brief, string by, CancellationToken ct, SessionId? from = null)
     {
         using var _ = await locks.LockAsync("ledger", Wait, ct);
         if (from is not null) said = new SaidId(Find(from).Said);
@@ -52,7 +52,7 @@ sealed class Ledger
         var found = saids.FirstOrDefault(s => s.Id == said?.Value) ?? throw WorkWords.Refuse($"nothing said as {said?.Value}", WorkWords.RefusedAsk);
         if ((from is null ? Titled(title) : PartOf(from, repo, title)) is { } there) return there;
         var id = "s-" + Guid.NewGuid().ToString("N")[..8];
-        log.Append(new LedgerFact("opened", Session: id, Said: found.Id, Repo: repo, Title: title.Trim(), Brief: brief, From: from?.Value));
+        log.Append(new LedgerFact("opened", By: by, Session: id, Said: found.Id, Repo: repo, Title: title.Trim(), Brief: brief, From: from?.Value));
         return new SessionId(id);
     }
 
@@ -78,7 +78,7 @@ sealed class Ledger
 
     /// <summary>The exit of an open session: landed (`line@tip`), or a reason, or neither (nothing to land). The same exit again is the one already written; a different one
     /// is refused, as is a landed reference an earlier exit holds.</summary>
-    public async Task ExitAsync(SessionId session, string? landed, string? reason, CancellationToken ct)
+    public async Task ExitAsync(SessionId session, string? landed, string? reason, string by, CancellationToken ct)
     {
         using var _ = await locks.LockAsync("ledger", Wait, ct);
         var found = Find(session);
@@ -95,7 +95,7 @@ sealed class Ledger
             if (Sessions().Any(s => s.Landed == landed)) throw WorkWords.Refuse("this landing already exited a session", WorkWords.RefusedWord);
         }
         if (reason is not null && string.IsNullOrWhiteSpace(reason)) throw WorkWords.Refuse("an exit for a reason gives it", WorkWords.RefusedReason);
-        log.Append(new LedgerFact("exited", Session: session.Value, Landed: landed, Reason: reason));
+        log.Append(new LedgerFact("exited", By: by, Session: session.Value, Landed: landed, Reason: reason));
     }
 
     SessionState Find(SessionId session) =>

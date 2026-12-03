@@ -61,7 +61,7 @@ public class IntakeTests
         var judged = work.Bus.Journal().Where(p => p.Kind == "question.asked@1" && p.Subject != routing.Value).Select(p => work.QuestionOf(p.Subject)!).ToList();
 
         Assert.Equal(2, judged.Count);   // each piece its own question
-        Assert.All(judged, q => Assert.Equal(("supervisor", "ask.part", work.Holder().Id, $"{q.Asked.Routing!.Title}\ndo it in s"), (q.Asked.Role, q.Asked.ActKind, Assert.Single(q.Asked.Makers!), q.Asked.Evidence)));   // the seed's party (the router never answers for it), deciding on the piece as written
+        Assert.All(judged, q => Assert.Equal(("supervisor", "ask.part", work.Holder().Session, $"{q.Asked.Routing!.Title}\ndo it in s"), (q.Asked.Role, q.Asked.ActKind, work.Actors.Get(q.Asked.AskerActor!)!.Session, q.Asked.Evidence)));   // the seed's party (the router never answers for it), deciding on the piece as written
         Assert.All(judged, q => Assert.True(q.Asked.Deadline > q.VacantUntil));   // vacant, its exit reaches the owner before its deadline
         clock.Now += TimeSpan.FromHours(how == "late" ? 49 : 25);
         if (how != "late") foreach (var q in judged) await work.AnswerAsync(new QuestionId(q.Id), how == "yes" ? Outcome.Pass : Outcome.Refused, how, work.Actors.Owner, Ct);
@@ -136,7 +136,7 @@ public class IntakeTests
         var inquirer = ScriptedInquirer.Says(Pieces(("r", "Add the note"), ("r", "Add the note"), ("r", "Fresh")));
         await using var running = new Running(work, inquirer, clock);
         var earlier = await work.SayAsync("earlier", work.Actors.Owner, Ct);
-        await work.OpenAsync(earlier, new RepoId("r"), "add the note", "an open quest of the same title", Ct);
+        await work.OpenAsync(earlier, new RepoId("r"), "add the note", "an open quest of the same title", work.Actors.Owner, Ct);
 
         await new Intake(work, clock).AskAsync("add a note", work.Actors.Owner, new RepoId("r"),
             new Dictionary<string, string> { ["r"] = "/repos/first", ["s"] = "/repos/second" }, Ct);

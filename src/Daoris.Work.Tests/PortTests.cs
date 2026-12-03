@@ -11,15 +11,7 @@ public class PortTests
     static void Cast(Scratch s, string role, string place) =>
         File.WriteAllText(Path.Combine(s.Path, "casting.json"), $$"""{"roles":[{"role":"{{role}}","place":"{{place}}","agent":"claude","account":"any"}]}""");
 
-    /// <summary>The port over a home, handing every question the makers a run has (the asker, unless it is told otherwise), as Delivery does.</summary>
-    sealed class Reviewing(Reviews inner, Func<SessionId, IReadOnlyList<string>> makers) : IReviews
-    {
-        public Task<string> AskAsync(SessionId run, RepoId repo, string commit, string role, string why, CancellationToken ct, string ifYes = "", string ifNo = "", string? kind = null, IReadOnlyList<string>? paths = null, IReadOnlyList<string>? given = null, string? requirement = null) =>
-            inner.AskAsync(run, repo, commit, role, why, ct, ifYes, ifNo, kind, paths, given ?? makers(run), requirement);
-        public string? Resolver(RepoId repo, string line, IReadOnlyList<string> paths, string? once = null) => inner.Resolver(repo, line, paths, once);
-    }
-
-    static Reviewing Made(Work work, Func<RepoId, string>? of = null, IClock? clock = null, Func<SessionId, IReadOnlyList<string>>? makers = null) => new(new Reviews(work, new Seats(work, of), clock), makers ?? (_ => [work.Asker().Id]));
+    static Reviews Made(Work work, Func<RepoId, string>? of = null, IClock? clock = null) => new(work, new Seats(work, of), clock);
 
     /// <summary>The question a request Work opened stands for: its subject.</summary>
     static QuestionState Asked(Work work, string request) => work.QuestionOf(work.Bus.Request(request)!.Asked.Subject)!;
@@ -106,7 +98,7 @@ public class PortTests
 
         using var bound = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         await work.Bus.WaitAsync(new Wait(Request: Asked(work, withdrawn).Request), bound.Token);   // the unit hears the end: it withdraws the question and ends the holder's request
-        Assert.True(Asked(work, withdrawn).Taken);
+        Assert.True(Asked(work, withdrawn).Withdrawn);
         Assert.Equal(Outcome.Refused, (await work.HeardAsync(new Asked(Asked(work, withdrawn).Id, withdrawn), Ct)).Outcome);   // a withdrawn question reads as refused
         Assert.Equal(Outcome.Pass, Asked(work, answered).Answer!.Outcome);
     }
@@ -184,20 +176,17 @@ public class PortTests
     }
 
     [Fact]
-    public async Task A_review_statement_on_a_landing_names_its_role_and_a_check_of_a_run_whose_makers_are_unknown_is_the_owners_never_a_holders()
+    public async Task A_review_statement_on_a_landing_names_its_role_and_resolves_for_no_other_repository()
     {
         using var s = new Scratch();
         Cast(s, "reader", "machine");
         var work = s.Work();
-        var maker = work.Actors.Mint(ActorKind.Agent, null, new ActorScope("builder", Agent: "claude-code"));
-        var answerers = Made(work, r => $"machine/ws/{r.Value}", null, run => run.Value == "r1" ? [maker.Id] : run.Value == "r2" ? [maker.Id, "actor-forgotten"] : []);
+        var answerers = Made(work, r => $"machine/ws/{r.Value}");
         await work.Access.SetAsync(new Rule("*", "land", null, "machine/ws/alpha", null, Effect.Ask, "supervisor", default, ""), work.Actors.Owner, Ct);
         Assert.Equal(("supervisor", null), (answerers.Resolver(new RepoId("alpha"), "main", ["a.cs"]), answerers.Resolver(new RepoId("beta"), "main", ["a.cs"])));
 
         var held = Asked(work, await answerers.AskAsync(new SessionId("r1"), new RepoId("alpha"), "c1", "reader", "why", Ct));
-        var gone = Asked(work, await answerers.AskAsync(new SessionId("r2"), new RepoId("alpha"), "c1", "reader", "why", Ct));   // one of its makers cannot be read: no waiting a turn per holder
-        var none = Asked(work, await answerers.AskAsync(new SessionId("r3"), new RepoId("alpha"), "c1", "reader", "why", Ct));   // its line is gone
-        Assert.Equal(("role", "vacant", "vacant", "change.check", "separation"), (held.Held, gone.Held, none.Held, none.Asked.ActKind, Assert.Single(none.Tried).Reason));   // vacant, and the owner's at its exit, never a holder's
+        Assert.Equal(("role", "change.check"), (held.Held, held.Asked.ActKind));   // a check of the run is a holder's to read
     }
 
     [Fact]
@@ -219,10 +208,10 @@ public class PortTests
     {
         using var s = new Scratch();
         var work = s.Work();
-        var builder = work.Actors.Mint(ActorKind.Agent, null, new ActorScope("builder"));
+        var builder = work.Actors.Mint(ActorKind.Agent, null, new ActorScope("builder", "l1"));   // the line's session: its supervisor asks, its builder served
         var line = work.Actors.Mint(ActorKind.Job, null, new ActorScope("lines", "l1"));
         Question Say(string words) => new("line:l1", "none", "supervisor", false, $"builder: {words}", "the builder is told you agree and goes on", "the builder is told you do not, and waits for your word in its line",
-            "line/l1", "", new FakeClock().Now.AddDays(30), $"l1/say-{Guid.NewGuid():N}") { Place = "machine", Makers = [builder.Id], ActKind = Question.Say, Evidence = words };
+            "line/l1", "", new FakeClock().Now.AddDays(30), $"l1/say-{Guid.NewGuid():N}") { Place = "machine", ActKind = Question.Say, Evidence = words };
         File.WriteAllText(Path.Combine(s.Path, "casting.json"), """{"roles":[],"vacancyHours":0}""");   // a vacancy whose exit comes at once
         var told = (await work.AskAsync(Say("the gate names a file this change removes"), line, Ct)).Value;   // a builder's say waits on no holder: its exit is the owner's card
         var (said, card) = (await Rows.Of(work, "question", 3), $"question/{told}");   // the card, who was tried, and the words; the exit's lead, then what was tried

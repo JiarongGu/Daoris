@@ -146,8 +146,7 @@ accounts, repositories and plugins are untouched. The owner says the words again
 
 **What an old home loses (landing (b), as built):** Work's ledger. Between (a) and (b) its asks and quests (ids `q-…`) were still read and a taken one started
 again as a new session; (b) reads neither `asks.jsonl` nor `quests.jsonl`, so every ask, every quest (taken ones included) and the asks page's rows of them are
-gone, so the host's start restarts no session of an old home. `Lines.Restore` still resumes every `sessions/*.jsonl`, though: a line in flight in an (a)-era home is
-resumed, its session is not in the new ledger, and it faults on its exit (a wait retried every sixteen minutes). "Land with no session in flight" is the guard; an old
+gone, so the host's start restarts no session of an old home. `Lines.Restore` asks the ledger: a line in flight in an (a)-era home has no open session in the new ledger, so it is held and not resumed (it did fault on its exit, a wait retried every sixteen minutes, until the restart walk asked the ledger once). "Land with no session in flight" is still the guard; an old
 home is emptied of in-flight lines first. The old files stay on disk for the developer to delete, and the owner says the words again.
 
 **Landing (b), as built, differs from the note in one place:** `started` still carries `title`, `brief` and `askWords`. Three pure folds read them

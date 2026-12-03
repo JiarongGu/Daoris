@@ -92,15 +92,15 @@ sealed class FlakyWork(IWork inner) : IWork
     /// <summary>While set, an exit waits for it: the slow call a landing makes under its line's lock.</summary>
     public Task? HoldExit;
 
-    public async Task ExitAsync(SessionId session, string? landed, string? reason, CancellationToken ct)
+    public async Task ExitAsync(SessionId session, string? landed, string? reason, Actor by, CancellationToken ct)
     {
         if (HoldExit is { } hold) await hold.WaitAsync(ct);
         if (FailNextExit) { FailNextExit = false; throw new IOException("the close failed once"); }
-        await inner.ExitAsync(session, landed, reason, ct);
+        await inner.ExitAsync(session, landed, reason, by, ct);
     }
 
     public Task<SaidId> SayAsync(string words, Actor by, CancellationToken ct) => inner.SayAsync(words, by, ct);
-    public Task<SessionId> OpenAsync(SaidId said, RepoId repo, string title, string brief, CancellationToken ct) => inner.OpenAsync(said, repo, title, brief, ct);
+    public Task<SessionId> OpenAsync(SaidId said, RepoId repo, string title, string brief, Actor by, CancellationToken ct) => inner.OpenAsync(said, repo, title, brief, by, ct);
     public (string Title, string Brief, string Said) QuestOf(SessionId session) => inner.QuestOf(session);
     public IReadOnlyList<(SessionId Session, RepoId Repo)> Open() => inner.Open();
     public Task<Asked> AskAsync(Question question, Actor asker, CancellationToken ct) => inner.AskAsync(question, asker, ct);
@@ -113,7 +113,7 @@ sealed class FlakyWork(IWork inner) : IWork
     public Task<PanelAnswer> PanelAsync(Question question, Actor asker, CancellationToken ct) => inner.PanelAsync(question, asker, ct);
     public SessionId? PartOf(SessionId from, RepoId repo, string title) => inner.PartOf(from, repo, title);
     public IReadOnlyList<(SessionId Part, string Repo, string Title)> PartsOf(SessionId from) => inner.PartsOf(from);
-    public Task<SessionId> AskPartAsync(SessionId from, RepoId repo, string title, string brief, CancellationToken ct) => inner.AskPartAsync(from, repo, title, brief, ct);
+    public Task<SessionId> AskPartAsync(SessionId from, RepoId repo, string title, string brief, Actor by, CancellationToken ct) => inner.AskPartAsync(from, repo, title, brief, by, ct);
     public Task<Reply> ReplyAsync(SessionId part, CancellationToken ct) => inner.ReplyAsync(part, ct);
     public IReadOnlyList<IRowSource> Rows => inner.Rows;
 }
@@ -219,7 +219,7 @@ sealed class World : IDisposable
         var work = new WorkUnit(new WorkOptions(Scratch.Sub("work"), new Bus(Path.Combine(Scratch.Sub("work"), "bus"), Clock, actors.Mint(ActorKind.Job, null, new ActorScope("bus"))), Clock, actors));
         Taking = new MovingCopies(Copies, () => { });
         Delivery = new WatchedDelivery(new DeliveryUnit(new DeliveryOptions(Copies, repo => Locate(repo.Value), Scratch.Sub("runs"),
-            new Leases(new FileStore(Scratch.Sub("leases")), Clock), Clock) { Inquirer = new AgentInquirer(Spy), Reviews = new Daoris.Work.Reviews(work, new NobodySeats(), Clock), Permits = work.Access, Seats = new BuilderCastOver(() => null, () => false, () => null, new NobodySeats(), () => ReaderAgent), Bus = work.Bus, Self = actors.Mint(ActorKind.Job, null, new ActorScope("delivery")), Actors = actors, Makers = session => Lines?.MakersOf(session.Value) ?? [] }));
+            new Leases(new FileStore(Scratch.Sub("leases")), Clock), Clock) { Inquirer = new AgentInquirer(Spy), Reviews = new Daoris.Work.Reviews(work, new NobodySeats(), Clock), Permits = work.Access, Seats = new BuilderCastOver(() => null, () => false, () => null, new NobodySeats(), () => ReaderAgent), Bus = work.Bus, Self = actors.Mint(ActorKind.Job, null, new ActorScope("delivery")), Actors = actors }));
         // Work's bus runs its timers, and its role holders are run by Agents' inquirer over the same fleet: the composition wires the port.
         holders = new CancellationTokenSource();
         _ = Task.WhenAll(work.Bus.RunAsync(holders.Token), new HolderRunner(work, new AgentInquirer(Spy), Clock, new HolderOptions(_ => Repo.Folder)).RunAsync(holders.Token)).ContinueWith(_ => { }, TaskScheduler.Default);
@@ -279,7 +279,7 @@ sealed class World : IDisposable
     public async Task<SessionId> Quest(string title, string brief, string ask = "Add a file.")
     {
         var said = await Work.SayAsync(ask, Actors.Owner, Bound);
-        return await Work.OpenAsync(said, Id, title, brief, Bound);
+        return await Work.OpenAsync(said, Id, title, brief, Actors.Owner, Bound);
     }
 
     public async Task<SessionId> Start(string title, string brief) => await Lines.StartAsync(await Quest(title, brief), Id, Bound);

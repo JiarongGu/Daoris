@@ -509,33 +509,16 @@ public class ProveTests
     }
 
     [Fact]
-    public async Task A_check_of_a_run_is_read_by_a_session_of_its_own_whatever_the_unit_is_told_of_the_runs_makers()
+    public async Task A_reading_from_the_runs_own_session_is_never_a_pass()
     {
         using var rig = new Rig(Reader, reader: "stub-quiet", files: Brief("PASS"));
         await rig.SignIn("a");
-        rig.MakerIds = null;   // the session is the run's id: no list of makers is needed to know it
+        rig.WrapActors = actors => new SameSession(actors, rig.Maker);   // the reader answers from the session that made the work
         rig.Open();
         var (run, _) = await Submitted(rig);
         await rig.Delivery.LookAsync(Bound);
 
         Assert.Single(rig.Spy.Started);
-        Assert.Contains(rig.Requests(run), r => r.State.End?.Outcome == Outcome.Pass);
-    }
-
-    [Theory]
-    [InlineData(false)]   // the reader answers from a session that made the work
-    [InlineData(true)]   // the makers are not known: no reader starts
-    public async Task A_reading_from_a_makers_session_is_never_a_pass_and_with_the_makers_unknown_no_reader_starts(bool unknown)
-    {
-        using var rig = new Rig(Reader, reader: "stub-quiet", files: Brief("PASS"));
-        await rig.SignIn("a");
-        rig.WrapActors = actors => new SameSession(actors, rig.Maker);
-        if (unknown) rig.MakerIds = null;
-        rig.Open();
-        var (run, _) = await Submitted(rig);
-        await rig.Delivery.LookAsync(Bound);
-
-        Assert.Equal(unknown ? 0 : 1, rig.Spy.Started.Count);
         Assert.DoesNotContain(rig.Requests(run), r => r.State.End?.Outcome == Outcome.Pass);
         Assert.Equal(["root"], rig.Reviews.Asked);   // not given: root's
         Assert.Equal((Step.Prove, "requirement:reader"), (rig.Delivery.Judge(run).Step, rig.Delivery.Judge(run).On));

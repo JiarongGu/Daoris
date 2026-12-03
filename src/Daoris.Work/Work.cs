@@ -111,8 +111,8 @@ public sealed class Work : IWork, IDisposable
     public Task<SaidId> SayAsync(string words, Actor by, CancellationToken ct) =>
         Changed(() => ledger.Say(words, by.Id));
 
-    public Task<SessionId> OpenAsync(SaidId said, RepoId repo, string title, string brief, CancellationToken ct) =>
-        Changed(() => ledger.OpenAsync(said, repo.Value, title, brief, ct));
+    public Task<SessionId> OpenAsync(SaidId said, RepoId repo, string title, string brief, Actor by, CancellationToken ct) =>
+        Changed(() => ledger.OpenAsync(said, repo.Value, title, brief, by.Id, ct));
 
     public IReadOnlyList<(SessionId Session, RepoId Repo)> Open() => [.. ledger.Sessions().Where(s => !s.Exited).Select(s => (new SessionId(s.Id), new RepoId(s.Repo)))];
 
@@ -130,9 +130,9 @@ public sealed class Work : IWork, IDisposable
     static readonly TimeSpan PartTerm = TimeSpan.FromDays(7);
     readonly object partGate = new();
 
-    public async Task<SessionId> AskPartAsync(SessionId from, RepoId repo, string title, string brief, CancellationToken ct)
+    public async Task<SessionId> AskPartAsync(SessionId from, RepoId repo, string title, string brief, Actor by, CancellationToken ct)
     {
-        var part = await Changed(() => ledger.OpenAsync(null, repo.Value, title, brief, ct, from));
+        var part = await Changed(() => ledger.OpenAsync(null, repo.Value, title, brief, by.Id, ct, from));
         Requested(part);
         Replied(part);
         return part;
@@ -175,9 +175,9 @@ public sealed class Work : IWork, IDisposable
 
     public Task<PanelAnswer> PanelAsync(Question question, Actor asker, CancellationToken ct) => panel.AskAsync(question, asker, ct);
 
-    public async Task ExitAsync(SessionId session, string? landed, string? reason, CancellationToken ct)
+    public async Task ExitAsync(SessionId session, string? landed, string? reason, Actor by, CancellationToken ct)
     {
-        await Changed(() => ledger.ExitAsync(session, landed, reason, ct));   // the same exit again is no change: a kill before the request ended is mended by its retry
+        await Changed(() => ledger.ExitAsync(session, landed, reason, by.Id, ct));   // the same exit again is no change: a kill before the request ended is mended by its retry
         Replied(session);   // a part's asker is told how it ended
     }
 
@@ -210,7 +210,7 @@ public sealed class Work : IWork, IDisposable
     internal string? BoundSession(QuestionId id) => questions.BoundSession(id);
 
     /// <summary>The questions a holder is yet to answer.</summary>
-    internal IReadOnlyList<QuestionState> Unanswered() => [.. questions.States().Where(q => q is { Answer: null, Taken: false, Held: "role", Holder: not null })];
+    internal IReadOnlyList<QuestionState> Unanswered() => [.. questions.States().Where(q => q is { Answer: null, Withdrawn: false, Held: "role", Holder: not null })];
 
     /// <summary>Looks again for a holder of each vacant role, and of a failed one's own seat when it is cast to someone new: the holder runner calls it at its start, and each read of the casting a touch of the
     /// file brought.</summary>

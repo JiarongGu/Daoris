@@ -274,7 +274,7 @@ public class PermissionTests
         Assert.DoesNotContain(world.Facts(line).OfType<Said>(), s => s.Key?.StartsWith("heard.part/", StringComparison.Ordinal) == true);   // nothing landed yet
 
         world.Reopen();   // the host ends with the part still open; the reply is written to the host that starts
-        await world.Work.ExitAsync(part, "main@abc123", null, World.Bound);
+        await world.Work.ExitAsync(part, "main@abc123", null, world.Actors.Owner, World.Bound);
         await world.Until(line, f => f.OfType<Said>().Any(s => s.Key == $"heard.part/{part.Value}"), "the part's reply as a word");
         var word = world.Facts(line).OfType<Said>().Single(s => s.Key == $"heard.part/{part.Value}");
         Assert.Contains("main@abc123", word.Words);
@@ -340,9 +340,9 @@ public class PermissionTests
     {
         using var world = new World();
         var (line, _, _) = await Open(world);
-        var part = await world.Work.AskPartAsync(new SessionId(line.Value), new RepoId("other"), "Docs", "x", World.Bound);   // asked, and the kill came before the call was written
+        var part = await world.Work.AskPartAsync(new SessionId(line.Value), new RepoId("other"), "Docs", "x", world.Actors.Owner, World.Bound);   // asked, and the kill came before the call was written
         world.Reopen();
-        await world.Work.ExitAsync(part, "main@abc123", null, World.Bound);
+        await world.Work.ExitAsync(part, "main@abc123", null, world.Actors.Owner, World.Bound);
         await world.Until(line, f => f.OfType<Said>().Any(s => s.Key == $"heard.part/{part.Value}" && s.Words.Contains("main@abc123")), "the part's reply as a word");
     }
 
@@ -354,7 +354,7 @@ public class PermissionTests
 
         var opened = world.Facts(line).OfType<PartOpened>().Single();
         var builder = world.Actors.Get(opened.Actor!)!;
-        Assert.Equal((ActorKind.Agent, "builder", line.Value, true, false), (builder.Kind, builder.Role, builder.Session, builder.Ended is null, !Separation.Allows(builder, [world.Actors.Owner])));   // the part runs on
+        Assert.Equal((ActorKind.Agent, "builder", line.Value, true, false), (builder.Kind, builder.Role, builder.Session, builder.Ended is null, !Separation.Allows(builder, world.Actors.Owner.Session)));   // the part runs on
         var say = world.Spy.Started.Last().Tools.Single(t => t.Name == "say");
         Assert.Equal(("words", "told"), (string.Join(",", say.Fields.Select(f => f.Name)), await say.Handler(new Dictionary<string, string> { ["words"] = $"stuck at {Path.Combine(copy, "src")}" }, World.Bound)));   // nobody holds the role: it waits for its exit
         Assert.Equal(("stuck at src", "lines.call.told"), (world.Facts(line).OfType<Called>().Single().Asked, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "call")).Detail!.Words!.Key));   // as rows show it; a key, never the English the agent reads

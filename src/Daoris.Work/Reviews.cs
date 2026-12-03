@@ -21,18 +21,16 @@ public sealed class Reviews(Work work, ISeats seats, IClock? clock = null) : IRe
 
     Actor Asker(SessionId session) => askers.GetOrAdd(session.Value, s => work.Actors.Mint(ActorKind.Job, null, new ActorScope("delivery", s)));
 
-    public async Task<string> AskAsync(SessionId session, RepoId repo, string commit, string role, string why, CancellationToken ct, string ifYes = "", string ifNo = "", string? kind = null, IReadOnlyList<string>? paths = null, IReadOnlyList<string>? makers = null, string? requirement = null)
+    public async Task<string> AskAsync(SessionId session, RepoId repo, string commit, string role, string why, CancellationToken ct, string ifYes = "", string ifNo = "", string? kind = null, IReadOnlyList<string>? paths = null, string? requirement = null)
     {
         var (place, deadline, subject) = (seats.PlaceOf(repo), work.PastVacancy(time.Now), $"{session.Value}/{commit}/{(kind == IReviews.Land ? "land" : requirement ?? role)}");   // asked whoever holds the role: one nobody holds waits vacant, and its exit reaches the owner
-        makers ??= [];   // the sessions that made the run's work: they never answer a question about it
-        var unknown = role is not ("owner" or IReviews.Root) && kind is null && (makers.Count == 0 || makers.Any(m => work.Actors.Get(m) is null));   // a check of a run whose makers are not all known (none, or any one unreadable) fails toward the owner, never to anyone
         var question = role == "owner"   // the policy made landing these paths the owner's: theirs at once, never a role's vacancy first
             ? new Question($"delivery:{session.Value}", "none", null, true, $"Land {repo.Value}'s change {commit[..Math.Min(7, commit.Length)]} on its line?", "the change lands on the line",
                 "the change does not land and the run stops", "the line's session, where its builder made the change", "the risk policy makes landing these paths the owner's", deadline, subject)
                 { ActKind = IReviews.Land, Principal = CastRoles.Builder, Evidence = $"{repo.Value} {commit}", Paths = paths }
             : new Question($"delivery:{session.Value}", "none", role, false, role == IReviews.Root ? why : $"{role}: {why}", ifYes, ifNo, "", "", deadline, subject)
-                { ActKind = kind ?? Check, Evidence = $"{repo.Value} {commit}", NoChecker = unknown || role == IReviews.Root };   // a decision code could not make (a conflict, an abandoned route) is a landing's, a requirement a check, both of this commit; root's has no holder to walk to
-        question = question with { Place = place, Makers = makers };
+                { ActKind = kind ?? Check, Evidence = $"{repo.Value} {commit}", NoChecker = role == IReviews.Root };   // a decision code could not make (a conflict, an abandoned route) is a landing's, a requirement a check, both of this commit; root's has no holder to walk to
+        question = question with { Place = place };
         return (await work.AskAsync(question, Asker(session), ct)).Request;   // the one asked before, while it waits: its request stands
     }
 

@@ -17,9 +17,9 @@ public class ActorsTests
 
         Assert.Equal(["s-1", "s-1"], new[] { builder, helper }.Select(a => a.Session));
         Assert.Equal((holder.Id, true, true, false), (holder.Session, builder.InSession, helper.InSession, holder.InSession));
-        Assert.False(Separation.Allows(helper, [builder]));
-        Assert.True(Separation.Allows(holder, [builder]));
-        Assert.True(Separation.Allows(Actor.Anonymous, [builder]));
+        Assert.False(Separation.Allows(helper, builder.Session));
+        Assert.True(Separation.Allows(holder, builder.Session));
+        Assert.True(Separation.Allows(Actor.Anonymous, builder.Session));
         Assert.Equal(builder.Id, helper.StartedBy);
         Assert.Equal(3, new[] { builder.Id, helper.Id, holder.Id }.Distinct().Count());
         Assert.Equal("s-1", actors.Get(builder.Id)!.Session);
@@ -64,7 +64,7 @@ public class ActorsTests
         Assert.NotEqual(first.Epoch, second.Epoch);
         Assert.Equal("interrupted", second.Get(before.Id)!.Ended);
         Assert.Equal("done", second.Get(finished.Id)!.Ended);
-        Assert.False(Separation.Allows(after, [before]));
+        Assert.False(Separation.Allows(after, before.Session));
         Assert.Equal("s-1", new Actors(dir.Path, new FakeClock()).Get(before.Id)!.Session);   // a third opening reads the stored session, never its starter's
         Assert.Null(second.Get(after.Id)!.Ended);
     }

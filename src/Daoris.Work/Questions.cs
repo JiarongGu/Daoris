@@ -6,7 +6,7 @@ namespace Daoris.Work;
 
 /// <summary>Held: `role` (a holder was cast), `vacant` (nobody is; the casting may fill the role until `Until`, then it is the exit), `owner`
 /// (the question was theirs) or `exit` (nobody could answer: the notice, whole, is the state). `holder` binds the session started for a role's
-/// question; `taken` says its asker withdrew it unanswered; `casting.unreadable` and `casting.restored` say the cast's state once. `asked` is followed
+/// question; `withdrawn` says its asker withdrew it unanswered; `casting.unreadable` and `casting.restored` say the cast's state once. `asked` is followed
 /// by `opened`, which names what the bus opened for it, citing it: Request is the bus request open to the holder it stands at; Review is the one its asker
 /// waits on, its term the question's deadline.</summary>
 sealed record QuestionFact(string Type, string Id, string? Key = null, Question? Asked = null, string? Held = null, Seat? Holder = null,
@@ -16,12 +16,12 @@ sealed record QuestionFact(string Type, string Id, string? Key = null, Question?
 /// <summary>Last is the sequence of the question's latest fact, which the next one cites; Requests are those the bus opened for it, in order; VacantFrom is when it
 /// first became vacant, which its vacancy is counted from.</summary>
 sealed record QuestionState(string Id, string Key, Question Asked, string Held, Seat? Holder, IReadOnlyList<Tried> Tried, QuestionAnswer? Answer,
-    long Version, DateTimeOffset Since, string? Session, DateTimeOffset? VacantUntil = null, string? Request = null, bool Taken = false,
+    long Version, DateTimeOffset Since, string? Session, DateTimeOffset? VacantUntil = null, string? Request = null, bool Withdrawn = false,
     long Last = 0, bool Opened = false, string? Prompt = null, IReadOnlyList<string>? Requests = null, DateTimeOffset? VacantFrom = null, string? Review = null);
 
 /// <summary>Questions as one fact log under the home, each fact enveloped for the bus; every state is a fold. A question is told to its party once:
 /// asking again for the same (asker, role, place, subject, and agent where it names one) returns the same question, and its request, while it waits, so a restart never
-/// repeats a notice; the answer is the reply of the bus request its asker waits on, which a restart reads again. Withdrawn (`taken`) before it is answered, a question's
+/// repeats a notice; the answer is the reply of the bus request its asker waits on, which a restart reads again. Withdrawn before it is answered, a question's
 /// requests end and nobody may answer it. The holder
 /// a role's question stands at is sent a bus request for its turn (the casting's `turnMinutes`, 30 unless it says, never past the question's deadline); the question's
 /// deadline is the term of its asker's request, and a vacancy's is a timer on the bus. Each fact of a question cites the one before it (or the bus fact that caused it), and what the bus
@@ -81,8 +81,8 @@ sealed class Questions
                 states[i] = states[i] with { VacantUntil = f.Until, Request = f.Request, Review = f.Review, Opened = true, Version = seq, Last = seq, Requests = With(states[i].Requests, f.Request), VacantFrom = f.Until is null ? null : at };
             else if (f.Type == "answered" && i >= 0 && states[i].Answer is null)
                 states[i] = states[i] with { Answer = new QuestionAnswer(new QuestionId(f.Id), f.Outcome!.Value, f.Words!, f.By!, f.Tier, Reason: f.Reason), Version = seq, Last = seq };
-            else if (f.Type == "taken" && i >= 0 && !states[i].Taken)
-                states[i] = states[i] with { Taken = true, Version = seq, Last = seq };
+            else if (f.Type == "withdrawn" && i >= 0 && !states[i].Withdrawn)
+                states[i] = states[i] with { Withdrawn = true, Version = seq, Last = seq };
             else if (f.Type == "holder" && i >= 0 && states[i].Answer is null)
                 states[i] = states[i] with { Session = f.By, Prompt = f.Words ?? states[i].Prompt, Version = seq, Last = seq };
             else if (f.Type == "moved" && i >= 0 && states[i].Answer is null)
@@ -121,7 +121,7 @@ sealed class Questions
         var place = Casting.Normalize(question.Place);
         using var _ = await locks.LockAsync("questions", Wait, ct);
         var key = Key(question, place);
-        if (States().LastOrDefault(q => q.Key == key) is { Answer: null, Taken: false } latest) return new Asked(latest.Id, latest.Review!);
+        if (States().LastOrDefault(q => q.Key == key) is { Answer: null, Withdrawn: false } latest) return new Asked(latest.Id, latest.Review!);
 
         var id = "n-" + Guid.NewGuid().ToString("N")[..8];
         question = (question with { Place = place, AskerActor = asker.Id }).Bounded();
@@ -159,7 +159,7 @@ sealed class Questions
     QuestionState Standing(QuestionId id, Seat holder)
     {
         var q = States().FirstOrDefault(s => s.Id == id.Value) ?? throw WorkWords.Refuse($"no question {id.Value}", WorkWords.RefusedQuestion);
-        if (q.Answer is not null || q.Taken) throw WorkWords.Refuse($"{id.Value} is answered or withdrawn", WorkWords.RefusedAnswered);
+        if (q.Answer is not null || q.Withdrawn) throw WorkWords.Refuse($"{id.Value} is answered or withdrawn", WorkWords.RefusedAnswered);
         if (q.Held != "role" || q.Holder != holder) throw WorkWords.Refuse($"{id.Value} no longer stands at this holder", WorkWords.RefusedMoved);
         return q;
     }
@@ -199,11 +199,11 @@ sealed class Questions
     /// left is the exit at once). True when something changed.</summary>
     public async Task<bool> RevisitAsync(CancellationToken ct)
     {
-        if (!Fold().Any(q => q is { Answer: null, Taken: false, Held: "vacant" or "exit" })) return false;
+        if (!Fold().Any(q => q is { Answer: null, Withdrawn: false, Held: "vacant" or "exit" })) return false;
         using var _ = await locks.LockAsync("questions", Wait, ct);
         var table = Cast();
         var changed = false;
-        foreach (var q in Fold().Where(q => q is { Answer: null, Taken: false } && !q.Asked.NoChecker && (q.Held == "exit" || q is { Held: "vacant" } && q.VacantUntil > clock.Now)))
+        foreach (var q in Fold().Where(q => q is { Answer: null, Withdrawn: false } && !q.Asked.NoChecker && (q.Held == "exit" || q is { Held: "vacant" } && q.VacantUntil > clock.Now)))
         {
             var failed = q.Tried.Where(t => t.Reason is not ("unset" or "unreadable")).ToList();   // a holder that failed is not the one it is asked again; another agent cast there is
             bool Failed(Seat h) => failed.Any(t => t.Role == h.Role && t.Place == h.Place && t.Agent == h.Agent);
@@ -230,7 +230,7 @@ sealed class Questions
     /// the question's deadline leaves it vacant.</summary>
     public async Task ChainAsync(Pointer told, CancellationToken ct)
     {
-        if (States().FirstOrDefault(s => s.Id == told.Subject) is not { Answer: null, Taken: false } q) return;
+        if (States().FirstOrDefault(s => s.Id == told.Subject) is not { Answer: null, Withdrawn: false } q) return;
         string[] cause = [$"{told.Unit}/{told.Stream}/{told.Seq}"];
         try
         {
@@ -247,12 +247,15 @@ sealed class Questions
     /// A question still open whose asking agent (a builder's part) ended with the host is withdrawn: nobody waits on it, and no card is left for nobody.</summary>
     public void Reconcile()
     {
-        foreach (var q in Fold().Where(q => q is { Answer: null, Taken: false } && actors.Get(q.Asked.AskerActor ?? "") is { Kind: ActorKind.Agent, Ended: not null }))
+        foreach (var q in Fold().Where(q => q is { Answer: null, Withdrawn: false } && AskingPartEnded(q)))
             WithdrawAsync(new QuestionId(q.Id), self, CancellationToken.None).GetAwaiter().GetResult();
-        foreach (var q in Fold().Where(q => q.Answer is not null || q.Taken))
+        foreach (var q in Fold().Where(q => q.Answer is not null || q.Withdrawn))
             if (bus.Request(q.Review!) is { End: null })
-                _ = q.Answer is { } a ? bus.End(q.Review!, a.Outcome, a.Words, actors.Get(a.By) ?? self, a.Tier) : bus.End(q.Review!, Outcome.Refused, Withdrawn, self);
+                _ = q.Answer is { } a ? bus.End(q.Review!, a.Outcome, a.Words, actors.Get(a.By) ?? self, a.Tier) : bus.End(q.Review!, Outcome.Refused, WithdrawnWords, self);
     }
+
+    /// <summary>Whether the part of an agent that asked the question has ended (a unit's or a plugin's asker ending says nothing of what it asked).</summary>
+    bool AskingPartEnded(QuestionState q) => actors.Get(q.Asked.AskerActor ?? "") is { Kind: ActorKind.Agent, Ended: not null };
 
     /// <summary>The asker needs the answer no more (what it asked about has changed, or it is gone): the question is withdrawn and the requests it stands at end, so every
     /// wait on it ends and nobody answers it. True when this withdrew it; false when it was answered or withdrawn already.</summary>
@@ -260,16 +263,18 @@ sealed class Questions
     {
         var taker = actors.Get(by.Id) ?? throw WorkWords.Refuse($"{by.Id} is not an actor of this home", WorkWords.RefusedActor);
         using var _ = await locks.LockAsync("questions", Wait, ct);
-        if (States().FirstOrDefault(s => s.Id == id.Value) is not { Answer: null, Taken: false } q) return false;
-        if (taker.Id != self.Id && !(actors.Get(q.Asked.AskerActor ?? "") is { } asker && asker.Session == taker.Session))   // the session survives a restart: its supervisor is minted again with its id
+        if (States().FirstOrDefault(s => s.Id == id.Value) is not { Answer: null, Withdrawn: false } q) return false;
+        var workItself = taker.Id == self.Id;   // Work's own channel: what its holders and requests no longer need
+        var askingSession = actors.Get(q.Asked.AskerActor ?? "") is { } asker && asker.Session == taker.Session;   // the session survives a restart: its supervisor is minted again with its id
+        if (!workItself && !askingSession)
             throw WorkWords.Refuse("only the session that asked withdraws a question", WorkWords.RefusedNotAsker);
-        Append(new QuestionFact("taken", q.Id), taker, Cite(q.Last));
-        if (q.Request is { } request) bus.End(request, Outcome.Refused, Withdrawn, taker);
-        bus.End(q.Review!, Outcome.Refused, Withdrawn, taker);
+        Append(new QuestionFact("withdrawn", q.Id), taker, Cite(q.Last));
+        if (q.Request is { } request) bus.End(request, Outcome.Refused, WithdrawnWords, taker);
+        bus.End(q.Review!, Outcome.Refused, WithdrawnWords, taker);
         return true;
     }
 
-    const string Withdrawn = "withdrawn by its asker";
+    const string WithdrawnWords = "withdrawn by its asker";
 
     /// <summary>The session started for a question, if any: the one that may answer it.</summary>
     public string? BoundSession(QuestionId id) => States().FirstOrDefault(s => s.Id == id.Value)?.Session;
@@ -278,17 +283,17 @@ sealed class Questions
     {
         using var _ = await locks.LockAsync("questions", Wait, ct);
         var q = States().FirstOrDefault(s => s.Id == id.Value) ?? throw WorkWords.Refuse($"no question {id.Value}", WorkWords.RefusedQuestion);
-        if (q.Answer is not null || q.Taken) throw WorkWords.Refuse($"{id.Value} is answered or withdrawn", WorkWords.RefusedAnswered);
+        if (q.Answer is not null || q.Withdrawn) throw WorkWords.Refuse($"{id.Value} is answered or withdrawn", WorkWords.RefusedAnswered);
         if (q.Review is { } ended && bus.Request(ended)?.End is not null) throw WorkWords.Refuse($"{id.Value} is answered or withdrawn", WorkWords.RefusedAnswered);   // its asker was told already (the bus's deadline came first): a card never says yes to a denied asker
         var holds = permits.Holds(by, Acts.Answer, Casting.Normalize(q.Asked.Place));
         if (!holds && q.Held != "role") throw WorkWords.NoPermission(Acts.Answer);
         if (!permits.IsRoot(by))   // root's session is its own; a holder of `answer` is still a session that made nothing it judges
         {
-            // One predicate (Separation): an answer counts only from a session that is neither the asker's nor a maker's of the work judged.
-            // An id this home never minted cannot be checked, so it refuses rather than passes.
-            var excluded = new[] { q.Asked.AskerActor }.Concat(q.Asked.Makers ?? []).OfType<string>().Select(m => actors.Get(m) ?? throw WorkWords.Refuse($"{m} is not an actor of this home", WorkWords.RefusedOwnWork)).ToList();
-            if (!Separation.Allows(by, excluded))
-                throw WorkWords.Refuse("the asker and the sessions that made the work do not answer this question", WorkWords.RefusedOwnWork);
+            // One predicate (Separation): an answer counts only from a session other than the asking one, which is the session of the work judged. An asker this home never minted cannot
+            // be checked, so it refuses rather than passes.
+            var asking = actors.Get(q.Asked.AskerActor ?? "") ?? throw WorkWords.Refuse($"{q.Asked.AskerActor} is not an actor of this home", WorkWords.RefusedOwnWork);
+            if (!Separation.Allows(by, asking.Session))
+                throw WorkWords.Refuse("the session that asked, which made the work, does not answer this question", WorkWords.RefusedOwnWork);
         }
         if (!holds && q.Session != by.Id) throw WorkWords.Refuse("no holder was started as this actor for the question", WorkWords.RefusedUnbound);
         if (outcome == Outcome.Refused && q.Asked.ActKind == Reviews.Check) outcome = Outcome.Red;   // the one mapping of a no on a check, whoever answers and through whichever channel
@@ -307,7 +312,7 @@ sealed class Questions
     async Task ExpireAsync(string id, CancellationToken ct, string[]? cause = null)
     {
         using var _ = await locks.LockAsync("questions", Wait, ct);
-        if (States().FirstOrDefault(s => s.Id == id) is { Answer: null, Taken: false } q && q.Asked.Deadline <= clock.Now)
+        if (States().FirstOrDefault(s => s.Id == id) is { Answer: null, Withdrawn: false } q && q.Asked.Deadline <= clock.Now)
             Settle(q, Outcome.TimedOut, "no answer came by its deadline", self, null, cause ?? Cite(q.Last), "deadline");
     }
 
@@ -319,12 +324,12 @@ sealed class Questions
         await bus.WaitAsync(new Wait(Request: asked.Request), ct);
         await ExpireAsync(asked.Value, ct);
         var q = States().FirstOrDefault(s => s.Id == asked.Value) ?? throw WorkWords.Refuse($"no question {asked.Value}", WorkWords.RefusedQuestion);
-        if (q is { Answer: null, Taken: false })
+        if (q is { Answer: null, Withdrawn: false })
         {
             await WithdrawAsync(asked, self, ct);   // ended by someone else with nothing recorded: nobody answered it
             q = States().First(s => s.Id == asked.Value);
         }
-        return q.Answer is { } answer ? answer with { Id = asked, Requests = q.Requests } : new QuestionAnswer(asked, Outcome.Refused, Withdrawn, q.Asked.AskerActor ?? "", "none", q.Requests);
+        return q.Answer is { } answer ? answer with { Id = asked, Requests = q.Requests } : new QuestionAnswer(asked, Outcome.Refused, WithdrawnWords, q.Asked.AskerActor ?? "", "none", q.Requests);
     }
 
     static string Key(Question q, string place) =>

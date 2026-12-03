@@ -12,13 +12,13 @@ that made the work. Even the same model in a fresh session reaches its own concl
 
 - `Actor.Session` is the Daoris session an actor serves (renamed from `Family`). An actor is minted with a session of its own, or with the id of the session it serves in its scope: a part handed over to another agent, a resume, a part after a restart, and any helper a part starts (the session's agent may start
   sub-agents, senior and junior workers, now or later) keep the session. A checker or a holder starts its own.
-- `Separation.Allows(checker, makers)` is true when the checker's session is none of the makers' sessions. It applies on every check and every review; the owner
+- `Separation.Allows(checker, session)` is true when the checker's session is not the session that made the work. It applies on every check and every review; the owner
   is root, never a maker, and bypasses it; an anonymous caller shares no session.
-- **The makers of a run** are the actors of its line's parts, hand-overs included (`Lines.MakersOf`, which Host wires late into Delivery's `Makers`): a run, a line and a
-  session have one id. A supervisor question's makers are its line's, by the same call.
+- **The session that made a run's work is the asking session**: a run, a line and a session have one id, and Delivery's asker, a line's builder and its supervisor are
+  all minted with it, so `Questions.AnswerAsync` compares the answerer's session with the asker's and no list of makers is kept.
 - **Where it applies**: where an answer is accepted (`Questions.AnswerAsync`). A holder is started as its own session, so choosing one needs no exclusion.
-- **No known makers fails toward the owner.** A check of a run whose makers cannot be read (a gone line, no line yet, unresolvable ids) is asked with no
-  checker chosen: it stands vacant, recorded as skipped for separation, and the owner's at its exit. It never means "anyone".
+- **An asker this home never minted fails toward refusal**: `AnswerAsync` refuses, never passes. A decision code could not make (root's card) has no holder chosen, and
+  is the owner's at its exit.
 
 ## What is gone
 
@@ -34,8 +34,8 @@ Delivery's readings follow the seat of the role the repository's declared `role`
 ## Behaviours (one test each)
 
 1. A check is never answered from a session that made the work; a hand-over part and a helper keep the session, a fresh session of the same model answers.
-2. A run's makers are its line's part actors, wired as production wires them (a Host test), and a hand-over keeps the session (a Lines test).
-3. A check of a run with no known makers is vacant for separation, never a holder's.
+2. A check of a run is asked in the run's session, wired as production wires it (a Host test), and a hand-over keeps the session (a Lines test).
+3. A check is never answered from the worker's session, a hand-over and a helper included (a Work test); a reader is a session of its own (a Delivery test).
 4. An ask of a resolver on `land` (D396) adds its role as a requirement, folded when a declared one has its name.
 
 ## Rejected
