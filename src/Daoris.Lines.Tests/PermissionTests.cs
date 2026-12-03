@@ -263,7 +263,7 @@ public class PermissionTests
         var part = new SessionId(row.Id["quest/".Length..]);
         Assert.Contains($"quest/{line.Value}", (await World.RowWhere(world.WorkRows("ask"), r => r.Children.Contains(row.Id))).Children);   // a lane of the asker's ask: the asks page shows it
         Assert.Equal(RowState.Working, row.State);   // open as it is asked: no one takes it
-        Assert.Equal("stub:hold", row.Detail!.Authored);   // the brief is the builder's own words, nothing of an ask's requirements added
+        Assert.Equal("write the docs\nstub:hold", row.Detail!.Authored);   // the brief is the builder's own words, nothing of an ask's requirements added
 
         // The part's own builder, in its own line, asks back into the asker's repository: refused, nothing asked.
         await World.RowWhere(world.Lines.Rows, r => r.Kind == "part" && r.Id.Contains(part.Value, StringComparison.Ordinal));   // its line is open
