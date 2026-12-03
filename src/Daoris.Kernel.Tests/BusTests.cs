@@ -114,8 +114,7 @@ public class BusTests
 
         await logged.Task.WaitAsync(Bound);
         rig.Clock.Now += TimeSpan.FromSeconds(61);   // the retry's timer fires while the second fact is still behind the first's delivery
-        var until = DateTime.UtcNow + Bound;
-        while (!bus.Journal().Any(p => p.Kind == "bus.retry@1") && DateTime.UtcNow < until) await Task.Delay(5);
+        Assert.True(SpinWait.SpinUntil(() => bus.Journal().Any(p => p.Kind == "bus.retry@1"), Bound));   // the retry fact is journaled
         _ = bus.Parked;   // the bus's gate: the retry has been handled when it returns
         release.Set();
 
