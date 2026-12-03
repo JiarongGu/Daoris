@@ -126,7 +126,7 @@ public sealed class Desk : IRowSource, IDisposable
         else conversation ??= kept.Conversation;
         var actor = speaker ??= o.Actors.Mint(ActorKind.Agent, by, new ActorScope(Role: Role, Session: kept.Id, Agent: who.Agent));
         (turning, tier, turnStart) = (true, null, story.Count);   // a new turn's rows carry no tier until this turn's is reported
-        story.Add(Said(Shape.SaidRoot, Text.Written(words), null, "root"));
+        story.Add(Said(Shape.SaidTo, Text.Written(words), null, "told"));
         var place = PlaceOf(press.Payload);
         Func<bool, string> prompt = fresh => (fresh ? Brief() + "\n\n" : "") + Prompt(place, words);
         feed.Refresh();

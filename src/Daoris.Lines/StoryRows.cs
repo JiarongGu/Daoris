@@ -32,7 +32,7 @@ internal static class StoryRows
             if (title is null) continue;
             // An agent's words (or any other speaker's) name who spoke and the tier that ran; root's are root's; the rest of the story is steps and short lines.
             var turn = fact as TurnEnded;
-            var shape = fact switch { Said s0 => LinesOptions.Own(s0.By) ? Shape.SaidAgent : Shape.SaidRoot, TurnEnded => Shape.SaidAgent, _ => Shape.Rule };
+            var shape = fact switch { Said s0 => LinesOptions.Own(s0.By) ? Shape.SaidAgent : Shape.SaidTo, TurnEnded => Shape.SaidAgent, _ => Shape.Rule };
             if (fact is Said { By: "lines", Key: { } nudge })
             {
                 // Daoris's nudge is one line in the reader's language that says what it reminded the builder of, opening to the words it was told, as written.
@@ -123,8 +123,8 @@ internal static class StoryRows
     /// <summary>What a story entry is among its kind, which the window counts by: root's words and acts, an agent's turn, a part's boundary, an outside effect, a failure, or a closing word.</summary>
     static string? Class(LineFact fact) => fact switch
     {
-        Said s => LinesOptions.Own(s.By) ? "said" : "root",
-        TurnStopped or Finishing or TakenBack => "root",
+        Said s => LinesOptions.Own(s.By) ? "said" : "told",
+        TurnStopped or Finishing or TakenBack => "told",
         TurnEnded => "turn",
         PartOpened or PartEnded { How: "Done" or "Cancelled" } => "part",
         PartEnded or Stopped => "failure",

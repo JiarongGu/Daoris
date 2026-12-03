@@ -248,7 +248,7 @@ public static class Places
     {
         var at = told.TakeWhile(r => At(r) <= seen).Count();
         if (seen == DateTimeOffset.MinValue || at == 0 || at == told.Count) return (Ids(told), []);
-        var since = told.Skip(at).Where(r => r.Class is not (null or "root")).GroupBy(r => r.Class!).ToList();
+        var since = told.Skip(at).Where(r => r.Class is not (null or "told")).GroupBy(r => r.Class!).ToList();
         if (since.Count == 0) return (Ids(told), []);
         var when = new Evidence("measured", told.Skip(at).Max(At), null);
         var lines = since.Select(g => new Row($"digest/{line}/{g.Key}", "digest", 1, Text.Of($"views.digest.{g.Key}", new Dictionary<string, string> { ["count"] = g.Count().ToString(System.Globalization.CultureInfo.InvariantCulture) }),

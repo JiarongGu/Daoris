@@ -36,7 +36,7 @@ public class PinnedPlaceTests
     {
         var rows = new[]
         {
-            Line(), Of("story/q1/000000", "story", 1, @class: "turn"), Of("story/q1/000001", "story", 2, @class: "root"),
+            Line(), Of("story/q1/000000", "story", 1, @class: "turn"), Of("story/q1/000001", "story", 2, @class: "told"),
             Of("story/q1/000002", "story", 11, @class: "turn"), Of("story/q1/000003", "story", 12, @class: "turn"), Of("story/q1/000004", "story", 13, @class: "failure"),
         };
 

@@ -120,14 +120,14 @@ public class SessionActsTests
         var rows = StoryRows.Of("l", "T", [.. facts.Select(f => (at, f))]).ToList();
 
         var entries = rows.Where(r => r.Id.Length == "story/l/000000".Length).ToList();
-        Assert.Equal(["part", "turn", "root", "turn", "failure", "effect", "root", "root"], entries.Select(r => r.Class));
+        Assert.Equal(["part", "turn", "told", "turn", "failure", "effect", "told", "told"], entries.Select(r => r.Class));
         Assert.Equal(["lines.story.finishing", "lines.story.turn-stopped"], entries.TakeLast(2).Select(r => r.Title.Words!.Key));   // root's presses are words of the window, never theirs
         Assert.Equal(Shape.Fold, entries[1].Shape);
         Assert.Equal("first", entries[1].Title.Authored);
         var inside = rows.Single(r => r.Id == entries[1].Children.Single());
         Assert.Equal(("first\nand more", Shape.SaidAgent), (inside.Title.Authored, inside.Shape));
         Assert.Equal(Shape.SaidAgent, entries[3].Shape);   // the newest turn is what root reads
-        Assert.All(entries.Where(r => r.Class is "failure" or "effect" or "root" or "part"), r => Assert.NotEqual(Shape.Fold, r.Shape));
+        Assert.All(entries.Where(r => r.Class is "failure" or "effect" or "told" or "part"), r => Assert.NotEqual(Shape.Fold, r.Shape));
     }
 
     [Fact]
@@ -170,7 +170,7 @@ public class SessionPressTests
         Assert.Equal("1", world.Turns(line));
         var stopped = await World.RowWhere(world.Lines.Rows, r => r.Id == row);
         Assert.Equal((RowState.NeedsYou, "lines.waits.stopped"), (stopped.State, stopped.WaitsOn?.Words?.Key));
-        Assert.DoesNotContain(Story(facts), r => r.Shape == Shape.SaidRoot);   // the presses are root's acts, never words put in their mouth
+        Assert.DoesNotContain(Story(facts), r => r.Shape == Shape.SaidTo);   // the presses are root's acts, never words put in their mouth
 
         await world.Lines.SayAsync(line, "stub:say back to it", Level.Ordinary, world.Actors.Root, Bound);   // the next word takes the line on
         await world.Until(line, f => f.OfType<TurnEnded>().Any(), "the next word's turn");
@@ -198,7 +198,7 @@ public class SessionPressTests
         Assert.Single(facts.OfType<TurnEnded>(), t => t.Last.Contains(Line.FinishWords, StringComparison.Ordinal));
         Assert.Equal("2", world.Turns(line));
         Assert.DoesNotContain(facts.OfType<Said>(), s => s.Words == Line.FinishWords);
-        Assert.DoesNotContain(Story(facts), r => r.Shape == Shape.SaidRoot);
+        Assert.DoesNotContain(Story(facts), r => r.Shape == Shape.SaidTo);
     }
 
     [Fact]
@@ -272,7 +272,7 @@ public class SessionPressTests
 
         var facts = world.Facts(line);
         Assert.Equal("new words", facts.OfType<TurnEnded>().First().Last);
-        Assert.Equal("stub:say new words", Assert.Single(Story(facts), r => r.Shape == Shape.SaidRoot).Title.Authored);
+        Assert.Equal("stub:say new words", Assert.Single(Story(facts), r => r.Shape == Shape.SaidTo).Title.Authored);
     }
 
     [Fact]

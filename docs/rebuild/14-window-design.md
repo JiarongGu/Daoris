@@ -197,7 +197,7 @@ One CSS file beside each component, in tokens only. A layer imports only the lay
 | `row-view` (the one renderer: a row's shape picks its organism) | — | reused; the `card` flag goes |
 | `row-list`, `section` | empty, loading, with earlier entries | reused |
 | `decision-card` (mark and who asks, title, what each answer does and where to look, evidence, acts) | waiting, sending, refused, settled, withdrawn | reused, restyled; also draws a proposal |
-| `transcript` (said-root, said-agent, tool fold, step rule, read mark) | empty, live, ended | new; replaces the story's `row-line`s |
+| `transcript` (said-to, said-agent, tool fold, step rule, read mark) | empty, live, ended | new; replaces the story's `row-line`s |
 | `landing-card` (a landing: head, one line per requirement, findings under it) | running, passed, failed, waits on you, older attempt folded | new |
 | a session row (a session's row in an ask: a `row-line`, `nested`, with its landing's card drawn under it, no component of its own) | as the line's | new (slice 10) |
 | `composer` (words, picks, send; a folder press for a repository) | empty, typing, sending, refused, nothing to pick, queued words | replaces `composer` and its `forms` table: the row's children say what to pick |
@@ -216,7 +216,7 @@ One CSS file beside each component, in tokens only. A layer imports only the lay
 `#settings`; `keys` (the bindings, with `overlay` and `use-keys`) built (slice 6); `appearance` (applies the theme row and takes the language row before anything draws).
 
 **What the core must send that it does not yet** (requests to Views and the units, same repository):
-1. `Row.Shape` (line, card, said-root, said-agent, fold, rule, run, requirement, form, command, status, setting, phase, activity): how a
+1. `Row.Shape` (line, card, said-to, said-agent, fold, rule, run, requirement, form, command, status, setting, phase, activity): how a
    row is drawn is said by its source, so the page never reads a kind or a state to choose. The fallback with no contract
    change is one kind-to-shape table in `row-view`; the field is better because a new unit then needs no page change.
 2. Region rows and `place/shell`; the `palette` place with `query`; `status`, `command`, `setting` and `phase` rows; story rows
