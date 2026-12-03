@@ -226,6 +226,22 @@ public class SettingsTests
     }
 
     [Fact]
+    public async Task A_time_grant_on_a_compound_command_adds_a_timed_allow_for_the_part_with_none_and_leaves_an_always_that_already_stands_as_it_is()
+    {
+        using var s = new Scratch();
+        var clock = new FakeClock();
+        using var work = s.Work(clock);
+        await work.Access.SetAsync(new Rule("builder", Call.Run, "make docs *", "machine/ws/repo", null, Effect.Allow, null, default, ""), work.Actors.Root, Ct);
+        var id = await work.AskAsync(new Question("line:l:t", "m", null, true, "w", "y", "n", "l", "h", clock.Now.AddHours(1), "l")
+            { Place = "machine/ws/repo", ActKind = Call.Run, Suggestion = new("builder", ["make docs *", "make lint *"]) }, Ct);
+        var card = await Shown(work.Rows.Single(r => r.Kind == "question"), $"question/{id.Value}");
+        Assert.Null((await work.Rows.Single(r => r.Kind == "question").PressAsync(new Press(card.Id, "for-60", null, card.Version, work.Actors.Root), Ct)).Refusal);
+        var rules = work.Access.Standing().Rules;
+        Assert.Null(rules.Single(r => r.Pattern == "make docs *").Until);   // not downgraded
+        Assert.Equal(clock.Now.AddHours(1), rules.Single(r => r.Pattern == "make lint *").Until);
+    }
+
+    [Fact]
     public async Task The_roots_always_keeps_one_statement_its_pattern_as_they_left_it_allowed_or_reviewed_evaluated_from_memory_its_uses_written_without_waiting_and_Settings_lists_saves_and_removes_it()
     {
         using var s = new Scratch();

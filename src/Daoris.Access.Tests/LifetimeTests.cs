@@ -143,4 +143,38 @@ public sealed class LifetimeTests : IDisposable
         Assert.Equal(Effect.Allow, gate.Decide(Call.Running("sitter", Repo, "a", [p => p == "*"], "s-9")).Effect);   // it holds in its session
         Assert.Equal(Refusal.Wider, await Refused(gate.SetAsync(Allow("other", Call.Run, Repo, until, pattern: "cat *"), sitter, Ct)));   // and hands nothing on
     }
+
+    [Fact]
+    public async Task A_lifetime_rule_never_replaces_a_same_key_rule_that_is_not_one_of_the_same_kind_so_a_restriction_and_an_always_stand_and_a_candidate_beneath_a_same_key_ask_is_beneath()
+    {
+        var gate = s.Policy(clock);
+        var ask = new Rule("builder", Call.Run, "npm publish *", Repo, null, Effect.Ask, "supervisor", default, "");
+        await gate.SetAsync(ask, s.Root, Ct);
+        await gate.SetAsync(Allow("builder", Call.Run, "machine", pattern: "npm *"), s.Root, Ct);   // the broader always
+        var timed = Allow("builder", Call.Run, Repo, clock.Now.AddHours(1), pattern: "npm publish *");
+        Assert.Equal(Refusal.Row, await Refused(gate.SetAsync(timed, s.Root, Ct)));   // never in place of the ask, even for root
+        var publish = Call.Running("builder", Repo, "a", [p => p is "npm *" or "npm publish *"]);
+        Assert.Equal("npm publish *", gate.With(publish, [timed]).Rule!.Pattern);   // the card is told it is beneath the ask
+        clock.Now = clock.Now.AddHours(2);
+        await gate.SetAsync(Allow("builder", Call.Run, "machine/other", pattern: "ls *"), s.Root, Ct);   // a write after the end: the sweep
+        Assert.Equal((Effect.Ask, "supervisor"), (gate.Decide(publish).Effect, gate.Decide(publish).Resolver));   // the restriction stands
+        Assert.Contains(gate.Standing().Rules, r => r.Effect == Effect.Ask && r.Pattern == "npm publish *");
+
+        var always = Allow("builder", Call.Run, Repo, pattern: "make docs *");
+        await gate.SetAsync(always, s.Root, Ct);
+        var downgrade = always with { Until = clock.Now.AddHours(1) };
+        Assert.Equal(Refusal.Row, await Refused(gate.SetAsync(downgrade, s.Root, Ct)));
+        Assert.Null(gate.Standing().Rules.Single(r => r.Pattern == "make docs *").Until);
+        Assert.Equal(Effect.Allow, gate.With(Call.Running("builder", Repo, "a", [p => p == "make docs *"]), [downgrade]).Effect);   // already allowed: nothing to add
+    }
+
+    [Fact]
+    public async Task A_non_root_writers_timed_write_over_a_same_key_deny_is_refused_and_the_deny_stands()
+    {
+        var gate = s.Policy(clock);
+        await gate.SetAsync(Allow("writer", Acts.Grant, "machine"), s.Root, Ct);
+        await gate.SetAsync(new("helper", Call.Run, "rm *", "machine", null, Effect.Deny, null, default, ""), s.Root, Ct);
+        await Refused(gate.SetAsync(Allow("helper", Call.Run, "machine", clock.Now.AddHours(1), pattern: "rm *"), Agent("writer"), Ct));
+        Assert.Contains(gate.Standing().Rules, r => r.Effect == Effect.Deny && r.Pattern == "rm *");
+    }
 }

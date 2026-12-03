@@ -112,6 +112,16 @@ public class ActTests
     }
 
     [Fact]
+    public async Task A_session_rule_whose_session_is_not_open_in_the_ledger_is_gone_after_the_next_start()
+    {
+        using var s = new Scratch();
+        using (var first = s.Work())
+            await first.Access.SetAsync(new Rule("builder", Acts.Configure, null, "machine/r", null, Effect.Allow, null, default, "", Session: "s-exited"), first.Actors.Root, Ct);   // its exit was never written: a kill between the two
+        using var again = s.Work();
+        Assert.DoesNotContain(again.Access.Standing().Rules, r => r.Session is not null);
+    }
+
+    [Fact]
     public async Task A_card_for_an_asker_whose_session_the_ledger_does_not_hold_offers_no_session_grant()
     {
         using var s = new Scratch();

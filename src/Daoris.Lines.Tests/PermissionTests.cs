@@ -188,6 +188,29 @@ public class PermissionTests
         await free;
     }
 
+    [Fact]
+    public async Task Each_answer_a_card_may_offer_is_tried_as_it_would_be_written_so_one_a_same_key_ask_would_leave_unchanged_is_hidden_and_one_that_would_replace_it_is_not()
+    {
+        using var world = new World();
+        var clock = new SystemClock();
+        var actors = new Actors(world.Scratch.Sub("gate-actors"), clock);
+        var asker = actors.Mint(ActorKind.Agent, null, new ActorScope("builder", Session: "s-1"));
+        const string Place = "machine/ws/repo";
+        async Task<IReadOnlyList<string>> HiddenWith(string at)
+        {
+            var gate = new Gate(world.Scratch.Sub("gate-" + at.Replace('/', '-')), clock);
+            await gate.SetAsync(new Rule("builder", Call.Run, "make docs", at, null, Effect.Ask, "supervisor", default, ""), actors.Root, World.Bound);
+            var call = Call.Running("builder", Place, "a", [p => p == "make docs"], asker.Session);
+            return RoleAsk.Suggested(gate, call, "builder", ["make docs"], Place).Hidden!;
+        }
+        var atRepo = await HiddenWith(Place);   // the ask sits where the repository's always would land: that answer replaces it
+        Assert.DoesNotContain("always@machine/ws/repo", atRepo);
+        Assert.All(new[] { "session@machine/ws/repo", "for@machine/ws/repo", "always@machine/ws", "always@machine" }, hidden => Assert.Contains(hidden, atRepo));   // each changes nothing
+        var atMachine = await HiddenWith("machine");   // here only the everywhere answer replaces it
+        Assert.DoesNotContain("always@machine", atMachine);
+        Assert.All(new[] { "always@machine/ws/repo", "always@machine/ws", "for@machine/ws/repo" }, hidden => Assert.Contains(hidden, atMachine));
+    }
+
     [Theory]
     [InlineData("YES", VerdictKind.AllowOnce)]
     [InlineData("NO", VerdictKind.Deny)]

@@ -148,6 +148,15 @@ public class HolderRowsTests
     }
 
     [Fact]
+    public void A_card_leaves_out_each_answer_the_suggestion_lists_as_changing_nothing()
+    {
+        var asked = new Question("line:l:ask-1", "m", null, true, "w", "on", "off", "line/l", "door", T.AddHours(1), "l")
+            { ActKind = Call.Run, Places = "build", Evidence = "x", AskerActor = "builder", Place = "machine/ws/repo", Suggestion = new("builder", ["x"]) { Hidden = ["for@machine/ws/repo", "always@machine/ws"] } };
+        var card = WorkRows.QuestionRows([new QuestionState("q1", "q1", asked, "root", null, [], null, 1, T, null, null)], id => new Words("actor." + id), _ => true, _ => true, _ => [], _ => true)[0];
+        Assert.Equal(["yes", "session", "always-repository", "always-machine", "no"], card.Acts.Select(a => a.Verb));
+    }
+
+    [Fact]
     public void An_evidence_well_past_its_bound_is_captioned_by_what_is_decided_on_and_says_how_long_it_was_a_commit_to_land_a_piece_or_what_was_asked_to_run()
     {
         var asked = new Question("asker", "m", null, true, "w", "y", "n", "there", "read", T.AddHours(1), "a1") { Evidence = new string('x', 100), EvidenceLength = 70_000, AskerActor = "builder" };
