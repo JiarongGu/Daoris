@@ -141,51 +141,23 @@ public class PortTests
     }
 
     [Fact]
-    public async Task A_lines_ask_after_the_supervisor_answered_its_last_is_a_new_question_since_a_line_reads_no_answer()
-    {
-        using var s = new Scratch();
-        Cast(s, "supervisor", "machine");
-        var work = s.Work();
-        var supervision = new SupervisorQuestions(work, clock: new FakeClock());
-        await supervision.AskAsync("builder", "l1", "two turns, no commit", Ct);
-        var first = new QuestionId(Id((await Rows.Of(work, "question", 1)).Values.Single()));
-        await work.BindAsync(first);
-        await work.AnswerAsync(first, Outcome.Pass, "noted", work.Holder(), Ct);
-        await supervision.AskAsync("builder", "l1", "the provider kept failing", Ct);
-        Assert.Equal(2, work.Bus.Journal().Count(p => p.Kind == "question.asked@1"));
-    }
-
-    [Fact]
-    public async Task A_line_asks_the_supervisor_cast_at_the_place_of_the_repository_its_quest_works_in()
-    {
-        using var s = new Scratch();
-        Cast(s, "supervisor", "machine/r");
-        var work = s.Work();
-        var quest = await work.PublishAsync(await work.AskAsync("add a note", [], Ct), new RepoId("r"), "the note", "add it", Ct);
-        var supervision = new SupervisorQuestions(work, new Places(OfRepo: r => $"machine/{r.Value}"), new FakeClock());
-
-        Assert.NotNull(await supervision.AskAsync("builder", quest.Value, "two turns, no commit", Ct));
-        Assert.Null(await supervision.AskAsync("builder", "no-such-line", "two turns, no commit", Ct));   // a line of no quest here stands at the machine
-    }
-
-    [Fact]
-    public async Task A_line_asks_the_supervisor_only_when_someone_holds_it_and_its_builder_never_answers_for_it()
+    public async Task A_say_nobody_holds_waits_vacant_and_its_exit_is_the_owners_card_and_while_a_supervisor_holds_it_it_is_agents_talk_that_a_maker_never_answers()
     {
         using var s = new Scratch();
         var work = s.Work();
         var builder = work.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("builder"));
-        var supervision = new SupervisorQuestions(work, clock: new FakeClock(), makersOf: _ => [builder.Id]);
-        Assert.Null(await supervision.AskAsync("builder", "l1", "two turns, no commit", Ct));
+        var line = work.Actors.Mint(ActorKind.Job, null, false, new ActorScope("lines", "l1"));
+        Question Say(string words) => new("line:l1", "none", "supervisor", false, $"builder: {words}", "the builder is told you agree and goes on", "the builder is told you do not, and waits for your word in its line",
+            "line/l1", "", new FakeClock().Now.AddDays(30), $"l1/say-{Guid.NewGuid():N}") { Place = "machine", Makers = [builder.Id], ActKind = Question.Say, Evidence = words };
         File.WriteAllText(Path.Combine(s.Path, "casting.json"), """{"roles":[],"vacancyHours":0}""");   // a vacancy whose exit comes at once
-        var told = await supervision.TellAsync("builder", "l1", "the gate names a file this change removes", Ct);   // a builder's say waits on no holder: its exit is the owner's card
+        var told = (await work.AskAsync(Say("the gate names a file this change removes"), line, Ct)).Value;   // a builder's say waits on no holder: its exit is the owner's card
         var (said, card) = (await Rows.Of(work, "question", 3), $"question/{told}");   // the card, who was tried, and the words; the exit's lead, then what was tried
         Assert.Equal((Daoris.Kernel.Rows.RowState.NeedsYou, "work.kind.line.say", "work.say.exit", true, Daoris.Kernel.Rows.Shape.Card, 2, "the gate names a file this change removes"),
             (said[card].State, said[card].Title.Words!.Key, said[card].Detail!.Words!.Key, said[card].Detail!.Words!.Times!.ContainsKey("since"), said[card].Shape, said[card].Acts.Count, said[$"evidence/{told}"].Title.Authored));
         Cast(s, "supervisor", "machine");
-        var id = new QuestionId((await supervision.AskAsync("builder", "l1", "two turns, no commit", Ct))!);
-        var talk = await supervision.TellAsync("builder", "l1", "and another thing", Ct) is var held ? (await Rows.Of(work, "question", 6))[$"question/{held}"] : null!;   // while a supervisor holds it, it is agents' talk
+        var id = await work.AskAsync(Say("and another thing"), line, Ct);
+        var talk = (await Rows.Of(work, "question", 6))[$"question/{id.Value}"];   // while a supervisor holds it, it is agents' talk
         Assert.Equal((Daoris.Kernel.Rows.Shape.Fold, null, "work.kind.line.say"), (talk.Shape, talk.Detail, talk.Title.Words!.Key));
-        Assert.Equal("role.supervisor", (await Rows.Of(work, "request", 2)).Values.First().WaitsOn!.Words!.Parts!["who"].Parts!["role"].Key);   // its request says who answers
         await work.BindHolderAsync(id, builder.Id, work.Unanswered().Single(q => q.Id == id.Value).Holder!, Ct);   // even a maker bound as the holder
         var refused = await Assert.ThrowsAsync<WorkRefusedException>(() => work.AnswerAsync(id, Outcome.Pass, "fine", builder, Ct));
         Assert.Equal("work.refused.own-work", refused.Reason.Key);

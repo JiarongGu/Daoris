@@ -107,7 +107,7 @@ public class MovesTests
         using var world = new World(second: true);
         world.Accounts.Record(world.B!, new Daoris.Agents.Used(world.Clock.Now, [new WindowUse("five_hour", 0.5, null)]));   // a has the room: the line starts there
         var line = await world.Start("Think", "Only think about it.");
-        await world.Until(line, f => f.OfType<Asked>().Any(), "two commitless turns");
+        await world.Until(line, f => f.OfType<Requested>().Any(), "two commitless turns");
         world.Delivery.Inject(new Red("checks", "b.txt is wrong."));
         await world.Until(line, f => f.OfType<TurnEnded>().Count() == 3, "the red's turn");
         await world.Lines.SayAsync(line, "stub:limit", Level.Ordinary, world.Actors.Owner, Bound);   // this turn ends limited
@@ -222,12 +222,12 @@ public class MovesTests
         }
         await Failures(TimeSpan.FromMinutes(1), 2);
         await Failures(TimeSpan.FromMinutes(4), 3);
-        Assert.Empty(world.Supervision.Asked);
+        Assert.Empty(world.Facts(line).OfType<Requested>());
         await world.UntilDue(line, world.Clock.Now + TimeSpan.FromMinutes(16));
         world.Clock.Now += TimeSpan.FromMinutes(16);
         await world.Until(line, f => f.OfType<PartOpened>().Count() == 2, "the part opened at last");
 
-        Assert.Equal(("builder", line), Assert.Single(world.Supervision.Asked));
+        Assert.Single(world.Facts(line).OfType<Requested>(), r => r.Kind == "place");
         Assert.Equal("restart", world.Facts(line).OfType<PartOpened>().Last().Why);
     }
 
@@ -252,7 +252,7 @@ public class MovesTests
     {
         using var world = new World();
         var line = await world.Start("Think", "Only think about it.");
-        await world.Until(line, f => f.OfType<Asked>().Any(), "two commitless turns");
+        await world.Until(line, f => f.OfType<Requested>().Any(), "two commitless turns");
         world.Accounts.Switch(world.A, false);
         await world.Lines.HandOverAsync(line, TestAgents.StubQuiet, world.Actors.Owner, Bound);   // no account of it is ready
         await world.Lines.SayAsync(line, "stub:say hello", Level.Ordinary, world.Actors.Owner, Bound);
@@ -271,7 +271,7 @@ public class MovesTests
         using var world = new World(second: true);
         world.Accounts.Record(world.B!, new Daoris.Agents.Used(world.Clock.Now, [new WindowUse("five_hour", 0.5, null)]));
         var line = await world.Start("Think", "Only think about it.");
-        await world.Until(line, f => f.OfType<Asked>().Any(), "two commitless turns");
+        await world.Until(line, f => f.OfType<Requested>().Any(), "two commitless turns");
         await world.Lines.SayAsync(line, "stub:hold stub:limit", Level.Ordinary, world.Actors.Owner, Bound);   // a turn that ends limited, once released
         await world.Until(line, f => f.OfType<Delivered>().Count() == 2, "the turn running");
         await world.Lines.HandOverAsync(line, TestAgents.StubQuiet, world.Actors.Owner, Bound);
@@ -320,7 +320,7 @@ public class MovesTests
         log.Append(new Sending(2));
 
         world.Reopen();
-        await world.Until(line, f => f.OfType<Asked>().Any(), "the turns after the restart");
+        await world.Until(line, f => f.OfType<Requested>().Any(), "the turns after the restart");
 
         var facts = world.Facts(line);
         Assert.DoesNotContain(facts.OfType<TurnEnded>(), t => t.Last.Contains("half sent", StringComparison.Ordinal));

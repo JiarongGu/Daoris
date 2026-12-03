@@ -52,7 +52,7 @@ public class SessionActsTests
     public void A_part_says_what_it_does_now_offers_stop_while_it_runs_and_its_output_is_its_last_message_of_a_turn()
     {
         var running = LineRows.Describe("q", Of(Open)).ToList();
-        var asking = LineRows.Describe("q", Of(Open, new OwnerAsked("question/1"))).Single(r => r.Kind == "part");
+        var asking = LineRows.Describe("q", Of(Open, new Requested("grant", "question/1"))).Single(r => r.Kind == "part");
         var ended = LineRows.Describe("q", Of(Open, new TurnEnded(1, "all done"), new PartEnded(1, "Done"))).ToList();
 
         var part = running.Single(r => r.Kind == "part");
@@ -179,7 +179,7 @@ public class SessionPressTests
         Assert.Empty(world.Facts(line).OfType<Sending>());   // no new turn now
 
         File.WriteAllText(Path.Combine(world.StubHome, "release"), "");
-        await world.Until(line, f => f.OfType<Asked>().Any(), "the turns after the finish");
+        await world.Until(line, f => f.OfType<Requested>().Any(), "the turns after the finish");
         Assert.Null((await world.Lines.Rows.PressAsync(Of(row, "finish"), Bound)).Refusal);   // again, on the idle line: nothing starts
 
         var facts = world.Facts(line);
@@ -196,7 +196,7 @@ public class SessionPressTests
         var line = await world.Start("Wait", "stub:wait");
         await world.Lines.SayAsync(line, "look at the second file", Level.Ordinary, world.Actors.Owner, Bound);
         Assert.Null((await world.Lines.Rows.PressAsync(Of($"word/{line.Value}/1", "send-now"), Bound)).Refusal);
-        await world.Until(line, f => f.OfType<Asked>().Any(), "the turns after the word");
+        await world.Until(line, f => f.OfType<Requested>().Any(), "the turns after the word");
 
         world.Reopen();
         await world.Until(line, f => f.OfType<TurnEnded>().Any(t => t.Part == 3), "the turn after the restart");
@@ -253,7 +253,7 @@ public class SessionPressTests
         using var world = new World(second: true);
         world.Pick = world.A;   // the owner's pick: a limit never leaves it by itself
         var line = await world.Start("Think", "Only think about it.");
-        await world.Until(line, f => f.OfType<Asked>().Any(), "two commitless turns");
+        await world.Until(line, f => f.OfType<Requested>().Any(), "two commitless turns");
         await world.Lines.SayAsync(line, "stub:limit", Level.Ordinary, world.Actors.Owner, Bound);   // this turn ends limited
         var row = await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.Offers("go-on"));
 

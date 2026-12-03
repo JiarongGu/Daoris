@@ -58,7 +58,7 @@ public class LinesTests
         var landed = await World.RowWhere(world.Lines.Rows, r => r.Kind == "change" && r.Class == "file" && r.Subject == line.Value);   // read from the landed commit, its copy returned
         Assert.Equal(("b.txt", 1L), (landed.Title.Authored, landed.Figures!["added"]));
         await world.Until(line, _ => world.Repo.Git("branch", "--list", line.Value).Trim() == "", "the landed line's branch removed");
-        Assert.Contains("q0", world.Supervision.Took);   // the landing withdrew the builder's say still open
+        Assert.Equal("withdrawn by its asker", (await world.Work.AnsweredAsync(new QuestionId(world.Questions(line).Single()), Bound)).Words);   // the landing withdrew the builder's say still open
     }
 
     [Theory]
@@ -106,13 +106,12 @@ public class LinesTests
     {
         using var world = new World();
         var line = await world.Start("Think", "Only think about it.");
-        await world.Until(line, f => f.OfType<Asked>().Any(), "the line's wait");
+        await world.Until(line, f => f.OfType<Requested>().Any(), "the line's wait");
 
         var facts = world.Facts(line);
         Assert.Equal((2, 1), (facts.OfType<TurnEnded>().Count(), facts.OfType<Delivered>().Count()));
         Assert.Equal(Line.NudgeKey, facts.OfType<Said>().Single(s => s.By == "lines").Key);   // one nudge, which its story line words by what it reminded of
-        Assert.Equal(("builder", line), Assert.Single(world.Supervision.Asked));
-        Assert.False(facts.OfType<Asked>().Single().Supervised);
+        Assert.Null(Assert.Single(facts.OfType<Requested>()).Question);   // nobody is seated: said at once, and nothing is put to Work
         Assert.Equal("2", world.Turns(line));   // nothing went on silently after the ask
 
         var opening = facts.OfType<TurnEnded>().First().Last;   // the stub echoes the first prompt
@@ -129,7 +128,7 @@ public class LinesTests
 
         await world.Lines.SayAsync(line, "think some more", Level.Ordinary, world.Actors.Owner, Bound);   // the supervisor is asked once for a streak of commitless turns
         await world.Until(line, f => f.OfType<Settled>().Count() == 3, "a third commitless turn, dealt with");
-        Assert.Single(world.Supervision.Asked);
+        Assert.Single(world.Facts(line).OfType<Requested>());
         Assert.Equal("lines.waits.nobody", (await World.RowWhere(world.Lines.Rows, r => r.Kind == "line")).WaitsOn!.Words!.Key);   // still said, though not asked again
     }
 
@@ -184,7 +183,7 @@ public class LinesTests
     public async Task A_reds_long_findings_are_capped_on_the_line_and_the_rest_is_in_a_file_the_word_names_and_a_builder_that_commits_nothing_after_it_reaches_the_owner_by_a_deadline()
     {
         using var world = new World(declaration: """{ "delivery": { "readers": { "families": ["nobody"] } } }""");   // a requirement nobody answers: the run waits on it, so it cannot land before the red
-        world.Supervision.Held = true;
+        world.Supervised = true;
         File.WriteAllText(Path.Combine(world.Scratch.Sub("work"), "casting.json"), """{"roles":[],"turnMinutes":5}""");   // a holder's turn is five minutes
         var line = await world.Start("Add b", "stub:build b.txt feature");
         await world.Until(line, f => f.OfType<Settled>().Any(), "the first turn's end");
@@ -197,8 +196,8 @@ public class LinesTests
         Assert.Equal((false, true, true), (word.Contains(file), LineState.Of(world.Facts(line).Select(f => (world.Clock.Now, f))).Words.Single(w => w.By == "delivery").Words.Contains(file), File.ReadAllText(file).Length >= 10_000));   // the builder is told the file, no row shows it
 
         // The run waits on the builder, which ends its turns with no commit: nudged once, then its supervisor is asked, and the line waits for its holder's turn.
-        await world.Until(line, f => f.OfType<Asked>().Any(), "the supervisor asked");
-        var until = world.Facts(line).OfType<Asked>().Single().Until!.Value;
+        await world.Until(line, f => f.OfType<Requested>().Any(), "the supervisor asked");
+        var until = world.Facts(line).OfType<Requested>().Single().Until!.Value;
         var row = await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.Deadline is not null);
         Assert.Equal(("lines.waits.supervisor", (DateTimeOffset?)until, world.Clock.Now.AddMinutes(5)), (row.WaitsOn!.Words!.Key, row.Deadline, until));
         world.Lines.Options.Bus!.Wake("line.due@1", line.Value, world.Clock.Now.AddMinutes(1), world.Actors.Mint(ActorKind.Job, null, false, new ActorScope("lines")));   // a sooner wake takes the line's one timer
@@ -229,7 +228,7 @@ public class LinesTests
     {
         using var world = new World();
         var line = await world.Start("Talk", "stub:twice first|second");
-        await world.Until(line, f => f.OfType<Asked>().Any(), "two commitless turns");
+        await world.Until(line, f => f.OfType<Requested>().Any(), "two commitless turns");
         Assert.Equal("second", world.Facts(line).OfType<TurnEnded>().First().Last.Trim());   // a call between two messages ends the first
 
         await world.Lines.SayAsync(line, "stub:say " + new string('y', 5_000), Level.Ordinary, world.Actors.Owner, Bound);
@@ -280,7 +279,7 @@ public class LinesTests
         Assert.IsType<Decision.Wait>(Decider.Decide(Of([open, .. ended(), new Submitted("c")]), Trigger.TurnEnded));   // a commit: the run no longer waits on the build
         Assert.IsType<Decision.Nudge>(Decider.Decide(Of([open, .. ended()]), Trigger.TurnEnded));
         Assert.Equal(new Decision.Ask("builder"), Decider.Decide(Of([open, .. ended(), .. ended()]), Trigger.TurnEnded));
-        Assert.IsType<Decision.Wait>(Decider.Decide(Of([open, .. ended(), .. ended(), new Asked("builder", false), .. ended()]), Trigger.TurnEnded));   // asked once for the streak
+        Assert.IsType<Decision.Wait>(Decider.Decide(Of([open, .. ended(), .. ended(), new Requested("stall"), .. ended()]), Trigger.TurnEnded));   // asked once for the streak
         LineFact[] red(string about) => [new Said(1, "red", Level.Ordinary, "delivery", "red:1", Commit: about), new Sending(1), new Delivered(1), .. ended()];
         Assert.IsType<Decision.Nudge>(Decider.Decide(Of([open, new Submitted("c1"), .. red("c1")]), Trigger.TurnEnded));   // a red said: the run waits on the build again
         Assert.IsType<Decision.Wait>(Decider.Decide(Of([open, new Submitted("c1"), new Submitted("c2"), .. red("c1")]), Trigger.TurnEnded));   // a stale red marks nothing of the next candidate

@@ -103,57 +103,6 @@ sealed class FlakyAgents(Func<IAgents> inner) : IAgents
     public Task<InquiryAnswer> InquireAsync(Inquiry inquiry, CancellationToken ct) => Inquiries.AskAsync(this, inquiry, ct);
 }
 
-/// <summary>The build role's supervisor, scripted: nobody unless Held; a held supervisor's answer is what the test gives (Answer). As Work does, an ask
-/// about something returns the question asked before about it until the line takes that one, and a say is its own question whoever holds the role (one
-/// nobody holds waits for its exit); Took holds what the line took.</summary>
-sealed class RecordingSupervision : ISupervision
-{
-    readonly List<(string Role, LineId Line)> asked = [];
-    readonly List<TaskCompletionSource<HolderAnswer>> open = [];
-    readonly Dictionary<string, string> about = [];
-    readonly HashSet<string> took = [];
-
-    public bool Held { get; set; }
-
-    /// <summary>What was asked so far, copied under the lock the asks are written under: a part's task may be asking as a test reads.</summary>
-    public IReadOnlyList<(string Role, LineId Line)> Asked { get { lock (asked) return [.. asked]; } }
-
-    public IReadOnlyCollection<string> Took { get { lock (asked) return [.. took]; } }
-
-    public Task<string?> AskAsync(string role, string line, string question, CancellationToken ct, string? about = null)
-    {
-        lock (asked)
-        {
-            asked.Add((role, new LineId(line)));
-            if (!Held) return Task.FromResult<string?>(null);
-            if (about is not null && this.about.TryGetValue($"{line}/{about}", out var same) && !took.Contains(same)) return Task.FromResult<string?>(same);
-            open.Add(new(TaskCreationOptions.RunContinuationsAsynchronously));
-            var id = "q" + (open.Count - 1);
-            if (about is not null) this.about[$"{line}/{about}"] = id;
-            return Task.FromResult<string?>(id);
-        }
-    }
-
-    public Task<string?> TellAsync(string role, string line, string words, CancellationToken ct) { lock (asked) { open.Add(new(TaskCreationOptions.RunContinuationsAsynchronously)); return Task.FromResult<string?>("q" + (open.Count - 1)); } }
-
-    public Task<HolderAnswer> AnsweredAsync(string question, CancellationToken ct)
-    {
-        lock (asked) return open[int.Parse(question[1..], System.Globalization.CultureInfo.InvariantCulture)].Task.WaitAsync(ct);
-    }
-
-    public Task TakeAsync(string line, string question, CancellationToken ct)
-    {
-        lock (asked) took.Add(question);
-        return Task.CompletedTask;
-    }
-
-    /// <summary>The supervisor (or the actor named, the owner at the question's exit) answers the last question asked.</summary>
-    public void Answer(Outcome outcome, string words, string? by = null)
-    {
-        lock (asked) open.LastOrDefault()?.TrySetResult(new HolderAnswer(outcome, words, by));
-    }
-}
-
 /// <summary>A scratch repository `r` on `main`, the real copies, delivery and work over it, the stub agent behind an account, and lines.</summary>
 sealed class World : IDisposable
 {
@@ -171,7 +120,12 @@ sealed class World : IDisposable
     string Locate(string name) => name == "other" ? (other ??= Repo.Seeded(otherScratch, null, null)).Folder : Repo.Folder;
     public readonly FakeClock Clock = new();
     public readonly Repo Repo;
-    public readonly RecordingSupervision Supervision = new();
+    /// <summary>Whether the supervisor role is seated for the lines (nobody holds it in Work, so what a line asks it stands vacant: the owner answers).</summary>
+    public bool Supervised { get; set; }
+    /// <summary>The supervisor's questions the line asked, in order.</summary>
+    public IReadOnlyList<string> Questions(LineId line) => [.. Facts(line).Select(f => f switch { Requested { Kind: not "grant", Question: { } q } => q, Called { Question: { } q } => q, _ => null }).OfType<string>()];
+    /// <summary>The owner answers the line's last question to the supervisor (the owner's answer is the question's exit).</summary>
+    public Task Answer(LineId line, Outcome outcome, string words) => Work.AnswerAsync(new QuestionId(Questions(line)[^1]), outcome, words, Actors.Owner, Bound);
     public Accounts Accounts { get; private set; }
     int hosts;
     public readonly AccountId A;
@@ -237,10 +191,10 @@ sealed class World : IDisposable
         Work = new FlakyWork(work);
         Lines = new Lines(new LinesOptions(Work, Delivery, Copies, Flaky, Scratch.Sub("lines-state"), TestAgents.Stub, work.Actors)
         {
-            Clock = Clock, Supervision = Supervision, Trailer = Trailer, Bus = work.Bus, Turn = () => work.Turn,
+            Clock = Clock, Trailer = Trailer, Bus = work.Bus, Turn = () => work.Turn,
             AccountName = id => Accounts.List().Single(a => a.Id == id).Name,
             Accounts = new FleetAccounts(Accounts, _ => Pick),
-            Seats = new BuilderCastOver(() => BuilderCast, new Daoris.Work.Seats(work)),
+            Seats = new BuilderCastOver(() => BuilderCast, () => Supervised, new Daoris.Work.Seats(work)),
             Known = name => name is "other" or "r",
             Log = text => { lock (Logged) Logged.Add(text); LoggedSignal.Release(); },
         });
@@ -340,8 +294,8 @@ sealed class World : IDisposable
 }
 
 /// <summary>The builder role cast to what a test sets; every other role as the casting under it says.</summary>
-sealed class BuilderCastOver(Func<Seat?> builder, ISeats inner) : ISeats
+sealed class BuilderCastOver(Func<Seat?> builder, Func<bool> supervised, ISeats inner) : ISeats
 {
     public string PlaceOf(RepoId repo) => inner.PlaceOf(repo);
-    public Seat? Of(string role, RepoId repo) => role == CastRoles.Builder && builder() is { } row ? row : inner.Of(role, repo);
+    public Seat? Of(string role, RepoId repo) => role == CastRoles.Builder && builder() is { } row ? row : role == "supervisor" && supervised() ? new Seat(role, "machine", "stub", "any") : inner.Of(role, repo);
 }

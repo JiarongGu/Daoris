@@ -60,7 +60,7 @@ public class FlowTests
         await World.RowWhere(world.WorkRows("quest"), r => r.State == RowState.Done);
         await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.State == RowState.Done);
         await World.RowWhere(world.Lines.Rows, r => r.Kind == "story" && r.Title.Words?.Key == "lines.story.unchanged");
-        Assert.Empty(world.Supervision.Asked);
+        Assert.Empty(world.Facts(line).OfType<Requested>());
     }
 
     [Fact]
