@@ -11,13 +11,13 @@ public class PlacesTests
         new(id, kind, 1, Text.Written(id), null, state, null, Noon.AddMinutes(minutes), null, [], new Evidence("read", Noon, null), children, shape, subject);
 
     /// <summary>Lines in each state; the owner's question about line a (it waits on the same thing the line does); a question held by a role; and what stands under or
-    /// beside a line (its run and part, a copy slot, an ask, an account), none of which is a conversation.</summary>
+    /// beside a line (its landing and part, a copy slot, an ask, an account), none of which is a conversation.</summary>
     static IReadOnlyList<Row> Rows() =>
     [
         Of("line/a", "line", RowState.NeedsYou, 1, subject: "a"), Of("line/b", "line", RowState.Working, 2, subject: "b"), Of("line/c", "line", RowState.Done, 3, subject: "c"),
         Of("line/d", "line", RowState.Failed, -90, subject: "d"), Of("line/e", "line", RowState.NeedsYou, 5, subject: "e"),
         Of("question/1", "question", RowState.NeedsYou, 4, Shape.Card, "a"), Of("question/2", "question", RowState.Waiting, 4, Shape.Card, "b"),
-        Of("b", "run", RowState.Working, 2, Shape.Run, "b"), Of("part/b/1", "part", RowState.Working, 2), Of("slot/1", "copy", RowState.Working, 2),
+        Of("b", "landing", RowState.Working, 2, Shape.Landing, "b"), Of("part/b/1", "part", RowState.Working, 2), Of("slot/1", "copy", RowState.Working, 2),
         Of("ask/1", "ask", RowState.Working, 2), Of("acct", "account", RowState.Waiting), Of("composer/ask", "composer", RowState.Idle, 0, Shape.Form),
     ];
 

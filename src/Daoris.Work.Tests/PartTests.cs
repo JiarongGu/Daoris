@@ -43,7 +43,7 @@ public class PartTests
     }
 
     [Fact]
-    public async Task A_part_is_refused_where_it_would_close_a_cycle_through_its_chain_and_a_title_another_quest_has_is_refused_before_it_is_asked()
+    public async Task A_part_is_refused_where_it_would_close_a_cycle_through_its_chain_and_a_title_another_session_has_is_refused_before_it_is_asked()
     {
         using var s = new Scratch();
         var (work, asker) = await Asker(s);
@@ -61,7 +61,7 @@ public class PartTests
 
 
     [Fact]
-    public async Task A_kill_between_the_quest_and_its_request_is_mended_when_the_reply_is_awaited_and_a_close_cut_short_after_the_ledger_is_finished_by_its_retry()
+    public async Task A_kill_between_the_session_and_its_request_is_mended_when_the_reply_is_awaited_and_a_close_cut_short_after_the_ledger_is_finished_by_its_retry()
     {
         using var s = new Scratch();
         var (work, asker) = await Asker(s);

@@ -12,63 +12,63 @@ public class DeliveryTests
     static CancellationToken Bound => Rig.Bound;
 
     [Fact]
-    public void A_second_land_for_the_same_session_is_ignored_and_never_resets_what_the_run_folded()
+    public void A_second_land_for_the_same_session_is_ignored_and_never_resets_what_the_landing_folded()
     {
-        var run = RunState.Of([(default, new Land("r", "main")), (default, new Submitted(new Candidate("abcdef0123", "tree", "change"))), (default, new Land("r", "other"))], _ => null);
-        Assert.Equal(("main", "abcdef0123"), (run.Land.Line, run.Candidate?.Commit));
+        var landing = LandingState.Of([(default, new Land("r", "main")), (default, new Submitted(new Candidate("abcdef0123", "tree", "change"))), (default, new Land("r", "other"))], _ => null);
+        Assert.Equal(("main", "abcdef0123"), (landing.Land.Line, landing.Candidate?.Commit));
     }
 
     [Fact]
     public async Task A_candidate_with_no_requirement_lands_and_the_copy_stays_the_sessions_to_return()
     {
         using var rig = new Rig(max: 2);
-        var (run, commit) = await rig.Build("work", "b.txt", "feature\n");
-        await rig.Delivery.LandAsync(run, Rig.Id, commit, Bound);
+        var (session, commit) = await rig.Build("work", "b.txt", "feature\n");
+        await rig.Delivery.LandAsync(session, Rig.Id, commit, Bound);
         await rig.Delivery.LookAsync(Bound);
 
-        Assert.Equal(Step.Done, rig.Delivery.Judge(run).Step);
+        Assert.Equal(Step.Done, rig.Delivery.Judge(session).Step);
         Assert.Equal(Landing.Landed, (await rig.Slots.IsOnAsync(Rig.Id, commit, "main", Bound)).Answer);
         Assert.True(File.Exists(Path.Combine(rig.Repo.Folder, "b.txt")));
-        var facts = await rig.Facts(run, 3);
+        var facts = await rig.Facts(session, 3);
         Assert.Equal([typeof(Land), typeof(Submitted), typeof(Landed)], facts.Select(f => f.GetType()));   // the first candidate writes what the act is for; nothing is taken or returned here
         Assert.Equal(("r", "main"), (((Land)facts[0]).Repo, ((Land)facts[0]).Line));
         Assert.Equal(commit, ((Landed)facts[2]).Witness);
         Assert.Equal(commit, ((Submitted)facts[1]).Candidate.Commit);
         Assert.Contains("refs/heads/work", rig.Repo.Git("worktree", "list", "--porcelain"));   // Delivery never returns a copy: the branch is still checked out in the session's
         var row = Assert.Single(await rig.Rows(1));
-        Assert.Equal((RowState.Done, "work", false), (row.State, row.Subject, rig.Delivery.Gone(run.Value)));   // the run names its quest by Subject; its own words head the card
+        Assert.Equal((RowState.Done, "work", false), (row.State, row.Subject, rig.Delivery.Gone(session.Value)));   // the landing names its session by Subject; its own words head the card
         var next = await rig.Build("next", "n.txt", "n\n");
         await rig.Delivery.LandAsync(next.Run, Rig.Id, next.Commit, Bound);   // another landing keeps the rows from being empty
         rig.Clock.Now += TimeSpan.FromDays(1) + TimeSpan.FromMinutes(1);
-        Assert.Equal((false, true), ((await rig.Rows(1)).Any(r => r.Id == run.Value), rig.Delivery.Gone(run.Value)));   // a day after it finished its row is gone, and a question about it with it
+        Assert.Equal((false, true), ((await rig.Rows(1)).Any(r => r.Id == session.Value), rig.Delivery.Gone(session.Value)));   // a day after it finished its row is gone, and a question about it with it
     }
 
     [Fact]
     public async Task A_commit_landed_again_is_the_one_candidate_there_is_so_a_session_killed_after_its_commit_leaves_one_landing()
     {
         using var rig = new Rig();
-        var (run, commit) = await rig.Build("work", "b.txt", "feature\n");
-        await rig.Delivery.LandAsync(run, Rig.Id, commit, Bound);
-        await rig.Delivery.LandAsync(run, Rig.Id, commit, Bound);
+        var (session, commit) = await rig.Build("work", "b.txt", "feature\n");
+        await rig.Delivery.LandAsync(session, Rig.Id, commit, Bound);
+        await rig.Delivery.LandAsync(session, Rig.Id, commit, Bound);
 
-        Assert.Equal((1, 1), (rig.All(run).OfType<Land>().Count(), rig.All(run).OfType<Submitted>().Count()));
+        Assert.Equal((1, 1), (rig.All(session).OfType<Land>().Count(), rig.All(session).OfType<Submitted>().Count()));
     }
 
     [Fact]
     public async Task A_restart_in_the_middle_of_landing_ends_with_one_landing_and_one_witness()
     {
         using var rig = new Rig();
-        var (run, commit) = await rig.Build("work", "b.txt", "feature\n");
+        var (session, commit) = await rig.Build("work", "b.txt", "feature\n");
         rig.Repo.Commit("c.txt", "later\n", "line moves on");
-        await rig.Delivery.LandAsync(run, Rig.Id, commit, Bound);
+        await rig.Delivery.LandAsync(session, Rig.Id, commit, Bound);
         var merged = await rig.Slots.MergeToLineAsync(Rig.Id, commit, "main", Bound);   // what the process that died had done
 
         var again = rig.Open();
         await again.LookAsync(Bound);
         await again.LookAsync(Bound);
-        Assert.Equal(Step.Done, again.Judge(run).Step);
+        Assert.Equal(Step.Done, again.Judge(session).Step);
         Assert.Equal("4", rig.Repo.Git("rev-list", "--count", "main").Trim());   // base, the move, the work, one merge
-        var facts = await rig.Facts(run, 3);
+        var facts = await rig.Facts(session, 3);
         Assert.Equal([typeof(Land), typeof(Submitted), typeof(Landed)], facts.Select(f => f.GetType()));
         Assert.Equal(merged, ((Landed)facts[2]).Witness);
     }
@@ -101,43 +101,43 @@ public class DeliveryTests
     public async Task A_session_that_never_committed_has_no_landing_log_and_stopping_it_is_a_no_op_that_keeps_its_copy()
     {
         using var rig = new Rig(max: 1);
-        var run = new SessionId("first");
-        await rig.Take(run);
-        await rig.Delivery.StopAsync(run, "no longer wanted", Bound);
+        var session = new SessionId("first");
+        await rig.Take(session);
+        await rig.Delivery.StopAsync(session, "no longer wanted", Bound);
 
-        Assert.False(File.Exists(Path.Combine(rig.Scratch.Sub("state"), "landings", run.Value + ".jsonl")));
+        Assert.False(File.Exists(Path.Combine(rig.Scratch.Sub("state"), "landings", session.Value + ".jsonl")));
         Assert.Contains("refs/heads/first", rig.Repo.Git("worktree", "list", "--porcelain"));   // the session's own copy: Delivery returns none
     }
 
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task A_run_sent_back_by_a_press_tells_its_builder_who_pressed_and_never_the_owner_for_another_actor(bool owner)
+    public async Task A_landing_sent_back_by_a_press_tells_its_builder_who_pressed_and_never_the_owner_for_another_actor(bool owner)
     {
         using var rig = new Rig();
-        var (run, commit) = await rig.Build("work", "y.txt", "y\n");
-        await rig.Delivery.LandAsync(run, Rig.Id, commit, Bound);
+        var (session, commit) = await rig.Build("work", "y.txt", "y\n");
+        await rig.Delivery.LandAsync(session, Rig.Id, commit, Bound);
         var by = owner ? rig.Actors.Owner : rig.Actors.Mint(ActorKind.Agent, null, new ActorScope("assistant"));
         rig.Permits.Closers.Add(by.Id);
 
-        Assert.Null((await rig.Delivery.Rows.PressAsync(new Press(run.Value, "stop", null, null, by), Bound)).Refusal);
+        Assert.Null((await rig.Delivery.Rows.PressAsync(new Press(session.Value, "stop", null, null, by), Bound)).Refusal);
 
-        var findings = Assert.Single(rig.All(run).OfType<Red>()).Findings;
+        var findings = Assert.Single(rig.All(session).OfType<Red>()).Findings;
         Assert.Equal((owner, !owner), (findings.StartsWith("The owner stopped"), findings.StartsWith("assistant stopped")));
     }
 
     [Fact]
-    public async Task A_run_stop_sends_the_candidate_back_with_nothing_landed_so_it_needs_close_and_an_actor_without_it_is_refused()
+    public async Task A_landing_stop_sends_the_candidate_back_with_nothing_landed_so_it_needs_close_and_an_actor_without_it_is_refused()
     {
         using var rig = new Rig();
-        var (run, commit) = await rig.Build("work", "y.txt", "y\n");
-        await rig.Delivery.LandAsync(run, Rig.Id, commit, Bound);
+        var (session, commit) = await rig.Build("work", "y.txt", "y\n");
+        await rig.Delivery.LandAsync(session, Rig.Id, commit, Bound);
         var by = rig.Actors.Mint(ActorKind.Agent, null, new ActorScope("assistant"));
 
-        var refusal = (await rig.Delivery.Rows.PressAsync(new Press(run.Value, "stop", null, null, by), Bound)).Refusal!;
+        var refusal = (await rig.Delivery.Rows.PressAsync(new Press(session.Value, "stop", null, null, by), Bound)).Refusal!;
 
         Assert.Equal(("delivery.refused.permission", "close"), (refusal.Key, refusal.Args!["act"]));
-        Assert.Empty(rig.All(run).OfType<Red>());
+        Assert.Empty(rig.All(session).OfType<Red>());
     }
 
     [Fact]
@@ -155,33 +155,33 @@ public class DeliveryTests
             await rig.Delivery.LookAsync(Bound);
             Assert.Equal("", Repo.GitIn(remote.Path, "branch", "--list").Trim());   // no proof, no push
 
-            var (run, commit) = await rig.Build("work", "b.txt", "feature\n");
+            var (session, commit) = await rig.Build("work", "b.txt", "feature\n");
             rig.Repo.Git("remote", "set-url", "origin", rig.Scratch.Sub("nowhere.git"));
-            await rig.Delivery.LandAsync(run, Rig.Id, commit, Bound);
+            await rig.Delivery.LandAsync(session, Rig.Id, commit, Bound);
             await rig.Delivery.LookAsync(Bound);
-            Assert.Equal((Step.Land, "push"), (rig.Delivery.Judge(run).Step, rig.Delivery.Judge(run).On));
+            Assert.Equal((Step.Land, "push"), (rig.Delivery.Judge(session).Step, rig.Delivery.Judge(session).On));
             Assert.Contains("delivery.waits.push", (await rig.Rows(2)).Select(r => r.WaitsOn?.Words?.Key));
 
             rig.Repo.Git("remote", "set-url", "origin", remote.Path);
             await rig.Delivery.LookAsync(Bound);
-            Assert.Equal(Step.Done, rig.Delivery.Judge(run).Step);
+            Assert.Equal(Step.Done, rig.Delivery.Judge(session).Step);
             Assert.Equal(rig.Repo.Git("rev-parse", "main").Trim(), Repo.GitIn(remote.Path, "rev-parse", "main").Trim());
         }
         finally { remote.Dispose(); }
     }
 
     [Fact]
-    public void A_run_row_is_headed_by_its_attempt_and_commit_names_its_session_by_Subject_and_stays_where_it_began()
+    public void A_landing_row_is_headed_by_its_attempt_and_commit_names_its_session_by_Subject_and_stays_where_it_began()
     {
         var t = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
         var taken = new Land("r", "main");
         var first = new Candidate("abcdef0123", "tree", "change");
-        var run = RunState.Of([(t, taken), (t.AddMinutes(1), new Submitted(first)), (t.AddMinutes(5), new Submitted(first with { Commit = "fedcba9876" }))], _ => null);
+        var landing = LandingState.Of([(t, taken), (t.AddMinutes(1), new Submitted(first)), (t.AddMinutes(5), new Submitted(first with { Commit = "fedcba9876" }))], _ => null);
 
-        var row = DeliveryRows.Describe("run-1", run, Judgement.Of(run, [new("checks")]), 0, []);
+        var row = DeliveryRows.Describe("landing-1", landing, Judgement.Of(landing, [new("checks")]), 0, []);
 
-        Assert.Equal(("run-1", "delivery.run.title", "2", "fedcba9"), (row.Subject, row.Title.Words!.Key, row.Title.Words.Args!["attempt"], row.Detail!.Words!.Args!["commit"]));
-        Assert.Equal(t.AddMinutes(1), row.Since);   // when its first candidate came: a step moves what it waits on, never where the run stands in the story
+        Assert.Equal(("landing-1", "delivery.landing.title", "2", "fedcba9"), (row.Subject, row.Title.Words!.Key, row.Title.Words.Args!["attempt"], row.Detail!.Words!.Args!["commit"]));
+        Assert.Equal(t.AddMinutes(1), row.Since);   // when its first candidate came: a step moves what it waits on, never where the landing stands in the story
         Assert.Equal(t.AddMinutes(5), row.Evidence.AsOf);
     }
 
@@ -191,15 +191,15 @@ public class DeliveryTests
         var t = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
         var taken = new Land("r", "main");
         var candidate = new Candidate("abc", "tree", "change");
-        (DateTimeOffset, RunFact) At(int minutes, RunFact fact) => (t.AddMinutes(minutes), fact);
+        (DateTimeOffset, LandingFact) At(int minutes, LandingFact fact) => (t.AddMinutes(minutes), fact);
         var requests = new Requests();
-        Waiting Judge(Need[] requirements, params (DateTimeOffset, RunFact)[] facts) => Judgement.Of(RunState.Of(facts, requests.Of), requirements);
+        Waiting Judge(Need[] requirements, params (DateTimeOffset, LandingFact)[] facts) => Judgement.Of(LandingState.Of(facts, requests.Of), requirements);
 
         Assert.Equal((Step.Prove, "code", t), Tuple(Judge([], At(0, taken))));   // a Land with no candidate yet (a kill between the two facts): the commit comes again
         Assert.Equal((Step.Land, "code", t.AddMinutes(1)), Tuple(Judge([], At(0, taken), At(1, new Submitted(candidate)))));
         Assert.Equal((Step.Prove, "requirement:checks", t.AddMinutes(1)), Tuple(Judge([new("checks"), new("reader", true)], At(0, taken), At(1, new Submitted(candidate)))));
         var said = requests.End(requests.Ask("supervisor", "abc", "review"), Outcome.Pass, t.AddMinutes(2));
-        Assert.True(RunState.Of([At(0, taken), At(1, new Submitted(candidate)), At(2, said), At(3, new Submitted(candidate with { Commit = "def", Tree = "tree2" }))], requests.Of).Passes(new Need("supervisor", Review: true)));   // a review of any name is of the change: a merge that moves the tree keeps its yes
+        Assert.True(LandingState.Of([At(0, taken), At(1, new Submitted(candidate)), At(2, said), At(3, new Submitted(candidate with { Commit = "def", Tree = "tree2" }))], requests.Of).Passes(new Need("supervisor", Review: true)));   // a review of any name is of the change: a merge that moves the tree keeps its yes
         Assert.Equal("delivery.requirement.review", DeliveryWords.Requirement(new Need("supervisor", Review: true)).Key);   // a role's review is worded as a review, never as a gate
         var pass = requests.End(requests.Ask("checks", "abc", key: "tree"), Outcome.Pass, t.AddMinutes(2));
         Assert.Equal((Step.Prove, "requirement:reader", t.AddMinutes(2)), Tuple(Judge([new("checks"), new("reader", true)], At(0, taken), At(1, new Submitted(candidate)), At(2, pass))));
@@ -262,20 +262,20 @@ public class DeliveryTests
         Assert.Contains("daoris apply", refused.Message);
         Assert.False(File.Exists(Path.Combine(rig.Scratch.Sub("state"), "landings", "held.jsonl")));   // nothing is opened for it
 
-        var (run, commit) = await rig.Build("work", "b.txt", "feature\n");
-        await rig.Delivery.LandAsync(run, Rig.Id, commit, Bound);
+        var (session, commit) = await rig.Build("work", "b.txt", "feature\n");
+        await rig.Delivery.LandAsync(session, Rig.Id, commit, Bound);
         await rig.Delivery.LookAsync(Bound);
-        Assert.Equal(Step.Done, rig.Delivery.Judge(run).Step);
+        Assert.Equal(Step.Done, rig.Delivery.Judge(session).Step);
     }
 
     [Fact]
     public async Task A_landing_is_of_the_repository_of_its_first_commit_and_a_commit_named_for_another_is_refused()
     {
         using var rig = new Rig();
-        var (run, commit) = await rig.Build("work", "b.txt", "feature\n");
-        await rig.Delivery.LandAsync(run, Rig.Id, commit, Bound);
+        var (session, commit) = await rig.Build("work", "b.txt", "feature\n");
+        await rig.Delivery.LandAsync(session, Rig.Id, commit, Bound);
 
-        await Assert.ThrowsAsync<ArgumentException>(() => rig.Delivery.LandAsync(run, new RepoId("bad"), rig.Commit("work", "c.txt", "more\n"), Bound));
+        await Assert.ThrowsAsync<ArgumentException>(() => rig.Delivery.LandAsync(session, new RepoId("bad"), rig.Commit("work", "c.txt", "more\n"), Bound));
     }
 
     [Fact]
@@ -284,9 +284,9 @@ public class DeliveryTests
         using var rig = new Rig();
         var landings = Path.Combine(rig.Scratch.Sub("state"), "landings");
         Directory.CreateDirectory(landings);
-        File.WriteAllText(Path.Combine(landings, "old.jsonl"), """{"seq":1,"at":"2026-01-01T00:00:00+00:00","fact":{"kind":"taken","repo":"r","quest":"old","branch":"old","line":"main","copyId":"c","copyPath":"p"}}""" + Environment.NewLine);
-        var (run, commit) = await rig.Build("work", "b.txt", "feature\n");
-        await rig.Delivery.LandAsync(run, Rig.Id, commit, Bound);
+        File.WriteAllText(Path.Combine(landings, "old.jsonl"), """{"seq":1,"at":"2026-01-01T00:00:00+00:00","fact":{"kind":"taken","repo":"r","session":"old","branch":"old","line":"main","copyId":"c","copyPath":"p"}}""" + Environment.NewLine);
+        var (session, commit) = await rig.Build("work", "b.txt", "feature\n");
+        await rig.Delivery.LandAsync(session, Rig.Id, commit, Bound);
 
         await rig.Delivery.LookAsync(Bound);   // throws where the old log is acted on
 

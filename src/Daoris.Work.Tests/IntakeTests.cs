@@ -29,7 +29,7 @@ public class IntakeTests
 
         await new Intake(work, clock).AskAsync("add a note", work.Actors.Owner, new RepoId("r"),
             new Dictionary<string, string> { ["s"] = "/repos/second", ["r"] = "/repos/first" }, Ct);
-        await Rows.Of(work, "quest", 1);   // the intake's answer published its piece
+        await Rows.Of(work, "session", 1);   // the intake's answer published its piece
         var rows = await Rows.Of(work, "question", 2);
 
         Assert.Contains("r: /repos/first\ns: /repos/second", Assert.Single(inquirer.Asked).Prompt);
@@ -65,7 +65,7 @@ public class IntakeTests
         Assert.All(judged, q => Assert.True(q.Asked.Deadline > q.VacantUntil));   // vacant, its exit reaches the owner before its deadline
         clock.Now += TimeSpan.FromHours(how == "late" ? 49 : 25);
         if (how != "late") foreach (var q in judged) await work.AnswerAsync(new QuestionId(q.Id), how == "yes" ? Outcome.Pass : Outcome.Refused, how, work.Actors.Owner, Ct);
-        Assert.Equal(how == "yes" ? new[] { "Index in s", "Note in s" } : ["add a note"],(await Rows.Of(work, "quest", how == "yes" ? 2 : 1)).Values.Select(q => q.Title.Authored!).Order());
+        Assert.Equal(how == "yes" ? new[] { "Index in s", "Note in s" } : ["add a note"],(await Rows.Of(work, "session", how == "yes" ? 2 : 1)).Values.Select(q => q.Title.Authored!).Order());
         stop.Cancel();
         await timers;
     }
@@ -88,7 +88,7 @@ public class IntakeTests
 
         await work.AnswerAsync(routing, Outcome.Pass, Pieces(("s", "Note in s")), work.Holder(), Ct);
         await routed.Task.WaitAsync(stop.Token);
-        Assert.DoesNotContain("Note in s", (await Rows.Of(work, "quest", 1)).Values.Select(q => q.Title.Authored));   // the deny held: holding the answer is no root
+        Assert.DoesNotContain("Note in s", (await Rows.Of(work, "session", 1)).Values.Select(q => q.Title.Authored));   // the deny held: holding the answer is no root
         stop.Cancel();
         await timers;
     }
@@ -111,7 +111,7 @@ public class IntakeTests
         await work.AnswerAsync(routing, Outcome.Pass, Pieces(("s", "Note in s")), work.Actors.Owner, Ct);   // the owner's own answer
         await routed.Task.WaitAsync(stop.Token);
         Assert.Single(work.Bus.Journal(), p => p.Kind == "question.asked@1");   // no piece was asked of anyone
-        Assert.Equal(["Note in s"], (await Rows.Of(work, "quest", 1)).Values.Select(q => q.Title.Authored!));
+        Assert.Equal(["Note in s"], (await Rows.Of(work, "session", 1)).Values.Select(q => q.Title.Authored!));
         stop.Cancel();
         await timers;
     }
@@ -141,7 +141,7 @@ public class IntakeTests
         await new Intake(work, clock).AskAsync("add a note", work.Actors.Owner, new RepoId("r"),
             new Dictionary<string, string> { ["r"] = "/repos/first", ["s"] = "/repos/second" }, Ct);
 
-        var titles = (await Rows.Of(work, "quest", 4)).Values.Select(r => r.Title.Authored!.Trim().ToLowerInvariant()).ToList();
+        var titles = (await Rows.Of(work, "session", 4)).Values.Select(r => r.Title.Authored!.Trim().ToLowerInvariant()).ToList();
         Assert.Equal(4, titles.Distinct().Count());
         Assert.Contains("fresh", titles);
     }
@@ -158,11 +158,11 @@ public class IntakeTests
         Assert.Empty(await new Intake(work, clock).AskAsync("add a note", work.Actors.Owner, new RepoId("r"), registered, Ct).WaitAsync(TimeSpan.FromSeconds(20)));
         var asked = work.Bus.Journal().Single(p => p.Kind == "question.asked@1").Subject;
         await work.AnswerAsync(new QuestionId(asked), Outcome.Pass, Pieces(("r", "Note in r")), work.Actors.Owner, Ct);
-        Assert.Equal("Note in r", Assert.Single(await Rows.Of(work, "quest", 1)).Value.Title.Authored);
+        Assert.Equal("Note in r", Assert.Single(await Rows.Of(work, "session", 1)).Value.Title.Authored);
 
         Assert.Empty(await new Intake(work, clock).AskAsync("fix the docs" + string.Concat(Enumerable.Repeat(" carefully", 12)), work.Actors.Owner, new RepoId("r"), registered, Ct).WaitAsync(TimeSpan.FromSeconds(20)));
         clock.Now += TimeSpan.FromMinutes(31);   // nobody answers it by its deadline
-        var quests = await Rows.Of(work, "quest", 2);
+        var quests = await Rows.Of(work, "session", 2);
         Assert.Equal((true, "修复 " + new string('页', 37) + "…"), (quests.Values.Any(q => q.Title.Authored == "fix the docs" + string.Concat(Enumerable.Repeat(" carefully", 6)) + "…"), Intake.Titled("修复 " + new string('页', 60))));   // a long first line is cut at a word and says so, a wide one by its width, never at an early space
         stop.Cancel();
         await timers;
@@ -192,8 +192,8 @@ public class IntakeTests
         await intake.RouteAsync(judged[0].Id, Ct);   // the no is routed first, the yes answered and not yet routed
         await intake.RouteAsync(judged[1].Id, Ct);
 
-        Assert.Equal([judged[1].Asked.Routing!.Title!], (await Rows.Of(work, "quest", 1)).Values.Select(q => q.Title.Authored!));   // the one piece the owner wanted; nothing in r
-        Assert.Single(work.QuestTitles());
+        Assert.Equal([judged[1].Asked.Routing!.Title!], (await Rows.Of(work, "session", 1)).Values.Select(q => q.Title.Authored!));   // the one piece the owner wanted; nothing in r
+        Assert.Single(work.SessionTitles());
         stop.Cancel();
         await timers;
     }
@@ -210,7 +210,7 @@ public class IntakeTests
         var heard = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var intake = new Intake(work, clock, (routed, _) =>
         {
-            lock (handed) handed.AddRange(routed.Select(r => r.Quest));
+            lock (handed) handed.AddRange(routed.Select(r => r.Session));
             if (handed.Count == 1) throw new IOException("the first hearing ends before the quests' lines start");   // as a host killed there would
             heard.TrySetResult();
             return Task.CompletedTask;
@@ -225,7 +225,7 @@ public class IntakeTests
         clock.Now += TimeSpan.FromMinutes(2);   // the bus delivers the parked answer again
         await heard.Task.WaitAsync(stop.Token);
 
-        Assert.Single(work.QuestTitles());
+        Assert.Single(work.SessionTitles());
         Assert.Equal(2, handed.Count);
         Assert.Single(handed.Distinct());
         stop.Cancel();

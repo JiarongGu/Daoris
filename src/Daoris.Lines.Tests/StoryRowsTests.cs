@@ -8,7 +8,7 @@ public class StoryRowsTests
 {
     static readonly DateTimeOffset At = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
-    static IReadOnlyList<Row> Rows(params LineFact[] facts) => [.. StoryRows.Of("l", [.. facts.Select(f => (At, f))])];
+    static IReadOnlyList<Row> Rows(params LineFact[] facts) => [.. StoryRows.Of("l", "T", [.. facts.Select(f => (At, f))])];
 
     [Fact]
     public void A_saying_longer_than_the_cap_is_cut_with_an_ellipsis_and_a_last_message_as_its_turn_kept_it_and_a_short_one_stay_whole()

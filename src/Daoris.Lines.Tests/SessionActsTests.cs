@@ -17,9 +17,9 @@ public class SessionActsTests
     [Fact]
     public void A_live_line_offers_stop_finish_and_stop_the_turn_as_separate_presses_and_its_form_sends_at_the_end_of_the_turn_or_now()
     {
-        var live = LineRows.Describe("q", Of(Open)).First();
-        var idle = LineRows.Describe("q", Of(Open, new TurnEnded(1, "done"), new Finishing(1, "owner-actor"))).First();
-        var over = LineRows.Describe("q", Of(Open, new Stopped("x"))).First();
+        var live = LineRows.Describe("q", "T", Of(Open)).First();
+        var idle = LineRows.Describe("q", "T", Of(Open, new TurnEnded(1, "done"), new Finishing(1, "owner-actor"))).First();
+        var over = LineRows.Describe("q", "T", Of(Open, new Stopped("x"))).First();
 
         Assert.All(new[] { "stop", "finish", "stop-turn", "say", "say-now" }, verb => Assert.True(live.Offers(verb)));
         Assert.Equal([false, false, true], new[] { "finish", "stop-turn", "stop" }.Select(v => live.Acts.Single(a => a.Verb == v).Confirm));   // only stopping the whole line is held to confirm
@@ -35,37 +35,37 @@ public class SessionActsTests
         var said = new Said(1, "later", Level.Ordinary, "owner", null);
         LineFact[] others = [new Said(2, "checks is red", Level.Ordinary, "delivery", "answered:1"), new Said(3, Line.NudgeWords, Level.Ordinary, "lines", null), new Finishing(4, "owner-actor"), new Said(5, "now", Level.Now, "owner", null)];
 
-        var rows = LineRows.Describe("q", Of([Open, said, .. others])).ToList();
+        var rows = LineRows.Describe("q", "T", Of([Open, said, .. others])).ToList();
         var word = Assert.Single(rows, r => r.Kind == "word");
 
         Assert.Equal(("word/q/1", "q", Shape.Form, "later", "lines.word.queued"), (word.Id, word.Subject, word.Shape, word.Form!.Initial, word.Detail!.Words!.Key));
         Assert.Equal(["send-now", "remove"], word.Acts.Select(a => a.Verb));
         Assert.Equal("edit", word.Form.Send.Verb);
         Assert.DoesNotContain("word/q/1", rows[0].Children);   // the parts are the line's children, the queue stands beside them
-        Assert.Equal("lines.word.next-word", LineRows.Describe("q", Of(Open, new TurnStopped(1, "owner-actor"), new PartEnded(1, "Cancelled"), said)).Single(r => r.Kind == "word").Detail!.Words!.Key);
+        Assert.Equal("lines.word.next-word", LineRows.Describe("q", "T", Of(Open, new TurnStopped(1, "owner-actor"), new PartEnded(1, "Cancelled"), said)).Single(r => r.Kind == "word").Detail!.Words!.Key);
         Assert.Equal("better", Of(Open, said, new Reworded(1, "better")).Queued.Single().Words);
-        Assert.DoesNotContain(LineRows.Describe("q", Of(Open, said, new Withdrawn(1))), r => r.Kind == "word");
-        Assert.DoesNotContain(LineRows.Describe("q", Of(Open, said, new Hastened(1))), r => r.Kind == "word");   // a word sent now is in flight
+        Assert.DoesNotContain(LineRows.Describe("q", "T", Of(Open, said, new Withdrawn(1))), r => r.Kind == "word");
+        Assert.DoesNotContain(LineRows.Describe("q", "T", Of(Open, said, new Hastened(1))), r => r.Kind == "word");   // a word sent now is in flight
     }
 
     [Fact]
     public void A_replied_ask_no_longer_holds_the_line_or_its_part_on_the_owners_permission()
     {
         var asked = Of(Open, new Requested("grant", "question/1"));
-        Assert.Equal("lines.part.permission", LineRows.Describe("q", asked).Single(r => r.Kind == "part").WaitsOn!.Words!.Key);
-        Assert.Equal(RowState.NeedsYou, LineRows.Describe("q", asked).Single(r => r.Kind == "line").State);
+        Assert.Equal("lines.part.permission", LineRows.Describe("q", "T", asked).Single(r => r.Kind == "part").WaitsOn!.Words!.Key);
+        Assert.Equal(RowState.NeedsYou, LineRows.Describe("q", "T", asked).Single(r => r.Kind == "line").State);
 
         var replied = Of(Open, new Requested("grant", "question/1"), new Replied("question/1", Outcome.Pass));
-        Assert.NotEqual("lines.part.permission", LineRows.Describe("q", replied).Single(r => r.Kind == "part").WaitsOn!.Words!.Key);
-        Assert.NotEqual(RowState.NeedsYou, LineRows.Describe("q", replied).Single(r => r.Kind == "line").State);
+        Assert.NotEqual("lines.part.permission", LineRows.Describe("q", "T", replied).Single(r => r.Kind == "part").WaitsOn!.Words!.Key);
+        Assert.NotEqual(RowState.NeedsYou, LineRows.Describe("q", "T", replied).Single(r => r.Kind == "line").State);
     }
 
     [Fact]
     public void A_part_says_what_it_does_now_offers_stop_while_it_runs_and_its_output_is_its_last_message_of_a_turn()
     {
-        var running = LineRows.Describe("q", Of(Open)).ToList();
-        var asking = LineRows.Describe("q", Of(Open, new Requested("grant", "question/1"))).Single(r => r.Kind == "part");
-        var ended = LineRows.Describe("q", Of(Open, new TurnEnded(1, "all done"), new PartEnded(1, "Done"))).ToList();
+        var running = LineRows.Describe("q", "T", Of(Open)).ToList();
+        var asking = LineRows.Describe("q", "T", Of(Open, new Requested("grant", "question/1"))).Single(r => r.Kind == "part");
+        var ended = LineRows.Describe("q", "T", Of(Open, new TurnEnded(1, "all done"), new PartEnded(1, "Done"))).ToList();
 
         var part = running.Single(r => r.Kind == "part");
         Assert.Equal(("lines.part.thinking", "stop-turn"), (part.WaitsOn!.Words!.Key, part.Acts.Single().Verb));
@@ -83,9 +83,9 @@ public class SessionActsTests
         var at = new DateTimeOffset(2026, 12, 1, 15, 0, 0, TimeSpan.Zero);
         var state = Of(Open, new PartEnded(1, "Limit"), new Waits(Line.PlaceWait));
 
-        var row = LineRows.Describe("q", state, new LimitView("work", at, "spare")).First();
-        var plain = LineRows.Describe("q", state, new LimitView("work", null, null)).First();
-        var lost = LineRows.Describe("q", Of(Open, new PartEnded(1, "Lost"), new Waits(Line.PlaceWait)), new LimitView("work", at, "spare")).First();
+        var row = LineRows.Describe("q", "T", state, new LimitView("work", at, "spare")).First();
+        var plain = LineRows.Describe("q", "T", state, new LimitView("work", null, null)).First();
+        var lost = LineRows.Describe("q", "T", Of(Open, new PartEnded(1, "Lost"), new Waits(Line.PlaceWait)), new LimitView("work", at, "spare")).First();
 
         Assert.Equal(("lines.waits.limit", "work", at), (row.WaitsOn!.Words!.Key, row.WaitsOn.Words.Args!["account"], row.Deadline));   // the instant is the row's deadline, drawn as a time
         Assert.DoesNotContain(row.WaitsOn.Words.Args.Values, v => v.Contains(at.Year.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal));
@@ -103,8 +103,8 @@ public class SessionActsTests
         var t = DateTimeOffset.UnixEpoch;
         var facts = new (DateTimeOffset, LineFact)[] { (t, Begun), (t.AddMinutes(1), Open), (t.AddMinutes(5), new Said(1, "w", Level.Ordinary, "owner", null)), (t.AddMinutes(7), new PartTier(1, "x")) };
 
-        var working = LineRows.Describe("q", LineState.Of(facts)).First();
-        var waiting = LineRows.Describe("q", LineState.Of([.. facts, (t.AddMinutes(9), new TurnEnded(1, "done")), (t.AddMinutes(10), new Settled(1))])).First();
+        var working = LineRows.Describe("q", "T", LineState.Of(facts)).First();
+        var waiting = LineRows.Describe("q", "T", LineState.Of([.. facts, (t.AddMinutes(9), new TurnEnded(1, "done")), (t.AddMinutes(10), new Settled(1))])).First();
 
         Assert.Equal((RowState.Working, t.AddMinutes(1)), (working.State, working.Since));   // the turn began when the part opened; a word and a tier do not move it
         Assert.Equal((RowState.Waiting, t.AddMinutes(9)), (waiting.State, waiting.Since));
@@ -117,7 +117,7 @@ public class SessionActsTests
         LineFact[] facts = [Open, new TurnEnded(1, "first\nand more"), new Said(1, "ok", Level.Ordinary, "owner", null), new TurnEnded(1, "second"), new PartEnded(1, "Error"), new Submitted("abc"),
             new Finishing(2, "owner-actor"), new TurnStopped(1, "owner-actor")];
 
-        var rows = StoryRows.Of("l", [.. facts.Select(f => (at, f))]).ToList();
+        var rows = StoryRows.Of("l", "T", [.. facts.Select(f => (at, f))]).ToList();
 
         var entries = rows.Where(r => r.Id.Length == "story/l/000000".Length).ToList();
         Assert.Equal(["part", "turn", "owner", "turn", "failure", "effect", "owner", "owner"], entries.Select(r => r.Class));
@@ -139,7 +139,7 @@ public class SessionActsTests
 
         Assert.Equal(50, calls.Count);   // the newest fifty, so a long line re-sends no more
         Assert.Equal(("word 10", "word 59"), (calls[0].Title.Words?.Args?["words"], calls[^1].Title.Words?.Args?["words"]));
-        var figures = LineRows.Describe("q", Of(facts), questionsEarlier: 3).First().Figures!;
+        var figures = LineRows.Describe("q", "T", Of(facts), questionsEarlier: 3).First().Figures!;
         Assert.Equal((10L, 3L), (figures["calls-earlier"], figures["questions-earlier"]));   // and the questions about it Work no longer shows
     }
 }
@@ -152,7 +152,7 @@ public class SessionPressTests
 
     static Press Of(string row, string verb, object? payload = null) => new(row, verb, payload is null ? null : JsonSerializer.SerializeToElement(payload));
 
-    static IReadOnlyList<Row> Story(IReadOnlyList<LineFact> facts) => [.. StoryRows.Of("l", [.. facts.Select(f => (DateTimeOffset.UnixEpoch, f))])];
+    static IReadOnlyList<Row> Story(IReadOnlyList<LineFact> facts) => [.. StoryRows.Of("l", "T", [.. facts.Select(f => (DateTimeOffset.UnixEpoch, f))])];
 
     [Fact]
     public async Task Stop_the_turn_tells_the_builder_nothing_no_nudge_follows_finish_starts_nothing_and_the_next_word_goes_on_in_its_conversation()

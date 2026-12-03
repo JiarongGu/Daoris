@@ -9,7 +9,6 @@ using Daoris.Delivery.Tests;
 using Daoris.Kernel;
 using Daoris.Kernel.Rows;
 using Daoris.Work;
-using RunFact = Daoris.Delivery.RunFact;
 using Slots = Daoris.Copies.Copies;
 using DeliveryUnit = Daoris.Delivery.Delivery;
 using WorkUnit = Daoris.Work.Work;
@@ -46,23 +45,23 @@ sealed class WatchedDelivery(IDelivery inner) : IDelivery, IDisposable
 {
     public void Dispose() => (inner as IDisposable)?.Dispose();
 
-    readonly List<Channel<RunFact>> subscribers = [];
+    readonly List<Channel<LandingFact>> subscribers = [];
     /// <summary>Released as each watch of a landing ends: a session that is over holds none.</summary>
     public readonly SemaphoreSlim WatchEnded = new(0);
 
-    public void Inject(RunFact fact)
+    public void Inject(LandingFact fact)
     {
         lock (subscribers) foreach (var s in subscribers) s.Writer.TryWrite(fact);
     }
 
-    public async IAsyncEnumerable<RunFact> Watch(SessionId run, [EnumeratorCancellation] CancellationToken ct)
+    public async IAsyncEnumerable<LandingFact> Watch(SessionId session, [EnumeratorCancellation] CancellationToken ct)
     {
-        var merged = Channel.CreateUnbounded<RunFact>();
+        var merged = Channel.CreateUnbounded<LandingFact>();
         lock (subscribers) subscribers.Add(merged);
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
         _ = Task.Run(async () =>
         {
-            try { await foreach (var fact in inner.Watch(run, stop.Token)) merged.Writer.TryWrite(fact); }
+            try { await foreach (var fact in inner.Watch(session, stop.Token)) merged.Writer.TryWrite(fact); }
             catch (OperationCanceledException) { }
         }, CancellationToken.None);
         try { await foreach (var fact in merged.Reader.ReadAllAsync(ct)) yield return fact; }
@@ -78,8 +77,8 @@ sealed class WatchedDelivery(IDelivery inner) : IDelivery, IDisposable
     public bool FailNextSubmit;
     public Task LandAsync(SessionId session, RepoId repo, string commit, CancellationToken ct) =>
         FailNextSubmit ? Task.Run(() => { FailNextSubmit = false; throw new IOException("the submit failed once"); }) : inner.LandAsync(session, repo, commit, ct);
-    public Task StopAsync(SessionId run, string reason, CancellationToken ct) => inner.StopAsync(run, reason, ct);
-    public Waiting Judge(SessionId run) => inner.Judge(run);
+    public Task StopAsync(SessionId session, string reason, CancellationToken ct) => inner.StopAsync(session, reason, ct);
+    public Waiting Judge(SessionId session) => inner.Judge(session);
     public Task LookAsync(CancellationToken ct) => inner.LookAsync(ct);
     public Task<Ran> CheckAsync(SessionId session, RepoId repo, string copyPath, string name, TimeSpan timeout, CancellationToken ct) => inner.CheckAsync(session, repo, copyPath, name, timeout, ct);
     public IRowSource Rows => inner.Rows;
@@ -89,7 +88,7 @@ sealed class WatchedDelivery(IDelivery inner) : IDelivery, IDisposable
 sealed class FlakyWork(IWork inner) : IWork
 {
     public bool FailNextExit;
-    /// <summary>When set, the next exit is written and then fails: a kill between the quest's exit and the line's close.</summary>
+    /// <summary>When set, the next exit is written and then fails: a kill between the session's exit and the line's close.</summary>
     public bool FailAfterExit;
     /// <summary>While set, an exit waits for it: the slow call a landing makes under its line's lock.</summary>
     public Task? HoldExit;
@@ -104,7 +103,7 @@ sealed class FlakyWork(IWork inner) : IWork
 
     public Task<SaidId> SayAsync(string words, Actor by, CancellationToken ct) => inner.SayAsync(words, by, ct);
     public Task<SessionId> OpenAsync(SaidId said, RepoId repo, string title, string brief, Actor by, CancellationToken ct) => inner.OpenAsync(said, repo, title, brief, by, ct);
-    public (string Title, string Brief, string Said) QuestOf(SessionId session) => inner.QuestOf(session);
+    public SessionWords SessionOf(SessionId session) => inner.SessionOf(session);
     public IReadOnlyList<(SessionId Session, RepoId Repo)> Open() => inner.Open();
     public Task<Asked> AskAsync(Question question, Actor asker, CancellationToken ct) => inner.AskAsync(question, asker, ct);
     public long QuestionsEarlier(string subject) => inner.QuestionsEarlier(subject);
@@ -221,7 +220,7 @@ sealed class World : IDisposable
         var actors = new Actors(Path.Combine(Scratch.Sub("work"), "actors"), Clock);
         var work = new WorkUnit(new WorkOptions(Scratch.Sub("work"), new Bus(Path.Combine(Scratch.Sub("work"), "bus"), Clock, actors.Mint(ActorKind.Job, null, new ActorScope("bus"))), Clock, actors));
         Taking = new MovingCopies(Copies, () => { });
-        Delivery = new WatchedDelivery(new DeliveryUnit(new DeliveryOptions(Copies, repo => Locate(repo.Value), Scratch.Sub("runs"),
+        Delivery = new WatchedDelivery(new DeliveryUnit(new DeliveryOptions(Copies, repo => Locate(repo.Value), Scratch.Sub("delivery"),
             new Leases(new FileStore(Scratch.Sub("leases")), Clock), Clock) { Inquirer = new AgentInquirer(Spy), Reviews = new Daoris.Work.Reviews(work, new NobodySeats(), Clock), Permits = work.Access, Seats = new BuilderCastOver(() => null, () => false, () => null, new NobodySeats(), () => ReaderAgent), Bus = work.Bus, Self = actors.Mint(ActorKind.Job, null, new ActorScope("delivery")), Actors = actors }));
         // Work's bus runs its timers, and its role holders are run by Agents' inquirer over the same fleet: the composition wires the port.
         holders = new CancellationTokenSource();
@@ -272,20 +271,23 @@ sealed class World : IDisposable
     }
 
     /// <summary>The landing logs on disk: a session that never committed has none.</summary>
-    public string[] Landings() => Directory.Exists(Path.Combine(Scratch.Sub("runs"), "landings")) ? Directory.GetFiles(Path.Combine(Scratch.Sub("runs"), "landings"), "*.jsonl") : [];
+    public string[] Landings() => Directory.Exists(Path.Combine(Scratch.Sub("delivery"), "landings")) ? Directory.GetFiles(Path.Combine(Scratch.Sub("delivery"), "landings"), "*.jsonl") : [];
 
-    /// <summary>The run's facts as its log holds them.</summary>
-    public IReadOnlyList<RunFact> RunFacts(SessionId run) =>
-        [.. new FactLog<RunFact>(Path.Combine(Scratch.Sub("runs"), "landings"), run.Value, Clock).Read().Select(e => e.Fact)];
+    /// <summary>The landing's facts as its log holds them.</summary>
+    public IReadOnlyList<LandingFact> LandingFacts(SessionId session) =>
+        [.. new FactLog<LandingFact>(Path.Combine(Scratch.Sub("delivery"), "landings"), session.Value, Clock).Read().Select(e => e.Fact)];
 
     /// <summary>Words said and opened as a session.</summary>
-    public async Task<SessionId> Quest(string title, string brief, string ask = "Add a file.")
+    /// <summary>The words a fold of a line's facts is handed where a test needs none of its own.</summary>
+    public static readonly SessionWords Told = new("T", "B", "A");
+
+    public async Task<SessionId> Session(string title, string brief, string ask = "Add a file.")
     {
         var said = await Work.SayAsync(ask, Actors.Owner, Bound);
         return await Work.OpenAsync(said, Id, title, brief, Actors.Owner, Bound);
     }
 
-    public async Task<SessionId> Start(string title, string brief) => await Lines.StartAsync(await Quest(title, brief), Id, Bound);
+    public async Task<SessionId> Start(string title, string brief) => await Lines.StartAsync(await Session(title, brief), Id, Bound);
 
     public IReadOnlyList<LineFact> Facts(SessionId line) => Lines.Facts(line);
 

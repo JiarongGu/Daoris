@@ -26,13 +26,13 @@ public sealed class PolicyTests : IDisposable
     Task Set(Gate gate, Rule rule) => gate.SetAsync(rule, s.Owner, Ct);
 
     [Fact]
-    public void The_starting_rules_reproduce_the_outcomes_an_act_passes_a_quest_goes_to_the_supervisor_a_landing_of_the_declaration_to_the_owner_and_an_act_nobody_names_to_the_owner()
+    public void The_starting_rules_reproduce_the_outcomes_an_act_passes_a_session_goes_to_the_supervisor_a_landing_of_the_declaration_to_the_owner_and_an_act_nobody_names_to_the_owner()
     {
         var work = s.Policy();
         Assert.Equal([Effect.Ask, Effect.Ask, Effect.Allow, Effect.Allow, Effect.Allow],
             [Act(work, "land", Place, null, "daoris.json").Effect, Act(work, "land", Place, null, "a.cs", "daoris.lock").Effect, Act(work, "land", Place, null, "a.cs").Effect, Act(work, "land", Place, null, "x/daoris.json").Effect, Act(work, "land").Effect]);
-        var quest = Act(work, "ask.part");
-        Assert.Equal((Effect.Ask, "supervisor"), (quest.Effect, quest.Resolver));
+        var session = Act(work, "ask.part");
+        Assert.Equal((Effect.Ask, "supervisor"), (session.Effect, session.Resolver));
 
         foreach (var unknown in new[] { "work.done", "anything.else", "Land", "daoris:land" })   // a closed list: `*` allows none of them
         {

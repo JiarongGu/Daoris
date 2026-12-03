@@ -78,15 +78,15 @@ public class TransientTests
     public async Task A_part_that_ended_transient_with_no_conversation_is_retried_as_a_briefed_part_and_told_the_failure()
     {
         using var world = new World();
-        var quest = await world.Quest("Add b", "Only think about it.");
-        var copy = await world.Copies.TakeAsync(new CopyRequest(World.Id, quest.Value, "main", quest.Value), Bound);   // the session's own copy, as its start takes it
-        var log = new Daoris.Kernel.FactLog<LineFact>(Path.Combine(world.Scratch.Sub("lines-state"), "sessions"), quest.Value, world.Clock);
-        log.Append(new Started(World.Id.Value, "Add b", "Only think about it.", "Add a file.", await world.Copies.HeadOfAsync(copy, Bound), copy.Id, copy.Path, "stub", "main"));
+        var session = await world.Session("Add b", "Only think about it.");
+        var copy = await world.Copies.TakeAsync(new CopyRequest(World.Id, session.Value, "main", session.Value), Bound);   // the session's own copy, as its start takes it
+        var log = new Daoris.Kernel.FactLog<LineFact>(Path.Combine(world.Scratch.Sub("lines-state"), "sessions"), session.Value, world.Clock);
+        log.Append(new Started(World.Id.Value, await world.Copies.HeadOfAsync(copy, Bound), copy.Id, copy.Path, "stub", "main"));
         log.Append(new PartOpened(1, "stub", "a", world.A.Value, "", "start"));   // the session never opened: no conversation
         log.Append(new PartEnded(1, "Transient", "API Error: 529 overloaded_error"));
         log.Append(new Retrying(1, 1, world.Clock.Now.AddMinutes(1)));
         world.Reopen();
-        var line = new SessionId(quest.Value);
+        var line = new SessionId(session.Value);
 
         world.Clock.Now += TimeSpan.FromSeconds(61);   // only the clock moves: the bus's timer wakes the line
         await world.Until(line, f => f.OfType<TurnEnded>().Any(), "the briefed part's turn");

@@ -21,11 +21,11 @@ public class HolderRowsTests
         Row Of(params SessionState[] sessions) => WorkRows.AskRows([Said], sessions).Single();
         Assert.Equal((RowState.Waiting, T), (Of().State, Of().Since));   // the intake is still routing it
         var mixed = Of(Session("s1", "api", true, "main@abcdef0123"), Session("s2", "docs"));
-        Assert.Equal((RowState.Working, "1", "2", "quest/s1,quest/s2"), (mixed.State, mixed.Detail!.Words!.Args!["done"], mixed.Detail.Words.Args["total"], string.Join(",", mixed.Children)));
+        Assert.Equal((RowState.Working, "1", "2", "session/s1,session/s2"), (mixed.State, mixed.Detail!.Words!.Args!["done"], mixed.Detail.Words.Args["total"], string.Join(",", mixed.Children)));
         Assert.Equal(("work.ask.progress", T.AddMinutes(9)), (mixed.Detail.Words.Key, mixed.Evidence.AsOf));   // known as of its newest session, never the moment it was read
         Assert.Equal(RowState.Done, Of(Session("s1", "api", true, "main@abcdef0123"), Session("s2", "docs", true)).State);
 
-        var rows = WorkRows.QuestRows([Session("s2", "docs"), Session("s1", "api", true, "main@abcdef0123"), Session("s3", "api", true, null, "not wanted")]);
+        var rows = WorkRows.SessionRows([Session("s2", "docs"), Session("s1", "api", true, "main@abcdef0123"), Session("s3", "api", true, null, "not wanted")]);
         Assert.Equal([("docs", RowState.Working, "brief"), ("api", RowState.Done, "brief"), ("api", RowState.Off, "not wanted")], rows.Select(r => (r.Class!, r.State, r.Detail!.Authored!)));
         Assert.All(rows, r => Assert.Null(r.WaitsOn));   // nobody takes a session: nothing waits for a taker
     }

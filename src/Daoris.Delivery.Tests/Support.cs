@@ -134,14 +134,14 @@ sealed class Rig : IDisposable
     public readonly FakeReviews Reviews;
     public readonly Actors Actors;
     public readonly FakePermits Permits = new();
-    /// <summary>The session that made the run's work, which a reader minted with its id would share.</summary>
+    /// <summary>The session that made the session's work, which a reader minted with its id would share.</summary>
     public readonly Actor Maker;
     /// <summary>What the unit mints its readers through: a test wraps it to make a reader that answers from the makers' session.</summary>
     public Func<IActors, IActors> WrapActors { get; set; } = actors => actors;
     readonly AgentFleet fleet;
     readonly int heavy;
     readonly TimeSpan minute;
-    /// <summary>The bus every check and review is a request on. Its waiter runs only where the rig was made with `bus`: otherwise no timer fires and a run is acted on when looked at.</summary>
+    /// <summary>The bus every check and review is a request on. Its waiter runs only where the rig was made with `bus`: otherwise no timer fires and a session is acted on when looked at.</summary>
     public readonly Bus Bus;
     readonly Actor self;
     /// <summary>The bus's own actor: what ends a request nobody ended by its deadline.</summary>
@@ -196,23 +196,23 @@ sealed class Rig : IDisposable
         });
     }
 
-    /// <summary>Until the run's one wake on the bus is due at <paramref name="at"/>: what a "not before" asks, read again as the bus tells of each timer set.</summary>
-    public async Task UntilDue(SessionId run, DateTimeOffset at)
+    /// <summary>Until the session's one wake on the bus is due at <paramref name="at"/>: what a "not before" asks, read again as the bus tells of each timer set.</summary>
+    public async Task UntilDue(SessionId session, DateTimeOffset at)
     {
         using var set = new SemaphoreSlim(0);
         using var told = Bus.Subscribe(new Subscriber("due-" + Guid.NewGuid().ToString("N")[..8], ["timer.set"], (p, _) =>
         {
-            if (p.Subject == run.Value) set.Release();
+            if (p.Subject == session.Value) set.Release();
             return Task.CompletedTask;
         }));
         using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(40));
-        while (Bus.Pending("delivery.wake@1", run.Value) is not [var due] || due != at) await set.WaitAsync(stop.Token);
+        while (Bus.Pending("delivery.wake@1", session.Value) is not [var due] || due != at) await set.WaitAsync(stop.Token);
     }
 
-    /// <summary>The timers set to wake the run that have neither fired nor been cancelled, as the bus's journal tells them.</summary>
-    public int Pending(SessionId run)
+    /// <summary>The timers set to wake the session that have neither fired nor been cancelled, as the bus's journal tells them.</summary>
+    public int Pending(SessionId session)
     {
-        var told = Bus.Journal().Where(p => p.Subject == run.Value).ToList();
+        var told = Bus.Journal().Where(p => p.Subject == session.Value).ToList();
         return told.Count(p => p.Kind == "timer.set@1") - told.Count(p => p.Kind is "delivery.wake@1" or "timer.cancelled@1");
     }
 
@@ -225,25 +225,25 @@ sealed class Rig : IDisposable
 
     public string Home(string name) => Scratch.Sub("home-" + name);
 
-    public string RunFolder(SessionId run) => Path.Combine(Scratch.Sub("state"), "landings", run.Value);
+    public string RunFolder(SessionId session) => Path.Combine(Scratch.Sub("state"), "landings", session.Value);
 
-    public FactLog<RunFact> Log(SessionId run) => new(Path.Combine(Scratch.Sub("state"), "landings"), run.Value, Clock);
+    public FactLog<LandingFact> Log(SessionId session) => new(Path.Combine(Scratch.Sub("state"), "landings"), session.Value, Clock);
 
-    public List<RunFact> All(SessionId run) => [.. Log(run).Read().Select(e => e.Fact)];
+    public List<LandingFact> All(SessionId session) => [.. Log(session).Read().Select(e => e.Fact)];
 
-    /// <summary>The requests the run's facts name, in the order it opened them, as the bus holds them: the check or review, its answerer and its end.</summary>
-    public List<(Requested Fact, RequestState State)> Requests(SessionId run, string? requirement = null) =>
-        [.. All(run).OfType<Requested>().Where(r => requirement is null || r.Requirement == requirement).Select(r => (r, Bus.Request(r.Request)!))];
+    /// <summary>The requests the session's facts name, in the order it opened them, as the bus holds them: the check or review, its answerer and its end.</summary>
+    public List<(Requested Fact, RequestState State)> Requests(SessionId session, string? requirement = null) =>
+        [.. All(session).OfType<Requested>().Where(r => requirement is null || r.Requirement == requirement).Select(r => (r, Bus.Request(r.Request)!))];
 
     /// <summary>The checks asked of a requirement (a review is counted apart).</summary>
-    public List<(Requested Fact, RequestState State)> Checks(SessionId run, string requirement) => [.. Requests(run, requirement).Where(r => r.State.Asked.Kind == "check")];
+    public List<(Requested Fact, RequestState State)> Checks(SessionId session, string requirement) => [.. Requests(session, requirement).Where(r => r.State.Asked.Kind == "check")];
 
-    /// <summary>Until the run's facts hold <paramref name="count"/> that match, read from its own log as it grows: no look is asked for and nothing sleeps.</summary>
-    public async Task UntilFact(SessionId run, Func<RunFact, bool> match, int count = 1)
+    /// <summary>Until the session's facts hold <paramref name="count"/> that match, read from its own log as it grows: no look is asked for and nothing sleeps.</summary>
+    public async Task UntilFact(SessionId session, Func<LandingFact, bool> match, int count = 1)
     {
         using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(40));
         var seen = 0;
-        await foreach (var fact in Delivery.Watch(run, stop.Token)) if (match(fact) && ++seen == count) return;
+        await foreach (var fact in Delivery.Watch(session, stop.Token)) if (match(fact) && ++seen == count) return;
     }
 
     public string CopyPath(string branch)
@@ -253,12 +253,12 @@ sealed class Rig : IDisposable
         return lines[..at].Last(l => l.StartsWith("worktree ", StringComparison.Ordinal))[9..].Trim();
     }
 
-    /// <summary>Starts a run on a branch and commits one file in its copy, as the builder would; returns the commit.</summary>
+    /// <summary>Starts a session on a branch and commits one file in its copy, as the builder would; returns the commit.</summary>
     public async Task<(SessionId Run, string Commit)> Build(string branch, string file, string text)
     {
-        var run = new SessionId(branch);
-        await Take(run);
-        return (run, Commit(branch, file, text));
+        var session = new SessionId(branch);
+        await Take(session);
+        return (session, Commit(branch, file, text));
     }
 
     /// <summary>The copies the sessions of a test hold, by branch: a session takes and returns its own (the first commit it lands is Delivery's only part).</summary>
@@ -267,21 +267,21 @@ sealed class Rig : IDisposable
     public async Task<CopyLease> Take(SessionId session) =>
         Held[session.Value] = await Slots.TakeAsync(new CopyRequest(Id, session.Value, Delivery.LineOf(Id), session.Value), Bound);
 
-    /// <summary>Until the run has ended (landed or stopped) and its act is over: what withdraws the requests it still had asked is done.</summary>
-    public async Task UntilEnded(SessionId run)
+    /// <summary>Until the session has ended (landed or stopped) and its act is over: what withdraws the requests it still had asked is done.</summary>
+    public async Task UntilEnded(SessionId session)
     {
-        await UntilFact(run, f => f is Landed or Stopped);
+        await UntilFact(session, f => f is Landed or Stopped);
         await Delivery.LookAsync(Bound);
     }
 
     /// <summary>One more commit in the copy that holds the branch.</summary>
     public string Commit(string branch, string file, string text) => Repo.CommitIn(CopyPath(branch), file, text, "work on " + branch);
 
-    public async Task<List<RunFact>> Facts(SessionId run, int count)
+    public async Task<List<LandingFact>> Facts(SessionId session, int count)
     {
-        var facts = new List<RunFact>();
+        var facts = new List<LandingFact>();
         using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-        await foreach (var fact in Delivery.Watch(run, stop.Token))
+        await foreach (var fact in Delivery.Watch(session, stop.Token))
             if (facts.Add2(fact).Count == count) break;
         return facts;
     }
@@ -404,7 +404,7 @@ sealed class FakeReviews(Bus bus, Actor self, IClock clock) : IReviews
     /// <summary>The subject of the question asked of a role about a candidate: what it is asked for (a requirement, or the landing's decision) is part of it.</summary>
     public static string Id(string role, string commit, string? what = null) => $"q-{role}-{commit[..Math.Min(8, commit.Length)]}" + (what is null || what == role ? "" : "-" + what);
 
-    public Task<string> AskAsync(SessionId run, RepoId repo, string commit, string role, string why, CancellationToken ct, string ifYes = "", string ifNo = "", string? kind = null, IReadOnlyList<string>? paths = null, string? requirement = null)
+    public Task<string> AskAsync(SessionId session, RepoId repo, string commit, string role, string why, CancellationToken ct, string ifYes = "", string ifNo = "", string? kind = null, IReadOnlyList<string>? paths = null, string? requirement = null)
     {
         Asked.Add(role);
         Words.Add((why, ifYes, ifNo, kind));
@@ -450,7 +450,7 @@ sealed class FakeReviews(Bus bus, Actor self, IClock clock) : IReviews
     }
 }
 
-/// <summary>Requests as a pure fold of a run's facts reads them, without a bus: what a table of facts needs.</summary>
+/// <summary>Requests as a pure fold of a session's facts reads them, without a bus: what a table of facts needs.</summary>
 sealed class Requests
 {
     readonly Dictionary<string, RequestState> all = [];

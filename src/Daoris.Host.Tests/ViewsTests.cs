@@ -274,7 +274,7 @@ public class ViewsTests
     }
 
     [Fact]
-    public async Task An_ask_pressed_for_a_repository_starts_a_quest_and_a_line_that_Home_lists_the_lines_panel_holds_its_parts_and_no_row_the_Chinese_window_shows_says_an_id()
+    public async Task An_ask_pressed_for_a_repository_starts_a_session_and_a_line_that_Home_lists_the_lines_panel_holds_its_parts_and_no_row_the_Chinese_window_shows_says_an_id()
     {
         using var home = new Home();
         await using var page = new Page(home);

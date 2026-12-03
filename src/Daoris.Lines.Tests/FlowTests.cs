@@ -5,7 +5,7 @@ using Xunit;
 
 namespace Daoris.Lines.Tests;
 
-/// <summary>How a line ends: the owner's stop of its run, an ask that changes nothing, a part once its line is Done, and what a stopped line leaves.</summary>
+/// <summary>How a line ends: the owner's stop of its landing, an ask that changes nothing, a part once its line is Done, and what a stopped line leaves.</summary>
 [Trait("Category", "Process")]
 public class FlowTests
 {
@@ -36,26 +36,26 @@ public class FlowTests
     [Fact]
     public async Task The_owner_stopping_a_run_sends_its_line_back_to_the_builder_who_submits_again_and_a_stopped_lines_tidy_keeps_its_unlanded_branch_and_drops_its_proof()
     {
-        using var world = new World(declaration: """{ "checks": [ { "name": "reader", "role": "reader" } ] }""");   // a reader nobody is seated for: the run waits on it
+        using var world = new World(declaration: """{ "checks": [ { "name": "reader", "role": "reader" } ] }""");   // a reader nobody is seated for: the landing waits on it
         var line = await world.Start("Add b", "stub:build b.txt feature");
-        var run = line;
+        var session = line;
         await world.Until(line, f => f.OfType<Submitted>().Any(), "the commit submitted");
         await world.Delivery.LookAsync(Bound);
-        Assert.Null((await Press(world, world.Delivery.Rows, run.Value, "stop")).Refusal);
+        Assert.Null((await Press(world, world.Delivery.Rows, session.Value, "stop")).Refusal);
 
         await world.Until(line, f => f.OfType<Said>().Any(s => s.By == "delivery"), "the stop told to the builder");
-        Assert.Equal((Step.Red, 0), (world.Delivery.Judge(run).Step, world.Facts(line).OfType<Stopped>().Count()));   // the line goes on
+        Assert.Equal((Step.Red, 0), (world.Delivery.Judge(session).Step, world.Facts(line).OfType<Stopped>().Count()));   // the line goes on
         await world.Until(line, f => f.OfType<Settled>().Count() == 2, "the builder's turn on it");
         Assert.DoesNotContain(world.Facts(line).OfType<Said>(), s => s.Key == Line.NudgeKey);   // not a red the streak counts: it waits for the owner's word
         await World.RowWhere(world.Lines.Rows, r => r.Kind == "story" && r.Title.Words?.Key == "lines.story.red.stopped");   // said in the catalogue's words
         await world.Lines.SayAsync(line, "stub:build c.txt again", Level.Ordinary, world.Actors.Owner, Bound);
         await world.Until(line, f => f.OfType<Submitted>().Count() == 2, "the builder submitted again");
 
-        world.Repo.Git("branch", "prove/" + run.Value, world.Facts(line).OfType<Submitted>().Last().Commit);   // the proof copy's branch a gate leaves, its tip unlanded
+        world.Repo.Git("branch", "prove/" + session.Value, world.Facts(line).OfType<Submitted>().Last().Commit);   // the proof copy's branch a gate leaves, its tip unlanded
         Assert.Null((await Press(world, world.Lines.Rows, $"line/{line.Value}", "stop")).Refusal);
         await world.Until(line, f => f.OfType<Tidied>().Any(), "the stopped line tidied");
 
-        Assert.Equal(("", line.Value), (world.Repo.Git("branch", "--list", "prove/" + run.Value).Trim(), world.Repo.Git("branch", "--list", line.Value).Trim().TrimStart('*', '+', ' ')));   // its proof goes, its work stays
+        Assert.Equal(("", line.Value), (world.Repo.Git("branch", "--list", "prove/" + session.Value).Trim(), world.Repo.Git("branch", "--list", line.Value).Trim().TrimStart('*', '+', ' ')));   // its proof goes, its work stays
         Assert.Equal(line.Value, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "fact" && r.Title.Words?.Key == "lines.fact.kept")).Title.Words!.Args!["branch"]);
         var why = (await World.RowWhere(world.Lines.Rows, r => r.Kind == "story" && r.Title.Words?.Key == "lines.story.stopped")).Title.Words!.Parts!["why"];
         Assert.Equal("lines.stopped.owner", why.Key);   // worded by who stopped it
@@ -142,7 +142,7 @@ public class FlowTests
         var refused = (await Press(world, world.Lines.Rows, $"line/{line.Value}", "finish", world.Actors.Mint(Daoris.Kernel.ActorKind.Agent, null, new Daoris.Kernel.ActorScope("builder")))).Refusal!;
         Assert.Equal(("lines.refused.finish.permission", "close"), (refused.Key, refused.Args!["act"]));   // no permission for close
         Assert.Null((await Press(world, world.Lines.Rows, $"line/{line.Value}", "finish")).Refusal);
-        await World.RowWhere(world.WorkRows("quest"), r => r.State == RowState.Done);
+        await World.RowWhere(world.WorkRows("session"), r => r.State == RowState.Done);
         await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.State == RowState.Done);
         await World.RowWhere(world.Lines.Rows, r => r.Kind == "story" && r.Title.Words?.Key == "lines.story.unchanged");
         Assert.Empty(world.Facts(line).OfType<Requested>());
@@ -164,9 +164,9 @@ public class FlowTests
     public async Task A_part_ends_and_every_ask_and_say_it_left_open_is_withdrawn_as_its_lines_landing_is_seen_before_the_slower_calls_under_the_lock_and_none_is_raised_after()
     {
         using var world = new World();
-        var landing = await new Daoris.Kernel.Leases(new Daoris.Kernel.FileStore(world.Scratch.Sub("leases")), world.Clock).TakeAsync("land.r.main", 1, "someone else", "landing", "other", Bound);   // the run waits for its line: delivery asks for the land at once, and would land before the say and the ask stand
+        var landing = await new Daoris.Kernel.Leases(new Daoris.Kernel.FileStore(world.Scratch.Sub("leases")), world.Clock).TakeAsync("land.r.main", 1, "someone else", "landing", "other", Bound);   // the landing waits for its line: delivery asks for the land at once, and would land before the say and the ask stand
         var close = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        world.Work.HoldExit = close.Task;   // the quest's close, the first slow call under the lock, does not return
+        world.Work.HoldExit = close.Task;   // the session's close, the first slow call under the lock, does not return
         var line = await world.Start("Add b", "stub:build b.txt feature");
         await world.Until(line, f => f.OfType<Settled>().Any(), "the first turn's end");
         Assert.Equal("told", await world.Spy.Started.Last().Tools.Single(t => t.Name == "say").Handler(new Dictionary<string, string> { ["words"] = "done, I think" }, Bound));

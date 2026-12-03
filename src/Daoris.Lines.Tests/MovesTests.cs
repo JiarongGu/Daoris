@@ -10,7 +10,7 @@ using Xunit;
 
 namespace Daoris.Lines.Tests;
 
-/// <summary>Where a line goes when a part cannot go on (a limit, a hand-over, a restart), and M1 whole: an ask lands, the run survives a restart.</summary>
+/// <summary>Where a line goes when a part cannot go on (a limit, a hand-over, a restart), and M1 whole: an ask lands, the landing survives a restart.</summary>
 [Trait("Category", "Process")]
 public class MovesTests
 {
@@ -34,25 +34,25 @@ public class MovesTests
     }
 
     [Fact]
-    public async Task M1_an_ask_becomes_a_quest_the_stub_builds_the_gate_and_a_declared_reader_pass_in_proves_copy_it_lands_and_both_copies_return()
+    public async Task M1_an_ask_becomes_a_session_the_stub_builds_the_gate_and_a_declared_reader_pass_in_proves_copy_it_lands_and_both_copies_return()
     {
         using var world = new World(reader: "stub-quiet", declaration: Declared("node gate.mjs"), files: Repository);
-        var quest = await world.Quest("Add b", "stub:build b.txt feature");
-        var line = await world.Lines.StartAsync(quest, World.Id, Bound);
+        var session = await world.Session("Add b", "stub:build b.txt feature");
+        var line = await world.Lines.StartAsync(session, World.Id, Bound);
         var started = world.Facts(line).OfType<Started>().Single();
 
         await world.Until(line, f => f.OfType<Submitted>().Any(), "the builder's commit submitted");
         await world.Delivery.LookAsync(Bound);
         await world.Until(line, f => f.OfType<Closed>().Any() && f.OfType<Tidied>().Any(), "the line closed and tidied");   // Closed is written before the tidy returns the copy and deletes the branches, and a read beside that fails
-        await World.RowWhere(world.WorkRows("quest"), r => r.Id == $"quest/{quest.Value}" && r.State == RowState.Done);
+        await World.RowWhere(world.WorkRows("session"), r => r.Id == $"session/{session.Value}" && r.State == RowState.Done);
         await Free(world);   // both copies are back before the repository is read: what returns them still writes to it, and a read beside that fails
 
-        var answers = world.RunFacts(line).OfType<Daoris.Delivery.Requested>().Select(r => (r.Requirement, world.Bus.Request(r.Request)!.End!.Outcome)).ToList();
+        var answers = world.LandingFacts(line).OfType<Daoris.Delivery.Requested>().Select(r => (r.Requirement, world.Bus.Request(r.Request)!.End!.Outcome)).ToList();
         Assert.Equal([("checks", Outcome.Pass), ("reader", Outcome.Pass)], answers);
         var read = Assert.Single(world.Spy.Started, s => s.Mode == RunMode.Read);
         Assert.Equal("stub-quiet", read.Agent.Value);   // the seat's agent
         Assert.NotEqual(started.CopyPath, read.WorkingDirectory);   // in the copy Prove took, not the builder's
-        Assert.Single(world.RunFacts(line).OfType<Landed>());
+        Assert.Single(world.LandingFacts(line).OfType<Landed>());
         var facts = world.Facts(line);
         Assert.Equal("main", Assert.Single(facts.OfType<LandedOn>()).Line);
         Assert.Single(facts.OfType<Closed>());
@@ -69,8 +69,8 @@ public class MovesTests
         using var world = new World(reader: "stub-quiet", declaration: Declared($"node gate.mjs \"{marker}\""), files: Repository);
         try
         {
-            var quest = await world.Quest("Add b", "stub:build b.txt feature");
-            var line = await world.Lines.StartAsync(quest, World.Id, Bound);
+            var session = await world.Session("Add b", "stub:build b.txt feature");
+            var line = await world.Lines.StartAsync(session, World.Id, Bound);
             await world.Until(line, f => f.OfType<Submitted>().Any(), "the builder's commit submitted");
 
             var looking = world.Delivery.LookAsync(Bound);
@@ -84,12 +84,12 @@ public class MovesTests
             await world.Delivery.LookAsync(Bound);   // what was asked is closed as broken; it is asked again after the minute
             world.Clock.Now += TimeSpan.FromMinutes(1);
             await world.Delivery.LookAsync(Bound);
-            await world.Until(line, f => f.OfType<Closed>().Any(), "the line closed");   // the line writes it after the quest's close
-            await World.RowWhere(world.WorkRows("quest"), r => r.Id == $"quest/{quest.Value}" && r.State == RowState.Done);
+            await world.Until(line, f => f.OfType<Closed>().Any(), "the line closed");   // the line writes it after the session's close
+            await World.RowWhere(world.WorkRows("session"), r => r.Id == $"session/{session.Value}" && r.State == RowState.Done);
 
-            var answers = world.RunFacts(line).OfType<Daoris.Delivery.Requested>().Select(r => (r.Requirement, world.Bus.Request(r.Request)!.End!.Outcome)).ToList();
+            var answers = world.LandingFacts(line).OfType<Daoris.Delivery.Requested>().Select(r => (r.Requirement, world.Bus.Request(r.Request)!.End!.Outcome)).ToList();
             Assert.Equal([("checks", Outcome.Broken), ("checks", Outcome.Pass), ("reader", Outcome.Pass)], answers);
-            var landed = Assert.Single(world.RunFacts(line).OfType<Landed>());
+            var landed = Assert.Single(world.LandingFacts(line).OfType<Landed>());
             var facts = world.Facts(line);
             Assert.Equal(landed.Witness, Assert.Single(facts.OfType<LandedOn>()).Tip);
             Assert.Single(facts.OfType<Closed>());
@@ -157,19 +157,18 @@ public class MovesTests
     public async Task A_line_whose_start_crashed_before_its_first_part_opened_is_found_on_reopen_and_its_builder_is_opened_then()
     {
         using var world = new World(max: 1);
-        var quest = await world.Quest("Add b", "stub:build b.txt feature");
-        var copy = await world.Copies.TakeAsync(new CopyRequest(World.Id, quest.Value, "main", quest.Value), Bound);   // the session's own copy, as its start takes it
-        new Daoris.Kernel.FactLog<LineFact>(Path.Combine(world.Scratch.Sub("lines-state"), "sessions"), quest.Value, world.Clock).Append(new Started(World.Id.Value,
-            "Add b", "stub:build b.txt feature", "Add a file.", await world.Copies.HeadOfAsync(copy, Bound), copy.Id, copy.Path, "stub", "main"));
+        var session = await world.Session("Add b", "stub:build b.txt feature");
+        var copy = await world.Copies.TakeAsync(new CopyRequest(World.Id, session.Value, "main", session.Value), Bound);   // the session's own copy, as its start takes it
+        new Daoris.Kernel.FactLog<LineFact>(Path.Combine(world.Scratch.Sub("lines-state"), "sessions"), session.Value, world.Clock).Append(new Started(World.Id.Value,            await world.Copies.HeadOfAsync(copy, Bound), copy.Id, copy.Path, "stub", "main"));
 
         world.Reopen();
-        var line = new SessionId(quest.Value);
+        var line = new SessionId(session.Value);
         await world.Until(line, f => f.OfType<Submitted>().Any(), "the builder's commit");
 
         var facts = world.Facts(line);
         Assert.Equal("start", Assert.Single(facts.OfType<PartOpened>()).Why);
         await world.Delivery.LookAsync(Bound);
-        await World.RowWhere(world.WorkRows("quest"), r => r.Id == $"quest/{quest.Value}" && r.State == RowState.Done);
+        await World.RowWhere(world.WorkRows("session"), r => r.Id == $"session/{session.Value}" && r.State == RowState.Done);
     }
 
     [Fact]
@@ -181,7 +180,7 @@ public class MovesTests
         var first = world.Facts(line).OfType<PartOpened>().Single();
         File.Delete(Path.Combine(world.StubHome, "conversations", first.Conversation));   // a conversation the agent no longer has: its resume is refused
         world.Reopen();
-        File.WriteAllText(Path.Combine(world.StubHome, "release"), "");   // the briefed part is told the quest's brief too, which holds the turn until this exists
+        File.WriteAllText(Path.Combine(world.StubHome, "release"), "");   // the briefed part is told the session's brief too, which holds the turn until this exists
         await world.Until(line, f => f.OfType<TurnEnded>().Any(), "a turn after the refused resume");
 
         var facts = world.Facts(line);
@@ -354,7 +353,7 @@ public class MovesTests
     public void A_limit_goes_to_another_ready_account_then_the_roles_next_agent_then_waits_for_the_earliest_reset_and_never_leaves_a_picked_account()
     {
         var now = DateTimeOffset.UnixEpoch;
-        var started = new Started("r", "T", "B", "A", "base", "c", "p", "stub", "main");
+        var started = new Started("r", "base", "c", "p", "stub", "main");
         LineState Of(params LineFact[] facts) => LineState.Of(facts.Select(f => (now, f)).Prepend((now, (LineFact)started)));
         var limited = Of(new PartOpened(1, "stub", "a", "a-id", "conv", "start"), new PartEnded(1, "Limit"));
         AccountReading Ready(string id) => new(new AccountId(id), true, null);
@@ -378,11 +377,11 @@ public class MovesTests
     }
 
     [Fact]
-    public void A_brief_whose_ask_and_quest_are_in_han_characters_still_fits_the_bound_by_weight_and_says_what_it_cut()
+    public void A_brief_whose_ask_and_session_are_in_han_characters_still_fits_the_bound_by_weight_and_says_what_it_cut()
     {
-        var started = new Started("r", "T", new string('简', 8_000), new string('问', 8_000), "base", "c", "p", "stub", "main");
+        var started = new Started("r", "base", "c", "p", "stub", "main");
         var state = LineState.Of([(DateTimeOffset.UnixEpoch, (LineFact)started)]);
-        var brief = Brief.Of(state, 10_000);
+        var brief = Brief.Of(state, new SessionWords("T", new string('简', 8_000), new string('问', 8_000)), 10_000);
         Assert.True(Brief.Weight(brief) <= 10_000);
         Assert.Contains("characters left out", brief);
     }

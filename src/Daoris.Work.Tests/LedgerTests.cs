@@ -25,8 +25,8 @@ public class LedgerTests
 
         var row = (await Rows.Of(work, "ask", 1)).Values.Single();
         Assert.Equal(("Make the thing, 做好它", clock.Now), (row.Title.Authored, row.Evidence.AsOf));
-        Assert.Equal([$"quest/{session.Value}"], row.Children);
-        var open = (await Rows.Of(work, "quest", 1))[$"quest/{session.Value}"];
+        Assert.Equal([$"session/{session.Value}"], row.Children);
+        var open = (await Rows.Of(work, "session", 1))[$"session/{session.Value}"];
         Assert.Equal(("the thing", RowState.Working, null), (open.Title.Authored, open.State, open.WaitsOn));   // nobody takes a session: it is open until it exits
         await Assert.ThrowsAsync<WorkRefusedException>(() => work.OpenAsync(said, Repo, " The Thing ", "again", work.Actors.Owner, Ct));   // one title is one session
         using var bound = new CancellationTokenSource(TimeSpan.FromSeconds(20));
@@ -61,7 +61,7 @@ public class LedgerTests
 
         var again = s.Work();
         Assert.Equal([(session, Repo)], again.Open());
-        Assert.Equal(RowState.Working, (await Rows.Of(again, "quest", 1)).Values.Single().State);
+        Assert.Equal(RowState.Working, (await Rows.Of(again, "session", 1)).Values.Single().State);
         await again.ExitAsync(session, null, "not wanted", again.Actors.Owner, Ct);
         Assert.Empty(again.Open());
     }
@@ -75,11 +75,11 @@ public class LedgerTests
         foreach (var bad in new[] { "abc123", "main@", "@abc123", " " })
             await Assert.ThrowsAsync<WorkRefusedException>(() => work.ExitAsync(session, bad, null, work.Actors.Owner, Ct));
         await Assert.ThrowsAsync<WorkRefusedException>(() => work.ExitAsync(session, "main@abc123", "and a reason", work.Actors.Owner, Ct));   // landed or given up, never both
-        Assert.Equal(("the thing", "build it", "Make the thing, 做好它"), work.QuestOf(session));   // read from the ledger
-        Assert.Equal(RowState.Working, (await Rows.Of(work, "quest", 1)).Values.Single().State);
+        Assert.Equal(new SessionWords("the thing", "build it", "Make the thing, 做好它"), work.SessionOf(session));   // read from the ledger
+        Assert.Equal(RowState.Working, (await Rows.Of(work, "session", 1)).Values.Single().State);
 
         await work.ExitAsync(session, "main@abc123", null, work.Actors.Owner, Ct);
-        Assert.Equal(RowState.Done, (await Rows.Of(work, "quest", 1)).Values.Single().State);
+        Assert.Equal(RowState.Done, (await Rows.Of(work, "session", 1)).Values.Single().State);
         Assert.Equal(RowState.Done, (await Rows.Of(work, "ask", 1)).Values.Single().State);
     }
 
@@ -106,7 +106,7 @@ public class LedgerTests
         await work.ExitAsync(session, null, "not ours", work.Actors.Owner, Ct);
         Assert.Equal("work.refused.closed", (await Assert.ThrowsAsync<WorkRefusedException>(() => work.ExitAsync(session, null, "again", work.Actors.Owner, Ct))).Reason.Key);
         Assert.Equal("work.refused.closed", (await Assert.ThrowsAsync<WorkRefusedException>(() => work.ExitAsync(session, "main@abc123", null, work.Actors.Owner, Ct))).Reason.Key);
-        var row = (await Rows.Of(work, "quest", 1)).Values.Single();
+        var row = (await Rows.Of(work, "session", 1)).Values.Single();
         Assert.Equal(RowState.Off, row.State);
         Assert.Equal("not ours", row.Detail!.Authored);
         await Assert.ThrowsAsync<WorkRefusedException>(() => work.ExitAsync(new SessionId("s-nobody"), null, "x", work.Actors.Owner, Ct));
@@ -119,6 +119,6 @@ public class LedgerTests
         var (work, _, session) = await Opened(s);
 
         await work.ExitAsync(session, null, null, work.Actors.Owner, Ct);
-        Assert.Equal(RowState.Done, (await Rows.Of(work, "quest", 1)).Values.Single().State);
+        Assert.Equal(RowState.Done, (await Rows.Of(work, "session", 1)).Values.Single().State);
     }
 }

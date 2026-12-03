@@ -48,7 +48,7 @@ public class PaletteTests
     [Fact]
     public void A_query_keeps_what_matches_best_first_and_the_last_row_asks_the_assistant_with_the_words()
     {
-        var rows = new[] { Line("z", "zoo requests", RowState.Working, 1), Line("o", "open quest", RowState.Working, 2), Line("w", "weather", RowState.Working, 3), Line("c", "", RowState.Idle, 0) with { Id = "composer/desk", Kind = "composer", Shape = Shape.Form } };   // the assistant has a composer to put the words to
+        var rows = new[] { Line("z", "zoo requests", RowState.Working, 1), Line("o", "open session", RowState.Working, 2), Line("w", "weather", RowState.Working, 3), Line("c", "", RowState.Idle, 0) with { Id = "composer/desk", Kind = "composer", Shape = Shape.Form } };   // the assistant has a composer to put the words to
 
         var found = Palette.Find(rows, DateTimeOffset.MinValue, "oq", "en", false, Noon, Words);
 

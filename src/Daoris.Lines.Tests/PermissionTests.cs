@@ -246,7 +246,7 @@ public class PermissionTests
 
         Assert.Contains("not a repository this home knows", await Ask(tool, "nowhere", "x"));
         Assert.Contains("this line's own", await Ask(tool, World.Id.Value, "x"));
-        Assert.Contains("already a session", await Ask(tool, "other", "x", "Look"));   // the line's own quest's title, checked before anyone is asked
+        Assert.Contains("already a session", await Ask(tool, "other", "x", "Look"));   // the line's own session's title, checked before anyone is asked
         Assert.Equal(RowState.Failed, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Detail?.Words?.Key == "lines.call.refused.title")).State);
         Assert.Contains("not asked: Red", await Ask(tool, "other", "write the docs\nstub:say NO not there"));   // the seed puts it to the supervisor
         var late = Ask(tool, "other", "write the docs\nstub:hold");
@@ -259,9 +259,9 @@ public class PermissionTests
         await world.Work.Access.SetAsync(new Rule("*", "ask.part", null, "machine", null, Effect.Allow, null, default, ""), world.Actors.Owner, CancellationToken.None);
         var asked = await Ask(tool, "other", "write the docs\nstub:hold");
         Assert.Equal(asked, await Ask(tool, "other", "asked again"));   // the same part asked again is the one there is, and nobody is asked
-        var row = await World.RowWhere(world.WorkRows("quest"), r => r.Title.Authored == "Docs");
-        var part = new SessionId(row.Id["quest/".Length..]);
-        Assert.Contains($"quest/{line.Value}", (await World.RowWhere(world.WorkRows("ask"), r => r.Children.Contains(row.Id))).Children);   // a lane of the asker's ask: the asks page shows it
+        var row = await World.RowWhere(world.WorkRows("session"), r => r.Title.Authored == "Docs");
+        var part = new SessionId(row.Id["session/".Length..]);
+        Assert.Contains($"session/{line.Value}", (await World.RowWhere(world.WorkRows("ask"), r => r.Children.Contains(row.Id))).Children);   // a lane of the asker's ask: the asks page shows it
         Assert.Equal(RowState.Working, row.State);   // open as it is asked: no one takes it
         Assert.Equal("write the docs\nstub:hold", row.Detail!.Authored);   // the brief is the builder's own words, nothing of an ask's requirements added
 
@@ -294,12 +294,12 @@ public class PermissionTests
         await Ask("Docs");
         await world.Taking.Failures.WaitAsync(World.Bound);
         world.Clock.Now += TimeSpan.FromMinutes(2);   // the usual first try again
-        var docs = await World.RowWhere(world.WorkRows("quest"), r => r.Title.Authored == "Docs");
-        await World.RowWhere(world.Lines.Rows, r => r.Kind == "part" && r.Id.Contains(docs.Id["quest/".Length..], StringComparison.Ordinal));   // its line started on the retry
+        var docs = await World.RowWhere(world.WorkRows("session"), r => r.Title.Authored == "Docs");
+        await World.RowWhere(world.Lines.Rows, r => r.Kind == "part" && r.Id.Contains(docs.Id["session/".Length..], StringComparison.Ordinal));   // its line started on the retry
 
         world.Taking.TakeFails.Enqueue(new InvalidOperationException("already taken"));   // not a failure that may pass: given up at once
         await Ask("More");
-        var more = new SessionId((await World.RowWhere(world.WorkRows("quest"), r => r.Title.Authored == "More")).Id["quest/".Length..]);
+        var more = new SessionId((await World.RowWhere(world.WorkRows("session"), r => r.Title.Authored == "More")).Id["session/".Length..]);
         var reply = await world.Work.ReplyAsync(more, World.Bound);
         Assert.Equal(Outcome.Refused, reply.Outcome);
         Assert.Contains("did not start", reply.Words);
@@ -319,7 +319,7 @@ public class PermissionTests
         for (var i = 1; i <= 4; i++) world.Taking.TakeFails.Enqueue(new IOException($"try {i}"));
         world.Taking.TakeFails.Enqueue(new IOException("a fifth, never asked for"));
         await tool.Handler(new Dictionary<string, string> { ["repository"] = "other", ["title"] = "Docs", ["brief"] = "stub:hold" }, World.Bound);
-        var docs = new SessionId((await World.RowWhere(world.WorkRows("quest"), r => r.Title.Authored == "Docs")).Id["quest/".Length..]);
+        var docs = new SessionId((await World.RowWhere(world.WorkRows("session"), r => r.Title.Authored == "Docs")).Id["session/".Length..]);
         world.Work.FailNextExit = true;   // the decline's own close fails once
         for (var i = 1; i <= 4; i++)
         {
@@ -434,7 +434,7 @@ public class PermissionTests
     }
 
     [Fact]
-    public async Task A_rule_that_denies_refuses_a_command_and_a_quest_at_once_with_nobody_asked_and_the_call_says_it_was_denied()
+    public async Task A_rule_that_denies_refuses_a_command_and_a_session_at_once_with_nobody_asked_and_the_call_says_it_was_denied()
     {
         using var world = new World();
         var actor = world.Actors.Mint(ActorKind.Agent, null, new ActorScope("assistant", Agent: "stub"));
@@ -446,8 +446,8 @@ public class PermissionTests
         Cast(world, """{"role":"supervisor","place":"machine","agent":"stub","account":"any"}""");
         var (line, own, _) = await Open(world);
         await world.Work.Access.SetAsync(new Rule("*", "ask.part", null, "machine", null, Effect.Deny, null, default, ""), world.Actors.Owner, CancellationToken.None);
-        var quest = world.Spy.Started.First(r => r.WorkingDirectory == own).Tools.Single(t => t.Name == "ask_part");
-        Assert.Contains("denied by a rule", await quest.Handler(new Dictionary<string, string> { ["repository"] = "other", ["title"] = "Docs", ["brief"] = "write the docs" }, World.Bound).WaitAsync(TimeSpan.FromSeconds(60)));
+        var session = world.Spy.Started.First(r => r.WorkingDirectory == own).Tools.Single(t => t.Name == "ask_part");
+        Assert.Contains("denied by a rule", await session.Handler(new Dictionary<string, string> { ["repository"] = "other", ["title"] = "Docs", ["brief"] = "write the docs" }, World.Bound).WaitAsync(TimeSpan.FromSeconds(60)));
         Assert.Null(world.Work.PartOf(new SessionId(line.Value), new RepoId("other"), "Docs"));   // nothing was asked of the repository
         Assert.Equal(RowState.Failed, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Detail?.Words?.Key == "lines.call.refused.denied")).State);
     }

@@ -16,16 +16,16 @@ public class LinesTests
 
     /// <summary>A line's state from its facts, after its start.</summary>
     static LineState Of(params LineFact[] facts) =>
-        LineState.Of(facts.Select(f => (DateTimeOffset.UnixEpoch, f)).Prepend((DateTimeOffset.UnixEpoch, (LineFact)new Started("r", "T", "B", "A", "base", "c", "p", "stub", "main"))));
+        LineState.Of(facts.Select(f => (DateTimeOffset.UnixEpoch, f)).Prepend((DateTimeOffset.UnixEpoch, (LineFact)new Started("r", "base", "c", "p", "stub", "main"))));
 
     [Fact]
     public async Task A_line_builds_with_the_agent_the_builder_row_casts_and_with_the_default_builder_where_no_row_covers_it()
     {
         using var world = new World(max: 2);
         world.SignInQuiet();
-        var plain = await world.Lines.StartAsync(await world.Quest("Add a", "stub:say done"), World.Id, Bound);
+        var plain = await world.Lines.StartAsync(await world.Session("Add a", "stub:say done"), World.Id, Bound);
         world.BuilderCast = new Seat("builder", "machine", "stub-quiet", "any");
-        var cast = await world.Lines.StartAsync(await world.Quest("Add b", "stub:say done"), World.Id, Bound);
+        var cast = await world.Lines.StartAsync(await world.Session("Add b", "stub:say done"), World.Id, Bound);
 
         Assert.Equal("stub", world.Facts(plain).OfType<Started>().Single().Agent);
         Assert.Equal(("stub-quiet", "stub-quiet"), (world.Facts(cast).OfType<Started>().Single().Agent, world.Facts(cast).OfType<PartOpened>().First().Agent));
@@ -35,8 +35,8 @@ public class LinesTests
     public async Task A_start_names_its_log_branch_and_copy_holder_by_the_one_id()
     {
         using var world = new World(max: 1);
-        var quest = await world.Quest("Add b", "stub:wait");
-        var line = await world.Lines.StartAsync(quest, World.Id, Bound);
+        var session = await world.Session("Add b", "stub:wait");
+        var line = await world.Lines.StartAsync(session, World.Id, Bound);
         Assert.Matches("^s-[0-9a-f]{8}$", line.Value);
         Assert.Equal((true, 0), (File.Exists(Path.Combine(world.Scratch.Sub("lines-state"), "sessions", line.Value + ".jsonl")), world.Landings().Length));   // no commit, no landing log
         Assert.Contains($"refs/heads/{line.Value}", world.Repo.Git("worktree", "list", "--porcelain"));   // the session took its copy itself: its branch is its id
@@ -50,14 +50,14 @@ public class LinesTests
     {
         using var world = new World(max: 1);
         world.SeenCopies.Says = proof;   // what Lines is told, whatever Delivery landed
-        var quest = await world.Quest("Add b", "stub:build b.txt feature");
-        var line = await world.Lines.StartAsync(quest, World.Id, Bound);
+        var session = await world.Session("Add b", "stub:build b.txt feature");
+        var line = await world.Lines.StartAsync(session, World.Id, Bound);
         await world.Until(line, f => f.OfType<Submitted>().Any(), "the commit submitted");
         await world.Delivery.LookAsync(Bound);
 
         await world.Until(line, f => f.OfType<Waits>().Any(), "the refused exit is a wait");
-        Assert.Contains((quest, World.Id), world.Work.Open());
-        Assert.NotEqual(RowState.Done, (await World.RowWhere(world.WorkRows("quest"), r => r.Id == $"quest/{quest.Value}")).State);
+        Assert.Contains((session, World.Id), world.Work.Open());
+        Assert.NotEqual(RowState.Done, (await World.RowWhere(world.WorkRows("session"), r => r.Id == $"session/{session.Value}")).State);
         Assert.DoesNotContain(world.Facts(line), f => f is Closed);
     }
 
@@ -65,7 +65,7 @@ public class LinesTests
     public async Task A_session_that_exited_is_not_started_no_line_or_copy_is_made_for_it_and_starting_it_is_done_at_once_writing_no_second_exit()
     {
         using var world = new World(max: 1);
-        var session = await world.Quest("Add b", "stub:wait");
+        var session = await world.Session("Add b", "stub:wait");
         await world.Work.ExitAsync(session, null, "not wanted", world.Actors.Owner, Bound);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => world.Lines.StartAsync(session, World.Id, Bound));
@@ -80,8 +80,8 @@ public class LinesTests
     {
         using var world = new World(max: 2);
         world.Accounts.Switch(world.A, false);   // no account is ready at their start
-        var session = await world.Quest("Add b", "stub:wait");
-        var gone = await world.Quest("Add c", "stub:wait");
+        var session = await world.Session("Add b", "stub:wait");
+        var gone = await world.Session("Add c", "stub:wait");
         await world.Lines.StartPart(session, World.Id).WaitAsync(TimeSpan.FromSeconds(30));
         await world.Lines.StartPart(gone, World.Id).WaitAsync(TimeSpan.FromSeconds(30));
         await world.Work.ExitAsync(gone, null, "not wanted", world.Actors.Owner, Bound);
@@ -94,7 +94,7 @@ public class LinesTests
     }
 
     [Fact]
-    public async Task A_landing_killed_between_the_quests_exit_and_the_lines_close_is_closed_and_tidied_after_the_restart()
+    public async Task A_landing_killed_between_the_sessions_exit_and_the_lines_close_is_closed_and_tidied_after_the_restart()
     {
         using var world = new World(max: 1);
         world.Work.FailAfterExit = true;
@@ -123,20 +123,20 @@ public class LinesTests
     }
 
     [Fact]
-    public async Task An_ask_becomes_a_quest_and_a_line_the_builder_commits_the_run_lands_it_returns_the_copy_and_the_quest_is_done()
+    public async Task An_ask_becomes_a_session_and_a_line_the_builder_commits_the_run_lands_it_returns_the_copy_and_the_session_is_done()
     {
         using var world = new World(max: 1);
-        var landing = await new Leases(new FileStore(world.Scratch.Sub("leases")), world.Clock).TakeAsync("land.r.main", 1, "someone else", "landing", "other", Bound);   // the run waits for its line: delivery asks for the land at once, and would land before the say stands
-        var quest = await world.Quest("Add b", "stub:build b.txt feature");
-        var line = await world.Lines.StartAsync(quest, World.Id, Bound);
-        Assert.Equal(line, await world.Lines.StartAsync(quest, World.Id, Bound));   // heard again: nothing more starts
+        var landing = await new Leases(new FileStore(world.Scratch.Sub("leases")), world.Clock).TakeAsync("land.r.main", 1, "someone else", "landing", "other", Bound);   // the landing waits for its line: delivery asks for the land at once, and would land before the say stands
+        var session = await world.Session("Add b", "stub:build b.txt feature");
+        var line = await world.Lines.StartAsync(session, World.Id, Bound);
+        Assert.Equal(line, await world.Lines.StartAsync(session, World.Id, Bound));   // heard again: nothing more starts
 
         await world.Until(line, f => f.OfType<Submitted>().Any(), "the builder's commit submitted");
-        Assert.Equal((Step.Land, 1, 1), (world.Delivery.Judge(line).Step, world.Facts(line).OfType<Started>().Count(), Directory.GetFiles(Path.Combine(world.Scratch.Sub("runs"), "landings"), "*.jsonl").Length));   // one line, one run
+        Assert.Equal((Step.Land, 1, 1), (world.Delivery.Judge(line).Step, world.Facts(line).OfType<Started>().Count(), Directory.GetFiles(Path.Combine(world.Scratch.Sub("delivery"), "landings"), "*.jsonl").Length));   // one line, one run
         Assert.Equal("told", await world.Spy.Started.Last().Tools.Single(t => t.Name == "say").Handler(new Dictionary<string, string> { ["words"] = "done, I think" }, Bound));   // left open
         await landing.DisposeAsync();
-        await world.Delivery.LookAsync(Bound);   // the run proves nothing here (no gate is declared), lands the candidate and returns the copy
-        var done = await World.RowWhere(world.WorkRows("quest"), r => r.Id == $"quest/{quest.Value}" && r.State == RowState.Done);
+        await world.Delivery.LookAsync(Bound);   // the landing proves nothing here (no gate is declared), lands the candidate and returns the copy
+        var done = await World.RowWhere(world.WorkRows("session"), r => r.Id == $"session/{session.Value}" && r.State == RowState.Done);
 
         Assert.Equal((RowState.Done, Step.Done), (done.State, world.Delivery.Judge(line).Step));
         Assert.Equal(("feature", Landing.Landed), (File.ReadAllText(Path.Combine(world.Repo.Folder, "b.txt")), (await world.Copies.IsOnAsync(World.Id, world.Facts(line).OfType<Submitted>().Single().Commit, "main", Bound)).Answer));
@@ -172,7 +172,7 @@ public class LinesTests
     [InlineData("route", "stub/land says it was abandoned: closed, and the supervisor allowed another try. Revise the change and submit it again.")]
     public async Task A_reds_findings_reach_the_idle_builder_once_and_its_fix_is_submitted_as_a_new_candidate(string requirement, string findings)
     {
-        using var world = new World();  var landing = await new Leases(new FileStore(world.Scratch.Sub("leases")), world.Clock).TakeAsync("land.r.main", 1, "someone else", "landing", "other", Bound);   // the run waits for its line, as the delivery now wakes it at once: the red reaches the builder first
+        using var world = new World();  var landing = await new Leases(new FileStore(world.Scratch.Sub("leases")), world.Clock).TakeAsync("land.r.main", 1, "someone else", "landing", "other", Bound);   // the landing waits for its line, as the delivery now wakes it at once: the red reaches the builder first
         var line = await world.Start("Add b", "stub:build b.txt feature");
         await world.Until(line, f => f.OfType<Settled>().Any(), "the first turn's end");
         var first = world.Facts(line).OfType<Submitted>().Single().Commit;
@@ -187,7 +187,7 @@ public class LinesTests
         Assert.NotEqual(first, facts.OfType<Submitted>().Last().Commit);
 
         await landing.DisposeAsync(); await world.Delivery.LookAsync(Bound);
-        await World.RowWhere(world.WorkRows("quest"), r => r.State == RowState.Done);
+        await World.RowWhere(world.WorkRows("session"), r => r.State == RowState.Done);
         Assert.True(File.Exists(Path.Combine(world.Repo.Folder, "fix.txt")) && File.Exists(Path.Combine(world.Repo.Folder, "b.txt")));
     }
 
@@ -240,31 +240,31 @@ public class LinesTests
     }
 
     [Fact]
-    public async Task A_failure_closing_the_quest_is_a_wait_its_timer_retries_a_minute_later_and_the_copy_is_already_returned()
+    public async Task A_failure_closing_the_session_is_a_wait_its_timer_retries_a_minute_later_and_the_copy_is_already_returned()
     {
         using var world = new World(max: 1);
         world.Work.FailNextExit = true;
-        var quest = await world.Quest("Add b", "stub:build b.txt feature");
-        var line = await world.Lines.StartAsync(quest, World.Id, Bound);
+        var session = await world.Session("Add b", "stub:build b.txt feature");
+        var line = await world.Lines.StartAsync(session, World.Id, Bound);
         await world.Until(line, f => f.OfType<Submitted>().Any(), "the commit submitted");
         await world.Delivery.LookAsync(Bound);
         await world.Until(line, f => f.OfType<Waits>().Any(), "the close's wait");
         await world.Copies.TakeAsync(new CopyRequest(World.Id, "next", "main", "test"), Bound);   // the copy went back before the close, which keeps no slot
-        Assert.NotEqual(RowState.Done, (await World.RowWhere(world.WorkRows("quest"), r => r.Id == $"quest/{quest.Value}")).State);
+        Assert.NotEqual(RowState.Done, (await World.RowWhere(world.WorkRows("session"), r => r.Id == $"session/{session.Value}")).State);
 
-        world.Clock.Now += TimeSpan.FromSeconds(61);   // only the clock moves: the fault's timer closes the quest, no look is asked for
-        await World.RowWhere(world.WorkRows("quest"), r => r.Id == $"quest/{quest.Value}" && r.State == RowState.Done);
+        world.Clock.Now += TimeSpan.FromSeconds(61);   // only the clock moves: the fault's timer closes the session, no look is asked for
+        await World.RowWhere(world.WorkRows("session"), r => r.Id == $"session/{session.Value}" && r.State == RowState.Done);
     }
 
     [Fact]
-    public async Task A_stopped_line_that_never_committed_has_no_landing_returns_its_own_copy_and_declines_its_quest_with_the_reason()
+    public async Task A_stopped_line_that_never_committed_has_no_landing_returns_its_own_copy_and_declines_its_session_with_the_reason()
     {
         using var world = new World(max: 1);
-        var quest = await world.Quest("Never mind", "stub:wait");
-        var line = await world.Lines.StartAsync(quest, World.Id, Bound);
+        var session = await world.Session("Never mind", "stub:wait");
+        var line = await world.Lines.StartAsync(session, World.Id, Bound);
         await world.Lines.StopAsync(line, "not wanted any more", world.Actors.Owner, Bound);
 
-        var declined = await World.RowWhere(world.WorkRows("quest"), r => r.Id == $"quest/{quest.Value}" && r.State == RowState.Off);
+        var declined = await World.RowWhere(world.WorkRows("session"), r => r.Id == $"session/{session.Value}" && r.State == RowState.Off);
         Assert.Equal("not wanted any more", declined.Detail!.Authored);
         Assert.Empty(world.Landings());   // no commit, no landing log: stopping one is a no-op for Delivery
         await world.Copies.TakeAsync(new CopyRequest(World.Id, "next", "main", "test"), Bound);   // the session returned its copy
@@ -290,14 +290,14 @@ public class LinesTests
     public async Task A_start_that_failed_after_its_copy_was_taken_is_started_again_on_that_copy_so_a_retry_takes_no_second_slot()
     {
         using var world = new World(max: 1);
-        var quest = await world.Quest("Add w", "stub:wait");
+        var session = await world.Session("Add w", "stub:wait");
         world.Taking.FailNextHead = true;   // the fault between the take and the first fact
-        await Assert.ThrowsAsync<IOException>(() => world.Lines.StartAsync(quest, World.Id, Bound));
+        await Assert.ThrowsAsync<IOException>(() => world.Lines.StartAsync(session, World.Id, Bound));
         using var bound = new CancellationTokenSource(TimeSpan.FromSeconds(30));   // a second slot would never come
 
-        var line = await world.Lines.StartAsync(quest, World.Id, bound.Token);
+        var line = await world.Lines.StartAsync(session, World.Id, bound.Token);
 
-        Assert.Equal(quest.Value, line.Value);
+        Assert.Equal(session.Value, line.Value);
         await world.Lines.StopAsync(line, "not wanted any more", world.Actors.Owner, Bound);
         await world.Copies.TakeAsync(new CopyRequest(World.Id, "next", "main", "test"), bound.Token);   // the one copy was the session's, and went back once
     }
@@ -319,7 +319,7 @@ public class LinesTests
     [Fact]
     public async Task A_reds_long_findings_are_capped_on_the_line_and_the_rest_is_in_a_file_the_word_names_and_a_builder_that_commits_nothing_after_it_reaches_the_owner_by_a_deadline()
     {
-        using var world = new World(declaration: """{ "checks": [ { "name": "reader", "role": "reader" } ] }""");   // a requirement nobody answers: the run waits on it, so it cannot land before the red
+        using var world = new World(declaration: """{ "checks": [ { "name": "reader", "role": "reader" } ] }""");   // a requirement nobody answers: the landing waits on it, so it cannot land before the red
         world.Supervised = true;
         File.WriteAllText(Path.Combine(world.Scratch.Sub("work"), "casting.json"), """{"roles":[],"turnMinutes":5}""");   // a holder's turn is five minutes
         var line = await world.Start("Add b", "stub:build b.txt feature");
@@ -380,7 +380,7 @@ public class LinesTests
         var turn = world.Facts(line).OfType<TurnEnded>().Last();
         Assert.Equal((4_000, 5_000), (turn.Last.Length, File.ReadAllText(turn.Rest!).Length));
         var output = await World.RowWhere(world.Lines.Rows, r => r.Kind == "output" && r.Title.Authored?.Length > 4_000);
-        Assert.Equal((new string('y', 4_000) + "…", true), (output.Title.Authored, Brief.Of(LineState.Of(world.Facts(line).Select(f => (world.Clock.Now, f))), 100_000).Contains(turn.Rest!)));   // no row names the file
+        Assert.Equal((new string('y', 4_000) + "…", true), (output.Title.Authored, Brief.Of(LineState.Of(world.Facts(line).Select(f => (world.Clock.Now, f))), World.Told, 100_000).Contains(turn.Rest!)));   // no row names the file
 
         await world.Lines.SayAsync(line, "stub:quiet", Level.Ordinary, world.Actors.Owner, Bound);
         await world.Until(line, f => f.OfType<TurnEnded>().Count() == 4, "a turn that says nothing");
@@ -420,12 +420,12 @@ public class LinesTests
         Assert.IsType<Decision.Resume>(Decider.Decide(Of([open, .. ended(), new Said(1, "w", Level.Ordinary, "owner", null)]), Trigger.WordKept));
         Assert.IsType<Decision.Interrupt>(Decider.Decide(Of(open, new Said(1, "w", Level.Now, "owner", null)), Trigger.WordKept));
         Assert.IsType<Decision.Resume>(Decider.Decide(Of([open, new Said(1, "w", Level.Ordinary, "owner", null), .. ended()]), Trigger.TurnEnded));   // words go before a nudge
-        Assert.IsType<Decision.Wait>(Decider.Decide(Of([open, .. ended(), new Submitted("c")]), Trigger.TurnEnded));   // a commit: the run no longer waits on the build
+        Assert.IsType<Decision.Wait>(Decider.Decide(Of([open, .. ended(), new Submitted("c")]), Trigger.TurnEnded));   // a commit: the landing no longer waits on the build
         Assert.IsType<Decision.Nudge>(Decider.Decide(Of([open, .. ended()]), Trigger.TurnEnded));
         Assert.Equal(new Decision.Ask(), Decider.Decide(Of([open, .. ended(), .. ended()]), Trigger.TurnEnded));
         Assert.IsType<Decision.Wait>(Decider.Decide(Of([open, .. ended(), .. ended(), new Requested("stall"), .. ended()]), Trigger.TurnEnded));   // asked once for the streak
         LineFact[] red(string about) => [new Said(1, "red", Level.Ordinary, "delivery", "red:1", Commit: about), new Sending(1), new Delivered(1), .. ended()];
-        Assert.IsType<Decision.Nudge>(Decider.Decide(Of([open, new Submitted("c1"), .. red("c1")]), Trigger.TurnEnded));   // a red said: the run waits on the build again
+        Assert.IsType<Decision.Nudge>(Decider.Decide(Of([open, new Submitted("c1"), .. red("c1")]), Trigger.TurnEnded));   // a red said: the landing waits on the build again
         Assert.IsType<Decision.Wait>(Decider.Decide(Of([open, new Submitted("c1"), new Submitted("c2"), .. red("c1")]), Trigger.TurnEnded));   // a stale red marks nothing of the next candidate
     }
 
@@ -439,14 +439,14 @@ public class LinesTests
         Assert.Empty(sent.Pending);
         Assert.Single(sent.Uncertain);
         Assert.IsNotType<Decision.Resume>(Decider.Decide(sent with { Running = false }, Trigger.TurnEnded));   // the uncertain word is not among what goes
-        var row = LineRows.Describe("q", sent with { Running = false }).First();
+        var row = LineRows.Describe("q", "T", sent with { Running = false }).First();
         Assert.Equal((RowState.NeedsYou, "lines.waits.uncertain"), (row.State, row.WaitsOn!.Words!.Key));
-        Assert.Equal("q", row.Subject);   // the key a run and a question about the line name, so the window joins them by it
+        Assert.Equal("q", row.Subject);   // the key a landing and a question about the line name, so the window joins them by it
 
         Assert.Single(Of(open, said, new Sending(1), new Unsent(1)).Pending);   // saying it failed: held for the next turn's end
         Assert.Empty(Of(open, said, new Sending(1), new Delivered(1)).Uncertain);
 
-        var (live, over) = (LineRows.Describe("q", Of()).First(), LineRows.Describe("q", Of(new Stopped("done with it"))).First());   // a live line states the form it takes words in
+        var (live, over) = (LineRows.Describe("q", "T", Of()).First(), LineRows.Describe("q", "T", Of(new Stopped("done with it"))).First());   // a live line states the form it takes words in
         Assert.Equal(("say", "words", true, false), (live.Form!.Send.Verb, live.Form.Field, live.Offers("say") && live.Offers("stop"), live.Acts.Any(a => a.Verb == "say")));   // the send is the form's, the window draws the other acts where it likes
         Assert.Equal((null, false), (over.Form, over.Offers("say")));
     }
@@ -465,19 +465,20 @@ public class LinesTests
         Assert.Contains("word.txt", alone);
         Assert.Equal(100_000, Assert.Single(spilled).Length);
 
-        var started = new Started("r", new string('t', 5_000), new string('b', 100_000), new string('a', 100_000), "base", "c", "p", "stub", "main");
+        var words = new SessionWords(new string('t', 5_000), new string('b', 100_000), new string('a', 100_000));
+        var started = new Started("r", "base", "c", "p", "stub", "main");
         var state = LineState.Of([(DateTimeOffset.UnixEpoch, (LineFact)started)]);
-        var prompt = Brief.Prompt(Brief.Standing("q", started), Brief.Of(state, 40_000), _ => "brief.md");
+        var prompt = Brief.Prompt(Brief.Standing("q", words.Title), Brief.Of(state, words, 40_000), _ => "brief.md");
         Assert.True(prompt.Length < Brief.PromptLimit);
-        Assert.Contains("characters left out", Brief.Of(state, 40_000));
+        Assert.Contains("characters left out", Brief.Of(state, words, 40_000));
 
         state = Of(new PartOpened(1, "stub", "a", "a-id", "conv", "start"), new TurnEnded(1, "OLDEST " + new string('x', 200)), new TurnEnded(1, "MIDDLE " + new string('x', 200)), new TurnEnded(1, "NEWEST " + new string('x', 200)));
-        var whole = Brief.Of(state, 100_000);
+        var whole = Brief.Of(state, World.Told, 100_000);
         Assert.StartsWith("This brief is not your memory", whole);
         Assert.Contains("The ask, as written:\nA\n", whole);
         Assert.DoesNotContain("left out", whole);
         var bound = Brief.Weight(whole) - 100;
-        var cut = Brief.Of(state, bound);
+        var cut = Brief.Of(state, World.Told, bound);
         Assert.True(Brief.Weight(cut) <= bound);
         Assert.DoesNotContain("OLDEST", cut);
         Assert.Contains("NEWEST", cut);

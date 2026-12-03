@@ -43,13 +43,13 @@ public class RailCardsTests
         var rows = new[]
         {
             Line("part/q1/1"), R("part/q1/1", "part", 1, shape: Shape.Agent, state: RowState.Working),
-            R("run-1/reader/agent", "reader", 5, RowState.Working, Shape.Agent), R("holder/x", "holder", 3, RowState.Working, Shape.Agent),
-            R("run-1/checks/process", "process", 4, RowState.Working, Shape.Agent), R("holder/other", "holder", 2, RowState.Working, Shape.Agent, "q2"),
+            R("landing-1/reader/agent", "reader", 5, RowState.Working, Shape.Agent), R("holder/x", "holder", 3, RowState.Working, Shape.Agent),
+            R("landing-1/checks/process", "process", 4, RowState.Working, Shape.Agent), R("holder/other", "holder", 2, RowState.Working, Shape.Agent, "q2"),
         };
 
         var card = Card(rows, "rail/agents");
 
-        Assert.Equal(["part/q1/1", "holder/x", "run-1/checks/process", "run-1/reader/agent"], card.Members);
+        Assert.Equal(["part/q1/1", "holder/x", "landing-1/checks/process", "landing-1/reader/agent"], card.Members);
         Assert.Equal(("views.rail.working", "4"), (card.Detail!.Words!.Key, Arg(card.Detail, "count")));   // the part, the holder, the process and the reader all work
     }
 
@@ -58,14 +58,14 @@ public class RailCardsTests
     {
         var rows = new[]
         {
-            Line(), R("run-1", "run", 1, RowState.Working, Shape.Run, children: ["run-1/reader", "run-1/checks"]),
-            R("run-1/checks", "requirement", 2, RowState.Done, Shape.Requirement, @class: "check"), R("run-1/reader", "requirement", 3, RowState.Working, Shape.Requirement, @class: "reader"),
-            R("run-9/checks", "requirement", 3, RowState.Done, Shape.Requirement, "q2"),
+            Line(), R("landing-1", "landing", 1, RowState.Working, Shape.Landing, children: ["landing-1/reader", "landing-1/checks"]),
+            R("landing-1/checks", "requirement", 2, RowState.Done, Shape.Requirement, @class: "check"), R("landing-1/reader", "requirement", 3, RowState.Working, Shape.Requirement, @class: "reader"),
+            R("landing-9/checks", "requirement", 3, RowState.Done, Shape.Requirement, "q2"),
         };
 
         var card = Card(rows, "rail/progress");
 
-        Assert.Equal(["run-1/reader", "run-1/checks"], card.Members);
+        Assert.Equal(["landing-1/reader", "landing-1/checks"], card.Members);
         Assert.Equal(("views.rail.progress", "1", "2"), (card.Detail!.Words!.Key, Arg(card.Detail, "done"), Arg(card.Detail, "total")));
         Assert.Equal(Shape.Requirement, card.Draw);
     }
@@ -75,8 +75,8 @@ public class RailCardsTests
     {
         var rows = new[]
         {
-            Line(), R("run-1", "run", 1, RowState.Working, Shape.Run, children: ["run-1/checks", "run-1/reader"]),
-            R("run-1/checks", "requirement", 2, RowState.Done, Shape.Requirement, @class: "check"), R("run-1/reader", "requirement", 3, RowState.Working, Shape.Requirement, @class: "reader"),
+            Line(), R("landing-1", "landing", 1, RowState.Working, Shape.Landing, children: ["landing-1/checks", "landing-1/reader"]),
+            R("landing-1/checks", "requirement", 2, RowState.Done, Shape.Requirement, @class: "check"), R("landing-1/reader", "requirement", 3, RowState.Working, Shape.Requirement, @class: "reader"),
             R("r/k-1/folder", "fact", @class: "folder"), R("r/k-1/commit/b", "change", 6, @class: "commit"), R("r/k-1/commit/a", "change", 5, @class: "commit"),
             R("r/k-1/file/2", "change", 0, @class: "file", figures: Counts(10, 2)), R("r/k-1/file/1", "change", 0, @class: "file", figures: Counts(3, 0)),
             R("fact/q1/landed", "fact", @class: "landed"),
@@ -101,7 +101,7 @@ public class RailCardsTests
         Assert.Equal("views.rail.changes", Card([Line(), R("landed/l/file/1", "change", 0, @class: "file", figures: Counts(1, 0))], "rail/changes").Detail!.Words!.Key);   // landed, its copy returned
         Assert.Equal("views.rail.changes.landing", Card([Line(), R("fact/q1/landed", "fact", @class: "landed")], "rail/changes").Detail!.Words!.Key);   // landed, its copy not yet returned: read once it is
         Assert.DoesNotContain(Card(copy, "rail/changes").Members, m => m.StartsWith("r/k-1/file"));
-        Assert.Null(Card(none, "rail/progress").Detail);   // no run yet: an empty card, not a report that is missing
+        Assert.Null(Card(none, "rail/progress").Detail);   // no landing yet: an empty card, not a report that is missing
     }
 
     [Fact]
@@ -110,8 +110,8 @@ public class RailCardsTests
         var rows = new[]
         {
             Line("part/q1/1"), R("part/q1/1", "part", 1, RowState.Working, Shape.Agent),
-            R("run-1", "run", 1, RowState.Working, Shape.Run, children: ["run-1/checks", "run-1/reader"]),
-            R("run-1/checks", "requirement", 2, RowState.Done, Shape.Requirement, @class: "check"), R("run-1/reader", "requirement", 3, RowState.Working, Shape.Requirement, @class: "reader"),
+            R("landing-1", "landing", 1, RowState.Working, Shape.Landing, children: ["landing-1/checks", "landing-1/reader"]),
+            R("landing-1/checks", "requirement", 2, RowState.Done, Shape.Requirement, @class: "check"), R("landing-1/reader", "requirement", 3, RowState.Working, Shape.Requirement, @class: "reader"),
             R("r/k-1/folder", "fact", @class: "folder"), R("r/k-1/file/1", "change", 0, @class: "file", figures: Counts(120, 30)),
         };
 
@@ -132,7 +132,7 @@ public class RailCardsTests
         {
             R("line/q1", "line", 0, RowState.Working, figures: new Dictionary<string, long> { ["questions-earlier"] = 3 }), R("call/q1/2", "call", 2, RowState.Done, @class: "permission", children: ["request/rq-0"]),
             R("request/rq-0", "request", 1, RowState.Done, @class: "call"), R("request/rq-1", "request", 1, RowState.Waiting), R("request/rq-2", "request", 0, RowState.Done, @class: "call"),   // its call no longer shown: counted with it
-            R("call/q1/1", "call", 3, RowState.Done, @class: "tool"), R("call/q2/1", "call", 0, subject: "q2"), R("run-1/route/1", "call", 4, RowState.Failed, @class: "route"),
+            R("call/q1/1", "call", 3, RowState.Done, @class: "tool"), R("call/q2/1", "call", 0, subject: "q2"), R("landing-1/route/1", "call", 4, RowState.Failed, @class: "route"),
         };
         var many = Enumerable.Range(0, 55).Select(i => R($"call/q1/{i:D6}", "call", i)).Prepend(R("line/q1", "line", 0, RowState.Working, figures: new Dictionary<string, long> { ["calls-earlier"] = 7 })).ToList();
 
@@ -140,7 +140,7 @@ public class RailCardsTests
         var bounded = Places.Of("session/q1", many, Noon, Places.Tail);
         var newest = bounded.Regions.Single(r => r.Id == "region/rail").Sections.Single(s => s.Id == "rail/calls").Members;
 
-        Assert.Equal(["rail/questions/earlier/q1", "request/rq-1", "call/q1/2", "call/q1/1", "run-1/route/1"], card.Members);   // the request a call answered stands under that call alone
+        Assert.Equal(["rail/questions/earlier/q1", "request/rq-1", "call/q1/2", "call/q1/1", "landing-1/route/1"], card.Members);   // the request a call answered stands under that call alone
         var questions = Places.Of("session/q1", rows, Noon, Places.Tail).Extra.Single(r => r.Id == card.Members[0]).Title;   // the questions about the line Work no longer shows
         Assert.Equal(("views.questions.earlier", "3"), (questions.Words!.Key, Arg(questions, "count")));
         Assert.Equal(("views.rail.calls.open", "1"), (card.Detail!.Words!.Key, Arg(card.Detail, "count")));

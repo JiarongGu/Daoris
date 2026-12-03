@@ -4,18 +4,18 @@ using Xunit;
 
 namespace Daoris.Delivery.Tests;
 
-/// <summary>What a run that waits for its line's landing tells an ask's page: the quest of the run ahead of it in the lease queue, from the moment it queues.</summary>
+/// <summary>What a session that waits for its line's landing tells an ask's page: the session of the session ahead of it in the lease queue, from the moment it queues.</summary>
 public class WaitRowsTests
 {
     [Fact]
-    public async Task A_run_queued_for_its_lines_landing_has_a_wait_row_naming_the_quest_of_the_run_ahead_once_it_is_queued_and_it_is_gone_when_the_run_lands()
+    public async Task A_landing_queued_for_its_lines_landing_has_a_wait_row_naming_the_session_of_the_landing_ahead_once_it_is_queued_and_it_is_gone_when_the_landing_lands()
     {
         using var rig = new Rig();
         var ahead = await rig.Build("ahead", "a.txt", "1\n");
         var behind = await rig.Build("behind", "b.txt", "2\n");
         await rig.Delivery.LandAsync(behind.Run, Rig.Id, behind.Commit, Bound);
-        rig.Log(ahead.Run).Append(new Land("r", "main"));   // the landing of the run ahead, as its first candidate opens it
-        var holder = await rig.Leases.TakeAsync("land.r.main", 1, ahead.Run.Value, "landing", "other", Bound);   // the run ahead holds the line
+        rig.Log(ahead.Run).Append(new Land("r", "main"));   // the landing of the session ahead, as its first candidate opens it
+        var holder = await rig.Leases.TakeAsync("land.r.main", 1, ahead.Run.Value, "landing", "other", Bound);   // the session ahead holds the line
         using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         await using var changes = rig.Delivery.Rows.Watch(stop.Token).GetAsyncEnumerator();
 

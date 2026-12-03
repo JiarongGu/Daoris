@@ -4,7 +4,7 @@ using Xunit;
 
 namespace Daoris.Lines.Tests;
 
-/// <summary>Daoris's own tools, served to every builder part beside ask, quest and say: typed, run on the line's copy alone, each call a row on the rail's Calls card.</summary>
+/// <summary>Daoris's own tools, served to every builder part beside ask, session and say: typed, run on the line's copy alone, each call a row on the rail's Calls card.</summary>
 [Trait("Category", "Process")]
 public class OwnToolsTests
 {

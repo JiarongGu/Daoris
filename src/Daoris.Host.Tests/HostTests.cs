@@ -24,7 +24,7 @@ public class HostTests
         return [.. new StreamReader(stream).ReadToEnd().Split((char)10, StringSplitOptions.RemoveEmptyEntries).Select(l => System.Text.Json.Nodes.JsonNode.Parse(l)!["fact"]!)];
     }
 
-    static bool QuestDone(string rows) => Regex.IsMatch(rows, @"^\s*quest/[^\t]+\tquest\tDone\t", RegexOptions.Multiline);
+    static bool SessionDone(string rows) => Regex.IsMatch(rows, @"^\s*session/[^\t]+\tsession\tDone\t", RegexOptions.Multiline);
 
     [Fact]
     public async Task An_account_of_the_machines_own_sign_in_keeps_the_agents_own_folder_and_a_kind_with_a_key_is_refused()
@@ -137,7 +137,7 @@ public class HostTests
     }
 
     [Fact]
-    public async Task Repo_add_ask_and_rows_take_the_quest_through_the_host_end_to_end_and_rows_shows_it_done()
+    public async Task Repo_add_ask_and_rows_take_the_session_through_the_host_end_to_end_and_rows_shows_it_done()
     {
         using var home = new Home();
         var repo = home.NewRepo();
@@ -146,14 +146,14 @@ public class HostTests
 
         Assert.Matches(@"^session s-[0-9a-f]{8}$", (await home.OkAsync("ask", "r", "Add b.txt\nstub:build b.txt feature")).Trim());   // the one id, said once
 
-        var rows = await home.UntilAsync("the quest done", QuestDone, "rows");
+        var rows = await home.UntilAsync("the session done", SessionDone, "rows");
         Assert.Matches(@"(?m)^line/[^\t]+\tline\t", rows);
         Assert.Matches(@"(?m)^  part/[^\t]+\tpart\t", rows);   // a line's parts are its children, indented
         Assert.Equal("feature", File.ReadAllText(Path.Combine(repo.Folder, "b.txt")));
         var facts = ActorFacts(home);
         Assert.Equal(1, facts.Count(f => f["type"]!.GetValue<string>() == "minted" && f["role"]?.GetValue<string>() == "builder" && f["kind"]!.GetValue<int>() == 1));   // one builder, an agent
-        Assert.Contains("quest", (await home.OkAsync("rows", "quest")));
-        Assert.DoesNotContain("\tline\t", await home.OkAsync("rows", "quest"));   // a kind narrows the rows
+        Assert.Contains("session", (await home.OkAsync("rows", "session")));
+        Assert.DoesNotContain("\tline\t", await home.OkAsync("rows", "session"));   // a kind narrows the rows
     }
 
     [Fact]
@@ -182,7 +182,7 @@ public class HostTests
     }
 
     [Fact]
-    public async Task With_an_intake_role_cast_one_ask_about_two_repositories_publishes_two_quests_the_unnamed_ones_on_the_supervisors_yes_and_the_owner_dispatches_nothing()
+    public async Task With_an_intake_role_cast_one_ask_about_two_repositories_publishes_two_sessions_the_unnamed_ones_on_the_supervisors_yes_and_the_owner_dispatches_nothing()
     {
         using var home = new Home();
         var first = home.NewRepo("r");
@@ -192,13 +192,13 @@ public class HostTests
         await SetUp(home, first);
         await home.OkAsync("repo", "add", "s", home.NewRepo("s").Folder);
 
-        // The stand-in agent answers the intake with the plan it is told to say: YES, then a quest for each repository.
+        // The stand-in agent answers the intake with the plan it is told to say: YES, then a session for each repository.
         await home.OkAsync("ask", "r", """both repositories need a note stub:say YES [{"repo":"r","title":"Note in r","brief":"add the note to r"},{"repo":"s","title":"Note in s","brief":"add the note to s stub:say YES it belongs there"}]""");
 
-        var quests = await home.UntilAsync("both quests published", t => Regex.Matches(t, @"(?m)^quest/[^\t]+\tquest\t").Count == 2, "rows", "quest");   // the press returned at once: the answer publishes them
-        Assert.Equal(2, Regex.Matches(quests, @"(?m)^quest/[^\t]+\tquest\t").Count);
-        Assert.Contains("Note in r", quests);
-        Assert.Contains("Note in s", quests);
+        var sessions = await home.UntilAsync("both sessions published", t => Regex.Matches(t, @"(?m)^session/[^\t]+\tsession\t").Count == 2, "rows", "session");   // the press returned at once: the answer publishes them
+        Assert.Equal(2, Regex.Matches(sessions, @"(?m)^session/[^\t]+\tsession\t").Count);
+        Assert.Contains("Note in r", sessions);
+        Assert.Contains("Note in s", sessions);
     }
 
     [Fact]
@@ -237,7 +237,7 @@ public class HostTests
         }
         await home.ServeAsync();
 
-        await home.UntilAsync("the quest done after recovery", QuestDone, "rows");
+        await home.UntilAsync("the session done after recovery", SessionDone, "rows");
         Assert.Equal("feature", File.ReadAllText(Path.Combine(repo.Folder, "b.txt")));
         Assert.Single(repo.Git("log", "--format=%s", "main", "--", "b.txt").Split('\n', StringSplitOptions.RemoveEmptyEntries));   // landed once
         var facts = ActorFacts(home);   // the crash ended the first epoch's builder as interrupted; the part that went on is minted of its session
@@ -265,7 +265,7 @@ public class HostTests
 
         await home.ServeAsync();
 
-        await home.UntilAsync("the unstarted session done", QuestDone, "rows");
+        await home.UntilAsync("the unstarted session done", SessionDone, "rows");
         Assert.Equal("feature", File.ReadAllText(Path.Combine(repo.Folder, "b.txt")));
     }
 
