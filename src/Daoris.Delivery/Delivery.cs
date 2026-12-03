@@ -92,14 +92,15 @@ public sealed partial class Delivery : IDelivery, IDisposable
     public async Task LandAsync(SessionId session, RepoId repo, string commit, CancellationToken ct)
     {
         var id = session.Value;
-        RunState state;
-        lock (sync)   // the one read of the log's first fact and the one `Land` it may append
+        (long Seq, Land Fact)? wrote = null;
+        lock (sync)   // the one read of the log's first fact and the one `Land` it may append; the rows are told after, for a build holds the feed's gate and then wants this lock
         {
             var first = Log(id).Read().FirstOrDefault().Fact;
-            if (first is null) Append(id, new Land(repo.Value, LineOf(repo)));   // the first candidate says what the act is for
+            if (first is null) { var land = new Land(repo.Value, LineOf(repo)); wrote = (Log(id).Append(land), land); }   // the first candidate says what the act is for
             else if (first is not Land) throw new InvalidOperationException($"{id} has a log that is no landing");
-            state = Fold(id);
         }
+        if (wrote is var (seq, fact)) Told(id, seq, fact);
+        var state = Fold(id);
         if (state.Land.Repo != repo.Value) throw new ArgumentException($"{id} lands on {state.Land.Repo}, not {repo.Value}", nameof(repo));
         if (state.Stopped is not null || state.Landed is not null) throw new InvalidOperationException("the landing has ended");
         var (candidate, paths) = await Task.Run(() => Candidates.Describe(options.Locate(new RepoId(state.Land.Repo)), state.Land.Line, commit), ct);
@@ -290,9 +291,10 @@ public sealed partial class Delivery : IDelivery, IDisposable
     IEnumerable<string> RunIds() =>
         Directory.Exists(folder) ? Directory.GetFiles(folder, "*.jsonl").Select(f => Path.GetFileNameWithoutExtension(f)).Where(id => Log(id).Read().FirstOrDefault().Fact is Land) : [];
 
-    void Append(string id, RunFact fact)
+    void Append(string id, RunFact fact) => Told(id, Log(id).Append(fact), fact);
+
+    void Told(string id, long seq, RunFact fact)
     {
-        var seq = Log(id).Append(fact);
         lock (sync)
             if (watchers.TryGetValue(id, out var list))
                 foreach (var channel in list) channel.Writer.TryWrite((seq, fact));

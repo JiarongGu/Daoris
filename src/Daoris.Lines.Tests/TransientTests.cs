@@ -159,7 +159,7 @@ public class TransientTests
         await world.Lines.SayAsync(line, "go on", Level.Ordinary, world.Actors.Owner, Bound);   // only the word: no look, no clock
         await world.Until(line, f => f.OfType<Settled>().Any(), "the word's try, ending well");
         await world.Work.HeardAsync(first, Bound);   // returns once the line withdrew the question
-        await Assert.ThrowsAsync<WorkRefusedException>(() => world.Answer(line, Outcome.Pass, "try again"));   // a late yes, to the episode that turn ended: its question was taken
+        await Assert.ThrowsAsync<WorkRefusedException>(() => world.Work.AnswerAsync(first, Outcome.Pass, "try again", world.Actors.Owner, Bound));   // a late yes, to the episode that turn ended: its question was taken
 
         File.WriteAllText(down, "");
         await world.Lines.SayAsync(line, "and the next", Level.Ordinary, world.Actors.Owner, Bound);   // a new episode
