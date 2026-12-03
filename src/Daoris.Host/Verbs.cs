@@ -156,23 +156,23 @@ sealed class Verbs(Home home, Units units, Action pressed)
 
     /// <summary>A rule from the console, written at once as the actor given (root's at the console; her own through her tools, bound by the gate): an act (`land`, `ask.part`, `*` or `run:&lt;pattern&gt;`), its place, its effect and, for a
     /// landing, the paths it names. `--role` names the role the rule is for (any role where none).</summary>
-    internal async Task<string> SetPolicyAsync(string[] words, Actor by, CancellationToken ct)
+    internal async Task<string> SetPolicyAsync(string[] words, Actor by, CancellationToken ct, bool granted = false)
     {
         var (role, rest) = Principal(words);
         if (rest is not [var action, var place, var effect, .. var paths]) throw new Refusal(PolicyUsage);
         var (kind, resolver) = effect.Split(':', 2) is [var k, var r] ? (k, r) : (effect, null);
         var (chosen, who) = (kind, resolver) switch { ("allow", null) => (Effect.Allow, null), ("deny", null) => (Effect.Deny, null), ("owner", null) => (Effect.Ask, Gate.Owner), ("ask", not null) => (Effect.Ask, resolver), _ => throw new Refusal(PolicyUsage) };
         var (act, pattern) = Acted(action);
-        await units.Work.Access.SetAsync(new Rule(role, act, pattern, place, paths.Length == 0 ? null : paths, chosen, who, default, ""), by, ct);
+        await units.Work.Access.SetAsync(new Rule(role, act, pattern, place, paths.Length == 0 ? null : paths, chosen, who, default, ""), by, ct, granted);
         return $"set {action} at {place}: {effect}";
     }
 
-    internal async Task<string> RemovePolicyAsync(string[] words, Actor by, CancellationToken ct)
+    internal async Task<string> RemovePolicyAsync(string[] words, Actor by, CancellationToken ct, bool granted = false)
     {
         var (role, rest) = Principal(words);
         if (rest is not [var action, var place, .. var paths]) throw new Refusal(PolicyUsage);
         var (act, pattern) = Acted(action);
-        await units.Work.Access.RemoveAsync(role, act, pattern, place, paths.Length == 0 ? null : paths, by, ct);
+        await units.Work.Access.RemoveAsync(role, act, pattern, place, paths.Length == 0 ? null : paths, by, ct, granted);
         return $"removed {action} at {place}";
     }
 

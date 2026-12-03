@@ -66,6 +66,17 @@ sealed class SetupRows(Home home, Units units, IClock clock, Action<string> log)
     /// Delivery refuses an Apply whose plan, read again, has another.</summary>
     public async Task<Answer> PressAsync(Daoris.Kernel.Rows.Press press, CancellationToken ct)
     {
+        // A caller that is not root is decided first, outside the reading lock (a card may wait): `configure` at the repository's place, and for what writes the declaration a landing too. An apply is then applied
+        // only if the plan is the one its card showed.
+        string? expected = null;
+        if (press.By is { } by && !units.Work.Access.IsRoot(by) && press.Verb is "set" or "apply" && feed.Find(press.RowId) is { Subject: { } named })
+        {
+            var (key0, applying) = (press.RowId[$"setup/{named}/".Length..], press.Verb == "apply");
+            if (applying) await RefreshAsync(ct);   // the plan as it reads now
+            expected = applying ? Digest(named) : null;
+            if (await Deciding.ActAsync(units.Work, Acts.Configure, named, $"{press.Verb} {key0}", applying ? PlanText(named) : null, applying || key0 == "checks", by, null, ct) is { } why)
+                return new Answer(null, new Words("host.refused.configure", new Dictionary<string, string> { ["why"] = why }));
+        }
         await reading.WaitAsync(ct);
         try
         {
@@ -83,6 +94,7 @@ sealed class SetupRows(Home home, Units units, IClock clock, Action<string> log)
                 case "set": Draft(repo)[key] = value; break;
                 case "clear": Draft(repo)[key] = null; break;
                 case "apply":
+                    if (expected is not null && Digest(repo) != expected) return Refuse("host.refused.plan-changed");
                     if (press.Version != row.Version || !home.Repositories().TryGetValue(repo, out var main)) return Refuse("work.refused.version");
                     var draft = Draft(repo);
                     var steps = await units.Setup.ApplyAsync(new RepoId(repo), main, new Dictionary<string, string?>(draft), plans[repo].Plan.Digest, ct);
@@ -99,6 +111,15 @@ sealed class SetupRows(Home home, Units units, IClock clock, Action<string> log)
             return feed.Find(row.Id) is { } now ? new Answer(now, null) : Refuse("host.refused.row");
         }
         finally { reading.Release(); }
+    }
+
+    string? Digest(string repo) => plans.TryGetValue(repo, out var p) ? p.Plan.Digest : null;
+
+    /// <summary>The plan an apply would write, each change said in English for a card.</summary>
+    internal string? PlanText(string repo)
+    {
+        static string Plain(Text t) => t.Words is { } w ? RowsText.Say(w) : t.Authored ?? "";
+        return feed.Find($"setup/{repo}/apply") is { } row ? string.Join('\n', row.Children.Select(c => feed.Find(c)).OfType<Row>().Select(r => Plain(r.Title))) : null;
     }
 
     static Answer Refuse(string key) => new(null, new Words(key));

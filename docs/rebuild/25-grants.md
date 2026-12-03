@@ -33,10 +33,7 @@ The owner's rule: there is no owner or guest, only whether you have the permissi
 
 ## The grant to grant
 
-A rule may give a role `grant`. A caller writing or removing a rule (`SetAsync`, `RemoveAsync`, `ChangeAsync`) must hold `grant` at the rule's place, and the write may loosen a role, for the rule's act, pattern, paths and place,
-only as far as the writer is decided itself there (D401, `28-words.md`): the role is decided before the write, after it and the writer before, and the write is refused where the role ends looser than it
-was and looser than the writer; no rule counts as an ask of the owner, a tightening always passes, and a pattern is compared by its text, on the strict side. One bound, for every act alike (a held act, `land`,
-`ask.part`, `run`, `*`): a held act is decided as any is, allow where the role holds it, deny where a rule denies it, else the owner's ask. Root's writes meet no bound. Writing `grant` itself is bounded the same way.
+A rule may give a role `grant`. A caller that is not root writes or removes a rule (`SetAsync`, `RemoveAsync`, `ChangeAsync`) only under one bound (D401, `28-words.md`), which classes each change by its own rule's key. A **tightening** (an added ask of the owner or deny, the removal of an allow, a replacement of strictly higher rank) passes for a holder of `grant` at the rule's place with no rule of its own role or `*` stricter than allow for `grant` there or at any place below it. Everything else is a **loosening** (a lower rank, the same rank put to another resolver, the removal of an ask or a deny, a new allow or ask of a role): of a held act it passes only where the writer holds that act at the place, with no restriction of its own on it there or below; of a pattern act (`run`, `land`, `ask.part`, `*`) it is root's alone (`Refusal.Wider`), because whether one pattern lies within another cannot be checked soundly, so delegating one waits for a named need. The owner's card for `grant` answered yes (`granted`) satisfies the first condition for that write only; the rest still applies. Root's writes meet no bound. Writing `grant` itself is bounded the same way.
 
 Revocation removes the role's `grant` rule and nothing more: the rules it wrote stand, each with its `By`. Revoking those is a removal like any, by root or a holder.
 

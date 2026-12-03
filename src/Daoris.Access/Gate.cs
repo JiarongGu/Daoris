@@ -93,10 +93,10 @@ public sealed class Gate : IPermits
     /// below. Everything else is a loosening (a lower rank, the same rank put to another resolver, the removal of an ask or a deny, a new allow or ask of a role): of a held act it passes only where the writer holds that
     /// act at the place with no restriction of its own there or below; of a pattern act (`run`, `land`, `ask.part`, `*`) it is root's alone, because whether one pattern lies within another cannot be checked soundly
     /// here. Delegating a pattern act waits for a named need.</summary>
-    Refusal? Unbound(Actor by, Rule? old, Rule? made, IReadOnlyList<Rule> rules)
+    Refusal? Unbound(Actor by, Rule? old, Rule? made, IReadOnlyList<Rule> rules, bool granted = false)
     {
         var rule = made ?? old!;
-        if (!Clear(by.Role, Acts.Grant, rule.Place, rules)) return Refusal.Permission;
+        if (!granted && !Clear(by.Role, Acts.Grant, rule.Place, rules)) return Refusal.Permission;
         if (Tightens(old, made)) return null;
         return Acts.Held.Contains(rule.Act) && Clear(by.Role, rule.Act, rule.Place, rules) ? null : Refusal.Wider;
     }
@@ -170,7 +170,7 @@ public sealed class Gate : IPermits
     static bool Matches(Func<string, bool> part, Rule rule)
     {
         try { return part(rule.Pattern!); }
-        catch (RegexMatchTimeoutException) { return Rank(rule) > 0; }   // what cannot be read applies only where its rule holds, never where it passes
+        catch (RegexMatchTimeoutException) { return Rank(rule) >= 2; }   // what cannot be read applies only where its rule asks the owner or denies: never where it passes, and never as an ask of a role, which would answer for the owner
     }
 
     static bool Fits(Rule rule, IReadOnlyList<string>? paths)
@@ -179,7 +179,7 @@ public sealed class Gate : IPermits
         return (paths ?? []).Any(path => globs.Any(glob =>
         {
             try { return Globs.Match(glob, path, true); }
-            catch (RegexMatchTimeoutException) { return Rank(rule) > 0; }
+            catch (RegexMatchTimeoutException) { return Rank(rule) >= 2; }
         }));
     }
 
@@ -231,17 +231,18 @@ public sealed class Gate : IPermits
     }
 
     /// <summary>A write, at once: the rule replaces the one of its key, made now by `by`, its uses afresh.</summary>
-    public Task SetAsync(Rule rule, Actor by, CancellationToken ct) => ChangeAsync(null, _ => rule with { Made = clock.Now, By = by.Id, Used = null, Uses = 0 }, by, ct);
+    public Task SetAsync(Rule rule, Actor by, CancellationToken ct, bool granted = false) => ChangeAsync(null, _ => rule with { Made = clock.Now, By = by.Id, Used = null, Uses = 0 }, by, ct, granted);
 
     /// <summary>The removal of the rule of that key, with its uses.</summary>
-    public Task RemoveAsync(string role, string act, string? pattern, string place, IReadOnlyList<string>? paths, Actor by, CancellationToken ct) =>
-        ChangeAsync(new Rule(role, act, pattern, place, Clean(paths), Effect.Allow, null, default, ""), _ => null, by, ct);
+    public Task RemoveAsync(string role, string act, string? pattern, string place, IReadOnlyList<string>? paths, Actor by, CancellationToken ct, bool granted = false) =>
+        ChangeAsync(new Rule(role, act, pattern, place, Clean(paths), Effect.Allow, null, default, ""), _ => null, by, ct, granted);
 
     /// <summary>The one write: `by` (whose `grant` bounds it here, for every write) takes away the rule `old` names and puts `make` of the policy's own copy of it (its uses
     /// counted once; a rule of the same key is replaced). The first change writes the starting rules out with it, and the fact names who and the old and the new rule.</summary>
-    public async Task ChangeAsync(Rule? old, Func<Rule?, Rule?> make, Actor by, CancellationToken ct)
+    /// <summary>`granted` says an owner's card for `grant` at the place was answered yes for this write: the bound otherwise applies as ever.</summary>
+    public async Task ChangeAsync(Rule? old, Func<Rule?, Rule?> make, Actor by, CancellationToken ct, bool granted = false)
     {
-        if (old is not null && !IsRoot(by) && !Holds(by, Acts.Grant, old.Place)) throw new AccessRefusedException(Refusal.Permission, $"no permission for {Acts.Grant} at {old.Place}");
+        if (old is not null && !granted && !IsRoot(by) && !Holds(by, Acts.Grant, old.Place)) throw new AccessRefusedException(Refusal.Permission, $"no permission for {Acts.Grant} at {old.Place}");
         using (await home.LockAsync(Writing, TimeSpan.FromSeconds(30), ct))
         {
             var (file, readable, replaceable) = Load();
@@ -256,7 +257,7 @@ public sealed class Gate : IPermits
                 if (stored is not null) changes.Add((stored, made is not null && Key(made) == Key(stored) ? made : null));
                 if (made is not null && (stored is null || Key(made) != Key(stored))) changes.Add((all.FirstOrDefault(s => Key(s) == Key(made)), made));
                 foreach (var (was, now) in changes)
-                    if (Unbound(by, was, now, all) is { } refused) throw new AccessRefusedException(refused, refused == Refusal.Wider ? (now ?? was)!.Role : $"no permission for {Acts.Grant} at {(now ?? was)!.Place}");
+                    if (Unbound(by, was, now, all, granted) is { } refused) throw new AccessRefusedException(refused, refused == Refusal.Wider ? (now ?? was)!.Role : $"no permission for {Acts.Grant} at {(now ?? was)!.Place}");
             }
             var replaced = stored ?? (made is null ? null : all.FirstOrDefault(s => Key(s) == Key(made)));
             lock (uses) { if (stored is null && made is not null) uses.Remove(Key(made)); else if (made is null) uses.Remove(Key(stored!)); }   // a rule written afresh or removed leaves no counted use behind

@@ -96,7 +96,7 @@ sealed class SettingRows
         var decision = policy.Explain(Call.Of(kind, Machine, "settings", kind == Call.Part ? CastRoles.Builder : null));
         foreach (var role in rules.Where(s => s.Role != "*" && s.Act != Call.Run).Select(s => s.Role).Distinct())   // the strictest any role meets: a rule of one role is no "none"
             if (policy.Explain(Call.Of(kind, Machine, "settings", role)) is var d && Gate.Strictness(d.Effect, d.Resolver) > Gate.Strictness(decision.Effect, decision.Resolver)) decision = d;
-        var title = Text.Of($"work.kind.{kind}");
+        var title = Text.Of(kind == Call.Part ? "work.setting.policy.builder.part" : $"work.kind.{kind}");   // the part's row is the builder's rule: her parts are governed by the rules for her role
         var source = decision.Rule is { } by
             ? new Text(new Words(by.Role == "*" ? WorkWords.PolicySource : WorkWords.PolicySource + ".role", new Dictionary<string, string> { ["kind"] = kind },
                 new Dictionary<string, Words> { ["action"] = new($"work.kind.{by.Act}"), ["place"] = Wording.Place(by.Place), ["role"] = Wording.Role(by.Role) }), null)
@@ -210,11 +210,12 @@ sealed class SettingRows
     }
 
     /// <summary>The pick of a builder row's mode, written to that row as it stands (own as no mode at all).</summary>
-    Words? Mode(Row row, Press press)
+    Words? Mode(Row row, Press press, Actor by)
     {
         var (place, role) = (row.Id["mode/".Length..row.Id.LastIndexOf('/')], row.Id[(row.Id.LastIndexOf('/') + 1)..]);
         if (Field(press) is not { } picked || !picked.StartsWith(row.Id + "/", StringComparison.Ordinal) || !CastRoles.Modes.Contains(picked[(row.Id.Length + 1)..])) return Say(WorkWords.RefusedField);
         if (casting.Read().Rows.FirstOrDefault(r => r.Place == place && r.Role == role) is not { } h) return Say(WorkWords.RefusedRow);
+        if (!policy.IsRoot(by) && (h.Mode ?? "ask") == "ask" && picked[(row.Id.Length + 1)..] != "ask") return WorkWords.WiderWords(role);   // the gate would decide none of the role's commands: a loosening of `run`, root's alone
         return casting.Write(place, [h with { Mode = picked[(row.Id.Length + 1)..] }], []) ? null : Say("work.setting.refused.unreadable");
     }
 
@@ -235,7 +236,7 @@ sealed class SettingRows
         try
         {
             if (press.By is not { } by || !policy.Holds(by, Acts.Configure)) return Lacking;   // every setting, the machine's numbers too; the policy checks `grant` again at the write
-            if (row.Id.StartsWith("mode/", StringComparison.Ordinal)) return Mode(row, press);
+            if (row.Id.StartsWith("mode/", StringComparison.Ordinal)) return Mode(row, press, by);
             if (row.Id.StartsWith("cast/", StringComparison.Ordinal) && row.Kind == "setting") return Cast(row, press);
             if (!row.Id.StartsWith("policy/", StringComparison.Ordinal) && row.Kind != "rule") return Number(row, press);
             return row.Kind == "rule" ? await Settle(row, press, by, ct) : await Pick(row, press, by, ct);

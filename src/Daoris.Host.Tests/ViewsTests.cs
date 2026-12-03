@@ -428,8 +428,15 @@ public class ViewsTests
         Assert.Contains("not done", await DeskHeard(page, checks));
 
         var applying = await DeskSay(page, $"stub:tool apply_setup {JsonSerializer.Serialize(new { repository = "r1" })}");   // the plan the card shows is the plan applied: one changed meanwhile is not
-        await CardAsync(page, "yes", () => page.PressAsync("setup/r1/generated", "set", new { value = "other/**" }));
-        Assert.Contains("plan-changed", await DeskHeard(page, applying));
+        await CardAsync(page, "yes", async () =>
+        {
+            await page.OpenShowingAsync("repository/r1", "setup/r1/generated");
+            var changed = await page.PressAsync("setup/r1/generated", "set", new { value = "other/**" });
+            Assert.True(changed["refusal"] is null, changed.ToJsonString());
+            await page.OpenAsync("home");   // back where the owner's card is
+        });
+        var heard = await DeskHeard(page, applying);
+        Assert.True(heard.Contains("plan-changed"), heard);
         Assert.False(File.Exists(Path.Combine(one.Folder, "daoris.json")));
 
         object Rule(string effect) => new { role = "helper", act = "run:curl *", place = "machine", effect, paths = "" };

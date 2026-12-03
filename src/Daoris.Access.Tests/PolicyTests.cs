@@ -129,7 +129,7 @@ public sealed class PolicyTests : IDisposable
         await Set(work, Rule("land", "machine/q", Effect.Deny, paths: [Overrun]));
         await Set(work, Rule("land", "machine/r", Effect.Allow, paths: [Overrun]));
         var stricter = Act(work, "land", "machine/q", null, huge);
-        Assert.Equal((Effect.Deny, Overrun), (stricter.Effect, Assert.Single(stricter.Rule!.Paths!)));   // what cannot be read applies where its rule holds
+        Assert.Equal((Effect.Deny, Overrun), (stricter.Effect, Assert.Single(stricter.Rule!.Paths!)));   // what cannot be read applies where its rule denies or asks the owner
         Assert.Null(Act(work, "land", "machine/r", null, huge).Rule!.Paths);   // never where it passes: it is no loosening
 
         async Task<string> Harness(Effect effect, string? resolver = null)
@@ -138,7 +138,7 @@ public sealed class PolicyTests : IDisposable
             var d = Run(work, "builder", "machine/h" + effect, _ => throw new RegexMatchTimeoutException());   // the ruler's own pattern overran
             return $"{d.Effect}:{d.Rule?.Effect}";
         }
-        Assert.Equal(["Deny:Deny", "Ask:Ask", "Ask:"], [await Harness(Effect.Deny), await Harness(Effect.Ask, "supervisor"), await Harness(Effect.Allow)]);
+        Assert.Equal(["Deny:Deny", "Ask:", "Ask:"], [await Harness(Effect.Deny), await Harness(Effect.Ask, "supervisor"), await Harness(Effect.Allow)]);   // an ask of a role does not answer for a call it could not read: the owner does
         await Assert.ThrowsAsync<AccessRefusedException>(() => Set(work, Rule("ask.part", "machine", Effect.Ask, paths: ["a"])));   // only a landing's rule names files
         await Assert.ThrowsAsync<AccessRefusedException>(() => Set(work, Rule("land", "machine", Effect.Ask, pattern: "a")));   // only a run's rule names a pattern
     }

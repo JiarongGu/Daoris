@@ -94,23 +94,16 @@ static class DeskTools
         var keys = string.Join(", ", Setup.Keys);
         var roles = string.Join(", ", CastRoles.All);
 
-        // Configuration is changed only where the gate lets her: a rule of her role at the place, or the owner's card the first time (`configure`; once, always, or no). Root's own presses never ask.
-        // What her tool writes into the declaration (`daoris.json`, `daoris.lock`), whose commands Delivery runs, is also a landing of those files at the repository's place: the starting rules put it to the owner.
-        async Task<string> Configured(string name, string? repo, IReadOnlyDictionary<string, string> f, DeskTurn turn, Actor by, Func<Task<string>> run, CancellationToken ct, string? plan = null, bool declares = false)
+        // The machine's configuration is changed only where the gate lets her (`configure`: a rule, or the owner's card the first time); the set-up's own presses decide for themselves (`SetupRows`), the
+        // window's and hers alike. Root's own presses never ask.
+        async Task<string> Configured(string name, IReadOnlyDictionary<string, string> f, DeskTurn turn, Actor by, Func<Task<string>> run, CancellationToken ct) =>
+            await Deciding.ActAsync(units.Work, Acts.Configure, null, $"{name} {string.Join(", ", f.Select(p => $"{p.Key}: {p.Value}"))}", null, false, by, Deciding.Speaker(turn.By), ct) is { } why ? "not done: " + why : await run();
+
+        // A rule's write by her asks for `grant` at the rule's place the first time, then is bound as hers (the answer never loosens a pattern act).
+        async Task<string> Granted(string name, IReadOnlyDictionary<string, string> f, DeskTurn turn, Actor by, Func<Task<string>> run, CancellationToken ct)
         {
-            var what = $"{name} {string.Join(", ", f.Select(p => $"{p.Key}: {p.Value}"))}" + (plan is null ? "" : "\n" + plan);
-            var (at, id) = (repo ?? "the machine", repo is null ? null : new RepoId(repo));
-            var acted = await units.Work.ActAsync(new ActAsk(Acts.Configure, id, $"The Daoris assistant asks to change configuration at {at}: {name}", turn.Agent, RoleAsk.Within, what), by, ct);
-            if (acted.Outcome == Outcome.Pass && declares)
-                acted = await units.Work.ActAsync(new ActAsk(Daoris.Access.Call.Land, id, $"The Daoris assistant asks to change what {at} declares: {name}", turn.Agent, RoleAsk.Within, what) { Paths = [Declaration.File, "daoris.lock"] }, by, ct);
-            return acted.Outcome == Outcome.Pass ? await run() : acted.Answered is { } no ? $"not done: {no.Outcome}: {no.Words}" : "not done: denied by a rule";
-        }
-        // The plan an apply would write, as the window shows it: each change, said in English for the card.
-        async Task<string?> PlanOf(string repo, CancellationToken ct)
-        {
-            await setup.RefreshAsync(ct);
-            static string Plain(Text t) => t.Words is { } w ? RowsText.Say(w) : t.Authored ?? "";
-            return setup.Shown($"setup/{repo}/apply") is { } row ? string.Join('\n', row.Children.Select(c => setup.Shown(c)).OfType<Row>().Select(r => Plain(r.Title))) : null;
+            var repo = f["place"] == "machine" ? null : f["place"].Split('/') is ["machine", { Length: > 0 } named] ? named : throw new ArgumentException("a rule's place is the machine or machine/<repository>");
+            return await Deciding.ActAsync(units.Work, Acts.Grant, repo, $"{name} {string.Join(", ", f.Select(p => $"{p.Key}: {p.Value}"))}", null, false, by, Deciding.Speaker(turn.By), ct) is { } why ? "not done: " + why : await run();
         }
 
         // Her sessions as one turn opens them hang under one said, the owner's words of that turn, written at the first open and by root.
@@ -121,7 +114,7 @@ static class DeskTools
             var ask = new PartAsk(new RepoId(repo), title, brief)
             {
                 Said = said.IsValueCreated ? await said.Value : null, Saying = () => said.Value, From = new SessionId(by.Session),   // the turn's said is written at the first open the gate lets pass
-                Put = resolver => units.Work.PutAsync(new ActAsk(Daoris.Access.Call.Part, new RepoId(repo), $"The Daoris assistant asks {repo} for a part: {title}", turn.Agent, RoleAsk.Within, $"{repo}: {title}\n{brief}"), resolver, by, ct),
+                Put = resolver => units.Work.PutAsync(new ActAsk(Daoris.Access.Call.Part, new RepoId(repo), $"The Daoris assistant asks {repo} for a part: {title}", turn.Agent, RoleAsk.Within, $"{repo}: {title}\n{brief}\nsaid by {Deciding.Speaker(turn.By)}"), resolver, by, ct),
             };
             var parted = await units.Work.PartAsync(ask, by, ct);
             return parted.Session is { } session ? $"asked part {session.Value} of {repo}; it starts now, and you read how it ended with read_sessions"
@@ -132,7 +125,7 @@ static class DeskTools
         static async Task<string> Tidy(Func<Task<string>> write)
         {
             try { return await write(); }
-            catch (Daoris.Access.AccessRefusedException e) when (e.Reason == Daoris.Access.Refusal.Wider) { throw new Refusal($"that would leave {e.Message} looser than you are allowed yourself"); }
+            catch (Daoris.Access.AccessRefusedException e) when (e.Reason == Daoris.Access.Refusal.Wider) { throw new Refusal($"that would loosen {e.Message} beyond what you may set yourself; root sets it"); }
             catch (Daoris.Access.AccessRefusedException e) { throw new Refusal(e.Message); }
         }
         static string[] Split(string text) => text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
@@ -143,24 +136,24 @@ static class DeskTools
             var said = new Lazy<Task<SaidId>>(() => units.Work.SayAsync(turn.Words, turn.By, CancellationToken.None));
             return
             [
-                Act("add_repository", "Register a git repository of this machine: a name (lower-case letters, digits, '.', '_', '-') and the full path of its root.", ["name", "path"], (f, ct) => Configured("add_repository", null, f, turn, by, () => Repository(f["name"], f["path"]), ct)),
-                Act("add_account", "Add an account of an agent (claude-code or codex-acp) by a name; it is signed in afterwards.", ["agent", "name"], (f, ct) => Configured("add_account", null, f, turn, by, () => Account(f["agent"], f["name"]), ct)),
-                Act("sign_in", "Start signing an account in through its agent's own sign-in, by the account's name.", ["account"], (f, ct) => Configured("sign_in", null, f, turn, by, async () =>   // started as the Studio's press starts it: the install and each step are the account card's phases
+                Act("add_repository", "Register a git repository of this machine: a name (lower-case letters, digits, '.', '_', '-') and the full path of its root.", ["name", "path"], (f, ct) => Configured("add_repository", f, turn, by, () => Repository(f["name"], f["path"]), ct)),
+                Act("add_account", "Add an account of an agent (claude-code or codex-acp) by a name; it is signed in afterwards.", ["agent", "name"], (f, ct) => Configured("add_account", f, turn, by, () => Account(f["agent"], f["name"]), ct)),
+                Act("sign_in", "Start signing an account in through its agent's own sign-in, by the account's name.", ["account"], (f, ct) => Configured("sign_in", f, turn, by, async () =>   // started as the Studio's press starts it: the install and each step are the account card's phases
                 {
                     var id = units.Accounts.List().FirstOrDefault(a => a.Name == f["account"])?.Id ?? throw new Refusal($"there is no account named {f["account"]}");
                     if (await units.AccountRows.StartSignInAsync(id) is { } busy) throw new Refusal(RowsText.Say(busy));
                     return $"done: sign-in of {f["account"]} is started; the owner finishes it in the agent's own page";
                 }, ct)),
                 Act("set_setting", $"Set a value of one of a repository's set-up settings, by its key: {keys}. It changes the draft only, until apply_setup. A setting that offers choices takes one of them, and a refusal names them.", ["repository", "setting", "value"],
-                    (f, ct) => Setup.Keys.Contains(f["setting"]) ? Configured("set_setting", Registered(f), f, turn, by, () => Setting(Registered(f), f["setting"], f["value"], by, ct), ct, null, f["setting"] == "checks") : throw new ArgumentException($"there is no set-up setting {f["setting"]}; the settings are {keys}")),
+                    (f, ct) => Setup.Keys.Contains(f["setting"]) ? Setting(Registered(f), f["setting"], f["value"], by, ct) : throw new ArgumentException($"there is no set-up setting {f["setting"]}; the settings are {keys}")),
                 Act("cast", $"Cast who holds a role ({roles}) at a repository: an agent, with any of its accounts. It changes the draft only, until apply_setup.", ["repository", "role", "agent"],
-                    (f, ct) => CastRoles.All.Contains(f["role"]) ? Configured("cast", Registered(f), f, turn, by, () => Setting(Registered(f), $"cast/{f["role"]}", $"{f["agent"]}/any", by, ct), ct) : throw new ArgumentException($"there is no role {f["role"]}; the roles are {roles}")),
-                Act("apply_setup", "Apply a repository's set-up draft: its plan as it reads now is written, committed and cast.", ["repository"], async (f, ct) => await Configured("apply_setup", Registered(f), f, turn, by, () => Apply(Registered(f), by, ct), ct, await PlanOf(Registered(f), ct), true)),
+                    (f, ct) => CastRoles.All.Contains(f["role"]) ? Setting(Registered(f), $"cast/{f["role"]}", $"{f["agent"]}/any", by, ct) : throw new ArgumentException($"there is no role {f["role"]}; the roles are {roles}")),
+                Act("apply_setup", "Apply a repository's set-up draft: its plan as it reads now is written, committed and cast.", ["repository"], (f, ct) => Apply(Registered(f), by, ct)),
                 Act("open_session", "Ask a registered repository for work: open a session there by its name, a title and a brief (what is wanted and the context it needs). It answers at once; read how it ended later with read_sessions.", ["repository", "title", "brief"], (f, ct) => OpenSession(f, said, turn, by, ct)),
                 Act("set_rule", $"Write a rule of the gate as the console's `policy set` does, never leaving a role looser than you are yourself: a role (or *), an act (land, ask.part, configure, run:<pattern>, ...), a place (machine, or machine/<repository>), an effect (allow, deny, owner, ask:<role>) and, for a landing, its paths separated by spaces (else empty).", ["role", "act", "place", "effect", "paths"],
-                    (f, _) => Tidy(() => verbs.SetPolicyAsync(["--role", f["role"], f["act"], f["place"], f["effect"], .. Split(f["paths"])], by, CancellationToken.None))),
+                    (f, ct) => Granted("set_rule", f, turn, by, () => Tidy(() => verbs.SetPolicyAsync(["--role", f["role"], f["act"], f["place"], f["effect"], .. Split(f["paths"])], by, ct, granted: true)), ct)),
                 Act("remove_rule", "Remove a rule of the gate as the console's `policy remove` does, never leaving a role looser than you are yourself: its role, act (as in set_rule), place and its paths separated by spaces (else empty).", ["role", "act", "place", "paths"],
-                    (f, _) => Tidy(() => verbs.RemovePolicyAsync(["--role", f["role"], f["act"], f["place"], .. Split(f["paths"])], by, CancellationToken.None))),
+                    (f, ct) => Granted("remove_rule", f, turn, by, () => Tidy(() => verbs.RemovePolicyAsync(["--role", f["role"], f["act"], f["place"], .. Split(f["paths"])], by, ct, granted: true)), ct)),
             ];
         }
         // What a set-up question needs, read now and changed by nothing: what a repository's daoris.json declares, who holds each role at its place (the narrowest
@@ -187,7 +180,7 @@ static class DeskTools
         string Standing(SessionId part, bool open)
         {
             var (exited, landed, reason) = units.Work.ExitOf(part);
-            string Scrubbed(string text) => home.Repositories().Values.Aggregate(text, (said, root) => Daoris.Copies.CopyPaths.Scrubbed(said, root));
+            string Scrubbed(string text) => home.Repositories().Values.Append(home.Sub("copies")).Aggregate(text, (said, root) => Daoris.Copies.CopyPaths.Scrubbed(said, root));   // a repository, the copies and the user's home read as relative or `~`
             if (exited) return landed is not null ? $"landed as {landed}" : reason is null ? "finished with nothing to land" : "given up: " + Scrubbed(reason);
             return open && units.Work.ReplyOf(part) is { } reply ? $"{reply.Outcome}: {Scrubbed(reply.Words)}" : "running";
         }
