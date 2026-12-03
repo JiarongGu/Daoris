@@ -122,6 +122,8 @@ sealed class World : IDisposable
     public readonly Repo Repo;
     /// <summary>Whether the supervisor role is seated for the lines (nobody holds it in Work, so what a line asks it stands vacant: the owner answers).</summary>
     public bool Supervised { get; set; }
+    /// <summary>Where the lines' repository sits for their seats, where not the default.</summary>
+    public string? PlaceOverride { get; set; }
     /// <summary>The supervisor's questions the line asked, in order.</summary>
     public IReadOnlyList<string> Questions(LineId line) => [.. Facts(line).Select(f => f switch { Requested { Topic: not "grant", Question: { } q } => q, Called { Question: { } q } => q, _ => null }).OfType<string>()];
     /// <summary>The owner answers the line's last question to the supervisor (the owner's answer is the question's exit).</summary>
@@ -194,7 +196,7 @@ sealed class World : IDisposable
             Clock = Clock, Trailer = Trailer, Bus = work.Bus, Turn = () => work.Turn,
             AccountName = id => Accounts.List().Single(a => a.Id == id).Name,
             Accounts = new FleetAccounts(Accounts, _ => Pick),
-            Seats = new BuilderCastOver(() => BuilderCast, () => Supervised, new Daoris.Work.Seats(work)),
+            Seats = new BuilderCastOver(() => BuilderCast, () => Supervised, () => PlaceOverride, new Daoris.Work.Seats(work)),
             Known = name => name is "other" or "r",
             Log = text => { lock (Logged) Logged.Add(text); LoggedSignal.Release(); },
         });
@@ -294,8 +296,8 @@ sealed class World : IDisposable
 }
 
 /// <summary>The builder role cast to what a test sets; every other role as the casting under it says.</summary>
-sealed class BuilderCastOver(Func<Seat?> builder, Func<bool> supervised, ISeats inner) : ISeats
+sealed class BuilderCastOver(Func<Seat?> builder, Func<bool> supervised, Func<string?> place, ISeats inner) : ISeats
 {
-    public string PlaceOf(RepoId repo) => inner.PlaceOf(repo);
+    public string PlaceOf(RepoId repo) => place() ?? inner.PlaceOf(repo);
     public Seat? Of(string role, RepoId repo) => role == CastRoles.Builder && builder() is { } row ? row : role == "supervisor" && supervised() ? new Seat(role, "machine", "stub", "any") : inner.Of(role, repo);
 }

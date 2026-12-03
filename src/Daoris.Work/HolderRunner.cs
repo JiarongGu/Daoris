@@ -97,12 +97,12 @@ public sealed partial class HolderRunner(Work work, IInquirer inquirer, IClock c
         }
         catch (OperationCanceledException) { }
         catch (WorkRefusedException) { }   // answered by someone else, or moved on, while this one ran
-        catch (Exception e)   // any other failure, of any type, moves the question up and says what it was, so no attempt faults unseen
+        catch (Exception e)   // any other failure, of any type, makes the question the owner's and says what it was, so no attempt faults unseen
         {
             options.Log($"holder of question {q.Id}: {e.GetType().Name}: {e.Message}");
             try { await work.FailedAsync(id, holder, $"{e.GetType().Name}: {e.Message}", CancellationToken.None); }
             catch (WorkRefusedException) { }
-            catch (Exception again) when (again is not OperationCanceledException) { options.Log($"holder of question {q.Id}: not moved up: {again.GetType().Name}: {again.Message}"); }
+            catch (Exception again) when (again is not OperationCanceledException) { options.Log($"holder of question {q.Id}: not made the owner's: {again.GetType().Name}: {again.Message}"); }
         }
         finally
         {

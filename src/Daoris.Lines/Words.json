@@ -128,7 +128,6 @@
   "lines.call.answered": { "en": "{by} answered: {outcome}. {words}", "zh": "{by}的答复：{outcome}。{words}" },
   "lines.call.answered.bare": { "en": "{by} answered: {outcome}", "zh": "{by}的答复：{outcome}" },
   "lines.call.told": { "en": "Told the line's supervisor", "zh": "已告知该线的主管" },
-  "lines.call.unsupervised": { "en": "Nobody supervises the builder role, so nobody was told", "zh": "无人主管构建者角色，未告知任何人" },
   "lines.call.allowed": { "en": "{tool} ×{count}: a rule allows it", "zh": "{tool} ×{count}：规则允许" },
   "lines.call.refused.denied": { "en": "Refused by a rule, and nobody asked", "zh": "被规则拒绝，也未询问任何人" },
   "lines.call.refused.own": { "en": "Not asked, and nobody was put the question: that is this line's own repository", "zh": "未发出请求，也未询问任何人：那是本线自己的仓库" },

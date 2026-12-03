@@ -74,7 +74,7 @@ internal static class StoryRows
                 : call.Why is { } why ? new Text(why, null)   // refused by the copy, in its own words
                 : own && call.Outcome is { } ran ? new Text(new Words(call.Words is null ? LinesWords.CallRanBare : LinesWords.CallRan, call.Words is { } output ? new Dictionary<string, string> { ["words"] = output } : null,
                     new Dictionary<string, Words> { ["outcome"] = ran.Worded() }), null)   // its output as rows show it, folded
-                : call.Tool == "say" && call.Verdict is null ? Say(call.Outcome is null ? LinesWords.CallUnsupervised : LinesWords.CallTold)
+                : call.Tool == "say" && call.Verdict is null ? Say(LinesWords.CallTold)
                 : call.Outcome is { } o ? new Text(new Words(call.Words is null ? LinesWords.CallAnsweredBare : LinesWords.CallAnswered, call.Words is { } w ? new Dictionary<string, string> { ["words"] = FirstLine(w) } : null,
                     new Dictionary<string, Words> { ["outcome"] = o.Worded(), ["by"] = who(call.By) }), null) : null;   // words only where they were the answerer's own
             var state = call.Reason is not null || call.Why is not null ? RowState.Failed   // a NO to an ask is its answer; to a permission, a denial; an own tool's red, a failure

@@ -171,7 +171,7 @@ public class HolderTests
         if (failure == "turn") await UntilAsync(() => work.BoundSession(id) is not null, "the reader's run");
         if (failure == "turn") rig.Clock.Now += TimeSpan.FromMinutes(6);
 
-        await UntilAsync(() => work.QuestionOf(id.Value)?.Held == "vacant", "the question vacant");
+        await UntilAsync(() => work.QuestionOf(id.Value)?.Held == "exit", "the question the owner's");
 
         Assert.Equal([("claude", TimeSpan.FromMinutes(5))], inquirer.Asked.Select(a => (a.Agent, a.Deadline)));   // the casting's turn; the supervisor above is never asked
         Assert.Equal("reader", work.QuestionOf(id.Value)!.Tried.Last().Role);
@@ -180,22 +180,17 @@ public class HolderTests
     }
 
     [Fact]
-    public async Task A_holder_that_failed_is_not_asked_again_while_the_question_is_vacant_and_the_first_vacancys_deadline_is_the_one_exit_notice_that_says_why()
+    public async Task A_holder_that_failed_is_not_asked_again_and_its_question_is_the_owners_with_a_notice_that_says_why()
     {
         using var rig = new Rig(Cast("reader", "machine", "claude"));
-        File.WriteAllText(System.IO.Path.Combine(rig.Scratch.Path, "casting.json"), "{\"vacancyHours\":2,\"roles\":[" + Cast("reader", "machine", "claude") + "]}");
+        rig.Recast("\"vacancyHours\":2", Cast("reader", "machine", "claude"));
         var work = rig.Work();
         var inquirer = new ScriptedInquirer((_, _, _) => Task.FromResult(new InquiryReply(Outcome.Refused, "", null, "no account is ready", null)));
         await using var running = new Running(work, inquirer, rig.Clock);
 
-        var asked = rig.Clock.Now;
-        var id = await work.AskAsync(rig.Ask() with { Deadline = asked.AddDays(10) }, Ct);
-        await UntilAsync(() => inquirer.Asked.Count > 0 && work.Unanswered().Count == 0, "the holder's failed try, the question vacant");
-        await work.RevisitAsync(Ct);   // what a change of the casting calls: the holder that failed is not the one it moves the question to
-        rig.Clock.Now = asked.AddMinutes(119);
-        await work.RevisitAsync(Ct);
-        Assert.Equal((RowState.NeedsYou, "work.waits.vacant"), ((await TheRow(work, id)).State, (await TheRow(work, id)).WaitsOn?.Words?.Key));   // vacant: shown, not yet the owner's to answer
-        rig.Clock.Now = asked.AddMinutes(121);
+        var id = await work.AskAsync(rig.Ask() with { Deadline = rig.Clock.Now.AddDays(10) }, Ct);
+        await UntilAsync(() => inquirer.Asked.Count > 0 && work.QuestionOf(id.Value)?.Held == "exit", "the holder's failed try, the question the owner's");
+        await work.RevisitAsync(Ct);   // what a change of the casting calls: the holder that failed is not the one it is asked again
 
         var row = await TheRow(work, id);
         Assert.Equal((RowState.NeedsYou, "work.exit.detail"), (row.State, row.Detail!.Words!.Key));
@@ -354,5 +349,25 @@ public class HolderTests
 
         await work.AnswerAsync(id, Outcome.Pass, "sound", work.Actors.Owner, Ct, "t");
         Assert.Equal(work.Actors.Owner.Id, (await work.Answer(id)).By);
+    }
+
+    [Fact]
+    public async Task A_failed_holders_question_is_the_owners_nobody_above_is_asked_in_its_place_across_a_restart_and_a_casting_edit_and_its_own_seat_cast_to_someone_new_is_asked_again()
+    {
+        using var rig = new Rig(Cast("reader", "machine/ws/repo", "claude"));
+        rig.Recast("\"vacancyHours\":24", Cast("reader", "machine/ws/repo", "claude"));
+        var work = rig.Work();
+        var id = await work.AskAsync(rig.Ask(), Ct);
+        await work.FailedAsync(id, work.Unanswered().Single().Holder!, "the reader was refused", Ct);
+
+        var again = rig.Work();   // the host starts again
+        rig.Recast("\"vacancyHours\":24", Cast("reader", "machine/ws/repo", "claude"), Cast("supervisor", "machine", "codex"));   // a wider row is cast
+        await again.RevisitAsync(Ct);
+        Assert.Empty(again.Unanswered());
+        Assert.Equal("exit", again.QuestionOf(id.Value)!.Held);
+
+        rig.Recast("\"vacancyHours\":24", Cast("reader", "machine/ws/repo", "codex"), Cast("supervisor", "machine", "codex"));   // its own seat, to someone new
+        await again.RevisitAsync(Ct);
+        Assert.Equal(("reader", "codex"), (again.Unanswered().Single().Holder!.Role, again.Unanswered().Single().Holder!.Agent));
     }
 }

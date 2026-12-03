@@ -121,6 +121,7 @@ sealed class Questions
         var id = "n-" + Guid.NewGuid().ToString("N")[..8];
         question = (question with { Place = place, AskerActor = asker.Id }).Bounded();
         var table = question.ToOwner ? null : Cast();
+        if (question.ActKind == Question.Say && table is not null) question = question with { Deadline = clock.Now + TimeSpan.FromHours(table.VacancyHours) + TimeSpan.FromDays(1) };   // a say's exit comes first, with a day to answer it
         var (holder, tried) = question.NoChecker ? ((Seat?)null, (IReadOnlyList<Tried>)[new Tried(question.Role!, place, "separation")]) : table?.Walk(question.Role!, place, question.Agent) ?? (null, []);
         var cause = Cite(Append(new QuestionFact("asked", id, key, question, table is null ? "owner" : holder is null ? "vacant" : "role", holder, tried), asker));
         var timer = bus.Set(DeadlineKind, id, question.Deadline, self, cause);
@@ -172,8 +173,8 @@ sealed class Questions
         Append(new QuestionFact("holder", id.Value, Words: told == q.Prompt ? null : told, By: session), self, Cite(q.Last));
     }
 
-    /// <summary>The holder of a role's question could not answer (it could not start, ran out of time or was refused): its request ends and the question stands vacant,
-    /// counted from now by the casting's vacancy hours, until a holder is cast or its exit reaches the owner; nobody above it is asked in its place. Why is kept in what
+    /// <summary>The holder of a role's question could not answer (it could not start, ran out of time or was refused): its request ends and the question is at its exit at
+    /// once, the owner's to answer; nobody above it is asked in its place, and only its own seat cast to someone new is asked again (<see cref="RevisitAsync"/>). Why is kept in what
     /// was tried. Refused when the question was answered or no longer stands at the holder that failed. The move cites the bus fact that caused it, else the question's last. A
     /// question put to one agent's row is answered `Refused` with why instead, ended by that reason: nobody stands in for that holder. What was tried keeps the reason, a word of
     /// the catalogue's (<see cref="Tried"/>); why, in Daoris's words, ends the holder's request and is the asker's to read.</summary>
@@ -183,30 +184,32 @@ sealed class Questions
         var q = Standing(id, failed);
         if (q.Asked.Agent is not null) { Settle(q, Outcome.Refused, why, self, null, cause ?? Cite(q.Last), reason); return; }
         cause ??= Cite(q.Last);
-        var (_, until) = Next(Cast(), q.Asked, q.Id, null, q.VacantUntil, self, cause);
-        Append(new QuestionFact("moved", q.Id, Held: "vacant", Tried: [.. q.Tried, new Tried(failed.Role, failed.Place, reason, failed.Agent)], Until: until), self, cause);
+        Append(new QuestionFact("moved", q.Id, Held: "exit", Tried: [.. q.Tried, new Tried(failed.Role, failed.Place, reason, failed.Agent)]), self, cause);
         if (q.Request is { } ended) bus.End(ended, Outcome.Refused, why, self);
     }
 
-    /// <summary>A vacant role is looked for again when the casting changes: a holder cast since takes the question (the walk again, past each
-    /// holder that failed it), and one still vacant is counted again from when it became vacant by the casting's `vacancyHours` now, its timer set again (none
+    /// <summary>A vacant role is looked for again when the casting changes: a holder cast since takes the question (the walk again), and a question whose holder failed
+    /// is asked again only where the narrowest seat of its own role is cast to someone new, never at a wider row; one still vacant is counted again from when it became vacant by the casting's `vacancyHours` now, its timer set again (none
     /// left is the exit at once). True when something changed.</summary>
     public async Task<bool> RevisitAsync(CancellationToken ct)
     {
-        if (!Fold().Any(q => q is { Answer: null, Taken: false, Held: "vacant" })) return false;
+        if (!Fold().Any(q => q is { Answer: null, Taken: false, Held: "vacant" or "exit" })) return false;
         using var _ = await locks.LockAsync("questions", Wait, ct);
         var table = Cast();
         var changed = false;
-        foreach (var q in Fold().Where(q => q is { Answer: null, Taken: false, Held: "vacant" } && !q.Asked.NoChecker && q.VacantUntil > clock.Now))
+        foreach (var q in Fold().Where(q => q is { Answer: null, Taken: false } && !q.Asked.NoChecker && (q.Held == "exit" || q is { Held: "vacant" } && q.VacantUntil > clock.Now)))
         {
-            var failed = q.Tried.Where(t => t.Reason is not ("unset" or "unreadable")).ToList();   // a holder that failed is not the one it moves to; another agent cast there is
-            var (holder, _) = table.Walk(q.Asked.Role!, Casting.Normalize(q.Asked.Place), q.Asked.Agent, h => failed.Any(t => t.Role == h.Role && t.Place == h.Place && t.Agent == h.Agent));
+            var failed = q.Tried.Where(t => t.Reason is not ("unset" or "unreadable")).ToList();   // a holder that failed is not the one it is asked again; another agent cast there is
+            bool Failed(Seat h) => failed.Any(t => t.Role == h.Role && t.Place == h.Place && t.Agent == h.Agent);
+            var place = Casting.Normalize(q.Asked.Place);
+            var holder = q.Held == "exit" ? table.Find(q.Asked.Role!, place) is { } own && !Failed(own) && (q.Asked.Agent is null || own.Agent == q.Asked.Agent) ? own : null
+                : table.Walk(q.Asked.Role!, place, q.Asked.Agent, Failed).Holder;
             if (holder is not null)
             {
                 var (request, until) = Next(table, q.Asked, q.Id, holder, q.VacantUntil, self, Cite(q.Last));   // the first vacancy keeps its deadline
                 Append(new QuestionFact("moved", q.Id, Held: "role", Holder: holder, Tried: q.Tried, Until: until, Request: request), self, Cite(q.Last));
             }
-            else if (table.Readable && q.VacantFrom is { } from && Min(from + TimeSpan.FromHours(table.VacancyHours), q.Asked.Deadline) is var counted && counted != q.VacantUntil)
+            else if (q.Held == "vacant" && table.Readable && q.VacantFrom is { } from && Min(from + TimeSpan.FromHours(table.VacancyHours), q.Asked.Deadline) is var counted && counted != q.VacantUntil)
             {
                 var cause = Cite(Append(new QuestionFact("moved", q.Id, Held: "vacant", Tried: q.Tried, Until: counted), self, Cite(q.Last)));
                 bus.Set(VacancyKind, q.Id, counted, self, cause);

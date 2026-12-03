@@ -160,6 +160,7 @@ public class TransientTests
         File.Delete(down);
         await world.Lines.SayAsync(line, "go on", Level.Ordinary, world.Actors.Owner, Bound);   // only the word: no look, no clock
         await world.Until(line, f => f.OfType<Settled>().Any(), "the word's try, ending well");
+        await world.Work.AnsweredAsync(new QuestionId(first), Bound);   // returns once the line took the question: withdrawn
         await Assert.ThrowsAsync<WorkRefusedException>(() => world.Answer(line, Outcome.Pass, "try again"));   // a late yes, to the episode that turn ended: its question was taken
 
         File.WriteAllText(down, "");
@@ -193,5 +194,29 @@ public class TransientTests
         await World.RowWhere(world.Lines.Rows, r => r.Kind == "line" && r.State == RowState.NeedsYou);
         Assert.Equal(10, world.Facts(line).OfType<Retrying>().Count());
         Assert.Equal([Outcome.Pass, Outcome.Refused], world.Facts(line).OfType<Replied>().Select(r => r.Outcome));   // each answer the line took is its one fact
+    }
+
+    [Fact]
+    public async Task A_no_from_the_supervisor_ends_with_its_episode_so_a_turn_that_ends_well_and_a_new_episode_ask_the_supervisor_again()
+    {
+        using var world = new World();
+        world.Supervised = true;
+        var down = Path.Combine(world.StubHome, "provider-down");
+        File.WriteAllText(down, "");
+        var line = await world.Start("Add w", "Only think about it.");
+        await world.Until(line, f => f.OfType<Retrying>().Any(), "the first wait");
+        await SpendAsync(world, line);
+        await world.Until(line, f => f.OfType<Requested>().Any(a => a.Topic == "transient"), "the supervisor asked");
+        await world.Answer(line, Outcome.Refused, "enough");   // no: the owner's
+        await world.Until(line, f => f.OfType<Replied>().Any(), "the no taken");
+
+        File.Delete(down);
+        await world.Lines.SayAsync(line, "go on", Level.Ordinary, world.Actors.Owner, Bound);
+        await world.Until(line, f => f.OfType<Settled>().Any(), "the word's try, ending well");
+        File.WriteAllText(down, "");
+        await world.Lines.SayAsync(line, "and the next", Level.Ordinary, world.Actors.Owner, Bound);   // a new episode
+        await world.Until(line, f => f.OfType<Retrying>().Count() == 6, "the next episode's first wait");
+        await SpendAsync(world, line);
+        await world.Until(line, f => f.OfType<Requested>().Count(a => a.Topic == "transient") == 2, "the next episode asks the supervisor");
     }
 }

@@ -19,12 +19,11 @@ Purpose: a line asks others in two ways today. A builder's permission ask and it
   `Asked`, `Decided`, `OwnerAsked` and `OwnerAnswered`; a line's state keeps one list of asks, from which its rows read what it
   waits on (the owner's permission card, the supervisor's turn, a spent provider). A `Requested` with no question is "nobody
   was seated".
-- **The ladder.** A question whose holder failed no longer walks up the line to a wider seat (`Casting.Above`, `MoveUpAsync`'s
-  walk): it stands vacant, counted from the failure by the casting's vacancy hours, and reaches the owner at its exit. `MoveUpAsync` is
-  `FailedAsync`; the request row's "next" is always the owner. A question's first walk (the role, then the supervisor of its
-  repository, group and machine) is the casting's reading and stays; a cast that changes still finds a vacant question its holder
-  (`RevisitAsync`). Vacancy, the deadline, the separation rule (D395) and
-  the owner's answer are unchanged.
+- **The ladder.** A question whose holder failed no longer walks up the line to a wider seat (`Casting.Above`, `Work.Next`, the walk in `MoveUpAsync`, now
+  `FailedAsync`): it is at its exit at once, the owner's to answer, with what was tried. Nobody above it is asked in its place: `RevisitAsync`
+  asks it again only where the narrowest seat of its own role is cast to someone new (never a wider row, never the holder that failed), also across a restart.
+  The request row's "next" is always the owner. A question's first walk (the role, then the supervisor of its repository, group and machine) is the casting's
+  reading and stays. A `say`'s deadline is a day past its vacancy's exit, as it was.
 - **Kept.** The permission card (once, always at repository, group or machine, review, no), a role holder's answer under
   the separation rule, the deadline, a supervisor's answer to a `say`, and the gate's decided record (D396).
 
@@ -34,6 +33,11 @@ Purpose: a line asks others in two ways today. A builder's permission ask and it
   and the bus requests a story row shows, read by rows that are pure functions of a line's facts; reading them from the
   kernel instead needs a payload on `Request` that only a question uses (the card's `IfYes`, `IfNo`, evidence, suggestion,
   makers). That is a kind-specific record, the retire criterion of the trial, so it is reported rather than built.
+
+## Old homes
+
+A home's old ask facts (`asked`, `decided`, `owner-asked`, `owner-answered`) are not read (compatible-builds): an old line's open
+transient ask is asked again once its tries are spent, and an old stall question lapses at its own deadline. Nothing converts them.
 
 ## Tests
 

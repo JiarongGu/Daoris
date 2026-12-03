@@ -1,13 +1,13 @@
 # Changelog
 
-All notable changes to Daoris are recorded here. Entries are written under `## Unreleased` - A line's own asks (a stall, a part that could not open, a provider that kept failing, a builder's `say`) and a builder's grant to the owner go through Work's one question, as the permission ask already did (the kernel route's slice 4, `docs/rebuild/24-asks.md`): `ISupervision`, `NobodySupervises` and `SupervisorQuestions` are gone, and the line's four ask facts are one `Requested` and one `Replied`. A holder that fails to answer leaves its question vacant for the owner instead of passing it to a wider supervisor.
-and stamped
+All notable changes to Daoris are recorded here. Entries are written under `## Unreleased` and stamped
 with the version and date at release.
 
 Changes before the rebuild (D379) are in the reference area's copy of this file (`local/reference/CHANGELOG.md`).
 
 ## Unreleased
 
+- A line's own asks (a stall, a part that could not open, a provider that kept failing, a builder's `say`) and a builder's grant to the owner go through Work's one question, as the permission ask already did (the kernel route's slice 4, `docs/rebuild/24-asks.md`): `ISupervision`, `NobodySupervises` and `SupervisorQuestions` are gone, and the line's four ask facts are one `Requested` and one `Replied`. A holder that fails to answer makes its question the owner's at once; nobody above it is asked in its place.
 - A builder's `ask_part` (the `quest` tool, the kernel route's slice 3, `docs/rebuild/23-part.md`) is one request and one reply on the bus: its act is `ask.part`, a part that would close a cycle is refused, and how it ended (the landed reference, or why it was given up) reaches the asker as its next word, across a restart. `LinkAsync`, `Linked` and `LinesOptions.StartQuest` are gone; `RequestEnd` is `Reply` with its evidence.
 - The gate has the kernel route's words and a ledger (D396, `docs/rebuild/21-gate.md`): `Pdp` is `Gate`, a statement is a `Rule`, a request a `Call`; acts are the verbs `land`, `ask.quest` and `run` (the ten acts nothing enforced are gone from the rules and Settings, and so are the `daoris:` prefix and the two forms); a rule may name a role for any act; the effects are allow, ask (a role or the owner answers) and a new deny, which refuses with no question and never refuses the owner's press; and every decision but a plain allow of a command is a `decided` fact. The window says Permissions, Rule, Act. `policy.json` changes shape with no reader of the old: a home starts from the starting rules and the grown answers are given again.
 - A role at a place and who fills it is one record and one port: `Seat` and `ISeats` (the kernel route's slice 2) replace `Holder`, `Casted`, `Seated`, `CastSeat`, `CastRow`, `CastOffer`, `MachineCasting`, `DeskSeat`, `ICasting` and `ICastSetup`, with no change to `casting.json` or to what a seat does. A workspace is a *group* (分组), not a *room*, in the code, the policy card's scopes (`always-group`) and the window's words.

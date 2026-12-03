@@ -341,16 +341,11 @@ public class QuestionTests
     {
         using var s = new Scratch();
         void Cast(double hours, params string[] rows) => File.WriteAllText(Path.Combine(s.Path, "casting.json"), $$"""{"vacancyHours":{{hours}},"roles":[{{string.Join(",", rows)}}]}""");
-        Cast(24, Row("reader", "machine"));
+        Cast(24, Row("reader", "machine/elsewhere"));
         var clock = new FakeClock();
         var work = s.Work(clock);
-        async Task<QuestionId> Refused(string place)   // the reader refused it and nobody supervises: it waits vacant
-        {
-            var id = await work.AskAsync(ToRole(place: place) with { Deadline = clock.Now.AddDays(3) }, Ct);
-            await work.FailedAsync(id, new Seat("reader", "machine", "claude", "any", null, null, "own"), "refused", Ct, "refused");
-            return id;
-        }
-        var (first, second) = (await Refused("machine/ws/repo"), await Refused("machine/other/repo"));
+        Task<QuestionId> Vacant(string place) => work.AskAsync(ToRole(place: place) with { Deadline = clock.Now.AddDays(3) }, Ct);   // nobody holds the reader or supervises here: it waits vacant
+        var (first, second) = (await Vacant("machine/ws/repo"), await Vacant("machine/other/repo"));
         async Task<Row> Card(QuestionId id)   // the card as the latest snapshot has it, among the other question's rows
         {
             using var bound = new CancellationTokenSource(TimeSpan.FromSeconds(20));
@@ -364,12 +359,12 @@ public class QuestionTests
         Assert.Empty(vacant.Acts);   // not the owner's to answer before its exit
 
         clock.Now += TimeSpan.FromHours(1);
-        Cast(24, Row("reader", "machine"), Row("supervisor", "machine/ws", "codex"));
+        Cast(24, Row("reader", "machine/elsewhere"), Row("supervisor", "machine/ws", "codex"));
         await work.RevisitAsync(Ct);
-        Assert.Equal((RowState.Waiting, (Words?)null), ((await Card(first)).State, (await Card(first)).WaitsOn?.Words));   // past the reader that refused, to the supervisor cast since
+        Assert.Equal((RowState.Waiting, (Words?)null), ((await Card(first)).State, (await Card(first)).WaitsOn?.Words));   // to the supervisor cast since
         Assert.Equal(clock.Now.AddHours(23), (await Card(second)).Deadline);   // its count kept from when it became vacant
 
-        Cast(0, Row("reader", "machine"), Row("supervisor", "machine/ws", "codex"));
+        Cast(0, Row("reader", "machine/elsewhere"), Row("supervisor", "machine/ws", "codex"));
         await work.RevisitAsync(Ct);
         var exit = await Card(second);
         Assert.Equal((RowState.NeedsYou, "work.exit.detail", "yes no"), (exit.State, exit.Detail!.Words!.Key, string.Join(' ', exit.Acts.Select(a => a.Verb))));   // a vacancy of none: the owner's now
@@ -396,5 +391,31 @@ public class QuestionTests
         File.WriteAllText(Path.Combine(scratch.Path, "casting.json"), "{ not json");
         Assert.False(casts.Write(repo, [new Seat("builder", "machine/r", "claude-code", "any")], []));   // a cast that cannot be read is left for its owner to mend
         Assert.Equal("{ not json", File.ReadAllText(Path.Combine(scratch.Path, "casting.json")));
+    }
+
+    [Fact]
+    public async Task A_question_whose_holder_failed_is_the_owners_at_once_and_its_card_offers_its_answers()
+    {
+        using var s = new Scratch();
+        Cast(s, Row("reader", "machine"));   // a vacancy of a day: the exit is not waited for
+        var work = s.Work();
+        var id = await work.AskAsync(ToRole() with { ActKind = Daoris.Access.Call.Run, Evidence = "npm test" }, Ct);   // a grant ruled `ask(role)`
+        await work.FailedAsync(id, work.Unanswered().Single().Holder!, "the reader could not start", Ct);
+
+        var row = await TheRow(work, id);
+        Assert.Equal(RowState.NeedsYou, row.State);
+        Assert.Equal(["yes", "no"], row.Acts.Select(a => a.Verb));
+    }
+
+    [Fact]
+    public async Task A_says_deadline_lies_a_day_past_its_vacancy_even_at_the_longest_vacancy()
+    {
+        using var s = new Scratch();
+        File.WriteAllText(System.IO.Path.Combine(s.Path, "casting.json"), """{"roles":[],"vacancyHours":720}""");
+        var work = s.Work();
+        var id = await work.AskAsync(ToRole("supervisor", "machine") with { ActKind = Question.Say, Evidence = "stuck" }, Ct);
+
+        var say = work.QuestionOf(id.Value)!;
+        Assert.True(say.Asked.Deadline > say.VacantUntil);   // its exit comes first, with time left to answer it
     }
 }

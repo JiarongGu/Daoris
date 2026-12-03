@@ -10,7 +10,7 @@ internal static class LinesWords
         WaitsEnded = "lines.waits.ended", WaitsFault = "lines.waits.fault", WaitsUncertain = "lines.waits.uncertain", WaitsPlace = "lines.waits.place", WaitsRetry = "lines.waits.retry", WaitsTransient = "lines.waits.transient", WaitsTransientSpent = "lines.waits.transient-spent", WaitsPermission = "lines.waits.permission", WaitsLimit = "lines.waits.limit",
         WaitsLimitUnknown = "lines.waits.limit-unknown", WaitsStopped = "lines.waits.stopped";
     public const string CallTool = "lines.call.tool", CallPermission = "lines.call.permission", CallPermissionBare = "lines.call.permission-bare", CallAnswered = "lines.call.answered", CallAnsweredBare = "lines.call.answered.bare",
-        CallTold = "lines.call.told", CallUnsupervised = "lines.call.unsupervised", CallAllowed = "lines.call.allowed", VerdictRole = "lines.verdict.role", VerdictOwner = "lines.verdict.owner",
+        CallTold = "lines.call.told", CallAllowed = "lines.call.allowed", VerdictRole = "lines.verdict.role", VerdictOwner = "lines.verdict.owner",
         RefusedOwn = "lines.call.refused.own", RefusedDenied = "lines.call.refused.denied", RefusedUnknown = "lines.call.refused.unknown", RefusedTitle = "lines.call.refused.title", RefusedCycle = "lines.call.refused.cycle", RefusedNoPanel = "lines.call.refused.no-panel",
         CallRan = "lines.call.ran", CallRanBare = "lines.call.ran.bare", RefusedPlace = "lines.call.refused.place", RefusedCheck = "lines.call.refused.check", RefusedReadOnly = "lines.call.refused.readonly";
     public const string FactRepo = "lines.fact.repo", FactAccess = "lines.fact.access", FactLanded = "lines.fact.landed", FactAccount = "lines.fact.account", AccessFull = "lines.access.full",

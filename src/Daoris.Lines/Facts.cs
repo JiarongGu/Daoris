@@ -96,7 +96,7 @@ public sealed record Submitted(string Commit) : LineFact;
 /// <summary>A call Daoris served the line's builder: a tool over its connection (`ask`, `quest`, `say`, and Daoris's own tools; Asked the words it was given, an own
 /// tool's arguments worded with no machine path, its `description` first where it gave one), or a permission ask the ruler put to a
 /// role's holder or the owner (Verdict `role:&lt;role&gt;` or `owner`), as its tool and the places it names as the window may show them (Asked; never its raw
-/// arguments). Outcome and Words are the answer (a `say` told is a pass, and one nobody supervises has none; an own tool's output as rows show it, folded), By the actor that settled it, Tier the tier that ran,
+/// arguments). Outcome and Words are the answer (a `say` told is a pass; an own tool's output as rows show it, folded), By the actor that settled it, Tier the tier that ran,
 /// Requests the bus requests its question opened, Reason the catalogue key of why Daoris refused it with nothing asked (its Outcome `Refused`), Why the copy's own words
 /// where Copies refused an own tool, Question a `say`'s own question, whose answer the line tells its builder. An ask a rule allows writes none: the line counts it by tool.</summary>
 public sealed record Called(string Tool, string Asked, Daoris.Kernel.Outcome? Outcome = null, string? Words = null, string? Verdict = null, string? By = null, string? Tier = null, IReadOnlyList<string>? Requests = null, string? Reason = null,
@@ -234,7 +234,7 @@ internal sealed record LineState(
                 TurnEnded t when t.Part == state.StoppedTurn => state,   // the end of a turn the owner stopped: it counts toward nothing
                 TurnEnded t => state with
                 {
-                    Running = false, Turns = [.. state.Turns, new TurnView(t.Part, t.Last, t.Rest)], Unsettled = t.Part, Tries = 0, RetryAt = null, Asks = Closing(state.Asks, "transient"),
+                    Running = false, Turns = [.. state.Turns, new TurnView(t.Part, t.Last, t.Rest)], Unsettled = t.Part, Tries = 0, RetryAt = null, Asks = [.. state.Asks.Select(x => x.Kind == "transient" ? x with { Open = false, Outcome = null } : x)],   // a turn that ended well ends the episode, an answer taken or not
                     Streak = state.Submitted is null || state.Redded ? state.Streak + 1 : state.Streak,
                 },
                 Settled => state with { Unsettled = null, Waits = null },

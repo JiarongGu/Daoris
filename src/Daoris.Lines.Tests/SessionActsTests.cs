@@ -49,6 +49,18 @@ public class SessionActsTests
     }
 
     [Fact]
+    public void A_replied_ask_no_longer_holds_the_line_or_its_part_on_the_owners_permission()
+    {
+        var asked = Of(Open, new Requested("grant", "question/1"));
+        Assert.Equal("lines.part.permission", LineRows.Describe("q", asked).Single(r => r.Kind == "part").WaitsOn!.Words!.Key);
+        Assert.Equal(RowState.NeedsYou, LineRows.Describe("q", asked).Single(r => r.Kind == "line").State);
+
+        var replied = Of(Open, new Requested("grant", "question/1"), new Replied("question/1", Outcome.Pass));
+        Assert.NotEqual("lines.part.permission", LineRows.Describe("q", replied).Single(r => r.Kind == "part").WaitsOn!.Words!.Key);
+        Assert.NotEqual(RowState.NeedsYou, LineRows.Describe("q", replied).Single(r => r.Kind == "line").State);
+    }
+
+    [Fact]
     public void A_part_says_what_it_does_now_offers_stop_while_it_runs_and_its_output_is_its_last_message_of_a_turn()
     {
         var running = LineRows.Describe("q", Of(Open)).ToList();

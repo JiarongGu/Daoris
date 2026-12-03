@@ -183,12 +183,12 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
     }
 
     /// <summary>A builder's word for its supervisor (its `say`), each its own question and asked whoever holds the role: one nobody holds waits vacant until its exit, the owner, whose
-    /// card it then is. Its deadline lies far past any vacancy, so the exit comes first.</summary>
+    /// card it then is. Work sets its deadline a day past the vacancy's exit.</summary>
     public async Task<string> TellAsync(string words, CancellationToken ct)
     {
         var repo = new RepoId(state().Started.Repo);
         var question = new Question($"line:{line}", "none", "supervisor", false, $"{CastRoles.Builder}: {words}", "the builder is told you agree and goes on",
-            "the builder is told you do not, and waits for your word in its line", $"line/{line}", "", owner.Clock.Now + TimeSpan.FromDays(30), $"{line}/say-{Guid.NewGuid().ToString("N")[..8]}")
+            "the builder is told you do not, and waits for your word in its line", $"line/{line}", "", owner.Clock.Now + TimeSpan.FromDays(1), $"{line}/say-{Guid.NewGuid().ToString("N")[..8]}")
         { Place = Options.Seats.PlaceOf(repo), Makers = owner.MakersOf(line), ActKind = Question.Say, Evidence = words };
         return (await Options.Work.AskAsync(question, Supervisor, ct)).Value;
     }

@@ -446,4 +446,22 @@ public class PermissionTests
         Assert.Null(world.Work.PartOf(new QuestId(line.Value), new RepoId("other"), "Docs"));   // nothing was asked of the repository
         Assert.Equal(RowState.Failed, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Detail?.Words?.Key == "lines.call.refused.denied")).State);
     }
+
+    [Fact]
+    public async Task A_says_question_stands_at_the_place_of_the_lines_repository_and_no_session_of_the_part_answers_it()
+    {
+        using var world = new World();
+        world.Supervised = true;
+        world.PlaceOverride = "machine/ws/r";
+        File.WriteAllText(Path.Combine(world.Scratch.Sub("work"), "casting.json"), """{"roles":[],"vacancyHours":0}""");   // nobody holds the role here: its exit is at once
+        var (line, _, _) = await Open(world);
+        var builder = world.Actors.Get(world.Facts(line).OfType<PartOpened>().Single().Actor!)!;
+
+        await world.Spy.Started.Last().Tools.Single(t => t.Name == "say").Handler(new Dictionary<string, string> { ["words"] = "stuck" }, World.Bound);
+
+        var question = new QuestionId(world.Facts(line).OfType<Called>().Single(c => c.Tool == "say").Question!);
+        await World.RowWhere(world.WorkRows("question"), r => r.Kind == "tried" && r.Title.Words?.Parts?["place"].Args?["name"] == "ws/r");   // the seat looked for is at the repository's place
+        await Assert.ThrowsAsync<WorkRefusedException>(() => world.Work.AnswerAsync(question, Outcome.Pass, "mine", builder, World.Bound));   // the part that made the work never answers its own say
+        await world.Work.AnswerAsync(question, Outcome.Pass, "go on", world.Actors.Owner, World.Bound);
+    }
 }

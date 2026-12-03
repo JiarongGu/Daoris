@@ -39,7 +39,7 @@ public sealed class Work : IWork, IDisposable
         quests = new WorkRows("quest", () => WorkRows.QuestRows(Folded().Quests, clock.Now));
         needs = new WorkRows("need", () => WorkRows.NeedRows(Folded().Asks, Folded().Quests));
         actors = options.Actors ?? new Actors(Path.Combine(options.Home, "actors"), clock);
-        self = actors.Mint(ActorKind.Job, null, false, new ActorScope("work"));   // what this unit writes on its own: a deadline's answer, a move up
+        self = actors.Mint(ActorKind.Job, null, false, new ActorScope("work"));   // what this unit writes on its own: a deadline's answer, a holder's failure
         Bus = options.Bus;
         questions = new Questions(options.Home, clock, actors, Bus, self);
         panel = new Panel(this, questions.Casting, clock);
@@ -217,7 +217,7 @@ public sealed class Work : IWork, IDisposable
     /// <summary>The questions a holder is yet to answer.</summary>
     internal IReadOnlyList<QuestionState> Unanswered() => [.. questions.States().Where(q => q is { Answer: null, Taken: false, Held: "role", Holder: not null })];
 
-    /// <summary>Looks again for a holder of each vacant role: the holder runner calls it at its start, and each read of the casting a touch of the
+    /// <summary>Looks again for a holder of each vacant role, and of a failed one's own seat when it is cast to someone new: the holder runner calls it at its start, and each read of the casting a touch of the
     /// file brought.</summary>
     internal async Task RevisitAsync(CancellationToken ct)
     {
