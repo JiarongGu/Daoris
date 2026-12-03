@@ -124,7 +124,7 @@ public class MovesTests
         Assert.Equal([1, 2, 3], facts.OfType<Delivered>().Select(d => d.Word));   // the word the limit ended on is not said again
 
         var brief = facts.OfType<TurnEnded>().Single(t => t.Part == 2).Last;   // the stub echoes the first prompt
-        foreach (var told in new[] { "not your memory", "Add a file.", "Only think about it.", "checks is red: b.txt is wrong.", "answer 3", World.Trailer })
+        foreach (var told in new[] { "not your memory", "Add a file.", "Only think about it.", "checks is red: b.txt is wrong.", "answer 3" })
             Assert.Contains(told, brief);
         Assert.True(Brief.Weight(brief) < 40_000);
         Assert.Equal(RowState.Idle, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "part" && r.Id.EndsWith("/2", StringComparison.Ordinal))).State);   // open, between turns

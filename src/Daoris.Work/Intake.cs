@@ -23,7 +23,7 @@ public sealed record Routing(string Named, IReadOnlyDictionary<string, string> R
 /// it has there by its own, and a piece asked once is not asked again, so an answer heard twice (a restart before its receipt) starts what the first left.</summary>
 public sealed class Intake : IDisposable
 {
-    public const string Role = "intake", Publish = Call.Part;
+    public const string Role = "intake";
     const int TitleCap = 80;
     const string Named = "the repository the owner named: ", Registered = "registered repositories (name: path):", Listed = "registered repositories:";
 
@@ -31,20 +31,19 @@ public sealed class Intake : IDisposable
 
     readonly Work work;
     readonly IClock time;
-    readonly TimeSpan patience;
+    static readonly TimeSpan Patience = TimeSpan.FromMinutes(30);
     readonly Func<IReadOnlyList<Routed>, CancellationToken, Task> start;
     readonly IDisposable heard;
-    readonly Places places;
+    readonly ISeats seats;
     readonly SemaphoreSlim one = new(1, 1);
 
     /// <summary><paramref name="start"/> is handed the quests an ask became, each time it is heard: the composition starts a line for each quest not yet taken.</summary>
-    public Intake(Work work, IClock? clock = null, Func<IReadOnlyList<Routed>, CancellationToken, Task>? start = null, TimeSpan? patience = null, Places? places = null)
+    public Intake(Work work, IClock? clock = null, Func<IReadOnlyList<Routed>, CancellationToken, Task>? start = null, ISeats? seats = null)
     {
         this.work = work;
-        this.places = places ?? new();
+        this.seats = seats ?? new NobodySeats();
         time = clock ?? new SystemClock();
         this.start = start ?? ((_, _) => Task.CompletedTask);
-        this.patience = patience ?? TimeSpan.FromMinutes(30);
         heard = work.Bus.Subscribe(new Subscriber(Role, ["question.answered"], (told, ct) => RouteAsync(told.Subject, ct)));
     }
 
@@ -54,9 +53,9 @@ public sealed class Intake : IDisposable
     public async Task<IReadOnlyList<Routed>> AskAsync(string words, IReadOnlyList<Requirement> requirements, RepoId named, IReadOnlyDictionary<string, string> registered, CancellationToken ct)
     {
         var ask = await work.AskAsync(words, requirements, ct);
-        if (work.HolderOf(Role, "machine") is not { Role: Role }) return await PublishAsync(ask, requirements, [new Piece(named.Value, Titled(words), words)], ct);
+        if (!work.Seated(Role, "machine")) return await PublishAsync(ask, requirements, [new Piece(named.Value, Titled(words), words)], ct);
         var asker = work.Actors.Mint(ActorKind.Job, null, false, new ActorScope(Role));   // the intake's own actor, a job minted for this ask: it writes the receipt too
-        var question = new Question($"intake:{ask.Value}", "none", Role, false, words, "", "", "", "", time.Now + patience, ask.Value)
+        var question = new Question($"intake:{ask.Value}", "none", Role, false, words, "", "", "", "", time.Now + Patience, ask.Value)
         {
             Detail = $"{Named}{named.Value}\n{Registered}\n" + string.Join("\n", registered.OrderBy(r => r.Key, StringComparer.Ordinal).Select(r => $"{r.Key}: {r.Value}")),
             Shown = $"{Named}{named.Value}\n{Listed}\n" + string.Join("\n", registered.Keys.Order(StringComparer.Ordinal)),   // the folders ride the agent's prompt, never a row
@@ -103,16 +102,16 @@ public sealed class Intake : IDisposable
         var now = new List<Piece>();
         foreach (var piece in pieces)
         {
-            var place = places.Of(new RepoId(piece.Repo!));
+            var place = seats.PlaceOf(new RepoId(piece.Repo!));
             if (work.QuestionsAbout(ask.Value).Any(q => q.Asked.Routing is { } w && w.Title == piece.Title && w.Repo == piece.Repo)) continue;
-            if (piece.Repo == routing.Named || work.Actors.Get(answer.By) is { Kind: ActorKind.Owner } || work.Access.Decide(Call.Of(Publish, place, answer.By, Role)) is not { Effect: not Effect.Allow } decision) { now.Add(piece); continue; }
+            if (piece.Repo == routing.Named || work.Actors.Get(answer.By) is { Kind: ActorKind.Owner } || work.Access.Decide(Call.Of(Call.Part, place, answer.By, Role)) is not { Effect: not Effect.Allow } decision) { now.Add(piece); continue; }
             if (decision.Effect == Effect.Deny) continue;   // denied: the piece is not published, and nobody is asked
             var owner = decision.Resolver == Gate.Owner;
             var question = new Question($"{asked.Asker}/{piece.Title}", "none", owner ? null : decision.Resolver, owner, $"Publish a piece of the ask in {piece.Repo}, a repository the owner did not name: {piece.Title}",
                 $"the quest is published in {piece.Repo} and its line starts", $"the piece is not published; where no piece of the ask is, the ask becomes one quest for {routing.Named}",
                 "the ask's row on the Asks page", "the intake's routing of the ask", work.PastVacancy(time.Now), ask.Value)
             {
-                Place = place, ActKind = Publish, Principal = Role, Detail = piece.Brief, Evidence = $"{piece.Title}\n{piece.Brief}", Makers = [answer.By],   // the owner decides on the piece as the intake wrote it
+                Place = place, ActKind = Call.Part, Principal = Role, Detail = piece.Brief, Evidence = $"{piece.Title}\n{piece.Brief}", Makers = [answer.By],   // the owner decides on the piece as the intake wrote it
                 Routing = routing with { Title = piece.Title, Brief = piece.Brief, Repo = piece.Repo },
             };
             var asker = work.Actors.Mint(ActorKind.Job, null, false, new ActorScope(Role));

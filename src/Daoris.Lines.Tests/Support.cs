@@ -109,7 +109,6 @@ sealed class World : IDisposable
 {
     public static readonly RepoId Id = new("r");
     public static CancellationToken Bound => new CancellationTokenSource(TimeSpan.FromSeconds(90)).Token;
-    public const string Trailer = "Co-Authored-By: Test Maker <maker@example.invalid>";
 
     public readonly Scratch Scratch = new();
     readonly Scratch otherScratch = new();
@@ -186,7 +185,7 @@ sealed class World : IDisposable
         var actors = new Actors(Path.Combine(Scratch.Sub("work"), "actors"), Clock);
         var work = new WorkUnit(new WorkOptions(Scratch.Sub("work"), new Bus(Path.Combine(Scratch.Sub("work"), "bus"), Clock, actors.Mint(ActorKind.Job, null, false, new ActorScope("bus"))), Clock, actors));
         Delivery = new WatchedDelivery(new DeliveryUnit(new DeliveryOptions(Copies, repo => Locate(repo.Value), Scratch.Sub("runs"),
-            new Leases(new FileStore(Scratch.Sub("leases")), Clock), Clock) { Agents = Spy, Inquirer = new AgentInquirer(Spy), Answerers = new Daoris.Work.Answerers(work, clock: Clock) }));
+            new Leases(new FileStore(Scratch.Sub("leases")), Clock), Clock) { Agents = Spy, Inquirer = new AgentInquirer(Spy), Answerers = new Daoris.Work.Answerers(work, new NobodySeats(), clock: Clock) }));
         // Work's bus runs its timers, and its role holders are run by Agents' inquirer over the same fleet: the composition wires the port.
         holders = new CancellationTokenSource();
         _ = Task.WhenAll(work.Bus.RunAsync(holders.Token), new HolderRunner(work, new AgentInquirer(Spy), Clock, new HolderOptions(_ => Repo.Folder)).RunAsync(holders.Token)).ContinueWith(_ => { }, TaskScheduler.Default);
@@ -194,7 +193,7 @@ sealed class World : IDisposable
         Work = new FlakyWork(work);
         Lines = new Lines(new LinesOptions(Work, Delivery, Copies, Flaky, Scratch.Sub("lines-state"), TestAgents.Stub, work.Actors)
         {
-            Clock = Clock, Trailer = Trailer, Bus = work.Bus, Turn = () => work.Turn,
+            Clock = Clock, Bus = work.Bus, Turn = () => work.Turn,
             AccountName = id => Accounts.List().Single(a => a.Id == id).Name,
             Accounts = new FleetAccounts(Accounts, _ => Pick),
             Seats = new BuilderCastOver(() => BuilderCast, () => Supervised, () => PlaceOverride, new Daoris.Work.Seats(work)),

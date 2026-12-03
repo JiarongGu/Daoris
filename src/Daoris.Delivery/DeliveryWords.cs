@@ -20,7 +20,7 @@ internal static class DeliveryWords
         SetupFault = "delivery.setup.refused.fault", SetupRefusedCasting = "delivery.setup.refused.casting", SetupRefusedPush = "delivery.setup.refused.push";
     public const string RefusedVerb = "delivery.refused.verb", RefusedRow = "delivery.refused.row";
     /// <summary>Why Delivery stopped a run, as the line's story says it.</summary>
-    public const string StopHolder = "delivery.stop.holder", StopUnanswered = "delivery.stop.unanswered", StopUndecided = "delivery.stop.undecided", StopConflict = "delivery.stop.conflict",
+    public const string StopHolder = "delivery.stop.holder", StopConflict = "delivery.stop.conflict",
         StopAbandoned = "delivery.stop.abandoned", RequirementGate = "delivery.requirement.gate";
 
     public static Words Say(string key, params (string Name, string Value)[] args) =>

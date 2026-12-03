@@ -1,13 +1,13 @@
 namespace Daoris.Kernel;
 
 /// <summary>An obligation that always ends: who answers it (`actor:id` or `role:name`), by when (its term), what it is about, its kind and the asking session, where there is one.</summary>
-public sealed record Request(string Answerer, DateTimeOffset Deadline, string Subject, string? Kind = null, string? Session = null);
+public sealed record Request(string Answerer, DateTimeOffset Deadline, string Subject, string? Kind = null);
 
 /// <summary>The reply a request ended with: an outcome, the words, the actor that ended it, the tier that ran, when, and the evidence the verdict stands on.</summary>
 public sealed record Reply(Outcome Outcome, string Words, string By, string? Tier, DateTimeOffset At = default, string? Evidence = null);
 
 /// <summary>A request as the bus holds it: what was asked, by whom and when, and its end once it came.</summary>
-public sealed record RequestState(string Id, Request Asked, string Asker, Reply? End, DateTimeOffset Opened = default);
+public sealed record RequestState(string Id, Request Asked, Reply? End, DateTimeOffset Opened = default);
 
 /// <summary>What a waiter waits on: a request's end or a timer's time, whichever comes first, and sooner a fact of a kind (by name, any version)
 /// about a subject, where it names one. A wait that names neither a request nor a timer is refused here, so every wait ends.</summary>
@@ -35,7 +35,7 @@ public sealed partial class Bus
     /// <summary>`opened` (a request: its answerer, its deadline as Due, its subject, its asker as By), `ended`, `set` (a timer: its kind, subject and
     /// time), `fired`, `cancelled`.</summary>
     sealed record DueFact(string Type, string Id, string? Answerer = null, DateTimeOffset? Due = null, string? Subject = null, string? Kind = null,
-        Outcome? Outcome = null, string? Words = null, string? By = null, string? Tier = null, string? Session = null, string? Evidence = null);
+        Outcome? Outcome = null, string? Words = null, string? By = null, string? Tier = null, string? Evidence = null);
 
     sealed record Held(RequestState State, long Seq);
     sealed record Timer(string Id, string Kind, string Subject, DateTimeOffset Due, long Seq, bool Over);
@@ -52,7 +52,7 @@ public sealed partial class Bus
     public string Open(Request request, Actor asker, IReadOnlyList<string>? causes = null)
     {
         var id = "rq-" + Guid.NewGuid().ToString("N")[..12];
-        due.Append(new DueFact("opened", id, request.Answerer, request.Deadline, request.Subject, request.Kind, By: asker.Id, Session: request.Session), new Envelope("request.opened@1", request.Subject, asker.Id, causes));
+        due.Append(new DueFact("opened", id, request.Answerer, request.Deadline, request.Subject, request.Kind, By: asker.Id), new Envelope("request.opened@1", request.Subject, asker.Id, causes));
         return id;
     }
 
@@ -200,7 +200,7 @@ public sealed partial class Bus
                 switch (f)
                 {
                     case { Type: "opened", Id: { } id, Answerer: { } answerer, Due: { } deadline, Subject: { } subject, By: { } by }:
-                        requests.TryAdd(id, new(new RequestState(id, new Request(answerer, deadline, subject, f.Kind, f.Session), by, null, written), seq));
+                        requests.TryAdd(id, new(new RequestState(id, new Request(answerer, deadline, subject, f.Kind), null, written), seq));
                         break;
                     case { Type: "ended", Id: { } id, Outcome: { } outcome, Words: { } words, By: { } by }:
                         if (requests.GetValueOrDefault(id) is { State.End: null } r) requests[id] = r with { State = r.State with { End = new Reply(outcome, words, by, f.Tier, written, f.Evidence) } };

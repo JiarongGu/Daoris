@@ -11,7 +11,6 @@ static class Policy
     internal const string Always = "always-";   // the verb of the owner's "always" at a scope, a role's after a colon: `always-machine`, `always-group:supervisor`
 
     /// <summary>The acts the owner may set, in order.</summary>
-    internal static IReadOnlyList<string> Settable => Gate.Actions;
 
     /// <summary>Where an owner's "always" may hold for an ask at a place: its repository (below the machine), its group (the workspace above it, where it has one), everywhere.</summary>
     internal static IReadOnlyList<(string Scope, string Place)> Scopes(string place) =>

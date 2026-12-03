@@ -117,6 +117,5 @@ public sealed class Actors : IActors
 /// shares no session.</summary>
 public static class Separation
 {
-    public static bool Allows(Actor checker, IEnumerable<Actor> makers) =>
-        checker.Kind == ActorKind.Anonymous || makers.All(m => m.Kind == ActorKind.Anonymous || m.Session != checker.Session);
+    public static bool Allows(Actor checker, IEnumerable<Actor> makers) => makers.All(m => m.Session != checker.Session);
 }

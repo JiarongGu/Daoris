@@ -9,7 +9,7 @@ namespace Daoris.Lines;
 
 /// <summary>Lines: one quest's work carried across agent sessions. A fact log each; the builder opens on the run's copy, each turn's commit
 /// is submitted to Delivery, a red's findings and every word reach the part at a turn's end, and the quest closes on code's proof.</summary>
-public sealed class Lines : ILines, IDisposable
+public sealed class Lines : IDisposable
 {
     internal readonly LinesOptions Options;
     internal readonly IClock Clock;

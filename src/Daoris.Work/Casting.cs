@@ -7,37 +7,24 @@ namespace Daoris.Work;
 
 sealed record CastFile(IReadOnlyList<Seat>? Roles, double? VacancyHours = null, double? TurnMinutes = null);
 
-/// <summary>What one reading of the cast says. A table with any row missing a field or carrying an unknown one or value is unreadable as a
-/// whole: it fills nothing, every role is vacant, and the walk says why. VacancyHours is how long a vacant role waits for a holder
-/// before its question is the final exit (a day unless the file says); TurnMinutes is how long one holder has before the question moves up its
-/// line (30 minutes unless the file says; never past the question's deadline).</summary>
-sealed record CastTable(IReadOnlyList<Seat> Rows, bool Readable, double VacancyHours = Casting.DefaultVacancyHours, double TurnMinutes = Casting.DefaultTurnMinutes)
+/// <summary>The walk up a question's line over one reading of the seats.</summary>
+static class SeatWalk
 {
-    /// <summary>The holder of a role at a place: the narrowest row that covers the place.</summary>
-    public Seat? Find(string role, string place) => Covering(role, place).FirstOrDefault();
-
-    /// <summary>Every holder of a role at a place, one an agent kind: of each kind's rows that cover the place, the narrowest (a panel's holders).</summary>
-    public IReadOnlyList<Seat> All(string role, string place) => [.. Covering(role, place).GroupBy(r => r.Agent).Select(g => g.First())];
-
-    /// <summary>The rows of a role that cover the place, the narrowest first, the table's order kept among equals.</summary>
-    IEnumerable<Seat> Covering(string role, string place) =>
-        Rows.Where(r => r.Role == role && (place == r.Place || place.StartsWith(r.Place + "/", StringComparison.Ordinal))).OrderByDescending(r => r.Place.Split('/').Length);
-
     /// <summary>The holder of the question's role, else the supervisor of its repository, its group, then the machine; what was
     /// tried, and why each could not, goes with a miss. A normalized place always ends at the machine. A question put to one agent's row
     /// (<paramref name="agent"/>) stands there or nowhere. A holder <paramref name="failed"/> names is passed over, as one that already could not answer.</summary>
-    public (Seat? Holder, IReadOnlyList<Tried> Tried) Walk(string role, string place, string? agent = null, Func<Seat, bool>? failed = null)
+    public static (Seat? Holder, IReadOnlyList<Tried> Tried) Walk(this SeatTable table, string role, string place, string? agent = null, Func<Seat, bool>? failed = null)
     {
         failed ??= _ => false;
         var tried = new List<Tried>();
-        var why = Readable ? "unset" : "unreadable";
-        if (agent is not null) return All(role, place).FirstOrDefault(h => h.Agent == agent) is { } own ? (own, tried) : (null, [new Tried(role, place, why)]);
-        if (Covering(role, place).FirstOrDefault(h => !failed(h)) is { } direct) return (direct, tried);
+        var why = table.Readable ? "unset" : "unreadable";
+        if (agent is not null) return table.All(role, place).FirstOrDefault(h => h.Agent == agent) is { } own ? (own, tried) : (null, [new Tried(role, place, why)]);
+        if (table.Covering(role, place).FirstOrDefault(h => !failed(h)) is { } direct) return (direct, tried);
         tried.Add(new Tried(role, place, why));
         if (role == "supervisor") return (null, tried);
         for (var level = place; ; level = level[..level.LastIndexOf('/')])
         {
-            if (Rows.FirstOrDefault(r => r.Role == "supervisor" && r.Place == level && !failed(r)) is { } row) return (row, tried);
+            if (table.Rows.FirstOrDefault(r => r.Role == "supervisor" && r.Place == level && !failed(r)) is { } row) return (row, tried);
             tried.Add(new Tried("supervisor", level, why));
             if (!level.Contains('/')) return (null, tried);
         }
@@ -57,12 +44,10 @@ sealed class Casting(string home)
         new("reader", "machine", "codex-acp", "any", Model: "gpt-6.2-sol"),
     ];
 
-    public const double DefaultVacancyHours = 24, DefaultTurnMinutes = 30;
-
     /// <summary>The numbers the casting file may hold, each with its default and the range it takes (a wait of hours up to a month, a turn of minutes up to a day): the one
     /// rule, for the reading below and for the Settings rows alike. A value outside the range, or not a number, reads as the default.</summary>
     public static readonly IReadOnlyList<(string Name, double Default, double Min, double Max)> Numbers =
-        [("vacancyHours", DefaultVacancyHours, 0, 720), ("turnMinutes", DefaultTurnMinutes, 1, 1440)];
+        [("vacancyHours", SeatTable.DefaultVacancyHours, 0, 720), ("turnMinutes", SeatTable.DefaultTurnMinutes, 1, 1440)];
 
     public static bool Valid(string name, double value) => Numbers.First(n => n.Name == name) is var n && double.IsFinite(value) && value >= n.Min && value <= n.Max;
 
@@ -76,25 +61,22 @@ sealed class Casting(string home)
         return string.Join('/', parts);
     }
 
-    public CastTable Read()
+    public SeatTable Read()
     {
         var path = Path.Combine(home, "casting.json");
-        if (!File.Exists(path)) return new(Starting, true);
+        if (!File.Exists(path)) return new(Starting, Fresh: true);
         try
         {
             var file = JsonSerializer.Deserialize<CastFile>(FileStore.Text(path), Strict);
             var rows = file?.Roles ?? [];
-            var hours = file?.VacancyHours is { } h && Valid("vacancyHours", h) ? h : DefaultVacancyHours;
-            var turn = file?.TurnMinutes is { } m && Valid("turnMinutes", m) ? m : DefaultTurnMinutes;
+            var hours = file?.VacancyHours is { } h && Valid("vacancyHours", h) ? h : SeatTable.DefaultVacancyHours;
+            var turn = file?.TurnMinutes is { } m && Valid("turnMinutes", m) ? m : SeatTable.DefaultTurnMinutes;
             if (rows.Any(r => r is not { Role.Length: > 0, Place.Length: > 0, Agent.Length: > 0, Account.Length: > 0 } || r.Role.Trim().Length == 0 || r.Mode is not (null or "own" or "full" or "ask")))
-                return new([], false, hours, turn);
-            return new([.. rows.Select(r => r with { Place = Normalize(r.Place), Mode = r.Mode ?? "own" })], true, hours, turn);
+                return new([], Readable: false, VacancyHours: hours, TurnMinutes: turn);
+            return new([.. rows.Select(r => r with { Place = Normalize(r.Place), Mode = r.Mode ?? "own" })], VacancyHours: hours, TurnMinutes: turn);
         }
-        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return new([], false, Within("vacancyHours"), Within("turnMinutes")); }
+        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return new([], Readable: false); }
     }
-
-    /// <summary>Whether the home has no casting file yet, so the seats are a fresh home's.</summary>
-    public bool Fresh => !File.Exists(Path.Combine(home, "casting.json"));
 
     /// <summary>Removes the named roles' own seats at a place and writes the seats there in one write; every other row and key stays as it was. The panel is a row an agent:
     /// its seat replaces only its own agent's row there. A home with no file first takes the fresh home's rows, so what it seated stays seated. A table that cannot be
@@ -110,9 +92,6 @@ sealed class Casting(string home)
             foreach (var seat in put) { Drop(seat.Role, seat.Role == Panel.Role ? seat.Agent : null); roles.Add(Node(seat with { Place = at })); }
         });
     }
-
-    /// <summary>The number the file holds under a name when it is within its range, else the default.</summary>
-    double Within(string name) => Setting(name) is { } v && Valid(name, v) ? v : Numbers.First(n => n.Name == name).Default;
 
     /// <summary>The number the file itself holds under a top-level name (`vacancyHours`, `turnMinutes`), or null where it holds none or cannot be read.</summary>
     public double? Setting(string name)

@@ -36,16 +36,16 @@ public sealed class Work : IWork, IDisposable
         policy = new Gate(options.Home, clock);
         gone = options.Gone;
         asks = new WorkRows("ask", () => WorkRows.AskRows(Folded().Asks, Folded().Quests, Earlier()));   // read once the questions are open
-        quests = new WorkRows("quest", () => WorkRows.QuestRows(Folded().Quests, clock.Now));
+        quests = new WorkRows("quest", () => WorkRows.QuestRows(Folded().Quests));
         needs = new WorkRows("need", () => WorkRows.NeedRows(Folded().Asks, Folded().Quests));
         actors = options.Actors ?? new Actors(Path.Combine(options.Home, "actors"), clock);
         self = actors.Mint(ActorKind.Job, null, false, new ActorScope("work"));   // what this unit writes on its own: a deadline's answer, a holder's failure
         Bus = options.Bus;
         questions = new Questions(options.Home, clock, actors, Bus, self);
         panel = new Panel(this, questions.Casting, clock);
-        questionRows = new WorkRows("question", () => WorkRows.QuestionRows(WorkRows.Bounded(questions.States(), gone).Shown, clock.Now, actors.Describe, Own, Talk, Reviewers), PressQuestion);
+        questionRows = new WorkRows("question", () => WorkRows.QuestionRows(WorkRows.Bounded(questions.States(), gone).Shown, actors.Describe, Own, Talk, Reviewers), PressQuestion);
         requests = new WorkRows("request", () => WorkRows.RequestRows(WorkRows.Bounded(questions.States(), gone).Shown, Bus.Request, actors.Describe, Own, Talk));
-        holders = new WorkRows("holder", () => WorkRows.HolderRows(questions.States(), clock.Now));
+        holders = new WorkRows("holder", () => WorkRows.HolderRows(questions.States()));
         settings = new SettingRows(policy, questions.Casting, clock, actors.Describe, Reviewers, options.Machine);
         policy.Changed += settings.Refresh;   // a verb of the policy, the console's or the window's, shows at once
         subscription = Bus.Subscribe(new Subscriber("work", ["question.deadline", "question.vacancy", "request.ended", "casting.read"], async (told, ct) =>
@@ -149,7 +149,7 @@ public sealed class Work : IWork, IDisposable
     Request PartRequest(QuestId part)
     {
         var q = ledger.Quests().First(x => x.Id == part.Value);
-        return new Request("part:" + q.Repo, clock.Now + PartTerm, part.Value, Part, q.From);
+        return new Request("part:" + q.Repo, clock.Now + PartTerm, part.Value, Part);
     }
 
     /// <summary>The part's latest request, opened where it has none.</summary>
@@ -351,8 +351,7 @@ public sealed class Work : IWork, IDisposable
         .Where(r => Casting.Normalize(place) is var at && (at == r.Place || at.StartsWith(r.Place + "/", StringComparison.Ordinal)))
         .Select(r => r.Role).Except([CastRoles.Builder, Intake.Role, Panel.Role, "assistant"]).Distinct().Order(StringComparer.Ordinal)];
 
-    /// <summary>The holder of a role at a place, else null: what Delivery and Lines ask before they put a question to one.</summary>
-    internal Seat? HolderOf(string role, string place) => questions.Walk(role, place).Holder;
+    internal bool Seated(string role, string place) => questions.Seated(role, place);
 
     /// <summary>The titles of every quest published: what a new title may not repeat.</summary>
     internal IReadOnlyList<string> QuestTitles() => [.. ledger.Quests().Select(q => q.Title)];

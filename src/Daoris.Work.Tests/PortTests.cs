@@ -11,8 +11,8 @@ public class PortTests
     static void Cast(Scratch s, string role, string place) =>
         File.WriteAllText(Path.Combine(s.Path, "casting.json"), $$"""{"roles":[{"role":"{{role}}","place":"{{place}}","agent":"claude","account":"any"}]}""");
 
-    /// <summary>The places of a composition that knows the run's makers: one agent, the tests' asker. A check of a run with none known is the owner's.</summary>
-    static Places Made(Work work, Func<RepoId, string>? of = null) => new(of, _ => [work.Asker().Id]);
+    /// <summary>The answerers of a composition that knows the run's makers: one agent, the tests' asker. A check of a run with none known is the owner's.</summary>
+    static Answerers Made(Work work, Func<RepoId, string>? of = null, IClock? clock = null) => new(work, new Seats(work, of), _ => [work.Asker().Id], clock);
 
     static string Id(Daoris.Kernel.Rows.Row row) => row.Id["question/".Length..];
 
@@ -21,7 +21,7 @@ public class PortTests
     {
         using var s = new Scratch();
         var work = s.Work();
-        var answerers = new Answerers(work, Made(work), new FakeClock());
+        var answerers = Made(work, null, new FakeClock());
         Cast(s, "permissions", "machine");   // a casting that names no reader (a fresh home casts one)
         var vacant = await answerers.AskAsync(new RunId("r1"), new RepoId("r"), "c0", "reader", "no answerer is ready", Ct);   // asked all the same: the vacancy carries it
         Assert.Equal("work.waits.vacant", (await Rows.Of(work, "question", 1))[$"question/{vacant}"].WaitsOn!.Words!.Key);
@@ -42,7 +42,7 @@ public class PortTests
         using var s = new Scratch();
         Cast(s, "reader", "machine");
         var work = s.Work();
-        var answerers = new Answerers(work, Made(work), new FakeClock());
+        var answerers = Made(work, null, new FakeClock());
         var first = (await answerers.AskAsync(new RunId("r1"), new RepoId("r"), "c1", "reader", "no answerer is ready", Ct))!;
         await work.BindAsync(new QuestionId(first));
         await work.AnswerAsync(new QuestionId(first), Outcome.Red, "a gap in the tests", work.Holder(), Ct);   // nobody awaits it
@@ -60,7 +60,7 @@ public class PortTests
         using var s = new Scratch();
         Cast(s, "reader", "machine");
         var work = s.Work();
-        await new Answerers(work, Made(work), new FakeClock()).AskAsync(new RunId("r1"), new RepoId("r"), "c1", "reader", "no answerer is ready", Ct);
+        await Made(work, null, new FakeClock()).AskAsync(new RunId("r1"), new RepoId("r"), "c1", "reader", "no answerer is ready", Ct);
 
         var asker = work.Actors.Get(work.Bus.Journal().Single(p => p.Kind == "question.asked@1").Actor)!;
         Assert.Equal((ActorKind.Job, "delivery", "r1"), (asker.Kind, asker.Role, asker.Line));
@@ -74,7 +74,7 @@ public class PortTests
     {
         using var s = new Scratch();
         var work = s.Work();
-        var answerers = new Answerers(work, Made(work, r => $"machine/ws/{r.Value}"));
+        var answerers = Made(work, r => $"machine/ws/{r.Value}");
         await work.Access.SetAsync(new Rule("builder", "land", null, "machine/ws/gamma", null, Effect.Ask, Gate.Owner, default, ""), work.Actors.Owner, Ct);
         Assert.Equal("owner", answerers.Reviewer(new RepoId("gamma"), "main", ["a.cs"], once: "r9/c9"));
         Assert.Equal("owner", answerers.Reviewer(new RepoId("gamma"), "main", ["a.cs"], once: "r9/c9"));   // a recheck, a retry
@@ -88,7 +88,7 @@ public class PortTests
     {
         using var s = new Scratch();
         var work = s.Work();
-        var answerers = new Answerers(work, Made(work, r => $"machine/ws/{r.Value}"));
+        var answerers = Made(work, r => $"machine/ws/{r.Value}");
         Assert.Null(answerers.Reviewer(new RepoId("alpha"), "main", ["a.cs"]));
 
         await work.Access.SetAsync(new Rule("*", "land", null, "machine/ws/alpha", null, Effect.Ask, Gate.Owner, default, ""), work.Actors.Owner, Ct);
@@ -115,8 +115,7 @@ public class PortTests
         Cast(s, "reader", "machine");
         var work = s.Work();
         var maker = work.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("builder", Agent: "claude-code"));
-        var places = new Places(OfRepo: r => $"machine/ws/{r.Value}", MakersOfRun: run => run.Value == "r1" ? [maker.Id] : run.Value == "r2" ? [maker.Id, "actor-forgotten"] : []);
-        var answerers = new Answerers(work, places);
+        var answerers = new Answerers(work, new Seats(work, r => $"machine/ws/{r.Value}"), run => run.Value == "r1" ? [maker.Id] : run.Value == "r2" ? [maker.Id, "actor-forgotten"] : []);
         await work.Access.SetAsync(new Rule("*", "land", null, "machine/ws/alpha", null, Effect.Ask, "supervisor", default, ""), work.Actors.Owner, Ct);
         Assert.Equal(("supervisor", null), (answerers.Reviewer(new RepoId("alpha"), "main", ["a.cs"]), answerers.Reviewer(new RepoId("beta"), "main", ["a.cs"])));
 
@@ -131,7 +130,7 @@ public class PortTests
     {
         using var s = new Scratch();
         var work = s.Work();
-        var answerers = new Answerers(work, Made(work, r => $"machine/ws/{r.Value}"));
+        var answerers = Made(work, r => $"machine/ws/{r.Value}");
         await work.Access.SetAsync(new Rule("*", "land", null, "machine/ws/alpha", ["a.cs"], Effect.Ask, Gate.Owner, default, ""), work.Actors.Owner, Ct);
         await work.Access.SetAsync(new Rule("*", "land", null, "machine/ws/beta", null, Effect.Ask, Gate.Owner, default, ""), work.Actors.Owner, Ct);
         await answerers.AskAsync(new RunId("r1"), new RepoId("alpha"), "c0ffee1", "owner", "", Ct, paths: ["a.cs"]);

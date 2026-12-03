@@ -115,7 +115,7 @@ public class LinesTests
         Assert.Equal("2", world.Turns(line));   // nothing went on silently after the ask
 
         var opening = facts.OfType<TurnEnded>().First().Last;   // the stub echoes the first prompt
-        foreach (var told in new[] { "not your memory", "\"Think\"", "branch `" + line.Value + "`", "Add a file.", "Only think about it.", World.Trailer })
+        foreach (var told in new[] { "not your memory", "\"Think\"", "branch `" + line.Value + "`", "Add a file.", "Only think about it." })
             Assert.Contains(told, opening);
         Assert.Contains(Line.NudgeWords, facts.OfType<TurnEnded>().Last().Last);
         Assert.Equal("lines.waits.nobody", (await World.RowWhere(world.Lines.Rows, r => r.Kind == "line" && r.State == RowState.NeedsYou)).WaitsOn!.Words!.Key);
@@ -278,7 +278,7 @@ public class LinesTests
         Assert.IsType<Decision.Resume>(Decider.Decide(Of([open, new Said(1, "w", Level.Ordinary, "owner", null), .. ended()]), Trigger.TurnEnded));   // words go before a nudge
         Assert.IsType<Decision.Wait>(Decider.Decide(Of([open, .. ended(), new Submitted("c")]), Trigger.TurnEnded));   // a commit: the run no longer waits on the build
         Assert.IsType<Decision.Nudge>(Decider.Decide(Of([open, .. ended()]), Trigger.TurnEnded));
-        Assert.Equal(new Decision.Ask("builder"), Decider.Decide(Of([open, .. ended(), .. ended()]), Trigger.TurnEnded));
+        Assert.Equal(new Decision.Ask(), Decider.Decide(Of([open, .. ended(), .. ended()]), Trigger.TurnEnded));
         Assert.IsType<Decision.Wait>(Decider.Decide(Of([open, .. ended(), .. ended(), new Requested("stall"), .. ended()]), Trigger.TurnEnded));   // asked once for the streak
         LineFact[] red(string about) => [new Said(1, "red", Level.Ordinary, "delivery", "red:1", Commit: about), new Sending(1), new Delivered(1), .. ended()];
         Assert.IsType<Decision.Nudge>(Decider.Decide(Of([open, new Submitted("c1"), .. red("c1")]), Trigger.TurnEnded));   // a red said: the run waits on the build again
@@ -323,7 +323,7 @@ public class LinesTests
 
         var started = new Started("q", "r", "run", "q", new string('t', 5_000), new string('b', 100_000), new string('a', 100_000), "base", "c", "p", "stub");
         var state = LineState.Of([(DateTimeOffset.UnixEpoch, (LineFact)started)]);
-        var prompt = Brief.Prompt(Brief.Standing(started, null), Brief.Of(state, 40_000), _ => "brief.md");
+        var prompt = Brief.Prompt(Brief.Standing(started), Brief.Of(state, 40_000), _ => "brief.md");
         Assert.True(prompt.Length < Brief.PromptLimit);
         Assert.Contains("characters left out", Brief.Of(state, 40_000));
 

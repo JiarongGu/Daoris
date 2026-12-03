@@ -346,7 +346,7 @@ sealed class FakeAnswerers : IAnswerers
         lock (open) return open.TryGetValue(id, out var q) ? q : open[id] = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
-    public Task<string?> AskAsync(RunId run, RepoId repo, string commit, string role, string why, CancellationToken ct, string ifYes = "", string ifNo = "", string? kind = null, IReadOnlyList<string>? paths = null)
+    public Task<string> AskAsync(RunId run, RepoId repo, string commit, string role, string why, CancellationToken ct, string ifYes = "", string ifNo = "", string? kind = null, IReadOnlyList<string>? paths = null)
     {
         Asked.Add(role);
         Words.Add((why, ifYes, ifNo, kind));
@@ -354,7 +354,7 @@ sealed class FakeAnswerers : IAnswerers
         var id = Id(role, commit);
         lock (open) last[role] = id;
         if (answer is not null) Question(id).TrySetResult(answer);
-        return Task.FromResult<string?>(id);
+        return Task.FromResult(id);
     }
 
     public Task<HolderAnswer> AnsweredAsync(string question, CancellationToken ct) => Question(question).Task.WaitAsync(ct);

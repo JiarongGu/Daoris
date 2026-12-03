@@ -56,20 +56,19 @@ sealed class Units : IDisposable
         Accounts = new Accounts(new FileStore(home.Sub("agents/accounts")), clock, profile);
         // A sign-in of a kind with no adapter installs it first, through the toolchain's own update (the owner's press; no console needed).
         Fleet = new AgentFleet(Accounts, tools, clock, new AgentFleetOptions { Toolchain = toolchain, Install = (kind, ct) => Updater.UpdateAsync(kind, null, ct), Log = log });
-        var places = new Places(OfRepo: repo => $"machine/{repo.Value}", MakersOfRun: run => Lines?.MakersOfRun(run.Value) ?? []);   // a repository's place, where its set-up casts its roles; a run's makers are the parts of the line that holds the run
         Func<RepoId, string> locate = repo => home.Repositories().TryGetValue(repo.Value, out var path) ? path : throw new ArgumentException($"no repository named {repo.Value}");
         Copies = new Slots(new CopiesOptions(locate, home.Sub("copies/slots"), home.Sub("copies/state"), clock) { OpenFolder = openFolder });
         Actors = new Actors(home.Sub("actors"), clock);   // a new epoch: the actors of the one before are ended as interrupted
         Bus = new Bus(home.Sub("bus"), clock, Actors.Mint(ActorKind.Job, null, false, new ActorScope("bus")), log);
         Work = new WorkUnit(new WorkOptions(home.Sub("work"), Bus, clock, Actors) { Gone = run => Delivery?.Gone(run) == true, Machine = ([Desk.Role], Offers) });   // a run's ended questions leave with its row; the assistant is cast at the machine, by the Settings form
         Accounts.Changed += () => _ = Task.Run(Work.RefreshSettings);   // never inside the writer's call
-        var seats = new Seats(Work, places);
+        var seats = new Seats(Work, repo => $"machine/{repo.Value}");   // a repository's place, where its set-up casts its roles
         Plugins = new PluginsUnit(new PluginOptions(home.Sub("plugins"), Bus, Actors, clock) { Log = log });
         Delivery = new DeliveryUnit(new DeliveryOptions(Copies, locate, home.Sub("delivery/runs"), new Leases(new FileStore(home.Sub("delivery/leases")), clock), clock)
         {
             Agents = Fleet,
             Held = new HeldProcesses(home.Sub("delivery/held")),
-            Answerers = new Answerers(Work, places, clock),   // a requirement asked, and a landing judged, at the place of the run's repository
+            Answerers = new Answerers(Work, seats, run => Lines?.MakersOfRun(run.Value) ?? [], clock),   // the makers are the parts of the line that holds the run;   // a requirement asked, and a landing judged, at the place of the run's repository
             Seats = seats,
             Inquirer = new AgentInquirer(Fleet),
             Bus = Bus,
@@ -95,7 +94,7 @@ sealed class Units : IDisposable
         {
             foreach (var (repo, quest) in routed) StartLine(quest, repo);
             return Task.CompletedTask;
-        }, places: places);   // a piece routed elsewhere is judged at its repository's place
+        }, seats: seats);   // a piece routed elsewhere is judged at its repository's place
         void StartLine(QuestId quest, RepoId repo) => Lines!.StartPart(quest, repo);   // the lines exist before any of them can publish; a start that fails is tried again, or the quest given up
         foreach (var (quest, repo) in Work.Held(LinesUnit.Taker)) StartLine(quest, repo);   // a start a host's end cut short goes on; a line held is itself
         AccountRows = new AccountRows(Accounts, Fleet, clock);

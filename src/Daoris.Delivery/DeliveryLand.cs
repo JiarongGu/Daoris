@@ -246,14 +246,10 @@ public sealed partial class Delivery
 
     /// <summary>What code cannot settle (a conflict the rebases did not, a route's landing abandoned) is put to the line's supervisor, through the work
     /// unit's question with its deadline; where nobody supervises, the question waits vacant and its exit reaches the owner. The run waits on the
-    /// question as a fact (`Deciding`); where no work unit answers, the run stops with why.</summary>
+    /// question as a fact (`Deciding`).</summary>
     async Task DecideAsync(string id, Deciding asking, string why, string ifYes, string ifNo, CancellationToken ct)
     {
-        if (await options.Answerers.AskAsync(new RunId(id), new RepoId(Fold(id).Taken.Repo), asking.Commit, asking.Role, why, ct, ifYes, ifNo, IAnswerers.Land) is not { } question)
-        {
-            Append(id, new Stopped($"{why}; no work unit answers who decides", Said: DeliveryWords.Say(DeliveryWords.StopUndecided)));
-            return;
-        }
+        var question = await options.Answerers.AskAsync(new RunId(id), new RepoId(Fold(id).Taken.Repo), asking.Commit, asking.Role, why, ct, ifYes, ifNo, IAnswerers.Land);
         if (!Standing(id, asking.Commit))   // the run moved on while it was asked: the question is about what no longer is
         {
             await TakeAsync(id, question);

@@ -68,10 +68,10 @@ public class SettingsTests
 
         var cleared = await settings.PressAsync(new Press(vacancy.Id, "clear", null, null), Ct);
         Assert.Equal(("24", "work.setting.source.default", 0), (cleared.Row!.Class, cleared.Row.Detail!.Words!.Key, cleared.Row.Acts.Count));
-        Assert.Equal(Casting.DefaultVacancyHours, new Casting(s.Path).Read().VacancyHours);
+        Assert.Equal(SeatTable.DefaultVacancyHours, new Casting(s.Path).Read().VacancyHours);
         File.WriteAllText(System.IO.Path.Combine(s.Path, "casting.json"), "{\"roles\":[],\"vacancyHours\":1e9,\"turnMinutes\":1e9}");
         var table = new Casting(s.Path).Read();
-        Assert.Equal((Casting.DefaultVacancyHours, Casting.DefaultTurnMinutes), (table.VacancyHours, table.TurnMinutes));
+        Assert.Equal((SeatTable.DefaultVacancyHours, SeatTable.DefaultTurnMinutes), (table.VacancyHours, table.TurnMinutes));
     }
 
     [Fact]

@@ -143,7 +143,7 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
         var asker = $"line:{line}:ask-{Guid.NewGuid().ToString("N")[..8]}";   // each ask is its own question
         var agent = s.Parts.LastOrDefault()?.Agent ?? s.Started.Agent;
         return new Question(asker, agent, role, role is null, words, "the builder goes on with it", "the builder is refused and goes on without it",
-            $"line/{line}", "the builder asked through its agent's permission door", owner.Clock.Now + Options.AskWithin, line)
+            $"line/{line}", "the builder asked through its agent's permission door", owner.Clock.Now + RoleAsk.Within, line)
         { Place = place, ActKind = actKind, Principal = CastRoles.Builder, Makers = [.. s.Parts.Select(p => p.Actor).OfType<string>()], Evidence = evidence, Places = places, Suggestion = suggestion };
     }
 

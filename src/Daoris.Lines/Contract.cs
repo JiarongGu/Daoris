@@ -13,18 +13,6 @@ public sealed record LineId(string Value);
 /// <summary>Ordinary words ride the next turn's end; a `now` word stops the turn first, and only the owner's is one.</summary>
 public enum Level { Ordinary, Now }
 
-public interface ILines
-{
-    /// <summary>Takes the quest, starts its run, opens the builder on the run's copy.</summary>
-    Task<LineId> StartAsync(QuestId quest, RepoId repo, CancellationToken ct);
-    Task SayAsync(LineId line, string words, Level level, Actor by, CancellationToken ct);
-    /// <summary>The next part on another agent, briefed.</summary>
-    Task HandOverAsync(LineId line, AgentId agent, Actor by, CancellationToken ct);
-    Task StopAsync(LineId line, string reason, CancellationToken ct);
-    /// <summary>Kind `line`, its parts as children (rows of kind `part`).</summary>
-    IRowSource Rows { get; }
-}
-
 /// <summary>A line refused an act. Reason names why among that act's refusals (the window words it as `lines.refused.&lt;verb&gt;.&lt;reason&gt;` with Args);
 /// the message says it in English, for a command line.</summary>
 public sealed class LineRefusedException(string reason, string message, IReadOnlyDictionary<string, string> args) : InvalidOperationException(message)
@@ -77,23 +65,15 @@ public sealed record LinesOptions(IWork Work, IDelivery Delivery, ICopies Copies
     public const string Owner = "owner";
 
     public IClock? Clock { get; init; }
-    /// <summary>The agents the `builder` role casts after Builder, in order: where a part goes when no account of the one before is ready.</summary>
-    public IReadOnlyList<AgentId> Then { get; init; } = [];
     public ILineAccounts Accounts { get; init; } = new NoAccounts();
     /// <summary>An account as the owner knows it; its id by default.</summary>
     public Func<AccountId, string> AccountName { get; init; } = id => id.Value;
-    /// <summary>The maker's `Co-Authored-By` line the builder is told to end each commit message with; none when null.</summary>
-    public string? Trailer { get; init; }
     /// <summary>Who each role is cast to, and where a repository sits: the builder's start carries the model and effort its role is cast with.</summary>
     public ISeats Seats { get; init; } = new NobodySeats();
     /// <summary>Whether the home knows a repository by name: a builder's part may be asked only of one it knows.</summary>
     public Func<string, bool> Known { get; init; } = _ => false;
-    /// <summary>How long a question put to a role or the owner may wait before its ask is denied.</summary>
-    public TimeSpan AskWithin { get; init; } = RoleAsk.Within;
     /// <summary>A role holder's turn (the casting's `turnMinutes`, read when asked): the supervisor asked about a stall has that long, then the owner is told.</summary>
     public Func<TimeSpan> Turn { get; init; } = () => TimeSpan.FromMinutes(30);
-    /// <summary>What a brief may weigh (a Han, kana or Hangul character weighs 3).</summary>
-    public int BriefBound { get; init; } = 40_000;
     /// <summary>The bus whose timers wake a line when what it waits for is due (a retry, an account's reset, a try after a failed open or a fault); with
     /// none, nothing is due at a time: a line is looked at at its start and on the words, facts and account changes that come to it.</summary>
     public Bus? Bus { get; init; }

@@ -26,6 +26,9 @@ sealed class Verbs(Home home, Units units, Func<IReadOnlyList<Row>> viewed, Acti
     /// <summary>Why `root` is not a git repository's root, or null.</summary>
     internal static string? Unrooted(string root) => Directory.Exists(Path.Combine(root, ".git")) || File.Exists(Path.Combine(root, ".git")) ? null : $"{root} is not the root of a git repository";
 
+    /// <summary>The verbs, written once: the usage line and the refusal of another verb say them.</summary>
+    public const string List = "repo add, account add|sign-in, agent update|rollback, ask, answer, say, stop, hand-over, rows, policy set|remove, plugin add|on|off|update|accept";
+
     /// <summary>One verb for one actor, the one the channel it came through was opened to: the owner's seat, or the anonymous pipe. An anonymous
     /// caller reads rows; every other verb is the seat's.</summary>
     public async Task<string> RunAsync(string verb, string[] args, Actor by, CancellationToken ct)
@@ -56,7 +59,7 @@ sealed class Verbs(Home home, Units units, Func<IReadOnlyList<Row>> viewed, Acti
                 ("plugin", ["off", var id]) => Switched(id, false, by),
                 ("plugin", ["update", var id]) => Offered(id, units.Plugins.Update(id, by)),
                 ("plugin", ["accept", var id, var digest]) => Said(units.Plugins.Accept(id, digest, by)),
-                _ => throw new Refusal($"not a verb of the host: {verb} {string.Join(' ', args)}; the verbs are repo add, account add|sign-in, agent update|rollback, ask, answer, say, stop, hand-over, rows, policy set|remove, plugin add|on|off|update|accept"),
+                _ => throw new Refusal($"not a verb of the host: {verb} {string.Join(' ', args)}; the verbs are {List}"),
             };
             if (verb != "rows") pressed();
             return text;

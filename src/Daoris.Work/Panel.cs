@@ -72,7 +72,7 @@ sealed partial class Panel(Work work, Casting casting, IClock clock)
             var ideas = Enumerable.Range(0, lists.Max(l => l.Count)).SelectMany(i => lists.Where(l => i < l.Count).Select(l => l[i])).ToList();   // in turn: no maker's list stands together
             var listed = string.Join("\n", ideas.Select((p, i) => $"P{i + 1}: {p.Idea} (reason: {p.Reason}; effort: {p.Effort}; risk: {p.Risk}; {(p.Reversible == true ? "reversible" : "hard to reverse")})"));
             QuestionAnswer? synthesis = null;
-            if (work.HolderOf("supervisor", place) is { Role: "supervisor" })
+            if (work.Seated("supervisor", place))
             {
                 ids.Add(await work.AskAsync(asked with { Role = "supervisor", ToOwner = false, What = $"Synthesise the panel's proposals for: {asked.What}", Detail = Rules + listed, Shown = null }, asker, ct));   // until the asker's deadline
                 synthesis = await work.AnsweredAsync(ids[^1], ct);

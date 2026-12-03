@@ -26,9 +26,11 @@ internal abstract record Decision
     /// <summary>The turn ended with no commit while the run waits for one: say so once, as an ordinary word.</summary>
     public sealed record Nudge : Decision;
     /// <summary>Two such turns in a row: ask the role's supervisor.</summary>
-    public sealed record Ask(string Role) : Decision;
-    public sealed record Wait(string Why) : Decision;
-    public sealed record Hold(string Why) : Decision;
+    public sealed record Ask : Decision;
+    /// <summary>Nothing to do until something changes.</summary>
+    public sealed record Wait : Decision;
+    /// <summary>The line is closed, stopped or has no part: nothing is done.</summary>
+    public sealed record Hold : Decision;
     /// <summary>Open the next part on this agent and account: the part's own account, where it is ready again, goes on in its conversation;
     /// any other is briefed. Why is `limit`, `restart`, `transient`, `now` (the owner's word after a stopped turn) or `agent`.</summary>
     public sealed record Move(AgentId Agent, AccountId Account, string Why) : Decision;
@@ -47,36 +49,36 @@ static class Decider
 
     public static Decision Decide(LineState line, Trigger trigger, Reach? reach = null)
     {
-        if (line.Tip is not null) return new Decision.Hold("closed");
-        if (line.Stopped is not null) return new Decision.Hold("stopped");
+        if (line.Tip is not null) return new Decision.Hold();
+        if (line.Stopped is not null) return new Decision.Hold();
         if (trigger == Trigger.Place) return Place(line, reach!);
         if (trigger == Trigger.HandOver)
         {
-            if (line.Open is null && line.StoppedTurn is null || line.HandingTo is null) return new Decision.Hold("no hand-over");   // a line whose turn the owner stopped is handed over at once
-            if (line.Running) return new Decision.Wait("turn");
-            return HandOver(line, reach) is { } handing ? handing : new Decision.Wait("account");   // the look asks again
+            if (line.Open is null && line.StoppedTurn is null || line.HandingTo is null) return new Decision.Hold();   // a line whose turn the owner stopped is handed over at once
+            if (line.Running) return new Decision.Wait();
+            return HandOver(line, reach) is { } handing ? handing : new Decision.Wait();   // the look asks again
         }
         var pending = line.Pending;
         if (trigger == Trigger.WordKept)
         {
-            if (pending.Count == 0) return new Decision.Wait("nothing");
+            if (pending.Count == 0) return new Decision.Wait();
             if (line.StoppedTurn is not null)   // the line waits for the owner's next word; nobody else's starts it
-                return line.Open is not null ? new Decision.Wait("stopping")
-                    : line.Woken || pending.Any(w => w.Level == Level.Now) ? new Decision.Reopen() : new Decision.Wait("stopped");
-            if (line.Open is null) return new Decision.Hold("no part");
+                return line.Open is not null ? new Decision.Wait()
+                    : line.Woken || pending.Any(w => w.Level == Level.Now) ? new Decision.Reopen() : new Decision.Wait();
+            if (line.Open is null) return new Decision.Hold();
             if (!line.Running) return new Decision.Resume();
-            return pending.Any(w => w.Level == Level.Now) ? new Decision.Interrupt() : new Decision.Wait("turn");
+            return pending.Any(w => w.Level == Level.Now) ? new Decision.Interrupt() : new Decision.Wait();
         }
-        if (line.Open is null) return new Decision.Hold("no part");
-        if (line.Running) return new Decision.Wait("turn");   // a word already started the next turn
+        if (line.Open is null) return new Decision.Hold();
+        if (line.Running) return new Decision.Wait();   // a word already started the next turn
         if (HandOver(line, reach) is { } hand) return hand;
         if (pending.Count > 0) return new Decision.Resume();
-        if (line.SaidDone) return new Decision.Wait("done");   // the builder said its ask needs no commit: nobody asks for one
+        if (line.SaidDone) return new Decision.Wait();   // the builder said its ask needs no commit: nobody asks for one
         return line.Streak switch
         {
-            0 => new Decision.Wait("run"),
+            0 => new Decision.Wait(),
             1 => new Decision.Nudge(),
-            _ => line.Asked is null ? new Decision.Ask(CastRoles.Builder) : new Decision.Wait("asked"),
+            _ => line.Asked is null ? new Decision.Ask() : new Decision.Wait(),
         };
     }
 
@@ -100,6 +102,6 @@ static class Decider
         foreach (var candidate in next)
             if (candidate.Accounts.FirstOrDefault(a => a.Ready) is { } ready) return new Decision.Move(candidate.Agent, ready.Id, "agent");
         var earliest = same.Concat(next.SelectMany(c => c.Accounts)).Min(a => a.ReadyAt);
-        return earliest is { } at ? new Decision.Park(at) : new Decision.Hold("no account");
+        return earliest is { } at ? new Decision.Park(at) : new Decision.Hold();
     }
 }

@@ -15,7 +15,7 @@ public sealed record DeliveryOptions(ICopies Copies, Func<RepoId, string> Locate
     /// <summary>The agents a reader may be of, and the way one is asked a question; null of either leaves a declared reader with no answerer.</summary>
     public IAgents? Agents { get; init; }
     public IInquirer? Inquirer { get; init; }
-    public IAnswerers Answerers { get; init; } = new NobodyAnswers();
+    public required IAnswerers Answerers { get; init; }
     /// <summary>Who the `reader` role is cast to: a reader asked of the agent the cast row names carries that row's model and effort.</summary>
     public ISeats Seats { get; init; } = new NobodySeats();
     /// <summary>How many gates marked heavy run at once on this machine.</summary>

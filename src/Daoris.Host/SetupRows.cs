@@ -21,15 +21,9 @@ sealed class DoctrineCommand(HeldProcesses held, string? program = null) : IDoct
     async Task<DoctrineSaid> RunAsync(string main, string[] args, CancellationToken ct)
     {
         if (!File.Exists(path)) return new(DoctrineEnd.Missing, [], path);
-        await using var process = held.Start(new ProcessSpec(path, args, main, new Dictionary<string, string?>(), false, ""), "setup:doctrine");
         var lines = new List<string>();
-        async Task Take(IAsyncEnumerable<string> from) { await foreach (var line in from) lock (lines) lines.Add(line); }
-        var reading = Task.WhenAll(Take(process.Lines), Take(process.ErrorLines));
-        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        deadline.CancelAfter(Deadline);
-        var end = DoctrineEnd.Late;
-        try { end = await process.Exited.WaitAsync(deadline.Token) == 0 ? DoctrineEnd.Done : DoctrineEnd.Refused; await reading; }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { await process.EndTreeAsync(); }
+        var code = await held.RunAsync(new ProcessSpec(path, args, main, new Dictionary<string, string?>(), false, ""), "setup:doctrine", Deadline, line => { lock (lines) lines.Add(line); }, ct);
+        var end = code is null ? DoctrineEnd.Late : code == 0 ? DoctrineEnd.Done : DoctrineEnd.Refused;
         static DoctrineFile? Named(string line) => line.Split(' ', 3) switch
         {
             ["write", var sha, var file] => new(file, sha),

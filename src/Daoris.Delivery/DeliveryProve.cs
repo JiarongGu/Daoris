@@ -104,10 +104,7 @@ public sealed partial class Delivery
         var requirement = need.Name;
         var why = last is null ? "no answerer is ready" : $"{last.Outcome}{(last.Findings is null ? "" : ": " + last.Findings)}";
         var question = await options.Answerers.AskAsync(new RunId(id), new RepoId(run.Taken.Repo), run.Candidate!.Commit, requirement, why, ct, paths: run.Paths);   // the vacancy carries one nobody holds
-        Append(id, new Asked(requirement, "holder", null, run.Candidate!.Commit, question));
-        if (question is not null) return true;   // the open ask waits on its answer
-        Append(id, new Answered(requirement, Outcome.Refused, "no work unit answers for the role", RunState.KeyOf(need, run.Candidate!), null, run.Candidate!.Commit));
-        Append(id, new Stopped($"{requirement}: {why}; no work unit answers for the role", Said: DeliveryWords.Parted(DeliveryWords.StopUnanswered, ("requirement", DeliveryWords.Requirement(requirement)))));
+        Append(id, new Asked(requirement, "holder", null, run.Candidate!.Commit, question));   // the open ask waits on its answer
         return true;
     }
 

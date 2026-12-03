@@ -254,18 +254,18 @@ public class BusTests
     }
 
     [Fact]
-    public void A_request_keeps_its_kind_and_asking_session_and_its_reply_the_evidence_across_a_restart_and_is_found_by_its_kind_and_subject()
+    public void A_request_keeps_its_kind_and_its_reply_the_evidence_across_a_restart_and_is_found_by_its_kind_and_subject()
     {
         using var rig = new Rig();
         var bus = rig.Bus();
-        var id = bus.Open(new Request("part:other", rig.Clock.Now.AddDays(1), "q-7", "part", "line-1"), rig.Agent());
+        var id = bus.Open(new Request("part:other", rig.Clock.Now.AddDays(1), "q-7", "part"), rig.Agent());
         Assert.Equal(id, bus.Find("part", "q-7")!.Id);
         Assert.Null(bus.Find("check", "q-7"));   // a subject is asked under a kind
         Assert.True(bus.End(id, Outcome.Pass, "landed", rig.Agent(), evidence: "main@abc123"));
 
         var again = rig.Bus();   // a restart reads what the log holds
         var state = again.Find("part", "q-7")!;
-        Assert.Equal(("part", "line-1", Outcome.Pass, "main@abc123"), (state.Asked.Kind, state.Asked.Session, state.End!.Outcome, state.End.Evidence));
+        Assert.Equal(("part", Outcome.Pass, "main@abc123"), (state.Asked.Kind, state.End!.Outcome, state.End.Evidence));
     }
 
     [Fact]

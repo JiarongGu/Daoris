@@ -53,7 +53,7 @@ sealed class SettingRows
         if (!readable) rows.Add(Made(new Row("policy/unreadable", "setting", 0, Text.Of(WorkWords.Unreadable), Text.Of(old ? "work.setting.policy.unreadable.old" : "work.setting.policy.unreadable.detail"), RowState.Failed, null, null, null, [], read, [], Shape.Item, "risk")));
         else
         {
-            foreach (var kind in Policy.Settable) rows.AddRange(PolicyRows(kind, statements));
+            foreach (var kind in Gate.Actions) rows.AddRange(PolicyRows(kind, statements));
             rows.AddRange(StatementRows(statements));
         }
         foreach (var (name, fallback, _, _) in Casting.Numbers) rows.Add(NumberRow(name, fallback));

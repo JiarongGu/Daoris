@@ -13,8 +13,8 @@ public interface IAnswerers
     public const string Land = "land", Denied = "deny";
     /// <summary>Puts a requirement on the run's candidate (its <paramref name="commit"/>) to the holder of the role that answers it, after the machine's answerers have not, at the place of the
     /// run's <paramref name="repo"/>: the question's id (the one asked before about that candidate while it is untaken). A role nobody holds waits vacant until its exit, its deadline past it;
-    /// `owner` is the owner's question at once. Null only where no work unit answers. IfYes and IfNo, where given, say what a yes and a no do; <paramref name="kind"/> is <see cref="Land"/> for a landing's decision; <paramref name="paths"/> are the paths the change touches, which the owner's card for a landing reads its words from.</summary>
-    Task<string?> AskAsync(RunId run, RepoId repo, string commit, string role, string why, CancellationToken ct, string ifYes = "", string ifNo = "", string? kind = null, IReadOnlyList<string>? paths = null);
+    /// `owner` is the owner's question at once. IfYes and IfNo, where given, say what a yes and a no do; <paramref name="kind"/> is <see cref="Land"/> for a landing's decision; <paramref name="paths"/> are the paths the change touches, which the owner's card for a landing reads its words from.</summary>
+    Task<string> AskAsync(RunId run, RepoId repo, string commit, string role, string why, CancellationToken ct, string ifYes = "", string ifNo = "", string? kind = null, IReadOnlyList<string>? paths = null);
     /// <summary>The question's answer, once it has one: a pass is a yes, any other outcome a no.</summary>
     Task<HolderAnswer> AnsweredAsync(string question, CancellationToken ct);
     /// <summary>The run's receipt: the next ask about the same candidate is a new question. Taken before its answer, the question is withdrawn.</summary>
@@ -26,10 +26,13 @@ public interface IAnswerers
 /// <summary>A seat: a role at a place and who fills it: the agent kind, the account rule (`any` or an account), the model and effort the row asks for, and the harness
 /// mode (`own`, the default: none is set; `full`; `ask`).</summary>
 public sealed record Seat(string Role, string Place, string Agent, string Account, string? Model = null, string? Effort = null, string Mode = "own");
-/// <summary>The seats as one reading of them: every row, whether they are a fresh home's (it has no casting file yet), and whether they can be read at all. A plan reads them
-/// once and asks this.</summary>
-public sealed record SeatTable(IReadOnlyList<Seat> Rows, bool Fresh = false, bool Readable = true)
+/// <summary>The seats as one reading of them: every row, whether they are a fresh home's (it has no casting file yet), and whether they can be read at all (a table with any row
+/// missing a field or carrying an unknown one is unreadable as a whole: it fills nothing). VacancyHours is how long a vacant role waits for a holder before its question is the
+/// final exit; TurnMinutes how long one holder has before the question moves up its line. A plan reads them once and asks this.</summary>
+public sealed record SeatTable(IReadOnlyList<Seat> Rows, bool Fresh = false, bool Readable = true, double VacancyHours = SeatTable.DefaultVacancyHours, double TurnMinutes = SeatTable.DefaultTurnMinutes)
 {
+    public const double DefaultVacancyHours = 24, DefaultTurnMinutes = 30;
+
     /// <summary>The seat of the role at exactly this place; null when it has none.</summary>
     public Seat? Own(string role, string place) => Rows.FirstOrDefault(r => r.Role == role && r.Place == place);
 
@@ -38,6 +41,13 @@ public sealed record SeatTable(IReadOnlyList<Seat> Rows, bool Fresh = false, boo
 
     /// <summary>Who fills the role at the place: its own seat, else the wider one.</summary>
     public Seat? Of(string role, string place) => Own(role, place) ?? Wider(role, place);
+
+    /// <summary>The rows of a role that cover the place, the narrowest first, the table's order kept among equals.</summary>
+    public IEnumerable<Seat> Covering(string role, string place) =>
+        Rows.Where(r => r.Role == role && (place == r.Place || place.StartsWith(r.Place + "/", StringComparison.Ordinal))).OrderByDescending(r => r.Place.Split('/').Length);
+
+    /// <summary>Every holder of a role at a place, one an agent kind: of each kind's rows that cover the place, the narrowest (a panel's holders).</summary>
+    public IReadOnlyList<Seat> All(string role, string place) => [.. Covering(role, place).GroupBy(r => r.Agent).Select(g => g.First())];
 }
 
 /// <summary>Where a repository sits and who fills a role there, as a start, a set-up and the assistant read it: the narrowest row that covers the place. Work implements it; the

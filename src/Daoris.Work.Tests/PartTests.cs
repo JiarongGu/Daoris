@@ -27,7 +27,6 @@ public class PartTests
         Assert.Equal(part, work.PartOf(asker, Beta, "the api"));
         Assert.Equal([(part, Beta)], work.Held("lines"));   // taken as it is published: a start cut short is found at the next host
         var request = work.Bus.Find("part", part.Value)!;
-        Assert.Equal(asker.Value, request.Asked.Session);
         Assert.Null(request.End);
         Assert.Single(work.Bus.Unended());   // asked again opened nothing
 
@@ -51,12 +50,13 @@ public class PartTests
         var beta = await work.AskPartAsync(asker, Beta, "the api", "add it", "lines", Ct);
         var gamma = await work.AskPartAsync(beta, Gamma, "the store", "add it", "lines", Ct);
 
+        var open = work.Bus.Unended().Count;
         string Refusal(QuestId from, RepoId repo, string title) => Assert.Throws<WorkRefusedException>(() => work.PartOf(from, repo, title)).Reason.Key;
         Assert.Equal("work.refused.cycle", Refusal(gamma, Alpha, "back to the first"));   // through its chain, back into the session that asked it
         Assert.Equal("work.refused.cycle", Refusal(gamma, Beta, "back to the second"));
         Assert.Null(work.PartOf(gamma, new RepoId("delta"), "somewhere new"));
         Assert.Equal("work.refused.title", Refusal(gamma, new RepoId("delta"), "the thing"));
-        Assert.Equal(1, work.Bus.Unended().Count(r => r.Asked.Session == beta.Value));   // a refusal opened no request
+        Assert.Equal(open, work.Bus.Unended().Count);   // a refusal opened no request
     }
 
     static BoundWitness Landed(QuestId part, string tip = "abc123") => new(part, "main", tip, Landing.Landed);

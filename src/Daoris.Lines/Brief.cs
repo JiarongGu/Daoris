@@ -17,13 +17,15 @@ static class Brief
         return weight;
     }
 
-    /// <summary>The words every first prompt opens with: the work, the branch, the rule for ending a turn, the maker's trailer.</summary>
-    public static string Standing(Started line, string? trailer)
+    /// <summary>What a brief may weigh (a Han, kana or Hangul character weighs 3).</summary>
+    public const int Bound = 40_000;
+
+    /// <summary>The words every first prompt opens with: the work, the branch, the rule for ending a turn.</summary>
+    public static string Standing(Started line)
     {
         var text = new StringBuilder();
         text.Append($"You are the builder for the quest \"{Clip(line.Title, 200)}\". You work in your own copy of the repository, on the branch `{line.Branch}`. ");
         text.Append("Commit your work on this branch and end your turn when it is ready.");
-        if (trailer is not null) text.Append($" End each commit message with this line: {trailer}");
         return text.ToString();
     }
 

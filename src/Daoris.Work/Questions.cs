@@ -97,7 +97,7 @@ sealed class Questions
     string[] Cite(long seq) => [$"{Unit}/{log.Stream}/{seq}"];
 
     /// <summary>The cast, read once; a table that cannot be read is said once, and said again only after it was read well.</summary>
-    CastTable Cast()
+    SeatTable Cast()
     {
         var table = Casting.Read();
         var said = log.Fold(false, (s, f) => f.Type switch { "casting.unreadable" => true, "casting.restored" => false, _ => s });
@@ -106,7 +106,8 @@ sealed class Questions
         return table;
     }
 
-    public (Seat? Holder, IReadOnlyList<Tried> Tried) Walk(string role, string place) => Cast().Walk(role, Casting.Normalize(place));
+    /// <summary>Whether a role has a holder at a place (its own row or a wider one): what Intake and the panel ask before they put a question to one.</summary>
+    public bool Seated(string role, string place) => Cast().Of(role, Casting.Normalize(place)) is not null;
 
     /// <summary>Asked as the asker's own minted actor, which the question records; Work never stands in for an asker.</summary>
     public async Task<QuestionId> AskAsync(Question question, Actor by, CancellationToken ct)
@@ -133,7 +134,7 @@ sealed class Questions
     /// <summary>What the question does at the holder it now stands at: a request to it for its turn, or, vacant, the vacancy's deadline, set once when
     /// it first becomes vacant (the casting's `vacancyHours` from now, or the question's own deadline when that comes first). Each cites the fact that
     /// put the question there.</summary>
-    (string? Request, DateTimeOffset? Until) Next(CastTable table, Question asked, string id, Seat? holder, DateTimeOffset? vacantUntil, Actor by, string[] cause)
+    (string? Request, DateTimeOffset? Until) Next(SeatTable table, Question asked, string id, Seat? holder, DateTimeOffset? vacantUntil, Actor by, string[] cause)
     {
         if (holder is not null)
         {
@@ -202,7 +203,7 @@ sealed class Questions
             var failed = q.Tried.Where(t => t.Reason is not ("unset" or "unreadable")).ToList();   // a holder that failed is not the one it is asked again; another agent cast there is
             bool Failed(Seat h) => failed.Any(t => t.Role == h.Role && t.Place == h.Place && t.Agent == h.Agent);
             var place = Casting.Normalize(q.Asked.Place);
-            var holder = q.Held == "exit" ? table.Find(q.Asked.Role!, place) is { } own && !Failed(own) && (q.Asked.Agent is null || own.Agent == q.Asked.Agent) ? own : null
+            var holder = q.Held == "exit" ? table.Of(q.Asked.Role!, place) is { } own && !Failed(own) && (q.Asked.Agent is null || own.Agent == q.Asked.Agent) ? own : null
                 : table.Walk(q.Asked.Role!, place, q.Asked.Agent, Failed).Holder;
             if (holder is not null)
             {

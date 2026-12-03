@@ -194,7 +194,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
 
     /// <summary>What a part with no memory of the line is told first: the standing words and the brief, the brief in a file where it is long.</summary>
     string BriefedPrompt(LineState state) =>
-        Brief.Prompt(Brief.Standing(state.Started, Options.Trailer), Brief.Of(state, Options.BriefBound), brief => Spill("brief")(brief));
+        Brief.Prompt(Brief.Standing(state.Started), Brief.Of(state, Brief.Bound), brief => Spill("brief")(brief));
 
     static AgentId AgentOf(LineState state) => new(state.Parts.LastOrDefault()?.Agent ?? state.Started.Agent);
 
@@ -352,7 +352,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         var accounts = Options.Accounts;
         var agent = AgentOf(state);
         var own = new AccountId(state.Parts.LastOrDefault()?.AccountId ?? "");
-        var others = new[] { Options.Builder }.Concat(Options.Then).Where(a => a != agent).Distinct();
+        var others = new[] { Options.Builder }.Where(a => a != agent);
         return new Reach(own, accounts.PickedFor(new LineId(id)), accounts.Of(agent), [.. others.Select(a => new Candidate(a, accounts.Of(a)))],
             named is null ? [] : [.. accounts.Of(named).Where(a => named != agent || a.Id != own)]);
     }
@@ -467,7 +467,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
             case Decision.Resume:
                 await TellAsync((text, owner) => SayToAsync(current!, text, owner));
                 break;
-            case Decision.Ask ask:   // the run waits on the builder, the builder on its supervisor: once the holder's turn is out, the owner is told
+            case Decision.Ask:   // the run waits on the builder, the builder on its supervisor: once the holder's turn is out, the owner is told
                 var supervised = await Asks.SupervisorAsync(AskedOfSupervisor, $"stall-{State.Asks.Count(a => a.Kind == "stall")}", Life);
                 Append(new Requested("stall", supervised, supervised is null ? null : owner.Clock.Now + Options.Turn()));
                 break;
