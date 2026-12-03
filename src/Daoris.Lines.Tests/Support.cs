@@ -83,12 +83,12 @@ sealed class FlakyWork(IWork inner) : IWork
     public Task<QuestId> PublishAsync(AskId ask, RepoId repo, string title, string brief, CancellationToken ct) => inner.PublishAsync(ask, repo, title, brief, ct);
     public (string Title, string Brief, string Ask) QuestOf(QuestId quest) => inner.QuestOf(quest);
     public Task<bool> TakeAsync(QuestId quest, string taker, CancellationToken ct) => inner.TakeAsync(quest, taker, ct);
-    public Task<QuestionId> AskAsync(Question question, Actor asker, CancellationToken ct) => inner.AskAsync(question, asker, ct);
+    public Task<Asked> AskAsync(Question question, Actor asker, CancellationToken ct) => inner.AskAsync(question, asker, ct);
     public long QuestionsEarlier(string subject) => inner.QuestionsEarlier(subject);
     public event Action? EarlierChanged { add => inner.EarlierChanged += value; remove => inner.EarlierChanged -= value; }
     public Task AnswerAsync(QuestionId id, Daoris.Kernel.Outcome outcome, string words, Actor by, CancellationToken ct, string? tier = null) => inner.AnswerAsync(id, outcome, words, by, ct, tier);
-    public Task<QuestionAnswer> AnsweredAsync(QuestionId id, CancellationToken ct) => inner.AnsweredAsync(id, ct);
-    public Task<bool> TakeAnswerAsync(QuestionId id, Actor asker, CancellationToken ct) => inner.TakeAnswerAsync(id, asker, ct);
+    public Task<QuestionAnswer> HeardAsync(Asked asked, CancellationToken ct) => inner.HeardAsync(asked, ct);
+    public Task<bool> WithdrawAsync(Asked asked, Actor asker, CancellationToken ct) => inner.WithdrawAsync(asked, asker, ct);
     public Daoris.Access.Gate Access => inner.Access;
     public Task<PanelAnswer> PanelAsync(Question question, Actor asker, CancellationToken ct) => inner.PanelAsync(question, asker, ct);
     public QuestId? PartOf(QuestId from, RepoId repo, string title) => inner.PartOf(from, repo, title);
@@ -131,9 +131,9 @@ sealed class World : IDisposable
     /// <summary>Where the lines' repository sits for their seats, where not the default.</summary>
     public string? PlaceOverride { get; set; }
     /// <summary>The supervisor's questions the line asked, in order.</summary>
-    public IReadOnlyList<string> Questions(LineId line) => [.. Facts(line).Select(f => f switch { Requested { Topic: not "grant", Question: { } q } => q, Called { Question: { } q } => q, _ => null }).OfType<string>()];
+    public IReadOnlyList<Asked> Questions(LineId line) => [.. Facts(line).Select(f => f switch { Requested { Topic: not "grant", Question: { } q, Request: { } r } => new Asked(q, r), Called { Question: { } q, Request: { } r } => new Asked(q, r), _ => null }).OfType<Asked>()];
     /// <summary>The owner answers the line's last question to the supervisor (the owner's answer is the question's exit).</summary>
-    public Task Answer(LineId line, Outcome outcome, string words) => Work.AnswerAsync(new QuestionId(Questions(line)[^1]), outcome, words, Actors.Owner, Bound);
+    public Task Answer(LineId line, Outcome outcome, string words) => Work.AnswerAsync(Questions(line)[^1], outcome, words, Actors.Owner, Bound);
     public Accounts Accounts { get; private set; }
     int hosts;
     public readonly AccountId A;

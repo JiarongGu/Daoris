@@ -155,12 +155,12 @@ public class TransientTests
         await world.Until(line, f => f.OfType<Retrying>().Any(), "the first wait");
         await SpendAsync(world, line);
         await world.Until(line, f => f.OfType<Requested>().Any(a => a.Topic == "transient"), "the supervisor asked");
-        var first = world.Facts(line).OfType<Requested>().Single(a => a.Topic == "transient").Question!;
+        var first = world.Facts(line).OfType<Requested>().Where(a => a.Topic == "transient").Select(a => new Asked(a.Question!, a.Request!)).Single();
 
         File.Delete(down);
         await world.Lines.SayAsync(line, "go on", Level.Ordinary, world.Actors.Owner, Bound);   // only the word: no look, no clock
         await world.Until(line, f => f.OfType<Settled>().Any(), "the word's try, ending well");
-        await world.Work.AnsweredAsync(new QuestionId(first), Bound);   // returns once the line took the question: withdrawn
+        await world.Work.HeardAsync(first, Bound);   // returns once the line withdrew the question
         await Assert.ThrowsAsync<WorkRefusedException>(() => world.Answer(line, Outcome.Pass, "try again"));   // a late yes, to the episode that turn ended: its question was taken
 
         File.WriteAllText(down, "");
@@ -169,8 +169,8 @@ public class TransientTests
         await SpendAsync(world, line);
         await world.Until(line, f => f.OfType<Requested>().Count(a => a.Topic == "transient") == 2, "the supervisor asked again");
 
-        Assert.Equal("withdrawn by its asker", (await world.Work.AnsweredAsync(new QuestionId(first), Bound)).Words);
-        Assert.NotEqual(first, world.Facts(line).OfType<Requested>().Last(a => a.Topic == "transient").Question);
+        Assert.Equal("withdrawn by its asker", (await world.Work.HeardAsync(first, Bound)).Words);
+        Assert.NotEqual(first.Value, world.Facts(line).OfType<Requested>().Last(a => a.Topic == "transient").Question);
     }
 
     [Fact]

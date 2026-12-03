@@ -103,7 +103,9 @@ public class PanelTests
         cancel.Cancel();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => round);
-        Assert.True(work.QuestionOf(work.Bus.Journal().Single(p => p.Kind == "question.asked@1").Subject)!.Taken);   // taken unanswered: nobody answers it
+        var left = work.QuestionOf(work.Bus.Journal().Single(p => p.Kind == "question.asked@1").Subject)!;
+        Assert.True(left.Taken);   // withdrawn unanswered: nobody answers it
+        Assert.Equal("withdrawn by its asker", work.Bus.Request(left.Review!)!.End!.Words);   // its request ended with it
     }
 
     [Theory]

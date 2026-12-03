@@ -29,7 +29,7 @@ public class QuestionTests
     static async Task<string> Refusal(Func<Task> act) => (await Assert.ThrowsAsync<WorkRefusedException>(act)).Reason.Key;
 
     /// <summary>A role question asked and its holder session started for it.</summary>
-    static async Task<QuestionId> Held(Work work, Question question, string session = "reader-1")
+    static async Task<Asked> Held(Work work, Question question, string session = "reader-1")
     {
         var id = await work.AskAsync(question, Ct);
         await work.BindAsync(id, session);
@@ -193,7 +193,7 @@ public class QuestionTests
     {
         using var s = new Scratch();
         var web = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web);
-        var facts = Enumerable.Range(0, 300).SelectMany(i => new[] { new QuestionFact("asked", $"n{i}", $"k{i}", ToOwner() with { Subject = $"l{i % 4}/{i}" }, "owner"), new QuestionFact("opened", $"n{i}"),
+        var facts = Enumerable.Range(0, 300).SelectMany(i => new[] { new QuestionFact("asked", $"n{i}", $"k{i}", ToOwner() with { Subject = $"l{i % 4}/{i}" }, "owner"), new QuestionFact("opened", $"n{i}", Review: $"rq-{i}"),
             new QuestionFact("answered", $"n{i}", Outcome: Outcome.Pass, Words: "yes", By: "owner", Tier: "owner") });   // three hundred questions as the log holds them, about four lines
         File.WriteAllText(Path.Combine(s.Path, "questions.jsonl"), string.Concat(facts.Select((fact, n) => System.Text.Json.JsonSerializer.Serialize(new { seq = n + 1L, at = Deadline, fact }, web) + "\n")));
         var work = s.Work();
@@ -297,11 +297,10 @@ public class QuestionTests
         var id = await work.AskAsync(ToRole(), Ct);
         await work.FailedAsync(id, work.Unanswered().Single().Holder!, "the reader could not start", Ct);   // it stands vacant: no second request
         await work.AnswerAsync(id, Outcome.Pass, "sound", work.Actors.Owner, Ct);
-        await work.TakeAnswerAsync(id, work.Asker(), Ct);
 
         var thread = work.Bus.Journal().Where(p => p.Subject == id.Value).ToList();
         var asked = thread.Single(p => p.Kind == "question.asked@1");
-        Assert.Single(thread, p => p.Kind == "request.opened@1");
+        Assert.Equal(2, thread.Count(p => p.Kind == "request.opened@1"));   // the holder's, and its asker's: a failed holder opens no third
         Assert.All(thread, p => Assert.Equal($"{asked.Unit}/{asked.Stream}/{asked.Seq}", p.Correlation));
     }
 
@@ -314,18 +313,42 @@ public class QuestionTests
         var id = await Held(work, ToRole());
         var request = work.QuestionOf(id.Value)!.Request!;
 
-        Assert.True(await work.TakeAnswerAsync(id, work.Asker(), Ct));   // the asker needs it no more: a later candidate stands in its work's place
+        Assert.True(await work.WithdrawAsync(id, work.Asker(), Ct));   // the asker needs it no more: a later candidate stands in its work's place
 
         Assert.Equal("work.refused.answered", await Refusal(() => work.AnswerAsync(id, Outcome.Pass, "late", work.Holder(), Ct)));
         Assert.Empty(work.Unanswered());
         Assert.NotNull(work.Bus.Request(request)!.End);
-        Assert.Equal(Outcome.Refused, (await work.AnsweredAsync(id, Ct).WaitAsync(TimeSpan.FromSeconds(10))).Outcome);   // a wait on it ends
+        Assert.Equal(Outcome.Refused, (await work.HeardAsync(id, Ct).WaitAsync(TimeSpan.FromSeconds(10))).Outcome);   // a wait on it ends
         Assert.Equal((RowState.Off, null), ((await TheRow(work, id)).State, (await TheRow(work, id)).WaitsOn));
         Assert.NotEqual(id, await work.AskAsync(ToRole(), Ct));
     }
 
     [Fact]
-    public async Task A_question_past_its_deadline_reaches_its_waiting_asker_as_timed_out_by_its_timer()
+    public async Task Every_question_opens_a_review_request_its_reply_is_the_answer_a_restart_reads_again_with_no_receipt_and_a_withdrawal_ends_both_requests()
+    {
+        using var s = new Scratch();
+        Cast(s, Row("reader", "machine"));
+        var work = s.Work();
+        var answered = await Held(work, ToRole());
+        var owners = await work.AskAsync(ToOwner(), Ct);
+        var withdrawn = await Held(work, ToRole(what: "Is that one sound?") with { Subject = "run-2" });
+
+        await work.AnswerAsync(answered, Outcome.Pass, "sound", work.Holder(), Ct, "stub-large");
+        Assert.True(await work.WithdrawAsync(withdrawn, work.Asker(), Ct));
+        Assert.False(await work.WithdrawAsync(answered, work.Asker(), Ct));   // an answered question is left as it is
+
+        var second = s.Work();   // a restart: the answer is read from the request again
+        var heard = await second.Answer(answered);
+        Assert.Equal((Outcome.Pass, "sound", work.Holder().Id, "stub-large"), (heard.Outcome, heard.Words, heard.By, heard.Tier));
+        Assert.Equal((Outcome.Refused, "withdrawn by its asker"), ((await second.Answer(withdrawn)).Outcome, (await second.Answer(withdrawn)).Words));
+        Assert.All(new[] { answered, owners, withdrawn }, q => Assert.Equal(q.Request, second.QuestionOf(q.Value)!.Review));
+        Assert.Null(second.Bus.Request(owners.Request)!.End);   // the owner's, still asked
+        Assert.Single(second.Bus.Journal(), p => p.Kind == "question.taken@1");   // the withdrawal's own fact alone: the answer wrote none
+        Assert.Equal(Outcome.Refused, second.Bus.Request(second.QuestionOf(withdrawn.Value)!.Request!)!.End!.Outcome);   // the holder's request ended with it
+    }
+
+    [Fact]
+    public async Task A_question_past_its_deadline_reaches_its_waiting_asker_as_timed_out_by_its_requests_term()
     {
         using var s = new Scratch();
         Cast(s, Row("reader", "machine"));
@@ -334,7 +357,7 @@ public class QuestionTests
         using var life = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         var bus = work.Bus.RunAsync(life.Token);
         var id = await work.AskAsync(ToRole(), Ct);
-        var waiting = work.AnsweredAsync(id, life.Token);
+        var waiting = work.HeardAsync(id, life.Token);
 
         clock.Now = Deadline.AddMinutes(1);
 
@@ -375,8 +398,7 @@ public class QuestionTests
         var exited = (await TheRow(work, id)).Version;
         await work.AnswerAsync(id, Outcome.Pass, "fine", work.Actors.Owner, Ct);
         var answered = (await TheRow(work, id)).Version;
-        await work.TakeAnswerAsync(id, work.Asker(), Ct);
-        Assert.True(exited < answered && answered < (await TheRow(work, id)).Version);   // a view never takes the taken row for an older one
+        Assert.True(exited < answered && answered == (await TheRow(work, id)).Version);   // an answered row stays as it is: no receipt follows it
     }
 
     [Fact]
@@ -387,7 +409,7 @@ public class QuestionTests
         Cast(24, Row("reader", "machine/elsewhere"));
         var clock = new FakeClock();
         var work = s.Work(clock);
-        Task<QuestionId> Vacant(string place) => work.AskAsync(ToRole(place: place) with { Deadline = clock.Now.AddDays(3) }, Ct);   // nobody holds the reader or supervises here: it waits vacant
+        Task<Asked> Vacant(string place) => work.AskAsync(ToRole(place: place) with { Deadline = clock.Now.AddDays(3) }, Ct);   // nobody holds the reader or supervises here: it waits vacant
         var (first, second) = (await Vacant("machine/ws/repo"), await Vacant("machine/other/repo"));
         async Task<Row> Card(QuestionId id)   // the card as the latest snapshot has it, among the other question's rows
         {

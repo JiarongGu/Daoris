@@ -33,11 +33,11 @@ sealed class Scratch : IDisposable
 
 static class WorkExtensions
 {
-    /// <summary>The question's answer, awaited within a bound.</summary>
-    public static async Task<QuestionAnswer> Answer(this IWork work, QuestionId id)
+    /// <summary>The question's answer, heard from its request within a bound.</summary>
+    public static async Task<QuestionAnswer> Answer(this IWork work, Asked asked)
     {
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-        return await work.AnsweredAsync(id, cts.Token);
+        return await work.HeardAsync(asked, cts.Token);
     }
 
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Work, Actor> holders = new(), askers = new();
@@ -49,7 +49,7 @@ static class WorkExtensions
     public static Actor Asker(this Work work) => askers.GetValue(work, w => w.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("builder")));
 
     /// <summary>A question asked as the tests' asker.</summary>
-    public static Task<QuestionId> AskAsync(this Work work, Question question, CancellationToken ct) => work.AskAsync(question, work.Asker(), ct);
+    public static Task<Asked> AskAsync(this Work work, Question question, CancellationToken ct) => work.AskAsync(question, work.Asker(), ct);
 
     /// <summary>Binds the holder actor as the holder of an open question, at the holder it now stands at.</summary>
     public static Task BindAsync(this Work work, QuestionId id, string name = "reader") =>

@@ -58,7 +58,7 @@ public class LinesTests
         var landed = await World.RowWhere(world.Lines.Rows, r => r.Kind == "change" && r.Class == "file" && r.Subject == line.Value);   // read from the landed commit, its copy returned
         Assert.Equal(("b.txt", 1L), (landed.Title.Authored, landed.Figures!["added"]));
         await world.Until(line, _ => world.Repo.Git("branch", "--list", line.Value).Trim() == "", "the landed line's branch removed");
-        Assert.Equal("withdrawn by its asker", (await world.Work.AnsweredAsync(new QuestionId(world.Questions(line).Single()), Bound)).Words);   // the landing withdrew the builder's say still open
+        Assert.Equal("withdrawn by its asker", (await world.Work.HeardAsync(world.Questions(line).Single(), Bound)).Words);   // the landing withdrew the builder's say still open
     }
 
     [Theory]
@@ -197,7 +197,9 @@ public class LinesTests
 
         // The run waits on the builder, which ends its turns with no commit: nudged once, then its supervisor is asked, and the line waits for its holder's turn.
         await world.Until(line, f => f.OfType<Requested>().Any(), "the supervisor asked");
-        var until = world.Facts(line).OfType<Requested>().Single().Until!.Value;
+        var stall = world.Facts(line).OfType<Requested>().Single();
+        var until = stall.Until!.Value;
+        Assert.Null(world.Bus.Request(stall.Request!)!.End);   // the question's request stands open while the holder's turn is out
         var row = await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.Deadline is not null);
         Assert.Equal(("lines.waits.supervisor", (DateTimeOffset?)until, world.Clock.Now.AddMinutes(5)), (row.WaitsOn!.Words!.Key, row.Deadline, until));
         world.Lines.Options.Bus!.Wake("line.due@1", line.Value, world.Clock.Now.AddMinutes(1), world.Actors.Mint(ActorKind.Job, null, false, new ActorScope("lines")));   // a sooner wake takes the line's one timer
@@ -205,6 +207,8 @@ public class LinesTests
         await world.UntilDue(line, until);   // the look it brings sets the stall's again
         world.Clock.Now = until;
         await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.State == RowState.NeedsYou && r.WaitsOn!.Words!.Key == "lines.waits.stalled");
+        await world.Lines.StopAsync(line, "done", world.Actors.Owner, Bound);
+        Assert.Equal("withdrawn by its asker", (await world.Work.HeardAsync(world.Questions(line).Single(), Bound)).Words);   // the line's end ended the request
     }
 
     [Fact]

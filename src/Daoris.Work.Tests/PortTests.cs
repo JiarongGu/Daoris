@@ -105,13 +105,14 @@ public class PortTests
         work.Bus.End(withdrawn, Outcome.Refused, "withdrawn", work.Asker(), evidence: "withdrawn");   // its asker no longer wants it
 
         using var bound = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-        await work.Bus.WaitAsync(new Wait(Timer: Asked(work, withdrawn).Timer), bound.Token);   // the unit hears the end: it withdraws the question and cancels its deadline
-        Assert.Equal(Outcome.Refused, (await work.AnsweredAsync(new QuestionId(Asked(work, withdrawn).Id), Ct)).Outcome);   // a withdrawn question reads as refused
+        await work.Bus.WaitAsync(new Wait(Request: Asked(work, withdrawn).Request), bound.Token);   // the unit hears the end: it withdraws the question and ends the holder's request
+        Assert.True(Asked(work, withdrawn).Taken);
+        Assert.Equal(Outcome.Refused, (await work.HeardAsync(new Asked(Asked(work, withdrawn).Id, withdrawn), Ct)).Outcome);   // a withdrawn question reads as refused
         Assert.Equal(Outcome.Pass, Asked(work, answered).Answer!.Outcome);
     }
 
     [Fact]
-    public async Task An_answer_given_while_nobody_waited_is_read_by_the_next_ask_of_the_same_question_which_is_the_same_request_and_the_next_candidates_is_its_own()
+    public async Task A_question_asked_again_while_it_waits_is_the_same_request_and_once_answered_a_new_one_its_reply_standing_in_the_bus_log_with_no_receipt()
     {
         using var s = new Scratch();
         Cast(s, "reader", "machine");
@@ -119,11 +120,13 @@ public class PortTests
         var answerers = Made(work, null, new FakeClock());
         var first = await answerers.AskAsync(new RunId("r1"), new RepoId("r"), "c1", "reader", "no answerer is ready", Ct);
         await work.BindAsync(new QuestionId(Asked(work, first).Id));
+        Assert.Equal(first, await answerers.AskAsync(new RunId("r1"), new RepoId("r"), "c1", "reader", "no answerer is ready", Ct));   // it waits: the same request
         await work.AnswerAsync(new QuestionId(Asked(work, first).Id), Outcome.Red, "a gap in the tests", work.Holder(), Ct);   // nobody awaits it
 
-        Assert.Equal(first, await answerers.AskAsync(new RunId("r1"), new RepoId("r"), "c1", "reader", "no answerer is ready", Ct));
+        Assert.NotEqual(first, await answerers.AskAsync(new RunId("r1"), new RepoId("r"), "c1", "reader", "no answerer is ready", Ct));   // answered: asked again is a new question
         Assert.NotEqual(first, await answerers.AskAsync(new RunId("r1"), new RepoId("r"), "c2", "reader", "no answerer is ready", Ct));   // the next candidate's is its own
         Assert.Equal(Outcome.Red, work.Bus.Request(first)!.End!.Outcome);   // its reply stands in the bus's log: no receipt is written or needed
+        Assert.DoesNotContain(work.Bus.Journal(), p => p.Kind == "question.taken@1");
     }
 
     [Fact]

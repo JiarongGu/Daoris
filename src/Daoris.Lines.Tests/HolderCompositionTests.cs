@@ -19,7 +19,7 @@ public class HolderCompositionTests
         var id = await world.Work.AskAsync(question, world.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("builder")), World.Bound);
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
 
-        var answered = await world.Work.AnsweredAsync(id, cts.Token);
+        var answered = await world.Work.HeardAsync(id, cts.Token);
 
         Assert.Equal((Outcome.Pass, "composed", "stub-large"), (answered.Outcome, answered.Words, answered.Tier));
         Assert.False(string.IsNullOrEmpty(answered.By));

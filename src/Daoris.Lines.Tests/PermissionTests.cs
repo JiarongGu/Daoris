@@ -107,6 +107,10 @@ public class PermissionTests
         await world.Work.AnswerAsync(new QuestionId(question.Id["question/".Length..]), Outcome.Refused, "not this one", world.Actors.Owner, World.Bound);
         var denied = await asking;
         Assert.Equal((VerdictKind.Deny, true), (denied.Kind, denied.Reason!.Contains("not this one")));
+        var grant = world.Facts(line).OfType<Requested>().Single(r => r.Topic == "grant");
+        Assert.Equal((Outcome.Refused, "not this one"), (world.Bus.Request(grant.Request!)!.End!.Outcome, world.Bus.Request(grant.Request!)!.End!.Words));   // heard from its request's reply, which the line's own fact names
+        Assert.Equal(Outcome.Refused, Assert.Single(world.Facts(line).OfType<Replied>()).Outcome);
+        Assert.DoesNotContain(world.Bus.Journal(), p => p.Kind == "question.taken@1");   // no receipt follows an answer
         var call = await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Class == "permission");
         Assert.Equal(("lines.call.answered.bare", "outcome.refused"), (call.Detail!.Words!.Key, call.Detail.Words.Parts!["outcome"].Key));   // the owner's press is said by its outcome alone
         Assert.All(new[] { detail[12..^2], @"\\outside" }, never => Assert.DoesNotContain(never, System.Text.Json.JsonSerializer.Serialize(call)));   // its tool and its places, never the raw arguments nor a machine path
@@ -219,6 +223,7 @@ public class PermissionTests
         cancel.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => given);
         Assert.Equal(RowState.Off, (await World.RowWhere(world.WorkRows("question"), r => r.Id == question.Id && r.State != RowState.Waiting)).State);   // withdrawn: nobody answers it
+        Assert.Equal((Outcome.Refused, "withdrawn by its asker"), (world.Bus.Find("review", question.Id["question/".Length..])!.End!.Outcome, world.Bus.Find("review", question.Id["question/".Length..])!.End!.Words));   // by ending its request
         Task<string> Panel() => ask.Handler(new Dictionary<string, string> { ["role"] = "panel", ["words"] = """How to key it? stub:say YES [{"idea":"by tree","reason":"r","effort":"small","risk":"low","reversible":true}]""" }, World.Bound).WaitAsync(TimeSpan.FromSeconds(60));
         Assert.Contains("no panel is cast here", await Panel());
         Assert.Equal(RowState.Failed, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Detail?.Words?.Key == "lines.call.refused.no-panel")).State);
@@ -358,12 +363,14 @@ public class PermissionTests
         world.Reopen();   // the host ends before the answer comes, and the owner answers it at its exit
         var heard = world.Questions(line)[0];
         await world.Answer(line, Outcome.Refused, "not yet");
-        await world.Until(line, f => f.OfType<Said>().Any(s => s.Key == LineState.HeardKey("owner", heard) && s.Words.Contains("wait for")),
+        await world.Until(line, f => f.OfType<Said>().Any(s => s.Key == LineState.HeardKey("owner", heard.Value) && s.Words.Contains("wait for")),
             "the owner's no told to the builder as its card says a no does");
+        Assert.Equal(Outcome.Refused, world.Bus.Request(heard.Request)!.End!.Outcome);   // heard from the request's reply after the restart, the line's own fact naming it
+        Assert.DoesNotContain(world.Bus.Journal(), p => p.Kind == "question.taken@1" && p.Subject == heard.Value);   // no receipt follows the answer
         await world.Until(line, f => f.OfType<PartOpened>().Count() == 2, "the restarted part");
         Assert.Equal("told", await world.Spy.Started.Last().Tools.Single(t => t.Name == "say").Handler(new Dictionary<string, string> { ["words"] = "one more" }, World.Bound));
         await world.Lines.StopAsync(line, "done", world.Actors.Owner, World.Bound);
-        Assert.Equal("withdrawn by its asker", (await world.Work.AnsweredAsync(new QuestionId(world.Questions(line)[1]), World.Bound)).Words);   // the open say withdrawn by the line's end
+        Assert.Equal("withdrawn by its asker", (await world.Work.HeardAsync(world.Questions(line)[1], World.Bound)).Words);   // the open say withdrawn by the line's end
         await world.Until(line, f => f.OfType<PartEnded>().Count() == 2, "the part ended");
         Assert.NotNull(world.Actors.Get(world.Facts(line).OfType<PartOpened>().Last().Actor!)!.Ended);
     }
