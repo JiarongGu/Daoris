@@ -56,8 +56,7 @@ public class PartTests
         Assert.Equal("work.refused.cycle", Refusal(gamma, Beta, "back to the second"));
         Assert.Null(work.PartOf(gamma, new RepoId("delta"), "somewhere new"));
         Assert.Equal("work.refused.title", Refusal(gamma, new RepoId("delta"), "the thing"));
-        await Assert.ThrowsAsync<WorkRefusedException>(() => work.AskPartAsync(gamma, Alpha, "back", "x", "lines", Ct));
-        Assert.Null(work.PartOf(gamma, new RepoId("delta"), "back"));   // and published nothing
+        Assert.Equal(1, work.Bus.Unended().Count(r => r.Asked.Session == beta.Value));   // a refusal opened no request
     }
 
     static BoundWitness Landed(QuestId part, string tip = "abc123") => new(part, "main", tip, Landing.Landed);
@@ -78,6 +77,20 @@ public class PartTests
         var restarted = s.Work();
         await restarted.CloseAsync(part, new Closing.Done(Landed(part, "def456")), Ct);   // the retry finishes it
         Assert.Equal("main@def456", (await restarted.ReplyAsync(part, Ct)).Evidence);
+    }
+
+    [Fact]
+    public async Task A_close_that_differs_from_the_one_the_ledger_recorded_is_refused_not_taken_for_the_retry_of_it()
+    {
+        using var s = new Scratch();
+        var (work, asker) = await Asker(s);
+        var part = await work.AskPartAsync(asker, Beta, "the api", "x", "lines", Ct);
+        await new Ledger(s.Path, new FakeClock()).CloseAsync(part, new Closing.Done(Landed(part)), Ct);   // landed, and the kill came before the request ended
+        var restarted = s.Work();
+        var key = (await Assert.ThrowsAsync<WorkRefusedException>(() => restarted.CloseAsync(part, new Closing.Declined("stopped"), Ct))).Reason.Key;
+        Assert.Equal("work.refused.closed", key);   // the owner's stop is not the landing's close
+        await restarted.CloseAsync(part, new Closing.Done(Landed(part)), Ct);   // the same close is its retry
+        Assert.Equal("main@abc123", (await restarted.ReplyAsync(part, Ct)).Evidence);
     }
 
     [Fact]

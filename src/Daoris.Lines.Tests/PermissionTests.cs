@@ -241,7 +241,7 @@ public class PermissionTests
         Task<string> Ask(Tool by, string repo, string brief, string title = "Docs") => by.Handler(new Dictionary<string, string> { ["repository"] = repo, ["title"] = title, ["brief"] = brief }, World.Bound).WaitAsync(TimeSpan.FromSeconds(60));
 
         Assert.Contains("not a repository this home knows", await Ask(tool, "nowhere", "x"));
-        Assert.Contains("cycle", await Ask(tool, World.Id.Value, "x"));   // its own repository is the first of the chain
+        Assert.Contains("this line's own", await Ask(tool, World.Id.Value, "x"));
         Assert.Contains("already a quest", await Ask(tool, "other", "x", "Look"));   // the line's own quest's title, checked before anyone is asked
         Assert.Equal(RowState.Failed, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Detail?.Words?.Key == "lines.call.refused.title")).State);
         Assert.Contains("not asked: Red", await Ask(tool, "other", "write the docs\nstub:say NO not there"));   // the seed puts it to the supervisor
@@ -288,12 +288,12 @@ public class PermissionTests
 
         world.Delivery.StartFails.Enqueue(new IOException("git would not do that"));
         await Ask("Docs");
-        await world.Delivery.Failed.Task.WaitAsync(World.Bound);
+        await world.Delivery.Failures.WaitAsync(World.Bound);
         world.Clock.Now += TimeSpan.FromMinutes(2);   // the usual first try again
         var docs = await World.RowWhere(world.WorkRows("quest"), r => r.Title.Authored == "Docs");
         await World.RowWhere(world.Lines.Rows, r => r.Kind == "part" && r.Id.Contains(docs.Id["quest/".Length..], StringComparison.Ordinal));   // its line started on the retry
 
-        world.Delivery.StartFails.Enqueue(new ArgumentException("no repository named other"));
+        world.Delivery.StartFails.Enqueue(new InvalidOperationException("already taken"));   // not a failure that may pass: given up at once
         await Ask("More");
         var more = new QuestId((await World.RowWhere(world.WorkRows("quest"), r => r.Title.Authored == "More")).Id["quest/".Length..]);
         var reply = await world.Work.ReplyAsync(more, World.Bound);
@@ -303,6 +303,43 @@ public class PermissionTests
         var told = world.Facts(line).OfType<Said>().Single(s => s.Key == $"heard.part/{more.Value}").Words;
         Assert.Contains("was given up: its line did not start", told);
         Assert.DoesNotContain("given up: given up", told);   // said once
+    }
+
+    [Fact]
+    public async Task A_start_that_keeps_failing_is_tried_at_one_four_and_sixteen_minutes_then_given_up_with_the_last_reason_and_a_decline_that_fails_is_logged_and_tried_again()
+    {
+        using var world = new World();
+        var (line, _, _) = await Open(world);
+        var tool = world.Spy.Started.Last().Tools.Single(t => t.Name == "ask_part");
+        await world.Work.Access.SetAsync(new Rule("*", "ask.part", null, "machine", null, Effect.Allow, null, default, ""), world.Actors.Owner, CancellationToken.None);
+        for (var i = 1; i <= 4; i++) world.Delivery.StartFails.Enqueue(new IOException($"try {i}"));
+        world.Delivery.StartFails.Enqueue(new IOException("a fifth, never asked for"));
+        await tool.Handler(new Dictionary<string, string> { ["repository"] = "other", ["title"] = "Docs", ["brief"] = "stub:hold" }, World.Bound);
+        var docs = new QuestId((await World.RowWhere(world.WorkRows("quest"), r => r.Title.Authored == "Docs")).Id["quest/".Length..]);
+        world.Work.FailNextClose = true;   // the decline's own close fails once
+        for (var i = 1; i <= 4; i++)
+        {
+            await world.Delivery.Failures.WaitAsync(World.Bound);
+            world.Clock.Now += TimeSpan.FromMinutes(20);   // past each wait the unit sets
+        }
+        await world.LoggedSignal.WaitAsync(World.Bound);   // the decline failed once and was logged
+        world.Clock.Now += TimeSpan.FromMinutes(20);
+        var reply = await world.Work.ReplyAsync(docs, World.Bound);
+        Assert.Equal(Outcome.Refused, reply.Outcome);
+        Assert.Contains("try 4", reply.Words);   // the last reason
+        Assert.Single(world.Delivery.StartFails);   // no fifth try
+        await world.Until(line, f => f.OfType<Said>().Any(s => s.Key == $"heard.part/{docs.Value}"), "the asker told");
+    }
+
+    [Fact]
+    public async Task A_part_asked_before_a_kill_that_took_the_calls_fact_is_still_told_to_its_asker_from_the_ledger()
+    {
+        using var world = new World();
+        var (line, _, _) = await Open(world);
+        var part = await world.Work.AskPartAsync(new QuestId(line.Value), new RepoId("other"), "Docs", "x", Lines.Taker, World.Bound);   // asked, and the kill came before the call was written
+        world.Reopen();
+        await world.Work.CloseAsync(part, new Closing.Done(new BoundWitness(part, "main", "abc123", Landing.Landed)), World.Bound);
+        await world.Until(line, f => f.OfType<Said>().Any(s => s.Key == $"heard.part/{part.Value}" && s.Words.Contains("main@abc123")), "the part's reply as a word");
     }
 
     [Fact]

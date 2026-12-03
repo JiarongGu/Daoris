@@ -47,12 +47,12 @@ sealed class WatchedDelivery(IDelivery inner) : IDelivery, IDisposable
         }
     }
 
-    /// <summary>Failures the next starts throw, one each; Failed is set when the first has.</summary>
+    /// <summary>Failures the next starts throw, one each; Failures counts those thrown.</summary>
     public readonly Queue<Exception> StartFails = new();
-    public readonly TaskCompletionSource Failed = new();
+    public readonly SemaphoreSlim Failures = new(0);
     public Task<RunId> StartAsync(RepoId repo, string quest, string branch, CancellationToken ct)
     {
-        lock (StartFails) if (StartFails.TryDequeue(out var fail)) { Failed.TrySetResult(); return Task.FromException<RunId>(fail); }
+        lock (StartFails) if (StartFails.TryDequeue(out var fail)) { Failures.Release(); return Task.FromException<RunId>(fail); }
         return inner.StartAsync(repo, quest, branch, ct);
     }
     public bool FailNextSubmit;
@@ -85,6 +85,7 @@ sealed class FlakyWork(IWork inner) : IWork
     public Daoris.Access.Gate Access => inner.Access;
     public Task<PanelAnswer> PanelAsync(Question question, Actor asker, CancellationToken ct) => inner.PanelAsync(question, asker, ct);
     public QuestId? PartOf(QuestId from, RepoId repo, string title) => inner.PartOf(from, repo, title);
+    public IReadOnlyList<(QuestId Part, string Repo, string Title)> PartsOf(QuestId from) => inner.PartsOf(from);
     public Task<QuestId> AskPartAsync(QuestId from, RepoId repo, string title, string brief, string taker, CancellationToken ct) => inner.AskPartAsync(from, repo, title, brief, taker, ct);
     public Task<Reply> ReplyAsync(QuestId part, CancellationToken ct) => inner.ReplyAsync(part, ct);
     public IReadOnlyList<IRowSource> Rows => inner.Rows;
@@ -162,6 +163,9 @@ sealed class World : IDisposable
 
     public readonly Scratch Scratch = new();
     readonly Scratch otherScratch = new();
+    /// <summary>What the lines unit logged, and a count of it.</summary>
+    public readonly List<string> Logged = [];
+    public readonly SemaphoreSlim LoggedSignal = new(0);
     Repo? other;
     /// <summary>Where a repository sits: `other` has a repository of its own, every other name is the one `r`.</summary>
     string Locate(string name) => name == "other" ? (other ??= Repo.Seeded(otherScratch, null, null)).Folder : Repo.Folder;
@@ -238,6 +242,7 @@ sealed class World : IDisposable
             Accounts = new FleetAccounts(Accounts, _ => Pick),
             Seats = new BuilderCastOver(() => BuilderCast, new Daoris.Work.Seats(work)),
             Known = name => name is "other" or "r",
+            Log = text => { lock (Logged) Logged.Add(text); LoggedSignal.Release(); },
         });
     }
 
