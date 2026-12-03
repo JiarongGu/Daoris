@@ -336,6 +336,7 @@ public class ViewsTests
         var repo = home.NewRepo();
         foreach (var step in new[] { new[] { "account", "add", "claude-code", "a" }, ["account", "sign-in", "a"] }) await page.Runtime.PressAsync(step, page.Runtime.Seat.Owner, Bounded.Token);
         await page.OpenShowingAsync("home", "composer/desk");
+        await Owner(page, "policy", "set", "--role", "assistant", "configure", "machine", "allow");   // her configuring tools are decided: a rule, here the machine's, lets them act
         Task<string> Call(string tool, object fields) => DeskCall(page, tool, fields);
 
         Assert.Equal(("not done: the tool failed", "not done: no room"), (DeskTools.Told(new IOException(@"C:\secret\file")), DeskTools.Told(new ArgumentException("no room"))));   // only a refusal's own words reach her, never a path or a system message
@@ -364,14 +365,91 @@ public class ViewsTests
     }
 
     /// <summary>One tool call of the assistant a turn: what the agent heard of it.</summary>
-    static async Task<string> DeskCall(Page page, string tool, object fields)
+    static async Task<string> DeskCall(Page page, string tool, object fields) => await DeskHeard(page, await DeskSay(page, $"stub:tool {tool} {JsonSerializer.Serialize(fields)}"));
+
+    /// <summary>The owner's words to her; the changes seen so far, from which her turn's end is awaited.</summary>
+    static async Task<int> DeskSay(Page page, string words)
     {
         var from = page.Changes.Count;
-        var said = await page.PressAsync("composer/desk", "say", new { words = $"stub:tool {tool} {JsonSerializer.Serialize(fields)}" });
+        var said = await page.PressAsync("composer/desk", "say", new { words });
         Assert.True(said["refusal"] is null, said["refusal"]?.ToJsonString());
+        return from;
+    }
+
+    /// <summary>What the agent heard of the turn, once it ended.</summary>
+    static async Task<string> DeskHeard(Page page, int from)
+    {
         await page.ChangeAsync("the desk's turn ended", c => c["upsert"]!.AsArray().Any(r => (string?)r!["id"] == "composer/desk" && (string?)r["state"] == "Idle"), from);
         var rows = (await page.OpenAsync("home"))["rows"]!.AsArray().OrderBy(r => (string?)r!["id"], StringComparer.Ordinal).ToList();
         return (string)rows.Last(r => (string?)r!["shape"] == "SaidAgent")!["title"]!["authored"]!;
+    }
+
+    /// <summary>The card a turn of hers waits on, as the owner is shown it, answered by the verb.</summary>
+    static async Task<JsonNode> CardAsync(Page page, string verb)
+    {
+        var from = page.Changes.Count;
+        if (WaitingQuestion(await page.OpenAsync()) is null)
+            await page.ChangeAsync("a card for the owner", c => c["upsert"]!.AsArray().Any(r => (string?)r!["kind"] == "question" && (string?)r["state"] == "NeedsYou"), from);
+        var card = WaitingQuestion(await page.OpenAsync())!;
+        Assert.True((await page.PressAsync((string)card["id"]!, verb, (long)card["version"]!))["refusal"] is null);
+        return card;
+    }
+
+    static async Task Owner(Page page, params string[] words) => await page.Runtime.PressAsync(words, page.Runtime.Seat.Owner, Bounded.Token);
+
+    [Fact]
+    public async Task The_assistant_opens_sessions_by_the_one_path_two_in_one_turn_hang_under_one_said_and_read_sessions_lists_them_and_an_ask_rule_has_its_card_and_a_deny_none()
+    {
+        using var home = new Home();
+        await using var page = new Page(home);
+        var (one, two) = (home.NewRepo(), home.NewRepo());
+        foreach (var step in new[] { new[] { "account", "add", "claude-code", "a" }, ["account", "sign-in", "a"], ["repo", "add", "r1", one.Folder], ["repo", "add", "r2", two.Folder] }) await Owner(page, step);
+        await page.OpenShowingAsync("home", "composer/desk");
+        string Open(string repo, string title) => $"stub:tool open_session {JsonSerializer.Serialize(new { repository = repo, title, brief = "look around" })}";
+
+        var told = await DeskHeard(page, await DeskSay(page, $"Look at both\n{Open("r1", "First")}\n{Open("r2", "Second")}"));   // the starting rules: allowed at once, nobody asked
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(told, "asked part s-").Count);
+        var ask = Assert.Single((await page.OpenAsync("asks"))["rows"]!.AsArray(), r => (string?)r!["kind"] == "ask")!;
+        Assert.Equal(2, ask["children"]!.AsArray().Count(c => ((string?)c)!.StartsWith("session/")));   // one said of the owner's words, two sessions under it
+        var read = await DeskCall(page, "read_sessions", new { });
+        Assert.All(new[] { "First", "Second" }, title => Assert.Contains(title, read));
+
+        await Owner(page, "policy", "set", "--role", "assistant", "ask.part", "machine/r1", "owner");
+        await Owner(page, "policy", "set", "--role", "assistant", "ask.part", "machine/r2", "deny");
+        var yes = await DeskSay(page, Open("r1", "Third"));
+        await CardAsync(page, "yes");
+        Assert.Contains("asked part s-", await DeskHeard(page, yes));
+        var no = await DeskSay(page, Open("r1", "Fourth"));
+        await CardAsync(page, "no");
+        Assert.Contains("not asked", await DeskHeard(page, no));
+        Assert.Contains("denied by a rule", await DeskCall(page, "open_session", new { repository = "r2", title = "Fifth", brief = "x" }));
+        Assert.Null(WaitingQuestion(await page.OpenAsync()));   // a deny put no card
+    }
+
+    [Fact]
+    public async Task A_configuring_tool_of_hers_with_no_rule_is_the_owners_card_once_asks_again_always_is_remembered_for_its_repository_no_leaves_it_undone_and_a_deny_has_no_card()
+    {
+        using var home = new Home();
+        await using var page = new Page(home);
+        var (one, two) = (home.NewRepo(), home.NewRepo());
+        foreach (var step in new[] { new[] { "account", "add", "claude-code", "a" }, ["account", "sign-in", "a"], ["repo", "add", "r1", one.Folder], ["repo", "add", "r2", two.Folder] }) await Owner(page, step);
+        await page.OpenShowingAsync("home", "composer/desk");
+        object Set(string repo) => new { repository = repo, setting = "generated", value = "dist/**" };
+
+        var once = await DeskSay(page, $"stub:tool set_setting {JsonSerializer.Serialize(Set("r1"))}");
+        await CardAsync(page, "yes");
+        Assert.Contains("done: generated of r1", await DeskHeard(page, once));
+        var again = await DeskSay(page, $"stub:tool set_setting {JsonSerializer.Serialize(Set("r1"))}");   // asked again: nothing was remembered
+        await CardAsync(page, "always-repository");
+        Assert.Contains("done: generated of r1", await DeskHeard(page, again));
+        Assert.Contains("done: generated of r1", await DeskCall(page, "set_setting", Set("r1")));   // no card: it came back
+        var elsewhere = await DeskSay(page, $"stub:tool set_setting {JsonSerializer.Serialize(Set("r2"))}");   // the rule is r1's alone
+        await CardAsync(page, "no");
+        Assert.Contains("not done", await DeskHeard(page, elsewhere));
+
+        await Owner(page, "policy", "set", "--role", "assistant", "configure", "machine/r2", "deny");
+        Assert.Contains("not done", await DeskCall(page, "set_setting", Set("r2")));
+        Assert.Null(WaitingQuestion(await page.OpenAsync()));   // a deny put no card
     }
 
     [Fact]

@@ -12,6 +12,7 @@ public sealed class DeskTests : IDisposable
     readonly CancellationTokenSource life = new();
     readonly List<string> registered = [];
     readonly List<Actor> performers = [];
+    readonly List<DeskTurn> turns = [];
     readonly List<(PermissionAsk Ask, Actor By)> asked = [];
     readonly Dictionary<string, Row> latest = [];   // each row as last sent, of those read so far
     readonly Actors actors;
@@ -29,7 +30,7 @@ public sealed class DeskTests : IDisposable
             registered.Add(fields["name"]);
             return Task.FromResult($"done: {fields["name"]} is registered");
         });
-        desk = new Desk(h.Accounts, h.Fleet, h.Clock, new DeskOptions(h.Dir.Sub("desk"), actors, _ => [tool], () => machine, () => cast,
+        desk = new Desk(h.Accounts, h.Fleet, h.Clock, new DeskOptions(h.Dir.Sub("desk"), actors, (by, turn) => { performers.Add(by); turns.Add(turn); return [tool]; }, () => machine, () => cast,
             (ask, by, _, _) => { asked.Add((ask, by)); return Task.FromResult(PermissionVerdict.AllowOnce); }));
         rows = desk.Watch(life.Token).GetAsyncEnumerator();
     }
@@ -83,6 +84,31 @@ public sealed class DeskTests : IDisposable
     }
 
     [Fact]
+    public async Task Her_session_and_conversation_are_kept_in_her_folder_so_a_desk_started_again_mints_her_actor_in_the_same_session_and_resumes_the_conversation_and_her_tools_are_handed_the_turn()
+    {
+        await Say("hello\nstub:echo");
+        var first = Assert.Single(performers);
+        Assert.Matches("^s-[0-9a-f]{8}$", first.Session);
+        Assert.Equal(("hello\nstub:echo", actors.Owner.Id), (turns.Single().Words, turns.Single().By.Id));   // the tools are handed the turn's words and who said them
+        desk.Dispose();
+
+        using var other = new Desk(h.Accounts, h.Fleet, h.Clock, new DeskOptions(h.Dir.Sub("desk"), actors, (by, turn) => { performers.Add(by); return []; }, () => machine, () => cast));
+        using var watch = new CancellationTokenSource(Harness.Guard);
+        await using var seen = other.Watch(watch.Token).GetAsyncEnumerator();
+        await other.PressAsync(new Press(Desk.Composer, "say", JsonSerializer.SerializeToElement(new { words = "again\nstub:echo" }), null, actors.Owner), CancellationToken.None);
+        string? told = null;
+        while (await seen.MoveNextAsync())
+        {
+            if (seen.Current is Upserted { Row.Shape: Shape.SaidAgent } said) told = said.Row.Title.Authored;
+            if (told is not null && seen.Current is Upserted { Row: { Id: Desk.Composer, State: RowState.Idle } }) break;
+        }
+
+        var second = performers.Last();
+        Assert.Equal((first.Session, false), (second.Session, second.Id == first.Id));   // another actor, the same session
+        Assert.DoesNotContain("You are the Daoris assistant", told);   // the kept conversation is resumed: it was briefed once
+    }
+
+    [Fact]
     public async Task A_send_tells_her_the_place_Views_stamped_quoted_before_the_words_and_a_place_that_is_not_one_printable_line_is_never_told()
     {
         var told = (await Say("set this up\nstub:echo", "repository/orchard")).Title.Authored!;   // the stub says the whole prompt it was given
@@ -113,7 +139,7 @@ public sealed class DeskTests : IDisposable
 
         cast = new Seat(Desk.Role, "machine", TestAgents.Stub.Value, "any", null, null, "ask");
         desk.Dispose();
-        using var other = new Desk(h.Accounts, h.Fleet, h.Clock, new DeskOptions(h.Dir.Sub("desk2"), actors, _ => [new Tool("add_repository", "Add.", ["name"], (f, _) => { registered.Add(f["name"]); return Task.FromResult("done"); })], () => machine, () => cast,
+        using var other = new Desk(h.Accounts, h.Fleet, h.Clock, new DeskOptions(h.Dir.Sub("desk2"), actors, (_, _) => [new Tool("add_repository", "Add.", ["name"], (f, _) => { registered.Add(f["name"]); return Task.FromResult("done"); })], () => machine, () => cast,
             (ask, by, _, _) => { asked.Add((ask, by)); return Task.FromResult(PermissionVerdict.Deny("no rule, and the owner said no")); }));
         using var watch = new CancellationTokenSource(Harness.Guard);
         await using var seen = other.Watch(watch.Token).GetAsyncEnumerator();
@@ -129,7 +155,7 @@ public sealed class DeskTests : IDisposable
     {
         await h.SignedIn(TestAgents.Stub, "a");
         TaskCompletionSource waiting = new(), withdrawn = new();
-        using var other = new Desk(h.Accounts, h.Fleet, h.Clock, new DeskOptions(h.Dir.Sub("desk3"), actors, _ => [], () => machine, null, async (_, _, _, ct) =>
+        using var other = new Desk(h.Accounts, h.Fleet, h.Clock, new DeskOptions(h.Dir.Sub("desk3"), actors, (_, _) => [], () => machine, null, async (_, _, _, ct) =>
         {
             waiting.SetResult();
             try { await Task.Delay(Timeout.Infinite, ct); }

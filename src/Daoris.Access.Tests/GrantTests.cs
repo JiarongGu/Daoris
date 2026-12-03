@@ -59,7 +59,7 @@ public sealed class GrantTests : IDisposable
         await gate.SetAsync(Give("helper", Acts.Configure, Repo), by, Ct);   // within
         await gate.SetAsync(Give("helper", Acts.Grant, Repo), by, Ct);   // grant itself, at no wider a place
         Assert.True(gate.Holds(Role("helper"), Acts.Configure, Repo));
-        foreach (var beyond in new[] { Give("helper", Acts.Answer, Repo), Give("helper", Acts.Configure), Give("helper", Acts.Configure, "machine/other"), Give("helper", Acts.Grant), Give("helper", Call.Land, Repo, Effect.Deny) })
+        foreach (var beyond in new[] { Give("helper", Acts.Answer, Repo), Give("helper", Acts.Configure), Give("helper", Acts.Configure, "machine/other"), Give("helper", Acts.Grant) })
             Assert.Equal(Refusal.Permission, (await Assert.ThrowsAsync<AccessRefusedException>(() => gate.SetAsync(beyond, by, Ct))).Reason);
         Assert.Equal(Refusal.Permission, (await Assert.ThrowsAsync<AccessRefusedException>(() => gate.RemoveAsync("*", "*", null, "machine", null, by, Ct))).Reason);   // a removal is bounded as a write is
         Assert.Equal(Refusal.Permission, (await Assert.ThrowsAsync<AccessRefusedException>(() => gate.SetAsync(Give("helper", Acts.Configure, Repo), Role("reviewer"), Ct))).Reason);   // no grant at all

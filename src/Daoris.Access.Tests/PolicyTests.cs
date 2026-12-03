@@ -31,8 +31,9 @@ public sealed class PolicyTests : IDisposable
         var work = s.Policy();
         Assert.Equal([Effect.Ask, Effect.Ask, Effect.Allow, Effect.Allow, Effect.Allow],
             [Act(work, "land", Place, null, "daoris.json").Effect, Act(work, "land", Place, null, "a.cs", "daoris.lock").Effect, Act(work, "land", Place, null, "a.cs").Effect, Act(work, "land", Place, null, "x/daoris.json").Effect, Act(work, "land").Effect]);
-        var session = Act(work, "ask.part");
+        var session = Act(work, "ask.part", Place, "builder");   // the seed names the role it was written for; any other role falls to the `*` allow
         Assert.Equal((Effect.Ask, "supervisor"), (session.Effect, session.Resolver));
+        Assert.Equal(Effect.Allow, Act(work, "ask.part", Place, "assistant").Effect);
 
         foreach (var unknown in new[] { "work.done", "anything.else", "Land", "daoris:land" })   // a closed list: `*` allows none of them
         {
