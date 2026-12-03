@@ -104,7 +104,7 @@ public class SettingsTests
     public async Task Casting_a_role_the_host_offers_at_the_machine_keeps_its_mode_and_with_the_same_agent_its_model_and_effort_and_names_no_role()
     {
         using var s = new Scratch();
-        using var work = s.Work(machineRoles: ["concierge"], offers: () => [("claude-code", "any", null), ("claude-code", "a1", "Work"), ("codex-acp", "any", null)]);
+        using var work = s.Work(machine: (["concierge"], () => [("claude-code", "any", null), ("claude-code", "a1", "Work"), ("codex-acp", "any", null)]));
         var settings = work.Rows.Single(r => r.Kind == "setting");
         const string Id = "cast/machine/concierge";
         Task<Answer> Cast(string pick, Row row, bool owner = true) => settings.PressAsync(new Press(row.Id, "set", Said($"{Id}/{pick}"), null, owner ? work.Actors.Owner : null), Ct);

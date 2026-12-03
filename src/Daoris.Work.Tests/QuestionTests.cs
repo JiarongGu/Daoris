@@ -389,14 +389,14 @@ public class QuestionTests
         using var scratch = new Scratch();
         var casts = new Seats(scratch.Work(), new Places(OfRepo: r => $"machine/{r.Value}"));
         var repo = new RepoId("r");
-        Assert.True(casts.Own("reader", repo) is null && casts.Fresh && casts.Wider("reader", repo) is { Agent: "codex-acp" });   // a fresh home's default covers it
+        Assert.True(casts.Read() is { Fresh: true } fresh && fresh.Own("reader", "machine/r") is null && fresh.Wider("reader", "machine/r") is { Agent: "codex-acp" });   // a fresh home's default covers it
         Assert.Null(casts.Of("builder", repo));
 
         Assert.True(casts.Write(repo, [new Seat("builder", "machine/r", "claude-code", "acc-1"), new Seat("supervisor", "machine/r", "codex-acp", "any", "m")], []));
 
         Assert.Equal(new Seat("builder", "machine/r", "claude-code", "acc-1"), casts.Of("builder", repo));   // a row that names no mode runs the harness's own
-        Assert.True(casts.Own("supervisor", repo) is { Account: "any", Model: "m" });
-        Assert.True(casts.Own("reader", repo) is null && !casts.Fresh && casts.Wider("reader", repo) is { Model: "gpt-6.2-sol" });   // the fresh rows were kept in the file
+        Assert.True(casts.Read().Own("supervisor", "machine/r") is { Account: "any", Model: "m" });
+        Assert.True(casts.Read() is { Fresh: false } kept && kept.Own("reader", "machine/r") is null && kept.Wider("reader", "machine/r") is { Model: "gpt-6.2-sol" });   // the fresh rows were kept in the file
         Assert.True(casts.Write(repo, [], ["builder"]));
         Assert.Null(casts.Of("builder", repo));
         Assert.True(casts.Write(repo, [new Seat("panel", "machine/r", "claude-code", "any")], []) && casts.Write(repo, [new Seat("panel", "machine/r", "codex-acp", "any")], []));

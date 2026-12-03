@@ -35,11 +35,13 @@ sealed class FakeCast : ISeats
 
     public string PlaceOf(RepoId repo) => $"machine/{repo.Value}";
 
-    Seat? ISeats.Own(string role, RepoId repo) => Own.GetValueOrDefault(role);
-    Seat? ISeats.Wider(string role, RepoId repo) => Wider.GetValueOrDefault(role);
+    public int Writes;
+
+    public SeatTable Read() => new([.. Own.Values, .. Wider.Values]);
 
     public bool Write(RepoId repo, IReadOnlyList<Seat> put, IReadOnlyList<string> removed)
     {
+        Writes++;
         Put.AddRange(put);
         Removed.AddRange(removed);
         return true;
@@ -136,7 +138,7 @@ public class SetupTests
         Assert.All([chose, landed], steps => Assert.All(steps.Skip(1), s => Assert.Equal(StepOutcome.Skipped, s.Outcome)));
         Assert.Equal(tree, Tree(repo.Folder).Where(f => f.Key != "b.txt").ToDictionary());
         Assert.Equal(head, repo.Git("rev-parse", "HEAD").Trim());
-        Assert.Empty(cast.Put);
+        Assert.Equal(0, cast.Writes);   // nothing written, removals included
     }
 
     [Fact]
