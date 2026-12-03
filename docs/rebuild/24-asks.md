@@ -9,7 +9,7 @@ Purpose: a line asks others in two ways today. A builder's permission ask and it
 ## Design
 
 - **One port.** `ISupervision`, `NobodySupervises`, `SupervisorQuestions`, and `LinesOptions.Supervision` are deleted (the kernel's
-  `HolderAnswer` stays with `IAnswerers`, which Delivery still uses until slice 5). A line asks the supervisor as it asks the owner
+  `HolderAnswer` went with `IAnswerers` at slice 5: Delivery reads a review's reply from its bus request through `IReviews`). A line asks the supervisor as it asks the owner
   for a grant: one `Asks` in Lines puts a `Question` through `IWork` and reads its `QuestionAnswer`. Whether anyone
   supervises is read from the seats port the line already holds (`ISeats.Of("supervisor", repo)`), as the line's own
   repository's place is; nobody seated is still said at once, as the owner's row (`lines.waits.nobody`), and a say still stands

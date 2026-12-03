@@ -30,7 +30,7 @@ static class Judgement
 
     /// <summary>When a broken answer is asked again: after 1, 4 and 16 minutes of the same answerer's breaking, then never (it counts as a
     /// refusal). Null where the last answer was not broken.</summary>
-    public static DateTimeOffset? RetryAt(IReadOnlyList<Response> replies)
+    public static DateTimeOffset? RetryAt(IReadOnlyList<Given> replies)
     {
         if (replies.Count == 0 || replies[^1].Outcome != Outcome.Broken) return null;
         var streak = replies.Reverse().TakeWhile(r => r.Outcome == Outcome.Broken && r.Answerer == replies[^1].Answerer).Count();

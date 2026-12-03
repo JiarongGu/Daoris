@@ -29,7 +29,7 @@ Delivery's readings follow the seat of the role the repository's declared `role`
 
 ## A Review on a landing is enforced
 
-- The Kernel port `NeedsOwner` is `IAnswerers.Reviewer(...)`, returning `owner`, a role name, or null; a string, so Kernel and Delivery need not see Access.
+- The Kernel port `NeedsOwner` is `IReviews.Resolver(...)`, returning `owner`, a role name, or null; a string, so Kernel and Delivery need not see Access.
 - Delivery's `Requirements` appends the role; a role named like a declared check is folded into it, never added twice. A requirement that is
   neither goes to the role's holder as a check.
 

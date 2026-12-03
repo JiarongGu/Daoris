@@ -291,7 +291,7 @@ let go. No new shape was needed.
   repository and commit, an intake's piece's title and brief) and `Places` (the places a permission ask names, relative to the copy). A question with a kind is said
   as `work.kind.<kind>` (*Deleting data*, *A line is landed*), its detail what yes and no do, a key of its own for a landing (`work.land.detail`), the one decision
   Delivery puts to a role as a landing's (a conflict its rebases did not settle, a route's landing abandoned: kind `land`, which only that decision passes
-  through `IAnswerers.AskAsync`; titled *A landing conflict to decide*, `work.land.decide`), a requirement Delivery passes up to its role's holder (a reader's or a
+  through `IReviews.AskAsync`; titled *A landing conflict to decide*, `work.land.decide`), a check Delivery passes up to root (a reader's or a
   gate's: kind `change.check`, `work.check.detail`: yes passes the check and the change goes on to land, no sends it back to its builder, the owner's no as a holder's
   NO, red), both said wherever they are held, at an exit or a vacancy by a variant that leads with since or until and ends with *What was tried:*
   (`work.land.decide.exit`, `.vacant`; `work.check.exit`, `.vacant`), a builder's say (kind `line.say`), which is agents' talk while a supervisor holds it and the

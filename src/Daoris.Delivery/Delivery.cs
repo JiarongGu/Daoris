@@ -13,17 +13,22 @@ public sealed record DeliveryOptions(ICopies Copies, Func<RepoId, string> Locate
     public HeldProcesses? Held { get; init; }
     /// <summary>The way a reading agent is asked a question; null leaves a role check with no answerer.</summary>
     public IInquirer? Inquirer { get; init; }
-    public required IAnswerers Answerers { get; init; }
+    /// <summary>The reviews whose record is Work's question: a role's or the owner's review of a landing, a landing's decision, and root's card for a check not given.</summary>
+    public required IReviews Reviews { get; init; }
+    /// <summary>Every check and review is a request on this bus, ended by whoever answers; its end wakes the run, and its timers wake it too.</summary>
+    public required Bus Bus { get; init; }
+    /// <summary>The minted job actor that opens the checks, ends a declared one, and sets the run's timers.</summary>
+    public required Actor Self { get; init; }
+    /// <summary>The actors of the home: a reader is minted as a session of its own, and the sessions that made a run's work are read through them.</summary>
+    public required IActors Actors { get; init; }
+    /// <summary>The actors that made a run's work (a line's parts): none of their sessions answers a check or a review of it; none known, no reader starts and a check is root's.</summary>
+    public Func<RunId, IReadOnlyList<string>>? Makers { get; init; }
     /// <summary>Who each role a check names is cast to: the reading is of that seat's agent, account, model and effort, read afresh at each ask.</summary>
     public ISeats Seats { get; init; } = new NobodySeats();
     /// <summary>How many checks marked heavy run at once on this machine.</summary>
     public int HeavyPlaces { get; init; } = 2;
     /// <summary>What one declared minute lasts when a deadline is enforced.</summary>
     public TimeSpan Minute { get; init; } = TimeSpan.FromMinutes(1);
-    /// <summary>The bus whose timers wake a run (a candidate submitted, a broken answer's retry, a block looked at again), and the minted actor that
-    /// sets them; with none, a run is acted on only when asked (`LookAsync`) or when a holder's answer comes.</summary>
-    public Bus? Bus { get; init; }
-    public Actor? Self { get; init; }
     /// <summary>The routes plugins serve, for a repository whose declaration lands through one (`delivery.route`); with none, such a run waits on `route`.</summary>
     public IRoutes? Routes { get; init; }
 }
@@ -53,9 +58,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
     readonly Dictionary<string, FactLog<RunFact>> logs = [];
     readonly Dictionary<string, CancellationTokenSource> stops = [];   // what ends the check or reader a look is running for a run
     readonly Dictionary<string, Acting> acting = [];   // the runs an act is carrying out now
-    readonly Dictionary<string, Task<HolderAnswer>> answers = [];   // each holder's question waited on, by its id
-    readonly HashSet<string> taken = [];   // the questions this process wrote the receipt of
-    readonly HashSet<string> routing = [];   // each route request whose end is waited on
+    readonly HashSet<string> waiting = [];   // each request (a route's, a review's) whose end is waited on
     readonly Dictionary<string, int> rechecks = [];   // the looks again in a row at a run's block
     readonly Dictionary<string, List<Channel<(long Seq, RunFact Fact)>>> watchers = [];
     readonly CancellationTokenSource life = new();
@@ -68,7 +71,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
         held = options.Held ?? new HeldProcesses(Path.Combine(options.State, "processes"));
         folder = Path.Combine(options.State, "runs");
         rows = new DeliveryRows(BuildRows, SendBackAsync, clock);
-        woken = options.Bus?.Subscribe(new Subscriber("delivery", [WakeKind[..WakeKind.IndexOf('@')]], (told, _) =>
+        woken = options.Bus.Subscribe(new Subscriber("delivery", [WakeKind[..WakeKind.IndexOf('@')]], (told, _) =>
         {
             Wake(told.Subject);   // the act runs on its own: a check may take a quarter of an hour, past any handler's bound
             return Task.CompletedTask;
@@ -101,6 +104,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
         var (candidate, paths) = await Task.Run(() => Candidates.Describe(options.Locate(new RepoId(state.Taken.Repo)), state.Taken.Line, commit), ct);
         if (state.Candidate?.Commit == candidate.Commit) return;
         Append(run.Value, new Submitted(candidate, paths));
+        Withdraw(run.Value);   // what the run asked about the candidate before is no longer wanted
         lock (sync) rechecks.Remove(run.Value);
         Due(run.Value, clock.Now);   // the candidate wakes its run
     }
@@ -193,7 +197,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
         {
             var state = Fold(id);
             if (state.Freed) return;
-            await TakeOwedAsync(id, state);   // superseded, or a kill came between the run's fact and the receipt
+            Withdraw(id);   // superseded, or a kill came between the new candidate and the end of what was asked of the old
             if (state.Stopped is null && state.Landed is null && state.Candidate is not null)
             {
                 step = Step.Prove;
@@ -217,7 +221,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
             }
             state = Fold(id);
             if (state.Landed is null && state.Stopped is null) return;
-            await TakeOwedAsync(id, state);   // a landing in this act ends what it still had asked
+            Withdraw(id);   // a landing or a stop in this act ends what it still had asked
             step = state.Stopped is null ? Step.Return : Step.Stopped;
             await ReturnAsync(id, state, ct);
         }
@@ -233,60 +237,31 @@ public sealed partial class Delivery : IDelivery, IDisposable
     /// <summary>A wake of the run at a time, on the bus's timer: the run's one, which a sooner one already set stands for; none without a bus.</summary>
     void Due(string id, DateTimeOffset at)
     {
-        if (options.Bus is { } bus && options.Self is { } self) bus.Wake(WakeKind, id, at, self);
+        options.Bus.Wake(WakeKind, id, at, options.Self);
     }
 
-    async Task TakeOwedAsync(string id, RunState state)
+    /// <summary>Ends, as withdrawn, each request the run no longer waits on: a superseded candidate's, those of a run that landed or stopped. The first end wins, so one that was answered stands. A
+    /// review withdrawn this way withdraws its question (Work hears the end).</summary>
+    void Withdraw(string id)
     {
-        foreach (var owed in state.Owed.Where(q => !Taken(q))) await TakeAsync(id, owed);
+        foreach (var request in Fold(id).Stale ?? []) options.Bus.End(request, Outcome.Refused, Withdrawn, options.Self, evidence: Withdrawn);
     }
+
+    /// <summary>The request as the bus holds it, except that an end by the bus itself (a check nobody served by its term, an orphan) is a broken answer, never a timeout of the check.</summary>
+    RequestState? Lookup(string request) =>
+        options.Bus.Request(request) is { End: { Outcome: Outcome.TimedOut } end } held && options.Actors.Get(end.By)?.Role == "bus" ? held with { End = end with { Outcome = Outcome.Broken } } : options.Bus.Request(request);
+
+    IReadOnlyList<string> Makers(string id) => options.Makers?.Invoke(new RunId(id)) ?? [];
 
     /// <summary>A block code may get past later (a fault, git, a push, a route's wait or its abandoned landing) is looked at again after 1, 4 and 16
     /// minutes, then every 16: once a round, so a block written again before its recheck comes (a route's request ending) leaves the wake there is. A new
     /// candidate starts the count again.</summary>
     void Recheck(string id)
     {
-        if (options.Bus is not { } bus || bus.Pending(WakeKind, id).Count > 0) return;
+        if (options.Bus.Pending(WakeKind, id).Count > 0) return;
         int n;
         lock (sync) n = rechecks[id] = rechecks.GetValueOrDefault(id) + 1;
         Due(id, clock.Now + Judgement.Delays[Math.Min(n, Judgement.Delays.Length) - 1]);
-    }
-
-    /// <summary>The answer to a holder's question, waited on once per question; where it is still to come, its coming wakes the run.</summary>
-    Task<HolderAnswer> Answer(string id, string question)
-    {
-        lock (sync)
-        {
-            if (answers.TryGetValue(question, out var known)) return known;
-            var waiting = answers[question] = options.Answerers.AnsweredAsync(question, life.Token);
-            if (!waiting.IsCompleted) _ = waiting.ContinueWith(_ => Wake(id), TaskScheduler.Default);
-            return waiting;
-        }
-    }
-
-    /// <summary>The answer, or null while it is to come; one that could not be read is Broken.</summary>
-    async Task<HolderAnswer?> HeardAsync(string id, string question)
-    {
-        var answer = Answer(id, question);
-        if (!answer.IsCompleted) return null;
-        try { return await answer; }
-        catch (Exception e) when (!life.IsCancellationRequested) { return new HolderAnswer(Outcome.Broken, e.Message); }
-    }
-
-    bool Taken(string question)
-    {
-        lock (sync) return taken.Contains(question);
-    }
-
-    /// <summary>The receipt, written once the run's own fact has recorded what it did with the answer.</summary>
-    async Task TakeAsync(string id, string question)
-    {
-        await options.Answerers.TakeAsync(new RunId(id), question, life.Token);
-        lock (sync)
-        {
-            answers.Remove(question);
-            taken.Add(question);
-        }
     }
 
     async Task ReturnAsync(string id, RunState run, CancellationToken ct)
@@ -318,7 +293,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
         lock (sync) return logs.TryGetValue(id, out var log) ? log : logs[id] = new FactLog<RunFact>(folder, id, clock);
     }
 
-    RunState Fold(string id) => RunState.Of(Log(id).Read().Select(e => (e.At, e.Fact)));
+    RunState Fold(string id) => RunState.Of(Log(id).Read().Select(e => (e.At, e.Fact)), Lookup);
 
     IEnumerable<string> RunIds() =>
         Directory.Exists(folder) ? Directory.GetFiles(folder, "*.jsonl").Select(f => Path.GetFileNameWithoutExtension(f)) : [];
@@ -338,11 +313,16 @@ public sealed partial class Delivery : IDelivery, IDisposable
         IReadOnlyList<Need> declared;
         try { declared = Declaration.At(options.Locate(new RepoId(run.Taken.Repo))).Requirements; }
         catch (DeclarationRefused) { return [new Need(Declaration.File)]; }   // a declaration refused holds this run alone: a requirement nothing meets, its sentence the block's
-        return run.Candidate is null || options.Answerers.Reviewer(new RepoId(run.Taken.Repo), run.Taken.Line, run.Paths) is not { } role || declared.Any(n => n.Name == role) ? declared : [.. declared, new Need(role, Review: true)];   // a denial is a requirement nothing meets, so no look lands it
+        return run.Candidate is null || options.Reviews.Resolver(new RepoId(run.Taken.Repo), run.Taken.Line, run.Paths) is not { } role || declared.Any(n => n.Name == role) ? declared : [.. declared, new Need(role, Review: true)];   // a denial is a requirement nothing meets, so no look lands it
     }
 
     /// <summary>Whether a rule denies landing this run's paths, asked with the run and its candidate as the subject: the check writes one fact for each subject and rule, wherever it is first acted on.</summary>
-    bool Denies(string id, RunState run) => options.Answerers.Reviewer(new RepoId(run.Taken.Repo), run.Taken.Line, run.Paths, once: $"{id}/{run.Candidate!.Commit}") == IAnswerers.Denied;
+    bool Denies(string id, RunState run) => options.Reviews.Resolver(new RepoId(run.Taken.Repo), run.Taken.Line, run.Paths, once: $"{id}/{run.Candidate!.Commit}") == IReviews.Denied;
+
+    /// <summary>The agent of a reading, for the rows: that of the session which ended its request, else (still open) the agent now seated for its role.</summary>
+    Func<RequestState, string?> AgentOf(RunState run) => state =>
+        state.End is { } end ? options.Actors.Get(end.By)?.Agent
+        : state.Asked.Answerer.StartsWith("role:", StringComparison.Ordinal) ? options.Seats.Of(state.Asked.Answerer["role:".Length..], new RepoId(run.Taken.Repo))?.Agent : null;
 
     const int TailBytes = 16 * 1024;
 
@@ -394,7 +374,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
             var queue = options.Leases.Of(LandKind(run.Taken.Repo, run.Taken.Line));
             var place = queue.FirstOrDefault(v => v.Holder == id)?.Place ?? 0;
             var requirements = Requirements(run);
-            var children = DeliveryRows.Requirements(id, run, requirements);
+            var children = DeliveryRows.Requirements(id, run, requirements, AgentOf(run));
             var outputs = children.Select(c => (c, Output: CheckOutput(id, c, run.Taken.Quest))).ToList();
             children = [.. outputs.Select(o => o.Output is null ? o.c : o.c with { Children = [o.Output.Id] })];
             var judged = Judgement.Of(run, requirements);
@@ -402,8 +382,8 @@ public sealed partial class Delivery : IDelivery, IDisposable
             if (DeliveryRows.Wait(id, run, judged, place > 0 ? QuestOf(queue.FirstOrDefault(v => v.Place == place - 1)?.Holder) : null, place) is { } wait) built.Add(wait);
             built.AddRange(children);
             built.AddRange(outputs.Select(o => o.Output).OfType<Row>());
-            built.AddRange(DeliveryRows.Actors(id, run, requirements));
-            if (options.Bus is { } bus && DeliveryRows.Route(id, run, bus.Request) is { } call) built.Add(call);
+            built.AddRange(DeliveryRows.Actors(id, run, requirements, AgentOf(run)));
+            if (DeliveryRows.Route(id, run, options.Bus.Request) is { } call) built.Add(call);
         }
         gone = left;
         return built;

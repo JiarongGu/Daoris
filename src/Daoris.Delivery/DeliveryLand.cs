@@ -117,7 +117,7 @@ public sealed partial class Delivery
         var proof = await options.Copies.IsOnAsync(repo, commit, run.Taken.Line, ct, declaration.Generated);
         if (proof.Answer == Landing.Landed)
         {
-            Append(id, new Landed(proof.LineTip, run.Routing?.Tip));   // read from where the route was last asked; a decision still asked is owed, and taken
+            Append(id, new Landed(proof.LineTip, run.Routing?.Tip));   // read from where the route was last asked; a decision still asked is withdrawn
             return;
         }
         if (run.Deciding is { } deciding)   // abandoned: the decision's answer wakes the run, and its recheck reads the line again (a merge by hand)
@@ -171,13 +171,13 @@ public sealed partial class Delivery
         WakeAtEnd(id, request);
     }
 
-    /// <summary>The route's request ending wakes the run, waited on once per request.</summary>
+    /// <summary>A request ending (a route's, a review's) wakes the run, waited on once per request.</summary>
     void WakeAtEnd(string id, string request)
     {
-        lock (sync) if (!routing.Add(request)) return;
+        lock (sync) if (!waiting.Add(request)) return;
         _ = options.Bus!.WaitAsync(new Wait(Request: request), life.Token).ContinueWith(t =>
         {
-            lock (sync) routing.Remove(request);
+            lock (sync) waiting.Remove(request);
             if (t.IsCompletedSuccessfully) Wake(id);
         }, TaskScheduler.Default);
     }
@@ -204,17 +204,18 @@ public sealed partial class Delivery
             var span = TimeSpan.FromMinutes(check.Minutes ?? DefaultCheckMinutes);
             await using var place = await HeavyPlaceAsync(check, id, $"check {check.Name} as merged", $"{id}:{check.Name}", ct);
             var path = await copy.PathAsync(merged.Commit, ct);
+            if (OpenCheck(id, MergedCheck + check.Name, "check:" + check.Name, merged.Tree, span, asked.Commit) is not { } request) return new Merged(null);
             Result result;
             try { result = await RunCheckAsync(id, check, path, merged.Tree, span * options.Minute.TotalMinutes, ct); }
             catch (Exception e) when (e is not OperationCanceledException) { result = new Result(Outcome.Broken, e.Message, null); }
-            lock (sync)   // the check and the append are one step: a stop or a submit cannot come between them
+            lock (sync)   // the check and its end are one step: a stop or a submit cannot come between them
             {
                 var now = Fold(id);
-                if (now.Stopped is not null || now.Red is not null || now.Candidate?.Commit != asked.Commit) return new Merged(null);
-                if (result.Outcome == Outcome.Pass) Append(id, new Answered(MergedCheck + check.Name, Outcome.Pass, null, merged.Tree, null, asked.Commit));
-                else if (result.Outcome == Outcome.Red)
+                if (now.Stopped is not null || now.Red is not null || now.Candidate?.Commit != asked.Commit) return new Merged(null);   // its request is withdrawn
+                options.Bus.End(request, result.Outcome, result.Findings ?? "", options.Self, result.Tier);
+                if (result.Outcome == Outcome.Red)
                     Append(id, new Red(check.Name, $"{check.Name} fails on the merge with '{run.Taken.Line}' (at {merged.LineTip[..8]}), though it passed on the change alone:\n{result.Findings}", asked.Commit, Moved: result.Moved));
-                else Block(id, new Blocked(Step.Land, "fault", $"{check.Name} gave no answer on the merge with '{run.Taken.Line}': {result.Outcome}", []));
+                else if (result.Outcome != Outcome.Pass) Block(id, new Blocked(Step.Land, "fault", $"{check.Name} gave no answer on the merge with '{run.Taken.Line}': {result.Outcome}", []));
             }
             if (result.Outcome != Outcome.Pass) return new Merged(null);
             run = Fold(id);
@@ -249,25 +250,25 @@ public sealed partial class Delivery
     /// question as a fact (`Deciding`).</summary>
     async Task DecideAsync(string id, Deciding asking, string why, string ifYes, string ifNo, CancellationToken ct)
     {
-        var question = await options.Answerers.AskAsync(new RunId(id), new RepoId(Fold(id).Taken.Repo), asking.Commit, asking.Role, why, ct, ifYes, ifNo, IAnswerers.Land);
+        var request = await options.Reviews.AskAsync(new RunId(id), new RepoId(Fold(id).Taken.Repo), asking.Commit, asking.Role, why, ct, ifYes, ifNo, IReviews.Land, makers: Makers(id));
         if (!Standing(id, asking.Commit))   // the run moved on while it was asked: the question is about what no longer is
         {
-            await TakeAsync(id, question);
+            options.Bus.End(request, Outcome.Refused, Withdrawn, options.Self, evidence: Withdrawn);
             return;
         }
-        var deciding = asking with { Question = question };
+        var deciding = asking with { Question = request };
         Append(id, deciding);
         await DecidedAsync(id, deciding);
     }
 
-    /// <summary>The decision's answer, once it has one, recorded in the run's own fact (naming the question) before the question is taken: yes sends
+    /// <summary>The decision's answer, once its request has ended (its end wakes the run, and a restart reads it again; no receipt is written): yes sends
     /// the builder back, for one more rebase or to revise what the route abandoned; anything else stops the run with the answer.</summary>
     async Task DecidedAsync(string id, Deciding asked)
     {
-        if (await HeardAsync(id, asked.Question) is not { } answer) return;
+        if (options.Bus.Request(asked.Question)?.End is not { } answer) { WakeAtEnd(id, asked.Question); return; }
         if (Standing(id, asked.Commit))
         {
-            var said = string.IsNullOrWhiteSpace(answer.Findings) ? "" : $": {answer.Findings}";
+            var said = string.IsNullOrWhiteSpace(answer.Words) ? "" : $": {answer.Words}";
             var yes = answer.Outcome == Outcome.Pass;
             if (asked.Abandoned is { } gone)
                 Append(id, yes ? new Red("route", $"{gone}, and the {asked.Role} allowed another try{said}. Revise the change and submit it again.", asked.Commit, asked.Question)
@@ -277,6 +278,5 @@ public sealed partial class Delivery
             else Append(id, new Stopped($"the change conflicts with '{asked.Line}' in {string.Join(", ", asked.Paths)}, and the {asked.Role} said no{said}", asked.Question,
                 DeliveryWords.Say(DeliveryWords.StopConflict, ("line", asked.Line), ("paths", string.Join(", ", asked.Paths)))));
         }
-        await TakeAsync(id, asked.Question);
     }
 }

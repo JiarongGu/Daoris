@@ -281,13 +281,6 @@ public sealed class Work : IWork, IDisposable
 
     public Task<QuestionAnswer> AnsweredAsync(QuestionId id, CancellationToken ct) => questions.AnsweredAsync(id, ct);
 
-    /// <summary>A question's answer as the kernel's ports give it.</summary>
-    internal async Task<HolderAnswer> HolderAnswerAsync(string question, CancellationToken ct)
-    {
-        var answered = await AnsweredAsync(new QuestionId(question), ct);
-        return new HolderAnswer(answered.Outcome, answered.Words, answered.By);
-    }
-
     /// <summary>A question as its facts leave it, else null.</summary>
     internal QuestionState? QuestionOf(string id) => questions.States().FirstOrDefault(q => q.Id == id);
 

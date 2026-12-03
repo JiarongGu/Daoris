@@ -125,7 +125,7 @@ effects read 直接放行, 交给某角色审 and 问主人.
 | `Kinds` | `Actions` (the closed list of Daoris acts; a statement naming an unknown one is refused) |
 | `Pathed` | stays: only `daoris:line.land` takes Paths |
 
-The enforcement points (`IAnswerers.Reviewer`, Lines' `RoleAsk`, Intake, Verbs) ask `IWork.Access`, the one decision point, and change only their type names.
+The enforcement points (`IReviews.Resolver`, Lines' `RoleAsk`, Intake, Verbs) ask `IWork.Access`, the one decision point, and change only their type names.
 
 ## Behaviours (one test each)
 
@@ -161,7 +161,7 @@ names of XACML and Cedar (their semantics, no library: the evaluator is small an
   `policy.*` facts; and the write path with its root-channel check. It is pure evaluation and its store: no question, row or words of another unit, and a refusal is a code
   (`Refusal`) the caller says in its own words.
 - **PEP, the policy enforcement points: the callers.** Work keeps the asking (a review or owner decision becomes a question, as before) and `IWork.Access` hands the one
-  decision point on; Delivery asks through its port (`IAnswerers.Reviewer`, which Work answers); Lines asks for a harness ask and a quest's publishing; Host's verbs
+  decision point on; Delivery asks through its port (`IReviews.Resolver`, which Work answers); Lines asks for a harness ask and a quest's publishing; Host's verbs
   write. None of them evaluates for itself.
 - **PIP, the policy information points: the attribute providers.** Lines' `Patterns` (argv lowering, the `{repo}/` places) supplies the command predicates, and a
   landing supplies the paths it changes; Access reads no repository.
@@ -174,7 +174,7 @@ names of XACML and Cedar (their semantics, no library: the evaluator is small an
 
 ## Not yet
 
-- A review effect on `daoris:line.land` is enforced (D395): `IAnswerers.Reviewer` returns `owner`, the statement's role, or null, and Delivery appends the role as a requirement (folded into a declared requirement or gate of that name), answered under the review rule.
+- A review effect on `daoris:line.land` is enforced (D395): `IReviews.Resolver` returns `owner`, the statement's role, or null, and Delivery appends the role as a requirement (folded into a declared requirement or gate of that name), answered under the review rule.
 - The rule facts are in `rules.jsonl`, the decisions in `decided.jsonl`; an old home's `policy.jsonl` (proposal lines) and `risk.json` are never read (compatible-builds).
 
 ## Size

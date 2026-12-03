@@ -48,7 +48,7 @@ public class MovesTests
         await World.RowWhere(world.WorkRows("quest"), r => r.Id == $"quest/{quest.Value}" && r.State == RowState.Done);
         await Free(world);   // both copies are back before the repository is read: what returns them still writes to it, and a read beside that fails
 
-        var answers = world.RunFacts(run).OfType<Answered>().Select(a => (a.Requirement, a.Outcome)).ToList();
+        var answers = world.RunFacts(run).OfType<Daoris.Delivery.Requested>().Select(r => (r.Requirement, world.Bus.Request(r.Request)!.End!.Outcome)).ToList();
         Assert.Equal([("checks", Outcome.Pass), ("reader", Outcome.Pass)], answers);
         var read = Assert.Single(world.Spy.Started, s => s.Mode == RunMode.Read);
         Assert.Equal("stub-quiet", read.Agent.Value);   // the seat's agent
@@ -89,7 +89,7 @@ public class MovesTests
             await world.Until(line, f => f.OfType<Closed>().Any(), "the line closed");   // the line writes it after the quest's close
             await World.RowWhere(world.WorkRows("quest"), r => r.Id == $"quest/{quest.Value}" && r.State == RowState.Done);
 
-            var answers = world.RunFacts(run).OfType<Answered>().Select(a => (a.Requirement, a.Outcome)).ToList();
+            var answers = world.RunFacts(run).OfType<Daoris.Delivery.Requested>().Select(r => (r.Requirement, world.Bus.Request(r.Request)!.End!.Outcome)).ToList();
             Assert.Equal([("checks", Outcome.Broken), ("checks", Outcome.Pass), ("reader", Outcome.Pass)], answers);
             var landed = Assert.Single(world.RunFacts(run).OfType<Landed>());
             var facts = world.Facts(line);

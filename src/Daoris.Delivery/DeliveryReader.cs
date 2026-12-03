@@ -13,11 +13,10 @@ public sealed partial class Delivery
 
     static readonly Regex Verdict = new(@"^(?<word>PASS|RED)\b[\s:\-]*(?<rest>.*)$", RegexOptions.Singleline);
 
-    async Task<Result> ReadAsync(string id, RunState run, Answerer who, string copyPath, TimeSpan limit, CancellationToken ct)
+    async Task<Result> ReadAsync(string id, RunState run, Seat seat, string copyPath, TimeSpan limit, CancellationToken ct)
     {
         var main = options.Locate(new RepoId(run.Taken.Repo));
         var prompt = Prompt(Candidates.Patch(main, run.Taken.Line, run.Candidate!.Commit, MaxPatch), Candidates.Brief(main, run.Taken.Line, MaxBrief));
-        var seat = who.Seat!;
         var answer = await options.Inquirer!.InquireAsync(new InquiryAsk(seat.Agent, seat.Account == "any" ? null : seat.Account, seat.Model, seat.Effort, copyPath, prompt, limit), _ => Task.CompletedTask, ct);
         return answer.Outcome == Outcome.Pass ? Parse(answer.LastMessage.Trim(), answer.Tier) : new Result(answer.Outcome, answer.Raw, answer.Tier);
     }

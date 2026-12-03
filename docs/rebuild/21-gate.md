@@ -23,7 +23,7 @@ Searched by name across `src/`, each of the twelve of D394's closed list: ten ha
 `check.narrow`, `command.change`); their rules were settable and nothing obeyed them. They go with their catalogue words.
 What stays:
 
-- `land`: a landing's paths (Delivery, through `IAnswerers.Reviewer`);
+- `land`: a landing's paths (Delivery, through `IReviews.Resolver`);
 - `ask.part`: work for another repository (Lines' `ask_part`, Intake's pieces; named `ask.quest` before slice 3, `23-part.md`);
 - `run`: a harness's ask to run a command or a tool (Lines' `RoleAsk`). A rule for it carries a `Pattern` of argv tokens, as
   today. The file tools are `run` patterns too, so a distinct `write` has no point of its own and is not kept.
@@ -56,13 +56,13 @@ Strictest wins: allow, then ask of a role, then ask of the owner, then deny. No 
 unreadable policy are `ask(owner)`. The wire words of a row stay `none`, `role:<r>`, `owner`, and `deny` is new.
 
 At an enforcement point a deny is a refusal with no question: a permission ask is denied, a quest is not published, a
-landing's run stops. Delivery reads it through the port as the resolver `deny` (`IAnswerers.Denied`).
+landing's run stops. Delivery reads it through the port as the resolver `deny` (`IReviews.Denied`).
 
 ## The ledger
 
 `Decide` appends one `decided` fact to the decisions' log (`decided.jsonl`) per decision: role, actor, act, place, paths, effect,
 resolver, reason and the deciding rule's key. A plain allow of a `run` writes none (its use is counted on the rule, as before):
-it is by far the most frequent decision. `Explain` writes none. `IAnswerers.Reviewer` is read on every look at a run's
+it is by far the most frequent decision. `Explain` writes none. `IReviews.Resolver` is read on every look at a run's
 requirements, so it explains; Delivery asks it once at the act's start with a subject, the run and its candidate, and the gate writes one fact for each
 subject and rule, so a recheck, a conflict answered or a retry writes none again (the set of subjects is kept in memory: a restart may write one more). A denied landing stops there.
 

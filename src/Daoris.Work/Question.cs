@@ -53,6 +53,8 @@ public sealed record Question
     public IReadOnlyList<string>? Makers { get; init; }
     /// <summary>A check of work whose makers are not known: no holder can be told from them, so none is chosen and it stands vacant, until its exit reaches the owner.</summary>
     public bool NoChecker { get; init; }
+    /// <summary>A bus request of kind `review` stands for the question (its subject the question's id), opened with it and ended with its answer or its withdrawal: what Delivery waits on.</summary>
+    public bool Reviewed { get; init; }
     /// <summary>The agent kind of the one row of its role it is put to (a panel's question): its holder's failure is its answer, never a vacancy.</summary>
     public string? Agent { get; init; }
     /// <summary>What the owner decides on, as its asker wrote it (a permission ask's tool and its whole input, a landing's repository and commit, a piece's title and

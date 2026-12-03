@@ -128,7 +128,7 @@ public class ProveTests
         Assert.Equal(Step.Done, rig.Delivery.Judge(run).Step);
         Assert.Equal(Landing.Landed, (await rig.Slots.IsOnAsync(Rig.Id, commit, "main", Bound)).Answer);
         var (_, reading) = Assert.Single(rig.Checks(run, "reader"));   // one request, bound to the change it read and ended by its own session
-        Assert.Equal(("role:reader", $"r/reader@{Candidates.Describe(rig.Repo.Folder, "main", commit).Candidate.Change}", Outcome.Pass), (reading.Asked.Answerer, reading.Asked.Subject, reading.End!.Outcome));
+        Assert.Equal(("role:reader", $"r/reader@{rig.All(run).OfType<Submitted>().Single().Candidate.Change}", Outcome.Pass), (reading.Asked.Answerer, reading.Asked.Subject, reading.End!.Outcome));
         Assert.Equal("stub-quiet", rig.Actors.Get(reading.End.By)!.Agent);
         Assert.NotEqual(rig.Maker.Session, rig.Actors.Get(reading.End.By)!.Session);
     }

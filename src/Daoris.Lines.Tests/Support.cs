@@ -141,6 +141,7 @@ sealed class World : IDisposable
     public IActors Actors = null!;
     public readonly FlakyAgents Flaky;
     public Lines Lines = null!;
+    public Bus Bus = null!;
     /// <summary>The account the owner picked for every line, if any.</summary>
     public AccountId? Pick { get; set; }
     /// <summary>What the builder role is cast to, wherever a repository sits; none: what the work unit's casting says.</summary>
@@ -195,6 +196,7 @@ sealed class World : IDisposable
         holders = new CancellationTokenSource();
         _ = Task.WhenAll(work.Bus.RunAsync(holders.Token), new HolderRunner(work, new AgentInquirer(Spy), Clock, new HolderOptions(_ => Repo.Folder)).RunAsync(holders.Token)).ContinueWith(_ => { }, TaskScheduler.Default);
         Actors = work.Actors;
+        Bus = work.Bus;
         Work = new FlakyWork(work);
         Lines = new Lines(new LinesOptions(Work, Delivery, Copies, Flaky, Scratch.Sub("lines-state"), TestAgents.Stub, work.Actors)
         {

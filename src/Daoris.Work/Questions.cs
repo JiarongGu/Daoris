@@ -11,13 +11,13 @@ namespace Daoris.Work;
 /// deadline on the bus.</summary>
 sealed record QuestionFact(string Type, string Id, string? Key = null, Question? Asked = null, string? Held = null, Seat? Holder = null,
     IReadOnlyList<Tried>? Tried = null, Outcome? Outcome = null, string? Words = null, string? By = null, string? Tier = null, DateTimeOffset? Until = null,
-    string? Request = null, string? Timer = null, string? Reason = null);
+    string? Request = null, string? Timer = null, string? Reason = null, string? Review = null);
 
 /// <summary>Last is the sequence of the question's latest fact, which the next one cites; Requests are those the bus opened for it, in order; VacantFrom is when it
 /// first became vacant, which its vacancy is counted from.</summary>
 sealed record QuestionState(string Id, string Key, Question Asked, string Held, Seat? Holder, IReadOnlyList<Tried> Tried, QuestionAnswer? Answer,
     long Version, DateTimeOffset Since, string? Session, DateTimeOffset? VacantUntil = null, string? Request = null, string? Timer = null, bool Taken = false,
-    long Last = 0, bool Opened = false, string? Prompt = null, IReadOnlyList<string>? Requests = null, DateTimeOffset? VacantFrom = null);
+    long Last = 0, bool Opened = false, string? Prompt = null, IReadOnlyList<string>? Requests = null, DateTimeOffset? VacantFrom = null, string? Review = null);
 
 /// <summary>Questions as one fact log under the home, each fact enveloped for the bus; every state is a fold. A question is told to its party once:
 /// asking again for the same (asker, role, place, subject, and agent where it names one) returns the same question while it waits, and once answered until its asker takes the
@@ -31,6 +31,8 @@ sealed class Questions
 {
     static readonly TimeSpan Wait = TimeSpan.FromSeconds(30);
     public const string DeadlineKind = "question.deadline@1", VacancyKind = "question.vacancy@1";
+    /// <summary>The kind of the bus request that stands for a question its asker waits on (<see cref="Question.Reviewed"/>).</summary>
+    public const string ReviewKind = "review";
     const string Unit = "work";
 
     readonly FileStore locks;
@@ -76,7 +78,7 @@ sealed class Questions
             if (f.Type == "asked" && i < 0)
                 states.Add(new QuestionState(f.Id, f.Key!, f.Asked!, f.Held!, f.Holder, f.Tried ?? [], null, seq, at, null, Last: seq));
             else if (f.Type == "opened" && i >= 0 && !states[i].Opened)
-                states[i] = states[i] with { VacantUntil = f.Until, Request = f.Request, Timer = f.Timer, Opened = true, Version = seq, Last = seq, Requests = With(states[i].Requests, f.Request), VacantFrom = f.Until is null ? null : at };
+                states[i] = states[i] with { VacantUntil = f.Until, Request = f.Request, Timer = f.Timer, Review = f.Review, Opened = true, Version = seq, Last = seq, Requests = With(states[i].Requests, f.Request), VacantFrom = f.Until is null ? null : at };
             else if (f.Type == "answered" && i >= 0 && states[i].Answer is null)
                 states[i] = states[i] with { Answer = new QuestionAnswer(new QuestionId(f.Id), f.Outcome!.Value, f.Words!, f.By!, f.Tier, Reason: f.Reason), Version = seq, Last = seq };
             else if (f.Type == "taken" && i >= 0 && !states[i].Taken)
@@ -125,11 +127,13 @@ sealed class Questions
         question = (question with { Place = place, AskerActor = asker.Id }).Bounded();
         var table = question.ToOwner ? null : Cast();
         if (question.ActKind == Question.Say && table is not null) question = question with { Deadline = clock.Now + TimeSpan.FromHours(table.VacancyHours) + TimeSpan.FromDays(1) };   // a say's exit comes first, with a day to answer it
-        var (holder, tried) = question.NoChecker ? ((Seat?)null, (IReadOnlyList<Tried>)[new Tried(question.Role!, place, "separation")]) : table?.Walk(question.Role!, place, question.Agent) ?? (null, []);
-        var cause = Cite(Append(new QuestionFact("asked", id, key, question, table is null ? "owner" : holder is null ? "vacant" : "role", holder, tried), asker));
+        var root = question.Role == IReviews.Root;   // root's card for a check not given: the owner's at once, no holder walked to and no vacancy waited out
+        var (holder, tried) = root ? ((Seat?)null, (IReadOnlyList<Tried>)[]) : question.NoChecker ? ((Seat?)null, (IReadOnlyList<Tried>)[new Tried(question.Role!, place, "separation")]) : table?.Walk(question.Role!, place, question.Agent) ?? (null, []);
+        var cause = Cite(Append(new QuestionFact("asked", id, key, question, table is null ? "owner" : root ? "exit" : holder is null ? "vacant" : "role", holder, tried), asker));
         var timer = bus.Set(DeadlineKind, id, question.Deadline, self, cause);
-        var (request, until) = table is null ? (null, null) : Next(table, question, id, holder, null, asker, cause);
-        Append(new QuestionFact("opened", id, Until: until, Request: request, Timer: timer), self, cause);
+        var (request, until) = table is null || root ? (null, null) : Next(table, question, id, holder, null, asker, cause);
+        var review = question.Reviewed ? bus.Open(new Daoris.Kernel.Request(question.Role ?? "owner", question.Deadline, id, ReviewKind), asker, cause) : null;
+        Append(new QuestionFact("opened", id, Until: until, Request: request, Timer: timer, Review: review), self, cause);
         return new QuestionId(id);
     }
 
@@ -232,6 +236,8 @@ sealed class Questions
         try
         {
             if (told.Kind == DeadlineKind) await ExpireAsync(q.Id, ct, cause);
+            else if (q.Review is { } review && bus.Request(review)?.End is { } end && end.Outcome != Outcome.TimedOut)   // its asker ended the request first: it wants no answer (a deadline's end is the question's own)
+                await TakeAsync(new QuestionId(q.Id), self, ct);
             else if (q is { Held: "role", Request: { } r } && bus.Request(r)?.End?.Outcome == Outcome.TimedOut && q.Asked.Deadline > clock.Now)
                 await FailedAsync(new QuestionId(q.Id), q.Holder!, "no answer came within its turn", ct, cause, "turn");
         }
@@ -249,6 +255,7 @@ sealed class Questions
         Append(new QuestionFact("taken", q.Id), taker, Cite(q.Last));
         if (q.Answer is not null) return true;
         if (q.Request is { } request) bus.End(request, Outcome.Refused, Withdrawn, taker);
+        if (q.Review is { } review) bus.End(review, Outcome.Refused, Withdrawn, taker);
         if (q.Timer is { } timer) bus.Cancel(timer, self);
         return true;
     }
@@ -282,6 +289,7 @@ sealed class Questions
     {
         Append(new QuestionFact("answered", q.Id, Outcome: outcome, Words: words, By: by.Id, Tier: tier, Reason: reason), by, cause);
         if (q.Request is { } request) bus.End(request, outcome, words, by, tier);
+        if (q.Review is { } review) bus.End(review, outcome, words, by, tier);   // who answered and the tier are the reply its asker reads
         if (q.Timer is { } timer) bus.Cancel(timer, self);
     }
 

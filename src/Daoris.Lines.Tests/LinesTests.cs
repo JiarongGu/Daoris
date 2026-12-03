@@ -82,6 +82,7 @@ public class LinesTests
     public async Task A_reds_findings_reach_the_idle_builder_once_and_its_fix_is_submitted_as_a_new_candidate(string requirement, string findings)
     {
         using var world = new World();
+        var landing = await new Leases(new FileStore(world.Scratch.Sub("leases")), world.Clock).TakeAsync("land.r.main", 1, "someone else", "landing", "other", Bound);   // the run waits for its line, as the delivery now wakes it at once: the red reaches the builder first
         var line = await world.Start("Add b", "stub:build b.txt feature");
         var run = world.RunOf(line);
         await world.Until(line, f => f.OfType<Settled>().Any(), "the first turn's end");
@@ -96,6 +97,7 @@ public class LinesTests
         Assert.Equal("2", world.Turns(line));
         Assert.NotEqual(first, facts.OfType<Submitted>().Last().Commit);
 
+        await landing.DisposeAsync();
         await world.Delivery.LookAsync(Bound);
         await World.RowWhere(world.WorkRows("quest"), r => r.State == RowState.Done);
         Assert.True(File.Exists(Path.Combine(world.Repo.Folder, "fix.txt")) && File.Exists(Path.Combine(world.Repo.Folder, "b.txt")));

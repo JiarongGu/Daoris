@@ -3,15 +3,19 @@ using Daoris.Kernel;
 
 namespace Daoris.Delivery;
 
-/// <summary>Prove: each open requirement, in order, is put to the answerer it falls to, and its answer is a fact. Pass goes on to the next
-/// requirement; Red sends the run back to Build with the findings; Refused and TimedOut go to one other answerer, then to the role's holder,
-/// then the run stops; Broken is asked again after 1, 4 and 16 minutes and then counts as Refused.</summary>
+/// <summary>Prove: each open requirement, in order, is one bus request, and the run waits on its end. A declared check or a reading is a request Delivery opens and ends (kind `check`, its subject
+/// `&lt;repo&gt;/&lt;name&gt;@&lt;tree or change&gt;`); a review the policy makes the landing's is one Work opens and ends. Pass goes on to the next requirement; Red sends the run back to Build with the findings;
+/// Broken is asked again after 1, 4 and 16 minutes; a check not given (refused, timed out, broken for good, a reader nobody is seated for or the makers unknown) is root's at once: yes passes it, no is a red.</summary>
 public sealed partial class Delivery
 {
     const int DefaultCheckMinutes = 15, DefaultReaderMinutes = 20;
 
-    /// <summary>Who may answer a requirement: a declared command, or the agent of the seat a role check names (read afresh at each ask). The role's holder is never in it.</summary>
-    sealed record Answerer(string Id, Seat? Seat);
+    /// <summary>The kind of the bus request a check is.</summary>
+    internal const string CheckKind = "check";
+    /// <summary>The evidence of an end by the run itself, of a request it no longer wants answered (the candidate was superseded, the run ended): such a reply is no answer.</summary>
+    public const string Withdrawn = "withdrawn";
+    /// <summary>How long past its check's limit the bus waits before it ends a check nobody ended: only an orphan is ended so.</summary>
+    static readonly TimeSpan CheckGrace = TimeSpan.FromMinutes(1);
 
     /// <summary>The copy Prove works in: its own, a clean checkout at the candidate on a branch of its own, never the builder's working copy.
     /// Taken when the first ask needs it, and again if a new candidate arrives; returned when Prove is done.</summary>
@@ -46,41 +50,36 @@ public sealed partial class Delivery
             var run = Fold(id);
             if (run.Stopped is not null || run.Landed is not null || run.Candidate is null) return;
             var needs = Requirements(run);
-            if (run.Open is { Answerer: "holder", Question: { } question } held)   // the holder's question: its answer wakes the run
+            if (run.Said is { } said)   // a review answered no, or a check found red, and the run has not yet acted on it
             {
-                if (await HeardAsync(id, question) is not { } heard) return;
-                Conclude(id, run.Candidate, Named(needs, held.Requirement), new Result(heard.Outcome, heard.Findings, null), question);
-                await TakeAsync(id, question);
+                lock (sync)
+                    if (Standing(id, run.Candidate.Commit))
+                        Append(id, said.Outcome == Outcome.Red ? new Red(said.Requirement, said.Findings ?? "", run.Candidate.Commit)
+                            : new Stopped($"{said.Requirement} did not pass: {said.Outcome}", Said: DeliveryWords.Parted(DeliveryWords.StopHolder, ("requirement", DeliveryWords.Requirement(Named(needs, said.Requirement))), ("outcome", said.Outcome.Worded()))));
                 continue;
             }
-            if (run.Open is { } orphan)   // this look holds the run, so an ask still open belongs to a host that is gone
+            if (run.Open is { } open)
             {
-                Append(id, new Answered(orphan.Requirement, Outcome.Broken, "the host restarted while this was asked", RunState.KeyOf(Named(needs, orphan.Requirement), run.Candidate), null, run.Candidate.Commit));
+                if (!open.Check) { WakeAtEnd(id, open.Request); return; }   // a review: its end wakes the run
+                options.Bus.End(open.Request, Outcome.Broken, "the host restarted while this was asked", options.Self);   // this look holds the run, so a check still open belongs to a host that is gone
                 continue;
             }
             if (Judgement.Of(run, needs) is not { Step: Step.Prove } waiting) return;
-            if (waiting.On == "requirement:" + IAnswerers.Denied) { Denies(id, run); Append(id, new Stopped("a rule denies landing these paths")); return; }   // no holder of "deny" is asked
+            if (waiting.On == "requirement:" + IReviews.Denied) { Denies(id, run); Append(id, new Stopped("a rule denies landing these paths")); return; }   // no holder of "deny" is asked
             if (!await AskNextAsync(id, run, Named(needs, waiting.On["requirement:".Length..]), copy, ct)) return;
         }
     }
 
     static Need Named(IReadOnlyList<Need> needs, string name) => needs.FirstOrDefault(n => n.Name == name) ?? new Need(name);   // one the policy no longer asks is kept as a check
 
-    /// <summary>Asks the next party; false where nothing can be asked now (a broken answer is being waited out, or the owner has not looked).</summary>
+    /// <summary>Asks the next party; false where nothing can be asked now (a broken answer is being waited out, or the run moved on).</summary>
     async Task<bool> AskNextAsync(string id, RunState run, Need need, ProveCopy copy, CancellationToken ct)
     {
         var requirement = need.Name;
-        var mine = run.History.Where(h => h.Requirement == requirement).ToList();
-        var last = mine.LastOrDefault();
-        if (last?.Answerer == "holder")
-        {
-            Append(id, new Stopped($"{requirement}: {last.Outcome} from the role's holder", Said: DeliveryWords.Parted(DeliveryWords.StopHolder, ("requirement", DeliveryWords.Requirement(need)), ("outcome", last.Outcome.Worded()))));
-            return true;
-        }
-
         var declaration = Declaration.At(options.Locate(new RepoId(run.Taken.Repo)));
-        var all = Answerers(id, requirement, declaration);
-        Answerer? chosen = null;
+        if (declaration.Checks.FirstOrDefault(c => c.Name == requirement) is not { } check)
+            return await AskReviewAsync(id, run, requirement, requirement, "no answerer is ready", ct: ct);   // a review the policy makes this landing's: the role's holder, or the owner
+        var mine = run.History.Where(h => h.Requirement == requirement && h.Check).ToList();
         if (Judgement.RetryAt(mine) is { } at)
         {
             if (clock.Now < at)
@@ -88,61 +87,81 @@ public sealed partial class Delivery
                 Due(id, at);
                 return false;
             }
-            chosen = all.FirstOrDefault(a => a.Id == last!.Answerer);
         }
-        if (chosen is null)
-        {
-            var tried = mine.Select(m => m.Answerer).Distinct().ToList();   // the first answerer, one other, then the holder
-            chosen = tried.Count >= 2 ? null : all.FirstOrDefault(a => !tried.Contains(a.Id));
-        }
-        return chosen is null ? await AskHolderAsync(id, run, need, last, ct) : await AskAsync(id, run, need, chosen, declaration, copy, ct);
+        else if (mine.LastOrDefault() is { } last) return await NotGivenAsync(id, run, requirement, $"{last.Outcome}{(last.Findings is null ? "" : ": " + last.Findings)}", ct);   // refused, timed out, or broken three times
+        else if (Unreadable(id, run, check) is { } why) return await NotGivenAsync(id, run, requirement, why, ct);
+        return await AskCheckAsync(id, run, need, check, copy, ct);
     }
 
-    async Task<bool> AskHolderAsync(string id, RunState run, Need need, Response? last, CancellationToken ct)
+    /// <summary>Puts a review to Work: the id of the bus request it opened, which the run waits on once its own fact names it.</summary>
+    async Task<bool> AskReviewAsync(string id, RunState run, string requirement, string role, string why, string ifYes = "", string ifNo = "", CancellationToken ct = default)
     {
-        var requirement = need.Name;
-        var why = last is null ? "no answerer is ready" : $"{last.Outcome}{(last.Findings is null ? "" : ": " + last.Findings)}";
-        var question = await options.Answerers.AskAsync(new RunId(id), new RepoId(run.Taken.Repo), run.Candidate!.Commit, requirement, why, ct, paths: run.Paths);   // the vacancy carries one nobody holds
-        Append(id, new Asked(requirement, "holder", null, run.Candidate!.Commit, question));   // the open ask waits on its answer
+        var commit = run.Candidate!.Commit;
+        var request = await options.Reviews.AskAsync(new RunId(id), new RepoId(run.Taken.Repo), commit, role, why, ct, ifYes, ifNo, paths: run.Paths, makers: Makers(id));   // the vacancy carries one nobody holds
+        lock (sync)
+        {
+            if (Standing(id, commit)) Append(id, new Requested(requirement, request, commit));   // the open request waits on its answer
+            else options.Bus.End(request, Outcome.Refused, Withdrawn, options.Self, evidence: Withdrawn);
+        }
         return true;
     }
 
-    async Task<bool> AskAsync(string id, RunState run, Need need, Answerer who, Declaration declaration, ProveCopy copy, CancellationToken ct)
+    /// <summary>A check not given goes to root at once, with what was tried: yes passes the check, no sends the change back.</summary>
+    Task<bool> NotGivenAsync(string id, RunState run, string requirement, string why, CancellationToken ct) =>
+        AskReviewAsync(id, run, requirement, IReviews.Root, $"{requirement} could not be given: {why}", "the check passes and the run goes on", "the change goes back to its builder as a red", ct);
+
+    /// <summary>Why a reading cannot start: nobody is seated for its role, or the sessions that made the work are not all known (then no reader is told of it, and none is chosen). Null for a command.</summary>
+    string? Unreadable(string id, RunState run, Check check)
     {
-        var requirement = need.Name;
-        var check = declaration.Checks.FirstOrDefault(g => g.Name == requirement);
-        var span = TimeSpan.FromMinutes(check?.Minutes ?? (check?.Role is null ? DefaultCheckMinutes : DefaultReaderMinutes));
-        // A heavy check's time begins when its place is granted, so the ask, with its deadline, is written then.
-        await using var place = check?.Run is null ? null : await HeavyPlaceAsync(check, id, $"check {check.Name}", $"{id}:{check.Name}", ct);
-        var path = await copy.PathAsync(run.Candidate!.Commit, ct);
-        Append(id, new Asked(requirement, who.Id, clock.Now + span, run.Candidate.Commit));
-        Result result;
-        try { result = check?.Run is not null ? await RunCheckAsync(id, check, path, run.Candidate.Tree, span * options.Minute.TotalMinutes, ct) : await ReadAsync(id, run, who, path, span * options.Minute.TotalMinutes, ct); }
-        catch (Exception e) when (e is not OperationCanceledException) { result = new Result(Outcome.Broken, e.Message, null); }
-        return Conclude(id, run.Candidate!, need, result);
+        if (check.Role is not { } role) return null;
+        if (options.Inquirer is null || options.Seats.Of(role, new RepoId(run.Taken.Repo)) is null) return $"nobody is seated as {role}";
+        return Makers(id) is { Count: > 0 } makers && makers.All(m => options.Actors.Get(m) is not null) ? null : "the sessions that made the work are not known";
     }
 
-    /// <summary>Writes the answer, naming the holder's question where one answered, unless the run moved on while it was asked: then it was an answer
-    /// for what no longer is.</summary>
-    bool Conclude(string id, Candidate asked, Need need, Result result, string? question = null)
+    async Task<bool> AskCheckAsync(string id, RunState run, Need need, Check check, ProveCopy copy, CancellationToken ct)
     {
-        lock (sync)   // the check and the append are one step: a submit cannot come between them
+        var requirement = need.Name;
+        var span = TimeSpan.FromMinutes(check.Minutes ?? (check.Role is null ? DefaultCheckMinutes : DefaultReaderMinutes));
+        // A heavy check's time begins when its place is granted, so the request, with its deadline, is opened then.
+        await using var place = check.Run is null ? null : await HeavyPlaceAsync(check, id, $"check {check.Name}", $"{id}:{check.Name}", ct);
+        var path = await copy.PathAsync(run.Candidate!.Commit, ct);
+        Seat? seat = null;
+        if (check.Run is null && (seat = options.Seats.Of(check.Role!, new RepoId(run.Taken.Repo))) is null) return await NotGivenAsync(id, run, requirement, $"nobody is seated as {check.Role}", ct);   // cast away while the copy was taken
+        // A reading is its own session, as a holder is: never one that made the work.
+        var by = seat is null ? options.Self : options.Actors.Mint(ActorKind.Agent, null, false, new ActorScope(check.Role!, Agent: seat.Agent));
+        if (OpenCheck(id, requirement, check.Run is not null ? "check:" + check.Name : "role:" + check.Role, RunState.KeyOf(need, run.Candidate), span, run.Candidate.Commit) is not { } request) return false;
+        Result result;
+        try { result = check.Run is not null ? await RunCheckAsync(id, check, path, run.Candidate.Tree, span * options.Minute.TotalMinutes, ct) : await ReadAsync(id, run, seat!, path, span * options.Minute.TotalMinutes, ct); }
+        catch (Exception e) when (e is not OperationCanceledException) { result = new Result(Outcome.Broken, e.Message, null); }
+        return EndCheck(id, request, need, run.Candidate, result, by);
+    }
+
+    /// <summary>Opens the request of a check about what it judges (`&lt;repo&gt;/&lt;name&gt;@&lt;key&gt;`), as the unit's own job, its term the check's limit and a minute (so the bus ends only an orphan), and names it
+    /// in the run's log; null where the run moved on meanwhile.</summary>
+    string? OpenCheck(string id, string requirement, string answerer, string key, TimeSpan span, string commit)
+    {
+        lock (sync)   // the look and the open are one step: a submit cannot come between them
         {
-            var now = Fold(id);
-            if (now.Stopped is not null || now.Candidate?.Commit != asked.Commit) return false;
-            Append(id, new Answered(need.Name, result.Outcome, result.Findings, RunState.KeyOf(need, asked), result.Tier, asked.Commit, question));
-            if (result.Outcome == Outcome.Red) Append(id, new Red(need.Name, result.Findings ?? "", asked.Commit, Moved: result.Moved));
-            return true;
+            if (Fold(id) is not { Stopped: null, Red: null } now || now.Candidate?.Commit != commit) return null;
+            var request = options.Bus.Open(new Request(answerer, clock.Now + span + CheckGrace, $"{now.Taken.Repo}/{requirement}@{key}", CheckKind), options.Self);
+            Append(id, new Requested(requirement, request, commit));
+            return request;
         }
     }
 
-    IReadOnlyList<Answerer> Answerers(string id, string requirement, Declaration declaration)
+    /// <summary>Ends the check's request with its outcome, findings, tier and who answered, unless the run moved on while it was asked (then the request was withdrawn, and this answer is for what no
+    /// longer is). Separation lives here, in the one function that ends a check: an answer from a session that made the work is refused, never a pass. A red is written for the builder.</summary>
+    bool EndCheck(string id, string request, Need need, Candidate asked, Result result, Actor by)
     {
-        if (declaration.Checks.FirstOrDefault(c => c.Name == requirement) is not { } check) return [];
-        if (check.Run is not null) return [new Answerer("check:" + requirement, null)];
-        // A reading is the agent of the seat the role is cast to, started fresh for each ask, so it never answers from a session that made the work. Nobody seated: nothing to ask.
-        if (check.Role is not { } role || options.Inquirer is null || options.Seats.Of(role, new RepoId(Fold(id).Taken.Repo)) is not { } seat) return [];
-        return [new Answerer($"agent:{seat.Agent}" + (seat.Account == "any" ? "" : ":" + seat.Account), seat)];
+        lock (sync)   // the look and the end are one step: a submit cannot come between them
+        {
+            if (!Standing(id, asked.Commit)) return false;
+            var makers = Makers(id).Select(options.Actors.Get).OfType<Actor>().ToList();
+            if (!Separation.Allows(by, makers)) result = new Result(Outcome.Refused, "the answer came from a session that made the work", result.Tier);
+            options.Bus.End(request, result.Outcome, result.Findings ?? "", by, result.Tier);
+            if (result.Outcome == Outcome.Red) Append(id, new Red(need.Name, result.Findings ?? "", asked.Commit, Moved: result.Moved));
+            return true;
+        }
     }
 }
 

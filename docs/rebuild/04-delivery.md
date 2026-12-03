@@ -51,8 +51,8 @@ log (a run's row shows a check's newest log as its output) and decides nothing a
 (`HeldProcesses.RunAsync`), as a builder's script does. An undeclared name is
 refused naming the declared ones, and an ended run is refused.
 
-A run is acted on when something wakes it (D387): a submitted candidate (a bus timer due at once), a holder's answer (the question's
-answered fact, or its deadline), a bus timer (a broken answer's retry; a block code may get past later, looked at again after 1, 4 and 16
+A run is acted on when something wakes it (D387): a submitted candidate (a bus timer due at once), a review's end (the request Work opened for its
+question, ended by the answer or its deadline), a bus timer (a broken answer's retry; a block code may get past later, looked at again after 1, 4 and 16
 minutes, then every 16), a stop, and the start, whose `LookAsync` judges each open run once. One act per run at a time; a wake while it
 acts acts once more after it. An act runs for the unit's life whoever woke it (a caller's token ends only its own wait), and a
 cancellation that is not the unit's end is a block like any fault. A run has one wake on the bus at a time, the sooner standing. Where code
@@ -61,8 +61,8 @@ awaits a holder.
 
 ## Facts and the judge
 
-Each run has a fact log (the kernel's `FactLog`): `Taken(copy)`, `Submitted(candidate)`, `Asked(requirement, answerer,
-deadline)`, `Answered(requirement, outcome, findings)`, `LeftoversTold(paths)`, `Landed(witness)`, `Returned(save)`,
+Each run has a fact log (the kernel's `FactLog`): `Taken(copy)`, `Submitted(candidate)`, `Requested(requirement, request,
+commit)` (the bus request that is the check or the review: its answerer, deadline, outcome, findings and tier are the request's and its reply's), `LeftoversTold(paths)`, `Landed(witness)`, `Returned(save)`,
 `Stopped(reason)`. The judge is one pure function of the facts, the repository's declaration and the clock; nothing about
 a run is stored except its facts. `Since` comes from the fact that began the wait and never resets at a look.
 
@@ -106,12 +106,8 @@ proof nor the proof of the merge result sees them differ, and a generated file t
   takes `AGENTS.md` from the line, so a check's script or the brief is theirs to name). A record with no such row asks the owner for nothing.
 
 Five outcomes, each with its next party: `Pass` → the next requirement; `Red` → Build, with the findings (unit 5 tells the
-builder); `Refused` and `TimedOut` → the same requirement asked of the role's holder (the seat's agent is the one answerer of a reading) (unit 6; a role nobody holds is asked all the same, its question waiting vacant until its exit
-reaches the owner), whose refusal stops the run and returns its copy; `Broken` → asked again
-after 1, 4 and 16 minutes, then as `Refused`. After a restart, an ask with no live answerer is closed as `Broken`; a holder's question
-outlives the restart, and the run reads the answer it got meanwhile. The holder's answer is recorded in the run's `Answered`, naming the
-question, before the run takes it. A question is about one candidate (its subject the run and the commit): a new candidate's is its own, and
-the run takes the one it superseded (as it takes every one once it has ended), which withdraws it where it is still unanswered, so an answer
+builder); `Refused` and `TimedOut` → root's card at once (D398: no other answerer is tried; yes passes the check, no is a red to Build, any other answer stops the run and returns its copy); `Broken` → asked again
+after 1, 4 and 16 minutes, then root's. Every check is one bus request of kind `check` that Delivery opens and ends, its subject `<repo>/<name>@<tree or change>`; a review is one Work opens and ends, its question behind. After a restart, a check still open is ended `Broken` (one the bus ended at its term counts so too), and a reply written before the kill is read again with nothing more written: there is no receipt. A review is about one candidate (its subject the run and the commit): a new candidate's is its own, and the run ends the requests of the one it superseded (and of a run that ended) as withdrawn, which withdraws a review's question where it is still unanswered, so an answer
 about one candidate never passes the next and none is left open.
 
 ## Land and Return
@@ -132,10 +128,10 @@ the run is looked at once more, for a stop or a new candidate, right before the 
 
 A proof of `Unknown` with conflict paths is never landed: the run goes back to Build as a `Red` naming the paths and the line's tip,
 so the builder rebases and submits again. After two such reds in a row (an attempt that ended any other way starts the count again; it is folded from the run’s facts, so a restart keeps it) the way out is spent. The land lease is let go and the run is `Blocked` on `conflict` with the paths, and the decision is asked through
-unit 6 (`IAnswerers.AskAsync`, with its words for what yes and no do): the line’s `supervisor`, through the work unit’s question with its deadline;
-where nobody supervises, the question waits vacant and its exit reaches the `owner`, the final exit. The question is a fact the run waits on (`Deciding`), never a look: its answer wakes the run.
+unit 6 (`IReviews.AskAsync`, with its words for what yes and no do): the line’s `supervisor`, through the work unit’s question with its deadline;
+where nobody supervises, the question waits vacant and its exit reaches the `owner`, the final exit. The question is a bus request the run waits on (`Deciding` names it), never a look: its end wakes the run.
 A yes is one more `Red` back to Build (the next conflict asks again); anything else is a `Stopped` with the conflict and the answer as its reason,
-and the copy returns. Either fact names the question and is written before the run takes it (`question.taken`), so a kill between the two loses
+and the copy returns. Either fact names the request (the question's) and reads its end, which a restart finds again: no receipt is written, so a kill loses
 nothing. An `Unknown` with no paths (a read git could not make) waits as `git`. Return asks Copies to save and free the copy; files nobody committed were told
 once at Prove and are kept by the save.
 
@@ -175,7 +171,7 @@ each requirement a command check answered, a row of kind `output` (a `well` of t
 1. A submitted candidate with no requirements lands, is proved on the line and returns its copy; the run's row ends Done.
 2. A red check sends the run to Build with the check's findings; a new submit runs the checks again; a candidate with the
    same tree reuses the verdict.
-3. A reading's `RED` returns findings; a refusal is asked of the role's holder, then stops.
+3. A reading's `RED` returns findings; a refusal goes to root, whose refusal stops it.
 4. A clean replay on a moved line keeps the reading; a changed patch is read again.
 5. A conflict on landing goes back to the builder with the paths and asks no owner; once two rebases in a row are spent the supervisor (the owner at its
    question's exit) is asked with what yes and no do: a yes gives another try, a no stops the run; nothing lands. A line that moved gets its merge proved again, and a red there does not land. A generated
@@ -190,7 +186,7 @@ each requirement a command check answered, a row of kind `output` (a `well` of t
    (`MergeToLineAsync`, `PushAsync`), with `SubmitAsync` as the only way a candidate arrives: behaviours 1, 5, 6 (land), 7.
 2. Prove (landed): the checks, a reading through the seat and `IInquirer`, the five outcomes and their next parties: behaviours 2, 3, 4,
    6 (prove). Prove works in a copy of its own at the candidate (`prove/<run>`), never the builder's; the reader starts in
-   Agents' read mode. Unit 6 stands behind the `IAnswerers` port (the role's holder, and whether the owner is asked): its
+   Agents' read mode. Unit 6 stands behind the `IReviews` port (the role's holder, and whether the owner is asked): its
    default answers nobody and never asks the owner, until unit 6 implements it.
 
 M1 needs units 5 and 6 beside it: unit 6 turns an ask into a quest and answers who holds a role; unit 5 starts the

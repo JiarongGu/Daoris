@@ -1,25 +1,22 @@
 namespace Daoris.Kernel;
 
-/// <summary>What the role's holder answered to a requirement, and the actor that answered (the owner's at a question's exit).</summary>
-public sealed record HolderAnswer(Outcome Outcome, string? Findings, string? By = null);
-
-/// <summary>What Delivery needs of the work unit: a question to the holder of a role as the last party of an ask, and who must review a landing. A question is waited on as a fact,
-/// never inside a look: its answer comes as the question's answered fact, or `TimedOut` at its deadline, and the run takes it (the receipt) only once its own fact records what it did with it,
-/// so a kill between the two loses nothing. A question is about one candidate: a new candidate's is its own, and the run takes the one it superseded. Work implements it.</summary>
-public interface IAnswerers
+/// <summary>What Delivery needs of the work unit for the reviews of a request, the ones whose record is Work's question: a question to a role or to root, and who must review a landing.
+/// A review is one bus request Work opens (kind `review`, its subject the question) and ends with the answer: who answered and the tier are its reply, so there is no receipt. It is about one
+/// candidate: a new candidate's is its own, and a review the run no longer wants is ended by the run as withdrawn, which withdraws the question. Work implements it.</summary>
+public interface IReviews
 {
     /// <summary>The act kind of the one landing decision Delivery puts to a role (a conflict its rebases did not settle, a route's landing abandoned); a requirement passed up names none, and is asked as a review.</summary>
     public const string Land = "land", Denied = "deny";
-    /// <summary>Puts a requirement on the run's candidate (its <paramref name="commit"/>) to the holder of the role that answers it, after the machine's answerers have not, at the place of the
-    /// run's <paramref name="repo"/>: the question's id (the one asked before about that candidate while it is untaken). A role nobody holds waits vacant until its exit, its deadline past it;
-    /// `owner` is the owner's question at once. IfYes and IfNo, where given, say what a yes and a no do; <paramref name="kind"/> is <see cref="Land"/> for a landing's decision; <paramref name="paths"/> are the paths the change touches, which the owner's card for a landing reads its words from.</summary>
-    Task<string> AskAsync(RunId run, RepoId repo, string commit, string role, string why, CancellationToken ct, string ifYes = "", string ifNo = "", string? kind = null, IReadOnlyList<string>? paths = null);
-    /// <summary>The question's answer, once it has one: a pass is a yes, any other outcome a no.</summary>
-    Task<HolderAnswer> AnsweredAsync(string question, CancellationToken ct);
-    /// <summary>The run's receipt: the next ask about the same candidate is a new question. Taken before its answer, the question is withdrawn.</summary>
-    Task TakeAsync(RunId run, string question, CancellationToken ct);
+    /// <summary>The role of a check not given: root's (the owner's) card, at once, where yes passes the check and no sends the change back.</summary>
+    public const string Root = "root";
+    /// <summary>Puts a requirement on the run's candidate (its <paramref name="commit"/>) to the holder of the role that answers it at the place of the run's <paramref name="repo"/>: the id of the bus
+    /// request Work opened for the question (the one asked before about that candidate). A role nobody holds waits vacant until its exit, its deadline past it; `owner` is the owner's question at once, and
+    /// <see cref="Root"/> is the owner's card for a check not given. IfYes and IfNo, where given, say what a yes and a no do; <paramref name="kind"/> is <see cref="Land"/> for a landing's decision;
+    /// <paramref name="paths"/> are the paths the change touches, which the owner's card for a landing reads its words from; <paramref name="makers"/> are the sessions that made the work (none known: a
+    /// review of it is the owner's, never a holder's), which never answer it.</summary>
+    Task<string> AskAsync(RunId run, RepoId repo, string commit, string role, string why, CancellationToken ct, string ifYes = "", string ifNo = "", string? kind = null, IReadOnlyList<string>? paths = null, IReadOnlyList<string>? makers = null);
     /// <summary>Who the policy makes decide landing these paths on the line (an ask of a resolver), judged at the place of the <paramref name="repo"/>: `owner`, a role's name, <see cref="Denied"/> where a rule denies it, or null where none must (a string, so neither side sees Access). It is written as a decision only where <paramref name="once"/> (the run and candidate) is given, once for each rule that decided, at the act's start, since a run's requirements read it on every look.</summary>
-    string? Reviewer(RepoId repo, string line, IReadOnlyList<string> paths, string? once = null);
+    string? Resolver(RepoId repo, string line, IReadOnlyList<string> paths, string? once = null);
 }
 
 /// <summary>A seat: a role at a place and who fills it: the agent kind, the account rule (`any` or an account), the model and effort the row asks for, and the harness

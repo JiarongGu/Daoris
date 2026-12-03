@@ -67,7 +67,9 @@ sealed class Units : IDisposable
         Delivery = new DeliveryUnit(new DeliveryOptions(Copies, locate, home.Sub("delivery/runs"), new Leases(new FileStore(home.Sub("delivery/leases")), clock), clock)
         {
             Held = new HeldProcesses(home.Sub("delivery/held")),
-            Answerers = new Answerers(Work, seats, run => Lines?.MakersOfRun(run.Value) ?? [], clock),   // the makers are the parts of the line that holds the run;   // a requirement asked, and a landing judged, at the place of the run's repository
+            Reviews = new Answerers(Work, seats, clock),   // a review asked, and a landing judged, at the place of the run's repository
+            Makers = run => Lines?.MakersOfRun(run.Value) ?? [],   // the parts of the line that holds the run: none of their sessions answers a check or a review of its work
+            Actors = Actors,
             Seats = seats,
             Inquirer = new AgentInquirer(Fleet),
             Bus = Bus,

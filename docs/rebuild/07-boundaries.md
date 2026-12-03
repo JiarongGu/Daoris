@@ -5,12 +5,12 @@ behaviour changes, every existing test keeps passing, and the units end smaller 
 
 ## 1. Work stands on the kernel alone
 
-Work references Delivery (for `IAnswerers`) and Copies (for `RepoId`, `Proof`). Authority must not depend on the units it
+Work references Delivery (for `IReviews`) and Copies (for `RepoId`, `Proof`). Authority must not depend on the units it
 authorises.
 
 - Shared identities and ports move into `src/Daoris.Kernel` (namespace `Daoris.Kernel`, beside `Outcome` and the rows):
   `RepoId`; the landed witness Work's close takes (a quest id, the line, its tip and the answer, as Work's `BoundWitness`
-  is today); Delivery's `IAnswerers` port (a role's holder, whether a landing needs the owner); Lines' supervisor port.
+  is today); Delivery's `IReviews` port (a role's holder, whether a landing needs the owner); Lines' supervisor port.
 - Copies, Delivery, Lines and Work use the kernel's types; Work's project references only the kernel; the composition
   (tests' `Support` today, the Host next) wires Work's implementations into Delivery and Lines.
 - A project reference census: `tools/rebuild-checks.ts` gains a step that reads each new project's references and fails
