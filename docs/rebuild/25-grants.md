@@ -1,0 +1,61 @@
+# Grants: no owner, no guest, only the permission and the right to hand it on (D397)
+
+The owner's rule: there is no owner or guest, only whether you have the permission and whether you may hand it on. Daoris is ABAC in IAM's shape
+(`21-gate.md`): this slice turns every "is this the owner?" into "does the caller hold this act?", decided by the Gate, and lets a rule give a role the act
+`grant`, which hands acts on within a boundary.
+
+## The model
+
+- **Root** is the actor minted for the window's seat and the console. It holds every act, in one place: `Gate.Holds`. No other code compares an actor's kind
+  to the owner. A rule never denies root and the gate never evaluates rules against it, so root is never locked out; its writes are bounded by nothing.
+- **Anyone else** holds an act only where a rule grants it: an `allow` rule of that role (or `*`, any actor that has a role) for that act, at a place covering the
+  call's, and no `deny` rule matching (deny is the strictest). An actor with no role, the anonymous pipe among them, holds nothing: it reads rows, which is no act.
+- **Acts of the held kind** (below) are named exactly. A rule of act `*` never grants one (the starting `* * machine allow` is the Daoris acts' alone), and a rule on one
+  names no pattern, no paths and no `ask`: it grants (`allow`) or takes away (`deny`). The Daoris acts (`land`, `ask.part`) and `run` stay the gate's decisions, as before.
+- **The port.** Units outside Access ask `IPermits.Holds(actor, act, place)` (Kernel; the Gate implements it), so a unit that checked a kind now asks for an act and
+  names no gate type; a test hands it a fake.
+
+## The acts
+
+| Act | Held to | Was |
+|---|---|---|
+| `operate` | press the seat's rows and type the console's verbs (anything but reading rows) | Host `Verbs.cs:35`, `ViewService.cs:231`, the assistant's desk `Desk.cs:100` |
+| `configure` | press a setting: a machine's seat, a builder's mode, a rule's row | `SettingRows.cs:183,212,238` |
+| `grant` | write or remove a rule (bounded, below) | `Gate.cs:199` |
+| `answer` | answer a question that is not one's own to answer, and press its card | `Questions.cs:263`, `Work.cs:318`, `Intake.cs:108` |
+| `close` | close a quest with nothing landed, finish a line | `Work.cs:189`, `Line.cs:386` |
+| `plugin.switch` | switch a plugin on or off | Plugins (host verbs and rows) |
+| `plugin.accept` | add a plugin, accept or apply an update: grants its surface | Plugins |
+
+`stop` the brief named has no check of the owner today (a stop is a press, `operate`), so it is not added. A check that needs another act adds it here.
+
+## The grant to grant
+
+A rule may give a role `grant`. A caller writing or removing a rule (`SetAsync`, `RemoveAsync`, `ChangeAsync`) must hold `grant` at the rule's place, and, for a rule of a held
+act, hold that act at the rule's place too (IAM's permission boundary: only what it holds, at most as widely as it holds it, "at" meaning the rule's place lies under a place
+where it holds the act). A rule of another act (`land`, `ask.part`, `run`, `*`) is not a grant a role holds, so only root writes it; tidying those is root's until a later slice
+says what holding them is. Root's writes meet no bound. Writing `grant` itself is bounded the same way: a role holding `grant` at a place may give it at or under that place.
+
+Revocation removes the role's `grant` rule and nothing more: the rules it wrote stand, each with its `By`. Revoking those is a removal like any, by root or a holder.
+
+The assistant is a role like any: it holds `configure` or `grant` only by a rule. None is seeded, so today's behaviour stays.
+
+## Refusals
+
+A refusal says the caller has no permission for the act (`work.refused.permission`, `views.refused.permission`, `agents.desk.refused.permission`, `plugins.refused.permission`, and
+the host's and the lines' own sentences), in English and Chinese, naming the act. The catalogue words that said "only the owner", or framed a refusal as who the caller is
+(`work.refused.channel`, `work.refused.owner-only`, `views.refused.channel`, `agents.desk.refused.owner`), are deleted; the access refusal `Channel` becomes `Permission`.
+
+## Behaviours (one test each)
+
+1. Root holds every act; anonymous holds none; a role holds an act only by a rule of its own or `*`, never by an act `*` rule, and a `deny` of an act takes it from every role.
+2. A deny on `configure` for `*` does not stop root: its writes and its holds pass.
+3. A role holding `grant` writes a rule only for an act it holds, at places within its own; another act or a wider place is refused; root's write is unbounded.
+4. Removing a role's `grant` leaves the rules it wrote, with their `By`.
+5. A rule on a held act with `ask`, a pattern or paths is refused at the write.
+6. Work: a settings press, an answer and a close refuse a caller without the act, saying so, and pass one that holds it.
+7. Plugins: add, accept, switch refuse without the act, pass with it; Host and Views: a caller without `operate` is refused everything but rows.
+
+## Size
+
+Measured, and the ceilings sit there; each is only the measured number.
