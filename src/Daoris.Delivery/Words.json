@@ -1,5 +1,4 @@
 {
-  "delivery.waits.builder": { "en": "Waiting for the builder's commit", "zh": "等待构建者提交" },
   "delivery.waits.requirement": { "en": "Waiting for {name}", "zh": "等待 {name}" },
   "delivery.waits.code": { "en": "Being carried out now", "zh": "正在自动处理" },
   "delivery.waits.landing": { "en": "Waiting for another quest to land first", "zh": "等待另一个任务先并入" },

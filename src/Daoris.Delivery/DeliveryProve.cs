@@ -4,7 +4,7 @@ using Daoris.Kernel;
 namespace Daoris.Delivery;
 
 /// <summary>Prove: each open requirement, in order, is one bus request, and the run waits on its end. A declared check or a reading is a request Delivery opens and ends (kind `check`, its subject
-/// `&lt;repo&gt;/&lt;name&gt;@&lt;tree or change&gt;`); a review the policy makes the landing's is one Work opens and ends. Pass goes on to the next requirement; Red sends the run back to Build with the findings;
+/// `&lt;repo&gt;/&lt;name&gt;@&lt;tree or change&gt;`); a review the policy makes the landing's is one Work opens and ends. Pass goes on to the next requirement; Red ends the act for the candidate with the findings, the session told;
 /// Broken is asked again after 1, 4 and 16 minutes; a check not given (refused, timed out, broken for good, a reader nobody is seated for or the makers unknown) is root's at once: yes passes it, no (the card's red or the console's refusal) is a red, and no answer in time stops the run.</summary>
 public sealed partial class Delivery
 {
@@ -43,7 +43,7 @@ public sealed partial class Delivery
 
     async Task ProveAsync(string id, CancellationToken ct)
     {
-        await using var copy = new ProveCopy(options.Copies, new RepoId(Fold(id).Taken.Repo), "prove/" + id, id + ":prove");
+        await using var copy = new ProveCopy(options.Copies, new RepoId(Fold(id).Land.Repo), "prove/" + id, id + ":prove");
         while (true)
         {
             var run = Fold(id);
@@ -75,7 +75,7 @@ public sealed partial class Delivery
     async Task<bool> AskNextAsync(string id, RunState run, Need need, ProveCopy copy, CancellationToken ct)
     {
         var requirement = need.Name;
-        var declaration = Declaration.At(options.Locate(new RepoId(run.Taken.Repo)));
+        var declaration = Declaration.At(options.Locate(new RepoId(run.Land.Repo)));
         if (declaration.Checks.FirstOrDefault(c => c.Name == requirement) is not { } check)
             return await AskReviewAsync(id, run, requirement, requirement, "no reviewer is ready", ct: ct);   // a review the policy makes this landing's: the role's holder, or the owner
         var mine = run.History.Where(h => h.Requirement == requirement && h.Check).ToList();
@@ -96,7 +96,7 @@ public sealed partial class Delivery
     async Task<bool> AskReviewAsync(string id, RunState run, string requirement, string role, string why, string ifYes = "", string ifNo = "", CancellationToken ct = default)
     {
         var commit = run.Candidate!.Commit;
-        var request = await options.Reviews.AskAsync(new SessionId(id), new RepoId(run.Taken.Repo), commit, role, why, ct, ifYes, ifNo, paths: run.Paths, makers: Makers(id), requirement: requirement);   // the vacancy carries one nobody holds
+        var request = await options.Reviews.AskAsync(new SessionId(id), new RepoId(run.Land.Repo), commit, role, why, ct, ifYes, ifNo, paths: run.Paths, makers: Makers(id), requirement: requirement);   // the vacancy carries one nobody holds
         lock (sync)
         {
             if (Standing(id, commit)) Append(id, new Requested(requirement, request, commit));   // the open request waits on its answer
@@ -113,7 +113,7 @@ public sealed partial class Delivery
     string? Unreadable(string id, RunState run, Check check)
     {
         if (check.Role is not { } role) return null;
-        if (options.Inquirer is null || options.Seats.Of(role, new RepoId(run.Taken.Repo)) is null) return $"nobody is seated as {role}";
+        if (options.Inquirer is null || options.Seats.Of(role, new RepoId(run.Land.Repo)) is null) return $"nobody is seated as {role}";
         return Makers(id) is { Count: > 0 } makers && makers.All(m => options.Actors.Get(m) is not null) ? null : "the sessions that made the work are not known";
     }
 
@@ -125,7 +125,7 @@ public sealed partial class Delivery
         await using var place = check.Run is null ? null : await HeavyPlaceAsync(check, id, $"check {check.Name}", $"{id}:{check.Name}", ct);
         var path = await copy.PathAsync(run.Candidate!.Commit, ct);
         Seat? seat = null;
-        if (check.Run is null && (seat = options.Seats.Of(check.Role!, new RepoId(run.Taken.Repo))) is null) return await NotGivenAsync(id, run, requirement, $"nobody is seated as {check.Role}", ct);   // cast away while the copy was taken
+        if (check.Run is null && (seat = options.Seats.Of(check.Role!, new RepoId(run.Land.Repo))) is null) return await NotGivenAsync(id, run, requirement, $"nobody is seated as {check.Role}", ct);   // cast away while the copy was taken
         // A reading is its own session, as a holder is: never one that made the work.
         var by = seat is null ? options.Self : options.Actors.Mint(ActorKind.Agent, null, new ActorScope(check.Role!, Agent: seat.Agent));
         if (OpenCheck(id, requirement, check.Run is not null ? "check:" + check.Name : "role:" + check.Role, RunState.KeyOf(need, run.Candidate), span, run.Candidate.Commit) is not { } request) return false;
@@ -141,7 +141,7 @@ public sealed partial class Delivery
         lock (sync)   // the look and the open are one step: a submit cannot come between them
         {
             if (Fold(id) is not { Stopped: null, Red: null } now || now.Candidate?.Commit != commit) return null;
-            var request = options.Bus.Open(new Request(answerer, clock.Now + span + CheckGrace, $"{now.Taken.Repo}/{requirement}@{key}", CheckKind), options.Self);
+            var request = options.Bus.Open(new Request(answerer, clock.Now + span + CheckGrace, $"{now.Land.Repo}/{requirement}@{key}", CheckKind), options.Self);
             Append(id, new Requested(requirement, request, commit));
             return request;
         }

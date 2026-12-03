@@ -416,10 +416,10 @@ public class ProveTests
     {
         using var rig = new Rig(Gates(), files: Files);
         var run = new SessionId("refused"); await rig.Take(run);
-        var commit = rig.Commit("refused", "b.txt", "feature\n");
+        await rig.Delivery.LandAsync(run, Rig.Id, rig.Commit("refused", "b.txt", "feature\n"), Bound);   // the first candidate: the declaration is read, and its line written as Land
         rig.Repo.Commit("daoris.json", """{ "gates": [ { "name": "checks", "run": "node gate.mjs" } ] }""", "the old form again");
 
-        await rig.Delivery.LandAsync(run, Rig.Id, commit, Bound);   // every append refreshes the rows, which read the declaration
+        await rig.Delivery.LandAsync(run, Rig.Id, rig.Commit("refused", "c.txt", "more\n"), Bound);   // every append refreshes the rows, which read the declaration
         await rig.Delivery.LookAsync(Bound);
 
         Assert.Equal((Step.Prove, "requirement:daoris.json"), (rig.Delivery.Judge(run).Step, rig.Delivery.Judge(run).On));

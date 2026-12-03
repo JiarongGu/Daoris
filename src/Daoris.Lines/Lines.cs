@@ -176,9 +176,7 @@ public sealed class Lines : IDisposable
     {
         var (title, brief, ask) = Options.Work.QuestOf(quest);
         if (!await Options.Work.TakeAsync(quest, Taker, ct)) throw new InvalidOperationException($"{quest.Value} is already taken");
-        await Options.Delivery.StartAsync(quest, repo, ct);
-        var taken = await TakenAsync(quest, ct);
-        var copy = new CopyLease(taken.CopyId, repo, quest.Value, taken.CopyPath);
+        var copy = await Options.Copies.TakeAsync(new CopyRequest(repo, quest.Value, Options.Delivery.LineOf(repo), quest.Value), ct);   // the session's own copy: holder and branch are its id; a start heard again finds it held
         var line = new Line(this, quest.Value, copy, new FactLog<LineFact>(Folder, quest.Value, Clock));
         line.Append(new Started(repo.Value, title, brief, ask, await Options.Copies.HeadOfAsync(copy, ct),
             copy.Id, copy.Path, Options.Seats.Of(CastRoles.Builder, repo)?.Agent ?? Options.Builder.Value));   // the builder row covering the repository, else the default
@@ -231,13 +229,5 @@ public sealed class Lines : IDisposable
     Line Find(SessionId line)
     {
         lock (sync) return lines.TryGetValue(line.Value, out var found) ? found : throw new ArgumentException($"no line {line.Value}", nameof(line));
-    }
-
-    /// <summary>The run's first fact is the copy it took.</summary>
-    async Task<Taken> TakenAsync(SessionId session, CancellationToken ct)
-    {
-        await foreach (var fact in Options.Delivery.Watch(session, ct))
-            if (fact is Taken taken) return taken;
-        throw new InvalidOperationException("the run took no copy");
     }
 }

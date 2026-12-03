@@ -8,11 +8,10 @@ static class Judgement
 {
     public static Waiting Of(RunState run, IReadOnlyList<Need> requirements)
     {
-        if (run.Freed) return new Waiting(run.Stopped is null ? Step.Done : Step.Stopped, "", run.FreedAt, null, null);
-        if (run.Stopped is not null) return Blocked(run, Step.Stopped, run.StoppedAt, "return");
-        if (run.Landed is not null) return Blocked(run, Step.Return, run.LandedAt, "return");
-        if (run.Candidate is null) return new Waiting(Step.Build, "builder", run.TakenAt, null, "submit");
-        if (run.Red is not null) return new Waiting(Step.Build, "builder", run.RedAt, null, "fix");
+        if (run.Stopped is not null) return new Waiting(Step.Stopped, "", run.StoppedAt, null, null);
+        if (run.Landed is not null) return new Waiting(Step.Done, "", run.LandedAt, null, null);
+        if (run.Candidate is null) return new Waiting(Step.Prove, "code", run.LandAt, null, "submit");   // a kill between the Land and the first candidate: the commit is landed again
+        if (run.Red is not null) return new Waiting(Step.Red, "", run.RedAt, null, null);
         if (requirements.FirstOrDefault(r => !run.Passes(r)) is { } open) return Proving(run, open.Name);
         return Blocked(run, Step.Land, run.CandidateAt, "merge");
     }

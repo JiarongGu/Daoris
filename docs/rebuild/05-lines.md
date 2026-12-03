@@ -41,7 +41,7 @@ public enum Level { Ordinary, Now }
 
 public sealed class Lines : IDisposable   // the unit itself: there is no interface over it, its one consumer is the host
 {
-    Task<SessionId> StartAsync(SessionId quest, RepoId repo, CancellationToken ct);   // takes the quest, starts its run, opens the builder
+    Task<SessionId> StartAsync(SessionId quest, RepoId repo, CancellationToken ct);   // takes the quest and its own copy, opens the builder
     Task SayAsync(SessionId line, string words, Level level, string by, CancellationToken ct);
     Task HandOverAsync(SessionId line, AgentId agent, string by, CancellationToken ct);   // the next part on another agent, briefed
     Task StopAsync(SessionId line, string reason, CancellationToken ct);
@@ -55,14 +55,14 @@ public sealed class Lines : IDisposable   // the unit itself: there is no interf
   and `PartMode(part, access, mode, preAllowed)` for one it reports later), `Said(words, level, by)`,
   `Delivered(said)`, `TurnEnded(part, used)` (its last message built from the message chunks of the turn's last message, bounded, the whole spilled to a file past
   the bound, which the brief names and a row shows as an ellipsis; a turn that says nothing has none), `SaidDone(why)` (the builder's `done`), `LandedFiles(commit, message, files)` (what the landing brought, read
-  from the commits, the line before it landed to after, in Lines' own record), `Tidied(kept)` (the run returned the copy of a line that landed or stopped, what Daoris made for it was removed, and the branches that stay),
+  from the commits, the line before it landed to after, in Lines' own record), `Tidied(kept)` (the line returned its copy at its landing or its stop, what Daoris made for it was removed, and the branches that stay),
   `PartEnded(part, kind, used)`, `Submitted(commit)`, `Moved(why)`, `Stopped(reason, said, unchanged)` (`used` is what the agent
   reported its turn spent, in Lines' own `Spent` record mapped at the part's pump, so a name changed in Agents never changes a stored fact); for a queued word the owner takes back,
   changes or sends now, `Withdrawn(word)`, `Reworded(word, words)` and `Hastened(word)` (one fact raises it to `now`, under the gate hold the decision runs in); and
   the owner's acts, each recorded with their actor: `Finishing(word, by)` (Daoris's words to wrap up, held for the end of a turn, which it never starts) and
   `TurnStopped(part, by)` (the part's turn is cancelled and nothing is told: the line waits for the owner's next word, which goes on in the same conversation; a
   word of anyone else is held, and the stopped turn counts toward no streak). Daoris's words to an agent are never kept as the owner's.
-- **Start.** Work's `TakeAsync` (as `lines`; taking again what it holds is told so); Delivery's `StartAsync` (its copy); the builder from the `builder` role's casting (Work, the one name `CastRoles.Builder`), in the harness mode its row names (`own`, setting none, unless it says `full` or `ask`; picked in set-up and Settings' *Roles*, a change applies from the
+- **Start.** Work's `TakeAsync` (as `lines`; taking again what it holds is told so); the line's own copy (`ICopies.TakeAsync` on the line `IDelivery.LineOf` names, holder and branch the id; Delivery has no part in it); the builder from the `builder` role's casting (Work, the one name `CastRoles.Builder`), in the harness mode its row names (`own`, setting none, unless it says `full` or `ask`; picked in set-up and Settings' *Roles*, a change applies from the
   next part)
   and Agents' account choice; the first prompt is the standing words (the quest, its requirements, the copy's branch,
   "commit your work on this branch and end your turn when it is ready"; no commit trailer, the repository's own brief and the agent's harness say that) and the brief. A start heard again
@@ -187,10 +187,10 @@ public sealed class Lines : IDisposable   // the unit itself: there is no interf
   the question, so a restart's look waits on it again; the answer comes back to the builder as an ordinary word that does what the card says (a yes goes on, a no
   waits for the next word) and that the story names by who answered, the owner or the supervisor (`lines.story.heard.*`); then it is taken. A line that lands or
   stops withdraws a say still open, ends its part at once (a turn that runs is stopped) and withdraws each permission ask of its builder still waiting; an ask after
-  that is refused unasked, so no card comes from a Done line's part. Once the run returned the copy of a line that landed or stopped, the line has Copies remove what
+  that is refused unasked, so no card comes from a Done line's part. Once the line has returned its own copy, at its landing or its stop, it has Copies remove what
   Daoris made for it (`TidyAsync`: the proof copy's branch whatever its tip, its own where its work is on the line) and writes `Tidied` with the branches that stay,
-  each a fact row saying it is kept and why (`lines.fact.kept`: it holds work not on the line, never lost); a line found over without it is watched again at a
-  restart, and only then does a landed one state what landed, so no file is listed twice.
+  each a fact row saying it is kept and why (`lines.fact.kept`: it holds work not on the line, never lost); a line found over without it is looked at again at a
+  restart (it returns its copy and tidies), and only then does a landed one state what landed, so no file is listed twice.
 
 ## Behaviours to prove (with the stub agent, scratch repositories, and Work, Delivery and Copies wired)
 

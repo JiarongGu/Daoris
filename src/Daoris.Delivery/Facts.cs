@@ -3,28 +3,27 @@ using Daoris.Kernel;
 
 namespace Daoris.Delivery;
 
-/// <summary>One fact of a run's log. Nothing else about a run is stored: its state is the fold of these (the judge reads them).</summary>
+/// <summary>One fact of a session's landing log (`landings/<session>.jsonl`, from its first commit). Nothing else about the landing is stored: its state is the fold of these (the judge reads them).</summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "kind")]
-[JsonDerivedType(typeof(Taken), "taken")]
+[JsonDerivedType(typeof(Land), "land")]
 [JsonDerivedType(typeof(Submitted), "submitted")]
 [JsonDerivedType(typeof(Requested), "requested")]
 [JsonDerivedType(typeof(Red), "red")]
 [JsonDerivedType(typeof(Blocked), "blocked")]
 [JsonDerivedType(typeof(Landed), "landed")]
-[JsonDerivedType(typeof(Returned), "returned")]
 [JsonDerivedType(typeof(Stopped), "stopped")]
 [JsonDerivedType(typeof(Deciding), "deciding")]
 [JsonDerivedType(typeof(Routed), "routed")]
 public abstract record RunFact;
 
-/// <summary>The copy the run took; its path goes to the builder, never to a row.</summary>
-public sealed record Taken(string Repo, string Quest, string Branch, string Line, string CopyId, string CopyPath) : RunFact;
+/// <summary>What the act is for, written at the session's first candidate: the repository and the line it lands on (the declared one then). The session's id is the log's name, the branch and the copy's holder.</summary>
+public sealed record Land(string Repo, string Line) : RunFact;
 /// <summary>Paths are the files the candidate changes against the line (what the owner's condition reads).</summary>
 public sealed record Submitted(Candidate Candidate, IReadOnlyList<string>? Paths = null) : RunFact;
 /// <summary>A requirement put to a bus request for one candidate, named by its Commit: a check (Delivery opens and ends it, its subject `&lt;repo&gt;/&lt;name&gt;@&lt;tree or change&gt;`) or a review (Work opens
 /// and ends it). Its answerer, deadline, outcome, findings, tier and time are the request's and its reply's; this is all the run keeps of it.</summary>
 public sealed record Requested(string Requirement, string Request, string Commit) : RunFact;
-/// <summary>The run goes back to Build: what the requirement found, for the builder; Question, where a decision's yes sent it (the request that carried it). Moved: a check red on a
+/// <summary>The act ends for this candidate, and the session is told: what the requirement found; Question, where a decision's yes sent it (the request that carried it). Moved: a check red on a
 /// candidate whose own `daoris.json` declares that check otherwise, which runs as the line declares it all the same. The requirement `stopped` is the owner's stop of the run.</summary>
 public sealed record Red(string Requirement, string Findings, string Commit = "", string? Question = null, bool Moved = false, bool Review = false) : RunFact;
 /// <summary>Why code could not act at a step; written once per reason, so its time is when the wait began.</summary>
@@ -32,7 +31,6 @@ public sealed record Blocked(Step Step, string On, string Why, IReadOnlyList<str
 /// <summary>The first line commit seen with the candidate on the line; written once. Before is the line's tip before it landed (the one its merge was proved
 /// on, or the one the route was last asked at), what the landing's own work is read from; null where the candidate was found landed with nothing asked.</summary>
 public sealed record Landed(string Witness, string? Before = null) : RunFact;
-public sealed record Returned : RunFact;
 /// <summary>Question, where a decision's no stopped it (the request that carried it). Said is the reason in the catalogue's words, for the line's story, where Delivery stopped it itself; Reason stays the English an agent reads.</summary>
 public sealed record Stopped(string Reason, string? Question = null, Daoris.Kernel.Rows.Words? Said = null) : RunFact;
 /// <summary>A landing conflict the rebases did not settle, or a route's landing abandoned (Abandoned: the route's words), put to a role (the line's
@@ -72,9 +70,9 @@ internal sealed record Given(string Requirement, RequestState State, string Comm
 /// <summary>A run as its facts and the requests they name leave it. Kept holds each requirement's last pass across candidates (it counts only where it still
 /// fits); History holds the answers given for the candidate now; Open the request still open for it.</summary>
 internal sealed record RunState(
-    Taken Taken, DateTimeOffset TakenAt, Candidate? Candidate, DateTimeOffset CandidateAt, IReadOnlyList<string> Paths,
+    Land Land, DateTimeOffset LandAt, Candidate? Candidate, DateTimeOffset CandidateAt, IReadOnlyList<string> Paths,
     IReadOnlyDictionary<string, Given> Kept, IReadOnlyList<Given> History, Given? Open, DateTimeOffset OpenAt, Red? Red, DateTimeOffset RedAt,
-    Landed? Landed, DateTimeOffset LandedAt, bool Freed, DateTimeOffset FreedAt, Stopped? Stopped, DateTimeOffset StoppedAt,
+    Landed? Landed, DateTimeOffset LandedAt, Stopped? Stopped, DateTimeOffset StoppedAt,
     Blocked? Block, DateTimeOffset BlockedAt, int Conflicts = 0, bool Conflicted = false, int Attempts = 0, DateTimeOffset? FirstSubmittedAt = null,
     Deciding? Deciding = null, Routed? Routing = null, IReadOnlyList<string>? Stale = null)
 {
@@ -99,9 +97,9 @@ internal sealed record RunState(
         var deciding = new List<string>();
         foreach (var (at, fact) in facts)
         {
-            if (fact is Taken taken)
+            if (fact is Land land)
             {
-                state = new RunState(taken, at, null, at, [], new Dictionary<string, Given>(), [], null, at, null, at, null, at, false, at, null, at, null, at);
+                state = new RunState(land, at, null, at, [], new Dictionary<string, Given>(), [], null, at, null, at, null, at, null, at, null, at);
                 (asked, candidates, live, deciding) = ([], [], [], []);
                 continue;
             }
@@ -123,12 +121,11 @@ internal sealed record RunState(
                 Red r when r.Commit == current => state with { Red = r, RedAt = at, Conflicts = r.Requirement == "conflict" ? state.Conflicts + 1 : state.Conflicts, Conflicted = r.Requirement == "conflict", Deciding = null },   // what it still asked is withdrawn
                 Blocked b => state with { Block = b, BlockedAt = at },
                 Landed l => state with { Landed = l, LandedAt = at },
-                Returned => state with { Freed = true, FreedAt = at },
                 Stopped s => state with { Stopped = s, StoppedAt = at, Deciding = null },
                 _ => state,
             };
         }
-        return Requests(state ?? throw new InvalidOperationException("a run's log starts with the copy it took"), asked, candidates, live, deciding, request);
+        return Requests(state ?? throw new InvalidOperationException("a landing's log starts with what it lands"), asked, candidates, live, deciding, request);
     }
 
     static RunState Requests(RunState state, List<(Requested Fact, DateTimeOffset At)> asked, Dictionary<string, Candidate> candidates, HashSet<string> live, List<string> deciding, Func<string, RequestState?> request)

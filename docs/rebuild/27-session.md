@@ -146,6 +146,14 @@ an old home is emptied of its taken quests by hand first. Its branches
 keep their commits in the repository, and Copies frees the slots of a host that ended (`Line.cs:697`). Rules, seats,
 accounts, repositories and plugins are untouched. The owner says the words again. Land with no session in flight.
 
+**What an old home loses (landing (c), as built):** a landing log written before it (first fact `taken`, last `returned`) is not read: it has no `land`, so its row is
+not drawn and nothing acts on it, and a landing that was still proving is not landed. Delete such files by hand (`delivery/landings/`), as with the earlier ones. A copy
+held by an old run is the session's to return, as the holder is the same id. Land with no session in flight.
+
+**As built (c).** `LandAsync` takes `(session, repo, commit)`: the branch is the session's id, so the note's `branch` parameter and `Land`'s `Branch` field are left out.
+A declaration refused at the first commit refuses that commit (the session's submit faults and tries again), where it used to hold a run on a requirement nothing
+meets; once `Land` is written the line is the one it names. `Step` is `Prove, Land, Red, Done, Stopped`. Delivery's `LineOf(repo)` is the declared line.
+
 ## 6. The window
 
 Only the words this slice makes false; slice 11 redraws the places.

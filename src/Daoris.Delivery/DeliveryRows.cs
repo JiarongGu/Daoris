@@ -37,17 +37,17 @@ internal sealed class DeliveryRows(Func<IReadOnlyList<Row>> build, Func<string, 
         var state = waiting.Step switch
         {
             Step.Done => RowState.Done,
-            Step.Stopped => run.Candidate is null ? RowState.Off : RowState.Failed,   // stopped with nothing delivered (a line finished unchanged, or stopped before a commit) failed nothing
+            Step.Red => RowState.Failed,   // the act's end for this candidate: the session is told, and its next commit is the next candidate
+            Step.Stopped => RowState.Failed,
             _ => waiting.On switch
             {
-                "builder" or "code" => RowState.Working, "conflict" or "abandoned" or "requirement:owner" => RowState.NeedsYou, _ => RowState.Waiting,
+                "code" => RowState.Working, "conflict" or "abandoned" or "requirement:owner" => RowState.NeedsYou, _ => RowState.Waiting,
             },
         };
         var on = waiting.On;
         var block = run.Block;
-        Text? waits = waiting.Step is Step.Done or Step.Stopped ? null : on switch
+        Text? waits = waiting.Step is Step.Done or Step.Stopped or Step.Red ? null : on switch
         {
-            "builder" => Text.Of(DeliveryWords.WaitsBuilder),
             "lease" when place > 0 => Text.Of(DeliveryWords.WaitsLease, new Dictionary<string, string> { ["place"] = place.ToString(CultureInfo.InvariantCulture) }),
             "conflict" => Text.Of(DeliveryWords.WaitsConflict, new Dictionary<string, string> { ["paths"] = string.Join(", ", block?.Paths ?? []) }),
             "git" => Text.Of(DeliveryWords.WaitsGit, new Dictionary<string, string> { ["why"] = block?.Why ?? "" }),
@@ -59,23 +59,23 @@ internal sealed class DeliveryRows(Func<IReadOnlyList<Row>> build, Func<string, 
                 Text.Of(DeliveryWords.WaitsRequirement, new Dictionary<string, string> { ["name"] = on["requirement:".Length..] }),
             _ => Text.Of(DeliveryWords.WaitsCode),
         };
-        IReadOnlyList<Act> acts = waiting.Step is Step.Prove or Step.Land ? [new Act("stop", DeliveryWords.Say(DeliveryWords.ActStop), true)] : [];   // a candidate in hand: stopping sends it back to its builder
-        // The run is headed by its own words (which attempt, and the short commit it judges), names the quest it delivers by Subject, and keeps in Since the moment its first
-        // candidate was submitted (its taking, till there is one): what it waits on moves with each step, so where it stands in the line's story must not.
+        IReadOnlyList<Act> acts = waiting.Step is Step.Prove or Step.Land ? [new Act("stop", DeliveryWords.Say(DeliveryWords.ActStop), true)] : [];   // a candidate in hand: stopping sends it back to the session
+        // The run is headed by its own words (which attempt, and the short commit it judges), names its session by Subject, and keeps in Since the moment its first
+        // candidate was submitted (its Land, till there is one): what it waits on moves with each step, so where it stands in the line's story must not.
         var title = Text.Of(DeliveryWords.RunTitle, new Dictionary<string, string> { ["attempt"] = Math.Max(1, run.Attempts).ToString(CultureInfo.InvariantCulture) });
         Text? commit = run.Candidate is { } candidate ? Text.Of(DeliveryWords.RunCommit, new Dictionary<string, string> { ["commit"] = candidate.Commit[..Math.Min(7, candidate.Commit.Length)] }) : null;
-        return new Row(id, RowKind, 0, title, commit, state, waits, run.FirstSubmittedAt ?? run.TakenAt, waiting.Deadline,
-            acts, new Evidence("read", waiting.Since, null), [.. requirements.Select(r => r.Id)], Shape.Run, run.Taken.Quest);
+        return new Row(id, RowKind, 0, title, commit, state, waits, run.FirstSubmittedAt ?? run.LandAt, waiting.Deadline,
+            acts, new Evidence("read", waiting.Since, null), [.. requirements.Select(r => r.Id)], Shape.Run, id);
     }
 
-    /// <summary>A run queued for its line's landing lease names the quest of the run ahead of it (kind "wait", about the waiting run's quest, its Class the quest of the run ahead: the
+    /// <summary>A run queued for its line's landing lease names the session of the run ahead of it (kind "wait", about the waiting run's session, its Class the session of the run ahead: the
     /// holder at place 1, the one before it after), so an ask's page can tell what waits on what across its lanes. None for a run that holds it, is not queued, or whose run ahead is not known.</summary>
-    public static Row? Wait(string runId, RunState run, Waiting waiting, string? aheadQuest, int place) =>
+    public static Row? Wait(string runId, Waiting waiting, string? aheadQuest, int place) =>
         place == 0 || aheadQuest is null ? null
-            : new Row($"{runId}/wait", "wait", 0, Text.Of(DeliveryWords.WaitsLanding), null, RowState.Waiting, null, waiting.Since, null, [], new Evidence("read", waiting.Since, null), [], Shape.Item, run.Taken.Quest, Class: aheadQuest);
+            : new Row($"{runId}/wait", "wait", 0, Text.Of(DeliveryWords.WaitsLanding), null, RowState.Waiting, null, waiting.Since, null, [], new Evidence("read", waiting.Since, null), [], Shape.Item, runId, Class: aheadQuest);
 
     /// <summary>The ask open for a requirement, only while the run is open: a stopped, landed or freed run has no one at work, whatever its last ask was.</summary>
-    static Given? OpenFor(RunState run, string name) => run.Stopped is null && run.Landed is null && !run.Freed && run.Open?.Requirement == name ? run.Open : null;
+    static Given? OpenFor(RunState run, string name) => run.Stopped is null && run.Landed is null && run.Open?.Requirement == name ? run.Open : null;
 
     static readonly IReadOnlyList<Act> Stops = [new Act("stop", DeliveryWords.Say(DeliveryWords.ActStop), true)];
 
@@ -91,7 +91,7 @@ internal sealed class DeliveryRows(Func<IReadOnlyList<Row>> build, Func<string, 
             if (open is not null && open.Who.StartsWith("check:", StringComparison.Ordinal))
             {
                 rows.Add(new Row($"{runId}/{name}/process", "process", 0, Text.Written(name), Text.Of(DeliveryWords.ProcessRunning), RowState.Working, null, run.OpenAt, open.Deadline, Stops,
-                    new Evidence("measured", run.OpenAt, null), [], Shape.Agent, run.Taken.Quest));
+                    new Evidence("measured", run.OpenAt, null), [], Shape.Agent, runId));
                 continue;
             }
             var reply = run.Passes(need) ? run.Kept[name] : run.History.LastOrDefault(h => h.Requirement == name);
@@ -102,7 +102,7 @@ internal sealed class DeliveryRows(Func<IReadOnlyList<Row>> build, Func<string, 
             var tier = reply?.Tier;
             rows.Add(new Row($"{runId}/{name}/agent", "reader", 0, Text.Written(reading),
                 tier is null ? Text.Of(DeliveryWords.ReaderReading) : Text.Of(DeliveryWords.ReaderTier, new Dictionary<string, string> { ["tier"] = tier }), state, null,
-                open is not null ? run.OpenAt : reply?.At, open?.Deadline, open is not null ? Stops : [], new Evidence("said", reply?.At ?? run.OpenAt, tier), [], Shape.Agent, run.Taken.Quest));
+                open is not null ? run.OpenAt : reply?.At, open?.Deadline, open is not null ? Stops : [], new Evidence("said", reply?.At ?? run.OpenAt, tier), [], Shape.Agent, runId));
         }
         return rows;
     }
@@ -116,7 +116,7 @@ internal sealed class DeliveryRows(Func<IReadOnlyList<Row>> build, Func<string, 
                     ? new Words(DeliveryWords.CallEndedBare, null, new Dictionary<string, Words> { ["outcome"] = end.Outcome.Worded() })
                     : new Words(DeliveryWords.CallEnded, new Dictionary<string, string> { ["words"] = end.Words }, new Dictionary<string, Words> { ["outcome"] = end.Outcome.Worded() }), null) : null,
                 asked.End?.Outcome switch { null => RowState.Waiting, Outcome.Pass => RowState.Done, Outcome.Red or Outcome.Refused => RowState.Off, _ => RowState.Failed },
-                null, asked.Opened, asked.Asked.Deadline, [], new Evidence("read", asked.End?.At ?? asked.Opened, null), [], Shape.Line, run.Taken.Quest, Class: "route")
+                null, asked.Opened, asked.Asked.Deadline, [], new Evidence("read", asked.End?.At ?? asked.Opened, null), [], Shape.Line, runId, Class: "route")
             : null;
 
     /// <summary>One row per requirement (kind "requirement"): its outcome and what answered it, which check ran or which agent read at which
@@ -143,7 +143,7 @@ internal sealed class DeliveryRows(Func<IReadOnlyList<Row>> build, Func<string, 
                 : new Text(new Words(DeliveryWords.EvidenceAgent, null, new Dictionary<string, Words> { ["by"] = Kernel.Actors.Worded(ActorKind.Agent, answerer.StartsWith("role:", StringComparison.Ordinal) ? answerer["role:".Length..] : null, agent: agent((open?.State ?? reply!.State))) }), null);
             var title = need.Review ? Text.Of(DeliveryWords.RequirementReview, new Dictionary<string, string> { ["name"] = name }) : Text.Written(name);
             return new Row($"{runId}/{name}", RequirementKind, 0, title, detail, state, null, open is not null ? run.OpenAt : reply?.At, open?.Deadline, open is not null && answerer.StartsWith("check:", StringComparison.Ordinal) ? Stops : [],
-                new Evidence(how, reply?.At ?? run.CandidateAt, reply?.Tier), [], Shape.Requirement, run.Taken.Quest, Class: need.Review ? "review" : "check");
+                new Evidence(how, reply?.At ?? run.CandidateAt, reply?.Tier), [], Shape.Requirement, runId, Class: need.Review ? "review" : "check");
         }),
     ];
 }

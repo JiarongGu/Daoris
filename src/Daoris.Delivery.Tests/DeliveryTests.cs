@@ -14,7 +14,7 @@ public class DeliveryTests
     [Fact]
     public async Task A_candidate_with_no_requirement_lands_and_the_copy_stays_the_sessions_to_return()
     {
-        using var rig = new Rig(max: 1);
+        using var rig = new Rig(max: 2);
         var (run, commit) = await rig.Build("work", "b.txt", "feature\n");
         await rig.Delivery.LandAsync(run, Rig.Id, commit, Bound);
         await rig.Delivery.LookAsync(Bound);
@@ -30,6 +30,8 @@ public class DeliveryTests
         Assert.Contains("refs/heads/work", rig.Repo.Git("worktree", "list", "--porcelain"));   // Delivery never returns a copy: the branch is still checked out in the session's
         var row = Assert.Single(await rig.Rows(1));
         Assert.Equal((RowState.Done, "work", false), (row.State, row.Subject, rig.Delivery.Gone(run.Value)));   // the run names its quest by Subject; its own words head the card
+        var next = await rig.Build("next", "n.txt", "n\n");
+        await rig.Delivery.LandAsync(next.Run, Rig.Id, next.Commit, Bound);   // another landing keeps the rows from being empty
         rig.Clock.Now += TimeSpan.FromDays(1) + TimeSpan.FromMinutes(1);
         Assert.Equal((false, true), ((await rig.Rows(1)).Any(r => r.Id == run.Value), rig.Delivery.Gone(run.Value)));   // a day after it finished its row is gone, and a question about it with it
     }

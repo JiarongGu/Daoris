@@ -50,7 +50,6 @@ internal sealed class Line(Lines owner, string id, CopyLease copy, FactLog<LineF
     }
 
     readonly SemaphoreSlim gate = new(1, 1);
-    bool retaken;   // the copy is one this line took again after a restart, which Delivery does not know to return
     Part? current;
 
     Asking? asking;
@@ -337,7 +336,7 @@ internal sealed class Line(Lines owner, string id, CopyLease copy, FactLog<LineF
     {
         var head = await Options.Copies.HeadOfAsync(copy, Life);
         if (head == (state.Submitted ?? state.Started.Base)) return;
-        await Options.Delivery.SubmitAsync(Session, head, Life);
+        await Options.Delivery.LandAsync(Session, new RepoId(state.Started.Repo), head, Life);
         Append(new Submitted(head));
     }
 
@@ -695,7 +694,7 @@ internal sealed class Line(Lines owner, string id, CopyLease copy, FactLog<LineF
     }
 
     /// <summary>A host that ended took its copies' leases with it: Copies saved and freed the slot, and the branch keeps the commits. The line
-    /// takes a copy of the branch again, and returns it itself when it is over.</summary>
+    /// takes a copy of the branch again; it returns its copy itself when it is over, as it took it.</summary>
     async Task EnsureCopyAsync()
     {
         try { await Options.Copies.HeadOfAsync(copy, Life); }
@@ -703,16 +702,17 @@ internal sealed class Line(Lines owner, string id, CopyLease copy, FactLog<LineF
         {
             var started = State.Started;
             copy = await Options.Copies.TakeAsync(new CopyRequest(new RepoId(started.Repo), id, id, id), Life);
-            retaken = true;
         }
     }
 
-    async Task ReturnRetakenAsync()
+    /// <summary>The line's exit, once its quest is closed or declined: the copy it holds is returned (a copy a restart freed is already), then what Daoris made on the repository is
+    /// tidied. A kill between is done by the look.</summary>
+    async Task FinishedAsync()
     {
-        if (!retaken) return;
-        retaken = false;
+        if (State is not { Over: true, Tidied: false }) return;
         try { await Options.Copies.ReturnAsync(copy, CancellationToken.None); }
-        catch (CopyRefusedException) { }   // already returned
+        catch (CopyRefusedException) { }   // already returned, or freed with the host that ended
+        await TidyAsync();
     }
 
     internal static TimeSpan Backoff(int failures) => TimeSpan.FromMinutes(failures <= 1 ? 1 : failures == 2 ? 4 : 16);
@@ -773,7 +773,7 @@ internal sealed class Line(Lines owner, string id, CopyLease copy, FactLog<LineF
                 {
                     switch (fact)
                     {
-                        case Taken taken: line = taken.Line; break;
+                        case Land land: line = land.Line; break;
                         case DeliverySubmitted submitted: candidate = submitted.Candidate.Commit; break;
                         case Red red:   // every send back to Build: a check's on the merge result, a conflict's, a decision's yes
                             var key = $"red:{seen}" + (red.Moved ? ":moved" : "") + (red.Review ? ":review" : "");   // a check the candidate moved: the line's declaration runs it all the same; a review's red is marked, so no name tells it
@@ -789,9 +789,6 @@ internal sealed class Line(Lines owner, string id, CopyLease copy, FactLog<LineF
                             await LandedAsync();
                             break;
                         case DeliveryStopped stopped when !State.Over: await StopAsync(stopped.Reason, Life, stopped.Said); break;
-                        case Returned:
-                            await TidyAsync(line);
-                            return;
                     }
                 }
                 catch (Exception e) when (e is not OperationCanceledException) { Fault(e); }
@@ -820,7 +817,7 @@ internal sealed class Line(Lines owner, string id, CopyLease copy, FactLog<LineF
         }
         finally { gate.Release(); }
         await EndPartAsync(part);
-        await ReturnRetakenAsync();
+        await FinishedAsync();
     }
 
     /// <summary>A line that is over ends its part at once (a turn that runs is stopped, so it takes up nothing more), and every ask of its builder still waiting is
@@ -831,19 +828,20 @@ internal sealed class Line(Lines owner, string id, CopyLease copy, FactLog<LineF
         if (part is { Ended.Task.IsCompleted: false }) await part.Run.CancelAsync();
     }
 
-    /// <summary>Once the run returned the copy of a line that landed or stopped: what Daoris made for the line on the repository is removed (Copies' `TidyAsync`: the
+    /// <summary>Once the line returned its copy, at its landing or its stop: what Daoris made for the line on the repository is removed (Copies' `TidyAsync`: the
     /// proof copy's branch whatever its tip, the line's own where its work is on the line), and the branches that stay are the line's to say. Git's refusal is no fault
-    /// (a copy's branch is taken up by the next tidy); any other is, and a restart watches the line again.</summary>
-    async Task TidyAsync(string? line)
+    /// (a copy's branch is taken up by the next tidy); any other is, and the look does it again.</summary>
+    async Task TidyAsync()
     {
-        if (State is not { Over: true, Tidied: false } state || (state.Landing?.Line ?? line) is not { } on) return;
+        if (State is not { Over: true, Tidied: false } state) return;
+        var on = state.Landing?.Line ?? Options.Delivery.LineOf(new RepoId(state.Started.Repo));
         IReadOnlyList<string> kept = [];
         try { kept = await Options.Copies.TidyAsync(new RepoId(state.Started.Repo), on, [id], ["prove/" + id], Life); }
         catch (CopyRefusedException) { }
         Append(new Tidied(kept.Count == 0 ? null : kept));
     }
 
-    /// <summary>Stops the part and the run (which returns its copy), then declines the quest with the reason; `said` is the reason in the catalogue's words, where the run
+    /// <summary>Stops the part and its landing (none where it never committed), returns its copy, then declines the quest with the reason; `said` is the reason in the catalogue's words, where the run
     /// or the window gave them.</summary>
     public async Task StopAsync(string reason, CancellationToken ct, Daoris.Kernel.Rows.Words? said = null)
     {
@@ -871,12 +869,15 @@ internal sealed class Line(Lines owner, string id, CopyLease copy, FactLog<LineF
     async Task ReleaseAsync(CancellationToken ct)
     {
         var state = State;
-        if (state.Stopped is not { } reason || state.Released) return;
-        await Options.Delivery.StopAsync(Session, reason, ct);
-        await Options.Work.CloseAsync(Session, state.UnchangedBy is { } by ? new Closing.Unchanged(Options.Actors.Get(by) ?? Actor.Anonymous) : new Closing.Declined(string.IsNullOrWhiteSpace(reason) ? "stopped" : reason), ct);
-        await WithdrawUnwantedAsync();
-        Append(new Released());
-        await ReturnRetakenAsync();
+        if (state.Stopped is not { } reason) return;
+        if (!state.Released)
+        {
+            await Options.Delivery.StopAsync(Session, reason, ct);
+            await Options.Work.CloseAsync(Session, state.UnchangedBy is { } by ? new Closing.Unchanged(Options.Actors.Get(by) ?? Actor.Anonymous) : new Closing.Declined(string.IsNullOrWhiteSpace(reason) ? "stopped" : reason), ct);
+            await WithdrawUnwantedAsync();
+            Append(new Released());
+        }
+        await FinishedAsync();
     }
 
     readonly HashSet<string> hearing = [];   // the `say` questions and `ask_part` parts this process waits on
@@ -929,7 +930,7 @@ internal sealed class Line(Lines owner, string id, CopyLease copy, FactLog<LineF
         if (!state.Over) await WithdrawUnwantedAsync();   // one a kill left between the line's fact and its withdrawal
         if (state.Stopped is not null) await ReleaseAsync(ct);
         else if (state.Landing is not null && state.Tip is null) await LandedAsync();
-        else if (state.Over) return;
+        else if (state.Over) { await FinishedAsync(); return; }
         else if (state.TransientEnd is not null) await TransientLookAsync();
         else if (state.Parts.Count == 0 || state.Open is not null && current is null || state.Waits == PlaceWait || Decider.Decide(state, Trigger.WordKept) is Decision.Reopen)
             await RecoverAsync();   // a part not yet opened, a restart's part, a wait for an account, or a word for a stopped turn: ask again
@@ -941,11 +942,11 @@ internal sealed class Line(Lines owner, string id, CopyLease copy, FactLog<LineF
         await WithGate(() => { Stalled(); return Task.CompletedTask; });
     });
 
-    /// <summary>A line found on disk: its run is watched again (a landed one until its copy is returned and tidied) and it is looked at once (a part this host did not
+    /// <summary>A line found on disk: its run is watched again (one that is over has nothing more to hear) and it is looked at once (a part this host did not
     /// start, a try or a reset due).</summary>
     public void Resume()
     {
-        if (State is { Over: false } or { Tidied: false }) Watch();
+        if (State is { Over: false }) Watch();
         _ = LookAsync(Life);
     }
 

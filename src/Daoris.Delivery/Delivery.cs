@@ -37,7 +37,7 @@ public sealed record DeliveryOptions(ICopies Copies, Func<RepoId, string> Locate
 
 /// <summary>Runs, one fact log each (nothing else is stored). Code acts on a run when something wakes it: a candidate submitted, a holder's answer,
 /// a timer on the bus (a broken answer's retry, a block looked at again), a stop, or the start's one look at each open run. It lands a candidate
-/// whose requirements all pass, under the line's land lease, and returns the copy of a run that landed or stopped; where it cannot, it writes why.
+/// whose requirements all pass, under the line's land lease, and takes or returns no copy (the session holds its own); where it cannot, it writes why.
 /// One act per run at a time; a wake while it acts acts once more after it.</summary>
 public sealed partial class Delivery : IDelivery, IDisposable
 {
@@ -72,7 +72,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
         clock = options.Clock ?? new SystemClock();
         held = options.Held ?? new HeldProcesses(Path.Combine(options.State, "processes"));
         folder = Path.Combine(options.State, "landings");
-        rows = new DeliveryRows(BuildRows, SendBackAsync, (id, by) => options.Permits.Holds(by, Acts.Close, options.Seats.PlaceOf(new RepoId(Fold(id).Taken.Repo))), clock);
+        rows = new DeliveryRows(BuildRows, SendBackAsync, (id, by) => options.Permits.Holds(by, Acts.Close, options.Seats.PlaceOf(new RepoId(Fold(id).Land.Repo))), clock);
         woken = options.Bus.Subscribe(new Subscriber("delivery", [WakeKind[..WakeKind.IndexOf('@')]], (told, _) =>
         {
             Wake(told.Subject);   // the act runs on its own: a check may take a quarter of an hour, past any handler's bound
@@ -89,40 +89,37 @@ public sealed partial class Delivery : IDelivery, IDisposable
 
     public IRowSource Rows => rows;
 
-    public async Task StartAsync(SessionId session, RepoId repo, CancellationToken ct)
+    public string LineOf(RepoId repo) => Declaration.At(options.Locate(repo)).Line;
+
+    public async Task LandAsync(SessionId session, RepoId repo, string commit, CancellationToken ct)
     {
         var id = session.Value;
-        if (Log(id).Read().FirstOrDefault().Fact is Taken) return;
-        var declaration = Declaration.At(options.Locate(repo));
-        var copy = await options.Copies.TakeAsync(new CopyRequest(repo, id, declaration.Line, id), ct);
-        Append(id, new Taken(repo.Value, id, id, declaration.Line, copy.Id, copy.Path));
-    }
-
-    public async Task SubmitAsync(SessionId run, string commit, CancellationToken ct)
-    {
-        var state = Fold(run.Value);
-        if (state.Stopped is not null || state.Landed is not null) throw new InvalidOperationException("the run has ended");
-        var (candidate, paths) = await Task.Run(() => Candidates.Describe(options.Locate(new RepoId(state.Taken.Repo)), state.Taken.Line, commit), ct);
+        var line = Log(id).Read().FirstOrDefault().Fact is Land land ? land.Line : LineOf(repo);
+        if (Log(id).Read().Count == 0) Append(id, new Land(repo.Value, line));   // the first candidate says what the act is for
+        var state = Fold(id);
+        if (state.Stopped is not null || state.Landed is not null) throw new InvalidOperationException("the landing has ended");
+        var (candidate, paths) = await Task.Run(() => Candidates.Describe(options.Locate(repo), state.Land.Line, commit), ct);
         if (state.Candidate?.Commit == candidate.Commit) return;
-        Append(run.Value, new Submitted(candidate, paths));
-        Withdraw(run.Value);   // what the run asked about the candidate before is no longer wanted
-        lock (sync) rechecks.Remove(run.Value);
-        Due(run.Value, clock.Now);   // the candidate wakes its run
+        Append(id, new Submitted(candidate, paths));
+        Withdraw(id);   // what the run asked about the candidate before is no longer wanted
+        lock (sync) rechecks.Remove(id);
+        Due(id, clock.Now);   // the candidate wakes its run
     }
 
     public async Task StopAsync(SessionId run, string reason, CancellationToken ct)
     {
+        if (Log(run.Value).Read().Count == 0) return;   // a session that never committed has no landing
         var state = Fold(run.Value);
         if (state.Stopped is null && state.Landed is null) Append(run.Value, new Stopped(reason));
         lock (sync) { if (stops.TryGetValue(run.Value, out var running)) running.Cancel(); }   // ends the check's process tree, or the reader
-        await ActAsync(run.Value, ct);   // an act in flight acts once more when what it runs has ended, and returns the copies
+        await ActAsync(run.Value, ct);   // an act in flight acts once more when what it runs has ended
     }
 
     /// <summary>The requirement of the red the owner's stop of a run writes.</summary>
     public const string OwnerStop = "stopped";
 
     /// <summary>A press that stops a run, by whoever pressed it: its candidate goes back to its builder as a red naming who stopped it, what proves or lands it ends, and what it asked is withdrawn. The run
-    /// waits on Build for the next candidate; only the line's own stop ends the run.</summary>
+    /// goes on with the session's next commit; only the line's own stop ends the run.</summary>
     async Task SendBackAsync(string id, Actor by, CancellationToken ct)
     {
         if (Fold(id) is { Stopped: null, Landed: null, Red: null, Candidate: { } candidate })
@@ -200,7 +197,6 @@ public sealed partial class Delivery : IDelivery, IDisposable
         try
         {
             var state = Fold(id);
-            if (state.Freed) return;
             Withdraw(id);   // superseded, or a kill came between the new candidate and the end of what was asked of the old
             if (state.Stopped is null && state.Landed is null && state.Candidate is not null)
             {
@@ -217,17 +213,14 @@ public sealed partial class Delivery : IDelivery, IDisposable
                         state = Fold(id);
                         step = Step.Land;
                         if (state.Stopped is null && Denies(id, state)) Append(id, new Stopped("a rule denies landing these paths"));   // the rule may have changed during the proof
-                        else if (state.Stopped is null && Judgement.Of(state, Requirements(state)).Step == Step.Land) await LandAsync(id, state, linked.Token);
+                        else if (state.Stopped is null && Judgement.Of(state, Requirements(state)).Step == Step.Land) await LandCandidateAsync(id, state, linked.Token);
                     }
                 }
-                catch (OperationCanceledException) when (stop.IsCancellationRequested && !ct.IsCancellationRequested) { }   // stopped: Return follows
+                catch (OperationCanceledException) when (stop.IsCancellationRequested && !ct.IsCancellationRequested) { }   // stopped
                 finally { lock (sync) stops.Remove(id); }
             }
-            state = Fold(id);
-            if (state.Landed is null && state.Stopped is null) return;
+            if (Fold(id) is { Landed: null, Stopped: null }) return;
             Withdraw(id);   // a landing or a stop in this act ends what it still had asked
-            step = state.Stopped is null ? Step.Return : Step.Stopped;
-            await ReturnAsync(id, state, ct);
         }
         catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)   // a cancellation not of the unit's end is a fault too
         {
@@ -265,14 +258,6 @@ public sealed partial class Delivery : IDelivery, IDisposable
         int n;
         lock (sync) n = rechecks[id] = rechecks.GetValueOrDefault(id) + 1;
         Due(id, clock.Now + Judgement.Delays[Math.Min(n, Judgement.Delays.Length) - 1]);
-    }
-
-    async Task ReturnAsync(string id, RunState run, CancellationToken ct)
-    {
-        var copy = new CopyLease(run.Taken.CopyId, new RepoId(run.Taken.Repo), run.Taken.Branch, run.Taken.CopyPath);
-        try { await options.Copies.ReturnAsync(copy, ct); }
-        catch (CopyRefusedException e) when (e.Reason.Key == CopyRefusedException.NotHeld) { }   // freed before a restart cut the fact short
-        Append(id, new Returned());
     }
 
     /// <summary>The land lease's kind for a line, the repository and the line told apart. It names a file in the lease store, so each part
@@ -314,18 +299,18 @@ public sealed partial class Delivery : IDelivery, IDisposable
     IReadOnlyList<Need> Requirements(RunState run)
     {
         IReadOnlyList<Need> declared;
-        try { declared = Declaration.At(options.Locate(new RepoId(run.Taken.Repo))).Requirements; }
+        try { declared = Declaration.At(options.Locate(new RepoId(run.Land.Repo))).Requirements; }
         catch (DeclarationRefused) { return [new Need(Declaration.File)]; }   // a declaration refused holds this run alone: a requirement nothing meets, its sentence the block's
-        return run.Candidate is null || options.Reviews.Resolver(new RepoId(run.Taken.Repo), run.Taken.Line, run.Paths) is not { } role || declared.Any(n => n.Name == role) ? declared : [.. declared, new Need(role, Review: true)];   // a denial is a requirement nothing meets, so no look lands it
+        return run.Candidate is null || options.Reviews.Resolver(new RepoId(run.Land.Repo), run.Land.Line, run.Paths) is not { } role || declared.Any(n => n.Name == role) ? declared : [.. declared, new Need(role, Review: true)];   // a denial is a requirement nothing meets, so no look lands it
     }
 
     /// <summary>Whether a rule denies landing this run's paths, asked with the run and its candidate as the subject: the check writes one fact for each subject and rule, wherever it is first acted on.</summary>
-    bool Denies(string id, RunState run) => options.Reviews.Resolver(new RepoId(run.Taken.Repo), run.Taken.Line, run.Paths, once: $"{id}/{run.Candidate!.Commit}") == IReviews.Denied;
+    bool Denies(string id, RunState run) => options.Reviews.Resolver(new RepoId(run.Land.Repo), run.Land.Line, run.Paths, once: $"{id}/{run.Candidate!.Commit}") == IReviews.Denied;
 
     /// <summary>The agent of a reading, for the rows: its ender's, else (still open) the one now seated for its role.</summary>
     Func<RequestState, string?> AgentOf(RunState run) => state =>
         state.End is { } end ? options.Actors.Get(end.By)?.Agent
-        : state.Asked.Answerer.StartsWith("role:", StringComparison.Ordinal) ? options.Seats.Of(state.Asked.Answerer["role:".Length..], new RepoId(run.Taken.Repo))?.Agent : null;
+        : state.Asked.Answerer.StartsWith("role:", StringComparison.Ordinal) ? options.Seats.Of(state.Asked.Answerer["role:".Length..], new RepoId(run.Land.Repo))?.Agent : null;
 
     const int TailBytes = 16 * 1024;
 
@@ -350,13 +335,8 @@ public sealed partial class Delivery : IDelivery, IDisposable
         return new Row($"{requirement.Id}/output", "output", 0, Text.Written(string.Join('\n', tail)), null, RowState.Idle, null, null, null, [], new Evidence("read", log.LastWriteTimeUtc, null), [], Shape.Well, quest);
     }
 
-    /// <summary>The quest a run delivers, or null where the holder of a lease is no run of this unit.</summary>
-    string? QuestOf(string? run)
-    {
-        if (run is null) return null;
-        try { return Fold(run).Taken.Quest; }
-        catch (InvalidOperationException) { return null; }
-    }
+    /// <summary>The session whose landing holds a lease, or null where its holder is no landing of this unit.</summary>
+    string? HolderLanding(string? holder) => holder is not null && Log(holder).Read().FirstOrDefault().Fact is Land ? holder : null;
 
     /// <summary>Whether a run's row has left the window (it finished more than a day ago), as the last build of the rows found it: what was asked about the run
     /// leaves with it.</summary>
@@ -372,17 +352,17 @@ public sealed partial class Delivery : IDelivery, IDisposable
         {
             RunState run;
             try { run = Fold(id); }
-            catch (InvalidOperationException) { continue; }   // a log with no copy taken is not a run
-            if (run.Freed && clock.Now - run.FreedAt > Finished && left.Add(id)) continue;
-            var queue = options.Leases.Of(LandKind(run.Taken.Repo, run.Taken.Line));
+            catch (InvalidOperationException) { continue; }   // a log with no Land is not a landing
+            if ((run.Landed is not null || run.Stopped is not null) && clock.Now - (run.Stopped is null ? run.LandedAt : run.StoppedAt) > Finished && left.Add(id)) continue;
+            var queue = options.Leases.Of(LandKind(run.Land.Repo, run.Land.Line));
             var place = queue.FirstOrDefault(v => v.Holder == id)?.Place ?? 0;
             var requirements = Requirements(run);
             var children = DeliveryRows.Requirements(id, run, requirements, AgentOf(run), options.Actors.Describe);
-            var outputs = children.Select(c => (c, Output: CheckOutput(id, c, run.Taken.Quest))).ToList();
+            var outputs = children.Select(c => (c, Output: CheckOutput(id, c, id))).ToList();
             children = [.. outputs.Select(o => o.Output is null ? o.c : o.c with { Children = [o.Output.Id] })];
             var judged = Judgement.Of(run, requirements);
             built.Add(DeliveryRows.Describe(id, run, judged, place, children));
-            if (DeliveryRows.Wait(id, run, judged, place > 0 ? QuestOf(queue.FirstOrDefault(v => v.Place == place - 1)?.Holder) : null, place) is { } wait) built.Add(wait);
+            if (DeliveryRows.Wait(id, judged, place > 0 ? HolderLanding(queue.FirstOrDefault(v => v.Place == place - 1)?.Holder) : null, place) is { } wait) built.Add(wait);
             built.AddRange(children);
             built.AddRange(outputs.Select(o => o.Output).OfType<Row>());
             built.AddRange(DeliveryRows.Actors(id, run, requirements, AgentOf(run)));

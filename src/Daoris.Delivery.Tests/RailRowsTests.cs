@@ -28,7 +28,7 @@ public class RailRowsTests
         Assert.Contains(requirements, r => r.Id == "run-1/checks" && r.Offers("stop"));   // the open gate offers its stop; a requirement nothing runs for offers none
         Assert.DoesNotContain(requirements, r => r.Id == "run-1/reader" && r.Offers("stop"));
         var process = Assert.Single(actors);
-        Assert.Equal(("process", Shape.Agent, RowState.Working, "quest", "checks"), (process.Kind, process.Shape, process.State, process.Subject, process.Title.Authored));
+        Assert.Equal(("process", Shape.Agent, RowState.Working, "run-1", "checks"), (process.Kind, process.Shape, process.State, process.Subject, process.Title.Authored));
         Assert.True(process.Offers("stop"));
         var reader = Assert.Single(read1);
         Assert.Equal(("reader", RowState.Done, "stub-quiet", "stub-large"), (reader.Kind, reader.State, reader.Title.Authored, reader.Evidence.Tier));

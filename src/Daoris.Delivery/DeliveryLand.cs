@@ -22,9 +22,9 @@ public sealed partial class Delivery
     /// <summary>What proving a merge result came to: the result proved, or the conflict that made no result; both null where nothing may land now.</summary>
     sealed record Merged(MergeResult? Proved, Conflict? Conflict = null);
 
-    async Task LandAsync(string id, RunState run, CancellationToken ct)
+    async Task LandCandidateAsync(string id, RunState run, CancellationToken ct)
     {
-        var declaration = Declaration.At(options.Locate(new RepoId(run.Taken.Repo)));
+        var declaration = Declaration.At(options.Locate(new RepoId(run.Land.Repo)));
         if (declaration.Route is { } route)
         {
             await RouteAsync(id, run, declaration, route, ct);
@@ -42,12 +42,12 @@ public sealed partial class Delivery
     /// <summary>Lands under the line's lease; returns the conflict where the tries are spent and someone must decide.</summary>
     async Task<Conflict?> LandOnLineAsync(string id, RunState run, CancellationToken ct)
     {
-        var repo = new RepoId(run.Taken.Repo);
-        var line = run.Taken.Line;
+        var repo = new RepoId(run.Land.Repo);
+        var line = run.Land.Line;
         var kind = LandKind(repo.Value, line);
         var asked = run.Candidate!.Commit;
         if (run.Block is null && options.Leases.Of(kind).Count > 0) Block(id, new Blocked(Step.Land, "lease", "", []));   // when the wait begins
-        await using var lease = await options.Leases.TakeAsync(kind, 1, id, run.Taken.Quest, id, ct, queued: rows.Refresh);   // the wait row stands once the run is in the queue
+        await using var lease = await options.Leases.TakeAsync(kind, 1, id, id, id, ct, queued: rows.Refresh);   // the wait row stands once the run is in the queue
 
         // What a restart, a stop or a new submit did while this look waited: only the candidate that was judged ready goes on.
         run = Fold(id);
@@ -111,10 +111,10 @@ public sealed partial class Delivery
     /// state that says nothing was done performs again then, never at once, so a route that keeps refusing is asked once a recheck.</summary>
     async Task RouteAsync(string id, RunState run, Declaration declaration, string route, CancellationToken ct)
     {
-        var (repo, commit) = (new RepoId(run.Taken.Repo), run.Candidate!.Commit);
+        var (repo, commit) = (new RepoId(run.Land.Repo), run.Candidate!.Commit);
         var key = $"{id}/{commit}";
-        await options.Copies.FetchLineAsync(repo, run.Taken.Line, ct);   // a line that diverged from origin's is a block that says so
-        var proof = await options.Copies.IsOnAsync(repo, commit, run.Taken.Line, ct, declaration.Generated);
+        await options.Copies.FetchLineAsync(repo, run.Land.Line, ct);   // a line that diverged from origin's is a block that says so
+        var proof = await options.Copies.IsOnAsync(repo, commit, run.Land.Line, ct, declaration.Generated);
         if (proof.Answer == Landing.Landed)
         {
             Append(id, new Landed(proof.LineTip, run.Routing?.Tip));   // read from where the route was last asked; a decision still asked is withdrawn
@@ -145,7 +145,7 @@ public sealed partial class Delivery
             {
                 var gone = $"{route} says what it did under {key} was abandoned: {said.Words}";
                 Block(id, new Blocked(Step.Land, "abandoned", gone, []));
-                await DecideAsync(id, new Deciding("supervisor", "", commit, run.Taken.Line, "", [], gone), gone,
+                await DecideAsync(id, new Deciding("supervisor", "", commit, run.Land.Line, "", [], gone), gone,
                     "the builder is sent back to revise the change and submit it again, which the route performs anew", "the run stops with this as its reason, and its copy is saved and freed", ct);
                 return;
             }
@@ -162,10 +162,10 @@ public sealed partial class Delivery
         var remote = await options.Copies.RemoteAsync(repo, ct);   // one that cannot be read is a block that says why, never a guess
         if (kind == RouteCall.Perform)
         {
-            if (declaration.Push) await options.Copies.PushAsync(repo, run.Taken.Branch, ct);
+            if (declaration.Push) await options.Copies.PushAsync(repo, id, ct);
             Append(id, new Routed(route, commit, kind, Tip: proof.LineTip));
         }
-        var request = routes.Ask(kind, new RouteCall(route, repo.Value, run.Taken.Branch, run.Taken.Line, commit, key, remote), id, self, clock.Now + RouteDeadline);
+        var request = routes.Ask(kind, new RouteCall(route, repo.Value, id, run.Land.Line, commit, key, remote), id, self, clock.Now + RouteDeadline);
         Append(id, new Routed(route, commit, kind, request, proof.LineTip));
         Block(id, new Blocked(Step.Land, "route", kind == RouteCall.Perform ? $"asked {route} to land it" : $"asked {route} what became of what it did under {key}", []));
         WakeAtEnd(id, request);
@@ -186,15 +186,15 @@ public sealed partial class Delivery
     bool Standing(string id, string asked) => Fold(id) is { Stopped: null, Red: null } now && now.Candidate?.Commit == asked;   // a red (the owner's stop among them) sent it back
 
     /// <summary>Whether the candidate may land: the checks passed on its own tree, and where the line moved so that the merge makes another tree,
-    /// they pass on that tree too, in a copy of its own. A red there sends the run back to Build; a check that gives no answer is a block its recheck looks at again.
+    /// they pass on that tree too, in a copy of its own. A red there ends the act for the candidate; a check that gives no answer is a block its recheck looks at again.
     /// Returns the merge result proved, whose line tip is the one it must land on, or the conflict;
     /// neither where nothing may land now.</summary>
     async Task<Merged> ProvedAsMergedAsync(string id, RunState run, Declaration declaration, CancellationToken ct)
     {
-        var repo = new RepoId(run.Taken.Repo);
+        var repo = new RepoId(run.Land.Repo);
         var asked = run.Candidate!;
-        var merged = await options.Copies.MergeResultAsync(repo, asked.Commit, run.Taken.Line, ct, declaration.Generated);
-        if (merged.Commit.Length == 0) return new Merged(null, Conflicted(id, asked.Commit, run.Taken.Line, merged.LineTip, merged.ConflictPaths));
+        var merged = await options.Copies.MergeResultAsync(repo, asked.Commit, run.Land.Line, ct, declaration.Generated);
+        if (merged.Commit.Length == 0) return new Merged(null, Conflicted(id, asked.Commit, run.Land.Line, merged.LineTip, merged.ConflictPaths));
         if (merged.Tree == asked.Tree) return new Merged(merged);   // the line's moves are in the candidate already, or the candidate is on its tip
 
         await using var copy = new ProveCopy(options.Copies, repo, "prove/" + id, id + ":merge");
@@ -214,8 +214,8 @@ public sealed partial class Delivery
                 if (now.Stopped is not null || now.Red is not null || now.Candidate?.Commit != asked.Commit) return new Merged(null);   // its request is withdrawn
                 options.Bus.End(request, result.Outcome, result.Findings ?? "", options.Self, result.Tier);
                 if (result.Outcome == Outcome.Red)
-                    Append(id, new Red(check.Name, $"{check.Name} fails on the merge with '{run.Taken.Line}' (at {merged.LineTip[..8]}), though it passed on the change alone:\n{result.Findings}", asked.Commit, Moved: result.Moved));
-                else if (result.Outcome != Outcome.Pass) Block(id, new Blocked(Step.Land, "fault", $"{check.Name} gave no answer on the merge with '{run.Taken.Line}': {result.Outcome}", []));
+                    Append(id, new Red(check.Name, $"{check.Name} fails on the merge with '{run.Land.Line}' (at {merged.LineTip[..8]}), though it passed on the change alone:\n{result.Findings}", asked.Commit, Moved: result.Moved));
+                else if (result.Outcome != Outcome.Pass) Block(id, new Blocked(Step.Land, "fault", $"{check.Name} gave no answer on the merge with '{run.Land.Line}': {result.Outcome}", []));
             }
             if (result.Outcome != Outcome.Pass) return new Merged(null);
             run = Fold(id);
@@ -250,7 +250,7 @@ public sealed partial class Delivery
     /// question as a fact (`Deciding`).</summary>
     async Task DecideAsync(string id, Deciding asking, string why, string ifYes, string ifNo, CancellationToken ct)
     {
-        var request = await options.Reviews.AskAsync(new SessionId(id), new RepoId(Fold(id).Taken.Repo), asking.Commit, asking.Role, why, ct, ifYes, ifNo, IReviews.Land, makers: Makers(id));
+        var request = await options.Reviews.AskAsync(new SessionId(id), new RepoId(Fold(id).Land.Repo), asking.Commit, asking.Role, why, ct, ifYes, ifNo, IReviews.Land, makers: Makers(id));
         if (!Standing(id, asking.Commit))   // the run moved on while it was asked: the question is about what no longer is
         {
             options.Bus.End(request, Outcome.Refused, Withdrawn, options.Self, evidence: Withdrawn);

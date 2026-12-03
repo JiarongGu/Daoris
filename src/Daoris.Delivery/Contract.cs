@@ -9,20 +9,19 @@ namespace Daoris.Delivery;
 public sealed record Candidate(string Commit, string Tree, string Change);
 
 [JsonConverter(typeof(JsonStringEnumConverter))]
-public enum Step { Build, Prove, Land, Return, Done, Stopped }
+public enum Step { Prove, Land, Red, Done, Stopped }
 
-/// <summary>What a run waits on, since when and until when. On is a code: `builder`, `requirement:&lt;name&gt;`, `code`, `lease`,
+/// <summary>What a landing waits on, since when and until when. On is a code: `requirement:&lt;name&gt;`, `code`, `lease`,
 /// `conflict`, `git`, `push`, `route` or `fault`.</summary>
 public sealed record Waiting(Step Step, string On, DateTimeOffset Since, DateTimeOffset? Deadline, string? NextAct);
 
 public interface IDelivery
 {
-    /// <summary>Takes a copy (waiting in Copies' queue) on the declared line, then opens the session's landing, named by the session's id, which is also the branch and the copy's holder; so a start heard again
-    /// (a host that ended between this and the line it starts) is the one there is, and no second copy is taken.</summary>
-    Task StartAsync(SessionId session, RepoId repo, CancellationToken ct);
-    /// <summary>The builder's commit: the only way a candidate arrives.</summary>
-    Task SubmitAsync(SessionId run, string commit, CancellationToken ct);
-    /// <summary>Ends the run and has its copy saved and freed.</summary>
+    /// <summary>The line the repository declares: the one the session's copy is taken on, and its commits land on. Refused where the declaration is.</summary>
+    string LineOf(RepoId repo);
+    /// <summary>The session's commit: the only way a candidate arrives. The first writes the landing's `Land`; the same commit again is the one there is. The session's id is the landing's name, the branch and the copy's holder.</summary>
+    Task LandAsync(SessionId session, RepoId repo, string commit, CancellationToken ct);
+    /// <summary>Ends the landing; a session that never committed has none, and nothing happens. Delivery never takes or returns a copy.</summary>
     Task StopAsync(SessionId run, string reason, CancellationToken ct);
     /// <summary>Pure over the run's facts and the repository's declaration.</summary>
     Waiting Judge(SessionId run);
@@ -31,8 +30,8 @@ public interface IDelivery
     /// <summary>Acts once at each open run where code is the waited party, or appends why it could not: the start's look. After it a run is acted on
     /// when something wakes it (a candidate, a holder's answer, a bus timer, a stop).</summary>
     Task LookAsync(CancellationToken ct);
-    /// <summary>The builder's `run_check`: a check the line declares, by name, run in the run's copy with its declared command, ended at the timeout.</summary>
-    Task<Ran> CheckAsync(SessionId run, string name, TimeSpan timeout, CancellationToken ct);
+    /// <summary>The builder's `run_check`: a check the line declares, by name, run in the path the session passes (its copy) with its declared command, ended at the timeout. It writes nothing of the landing.</summary>
+    Task<Ran> CheckAsync(SessionId session, RepoId repo, string copyPath, string name, TimeSpan timeout, CancellationToken ct);
     /// <summary>Kind `run` (09-rows.md).</summary>
     IRowSource Rows { get; }
 }
