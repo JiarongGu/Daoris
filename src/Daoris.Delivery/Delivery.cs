@@ -55,7 +55,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
     readonly string folder;
     readonly DeliveryRows rows;
     readonly object sync = new();
-    readonly Dictionary<string, FactLog<RunFact>> logs = [];
+    readonly System.Collections.Concurrent.ConcurrentDictionary<string, FactLog<RunFact>> logs = new();   // read without `sync`: the rows build reads logs while an act holds `sync` and appends, which refreshes the rows
     readonly Dictionary<string, CancellationTokenSource> stops = [];   // what ends the check or reader a look is running for a run
     readonly Dictionary<string, Acting> acting = [];   // the runs an act is carrying out now
     readonly HashSet<string> waiting = [];   // each request (a route's, a review's) whose end is waited on
@@ -282,7 +282,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
 
     FactLog<RunFact> Log(string id)
     {
-        lock (sync) return logs.TryGetValue(id, out var log) ? log : logs[id] = new FactLog<RunFact>(folder, id, clock);
+        return logs.GetOrAdd(id, i => new FactLog<RunFact>(folder, i, clock));
     }
 
     RunState Fold(string id) => RunState.Of(Log(id).Read().Select(e => (e.At, e.Fact)), Lookup);
