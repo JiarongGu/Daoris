@@ -39,9 +39,11 @@ sealed class Questions
     readonly IActors actors;
     readonly Bus bus;
     readonly Actor self;
+    readonly IPermits permits;
 
-    public Questions(string home, IClock clock, IActors actors, Bus bus, Actor self)
+    public Questions(string home, IClock clock, IActors actors, Bus bus, Actor self, IPermits permits)
     {
+        this.permits = permits;
         this.actors = actors;
         this.bus = bus;
         this.self = self;
@@ -261,9 +263,9 @@ sealed class Questions
         using var _ = await locks.LockAsync("questions", Wait, ct);
         var q = States().FirstOrDefault(s => s.Id == id.Value) ?? throw WorkWords.Refuse($"no question {id.Value}", WorkWords.RefusedQuestion);
         if (q.Answer is not null || q.Taken) throw WorkWords.Refuse($"{id.Value} is answered or withdrawn", WorkWords.RefusedAnswered);
-        if (by.Kind != ActorKind.Owner)
+        if (!permits.Holds(by, Acts.Answer, Casting.Normalize(q.Asked.Place)))
         {
-            if (q.Held != "role") throw WorkWords.Refuse("only the owner's channel answers this", WorkWords.RefusedOwnerOnly);
+            if (q.Held != "role") throw WorkWords.NoPermission(Acts.Answer);
             // One predicate (Separation): an answer counts only from a session that is neither the asker's nor a maker's of the work judged.
             // An id this home never minted cannot be checked, so it refuses rather than passes.
             var excluded = new[] { q.Asked.AskerActor }.Concat(q.Asked.Makers ?? []).OfType<string>().Select(m => actors.Get(m) ?? throw WorkWords.Refuse($"{m} is not an actor of this home", WorkWords.RefusedOwnWork)).ToList();
@@ -271,7 +273,7 @@ sealed class Questions
                 throw WorkWords.Refuse("the asker and the sessions that made the work do not answer this question", WorkWords.RefusedOwnWork);
             if (q.Session != by.Id) throw WorkWords.Refuse("no holder was started as this actor for the question", WorkWords.RefusedUnbound);
         }
-        Settle(q, outcome, words, by, by.Kind == ActorKind.Owner ? null : tier, Cite(q.Last), reason);   // the owner is no model: no tier; an agent that told none, none (its card says so in words)
+        Settle(q, outcome, words, by, tier, Cite(q.Last), reason);   // the tier the answerer told: none from a press, and from an agent that told none, none (its card says so in words)
     }
 
     /// <summary>The answer, then the request it stood at ended with it and the deadline's timer cancelled: every wait on the question ends.</summary>

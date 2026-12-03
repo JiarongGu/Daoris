@@ -104,7 +104,7 @@ public sealed class Intake : IDisposable
         {
             var place = seats.PlaceOf(new RepoId(piece.Repo!));
             if (work.QuestionsAbout(ask.Value).Any(q => q.Asked.Routing is { } w && w.Title == piece.Title && w.Repo == piece.Repo)) continue;
-            if (piece.Repo == routing.Named || work.Actors.Get(answer.By) is { Kind: ActorKind.Owner } || work.Access.Decide(Call.Of(Call.Part, place, answer.By, Role)) is not { Effect: not Effect.Allow } decision) { now.Add(piece); continue; }
+            if (piece.Repo == routing.Named || work.Actors.Get(answer.By) is { } answerer && work.Access.Holds(answerer, Acts.Answer, place) || work.Access.Decide(Call.Of(Call.Part, place, answer.By, Role)) is not { Effect: not Effect.Allow } decision) { now.Add(piece); continue; }
             if (decision.Effect == Effect.Deny) continue;   // denied: the piece is not published, and nobody is asked
             var owner = decision.Resolver == Gate.Owner;
             var question = new Question($"{asked.Asker}/{piece.Title}", "none", owner ? null : decision.Resolver, owner, $"Publish a piece of the ask in {piece.Repo}, a repository the owner did not name: {piece.Title}",

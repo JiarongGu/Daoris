@@ -47,7 +47,7 @@ public class SettingsTests
     [Fact]
     public async Task The_language_switched_is_in_every_snapshot_and_the_settings_list_and_page_show_it()
     {
-        using var service = new ViewService(Grants.Gate(), [], Scratch(), new Clock(), _ => { }, Lexicon.Of([typeof(ViewService).Assembly]));
+        using var service = new ViewService(new FakePermits(), [], Scratch(), new Clock(), _ => { }, Lexicon.Of([typeof(ViewService).Assembly]));
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         Dictionary<string, Row> rows;
         while (true)

@@ -41,7 +41,7 @@ public sealed class HostRuntime : IAsyncDisposable
             listening = Said("pipe", ListenAsync(home.Pipe, verbs, log, life.Token));
             owner = new OwnerRows(home, units, verbs, new SystemClock(), openFolder);
             desk = front = DeskTools.Open(home, units, verbs, setup, new SystemClock());
-            views = new ViewService([.. units.Sources, owner, setup, desk], home.Sub("views"), new SystemClock(), log.Write, Catalogues());
+            views = new ViewService(units.Work.Access, [.. units.Sources, owner, setup, desk], home.Sub("views"), new SystemClock(), log.Write, Catalogues());
             holding = Task.WhenAll(Said("bus", units.Bus.RunAsync(life.Token)), Said("holders", units.Holders.RunAsync(life.Token)));
             Seat = new Views.Seat(views, units.Actors.Owner);
         }

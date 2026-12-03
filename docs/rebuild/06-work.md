@@ -144,7 +144,7 @@ its inquiry as its own session and must be the one bound to the question.
   part (five at most; more are refused with the reason, never cut short), prefilled with the narrow suggestion Claude Code's
   "don't ask again" makes (a tool of subcommands' words to its subcommand, and the script a `run` names, then `*`; any other
   command exactly as asked), which the owner may widen; a part that runs another command or moves the shell's directory (`cd`,
-  `Set-Location`, `pushd`, `popd`), or holds a word no pattern can say, offers none. Only the owner's channel answers a card.
+  `Set-Location`, `pushd`, `popd`), or holds a word no pattern can say, offers none. A card is answered by a caller holding `answer` (root holds it; D397).
   An always is a yes, and only once the answer stands are its rules written, one a line (`rule.made`); an allow
   broader than any suggestion (a bare `*`, or one straight after a command) is said on the card (`work.answer.broad`), never
   refused. A harness rule's uses are counted in memory and written by the first use a minute or more past the policy's last write (any
@@ -152,11 +152,11 @@ its inquiry as its own session and must be the one bound to the question.
   policy's lock is held elsewhere, the count waits for the next write), and a restart loses at most that minute's uses; a Daoris act's evaluation counts none,
   being polled while rows are built. Settings lists the rules in one list, each labelled with its action, effect and place (made, by, last used and uses
   under it), with *Save* (the pattern as edited, a harness rule's), a menu (*Change the effect…*) setting each other effect (allowed, the owner,
-  a role cast at its place) and a held *Remove* (`rule.removed`), the owner's channel alone; a change is made of the policy's own
+  a role cast at its place) and a held *Remove* (`rule.removed`), a caller holding `configure` and `grant` (root holds them); a change is made of the policy's own
   copy of the rule (`rule.changed`), so its uses are counted once. Holders answer YES or NO only; the tidy that merges and
   drops rules comes with the assistant. Settings' *Roles* offers each builder casting row's harness mode (`mode/<place>/builder`: own, full, ask), the pick
   drops rules comes with the assistant. Settings' *Roles* offers each builder casting row's harness mode (`mode/<place>/builder`: own, full, ask), the pick
-  (the owner's channel alone) written to that row, `own` never written, and a change applying from the builder's next part; a holder of any other role answers read-only, so it has none.
+  (a caller holding `configure`) written to that row, `own` never written, and a change applying from the builder's next part; a holder of any other role answers read-only, so it has none.
 - A question to a role goes to its holder: Delivery's reader requirement and an intake agent both ask through here; the
   holder is resolved from the workspace's casting (a small declared table: role → agent kind and account rule), vacant
   when none (a holder that failed leaves it vacant, nobody above is asked in its place), then the final exit.

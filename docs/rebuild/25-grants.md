@@ -19,7 +19,7 @@ The owner's rule: there is no owner or guest, only whether you have the permissi
 
 | Act | Held to | Was |
 |---|---|---|
-| `operate` | press the seat's rows and type the console's verbs (anything but reading rows) | Host `Verbs.cs:35`, `ViewService.cs:231`, the assistant's desk `Desk.cs:100` |
+| `operate` | press the seat's rows and type the console's verbs (anything but reading rows) | Host `Verbs.cs:35`, `ViewService.cs:231`, the assistant's desk `Desk.cs:100` (the desk is reached only through the views' press, which asks for `operate`: its own check was the same one twice, and it keeps only a press with no caller) |
 | `configure` | press a setting: a machine's seat, a builder's mode, a rule's row | `SettingRows.cs:183,212,238` |
 | `grant` | write or remove a rule (bounded, below) | `Gate.cs:199` |
 | `answer` | answer a question that is not one's own to answer, and press its card | `Questions.cs:263`, `Work.cs:318`, `Intake.cs:108` |
@@ -58,4 +58,9 @@ the host's and the lines' own sentences), in English and Chinese, naming the act
 
 ## Size
 
-Measured, and the ceilings sit there; each is only the measured number.
+Measured, and the ceilings sit there: Kernel 2068 (`IPermits`, `Acts`), Access 341 / 443 (the held acts, `Holds`, the boundary and their tests), Work 2356 / 2055, Plugins 833 / 778, Lines 2934, Views tests 1431, Host tests 1096. Each is only the measured number.
+
+## Found and not converted
+
+- `Line.cs:667`, a hand-over of an account the owner picked, compares the speaker's name (`owner`) to say whose pick stands; it is a lock on a choice, not a permission, and stays until the picks are rules.
+- `Line.cs:882` words who answered a builder's `say` (the owner or the supervisor) by the answerer's id; it labels, never refuses.

@@ -27,8 +27,11 @@ public sealed class ViewService : IDisposable
     IReadOnlyList<Wait> unshown = [];   // the waits the last Announce found not yet shown: the shell's rows
     TaskCompletionSource pulse = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    public ViewService(IReadOnlyList<IRowSource> sources, string folder, IClock clock, Action<string> log, Lexicon words)
+    readonly IPermits permits;
+
+    public ViewService(IPermits permits, IReadOnlyList<IRowSource> sources, string folder, IClock clock, Action<string> log, Lexicon words)
     {
+        this.permits = permits;
         this.words = words;
         announcer = new Announcer(words);
         this.sources = [.. sources, new Preferences(folder, clock)];   // the owner's window preferences are this unit's own
@@ -225,10 +228,10 @@ public sealed class ViewService : IDisposable
         }
     }
 
-    /// <summary>A press: the owner's only; the row's own unit judges it and answers.</summary>
+    /// <summary>A press: a caller holding `operate`'s only; the row's own unit judges it and answers.</summary>
     public async Task<Answer> PressAsync(Actor by, Press press, CancellationToken ct)
     {
-        if (by.Kind != ActorKind.Owner) return new Answer(null, new Words("views.refused.channel"));
+        if (!permits.Holds(by, Acts.Operate)) return new Answer(null, new Words("views.refused.permission", new Dictionary<string, string> { ["act"] = Acts.Operate }));
         lock (gate)   // a press on a palette row is the press of the row's act that it names
             if (routes.Values.Select(r => r.GetValueOrDefault(press.RowId)).FirstOrDefault(t => t is not null) is { } target)
             {

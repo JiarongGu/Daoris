@@ -195,7 +195,7 @@ Measured: Access 298 / 252, and Work from 2731 / 1973 to 2387 / 1768 (on top of 
    stricter than Allow. Patterns.cs:163 today never matches, so an Owner statement there silently drops.
 5. **Root is never evaluated.** Delete the judgement of the owner's own `agent update` (Verbs.cs:140-144). Root's
    presses go through the channel check alone.
-6. **The channel check moves to the writes.** With accept gone, every direct write checks root's channel:
+6. **The check moves to the writes.** With accept gone, every direct write asks the gate (D397: `configure` for a setting, `grant` for a rule):
    - Settings presses check it, as `Mode` does (SettingRows.cs:183);
    - the console's `policy set` and `policy remove` carry `by` (Verbs.RunAsync already limits verbs to the seat);
    - `RuleAsync` checks it too.

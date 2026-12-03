@@ -19,7 +19,7 @@
   "views.status.moving": { "en": "{count} moving", "zh": "{count} 项进行中" },
   "views.status.accounts": { "en": "Accounts: {count}", "zh": "账号：{count}" },
   "views.region": { "en": "Region", "zh": "区域" },
-  "views.refused.channel": { "en": "Only the owner's own window presses", "zh": "只有所有者本人的窗口才能操作" },
+  "views.refused.permission": { "en": "You have no permission for {act}", "zh": "你没有「{act}」的权限" },
   "views.refused.row": { "en": "No such row", "zh": "没有这一行" },
   "views.refused.act": { "en": "That row does not offer that act", "zh": "该行不提供这个操作" },
   "views.refused.place": { "en": "That row is not on the place the window shows", "zh": "该行不在窗口当前显示的页面上" },

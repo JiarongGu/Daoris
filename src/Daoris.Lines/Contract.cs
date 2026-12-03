@@ -10,7 +10,7 @@ namespace Daoris.Lines;
 /// <summary>The quest's id.</summary>
 public sealed record LineId(string Value);
 
-/// <summary>Ordinary words ride the next turn's end; a `now` word stops the turn first, and only the owner's is one.</summary>
+/// <summary>Ordinary words ride the next turn's end; a `now` word stops the turn first, and only the word of a caller holding `operate` is one.</summary>
 public enum Level { Ordinary, Now }
 
 /// <summary>A line refused an act. Reason names why among that act's refusals (the window words it as `lines.refused.&lt;verb&gt;.&lt;reason&gt;` with Args);

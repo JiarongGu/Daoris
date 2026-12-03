@@ -63,7 +63,7 @@ sealed class Units : IDisposable
         Work = new WorkUnit(new WorkOptions(home.Sub("work"), Bus, clock, Actors) { Gone = run => Delivery?.Gone(run) == true, Machine = ([Desk.Role], Offers) });   // a run's ended questions leave with its row; the assistant is cast at the machine, by the Settings form
         Accounts.Changed += () => _ = Task.Run(Work.RefreshSettings);   // never inside the writer's call
         var seats = new Seats(Work, repo => $"machine/{repo.Value}");   // a repository's place, where its set-up casts its roles
-        Plugins = new PluginsUnit(new PluginOptions(home.Sub("plugins"), Bus, Actors, clock) { Log = log });
+        Plugins = new PluginsUnit(new PluginOptions(home.Sub("plugins"), Bus, Actors, clock, Work.Access) { Log = log });
         Delivery = new DeliveryUnit(new DeliveryOptions(Copies, locate, home.Sub("delivery/runs"), new Leases(new FileStore(home.Sub("delivery/leases")), clock), clock)
         {
             Agents = Fleet,

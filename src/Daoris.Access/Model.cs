@@ -30,9 +30,9 @@ public sealed record Decision(Effect Effect, string? Resolver, Rule? Rule, strin
     public const string Matched = "matched", Unmatched = "unmatched", Unknown = "unknown", Unreadable = "unreadable";
 }
 
-/// <summary>Why the policy would not write: the channel is not root's, the rule is malformed or names a rule that is gone, files on an act that names none, an empty pattern, or a policy
+/// <summary>Why the policy would not write: the caller has no permission to grant it, the rule is malformed or names a rule that is gone, files on an act that names none, an empty pattern, or a policy
 /// that cannot be read. The caller says it in its own words.</summary>
-public enum Refusal { Channel, Row, Gone, Paths, Field, Unreadable }
+public enum Refusal { Permission, Row, Gone, Paths, Field, Unreadable }
 
 public sealed class AccessRefusedException(Refusal reason, string message) : Exception(message)
 {

@@ -77,7 +77,7 @@ public class ToolchainVerbTests
         var anonymous = await home.RunAsync("agent", "update", "claude-code");
 
         Assert.Equal(1, anonymous.Exit);
-        Assert.Contains("seat", anonymous.Error);
+        Assert.Contains("no permission for operate", anonymous.Error);
         Assert.False(File.Exists(Path.Combine(home.Folder, "toolchain.json")) && home.Toolchain.Contains("1.0.0"));
     }
 }

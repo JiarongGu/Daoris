@@ -15,7 +15,7 @@ internal static class DeskWords
     public const string StartRolesWhen = "agents.desk.start.roles.when";
     public const string RefusedPayload = "agents.desk.refused.payload";
     public const string StartAskWhen = "agents.desk.start.ask.when";
-    public const string RefusedOwner = "agents.desk.refused.owner";
+    public const string RefusedPermission = "agents.desk.refused.permission";
     public const string StartAccount = "agents.desk.start.account";
     public const string RefusedNone = "agents.desk.refused.none";
     public const string RefusedBusy = "agents.desk.refused.busy";
@@ -97,7 +97,7 @@ public sealed class Desk : IRowSource, IDisposable
     /// <summary>A press is answered only where the channel it came through stood for the owner (`By`); the only one is the owner's words.</summary>
     public Task<Answer> PressAsync(Press press, CancellationToken ct)
     {
-        if (press.By is not { Kind: ActorKind.Owner } by) return Task.FromResult(Refuse(DeskWords.RefusedOwner));
+        if (press.By is not { } by) return Task.FromResult(Refuse(DeskWords.RefusedPermission));   // the press came through Views, which asked for `operate` of its caller
         lock (gate) return Task.FromResult(feed.Find(press.RowId) is not { } shown || !shown.Offers(press.Verb) ? Refuse(DeskWords.RefusedVerb) : Say(press, by));
     }
 

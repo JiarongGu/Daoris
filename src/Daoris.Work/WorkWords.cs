@@ -9,9 +9,9 @@ static class WorkWords
         NeedLanded = "work.need.landed", NeedLandedBare = "work.need.landed.bare", NeedUnchanged = "work.need.unchanged", NeedUnchangedBare = "work.need.unchanged.bare";
     public const string RefusedEmpty = "work.refused.empty", RefusedAsk = "work.refused.ask", RefusedQuest = "work.refused.quest",
         RefusedTitle = "work.refused.title", RefusedState = "work.refused.state", RefusedClosed = "work.refused.closed",
-        RefusedWord = "work.refused.word", RefusedReason = "work.refused.reason", RefusedChannel = "work.refused.channel",
+        RefusedWord = "work.refused.word", RefusedReason = "work.refused.reason", RefusedPermission = "work.refused.permission",
         RefusedRow = "work.refused.row", RefusedRule = "work.refused.rule", RefusedNoRule = "work.refused.norule", RefusedVerb = "work.refused.verb", RefusedField = "work.refused.field",
-        RefusedQuestion = "work.refused.question", RefusedAnswered = "work.refused.answered", RefusedOwnerOnly = "work.refused.owner-only",
+        RefusedQuestion = "work.refused.question", RefusedAnswered = "work.refused.answered",
         RefusedOwnWork = "work.refused.own-work", RefusedUnbound = "work.refused.unbound", RefusedActor = "work.refused.actor",
         RefusedNotOwners = "work.refused.not-owners", RefusedMoved = "work.refused.moved", RefusedVersion = "work.refused.version";
     public const string HolderOn = "work.holder.on";
@@ -34,6 +34,8 @@ static class WorkWords
 
     public static Words Say(string key, params (string Name, string Value)[] args) =>
         new(key, args.Length == 0 ? null : args.ToDictionary(a => a.Name, a => a.Value));
+
+    public static WorkRefusedException NoPermission(string act) => Refuse($"no permission for {act}", RefusedPermission, ("act", act));
 
     public static WorkRefusedException Refuse(string message, string key, params (string Name, string Value)[] args) =>
         new(Say(key, args), message);

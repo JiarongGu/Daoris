@@ -41,7 +41,7 @@ public sealed class Work : IWork, IDisposable
         actors = options.Actors ?? new Actors(Path.Combine(options.Home, "actors"), clock);
         self = actors.Mint(ActorKind.Job, null, false, new ActorScope("work"));   // what this unit writes on its own: a deadline's answer, a holder's failure
         Bus = options.Bus;
-        questions = new Questions(options.Home, clock, actors, Bus, self);
+        questions = new Questions(options.Home, clock, actors, Bus, self, policy);
         panel = new Panel(this, questions.Casting, clock);
         questionRows = new WorkRows("question", () => WorkRows.QuestionRows(WorkRows.Bounded(questions.States(), gone).Shown, actors.Describe, Own, Talk, Reviewers), PressQuestion);
         requests = new WorkRows("request", () => WorkRows.RequestRows(WorkRows.Bounded(questions.States(), gone).Shown, Bus.Request, actors.Describe, Own, Talk));
@@ -186,7 +186,7 @@ public sealed class Work : IWork, IDisposable
 
     public async Task CloseAsync(QuestId quest, Closing closing, CancellationToken ct)
     {
-        if (closing is Closing.Unchanged { By.Kind: not ActorKind.Owner }) throw WorkWords.Refuse("only the owner's Finish closes a quest with nothing landed", WorkWords.RefusedWord);
+        if (closing is Closing.Unchanged unchanged && !policy.Holds(unchanged.By, Acts.Close)) throw WorkWords.NoPermission(Acts.Close);   // nothing landed closes by a Finish alone
         try { await Changed(() => ledger.CloseAsync(quest, closing, ct)); }
         catch (WorkRefusedException e) when (e.Reason.Key == WorkWords.RefusedClosed && Bus.Find(Part, quest.Value) is { End: null } && Closed(quest, closing)) { }   // closed so already, its request not ended: the retry ends it
         Replied(quest);   // a part's asker is told how it ended
@@ -313,7 +313,7 @@ public sealed class Work : IWork, IDisposable
 
     public Gate Access => policy;
 
-    /// <summary>The owner's press on a question's row, from their channel alone: yes as pass, no as refused; a review's no is red, which sends the change back to its
+    /// <summary>A press on a question's row, from a caller holding `answer`: yes as pass, no as refused; a review's no is red, which sends the change back to its
     /// builder, as its holder's NO does. An "always" (offered only on a permission ask a rule may name) is a yes, then writes its rules, one a line of the card's field as
     /// the owner left it (the suggestions where it says none; five at most), each answered allow or by the role its
     /// verb names; an allow broader than any suggestion is said on the card, never refused.</summary>
@@ -321,10 +321,10 @@ public sealed class Work : IWork, IDisposable
     {
         var always = press.Verb.StartsWith(Policy.Always, StringComparison.Ordinal);
         if (press.Verb is not ("yes" or "no") && !always) return WorkWords.Say(WorkWords.RefusedVerb);   // never read as a "no"
-        if (press.By is not { Kind: ActorKind.Owner }) return WorkWords.Say(WorkWords.RefusedChannel);
         try
         {
             var id = new QuestionId(row.Id["question/".Length..]);
+            if (press.By is not { } by || !policy.Holds(by, Acts.Answer, Casting.Normalize(QuestionOf(id.Value)?.Asked.Place))) return WorkWords.Say(WorkWords.RefusedPermission, ("act", Acts.Answer));
             List<Rule> rules = [];
             if (always && QuestionOf(id.Value)?.Asked is { Suggestion: { } s } asked)
             {
@@ -335,12 +335,13 @@ public sealed class Work : IWork, IDisposable
                 if (lines.Length > Suggestion.Most)   // never cut short in silence: nothing is answered
                     throw WorkWords.Refuse($"at most {Suggestion.Most} rules at once", WorkWords.RuleMany, ("most", $"{Suggestion.Most}"), ("count", $"{lines.Length}"));
                 rules = [.. (lines.Length > 0 ? lines : s.Patterns).Select(Policy.Checked)
-                    .Select(pattern => new Rule(s.Role, Call.Run, pattern, place, null, role is null ? Effect.Allow : Effect.Ask, role, clock.Now, actors.Owner.Id))];
+                    .Select(pattern => new Rule(s.Role, Call.Run, pattern, place, null, role is null ? Effect.Allow : Effect.Ask, role, clock.Now, by.Id))];
             }
+            if (rules.FirstOrDefault(r => !policy.Grants(by, r)) is not null) return WorkWords.Say(WorkWords.RefusedPermission, ("act", Acts.Grant));   // before the answer stands, so a yes is never given half
             var outcome = press.Verb != "no" ? Outcome.Pass : QuestionOf(id.Value)?.Asked.ActKind == Answerers.Check ? Outcome.Red : Outcome.Refused;
             var broad = rules.Any(r => r.Effect == Effect.Allow && Policy.Broad(r.Pattern!));
-            await AnswerAsync(id, outcome, press.Verb, actors.Owner, null, broad ? "broad" : null, ct);
-            foreach (var rule in rules) await Policy.Written(policy.SetAsync(rule, actors.Owner, ct));   // only once the answer stands; one a part
+            await AnswerAsync(id, outcome, press.Verb, by, null, broad ? "broad" : null, ct);
+            foreach (var rule in rules) await Policy.Written(policy.SetAsync(rule, by, ct));   // only once the answer stands; one a part
             return null;
         }
         catch (WorkRefusedException e) { return e.Reason; }

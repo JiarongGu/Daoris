@@ -92,7 +92,7 @@ cast `ask`. This is today's behaviour, kept as the owner's answer to Q1 (D396).
 5. Deny refuses and names its rule; root's write is never refused.
 6. Each decision but a plain allow of a `run` is one `decided` fact; `Explain` writes none.
 7. An old `policy.json` (of `statements`) is unreadable: every call goes to the owner and Settings says so, never listing the starting rules as standing, until root's first write replaces it with the starting rules and that write; a reserved resolver in a file is unreadable too.
-8. Root writes a rule at once, one fact each; a channel that is not root's changes nothing; malformed rules are refused.
+8. Root writes a rule at once, one fact each; a caller without `grant` changes nothing (D397); malformed rules are refused.
 
 ## Size
 

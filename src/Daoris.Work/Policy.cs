@@ -1,4 +1,5 @@
 using Daoris.Access;
+using Daoris.Kernel;
 using Daoris.Kernel.Rows;
 
 namespace Daoris.Work;
@@ -34,9 +35,9 @@ static class Policy
     };
 
     /// <summary>The gate's refusal of a write, in this unit's words.</summary>
-    internal static WorkRefusedException Refused(AccessRefusedException e) => WorkWords.Refuse(e.Message, e.Reason switch
+    internal static WorkRefusedException Refused(AccessRefusedException e) => e.Reason == Refusal.Permission ? WorkWords.NoPermission(Acts.Grant) : WorkWords.Refuse(e.Message, e.Reason switch
     {
-        Refusal.Channel => WorkWords.RefusedChannel, Refusal.Paths => WorkWords.RefusedPaths, Refusal.Field => WorkWords.RefusedField, Refusal.Unreadable => WorkWords.Unreadable, Refusal.Gone => WorkWords.RefusedNoRule, _ => WorkWords.RefusedRule,
+        Refusal.Paths => WorkWords.RefusedPaths, Refusal.Field => WorkWords.RefusedField, Refusal.Unreadable => WorkWords.Unreadable, Refusal.Gone => WorkWords.RefusedNoRule, _ => WorkWords.RefusedRule,
     });
 
     /// <summary>A write to the gate, its refusal said in this unit's words.</summary>

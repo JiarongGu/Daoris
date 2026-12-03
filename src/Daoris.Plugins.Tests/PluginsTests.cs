@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Text.Json;
-using Daoris.Access;
 using Daoris.Kernel;
 using Daoris.Kernel.Rows;
 using Daoris.Kernel.Tests;
@@ -65,12 +64,12 @@ public class PluginsTests
         void Needs(string act, Action call) { var refused = Assert.Throws<PluginRefusedException>(call).Reason; Assert.Equal(("plugins.refused.permission", act), (refused.Key, refused.Args!["act"])); }
         Needs(Acts.PluginAccept, () => rig.Plugins.Add(source, helper));
         Assert.Empty(rig.Plugins.List());
-        await rig.Gate.SetAsync(new Rule("assistant", Acts.PluginAccept, null, "machine", null, Effect.Allow, null, default, ""), rig.Owner, Rig.Bound);
+        rig.Permits.Give(helper, Acts.PluginAccept);
         var added = rig.Plugins.Add(source, helper);
         Needs(Acts.PluginAccept, () => rig.Plugins.Update("stub", Actor.Anonymous));
-        Needs(Acts.PluginAccept, () => rig.Plugins.Accept("stub", "d", helper with { Role = "other" }));
+        Needs(Acts.PluginAccept, () => rig.Plugins.Accept("stub", "d", rig.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("other"))));
         Needs(Acts.PluginSwitch, () => rig.Plugins.Switch("stub", true, helper, added.Granted));
-        await rig.Gate.SetAsync(new Rule("assistant", Acts.PluginSwitch, null, "machine", null, Effect.Allow, null, default, ""), rig.Owner, Rig.Bound);
+        rig.Permits.Give(helper, Acts.PluginSwitch);
         rig.Plugins.Switch("stub", true, helper, added.Granted);
         Assert.True(rig.Plugins.Get("stub")!.On);
     }
@@ -387,7 +386,7 @@ public class PluginsTests
         rig.Plugins.Add(source, rig.Owner);
         var row = await rig.Row("stub");
         File.WriteAllText(Path.Combine(source, "plugin.json"), Rig.Manifest("ok", "2.0.0", """[ { "name": "land" }, { "name": "release" } ]"""));
-        await using (var cli = new Plugins(new PluginOptions(rig.Sub("plugins"), rig.Bus, rig.Actors, rig.Reads, rig.Gate)))   // the command line: another process over the same folder
+        await using (var cli = new Plugins(new PluginOptions(rig.Sub("plugins"), rig.Bus, rig.Actors, rig.Reads, rig.Permits)))   // the command line: another process over the same folder
             cli.Accept("stub", cli.Update("stub", rig.Owner).Digest, rig.Owner);
 
         var refused = (await rig.Plugins.Rows.PressAsync(new Press(row.Id, "on", null, row.Version, rig.Owner), Rig.Bound)).Refusal;
@@ -513,8 +512,7 @@ sealed class Rig : IAsyncDisposable
     public readonly HoldingClock Reads;
     public readonly Actors Actors;
     public readonly Bus Bus;
-    public Gate Gate => gate ??= new Gate(Sub("access"), Clock);
-    Gate? gate;
+    public readonly FakePermits Permits = new();
     public readonly List<string> Logged = [];
     public Plugins Plugins;
 
@@ -533,7 +531,7 @@ sealed class Rig : IAsyncDisposable
         Bus.Attach("unit", publicFacts);
     }
 
-    Plugins Open() => new(shape(new PluginOptions(Sub("plugins"), Bus, Actors, Reads, Gate) { Log = words => { lock (Logged) Logged.Add(words); } }));
+    Plugins Open() => new(shape(new PluginOptions(Sub("plugins"), Bus, Actors, Reads, Permits) { Log = words => { lock (Logged) Logged.Add(words); } }));
 
     /// <summary>The unit opened again over the same folders, as a start of the host opens it.</summary>
     public async Task Restart()

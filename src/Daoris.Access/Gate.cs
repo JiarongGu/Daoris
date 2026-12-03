@@ -14,11 +14,11 @@ sealed record PolicyFact(string Type, Rule? Old = null, Rule? New = null, string
 
 /// <summary>The gate (D394, D396; XACML's decision point, Cedar's authorizer), IAM's shape: rules of a role, an act, a place, paths and an effect; one evaluation whose combining
 /// algorithm is strictest-wins (allow, then an ask of a role, then an ask of the owner, then deny; the owner where no rule matches); the ledger, one `decided` fact per decision but a
-/// plain allow of a `run`; and the one write path (root's presses write at once, each a fact, the root channel checked on each write). The policy is `policy.json` in the home, held in
+/// plain allow of a `run`; and the held acts (D397: root holds every one, a role only by a rule, and `grant` bounds the rules it writes) and the one write path (each write at once, a fact, checked against the writer's `grant`). The policy is `policy.json` in the home, held in
 /// memory while the file is as it was read. Unreadable gives every call the owner, said once. A `run` rule's uses are counted in memory and written by the first use a minute or more past
 /// the last write (any write carries them): a use never rewrites the file each time, never waits, and a restart loses at most that minute's uses. It knows no question, row or words of
 /// another unit: its callers (the enforcement points) ask, and say a refusal in their own words.</summary>
-public sealed class Gate
+public sealed class Gate : IPermits
 {
     const string Record = "policy", Writing = "policy-write", Star = Call.Any;
     public const string Seeded = "seed", Owner = "owner";
@@ -72,6 +72,20 @@ public sealed class Gate
         journal = new FactLog<PolicyFact>(folder, "rules", clock);
         ledger = new FactLog<PolicyFact>(folder, "decided", clock);
         unreadableSaid = journal.Fold(false, (said, f) => f.Type switch { "policy.unreadable" => true, "policy.restored" => false, _ => said });
+    }
+
+    /// <summary>Whether the caller holds the act at the place (D397). Root holds every act, here alone, and no rule is read against it. Anyone else holds a held act only where a rule of its role
+    /// (or `*`, for an actor that has a role) allows it at a place covering this one and none denies it; an actor with no role, the anonymous one, holds none. A rule of act `*` grants none of them.</summary>
+    public bool Holds(Actor by, string act, string place = "machine") =>
+        by.Kind == ActorKind.Owner || by.Role is { } role && Acts.Held.Contains(act) && Readable() is { } file
+            && RulesOf(file).Where(s => s.Act == act && (s.Role == Star || s.Role == role) && Under(place, s.Place)).ToList() is var here && here.Any(s => s.Effect == Effect.Allow) && here.All(s => s.Effect != Effect.Deny);
+
+    /// <summary>The permission boundary: a writer holds `grant` at the rule's place and the rule's act there too (only what it holds, at most as widely), so only root writes a rule of an act that is not held.</summary>
+    public bool Grants(Actor by, Rule rule) => Holds(by, Acts.Grant, rule.Place) && Holds(by, rule.Act, rule.Place);
+
+    void Bound(Actor by, Rule rule)
+    {
+        if (!Grants(by, rule)) throw new AccessRefusedException(Refusal.Permission, $"no permission for {Acts.Grant} of {rule.Act} at {rule.Place}");
     }
 
     /// <summary>How strict a rule is: allow, an ask of a role, an ask of the owner, deny.</summary>
@@ -172,7 +186,7 @@ public sealed class Gate
     static bool Valid(Rule? s) =>
         s is { Role.Length: > 0, Act.Length: > 0, Place.Length: > 0, By.Length: > 0 }
         && Enum.IsDefined(s.Effect) && (s.Effect == Effect.Ask) == !string.IsNullOrWhiteSpace(s.Resolver) && s.Resolver?.Trim() is not ("deny" or "allow")   // those two are the words of an effect, never of a resolver
-        && (s.Act == Call.Run) == !string.IsNullOrWhiteSpace(s.Pattern) && (s.Act is Call.Run or Star || Kinds.Contains(s.Act))
+        && (s.Act == Call.Run) == !string.IsNullOrWhiteSpace(s.Pattern) && (s.Act is Call.Run or Star || Kinds.Contains(s.Act) || Acts.Held.Contains(s.Act)) && !(s.Effect == Effect.Ask && Acts.Held.Contains(s.Act))
         && (s.Paths ?? []).All(g => !string.IsNullOrWhiteSpace(g)) && (s.Paths is not { Count: > 0 } || s.Act == Call.Land);
 
     /// <summary>What root may write: a valid rule in its clean form. Only a landing's rule names files, only a `run` rule a pattern.</summary>
@@ -185,18 +199,18 @@ public sealed class Gate
         return made;
     }
 
-    /// <summary>Root's write, at once: the rule replaces the one of its key, made now by `by`, its uses afresh.</summary>
+    /// <summary>A write, at once: the rule replaces the one of its key, made now by `by`, its uses afresh.</summary>
     public Task SetAsync(Rule rule, Actor by, CancellationToken ct) => ChangeAsync(null, _ => rule with { Made = clock.Now, By = by.Id, Used = null, Uses = 0 }, by, ct);
 
-    /// <summary>Root's removal of the rule of that key, with its uses.</summary>
+    /// <summary>The removal of the rule of that key, with its uses.</summary>
     public Task RemoveAsync(string role, string act, string? pattern, string place, IReadOnlyList<string>? paths, Actor by, CancellationToken ct) =>
         ChangeAsync(new Rule(role, act, pattern, place, Clean(paths), Effect.Allow, null, default, ""), _ => null, by, ct);
 
-    /// <summary>The one write: root's `by` (the channel is checked here, for every write) takes away the rule `old` names and puts `make` of the policy's own copy of it (its uses
+    /// <summary>The one write: `by` (whose `grant` bounds it here, for every write) takes away the rule `old` names and puts `make` of the policy's own copy of it (its uses
     /// counted once; a rule of the same key is replaced). The first change writes the starting rules out with it, and the fact names who and the old and the new rule.</summary>
     public async Task ChangeAsync(Rule? old, Func<Rule?, Rule?> make, Actor by, CancellationToken ct)
     {
-        if (by.Kind != ActorKind.Owner) throw new AccessRefusedException(Refusal.Channel, "only the owner's own channel changes the policy");
+        if (old is not null) Bound(by, old);
         using (await home.LockAsync(Writing, TimeSpan.FromSeconds(30), ct))
         {
             var (file, readable, replaceable) = Load();
@@ -204,6 +218,7 @@ public sealed class Gate
             var all = RulesOf(file);
             var stored = old is null ? null : all.FirstOrDefault(s => Key(s) == Key(old)) ?? throw new AccessRefusedException(Refusal.Gone, "the rule is gone");
             var made = make(stored) is { } wanted ? Admitted(wanted) : null;
+            if (made is not null) Bound(by, made);
             var replaced = stored ?? (made is null ? null : all.FirstOrDefault(s => Key(s) == Key(made)));
             lock (uses) { if (stored is null && made is not null) uses.Remove(Key(made)); else if (made is null) uses.Remove(Key(stored!)); }   // a rule written afresh or removed leaves no counted use behind
             Store(file with { Revision = file.Revision + 1, Rules = [.. all.Where(s => (stored is null || Key(s) != Key(stored)) && (made is null || Key(s) != Key(made))), .. made is null ? [] : new[] { made }] });

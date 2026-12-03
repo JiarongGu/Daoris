@@ -43,7 +43,7 @@ serves (`tools`, `routes`, `subscribes`, `rows`) with no command, or a command w
 with its reason, and nothing is installed. Its surface is the command and each entry with its declaration (`routes/land`); a grant
 names the surface's digest.
 
-- **Install and grants.** `plugin add <folder>` is the seat's, and only the owner's channel reaches it (the host's verbs and the views' seat check; the unit records who acted): the
+- **Install and grants.** `plugin add <folder>` needs `plugin.accept`, and a switch `plugin.switch`, which root holds and a rule may give a role (the unit asks the gate and records who acted): the
   folder is copied to the home's `plugins/<id>/app` (whole beside it first, then swapped in, so a copy that fails leaves what was
   installed; a link or junction in it is never followed), its source recorded, the surface it declares granted, and it starts off; the
   seat shows what it declares (the command, each section's entries with their declarations) and the digest. `plugin on <id> <digest>`

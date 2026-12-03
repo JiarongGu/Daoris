@@ -8,7 +8,7 @@ using Outcome = Daoris.Kernel.Outcome;
 
 namespace Daoris.Host;
 
-/// <summary>What the owner's verified presses do: each verb over the composed units, on the owner's channel; the facts a verb writes wake what they
+/// <summary>What the presses of a caller holding `operate` do: each verb over the composed units; the facts a verb writes wake what they
 /// make due. One that is refused says why; <paramref name="pressed"/> is told after each verb that is not a read.</summary>
 sealed class Verbs(Home home, Units units, Action pressed)
 {
@@ -32,8 +32,8 @@ sealed class Verbs(Home home, Units units, Action pressed)
     /// caller reads rows; every other verb is the seat's.</summary>
     public async Task<string> RunAsync(string verb, string[] args, Actor by, CancellationToken ct)
     {
-        if (by.Kind != ActorKind.Owner && verb != "rows")
-            throw new Refusal($"refused: {verb} is the seat's: type it at the console that runs the host; a caller of the command line is anonymous and may read rows");
+        if (verb != "rows" && !units.Work.Access.Holds(by, Acts.Operate))
+            throw new Refusal($"refused: no permission for {Acts.Operate}, so not {verb}: type it at the console that runs the host; a caller of the command line is anonymous and may read rows");
         try
         {
             var text = (verb, args) switch

@@ -123,13 +123,13 @@ public class HostTests
 
         var elsewhere = await home.RunAsync("repo", "add", "x", repo.Folder);   // the same verb, from the command line
         Assert.Equal(1, elsewhere.Exit);
-        Assert.Contains("seat", elsewhere.Error);
+        Assert.Contains("no permission for operate", elsewhere.Error);
         Assert.DoesNotContain("x at", await home.OkAsync("rows") + (await home.OkAsync("repo", "add", "y", repo.Folder)));
         foreach (var verb in new[] { new[] { "answer", "q", "yes", "ok" }, ["policy", "remove", "ask.part", "machine"], ["ask", "r", "words"], ["stop", "l", "why"] })
         {
             var refused = await home.RunAsync(verb);
             Assert.Equal(1, refused.Exit);
-            Assert.Contains("seat", refused.Error);
+            Assert.Contains("no permission for operate", refused.Error);
         }
         var anonymousPipe = await home.OwnerPressAsync("policy", "set", "ask.part", "machine", "owner");
         Assert.False(anonymousPipe["ok"]!.GetValue<bool>());   // the pipe is no owner's door whatever it says

@@ -383,7 +383,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
     /// commit, idle with its copy unchanged, ends Done with nothing to land instead, decided and written in one hold of the gate.</summary>
     public async Task FinishAsync(Actor by, CancellationToken ct)
     {
-        if (by.Kind != ActorKind.Owner) throw Refused("owner", "only the owner finishes a line");
+        if (!Options.Work.Access.Holds(by, Acts.Close)) throw Refused("permission", $"no permission for {Acts.Close}", ("act", Acts.Close));
         Part? ending = null;
         var unchanged = false;
         await WithGate(async () =>

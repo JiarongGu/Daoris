@@ -53,7 +53,7 @@
   "agents.desk.refused.busy": { "en": "The Daoris assistant is still answering; send this once it has finished.", "zh": "Daoris 助手仍在回答，请等它答完再发送。" },
   "agents.desk.refused.payload": { "en": "Write what you want first.", "zh": "请先写下你想要的。" },
   "agents.desk.refused.verb": { "en": "That is not offered here.", "zh": "这里不提供此操作。" },
-  "agents.desk.refused.owner": { "en": "Only you, from your own window, can talk to the Daoris assistant.", "zh": "只有你能在自己的窗口里与 Daoris 助手对话。" },
+  "agents.desk.refused.permission": { "en": "You have no permission to talk to the Daoris assistant.", "zh": "你没有与 Daoris 助手对话的权限。" },
   "agents.desk.start.account": { "en": "Add an account and sign it in", "zh": "添加账号并登录" },
   "agents.desk.start.account.when": { "en": "Done when an account of an agent is signed in. The Studio’s form adds it: the Daoris assistant needs an account to answer.", "zh": "某个智能体的账号已登录时即完成。用工作室的表单添加： Daoris 助手要有账号才能回答。" },
   "agents.desk.start.repository": { "en": "Add a repository", "zh": "添加仓库" },

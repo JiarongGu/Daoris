@@ -10,6 +10,5 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Daoris.Views\Daoris.Views.csproj" />
-    <ProjectReference Include="..\Daoris.Access\Daoris.Access.csproj" />
   </ItemGroup>
 </Project>

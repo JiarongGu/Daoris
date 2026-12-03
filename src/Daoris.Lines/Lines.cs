@@ -182,13 +182,15 @@ public sealed class Lines : IDisposable
         return new LineId(quest.Value);
     }
 
-    /// <summary>A word to the line from <paramref name="by"/>: only the owner's may carry a level; any other actor's is an ordinary word, recorded under its role (else its id).</summary>
+    /// <summary>A word to the line from <paramref name="by"/>: only a caller holding `operate`'s may carry a level; any other actor's is an ordinary word, recorded under its role (else its id).</summary>
     public Task SayAsync(LineId line, string words, Level level, Actor by, CancellationToken ct) =>
-        Find(line).SayAsync(words, Speaker(by), by.Kind == ActorKind.Owner ? level : Level.Ordinary, ct);
+        Find(line).SayAsync(words, Speaker(by), Voiced(by) ? level : Level.Ordinary, ct);
 
     public Task HandOverAsync(LineId line, AgentId agent, Actor by, CancellationToken ct) => Find(line).HandOverAsync(agent, Speaker(by), ct);
 
-    static string Speaker(Actor by) => by.Kind == ActorKind.Owner ? LinesOptions.Owner : by.Role ?? by.Id;
+    bool Voiced(Actor by) => Options.Work.Access.Holds(by, Acts.Operate);
+
+    string Speaker(Actor by) => Voiced(by) ? LinesOptions.Owner : by.Role ?? by.Id;
 
     public Task StopAsync(LineId line, string reason, CancellationToken ct) => Find(line).StopAsync(reason, ct);
 

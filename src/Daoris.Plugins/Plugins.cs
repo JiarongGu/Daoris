@@ -4,7 +4,7 @@ using Daoris.Kernel.Rows;
 namespace Daoris.Plugins;
 
 /// <summary>Where a home keeps its plugins, the bus and actors they act through, and how long one that speaks stays started with nothing to do.</summary>
-public sealed record PluginOptions(string Folder, Bus Bus, IActors Actors, IClock Clock)
+public sealed record PluginOptions(string Folder, Bus Bus, IActors Actors, IClock Clock, IPermits Permits)
 {
     public TimeSpan Idle { get; init; } = TimeSpan.FromMinutes(5);
     /// <summary>Told what a plugin did that was refused or could not be acted on, and what it wrote to its error stream.</summary>
@@ -25,7 +25,7 @@ public sealed record PluginState(string Id, string Version, string Source, strin
 public sealed record PluginUpdate(bool Applied, string Version, string Digest, IReadOnlyList<string> Changes);
 
 /// <summary>A home's plugins (D387, `docs/rebuild/15-bus.md`): each a folder copied to `&lt;id&gt;/app` from the source it was added from (recorded), with a
-/// data folder of its own (`&lt;id&gt;/data`) an update never touches. Only the owner's channel reaches these acts (the host's verbs and the views' seat check it; the unit records who acted); it is added off,
+/// data folder of its own (`&lt;id&gt;/data`) an update never touches. Each act is held by the caller (`plugin.accept` adds, updates and accepts, `plugin.switch` switches; D397) and the unit records who acted; it is added off,
 /// its surface granted by the digest the owner saw. The facts are `plugins.jsonl`; a state is their fold. A plugin that speaks is started when due and
 /// ended when idle (`Running.cs`); its process's record is kept in `held`, and what it emits in `emitted`, the unit's own folders beside the plugins'.</summary>
 public sealed partial class Plugins : IRoutes, IAsyncDisposable
@@ -72,9 +72,10 @@ public sealed partial class Plugins : IRoutes, IAsyncDisposable
 
     string AppOf(string id) => Path.Combine(options.Folder, id, "app");
 
-    /// <summary>Installs the folder's plugin off, its source recorded and the surface it declares granted: the owner's press at the seat.</summary>
+    /// <summary>Installs the folder's plugin off, its source recorded and the surface it declares granted: the press of a caller holding `plugin.accept`.</summary>
     public PluginState Add(string folder, Actor by)
     {
+        Require(by, Acts.PluginAccept);
         var source = Path.GetFullPath(folder);
         var manifest = Manifest.Read(source);
         lock (gate)
@@ -87,10 +88,11 @@ public sealed partial class Plugins : IRoutes, IAsyncDisposable
         return Get(manifest.Id)!;
     }
 
-    /// <summary>The plugin's one switch, the owner's. On takes the digest of the surface the owner was shown (`plugin add` and `plugin on` show it, and
+    /// <summary>The plugin's one switch, a caller's holding `plugin.switch`. On takes the digest of the surface the owner was shown (`plugin add` and `plugin on` show it, and
     /// its row names what it declares), so nothing is switched on unseen; off ends its process, and what it had open ends Broken.</summary>
     public void Switch(string id, bool on, Actor by, string? digest = null)
     {
+        Require(by, Acts.PluginSwitch);
         var plugin = Known(id);
         if (on && digest != plugin.Granted) throw Manifest.Refuse($"{id} goes on with the digest of what it declares, as `plugin on {id}` shows it", "plugins.refused.digest", ("plugin", id));
         if (plugin.On == on) return;
@@ -103,6 +105,7 @@ public sealed partial class Plugins : IRoutes, IAsyncDisposable
     /// change is shown, for the owner to accept by its digest.</summary>
     public PluginUpdate Update(string id, Actor by)
     {
+        Require(by, Acts.PluginAccept);
         var plugin = Known(id);
         var offered = Manifest.Read(plugin.Source);
         var update = new PluginUpdate(offered.Digest == plugin.Granted, offered.Version, offered.Digest, Manifest.Changes(Installed(id), offered));
@@ -113,11 +116,18 @@ public sealed partial class Plugins : IRoutes, IAsyncDisposable
     /// <summary>Installs the source whose change the owner was shown, granting its surface; refused where the source changed since.</summary>
     public PluginState Accept(string id, string digest, Actor by)
     {
+        Require(by, Acts.PluginAccept);
         var plugin = Known(id);
         var offered = Manifest.Read(plugin.Source);
         if (offered.Digest != digest) throw Manifest.Refuse($"{id}'s source changed since its update was shown: update it again to see what it changes", "plugins.refused.source", ("plugin", id));
         Apply(plugin, offered, by);
         return Get(id)!;
+    }
+
+    /// <summary>Refuses a caller that does not hold the act (D397): adding, updating and accepting grant a surface, switching starts what was granted.</summary>
+    void Require(Actor by, string act)
+    {
+        if (!options.Permits.Holds(by, act)) throw Manifest.Refuse($"no permission for {act}", "plugins.refused.permission", ("act", act));
     }
 
     void Apply(PluginState plugin, Manifest offered, Actor by)
