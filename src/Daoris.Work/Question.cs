@@ -9,6 +9,9 @@ public sealed record QuestionId(string Value);
 /// where to look, how it is known, who asked and on which model, and is asked only for an act the policy classes owner.</summary>
 public sealed record Question
 {
+    /// <summary>The act a builder's `say` is: a word for its supervisor, whose card shows the words as written (its evidence) and says in the catalogue's words what a yes and a no tell the builder.</summary>
+    public const string Say = "line.say";
+
     public Question(string Asker, string Model, string? Role, bool ToOwner, string What, string IfYes, string IfNo, string WhereToLook,
         string HowKnown, DateTimeOffset Deadline, string Subject)
     {
@@ -50,7 +53,7 @@ public sealed record Question
     public IReadOnlyList<string>? Makers { get; init; }
     /// <summary>A check of work whose makers are not known: no holder can be told from them, so none is chosen and it stands vacant, until its exit reaches the owner.</summary>
     public bool NoChecker { get; init; }
-    /// <summary>The agent kind of the one row of its role it is put to (a panel's question): its holder's failure is its answer, never a move up its line.</summary>
+    /// <summary>The agent kind of the one row of its role it is put to (a panel's question): its holder's failure is its answer, never a vacancy.</summary>
     public string? Agent { get; init; }
     /// <summary>What the owner decides on, as its asker wrote it (a permission ask's tool and its whole input, a landing's repository and commit, a piece's title and
     /// brief): their card shows it in a well, whole up to <see cref="EvidenceCap"/> characters; one longer is cut to that bound when asked, and

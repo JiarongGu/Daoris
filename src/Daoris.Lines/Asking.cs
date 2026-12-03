@@ -153,12 +153,47 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
     {
         var question = Asked(role, actKind, place, words, evidence, places, suggestion);
         var id = await Options.Work.AskAsync(question, askerActor, ct);
-        if (role is null) append(new OwnerAsked(id.Value));
-        try { return await Options.Work.AnsweredAsync(id, ct); }
+        if (role is null) append(new Requested("grant", id.Value));
+        Outcome? outcome = null;
+        try
+        {
+            var answered = await Options.Work.AnsweredAsync(id, ct);
+            outcome = answered.Outcome;
+            return answered;
+        }
         finally
         {
             await Options.Work.TakeAnswerAsync(id, askerActor, CancellationToken.None);
-            if (role is null) append(new OwnerAnswered(id.Value));
+            if (role is null) append(new Replied(id.Value, outcome ?? Outcome.Refused));
         }
     }
+
+    Actor? supervisor;
+    Actor Supervisor => supervisor ??= Options.Actors.Mint(ActorKind.Job, null, false, new ActorScope("lines", line));   // the line's own, minted once
+
+    /// <summary>The line asks its supervisor, at the place of its repository: Work's question, never answered by a session that made the line's work. Null where none is seated:
+    /// the line says so at once and puts nothing to Work. About is its own question's name, the same one until the line takes its answer.</summary>
+    public async Task<string?> SupervisorAsync(string words, string about, CancellationToken ct)
+    {
+        var repo = new RepoId(state().Started.Repo);
+        if (Options.Seats.Of("supervisor", repo) is null) return null;
+        var question = new Question($"line:{line}", "none", "supervisor", false, $"{CastRoles.Builder}: {words}", "", "", "", "", owner.Clock.Now + TimeSpan.FromDays(1), $"{line}/{about}")
+        { Place = Options.Seats.PlaceOf(repo), Makers = owner.MakersOf(line) };
+        return (await Options.Work.AskAsync(question, Supervisor, ct)).Value;
+    }
+
+    /// <summary>A builder's word for its supervisor (its `say`), each its own question and asked whoever holds the role: one nobody holds waits vacant until its exit, the owner, whose
+    /// card it then is. Its deadline lies far past any vacancy, so the exit comes first.</summary>
+    public async Task<string> TellAsync(string words, CancellationToken ct)
+    {
+        var repo = new RepoId(state().Started.Repo);
+        var question = new Question($"line:{line}", "none", "supervisor", false, $"{CastRoles.Builder}: {words}", "the builder is told you agree and goes on",
+            "the builder is told you do not, and waits for your word in its line", $"line/{line}", "", owner.Clock.Now + TimeSpan.FromDays(30), $"{line}/say-{Guid.NewGuid().ToString("N")[..8]}")
+        { Place = Options.Seats.PlaceOf(repo), Makers = owner.MakersOf(line), ActKind = Question.Say, Evidence = words };
+        return (await Options.Work.AskAsync(question, Supervisor, ct)).Value;
+    }
+
+    public Task<QuestionAnswer> AnsweredAsync(string question, CancellationToken ct) => Options.Work.AnsweredAsync(new QuestionId(question), ct);
+
+    public Task TakeAsync(string question, CancellationToken ct) => Options.Work.TakeAnswerAsync(new QuestionId(question), Supervisor, ct);
 }

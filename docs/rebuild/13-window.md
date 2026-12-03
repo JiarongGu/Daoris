@@ -260,8 +260,7 @@ Behaviours proved (tests first, `Views.Tests/AnnounceTests`, `Page/src/core/sile
 ## Slice 14: requests, talk, plugin rows
 
 A wait on a question names its request. Each request a question opened is a row of kind `request` (Work's), about the question's line or run and a child of the
-question's row: whom it asked; while open, as its wait, who answers (the holder as `Actors.Worded` says it) and who is next (the holder above it up its line as the
-casting reads now, else the owner, its exit), and until when (its `Deadline`, the bus request's, the holder's turn), read from `Bus.Request`, never re-derived; once
+question's row: whom it asked; while open, as its wait, who answers (the holder as `Actors.Worded` says it) and who is next (the owner, its exit), and until when (its `Deadline`, the bus request's, the holder's turn), read from `Bus.Request`, never re-derived; once
 ended, its outcome and who ended it. A request is a row while its question is (the follow-ups below bound them); the bus keeps when each request was opened and
 when it ended. A row line draws a row's `Deadline` by the until molecule. Delivery's wait on a route and the lines' waits on a supervisor do not name their request
 yet. An ask stands once in the story, where it was asked: settled, as its question with its requests under it; while its question waits, each of its requests on its

@@ -23,20 +23,6 @@ public interface IAnswerers
     string? Reviewer(RepoId repo, string line, IReadOnlyList<string> paths, string? once = null);
 }
 
-/// <summary>Who answers for a role when a line asks, by the line's id: the question's id, or null when nobody supervises it. An ask whose answer the
-/// line reads names what it is `about`, which keeps its question apart from the line's others (each of those takes the last one's answer unread and is
-/// asked anew). Work implements it; the composition wires it into Lines.</summary>
-public interface ISupervision
-{
-    Task<string?> AskAsync(string role, string line, string question, CancellationToken ct, string? about = null);
-    /// <summary>A builder's word for the role's holder (its `say`), each its own question: asked whoever holds the role, so one nobody holds waits vacant
-    /// until its exit, the owner, whose card it then is; null only where no work unit answers.</summary>
-    Task<string?> TellAsync(string role, string line, string words, CancellationToken ct);
-    Task<HolderAnswer> AnsweredAsync(string question, CancellationToken ct);
-    /// <summary>The line's receipt, once its own fact records what it did with the answer; taken before its answer, the question is withdrawn.</summary>
-    Task TakeAsync(string line, string question, CancellationToken ct);
-}
-
 /// <summary>A seat: a role at a place and who fills it: the agent kind, the account rule (`any` or an account), the model and effort the row asks for, and the harness
 /// mode (`own`, the default: none is set; `full`; `ask`).</summary>
 public sealed record Seat(string Role, string Place, string Agent, string Account, string? Model = null, string? Effort = null, string Mode = "own");

@@ -33,15 +33,6 @@ public sealed class LineRefusedException(string reason, string message, IReadOnl
     public IReadOnlyDictionary<string, string> Args { get; } = args;
 }
 
-/// <summary>The default: no role has a supervisor, so a line that must ask waits and says so.</summary>
-public sealed class NobodySupervises : ISupervision
-{
-    public Task<string?> AskAsync(string role, string line, string question, CancellationToken ct, string? about = null) => Task.FromResult<string?>(null);
-    public Task<string?> TellAsync(string role, string line, string words, CancellationToken ct) => Task.FromResult<string?>(null);
-    public Task<HolderAnswer> AnsweredAsync(string question, CancellationToken ct) => throw new InvalidOperationException("nobody was asked");
-    public Task TakeAsync(string line, string question, CancellationToken ct) => Task.CompletedTask;
-}
-
 /// <summary>An account of an agent as a line sees it now: whether a part can open on it, and where it is not ready, when it is believed to
 /// be (null: not by waiting).</summary>
 public sealed record AccountReading(AccountId Id, bool Ready, DateTimeOffset? ReadyAt);
@@ -89,7 +80,6 @@ public sealed record LinesOptions(IWork Work, IDelivery Delivery, ICopies Copies
     /// <summary>The agents the `builder` role casts after Builder, in order: where a part goes when no account of the one before is ready.</summary>
     public IReadOnlyList<AgentId> Then { get; init; } = [];
     public ILineAccounts Accounts { get; init; } = new NoAccounts();
-    public ISupervision Supervision { get; init; } = new NobodySupervises();
     /// <summary>An account as the owner knows it; its id by default.</summary>
     public Func<AccountId, string> AccountName { get; init; } = id => id.Value;
     /// <summary>The maker's `Co-Authored-By` line the builder is told to end each commit message with; none when null.</summary>

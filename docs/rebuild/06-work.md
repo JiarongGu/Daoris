@@ -160,7 +160,7 @@ its inquiry as its own session and must be the one bound to the question.
   (the owner's channel alone) written to that row, `own` never written, and a change applying from the builder's next part; a holder of any other role answers read-only, so it has none.
 - A question to a role goes to its holder: Delivery's reader requirement and an intake agent both ask through here; the
   holder is resolved from the workspace's casting (a small declared table: role → agent kind and account rule), vacant
-  when none, then up the line, then the final exit.
+  when none (a holder that failed leaves it vacant, nobody above is asked in its place), then the final exit.
 - The owner answers through `AnswerAsync` as the owner's actor; for M1 that is a press typed at the seat, the console that runs the Host
   (the shell's window comes in wave 4).
 - Rows: `ask` (the owner's words, since when it was asked, its quests as children), `quest` (state, its repository as its `Class`), `need` (shape `Need`: one requirement of the ask, its `Shows` as detail, Done when every quest landed, Failed when all closed and one did not, with a `proof` row about each quest under it: landed as a short commit, which is code's measure, or not yet, how and when it is known; the requirement itself is read, never measured: when all landed it says so, as nothing checked its `Shows`; the proofs follow the order the quests were published), `question` (Waiting

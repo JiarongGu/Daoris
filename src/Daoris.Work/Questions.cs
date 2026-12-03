@@ -172,25 +172,23 @@ sealed class Questions
         Append(new QuestionFact("holder", id.Value, Words: told == q.Prompt ? null : told, By: session), self, Cite(q.Last));
     }
 
-    /// <summary>The holder of a role's question could not answer (it could not start, ran out of time or was refused): its request ends, and the
-    /// question goes to the next up the line, or waits vacant until its exit when there is none. Why is kept in what was tried. Refused when the
-    /// question was answered or no longer stands at the holder that failed. The move cites the bus fact that caused it, else the question's last. A
-    /// question put to one agent's row is answered `Refused` with why instead, ended by that reason: nobody stands in for that holder. What was tried keeps the
-    /// reason, a word of the catalogue's (<see cref="Tried"/>); why, in Daoris's words, ends the holder's request and is the asker's to read.</summary>
-    public async Task MoveUpAsync(QuestionId id, Seat failed, string why, CancellationToken ct, string[]? cause = null, string reason = "fault")
+    /// <summary>The holder of a role's question could not answer (it could not start, ran out of time or was refused): its request ends and the question stands vacant,
+    /// counted from now by the casting's vacancy hours, until a holder is cast or its exit reaches the owner; nobody above it is asked in its place. Why is kept in what
+    /// was tried. Refused when the question was answered or no longer stands at the holder that failed. The move cites the bus fact that caused it, else the question's last. A
+    /// question put to one agent's row is answered `Refused` with why instead, ended by that reason: nobody stands in for that holder. What was tried keeps the reason, a word of
+    /// the catalogue's (<see cref="Tried"/>); why, in Daoris's words, ends the holder's request and is the asker's to read.</summary>
+    public async Task FailedAsync(QuestionId id, Seat failed, string why, CancellationToken ct, string[]? cause = null, string reason = "fault")
     {
         using var _ = await locks.LockAsync("questions", Wait, ct);
         var q = Standing(id, failed);
         if (q.Asked.Agent is not null) { Settle(q, Outcome.Refused, why, self, null, cause ?? Cite(q.Last), reason); return; }
-        var table = Cast();
-        var (next, tried) = table.Above(failed, Casting.Normalize(q.Asked.Place));
         cause ??= Cite(q.Last);
-        var (request, until) = Next(table, q.Asked, q.Id, next, q.VacantUntil, self, cause);
-        Append(new QuestionFact("moved", q.Id, Held: next is null ? "vacant" : "role", Holder: next, Tried: [.. q.Tried, new Tried(failed.Role, failed.Place, reason, failed.Agent), .. tried], Until: until, Request: request), self, cause);
+        var (_, until) = Next(Cast(), q.Asked, q.Id, null, q.VacantUntil, self, cause);
+        Append(new QuestionFact("moved", q.Id, Held: "vacant", Tried: [.. q.Tried, new Tried(failed.Role, failed.Place, reason, failed.Agent)], Until: until), self, cause);
         if (q.Request is { } ended) bus.End(ended, Outcome.Refused, why, self);
     }
 
-    /// <summary>A vacant role is looked for again when the casting changes: a holder cast since takes the question (the walk up its line again, past each
+    /// <summary>A vacant role is looked for again when the casting changes: a holder cast since takes the question (the walk again, past each
     /// holder that failed it), and one still vacant is counted again from when it became vacant by the casting's `vacancyHours` now, its timer set again (none
     /// left is the exit at once). True when something changed.</summary>
     public async Task<bool> RevisitAsync(CancellationToken ct)
@@ -220,7 +218,7 @@ sealed class Questions
     }
 
     /// <summary>What the bus tells this unit about a question: its deadline answers it `TimedOut`; a holder's request the bus ended `TimedOut` before
-    /// the question's deadline moves it up its line.</summary>
+    /// the question's deadline leaves it vacant.</summary>
     public async Task ChainAsync(Pointer told, CancellationToken ct)
     {
         if (States().FirstOrDefault(s => s.Id == told.Subject) is not { Answer: null, Taken: false } q) return;
@@ -229,7 +227,7 @@ sealed class Questions
         {
             if (told.Kind == DeadlineKind) await ExpireAsync(q.Id, ct, cause);
             else if (q is { Held: "role", Request: { } r } && bus.Request(r)?.End?.Outcome == Outcome.TimedOut && q.Asked.Deadline > clock.Now)
-                await MoveUpAsync(new QuestionId(q.Id), q.Holder!, "no answer came within its turn", ct, cause, "turn");
+                await FailedAsync(new QuestionId(q.Id), q.Holder!, "no answer came within its turn", ct, cause, "turn");
         }
         catch (WorkRefusedException) { }   // answered, or moved on, meanwhile
     }

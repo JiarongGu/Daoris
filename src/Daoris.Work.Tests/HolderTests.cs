@@ -144,10 +144,10 @@ public class HolderTests
     [InlineData("timed-out")]
     [InlineData("refused")]
     [InlineData("throws")]
-    [InlineData("throws-timeout")]   // any failure but a cancellation moves it up, a lock not had in time among them
+    [InlineData("throws-timeout")]   // any failure but a cancellation leaves it vacant, a lock not had in time among them
     [InlineData("no-session")]   // a run that reports no conversation is a failed start, never a made-up id
     [InlineData("turn")]   // no answer within its turn: its request ends timed out, and its run with it
-    public async Task A_holder_that_cannot_start_times_out_or_is_refused_moves_the_question_up_its_line(string failure)
+    public async Task A_holder_that_cannot_start_times_out_or_is_refused_leaves_the_question_vacant_and_the_supervisor_above_is_not_asked_in_its_place(string failure)
     {
         using var rig = new Rig();
         rig.Recast("\"turnMinutes\":5", Cast("reader", "machine/ws/repo", "claude"), Cast("supervisor", "machine/ws", "codex"));
@@ -171,11 +171,12 @@ public class HolderTests
         if (failure == "turn") await UntilAsync(() => work.BoundSession(id) is not null, "the reader's run");
         if (failure == "turn") rig.Clock.Now += TimeSpan.FromMinutes(6);
 
-        var answered = await work.Answer(id);
+        await UntilAsync(() => work.QuestionOf(id.Value)?.Held == "vacant", "the question vacant");
 
-        Assert.Equal([("claude", TimeSpan.FromMinutes(5)), ("codex", TimeSpan.FromMinutes(5))], inquirer.Asked.Select(a => (a.Agent, a.Deadline)));   // the casting's turn
-        Assert.Equal((Outcome.Pass, "gpt-5"), (answered.Outcome, answered.Tier));
-        Assert.StartsWith("actor-", answered.By);   // the holder's actor, minted by the runner
+        Assert.Equal([("claude", TimeSpan.FromMinutes(5))], inquirer.Asked.Select(a => (a.Agent, a.Deadline)));   // the casting's turn; the supervisor above is never asked
+        Assert.Equal("reader", work.QuestionOf(id.Value)!.Tried.Last().Role);
+        await work.AnswerAsync(id, Outcome.Pass, "from the owner", work.Actors.Owner, Ct);   // its exit is theirs
+        Assert.Equal(work.Actors.Owner.Id, (await work.Answer(id)).By);
     }
 
     [Fact]
@@ -338,23 +339,20 @@ public class HolderTests
     }
 
     [Fact]
-    public async Task A_late_bind_and_a_late_failure_of_a_holder_the_question_has_moved_past_change_nothing_and_the_new_holders_session_still_answers()
+    public async Task A_late_bind_and_a_late_failure_of_a_holder_the_question_has_left_change_nothing_and_the_owner_still_answers_it()
     {
         using var rig = new Rig(Cast("reader", "machine/ws/repo", "claude"), Cast("supervisor", "machine/ws", "codex"));
         var work = rig.Work();
         var id = await work.AskAsync(rig.Ask(), Ct);
         var first = work.Unanswered().Single().Holder!;
 
-        await work.MoveUpAsync(id, first, "the first holder was refused", Ct);   // runner B moves it
-        var second = work.Unanswered().Single().Holder!;
-        var s2 = work.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("reader"));
-        await work.BindHolderAsync(id, s2.Id, second, Ct);
+        await work.FailedAsync(id, first, "the first holder was refused", Ct);   // runner B leaves it vacant
+        Assert.Empty(work.Unanswered());   // vacant: no holder stands there
 
         Assert.Equal("work.refused.moved", (await Assert.ThrowsAsync<WorkRefusedException>(() => work.BindHolderAsync(id, "s-1", first, Ct))).Reason.Key);   // runner A, late
-        Assert.Equal("work.refused.moved", (await Assert.ThrowsAsync<WorkRefusedException>(() => work.MoveUpAsync(id, first, "late failure", Ct))).Reason.Key);
-        Assert.Equal((s2.Id, second), (work.BoundSession(id), work.Unanswered().Single().Holder));
+        Assert.Equal("work.refused.moved", (await Assert.ThrowsAsync<WorkRefusedException>(() => work.FailedAsync(id, first, "late failure", Ct))).Reason.Key);
 
-        await work.AnswerAsync(id, Outcome.Pass, "sound", s2, Ct, "t");
-        Assert.Equal(s2.Id, (await work.Answer(id)).By);
+        await work.AnswerAsync(id, Outcome.Pass, "sound", work.Actors.Owner, Ct, "t");
+        Assert.Equal(work.Actors.Owner.Id, (await work.Answer(id)).By);
     }
 }

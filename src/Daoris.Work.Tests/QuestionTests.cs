@@ -64,7 +64,7 @@ public class QuestionTests
     }
 
     [Fact]
-    public async Task A_vacant_role_passes_the_question_up_its_line_and_the_places_are_normalized()
+    public async Task A_vacant_role_passes_the_question_to_the_supervisor_of_its_place_and_the_places_are_normalized()
     {
         using var s = new Scratch();
         Cast(s, Row("supervisor", "ws/", "a"), Row("supervisor", "machine", "b"));
@@ -73,12 +73,6 @@ public class QuestionTests
         var id = await work.AskAsync(ToRole(place: "/ws//repo"), Ct);
 
         Assert.Equal("role.supervisor", (await Waits(work)).Parts!["who"].Parts!["role"].Key);
-        using var bound = new CancellationTokenSource(TimeSpan.FromSeconds(20));
-        var watched = work.Rows.Single(r => r.Kind == "request").Watch(bound.Token).GetAsyncEnumerator(bound.Token);
-        Assert.True(await watched.MoveNextAsync());   // its request, the machine's supervisor next
-        Cast(s, Row("supervisor", "ws/", "a")); await work.RevisitAsync(Ct);
-        Assert.True(await watched.MoveNextAsync());
-        Assert.Equal("actor.owner", ((Upserted)watched.Current).Row.WaitsOn!.Words!.Parts!["next"].Key);   // a change of the casting alone says again who is next
         await work.BindAsync(id, "reader-1");
         await work.AnswerAsync(id, Outcome.Refused, "no", work.Holder(), Ct);
         Assert.Equal(work.Holder().Id, (await work.Answer(id)).By);
@@ -258,14 +252,13 @@ public class QuestionTests
         Cast(s, Row("reader", "machine/ws"), Row("supervisor", "machine"));
         var work = s.Work();
         var id = await work.AskAsync(ToRole(), Ct);
-        await work.MoveUpAsync(id, work.Unanswered().Single().Holder!, "the reader could not start", Ct);   // a second request, to the supervisor
-        await work.BindAsync(id);
-        await work.AnswerAsync(id, Outcome.Pass, "sound", work.Holder(), Ct);
+        await work.FailedAsync(id, work.Unanswered().Single().Holder!, "the reader could not start", Ct);   // it stands vacant: no second request
+        await work.AnswerAsync(id, Outcome.Pass, "sound", work.Actors.Owner, Ct);
         await work.TakeAnswerAsync(id, work.Asker(), Ct);
 
         var thread = work.Bus.Journal().Where(p => p.Subject == id.Value).ToList();
         var asked = thread.Single(p => p.Kind == "question.asked@1");
-        Assert.Equal(2, thread.Count(p => p.Kind == "request.opened@1"));
+        Assert.Single(thread, p => p.Kind == "request.opened@1");
         Assert.All(thread, p => Assert.Equal($"{asked.Unit}/{asked.Stream}/{asked.Seq}", p.Correlation));
     }
 
@@ -354,7 +347,7 @@ public class QuestionTests
         async Task<QuestionId> Refused(string place)   // the reader refused it and nobody supervises: it waits vacant
         {
             var id = await work.AskAsync(ToRole(place: place) with { Deadline = clock.Now.AddDays(3) }, Ct);
-            await work.MoveUpAsync(id, new Seat("reader", "machine", "claude", "any", null, null, "own"), "refused", Ct, "refused");
+            await work.FailedAsync(id, new Seat("reader", "machine", "claude", "any", null, null, "own"), "refused", Ct, "refused");
             return id;
         }
         var (first, second) = (await Refused("machine/ws/repo"), await Refused("machine/other/repo"));

@@ -155,6 +155,7 @@ public class PortTests
         Assert.Equal((Daoris.Kernel.Rows.RowState.NeedsYou, "work.kind.line.say", "work.say.exit", true, Daoris.Kernel.Rows.Shape.Card, 2, "the gate names a file this change removes"),
             (said[card].State, said[card].Title.Words!.Key, said[card].Detail!.Words!.Key, said[card].Detail!.Words!.Times!.ContainsKey("since"), said[card].Shape, said[card].Acts.Count, said[$"evidence/{told}"].Title.Authored));
         Cast(s, "supervisor", "machine");
+        await work.AskAsync(Say("two turns, no commit") with { ActKind = null, Evidence = null, Subject = "l1/stall-0" }, line, Ct);   // a stall, asked beside it
         var id = await work.AskAsync(Say("and another thing"), line, Ct);
         var talk = (await Rows.Of(work, "question", 6))[$"question/{id.Value}"];   // while a supervisor holds it, it is agents' talk
         Assert.Equal((Daoris.Kernel.Rows.Shape.Fold, null, "work.kind.line.say"), (talk.Shape, talk.Detail, talk.Title.Words!.Key));

@@ -1,6 +1,7 @@
 # Changelog
 
-All notable changes to Daoris are recorded here. Entries are written under `## Unreleased` and stamped
+All notable changes to Daoris are recorded here. Entries are written under `## Unreleased` - A line's own asks (a stall, a part that could not open, a provider that kept failing, a builder's `say`) and a builder's grant to the owner go through Work's one question, as the permission ask already did (the kernel route's slice 4, `docs/rebuild/24-asks.md`): `ISupervision`, `NobodySupervises` and `SupervisorQuestions` are gone, and the line's four ask facts are one `Requested` and one `Replied`. A holder that fails to answer leaves its question vacant for the owner instead of passing it to a wider supervisor.
+and stamped
 with the version and date at release.
 
 Changes before the rebuild (D379) are in the reference area's copy of this file (`local/reference/CHANGELOG.md`).

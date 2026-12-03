@@ -8,20 +8,22 @@ Purpose: a line asks others in two ways today. A builder's permission ask and it
 
 ## Design
 
-- **One port.** `ISupervision`, `NobodySupervises`, `SupervisorQuestions`, `LinesOptions.Supervision` and the kernel's
-  `HolderAnswer` (the second answer shape of the same question) are deleted. A line asks the supervisor as it asks the owner
+- **One port.** `ISupervision`, `NobodySupervises`, `SupervisorQuestions`, and `LinesOptions.Supervision` are deleted (the kernel's
+  `HolderAnswer` stays with `IAnswerers`, which Delivery still uses until slice 5). A line asks the supervisor as it asks the owner
   for a grant: one `Asks` in Lines puts a `Question` through `IWork` and reads its `QuestionAnswer`. Whether anyone
   supervises is read from the seats port the line already holds (`ISeats.Of("supervisor", repo)`), as the line's own
   repository's place is; nobody seated is still said at once, as the owner's row (`lines.waits.nobody`), and a say still stands
   vacant until the owner's exit.
-- **One fact pair.** `Requested(Kind, Question, Until)` is written when the line asked; `Replied(Question, Outcome)` when the line
-  took the answer (the receipt follows it, as the decision did). `Kind` is `grant`, `stall`, `place`, `transient`. They replace
+- **One fact pair.** `Requested(Topic, Question, Until)` is written when the line asked; `Replied(Question, Outcome)` when the line
+  took the answer (the receipt follows it, as the decision did). `Topic` is `grant`, `stall`, `place`, `transient`. They replace
   `Asked`, `Decided`, `OwnerAsked` and `OwnerAnswered`; a line's state keeps one list of asks, from which its rows read what it
   waits on (the owner's permission card, the supervisor's turn, a spent provider). A `Requested` with no question is "nobody
   was seated".
 - **The ladder.** A question whose holder failed no longer walks up the line to a wider seat (`Casting.Above`, `MoveUpAsync`'s
-  walk): it stands vacant, counted from the failure by the casting's vacancy hours, and reaches the owner at its exit. A cast
-  that changes still finds a vacant question its holder (`RevisitAsync`). Vacancy, the deadline, the separation rule (D395) and
+  walk): it stands vacant, counted from the failure by the casting's vacancy hours, and reaches the owner at its exit. `MoveUpAsync` is
+  `FailedAsync`; the request row's "next" is always the owner. A question's first walk (the role, then the supervisor of its
+  repository, group and machine) is the casting's reading and stays; a cast that changes still finds a vacant question its holder
+  (`RevisitAsync`). Vacancy, the deadline, the separation rule (D395) and
   the owner's answer are unchanged.
 - **Kept.** The permission card (once, always at repository, group or machine, review, no), a role holder's answer under
   the separation rule, the deadline, a supervisor's answer to a `say`, and the gate's decided record (D396).

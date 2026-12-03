@@ -23,22 +23,6 @@ sealed record CastTable(IReadOnlyList<Seat> Rows, bool Readable, double VacancyH
     IEnumerable<Seat> Covering(string role, string place) =>
         Rows.Where(r => r.Role == role && (place == r.Place || place.StartsWith(r.Place + "/", StringComparison.Ordinal))).OrderByDescending(r => r.Place.Split('/').Length);
 
-    /// <summary>Who answers after the holder failed: the supervisor at the question's place and each level above it, or, when the failed holder
-    /// was a supervisor, the levels above its own; null at the end of the line. What was tried goes with the miss.</summary>
-    public (Seat? Holder, IReadOnlyList<Tried> Tried) Above(Seat failed, string place)
-    {
-        var tried = new List<Tried>();
-        var level = failed.Role == "supervisor" ? failed.Place : place;
-        if (failed.Role == "supervisor" && !level.Contains('/')) return (null, tried);
-        if (failed.Role == "supervisor") level = level[..level.LastIndexOf('/')];
-        for (; ; level = level[..level.LastIndexOf('/')])
-        {
-            if (Rows.FirstOrDefault(r => r.Role == "supervisor" && r.Place == level) is { } row) return (row, tried);
-            tried.Add(new Tried("supervisor", level, "unset"));
-            if (!level.Contains('/')) return (null, tried);
-        }
-    }
-
     /// <summary>The holder of the question's role, else the supervisor of its repository, its group, then the machine; what was
     /// tried, and why each could not, goes with a miss. A normalized place always ends at the machine. A question put to one agent's row
     /// (<paramref name="agent"/>) stands there or nowhere. A holder <paramref name="failed"/> names is passed over, as one that already could not answer.</summary>

@@ -202,7 +202,7 @@ correlation, drawn as story rows.
 4. **The panel and the part** (a plugin's rows in the Studio are built: window slice 14). The builder's `ask` with role `panel`
    puts its words to every `panel` row cast at the line's place, one holder an agent kind (of one kind's rows the narrowest), as one
    question each standing at that row alone: a holder that cannot start, is refused or times out answers its question with why and never
-   moves it up its line. One round has one deadline (the casting's turn, never past two thirds of the time left to the asker's deadline),
+   leaves it vacant. One round has one deadline (the casting's turn, never past two thirds of the time left to the asker's deadline),
    and the synthesis has until the asker's deadline. A holder of a round (and only of a round: a role's question to a panel row is
    answered as any holder's) is told the form: `YES` and one JSON list of at most 8 `{idea, reason, effort, risk, reversible}`; a list
    that does not read is its question's `Broken` answer in the holder's own words, never guessed at, and why it does not read is said to

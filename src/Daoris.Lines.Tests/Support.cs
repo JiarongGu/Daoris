@@ -123,7 +123,7 @@ sealed class World : IDisposable
     /// <summary>Whether the supervisor role is seated for the lines (nobody holds it in Work, so what a line asks it stands vacant: the owner answers).</summary>
     public bool Supervised { get; set; }
     /// <summary>The supervisor's questions the line asked, in order.</summary>
-    public IReadOnlyList<string> Questions(LineId line) => [.. Facts(line).Select(f => f switch { Requested { Kind: not "grant", Question: { } q } => q, Called { Question: { } q } => q, _ => null }).OfType<string>()];
+    public IReadOnlyList<string> Questions(LineId line) => [.. Facts(line).Select(f => f switch { Requested { Topic: not "grant", Question: { } q } => q, Called { Question: { } q } => q, _ => null }).OfType<string>()];
     /// <summary>The owner answers the line's last question to the supervisor (the owner's answer is the question's exit).</summary>
     public Task Answer(LineId line, Outcome outcome, string words) => Work.AnswerAsync(new QuestionId(Questions(line)[^1]), outcome, words, Actors.Owner, Bound);
     public Accounts Accounts { get; private set; }

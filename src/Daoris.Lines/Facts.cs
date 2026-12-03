@@ -25,10 +25,10 @@ namespace Daoris.Lines;
 [JsonDerivedType(typeof(Settled), "settled")]
 [JsonDerivedType(typeof(PartEnded), "part-ended")]
 [JsonDerivedType(typeof(Submitted), "submitted")]
-[JsonDerivedType(typeof(Asked), "asked")]
+[JsonDerivedType(typeof(Requested), "requested")]
 [JsonDerivedType(typeof(Waits), "waits")]
 [JsonDerivedType(typeof(Retrying), "retrying")]
-[JsonDerivedType(typeof(Decided), "decided")]
+[JsonDerivedType(typeof(Replied), "replied")]
 [JsonDerivedType(typeof(Stopped), "stopped")]
 [JsonDerivedType(typeof(Released), "released")]
 [JsonDerivedType(typeof(LandedOn), "landed-on")]
@@ -36,8 +36,6 @@ namespace Daoris.Lines;
 [JsonDerivedType(typeof(LandedFiles), "landed-files")]
 [JsonDerivedType(typeof(Tidied), "tidied")]
 [JsonDerivedType(typeof(SaidDone), "said-done")]
-[JsonDerivedType(typeof(OwnerAsked), "owner-asked")]
-[JsonDerivedType(typeof(OwnerAnswered), "owner-answered")]
 [JsonDerivedType(typeof(Called), "called")]
 public abstract record LineFact;
 
@@ -103,12 +101,14 @@ public sealed record Submitted(string Commit) : LineFact;
 /// where Copies refused an own tool, Question a `say`'s own question, whose answer the line tells its builder. An ask a rule allows writes none: the line counts it by tool.</summary>
 public sealed record Called(string Tool, string Asked, Daoris.Kernel.Outcome? Outcome = null, string? Words = null, string? Verdict = null, string? By = null, string? Tier = null, IReadOnlyList<string>? Requests = null, string? Reason = null,
     string? Question = null, Daoris.Kernel.Rows.Words? Why = null) : LineFact;
-/// <summary>The role's supervisor was asked about this streak of commitless turns (a new commit ends the streak); false when nobody supervises it.
-/// Question is the supervisor's question where the line reads its answer (`transient`); Until when a streak's wait on the supervisor reaches the owner.</summary>
-public sealed record Asked(string Role, bool Supervised, string? Question = null, DateTimeOffset? Until = null) : LineFact;
-/// <summary>The supervisor's answer to the line's question, written before the line takes it: after the transient tries, a yes is another round
-/// and anything else (a no, no answer by its deadline) leaves the line to the owner.</summary>
-public sealed record Decided(string Role, string Question, Daoris.Kernel.Outcome Outcome, string Words) : LineFact;
+/// <summary>The line asked: Topic is `grant` (a builder's permission ask put to the owner: the line needs them until it is answered or its part ends), `stall` (the
+/// supervisor, about a streak of commitless turns, a new commit ends it; Until when the wait on it reaches the owner), `place` (the supervisor, about a part that could
+/// not be opened) or `transient` (the supervisor, about a provider that kept failing: the line reads its answer). Question is Work's question; null where nobody is
+/// seated to be asked.</summary>
+public sealed record Requested(string Topic, string? Question = null, DateTimeOffset? Until = null) : LineFact;
+/// <summary>The line took the answer to a question it asked, written before the line acts on it: after the transient tries, a yes is another round and anything else (a no, no
+/// answer by its deadline) leaves the line to the owner. A grant's is written when it is answered.</summary>
+public sealed record Replied(string Question, Daoris.Kernel.Outcome Outcome) : LineFact;
 /// <summary>Why the line waits on someone: `ended:&lt;kind&gt;` or `fault:&lt;why&gt;`. Cleared when a turn begins.</summary>
 public sealed record Waits(string Why) : LineFact;
 /// <summary>A part ended on a provider failure that passes: the try numbered Try (from one) goes in this conversation at At. A turn that ends ends the count.</summary>
@@ -132,9 +132,8 @@ public sealed record LandedChange(string Path, int Added, int Removed, bool Bina
 public sealed record Tidied(IReadOnlyList<string>? Kept = null) : LineFact;
 /// <summary>The quest closed Done on this landed tip.</summary>
 public sealed record Closed(string Tip) : LineFact;
-/// <summary>A builder's permission ask went to the owner as this question; the line needs them until it is answered (or its part ends).</summary>
-public sealed record OwnerAsked(string Question) : LineFact;
-public sealed record OwnerAnswered(string Question) : LineFact;
+/// <summary>One thing the line asked, as its state keeps it: Open until answered, superseded or ended by what came after; Outcome the answer it took.</summary>
+public sealed record Ask(string Kind, string? Question, DateTimeOffset? Until, bool Open = true, Daoris.Kernel.Outcome? Outcome = null);
 
 /// <summary>A part as its facts leave it; Used is what its turns spent, summed (null where its agent reported none).</summary>
 internal sealed record PartView(int Id, string Agent, string Account, string AccountId, string Conversation, string Why, DateTimeOffset At, string? Tier, string? Ended, DateTimeOffset EndedAt, string? Actor = null, string? EndedWords = null, string? Access = null,
@@ -152,14 +151,24 @@ internal sealed record TurnView(int Part, string Last, string? Rest = null);
 /// last one's moment: the fault's timer is read from them. Calls counts the calls Daoris served its builder.</summary>
 internal sealed record LineState(
     Started Started, IReadOnlyList<PartView> Parts, IReadOnlyList<WordView> Words, IReadOnlyList<TurnView> Turns, bool Running,
-    string? Submitted, int Streak, string? Asked, int? Unsettled, string? Waits, string? HandingTo, string? Stopped, bool Released, LandedOn? Landing, string? Tip,
-    int Failures, string? FailedWhy, DateTimeOffset? FailedAt, bool PlaceAsked, IReadOnlyList<string> OwnerAsks,
-    int Tries, DateTimeOffset? RetryAt, string? TransientAsk, DateTimeOffset Since, int? StoppedTurn = null, bool Woken = false, DateTimeOffset StateSince = default,
-    string? TransientQuestion = null, int Faults = 0, DateTimeOffset? FaultAt = null, IReadOnlyList<string>? TransientAsks = null, int Calls = 0,
-    DateTimeOffset? AskedUntil = null, bool Redded = false, LandedFiles? Work = null, IReadOnlyList<string>? Says = null, bool Tidied = false,
+    string? Submitted, int Streak, int? Unsettled, string? Waits, string? HandingTo, string? Stopped, bool Released, LandedOn? Landing, string? Tip,
+    int Failures, string? FailedWhy, DateTimeOffset? FailedAt, IReadOnlyList<Ask> Asks,
+    int Tries, DateTimeOffset? RetryAt, DateTimeOffset Since, int? StoppedTurn = null, bool Woken = false, DateTimeOffset StateSince = default,
+    int Faults = 0, DateTimeOffset? FaultAt = null, int Calls = 0,
+    bool Redded = false, LandedFiles? Work = null, IReadOnlyList<string>? Says = null, bool Tidied = false,
     bool Unchanged = false, bool SaidDone = false, IReadOnlyList<string>? Kept = null)
 {
     public bool Changed => Work is not null;
+    Ask? Last(string kind) => Asks.LastOrDefault(a => a.Kind == kind);
+    /// <summary>Where the wait on the supervisor about a stall stands: `supervisor` while it is asked, `nobody` where none is seated.</summary>
+    public string? Asked => Last("stall") is { Open: true } a ? a.Question is null ? "nobody" : "supervisor" : null;
+    public DateTimeOffset? AskedUntil => Last("stall") is { Open: true } a ? a.Until : null;
+    public bool PlaceAsked => Last("place") is { Open: true };
+    /// <summary>The wait on the supervisor about a spent provider: `supervisor` until it answers, `owner` once the answer was not a yes; none once a turn ended well or a yes came.</summary>
+    public string? TransientAsk => Last("transient") is { } t && (t.Open || t.Outcome is not null and not Daoris.Kernel.Outcome.Pass) ? t.Question is null ? "nobody" : t.Open ? "supervisor" : "owner" : null;
+    public string? TransientQuestion => Last("transient") is { Open: true } t ? t.Question : null;
+    /// <summary>The questions the owner is asked for a builder's permission, still open.</summary>
+    public IReadOnlyList<string> OwnerAsks => [.. Asks.Where(a => a.Kind == "grant" && a.Open).Select(a => a.Question!)];
     /// <summary>Text as the builder is told it: where the whole is in a file, that file named after it. No row shows the file.</summary>
     public static string WithRest(string text, string? rest) => rest is null ? text : $"{text}\n[The rest is in the file {rest}]";
     /// <summary>The key of the word that tells the builder a `say`'s answer, and that word's story line (`lines.story.heard.owner`).</summary>
@@ -180,9 +189,9 @@ internal sealed record LineState(
     public PartView? TransientEnd => Open is null && Failures == 0 && Parts.LastOrDefault() is { Ended: "Transient" } last ? last : null;
     public bool Over => Stopped is not null || Tip is not null;
 
-    /// <summary>The supervisor's questions about transient episodes (TransientAsks, in order) the line waits on no more: one a fact decided, one a turn
-    /// that ended well superseded, every one once the line is over. The line takes each, which withdraws one still unanswered.</summary>
-    public IEnumerable<string> Owed => (TransientAsks ?? []).Where(q => Over || q != TransientQuestion)
+    /// <summary>The supervisor's questions the line waits on no more: one it took the answer of, one a commit, a turn that ended well or a part opened superseded, every one
+    /// once the line is over. The line takes each, which withdraws one still unanswered.</summary>
+    public IEnumerable<string> Owed => Asks.Where(a => a.Kind != "grant" && a.Question is not null && (Over || !a.Open)).Select(a => a.Question!)
         .Concat((Says ?? []).Where(q => Over || Landing is not null || !OpenSays.Contains(q)));   // a say once its answer is told, every one once the line lands or ends
 
     public static LineState Of(IEnumerable<(DateTimeOffset At, LineFact Fact)> facts)
@@ -190,18 +199,23 @@ internal sealed record LineState(
         LineState? state = null;
         foreach (var (at, fact) in facts)
         {
-            if (fact is Started started) { state = new LineState(started, [], [], [], false, null, 0, null, null, null, null, null, false, null, null, 0, null, null, false, [], 0, null, null, at, StateSince: at); continue; }
+            if (fact is Started started) { state = new LineState(started, [], [], [], false, null, 0, null, null, null, null, false, null, null, 0, null, null, [], 0, null, at, StateSince: at); continue; }
             if (state is null) continue;
             var stood = state.Stand;
             state = (fact switch
             {
                 PartOpened p => state with
                 {
-                    Parts = [.. state.Parts, new PartView(p.Part, p.Agent, p.Account, p.AccountId, p.Conversation, p.Why, at, null, null, at, p.Actor, null, p.Access, Mode: p.Mode, PreAllowed: p.PreAllowed)], Running = true, Waits = null, Failures = 0, FailedWhy = null, FailedAt = null, PlaceAsked = false, RetryAt = null,
+                    Parts = [.. state.Parts, new PartView(p.Part, p.Agent, p.Account, p.AccountId, p.Conversation, p.Why, at, null, null, at, p.Actor, null, p.Access, Mode: p.Mode, PreAllowed: p.PreAllowed)], Running = true, Waits = null, Failures = 0, FailedWhy = null, FailedAt = null, RetryAt = null, Asks = Closing(state.Asks, "place"),
                     HandingTo = state.HandingTo == p.Agent ? null : state.HandingTo, StoppedTurn = null, Woken = false,
                 },
-                OwnerAsked q => state with { OwnerAsks = [.. state.OwnerAsks, q.Question] },
-                OwnerAnswered q => state with { OwnerAsks = [.. state.OwnerAsks.Where(x => x != q.Question)] },
+                Requested r => state with { Asks = [.. state.Asks, new Ask(r.Topic, r.Question, r.Until)] },
+                Replied r => state with
+                {
+                    Asks = [.. state.Asks.Select(a => a.Question == r.Question ? a with { Open = false, Outcome = r.Outcome } : a)],
+                    Tries = state.Last("transient")?.Question == r.Question && r.Outcome == Daoris.Kernel.Outcome.Pass ? 0 : state.Tries,
+                    RetryAt = state.Last("transient")?.Question == r.Question && r.Outcome == Daoris.Kernel.Outcome.Pass ? null : state.RetryAt,
+                },
                 PartTier t => state with { Parts = [.. state.Parts.Select(p => p.Id == t.Part ? p with { Tier = t.Ran } : p)] },
                 PartMode m => state with { Parts = [.. state.Parts.Select(p => p.Id == m.Part ? p with { Access = m.Access, Mode = m.Mode, PreAllowed = m.PreAllowed } : p)] },
                 Said s => state with
@@ -220,18 +234,13 @@ internal sealed record LineState(
                 TurnEnded t when t.Part == state.StoppedTurn => state,   // the end of a turn the owner stopped: it counts toward nothing
                 TurnEnded t => state with
                 {
-                    Running = false, Turns = [.. state.Turns, new TurnView(t.Part, t.Last, t.Rest)], Unsettled = t.Part, Tries = 0, RetryAt = null, TransientAsk = null, TransientQuestion = null,
+                    Running = false, Turns = [.. state.Turns, new TurnView(t.Part, t.Last, t.Rest)], Unsettled = t.Part, Tries = 0, RetryAt = null, Asks = Closing(state.Asks, "transient"),
                     Streak = state.Submitted is null || state.Redded ? state.Streak + 1 : state.Streak,
                 },
                 Settled => state with { Unsettled = null, Waits = null },
-                PartEnded e => state with { Running = false, OwnerAsks = [], Parts = [.. state.Parts.Select(p => p.Id == e.Part ? p with { Ended = e.How, EndedAt = at, EndedWords = e.Words } : p)] },
-                Submitted s => state with { Submitted = s.Commit, Streak = 0, Asked = null, AskedUntil = null, Redded = false, SaidDone = false },   // work to deliver: its later idle turns are nudged as any
-                Asked { Role: "place" } => state with { PlaceAsked = true },
-                Asked { Role: "transient" } a => state with { TransientAsk = a.Supervised ? "supervisor" : "nobody", TransientQuestion = a.Question, TransientAsks = a.Question is null || (state.TransientAsks ?? []).Contains(a.Question) ? state.TransientAsks : [.. state.TransientAsks ?? [], a.Question] },
-                Decided { Role: "transient" } d => d.Outcome == Daoris.Kernel.Outcome.Pass ? state with { Tries = 0, RetryAt = null, TransientAsk = null, TransientQuestion = null }
-                    : state with { TransientAsk = "owner", TransientQuestion = null },
+                PartEnded e => state with { Running = false, Asks = Closing(state.Asks, "grant"), Parts = [.. state.Parts.Select(p => p.Id == e.Part ? p with { Ended = e.How, EndedAt = at, EndedWords = e.Words } : p)] },
+                Submitted s => state with { Submitted = s.Commit, Streak = 0, Asks = Closing(state.Asks, "stall"), Redded = false, SaidDone = false },   // work to deliver: its later idle turns are nudged as any
                 Retrying r => state with { Tries = r.Try, RetryAt = r.At, Waits = Line.RetryWait },
-                Asked a => state with { Asked = a.Supervised ? "supervisor" : "nobody", AskedUntil = a.Until },
                 MoveFailed f => state with { Failures = state.Failures + 1, FailedWhy = f.Why, FailedAt = at },
                 Waits w when w.Why.StartsWith("fault:", StringComparison.Ordinal) => state with { Waits = w.Why, Faults = state.Faults + 1, FaultAt = at },
                 Waits w => state with { Waits = w.Why },
@@ -254,6 +263,9 @@ internal sealed record LineState(
         }
         return state ?? throw new InvalidOperationException("a line's log starts with the quest it took");
     }
+
+    /// <summary>The asks of a kind that stand open no longer: what ended them took no answer.</summary>
+    static IReadOnlyList<Ask> Closing(IReadOnlyList<Ask> asks, string kind) => [.. asks.Select(a => a.Kind == kind && a.Open ? a with { Open = false } : a)];
 
     static IReadOnlyList<WordView> Mark(LineState state, int word, Phase phase) =>
         [.. state.Words.Select(w => w.Id == word ? w with { Phase = phase } : w)];

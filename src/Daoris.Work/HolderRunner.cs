@@ -12,7 +12,7 @@ public sealed record HolderOptions(Func<string, string> WorkingDirectoryOf)
 /// <summary>Runs the holders of role questions: each request Work opens to a role's holder is put to that holder's agent as one read-only
 /// inquiry until the request's deadline, the run's session is bound as the only one that may answer it, and the holder's last message beginning
 /// `YES` or `NO` is its answer. The runner is woken by the bus (a question opened, moved or answered, a request ended), never on a beat; it
-/// watches the casting, whose touch Work reads on a bus timer. A holder that cannot start, runs out of time, is refused or fails in any other way moves the question up its line. A runner started again
+/// watches the casting, whose touch Work reads on a bus timer. A holder that cannot start, runs out of time, is refused or fails in any other way leaves the question vacant. A runner started again
 /// over the same home inquires again for each request still open: a session bound by a process that died answers nothing. An attempt names the
 /// holder it started for, so a late bind or a late failure never touches a question that has moved on; and its run is ended as soon as its request
 /// ends by any other way.</summary>
@@ -100,7 +100,7 @@ public sealed partial class HolderRunner(Work work, IInquirer inquirer, IClock c
         catch (Exception e)   // any other failure, of any type, moves the question up and says what it was, so no attempt faults unseen
         {
             options.Log($"holder of question {q.Id}: {e.GetType().Name}: {e.Message}");
-            try { await work.MoveUpAsync(id, holder, $"{e.GetType().Name}: {e.Message}", CancellationToken.None); }
+            try { await work.FailedAsync(id, holder, $"{e.GetType().Name}: {e.Message}", CancellationToken.None); }
             catch (WorkRefusedException) { }
             catch (Exception again) when (again is not OperationCanceledException) { options.Log($"holder of question {q.Id}: not moved up: {again.GetType().Name}: {again.Message}"); }
         }
@@ -116,7 +116,7 @@ public sealed partial class HolderRunner(Work work, IInquirer inquirer, IClock c
         var couldNot = reply.Outcome is Outcome.Refused or Outcome.TimedOut;
         if (reply.Session is not { Length: > 0 } session || couldNot)
         {
-            await work.MoveUpAsync(id, holder, couldNot ? $"{reply.Outcome}: {reply.Raw}" : "the holder's run did not start", CancellationToken.None,
+            await work.FailedAsync(id, holder, couldNot ? $"{reply.Outcome}: {reply.Raw}" : "the holder's run did not start", CancellationToken.None,
                 !couldNot ? "not-started" : reply.Outcome == Outcome.TimedOut ? "timed-out" : "refused");
             return;
         }

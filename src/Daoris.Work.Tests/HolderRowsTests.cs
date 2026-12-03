@@ -75,9 +75,9 @@ public class HolderRowsTests
         var talk = WorkRows.QuestionRows([answered], t, Who, Own, id => id == "builder");
         var exits = WorkRows.QuestionRows([q with { Held = "exit", Tried = [new Tried("reviewer", "m", "turn"), new Tried("supervisor", "m", "unset")] }], t, Who, Own, _ => true);
         var exit = exits.Single(r => r.Kind == "question");
-        var rows = WorkRows.RequestRows([q], requests.GetValueOrDefault, Who, Own, id => id == "builder", _ => null).OrderBy(r => r.Id, StringComparer.Ordinal).ToList();
+        var rows = WorkRows.RequestRows([q], requests.GetValueOrDefault, Who, Own, id => id == "builder").OrderBy(r => r.Id, StringComparer.Ordinal).ToList();
         requests["rq-2"] = requests["rq-2"] with { End = new Reply(Outcome.Pass, "yes", "holder", "stub-large", t.AddMinutes(40)) };
-        var settled = WorkRows.RequestRows([answered], requests.GetValueOrDefault, Who, Own, id => id == "builder", _ => null).Single(r => r.Id == "request/rq-2");
+        var settled = WorkRows.RequestRows([answered], requests.GetValueOrDefault, Who, Own, id => id == "builder").Single(r => r.Id == "request/rq-2");
         var unread = WorkRows.QuestionRows([q with { Answer = new QuestionAnswer(new QuestionId("q1"), Outcome.Broken, "the holder's last words began with neither YES nor NO: hm", "holder", "x", Reason: "unreadable") }], t, Who, Own, _ => false).Single();
         var job = WorkRows.QuestionRows([q with { Answer = new QuestionAnswer(new QuestionId("q1"), Outcome.Refused, "Daoris's own English", "work", "none") }], t, Who, Own, id => id == "builder").Single(r => r.Kind == "answer");
 
@@ -105,7 +105,7 @@ public class HolderRowsTests
         var (shown, earlier) = WorkRows.Bounded([.. Enumerable.Range(1, 25).Select(n => State(n, n % 2 == 0 ? "a1/piece" : "a1")), State(26, "a2"), State(27, "run-1/c1"), State(28, "run-1/c2")], run => run == "run-1");
         var kept = new[] { 1 }.Concat(Enumerable.Range(6, 21)).ToList();   // the open one, the newest twenty of a1 (what it was asked about among them) and a2's one; run-1's left with its row
         Assert.Equal(kept.Select(n => $"question/q{n}").ToHashSet(), WorkRows.QuestionRows(shown, T, id => new Words("actor." + id), _ => false, _ => false).Select(r => r.Id).ToHashSet());
-        Assert.Equal(kept.Select(n => $"request/r{n}").ToHashSet(), WorkRows.RequestRows(shown, id => new RequestState(id, new Daoris.Kernel.Request("role:reviewer@m", T, "q"), "b", null, T), id => new Words("actor." + id), _ => false, _ => false, _ => null).Select(r => r.Id).ToHashSet());
+        Assert.Equal(kept.Select(n => $"request/r{n}").ToHashSet(), WorkRows.RequestRows(shown, id => new RequestState(id, new Daoris.Kernel.Request("role:reviewer@m", T, "q"), "b", null, T), id => new Words("actor." + id), _ => false, _ => false).Select(r => r.Id).ToHashSet());
         Assert.Equal((4L, false), (WorkRows.AskRows([Ask], [], earlier).Single().Figures!["questions-earlier"], earlier.ContainsKey("run-1")));
     }
 

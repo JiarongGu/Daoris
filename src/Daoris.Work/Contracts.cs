@@ -62,7 +62,7 @@ public interface IWork
     Task CloseAsync(QuestId quest, Closing closing, CancellationToken ct);
     /// <summary>The policy decision point (D394) that the enforcement points evaluate against and root's writes go through: this unit asks what it decides, and never decides.</summary>
     Daoris.Access.Gate Access { get; }
-    /// <summary>To a role's holder, up its line when vacant, or to the owner; the final exit when nobody can answer. Asked as <paramref name="asker"/>,
+    /// <summary>To a role's holder, vacant when none holds it or its holder failed, or to the owner; the final exit when nobody can answer. Asked as <paramref name="asker"/>,
     /// the minted actor of whoever asks (a run's, an intake's, a part's), recorded on the question; an actor this home never minted asks nothing.</summary>
     Task<QuestionId> AskAsync(Question question, Actor asker, CancellationToken ct);
     /// <summary>How many of a subject's ended questions (a line's, an ask's) no row shows: its row counts them. Counted once a change, so asking line by line reads nothing.</summary>

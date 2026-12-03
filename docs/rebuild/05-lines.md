@@ -163,7 +163,7 @@ public interface ILines
 - **Transient failures.** A part that ends `Transient` writes `Retrying(try, at)` (1, 2, 4, 8, 16 minutes after the end, the count reset by
   a turn that ends) and the line waits, Waiting with the time; its timer at `at` opens the next part in the same conversation, on
   its account, told that the request failed and every held word with it (a word said meanwhile is held, so none is lost). Only after the five
-  tries are spent does the line wait on the `builder` supervisor, asked once, whose answer wakes the line and is recorded (`Decided`) before the
+  tries are spent does the line wait on the `builder` supervisor, asked once, whose answer wakes the line and is recorded (`Replied`) before the
   line takes it: a yes is another round of five tries; a no, or no answer by its deadline, and where nobody supervises, the owner sees it
   (NeedsYou), the final exit. A word said after that tries once more, at once. The question is the episode's own (about the part that spent
   the tries): a turn that ends well, or the line's end, takes it, which withdraws it where it is unanswered, so a late answer never reaches the
@@ -182,7 +182,7 @@ public interface ILines
   own, and whether its own settings allow some acts unasked; the agent's own id for the mode only in a row under it) and, once it has landed, where. Each act is a short word with its sentence as the tip (`lines.act.<verb>` and `.tip`), and a
   word Daoris said itself (a nudge, a red gate it passed on, and that a moved gate runs as the line declares it, which the builder is told in English) is worded in the story, not named by its raw author. Words in `src/Daoris.Lines/Words.json`. Once the line
   landed and its copy is returned it states what landed as kind `change` rows (the commit and each file, as a held copy's), and a story rule names a commit by its short id, the whole
-  in its detail. A builder's `say` is its own question to the supervisor (`ISupervision.TellAsync`, act `line.say`), its words as rows show them (`CopyPaths.Scrubbed`):
+  in its detail. A builder's `say` is its own question to the supervisor (`Asking.TellAsync`, act `line.say`), its words as rows show them (`CopyPaths.Scrubbed`):
   agents' talk while a supervisor holds it, and one nobody answers is, at its exit, the owner's card with the words as written. The say's own fact (`Called`) keeps
   the question, so a restart's look waits on it again; the answer comes back to the builder as an ordinary word that does what the card says (a yes goes on, a no
   waits for the next word) and that the story names by who answered, the owner or the supervisor (`lines.story.heard.*`); then it is taken. A line that lands or

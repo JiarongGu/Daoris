@@ -48,7 +48,7 @@ public class TransientTests
         Assert.Equal(["start", "transient", "transient"], parts.Select(p => p.Why));
         Assert.Single(parts.Select(p => p.Conversation).Distinct());
         Assert.Single(facts.OfType<Delivered>(), d => d.Word == 1);   // the held word was delivered, once
-        Assert.DoesNotContain(facts.OfType<Requested>(), r => r.Kind is "grant" or "transient");   // a provider's failure that passes is nobody's to answer, as of that turn
+        Assert.DoesNotContain(facts.OfType<Requested>(), r => r.Topic is "grant" or "transient");   // a provider's failure that passes is nobody's to answer, as of that turn
     }
 
     /// <summary>A line that failed transient and is waiting its first try, then the host ending (what a crash leaves) and starting again.</summary>
@@ -154,8 +154,8 @@ public class TransientTests
         var line = await world.Start("Add w", "Only think about it.");
         await world.Until(line, f => f.OfType<Retrying>().Any(), "the first wait");
         await SpendAsync(world, line);
-        await world.Until(line, f => f.OfType<Requested>().Any(a => a.Kind == "transient"), "the supervisor asked");
-        var first = world.Facts(line).OfType<Requested>().Single(a => a.Kind == "transient").Question!;
+        await world.Until(line, f => f.OfType<Requested>().Any(a => a.Topic == "transient"), "the supervisor asked");
+        var first = world.Facts(line).OfType<Requested>().Single(a => a.Topic == "transient").Question!;
 
         File.Delete(down);
         await world.Lines.SayAsync(line, "go on", Level.Ordinary, world.Actors.Owner, Bound);   // only the word: no look, no clock
@@ -166,10 +166,10 @@ public class TransientTests
         await world.Lines.SayAsync(line, "and the next", Level.Ordinary, world.Actors.Owner, Bound);   // a new episode
         await world.Until(line, f => f.OfType<Retrying>().Count() == 6, "the next episode's first wait");
         await SpendAsync(world, line);
-        await world.Until(line, f => f.OfType<Requested>().Count(a => a.Kind == "transient") == 2, "the supervisor asked again");
+        await world.Until(line, f => f.OfType<Requested>().Count(a => a.Topic == "transient") == 2, "the supervisor asked again");
 
         Assert.Equal("withdrawn by its asker", (await world.Work.AnsweredAsync(new QuestionId(first), Bound)).Words);
-        Assert.NotEqual(first, world.Facts(line).OfType<Requested>().Last(a => a.Kind == "transient").Question);
+        Assert.NotEqual(first, world.Facts(line).OfType<Requested>().Last(a => a.Topic == "transient").Question);
     }
 
     [Fact]
@@ -181,13 +181,13 @@ public class TransientTests
         var line = await world.Start("Add w", "Only think about it.");
         await world.Until(line, f => f.OfType<Retrying>().Any(), "the first wait");
         await SpendAsync(world, line);
-        await world.Until(line, f => f.OfType<Requested>().Any(a => a.Kind == "transient"), "the supervisor asked");
+        await world.Until(line, f => f.OfType<Requested>().Any(a => a.Topic == "transient"), "the supervisor asked");
         Assert.Equal(RowState.Waiting, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "line")).State);   // the supervisor has it, not the owner
 
         await world.Answer(line, Outcome.Pass, "try again");   // yes: another round of tries
         await world.Until(line, f => f.OfType<Retrying>().Count() == 6, "the next round's first wait");
         await SpendAsync(world, line);
-        await world.Until(line, f => f.OfType<Requested>().Count(a => a.Kind == "transient") == 2, "the supervisor asked again");
+        await world.Until(line, f => f.OfType<Requested>().Count(a => a.Topic == "transient") == 2, "the supervisor asked again");
         await world.Answer(line, Outcome.Refused, "enough");   // no: the owner, the final exit
 
         await World.RowWhere(world.Lines.Rows, r => r.Kind == "line" && r.State == RowState.NeedsYou);

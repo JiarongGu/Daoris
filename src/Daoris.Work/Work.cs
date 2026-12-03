@@ -44,7 +44,7 @@ public sealed class Work : IWork, IDisposable
         questions = new Questions(options.Home, clock, actors, Bus, self);
         panel = new Panel(this, questions.Casting, clock);
         questionRows = new WorkRows("question", () => WorkRows.QuestionRows(WorkRows.Bounded(questions.States(), gone).Shown, clock.Now, actors.Describe, Own, Talk, Reviewers), PressQuestion);
-        requests = new WorkRows("request", () => WorkRows.RequestRows(WorkRows.Bounded(questions.States(), gone).Shown, Bus.Request, actors.Describe, Own, Talk, Next));
+        requests = new WorkRows("request", () => WorkRows.RequestRows(WorkRows.Bounded(questions.States(), gone).Shown, Bus.Request, actors.Describe, Own, Talk));
         holders = new WorkRows("holder", () => WorkRows.HolderRows(questions.States(), clock.Now));
         settings = new SettingRows(policy, questions.Casting, clock, actors.Describe, Reviewers, options.Machine);
         policy.Changed += settings.Refresh;   // a verb of the policy, the console's or the window's, shows at once
@@ -104,10 +104,6 @@ public sealed class Work : IWork, IDisposable
 
     /// <summary>Whether an actor is a line's agent, whose asks are agents' talk and calls of its line.</summary>
     bool Talk(string? id) => actors.Get(id ?? "") is { Kind: ActorKind.Agent, Line: not null };
-
-    /// <summary>Who a holder's question goes to next: the holder above it up its line as the casting reads now; none where the owner is (its exit).</summary>
-    Words? Next(QuestionState q) => q.Holder is { } h && questions.Casting.Read().Above(h, Casting.Normalize(q.Asked.Place)).Holder is { } up
-        ? Kernel.Actors.Worded(ActorKind.Agent, up.Role, null, up.Agent) : null;
 
     /// <summary>Whether the owner has asked for anything in this home (the Daoris assistant place's last step of *Get started*).</summary>
     public bool Asked => ledger.Asks().Count > 0;
@@ -206,8 +202,8 @@ public sealed class Work : IWork, IDisposable
     /// <summary>Written when a holder is started for a role's question: only that session may answer it.</summary>
     public Task BindHolderAsync(QuestionId id, string session, Seat holder, CancellationToken ct, string? prompt = null) => Moved(() => questions.BindHolderAsync(id, session, holder, ct, prompt));
 
-    /// <summary>The holder could not answer: the question moves up its line, or is the final exit.</summary>
-    internal Task MoveUpAsync(QuestionId id, Seat failed, string why, CancellationToken ct, string reason = "fault") => Moved(() => questions.MoveUpAsync(id, failed, why, ct, reason: reason));
+    /// <summary>The holder could not answer: the question stands vacant, and is the owner's at its exit.</summary>
+    internal Task FailedAsync(QuestionId id, Seat failed, string why, CancellationToken ct, string reason = "fault") => Moved(() => questions.FailedAsync(id, failed, why, ct, reason: reason));
 
     /// <summary>How many of a subject's ended questions no row shows (<see cref="WorkRows.Bounded"/>): its row counts them. Read from the count the last change
     /// made, so a refresh of every line reads no log.</summary>
@@ -308,8 +304,6 @@ public sealed class Work : IWork, IDisposable
     /// <summary>The seats the home's `casting.json` holds, for the port that answers them.</summary>
     internal Casting Casting => questions.Casting;
 
-    /// <summary>The repository a quest works in (a line is named by its quest); null for a quest this home does not hold.</summary>
-    internal string? RepoOf(string quest) => ledger.Quests().FirstOrDefault(q => q.Id == quest)?.Repo;
 
     public Gate Access => policy;
 
