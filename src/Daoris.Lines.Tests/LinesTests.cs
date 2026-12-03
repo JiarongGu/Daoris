@@ -457,13 +457,15 @@ public class LinesTests
         WordView Word(int id, int length) => new(id, new string('w', length), Level.Ordinary, "root", null, Phase.Held);
         var spilled = new List<string>();
         var (text, told) = Brief.Told([Word(1, 20_000), Word(2, 20_000), Word(3, 10)], 28_000, whole => { spilled.Add(whole); return "word.txt"; });
+        Assert.StartsWith("root says: w", Brief.Told([Word(1, 5)], 28_000, _ => "").Text);   // every speaker is tagged alike; Daoris's own notes are not
+        Assert.Equal("go on", Brief.Told([new WordView(1, "go on", Level.Ordinary, "lines", null, Phase.Held)], 28_000, _ => "").Text);
         Assert.Equal([1], told);   // the rest stay held for the next turn's end
         Assert.True(text.Length < Brief.FileAbove);
         var (alone, one) = Brief.Told([Word(1, 100_000)], 28_000, whole => { spilled.Add(whole); return "word.txt"; });
         Assert.Equal([1], one);
         Assert.True(alone.Length < Brief.FileAbove);
         Assert.Contains("word.txt", alone);
-        Assert.Equal(100_000, Assert.Single(spilled).Length);
+        Assert.Equal(100_000 + "root says: ".Length, Assert.Single(spilled).Length);
 
         var words = new SessionWords(new string('t', 5_000), new string('b', 100_000), new string('a', 100_000));
         var started = new Started("r", "base", "c", "p", "stub", "main");

@@ -37,7 +37,7 @@ export function RowView({ id }: { id: string }) {
     case "Fact": return <Box as="article" className="row" data={id}><FactRow row={row} press={press} /></Box>;
     case "Item": return <Box as="article" className="row" data={id}><RowLine row={row} press={press} item /></Box>;
     case "Well": return <Passage caption={row.detail ? show(row.detail) : undefined} text={show(row.title)} data={id} />;
-    case "SaidRoot": case "SaidAgent": case "Fold": case "Rule": return <Entry row={row} />;
+    case "SaidTo": case "SaidAgent": case "Fold": case "Rule": return <Entry row={row} />;
     default: return <Box as="article" className="row" data={id}><RowLine row={row} press={press} /></Box>;
   }
 }

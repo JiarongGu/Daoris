@@ -44,7 +44,7 @@ public class AskPlaceTests
         Assert.True(Places.Exists("ask/a1"));
         Assert.Equal(["section/ask", "section/words", "section/sessions", "section/waits"], page.Regions.Single(r => r.Id == "region/main").Sections.Select(s => s.Id));
         var words = Extra(page, "words/a1");
-        Assert.Equal((Shape.SaidRoot, "export it and say so"), (words.Shape, words.Title.Authored));
+        Assert.Equal((Shape.SaidTo, "export it and say so"), (words.Shape, words.Title.Authored));
         var earlier = Extra(page, Section(page, "section/ask").Members[^1]).Title.Words!;   // the questions about the ask no row shows, counted under its header
         Assert.Equal(("views.questions.earlier", "4"), (earlier.Key, earlier.Args!["count"]));
     }

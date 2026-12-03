@@ -1,4 +1,4 @@
 .transcript { display: flex; flex-direction: column; gap: var(--space-5); }
 .transcript-earlier { display: flex; align-items: center; justify-content: center; gap: var(--space-3); }
-.said-root { align-self: flex-end; max-width: 85%; padding: var(--space-3) var(--space-4); border-radius: var(--radius-overlay); background: var(--sunken); font-size: var(--text-read); line-height: var(--leading-read); overflow-wrap: anywhere; }
+.said-to { align-self: flex-end; max-width: 85%; padding: var(--space-3) var(--space-4); border-radius: var(--radius-overlay); background: var(--sunken); font-size: var(--text-read); line-height: var(--leading-read); overflow-wrap: anywhere; }
 .said-agent { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }

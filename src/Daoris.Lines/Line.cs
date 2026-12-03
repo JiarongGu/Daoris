@@ -361,17 +361,16 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
     static LineRefusedException Refused(string reason, string message, params (string Name, string Value)[] args) =>
         new(reason, message, args.ToDictionary(a => a.Name, a => a.Value));
 
-    /// <summary>A queued word: root's own, held for the end of the turn and not being said; any other is not theirs to act on.</summary>
-    static void Queued(LineState state, int word)
-    {
-        if (state.Queued.All(w => w.Id != word)) throw Refused("gone", "that word is no longer queued");
-    }
+    /// <summary>A queued word, held for the end of the turn and not being said; with a caller, one that is its speaker's.</summary>
+    static void Queued(LineState state, int word, Actor? by = null) =>
+        _ = state.Queued.FirstOrDefault(w => w.Id == word) is not { } held ? throw Refused("gone", "that word is no longer queued")
+            : by is not null && held.By != by.Called ? throw Refused("theirs", "that word is another's to act on") : 0;   // by the name it was said under; raising a word to now is the act `interrupt`'s
 
-    /// <summary>Root takes a queued word back; it is never said.</summary>
-    public Task WithdrawAsync(int word, CancellationToken ct) => WithGate(() => { Queued(State, word); Append(new Withdrawn(word)); return Task.CompletedTask; }, ct);
+    /// <summary>Whoever said a queued word takes it back; it is never said.</summary>
+    public Task WithdrawAsync(int word, Actor by, CancellationToken ct) => WithGate(() => { Queued(State, word, by); Append(new Withdrawn(word)); return Task.CompletedTask; }, ct);
 
-    /// <summary>Root changes what a queued word says.</summary>
-    public Task RewordAsync(int word, string words, CancellationToken ct) => WithGate(() => { Queued(State, word); Append(new Reworded(word, words)); return Task.CompletedTask; }, ct);
+    /// <summary>Whoever said a queued word changes what it says.</summary>
+    public Task RewordAsync(int word, string words, Actor by, CancellationToken ct) => WithGate(() => { Queued(State, word, by); Append(new Reworded(word, words)); return Task.CompletedTask; }, ct);
 
     /// <summary>A queued word goes now: one fact raises it, under the same gate hold as the decision any word of root's at that level gets.</summary>
     /// <summary>Whether the actor holds the act at this line's repository place, where a rule for it is read.</summary>
@@ -493,7 +492,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
         var (told, words) = Brief.Told(pending, TurnBudget, Spill("word"));
         if (words.Count == 0 && prefix is null) return;
         var text = prefix is null ? told : words.Count == 0 ? prefix : prefix + "\n\n" + told;
-        var root = pending.Where(w => w.By == LinesOptions.Root && words.Contains(w.Id)).Sum(w => PartFigures.Estimate(w.Words));
+        var root = pending.Where(w => !LinesOptions.Own(w.By) && words.Contains(w.Id)).Sum(w => PartFigures.Estimate(w.Words));
         foreach (var word in words) Append(new Sending(word));
         try { await send(text, root); }
         catch
@@ -664,17 +663,17 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
     }
 
     /// <summary>The next part on the named agent, briefed, in the same copy. A turn that runs finishes first; where no account of the agent is
-    /// ready the line waits, goes on meanwhile, and the look hands it over when one is. An agent's ask never leaves the account root
-    /// picked; root's own may.</summary>
-    public Task HandOverAsync(AgentId agent, string by, CancellationToken ct) => WithGate(async () =>
+    /// ready the line waits, goes on meanwhile, and the look hands it over when one is. The account a pick named is left only by a caller
+    /// holding `operate`, the act the pick is.</summary>
+    public Task HandOverAsync(AgentId agent, Actor by, CancellationToken ct) => WithGate(async () =>
     {
         var state = State;
         if (state.Tip is not null) throw Refused("closed", "the session is closed");
         if (state.Stopped is not null) throw Refused("stopped", "the line is stopped");
         if (Options.Agents.Known.All(k => k.Id != agent)) throw Refused("unknown", $"{agent.Value} is not an agent this machine knows", ("agent", agent.Value));
         var reach = ReachOf(state, agent);
-        if (reach.Picked is { } pick && reach.Same.Any(a => a.Id == pick) && by != LinesOptions.Root)
-            throw Refused("picked", "root picked this line's account; only root may hand it over");
+        if (reach.Picked is { } pick && reach.Same.Any(a => a.Id == pick) && !Holds(by, Acts.Operate))
+            throw Refused("permission", $"no permission for {Acts.Operate}", ("act", Acts.Operate));
         if (reach.Named.Count == 0)
             throw agent == AgentOf(state) ? Refused("same", $"the line is on {agent.Value} and its account already", ("agent", agent.Value)) : Refused("no-account", $"{agent.Value} has no account", ("agent", agent.Value));
         Append(new Handing(agent.Value));

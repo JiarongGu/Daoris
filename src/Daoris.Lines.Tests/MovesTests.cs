@@ -277,16 +277,19 @@ public class MovesTests
     }
 
     [Fact]
-    public async Task A_hand_over_an_agent_asks_for_keeps_to_roots_pick_and_roots_own_may_leave_it()
+    public async Task A_hand_over_leaves_a_picked_account_only_for_a_caller_holding_operate()
     {
         using var world = new World(second: true);
         world.Pick = world.A;
         var line = await world.Start("Think", "Only think about it.");
         await world.Until(line, f => f.OfType<Settled>().Any(), "the first turn's end");
+        var helper = world.Actors.Mint(ActorKind.Agent, null, new ActorScope("helper"));
 
-        Assert.Equal("picked", (await Assert.ThrowsAsync<LineRefusedException>(() => world.Lines.HandOverAsync(line, TestAgents.StubQuiet, world.Actors.Mint(ActorKind.Agent, null, new ActorScope("helper")), Bound))).Reason);
-        await world.Lines.HandOverAsync(line, TestAgents.StubQuiet, world.Actors.Root, Bound);
-        await world.Until(line, f => f.OfType<PartOpened>().Count() == 2, "root's hand-over");
+        var refused = await Assert.ThrowsAsync<LineRefusedException>(() => world.Lines.HandOverAsync(line, TestAgents.StubQuiet, helper, Bound));
+        Assert.Equal(("permission", "no permission for operate"), (refused.Reason, refused.Message));
+        await world.Work.Access.SetAsync(new Daoris.Access.Rule("helper", Acts.Operate, null, "machine", null, Daoris.Access.Effect.Allow, null, default, ""), world.Actors.Root, Bound);
+        await world.Lines.HandOverAsync(line, TestAgents.StubQuiet, helper, Bound);
+        await world.Until(line, f => f.OfType<PartOpened>().Count() == 2, "the hand-over of a caller holding operate");
     }
 
     [Fact]

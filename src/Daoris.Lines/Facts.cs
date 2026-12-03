@@ -178,8 +178,8 @@ internal sealed record LineState(
     public IEnumerable<Asked> OpenSays => (Says ?? []).Where(q => !Words.Any(w => w.Key?.EndsWith("/" + q.Value, StringComparison.Ordinal) == true && w.Key.StartsWith("heard.", StringComparison.Ordinal)));
     public PartView? Open => Parts.LastOrDefault(p => p.Ended is null);
     public IReadOnlyList<WordView> Pending => [.. Words.Where(w => w.Phase == Phase.Held)];
-    /// <summary>The held words root may still send now, change or take back: their own, at the end of the turn.</summary>
-    public IReadOnlyList<WordView> Queued => [.. Pending.Where(w => w.By == LinesOptions.Root && w.Level == Level.Ordinary)];
+    /// <summary>The held words a speaker may still send now, change or take back: their own, at the end of the turn.</summary>
+    public IReadOnlyList<WordView> Queued => [.. Pending.Where(w => !LinesOptions.Own(w.By) && w.Level == Level.Ordinary)];
     public bool Finishing => Pending.Any(w => w.Key == FinishKey);
     public const string FinishKey = "finish";
 
@@ -221,7 +221,7 @@ internal sealed record LineState(
                 PartMode m => state with { Parts = [.. state.Parts.Select(p => p.Id == m.Part ? p with { Access = m.Access, Mode = m.Mode, PreAllowed = m.PreAllowed } : p)] },
                 Said s => state with
                 {
-                    Words = [.. state.Words, new WordView(s.Word, WithRest(s.Words, s.Rest), s.Level, s.By, s.Key, Phase.Held)], Woken = state.Woken || state.StoppedTurn is not null && s.By == LinesOptions.Root,
+                    Words = [.. state.Words, new WordView(s.Word, WithRest(s.Words, s.Rest), s.Level, s.By, s.Key, Phase.Held)], Woken = state.Woken || state.StoppedTurn is not null && !LinesOptions.Own(s.By),
                     Redded = state.Redded || s.By == "delivery" && s.Red != Daoris.Delivery.Delivery.RootStop && (s.Commit is null || s.Commit == state.Submitted),   // root's stop counts toward no streak: the builder waits for their word   // a red about a candidate since replaced marks nothing
                 },
                 Finishing f => state with { Words = [.. state.Words, new WordView(f.Word, Line.FinishWords, Level.Ordinary, "lines", FinishKey, Phase.Held)] },

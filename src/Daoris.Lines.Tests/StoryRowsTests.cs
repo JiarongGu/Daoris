@@ -49,7 +49,7 @@ public class StoryRowsTests
             new Said(1, "please add b", Level.Ordinary, "root", null), new Said(2, "keep going", Level.Ordinary, "lines", null),
             new TurnEnded(1, "done, b added"), new Submitted("abc1234def5678abc1234def5678abc1234def56"));
 
-        Assert.Equal([Shape.Rule, Shape.SaidRoot, Shape.SaidAgent, Shape.SaidAgent, Shape.Rule], rows.Select(r => r.Shape));
+        Assert.Equal([Shape.Rule, Shape.SaidTo, Shape.SaidAgent, Shape.SaidAgent, Shape.Rule], rows.Select(r => r.Shape));
         Assert.Equal(("abc1234", "abc1234def5678abc1234def5678abc1234def56"), (rows[^1].Title.Words!.Args!["commit"], rows[^1].Detail!.Authored));   // a rule says the short commit, its evidence the whole
         var turn = rows.Single(r => r.Shape == Shape.SaidAgent && r.Evidence.Tier is not null);   // what anyone but root said is an agent's entry, never a full row card
         Assert.Equal(("claude-code", "sonnet-4"), (turn.Detail!.Authored, turn.Evidence.Tier));

@@ -66,5 +66,4 @@ Measured, and the ceilings sit there: Kernel 2075 (`IPermits`, `Acts`), Access 3
 
 ## Found and not converted
 
-- `Line.cs:667`, a hand-over of an account root picked, compares the speaker's name (`root`) to say whose pick stands; it is a lock on a choice, not a permission, and stays until the picks are rules.
 - `Line.cs:882` words who answered a builder's `say` (root or the supervisor) by the answerer's id; it labels, never refuses.

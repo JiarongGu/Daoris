@@ -52,11 +52,11 @@ internal sealed class LineRows : IRowSource
                     if (string.IsNullOrWhiteSpace(Payload("agent"))) return Refuse(LinesWords.RefusedHandOverAgent);
                     await deeds.HandOverAsync(line, Payload("agent")!, by, ct);
                     break;
-                case "remove": await deeds.WithdrawAsync(line, WordOf(row.Id), ct); break;
+                case "remove": await deeds.WithdrawAsync(line, WordOf(row.Id), by, ct); break;
                 case "send-now": await deeds.SendNowAsync(line, WordOf(row.Id), by, ct); break;
                 default:   // say, say-now and edit carry root's words
                     if (Payload("words") is not { } words || string.IsNullOrWhiteSpace(words)) return Refuse($"lines.refused.{press.Verb}.words");
-                    await (press.Verb == "edit" ? deeds.RewordAsync(line, WordOf(row.Id), words, ct) : deeds.SayAsync(line, words, press.Verb == "say-now" ? Level.Now : Level.Ordinary, by, ct));
+                    await (press.Verb == "edit" ? deeds.RewordAsync(line, WordOf(row.Id), words, by, ct) : deeds.SayAsync(line, words, press.Verb == "say-now" ? Level.Now : Level.Ordinary, by, ct));
                     break;
             }
         }
@@ -267,8 +267,8 @@ internal interface ILineDeeds
     Task StopAsync(string line, Actor by, CancellationToken ct);
     Task HandOverAsync(string line, string agent, Actor by, CancellationToken ct);
     Task GoOnAsync(string line, Actor by, CancellationToken ct);
-    Task WithdrawAsync(string line, int word, CancellationToken ct);
-    Task RewordAsync(string line, int word, string words, CancellationToken ct);
+    Task WithdrawAsync(string line, int word, Actor by, CancellationToken ct);
+    Task RewordAsync(string line, int word, string words, Actor by, CancellationToken ct);
     Task SendNowAsync(string line, int word, Actor by, CancellationToken ct);
     Task StopTurnAsync(string line, Actor by, CancellationToken ct);
     Task FinishAsync(string line, Actor by, CancellationToken ct);

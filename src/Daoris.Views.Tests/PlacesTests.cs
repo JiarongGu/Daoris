@@ -148,7 +148,7 @@ public class PlacesTests
         var assistant = Region(Places.Of("home", rows, Noon, Places.Tail), "region/assistant");
         Assert.Equal(["composer/desk"], assistant.Own);
         Assert.Equal(["start/2", "start/3"], assistant.Sections.Single(s => s.Id == "section/starters").Members);
-        var spoken = Region(Places.Of("studio", [.. rows, Of("desk/said/1", "desk", RowState.Idle, 1, Shape.SaidRoot)], Noon, Places.Tail), "region/assistant");
+        var spoken = Region(Places.Of("studio", [.. rows, Of("desk/said/1", "desk", RowState.Idle, 1, Shape.SaidTo)], Noon, Places.Tail), "region/assistant");
         Assert.Equal(["desk/said/1"], spoken.Sections.Single(s => s.Id == "section/desk").Members);
         Assert.DoesNotContain(spoken.Sections, s => s.Id == "section/starters");
     }

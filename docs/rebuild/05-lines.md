@@ -148,8 +148,8 @@ public sealed class Lines : IDisposable   // the unit itself: there is no interf
   account. Where no account of the agent is ready the hand-over waits like a limit (woken by its timer at the computed earliest reset, or by any change of an account) and held
   words go to the current part meanwhile; a hand-over asked while a limit ends the turn, or while the line waits to be placed, is honoured
   when the next part opens, which is at once where an account of the named agent is ready (root’s *Go on now with…* is such a hand-over), and a line whose
-  turn root stopped is handed over at once. An account root picked is never left by a limit or a restart, nor by an agent's ask for a hand-over; the
- root’s own hand-over (`by` is root) may leave it.
+  turn root stopped is handed over at once. An account root picked is never left by a limit or a restart, nor by a hand-over of a caller not holding `operate` (the act a pick is); Lines' own
+ hand-overs hold no act, so they never leave it.
 - **Restart.** At start, each open line whose part's process is gone is read from its facts: the part ends as lost, the copy (its lease died
   with the host: Copies saved and freed it) is taken again from the line's branch and returned by the line when it is over, and the
   conversation resumes on its own account with a restart word when the account is ready, else a briefed part opens. A resume the agent

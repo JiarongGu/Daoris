@@ -61,8 +61,8 @@
         "src/Daoris.Lines.Tests/"
       ],
       "ceiling": {
-        "production": 2960,
-        "tests": 2916
+        "production": 2959,
+        "tests": 2937
       }
     },
     {

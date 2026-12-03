@@ -40,7 +40,7 @@ static class AskPage
         var head = Put([Made($"head/{asked}", "head", Shape.Line, Text.Of("views.ask.title"), ask.Detail, ask.State, null, ask.Since, null, ask.Evidence, [], asked),
             .. ask.Figures?.GetValueOrDefault("questions-earlier") is > 0 and var n ? [Made($"questions/earlier/{asked}", "earlier", Shape.Fact,
                 Text.Of("views.questions.earlier", new Dictionary<string, string> { ["count"] = n.ToString(System.Globalization.CultureInfo.InvariantCulture) }), null, RowState.Idle, null, null, null, ask.Evidence, [], asked)] : Array.Empty<Row>()]);
-        var words = Put([Made($"words/{asked}", "words", Shape.SaidRoot, ask.Title, null, RowState.Idle, null, ask.Since, null, ask.Evidence, [], asked)]);
+        var words = Put([Made($"words/{asked}", "words", Shape.SaidTo, ask.Title, null, RowState.Idle, null, ask.Since, null, ask.Evidence, [], asked)]);
 
 
         // A row for each session, under its repository: the one row that gives its state, and the landing under it by its id.
