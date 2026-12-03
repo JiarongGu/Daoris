@@ -93,7 +93,7 @@ public class PartTests
     }
 
     [Fact]
-    public async Task A_part_whose_session_exits_with_nothing_to_land_is_a_pass_with_no_evidence()
+    public async Task A_part_whose_session_exits_with_nothing_to_land_is_a_pass_with_no_evidence_and_its_row_is_done()
     {
         using var s = new Scratch();
         var (work, asker) = await Asker(s);
@@ -104,6 +104,7 @@ public class PartTests
         var reply = await work.ReplyAsync(part, Ct);
         Assert.Equal((Outcome.Pass, null), (reply.Outcome, reply.Evidence));
         Assert.Equal("finished with nothing to land", reply.Words);
+        Assert.Equal(Daoris.Kernel.Rows.RowState.Done, (await Rows.Of(work, "session", 2))[$"session/{part.Value}"].State);   // and its row is Done
     }
 
     [Fact]

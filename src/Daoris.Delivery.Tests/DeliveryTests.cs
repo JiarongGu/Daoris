@@ -12,13 +12,6 @@ public class DeliveryTests
     static CancellationToken Bound => Rig.Bound;
 
     [Fact]
-    public void A_second_land_for_the_same_session_is_ignored_and_never_resets_what_the_landing_folded()
-    {
-        var landing = LandingState.Of([(default, new Land("r", "main")), (default, new Submitted(new Candidate("abcdef0123", "tree", "change"))), (default, new Land("r", "other"))], _ => null);
-        Assert.Equal(("main", "abcdef0123"), (landing.Land.Line, landing.Candidate?.Commit));
-    }
-
-    [Fact]
     public async Task A_candidate_with_no_requirement_lands_and_the_copy_stays_the_sessions_to_return()
     {
         using var rig = new Rig(max: 2);

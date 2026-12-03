@@ -65,7 +65,7 @@ public class FlowTests
         world.Work.Access.SetAsync(new Daoris.Access.Rule("assistant", act, null, place, null, Daoris.Access.Effect.Allow, null, default, ""), world.Actors.Owner, Bound);
 
     [Fact]
-    public async Task A_whole_line_stop_declines_with_nothing_landed_so_it_needs_close_and_an_actor_without_it_is_refused()
+    public async Task A_whole_line_stop_declines_with_nothing_landed_so_it_needs_close_an_actor_without_it_is_refused_and_one_with_it_is_worded_by_that_actor_and_never_as_the_owners()
     {
         using var world = new World();
         var line = await world.Start("Hold", "stub:hold");
@@ -75,6 +75,11 @@ public class FlowTests
 
         Assert.Equal(("lines.refused.stop.permission", "close"), (refused.Key, refused.Args!["act"]));
         Assert.DoesNotContain(world.Facts(line), f => f is Stopped);
+
+        await Grant(world, "close", "machine");
+        Assert.Null((await Press(world, world.Lines.Rows, $"line/{line.Value}", "stop", helper)).Refusal);
+        var why = (await World.RowWhere(world.Lines.Rows, r => r.Kind == "story" && r.Title.Words?.Key == "lines.story.stopped")).Title.Words!.Parts!["why"];
+        Assert.Equal(("lines.stopped.by", "assistant"), (why.Key, why.Args!["by"]));
     }
 
     [Fact]
@@ -93,20 +98,6 @@ public class FlowTests
         Assert.Null((await world.Lines.Rows.PressAsync(new Press($"word/{line.Value}/1", "send-now", null, null, helper), Bound)).Refusal);
         await world.Lines.SayAsync(line, "now", Level.Now, helper, Bound);
         Assert.Equal(Level.Now, world.Facts(line).OfType<Said>().Single(s => s.Words == "now").Level);
-    }
-
-    [Fact]
-    public async Task A_whole_line_stop_is_worded_by_the_actor_that_pressed_it_and_never_as_the_owners()
-    {
-        using var world = new World();
-        var line = await world.Start("Hold", "stub:hold");
-        var helper = world.Actors.Mint(Daoris.Kernel.ActorKind.Agent, null, new Daoris.Kernel.ActorScope("assistant"));
-        await Grant(world, "close", "machine");
-
-        Assert.Null((await Press(world, world.Lines.Rows, $"line/{line.Value}", "stop", helper)).Refusal);
-
-        var why = (await World.RowWhere(world.Lines.Rows, r => r.Kind == "story" && r.Title.Words?.Key == "lines.story.stopped")).Title.Words!.Parts!["why"];
-        Assert.Equal(("lines.stopped.by", "assistant"), (why.Key, why.Args!["by"]));
     }
 
     [Fact]

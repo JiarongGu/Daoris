@@ -106,27 +106,6 @@ public class LandTests
         Assert.Equal(Step.Done, rig.Delivery.Judge(session).Step);
     }
 
-    [Fact]
-    public async Task A_conflict_still_there_after_the_rebases_waits_on_the_supervisors_question_with_the_paths_and_never_lands()
-    {
-        using var rig = new Rig();
-        var (session, commit) = await rig.Build("work", "a.txt", "theirs\n");
-        var edit = rig.Repo.Commit("a.txt", "ours\n", "line edit");
-        for (var i = 0; i < 3; i++)
-        {
-            await rig.Delivery.LandAsync(session, Rig.Id, i == 0 ? commit : rig.Commit("work", "a.txt", "theirs " + i + "\n"), Bound);
-            await rig.Delivery.LookAsync(Bound);
-        }
-
-        Assert.Equal(2, rig.All(session).OfType<Red>().Count());
-        var waiting = rig.Delivery.Judge(session);
-        Assert.Equal((Step.Land, "conflict"), (waiting.Step, waiting.On));
-        Assert.Equal(edit, rig.Repo.Git("rev-parse", "main").Trim());
-        Assert.Equal("a.txt", rig.All(session).OfType<Blocked>().Last().Paths.Single());
-        Assert.Equal(["supervisor"], rig.Reviews.Asked);   // the line's supervisor: where nobody supervises, its question waits vacant until its exit reaches the owner
-        Assert.IsType<Deciding>(rig.All(session).Last());
-    }
-
     /// <summary>A session whose first two submits conflicted and a third that does too: the tries are spent and the decision is asked.</summary>
     static async Task<(SessionId Run, string Edit)> SpentRebases(Rig rig)
     {
@@ -144,8 +123,11 @@ public class LandTests
     public async Task The_supervisor_is_asked_after_the_rebases_with_what_yes_and_no_do_and_its_yes_given_later_wakes_the_landing_for_another_try()
     {
         using var rig = new Rig();
-        var (session, _) = await SpentRebases(rig);
+        var (session, edit) = await SpentRebases(rig);
         Assert.Equal((Step.Land, "conflict"), (rig.Delivery.Judge(session).Step, rig.Delivery.Judge(session).On));
+        Assert.Equal(2, rig.All(session).OfType<Red>().Count());   // the two rebases, then the question
+        Assert.Equal((edit, "a.txt"), (rig.Repo.Git("rev-parse", "main").Trim(), rig.All(session).OfType<Blocked>().Last().Paths.Single()));   // nothing landed
+        Assert.IsType<Deciding>(rig.All(session).Last());
 
         rig.Reviews.Give("supervisor", new Said(Outcome.Pass, "one more"));   // the answer wakes the session: no look is asked for
         await rig.UntilFact(session, f => f is Red { Requirement: "conflict" }, 3);

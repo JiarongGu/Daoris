@@ -111,14 +111,4 @@ public class LedgerTests
         Assert.Equal("not ours", row.Detail!.Authored);
         await Assert.ThrowsAsync<WorkRefusedException>(() => work.ExitAsync(new SessionId("s-nobody"), null, "x", work.Actors.Owner, Ct));
     }
-
-    [Fact]
-    public async Task A_session_that_exits_with_nothing_to_land_is_done()
-    {
-        using var s = new Scratch();
-        var (work, _, session) = await Opened(s);
-
-        await work.ExitAsync(session, null, null, work.Actors.Owner, Ct);
-        Assert.Equal(RowState.Done, (await Rows.Of(work, "session", 1)).Values.Single().State);
-    }
 }
