@@ -47,6 +47,8 @@ sealed class WatchedDelivery(IDelivery inner) : IDelivery, IDisposable
     public void Dispose() => (inner as IDisposable)?.Dispose();
 
     readonly List<Channel<RunFact>> subscribers = [];
+    /// <summary>Released as each watch of a landing ends: a session that is over holds none.</summary>
+    public readonly SemaphoreSlim WatchEnded = new(0);
 
     public void Inject(RunFact fact)
     {
@@ -68,24 +70,18 @@ sealed class WatchedDelivery(IDelivery inner) : IDelivery, IDisposable
         {
             stop.Cancel();
             lock (subscribers) subscribers.Remove(merged);
+            WatchEnded.Release();
         }
     }
 
-    /// <summary>Failures the next starts throw, one each; Failures counts those thrown.</summary>
-    public readonly Queue<Exception> StartFails = new();
-    public readonly SemaphoreSlim Failures = new(0);
-    public Task StartAsync(SessionId session, RepoId repo, CancellationToken ct)
-    {
-        lock (StartFails) if (StartFails.TryDequeue(out var fail)) { Failures.Release(); return Task.FromException(fail); }
-        return inner.StartAsync(session, repo, ct);
-    }
+    public string LineOf(RepoId repo) => inner.LineOf(repo);
     public bool FailNextSubmit;
-    public Task SubmitAsync(SessionId run, string commit, CancellationToken ct) =>
-        FailNextSubmit ? Task.Run(() => { FailNextSubmit = false; throw new IOException("the submit failed once"); }) : inner.SubmitAsync(run, commit, ct);
+    public Task LandAsync(SessionId session, RepoId repo, string commit, CancellationToken ct) =>
+        FailNextSubmit ? Task.Run(() => { FailNextSubmit = false; throw new IOException("the submit failed once"); }) : inner.LandAsync(session, repo, commit, ct);
     public Task StopAsync(SessionId run, string reason, CancellationToken ct) => inner.StopAsync(run, reason, ct);
     public Waiting Judge(SessionId run) => inner.Judge(run);
     public Task LookAsync(CancellationToken ct) => inner.LookAsync(ct);
-    public Task<Ran> CheckAsync(SessionId run, string name, TimeSpan timeout, CancellationToken ct) => inner.CheckAsync(run, name, timeout, ct);
+    public Task<Ran> CheckAsync(SessionId session, RepoId repo, string copyPath, string name, TimeSpan timeout, CancellationToken ct) => inner.CheckAsync(session, repo, copyPath, name, timeout, ct);
     public IRowSource Rows => inner.Rows;
 }
 
@@ -165,6 +161,8 @@ sealed class World : IDisposable
     public readonly string StubHome;
     public Slots Copies = null!;
     public ProofCopies SeenCopies = null!;
+    /// <summary>The copies as the lines take them: the next takes can be made to throw (TakeFails, one each; Failures counts those thrown).</summary>
+    public MovingCopies Taking = null!;
     public WatchedDelivery Delivery = null!;
     public FlakyWork Work = null!;
     public AgentFleet Fleet = null!;
@@ -219,6 +217,7 @@ sealed class World : IDisposable
         // The composition: Work answers Delivery's port (nobody holds a role here, and no policy makes a landing the owner's).
         var actors = new Actors(Path.Combine(Scratch.Sub("work"), "actors"), Clock);
         var work = new WorkUnit(new WorkOptions(Scratch.Sub("work"), new Bus(Path.Combine(Scratch.Sub("work"), "bus"), Clock, actors.Mint(ActorKind.Job, null, new ActorScope("bus"))), Clock, actors));
+        Taking = new MovingCopies(Copies, () => { });
         Delivery = new WatchedDelivery(new DeliveryUnit(new DeliveryOptions(Copies, repo => Locate(repo.Value), Scratch.Sub("runs"),
             new Leases(new FileStore(Scratch.Sub("leases")), Clock), Clock) { Inquirer = new AgentInquirer(Spy), Reviews = new Daoris.Work.Reviews(work, new NobodySeats(), Clock), Permits = work.Access, Seats = new BuilderCastOver(() => null, () => false, () => null, new NobodySeats(), () => ReaderAgent), Bus = work.Bus, Self = actors.Mint(ActorKind.Job, null, new ActorScope("delivery")), Actors = actors, Makers = session => Lines?.MakersOf(session.Value) ?? [] }));
         // Work's bus runs its timers, and its role holders are run by Agents' inquirer over the same fleet: the composition wires the port.
@@ -226,7 +225,7 @@ sealed class World : IDisposable
         _ = Task.WhenAll(work.Bus.RunAsync(holders.Token), new HolderRunner(work, new AgentInquirer(Spy), Clock, new HolderOptions(_ => Repo.Folder)).RunAsync(holders.Token)).ContinueWith(_ => { }, TaskScheduler.Default);
         Actors = work.Actors; Bus = work.Bus;
         Work = new FlakyWork(work);
-        Lines = new Lines(new LinesOptions(Work, Delivery, SeenCopies = new ProofCopies(Copies), Flaky, Scratch.Sub("lines-state"), TestAgents.Stub, work.Actors)
+        Lines = new Lines(new LinesOptions(Work, Delivery, SeenCopies = new ProofCopies(Taking), Flaky, Scratch.Sub("lines-state"), TestAgents.Stub, work.Actors)
         {
             Clock = Clock, Bus = work.Bus, Turn = () => work.Turn,
             AccountName = id => Accounts.List().Single(a => a.Id == id).Name,
@@ -268,6 +267,9 @@ sealed class World : IDisposable
         Copies.Dispose();
         Open();
     }
+
+    /// <summary>The landing logs on disk: a session that never committed has none.</summary>
+    public string[] Landings() => Directory.Exists(Path.Combine(Scratch.Sub("runs"), "landings")) ? Directory.GetFiles(Path.Combine(Scratch.Sub("runs"), "landings"), "*.jsonl") : [];
 
     /// <summary>The run's facts as its log holds them.</summary>
     public IReadOnlyList<RunFact> RunFacts(SessionId run) =>

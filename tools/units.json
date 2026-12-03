@@ -35,8 +35,8 @@
         "src/Daoris.Copies.Tests/"
       ],
       "ceiling": {
-        "production": 1819,
-        "tests": 1106
+        "production": 1825,
+        "tests": 1121
       }
     },
     {
@@ -48,8 +48,8 @@
         "src/Daoris.Delivery.Tests/"
       ],
       "ceiling": {
-        "production": 2005,
-        "tests": 2349
+        "production": 1981,
+        "tests": 2420
       }
     },
     {
@@ -61,8 +61,8 @@
         "src/Daoris.Lines.Tests/"
       ],
       "ceiling": {
-        "production": 2949,
-        "tests": 2774
+        "production": 2967,
+        "tests": 2754
       }
     },
     {

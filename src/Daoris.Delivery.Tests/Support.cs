@@ -123,6 +123,10 @@ sealed class Rig : IDisposable
     public readonly Scratch Scratch = new();
     public readonly FakeClock Clock = new();
     public readonly Repo Repo;
+    readonly Scratch refusing = new();
+    /// <summary>Where a repository sits: `bad` is one whose declaration is in the old form, every other name is the one `r`.</summary>
+    string? badFolder;
+    string Locate(RepoId repo) => repo.Value == "bad" ? badFolder ??= Repo.Seeded(refusing, """{ "gates": [ { "name": "checks", "run": "node gate.mjs" } ] }""", null).Folder : Repo.Folder;
     public readonly Daoris.Copies.Copies Slots;
     public Delivery Delivery;
     public readonly Accounts Accounts;
@@ -187,7 +191,7 @@ sealed class Rig : IDisposable
     public Delivery Open()
     {
         Delivery?.Dispose();
-        return Delivery = new Delivery(new DeliveryOptions(Wrap(Slots), _ => Repo.Folder, Scratch.Sub("state"), Leases, Clock)
+        return Delivery = new Delivery(new DeliveryOptions(Wrap(Slots), Locate, Scratch.Sub("state"), Leases, Clock)
         {
             Reviews = Reviews, Permits = Permits, Seats = Seats, HeavyPlaces = heavy, Minute = minute, Inquirer = new AgentInquirer(Spy),
             Bus = Bus, Self = self, Actors = WrapActors(Actors), Makers = _ => MakerIds ?? [], Routes = Routes,
@@ -255,8 +259,21 @@ sealed class Rig : IDisposable
     public async Task<(SessionId Run, string Commit)> Build(string branch, string file, string text)
     {
         var run = new SessionId(branch);
-        await Delivery.StartAsync(run, Id, Bound);
+        await Take(run);
         return (run, Commit(branch, file, text));
+    }
+
+    /// <summary>The copies the sessions of a test hold, by branch: a session takes and returns its own (the first commit it lands is Delivery's only part).</summary>
+    public readonly Dictionary<string, CopyLease> Held = [];
+
+    public async Task<CopyLease> Take(SessionId session) =>
+        Held[session.Value] = await Slots.TakeAsync(new CopyRequest(Id, session.Value, Delivery.LineOf(Id), session.Value), Bound);
+
+    /// <summary>Until the run has ended (landed or stopped) and its act is over: what withdraws the requests it still had asked is done.</summary>
+    public async Task UntilEnded(SessionId run)
+    {
+        await UntilFact(run, f => f is Landed or Stopped);
+        await Delivery.LookAsync(Bound);
     }
 
     /// <summary>One more commit in the copy that holds the branch.</summary>
@@ -288,14 +305,26 @@ sealed class Rig : IDisposable
         fleet.Dispose();
         Slots.Dispose();
         Scratch.Dispose();
+        refusing.Dispose();
     }
 }
 
 /// <summary>The copies, with something done right after each merge result is read: the line moving under a landing.</summary>
 sealed class MovingCopies(ICopies inner, Action afterMergeResult) : ICopies
 {
-    public Task<CopyLease> TakeAsync(CopyRequest request, CancellationToken ct) => inner.TakeAsync(request, ct);
-    public Task<string> HeadOfAsync(CopyLease copy, CancellationToken ct) => inner.HeadOfAsync(copy, ct);
+    /// <summary>Failures the next takes throw, one each; Failures counts those thrown.</summary>
+    public readonly Queue<Exception> TakeFails = new();
+    public readonly SemaphoreSlim Failures = new(0);
+    public Task<CopyLease> TakeAsync(CopyRequest request, CancellationToken ct)
+    {
+        lock (TakeFails) if (TakeFails.TryDequeue(out var fail)) { Failures.Release(); return Task.FromException<CopyLease>(fail); }
+        return inner.TakeAsync(request, ct);
+    }
+    /// <summary>Makes the next read of a copy's head fail once: a fault between a start's take and its first fact.</summary>
+    public bool FailNextHead;
+    IOException Fail() { FailNextHead = false; return new IOException("the head could not be read once"); }
+    public Task<string> HeadOfAsync(CopyLease copy, CancellationToken ct) =>
+        FailNextHead ? Task.FromException<string>(Fail()) : inner.HeadOfAsync(copy, ct);
     public Task ReturnAsync(CopyLease copy, CancellationToken ct) => inner.ReturnAsync(copy, ct);
     public Task<Proof> IsOnAsync(RepoId repo, string candidate, string line, CancellationToken ct, PathGlobs? generated = null) => inner.IsOnAsync(repo, candidate, line, ct, generated);
     public async Task<MergeResult> MergeResultAsync(RepoId repo, string candidate, string line, CancellationToken ct, PathGlobs? generated = null)

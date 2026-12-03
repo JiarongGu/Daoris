@@ -50,7 +50,6 @@ internal sealed class Line(Lines owner, string id, CopyLease copy, FactLog<LineF
     }
 
     readonly SemaphoreSlim gate = new(1, 1);
-    bool retaken;   // the copy is one this line took again after a restart, which Delivery does not know to return
     Part? current;
 
     Asking? asking;
@@ -337,7 +336,7 @@ internal sealed class Line(Lines owner, string id, CopyLease copy, FactLog<LineF
     {
         var head = await Options.Copies.HeadOfAsync(copy, Life);
         if (head == (state.Submitted ?? state.Started.Base)) return;
-        await Options.Delivery.SubmitAsync(Session, head, Life);
+        await Options.Delivery.LandAsync(Session, new RepoId(state.Started.Repo), head, Life);
         Append(new Submitted(head));
     }
 
@@ -695,7 +694,7 @@ internal sealed class Line(Lines owner, string id, CopyLease copy, FactLog<LineF
     }
 
     /// <summary>A host that ended took its copies' leases with it: Copies saved and freed the slot, and the branch keeps the commits. The line
-    /// takes a copy of the branch again, and returns it itself when it is over.</summary>
+    /// takes a copy of the branch again; it returns its copy itself when it is over, as it took it.</summary>
     async Task EnsureCopyAsync()
     {
         try { await Options.Copies.HeadOfAsync(copy, Life); }
@@ -703,16 +702,30 @@ internal sealed class Line(Lines owner, string id, CopyLease copy, FactLog<LineF
         {
             var started = State.Started;
             copy = await Options.Copies.TakeAsync(new CopyRequest(new RepoId(started.Repo), id, id, id), Life);
-            retaken = true;
+            copyGone = false;
         }
     }
 
-    async Task ReturnRetakenAsync()
+    bool copyGone;   // the copy was returned, or found freed, in this process
+
+    /// <summary>Returns the copy the line holds (one a restart freed is already), before anything that can fail at the line's exit: nothing after needs it, and a close that keeps failing
+    /// must not hold a slot.</summary>
+    async Task ReturnCopyAsync()
     {
-        if (!retaken) return;
-        retaken = false;
+        if (copyGone) return;
         try { await Options.Copies.ReturnAsync(copy, CancellationToken.None); }
-        catch (CopyRefusedException) { }   // already returned
+        catch (CopyRefusedException) { }   // already returned, or freed with the host that ended
+        copyGone = true;
+    }
+
+    /// <summary>The line's exit, once its quest is closed or declined: the copy is returned if it is not yet, then what Daoris made on the repository is tidied, and the watch of the landing
+    /// ends, so an ended session holds no task or channel. A kill between is done by the look.</summary>
+    async Task FinishedAsync()
+    {
+        if (State is not { Over: true, Tidied: false }) return;
+        await ReturnCopyAsync();
+        await TidyAsync();
+        if (State.Tidied) watching?.Cancel();
     }
 
     internal static TimeSpan Backoff(int failures) => TimeSpan.FromMinutes(failures <= 1 ? 1 : failures == 2 ? 4 : 16);
@@ -760,22 +773,31 @@ internal sealed class Line(Lines owner, string id, CopyLease copy, FactLog<LineF
     /// <summary>Watches the run's facts for the run's own life: a red's findings become an ordinary word, a landing is recorded and closes the
     /// quest, a stop of the run stops the line. A failure in one fact's handling is a fault, whose timer does it again; nothing ends the loop but the
     /// run's end.</summary>
-    public void Watch() => _ = Task.Run(async () =>
+    public void Watch()
+    {
+        watching = CancellationTokenSource.CreateLinkedTokenSource(Life);
+        var over = watching.Token;   // the line's end ends the watch
+        _ = Task.Run(() => WatchAsync(over));
+    }
+
+    CancellationTokenSource? watching;
+
+    async Task WatchAsync(CancellationToken over)
     {
         string? candidate = null, line = null;
         var seen = 0;
         try
         {
-            await foreach (var fact in Options.Delivery.Watch(Session, Life))
+            await foreach (var fact in Options.Delivery.Watch(Session, over))
             {
                 seen++;
                 try
                 {
                     switch (fact)
                     {
-                        case Taken taken: line = taken.Line; break;
+                        case Land land: line = land.Line; break;
                         case DeliverySubmitted submitted: candidate = submitted.Candidate.Commit; break;
-                        case Red red:   // every send back to Build: a check's on the merge result, a conflict's, a decision's yes
+                        case Red red:   // every end of the act for a candidate: a check's on the merge result, a conflict's, a decision's yes
                             var key = $"red:{seen}" + (red.Moved ? ":moved" : "") + (red.Review ? ":review" : "");   // a check the candidate moved: the line's declaration runs it all the same; a review's red is marked, so no name tells it
                             if (State.Words.Any(w => w.Key == key)) break;
                             var rest = red.Findings.Length > FindingsCap ? Spilled("red", red.Findings) : null;   // the builder is told the file, no row shows it
@@ -789,16 +811,13 @@ internal sealed class Line(Lines owner, string id, CopyLease copy, FactLog<LineF
                             await LandedAsync();
                             break;
                         case DeliveryStopped stopped when !State.Over: await StopAsync(stopped.Reason, Life, stopped.Said); break;
-                        case Returned:
-                            await TidyAsync(line);
-                            return;
                     }
                 }
                 catch (Exception e) when (e is not OperationCanceledException) { Fault(e); }
             }
         }
         catch (Exception e) when (e is not OperationCanceledException) { Fault(e); }
-    });
+    }
 
     /// <summary>Exits the session on the landed tip, once Copies' proof says the line holds it; then lets the builder's part go.</summary>
     async Task LandedAsync()
@@ -809,6 +828,8 @@ internal sealed class Line(Lines owner, string id, CopyLease copy, FactLog<LineF
         {
             var state = State;
             if (state.Tip is not null || state.Landing is not { } landing) return;
+            await EndPartAsync(current);   // the landing is seen: the builder's process goes before its copy does
+            await ReturnCopyAsync();
             var proof = await Options.Copies.IsOnAsync(new RepoId(state.Started.Repo), landing.Candidate, landing.Line, Life);
             if (proof.Answer != Landing.Landed) throw new InvalidOperationException($"{landing.Line}@{landing.Tip} is not on the line: {proof.Answer}");
             await Options.Work.ExitAsync(Session, $"{landing.Line}@{landing.Tip}", null, Life);
@@ -820,7 +841,7 @@ internal sealed class Line(Lines owner, string id, CopyLease copy, FactLog<LineF
         }
         finally { gate.Release(); }
         await EndPartAsync(part);
-        await ReturnRetakenAsync();
+        await FinishedAsync();
     }
 
     /// <summary>A line that is over ends its part at once (a turn that runs is stopped, so it takes up nothing more), and every ask of its builder still waiting is
@@ -831,19 +852,20 @@ internal sealed class Line(Lines owner, string id, CopyLease copy, FactLog<LineF
         if (part is { Ended.Task.IsCompleted: false }) await part.Run.CancelAsync();
     }
 
-    /// <summary>Once the run returned the copy of a line that landed or stopped: what Daoris made for the line on the repository is removed (Copies' `TidyAsync`: the
+    /// <summary>Once the line returned its copy, at its landing or its stop: what Daoris made for the line on the repository is removed (Copies' `TidyAsync`: the
     /// proof copy's branch whatever its tip, the line's own where its work is on the line), and the branches that stay are the line's to say. Git's refusal is no fault
-    /// (a copy's branch is taken up by the next tidy); any other is, and a restart watches the line again.</summary>
-    async Task TidyAsync(string? line)
+    /// (a copy's branch is taken up by the next tidy); any other is, and the look does it again.</summary>
+    async Task TidyAsync()
     {
-        if (State is not { Over: true, Tidied: false } state || (state.Landing?.Line ?? line) is not { } on) return;
+        if (State is not { Over: true, Tidied: false } state) return;
+        var on = state.Landing?.Line ?? state.Started.Line;   // as recorded: a declaration since refused holds nothing
         IReadOnlyList<string> kept = [];
         try { kept = await Options.Copies.TidyAsync(new RepoId(state.Started.Repo), on, [id], ["prove/" + id], Life); }
         catch (CopyRefusedException) { }
         Append(new Tidied(kept.Count == 0 ? null : kept));
     }
 
-    /// <summary>Stops the part and the run (which returns its copy), then declines the quest with the reason; `said` is the reason in the catalogue's words, where the run
+    /// <summary>Stops the part and its landing (none where it never committed), returns its copy, then declines the quest with the reason; `said` is the reason in the catalogue's words, where the run
     /// or the window gave them.</summary>
     public async Task StopAsync(string reason, CancellationToken ct, Daoris.Kernel.Rows.Words? said = null)
     {
@@ -871,12 +893,16 @@ internal sealed class Line(Lines owner, string id, CopyLease copy, FactLog<LineF
     async Task ReleaseAsync(CancellationToken ct)
     {
         var state = State;
-        if (state.Stopped is not { } reason || state.Released) return;
-        await Options.Delivery.StopAsync(Session, reason, ct);
-        await Options.Work.ExitAsync(Session, null, state.UnchangedBy is not null ? null : string.IsNullOrWhiteSpace(reason) ? "stopped" : reason, ct);
-        await WithdrawUnwantedAsync();
-        Append(new Released());
-        await ReturnRetakenAsync();
+        if (state.Stopped is not { } reason) return;
+        if (!state.Released)
+        {
+            await ReturnCopyAsync();
+            await Options.Delivery.StopAsync(Session, reason, ct);
+            await Options.Work.ExitAsync(Session, null, state.UnchangedBy is not null ? null : string.IsNullOrWhiteSpace(reason) ? "stopped" : reason, ct);
+            await WithdrawUnwantedAsync();
+            Append(new Released());
+        }
+        await FinishedAsync();
     }
 
     readonly HashSet<string> hearing = [];   // the `say` questions and `ask_part` parts this process waits on
@@ -929,7 +955,7 @@ internal sealed class Line(Lines owner, string id, CopyLease copy, FactLog<LineF
         if (!state.Over) await WithdrawUnwantedAsync();   // one a kill left between the line's fact and its withdrawal
         if (state.Stopped is not null) await ReleaseAsync(ct);
         else if (state.Landing is not null && state.Tip is null) await LandedAsync();
-        else if (state.Over) return;
+        else if (state.Over) { await FinishedAsync(); return; }
         else if (state.TransientEnd is not null) await TransientLookAsync();
         else if (state.Parts.Count == 0 || state.Open is not null && current is null || state.Waits == PlaceWait || Decider.Decide(state, Trigger.WordKept) is Decision.Reopen)
             await RecoverAsync();   // a part not yet opened, a restart's part, a wait for an account, or a word for a stopped turn: ask again
@@ -941,11 +967,11 @@ internal sealed class Line(Lines owner, string id, CopyLease copy, FactLog<LineF
         await WithGate(() => { Stalled(); return Task.CompletedTask; });
     });
 
-    /// <summary>A line found on disk: its run is watched again (a landed one until its copy is returned and tidied) and it is looked at once (a part this host did not
+    /// <summary>A line found on disk: its run is watched again (one that is over has nothing more to hear) and it is looked at once (a part this host did not
     /// start, a try or a reset due).</summary>
     public void Resume()
     {
-        if (State is { Over: false } or { Tidied: false }) Watch();
+        if (State is { Over: false }) Watch();
         _ = LookAsync(Life);
     }
 

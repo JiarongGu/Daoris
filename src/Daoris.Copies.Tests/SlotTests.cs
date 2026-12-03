@@ -12,6 +12,21 @@ public class SlotTests
 {
     static readonly RepoId Id = new("r");
 
+    [Fact]
+    public async Task A_holder_that_takes_the_same_branch_again_is_given_the_slot_it_holds_and_never_a_second()
+    {
+        using var rig = new Rig();
+        var copies = rig.Open(max: 1);
+        var first = await copies.TakeAsync(new CopyRequest(Id, "work", "main", "session"), CancellationToken.None);
+        using var bound = new CancellationTokenSource(TimeSpan.FromSeconds(20));   // a second slot would wait for the one there is
+
+        var again = await copies.TakeAsync(new CopyRequest(Id, "work", "main", "session"), bound.Token);
+
+        Assert.Equal((first.Id, first.Path), (again.Id, again.Path));
+        await copies.ReturnAsync(again, CancellationToken.None);   // one return frees it: nothing else holds it
+        await copies.TakeAsync(new CopyRequest(Id, "other", "main", "next"), bound.Token);
+    }
+
     /// <summary>A scratch repository (the line `main`, `dep` ignored) with the slots' root and fact-log folder beside it.</summary>
     sealed class Rig : IDisposable
     {

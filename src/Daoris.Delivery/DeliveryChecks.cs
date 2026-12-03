@@ -12,14 +12,12 @@ public sealed partial class Delivery
     const int FindingLines = 40;
 
     /// <summary>The builder's `run_check`: a check the repository declares at the main checkout's committed head (as a landing runs it, never the copy's own
-    /// `daoris.json`), by name, run by the one check runner in the run's copy, under the machine's `heavy` places where it is heavy; the timeout covers the wait
+    /// `daoris.json`), by name, run by the one check runner in the path the session passes (its copy), under the machine's `heavy` places where it is heavy; the timeout covers the wait
     /// for that place too. Its output is bounded as <see cref="ToolOutput"/> says and kept nowhere else: no log, so a run's row never shows a check's as its
-    /// check's. A name the line does not declare is refused, naming those it does; a run that has ended is refused.</summary>
-    public async Task<Ran> CheckAsync(SessionId run, string name, TimeSpan timeout, CancellationToken ct)
+    /// check's. A name the line does not declare is refused, naming those it does.</summary>
+    public async Task<Ran> CheckAsync(SessionId run, RepoId repo, string copyPath, string name, TimeSpan timeout, CancellationToken ct)
     {
-        var state = Fold(run.Value);
-        if (state.Stopped is not null || state.Landed is not null) throw new InvalidOperationException("The run has ended, so no check runs in its copy.");
-        var checks = Declaration.At(options.Locate(new RepoId(state.Taken.Repo))).Checks.Where(c => c.Run is not null).ToList();
+        var checks = Declaration.At(options.Locate(repo)).Checks.Where(c => c.Run is not null).ToList();
         var check = checks.FirstOrDefault(g => g.Name == name) ?? throw new ArgumentException($"No check named \"{name}\". "
             + (checks.Count == 0 ? "This repository declares no checks." : $"Declared checks: {string.Join(", ", checks.Select(g => g.Name))}."));
         var begun = Stopwatch.GetTimestamp();
@@ -31,7 +29,7 @@ public sealed partial class Delivery
         await using (place)
         {
             var whole = new ToolOutput();
-            var result = await RunCheckAsync(run.Value, check, state.Taken.CopyPath, null, timeout - Stopwatch.GetElapsedTime(begun), ct, line => whole.Add(line + "\n"));
+            var result = await RunCheckAsync(run.Value, check, copyPath, null, timeout - Stopwatch.GetElapsedTime(begun), ct, line => whole.Add(line + "\n"));
             return new Ran(result.Outcome, whole.Text(result.Outcome != Outcome.Pass));
         }
     }

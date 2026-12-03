@@ -44,7 +44,7 @@ public class RouteTests
         using var _ = rig;
         var routes = (StatedRoutes)rig.Routes!;
 
-        await rig.Delivery.SubmitAsync(run, commit, Rig.Bound);
+        await rig.Delivery.LandAsync(run, Rig.Id, commit, Rig.Bound);
         await rig.UntilFact(run, f => f is Blocked { On: "route" } b && b.Why.Contains("opened pull request 7"));
 
         Assert.Equal(new RouteCall("stub/land", Rig.Id.Value, "work", "main", commit, $"{run.Value}/{commit}", "https://example.test/org/r.git"), routes.Called);   // its push remote, its token left out
@@ -60,7 +60,7 @@ public class RouteTests
         var before = rig.Repo.Git("rev-parse", "main").Trim();
         var merged = MergeOnHost(rig, commit);
         Recheck(rig, run);
-        await rig.UntilFact(run, f => f is Returned);
+        await rig.UntilEnded(run);
 
         Assert.Equal((merged, before), (Assert.Single(rig.All(run).OfType<Landed>()).Witness, rig.All(run).OfType<Landed>().Single().Before));   // the line here was brought to the host's, fast-forward; what landed is read from where the route was asked
         Assert.Equal(Step.Done, rig.Delivery.Judge(run).Step);
@@ -75,7 +75,7 @@ public class RouteTests
     {
         var (rig, run, commit) = await Routing(bus => new StatedRoutes(bus, state, words));
         using var _ = rig;
-        await rig.Delivery.SubmitAsync(run, commit, Rig.Bound);
+        await rig.Delivery.LandAsync(run, Rig.Id, commit, Rig.Bound);
         await rig.UntilFact(run, f => f is Blocked { On: "route" } b && b.Why.Contains("opened pull request 7"));
 
         var n = 0;
@@ -95,7 +95,7 @@ public class RouteTests
     {
         var (rig, run, commit) = await Routing(bus => new StatedRoutes(bus, Outcome.Red, "nothing was done under it", perform: Outcome.Refused));
         using var _ = rig;
-        await rig.Delivery.SubmitAsync(run, commit, Rig.Bound);
+        await rig.Delivery.LandAsync(run, Rig.Id, commit, Rig.Bound);
         await rig.UntilFact(run, f => f is Blocked { On: "route" } b && b.Why.Contains("nothing was done"));
 
         Recheck(rig, run);
@@ -112,7 +112,7 @@ public class RouteTests
     {
         var (rig, run, commit) = await Routing(bus => new StatedRoutes(bus, Outcome.Refused, "pull request 7 was closed without merging"));
         using var _ = rig;
-        await rig.Delivery.SubmitAsync(run, commit, Rig.Bound);
+        await rig.Delivery.LandAsync(run, Rig.Id, commit, Rig.Bound);
         await rig.UntilFact(run, f => f is Blocked { On: "route" } b && b.Why.Contains("opened pull request 7"));
 
         Recheck(rig, run);
@@ -129,13 +129,13 @@ public class RouteTests
             await rig.UntilFact(run, f => f is Red or Stopped);
             var said = rig.All(run).Last(f => f is Red or Stopped);
             Assert.Contains("closed without merging", said is Red red ? red.Findings : ((Stopped)said).Reason);
-            Assert.Equal(outcome == Outcome.Pass ? Step.Build : Step.Stopped, rig.Delivery.Judge(run).Step);
+            Assert.Equal(outcome == Outcome.Pass ? Step.Red : Step.Stopped, rig.Delivery.Judge(run).Step);
         }
         else
         {
             var merged = MergeOnHost(rig, commit);
             Recheck(rig, run);   // the decision's wait is rechecked too
-            await rig.UntilFact(run, f => f is Returned);
+            await rig.UntilEnded(run);
             Assert.Equal(merged, Assert.Single(rig.All(run).OfType<Landed>()).Witness);
             Assert.Equal(Delivery.Withdrawn, rig.Reviews.RequestOf("supervisor", commit, "land").End!.Evidence);   // the landing withdrew it
         }
@@ -147,7 +147,7 @@ public class RouteTests
     {
         var (rig, run, commit) = await Routing(bus => new StatedRoutes(bus, Outcome.Pass, ""), hosted: false);
         using var _ = rig;
-        await rig.Delivery.SubmitAsync(run, commit, Rig.Bound);
+        await rig.Delivery.LandAsync(run, Rig.Id, commit, Rig.Bound);
         await rig.UntilFact(run, f => f is Blocked { On: "git" } b && b.Why.Contains("a path on this machine"));
 
         Assert.Empty(((StatedRoutes)rig.Routes!).Asked);
@@ -161,7 +161,7 @@ public class RouteTests
         var (rig, run, commit) = await Routing(bus => new KeyedRoutes(bus));
         using var _ = rig;
         var routes = (KeyedRoutes)rig.Routes!;
-        await rig.Delivery.SubmitAsync(run, commit, Rig.Bound);
+        await rig.Delivery.LandAsync(run, Rig.Id, commit, Rig.Bound);
         await rig.UntilFact(run, f => f is Blocked { On: "route" } b && b.Why.StartsWith("asked", StringComparison.Ordinal));   // performed; no answer yet
 
         rig.Delivery.Dispose();   // the host dies first: one that still ran would hear the end below and ask too
@@ -182,7 +182,7 @@ public class RouteRowTests
     public void A_route_call_that_ended_broken_says_its_outcome_alone_and_never_the_English_of_the_job_that_ended_it()
     {
         var t = DateTimeOffset.UnixEpoch;
-        var run = RunState.Of([(t, new Taken("r", "q1", "work", "main", "c", "p")), (t, new Submitted(new Candidate("c0ffee", "tree", "change"))), (t, new Routed("stub/land", "c0ffee", "perform", "rq"))], _ => null);
+        var run = RunState.Of([(t, new Land("r", "main")), (t, new Submitted(new Candidate("c0ffee", "tree", "change"))), (t, new Routed("stub/land", "c0ffee", "perform", "rq"))], _ => null);
         var ended = new RequestState("rq", new Request("plugin:stub", t.AddMinutes(5), "run-1"), new Reply(Outcome.Broken, "the plugin's process ended", "job", null, t), t);
 
         var row = DeliveryRows.Route("run-1", run, _ => ended)!;

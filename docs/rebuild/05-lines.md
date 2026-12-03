@@ -1,6 +1,6 @@
 # Wave 3: unit 5 (Lines)
 
-Purpose: carry one quest's work across agent sessions (parts): start the builder on the run's copy, hand it what it must
+Purpose: carry one quest's work across agent sessions (parts): start the builder on the session's own copy, hand it what it must
 know, submit its commit, bring a red's findings back to it, keep every word until a turn takes it, move it at a limit,
 hand it to another agent, and pick it up after a restart. Ceiling: 3,000 / 2,336 lines (`tools/units.json`), the tests raised by the measured 68 over the 2,100 the M1 pass set,
 for the one ruler's recogniser (D391): each way past it a review found is a case that must reach the owner; and by the measured 39
@@ -41,7 +41,7 @@ public enum Level { Ordinary, Now }
 
 public sealed class Lines : IDisposable   // the unit itself: there is no interface over it, its one consumer is the host
 {
-    Task<SessionId> StartAsync(SessionId quest, RepoId repo, CancellationToken ct);   // takes the quest, starts its run, opens the builder
+    Task<SessionId> StartAsync(SessionId quest, RepoId repo, CancellationToken ct);   // takes the quest and its own copy, opens the builder
     Task SayAsync(SessionId line, string words, Level level, string by, CancellationToken ct);
     Task HandOverAsync(SessionId line, AgentId agent, string by, CancellationToken ct);   // the next part on another agent, briefed
     Task StopAsync(SessionId line, string reason, CancellationToken ct);
@@ -55,14 +55,14 @@ public sealed class Lines : IDisposable   // the unit itself: there is no interf
   and `PartMode(part, access, mode, preAllowed)` for one it reports later), `Said(words, level, by)`,
   `Delivered(said)`, `TurnEnded(part, used)` (its last message built from the message chunks of the turn's last message, bounded, the whole spilled to a file past
   the bound, which the brief names and a row shows as an ellipsis; a turn that says nothing has none), `SaidDone(why)` (the builder's `done`), `LandedFiles(commit, message, files)` (what the landing brought, read
-  from the commits, the line before it landed to after, in Lines' own record), `Tidied(kept)` (the run returned the copy of a line that landed or stopped, what Daoris made for it was removed, and the branches that stay),
+  from the commits, the line before it landed to after, in Lines' own record), `Tidied(kept)` (the line returned its copy at its landing or its stop, what Daoris made for it was removed, and the branches that stay),
   `PartEnded(part, kind, used)`, `Submitted(commit)`, `Moved(why)`, `Stopped(reason, said, unchanged)` (`used` is what the agent
   reported its turn spent, in Lines' own `Spent` record mapped at the part's pump, so a name changed in Agents never changes a stored fact); for a queued word the owner takes back,
   changes or sends now, `Withdrawn(word)`, `Reworded(word, words)` and `Hastened(word)` (one fact raises it to `now`, under the gate hold the decision runs in); and
   the owner's acts, each recorded with their actor: `Finishing(word, by)` (Daoris's words to wrap up, held for the end of a turn, which it never starts) and
   `TurnStopped(part, by)` (the part's turn is cancelled and nothing is told: the line waits for the owner's next word, which goes on in the same conversation; a
   word of anyone else is held, and the stopped turn counts toward no streak). Daoris's words to an agent are never kept as the owner's.
-- **Start.** No take: the session is open in Work's ledger from its `opened` fact (a start of one that exited is refused); Delivery's `StartAsync` (its copy); the builder from the `builder` role's casting (Work, the one name `CastRoles.Builder`), in the harness mode its row names (`own`, setting none, unless it says `full` or `ask`; picked in set-up and Settings' *Roles*, a change applies from the
+- **Start.** No take: the session is open in Work's ledger from its `opened` fact (a start of one that exited is refused); the line's own copy (`ICopies.TakeAsync` on the line `IDelivery.LineOf` names, holder and branch the id; Delivery has no part in it); the builder from the `builder` role's casting (Work, the one name `CastRoles.Builder`), in the harness mode its row names (`own`, setting none, unless it says `full` or `ask`; picked in set-up and Settings' *Roles*, a change applies from the
   next part)
   and Agents' account choice; the first prompt is the standing words (the session, the copy's branch,
   "commit your work on this branch and end your turn when it is ready"; no commit trailer, the repository's own brief and the agent's harness say that) and the brief. A start heard again
@@ -89,7 +89,7 @@ public sealed class Lines : IDisposable   // the unit itself: there is no interf
     `{repo}` token), and one that names no place in the copy (beyond it, `..`, a wildcard, or a path with a part named `.git`, `.claude`, `.codex` or
     `.mcp.json` at any depth) refuses the call with nothing run. Paths reach git taken literally (no pathspec magic).
   - `run_check { name, timeout? }`: a gate the repository declares in its `daoris.json` at the main checkout's committed head (as a landing runs it, never the
-    copy's own), by name, through Delivery's gate runner (`CheckAsync`) in the run's copy with its declared command, under the `heavy` places where it is
+    copy's own), by name, through Delivery's gate runner (`CheckAsync`) in the session's copy (the path it passes) with its declared command, under the `heavy` places where it is
     heavy, the timeout covering the wait for that place too. It keeps no log (a run's row shows a gate's newest log as its output). Never free text; an
     unknown name is refused naming the declared ones. The command is the repository's, but the code it runs is the copy's, which the builder may have
     changed: the same trust as the gate a landing runs, so it is not confined to the copy.
@@ -126,17 +126,17 @@ public sealed class Lines : IDisposable   // the unit itself: there is no interf
     (`CopyPaths.Scrubbed`) folded to the story's bound; a refusal is the row's reason in the catalogue's words (Lines' or the copy's own), and any other
     failure is a row too, its outcome broken and its reason as the agent reads it.
 - **Submit.** At each turn's end the line reads the copy's head (Copies gains `HeadOfAsync(copy)`); a commit beyond the
-  last submitted is submitted to Delivery. A turn that ends with no new commit while the run waits on Build gets one
+  last submitted is submitted to Delivery. A turn that ends with no new commit while the session has nothing landing gets one
   ordinary word saying the run waits for a commit; after two such turns in a row the line asks the `builder` role's
   supervisor through Work, never waiting silently. Neither comes once the builder said, through its `done` tool, that its ask needs no commit (refused,
   said so, where its copy holds a change, committed or not), until a commit is submitted after all; the line then needs the owner (`lines.waits.done`: Finish
-  ends it). The owner's stop of the run is a red no streak counts: the builder waits for the owner's word. The run waits on Build while nothing is submitted, or once a red about the last submit was said since it (a
+  ends it). The owner's stop of the run is a red no streak counts: the builder waits for the owner's word. The session has nothing landing while nothing is submitted, or once a red about the last submit was said since it (a
   red about a candidate since replaced counts for nothing); where a supervisor was asked, the line waits for its holder's turn (the casting's `turnMinutes`), its
   wake set again at each look and settling (a sooner wake takes the line's one timer), and at its end, with no commit since, it needs the owner (`lines.waits.stalled`).
 - **Reds.** The line reads its run's facts (Delivery's `Watch`); a red's findings become an ordinary word; an idle part
   is resumed with them at once. A red on a gate the candidate moved in its own `daoris.json` says that the line's declaration runs it, in the word and in
   the story (`lines.story.red.gate-moved`). Findings past their bound are cut, the whole in a file the word names and the builder's brief keeps; the story row
-  shows an ellipsis, never the file. A red is Delivery's `Red` fact, which every send back to Build writes (a check's or a review's, a check's
+  shows an ellipsis, never the file. A red is Delivery's `Red` fact, which every end of the act for a candidate writes (a check's or a review's, a check's
   on the merge result, a landing conflict's, a decision's yes), so each is said once. A press that stops the run is such a red (`stopped`), whose findings name who pressed: the story says the run was stopped in the catalogue's words
   (`lines.story.red.stopped`), and what the builder commits next is submitted again. A review's red is marked `:review` in its word's key, so the story names it a review by that mark and never by its name. Only the line's own *Stop* ends the line, its reason the catalogue's and by who pressed
   (`lines.stopped.owner`, `lines.stopped.by`).
@@ -187,10 +187,10 @@ public sealed class Lines : IDisposable   // the unit itself: there is no interf
   the question, so a restart's look waits on it again; the answer comes back to the builder as an ordinary word that does what the card says (a yes goes on, a no
   waits for the next word) and that the story names by who answered, the owner or the supervisor (`lines.story.heard.*`); then it is taken. A line that lands or
   stops withdraws a say still open, ends its part at once (a turn that runs is stopped) and withdraws each permission ask of its builder still waiting; an ask after
-  that is refused unasked, so no card comes from a Done line's part. Once the run returned the copy of a line that landed or stopped, the line has Copies remove what
+  that is refused unasked, so no card comes from a Done line's part. Once the line has returned its own copy, at its landing or its stop, it has Copies remove what
   Daoris made for it (`TidyAsync`: the proof copy's branch whatever its tip, its own where its work is on the line) and writes `Tidied` with the branches that stay,
-  each a fact row saying it is kept and why (`lines.fact.kept`: it holds work not on the line, never lost); a line found over without it is watched again at a
-  restart, and only then does a landed one state what landed, so no file is listed twice.
+  each a fact row saying it is kept and why (`lines.fact.kept`: it holds work not on the line, never lost); a line found over without it is looked at again at a
+  restart (it returns its copy and tidies), and only then does a landed one state what landed, so no file is listed twice.
 
 ## Behaviours to prove (with the stub agent, scratch repositories, and Work, Delivery and Copies wired)
 

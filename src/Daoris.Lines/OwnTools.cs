@@ -46,7 +46,7 @@ internal sealed class OwnTools(LinesOptions options, SessionId session, Func<Cop
             + "A failed check returns the start and the end of its output.", ["name", Timeout, Description],
             (a, ct) => CallAsync("run_check", a, a["name"], async ct =>
             {
-                try { return await options.Delivery.CheckAsync(session, a["name"], Limit(a), ct); }
+                try { return await options.Delivery.CheckAsync(session, copy().Repo, copy().Path, a["name"], Limit(a), ct); }
                 catch (ArgumentException e) { throw new Refused(LinesWords.RefusedCheck, e.Message); }
             }, r => Told($"Check \"{a["name"]}\"", r, a), ct)),
         new("commit", "Commits everything changed in the copy (changes, deletions and new files not ignored) on this line's branch, with `message` as written.\n"

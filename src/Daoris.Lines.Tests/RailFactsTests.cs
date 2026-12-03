@@ -10,7 +10,7 @@ public class RailFactsTests
     [Fact]
     public void A_line_states_its_repository_the_access_its_builder_runs_with_and_where_it_landed_each_about_the_line()
     {
-        var started = new Started("r", "T", "B", "A", "base", "c", "p", "stub");
+        var started = new Started("r", "T", "B", "A", "base", "c", "p", "stub", "main");
         LineState Of(params LineFact[] facts) => LineState.Of(facts.Select(f => (DateTimeOffset.UnixEpoch, f)).Prepend((DateTimeOffset.UnixEpoch, (LineFact)started)));
         var open = new PartOpened(1, "stub", "a", "a-id", "conv", "start", null, "full", "bypassPermissions");
 
@@ -33,7 +33,7 @@ public class RailFactsTests
     [Fact]
     public void A_part_states_its_context_its_tokens_summed_over_its_turns_by_model_the_servers_given_with_their_calls_and_when_it_is_in_a_tool()
     {
-        var started = new Started("r", "T", "B", "A", "base", "c", "p", "stub");
+        var started = new Started("r", "T", "B", "A", "base", "c", "p", "stub", "main");
         LineState Of(params LineFact[] facts) => LineState.Of(facts.Select(f => (DateTimeOffset.UnixEpoch, f)).Prepend((DateTimeOffset.UnixEpoch, (LineFact)started)));
         var (open, at) = (new PartOpened(1, "stub", "a", "a-id", "conv", "start", "actor-1", "full"), DateTimeOffset.UnixEpoch);
         var calling = new RunFact[] { new ServerGiven(at, "daoris", false), new ServerGiven(at, "daoris", true), new ServerGiven(at, "files", false), new ContextNow(at, 250, 1000), new ToolCalled(at, "c1", "daoris", "ask", CallState.Open), new ToolCalled(at, "c2", "clock", "t", CallState.Done) }

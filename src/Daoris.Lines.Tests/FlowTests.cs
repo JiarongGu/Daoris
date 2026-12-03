@@ -44,7 +44,7 @@ public class FlowTests
         Assert.Null((await Press(world, world.Delivery.Rows, run.Value, "stop")).Refusal);
 
         await world.Until(line, f => f.OfType<Said>().Any(s => s.By == "delivery"), "the stop told to the builder");
-        Assert.Equal((Step.Build, 0), (world.Delivery.Judge(run).Step, world.Facts(line).OfType<Stopped>().Count()));   // the line goes on
+        Assert.Equal((Step.Red, 0), (world.Delivery.Judge(run).Step, world.Facts(line).OfType<Stopped>().Count()));   // the line goes on
         await world.Until(line, f => f.OfType<Settled>().Count() == 2, "the builder's turn on it");
         Assert.DoesNotContain(world.Facts(line).OfType<Said>(), s => s.Key == Line.NudgeKey);   // not a red the streak counts: it waits for the owner's word
         await World.RowWhere(world.Lines.Rows, r => r.Kind == "story" && r.Title.Words?.Key == "lines.story.red.stopped");   // said in the catalogue's words
