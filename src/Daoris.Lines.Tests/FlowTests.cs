@@ -61,12 +61,47 @@ public class FlowTests
         Assert.Equal("lines.stopped.owner", why.Key);   // worded by who stopped it
     }
 
+    static Task Grant(World world, string act, string place) =>
+        world.Work.Access.SetAsync(new Daoris.Access.Rule("assistant", act, null, place, null, Daoris.Access.Effect.Allow, null, default, ""), world.Actors.Owner, Bound);
+
+    [Fact]
+    public async Task A_whole_line_stop_declines_with_nothing_landed_so_it_needs_close_and_an_actor_without_it_is_refused()
+    {
+        using var world = new World();
+        var line = await world.Start("Hold", "stub:hold");
+        var helper = world.Actors.Mint(Daoris.Kernel.ActorKind.Agent, null, false, new Daoris.Kernel.ActorScope("assistant"));
+
+        var refused = (await Press(world, world.Lines.Rows, $"line/{line.Value}", "stop", helper)).Refusal!;
+
+        Assert.Equal(("lines.refused.stop.permission", "close"), (refused.Key, refused.Args!["act"]));
+        Assert.DoesNotContain(world.Facts(line), f => f is Stopped);
+    }
+
+    [Fact]
+    public async Task A_word_sent_now_and_a_level_need_interrupt_at_the_lines_repository_place_and_a_rule_there_applies()
+    {
+        using var world = new World { PlaceOverride = "machine/ws/r" };
+        var line = await world.Start("Wait", "stub:wait");
+        var helper = world.Actors.Mint(Daoris.Kernel.ActorKind.Agent, null, false, new Daoris.Kernel.ActorScope("assistant"));
+        await Grant(world, Daoris.Kernel.Acts.Operate, "machine");
+        await world.Lines.SayAsync(line, "later", Level.Ordinary, world.Actors.Owner, Bound);
+
+        var refused = (await world.Lines.Rows.PressAsync(new Press($"word/{line.Value}/1", "send-now", null, null, helper), Bound)).Refusal!;
+        Assert.Equal(("lines.refused.send-now.permission", "interrupt"), (refused.Key, refused.Args!["act"]));
+
+        await Grant(world, "interrupt", "machine/ws/r");   // a rule at the repository's place
+        await world.Lines.SayAsync(line, "now", Level.Now, helper, Bound);
+        Assert.Equal(Level.Now, world.Facts(line).OfType<Said>().Single(s => s.Words == "now").Level);
+        Assert.Null((await world.Lines.Rows.PressAsync(new Press($"word/{line.Value}/1", "send-now", null, null, helper), Bound)).Refusal);
+    }
+
     [Fact]
     public async Task A_whole_line_stop_is_worded_by_the_actor_that_pressed_it_and_never_as_the_owners()
     {
         using var world = new World();
         var line = await world.Start("Hold", "stub:hold");
         var helper = world.Actors.Mint(Daoris.Kernel.ActorKind.Agent, null, false, new Daoris.Kernel.ActorScope("assistant"));
+        await Grant(world, "close", "machine");
 
         Assert.Null((await Press(world, world.Lines.Rows, $"line/{line.Value}", "stop", helper)).Refusal);
 

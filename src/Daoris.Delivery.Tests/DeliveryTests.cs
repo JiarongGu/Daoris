@@ -109,11 +109,26 @@ public class DeliveryTests
         var (run, commit) = await rig.Build("work", "y.txt", "y\n");
         await rig.Delivery.SubmitAsync(run, commit, Bound);
         var by = owner ? rig.Actors.Owner : rig.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("assistant"));
+        rig.Permits.Closers.Add(by.Id);
 
         Assert.Null((await rig.Delivery.Rows.PressAsync(new Press(run.Value, "stop", null, null, by), Bound)).Refusal);
 
         var findings = Assert.Single(rig.All(run).OfType<Red>()).Findings;
         Assert.Equal((owner, !owner), (findings.StartsWith("The owner stopped"), findings.StartsWith("assistant stopped")));
+    }
+
+    [Fact]
+    public async Task A_run_stop_sends_the_candidate_back_with_nothing_landed_so_it_needs_close_and_an_actor_without_it_is_refused()
+    {
+        using var rig = new Rig();
+        var (run, commit) = await rig.Build("work", "y.txt", "y\n");
+        await rig.Delivery.SubmitAsync(run, commit, Bound);
+        var by = rig.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("assistant"));
+
+        var refusal = (await rig.Delivery.Rows.PressAsync(new Press(run.Value, "stop", null, null, by), Bound)).Refusal!;
+
+        Assert.Equal(("delivery.refused.permission", "close"), (refusal.Key, refusal.Args!["act"]));
+        Assert.Empty(rig.All(run).OfType<Red>());
     }
 
     [Fact]

@@ -73,7 +73,7 @@ public class LandTests
         }
         var process = System.Diagnostics.Process.GetProcessById(id.Value);
 
-        if (owner) Assert.Null((await rig.Delivery.Rows.PressAsync(new Press(run.Value, "stop", null), Bound)).Refusal);
+        if (owner) Assert.Null((await rig.Delivery.Rows.PressAsync(new Press(run.Value, "stop", null, null, rig.Actors.Owner), Bound)).Refusal);
         else await rig.Delivery.StopAsync(run, "no longer wanted", Bound);
         await looking;
         await rig.Delivery.LookAsync(Bound);   // a look after it lands nothing either

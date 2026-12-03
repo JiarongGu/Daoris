@@ -129,6 +129,7 @@ sealed class Rig : IDisposable
     public readonly SpyAgents Spy;
     public readonly FakeReviews Reviews;
     public readonly Actors Actors;
+    public readonly FakePermits Permits = new();
     /// <summary>The session that made the run's work: the makers the unit is told of (null: unknown, as a run no line holds).</summary>
     public readonly Actor Maker;
     public IReadOnlyList<string>? MakerIds { get; set; }
@@ -188,7 +189,7 @@ sealed class Rig : IDisposable
         Delivery?.Dispose();
         return Delivery = new Delivery(new DeliveryOptions(Wrap(Slots), _ => Repo.Folder, Scratch.Sub("state"), Leases, Clock)
         {
-            Reviews = Reviews, Seats = Seats, HeavyPlaces = heavy, Minute = minute, Inquirer = new AgentInquirer(Spy),
+            Reviews = Reviews, Permits = Permits, Seats = Seats, HeavyPlaces = heavy, Minute = minute, Inquirer = new AgentInquirer(Spy),
             Bus = Bus, Self = self, Actors = WrapActors(Actors), Makers = _ => MakerIds ?? [], Routes = Routes,
         });
     }
@@ -339,6 +340,14 @@ sealed class SameSession(IActors inner, Actor maker) : IActors
 }
 
 /// <summary>A seat of one role to one agent with a model and effort, wherever a repository sits.</summary>
+/// <summary>The permits a rig gives: root holds every act, an actor named in <see cref="Closers"/> holds `close`, no other holds any.</summary>
+sealed class FakePermits : IPermits
+{
+    public HashSet<string> Closers { get; } = [];
+    public bool Holds(Actor by, string act, string place = "machine") => IsRoot(by) || act == Acts.Close && Closers.Contains(by.Id);
+    public bool IsRoot(Actor by) => by.Kind == ActorKind.Owner;
+}
+
 sealed class CastOnce(string role, Seat row) : ISeats
 {
     public string PlaceOf(RepoId repo) => "machine";
