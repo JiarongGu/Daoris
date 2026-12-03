@@ -45,6 +45,15 @@ public class ViewServiceTests
     }
 
     [Fact]
+    public async Task The_service_lists_the_rows_it_has_read_for_a_caller_that_asks_for_a_snapshot()
+    {
+        using var service = await Started(new Clock(Noon), Line("line/a", RowState.Working, 1), Line("line/z", RowState.Working, 2));
+
+        Assert.Contains(service.Rows, r => r.Id == "line/a");
+        Assert.Contains(service.Rows, r => r.Id == "line/z");
+    }
+
+    [Fact]
     public async Task A_section_sends_how_many_it_holds_as_an_argument_of_its_title_with_its_lead_apart_and_an_empty_one_says_so()
     {
         var clock = new Clock(Noon);
