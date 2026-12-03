@@ -9,7 +9,7 @@ namespace Daoris.Work;
 /// land the change, with the line's session as where to look; root's card for a check not given, theirs at once too), at the place of the run's repository (the composition's places), and who the policy makes
 /// review a landing (the owner, or a role), judged at that place. Each question has one bus request, opened with it and ended with its answer (who answered, the tier), whose id the port returns; the
 /// request ended first withdraws the question. A review of a run whose makers (which Delivery names) are not known is the owner's, never any holder's. A session's landing questions are asked as the session's own actor
-/// (a job scoped to Delivery and carrying the session, minted once per session in this process), each about one candidate and what is asked of it (its subject is `run/commit/requirement`, or `/land` for a decision).</summary>
+/// (a job scoped to Delivery and carrying the session, minted once per session in this process), each about one candidate and what is asked of it (its subject is `session/commit/requirement`, or `/land` for a decision).</summary>
 public sealed class Reviews(Work work, ISeats seats, IClock? clock = null) : IReviews
 {
     /// <summary>The act of landing a run's candidate on its line; the owner's card for it decides on the repository and the commit, as its evidence. A requirement

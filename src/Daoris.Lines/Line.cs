@@ -208,7 +208,7 @@ internal sealed class Line(Lines owner, string id, CopyLease copy, FactLog<LineF
         // judge. What the part records is the mode the agent reported running in, never the one asked for.
         var cast = Options.Seats.Of(CastRoles.Builder, new RepoId(state.Started.Repo));
         var tier = cast is not null && cast.Agent == agent.Value ? cast : null;
-        // A builder is an actor of its own; a part that goes on from an earlier one (a resume, a part after a restart, a hand-over) keeps that part's session, the first of a line a fresh one.
+        // A builder is an actor of its own; a part that goes on from an earlier one (a resume, a part after a restart, a hand-over) alike serves the line's session, minted with its id.
         var previous = state.Parts.LastOrDefault()?.Actor is { } before ? Options.Actors.Get(before) : null;
         var actor = Options.Actors.Mint(ActorKind.Agent, previous, new ActorScope(CastRoles.Builder, id, state.Started.Repo, agent.Value));
         var tools = ToolsOf(actor);

@@ -139,7 +139,10 @@ an older build over a purged home is not supported.
 | (b) | a session's log | `started` loses `title`, `brief`, `askWords` |
 | (c) | a landing's log | first fact `land {repo, branch, line}`; no `taken`, no `returned` |
 
-**What an old home loses:** every ask, quest, line and run, with their stories, and any work in flight. Its branches
+**What an old home loses (landing (a), as built):** every line's story (`lines/lines/`) and every landing record (`delivery/runs/runs/`), which nothing reads
+and which stay on disk for the developer to delete. Work's ledger is not purged: its asks and quests (ids `q-…`) are still read, and a quest it holds taken
+is started again at the next start as a new session under its old id, with a new log, copy and landing. Only "land with no session in flight" guards that, so
+an old home is emptied of its taken quests by hand first. Its branches
 keep their commits in the repository, and Copies frees the slots of a host that ended (`Line.cs:697`). Rules, seats,
 accounts, repositories and plugins are untouched. The owner says the words again. Land with no session in flight.
 

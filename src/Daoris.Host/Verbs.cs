@@ -140,10 +140,10 @@ sealed class Verbs(Home home, Units units, Action pressed)
     {
         if (!home.Repositories().ContainsKey(repo)) throw new Refusal($"no repository named {repo}");
         // The one path of an ask: the intake role splits and routes it where one is cast (its answer publishes the quests and starts their lines, so
-        // the press returns at once), else it is one quest for the repository named, started now. A line's id is its quest's.
+        // the press returns at once), else it is one session for the repository named, started now.
         var routed = await units.Intake.AskAsync(words, [new Requirement(words, null)], new RepoId(repo), home.Repositories(), ct);
         return routed.Count == 0 ? "asked the intake: its answer publishes the quests and starts their lines"
-            : string.Join('\n', routed.Select(r => $"quest {r.Quest.Value} line {r.Quest.Value}"));
+            : string.Join('\n', routed.Select(r => $"session {r.Quest.Value}"));
     }
 
     async Task<string> AnswerAsync(string question, string yesNo, string words, Actor by, CancellationToken ct)

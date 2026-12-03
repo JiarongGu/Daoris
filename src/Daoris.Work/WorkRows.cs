@@ -41,16 +41,17 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
     /// <summary>The figure on a subject's row that counts its ended questions no row shows.</summary>
     public const string QuestionsEarlier = "questions-earlier";
 
-    /// <summary>The subject a question counts against: the first segment of what it is about, its line (with what the line's supervisor was asked `about` it),
-    /// its run (with each candidate the run asked about) or its ask (with its pieces).</summary>
-    public static string SubjectOf(QuestionState q) => q.Asked.Subject.Split('/')[0];
+    /// <summary>What a question is counted against: the first segment of what it is about, its line (with what the line's supervisor was asked `about` it) or its ask
+    /// (with its pieces); a review Delivery asked (its asker `delivery:<session>`, its subject `<session>/<commit>/…`) is counted apart as `review/<session>`, since the
+    /// session's line shares the first segment and outlives the run's row.</summary>
+    public static string SubjectOf(QuestionState q) => (q.Asked.Asker.StartsWith("delivery:", StringComparison.Ordinal) ? "review/" : "") + q.Asked.Subject.Split('/')[0];
 
     /// <summary>The questions that stand as rows, so a home's rows do not grow with its life: each open one, and of each subject's (<see cref="SubjectOf"/>)
     /// answered or withdrawn ones the newest <see cref="EndedShown"/>, by their last fact; Earlier counts, by subject, those left out. The ended questions of a
     /// subject whose own row has left the window (<paramref name="gone"/>: a delivery run finished more than a day ago) leave with it and are counted nowhere.</summary>
     public static (IReadOnlyList<QuestionState> Shown, IReadOnlyDictionary<string, long> Earlier) Bounded(IReadOnlyList<QuestionState> questions, Func<string, bool>? gone = null)
     {
-        var ended = questions.Where(q => q.Answer is not null || q.Taken).GroupBy(SubjectOf).Select(g => (Ended: g, Gone: gone?.Invoke(g.Key) == true)).ToList();
+        var ended = questions.Where(q => q.Answer is not null || q.Taken).GroupBy(SubjectOf).Select(g => (Ended: g, Gone: g.Key.StartsWith("review/", StringComparison.Ordinal) && gone?.Invoke(g.Key["review/".Length..]) == true)).ToList();
         var earlier = ended.Where(g => !g.Gone).SelectMany(g => g.Ended.OrderByDescending(q => q.Last).Skip(EndedShown)).ToList();
         var ids = ended.Where(g => g.Gone).SelectMany(g => g.Ended).Concat(earlier).Select(q => q.Id).ToHashSet();
         return ([.. questions.Where(q => !ids.Contains(q.Id))], earlier.GroupBy(SubjectOf).ToDictionary(g => g.Key, g => (long)g.Count()));

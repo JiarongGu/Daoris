@@ -64,7 +64,7 @@ sealed class Units : IDisposable
         Accounts.Changed += () => _ = Task.Run(Work.RefreshSettings);   // never inside the writer's call
         var seats = new Seats(Work, repo => $"machine/{repo.Value}");   // a repository's place, where its set-up casts its roles
         Plugins = new PluginsUnit(new PluginOptions(home.Sub("plugins"), Bus, Actors, clock, Work.Access) { Log = log });
-        Delivery = new DeliveryUnit(new DeliveryOptions(Copies, locate, home.Sub("delivery/runs"), new Leases(new FileStore(home.Sub("delivery/leases")), clock), clock)
+        Delivery = new DeliveryUnit(new DeliveryOptions(Copies, locate, home.Sub("delivery"), new Leases(new FileStore(home.Sub("delivery/leases")), clock), clock)
         {
             Held = new HeldProcesses(home.Sub("delivery/held")),
             Reviews = new Reviews(Work, seats, clock), Permits = Work.Access, Makers = session => Lines?.MakersOf(session.Value) ?? [], Actors = Actors,   // a review asked, and a landing judged, at the place of the run's repository; the makers are the parts of the session's line

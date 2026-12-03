@@ -9,7 +9,7 @@ Work references Delivery (for `IReviews`) and Copies (for `RepoId`, `Proof`). Au
 authorises.
 
 - Shared identities and ports move into `src/Daoris.Kernel` (namespace `Daoris.Kernel`, beside `Outcome` and the rows):
-  `RepoId`; the landed witness Work's close takes (a quest id, the line, its tip and the answer, as Work's `BoundWitness`
+  `RepoId`; the landed witness Work's close takes (a session id, the line, its tip and the answer, as Work's `BoundWitness`
   is today); Delivery's `IReviews` port (a role's holder, whether a landing needs the owner); Lines' supervisor port.
 - Copies, Delivery, Lines and Work use the kernel's types; Work's project references only the kernel; the composition
   (tests' `Support` today, the Host next) wires Work's implementations into Delivery and Lines.
