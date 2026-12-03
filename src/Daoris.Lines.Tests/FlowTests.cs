@@ -36,7 +36,7 @@ public class FlowTests
     [Fact]
     public async Task The_owner_stopping_a_run_sends_its_line_back_to_the_builder_who_submits_again_and_a_stopped_lines_tidy_keeps_its_unlanded_branch_and_drops_its_proof()
     {
-        using var world = new World(declaration: """{ "delivery": { "readers": { "families": ["nobody"] } } }""");   // a reader nobody answers: the run waits on it
+        using var world = new World(declaration: """{ "checks": [ { "name": "reader", "role": "reader" } ] }""");   // a reader nobody is seated for: the run waits on it
         var line = await world.Start("Add b", "stub:build b.txt feature");
         var run = world.RunOf(line);
         await world.Until(line, f => f.OfType<Submitted>().Any(), "the commit submitted");

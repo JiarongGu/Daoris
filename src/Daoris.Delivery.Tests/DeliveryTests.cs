@@ -183,14 +183,34 @@ public class DeliveryTests
     public void A_declaration_is_read_with_defaults_where_it_is_absent()
     {
         var none = Declaration.Parse(null);
-        Assert.Equal(("main", false, null, 0), (none.Line, none.Push, none.Readers, none.Requirements.Count));
+        Assert.Equal(("main", false, 0, 0), (none.Line, none.Push, none.Checks.Count, none.Requirements.Count));
         var full = Declaration.Parse("""
-            { "gates": [ { "name": "checks", "run": "node tools/rebuild-checks.ts", "heavy": true, "minutes": 15 } ],
-              "delivery": { "line": "release", "push": true, "readers": { "families": ["openai", "anthropic"], "minutes": 20 } } }
+            { "checks": [ { "name": "checks", "run": "node tools/rebuild-checks.ts", "heavy": true, "minutes": 15 }, { "name": "reader", "role": "reader", "minutes": 20 } ],
+              "delivery": { "line": "release", "push": true } }
             """);
         Assert.Equal(("release", true), (full.Line, full.Push));
-        Assert.Equal((new Gate("checks", "node tools/rebuild-checks.ts", true, 15), "openai,anthropic"), (Assert.Single(full.Gates), string.Join(",", full.Readers!.Families)));
+        Assert.Equal([new Check("checks", "node tools/rebuild-checks.ts", null, true, 15), new Check("reader", null, "reader", false, 20)], full.Checks);
         Assert.Equal([new Need("checks"), new Need("reader", Review: true)], full.Requirements);
+    }
+
+    [Theory]
+    [InlineData("""{ "gates": [ { "name": "checks", "run": "node t.ts" } ] }""")]
+    [InlineData("""{ "delivery": { "readers": { "families": ["openai"] } } }""")]
+    [InlineData("""{ "checks": [ { "name": "x", "run": "node t.ts", "role": "reader" } ] }""")]
+    [InlineData("""{ "checks": [ { "name": "x" } ] }""")]
+    public void A_declaration_in_the_old_form_or_with_a_check_that_is_neither_a_command_nor_a_role_is_refused_in_one_sentence(string json)
+    {
+        var refused = Assert.Throws<DeclarationRefused>(() => Declaration.Parse(json));
+        Assert.Contains(json.Contains("\"checks\"") ? "exactly one of run and role" : "daoris apply", refused.Message);
+    }
+
+    [Fact]
+    public async Task A_run_in_a_repository_whose_declaration_is_in_the_old_form_is_blocked_and_lands_nothing()
+    {
+        using var rig = new Rig("""{ "gates": [ { "name": "checks", "run": "node gate.mjs" } ] }""");
+        var refused = await Assert.ThrowsAsync<DeclarationRefused>(() => rig.Delivery.StartAsync(Rig.Id, "quest old", "old", Rig.Bound));
+        Assert.Contains("daoris apply", refused.Message);
+        Assert.Empty(rig.Repo.Git("branch", "--list", "old"));
     }
 
     [Fact]

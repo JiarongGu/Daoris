@@ -59,7 +59,7 @@ public class RailCardsTests
         var rows = new[]
         {
             Line(), R("run-1", "run", 1, RowState.Working, Shape.Run, children: ["run-1/reader", "run-1/checks"]),
-            R("run-1/checks", "requirement", 2, RowState.Done, Shape.Requirement, @class: "gate"), R("run-1/reader", "requirement", 3, RowState.Working, Shape.Requirement, @class: "reader"),
+            R("run-1/checks", "requirement", 2, RowState.Done, Shape.Requirement, @class: "check"), R("run-1/reader", "requirement", 3, RowState.Working, Shape.Requirement, @class: "reader"),
             R("run-9/checks", "requirement", 3, RowState.Done, Shape.Requirement, "q2"),
         };
 
@@ -76,7 +76,7 @@ public class RailCardsTests
         var rows = new[]
         {
             Line(), R("run-1", "run", 1, RowState.Working, Shape.Run, children: ["run-1/checks", "run-1/reader"]),
-            R("run-1/checks", "requirement", 2, RowState.Done, Shape.Requirement, @class: "gate"), R("run-1/reader", "requirement", 3, RowState.Working, Shape.Requirement, @class: "reader"),
+            R("run-1/checks", "requirement", 2, RowState.Done, Shape.Requirement, @class: "check"), R("run-1/reader", "requirement", 3, RowState.Working, Shape.Requirement, @class: "reader"),
             R("r/k-1/folder", "fact", @class: "folder"), R("r/k-1/commit/b", "change", 6, @class: "commit"), R("r/k-1/commit/a", "change", 5, @class: "commit"),
             R("r/k-1/file/2", "change", 0, @class: "file", figures: Counts(10, 2)), R("r/k-1/file/1", "change", 0, @class: "file", figures: Counts(3, 0)),
             R("fact/q1/landed", "fact", @class: "landed"),
@@ -111,7 +111,7 @@ public class RailCardsTests
         {
             Line("part/q1/1"), R("part/q1/1", "part", 1, RowState.Working, Shape.Agent),
             R("run-1", "run", 1, RowState.Working, Shape.Run, children: ["run-1/checks", "run-1/reader"]),
-            R("run-1/checks", "requirement", 2, RowState.Done, Shape.Requirement, @class: "gate"), R("run-1/reader", "requirement", 3, RowState.Working, Shape.Requirement, @class: "reader"),
+            R("run-1/checks", "requirement", 2, RowState.Done, Shape.Requirement, @class: "check"), R("run-1/reader", "requirement", 3, RowState.Working, Shape.Requirement, @class: "reader"),
             R("r/k-1/folder", "fact", @class: "folder"), R("r/k-1/file/1", "change", 0, @class: "file", figures: Counts(120, 30)),
         };
 

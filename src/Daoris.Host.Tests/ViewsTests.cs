@@ -349,7 +349,7 @@ public class ViewsTests
         Assert.Contains("not done: an account named a exists", (await Call("add_account", new { agent = "claude-code", name = "a" })));
         Assert.Contains("ok: done: ", (await Call("add_account", new { agent = "claude-code", name = "b" })));
         Assert.Contains("ok: done: ", (await Call("sign_in", new { account = "b" })));
-        Assert.Contains("the settings are line, push, gates, readers, generated, doctrine", (await Call("set_setting", new { repository = "r", setting = "delivery.line", value = "main" })));
+        Assert.Contains("the settings are line, push, checks, reader, generated, doctrine", (await Call("set_setting", new { repository = "r", setting = "delivery.line", value = "main" })));
         await Call("set_setting", new { repository = "r", setting = "generated", value = "dist/**" });
         await Call("cast", new { repository = "r", role = "builder", agent = "claude-code" });
         var setUp = await page.OpenShowingAsync("repository/r", "the builder cast", r => (string?)r["id"] == "setup/r/cast/builder" && (string?)r["form"]?["initial"] != "");
@@ -382,7 +382,7 @@ public class ViewsTests
         var repo = home.NewRepo();
         var (build, reader) = (CastRoles.All[0], CastRoles.All[1]);
         File.WriteAllText(Path.Combine(home.Folder, "work", "casting.json"), $$"""{"roles":[{"role":"{{build}}","place":"machine/r","agent":"claude-code","account":"any","mode":"ask"},{"role":"{{reader}}","place":"machine","agent":"codex-acp","account":"any","model":"m"}]}""");
-        File.WriteAllText(Path.Combine(repo.Folder, "daoris.json"), """{"gates":[{"name":"syntax","run":"node --check a.js"}],"delivery":{"readers":{"families":["openai"]}}}""");
+        File.WriteAllText(Path.Combine(repo.Folder, "daoris.json"), """{"checks":[{"name":"syntax","run":"node --check a.js"},{"name":"reader","role":"reader"}]}""");
         repo.Git("add", "-A");
         repo.Git("commit", "-q", "-m", "declare");
         foreach (var step in new[] { new[] { "account", "add", "claude-code", "a" }, ["account", "sign-in", "a"], ["repo", "add", "r", repo.Folder] }) await page.Runtime.PressAsync(step, page.Runtime.Seat.Owner, Bounded.Token);
@@ -390,15 +390,15 @@ public class ViewsTests
 
         // Read-only tools: what a set-up question needs, read now, and no card is made.
         var setup = await DeskCall(page, "read_setup", new { repository = "r" });
-        Assert.All(new[] { $"{build}: claude-code, any account, mode ask, cast at r", $"{reader}: codex-acp, any account, model m, mode own, cast at the machine", "gates: syntax (node --check a.js)", "readers: openai" },
+        Assert.All(new[] { $"{build}: claude-code, any account, mode ask, cast at r", $"{reader}: codex-acp, any account, model m, mode own, cast at the machine", "checks: syntax (node --check a.js); reader (read by the role reader)" },
             said => Assert.Contains(said, setup));
         Assert.Contains("a: claude-code", (await DeskCall(page, "read_accounts", new { })));
 
-        // The readers are picked among the families of the agents this home knows, each by its name, never typed.
-        var setUp = await page.OpenShowingAsync("repository/r", "setup/r/readers");
-        var readers = Row(setUp, "setup/r/readers")!;
-        Assert.Equal(("setup/r/readers/openai", 0), ((string?)readers["form"]!["initial"], (int)readers["form"]!["lines"]!));
-        Assert.Equal("host.setup.family.anthropic", (string?)Row(setUp, "setup/r/readers/anthropic")!["title"]!["words"]!["key"]);
+        // That the changes are read is a yes or no, never a family; the reader's own seat is cast beside it.
+        var setUp = await page.OpenShowingAsync("repository/r", "setup/r/reader");
+        var reading = Row(setUp, "setup/r/reader")!;
+        Assert.Equal(("setup/r/reader/yes", 0, "host.setup.key.reader"), ((string?)reading["form"]!["initial"], (int)reading["form"]!["lines"]!, (string?)reading["title"]!["words"]!["key"]));
+        Assert.Null(Row(setUp, "setup/r/readers"));
         Assert.Null((await page.PressAsync("setup/r/generated", "set", new { value = "dist/**" }))["refusal"]);
         var apply = Row(await page.OpenShowingAsync("repository/r", "the plan to apply", r => (string?)r["id"] == "setup/r/apply" && r["acts"]!.AsArray().Count > 0), "setup/r/apply")!;
         Assert.Null((await page.PressAsync("setup/r/apply", "apply", (long)apply["version"]!))["refusal"]);

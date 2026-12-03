@@ -155,8 +155,12 @@ sealed class World : IDisposable
     CancellationTokenSource holders = null!;
 
     /// <summary>A repository with the declaration and files given (committed before the base); a second account of the stub when asked.</summary>
-    public World(int max = 2, string? declaration = null, (string, string)[]? files = null, bool second = false)
+    /// <summary>The agent the reader role is cast to, where a test reads; the home's casting otherwise.</summary>
+    public string? ReaderAgent { get; set; }
+
+    public World(int max = 2, string? declaration = null, (string, string)[]? files = null, bool second = false, string? reader = null)
     {
+        ReaderAgent = reader;
         this.max = max;
         Flaky = new FlakyAgents(() => Spy);
         Repo = Repo.Seeded(Scratch, declaration, files);
@@ -196,7 +200,7 @@ sealed class World : IDisposable
             Clock = Clock, Bus = work.Bus, Turn = () => work.Turn,
             AccountName = id => Accounts.List().Single(a => a.Id == id).Name,
             Accounts = new FleetAccounts(Accounts, _ => Pick),
-            Seats = new BuilderCastOver(() => BuilderCast, () => Supervised, () => PlaceOverride, new Daoris.Work.Seats(work)),
+            Seats = new BuilderCastOver(() => BuilderCast, () => Supervised, () => PlaceOverride, new Daoris.Work.Seats(work), () => ReaderAgent),
             Known = name => name is "other" or "r",
             Log = text => { lock (Logged) Logged.Add(text); LoggedSignal.Release(); },
         });
@@ -296,8 +300,8 @@ sealed class World : IDisposable
 }
 
 /// <summary>The builder role cast to what a test sets; every other role as the casting under it says.</summary>
-sealed class BuilderCastOver(Func<Seat?> builder, Func<bool> supervised, Func<string?> place, ISeats inner) : ISeats
+sealed class BuilderCastOver(Func<Seat?> builder, Func<bool> supervised, Func<string?> place, ISeats inner, Func<string?> reader) : ISeats
 {
     public string PlaceOf(RepoId repo) => place() ?? inner.PlaceOf(repo);
-    public Seat? Of(string role, RepoId repo) => role == CastRoles.Builder && builder() is { } row ? row : role == "supervisor" && supervised() ? new Seat(role, "machine", "stub", "any") : inner.Of(role, repo);
+    public Seat? Of(string role, RepoId repo) => role == CastRoles.Builder && builder() is { } row ? row : role == "reader" && reader() is { } agent ? new Seat(role, "machine", agent, "any") : role == "supervisor" && supervised() ? new Seat(role, "machine", "stub", "any") : inner.Of(role, repo);
 }

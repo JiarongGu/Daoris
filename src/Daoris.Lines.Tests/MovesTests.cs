@@ -20,9 +20,9 @@ public class MovesTests
     const string GateScript = "import fs from 'node:fs'; const marker = process.argv[2]; if (!marker || fs.existsSync(marker)) process.exit(0); "
         + "fs.writeFileSync(marker, 'started'); setInterval(() => {}, 1000);";
 
-    /// <summary>One gate and a reader of family `stub-quiet`.</summary>
+    /// <summary>One check of the tree and a reading, seated to `stub-quiet` by the world.</summary>
     static string Declared(string gate) =>
-        $$"""{ "gates": [ { "name": "checks", "run": {{JsonSerializer.Serialize(gate)}}, "minutes": 1 } ], "delivery": { "readers": { "families": ["stub-quiet"], "minutes": 1 } } }""";
+        $$"""{ "checks": [ { "name": "checks", "run": {{JsonSerializer.Serialize(gate)}}, "minutes": 1 }, { "name": "reader", "role": "reader", "minutes": 1 } ] }""";
 
     static readonly (string, string)[] Repository = [("gate.mjs", GateScript), ("AGENTS.md", "stub:say PASS")];
 
@@ -36,7 +36,7 @@ public class MovesTests
     [Fact]
     public async Task M1_an_ask_becomes_a_quest_the_stub_builds_the_gate_and_a_declared_reader_pass_in_proves_copy_it_lands_and_both_copies_return()
     {
-        using var world = new World(declaration: Declared("node gate.mjs"), files: Repository);
+        using var world = new World(reader: "stub-quiet", declaration: Declared("node gate.mjs"), files: Repository);
         var quest = await world.Quest("Add b", "stub:build b.txt feature");
         var line = await world.Lines.StartAsync(quest, World.Id, Bound);
         var run = world.RunOf(line);
@@ -51,7 +51,7 @@ public class MovesTests
         var answers = world.RunFacts(run).OfType<Answered>().Select(a => (a.Requirement, a.Outcome)).ToList();
         Assert.Equal([("checks", Outcome.Pass), ("reader", Outcome.Pass)], answers);
         var read = Assert.Single(world.Spy.Started, s => s.Mode == RunMode.Read);
-        Assert.Equal("stub-quiet", read.Agent.Value);   // the declared family's agent
+        Assert.Equal("stub-quiet", read.Agent.Value);   // the seat's agent
         Assert.NotEqual(started.CopyPath, read.WorkingDirectory);   // in the copy Prove took, not the builder's
         Assert.Single(world.RunFacts(run).OfType<Landed>());
         var facts = world.Facts(line);
@@ -67,7 +67,7 @@ public class MovesTests
     {
         var scratchMarker = Path.Combine(AppContext.BaseDirectory, "marker-" + Guid.NewGuid().ToString("N")[..8]);
         var marker = scratchMarker.Replace('\\', '/');
-        using var world = new World(declaration: Declared($"node gate.mjs \"{marker}\""), files: Repository);
+        using var world = new World(reader: "stub-quiet", declaration: Declared($"node gate.mjs \"{marker}\""), files: Repository);
         try
         {
             var quest = await world.Quest("Add b", "stub:build b.txt feature");

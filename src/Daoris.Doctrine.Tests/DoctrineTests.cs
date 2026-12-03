@@ -210,6 +210,56 @@ public sealed class DoctrineTests
         Assert.DoesNotContain("beta", scratch.Read("daoris.lock"));
     }
 
+    const string OldDeclaration = """
+        { // a comment goes with the rewrite
+          "paths": { "router": "docs/README.md" },
+          "gates": [ { "name": "checks", "run": "node t.ts", "heavy": true, "minutes": 15 } ],
+          "copies": { "carry": ["local/x.txt"] },
+          "delivery": { "line": "release", "readers": { "families": ["openai"], "minutes": 20 } } }
+        """;
+
+    [Fact]
+    public void Apply_rewrites_an_old_declaration_once_into_one_checks_list_keeping_every_other_key_and_plan_names_the_file()
+    {
+        using var scratch = new Scratch();
+        var canon = CanonIn(scratch, "canon");
+        scratch.Write("daoris.json", OldDeclaration);
+
+        var planned = Run(scratch, canon, "apply", "--plan");
+        Assert.Equal(0, planned.Code);
+        Assert.Contains("daoris.json", planned.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries).First());   // the declaration is the first file named
+        Assert.Equal(OldDeclaration, scratch.Read("daoris.json"));   // a plan writes nothing
+
+        Assert.Equal(0, Run(scratch, canon, "apply").Code);
+        var after = System.Text.Json.Nodes.JsonNode.Parse(scratch.Read("daoris.json"))!;
+        Assert.Null(after["gates"]);
+        Assert.Null(after["delivery"]!["readers"]);
+        var checks = after["checks"]!.AsArray();
+        Assert.Equal(["checks", "reader"], checks.Select(c => (string?)c!["name"]));
+        Assert.Equal(("node t.ts", true, 15, "reader", 20), ((string?)checks[0]!["run"], (bool?)checks[0]!["heavy"] ?? false, (int?)checks[0]!["minutes"] ?? 0, (string?)checks[1]!["role"], (int?)checks[1]!["minutes"] ?? 0));
+        Assert.Equal(("docs/README.md", "release", "local/x.txt"), ((string?)after["paths"]!["router"], (string?)after["delivery"]!["line"], (string?)after["copies"]!["carry"]![0]));   // every other key stays
+
+        var before = scratch.Snapshot();
+        Assert.Equal(0, Run(scratch, canon, "apply").Code);   // once: the next apply finds the new form
+        Assert.Equal(before, scratch.Snapshot());
+    }
+
+    [Fact]
+    public void A_declaration_holding_both_the_old_and_the_new_key_stops_apply_before_any_write_and_says_so()
+    {
+        using var scratch = new Scratch();
+        var canon = CanonIn(scratch, "canon");
+        const string both = """{ "gates": [ { "name": "a", "run": "x" } ], "checks": [ { "name": "b", "run": "y" } ] }""";
+        scratch.Write("daoris.json", both);
+        var before = scratch.Snapshot();
+
+        var stopped = Run(scratch, canon, "apply");
+
+        Assert.Equal(1, stopped.Code);
+        Assert.Contains("daoris.json holds both gates and checks", stopped.Output);
+        Assert.Equal(before, scratch.Snapshot());
+    }
+
     [Fact]
     public void Check_names_fails_on_a_planted_machine_path_and_on_a_listed_term_passes_clean_and_fails_without_the_list()
     {

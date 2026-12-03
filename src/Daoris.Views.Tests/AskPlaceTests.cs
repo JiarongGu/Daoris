@@ -22,7 +22,7 @@ public class AskPlaceTests
         R("quest/q3", "quest", -10, RowState.Working, @class: "api", title: Text.Written("Add tests")),   // published last, moved first
         R("line/q1", "line", 3, RowState.Working, subject: "q1", detail: Text.Of("line.detail")),
         R("run-1", "run", 4, RowState.Waiting, Shape.Run, "q1", title: Text.Of("delivery.run.title"), detail: Text.Of("delivery.run.commit"), waits: Text.Of("delivery.waits.lease"), children: ["run-1/checks"]),
-        R("run-1/checks", "requirement", 4, RowState.Done, Shape.Requirement, "q1", "gate"),
+        R("run-1/checks", "requirement", 4, RowState.Done, Shape.Requirement, "q1", "check"),
         R("need/a1/0", "need", 0, RowState.Working, Shape.Need, "a1", children: ["proof/a1/0/q1", "proof/a1/0/q2"]),
         R("proof/a1/0/q1", "proof", 5, RowState.Done, subject: "q1", @class: "api"),
         R("proof/a1/0/q2", "proof", 6, RowState.Waiting, subject: "q2", @class: "docs"),

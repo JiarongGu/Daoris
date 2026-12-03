@@ -18,12 +18,12 @@ public class ProveTests
     static readonly (string, string)[] Bad = [("gate.mjs", GateScript)];
 
     static string Gates(string name = "checks", string script = "gate.mjs", bool heavy = false) =>
-        $$"""{ "gates": [ { "name": "{{name}}", "run": "node {{script}}", "heavy": {{(heavy ? "true" : "false")}}, "minutes": 1 } ] }""";
+        $$"""{ "checks": [ { "name": "{{name}}", "run": "node {{script}}", "heavy": {{(heavy ? "true" : "false")}}, "minutes": 1 } ] }""";
 
-    static string Readers(string families = "\"stub\", \"stub-quiet\"") =>
-        $$"""{ "delivery": { "readers": { "families": [{{families}}], "minutes": 1 } } }""";
+    /// <summary>The reading: a check of the role `reader`, whose seat the rig casts to the agent it is given.</summary>
+    const string Reader = """{ "checks": [ { "name": "reader", "role": "reader", "minutes": 1 } ] }""";
 
-    const string Both = """{ "gates": [ { "name": "checks", "run": "node gate.mjs", "minutes": 1 } ], "delivery": { "readers": { "families": ["stub"], "minutes": 1 } } }""";
+    const string Both = """{ "checks": [ { "name": "checks", "run": "node gate.mjs", "minutes": 1 }, { "name": "reader", "role": "reader", "minutes": 1 } ] }""";
 
     static (string, string)[] Brief(string says) => [.. Files, ("AGENTS.md", "stub:say " + says)];
 
@@ -110,15 +110,15 @@ public class ProveTests
     }
 
     [Fact]
-    public async Task A_reader_of_a_declared_family_reads_the_change_in_the_copy_with_every_ask_denied_and_its_pass_lands_the_run()
+    public async Task A_reader_is_the_seats_agent_and_reads_the_change_in_the_copy_with_every_ask_denied_and_its_pass_lands_the_run()
     {
-        using var rig = new Rig(Readers("\"stub-quiet\""), files: [.. Files, ("AGENTS.md", "stub:twice RED narrating first|PASS")]);
+        using var rig = new Rig(Reader, reader: "stub-quiet", files: [.. Files, ("AGENTS.md", "stub:twice RED narrating first|PASS")]);
         await rig.SignIn("a");
         var (run, commit) = await Submitted(rig);
         await rig.Delivery.LookAsync(Bound);
 
         var start = Assert.Single(rig.Spy.Started);
-        Assert.Equal("stub-quiet", start.Agent.Value);   // the declared family's agent
+        Assert.Equal("stub-quiet", start.Agent.Value);   // the seat's agent
         Assert.NotEqual(rig.All(run).OfType<Taken>().Single().CopyPath, start.WorkingDirectory);   // in a copy of Prove's own
         Assert.Equal((RunMode.Read, "read"), (start.Mode, File.ReadAllText(Path.Combine(rig.Home("a"), "mode"))));   // read-only by the agent's own mode
         Assert.Contains("+feature", start.Prompt);   // the change
@@ -128,20 +128,18 @@ public class ProveTests
         Assert.Equal(Landing.Landed, (await rig.Slots.IsOnAsync(Rig.Id, commit, "main", Bound)).Answer);
     }
 
-    [Theory]
-    [InlineData("stub-quiet", "stub-large", "high")]
-    [InlineData("another-agent", null, null)]
-    public async Task A_reader_starts_with_the_model_and_effort_casting_gives_the_reader_role_only_when_the_row_is_for_its_agent(string agent, string? model, string? effort)
+    [Fact]
+    public async Task A_reader_starts_as_the_seat_names_it_with_its_account_model_and_effort()
     {
-        using var rig = new Rig(Readers("\"stub-quiet\""), files: [.. Files, ("AGENTS.md", "stub:say PASS")]);
-        rig.Seats = new CastOnce("reader", new Seat("reader", "machine", agent, "any", "stub-large", "high"));
+        using var rig = new Rig(Reader, files: [.. Files, ("AGENTS.md", "stub:say PASS")]);
+        var account = await rig.SignIn("a");
+        rig.Seats = new CastOnce("reader", new Seat("reader", "machine", "stub", account.Value, "stub-large", "high"));
         rig.Open();
-        await rig.SignIn("a");
         var (_, _) = await Submitted(rig);
         await rig.Delivery.LookAsync(Bound);
 
         var start = Assert.Single(rig.Spy.Started);
-        Assert.Equal((model, effort), (start.Model, start.Effort));
+        Assert.Equal(("stub", account, "stub-large", "high"), (start.Agent.Value, start.Account, start.Model, start.Effort));
     }
 
     [Fact]
@@ -197,7 +195,7 @@ public class ProveTests
     [Fact]
     public async Task A_readers_RED_returns_its_findings_and_the_requirement_row_says_who_read_and_which_tier()
     {
-        using var rig = new Rig(Readers("\"stub-quiet\""), files: [.. Files, ("AGENTS.md", "stub:twice PASS too soon|  RED the loop never ends")]);
+        using var rig = new Rig(Reader, reader: "stub-quiet", files: [.. Files, ("AGENTS.md", "stub:twice PASS too soon|  RED the loop never ends")]);
         await rig.SignIn("a");
         var (run, _) = await Submitted(rig);
         await rig.Delivery.LookAsync(Bound);
@@ -221,7 +219,7 @@ public class ProveTests
         await rig.Delivery.LookAsync(Bound);
 
         var child = Assert.Single(await rig.Rows(2), r => r.Kind == "requirement");
-        Assert.Equal(("delivery.evidence.gate", "actor.job.delivery"), (child.Detail!.Words!.Key, child.Detail.Words.Parts!["by"].Key));
+        Assert.Equal(("delivery.evidence.check", "actor.job.delivery"), (child.Detail!.Words!.Key, child.Detail.Words.Parts!["by"].Key));
         Assert.DoesNotContain("gate:", System.Text.Json.JsonSerializer.Serialize(child));
     }
 
@@ -266,13 +264,13 @@ public class ProveTests
     }
 
     [Fact]
-    public async Task A_refusal_is_asked_of_another_declared_reader_then_of_the_roles_holder_whose_refusal_stops_the_run_and_returns_its_copy()
+    public async Task A_refusal_is_asked_of_the_roles_holder_whose_refusal_stops_the_run_and_returns_its_copy()
     {
-        using var rig = new Rig(Readers(), max: 2, files: Brief("stub:refuse"));
+        using var rig = new Rig(Reader, reader: "stub", max: 2, files: Brief("stub:refuse"));
         await rig.SignIn("a");
         var (run, _) = await Submitted(rig);
         await rig.Delivery.LookAsync(Bound);
-        Assert.Equal(["agent:stub", "agent:stub-quiet", "holder"], rig.All(run).OfType<Asked>().Select(a => a.Answerer));
+        Assert.Equal(["agent:stub", "holder"], rig.All(run).OfType<Asked>().Select(a => a.Answerer));
         Assert.Equal((Step.Prove, "requirement:reader"), (rig.Delivery.Judge(run).Step, rig.Delivery.Judge(run).On));   // its question waits, vacant where nobody holds the role
 
         rig.Answerers.Give("reader", new HolderAnswer(Outcome.Refused, "not mine to pass"));   // the answer wakes the run
@@ -289,7 +287,7 @@ public class ProveTests
     [Fact]
     public async Task A_broken_answer_is_asked_again_by_the_runs_timer_after_one_four_and_sixteen_minutes_and_then_counts_as_refused()
     {
-        using var rig = new Rig(Readers("\"stub\""), files: Brief("I think it is fine"), bus: true);
+        using var rig = new Rig(Reader, reader: "stub", files: Brief("I think it is fine"), bus: true);
         await rig.SignIn("a");
         var (run, _) = await Submitted(rig);   // only the bus wakes the run: no look is asked for, only the clock moves
         foreach (var (minutes, broken) in new[] { (1, 1), (4, 2), (16, 3) })
@@ -328,7 +326,7 @@ public class ProveTests
     [InlineData("changed", 2, 2)]
     public async Task A_candidate_that_arrives_while_the_run_waits_to_land_is_proved_again_only_for_what_changed(string how, int checks, int readings)
     {
-        using var rig = new Rig(Both, files: Brief("PASS"));
+        using var rig = new Rig(Both, reader: "stub", files: Brief("PASS"));
         await rig.SignIn("a");
         var (run, _) = await Submitted(rig);
         var leases = rig.Leases;
@@ -421,7 +419,7 @@ public class ProveTests
     {
         using var rig = new Rig(Gates(), files: Bad);
         var run = await rig.Delivery.StartAsync(Rig.Id, "quest work", "work", Bound);
-        File.WriteAllText(Path.Combine(rig.CopyPath("work"), "daoris.json"), """{ "gates": [ { "name": "checks", "run": "node -e 0" } ] }""");
+        File.WriteAllText(Path.Combine(rig.CopyPath("work"), "daoris.json"), """{ "checks": [ { "name": "checks", "run": "node -e 0" } ] }""");
         var red = await rig.Delivery.CheckAsync(run, "checks", TimeSpan.FromMinutes(1), Bound);
         Assert.Equal((Outcome.Red, "broken: no ok.txt", false), (red.Outcome, red.Output.Split('\n')[^1], Directory.Exists(rig.RunFolder(run))));
         rig.Commit("work", "ok.txt", "");

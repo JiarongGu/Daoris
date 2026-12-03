@@ -182,7 +182,7 @@ public class LinesTests
     [Fact]
     public async Task A_reds_long_findings_are_capped_on_the_line_and_the_rest_is_in_a_file_the_word_names_and_a_builder_that_commits_nothing_after_it_reaches_the_owner_by_a_deadline()
     {
-        using var world = new World(declaration: """{ "delivery": { "readers": { "families": ["nobody"] } } }""");   // a requirement nobody answers: the run waits on it, so it cannot land before the red
+        using var world = new World(declaration: """{ "checks": [ { "name": "reader", "role": "reader" } ] }""");   // a requirement nobody answers: the run waits on it, so it cannot land before the red
         world.Supervised = true;
         File.WriteAllText(Path.Combine(world.Scratch.Sub("work"), "casting.json"), """{"roles":[],"turnMinutes":5}""");   // a holder's turn is five minutes
         var line = await world.Start("Add b", "stub:build b.txt feature");

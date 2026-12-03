@@ -20,7 +20,7 @@ public class StoryRowsTests
         Assert.Equal((long_, "short"), (rows[1].Title.Authored, rows[2].Title.Authored));   // the builder's last message whole, bounded where its turn was kept
     }
 
-    [Theory, InlineData("syntax", "lines.story.red.gate", "syntax"), InlineData("reader", "lines.story.red.reader", null), InlineData("conflict", "lines.story.red.conflict", null), InlineData("route", "lines.story.red.route", null)]
+    [Theory, InlineData("syntax", "lines.story.red.check", "syntax"), InlineData("reader", "lines.story.red.reader", null), InlineData("conflict", "lines.story.red.conflict", null), InlineData("route", "lines.story.red.route", null)]
     public void A_word_Daoris_said_itself_is_worded_and_never_named_by_its_raw_author_and_a_relayed_red_names_what_is_red_over_its_output(string red, string key, string? gate)
     {
         var rows = Rows(new Said(1, "carry on", Level.Ordinary, "lines", Line.NudgeKey), new Said(2, $"{red} is red: boom", Level.Ordinary, "delivery", null, red), new Said(3, "hi", Level.Ordinary, "reviewer", null));
@@ -37,7 +37,7 @@ public class StoryRowsTests
             new Said(2, "syntax is red: boom\n\nThe gate runs as the line declares it; your change to it in daoris.json takes effect only once the owner moves it on the line.", Level.Ordinary, "delivery", "red:4:moved", "syntax", "lines/l.red-1.txt"), new Said(3, "Go on", Level.Ordinary, "lines", LineState.HeardKey("owner", "q0")));
 
         Assert.Equal(("lines.story.said", "actor.owner", "lines.end.done", "delivery.stop.holder"), (rows[0].Detail!.Words!.Key, rows[0].Detail!.Words!.Parts!["by"].Key, rows[1].Title.Words!.Parts!["how"].Key, rows[2].Title.Words!.Parts!["why"].Key));
-        Assert.Equal(("lines.story.red.gate-moved", "boom…"), (rows[3].Detail!.Words!.Key, rows[3].Title.Authored));   // the line's declaration runs it, said in words (the builder's English is its own); the rest of its output is in a file only the builder is told
+        Assert.Equal(("lines.story.red.check-moved", "boom…"), (rows[3].Detail!.Words!.Key, rows[3].Title.Authored));   // the line's declaration runs it, said in words (the builder's English is its own); the rest of its output is in a file only the builder is told
         Assert.Equal(("lines.story.heard.owner", "Go on"), (rows[4].Title.Words!.Key, rows.Single(r => r.Id == rows[4].Children.Single()).Title.Authored));   // who answered the builder's say
     }
 

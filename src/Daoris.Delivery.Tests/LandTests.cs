@@ -12,7 +12,7 @@ public class LandTests
 
     // A gate that fails only where both x.txt and y.txt are in the copy: two changes each green alone, red together.
     const string Together = "import fs from 'node:fs'; if (fs.existsSync('x.txt') && fs.existsSync('y.txt')) { console.log('x and y together'); process.exit(1); }";
-    const string Checks = """{ "gates": [ { "name": "checks", "run": "node gate.mjs", "minutes": 1 } ] }""";
+    const string Checks = """{ "checks": [ { "name": "checks", "run": "node gate.mjs", "minutes": 1 } ] }""";
 
     [Fact]
     public async Task A_line_that_moved_gets_its_merge_proved_again_and_a_red_there_does_not_land()

@@ -136,8 +136,9 @@ sealed class Rig : IDisposable
     readonly Actor? self;
     readonly CancellationTokenSource running = new();
 
-    public Rig(string? declaration = null, int max = 3, (string, string)[]? files = null, int heavy = 2, TimeSpan? minute = null, bool bus = false)
+    public Rig(string? declaration = null, int max = 3, (string, string)[]? files = null, int heavy = 2, TimeSpan? minute = null, bool bus = false, string? reader = null)
     {
+        if (reader is not null) Seats = new CastOnce("reader", new Seat("reader", "machine", reader, "any"));
         this.heavy = heavy;
         this.minute = minute ?? TimeSpan.FromMinutes(1);
         Repo = Repo.Seeded(Scratch, declaration, files);

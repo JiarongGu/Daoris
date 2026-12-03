@@ -22,7 +22,7 @@ public class RailRowsTests
         var read1 = DeliveryRows.Actors("run-1", read, [new Need("checks"), new Need("reader", Review: true)]);
 
         Assert.All(requirements, r => Assert.Equal("quest", r.Subject));
-        Assert.Equal(["gate", "review"], requirements.Select(r => r.Class));   // a gate, told from a review of the change, for those who count gates alone
+        Assert.Equal(["check", "review"], requirements.Select(r => r.Class));   // a check of the tree, told from a review of the change, for those who count checks alone
         Assert.Contains(requirements, r => r.Id == "run-1/checks" && r.Offers("stop"));   // the open gate offers its stop; a requirement nothing runs for offers none
         Assert.DoesNotContain(requirements, r => r.Id == "run-1/reader" && r.Offers("stop"));
         var process = Assert.Single(actors);
@@ -51,7 +51,7 @@ public class RailRowsTests
     [Fact]
     public async Task A_red_gates_output_stands_as_a_well_under_its_requirement_for_the_rail_to_open()
     {
-        using var rig = new Rig("""{ "gates": [ { "name": "checks", "run": "node gate.mjs", "minutes": 1 } ] }""", max: 2,
+        using var rig = new Rig("""{ "checks": [ { "name": "checks", "run": "node gate.mjs", "minutes": 1 } ] }""", max: 2,
             files: [("gate.mjs", "console.log('first line'); console.log('broken: no ok.txt'); process.exit(1);")]);
         var (run, commit) = await rig.Build("work", "b.txt", "feature\n");
         await rig.Delivery.SubmitAsync(run, commit, Rig.Bound);

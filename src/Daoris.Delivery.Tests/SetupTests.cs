@@ -50,8 +50,8 @@ sealed class FakeCast : ISeats
 
 public class SetupTests
 {
-    const string Declared = """{ "paths": { "router": "docs/README.md" }, "gates": [ { "name": "checks", "run": "node t.ts" } ] }""";
-    static readonly Dictionary<string, string?> Draft = new() { ["readers"] = "openai, anthropic", ["doctrine"] = "yes" };
+    const string Declared = """{ "paths": { "router": "docs/README.md" }, "checks": [ { "name": "checks", "run": "node t.ts" } ] }""";
+    static readonly Dictionary<string, string?> Draft = new() { ["reader"] = "yes", ["doctrine"] = "yes" };
 
     static Setup Make(IDoctrine? doctrine = null, FakeCast? cast = null) => new(doctrine ?? new FakeDoctrine(), (_, _, _) => throw new InvalidOperationException("nothing pushes here"), cast ?? new FakeCast());
 
@@ -73,7 +73,7 @@ public class SetupTests
         Assert.Empty(plan.Stops);
         Assert.Equal(["daoris.json", "AGENTS.md"], plan.Files.Select(f => f.Path));
         Assert.Equal(Declared, plan.Files[0].Before);
-        Assert.Equal(["openai", "anthropic"], Declaration.Parse(plan.Files[0].After).Readers!.Families);
+        Assert.Equal([new Check("checks", "node t.ts", null, false, null), new Check("reader", null, "reader", false, null)], Declaration.Parse(plan.Files[0].After).Checks);   // the reading is a check beside the commands
         Assert.Equal("docs/README.md", JsonNode.Parse(plan.Files[0].After!)!["paths"]!["router"]!.GetValue<string>());   // every key it had is kept
         Assert.Equal(tree, Tree(repo.Folder));
         Assert.Equal(head, repo.Git("rev-parse", "HEAD"));
@@ -263,13 +263,54 @@ public class SetupTests
         Assert.Equal(head, repo.Git("rev-parse", "HEAD"));
     }
 
+    const string Old = """{ "paths": { "router": "docs/README.md" }, "gates": [ { "name": "checks", "run": "node t.ts", "heavy": true } ], "delivery": { "line": "main", "readers": { "families": ["openai"], "minutes": 20 } } }""";
+
+    [Fact]
+    public async Task A_declaration_in_the_old_form_is_planned_as_a_rename_and_apply_writes_it_keeping_every_other_key()
+    {
+        using var scratch = new Scratch();
+        var repo = Repo.Seeded(scratch, Old, null);
+        var setup = Make();
+
+        var plan = await setup.PlanAsync(Rig.Id, repo.Folder, new Dictionary<string, string?>(), Rig.Bound);
+
+        Assert.Empty(plan.Stops);
+        Assert.True(plan.Ready);
+        var after = JsonNode.Parse(Assert.Single(plan.Files).After!)!;
+        Assert.Equal([new Check("checks", "node t.ts", null, true, null), new Check("reader", null, "reader", false, 20)], Declaration.Parse(after.ToJsonString()).Checks);
+        Assert.Null(after["gates"]);
+        Assert.Null(after["delivery"]!["readers"]);
+        Assert.Equal(("docs/README.md", "main"), (after["paths"]!["router"]!.GetValue<string>(), after["delivery"]!["line"]!.GetValue<string>()));
+        var steps = await setup.ApplyAsync(Rig.Id, repo.Folder, new Dictionary<string, string?>(), plan.Digest, Rig.Bound);
+        Assert.All(steps.Where(s => s.Name is "check" or "declaration" or "commit"), s => Assert.Equal(StepOutcome.Done, s.Outcome));
+        Assert.Equal(2, Declaration.At(repo.Folder).Checks.Count);
+    }
+
+    [Fact]
+    public async Task A_reading_chosen_with_nobody_seated_is_a_warning_in_the_plan_and_none_where_the_role_is_held()
+    {
+        using var scratch = new Scratch();
+        var repo = Repo.Seeded(scratch, Declared, null);
+        var draft = new Dictionary<string, string?> { ["reader"] = "yes" };
+        var held = new FakeCast();
+        held.Own["reader"] = new Seat("reader", "machine/r", "codex-acp", "any");
+
+        var vacant = await Make().PlanAsync(Rig.Id, repo.Folder, draft, Rig.Bound);
+        var seated = await Make(cast: held).PlanAsync(Rig.Id, repo.Folder, draft, Rig.Bound);
+
+        Assert.True(vacant.Ready);
+        Assert.Equal("delivery.setup.warn.reader", Assert.Single(vacant.Warns).Key);
+        Assert.Empty(seated.Warns);
+        Assert.DoesNotContain(vacant.Choices, c => c.Key == "readers");   // no family is offered
+    }
+
     [Fact]
     public async Task A_malformed_value_is_a_stop_in_words()
     {
         using var scratch = new Scratch();
         var repo = Repo.Seeded(scratch, Declared, null);
 
-        var gates = await Make().PlanAsync(Rig.Id, repo.Folder, new Dictionary<string, string?> { ["gates"] = "checks node t.ts" }, Rig.Bound);
+        var gates = await Make().PlanAsync(Rig.Id, repo.Folder, new Dictionary<string, string?> { ["checks"] = "checks node t.ts" }, Rig.Bound);
         var line = await Make().PlanAsync(Rig.Id, repo.Folder, new Dictionary<string, string?> { ["line"] = "" }, Rig.Bound);
 
         Assert.Equal("delivery.setup.stop.value", Assert.Single(gates.Stops).Key);
@@ -312,13 +353,13 @@ public class SetupTests
         var setup = Make();
 
         var chosen = await setup.PlanAsync(Rig.Id, repo.Folder, new Dictionary<string, string?> { ["push"] = "yes" }, Rig.Bound);
-        var cleared = await setup.PlanAsync(Rig.Id, repo.Folder, new Dictionary<string, string?> { ["gates"] = null }, Rig.Bound);
+        var cleared = await setup.PlanAsync(Rig.Id, repo.Folder, new Dictionary<string, string?> { ["checks"] = null }, Rig.Bound);
 
-        Assert.Equal(new Choice("gates", "checks: node t.ts", Source.Declared, Clears: true), chosen.Choices.Single(c => c.Key == "gates"));
+        Assert.Equal(new Choice("checks", "checks: node t.ts", Source.Declared, Clears: true), chosen.Choices.Single(c => c.Key == "checks"));
         Assert.Equal(new Choice("line", "main", Source.Default), chosen.Choices.Single(c => c.Key == "line"));
         Assert.Equal(new Choice("push", "yes", Source.Chosen, Clears: true), chosen.Choices.Single(c => c.Key == "push"));
-        Assert.Equal(new Choice("gates", "", Source.Default), cleared.Choices.Single(c => c.Key == "gates"));
-        Assert.Empty(Declaration.Parse(cleared.Files.Single().After).Gates);
+        Assert.Equal(new Choice("checks", "", Source.Default), cleared.Choices.Single(c => c.Key == "checks"));
+        Assert.Empty(Declaration.Parse(cleared.Files.Single().After).Checks);
     }
 
     [Fact]
@@ -338,12 +379,12 @@ public class SetupTests
     {
         using var scratch = new Scratch();
         var repo = Repo.Seeded(scratch, Declared, null);
-        var draft = new Dictionary<string, string?> { ["gates"] = "syntax: node --check a.js" };
+        var draft = new Dictionary<string, string?> { ["checks"] = "syntax: node --check a.js" };
         var setup = Make();
         var plan = await setup.PlanAsync(Rig.Id, repo.Folder, draft, Rig.Bound);
 
         await setup.ApplyAsync(Rig.Id, repo.Folder, draft, plan.Digest, Rig.Bound);
 
-        Assert.Equal("chore(daoris): set the syntax gate", repo.Git("log", "-1", "--format=%s").Trim());
+        Assert.Equal("chore(daoris): set the syntax check", repo.Git("log", "-1", "--format=%s").Trim());
     }
 }
