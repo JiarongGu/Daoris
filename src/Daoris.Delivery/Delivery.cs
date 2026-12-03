@@ -99,7 +99,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
             if (first is null) { var land = new Land(repo.Value, LineOf(repo)); wrote = (Log(id).Append(land), land); }   // the first candidate says what the act is for
             else if (first is not Land) throw new InvalidOperationException($"{id} has a log that is no landing");
         }
-        if (wrote is var (seq, fact)) Told(id, seq, fact);
+        if (wrote is var (seq, fact)) Told(id, seq, fact);   // the rows hear it, outside the lock
         var state = Fold(id);
         if (state.Land.Repo != repo.Value) throw new ArgumentException($"{id} lands on {state.Land.Repo}, not {repo.Value}", nameof(repo));
         if (state.Stopped is not null || state.Landed is not null) throw new InvalidOperationException("the landing has ended");
@@ -292,12 +292,9 @@ public sealed partial class Delivery : IDelivery, IDisposable
         Directory.Exists(folder) ? Directory.GetFiles(folder, "*.jsonl").Select(f => Path.GetFileNameWithoutExtension(f)).Where(id => Log(id).Read().FirstOrDefault().Fact is Land) : [];
 
     void Append(string id, RunFact fact) => Told(id, Log(id).Append(fact), fact);
-
     void Told(string id, long seq, RunFact fact)
     {
-        lock (sync)
-            if (watchers.TryGetValue(id, out var list))
-                foreach (var channel in list) channel.Writer.TryWrite((seq, fact));
+        lock (sync) if (watchers.TryGetValue(id, out var list)) foreach (var channel in list) channel.Writer.TryWrite((seq, fact));
         rows.Refresh();
     }
 

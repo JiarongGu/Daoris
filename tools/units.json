@@ -48,7 +48,7 @@
         "src/Daoris.Delivery.Tests/"
       ],
       "ceiling": {
-        "production": 1980,
+        "production": 1979,
         "tests": 2420
       }
     },
