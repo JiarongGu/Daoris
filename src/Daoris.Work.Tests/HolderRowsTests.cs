@@ -134,13 +134,13 @@ public class HolderRowsTests
     [Fact]
     public void A_card_offers_this_session_only_where_the_asker_session_is_open_and_only_once_and_no_where_a_stricter_rule_still_decides_naming_that_rule()
     {
-        static IReadOnlyList<Row> Card(Question q, Func<string?, bool>? open = null) => WorkRows.QuestionRows([new QuestionState("q1", "q1", q, "root", null, [], null, 1, T, null, null)], id => new Words("actor." + id), _ => true, _ => true, _ => [], open);
+        static IReadOnlyList<Row> Card(Question q, Func<string?, bool>? open = null, Func<Question, IReadOnlySet<string>>? effective = null) => WorkRows.QuestionRows([new QuestionState("q1", "q1", q, "root", null, [], null, 1, T, null, null)], id => new Words("actor." + id), _ => true, _ => true, _ => [], open, effective);
         var asked = new Question("line:l:ask-1", "m", null, true, "w", "on", "off", "line/l", "door", T.AddHours(1), "l")
             { ActKind = Call.Run, Places = "build", Evidence = "rm -rf build", AskerActor = "builder", Place = "machine/ws/repo", Suggestion = new("builder", ["rm -rf build"]) };
         Assert.DoesNotContain("session", Card(asked)[0].Acts.Select(a => a.Verb));
         Assert.Equal(["yes", "session", "for-60", "for-1440"], Card(asked, id => id == "builder")[0].Acts.Select(a => a.Verb).Take(4));
         var stricter = new Rule("builder", Call.Run, "rm *", "machine", null, Effect.Ask, "supervisor", default, "seed");
-        var beneath = Card(asked with { Suggestion = new Suggestion("builder", ["rm -rf build"]) { Beneath = stricter, Hidden = ["session", "for-60", "for-1440", "always-repository", "always-group", "always-machine"] } }, _ => true)[0];
+        var beneath = Card(asked with { Suggestion = new Suggestion("builder", ["rm -rf build"]) { Beneath = stricter } }, _ => true, _ => new HashSet<string>())[0];   // no answer takes effect
         Assert.Equal(["yes", "no"], beneath.Acts.Select(a => a.Verb));
         Assert.Null(beneath.Form);
         var words = beneath.Detail!.Words!;
@@ -151,8 +151,8 @@ public class HolderRowsTests
     public void A_card_leaves_out_each_answer_the_suggestion_lists_as_changing_nothing()
     {
         var asked = new Question("line:l:ask-1", "m", null, true, "w", "on", "off", "line/l", "door", T.AddHours(1), "l")
-            { ActKind = Call.Run, Places = "build", Evidence = "x", AskerActor = "builder", Place = "machine/ws/repo", Suggestion = new("builder", ["x"]) { Hidden = ["for-60", "for-1440", "always-group"] } };
-        var card = WorkRows.QuestionRows([new QuestionState("q1", "q1", asked, "root", null, [], null, 1, T, null, null)], id => new Words("actor." + id), _ => true, _ => true, _ => [], _ => true)[0];
+            { ActKind = Call.Run, Places = "build", Evidence = "x", AskerActor = "builder", Place = "machine/ws/repo", Suggestion = new("builder", ["x"]) };
+        var card = Card(asked, _ => true, _ => new HashSet<string> { "session", "always-repository", "always-machine" })[0];
         Assert.Equal(["yes", "session", "always-repository", "always-machine", "no"], card.Acts.Select(a => a.Verb));
     }
 

@@ -557,6 +557,24 @@ public class PermissionTests
     }
 
     [Fact]
+    public async Task A_part_whose_start_fails_after_roots_yes_is_a_failed_call_whose_grant_was_answered_yes()
+    {
+        using var world = new World();
+        var (line, own, _) = await Open(world);
+        await world.Work.Access.SetAsync(new Rule("builder", "ask.part", null, "machine", null, Effect.Ask, "root", default, ""), world.Actors.Root, CancellationToken.None);
+        var tool = world.Spy.Started.First(r => r.WorkingDirectory == own).Tools.Single(t => t.Name == "ask_part");
+        world.Work.FailAfterPart = true;
+
+        var calling = tool.Handler(new Dictionary<string, string> { ["repository"] = "other", ["title"] = "Docs", ["brief"] = "write the docs" }, World.Bound);
+        var card = await World.RowWhere(world.WorkRows("question"), r => r.Kind == "question" && r.State == RowState.NeedsYou);
+        await world.Work.AnswerAsync(new QuestionId(card.Id["question/".Length..]), Outcome.Pass, "go on", world.Actors.Root, World.Bound);
+        await Assert.ThrowsAnyAsync<Exception>(() => calling);
+
+        Assert.Equal(Outcome.Pass, world.Facts(line).OfType<Replied>().Single().Outcome);
+        Assert.Equal(RowState.Failed, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Title.Words?.Args?["tool"] == "ask_part")).State);
+    }
+
+    [Fact]
     public async Task A_says_question_stands_at_the_place_of_the_lines_repository_and_no_session_of_the_part_answers_it()
     {
         using var world = new World();

@@ -17,7 +17,7 @@ sealed class Scratch : IDisposable
         Actors = new Actors(System.IO.Path.Combine(Path, "actors"), new FakeClock());
     }
 
-    public Gate Policy(FakeClock? clock = null) => new(Path, clock ?? new FakeClock());
+    public Gate Policy(FakeClock? clock = null) => new(Path, clock ?? new FakeClock(), _ => true);
 
     public Actor Root => Actors.Root;
 

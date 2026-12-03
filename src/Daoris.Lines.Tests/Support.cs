@@ -115,10 +115,14 @@ sealed class FlakyWork(IWork inner) : IWork
     public IReadOnlyList<(SessionId Part, string Repo, string Title)> PartsOf(SessionId from) => inner.PartsOf(from);
     /// <summary>When set, the next part asked fails before it opens, as a write that throws does.</summary>
     public bool FailNextPart;
-    public Task<Parted> PartAsync(PartAsk ask, Actor by, CancellationToken ct)
+    /// <summary>When set, the next part asked is opened and then fails, as a start that throws after the answer does.</summary>
+    public bool FailAfterPart;
+    public async Task<Parted> PartAsync(PartAsk ask, Actor by, CancellationToken ct)
     {
         if (FailNextPart) { FailNextPart = false; throw new IOException("the part could not be opened"); }
-        return inner.PartAsync(ask, by, ct);
+        var parted = await inner.PartAsync(ask, by, ct);
+        if (FailAfterPart) { FailAfterPart = false; throw new IOException("the part could not be started"); }
+        return parted;
     }
     public Task<Reply> ReplyAsync(SessionId part, CancellationToken ct) => inner.ReplyAsync(part, ct);
     public string PlaceOf(RepoId? repo) => inner.PlaceOf(repo);

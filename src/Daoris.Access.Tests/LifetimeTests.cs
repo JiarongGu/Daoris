@@ -74,6 +74,15 @@ public sealed class LifetimeTests : IDisposable
     }
 
     [Fact]
+    public async Task A_reader_that_cannot_say_whether_a_session_is_open_counts_that_sessions_rules_as_gone_and_every_other_decision_stands()
+    {
+        var gate = new Gate(s.Path, clock, _ => throw new IOException("the ledger cannot be read"));
+        await gate.SetAsync(Allow("assistant", Acts.Configure, Repo), s.Root, Ct);
+        await gate.SetAsync(Allow("assistant", Acts.Configure, "machine/other", session: "s-1"), s.Root, Ct);
+        Assert.Equal([Effect.Allow, Effect.Allow, Effect.Ask], [Configure(gate).Effect, Configure(gate, "s-2").Effect, gate.Decide(Call.Of(Acts.Configure, "machine/other", "a", "assistant", session: "s-1")).Effect]);
+    }
+
+    [Fact]
     public async Task A_lifetime_on_an_ask_or_a_deny_is_refused_at_the_write()
     {
         var gate = s.Policy(clock);
