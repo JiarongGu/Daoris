@@ -44,7 +44,7 @@ public class LandTests
         await rig.Delivery.LookAsync(Bound);
 
         Assert.Equal(Step.Done, rig.Delivery.Judge(run).Step);
-        var proved = rig.All(run).OfType<Answered>().Where(a => a.Requirement == "merge:checks").Select(a => a.Key).ToList();
+        var proved = rig.Checks(run, "merge:checks").Select(c => c.State.Asked.Subject[(c.State.Asked.Subject.LastIndexOf('@') + 1)..]).ToList();
         Assert.Equal(2, proved.Count);   // the first proof, then the one for the line as the outside commit left it
         Assert.Equal(rig.Repo.Git("rev-parse", "main^{tree}").Trim(), proved[^1]);
         Assert.True(File.Exists(Path.Combine(rig.Repo.Folder, "z.txt")) && File.Exists(Path.Combine(rig.Repo.Folder, "y.txt")));
@@ -96,7 +96,7 @@ public class LandTests
         Assert.Contains("a.txt", red.Findings);
         Assert.Contains(edit[..8], red.Findings);   // where the line stands now: what to rebase onto
         Assert.Equal((Step.Build, "builder"), (rig.Delivery.Judge(run).Step, rig.Delivery.Judge(run).On));
-        Assert.Empty(rig.Answerers.Asked);
+        Assert.Empty(rig.Reviews.Asked);
 
         // The builder rebases and submits again: the run lands.
         var copy = rig.CopyPath("work");
@@ -123,7 +123,7 @@ public class LandTests
         Assert.Equal((Step.Land, "conflict"), (waiting.Step, waiting.On));
         Assert.Equal(edit, rig.Repo.Git("rev-parse", "main").Trim());
         Assert.Equal("a.txt", rig.All(run).OfType<Blocked>().Last().Paths.Single());
-        Assert.Equal(["supervisor"], rig.Answerers.Asked);   // the line's supervisor: where nobody supervises, its question waits vacant until its exit reaches the owner
+        Assert.Equal(["supervisor"], rig.Reviews.Asked);   // the line's supervisor: where nobody supervises, its question waits vacant until its exit reaches the owner
         Assert.IsType<Deciding>(rig.All(run).Last());
     }
 
@@ -147,10 +147,10 @@ public class LandTests
         var (run, _) = await SpentRebases(rig);
         Assert.Equal((Step.Land, "conflict"), (rig.Delivery.Judge(run).Step, rig.Delivery.Judge(run).On));
 
-        rig.Answerers.Give("supervisor", new HolderAnswer(Outcome.Pass, "one more"));   // the answer wakes the run: no look is asked for
+        rig.Reviews.Give("supervisor", new Said(Outcome.Pass, "one more"));   // the answer wakes the run: no look is asked for
         await rig.UntilFact(run, f => f is Red { Requirement: "conflict" }, 3);
-        Assert.Equal(["supervisor"], rig.Answerers.Asked);
-        var (why, ifYes, ifNo, kind) = Assert.Single(rig.Answerers.Words);
+        Assert.Equal(["supervisor"], rig.Reviews.Asked);
+        var (why, ifYes, ifNo, kind) = Assert.Single(rig.Reviews.Words);
         Assert.Equal(("land", true), (kind, why.Contains("a.txt")));   // the one question Delivery asks as a landing's decision
         Assert.Contains("rebase", ifYes);
         Assert.Contains("stops", ifNo);
@@ -168,10 +168,10 @@ public class LandTests
     public async Task A_no_from_the_supervisor_stops_the_run_with_the_reason_and_lands_nothing()
     {
         using var rig = new Rig();
-        rig.Answerers.Roles["supervisor"] = new HolderAnswer(Outcome.Red, "not worth another round");
+        rig.Reviews.Roles["supervisor"] = new Said(Outcome.Red, "not worth another round");
         var (run, edit) = await SpentRebases(rig);
 
-        Assert.Equal(["supervisor"], rig.Answerers.Asked);   // the owner is the final exit, not asked while the supervisor answers
+        Assert.Equal(["supervisor"], rig.Reviews.Asked);   // the owner is the final exit, not asked while the supervisor answers
         var stopped = Assert.Single(rig.All(run).OfType<Stopped>());
         Assert.Contains("not worth another round", stopped.Reason);
         Assert.Equal(("delivery.stop.conflict", "a.txt"), (stopped.Said!.Key, stopped.Said.Args!["paths"]));   // the story says it in the catalogue's words
@@ -205,7 +205,7 @@ public class LandTests
 
         Assert.Equal(3, rig.All(run).OfType<Red>().Count(r => r.Requirement == "conflict"));
         Assert.Empty(rig.All(run).OfType<Blocked>());
-        Assert.Empty(rig.Answerers.Asked);
+        Assert.Empty(rig.Reviews.Asked);
         Assert.Equal((Step.Build, "builder"), (again.Judge(run).Step, again.Judge(run).On));
 
         await Submit(rig.Commit("work", "a.txt", "theirs 3\n"), again);   // the third in a row: out of tries

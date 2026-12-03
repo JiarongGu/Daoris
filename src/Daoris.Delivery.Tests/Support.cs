@@ -127,13 +127,21 @@ sealed class Rig : IDisposable
     public Delivery Delivery;
     public readonly Accounts Accounts;
     public readonly SpyAgents Spy;
-    public readonly FakeAnswerers Answerers = new();
+    public readonly FakeReviews Reviews;
+    public readonly Actors Actors;
+    /// <summary>The session that made the run's work: the makers the unit is told of (null: unknown, as a run no line holds).</summary>
+    public readonly Actor Maker;
+    public IReadOnlyList<string>? MakerIds { get; set; }
+    /// <summary>What the unit mints its readers through: a test wraps it to make a reader that answers from the makers' session.</summary>
+    public Func<IActors, IActors> WrapActors { get; set; } = actors => actors;
     readonly AgentFleet fleet;
     readonly int heavy;
     readonly TimeSpan minute;
-    /// <summary>The bus whose timers wake the runs, its waiter running, where the rig was made with one; none otherwise (a run is acted on when looked at).</summary>
-    public readonly Bus? Bus;
-    readonly Actor? self;
+    /// <summary>The bus every check and review is a request on. Its waiter runs only where the rig was made with `bus`: otherwise no timer fires and a run is acted on when looked at.</summary>
+    public readonly Bus Bus;
+    readonly Actor self;
+    /// <summary>The bus's own actor: what ends a request nobody ended by its deadline.</summary>
+    public readonly Actor BusActor;
     readonly CancellationTokenSource running = new();
 
     public Rig(string? declaration = null, int max = 3, (string, string)[]? files = null, int heavy = 2, TimeSpan? minute = null, bool bus = false, string? reader = null)
@@ -152,13 +160,14 @@ sealed class Rig : IDisposable
             OpenTimeout = TimeSpan.FromSeconds(60), ReadTimeout = TimeSpan.FromSeconds(60), QuietPoll = TimeSpan.FromMilliseconds(20),
         });
         Spy = new SpyAgents(fleet);
-        if (bus)
-        {
-            var actors = new Actors(Scratch.Sub("actors"), Clock);
-            Bus = new Bus(Scratch.Sub("bus"), Clock, actors.Mint(ActorKind.Job, null, false, new ActorScope("bus")));
-            self = actors.Mint(ActorKind.Job, null, false, new ActorScope("delivery"));
-            _ = Bus.RunAsync(running.Token).ContinueWith(_ => { }, TaskScheduler.Default);
-        }
+        Actors = new Actors(Scratch.Sub("actors"), Clock);
+        BusActor = Actors.Mint(ActorKind.Job, null, false, new ActorScope("bus"));
+        Bus = new Bus(Scratch.Sub("bus"), Clock, BusActor);
+        self = Actors.Mint(ActorKind.Job, null, false, new ActorScope("delivery"));
+        Maker = Actors.Mint(ActorKind.Agent, null, false, new ActorScope("builder", Agent: "stub"));
+        MakerIds = [Maker.Id];
+        Reviews = new FakeReviews(Bus, self, Clock);
+        if (bus) _ = Bus.RunAsync(running.Token).ContinueWith(_ => { }, TaskScheduler.Default);
         Delivery = Open();
     }
 
@@ -176,12 +185,11 @@ sealed class Rig : IDisposable
     /// <summary>A delivery over the same folders: what a restart is. With a bus, the one before hears no timer more, as a process that ended.</summary>
     public Delivery Open()
     {
-        if (Bus is not null) Delivery?.Dispose();
-        Answerers.Facts = id => All(new RunId(id));
+        Delivery?.Dispose();
         return Delivery = new Delivery(new DeliveryOptions(Wrap(Slots), _ => Repo.Folder, Scratch.Sub("state"), Leases, Clock)
         {
-            Answerers = Answerers, Seats = Seats, HeavyPlaces = heavy, Minute = minute, Inquirer = new AgentInquirer(Spy),
-            Bus = Bus, Self = self, Routes = Routes,
+            Reviews = Reviews, Seats = Seats, HeavyPlaces = heavy, Minute = minute, Inquirer = new AgentInquirer(Spy),
+            Bus = Bus, Self = self, Actors = WrapActors(Actors), Makers = _ => MakerIds ?? [], Routes = Routes,
         });
     }
 
@@ -189,7 +197,7 @@ sealed class Rig : IDisposable
     public async Task UntilDue(RunId run, DateTimeOffset at)
     {
         using var set = new SemaphoreSlim(0);
-        using var told = Bus!.Subscribe(new Subscriber("due-" + Guid.NewGuid().ToString("N")[..8], ["timer.set"], (p, _) =>
+        using var told = Bus.Subscribe(new Subscriber("due-" + Guid.NewGuid().ToString("N")[..8], ["timer.set"], (p, _) =>
         {
             if (p.Subject == run.Value) set.Release();
             return Task.CompletedTask;
@@ -201,7 +209,7 @@ sealed class Rig : IDisposable
     /// <summary>The timers set to wake the run that have neither fired nor been cancelled, as the bus's journal tells them.</summary>
     public int Pending(RunId run)
     {
-        var told = Bus!.Journal().Where(p => p.Subject == run.Value).ToList();
+        var told = Bus.Journal().Where(p => p.Subject == run.Value).ToList();
         return told.Count(p => p.Kind == "timer.set@1") - told.Count(p => p.Kind is "delivery.wake@1" or "timer.cancelled@1");
     }
 
@@ -219,6 +227,13 @@ sealed class Rig : IDisposable
     public FactLog<RunFact> Log(RunId run) => new(Path.Combine(Scratch.Sub("state"), "runs"), run.Value, Clock);
 
     public List<RunFact> All(RunId run) => [.. Log(run).Read().Select(e => e.Fact)];
+
+    /// <summary>The requests the run's facts name, in the order it opened them, as the bus holds them: the check or review, its answerer and its end.</summary>
+    public List<(Requested Fact, RequestState State)> Requests(RunId run, string? requirement = null) =>
+        [.. All(run).OfType<Requested>().Where(r => requirement is null || r.Requirement == requirement).Select(r => (r, Bus.Request(r.Request)!))];
+
+    /// <summary>The checks asked of a requirement (a review is counted apart).</summary>
+    public List<(Requested Fact, RequestState State)> Checks(RunId run, string requirement) => [.. Requests(run, requirement).Where(r => r.State.Asked.Kind == "check")];
 
     /// <summary>Until the run's facts hold <paramref name="count"/> that match, read from its own log as it grows: no look is asked for and nothing sleeps.</summary>
     public async Task UntilFact(RunId run, Func<RunFact, bool> match, int count = 1)
@@ -267,7 +282,7 @@ sealed class Rig : IDisposable
     public void Dispose()
     {
         running.Cancel();
-        if (Bus is not null) Delivery.Dispose();
+        Delivery.Dispose();
         fleet.Dispose();
         Slots.Dispose();
         Scratch.Dispose();
@@ -311,6 +326,18 @@ sealed class SpyAgents(IAgents inner) : IAgents
     public Task<bool?> SignInAsync(AccountId account, CancellationToken ct, Action<SignInPhase>? phase = null) => inner.SignInAsync(account, ct, phase);
 }
 
+/// <summary>The actors, but every agent minted is a session of the maker's own: a reader that is not its own session.</summary>
+sealed class SameSession(IActors inner, Actor maker) : IActors
+{
+    public string Epoch => inner.Epoch;
+    public Actor Owner => inner.Owner;
+    public Actor Mint(ActorKind kind, Actor? startedBy, bool inheritSession, ActorScope scope) =>
+        inner.Mint(kind, startedBy, inheritSession, scope) is var minted && kind == ActorKind.Agent ? minted with { Session = maker.Session } : minted;
+    public void End(Actor actor, string why) => inner.End(actor, why);
+    public Actor? Get(string id) => inner.Get(id);
+    public Words Describe(string? id) => inner.Describe(id);
+}
+
 /// <summary>A seat of one role to one agent with a model and effort, wherever a repository sits.</summary>
 sealed class CastOnce(string role, Seat row) : ISeats
 {
@@ -318,63 +345,58 @@ sealed class CastOnce(string role, Seat row) : ISeats
     public Seat? Of(string asked, RepoId repo) => asked == role ? row : null;
 }
 
-/// <summary>The work unit's part, scripted: what the role's holder answers at once (null: only when the test gives it, as a role nobody holds
-/// waits vacant), and whether the owner is asked. A question is about one candidate, as Work's are. Taken holds each receipt with the run's facts as they stood when
-/// it was written; one taken before its answer is withdrawn, which a wait on it reads as refused.</summary>
-sealed class FakeAnswerers : IAnswerers
+/// <summary>What the work unit's holder or the owner said to a review: yes is a pass, no a red or a refusal.</summary>
+sealed record Said(Outcome Outcome, string? Findings);
+
+/// <summary>The work unit's part, scripted: what the role's holder answers at once (null: only when the test gives it, as a role nobody holds waits
+/// vacant), and whether the owner is asked. A review is one bus request, as Work opens it (kind `review`, its subject the question), about one candidate
+/// as Work's questions are; its answer is the request's end. Asked again about the same candidate it is the same request.</summary>
+sealed class FakeReviews(Bus bus, Actor self, IClock clock) : IReviews
 {
-    readonly Dictionary<string, TaskCompletionSource<HolderAnswer>> open = [];
+    readonly Dictionary<string, string> requests = [];   // each question's request, by the question's id
     readonly Dictionary<string, string> last = [];   // each role's question asked last
 
-    public HolderAnswer? Answer { get; set; }
-    public Dictionary<string, HolderAnswer?> Roles { get; } = [];   // what a role answers at once where it is not the default
+    public Said? Answer { get; set; }
+    public Dictionary<string, Said?> Roles { get; } = [];   // what a role answers at once where it is not the default
     public bool Owner { get; set; }
     public string? Role { get; set; }   // the role a review rule on a landing names; the owner's, when set, comes first
     public List<string> Asked { get; } = [];
     public List<(string Why, string IfYes, string IfNo, string? Kind)> Words { get; } = [];
     public IReadOnlyList<string>? OwnerPaths { get; private set; }
-    public Func<string, IReadOnlyList<RunFact>> Facts { get; set; } = _ => [];
-    public List<(string Question, IReadOnlyList<RunFact> Facts)> Taken { get; } = [];
+    public IReadOnlyList<string>? Makers { get; private set; }
 
     /// <summary>The id of the question asked of a role about a candidate.</summary>
     public static string Id(string role, string commit) => $"q-{role}-{commit[..Math.Min(8, commit.Length)]}";
 
-    /// <summary>The question, the same one until its receipt is written.</summary>
-    TaskCompletionSource<HolderAnswer> Question(string id)
-    {
-        lock (open) return open.TryGetValue(id, out var q) ? q : open[id] = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    }
-
-    public Task<string> AskAsync(RunId run, RepoId repo, string commit, string role, string why, CancellationToken ct, string ifYes = "", string ifNo = "", string? kind = null, IReadOnlyList<string>? paths = null)
+    public Task<string> AskAsync(RunId run, RepoId repo, string commit, string role, string why, CancellationToken ct, string ifYes = "", string ifNo = "", string? kind = null, IReadOnlyList<string>? paths = null, IReadOnlyList<string>? makers = null)
     {
         Asked.Add(role);
         Words.Add((why, ifYes, ifNo, kind));
-        var answer = Roles.TryGetValue(role, out var held) ? held : Answer;
+        Makers = makers;
         var id = Id(role, commit);
-        lock (open) last[role] = id;
-        if (answer is not null) Question(id).TrySetResult(answer);
-        return Task.FromResult(id);
-    }
-
-    public Task<HolderAnswer> AnsweredAsync(string question, CancellationToken ct) => Question(question).Task.WaitAsync(ct);
-
-    public Task TakeAsync(RunId run, string question, CancellationToken ct)
-    {
-        lock (open)
+        string request;
+        lock (requests)
         {
-            if (open.Remove(question, out var q)) q.TrySetResult(new HolderAnswer(Outcome.Refused, "withdrawn by its asker"));
-            Taken.Add((question, Facts(run.Value)));
+            last[role] = id;
+            if (!requests.TryGetValue(id, out request!)) requests[id] = request = bus.Open(new Request(role, clock.Now + TimeSpan.FromDays(30), id, "review"), self);
         }
-        return Task.CompletedTask;
+        var answer = Roles.TryGetValue(role, out var held) ? held : Answer;
+        if (answer is not null) End(request, answer);
+        return Task.FromResult(request);
     }
+
+    void End(string request, Said said) => bus.End(request, said.Outcome, said.Findings ?? "", self);
 
     /// <summary>The answer of a role, given now, to its question about the candidate named, else to the one it was asked last.</summary>
-    public void Give(string role, HolderAnswer answer, string? commit = null)
+    public void Give(string role, Said answer, string? commit = null)
     {
-        string id;
-        lock (open) id = commit is null ? last[role] : Id(role, commit);
-        Question(id).TrySetResult(answer);
+        string request;
+        lock (requests) request = requests[commit is null ? last[role] : Id(role, commit)];
+        End(request, answer);
     }
+
+    /// <summary>The bus request of the question asked of a role about a candidate.</summary>
+    public RequestState RequestOf(string role, string commit) { lock (requests) return bus.Request(requests[Id(role, commit)])!; }
 
     public int Recorded { get; private set; }
 
@@ -383,7 +405,7 @@ sealed class FakeAnswerers : IAnswerers
 
     bool flipped;
 
-    public string? Reviewer(RepoId repo, string line, IReadOnlyList<string> paths, string? once = null)
+    public string? Resolver(RepoId repo, string line, IReadOnlyList<string> paths, string? once = null)
     {
         OwnerPaths = paths;
         if (once is not null) Recorded++;
@@ -391,7 +413,29 @@ sealed class FakeAnswerers : IAnswerers
         if (once is not null && Then is not null && !flipped) { flipped = true; (Owner, Role) = (false, Then); }   // a rule changed after the first decision
         return now;
     }
+}
 
+/// <summary>Requests as a pure fold of a run's facts reads them, without a bus: what a table of facts needs.</summary>
+sealed class Requests
+{
+    readonly Dictionary<string, RequestState> all = [];
+
+    public RequestState? Of(string id) => all.GetValueOrDefault(id);
+
+    /// <summary>A request opened: a check bound to the key it judged, or a review (its subject a question's).</summary>
+    public Requested Ask(string requirement, string commit, string kind = "check", string? key = null, string? answerer = null, DateTimeOffset? deadline = null)
+    {
+        var id = "rq-" + all.Count;
+        var subject = kind == "check" ? $"r/{requirement}@{key}" : "n-" + id;
+        all[id] = new RequestState(id, new Request(answerer ?? (kind == "check" ? "check:" + requirement : requirement), deadline ?? DateTimeOffset.MaxValue, subject, kind), null);
+        return new Requested(requirement, id, commit);
+    }
+
+    public Requested End(Requested asked, Outcome outcome, DateTimeOffset at, string words = "", string by = "delivery", string? tier = null, string? evidence = null)
+    {
+        all[asked.Request] = all[asked.Request] with { End = new Reply(outcome, words, by, tier, at, evidence) };
+        return asked;
+    }
 }
 
 /// <summary>The process id a gate wrote in its copy, read only once the writer has let go and it parses: null until then. A read while the gate still

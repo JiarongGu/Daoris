@@ -13,13 +13,15 @@ public class RailRowsTests
         var t = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
         var candidate = new Candidate("abc", "tree", "change");
         var taken = new Taken("r", "quest", "work", "main", "c1", "p");
-        var gate = RunState.Of([(t, taken), (t.AddMinutes(1), new Submitted(candidate)), (t.AddMinutes(2), new Asked("checks", "check:checks", null, "abc"))]);
-        var read = RunState.Of([(t, taken), (t.AddMinutes(1), new Submitted(candidate)), (t.AddMinutes(2), new Asked("reader", "agent:stub-quiet", null, "abc")),
-            (t.AddMinutes(3), new Answered("reader", Outcome.Pass, null, "change", "stub-large", "abc"))]);
+        var requests = new Requests();
+        var gate = RunState.Of([(t, taken), (t.AddMinutes(1), new Submitted(candidate)), (t.AddMinutes(2), requests.Ask("checks", "abc", key: "tree"))], requests.Of);
+        var read = RunState.Of([(t, taken), (t.AddMinutes(1), new Submitted(candidate)),
+            (t.AddMinutes(2), requests.End(requests.Ask("reader", "abc", key: "change", answerer: "role:reader"), Outcome.Pass, t.AddMinutes(3), tier: "stub-large", by: "reader-actor"))], requests.Of);
+        Func<RequestState, string?> agent = _ => "stub-quiet";   // who read: the agent of the actor that ended it, as the unit knows it
 
-        var requirements = DeliveryRows.Requirements("run-1", gate, [new Need("checks"), new Need("reader", Review: true)]);
-        var actors = DeliveryRows.Actors("run-1", gate, [new Need("checks"), new Need("reader", Review: true)]);
-        var read1 = DeliveryRows.Actors("run-1", read, [new Need("checks"), new Need("reader", Review: true)]);
+        var requirements = DeliveryRows.Requirements("run-1", gate, [new Need("checks"), new Need("reader", Review: true)], agent);
+        var actors = DeliveryRows.Actors("run-1", gate, [new Need("checks"), new Need("reader", Review: true)], agent);
+        var read1 = DeliveryRows.Actors("run-1", read, [new Need("checks"), new Need("reader", Review: true)], agent);
 
         Assert.All(requirements, r => Assert.Equal("quest", r.Subject));
         Assert.Equal(["check", "review"], requirements.Select(r => r.Class));   // a check of the tree, told from a review of the change, for those who count checks alone
@@ -38,11 +40,12 @@ public class RailRowsTests
     {
         var t = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
         var taken = new Taken("r", "quest", "work", "main", "c1", "p");
-        var stopped = RunState.Of([(t, taken), (t.AddMinutes(1), new Submitted(new Candidate("abc", "tree", "change"))), (t.AddMinutes(2), new Asked("checks", "check:checks", null, "abc")),
-            (t.AddMinutes(3), new Stopped("the owner stopped it"))]);
+        var requests = new Requests();
+        var stopped = RunState.Of([(t, taken), (t.AddMinutes(1), new Submitted(new Candidate("abc", "tree", "change"))), (t.AddMinutes(2), requests.Ask("checks", "abc", key: "tree")),
+            (t.AddMinutes(3), new Stopped("the owner stopped it"))], requests.Of);
 
-        var requirements = DeliveryRows.Requirements("run-1", stopped, [new("checks")]);
-        var actors = DeliveryRows.Actors("run-1", stopped, [new("checks")]);
+        var requirements = DeliveryRows.Requirements("run-1", stopped, [new("checks")], _ => null);
+        var actors = DeliveryRows.Actors("run-1", stopped, [new("checks")], _ => null);
 
         Assert.Empty(actors);
         Assert.DoesNotContain(requirements, r => r.Offers("stop") || r.State == RowState.Working);

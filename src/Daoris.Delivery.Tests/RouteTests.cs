@@ -119,13 +119,13 @@ public class RouteTests
         await rig.UntilFact(run, f => f is Deciding);
 
         Assert.Equal((Step.Land, "abandoned"), (rig.Delivery.Judge(run).Step, rig.Delivery.Judge(run).On));
-        var row = DeliveryRows.Describe(run.Value, RunState.Of(rig.Log(run).Read().Select(e => (e.At, e.Fact))), rig.Delivery.Judge(run), 0, []);
+        var row = DeliveryRows.Describe(run.Value, RunState.Of(rig.Log(run).Read().Select(e => (e.At, e.Fact)), rig.Bus.Request), rig.Delivery.Judge(run), 0, []);
         Assert.Equal((RowState.NeedsYou, "delivery.waits.abandoned"), (row.State, row.WaitsOn!.Words!.Key));
         Assert.Contains("closed without merging", row.WaitsOn.Words.Args!["why"]);
-        Assert.Contains("closed without merging", Assert.Single(rig.Answerers.Words).Why);   // the supervisor's question, its vacancy the owner's
+        Assert.Contains("closed without merging", Assert.Single(rig.Reviews.Words).Why);   // the supervisor's question, its vacancy the owner's
         if (decided is { } outcome)
         {
-            rig.Answerers.Give("supervisor", new HolderAnswer(outcome, "as decided"));
+            rig.Reviews.Give("supervisor", new Said(outcome, "as decided"));
             await rig.UntilFact(run, f => f is Red or Stopped);
             var said = rig.All(run).Last(f => f is Red or Stopped);
             Assert.Contains("closed without merging", said is Red red ? red.Findings : ((Stopped)said).Reason);
@@ -137,7 +137,7 @@ public class RouteTests
             Recheck(rig, run);   // the decision's wait is rechecked too
             await rig.UntilFact(run, f => f is Returned);
             Assert.Equal(merged, Assert.Single(rig.All(run).OfType<Landed>()).Witness);
-            Assert.Contains(rig.Answerers.Taken, t => t.Question == FakeAnswerers.Id("supervisor", commit) && t.Facts.OfType<Landed>().Any());   // the landing withdrew it
+            Assert.Equal(Delivery.Withdrawn, rig.Reviews.RequestOf("supervisor", commit).End!.Evidence);   // the landing withdrew it
         }
         Assert.Equal([RouteCall.Perform, RouteCall.State], ((StatedRoutes)rig.Routes!).Asked);   // never asked again: the wait has ended
     }
@@ -182,7 +182,7 @@ public class RouteRowTests
     public void A_route_call_that_ended_broken_says_its_outcome_alone_and_never_the_English_of_the_job_that_ended_it()
     {
         var t = DateTimeOffset.UnixEpoch;
-        var run = RunState.Of([(t, new Taken("r", "q1", "work", "main", "c", "p")), (t, new Submitted(new Candidate("c0ffee", "tree", "change"))), (t, new Routed("stub/land", "c0ffee", "perform", "rq"))]);
+        var run = RunState.Of([(t, new Taken("r", "q1", "work", "main", "c", "p")), (t, new Submitted(new Candidate("c0ffee", "tree", "change"))), (t, new Routed("stub/land", "c0ffee", "perform", "rq"))], _ => null);
         var ended = new RequestState("rq", new Request("plugin:stub", t.AddMinutes(5), "run-1"), new Reply(Outcome.Broken, "the plugin's process ended", "job", null, t), t);
 
         var row = DeliveryRows.Route("run-1", run, _ => ended)!;
