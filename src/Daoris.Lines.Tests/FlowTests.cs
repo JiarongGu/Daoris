@@ -161,37 +161,26 @@ public class FlowTests
     }
 
     [Fact]
-    public async Task A_part_ends_when_its_line_lands_and_an_ask_it_left_open_is_withdrawn_and_none_is_raised_after()
+    public async Task A_part_ends_and_every_ask_and_say_it_left_open_is_withdrawn_as_its_lines_landing_is_seen_before_the_slower_calls_under_the_lock_and_none_is_raised_after()
     {
         using var world = new World();
-        var line = await world.Start("Add b", "stub:build b.txt feature");
-        await world.Until(line, f => f.OfType<Settled>().Any(), "the first turn's end");
-        await world.Lines.SayAsync(line, """stub:ask Bash {"command":"rm -rf out"}""", Level.Ordinary, world.Actors.Owner, Bound);
-        var card = await World.RowWhere(world.WorkRows("question"), r => r.Kind == "question" && r.State == RowState.NeedsYou);
-
-        await world.Delivery.LookAsync(Bound);   // the run lands the commit while the ask waits
-        await World.RowWhere(world.WorkRows("question"), r => r.Id == card.Id && r.State == RowState.Off);   // withdrawn
-        await world.Until(line, f => f.OfType<PartEnded>().Any(), "the part ended");
-        var later = await world.Spy.Started.Last().AskPermission(new PermissionAsk("Bash", """{"command":"ls"}"""), Bound);
-        Assert.Equal(VerdictKind.Deny, later.Kind);
-        Assert.DoesNotContain(world.Facts(line).OfType<TurnEnded>(), t => t.Part > 1);
-    }
-
-    [Fact]
-    public async Task A_line_withdraws_its_open_asks_as_soon_as_its_landing_is_seen_before_the_slower_calls_it_makes_under_its_lock()
-    {
-        using var world = new World();
+        var landing = await new Daoris.Kernel.Leases(new Daoris.Kernel.FileStore(world.Scratch.Sub("leases")), world.Clock).TakeAsync("land.r.main", 1, "someone else", "landing", "other", Bound);   // the run waits for its line: delivery asks for the land at once, and would land before the say and the ask stand
         var close = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         world.Work.HoldExit = close.Task;   // the quest's close, the first slow call under the lock, does not return
         var line = await world.Start("Add b", "stub:build b.txt feature");
         await world.Until(line, f => f.OfType<Settled>().Any(), "the first turn's end");
+        Assert.Equal("told", await world.Spy.Started.Last().Tools.Single(t => t.Name == "say").Handler(new Dictionary<string, string> { ["words"] = "done, I think" }, Bound));
+        var said = world.Questions(line).Single();
         await world.Lines.SayAsync(line, """stub:ask Bash {"command":"rm -rf out"}""", Level.Ordinary, world.Actors.Owner, Bound);
         var card = await World.RowWhere(world.WorkRows("question"), r => r.Kind == "question" && r.State == RowState.NeedsYou);
-
+        await landing.DisposeAsync();
         await world.Delivery.LookAsync(Bound);
         await world.Until(line, f => f.OfType<LandedOn>().Any(), "the landing seen");
         await World.RowWhere(world.WorkRows("question"), r => r.Id == card.Id && r.State == RowState.Off);   // withdrawn while the close still waits
-        Assert.DoesNotContain(world.Facts(line), f => f is Closed);
+        Assert.Equal("withdrawn by its asker", (await world.Work.HeardAsync(said, Bound).WaitAsync(TimeSpan.FromSeconds(20))).Words);   // so is the say: a wait that must end, a hang is the failure
+        await world.Until(line, f => f.OfType<PartEnded>().Any(), "the part ended");
+        Assert.Equal(VerdictKind.Deny, (await world.Spy.Started.Last().AskPermission(new PermissionAsk("Bash", """{"command":"ls"}"""), Bound)).Kind);
+        Assert.DoesNotContain(world.Facts(line), f => f is Closed || f is TurnEnded { Part: > 1 });
 
         close.SetResult();
         await world.Until(line, f => f.OfType<Closed>().Any(), "the line closed");

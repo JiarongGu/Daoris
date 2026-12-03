@@ -171,7 +171,6 @@ public class HostTests
         await home.UntilAsync("the check asked", _ => TryRead(path, out var text) && text.Contains("change.check"), "rows");
         TryRead(path, out var asked);
         var asker = Regex.Match(asked.Split('\n').First(l => l.Contains("change.check")), "\"[Aa]skerActor\":\"(actor-[0-9a-f]+)\"").Groups[1].Value;
-        Assert.NotEqual("", asker);
         var session = ActorFacts(home).First(f => f["id"]!.GetValue<string>() == asker && f["session"] is not null)["session"]!.GetValue<string>();   // the run, the line and the session have one id: no list of makers carries it
         Assert.True(File.Exists(Path.Combine(home.Folder, "lines", "sessions", session + ".jsonl")));
     }

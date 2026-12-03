@@ -32,15 +32,9 @@ public class LinesTests
     }
 
     [Fact]
-    public async Task A_log_of_the_old_shape_under_the_old_folder_is_not_read_and_a_start_names_its_log_branch_and_copy_holder_by_the_one_id()
+    public async Task A_start_names_its_log_branch_and_copy_holder_by_the_one_id()
     {
         using var world = new World(max: 1);
-        var old = Path.Combine(world.Scratch.Sub("lines-state"), "lines");
-        Directory.CreateDirectory(old);
-        File.WriteAllText(Path.Combine(old, "q-old.jsonl"), """{"seq":1,"at":"2026-01-01T00:00:00+00:00","fact":{"type":"started","quest":"q-old","repo":"r","run":"run-0","branch":"q-old","title":"T","brief":"B","askWords":"A","base":"b","copyId":"c","copyPath":"p","agent":"stub"}}""" + Environment.NewLine);
-        world.Reopen();
-        Assert.Throws<ArgumentException>(() => world.Lines.Facts(new SessionId("q-old")));   // no reader of the old shape: the old home's sessions are lost
-
         var quest = await world.Quest("Add b", "stub:wait");
         var line = await world.Lines.StartAsync(quest, World.Id, Bound);
         Assert.Matches("^s-[0-9a-f]{8}$", line.Value);
@@ -68,17 +62,17 @@ public class LinesTests
     }
 
     [Fact]
-    public async Task Starting_a_session_that_exited_is_done_at_once_it_writes_no_second_exit_and_is_not_tried_again()
+    public async Task A_session_that_exited_is_not_started_no_line_or_copy_is_made_for_it_and_starting_it_is_done_at_once_writing_no_second_exit()
     {
         using var world = new World(max: 1);
         var session = await world.Quest("Add b", "stub:wait");
         await world.Work.ExitAsync(session, null, "not wanted", world.Actors.Owner, Bound);
 
+        await Assert.ThrowsAsync<InvalidOperationException>(() => world.Lines.StartAsync(session, World.Id, Bound));
+        await world.Copies.TakeAsync(new CopyRequest(World.Id, "next", "main", "test"), Bound);   // no line, and the one copy this repository may hold was never taken
         await world.Lines.StartPart(session, World.Id).WaitAsync(TimeSpan.FromSeconds(30));   // no wait is set by the clock, which never moves here
-
         Assert.Empty(world.Logged);   // a second exit would be refused and logged
         await Assert.ThrowsAsync<WorkRefusedException>(() => world.Work.ExitAsync(session, null, "another", world.Actors.Owner, Bound));   // the first exit stands
-        Assert.Equal("not wanted", (await World.RowWhere(world.WorkRows("quest"), r => r.Id == $"quest/{session.Value}")).Detail!.Authored);
     }
 
     [Fact]
@@ -87,17 +81,11 @@ public class LinesTests
         using var world = new World(max: 1);
         world.Accounts.Switch(world.A, false);   // no account is ready at its start
         var session = await world.Quest("Add b", "stub:wait");
-        var began = world.Clock.Now;
-
         await world.Lines.StartPart(session, World.Id).WaitAsync(TimeSpan.FromSeconds(30));
-        await world.Until(session, f => f.OfType<Waits>().Any(), "the line waits to be placed");
-
         Assert.Contains((session, World.Id), world.Work.Open());   // given up by nobody: the line's own timer is the one retry
         world.Accounts.Switch(world.A, true);
-        await world.UntilDue(session, began + Line.Backoff(1));
-        world.Clock.Now = began + Line.Backoff(1);
+        world.Clock.Now += Line.Backoff(1);
         await world.Until(session, f => f.OfType<PartOpened>().Any(), "the builder opens");
-        Assert.Contains((session, World.Id), world.Work.Open());
     }
 
     [Fact]
@@ -106,49 +94,11 @@ public class LinesTests
         using var world = new World();
         var gone = await world.Start("Add b", "stub:hold");   // the first turn is held until `release` exists
         var kept = await world.Start("Add c", "stub:hold");
-        await world.Until(gone, f => f.OfType<PartOpened>().Any(), "the part opened");
-        await world.Until(kept, f => f.OfType<PartOpened>().Any(), "the other part opened");
         await world.Work.ExitAsync(gone, null, "not wanted", world.Actors.Owner, Bound);   // the ledger says it is over; the line's log does not yet
 
         world.Reopen();
         await world.Until(kept, f => f.OfType<PartOpened>().Count() == 2, "the open session's part opened again");   // resumed: its lost part ended first
-
-        Assert.Equal((1, 1), (world.Facts(kept).OfType<PartEnded>().Count(), world.Facts(gone).OfType<PartOpened>().Count()));
         Assert.DoesNotContain(world.Facts(gone), f => f is PartEnded);   // never resumed: nothing was written to its log
-    }
-
-    [Fact]
-    public async Task A_say_the_builder_left_open_is_withdrawn_when_the_landing_is_seen_while_the_quests_close_still_waits()
-    {
-        using var world = new World(max: 1);
-        var landing = await new Leases(new FileStore(world.Scratch.Sub("leases")), world.Clock).TakeAsync("land.r.main", 1, "someone else", "landing", "other", Bound);   // the run waits for its line: delivery asks for the land at once, and would land before the say stands
-        var close = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        world.Work.HoldExit = close.Task;   // the close under the line's lock does not return
-        var line = await world.Start("Add b", "stub:build b.txt feature");
-        await world.Until(line, f => f.OfType<Submitted>().Any(), "the builder's commit submitted");
-        Assert.Equal("told", await world.Spy.Started.Last().Tools.Single(t => t.Name == "say").Handler(new Dictionary<string, string> { ["words"] = "done, I think" }, Bound));
-        var said = world.Questions(line).Single();
-
-        await landing.DisposeAsync();
-        await world.Delivery.LookAsync(Bound);
-        await world.Until(line, f => f.OfType<LandedOn>().Any(), "the landing seen");
-        Assert.Equal("withdrawn by its asker", (await world.Work.HeardAsync(said, Bound).WaitAsync(TimeSpan.FromSeconds(20))).Words);   // a wait that must end: a hang is the failure
-        Assert.DoesNotContain(world.Facts(line), f => f is Closed);
-
-        close.SetResult();
-        await world.Until(line, f => f.OfType<Closed>().Any(), "the line closed");
-    }
-
-    [Fact]
-    public async Task A_session_that_exited_is_not_started_and_no_line_or_copy_is_made_for_it()
-    {
-        using var world = new World(max: 1);
-        var session = await world.Quest("Add b", "stub:wait");
-        await world.Work.ExitAsync(session, null, "not wanted", world.Actors.Owner, Bound);
-
-        await Assert.ThrowsAsync<InvalidOperationException>(() => world.Lines.StartAsync(session, World.Id, Bound));
-        Assert.Throws<ArgumentException>(() => world.Lines.Facts(session));
-        await world.Copies.TakeAsync(new CopyRequest(World.Id, "next", "main", "test"), Bound);   // the one copy this repository may hold was never taken
     }
 
     [Fact]

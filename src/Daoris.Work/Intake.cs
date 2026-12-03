@@ -36,8 +36,7 @@ public sealed class Intake : IDisposable
     readonly IDisposable heard;
     readonly ISeats seats;
     readonly SemaphoreSlim one = new(1, 1);
-    /// <summary>The intake's own actor, which the sessions it opens are opened by.</summary>
-    readonly Actor self;
+    readonly Actor self;   // the intake's own: the sessions it opens are opened by it
 
     /// <summary><paramref name="start"/> is handed the sessions an ask became, each time it is heard: the composition starts a line for each session that has none.</summary>
     public Intake(Work work, IClock? clock = null, Func<IReadOnlyList<Routed>, CancellationToken, Task>? start = null, ISeats? seats = null)

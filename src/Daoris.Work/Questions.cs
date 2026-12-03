@@ -247,15 +247,12 @@ sealed class Questions
     /// A question still open whose asking agent (a builder's part) ended with the host is withdrawn: nobody waits on it, and no card is left for nobody.</summary>
     public void Reconcile()
     {
-        foreach (var q in Fold().Where(q => q is { Answer: null, Withdrawn: false } && AskingPartEnded(q)))
+        foreach (var q in Fold().Where(q => q is { Answer: null, Withdrawn: false } && actors.Get(q.Asked.AskerActor ?? "") is { Kind: ActorKind.Agent, Ended: not null }))   // the part of an agent that asked has ended (a unit's or a plugin's asker ending says nothing of what it asked)
             WithdrawAsync(new QuestionId(q.Id), self, CancellationToken.None).GetAwaiter().GetResult();
         foreach (var q in Fold().Where(q => q.Answer is not null || q.Withdrawn))
             if (bus.Request(q.Review!) is { End: null })
                 _ = q.Answer is { } a ? bus.End(q.Review!, a.Outcome, a.Words, actors.Get(a.By) ?? self, a.Tier) : bus.End(q.Review!, Outcome.Refused, WithdrawnWords, self);
     }
-
-    /// <summary>Whether the part of an agent that asked the question has ended (a unit's or a plugin's asker ending says nothing of what it asked).</summary>
-    bool AskingPartEnded(QuestionState q) => actors.Get(q.Asked.AskerActor ?? "") is { Kind: ActorKind.Agent, Ended: not null };
 
     /// <summary>The asker needs the answer no more (what it asked about has changed, or it is gone): the question is withdrawn and the requests it stands at end, so every
     /// wait on it ends and nobody answers it. True when this withdrew it; false when it was answered or withdrawn already.</summary>

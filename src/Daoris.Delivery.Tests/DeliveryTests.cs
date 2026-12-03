@@ -14,11 +14,8 @@ public class DeliveryTests
     [Fact]
     public void A_second_land_for_the_same_session_is_refused_and_never_resets_what_the_run_folded()
     {
-        var t = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
-        var candidate = new Candidate("abcdef0123", "tree", "change");
-        var run = RunState.Of([(t, new Land("r", "main")), (t.AddMinutes(1), new Submitted(candidate)), (t.AddMinutes(2), new Land("r", "other"))], _ => null);
-
-        Assert.Equal(("main", candidate.Commit), (run.Land.Line, run.Candidate?.Commit));
+        var run = RunState.Of([(default, new Land("r", "main")), (default, new Submitted(new Candidate("abcdef0123", "tree", "change"))), (default, new Land("r", "other"))], _ => null);
+        Assert.Equal(("main", "abcdef0123"), (run.Land.Line, run.Candidate?.Commit));
     }
 
     [Fact]
