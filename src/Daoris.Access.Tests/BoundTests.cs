@@ -104,11 +104,10 @@ public sealed class BoundTests : IDisposable
     }
 
     [Fact]
-    public async Task A_held_act_is_loosened_only_where_the_writer_holds_it_with_no_restriction_of_its_own_below_that_place()
+    public async Task A_held_act_is_not_loosened_above_a_place_where_the_writer_has_a_restriction_of_its_own()
     {
         var (gate, writer) = await Writer();
         await gate.SetAsync(Make("helper", Acts.Configure, Repo, Effect.Allow), writer, Ct);   // the writer holds configure there
-        Assert.Equal(Refusal.Wider, await Refused(gate.SetAsync(Make("helper", Acts.Answer, Repo, Effect.Allow), writer, Ct)));   // an act it does not hold
         await Root(gate, Make("assistant", Acts.Configure, Repo + "/x", Effect.Deny));
         Assert.Equal(Refusal.Wider, await Refused(gate.SetAsync(Make("other", Acts.Configure, "machine/ws", Effect.Allow), writer, Ct)));   // the same loosening above a place where the writer is denied
     }

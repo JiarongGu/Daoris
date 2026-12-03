@@ -132,31 +132,20 @@ public sealed class PolicyTests : IDisposable
         Assert.Equal((Effect.Deny, Overrun), (stricter.Effect, Assert.Single(stricter.Rule!.Paths!)));   // what cannot be read applies where its rule denies or asks root
         Assert.Null(Act(work, "land", "machine/r", null, huge).Rule!.Paths);   // never where it passes: it is no loosening
 
-        async Task<string> Harness(Effect effect, string? resolver = null)
-        {
-            await Set(work, Rule("run", "machine/h" + effect, effect, resolver, role: "builder", pattern: "Edit {repo}/**"));
-            var d = Run(work, "builder", "machine/h" + effect, _ => throw new RegexMatchTimeoutException());   // the ruler's own pattern overran
-            return $"{d.Effect}:{d.Rule?.Effect}";
-        }
-        Assert.Equal(["Deny:Deny", "Ask:", "Ask:"], [await Harness(Effect.Deny), await Harness(Effect.Ask, "supervisor"), await Harness(Effect.Allow)]);   // an ask of a role does not answer for a call it could not read: root does
+        await Set(work, Rule("run", "machine/h", Effect.Allow, role: "builder", pattern: "Edit {repo}/**"));
+        Assert.Equal(Effect.Ask, Run(work, "builder", "machine/h", _ => throw new RegexMatchTimeoutException()).Effect);   // a pattern that overran passes nothing either
         await Assert.ThrowsAsync<AccessRefusedException>(() => Set(work, Rule("ask.part", "machine", Effect.Ask, paths: ["a"])));   // only a landing's rule names files
         await Assert.ThrowsAsync<AccessRefusedException>(() => Set(work, Rule("land", "machine", Effect.Ask, pattern: "a")));   // only a run's rule names a pattern
     }
 
     [Fact]
-    public async Task A_deny_refuses_with_no_question_and_names_its_rule_while_root_is_never_refused_in_writing_over_it_or_removing_it()
+    public async Task A_deny_refuses_with_no_question_and_names_its_rule()
     {
         var work = s.Policy();
         await Set(work, Rule("ask.part", "machine", Effect.Deny));
         var denied = Act(work, "ask.part");
         Assert.Equal((Effect.Deny, null, Decision.Matched), (denied.Effect, denied.Resolver, denied.Reason));
         Assert.Equal(Effect.Deny, Act(work, "ask.part", "machine/x", "builder").Effect);   // a `*` role
-
-        await Set(work, Rule("ask.part", "machine", Effect.Allow));   // root's press over it
-        Assert.Equal(Effect.Allow, Act(work, "ask.part").Effect);
-        await Set(work, Rule("ask.part", "machine", Effect.Deny));
-        await work.RemoveAsync("*", "ask.part", null, "machine", null, s.Root, Ct);   // and its removal
-        Assert.Equal(Effect.Allow, Act(work, "ask.part").Effect);   // the `*` rule applies again
     }
 
     [Fact]

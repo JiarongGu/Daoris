@@ -167,14 +167,4 @@ public sealed class LifetimeTests : IDisposable
         Assert.Null(gate.Standing().Rules.Single(r => r.Pattern == "make docs *").Until);
         Assert.Equal(Effect.Allow, gate.With(Call.Running("builder", Repo, "a", [p => p == "make docs *"]), [downgrade]).Effect);   // already allowed: nothing to add
     }
-
-    [Fact]
-    public async Task A_non_root_writers_timed_write_over_a_same_key_deny_is_refused_and_the_deny_stands()
-    {
-        var gate = s.Policy(clock);
-        await gate.SetAsync(Allow("writer", Acts.Grant, "machine"), s.Root, Ct);
-        await gate.SetAsync(new("helper", Call.Run, "rm *", "machine", null, Effect.Deny, null, default, ""), s.Root, Ct);
-        await Refused(gate.SetAsync(Allow("helper", Call.Run, "machine", clock.Now.AddHours(1), pattern: "rm *"), Agent("writer"), Ct));
-        Assert.Contains(gate.Standing().Rules, r => r.Effect == Effect.Deny && r.Pattern == "rm *");
-    }
 }

@@ -244,7 +244,7 @@ public class SessionPressTests
     }
 
     [Fact]
-    public async Task A_queued_word_is_withdrawn_or_reworded_by_whoever_said_it_and_by_no_one_else()
+    public async Task A_queued_word_is_withdrawn_or_reworded_by_whoever_said_it_and_by_an_actor_holding_interrupt_and_by_no_one_else()
     {
         using var world = new World();
         var line = await world.Start("Hold", "stub:hold");
@@ -254,9 +254,22 @@ public class SessionPressTests
         var queued = $"word/{line.Value}/";
 
         Assert.NotNull((await world.Lines.Rows.PressAsync(Of(queued + "1", "remove") with { By = helper }, Bound)).Refusal);
-        Assert.NotNull((await world.Lines.Rows.PressAsync(Of(queued + "2", "edit", new { words = "mine now" }) with { By = world.Actors.Root }, Bound)).Refusal);
+        Assert.Null((await world.Lines.Rows.PressAsync(Of(queued + "2", "edit", new { words = "root's now" }) with { By = world.Actors.Root }, Bound)).Refusal);   // root holds interrupt: another's word is its to act on
         Assert.Null((await world.Lines.Rows.PressAsync(Of(queued + "2", "edit", new { words = "mine now" }) with { By = helper }, Bound)).Refusal);
         Assert.Null((await world.Lines.Rows.PressAsync(Of(queued + "1", "remove") with { By = world.Actors.Root }, Bound)).Refusal);
+    }
+
+    [Fact]
+    public async Task A_word_is_stored_under_its_speakers_actor_and_the_story_names_that_actor_in_the_one_wording_of_an_actor()
+    {
+        using var world = new World();
+        var line = await world.Start("Hold", "stub:hold");
+        var helper = world.Actors.Mint(ActorKind.Agent, null, new ActorScope("helper", Agent: "codex"));
+        await world.Lines.SayAsync(line, "from the helper", Level.Ordinary, helper, Bound);
+
+        Assert.Equal(helper.Id, world.Facts(line).OfType<Said>().Single().By);
+        var by = (await World.RowWhere(world.Lines.Rows, r => r.Kind == "story" && r.Shape == Shape.SaidTo)).Detail!.Words!.Parts!["by"];
+        Assert.Equal(("actor.holder", "codex"), (by.Key, by.Args!["agent"]));
     }
 
     [Fact]

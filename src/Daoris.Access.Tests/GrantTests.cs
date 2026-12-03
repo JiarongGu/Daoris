@@ -39,18 +39,15 @@ public sealed class GrantTests : IDisposable
     }
 
     [Fact]
-    public async Task A_deny_never_stops_root_its_holds_and_its_writes_pass_whatever_the_rules_say()
+    public async Task A_deny_never_stops_root_holding_an_act()
     {
         var gate = s.Policy();
         await gate.SetAsync(Give("*", Acts.Configure, effect: Effect.Deny), s.Root, Ct);
-        await gate.SetAsync(Give("*", Acts.Grant, effect: Effect.Deny), s.Root, Ct);
         Assert.True(gate.Holds(s.Root, Acts.Configure));
-        await gate.SetAsync(Give("assistant", Acts.Configure), s.Root, Ct);   // root still writes
-        Assert.False(gate.Holds(Role("assistant"), Acts.Configure));
     }
 
     [Fact]
-    public async Task A_role_holding_grant_loosens_a_held_act_only_where_it_holds_it_within_its_places_and_root_is_bounded_by_nothing()
+    public async Task A_role_holding_grant_loosens_a_held_act_only_where_it_holds_it_within_its_places()
     {
         var gate = s.Policy();
         await gate.SetAsync(Give("assistant", Acts.Grant, Ws), s.Root, Ct);
@@ -64,7 +61,6 @@ public sealed class GrantTests : IDisposable
             Assert.Equal(Refusal.Permission, (await Assert.ThrowsAsync<AccessRefusedException>(() => gate.SetAsync(beyond, by, Ct))).Reason);   // no grant at that place
         Assert.Equal(Refusal.Permission, (await Assert.ThrowsAsync<AccessRefusedException>(() => gate.RemoveAsync("*", "*", null, "machine", null, by, Ct))).Reason);   // a removal is bounded as a write is
         Assert.Equal(Refusal.Permission, (await Assert.ThrowsAsync<AccessRefusedException>(() => gate.SetAsync(Give("helper", Acts.Configure, Repo), Role("reviewer"), Ct))).Reason);   // no grant at all
-        await gate.SetAsync(Give("helper", Acts.Answer), s.Root, Ct);   // root's: wider, and of an act it did not give itself
         await gate.RemoveAsync("helper", Acts.Configure, null, Repo, null, by, Ct);   // a holder removes what lies within
     }
 

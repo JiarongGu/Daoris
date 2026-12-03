@@ -438,6 +438,20 @@ public class PermissionTests
     }
 
     [Fact]
+    public async Task A_say_nobody_answered_by_its_deadline_is_told_as_no_answer_and_never_as_a_no_of_the_builders_work()
+    {
+        using var world = new World();
+        var (line, _, _) = await Open(world);
+        var say = world.Spy.Started.Last().Tools.Single(t => t.Name == "say");
+        await say.Handler(new Dictionary<string, string> { ["words"] = "stuck" }, World.Bound);
+        var asked = world.Questions(line)[0];
+
+        world.Clock.Now += TimeSpan.FromHours(2);
+
+        await world.Until(line, f => f.OfType<Said>().Any(s => s.Key == LineState.HeardKey("timeout", asked.Value) && s.Words.StartsWith("Nobody answered", StringComparison.Ordinal) && !s.Words.Contains("NO")), "the deadline told");
+    }
+
+    [Fact]
     public async Task A_rule_written_by_hand_whose_role_nobody_holds_walks_its_ask_up_to_the_final_exit_where_it_is_denied_at_its_deadline()
     {
         using var world = new World();

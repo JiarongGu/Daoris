@@ -58,7 +58,7 @@ public class FlowTests
         Assert.Equal(("", line.Value), (world.Repo.Git("branch", "--list", "prove/" + session.Value).Trim(), world.Repo.Git("branch", "--list", line.Value).Trim().TrimStart('*', '+', ' ')));   // its proof goes, its work stays
         Assert.Equal(line.Value, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "fact" && r.Title.Words?.Key == "lines.fact.kept")).Title.Words!.Args!["branch"]);
         var why = (await World.RowWhere(world.Lines.Rows, r => r.Kind == "story" && r.Title.Words?.Key == "lines.story.stopped")).Title.Words!.Parts!["why"];
-        Assert.Equal(("lines.stopped.by", "root"), (why.Key, why.Args!["by"]));   // worded by who stopped it, one wording for every actor
+        Assert.Equal(("lines.stopped.by", "actor.root"), (why.Key, why.Parts!["by"].Key));   // worded by who stopped it, one wording for every actor, which the window translates
     }
 
     static Task Grant(World world, string act, string place) =>
@@ -79,7 +79,7 @@ public class FlowTests
         await Grant(world, "close", "machine");
         Assert.Null((await Press(world, world.Lines.Rows, $"line/{line.Value}", "stop", helper)).Refusal);
         var why = (await World.RowWhere(world.Lines.Rows, r => r.Kind == "story" && r.Title.Words?.Key == "lines.story.stopped")).Title.Words!.Parts!["why"];
-        Assert.Equal(("lines.stopped.by", "assistant"), (why.Key, why.Args!["by"]));
+        Assert.Equal(("lines.stopped.by", "actor.holder.alone"), (why.Key, why.Parts!["by"].Key));
     }
 
     [Fact]
