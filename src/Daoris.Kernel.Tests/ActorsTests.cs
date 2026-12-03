@@ -12,17 +12,16 @@ public class ActorsTests
         using var dir = new Scratch();
         var actors = new Actors(dir.Path, new FakeClock());
         var builder = actors.Mint(ActorKind.Agent, null, new ActorScope("builder", "s-1", "r"));
-        var handed = actors.Mint(ActorKind.Agent, builder, new ActorScope("builder", "s-1", "r", "codex"));   // a hand-over part: minted with its session's id
         var helper = actors.Mint(ActorKind.Agent, builder, new ActorScope("helper", "s-1"));
         var holder = actors.Mint(ActorKind.Agent, builder, new ActorScope("reviewer"));   // started by the builder, serving no session
 
-        Assert.Equal(["s-1", "s-1", "s-1"], new[] { builder, handed, helper }.Select(a => a.Session));
+        Assert.Equal(["s-1", "s-1"], new[] { builder, helper }.Select(a => a.Session));
         Assert.Equal((holder.Id, true, true, false), (holder.Session, builder.InSession, helper.InSession, holder.InSession));
         Assert.False(Separation.Allows(helper, [builder]));
         Assert.True(Separation.Allows(holder, [builder]));
         Assert.True(Separation.Allows(Actor.Anonymous, [builder]));
         Assert.Equal(builder.Id, helper.StartedBy);
-        Assert.Equal(4, new[] { builder.Id, handed.Id, helper.Id, holder.Id }.Distinct().Count());
+        Assert.Equal(3, new[] { builder.Id, helper.Id, holder.Id }.Distinct().Count());
         Assert.Equal("s-1", actors.Get(builder.Id)!.Session);
     }
 

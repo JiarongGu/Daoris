@@ -17,7 +17,7 @@ public class PlacesTests
         Of("line/a", "line", RowState.NeedsYou, 1, subject: "a"), Of("line/b", "line", RowState.Working, 2, subject: "b"), Of("line/c", "line", RowState.Done, 3, subject: "c"),
         Of("line/d", "line", RowState.Failed, -90, subject: "d"), Of("line/e", "line", RowState.NeedsYou, 5, subject: "e"),
         Of("question/1", "question", RowState.NeedsYou, 4, Shape.Card, "a"), Of("question/2", "question", RowState.Waiting, 4, Shape.Card, "b"),
-        Of("run-b", "run", RowState.Working, 2, Shape.Run, "b"), Of("part/b/1", "part", RowState.Working, 2), Of("slot/1", "copy", RowState.Working, 2),
+        Of("b", "run", RowState.Working, 2, Shape.Run, "b"), Of("part/b/1", "part", RowState.Working, 2), Of("slot/1", "copy", RowState.Working, 2),
         Of("ask/1", "ask", RowState.Working, 2), Of("acct", "account", RowState.Waiting), Of("composer/ask", "composer", RowState.Idle, 0, Shape.Form),
     ];
 
@@ -66,8 +66,8 @@ public class PlacesTests
         Assert.Equal("session/a", home.Opens["question/1"]);
         Assert.Equal("session/b", home.Opens["line/b"]);
         Assert.DoesNotContain("ask/1", home.Opens.Keys);
-        var said = Places.Of("home", [.. Rows(), Of("question/3", "question", RowState.NeedsYou, 6, Shape.Card, "e/say-1"), Of("question/4", "question", RowState.Done, 6, Shape.Card, "run-b/c0ffee")], Noon, Places.Tail);
-        Assert.Equal(("session/e", "session/b"), (said.Opens["question/3"], said.Opens["question/4"]));   // by the first segment of what it is about: a line, or a run of one
+        var said = Places.Of("home", [.. Rows(), Of("question/3", "question", RowState.NeedsYou, 6, Shape.Card, "e/say-1"), Of("question/4", "question", RowState.Done, 6, Shape.Card, "b/c0ffee")], Noon, Places.Tail);
+        Assert.Equal(("session/e", "session/b"), (said.Opens["question/3"], said.Opens["question/4"]));   // by the first segment of what it is about: a line (a session), the same for a question of its landing
         Assert.DoesNotContain("line/e", Sections(said, "region/side")["side/waiting"]);   // a builder's say at its exit stands for its stalled line: one card
     }
 

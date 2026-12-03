@@ -101,9 +101,9 @@ public class HolderRowsTests
     public void A_subjects_open_questions_and_its_twenty_newest_ended_stand_as_rows_the_rest_counted_on_its_row_their_requests_follow_them_and_a_left_runs_leave_with_it()
     {
         var asked = new Question("asker", "m", "reviewer", false, "is it right?", "", "", "", "", T.AddHours(1), "a1");
-        QuestionState State(int n, string subject = "a1") => new($"q{n}", $"q{n}", asked with { Subject = subject }, "role", null, [], n == 1 ? null : new(new QuestionId($"q{n}"), Outcome.Pass, "yes", "h", "m"), n, T, null, Last: n, Requests: [$"r{n}"]);
-        var (shown, earlier) = WorkRows.Bounded([.. Enumerable.Range(1, 25).Select(n => State(n, n % 2 == 0 ? "a1/piece" : "a1")), State(26, "a2"), State(27, "run-1/c1"), State(28, "run-1/c2")], run => run == "run-1");
-        var kept = new[] { 1 }.Concat(Enumerable.Range(6, 21)).ToList();   // the open one, the newest twenty of a1 (what it was asked about among them) and a2's one; run-1's left with its row
+        QuestionState State(int n, string subject = "a1", string? by = null) => new($"q{n}", $"q{n}", asked with { Subject = subject, Asker = by ?? "asker" }, "role", null, [], n == 1 ? null : new(new QuestionId($"q{n}"), Outcome.Pass, "yes", "h", "m"), n, T, null, Last: n, Requests: [$"r{n}"]);
+        var (shown, earlier) = WorkRows.Bounded([.. Enumerable.Range(1, 25).Select(n => State(n, n % 2 == 0 ? "a1/piece" : "a1")), State(26, "a2"), State(27, "run-1/c1", "delivery:run-1"), State(28, "run-1/c2", "delivery:run-1"), State(29, "run-1", "line:run-1")], run => run == "run-1");
+        var kept = new[] { 1 }.Concat(Enumerable.Range(6, 21)).Append(29).ToList();   // the open one, the newest twenty of a1 (what it was asked about among them) and a2's one; the reviews of run-1 left with its row, a question of the session's line (the same first segment) stays while the line's row stands
         Assert.Equal(kept.Select(n => $"question/q{n}").ToHashSet(), WorkRows.QuestionRows(shown, id => new Words("actor." + id), _ => false, _ => false).Select(r => r.Id).ToHashSet());
         Assert.Equal(kept.Select(n => $"request/r{n}").ToHashSet(), WorkRows.RequestRows(shown, id => new RequestState(id, new Daoris.Kernel.Request("role:reviewer@m", T, "q"), null, T), id => new Words("actor." + id), _ => false, _ => false).Select(r => r.Id).ToHashSet());
         Assert.Equal((4L, false), (WorkRows.AskRows([Ask], [], earlier).Single().Figures!["questions-earlier"], earlier.ContainsKey("run-1")));

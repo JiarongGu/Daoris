@@ -215,6 +215,8 @@ public class LinesTests
         await world.Until(line, f => f.OfType<Requested>().Any(), "the supervisor asked");
         var stall = world.Facts(line).OfType<Requested>().Single();
         var until = stall.Until!.Value;
+        var supervisor = world.Actors.Get(world.Bus.Journal().Last(p => p.Kind == "question.asked@1").Actor)!;
+        Assert.Equal((ActorKind.Job, "lines", line.Value), (supervisor.Kind, supervisor.Role, supervisor.Session));   // the line's own job asks as its session
         Assert.Null(world.Bus.Request(stall.Request!)!.End);   // the question's request stands open while the holder's turn is out
         var row = await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.Deadline is not null);
         Assert.Equal(("lines.waits.supervisor", (DateTimeOffset?)until, world.Clock.Now.AddMinutes(5)), (row.WaitsOn!.Words!.Key, row.Deadline, until));

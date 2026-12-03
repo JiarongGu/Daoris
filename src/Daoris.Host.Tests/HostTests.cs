@@ -144,7 +144,7 @@ public class HostTests
         await home.ServeAsync();
         await SetUp(home, repo);
 
-        await home.OkAsync("ask", "r", "Add b.txt\nstub:build b.txt feature");
+        Assert.Matches(@"^session s-[0-9a-f]{8}$", (await home.OkAsync("ask", "r", "Add b.txt\nstub:build b.txt feature")).Trim());   // the one id, said once
 
         var rows = await home.UntilAsync("the quest done", QuestDone, "rows");
         Assert.Matches(@"(?m)^line/[^\t]+\tline\t", rows);

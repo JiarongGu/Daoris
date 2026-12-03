@@ -165,7 +165,7 @@ sealed class Rig : IDisposable
         BusActor = Actors.Mint(ActorKind.Job, null, new ActorScope("bus"));
         Bus = new Bus(Scratch.Sub("bus"), Clock, BusActor);
         self = Actors.Mint(ActorKind.Job, null, new ActorScope("delivery"));
-        Maker = Actors.Mint(ActorKind.Agent, null, new ActorScope("builder", Agent: "stub"));
+        Maker = Actors.Mint(ActorKind.Agent, null, new ActorScope("builder", "work", Agent: "stub"));   // the session of the runs the tests build on branch `work`: a reader minted with its id would share it
         MakerIds = [Maker.Id];
         Reviews = new FakeReviews(Bus, self, Clock);
         if (bus) _ = Bus.RunAsync(running.Token).ContinueWith(_ => { }, TaskScheduler.Default);
