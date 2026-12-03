@@ -94,10 +94,10 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
         if (string.IsNullOrWhiteSpace(repository) || string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(brief)) throw new ArgumentException("a part names its repository, its title and its brief");
         var (asked, repo) = ($"{repository}: {title}", new RepoId(repository));
         string? reason = null, why = null;
-        QuestId? part = null;
+        SessionId? part = null;
         if (!Options.Known(repository)) (reason, why) = (LinesWords.RefusedUnknown, $"{repository} is not a repository this home knows");
         else
-            try { part = Options.Work.PartOf(new QuestId(line), repo, title); }   // its title and its cycle are checked before anyone is asked
+            try { part = Options.Work.PartOf(new SessionId(line), repo, title); }   // its title and its cycle are checked before anyone is asked
             catch (WorkRefusedException e)
             {
                 (reason, why) = e.Reason.Key != WorkRefusedException.Cycle ? (LinesWords.RefusedTitle, e.Message)
@@ -117,7 +117,7 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
                     : await PutAsync(decision.Resolver == Gate.Owner ? null : decision.Resolver, Call.Part, place, $"Line {line}'s builder asks {repository} for a part: {title}\n{brief}", asker, ct, CopyPaths.Scrubbed($"{repository}: {title}\n{brief}", copy()));
                 if (answered is { Outcome: not Outcome.Pass and var no }) { outcome = no; return $"not asked: {no}: {answered.Words}"; }
                 outcome = Outcome.Broken;   // a fault from here on: the yes came, and nothing is asked
-                part = await Options.Work.AskPartAsync(new QuestId(line), repo, title, brief, Lines.Taker, ct);
+                part = await Options.Work.AskPartAsync(new SessionId(line), repo, title, brief, Lines.Taker, ct);
             }
             outcome = Outcome.Pass;
             owner.StartPart(part, repo);
@@ -168,7 +168,7 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
     }
 
     Actor? supervisor;
-    Actor Supervisor => supervisor ??= Options.Actors.Mint(ActorKind.Job, null, false, new ActorScope("lines", line));   // the line's own, minted once
+    Actor Supervisor => supervisor ??= Options.Actors.Mint(ActorKind.Job, null, new ActorScope("lines", Session: line));   // the line's own, minted once
 
     /// <summary>The line asks its supervisor, at the place of its repository: Work's question, never answered by a session that made the line's work. Null where none is seated:
     /// the line says so at once and puts nothing to Work. About is its own question's name, the same one while it waits.</summary>

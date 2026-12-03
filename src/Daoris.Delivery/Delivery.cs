@@ -24,7 +24,7 @@ public sealed record DeliveryOptions(ICopies Copies, Func<RepoId, string> Locate
     /// <summary>Whether a presser holds an act: a press that stops a run holds `close`, as it declines the work with nothing landed.</summary>
     public required IPermits Permits { get; init; }
     /// <summary>The actors that made a run's work (a line's parts): none of their sessions answers a check or a review of it; none known, no reader starts and a check is root's.</summary>
-    public Func<RunId, IReadOnlyList<string>>? Makers { get; init; }
+    public Func<SessionId, IReadOnlyList<string>>? Makers { get; init; }
     /// <summary>Who each role a check names is cast to: the reading is of that seat's agent, account, model and effort, read afresh at each ask.</summary>
     public ISeats Seats { get; init; } = new NobodySeats();
     /// <summary>How many checks marked heavy run at once on this machine.</summary>
@@ -71,7 +71,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
         this.options = options;
         clock = options.Clock ?? new SystemClock();
         held = options.Held ?? new HeldProcesses(Path.Combine(options.State, "processes"));
-        folder = Path.Combine(options.State, "runs");
+        folder = Path.Combine(options.State, "landings");
         rows = new DeliveryRows(BuildRows, SendBackAsync, (id, by) => options.Permits.Holds(by, Acts.Close, options.Seats.PlaceOf(new RepoId(Fold(id).Taken.Repo))), clock);
         woken = options.Bus.Subscribe(new Subscriber("delivery", [WakeKind[..WakeKind.IndexOf('@')]], (told, _) =>
         {
@@ -89,17 +89,16 @@ public sealed partial class Delivery : IDelivery, IDisposable
 
     public IRowSource Rows => rows;
 
-    public async Task<RunId> StartAsync(RepoId repo, string quest, string branch, CancellationToken ct)
+    public async Task StartAsync(SessionId session, RepoId repo, CancellationToken ct)
     {
-        var id = new RunId("run-" + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(quest)))[..12]);
-        if (Log(id.Value).Read().FirstOrDefault().Fact is Taken) return id;
+        var id = session.Value;
+        if (Log(id).Read().FirstOrDefault().Fact is Taken) return;
         var declaration = Declaration.At(options.Locate(repo));
-        var copy = await options.Copies.TakeAsync(new CopyRequest(repo, branch, declaration.Line, id.Value), ct);
-        Append(id.Value, new Taken(repo.Value, quest, branch, declaration.Line, copy.Id, copy.Path));
-        return id;
+        var copy = await options.Copies.TakeAsync(new CopyRequest(repo, id, declaration.Line, id), ct);
+        Append(id, new Taken(repo.Value, id, id, declaration.Line, copy.Id, copy.Path));
     }
 
-    public async Task SubmitAsync(RunId run, string commit, CancellationToken ct)
+    public async Task SubmitAsync(SessionId run, string commit, CancellationToken ct)
     {
         var state = Fold(run.Value);
         if (state.Stopped is not null || state.Landed is not null) throw new InvalidOperationException("the run has ended");
@@ -111,7 +110,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
         Due(run.Value, clock.Now);   // the candidate wakes its run
     }
 
-    public async Task StopAsync(RunId run, string reason, CancellationToken ct)
+    public async Task StopAsync(SessionId run, string reason, CancellationToken ct)
     {
         var state = Fold(run.Value);
         if (state.Stopped is null && state.Landed is null) Append(run.Value, new Stopped(reason));
@@ -135,9 +134,9 @@ public sealed partial class Delivery : IDelivery, IDisposable
         await ActAsync(id, ct);   // takes what the run asked, owed now
     }
 
-    public Waiting Judge(RunId run) => Judgement.Of(Fold(run.Value), Requirements(Fold(run.Value)));
+    public Waiting Judge(SessionId run) => Judgement.Of(Fold(run.Value), Requirements(Fold(run.Value)));
 
-    public async IAsyncEnumerable<RunFact> Watch(RunId run, [EnumeratorCancellation] CancellationToken ct)
+    public async IAsyncEnumerable<RunFact> Watch(SessionId run, [EnumeratorCancellation] CancellationToken ct)
     {
         var channel = Channel.CreateUnbounded<(long Seq, RunFact Fact)>();
         lock (sync) (watchers.TryGetValue(run.Value, out var list) ? list : watchers[run.Value] = []).Add(channel);
@@ -255,7 +254,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
     RequestState? Lookup(string request) =>
         options.Bus.Request(request) is { Asked.Kind: CheckKind, End: { Outcome: Outcome.TimedOut } end } held && options.Actors.Get(end.By)?.Role == "bus" ? held with { End = end with { Outcome = Outcome.Broken } } : options.Bus.Request(request);
 
-    IReadOnlyList<string> Makers(string id) => options.Makers?.Invoke(new RunId(id)) ?? [];
+    IReadOnlyList<string> Makers(string id) => options.Makers?.Invoke(new SessionId(id)) ?? [];
 
     /// <summary>A block code may get past later (a fault, git, a push, a route's wait or its abandoned landing) is looked at again after 1, 4 and 16
     /// minutes, then every 16: once a round, so a block written again before its recheck comes (a route's request ending) leaves the wake there is. A new

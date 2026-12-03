@@ -5,7 +5,7 @@ using Daoris.Kernel;
 namespace Daoris.Work;
 
 /// <summary>A quest an ask became, and the repository it was published to.</summary>
-public sealed record Routed(RepoId Repo, QuestId Quest);
+public sealed record Routed(RepoId Repo, SessionId Quest);
 
 /// <summary>What an intake's question routes by: the repository the owner named, and each registered repository by name with its path. A Title (and
 /// its Brief) makes it the question on one piece routed to Repo, a repository the owner did not name: its yes publishes it.</summary>
@@ -54,7 +54,7 @@ public sealed class Intake : IDisposable
     {
         var ask = await work.AskAsync(words, requirements, ct);
         if (!work.Seated(Role, "machine")) return await PublishAsync(ask, requirements, [new Piece(named.Value, Titled(words), words)], ct);
-        var asker = work.Actors.Mint(ActorKind.Job, null, false, new ActorScope(Role));   // the intake's own actor, a job minted for this ask: it ends once the answer is routed
+        var asker = work.Actors.Mint(ActorKind.Job, null, new ActorScope(Role));   // the intake's own actor, a job minted for this ask: it ends once the answer is routed
         var question = new Question($"intake:{ask.Value}", "none", Role, false, words, "", "", "", "", time.Now + Patience, ask.Value)
         {
             Detail = $"{Named}{named.Value}\n{Registered}\n" + string.Join("\n", registered.OrderBy(r => r.Key, StringComparer.Ordinal).Select(r => $"{r.Key}: {r.Value}")),
@@ -113,7 +113,7 @@ public sealed class Intake : IDisposable
                 Place = place, ActKind = Call.Part, Principal = Role, Detail = piece.Brief, Evidence = $"{piece.Title}\n{piece.Brief}", Makers = [answer.By],   // the owner decides on the piece as the intake wrote it
                 Routing = routing with { Title = piece.Title, Brief = piece.Brief, Repo = piece.Repo },
             };
-            var asker = work.Actors.Mint(ActorKind.Job, null, false, new ActorScope(Role));
+            var asker = work.Actors.Mint(ActorKind.Job, null, new ActorScope(Role));
             try { await work.AskAsync(question, asker, ct); }
             catch { work.Actors.End(asker, "not asked"); throw; }
         }
@@ -125,7 +125,7 @@ public sealed class Intake : IDisposable
     async Task<IReadOnlyList<Routed>> PublishAsync(AskId ask, IReadOnlyList<Requirement> requirements, IReadOnlyList<Piece> pieces, CancellationToken ct, bool titled = false)
     {
         var quests = work.AskOf(ask).Quests;
-        var routed = quests.Select(q => new Routed(new RepoId(q.Repo), new QuestId(q.Id))).ToList();
+        var routed = quests.Select(q => new Routed(new RepoId(q.Repo), new SessionId(q.Id))).ToList();
         foreach (var piece in Unique([.. pieces.Where(p => !quests.Any(q => q.Repo == p.Repo && (!titled || Ledger.Same(q.Title, p.Title!))))]))
         {
             var repo = new RepoId(piece.Repo!);

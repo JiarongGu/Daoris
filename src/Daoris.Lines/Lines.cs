@@ -27,14 +27,14 @@ public sealed class Lines : IDisposable
     {
         Options = options;
         Clock = options.Clock ?? new SystemClock();
-        Folder = Path.Combine(options.State, "lines");
+        Folder = Path.Combine(options.State, "sessions");
         rows = new LineRows(() => [.. Open().Select(l => { var (facts, state) = l.Folded; return (l.Id, state, facts, l.Allowed, l.Figures); })], new Deeds(this), Clock, options.Actors.Describe, line => options.Work.QuestionsEarlier(line));   // each line folded once a change, not once a refresh
-        self = options.Bus is null ? null : options.Actors.Mint(ActorKind.Job, null, false, new ActorScope("lines"));
+        self = options.Bus is null ? null : options.Actors.Mint(ActorKind.Job, null, new ActorScope("lines"));
         Restore();
         // A line's timer wakes it: what it does then runs on its own (opening a part may take a minute). A timer for a line this home does not hold parks its subject.
         woken = options.Bus?.Subscribe(new Subscriber("lines", [DueKind[..DueKind.IndexOf('@')]], (told, _) =>
         {
-            Wake(Find(new LineId(told.Subject)));
+            Wake(Find(new SessionId(told.Subject)));
             return Task.CompletedTask;
         }));
         options.Accounts.Changed += AccountsChanged;
@@ -70,7 +70,7 @@ public sealed class Lines : IDisposable
             var quest = Path.GetFileNameWithoutExtension(file);
             var log = new FactLog<LineFact>(Folder, quest, Clock);
             if (log.Read().FirstOrDefault().Fact is not Started started) continue;
-            var line = new Line(this, quest, new RunId(started.Run), new CopyLease(started.CopyId, new RepoId(started.Repo), started.Branch, started.CopyPath), log);
+            var line = new Line(this, quest, new CopyLease(started.CopyId, new RepoId(started.Repo), quest, started.CopyPath), log);
             lines[quest] = line;
         }
         foreach (var line in lines.Values) line.Resume();
@@ -81,24 +81,24 @@ public sealed class Lines : IDisposable
     /// <summary>What the rows' presses do: the owner's own acts on a line, and what the accounts say of a line that waits on one.</summary>
     sealed class Deeds(Lines lines) : ILineDeeds
     {
-        public Task SayAsync(string line, string words, Level level, Actor by, CancellationToken ct) => lines.SayAsync(new LineId(line), words, level, by, ct);
+        public Task SayAsync(string line, string words, Level level, Actor by, CancellationToken ct) => lines.SayAsync(new SessionId(line), words, level, by, ct);
         public Task StopAsync(string line, Actor by, CancellationToken ct)
         {
-            var found = lines.Find(new LineId(line));
+            var found = lines.Find(new SessionId(line));
             found.Require(by, Acts.Close);   // it declines the quest with nothing landed
             return by.Kind == ActorKind.Owner ? found.StopAsync("The owner stopped this line.", ct, new Words(LinesWords.StoppedOwner))
                 : found.StopAsync($"{by.Role ?? by.Id} stopped this line.", ct, new Words(LinesWords.StoppedBy, new Dictionary<string, string> { ["by"] = by.Role ?? by.Id }));   // worded by who pressed
         }
-        public Task HandOverAsync(string line, string agent, Actor by, CancellationToken ct) => lines.HandOverAsync(new LineId(line), new AgentId(agent), by, ct);
-        public Task WithdrawAsync(string line, int word, CancellationToken ct) => lines.Find(new LineId(line)).WithdrawAsync(word, ct);
-        public Task RewordAsync(string line, int word, string words, CancellationToken ct) => lines.Find(new LineId(line)).RewordAsync(word, words, ct);
-        public Task SendNowAsync(string line, int word, Actor by, CancellationToken ct) => lines.Find(new LineId(line)).SendNowAsync(word, by, ct);
-        public Task StopTurnAsync(string line, Actor by, CancellationToken ct) => lines.Find(new LineId(line)).StopTurnAsync(by, ct);
-        public Task FinishAsync(string line, Actor by, CancellationToken ct) => lines.Find(new LineId(line)).FinishAsync(by, ct);
+        public Task HandOverAsync(string line, string agent, Actor by, CancellationToken ct) => lines.HandOverAsync(new SessionId(line), new AgentId(agent), by, ct);
+        public Task WithdrawAsync(string line, int word, CancellationToken ct) => lines.Find(new SessionId(line)).WithdrawAsync(word, ct);
+        public Task RewordAsync(string line, int word, string words, CancellationToken ct) => lines.Find(new SessionId(line)).RewordAsync(word, words, ct);
+        public Task SendNowAsync(string line, int word, Actor by, CancellationToken ct) => lines.Find(new SessionId(line)).SendNowAsync(word, by, ct);
+        public Task StopTurnAsync(string line, Actor by, CancellationToken ct) => lines.Find(new SessionId(line)).StopTurnAsync(by, ct);
+        public Task FinishAsync(string line, Actor by, CancellationToken ct) => lines.Find(new SessionId(line)).FinishAsync(by, ct);
 
         /// <summary>Goes on now where an account of the same agent is ready: a hand-over to the agent it is on, which the owner may make over any pick.</summary>
         public Task GoOnAsync(string line, Actor by, CancellationToken ct) =>
-            lines.HandOverAsync(new LineId(line), new AgentId(lines.Find(new LineId(line)).State.Parts.Last().Agent), by, ct);
+            lines.HandOverAsync(new SessionId(line), new AgentId(lines.Find(new SessionId(line)).State.Parts.Last().Agent), by, ct);
 
         public LimitView? Limit(string line, LineState state)
         {
@@ -116,15 +116,15 @@ public sealed class Lines : IDisposable
     /// <summary>Who a line takes its quest as: a quest Work says this taker holds with no line here is one whose start was cut short.</summary>
     public const string Taker = "lines";
 
-    readonly Dictionary<string, Task<LineId>> starting = [];
+    readonly Dictionary<string, Task<SessionId>> starting = [];
 
     /// <summary>A quest whose line this home holds, or is starting, is that line: a start heard again starts nothing more. One this unit took whose line
     /// never began (a host that ended between) is started now.</summary>
-    public Task<LineId> StartAsync(QuestId quest, RepoId repo, CancellationToken ct)
+    public Task<SessionId> StartAsync(SessionId quest, RepoId repo, CancellationToken ct)
     {
         lock (sync)
         {
-            if (lines.ContainsKey(quest.Value)) return Task.FromResult(new LineId(quest.Value));
+            if (lines.ContainsKey(quest.Value)) return Task.FromResult(new SessionId(quest.Value));
             if (!starting.TryGetValue(quest.Value, out var begun)) starting[quest.Value] = begun = BeginAsync(quest, repo, Life.Token);   // for the unit's life: a caller's token ends its own wait
             return begun.WaitAsync(ct);
         }
@@ -132,7 +132,7 @@ public sealed class Lines : IDisposable
 
     /// <summary>Starts the line of a quest this unit took (a part a builder asked, or one a host's end cut short), outside the caller, for the unit's life. A start that fails in a way that may pass (IO, a timeout) is
     /// tried again at one, four and sixteen minutes; any other failure, or the last, gives the quest up, so its asker is told.</summary>
-    public void StartPart(QuestId part, RepoId repo) => _ = Task.Run(async () =>
+    public void StartPart(SessionId part, RepoId repo) => _ = Task.Run(async () =>
     {
         Exception? last = null;
         for (var tries = 1; tries <= 4; tries++)   // the first try, then those at one, four and sixteen minutes
@@ -165,38 +165,38 @@ public sealed class Lines : IDisposable
         catch (OperationCanceledException) { return false; }
     }
 
-    async Task<LineId> BeginAsync(QuestId quest, RepoId repo, CancellationToken ct)
+    async Task<SessionId> BeginAsync(SessionId quest, RepoId repo, CancellationToken ct)
     {
         await Task.Yield();   // the caller has put this start in its place before it can end
         try { return await StartNewAsync(quest, repo, ct); }
         finally { lock (sync) starting.Remove(quest.Value); }
     }
 
-    async Task<LineId> StartNewAsync(QuestId quest, RepoId repo, CancellationToken ct)
+    async Task<SessionId> StartNewAsync(SessionId quest, RepoId repo, CancellationToken ct)
     {
         var (title, brief, ask) = Options.Work.QuestOf(quest);
         if (!await Options.Work.TakeAsync(quest, Taker, ct)) throw new InvalidOperationException($"{quest.Value} is already taken");
-        var run = await Options.Delivery.StartAsync(repo, quest.Value, quest.Value, ct);
-        var taken = await TakenAsync(run, ct);
+        await Options.Delivery.StartAsync(quest, repo, ct);
+        var taken = await TakenAsync(quest, ct);
         var copy = new CopyLease(taken.CopyId, repo, quest.Value, taken.CopyPath);
-        var line = new Line(this, quest.Value, run, copy, new FactLog<LineFact>(Folder, quest.Value, Clock));
-        line.Append(new Started(quest.Value, repo.Value, run.Value, quest.Value, title, brief, ask, await Options.Copies.HeadOfAsync(copy, ct),
+        var line = new Line(this, quest.Value, copy, new FactLog<LineFact>(Folder, quest.Value, Clock));
+        line.Append(new Started(repo.Value, title, brief, ask, await Options.Copies.HeadOfAsync(copy, ct),
             copy.Id, copy.Path, Options.Seats.Of(CastRoles.Builder, repo)?.Agent ?? Options.Builder.Value));   // the builder row covering the repository, else the default
         lock (sync) lines[quest.Value] = line;   // found by a look only once its first fact is written
         line.Watch();
         await line.OpenFirstPartAsync(ct);
-        return new LineId(quest.Value);
+        return new SessionId(quest.Value);
     }
 
     /// <summary>A word to the line from <paramref name="by"/>: only an actor holding `interrupt` (root, or by a rule) carries a level, and root's word is recorded as the owner's; any other actor's is recorded under its role (else its id), and is an ordinary word unless it holds `interrupt`.</summary>
-    public Task SayAsync(LineId line, string words, Level level, Actor by, CancellationToken ct) =>
+    public Task SayAsync(SessionId line, string words, Level level, Actor by, CancellationToken ct) =>
         Find(line).SayAsync(words, Speaker(by), by, Find(line).Holds(by, Acts.Interrupt) ? level : Level.Ordinary, ct);
 
-    public Task HandOverAsync(LineId line, AgentId agent, Actor by, CancellationToken ct) => Find(line).HandOverAsync(agent, Speaker(by), ct);
+    public Task HandOverAsync(SessionId line, AgentId agent, Actor by, CancellationToken ct) => Find(line).HandOverAsync(agent, Speaker(by), ct);
 
     string Speaker(Actor by) => Options.Work.Access.IsRoot(by) ? LinesOptions.Owner : by.Role ?? by.Id;
 
-    public Task StopAsync(LineId line, string reason, Actor by, CancellationToken ct)
+    public Task StopAsync(SessionId line, string reason, Actor by, CancellationToken ct)
     {
         var found = Find(line);
         found.Require(by, Acts.Close);   // it declines the quest with nothing landed
@@ -213,7 +213,7 @@ public sealed class Lines : IDisposable
         foreach (var line in Open()) line.Release();
     }
 
-    internal IReadOnlyList<LineFact> Facts(LineId line) => Find(line).Facts();
+    internal IReadOnlyList<LineFact> Facts(SessionId line) => Find(line).Facts();
 
     IReadOnlyList<Line> Open()
     {
@@ -226,23 +226,17 @@ public sealed class Lines : IDisposable
         lock (sync) return lines.TryGetValue(line, out var found) ? Makers(found) : [];
     }
 
-    /// <summary>The same for the line that holds a run (a run's id is not its line's: it is derived from its quest's); none for a run no line here holds.</summary>
-    public IReadOnlyList<string> MakersOfRun(string run)
-    {
-        lock (sync) return lines.Values.FirstOrDefault(l => l.RunValue == run) is { } found ? Makers(found) : [];
-    }
-
     static IReadOnlyList<string> Makers(Line line) => [.. line.State.Parts.Select(p => p.Actor).OfType<string>()];
 
-    Line Find(LineId line)
+    Line Find(SessionId line)
     {
         lock (sync) return lines.TryGetValue(line.Value, out var found) ? found : throw new ArgumentException($"no line {line.Value}", nameof(line));
     }
 
     /// <summary>The run's first fact is the copy it took.</summary>
-    async Task<Taken> TakenAsync(RunId run, CancellationToken ct)
+    async Task<Taken> TakenAsync(SessionId session, CancellationToken ct)
     {
-        await foreach (var fact in Options.Delivery.Watch(run, ct))
+        await foreach (var fact in Options.Delivery.Watch(session, ct))
             if (fact is Taken taken) return taken;
         throw new InvalidOperationException("the run took no copy");
     }

@@ -7,8 +7,6 @@ using Daoris.Work;
 
 namespace Daoris.Lines;
 
-/// <summary>The quest's id.</summary>
-public sealed record LineId(string Value);
 
 /// <summary>Ordinary words ride the next turn's end; a `now` word stops the turn first, and only the word of a caller holding `operate` is one.</summary>
 public enum Level { Ordinary, Now }
@@ -31,7 +29,7 @@ public sealed record AccountReading(AccountId Id, bool Ready, DateTimeOffset? Re
 public interface ILineAccounts
 {
     IReadOnlyList<AccountReading> Of(AgentId agent);
-    AccountId? PickedFor(LineId line);
+    AccountId? PickedFor(SessionId line);
     event Action? Changed;
 }
 
@@ -39,17 +37,17 @@ public interface ILineAccounts
 public sealed class NoAccounts : ILineAccounts
 {
     public IReadOnlyList<AccountReading> Of(AgentId agent) => [];
-    public AccountId? PickedFor(LineId line) => null;
+    public AccountId? PickedFor(SessionId line) => null;
     public event Action? Changed { add { } remove { } }
 }
 
 /// <summary>Agents' accounts as lines read them; the owner's picks are given by <paramref name="picked"/>.</summary>
-public sealed class FleetAccounts(Accounts accounts, Func<LineId, AccountId?>? picked = null) : ILineAccounts
+public sealed class FleetAccounts(Accounts accounts, Func<SessionId, AccountId?>? picked = null) : ILineAccounts
 {
     public IReadOnlyList<AccountReading> Of(AgentId agent) =>
         [.. accounts.Of(agent).Select(a => new AccountReading(a.Id, a.State is AccountState.Ready or AccountState.NearLimit, a.State == AccountState.Limited ? a.LimitedUntil : null))];
 
-    public AccountId? PickedFor(LineId line) => picked?.Invoke(line);
+    public AccountId? PickedFor(SessionId line) => picked?.Invoke(line);
 
     public event Action? Changed
     {

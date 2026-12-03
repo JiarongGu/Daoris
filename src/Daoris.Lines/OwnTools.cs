@@ -12,7 +12,7 @@ namespace Daoris.Lines;
 /// A path is read by the ruler's own place classifier (`Patterns.Inside`), and one that names no place in the copy is refused with nothing run. Every call is a
 /// `Called` fact (its arguments worded, its outcome, its output as rows show it and folded); a refusal or a failure reaches the agent as a tool error in a sentence
 /// it can act on.</summary>
-internal sealed class OwnTools(LinesOptions options, RunId run, Func<CopyLease> copy, Action<LineFact> append, Func<bool> mayWrite)
+internal sealed class OwnTools(LinesOptions options, SessionId session, Func<CopyLease> copy, Action<LineFact> append, Func<bool> mayWrite)
 {
     internal static readonly string[] Names = ["git_status", "git_diff", "git_log", "run_check", "commit", "run_script"];
     /// <summary>The tools that write or run the copy's code: the tools are fixed when a part opens, before its agent says the mode it runs in, so a part that reports
@@ -46,7 +46,7 @@ internal sealed class OwnTools(LinesOptions options, RunId run, Func<CopyLease> 
             + "A failed check returns the start and the end of its output.", ["name", Timeout, Description],
             (a, ct) => CallAsync("run_check", a, a["name"], async ct =>
             {
-                try { return await options.Delivery.CheckAsync(run, a["name"], Limit(a), ct); }
+                try { return await options.Delivery.CheckAsync(session, a["name"], Limit(a), ct); }
                 catch (ArgumentException e) { throw new Refused(LinesWords.RefusedCheck, e.Message); }
             }, r => Told($"Check \"{a["name"]}\"", r, a), ct)),
         new("commit", "Commits everything changed in the copy (changes, deletions and new files not ignored) on this line's branch, with `message` as written.\n"

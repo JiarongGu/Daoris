@@ -15,7 +15,7 @@ public sealed partial class Delivery
     /// `daoris.json`), by name, run by the one check runner in the run's copy, under the machine's `heavy` places where it is heavy; the timeout covers the wait
     /// for that place too. Its output is bounded as <see cref="ToolOutput"/> says and kept nowhere else: no log, so a run's row never shows a check's as its
     /// check's. A name the line does not declare is refused, naming those it does; a run that has ended is refused.</summary>
-    public async Task<Ran> CheckAsync(RunId run, string name, TimeSpan timeout, CancellationToken ct)
+    public async Task<Ran> CheckAsync(SessionId run, string name, TimeSpan timeout, CancellationToken ct)
     {
         var state = Fold(run.Value);
         if (state.Stopped is not null || state.Landed is not null) throw new InvalidOperationException("The run has ended, so no check runs in its copy.");

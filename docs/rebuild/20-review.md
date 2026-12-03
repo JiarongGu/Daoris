@@ -10,14 +10,12 @@ that made the work. Even the same model in a fresh session reaches its own concl
 
 ## The rule, in one place (Kernel, `Separation`)
 
-- `Actor.Session` is the Daoris session an actor serves (renamed from `Family`). An actor is minted with a session of its own, or, through `Mint`'s one inherit
-  flag, its starter's: a part handed over to another agent, a resume, a part after a restart, and any helper a part starts (the session's agent may start
+- `Actor.Session` is the Daoris session an actor serves (renamed from `Family`). An actor is minted with a session of its own, or with the id of the session it serves in its scope: a part handed over to another agent, a resume, a part after a restart, and any helper a part starts (the session's agent may start
   sub-agents, senior and junior workers, now or later) keep the session. A checker or a holder starts its own.
 - `Separation.Allows(checker, makers)` is true when the checker's session is none of the makers' sessions. It applies on every check and every review; the owner
   is root, never a maker, and bypasses it; an anonymous caller shares no session.
-- **The makers of a run** are the actors of its line's parts, hand-overs included (`Reviews`' `makersOfRun`, wired late in Host's `Units.cs`). A run's id is derived
-  from its quest's, not its line's, so Lines maps a run to the line that holds it (`Lines.MakersOfRun`). A supervisor question's makers are its line's
-  (`Lines.MakersOf`).
+- **The makers of a run** are the actors of its line's parts, hand-overs included (`Lines.MakersOf`, which Host wires late into Delivery's `Makers`): a run, a line and a
+  session have one id. A supervisor question's makers are its line's, by the same call.
 - **Where it applies**: where an answer is accepted (`Questions.AnswerAsync`). A holder is started as its own session, so choosing one needs no exclusion.
 - **No known makers fails toward the owner.** A check of a run whose makers cannot be read (a gone line, no line yet, unresolvable ids) is asked with no
   checker chosen: it stands vacant, recorded as skipped for separation, and the owner's at its exit. It never means "anyone".

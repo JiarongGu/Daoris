@@ -40,9 +40,9 @@ namespace Daoris.Lines;
 [JsonDerivedType(typeof(Called), "called")]
 public abstract record LineFact;
 
-/// <summary>The quest as taken (its title, brief and the ask's words as written), the run, and the copy the run took: its path goes to the
+/// <summary>The session as opened (its repository, title, brief and the ask's words as written; its id, branch and run are the log's name) and the copy it took: its path goes to the
 /// builder, never to a row. Base is the commit the copy stood on, which is not the builder's work.</summary>
-public sealed record Started(string Quest, string Repo, string Run, string Branch, string Title, string Brief, string AskWords, string Base,
+public sealed record Started(string Repo, string Title, string Brief, string AskWords, string Base,
     string CopyId, string CopyPath, string Agent) : LineFact;
 /// <summary>Access is what the agent's asks came to in the mode it reported once open (asks, full, readonly, own, review; unreported where it named none or its open failed), Mode that mode's
 /// own id, and PreAllowed whether its own settings allow some acts without asking.</summary>

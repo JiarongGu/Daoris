@@ -109,7 +109,7 @@ public sealed class Desk : IRowSource, IDisposable
         var who = Choose();   // the row is read at each turn: a change to it applies from this one
         if (who is null) return Refuse(DeskWords.RefusedNone);   // the first account is the Studio form's: no agent can act for it
         if (seat is { } before && before.Agent != who.Agent) (conversation, speaker) = (null, null);   // another agent starts a conversation of its own
-        var actor = speaker ??= o.Actors.Mint(ActorKind.Agent, by, false, new ActorScope(Role: Role, Agent: who.Agent));
+        var actor = speaker ??= o.Actors.Mint(ActorKind.Agent, by, new ActorScope(Role: Role, Agent: who.Agent));
         (turning, tier, turnStart) = (true, null, story.Count);   // a new turn's rows carry no tier until this turn's is reported
         story.Add(Said(Shape.SaidOwner, Text.Written(words), null, "owner"));
         var prompt = (conversation is null ? Brief() + "\n\n" : "") + Prompt(PlaceOf(press.Payload), words);
@@ -218,7 +218,7 @@ public sealed class Desk : IRowSource, IDisposable
     }
 
     Row Said(Shape shape, Text words, Seat? who, string @class) =>
-        new($"desk/{story.Count + 1:D4}", RowKind, 0, words, who is null ? null : new Text(new Words(tier is null ? DeskWords.WhoUntold : DeskWords.Who, null, new Dictionary<string, Words> { ["by"] = Actors.Worded(ActorKind.Agent, Role, null, who.Agent) }), null),
+        new($"desk/{story.Count + 1:D4}", RowKind, 0, words, who is null ? null : new Text(new Words(tier is null ? DeskWords.WhoUntold : DeskWords.Who, null, new Dictionary<string, Words> { ["by"] = Actors.Worded(ActorKind.Agent, Role, agent: who.Agent) }), null),
             RowState.Idle, null, clock.Now, null, [], new Evidence("said", clock.Now, shape == Shape.SaidAgent ? tier : null), [], shape, Class: @class);
 
     /// <summary>The steps in order, as of this reading: each done, the first not done the next (it needs the owner), the rest to come; each opens the screen that does it.</summary>

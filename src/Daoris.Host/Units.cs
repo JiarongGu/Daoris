@@ -59,7 +59,7 @@ sealed class Units : IDisposable
         Func<RepoId, string> locate = repo => home.Repositories().TryGetValue(repo.Value, out var path) ? path : throw new ArgumentException($"no repository named {repo.Value}");
         Copies = new Slots(new CopiesOptions(locate, home.Sub("copies/slots"), home.Sub("copies/state"), clock) { OpenFolder = openFolder });
         Actors = new Actors(home.Sub("actors"), clock);   // a new epoch: the actors of the one before are ended as interrupted
-        Bus = new Bus(home.Sub("bus"), clock, Actors.Mint(ActorKind.Job, null, false, new ActorScope("bus")), log);
+        Bus = new Bus(home.Sub("bus"), clock, Actors.Mint(ActorKind.Job, null, new ActorScope("bus")), log);
         Work = new WorkUnit(new WorkOptions(home.Sub("work"), Bus, clock, Actors) { Gone = run => Delivery?.Gone(run) == true, Machine = ([Desk.Role], Offers) });   // a run's ended questions leave with its row; the assistant is cast at the machine, by the Settings form
         Accounts.Changed += () => _ = Task.Run(Work.RefreshSettings);   // never inside the writer's call
         var seats = new Seats(Work, repo => $"machine/{repo.Value}");   // a repository's place, where its set-up casts its roles
@@ -67,11 +67,11 @@ sealed class Units : IDisposable
         Delivery = new DeliveryUnit(new DeliveryOptions(Copies, locate, home.Sub("delivery/runs"), new Leases(new FileStore(home.Sub("delivery/leases")), clock), clock)
         {
             Held = new HeldProcesses(home.Sub("delivery/held")),
-            Reviews = new Reviews(Work, seats, clock), Permits = Work.Access, Makers = run => Lines?.MakersOfRun(run.Value) ?? [], Actors = Actors,   // a review asked, and a landing judged, at the place of the run's repository; the makers are the parts of the line that holds the run
+            Reviews = new Reviews(Work, seats, clock), Permits = Work.Access, Makers = session => Lines?.MakersOf(session.Value) ?? [], Actors = Actors,   // a review asked, and a landing judged, at the place of the run's repository; the makers are the parts of the session's line
             Seats = seats,
             Inquirer = new AgentInquirer(Fleet),
             Bus = Bus,
-            Self = Actors.Mint(ActorKind.Job, null, false, new ActorScope("delivery")),
+            Self = Actors.Mint(ActorKind.Job, null, new ActorScope("delivery")),
             Routes = Plugins,
         });
         Lines = new LinesUnit(new LinesOptions(Work, Delivery, Copies, Fleet, home.Sub("lines"), Builder, Actors)
@@ -94,7 +94,7 @@ sealed class Units : IDisposable
             foreach (var (repo, quest) in routed) StartLine(quest, repo);
             return Task.CompletedTask;
         }, seats: seats);   // a piece routed elsewhere is judged at its repository's place
-        void StartLine(QuestId quest, RepoId repo) => Lines!.StartPart(quest, repo);   // the lines exist before any of them can publish; a start that fails is tried again, or the quest given up
+        void StartLine(SessionId quest, RepoId repo) => Lines!.StartPart(quest, repo);   // the lines exist before any of them can publish; a start that fails is tried again, or the quest given up
         foreach (var (quest, repo) in Work.Held(LinesUnit.Taker)) StartLine(quest, repo);   // a start a host's end cut short goes on; a line held is itself
         AccountRows = new AccountRows(Accounts, Fleet, clock);
         Setup = new Setup(new DoctrineCommand(new HeldProcesses(home.Sub("setup/held"))), Copies.PushAsync, seats);

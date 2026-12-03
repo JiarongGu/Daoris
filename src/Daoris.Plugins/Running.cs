@@ -179,7 +179,7 @@ public sealed partial class Plugins
         };
         foreach (var name in manifest.Of("cli").Count > 0 ? [.. Kept, .. Profile] : Kept) if (Environment.GetEnvironmentVariable(name) is { } value) environment[name] = value;
         var spec = new ProcessSpec(manifest.Program(app), [.. manifest.Command.Skip(1).Select(Fill)], data, environment, true, null) { MaxLine = MaxLine };
-        var actor = options.Actors.Mint(ActorKind.Plugin, self, false, new ActorScope(Answerer + id));
+        var actor = options.Actors.Mint(ActorKind.Plugin, self, new ActorScope(Answerer + id));
         HeldProcess process;
         try { process = Held.Start(spec, Answerer + id); }
         catch

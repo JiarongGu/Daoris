@@ -261,7 +261,7 @@ sealed class Questions
         var taker = actors.Get(by.Id) ?? throw WorkWords.Refuse($"{by.Id} is not an actor of this home", WorkWords.RefusedActor);
         using var _ = await locks.LockAsync("questions", Wait, ct);
         if (States().FirstOrDefault(s => s.Id == id.Value) is not { Answer: null, Taken: false } q) return false;
-        if (taker.Id != self.Id && !(actors.Get(q.Asked.AskerActor ?? "") is { } asker && (asker.Session == taker.Session || asker.Line is not null && asker.Line == taker.Line)))   // the line is the session that survives a restart: its supervisor is minted again
+        if (taker.Id != self.Id && !(actors.Get(q.Asked.AskerActor ?? "") is { } asker && asker.Session == taker.Session))   // the session survives a restart: its supervisor is minted again with its id
             throw WorkWords.Refuse("only the session that asked withdraws a question", WorkWords.RefusedNotAsker);
         Append(new QuestionFact("taken", q.Id), taker, Cite(q.Last));
         if (q.Request is { } request) bus.End(request, Outcome.Refused, Withdrawn, taker);

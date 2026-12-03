@@ -48,7 +48,7 @@ public sealed partial class Plugins : IRoutes, IAsyncDisposable
         Directory.CreateDirectory(options.Folder);
         Held = new HeldProcesses(Path.Combine(options.Folder, "held"));
         facts = new FactLog<PluginFact>(options.Folder, "plugins", options.Clock);
-        self = options.Actors.Mint(ActorKind.Job, null, false, new ActorScope("plugins"));
+        self = options.Actors.Mint(ActorKind.Job, null, new ActorScope("plugins"));
         rows = new PluginRows(this, options.Clock);
         served = new ServedRows(this, options.Actors.Describe, options.Clock);
         foreach (var open in options.Bus.Unended().Where(r => r.Asked.Answerer.StartsWith(Answerer, StringComparison.Ordinal)))

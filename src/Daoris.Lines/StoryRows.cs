@@ -115,7 +115,7 @@ internal static class StoryRows
     public const string CheckMoved = "\n\nThe check runs as the line declares it; your change to it in daoris.json takes effect only once the owner moves it on the line.";
 
     /// <summary>A speaker of a line's story as the one wording of an actor says it: the owner, else an agent of that name on the line.</summary>
-    static Words Speaker(string line, string by) => by == LinesOptions.Owner ? Kernel.Actors.Worded(ActorKind.Owner) : Kernel.Actors.Worded(ActorKind.Agent, by, line);
+    static Words Speaker(string line, string by) => by == LinesOptions.Owner ? Kernel.Actors.Worded(ActorKind.Owner) : Kernel.Actors.Worded(ActorKind.Agent, by, true);
 
     /// <summary>A word the owner took back, as its story entry stands in for it.</summary>
     sealed record TakenBack : LineFact;

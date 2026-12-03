@@ -39,7 +39,7 @@ public sealed class Work : IWork, IDisposable
         quests = new WorkRows("quest", () => WorkRows.QuestRows(Folded().Quests));
         needs = new WorkRows("need", () => WorkRows.NeedRows(Folded().Asks, Folded().Quests));
         actors = options.Actors ?? new Actors(Path.Combine(options.Home, "actors"), clock);
-        self = actors.Mint(ActorKind.Job, null, false, new ActorScope("work"));   // what this unit writes on its own: a deadline's answer, a holder's failure
+        self = actors.Mint(ActorKind.Job, null, new ActorScope("work"));   // what this unit writes on its own: a deadline's answer, a holder's failure
         Bus = options.Bus;
         questions = new Questions(options.Home, clock, actors, Bus, self, policy);
         questions.Reconcile();   // an answer a kill cut off from its request's end is ended now
@@ -104,7 +104,7 @@ public sealed class Work : IWork, IDisposable
     bool Own(string? id) => actors.Get(id ?? "")?.Kind is ActorKind.Agent or ActorKind.Plugin;
 
     /// <summary>Whether an actor is a line's agent, whose asks are agents' talk and calls of its line.</summary>
-    bool Talk(string? id) => actors.Get(id ?? "") is { Kind: ActorKind.Agent, Line: not null };
+    bool Talk(string? id) => actors.Get(id ?? "") is { Kind: ActorKind.Agent, InSession: true };
 
     /// <summary>Whether the owner has asked for anything in this home (the Daoris assistant place's last step of *Get started*).</summary>
     public bool Asked => ledger.Asks().Count > 0;
@@ -112,14 +112,14 @@ public sealed class Work : IWork, IDisposable
     public Task<AskId> AskAsync(string words, IReadOnlyList<Requirement> requirements, CancellationToken ct) =>
         Changed(() => ledger.Ask(words, requirements));
 
-    public Task<QuestId> PublishAsync(AskId ask, RepoId repo, string title, string brief, CancellationToken ct) =>
+    public Task<SessionId> PublishAsync(AskId ask, RepoId repo, string title, string brief, CancellationToken ct) =>
         Changed(() => ledger.PublishAsync(ask, repo.Value, title, brief, ct));
 
-    public QuestId? PartOf(QuestId from, RepoId repo, string title) => ledger.PartOf(from, repo.Value, title);
+    public SessionId? PartOf(SessionId from, RepoId repo, string title) => ledger.PartOf(from, repo.Value, title);
 
-    public IReadOnlyList<(QuestId Part, string Repo, string Title)> PartsOf(QuestId from) => [.. ledger.Quests().Where(q => q.From == from.Value).Select(q => (new QuestId(q.Id), q.Repo, q.Title))];
+    public IReadOnlyList<(SessionId Part, string Repo, string Title)> PartsOf(SessionId from) => [.. ledger.Quests().Where(q => q.From == from.Value).Select(q => (new SessionId(q.Id), q.Repo, q.Title))];
 
-    public (string Title, string Brief, string Ask) QuestOf(QuestId quest)
+    public (string Title, string Brief, string Ask) QuestOf(SessionId quest)
     {
         var q = ledger.Quests().FirstOrDefault(x => x.Id == quest.Value) ?? throw WorkWords.Refuse($"no quest {quest.Value}", WorkWords.RefusedQuest);
         return (q.Title, q.Brief, ledger.Asks().First(a => a.Id == q.Ask).Words);
@@ -129,7 +129,7 @@ public sealed class Work : IWork, IDisposable
     static readonly TimeSpan PartTerm = TimeSpan.FromDays(7);
     readonly object partGate = new();
 
-    public async Task<QuestId> AskPartAsync(QuestId from, RepoId repo, string title, string brief, string taker, CancellationToken ct)
+    public async Task<SessionId> AskPartAsync(SessionId from, RepoId repo, string title, string brief, string taker, CancellationToken ct)
     {
         var part = await Changed(() => ledger.PublishAsync(null, repo.Value, title, brief, ct, from, taker));
         Requested(part);
@@ -137,7 +137,7 @@ public sealed class Work : IWork, IDisposable
         return part;
     }
 
-    public async Task<Reply> ReplyAsync(QuestId part, CancellationToken ct)
+    public async Task<Reply> ReplyAsync(SessionId part, CancellationToken ct)
     {
         var request = Requested(part);   // a kill between the quest and its request is mended here
         Replied(part);
@@ -147,14 +147,14 @@ public sealed class Work : IWork, IDisposable
         return end;
     }
 
-    Request PartRequest(QuestId part)
+    Request PartRequest(SessionId part)
     {
         var q = ledger.Quests().First(x => x.Id == part.Value);
         return new Request("part:" + q.Repo, clock.Now + PartTerm, part.Value, Part);
     }
 
     /// <summary>The part's latest request, opened where it has none.</summary>
-    RequestState Requested(QuestId part)
+    RequestState Requested(SessionId part)
     {
         lock (partGate)
         {
@@ -164,7 +164,7 @@ public sealed class Work : IWork, IDisposable
     }
 
     /// <summary>Whether the ledger recorded this very close: the same landed witness, the same nothing landed, the same reason.</summary>
-    bool Closed(QuestId quest, Closing closing) => ledger.Quests().FirstOrDefault(q => q.Id == quest.Value) is { } q && closing switch
+    bool Closed(SessionId quest, Closing closing) => ledger.Quests().FirstOrDefault(q => q.Id == quest.Value) is { } q && closing switch
     {
         Closing.Done done => q.Phase == Phase.Done && q.Witness == $"{done.Witness.Line}@{done.Witness.Tip}",
         Closing.Unchanged => q.Phase == Phase.Done && q.Witness is null,
@@ -173,7 +173,7 @@ public sealed class Work : IWork, IDisposable
     };
 
     /// <summary>Ends the part's open request with what its quest's close says: landed (a pass, its evidence the witness), nothing to land (a pass), given up (refused, the reason).</summary>
-    void Replied(QuestId quest)
+    void Replied(SessionId quest)
     {
         if (Bus.Find(Part, quest.Value) is not { End: null } open || ledger.Quests().FirstOrDefault(q => q.Id == quest.Value) is not { } q) return;
         if (q is { Phase: Phase.Done, Witness: { } witness }) Bus.End(open.Id, Outcome.Pass, $"landed as {witness}", self, null, witness);
@@ -183,9 +183,9 @@ public sealed class Work : IWork, IDisposable
 
     public Task<PanelAnswer> PanelAsync(Question question, Actor asker, CancellationToken ct) => panel.AskAsync(question, asker, ct);
 
-    public Task<bool> TakeAsync(QuestId quest, string taker, CancellationToken ct) => Changed(() => ledger.TakeAsync(quest, taker, ct));
+    public Task<bool> TakeAsync(SessionId quest, string taker, CancellationToken ct) => Changed(() => ledger.TakeAsync(quest, taker, ct));
 
-    public async Task CloseAsync(QuestId quest, Closing closing, CancellationToken ct)
+    public async Task CloseAsync(SessionId quest, Closing closing, CancellationToken ct)
     {
         try { await Changed(() => ledger.CloseAsync(quest, closing, ct)); }
         catch (WorkRefusedException e) when (e.Reason.Key == WorkWords.RefusedClosed && Bus.Find(Part, quest.Value) is { End: null } && Closed(quest, closing)) { }   // closed so already, its request not ended: the retry ends it
@@ -350,8 +350,8 @@ public sealed class Work : IWork, IDisposable
     internal IReadOnlyList<string> QuestTitles() => [.. ledger.Quests().Select(q => q.Title)];
 
     /// <summary>The quests <paramref name="taker"/> holds (taken and not closed), each with the repository it works in.</summary>
-    public IReadOnlyList<(QuestId Quest, RepoId Repo)> Held(string taker) =>
-        [.. ledger.Quests().Where(q => q.Phase == Phase.Taken && q.Taker == taker).Select(q => (new QuestId(q.Id), new RepoId(q.Repo)))];
+    public IReadOnlyList<(SessionId Quest, RepoId Repo)> Held(string taker) =>
+        [.. ledger.Quests().Where(q => q.Phase == Phase.Taken && q.Taker == taker).Select(q => (new SessionId(q.Id), new RepoId(q.Repo)))];
 
     /// <summary>The ledger's asks and quests, read once per change and shared by the three kinds of rows built from them.</summary>
     (IReadOnlyList<AskState> Asks, IReadOnlyList<QuestState> Quests) Folded()

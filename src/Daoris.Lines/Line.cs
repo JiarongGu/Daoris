@@ -15,9 +15,9 @@ namespace Daoris.Lines;
 /// <summary>One line: its fact log, its open part and the run it watches. Every decision runs under one gate, so a word, a turn's end and a
 /// red are answered one at a time; a fact is written before anyone is told what it records. A failure is a `Waits` with its reason, and its timer
 /// wakes the line to do again what it left undone, 1, 4 and 16 minutes after the fault, then every 16.</summary>
-internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, FactLog<LineFact> log)
+internal sealed class Line(Lines owner, string id, CopyLease copy, FactLog<LineFact> log)
 {
-    internal string RunValue => run.Value;
+    SessionId Session => new(id);
     const int LastCap = 4_000, FindingsCap = 4_000, TurnBudget = 28_000, FailureCap = 300;
     internal const string StallWait = "stalled";
     internal const string NudgeWords = "The run is waiting for a commit of your work on this branch. Commit what you have and end your turn.";
@@ -98,7 +98,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
 
     OwnTools? own;
     /// <summary>Daoris's own tools on this line's copy and run alone.</summary>
-    OwnTools Own => own ??= new OwnTools(Options, run, () => copy, Append, () => State.Parts.LastOrDefault()?.Access != "readonly");
+    OwnTools Own => own ??= new OwnTools(Options, Session, () => copy, Append, () => State.Parts.LastOrDefault()?.Access != "readonly");
 
     /// <summary>The asks a rule allowed this line's builder since this host began, counted by tool.</summary>
     internal IReadOnlyList<(string Tool, int Count, DateTimeOffset Last)> Allowed => asking?.Allowed ?? [];
@@ -175,7 +175,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
     async Task OpenFirstHeldAsync(bool rethrow)
     {
         if (State.Parts.Count > 0) return;
-        try { await OpenPartAsync("start", BriefedPrompt(State), null, Options.Accounts.PickedFor(new LineId(id)) ?? CastAccount(), Life); }
+        try { await OpenPartAsync("start", BriefedPrompt(State), null, Options.Accounts.PickedFor(Session) ?? CastAccount(), Life); }
         catch (Exception e) when (e is not OperationCanceledException)
         {
             Failed(e);
@@ -194,7 +194,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
 
     /// <summary>What a part with no memory of the line is told first: the standing words and the brief, the brief in a file where it is long.</summary>
     string BriefedPrompt(LineState state) =>
-        Brief.Prompt(Brief.Standing(state.Started), Brief.Of(state, Brief.Bound), brief => Spill("brief")(brief));
+        Brief.Prompt(Brief.Standing(id, state.Started), Brief.Of(state, Brief.Bound), brief => Spill("brief")(brief));
 
     static AgentId AgentOf(LineState state) => new(state.Parts.LastOrDefault()?.Agent ?? state.Started.Agent);
 
@@ -210,7 +210,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         var tier = cast is not null && cast.Agent == agent.Value ? cast : null;
         // A builder is an actor of its own; a part that goes on from an earlier one (a resume, a part after a restart, a hand-over) keeps that part's session, the first of a line a fresh one.
         var previous = state.Parts.LastOrDefault()?.Actor is { } before ? Options.Actors.Get(before) : null;
-        var actor = Options.Actors.Mint(ActorKind.Agent, previous, previous is not null, new ActorScope(CastRoles.Builder, id, state.Started.Repo, agent.Value));
+        var actor = Options.Actors.Mint(ActorKind.Agent, previous, new ActorScope(CastRoles.Builder, id, state.Started.Repo, agent.Value));
         var tools = ToolsOf(actor);
         var started = await Options.Agents.StartAsync(new StartRequest(agent, account, copy.Path, prompt, tier?.Model, tier?.Effort, resume,
             tools, (ask, _) => Asks.PermitAsync(ask, actor, Life),
@@ -337,7 +337,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
     {
         var head = await Options.Copies.HeadOfAsync(copy, Life);
         if (head == (state.Submitted ?? state.Started.Base)) return;
-        await Options.Delivery.SubmitAsync(run, head, Life);
+        await Options.Delivery.SubmitAsync(Session, head, Life);
         Append(new Submitted(head));
     }
 
@@ -353,7 +353,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         var agent = AgentOf(state);
         var own = new AccountId(state.Parts.LastOrDefault()?.AccountId ?? "");
         var others = new[] { Options.Builder }.Where(a => a != agent);
-        return new Reach(own, accounts.PickedFor(new LineId(id)), accounts.Of(agent), [.. others.Select(a => new Candidate(a, accounts.Of(a)))],
+        return new Reach(own, accounts.PickedFor(Session), accounts.Of(agent), [.. others.Select(a => new Candidate(a, accounts.Of(a)))],
             named is null ? [] : [.. accounts.Of(named).Where(a => named != agent || a.Id != own)]);
     }
 
@@ -702,7 +702,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         catch (CopyRefusedException e) when (e.Reason.Key == CopyRefusedException.NotHeld)
         {
             var started = State.Started;
-            copy = await Options.Copies.TakeAsync(new CopyRequest(new RepoId(started.Repo), started.Branch, started.Branch, started.Run), Life);
+            copy = await Options.Copies.TakeAsync(new CopyRequest(new RepoId(started.Repo), id, id, id), Life);
             retaken = true;
         }
     }
@@ -766,7 +766,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         var seen = 0;
         try
         {
-            await foreach (var fact in Options.Delivery.Watch(run, Life))
+            await foreach (var fact in Options.Delivery.Watch(Session, Life))
             {
                 seen++;
                 try
@@ -810,7 +810,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
             var state = State;
             if (state.Tip is not null || state.Landing is not { } landing) return;
             var proof = await Options.Copies.IsOnAsync(new RepoId(state.Started.Repo), landing.Candidate, landing.Line, Life);
-            var quest = new QuestId(state.Started.Quest);
+            var quest = Session;
             await Options.Work.CloseAsync(quest, new Closing.Done(new BoundWitness(quest, landing.Line, landing.Tip, proof.Answer)), Life);
             await WithdrawUnwantedAsync();
             if (!state.Changed && await Options.Copies.WorkOfAsync(new RepoId(state.Started.Repo), landing.Tip, landing.Before ?? state.Started.Base, Life) is var work)   // the line before it landed to after
@@ -838,7 +838,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
     {
         if (State is not { Over: true, Tidied: false } state || (state.Landing?.Line ?? line) is not { } on) return;
         IReadOnlyList<string> kept = [];
-        try { kept = await Options.Copies.TidyAsync(new RepoId(state.Started.Repo), on, [state.Started.Branch], ["prove/" + run.Value], Life); }
+        try { kept = await Options.Copies.TidyAsync(new RepoId(state.Started.Repo), on, [id], ["prove/" + id], Life); }
         catch (CopyRefusedException) { }
         Append(new Tidied(kept.Count == 0 ? null : kept));
     }
@@ -872,8 +872,8 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
     {
         var state = State;
         if (state.Stopped is not { } reason || state.Released) return;
-        await Options.Delivery.StopAsync(run, reason, ct);
-        await Options.Work.CloseAsync(new QuestId(state.Started.Quest), state.UnchangedBy is { } by ? new Closing.Unchanged(Options.Actors.Get(by) ?? Actor.Anonymous) : new Closing.Declined(string.IsNullOrWhiteSpace(reason) ? "stopped" : reason), ct);
+        await Options.Delivery.StopAsync(Session, reason, ct);
+        await Options.Work.CloseAsync(Session, state.UnchangedBy is { } by ? new Closing.Unchanged(Options.Actors.Get(by) ?? Actor.Anonymous) : new Closing.Declined(string.IsNullOrWhiteSpace(reason) ? "stopped" : reason), ct);
         await WithdrawUnwantedAsync();
         Append(new Released());
         await ReturnRetakenAsync();
@@ -906,15 +906,15 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
     /// answered by its term is told once as no answer yet, and its landing, when it comes, is told as the reply.</summary>
     async Task HeardPartAsync(string part)
     {
-        var (_, repo, title) = Options.Work.PartsOf(new QuestId(id)).First(p => p.Part.Value == part);
+        var (_, repo, title) = Options.Work.PartsOf(Session).First(p => p.Part.Value == part);
         var asked = $"{repo}: {title}";
-        var reply = await Options.Work.ReplyAsync(new QuestId(part), Life);
+        var reply = await Options.Work.ReplyAsync(new SessionId(part), Life);
         while (reply.Outcome == Daoris.Kernel.Outcome.TimedOut)
         {
             var late = $"heard.part-late/{part}";
             await Keep(state => state.Over || state.Words.Any(w => w.Key == late) ? null : new Said(state.Words.Count + 1,
                 $"No answer yet from the part you asked for ({asked}): it may still be running, and you will be told when it lands or is given up.", Level.Ordinary, "lines", late), Life);
-            reply = await Options.Work.ReplyAsync(new QuestId(part), Life);
+            reply = await Options.Work.ReplyAsync(new SessionId(part), Life);
         }
         var words = reply.Outcome != Daoris.Kernel.Outcome.Pass ? $"The part you asked for ({asked}) was given up: {reply.Words}"
             : reply.Evidence is { } landed ? $"The part you asked for ({asked}) landed as {landed}.\nGo on with the work."
@@ -937,7 +937,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         else if (state.HandingTo is not null) await WithGate(HandHeldAsync);   // a hand-over that waits for an account
         if (State is not { Over: false, Landing: null }) return;
         foreach (var asked in State.OpenSays) Hear(asked.Value, () => HeardAsync(asked));   // a say asked before a restart: its answer is waited on again
-        foreach (var (part, _, _) in Options.Work.PartsOf(new QuestId(id))) if (!State.Words.Any(w => w.Key == LineState.HeardKey("part", part.Value))) Hear(part.Value, () => HeardPartAsync(part.Value));   // a part asked before a restart: its reply is waited on again
+        foreach (var (part, _, _) in Options.Work.PartsOf(Session)) if (!State.Words.Any(w => w.Key == LineState.HeardKey("part", part.Value))) Hear(part.Value, () => HeardPartAsync(part.Value));   // a part asked before a restart: its reply is waited on again
         await WithGate(() => { Stalled(); return Task.CompletedTask; });
     });
 

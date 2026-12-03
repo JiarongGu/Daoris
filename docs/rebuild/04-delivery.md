@@ -25,7 +25,6 @@ result or a conflict at Land; nothing else is a step.
 ## The contract
 
 ```csharp
-public sealed record RunId(string Value);
 public sealed record Candidate(string Commit, string Tree, string Change);   // Change: the patch id against the line
 public enum Step { Build, Prove, Land, Return, Done, Stopped }
 public enum Outcome { Pass, Red, Refused, TimedOut, Broken }
@@ -33,13 +32,13 @@ public sealed record Waiting(Step Step, string On, DateTimeOffset Since, DateTim
 
 public interface IDelivery
 {
-    Task<RunId> StartAsync(RepoId repo, string quest, string branch, CancellationToken ct);   // takes a copy
-    Task SubmitAsync(RunId run, string commit, CancellationToken ct);                           // the builder's commit
-    Task StopAsync(RunId run, string reason, CancellationToken ct);                             // saves and returns
-    Waiting Judge(RunId run);                                                                    // pure over the run's facts
-    IAsyncEnumerable<RunFact> Watch(RunId run, CancellationToken ct);                           // for unit 5: a red's findings
+    Task StartAsync(SessionId session, RepoId repo, CancellationToken ct);                      // takes a copy; the id is the log, the branch and the copy's holder
+    Task SubmitAsync(SessionId run, string commit, CancellationToken ct);                           // the builder's commit
+    Task StopAsync(SessionId run, string reason, CancellationToken ct);                             // saves and returns
+    Waiting Judge(SessionId run);                                                                    // pure over the run's facts
+    IAsyncEnumerable<RunFact> Watch(SessionId run, CancellationToken ct);                           // for unit 5: a red's findings
     Task LookAsync(CancellationToken ct);                                                       // acts once at each run: the start's
-    Task<Ran> CheckAsync(RunId run, string name, TimeSpan timeout, CancellationToken ct);       // the builder's `run_check`
+    Task<Ran> CheckAsync(SessionId run, string name, TimeSpan timeout, CancellationToken ct);       // the builder's `run_check`
     IRowSource Rows { get; }                                                                     // kind `run`
 }
 ```
@@ -61,7 +60,7 @@ awaits a holder.
 
 ## Facts and the judge
 
-Each run has a fact log (the kernel's `FactLog`): `Taken(copy)`, `Submitted(candidate)`, `Requested(requirement, request,
+Each run has a fact log (the kernel's `FactLog`, `landings/<session id>.jsonl`): `Taken(copy)`, `Submitted(candidate)`, `Requested(requirement, request,
 commit)` (the bus request that is the check or the review: its answerer, deadline, outcome, findings and tier are the request's and its reply's), `LeftoversTold(paths)`, `Landed(witness)`, `Returned(save)`,
 `Stopped(reason)`. The judge is one pure function of the facts, the repository's declaration and the clock; nothing about
 a run is stored except its facts. `Since` comes from the fact that began the wait and never resets at a look.

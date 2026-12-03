@@ -36,15 +36,15 @@ Builders read this note and `05-lines-harvest.md`.
 ## The contract
 
 ```csharp
-public sealed record LineId(string Value);            // the quest's id
+// A line is named by its session's id (`SessionId`, Kernel, minted `s-<8 hex>` by Work): its log is `sessions/<id>.jsonl`, its branch and its copy's holder are the id.
 public enum Level { Ordinary, Now }
 
 public sealed class Lines : IDisposable   // the unit itself: there is no interface over it, its one consumer is the host
 {
-    Task<LineId> StartAsync(QuestId quest, RepoId repo, CancellationToken ct);   // takes the quest, starts its run, opens the builder
-    Task SayAsync(LineId line, string words, Level level, string by, CancellationToken ct);
-    Task HandOverAsync(LineId line, AgentId agent, string by, CancellationToken ct);   // the next part on another agent, briefed
-    Task StopAsync(LineId line, string reason, CancellationToken ct);
+    Task<SessionId> StartAsync(SessionId quest, RepoId repo, CancellationToken ct);   // takes the quest, starts its run, opens the builder
+    Task SayAsync(SessionId line, string words, Level level, string by, CancellationToken ct);
+    Task HandOverAsync(SessionId line, AgentId agent, string by, CancellationToken ct);   // the next part on another agent, briefed
+    Task StopAsync(SessionId line, string reason, CancellationToken ct);
     IRowSource Rows { get; }                                                       // kind `line`, its parts as children, and kind `fact` rows about it
 }
 ```

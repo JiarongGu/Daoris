@@ -96,7 +96,7 @@ public sealed partial class Delivery
     async Task<bool> AskReviewAsync(string id, RunState run, string requirement, string role, string why, string ifYes = "", string ifNo = "", CancellationToken ct = default)
     {
         var commit = run.Candidate!.Commit;
-        var request = await options.Reviews.AskAsync(new RunId(id), new RepoId(run.Taken.Repo), commit, role, why, ct, ifYes, ifNo, paths: run.Paths, makers: Makers(id), requirement: requirement);   // the vacancy carries one nobody holds
+        var request = await options.Reviews.AskAsync(new SessionId(id), new RepoId(run.Taken.Repo), commit, role, why, ct, ifYes, ifNo, paths: run.Paths, makers: Makers(id), requirement: requirement);   // the vacancy carries one nobody holds
         lock (sync)
         {
             if (Standing(id, commit)) Append(id, new Requested(requirement, request, commit));   // the open request waits on its answer
@@ -127,7 +127,7 @@ public sealed partial class Delivery
         Seat? seat = null;
         if (check.Run is null && (seat = options.Seats.Of(check.Role!, new RepoId(run.Taken.Repo))) is null) return await NotGivenAsync(id, run, requirement, $"nobody is seated as {check.Role}", ct);   // cast away while the copy was taken
         // A reading is its own session, as a holder is: never one that made the work.
-        var by = seat is null ? options.Self : options.Actors.Mint(ActorKind.Agent, null, false, new ActorScope(check.Role!, Agent: seat.Agent));
+        var by = seat is null ? options.Self : options.Actors.Mint(ActorKind.Agent, null, new ActorScope(check.Role!, Agent: seat.Agent));
         if (OpenCheck(id, requirement, check.Run is not null ? "check:" + check.Name : "role:" + check.Role, RunState.KeyOf(need, run.Candidate), span, run.Candidate.Commit) is not { } request) return false;
         Result result;
         try { result = check.Run is not null ? await RunCheckAsync(id, check, path, run.Candidate.Tree, span * options.Minute.TotalMinutes, ct) : await ReadAsync(id, run, seat!, path, span * options.Minute.TotalMinutes, ct); }

@@ -43,25 +43,25 @@ public interface IWork
 {
     /// <summary>The owner's words, verbatim.</summary>
     Task<AskId> AskAsync(string words, IReadOnlyList<Requirement> requirements, CancellationToken ct);
-    Task<QuestId> PublishAsync(AskId ask, RepoId repo, string title, string brief, CancellationToken ct);
+    Task<SessionId> PublishAsync(AskId ask, RepoId repo, string title, string brief, CancellationToken ct);
     /// <summary>The part <paramref name="from"/> already asked of the repository under this title, else null; checked before anyone is asked. Refused (`cycle`) where a quest up
     /// the chain from <paramref name="from"/>, itself included, is the repository's; refused (`title`) where another quest holds the title.</summary>
-    QuestId? PartOf(QuestId from, RepoId repo, string title);
+    SessionId? PartOf(SessionId from, RepoId repo, string title);
     /// <summary>The parts <paramref name="from"/> asked, each with its repository and title: what its session is owed a reply for, read from the ledger.</summary>
-    IReadOnlyList<(QuestId Part, string Repo, string Title)> PartsOf(QuestId from);
+    IReadOnlyList<(SessionId Part, string Repo, string Title)> PartsOf(SessionId from);
     /// <summary>The quest's title and brief and the owner's words of its ask, read from the ledger; refused (`quest`) where there is none.</summary>
-    (string Title, string Brief, string Ask) QuestOf(QuestId quest);
+    (string Title, string Brief, string Ask) QuestOf(SessionId quest);
     /// <summary>The session of <paramref name="from"/> asks the repository for work: a quest of the same ask taken by <paramref name="taker"/> in the same write, and the one `part`
     /// request about it on the bus (a term of a week). The same part asked again is the one it asked.</summary>
-    Task<QuestId> AskPartAsync(QuestId from, RepoId repo, string title, string brief, string taker, CancellationToken ct);
+    Task<SessionId> AskPartAsync(SessionId from, RepoId repo, string title, string brief, string taker, CancellationToken ct);
     /// <summary>Until the part's request ended, then its reply: the landed `line@tip` as evidence, or the reason it was given up, or `TimedOut` at its term.</summary>
-    Task<Reply> ReplyAsync(QuestId part, CancellationToken ct);
+    Task<Reply> ReplyAsync(SessionId part, CancellationToken ct);
     /// <summary>A brainstorm: the question to each agent cast to the `panel` role at its place in one round, then the supervisor's synthesis of
     /// their lists; asked as <paramref name="asker"/>, its questions taken once read.</summary>
     Task<PanelAnswer> PanelAsync(Question question, Actor asker, CancellationToken ct);
     /// <summary>Atomic: of two takers one wins; the other gets false. The winner taking again is told it holds the quest (true).</summary>
-    Task<bool> TakeAsync(QuestId quest, string taker, CancellationToken ct);
-    Task CloseAsync(QuestId quest, Closing closing, CancellationToken ct);
+    Task<bool> TakeAsync(SessionId quest, string taker, CancellationToken ct);
+    Task CloseAsync(SessionId quest, Closing closing, CancellationToken ct);
     /// <summary>The policy decision point (D394) that the enforcement points evaluate against and root's writes go through: this unit asks what it decides, and never decides.</summary>
     Daoris.Access.Gate Access { get; }
     /// <summary>To a role's holder, vacant when none holds it or its holder failed, or to the owner; the final exit when nobody can answer. Asked as <paramref name="asker"/>,

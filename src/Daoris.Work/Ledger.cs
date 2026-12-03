@@ -55,32 +55,32 @@ sealed class Ledger
     /// <summary>A quest under the ask. Where <paramref name="from"/> is given it is a part that quest's session asked, published taken by <paramref name="taker"/> in the
     /// same write, so a start a host's end cut short finds it held; the same part asked again (from that quest, of that repository, under that title) is the one it
     /// published.</summary>
-    public async Task<QuestId> PublishAsync(AskId? ask, string repo, string title, string brief, CancellationToken ct, QuestId? from = null, string? taker = null)
+    public async Task<SessionId> PublishAsync(AskId? ask, string repo, string title, string brief, CancellationToken ct, SessionId? from = null, string? taker = null)
     {
         using var _ = await locks.LockAsync("quests", Wait, ct);
         if (from is not null) ask = new AskId(Find(from).Ask);   // a part is of its asker's ask, its brief carrying that ask's requirements
         var found = asks.Read().FirstOrDefault(e => e.Fact.Ask == ask?.Value).Fact ?? throw WorkWords.Refuse($"no ask {ask?.Value}", WorkWords.RefusedAsk);
         if ((from is null ? Titled(title) : PartOf(from, repo, title)) is { } there) return there;
         if (from is not null) brief = Briefed(brief, found.Requirements);
-        var id = "q-" + Guid.NewGuid().ToString("N")[..8];
+        var id = "s-" + Guid.NewGuid().ToString("N")[..8];
         quests.Append(new QuestFact("published", id, found.Ask, repo, title.Trim(), brief, Who: taker, From: from?.Value));
-        return new QuestId(id);
+        return new SessionId(id);
     }
 
     /// <summary>The part <paramref name="from"/> asked of the repository under this title, else null; refused where the repository is that of a quest up the chain of asks
     /// from <paramref name="from"/> (its own included): the part would close a cycle back into a session that asked it. Refused (`title`) where another quest holds the title.</summary>
-    public QuestId? PartOf(QuestId from, string repo, string title)
+    public SessionId? PartOf(SessionId from, string repo, string title)
     {
         var all = Quests();
         for (var q = all.FirstOrDefault(x => x.Id == from.Value); q is not null; q = q.From is null ? null : all.FirstOrDefault(x => x.Id == q.From))
             if (q.Repo == repo) throw WorkWords.Refuse($"asking {repo} would close a cycle: {q.Title} was asked from there", WorkRefusedException.Cycle);
-        return all.FirstOrDefault(q => q.From == from.Value && q.Repo == repo && Same(q.Title, title)) is { } there ? new QuestId(there.Id) : Titled(title);
+        return all.FirstOrDefault(q => q.From == from.Value && q.Repo == repo && Same(q.Title, title)) is { } there ? new SessionId(there.Id) : Titled(title);
     }
 
     internal static bool Same(string a, string b) => string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Refuses a title that is empty or already a quest's; null otherwise.</summary>
-    QuestId? Titled(string title)
+    SessionId? Titled(string title)
     {
         if (string.IsNullOrWhiteSpace(title)) throw WorkWords.Refuse("a quest has a title", WorkWords.RefusedEmpty);
         if (Quests().Any(q => Same(q.Title, title))) throw WorkWords.Refuse($"'{title.Trim()}' is already a quest", WorkWords.RefusedTitle);
@@ -91,7 +91,7 @@ sealed class Ledger
     public static string Briefed(string brief, IReadOnlyList<Requirement> requirements) =>
         $"{brief}\n\nWhat the owner requires:\n{string.Join('\n', requirements.Select(r => "- " + r.Words + (r.Shows is null ? "" : " (shows: " + r.Shows + ")")))}";
 
-    public async Task<bool> TakeAsync(QuestId quest, string taker, CancellationToken ct)
+    public async Task<bool> TakeAsync(SessionId quest, string taker, CancellationToken ct)
     {
         using var _ = await locks.LockAsync("quests", Wait, ct);
         var found = Find(quest);
@@ -101,7 +101,7 @@ sealed class Ledger
         return true;
     }
 
-    public async Task CloseAsync(QuestId quest, Closing closing, CancellationToken ct)
+    public async Task CloseAsync(SessionId quest, Closing closing, CancellationToken ct)
     {
         using var _ = await locks.LockAsync("quests", Wait, ct);
         var phase = Find(quest).Phase;
@@ -111,7 +111,7 @@ sealed class Ledger
             case Closing.Done done:
                 if (phase != Phase.Taken) throw WorkWords.Refuse($"{quest.Value} is not taken", WorkWords.RefusedState);
                 var w = done.Witness;
-                if (w.Answer != Landing.Landed || w.Quest != quest || string.IsNullOrWhiteSpace(w.Line) || string.IsNullOrWhiteSpace(w.Tip))
+                if (w.Answer != Landing.Landed || w.Session != quest || string.IsNullOrWhiteSpace(w.Line) || string.IsNullOrWhiteSpace(w.Tip))
                     throw WorkWords.Refuse("only a landed witness bound to this quest, with its line and tip, closes it as done", WorkWords.RefusedWord);
                 var key = $"{w.Line}@{w.Tip}";
                 if (Quests().Any(q => q.Witness == key)) throw WorkWords.Refuse("this witness already closed a quest", WorkWords.RefusedWord);
@@ -129,7 +129,7 @@ sealed class Ledger
         }
     }
 
-    QuestState Find(QuestId quest) =>
+    QuestState Find(SessionId quest) =>
         Quests().FirstOrDefault(q => q.Id == quest.Value) ?? throw WorkWords.Refuse($"no quest {quest.Value}", WorkWords.RefusedQuest);
 
     /// <summary>Open, then Taken only from Open, then a close from Open or Taken only; a fact out of that order changes nothing.</summary>

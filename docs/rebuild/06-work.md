@@ -57,7 +57,7 @@ production. Builders read this note and `06-work-harvest.md`.
 
 ```csharp
 public sealed record AskId(string Value);
-public sealed record QuestId(string Value);
+public sealed record SessionId(string Value);                             // Kernel's: `s-<8 hex>`, minted here when a quest is published; the one id of the piece of work
 public sealed record QuestionId(string Value);
 public sealed record Requirement(string Words, string? Shows);            // the owner's words and what a done must show
 // `Rule`, `Call`, `Decision` and `Effect` are Access's (D394, `18-policy.md`); `IWork.Access` is the one decision point this unit asks.
@@ -69,9 +69,9 @@ public sealed record Answered(QuestionId Id, Outcome Outcome, string Words, stri
 public interface IWork
 {
     Task<AskId> AskAsync(string words, IReadOnlyList<Requirement> requirements, CancellationToken ct);  // the owner's words, verbatim
-    Task<QuestId> PublishAsync(AskId ask, RepoId repo, string title, string brief, CancellationToken ct);
-    Task<bool> TakeAsync(QuestId quest, string taker, CancellationToken ct);
-    Task CloseAsync(QuestId quest, Closing closing, CancellationToken ct);     // Done(witness) | Declined(reason)
+    Task<SessionId> PublishAsync(AskId ask, RepoId repo, string title, string brief, CancellationToken ct);
+    Task<bool> TakeAsync(SessionId quest, string taker, CancellationToken ct);
+    Task CloseAsync(SessionId quest, Closing closing, CancellationToken ct);     // Done(witness) | Declined(reason)
     Gate Access { get; }                                                         // the gate (D394, D396): decide, explain, and root's writes
     Task<Asked> AskAsync(Question question, Actor asker, CancellationToken ct);   // to a role's holder, or the owner; the question's id and its `review` request's
     Task AnswerAsync(QuestionId id, Outcome outcome, string words, Actor by, CancellationToken ct, string? tier = null);
@@ -83,7 +83,7 @@ public interface IWork
 
 `Outcome` is Delivery's five (pass, red, refused, timed out, broken). The `Actor` (Kernel, D380) is the one the channel an
 answer came through was opened to (the owner's seat, a holder's or a builder's session), never named in the words. A question is asked as
-its asker's own minted actor (a job scoped to the run for Delivery, one minted for the ask for Intake, the part for Lines), recorded on the
+its asker's own minted actor (a job carrying the session for Delivery, one minted for the ask for Intake, the part for Lines), recorded on the
 question; an actor this home never minted asks nothing, and Work never stands in for an asker. One predicate decides independence: an
 answer by an actor of the session of the question's asker, or of a maker of the work judged, is refused as `own-work`; a holder is minted for
 its inquiry as its own session and must be the one bound to the question.
