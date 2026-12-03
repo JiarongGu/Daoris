@@ -43,7 +43,7 @@ scope, and a helper (slice 10) with its parent's. `InSession => Session != Id` r
 as a line today) carry it too; they only ask. A reader or holder is minted with no scope session, so it is its own
 (`DeliveryProve.cs:130`, `HolderRunner.cs:87`), and `Separation.Allows` is unchanged.
 
-**The owner's words open one.** Until slice 7 the door is still `Verbs.cs:139` and `Intake`: `SayAsync(words, by)`
+**Root’s words open one.** Until slice 7 the door is still `Verbs.cs:139` and `Intake`: `SayAsync(words, by)`
 writes `said`; `OpenAsync(said, repo, title, brief)` (since slice 7, `Work.PartAsync`) writes `opened` with a new id; the host hands it to
 `Lines.StartAsync(session)`, which takes the copy and writes its first fact. No take stands between.
 
@@ -142,12 +142,12 @@ an older build over a purged home is not supported.
 **What an old home loses (landing (a), as built):** every line's story (`lines/lines/`) and every landing record (`delivery/runs/runs/`), which nothing reads
 and which stay on disk for the developer to delete. Its branches
 keep their commits in the repository, and Copies frees the slots of a host that ended (`Line.cs:697`). Rules, seats,
-accounts, repositories and plugins are untouched. The owner says the words again. Land with no session in flight.
+accounts, repositories and plugins are untouched. Root says the words again. Land with no session in flight.
 
 **What an old home loses (landing (b), as built):** Work's ledger. Between (a) and (b) its asks and quests (ids `q-…`) were still read and a taken one started
 again as a new session; (b) reads neither `asks.jsonl` nor `quests.jsonl`, so every ask, every quest (taken ones included) and the asks page's rows of them are
 gone, so the host's start restarts no session of an old home. `Lines.Restore` asks the ledger once: a line in flight in an (a)-era home has no open session in the new ledger, so it is held, resumed by nothing, and a look of it (a saved timer, an account change) opens nothing (it did fault on its exit, a wait retried every sixteen minutes, until the restart walk asked the ledger once). "Land with no session in flight" is still the guard; an old
-home is emptied of in-flight lines first. The old files stay on disk for the developer to delete, and the owner says the words again.
+home is emptied of in-flight lines first. The old files stay on disk for the developer to delete, and root says the words again.
 
 **Landing (b), as built, and the word clean-up after (c).** (b) left `started` carrying `title`, `brief` and `askWords`, and the lane, row and page ids with their old
 names (`lane/…`, `Shape.Lane`, row kind `quest`): only the words changed. The clean-up after (c) finished both. `Started` is `(Repo, Base, CopyId, CopyPath, Agent, Line)`:
@@ -226,7 +226,7 @@ Only the words this slice makes false; slice 11 redraws the places.
 
 - **(a) is wide** and collides with any branch in flight: land it at idle. Retire by reverting; the stores purge again.
 - **Session-scoped jobs now share the session.** A reader given the scope by mistake could never answer, so every
-  check would go to root: wrong, but toward the owner. Test (a) holds it.
+  check would go to root: wrong, but toward root. Test (a) holds it.
 - **(b)'s restart rule** starts a session whose log alone was lost. `StartPart` bounds it: four tries, then it exits as
   given up (`Lines.cs:135-160`).
 - **The exit is written twice** (Work's `exited`, the session's `Closed`). Work's first, as today (`Line.cs:813`,

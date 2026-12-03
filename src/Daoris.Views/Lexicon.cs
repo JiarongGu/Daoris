@@ -5,8 +5,8 @@ using Daoris.Kernel.Rows;
 
 namespace Daoris.Views;
 
-/// <summary>The words of every unit's catalogue (each unit's embedded `Words.json`, in English and Chinese), so Views can match what the owner types against what the
-/// owner reads, in the reader's language. The window translates its own chrome; this only reads it, to match. The host reads the catalogues once and hands them over.</summary>
+/// <summary>The words of every unit's catalogue (each unit's embedded `Words.json`, in English and Chinese), so Views can match what root types against what the
+/// root reads, in the reader's language. The window translates its own chrome; this only reads it, to match. The host reads the catalogues once and hands them over.</summary>
 public sealed partial class Lexicon
 {
     readonly Dictionary<string, Dictionary<string, string>> words;

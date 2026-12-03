@@ -37,4 +37,4 @@ The change is net negative in production lines. Ceilings go to the measured size
 
 ## Found on the way
 
-`Daoris.Views` already has a `Seat` (the window's pair of the view service and its owner). Host spells it `Views.Seat`; the two meanings are named apart in a later slice (the window's words). Later, too: the three "seats" (the casting seat, `Views.Seat` and the console's seat) get names apart.
+`Daoris.Views` already has a `Seat` (the window's pair of the view service and its root). Host spells it `Views.Seat`; the two meanings are named apart in a later slice (the window's words). Later, too: the three "seats" (the casting seat, `Views.Seat` and the console's seat) get names apart.

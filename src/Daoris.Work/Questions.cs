@@ -4,7 +4,7 @@ using Daoris.Kernel;
 
 namespace Daoris.Work;
 
-/// <summary>Held: `role` (a holder was cast), `vacant` (nobody is; the casting may fill the role until `Until`, then it is the exit), `owner`
+/// <summary>Held: `role` (a holder was cast), `vacant` (nobody is; the casting may fill the role until `Until`, then it is the exit), `root`
 /// (the question was theirs) or `exit` (nobody could answer: the notice, whole, is the state). `holder` binds the session started for a role's
 /// question; `withdrawn` says its asker withdrew it unanswered; `casting.unreadable` and `casting.restored` say the cast's state once. `asked` is followed
 /// by `opened`, which names what the bus opened for it, citing it: Request is the bus request open to the holder it stands at; Review is the one its asker
@@ -125,13 +125,13 @@ sealed class Questions
 
         var id = "n-" + Guid.NewGuid().ToString("N")[..8];
         question = (question with { Place = place, AskerActor = asker.Id }).Bounded();
-        var table = question.ToOwner ? null : Cast();
+        var table = question.ToRoot ? null : Cast();
         if (question.ActKind == Question.Say && table is not null) question = question with { Deadline = clock.Now + TimeSpan.FromHours(table.VacancyHours) + TimeSpan.FromDays(1) };   // a say's exit comes first, with a day to answer it
-        var root = question.Role == IReviews.Root;   // root's card for a check not given: the owner's at once, no holder walked to and no vacancy waited out
+        var root = question.Role == IReviews.Root;   // root's card for a check not given: root's at once, no holder walked to and no vacancy waited out
         var (holder, tried) = root ? ((Seat?)null, (IReadOnlyList<Tried>)[]) : question.NoChecker ? ((Seat?)null, (IReadOnlyList<Tried>)[new Tried(question.Role!, place, "separation")]) : table?.Walk(question.Role!, place, question.Agent) ?? (null, []);
-        var cause = Cite(Append(new QuestionFact("asked", id, key, question, table is null ? "owner" : root ? "exit" : holder is null ? "vacant" : "role", holder, tried), asker));
+        var cause = Cite(Append(new QuestionFact("asked", id, key, question, table is null ? "root" : root ? "exit" : holder is null ? "vacant" : "role", holder, tried), asker));
         var (request, until) = table is null || root ? (null, null) : Next(table, question, id, holder, null, asker, cause);
-        var review = bus.Open(new Daoris.Kernel.Request(question.Role ?? "owner", question.Deadline, id, ReviewKind), asker, cause);
+        var review = bus.Open(new Daoris.Kernel.Request(question.Role ?? "root", question.Deadline, id, ReviewKind), asker, cause);
         Append(new QuestionFact("opened", id, Until: until, Request: request, Review: review), self, cause);
         return new Asked(id, review);
     }
@@ -180,7 +180,7 @@ sealed class Questions
     }
 
     /// <summary>The holder of a role's question could not answer (it could not start, ran out of time or was refused): its request ends and the question is at its exit at
-    /// once, the owner's to answer; nobody above it is asked in its place, and only its own seat cast to someone new is asked again (<see cref="RevisitAsync"/>). Why is kept in what
+    /// once, root's to answer; nobody above it is asked in its place, and only its own seat cast to someone new is asked again (<see cref="RevisitAsync"/>). Why is kept in what
     /// was tried. Refused when the question was answered or no longer stands at the holder that failed. The move cites the bus fact that caused it, else the question's last. A
     /// question put to one agent's row is answered `Refused` with why instead, ended by that reason: nobody stands in for that holder. What was tried keeps the reason, a word of
     /// the catalogue's (<see cref="Tried"/>); why, in Daoris's words, ends the holder's request and is the asker's to read.</summary>
@@ -284,12 +284,9 @@ sealed class Questions
         if (q.Review is { } ended && bus.Request(ended)?.End is not null) throw WorkWords.Refuse($"{id.Value} is answered or withdrawn", WorkWords.RefusedAnswered);   // its asker was told already (the bus's deadline came first): a card never says yes to a denied asker
         var holds = permits.Holds(by, Acts.Answer, Casting.Normalize(q.Asked.Place));
         if (!holds && q.Held != "role") throw WorkWords.NoPermission(Acts.Answer);
-        if (!permits.IsRoot(by))   // root's session is its own; a holder of `answer` is still a session that made nothing it judges
-        {
-            // One predicate (Separation): an answer counts only from a session other than the asking one, which is the session of the work judged (`AskAsync` took the asker as an actor of this home).
-            if (actors.Get(q.Asked.AskerActor ?? "") is { } asking && !Separation.Allows(by, asking.Session))
-                throw WorkWords.Refuse("the session that asked, which made the work, does not answer this question", WorkWords.RefusedOwnWork);
-        }
+        // One predicate (Separation): an answer counts only from a session other than the asking one, which is the session of the work judged (`AskAsync` took the asker as an actor of this home).
+        if (actors.Get(q.Asked.AskerActor ?? "") is { } asking && !Separation.Allows(by, asking.Session))
+            throw WorkWords.Refuse("the session that asked, which made the work, does not answer this question", WorkWords.RefusedOwnWork);
         if (!holds && q.Session != by.Id) throw WorkWords.Refuse("no holder was started as this actor for the question", WorkWords.RefusedUnbound);
         if (outcome == Outcome.Refused && q.Asked.ActKind == Reviews.Check) outcome = Outcome.Red;   // the one mapping of a no on a check, whoever answers and through whichever channel
         Settle(q, outcome, words, by, tier, Cite(q.Last), reason);   // the tier the answerer told: none from a press, and from an agent that told none, none (its card says so in words)
@@ -328,5 +325,5 @@ sealed class Questions
     }
 
     static string Key(Question q, string place) =>
-        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{q.Asker}\n{q.Role}\n{q.ToOwner}\n{place}\n{q.Subject}" + (q.Agent is null ? "" : $"\n{q.Agent}"))))[..16];
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{q.Asker}\n{q.Role}\n{q.ToRoot}\n{place}\n{q.Subject}" + (q.Agent is null ? "" : $"\n{q.Agent}"))))[..16];
 }

@@ -1,13 +1,13 @@
 namespace Daoris.Access;
 
-/// <summary>What a rule does: allow (done, nobody asked), ask (its resolver answers: a role's holder or the owner) and deny (refused, nobody asked). Root is never evaluated, so a deny never
-/// refuses a press of the owner.</summary>
+/// <summary>What a rule does: allow (done, nobody asked), ask (its resolver answers: a role's holder or root) and deny (refused, nobody asked). Root is never evaluated, so a deny never
+/// refuses a press of root.</summary>
 [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter))]
 public enum Effect { Allow, Ask, Deny }
 
 /// <summary>An outward act put to the gate (D396), one form: a Daoris act (`land` with the paths it changes, `ask.part`) or a harness's ask to `run` a command or a tool, which carries,
 /// for each simple command it lowers to, whether a rule's pattern matches that part (the caller lowers it to argv, as Claude Code and Codex do; none where it cannot be lowered, so the
-/// owner answers; a predicate that overruns its time throws a <see cref="System.Text.RegularExpressions.RegexMatchTimeoutException"/>). The role is whoever makes the call; root is
+/// root answers; a predicate that overruns its time throws a <see cref="System.Text.RegularExpressions.RegexMatchTimeoutException"/>). The role is whoever makes the call; root is
 /// never evaluated.</summary>
 public sealed record Call(string? Role, string Actor, string Act, string Place, IReadOnlyList<Func<string, bool>>? Parts, IReadOnlyList<string>? Paths)
 {

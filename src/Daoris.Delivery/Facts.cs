@@ -18,13 +18,13 @@ public abstract record LandingFact;
 
 /// <summary>What the act is for, written at the session's first candidate: the repository and the line it lands on (the declared one then). The session's id is the log's name, the branch and the copy's holder.</summary>
 public sealed record Land(string Repo, string Line) : LandingFact;
-/// <summary>Paths are the files the candidate changes against the line (what the owner's condition reads).</summary>
+/// <summary>Paths are the files the candidate changes against the line (what root's condition reads).</summary>
 public sealed record Submitted(Candidate Candidate, IReadOnlyList<string>? Paths = null) : LandingFact;
 /// <summary>A requirement put to a bus request for one candidate, named by its Commit: a check (Delivery opens and ends it, its subject `&lt;repo&gt;/&lt;name&gt;@&lt;tree or change&gt;`) or a review (Work opens
 /// and ends it). Its answerer, deadline, outcome, findings, tier and time are the request's and its reply's; this is all the landing keeps of it.</summary>
 public sealed record Requested(string Requirement, string Request, string Commit) : LandingFact;
 /// <summary>The act ends for this candidate, and the session is told: what the requirement found; Question, where a decision's yes sent it (the request that carried it). Moved: a check red on a
-/// candidate whose own `daoris.json` declares that check otherwise, which runs as the line declares it all the same. The requirement `stopped` is the owner's stop of the landing.</summary>
+/// candidate whose own `daoris.json` declares that check otherwise, which runs as the line declares it all the same. The requirement `stopped` is root's stop of the landing.</summary>
 public sealed record Red(string Requirement, string Findings, string Commit = "", string? Question = null, bool Moved = false, bool Review = false) : LandingFact;
 /// <summary>Why code could not act at a step; written once per reason, so its time is when the wait began.</summary>
 public sealed record Blocked(Step Step, string On, string Why, IReadOnlyList<string> Paths) : LandingFact;
@@ -34,7 +34,7 @@ public sealed record Landed(string Witness, string? Before = null) : LandingFact
 /// <summary>Question, where a decision's no stopped it (the request that carried it). Said is the reason in the catalogue's words, for the line's story, where Delivery stopped it itself; Reason stays the English an agent reads.</summary>
 public sealed record Stopped(string Reason, string? Question = null, Daoris.Kernel.Rows.Words? Said = null) : LandingFact;
 /// <summary>A landing conflict the rebases did not settle, or a route's landing abandoned (Abandoned: the route's words), put to a role (the line's
-/// supervisor, else the owner) as a review: Question is the bus request Work opened for it, which the landing waits on, with what it was asked about.</summary>
+/// supervisor, else root) as a review: Question is the bus request Work opened for it, which the landing waits on, with what it was asked about.</summary>
 public sealed record Deciding(string Role, string Question, string Commit, string Line, string Tip, IReadOnlyList<string> Paths, string? Abandoned = null) : LandingFact;
 
 /// <summary>The candidate put to the declared route: an <c>Ask</c> (perform, or what was done) under the key `&lt;landing&gt;/&lt;commit&gt;`. A perform is
@@ -42,8 +42,8 @@ public sealed record Deciding(string Role, string Question, string Commit, strin
 /// asked at, without the candidate.</summary>
 public sealed record Routed(string Route, string Commit, string Ask, string? Request = null, string? Tip = null) : LandingFact;
 
-/// <summary>What a candidate must pass: a check of the content (a declared check) or a review of the change (the reader, or a role or the owner the policy asks), which
-/// the owner sets where the requirement is made, so no code tells one by its name.</summary>
+/// <summary>What a candidate must pass: a check of the content (a declared check) or a review of the change (the reader, or a role or root the policy asks), which
+/// root sets where the requirement is made, so no code tells one by its name.</summary>
 public sealed record Need(string Name, bool Review = false);
 
 /// <summary>A request the landing named, as the bus holds it: still open for the candidate now, or ended with an answer (a withdrawn one is never one). A check is bound to what it judged by its subject (the

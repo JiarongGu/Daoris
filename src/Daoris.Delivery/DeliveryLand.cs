@@ -4,10 +4,10 @@ using Daoris.Kernel;
 namespace Daoris.Delivery;
 
 /// <summary>Land: one at a time per line, under its lease. A line that moved since the checks ran is proved again as merged; a conflict goes
-/// back to the builder to rebase, and waits on the owner only once those tries are spent.</summary>
+/// back to the builder to rebase, and waits on root only once those tries are spent.</summary>
 public sealed partial class Delivery
 {
-    /// <summary>How many times a landing's landing conflict is sent back to its builder before the owner is the party.</summary>
+    /// <summary>How many times a landing's landing conflict is sent back to its builder before root is the party.</summary>
     const int RebaseTries = 2;
 
     /// <summary>How many times the line may move under one landing, each time proved again, before it is a block its recheck looks at again.</summary>
@@ -183,7 +183,7 @@ public sealed partial class Delivery
     }
 
     /// <summary>Whether the landing still stands at the candidate that was judged ready: not stopped, no other candidate submitted.</summary>
-    bool Standing(string id, string asked) => Fold(id) is { Stopped: null, Red: null } now && now.Candidate?.Commit == asked;   // a red (the owner's stop among them) sent it back
+    bool Standing(string id, string asked) => Fold(id) is { Stopped: null, Red: null } now && now.Candidate?.Commit == asked;   // a red (root's stop among them) sent it back
 
     /// <summary>Whether the candidate may land: the checks passed on its own tree, and where the line moved so that the merge makes another tree,
     /// they pass on that tree too, in a copy of its own. A red there ends the act for the candidate; a check that gives no answer is a block its recheck looks at again.
@@ -246,7 +246,7 @@ public sealed partial class Delivery
         "the builder is sent back to rebase onto the line once more and submit again", "the landing stops with this conflict as its reason, and its copy is saved and freed", ct);
 
     /// <summary>What code cannot settle (a conflict the rebases did not, a route's landing abandoned) is put to the line's supervisor, through the work
-    /// unit's question with its deadline; where nobody supervises, the question waits vacant and its exit reaches the owner. The landing waits on the
+    /// unit's question with its deadline; where nobody supervises, the question waits vacant and its exit reaches root. The landing waits on the
     /// question as a fact (`Deciding`).</summary>
     async Task DecideAsync(string id, Deciding asking, string why, string ifYes, string ifNo, CancellationToken ct)
     {

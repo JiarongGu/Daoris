@@ -1,6 +1,6 @@
 # Wave 4b: setting a repository up (window slice 12)
 
-The owner adds a repository in the Studio and makes it ready for work without editing a file by hand: the choices, the
+Root adds a repository in the Studio and makes it ready for work without editing a file by hand: the choices, the
 plan, then Apply, each step with its outcome, each setting on the thing it is about. The behaviour and the words come from
 the earlier window's set-up (choices, a review, Apply with each step's outcome, a value's source with its *Clear*); its
 weight stays behind (workspaces, driving, adoption quests, presets, receipts, acceptances by blob).
@@ -10,7 +10,7 @@ weight stays behind (workspaces, driving, adoption quests, presets, receipts, ac
 A repository's line in the Studio opens its set-up (`repository/<name>`, a place of the Studio's), one setting row per value:
 - **How work lands**: the line (`delivery.line`, default `main`) and whether to push it (`delivery.push`, default no).
 - **The checks**: the commands of `checks`, one `name: command` a line; none by default. The checks that are a role's reading stay as they are.
-- **Changes are read before they land**: yes or no; yes writes the `reader` check (`{ "name": "reader", "role": "reader" }`), no removes it. Who reads is the reader's seat under *Who drives*; a yes with nobody seated is a warning in the plan, and each reading then goes to the owner (nothing passes unread). No is the default.
+- **Changes are read before they land**: yes or no; yes writes the `reader` check (`{ "name": "reader", "role": "reader" }`), no removes it. Who reads is the reader's seat under *Who drives*; a yes with nobody seated is a warning in the plan, and each reading then goes to root (nothing passes unread). No is the default.
 - **Rollout**: rewrite a repository only once the desktop running on it is this build; an older build reads no checks from the new form.
 - **A declaration in the old form** (`gates`, `delivery.readers`) is not an error here: the plan shows its rewrite into one `checks` list (the readers become the `reader` check, keeping its minutes; every other key stays) as a change, and Apply writes it with the other changes. One that holds both forms stops the plan.
 - **Generated paths**: `delivery.generated`, one glob a line.
@@ -22,7 +22,7 @@ A repository's line in the Studio opens its set-up (`repository/<name>`, a place
   kernel's catalogue's (`mode.own`, `mode.full`, `mode.ask`), which Settings uses too.
 
 Each row says where its value comes from: the repository, the machine's casting (for this repository, or at a wider place),
-Daoris's default, or the owner's choice that Apply writes. *Clear* sets the default back; on a casting row it removes the
+Daoris's default, or root’s choice that Apply writes. *Clear* sets the default back; on a casting row it removes the
 repository's own row, so the wider one covers the role. The choices are a draft the host holds until Apply.
 
 ## The plan
@@ -40,11 +40,11 @@ its `daoris.json` or `daoris.lock`, or the casting of its roles moved; Apply rea
   and where the plan changes files (a plan of casting rows alone changes none), uncommitted work in the checkout, a line
   that does not exist, a main checkout on another branch, and a
   planned path the repository ignores (named, with the shallowest part of it git ignores; nothing is force-added).
-- **What the owner accepts**: one commit on the line, as whom it commits (the repository's own identity, else Daoris's: an item, never a stop), with its message (the first set-up's where the repository had no declaration, else what changes: *set
+- **What root accepts**: one commit on the line, as whom it commits (the repository's own identity, else Daoris's: an item, never a stop), with its message (the first set-up's where the repository had no declaration, else what changes: *set
   the syntax check*); the push where chosen; the doctrine's managed block
   and skills; the rows written to this machine's casting.
 
-The changes, what stops it and what the owner accepts stand in sections of their own, under the row that applies the plan,
+The changes, what stops it and what root accepts stand in sections of their own, under the row that applies the plan,
 which counts the changes as their section does. Apply is offered only when something changes and nothing stops it.
 
 ## Apply
@@ -66,7 +66,7 @@ refresh never reads the checkout while Apply runs. Each step is done, refused wi
 
 A refusal or a fault after the check (the doctrine failing, files the plan did not show, a locked file) puts back only what
 Apply wrote, the files the plan and the doctrine name, as they were at the tip; any other file that changed meanwhile is the
-owner's, left as it is and named under the step.
+root’s, left as it is and named under the step.
 
 ## Where it lives
 

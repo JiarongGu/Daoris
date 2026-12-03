@@ -9,11 +9,11 @@ using Shenora.Core.Shell;
 using Shenora.Core.WebView;
 using Shenora.Windows;
 
-/// <summary>The owner's desktop: a Shenora app that runs the host's composition in process and shows the page. `gen-types <src folder>` writes the page's
+/// <summary>Root's desktop: a Shenora app that runs the host's composition in process and shows the page. `gen-types <src folder>` writes the page's
 /// contract (the build runs it) and ends.</summary>
 static class Program
 {
-    /// <summary>The owner's *Open folder*: the folder in the machine's file manager. The host reads the path from its own records; no row or press names one.</summary>
+    /// <summary>Root's *Open folder*: the folder in the machine's file manager. The host reads the path from its own records; no row or press names one.</summary>
     static void OpenFolder(string folder)
     {
         if (Directory.Exists(folder)) System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo { FileName = folder, UseShellExecute = true })?.Dispose();
@@ -33,7 +33,7 @@ static class Program
         builder.OnStarting(_ => host = Task.Run(() => HostRuntime.Start(openFolder: OpenFolder)).GetAwaiter().GetResult());
         builder.OnStopping(_ =>
         {
-            host?.Seat.Views.MarkLeft();   // the owner's seen mark: what ends from here on is "finished since you left"
+            host?.Seat.Views.MarkLeft();   // root's seen mark: what ends from here on is "finished since you left"
             if (host is not null) Task.Run(() => host.DisposeAsync().AsTask()).GetAwaiter().GetResult();
         });
         builder.Services.AddSingleton(_ => host!.Seat);

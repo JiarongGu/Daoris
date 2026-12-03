@@ -21,7 +21,7 @@ copies. Ceiling 1,500 / 800 lines (from 6,500 / 3,500); the canon's content is c
 
 The rules (the block's first part; the builder writes them as given):
 
-> 1. Ask the owner only what the repository's risk policy puts to them; decide the rest, alone or with another agent, and
+> 1. Ask root only what the repository's risk policy puts to them; decide the rest, alone or with another agent, and
 >    record why. A question says what it is, what yes and no do, and where to look. Work you cannot finish is reported as
 >    given up, with what you tried.
 > 2. Change only this repository. What another needs is a request to whoever works there, with the evidence.

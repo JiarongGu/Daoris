@@ -24,7 +24,7 @@ public sealed record Declaration(string Line, bool Push, IReadOnlyList<Check> Ch
     sealed record Root(IReadOnlyList<Check>? Checks, JsonElement? Gates, Section? Delivery);
     sealed record Section(string? Line, bool Push, JsonElement? Readers, IReadOnlyList<string>? Generated, string? Route);
 
-    /// <summary>The requirements a candidate must pass, by name: each check, a reading of the change where its role is named. The owner is a requirement only where the home's risk record
+    /// <summary>The requirements a candidate must pass, by name: each check, a reading of the change where its role is named. Root is a requirement only where the home's risk record
     /// puts the landing to them (judged from the change's paths where it is known), never by this declaration.</summary>
     public IReadOnlyList<Need> Requirements => [.. Checks.Select(c => new Need(c.Name, Review: c.Role is not null))];
 

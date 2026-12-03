@@ -1,6 +1,6 @@
 # One rule of separation: a session never checks or reviews its own work (D395)
 
-The owner, 2026-12-03, described Daoris as an organisation, with separation of duties and IAM authorisation, and then reshaped the rule: there is no
+Root, 2026-12-03, described Daoris as an organisation, with separation of duties and IAM authorisation, and then reshaped the rule: there is no
 lineage and no vendor. The base is one Daoris **session** with its context, behind one interface that can be handed over to another agent; a hand-over keeps
 the session. The session belongs to the one doing the work. Separation of duties is just this: neither a check nor a review is ever answered from a session
 that made the work. Even the same model in a fresh session reaches its own conclusions.
@@ -12,13 +12,13 @@ that made the work. Even the same model in a fresh session reaches its own concl
 
 - `Actor.Session` is the Daoris session an actor serves (renamed from `Family`). An actor is minted with a session of its own, or with the id of the session it serves in its scope: a part handed over to another agent, a resume, a part after a restart, and any helper a part starts (the session's agent may start
   sub-agents, senior and junior workers, now or later) keep the session. A checker or a holder starts its own.
-- `Separation.Allows(checker, session)` is true when the checker's session is not the session that made the work. It applies on every check and every review; the owner
+- `Separation.Allows(checker, session)` is true when the checker's session is not the session that made the work. It applies on every check and every review; root
   is root, never a maker, and bypasses it; an anonymous caller shares no session.
 - **The session that made a run's work is the asking session**: a run, a line and a session have one id, and Delivery's asker, a line's builder and its supervisor are
   all minted with it, so `Questions.AnswerAsync` compares the answerer's session with the asker's and no list of makers is kept.
 - **Where it applies**: where an answer is accepted (`Questions.AnswerAsync`). A holder is started as its own session, so choosing one needs no exclusion.
 - **An asker this home never minted is refused at the asking**: `AskAsync` takes the asker as an actor of this home, so no forged asker reaches an answer. A decision code could not
-  make (root's card) has no holder chosen, and is the owner's at its exit.
+  make (root's card) has no holder chosen, and is root’s at its exit.
 
 ## What is gone
 
@@ -27,7 +27,7 @@ Delivery's readings follow the seat of the role the repository's declared `role`
 
 ## A Review on a landing is enforced
 
-- The Kernel port `NeedsOwner` is `IReviews.Resolver(...)`, returning `owner`, a role name, or null; a string, so Kernel and Delivery need not see Access.
+- The Kernel port `NeedsRoot` is `IReviews.Resolver(...)`, returning `root`, a role name, or null; a string, so Kernel and Delivery need not see Access.
 - Delivery's `Requirements` appends the role; a role named like a declared check is folded into it, never added twice. A requirement that is
   neither goes to the role's holder as a check.
 
@@ -40,7 +40,7 @@ Delivery's readings follow the seat of the role the repository's declared `role`
 
 ## Rejected
 
-- **Lineage and vendor as two rules**: one session is the whole idea; a vendor rule would send every check to the owner with the default casting.
+- **Lineage and vendor as two rules**: one session is the whole idea; a vendor rule would send every check to root with the default casting.
 - **The predicate in Access**: the decision point knows no other unit's questions, and Delivery and Kernel cannot see it.
 - **Folding `IAnswerers` and `ISupervision` into one port in this slice**: they differ in key, in what they return when unsupervised, in re-asking and in telling.
-- **A configurable exception to separation of duties**: the owner as the exit covers "no other session ready".
+- **A configurable exception to separation of duties**: root as the exit covers "no other session ready".

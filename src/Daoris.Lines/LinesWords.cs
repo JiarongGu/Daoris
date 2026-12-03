@@ -10,7 +10,7 @@ internal static class LinesWords
         WaitsEnded = "lines.waits.ended", WaitsFault = "lines.waits.fault", WaitsUncertain = "lines.waits.uncertain", WaitsPlace = "lines.waits.place", WaitsRetry = "lines.waits.retry", WaitsTransient = "lines.waits.transient", WaitsTransientSpent = "lines.waits.transient-spent", WaitsPermission = "lines.waits.permission", WaitsLimit = "lines.waits.limit",
         WaitsLimitUnknown = "lines.waits.limit-unknown", WaitsStopped = "lines.waits.stopped";
     public const string CallTool = "lines.call.tool", CallPermission = "lines.call.permission", CallPermissionBare = "lines.call.permission-bare", CallAnswered = "lines.call.answered", CallAnsweredBare = "lines.call.answered.bare",
-        CallTold = "lines.call.told", CallAllowed = "lines.call.allowed", VerdictRole = "lines.verdict.role", VerdictOwner = "lines.verdict.owner",
+        CallTold = "lines.call.told", CallAllowed = "lines.call.allowed", VerdictRole = "lines.verdict.role", VerdictRoot = "lines.verdict.root",
         RefusedOwn = "lines.call.refused.own", RefusedDenied = "lines.call.refused.denied", RefusedUnknown = "lines.call.refused.unknown", RefusedCycle = "lines.call.refused.cycle", RefusedNoPanel = "lines.call.refused.no-panel",
         CallRan = "lines.call.ran", CallRanBare = "lines.call.ran.bare", RefusedPlace = "lines.call.refused.place", RefusedCheck = "lines.call.refused.check", RefusedReadOnly = "lines.call.refused.readonly";
     public const string FactRepo = "lines.fact.repo", FactAccess = "lines.fact.access", FactLanded = "lines.fact.landed", FactAccount = "lines.fact.account", AccessFull = "lines.access.full",
@@ -29,9 +29,9 @@ internal static class LinesWords
         StoryPartEnded = "lines.story.part-ended", StorySubmitted = "lines.story.submitted", StoryStopped = "lines.story.stopped", StoryLanded = "lines.story.landed", StoryClosed = "lines.story.closed",
         StorySaidLines = "lines.story.said-lines", StoryNudgeCommit = "lines.story.nudge.commit", StoryRedCheck = "lines.story.red.check", StoryRedCheckMoved = "lines.story.red.check-moved", StoryRedReview = "lines.story.red.review",
         StoryRedConflict = "lines.story.red.conflict", StoryRedRoute = "lines.story.red.route", StoryRedStopped = "lines.story.red.stopped", StoryUnchanged = "lines.story.unchanged",
-        StoppedOwner = "lines.stopped.owner", StoppedBy = "lines.stopped.by", WaitsDone = "lines.waits.done", RefusedCommitted = "lines.call.refused.committed", FactKept = "lines.fact.kept", TierUntold = "lines.tier.untold", EndDone = "lines.end.done", EndCancelled = "lines.end.cancelled",
+        StoppedBy = "lines.stopped.by", WaitsDone = "lines.waits.done", RefusedCommitted = "lines.call.refused.committed", FactKept = "lines.fact.kept", TierUntold = "lines.tier.untold", EndDone = "lines.end.done", EndCancelled = "lines.end.cancelled",
         EndLost = "lines.end.lost", EndLimit = "lines.end.limit", EndAccess = "lines.end.access", EndTransient = "lines.end.transient", EndFatal = "lines.end.fatal", StoryTurnStopped = "lines.story.turn-stopped", StoryFinishing = "lines.story.finishing", StoryTakenBack = "lines.story.taken-back",
-        StoryHeardOwner = "lines.story.heard.owner", StoryHeardPart = "lines.story.heard.part", StoryHeardPartLate = "lines.story.heard.part-late", StoryHeardSupervisor = "lines.story.heard.supervisor";
+        StoryHeardRoot = "lines.story.heard.root", StoryHeardPart = "lines.story.heard.part", StoryHeardPartLate = "lines.story.heard.part-late", StoryHeardSupervisor = "lines.story.heard.supervisor";
     public const string RefusedVerb = "lines.refused.verb", RefusedRow = "lines.refused.row";
     /// <summary>Each act's refusals, `lines.refused.&lt;verb&gt;.&lt;reason&gt;`: the reason a line gives (<see cref="LineRefusedException.Reason"/>), or the words a press lacks.</summary>
     public const string RefusedSayWords = "lines.refused.say.words", RefusedSayNowWords = "lines.refused.say-now.words", RefusedEditWords = "lines.refused.edit.words",

@@ -1,6 +1,6 @@
-# Words: the owner's words become sessions one way (kernel route, slice 7)
+# Words: root’s words become sessions one way (kernel route, slice 7)
 
-Read at fd262d3; nothing built or run. Purpose: the owner's words reach work by one door with no model in it. Said at a
+Read at fd262d3; nothing built or run. Purpose: root’s words reach work by one door with no model in it. Said at a
 repository, they open a builder's session there. Said anywhere else, they go to the assistant, a role like any other,
 whose asking a repository and whose `configure` the gate decides. Today a second door stands between: an `intake` role's agent reads the
 ask, splits it and routes the pieces (`Work/Intake.cs`, 193 lines), while the assistant's own tools act with no
@@ -11,21 +11,21 @@ and `exited` carrying `by`; session and landing for quest, run and lane).
 
 - **"The root-only check at `Pdp.cs`" is gone already.** D397 made it `grant` with a boundary. What is left of it
   is the second half of `Gate.Grants` (`Access/Gate.cs`): a rule of an act that is not held (`land`, `ask.part`,
-  `run`, `*`) is root's alone, because nobody else "holds" one. That residue is what this slice replaces.
+  `run`, `*`) is for an unrestricted holder alone, because nobody else "holds" one. That residue is what this slice replaces.
 - **Her `configure` is not decided today, it is skipped.** `add_repository` and `add_account` call the writers directly
   (`Host/DeskTools.cs`), `sign_in` too, and the set-up presses go straight to the source,
  past the `operate` check Views makes (`ViewService.cs`). `SetupRows` asks for no act.
-- **The split has a second owner already.** A builder asks another repository for a part (`Lines/Asking.cs`), with
+- **The split has a second root already.** A builder asks another repository for a part (`Lines/Asking.cs`), with
   its cycle check and its reply. Nothing new is needed for a session to split its own work.
 - **The fallback already is the design.** With no intake cast, the ask is one session for the named repository, titled
   from its first line, its brief the words (`Intake.cs`). That path stays; the rest of the file goes.
-- **A repeated title is refused** (`Work/Ledger.cs`), and only intake's `Unique` (`Intake.cs`) kept the owner
-  from meeting it. With intake gone, the owner saying the same first line twice would be refused.
+- **A repeated title is refused** (`Work/Ledger.cs`), and only intake's `Unique` (`Intake.cs`) kept root
+  from meeting it. With intake gone, root saying the same first line twice would be refused.
 
 ## 1. Where a say goes
 
 **At a repository** means the say names a registered repository: the window's composer with its repository picked
-(`Host/OwnerRows.cs`), or the console's `open <repository> <words>`. Nothing guesses a repository from the words.
+(`Host/RootRows.cs`), or the console's `open <repository> <words>`. Nothing guesses a repository from the words.
 The pipe stays anonymous and reads rows (`Verbs.cs`); the console has no path to the assistant (`17-assistant.md`,
 rejected there).
 
@@ -42,7 +42,7 @@ is asked and no agent runs before the builder's.
 
 **Anywhere else** is the assistant's composer, which stands in the rail of every place and already carries the place
 in view (`Agents/Desk.cs`). One line is new: the Home composer sent with no repository picked puts its
-words to her, where today it is refused (`OwnerRows.cs`). Her conversation is her standing session, with a
+words to her, where today it is refused (`RootRows.cs`). Her conversation is her standing session, with a
 stable id (section 3) and no row in Work's ledger.
 
 ## 2. The map
@@ -64,7 +64,7 @@ stable id (section 3) and no row in Work's ledger.
 | the seed `* ask.part machine ask(supervisor)` (`Gate.cs`) | `builder ask.part machine ask(supervisor)` | narrow (b) |
 | her actor minted anew each host, its `Session` its own id; the conversation in memory (`Agents/Desk.cs`) | one session id and the agent's conversation kept in the desk's folder; her actor minted again with that `Session` | fix (b) |
 | "only root writes a rule of an act that is not held", and "hold the act you give" (`Gate.cs`) | one bound: no role left looser than the writer (section 4) | replace (b) |
-| a held act is `ask(owner)`, reason `unknown`, when decided (`Gate.cs`) | allow where held, deny where denied, else `ask(owner)` | fix (b) |
+| a held act is `ask(root)`, reason `unknown`, when decided (`Gate.cs`) | allow where held, deny where denied, else `ask(root)` | fix (b) |
 | her tools act undecided (`DeskTools.cs`) | each is `configure` at its place | add (b) |
 | her harness asks are decided at `machine` (`DeskTools.cs`) | at the repository of their paths | change (b) |
 | `Suggestion(Role, Patterns)` (`Work/Contracts.cs`) | gains `Act`; an always on a held act writes its allow | widen (b) |
@@ -79,7 +79,7 @@ a harness ask of a role outside a session is decided at the repository whose roo
 (`Patterns.Read`'s `Places`, `Lines/RoleAsk.cs`), with `{repo}` that root; an ask naming no repository, or two, is
 decided at the machine. The card's *always* then offers that repository, its group or the machine, as a builder's does
 (`Work.cs`). This binds where her row's mode is `ask`. In `own`, the default, her harness decides and the gate hears
-nothing (D396, the owner's first question there); the note does not change that default.
+nothing (D396, root’s first question there); the note does not change that default.
 
 A rule at a repository's place governs her file tools; her shell commands are decided at the machine, because the paths a shell command names are not parsed (a known limit, not built).
 
@@ -92,7 +92,7 @@ and the brief. In order:
 
 1. the cycle refusal (`Ledger.cs`), before anyone is asked;
 2. the gate's decision of `ask.part` at the repository's place for the caller's role. Root is not decided
-   (`IsRoot`, as `Intake.cs` does today). Allow goes on, deny refuses with no card, an ask is put to its resolver
+   (a decision by the gate, which allows root). Allow goes on, deny refuses with no card, an ask is put to its resolver
    and heard within the builder's ten minutes (`RoleAsk.Within`);
 3. `opened`, with `From` the asker's session and `by` the caller;
 4. the start, through `WorkOptions.Start`;
@@ -119,14 +119,14 @@ written around the question as today. Her tool.
   reader does treat it as a row: `Ledger.OpenAsync` takes the said from the asker's session (`Ledger.cs`,
   `Find(from)`), which refuses her. Fixed: the said is the asker's row's where there is one, else the one the caller
   passes.
-- **Rule rows**: `assistant ask.part machine/<repository> allow`, `ask(owner)`, `ask(supervisor)` or `deny`. The
+- **Rule rows**: `assistant ask.part machine/<repository> allow`, `ask(root)`, `ask(supervisor)` or `deny`. The
   starting rule for `ask.part` was written for builders publishing work elsewhere, agents reviewing agents, and only
   builders are served the tool (`Gate.cs`). It now names them: `builder ask.part machine ask(supervisor)`.
-  She then falls to `* * machine allow`: what she asks of a repository is allowed by default, and the owner adds
-  `assistant ask.part machine/<repository> ask(owner)` or `deny` where wanted. Starting rules are data the owner
+  She then falls to `* * machine allow`: what she asks of a repository is allowed by default, and root adds
+  `assistant ask.part machine/<repository> ask(root)` or `deny` where wanted. Starting rules are data root
   edits; naming the role one was written for is configuration, not a branch on a role.
   A deny on her file tools there with `ask.part` allowed is "must send a task".
-- **The card**, where the resolver is the owner: *The Daoris assistant asks {repository} for a part: {title}*, the
+- **The card**, where the resolver is root: *The Daoris assistant asks {repository} for a part: {title}*, the
   brief as its evidence (the builder's card, worded by the caller's role). Yes: the session opens there and starts.
   No: nothing opens and she is told no. Look: her conversation. No *always*: the ask came from a rule, and its row in
   Settings is where it changes.
@@ -135,7 +135,7 @@ written around the question as today. Her tool.
 - **Her reply**: the tool answers at once, `asked part s-… of {repository}; it starts now`, or the refusal. The
   outcome arrives on the part's request, as any asker's does. She reads it at her next turn with `read_sessions`
   (new, read-only): the sessions whose `From` is her session (`PartsOf`), each with its request's reply, or its state
-  where the request is still open. Nothing wakes her: only the owner's words start her
+  where the request is still open. Nothing wakes her: only root’s words start her
   turns.
 
 ## 4. `configure`: asked for the first time, and never widening its holder
@@ -144,7 +144,7 @@ written around the question as today. Her tool.
 that step 2 above uses (`Work.ActAsync(call, card, asker)`, the body of `RoleAsk.PermitAsync`, `RoleAsk.cs`): at the machine for
 `add_repository`, `add_account` and `sign_in`; at the repository's place for `set_setting`, `cast` and `apply_setup`.
 `configure` stays a held act (allow or deny, D397), and the gate's `Decide` now answers a held act honestly: allow
-where the caller holds it, deny where a rule denies it, else `ask(owner)`. That last branch is "a role lacking a
+where the caller holds it, deny where a rule denies it, else `ask(root)`. That last branch is "a role lacking a
 permission asks for it". The card: *The Daoris assistant asks to change configuration at {place}: {tool} {arguments}*.
 Once: it is done this time. Always (this repository, its group, or the machine): the rule `assistant configure
 <place> allow` is written and she is not asked there again. No: not done, and she is told no. Look: Settings,
@@ -153,9 +153,9 @@ her own is recorded.
 
 **Never wider.** Two tools give the tidying its first acts: `set_rule` and `remove_rule`, through the console's own parser (`Verbs.cs`) as her actor. One bound holds every write by anyone but root, for every role alike (D401), and it classes the change by its own rule's key (role, act, pattern, paths, place):
 
-- A **tightening** is an added ask of the owner or deny, the removal of an allow, or a replacement of strictly higher rank. A **loosening** is everything else: a lower rank, the same rank put to another resolver, the removal of an ask or a deny, a new allow or ask of a role.
+- A **tightening** is an added ask of root or deny, the removal of an allow, or a replacement of strictly higher rank. A **loosening** is everything else: a lower rank, the same rank put to another resolver, the removal of an ask or a deny, a new allow or ask of a role.
 - A non-root writer must hold `grant` at the rule's place, with no rule of its own role or `*` stricter than allow for `grant` there or at any place below it (else it is refused as `Permission`).
-- A tightening then passes, for any role. A loosening of a **held act** passes only where the writer itself holds that act at the place, with no restriction of its own on it there or below. A loosening of a **pattern act** (`run`, `land`, `ask.part`, `*`) is refused as `Wider`: root's alone.
+- A tightening then passes, for any role. A loosening of a **held act** passes only where the writer itself holds that act at the place, with no restriction of its own on it there or below. A loosening of a **pattern act** (`run`, `land`, `ask.part`, `*`) passes only where the writer is unrestricted for it (an allow of every command at the place and below, and nothing stricter of its role or `*`), which root is: refused as `Wider` otherwise.
 
 What falls out, with no case of its own: she may deny herself or another role, may not remove a deny or allow herself what she is only asked for, and her card's *always* for a pattern is refused when she presses it (root sets it). Delegating a pattern act waits for a named need: whether one pattern lies within another cannot be checked soundly (a narrower deny of the writer's own, a `!` token, another spelling of the same words, every place under the rule's place). Root's writes meet no bound. `grant` is not seeded; her first rule write asks for it as `configure` does. The bound is `Gate.Unbound`, called from `ChangeAsync` in place of both halves of `Grants`.
 
@@ -182,7 +182,7 @@ composer.
 `Asking.PutAsync` and Work only decides and calls it: the question needs Lines' `RoleAsk.Within` and the line's own state, which Work cannot see. `PartAsync` returns `Parted` (the session, what the resolver
 answered, the outcome), so the caller words a refusal and writes its `Called`; the cycle is still the exception `Ledger.PartOf` throws. The request is opened before the start, not after, so a line that exits
 at once finds it. Root's say gives `PartAsk.OfWords` no `From` and no `Put`. `PartAsk` names no role and no place: Work decides as the caller's own role (`by.Role`) at the repository's place (`WorkOptions.PlaceOf`), and `IWork.PartOf` is gone. The composer's no-pick route is in Views (`ViewService.PressAsync`), where the place the window shows is stamped on the words
-for the assistant, not in `OwnerRows`; the composer's own press still carries its `repo` as before, and the row's id and verb stay `composer/ask` and `ask`. The empty-title refusal stays in `Ledger.OpenAsync`.
+for the assistant, not in `RootRows`; the composer's own press still carries its `repo` as before, and the row's id and verb stay `composer/ask` and `ask`. The empty-title refusal stays in `Ledger.OpenAsync`.
 The rows in the note's section 8 changed as listed; the evidence key `work.evidence.piece` keeps its name and says "part". Work ended at 2106 / 2102 (from 2274 / 2292), not the 2125 estimated.
 
 **(b) The assistant's acts** (Access, Work, Host, Lines, Agents). Her tool as the third caller, with the said fix; her
@@ -192,7 +192,7 @@ ask decided at the repository of its paths; `Desk` hands its tools the turn's wo
 
 Without (b), (a) is whole: one door, one open path, no intake. Reverting (b) leaves her tools as they are today.
 
-**As built (b).** The decide-then-ask is Work's own, not the body of `RoleAsk.PermitAsync`: `Work.ActAsync(ActAsk, by)` (root goes on, allow goes on, deny refuses with no card, an ask is put) and `Work.PutAsync(ActAsk, resolver, by)`, which her `open_session` also uses as the `Put` of its part; `ActAsk` carries the act, the repository (null: the machine; Work derives the place with `PlaceOf`, as `PartAsync` does), words, agent, term and evidence, and `Acted` the outcome; `PartAsync` decides through `ActAsync` too, and `RoleAsk.PermitAsync` puts its question through `PutAsync`: one put, hear and withdraw. A held act's card is a `Suggestion` with an `Act`: its *always* writes `<role> configure <place> allow` and offers no reviewer variants and no pattern field. The bound is `Gate.Unbound`, refusing as `Refusal.Wider` (its message the role, said through `Wording.Role`; a missing `grant`, or a restriction of the writer's own on it at the place or below, is `Permission`); `Gate.WhyNot` is what a card's *always* is held to, in place of `Grants`. The first design (a probe deciding the rule as a call, comparing patterns by text) was unsound and is gone; section 4 says what replaced it. `Work.Talk` had to change (an actor is a line's agent only where its session is a ledger row; the actor wording needed none: `actor.agent` reads right for her), and `Work.ReplyOf` is the non-waiting reply `read_sessions` reads. `DeskTurn` carries the agent too. `RoleAsk.At` returns the place and the root, and `Rule` reads the ask again against that root so `{repo}` is the repository. The settings row `policy/ask.part` reads and writes the `builder ask.part machine` rule, the seed's key; the tests that wrote `* ask.part allow` over the seed write `builder`. The stub agent answers one tool call a line, in order, so a turn can open two sessions. Her parts are governed by the rules for `assistant` in the Permissions list, not by the `ask.part` row of Settings, which is the builder's rule and is worded for what it governs (a builder's session asked of another repository, 子会话). The set-up's `set` and `apply` presses of any actor that is not root are decided by `SetupRows` through `Work.ActAsync` (`configure` at the repository's place, a landing of the declaration's files for what writes it), her tools and the window alike; an apply is applied only if its plan's digest is the one its card showed, else refused (`host.refused.plan-changed`). A non-root mode change of a role that is in `ask` to any other is refused (`Wider`: the gate would then decide none of its commands); toward `ask` it passes with `configure`. `set_rule` and `remove_rule` ask for `grant` at the rule's place through `Work.ActAsync` (once, always, no), then write as her with the answer counting only as the grant, so a pattern act's loosening stays `Wider`; a turn's said is written by its speaker (`DeskTurn.By`), never root, and her cards' evidence names the speaker. A match that overruns its time counts only for a rule that asks the owner or denies, never for an ask of a role. `read_sessions` scrubs exit reasons of repository, copies and home paths. **What an old home keeps:** a `policy.json` already written keeps its `*` rule for `ask.part` (her parts go to the supervisor there until that row names `builder` or is removed), and has no `configure` rule for her, so her first change asks. A part is found again only under its said (a later turn of hers asking the same title opens anew; a builder's said is its chain's); her said is written at the first open the gate lets pass (`PartAsk.Saying`); `read_sessions` reads the ledger's exit first (reasons scrubbed of repository paths) and a reply only while the session is open; her tools that write the declaration (`apply_setup`, and `set_setting` of `checks`) are also decided as `land` of `daoris.json` and `daoris.lock`, which the seed puts to the owner; `session.json` is kept in the desk's state folder, a kept id that is a ledger session is never taken (the host log says so), and a conversation the agent cannot resume is dropped, the session kept, as a recast to another agent or account starts a fresh one.
+**As built (b).** The decide-then-ask is Work's own, not the body of `RoleAsk.PermitAsync`: `Work.ActAsync(ActAsk, by)` (allow goes on, root being allowed by the gate, deny refuses with no card, an ask is put) and `Work.PutAsync(ActAsk, resolver, by)`, which her `open_session` also uses as the `Put` of its part; `ActAsk` carries the act, the repository (null: the machine; Work derives the place with `PlaceOf`, as `PartAsync` does), words, agent, term and evidence, and `Acted` the outcome; `PartAsync` decides through `ActAsync` too, and `RoleAsk.PermitAsync` puts its question through `PutAsync`: one put, hear and withdraw. A held act's card is a `Suggestion` with an `Act`: its *always* writes `<role> configure <place> allow` and offers no reviewer variants and no pattern field. The bound is `Gate.Unbound`, refusing as `Refusal.Wider` (its message the role, said through `Wording.Role`; a missing `grant`, or a restriction of the writer's own on it at the place or below, is `Permission`); `Gate.WhyNot` is what a card's *always* is held to, in place of `Grants`. The first design (a probe deciding the rule as a call, comparing patterns by text) was unsound and is gone; section 4 says what replaced it. `Work.Talk` had to change (an actor is a line's agent only where its session is a ledger row; the actor wording needed none: `actor.agent` reads right for her), and `Work.ReplyOf` is the non-waiting reply `read_sessions` reads. `DeskTurn` carries the agent too. `RoleAsk.At` returns the place and the root, and `Rule` reads the ask again against that root so `{repo}` is the repository. The settings row `policy/ask.part` reads and writes the `builder ask.part machine` rule, the seed's key; the tests that wrote `* ask.part allow` over the seed write `builder`. The stub agent answers one tool call a line, in order, so a turn can open two sessions. Her parts are governed by the rules for `assistant` in the Permissions list, not by the `ask.part` row of Settings, which is the builder's rule and is worded for what it governs (a builder's session asked of another repository, 子会话). The set-up's `set` and `apply` presses of any actor that is not root are decided by `SetupRows` through `Work.ActAsync` (`configure` at the repository's place, a landing of the declaration's files for what writes it), her tools and the window alike; an apply is applied only if its plan's digest is the one its card showed, else refused (`host.refused.plan-changed`). A non-root mode change of a role that is in `ask` to any other is refused (`Wider`: the gate would then decide none of its commands); toward `ask` it passes with `configure`. `set_rule` and `remove_rule` ask for `grant` at the rule's place through `Work.ActAsync` (once, always, no), then write as her with the answer counting only as the grant, so a pattern act's loosening stays `Wider`; a turn's said is written by its speaker (`DeskTurn.By`), never root, and her cards' evidence names the speaker. A match that overruns its time counts only for a rule that asks root or denies, never for an ask of a role. `read_sessions` scrubs exit reasons of repository, copies and home paths. **What an old home keeps:** a `policy.json` already written keeps its `*` rule for `ask.part` (her parts go to the supervisor there until that row names `builder` or is removed), and has no `configure` rule for her, so her first change asks. A part is found again only under its said (a later turn of hers asking the same title opens anew; a builder's said is its chain's); her said is written at the first open the gate lets pass (`PartAsk.Saying`); `read_sessions` reads the ledger's exit first (reasons scrubbed of repository paths) and a reply only while the session is open; her tools that write the declaration (`apply_setup`, and `set_setting` of `checks`) are also decided as `land` of `daoris.json` and `daoris.lock`, which the seed puts to root; `session.json` is kept in the desk's state folder, a kept id that is a ledger session is never taken (the host log says so), and a conversation the agent cannot resume is dropped, the session kept, as a recast to another agent or account starts a fresh one.
 
 ## 7. Stored data
 
@@ -209,15 +209,15 @@ No reader, converter or guard for an earlier shape (compatible-builds).
 | (b) | `policy.json` | no change of shape; the starting `ask.part` rule names `builder`; a non-root `By` on rules of `run`, `land`, `ask.part` |
 | (b) | `decided.jsonl` | decisions of `ask.part` for the role `assistant`, of `configure` and of `grant` |
 
-**What an old home loses.** (a): an ask its intake was still routing stays a thread with no session; the owner says
+**What an old home loses.** (a): an ask its intake was still routing stays a thread with no session; root says
 it again at a repository. **An open `intake:` question** is not inert: if the home still has one and the `intake`
 casting row, the holder runner holds it again and its prompt row shows the registered folders, which `Shown` used to hide.
 Before upgrading, remove the `intake` casting row and let no intake question be open. **The `intake` row is not inert
 either**: it is a role the workspace names, like any, so Settings gives it a mode row, review choices offer it and old
-intake job actors are worded by the raw role id; the owner removes it. A rule written for the role `intake` matches no
+intake job actors are worded by the raw role id; root removes it. A rule written for the role `intake` matches no
 call. Sessions, landings, rules, seats, accounts and plugins are untouched. (b): nothing is lost, and
 one thing is kept: a home whose `policy.json` was already written keeps its rules as written, the `*` rule for
-`ask.part` among them, so there her parts go to the supervisor until the owner changes that row to `builder`. Only a
+`ask.part` among them, so there her parts go to the supervisor until root changes that row to `builder`. Only a
 home that never wrote its policy reads the new starting rules. A home with no `configure` rule for her gets the card
 at her first change. Her conversation of before the landing is not resumed; her session begins at her next turn.
 
@@ -246,9 +246,9 @@ Only the words this slice makes false; slice 11 redraws the places.
   are kept, not added).
 - **(b)** Under the starting rules a builder's part is the supervisor's to review and hers opens at once, with `From`
   her session; under an ask rule for her the yes opens and the no does not, and a deny refuses with no card. Two in
-  one turn share one `said` of the owner's words. After a restart her actor is another and its `Session` the same:
+  one turn share one `said` of root’s words. After a restart her actor is another and its `Session` the same:
   `read_sessions` lists the part asked before with its reply, the turn resumes the kept conversation, and an answer
-  from her session to a question about her own part is refused. A configuring tool with no rule is the owner's card: once does it and asks again
+  from her session to a question about her own part is refused. A configuring tool with no rule is root’s card: once does it and asks again
   next time, always writes the rule and does not, no leaves it undone, a deny refuses with no card. A rule at one
   repository's place covers neither another repository nor the machine. The bound: the four loosenings of a pattern act a text probe misses (a narrower deny of the writer's own, a `!` token, another spelling, a landing's paths) are refused; a deny of its own for `grant` at a place below, or at the place, refuses a write there; re-routing an `ask(supervisor)` to another role and removing the `builder ask.part` seed are refused; a tightening of another role passes; a held act is loosened where the writer holds it and refused where a deny of its own lies below; root is unbounded. A harness ask naming a path in one repository is decided at its
   place, and one naming none or two at the machine.
@@ -273,13 +273,13 @@ the kept session) pass theirs, each set to the
 measure at its landing. Size is a signal: Access grows by the bound, which is the one new mechanism of the slice;
 Host grows because the assistant's tools live there, and that file is the next to split if it grows again.
 
-## 11. Decided here, with why (no question is the owner's)
+## 11. Decided here, with why (no question is root’s)
 
 - **Her default mode stays `own`.** Approving which repositories she edits directly binds in `ask` mode; making `ask`
   her default would put a card on every first command, against "never stricter than the agent's own harness". The
-  owner's words make it a setting, and it is one: her mode row in Settings.
+ root’s words make it a setting, and it is one: her mode row in Settings.
 - **No seed of her own.** The `ask.part` seed names `builder`, the role it was written for, so she is allowed by
-  the rule every role starts under; her `configure` asks the owner the first time. Nothing in the starting rules or
+  the rule every role starts under; her `configure` asks root the first time. Nothing in the starting rules or
   the code names her.
 - **Her session id lives with the desk, not in Work's ledger.** The desk already owns her conversation; Work would
   gain a session with no repository and no exit.
@@ -295,10 +295,10 @@ Host grows because the assistant's tools live there, and that file is the next t
 - **A model that titles or briefs the say.** A model in the door again, and a tier to report for one line.
 - **A `write` act.** The file tools are `run` patterns already; a second act would have no point of its own.
 - **`configure` as a decided act with a seeded ask.** Strictest wins, so an always could never loosen the seed.
-- **`grant` folded into `configure`.** D397 is a day old and "may hand it on" is the owner's own distinction.
+- **`grant` folded into `configure`.** D397 is a day old and "may hand it on" is root’s own distinction.
 - **Keeping `Unique`'s suffixes for repeated titles.** A rename nobody asked for, to keep a refusal nobody needs.
 - **One composer that reads the repository out of the words.** That is intake again.
-- **A record of her acts beside the conversation and the gate's ledger.** The owner: the conversation is the history.
+- **A record of her acts beside the conversation and the gate's ledger.** Root: the conversation is the history.
 
 ## 13. Risks, and retiring a landing
 
@@ -306,21 +306,21 @@ Host grows because the assistant's tools live there, and that file is the next t
   an edit of `daoris.json` is not a landing (Delivery reads the committed head, so it matters only with a commit allow). A rule at a repository's place written for `*` now also applies to her. Her shell commands are decided at the
   machine, because shell paths are not parsed.
 
-- **A pattern act is loosened by root alone**, so a tidy she should have made (an allow for a role) is refused with `Wider`, never done by her. Widen the bound when a named need for delegating one is met.
+- **A pattern act is loosened only by an unrestricted holder**, so a tidy she should have made (an allow for a role) is refused with `Wider`, never done by her. Widen the bound when a named need for delegating one is met.
 - **An always that changes nothing, handed to the next slice (grant lifetimes).** Strictest wins, so an always that
   writes an allow beneath a stricter rule that also matches leaves the next decision as it was. The card must not
   offer an always that cannot take effect, or must name the row to change. Not solved here; the two cards of this
   slice avoid it (the part card has no always; the `configure` card appears only where no rule matched).
 - **A home that wrote its policy keeps the `*` seed for `ask.part`**, so her default differs between an old home and
-  a new one until the owner edits the row. Settings shows the row and who made it.
+  a new one until root edits the row. Settings shows the row and who made it.
 - **Her part's request runs a week** (`Work.cs`) and is reopened only by a waiter. Nobody waits for hers, so a
   session longer than that shows its state from the ledger, not a reply.
 - **(a) moves the builder's decision into Work.** Its `requested` and `replied` facts are written through a callback;
   a kill between the question and the fact is the case the kept restart test holds.
 - **In `own` mode nothing scopes her edits.** Said in section 3; the window's mode row is the switch.
-- **A say at the wrong repository is built there.** The builder's `ask_part` moves the work; the owner stops the
+- **A say at the wrong repository is built there.** The builder's `ask_part` moves the work; root stops the
   session. No model would have been certain either.
-- **A kill between `said` and `opened`** leaves a thread with no session: an idle row, said again by the owner.
+- **A kill between `said` and `opened`** leaves a thread with no session: an idle row, said again by root.
 - **Grant lifetimes (next slice)** add "this session" and "for a time" to the two cards of sections 3 and 4; the
   always written here is their fourth answer and does not change.
 - **Each landing retires alone:** (a) by a revert (no store changed shape that a revert cannot read: the dropped

@@ -4,7 +4,7 @@ using Daoris.Kernel.Rows;
 namespace Daoris.Host;
 
 /// <summary>Every row source's current rows as text, one row a line: id, kind, state, what it waits on, since, deadline, title, separated by
-/// tabs; a row's children follow it, indented by two spaces. The rows are the units' alone, never the owner's window (the assistant's conversation, the composers, the set-up): the command line is anonymous. Each
+/// tabs; a row's children follow it, indented by two spaces. The rows are the units' alone, never root's window (the assistant's conversation, the composers, the set-up): the command line is anonymous. Each
 /// source's snapshot is what its feed yields before it would wait, read with no timer.</summary>
 static class RowsText
 {

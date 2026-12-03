@@ -79,7 +79,7 @@ public sealed class Lines : IDisposable
 
     public IRowSource Rows => rows;
 
-    /// <summary>What the rows' presses do: the owner's own acts on a line, and what the accounts say of a line that waits on one.</summary>
+    /// <summary>What the rows' presses do: root's own acts on a line, and what the accounts say of a line that waits on one.</summary>
     sealed class Deeds(Lines lines) : ILineDeeds
     {
         public Task SayAsync(string line, string words, Level level, Actor by, CancellationToken ct) => lines.SayAsync(new SessionId(line), words, level, by, ct);
@@ -91,7 +91,7 @@ public sealed class Lines : IDisposable
         public Task StopTurnAsync(string line, Actor by, CancellationToken ct) => lines.Find(new SessionId(line)).StopTurnAsync(by, ct);
         public Task FinishAsync(string line, Actor by, CancellationToken ct) => lines.Find(new SessionId(line)).FinishAsync(by, ct);
 
-        /// <summary>Goes on now where an account of the same agent is ready: a hand-over to the agent it is on, which the owner may make over any pick.</summary>
+        /// <summary>Goes on now where an account of the same agent is ready: a hand-over to the agent it is on, which root may make over any pick.</summary>
         public Task GoOnAsync(string line, Actor by, CancellationToken ct) =>
             lines.HandOverAsync(new SessionId(line), new AgentId(lines.Find(new SessionId(line)).State.Parts.Last().Agent), by, ct);
 
@@ -181,13 +181,11 @@ public sealed class Lines : IDisposable
         return new SessionId(session.Value);
     }
 
-    /// <summary>A word to the line from <paramref name="by"/>: only an actor holding `interrupt` (root, or by a rule) carries a level, and root's word is recorded as the owner's; any other actor's is recorded under its role (else its id), and is an ordinary word unless it holds `interrupt`.</summary>
+    /// <summary>A word to the line from <paramref name="by"/>: only an actor holding `interrupt` (root, or by a rule) carries a level, and root's word is recorded as root's; any other actor's is recorded under its role (else its id), and is an ordinary word unless it holds `interrupt`.</summary>
     public Task SayAsync(SessionId line, string words, Level level, Actor by, CancellationToken ct) =>
-        Find(line).SayAsync(words, Speaker(by), by, Find(line).Holds(by, Acts.Interrupt) ? level : Level.Ordinary, ct);
+        Find(line).SayAsync(words, by.Called, by, Find(line).Holds(by, Acts.Interrupt) ? level : Level.Ordinary, ct);
 
-    public Task HandOverAsync(SessionId line, AgentId agent, Actor by, CancellationToken ct) => Find(line).HandOverAsync(agent, Speaker(by), ct);
-
-    string Speaker(Actor by) => Options.Work.Access.IsRoot(by) ? LinesOptions.Owner : by.Role ?? by.Id;
+    public Task HandOverAsync(SessionId line, AgentId agent, Actor by, CancellationToken ct) => Find(line).HandOverAsync(agent, by.Called, ct);
 
     /// <summary>Stops the line, which declines its session with nothing landed; <paramref name="reason"/> as the presser gave it, else worded by who pressed.</summary>
     public Task StopAsync(SessionId line, string? reason, Actor by, CancellationToken ct)
@@ -195,9 +193,8 @@ public sealed class Lines : IDisposable
         var found = Find(line);
         found.Require(by, Acts.Close);
         if (reason is not null) return found.StopAsync(reason, ct, by);
-        var (owner, who) = (Options.Work.Access.IsRoot(by), by.Role ?? by.Id);
-        return found.StopAsync(owner ? "The owner stopped this line." : $"{who} stopped this line.", ct, by,
-            owner ? new Words(LinesWords.StoppedOwner) : new Words(LinesWords.StoppedBy, new Dictionary<string, string> { ["by"] = who }));
+        return found.StopAsync($"{by.Called} stopped this line.", ct, by,
+            new Words(LinesWords.StoppedBy, new Dictionary<string, string> { ["by"] = by.Called }));
     }
 
     /// <summary>Ends the parts still open, as the end of the process would.</summary>

@@ -7,18 +7,18 @@ public record QuestionId(string Value);
 /// <summary>A question asked: its id, and the id of the bus request opened with it, which its asker waits on and ends to withdraw it.</summary>
 public sealed record Asked(string Value, string Request) : QuestionId(Value);
 
-///<summary>A question to a role's holder or to the owner. Subject is what it is about (a run, a line); with its asker, role and place it
-/// is the question's identity. One to the owner is refused at construction unless it says what it is, what yes does, what no does,
-/// where to look, how it is known, who asked and on which model, and is asked only for an act the policy classes owner.</summary>
+///<summary>A question to a role's holder or to root. Subject is what it is about (a run, a line); with its asker, role and place it
+/// is the question's identity. One to root is refused at construction unless it says what it is, what yes does, what no does,
+/// where to look, how it is known, who asked and on which model, and is asked only for an act the policy classes root.</summary>
 public sealed record Question
 {
     /// <summary>The act a builder's `say` is: a word for its supervisor, whose card shows the words as written (its evidence) and says in the catalogue's words what a yes and a no tell the builder.</summary>
     public const string Say = "line.say";
 
-    public Question(string Asker, string Model, string? Role, bool ToOwner, string What, string IfYes, string IfNo, string WhereToLook,
+    public Question(string Asker, string Model, string? Role, bool ToRoot, string What, string IfYes, string IfNo, string WhereToLook,
         string HowKnown, DateTimeOffset Deadline, string Subject)
     {
-        this.Asker = Asker; this.Model = Model; this.Role = Role; this.ToOwner = ToOwner; this.What = What; this.IfYes = IfYes;
+        this.Asker = Asker; this.Model = Model; this.Role = Role; this.ToRoot = ToRoot; this.What = What; this.IfYes = IfYes;
         this.IfNo = IfNo; this.WhereToLook = WhereToLook; this.HowKnown = HowKnown; this.Deadline = Deadline; this.Subject = Subject;
         Check();
     }
@@ -26,7 +26,7 @@ public sealed record Question
     public string Asker { get; init; }
     public string Model { get; init; }
     public string? Role { get; init; }
-    public bool ToOwner { get; init; }
+    public bool ToRoot { get; init; }
     public string What { get; init; }
     public string IfYes { get; init; }
     public string IfNo { get; init; }
@@ -36,11 +36,11 @@ public sealed record Question
     public string Subject { get; init; }
     /// <summary>Where it is about, as machine/workspace/repository (the machine when null): where its role is cast.</summary>
     public string? Place { get; init; }
-    /// <summary>The act kind the policy classes `owner` that makes this the owner's; a question to the owner names one.</summary>
+    /// <summary>The act kind the policy classes `root` that makes this root's; a question to root names one.</summary>
     public string? ActKind { get; init; }
     /// <summary>The role whose act this is, which the gate judges it for (none: any role's rules only).</summary>
     public string? Principal { get; init; }
-    /// <summary>The paths the change this question is about touches, which the policy judges a landing by; <see cref="Named"/> is set where the row that made it the owner's has paths.</summary>
+    /// <summary>The paths the change this question is about touches, which the policy judges a landing by; <see cref="Named"/> is set where the row that made it root's has paths.</summary>
     public IReadOnlyList<string>? Paths { get; init; }
     public bool Named { get; init; }
     /// <summary>What the holder is also told, set apart from the asker's words (a panel's rules and lists).</summary>
@@ -48,11 +48,11 @@ public sealed record Question
     /// <summary>The actor that asked, recorded from the one the question was asked as: its session is the one that made the work asked about, and no actor of it answers.</summary>
     [System.Text.Json.Serialization.JsonInclude]
     public string? AskerActor { get; internal init; }
-    /// <summary>A decision code could not make (root's card): no holder is chosen, so it stands vacant until its exit reaches the owner.</summary>
+    /// <summary>A decision code could not make (root's card): no holder is chosen, so it stands vacant until its exit reaches root.</summary>
     public bool NoChecker { get; init; }
     /// <summary>The agent kind of the one row of its role it is put to (a panel's question): its holder's failure is its answer, never a vacancy.</summary>
     public string? Agent { get; init; }
-    /// <summary>What the owner decides on, as its asker wrote it (a permission ask's tool and its whole input, a landing's repository and commit, a piece's title and
+    /// <summary>What root decides on, as its asker wrote it (a permission ask's tool and its whole input, a landing's repository and commit, a piece's title and
     /// brief): their card shows it in a well, whole up to <see cref="EvidenceCap"/> characters; one longer is cut to that bound when asked, and
     /// <see cref="EvidenceLength"/> keeps how long it was, which the card says. With <see cref="ActKind"/> the card is said in the policy's words, never in
     /// <see cref="What"/>, which is the holder's.</summary>
@@ -62,9 +62,9 @@ public sealed record Question
     public int? EvidenceLength { get; internal init; }
     /// <summary>The bound of what a card shows of the evidence, 64 Ki characters: a safety bound, not a summary.</summary>
     public const int EvidenceCap = 64 * 1024;
-    /// <summary>The places the act names, relative to the asker's copy, as the owner's card says them.</summary>
+    /// <summary>The places the act names, relative to the asker's copy, as root's card says them.</summary>
     public string? Places { get; init; }
-    /// <summary>A permission ask a rule may name: with it the owner's card offers a rule for it, its pattern prefilled with the suggestion.</summary>
+    /// <summary>A permission ask a rule may name: with it root's card offers a rule for it, its pattern prefilled with the suggestion.</summary>
     public Suggestion? Suggestion { get; init; }
 
     /// <summary>The question as it is kept: its evidence cut to its bound (never inside a surrogate pair), saying how long it was.</summary>
@@ -75,7 +75,7 @@ public sealed record Question
     internal void Check()
     {
         var missing = new List<(string Name, string? Value)> { ("asker", Asker), ("what", What) };
-        if (ToOwner) missing.AddRange([("model", Model), ("if yes", IfYes), ("if no", IfNo), ("where to look", WhereToLook), ("how known", HowKnown)]);
+        if (ToRoot) missing.AddRange([("model", Model), ("if yes", IfYes), ("if no", IfNo), ("where to look", WhereToLook), ("how known", HowKnown)]);
         else if (string.IsNullOrWhiteSpace(Role)) missing.Add(("role", Role));
         if (Deadline == default) missing.Add(("deadline", null));   // every wait names a timer: a question's is its deadline
         foreach (var (name, value) in missing)
@@ -83,7 +83,7 @@ public sealed record Question
     }
 }
 
-/// <summary>How a question ended; Tier is what the answering session reported (`owner` for the owner); Requests the bus requests it opened, in order, whose rows
+/// <summary>How a question ended; Tier is what the answering session reported (`root` for root); Requests the bus requests it opened, in order, whose rows
 /// stand under a call that asked it. Reason is set where Daoris read the answer rather than its answerer saying it (`unreadable`, `repeated`, `broke`) or ended it
 /// itself: at its deadline (`deadline`), or where the one holder a panel's question was put to could not answer (its reason, as <see cref="Tried"/> words it). The
 /// row says it by the catalogue's `work.answer.&lt;reason&gt;`, never by the words, which are the asker's to read.</summary>

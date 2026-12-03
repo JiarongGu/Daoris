@@ -10,7 +10,7 @@ namespace Daoris.Plugins;
 /// bound to that process: what it emits is that actor's, its kinds prefixed `&lt;id&gt;/` (so never a core kind), and it ends only requests delivered
 /// to it. It is started when something is due to it and ended when idle; its end, a crash among them, ends what it had open `Broken`. Its wire is
 /// bounded: a plugin that lets its queue fill or a write overrun, writes a line past its bound, or sends too much in a second is ended `Broken`, and
-/// nothing it does holds the Host. What the owner gives one of its rows (a press's payload) is in the frame delivered to it alone, never in a fact, the
+/// nothing it does holds the Host. What root gives one of its rows (a press's payload) is in the frame delivered to it alone, never in a fact, the
 /// journal or a log (D390).</summary>
 public sealed partial class Plugins
 {
@@ -25,7 +25,7 @@ public sealed partial class Plugins
 
     /// <summary>All a plugin inherits of the Host's environment: what Windows needs to start a program. Never a key, a token or a home.</summary>
     static readonly string[] Kept = ["SystemRoot", "PATH", "PATHEXT", "ComSpec"];
-    /// <summary>The user's profile environment, where a host CLI finds the owner's own login (`gh auth login`, `az login`): the access the owner grants a plugin
+    /// <summary>The user's profile environment, where a host CLI finds root's own login (`gh auth login`, `az login`): the access root grants a plugin
     /// whose surface names one in `cli`.</summary>
     static readonly string[] Profile = ["USERPROFILE", "HOMEDRIVE", "HOMEPATH", "APPDATA", "LOCALAPPDATA", "HOME"];
 
@@ -92,7 +92,7 @@ public sealed partial class Plugins
         foreach (var entry in entries) OpenRows(id, entry, RowsRead, new JsonObject { ["name"] = entry }, self);
     }
 
-    /// <summary>A press on one of its rows returns to the plugin as a request asked by the presser (the owner's actor, from the seat), with the row, the verb and
+    /// <summary>A press on one of its rows returns to the plugin as a request asked by the presser (root's actor, from the seat), with the row, the verb and
     /// what the press carried, in the frame to the plugin alone (the request names none of it); its rows are asked again once the request ends, however it ends.</summary>
     internal void PressRow(string id, string entry, string row, string verb, Actor by, JsonElement? payload = null)
     {

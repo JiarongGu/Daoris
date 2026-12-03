@@ -9,11 +9,11 @@ using System.Text.RegularExpressions;
 namespace Daoris.Lines;
 
 /// <summary>A permission ask as the one ruler for commands reads it (Work keeps the rules and their answers): the simple commands it lowers to, each an argv, or
-/// none where it cannot be lowered or runs beyond the copy (then no rule matches it and the owner answers); the places a file tool names, which the owner's
+/// none where it cannot be lowered or runs beyond the copy (then no rule matches it and root answers); the places a file tool names, which root's
 /// card says; the directory its relative places are read from, none where the ask says none; and the copy's root, none where its links cannot be followed.</summary>
 internal sealed record CommandText(IReadOnlyList<IReadOnlyList<string>>? Parts, IReadOnlyList<string> Places, string? Cwd, string? Root)
 {
-    /// <summary>The narrow patterns the owner's card suggests, one a part and five at most, as Claude Code's "don't ask again" does; none where a part runs another
+    /// <summary>The narrow patterns root's card suggests, one a part and five at most, as Claude Code's "don't ask again" does; none where a part runs another
     /// command or holds a word no pattern can say.</summary>
     public IReadOnlyList<string>? Suggested => Parts is { Count: > 0 and <= Suggestion.Most } parts && parts.Select(Patterns.Suggest).ToList() is var all && all.All(s => s is not null)
         ? [.. all.OfType<string>()] : null;
@@ -238,7 +238,7 @@ internal static class Patterns
     {
         if (Beyond(path)) return false;
         var compare = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-        root = root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+ root = root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         return path.Equals(root, compare) || path.StartsWith(root + Path.DirectorySeparatorChar, compare);
     }
 

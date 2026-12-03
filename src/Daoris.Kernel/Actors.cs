@@ -2,7 +2,7 @@ using Daoris.Kernel.Rows;
 
 namespace Daoris.Kernel;
 
-public enum ActorKind { Owner, Agent, Job, Anonymous, Plugin }
+public enum ActorKind { Root, Agent, Job, Anonymous, Plugin }
 
 /// <summary>Where an actor works, given at its start and never changed by itself; Agent is the kind of agent behind it, where one is.</summary>
 public sealed record ActorScope(string? Role = null, string? Session = null, string? Repository = null, string? Agent = null);
@@ -10,8 +10,11 @@ public sealed record ActorScope(string? Role = null, string? Session = null, str
 /// <summary>Who acted: an opaque id never reused, minted by the core. Ended is why it ended, null while it lives.</summary>
 public sealed record Actor(string Id, ActorKind Kind, string? StartedBy, string Session, string? Role, string? Repository, string Epoch, string? Ended = null, string? Agent = null)
 {
-    /// <summary>Whether it works for a session of the owner's (a part, a hand-over, a helper, a session's own job) and not for itself.</summary>
+    /// <summary>Whether it works for a session of root's (a part, a hand-over, a helper, a session's own job) and not for itself.</summary>
     public bool InSession => Session != Id;
+
+    /// <summary>What a line of English calls it: its role, else its kind (`root`, `agent`, `job`).</summary>
+    public string Called => Role ?? Kind.ToString().ToLowerInvariant();
 
     /// <summary>The one actor of a caller the core opened no channel to: it reads and does `none`-class acts.</summary>
     public static readonly Actor Anonymous = new("anonymous", ActorKind.Anonymous, null, "anonymous", null, null, "-");
@@ -20,8 +23,8 @@ public sealed record Actor(string Id, ActorKind Kind, string? StartedBy, string 
 public interface IActors
 {
     string Epoch { get; }
-    /// <summary>The owner's seat in this epoch: the actor of the console (later the window) that runs the host.</summary>
-    Actor Owner { get; }
+    /// <summary>Root's seat in this epoch: the actor of the console (later the window) that runs the host.</summary>
+    Actor Root { get; }
     /// <summary>A new actor; its session (the Daoris session it serves) is the scope's, else its own.</summary>
     Actor Mint(ActorKind kind, Actor? startedBy, ActorScope scope);
     void End(Actor actor, string why);
@@ -53,16 +56,16 @@ public sealed class Actors : IActors
             log.Append(new ActorFact("ended", live.Id, Why: "interrupted"));
             known[live.Id] = live with { Ended = "interrupted" };
         }
-        Owner = Create(ActorKind.Owner, null, new ActorScope());
+        Root = Create(ActorKind.Root, null, new ActorScope());
     }
 
-    public Actor Owner { get; }
+    public Actor Root { get; }
 
     public string Epoch { get; }
 
-    /// <summary>A new actor of any kind but the owner's: root is the one `Owner` each epoch, minted by the opening alone, and `Get` resolves one of any epoch.</summary>
+    /// <summary>A new actor of any kind but root's: root is the one `Root` each epoch, minted by the opening alone, and `Get` resolves one of any epoch.</summary>
     public Actor Mint(ActorKind kind, Actor? startedBy, ActorScope scope) =>
-        kind == ActorKind.Owner ? throw new ArgumentException("only opening the actors mints the owner", nameof(kind)) : Create(kind, startedBy, scope);
+        kind == ActorKind.Root ? throw new ArgumentException("only opening the actors mints root", nameof(kind)) : Create(kind, startedBy, scope);
 
     Actor Create(ActorKind kind, Actor? startedBy, ActorScope scope)
     {
@@ -91,7 +94,7 @@ public sealed class Actors : IActors
 
     public Words Describe(string? id) => id == Actor.Anonymous.Id ? Worded(ActorKind.Anonymous) : id is null || Get(id) is not { } actor ? new Words("actor.unknown") : Worded(actor.Kind, actor.Role, actor.InSession, actor.Agent);
 
-    /// <summary>The one wording of an actor: the owner, an outside caller, an agent (a holder when it works for no session, else a session's agent) or a job, each with its
+    /// <summary>The one wording of an actor: root, an outside caller, an agent (a holder when it works for no session, else a session's agent) or a job, each with its
     /// role and the agent behind it where the core knows them. A unit that words an actor it holds no id for (a check's reviewer, a speaker a line's story names) calls this too. The catalogue words
     /// are `actor.*` in the Kernel's `Words.json`; a job of a unit it names has a key of its own and the rest say their role.</summary>
     public static Words Worded(ActorKind kind, string? role = null, bool inSession = false, string? agent = null)
@@ -99,7 +102,7 @@ public sealed class Actors : IActors
         Dictionary<string, string> Args(params (string, string?)[] pairs) => pairs.Where(p => p.Item2 is not null).ToDictionary(p => p.Item1, p => p.Item2!);
         return kind switch
         {
-            ActorKind.Owner => new Words("actor.owner"),
+            ActorKind.Root => new Words("actor.root"),
             ActorKind.Anonymous => new Words("actor.anonymous"),
             ActorKind.Plugin => new Words("actor.plugin", Args(("plugin", role?[(role.IndexOf(':') + 1)..]))),   // its scope is `plugin:<id>`
             ActorKind.Job => JobRoles.Contains(role!) ? new Words("actor.job." + role) : new Words("actor.job", null, new Dictionary<string, Words> { ["role"] = Wording.Role(role!) }),   // a job always has its role
@@ -120,7 +123,7 @@ public sealed class Actors : IActors
 
 /// <summary>Separation of duties, written once: neither a check (of a result: a gate, a reader, a holder reading a change) nor a review (of a request) is ever answered from a session that made
 /// the work, whatever the model: even the same one in a fresh session reaches its own conclusions. A session is the Daoris session an actor serves (its id, `SessionId`); every part of a session, a hand-over and any helper
-/// a part starts is minted with it. A checker or holder is minted with none and is its own; the owner is root and never a maker, and an anonymous caller shares no session.</summary>
+/// a part starts is minted with it. A checker or holder is minted with none and is its own; root is root and never a maker, and an anonymous caller shares no session.</summary>
 public static class Separation
 {
     public static bool Allows(Actor checker, string session) => checker.Session != session;

@@ -7,7 +7,7 @@ using Daoris.Kernel.Rows;
 namespace Daoris.Plugins;
 
 /// <summary>Kind `plugin`, a row of the Studio's: one per installed plugin, its id as written, its version, whether it is off, on and resting, or running,
-/// and its one switch as its act (the owner's press; any other is refused). Words in `Words.json`.</summary>
+/// and its one switch as its act (root's press; any other is refused). Words in `Words.json`.</summary>
 sealed class PluginRows(Plugins plugins, IClock clock) : IRowSource
 {
     readonly RowFeed feed = new(clock.Now.ToUnixTimeMilliseconds());
@@ -28,7 +28,7 @@ sealed class PluginRows(Plugins plugins, IClock clock) : IRowSource
             if (press.Verb is not ("on" or "off") || plugins.Get(id) is not { } plugin) throw Manifest.Refuse($"no plugin row offers {press.Verb}", "plugins.refused.verb", ("verb", press.Verb));
             var on = press.Verb == "on";
             Refresh();   // read as the plugins stand now, so a grant accepted elsewhere (the command line) since the row was read moves its version
-            if (on && press.Version != feed.Find(press.RowId)?.Version)   // on grants what the row the owner read declares
+            if (on && press.Version != feed.Find(press.RowId)?.Version)   // on grants what the row root read declares
                 throw Manifest.Refuse($"{id} changed since its row was read: read what it declares again", "plugins.refused.changed", ("plugin", id));
             plugins.Switch(id, on, press.By ?? Actor.Anonymous, on ? plugin.Granted : null);
             return Task.FromResult(new Answer(feed.Find(press.RowId) ?? throw new KeyNotFoundException(press.RowId), null));
@@ -37,7 +37,7 @@ sealed class PluginRows(Plugins plugins, IClock clock) : IRowSource
     }
 
     /// <summary>Reads every plugin again and tells the watchers each row that changed. A row keeps the reading that saw it change, so the reading's time is
-    /// not compared; its version moves with the digest switching it on grants, as what the owner read must be what is granted. It asks the plugins unit
+    /// not compared; its version moves with the digest switching it on grants, as what root read must be what is granted. It asks the plugins unit
     /// whether one runs under the feed's lock, so that unit never calls it under its own.</summary>
     public void Refresh()
     {
@@ -77,8 +77,8 @@ sealed class PluginRows(Plugins plugins, IClock clock) : IRowSource
 /// it named (`plugin-row/&lt;plugin&gt;/&lt;entry&gt;/&lt;its id&gt;`), and one `plugin-entry` row an entry whose children are its rows in the order given. Its
 /// words are the plugin's, as written and never translated (an act's label too, through `plugins.row.act`, which says only the label); the detail says from which
 /// plugin, the evidence the asking that last changed it. A plugin draws a row as a `Line`, an `Item` or a `Well` (a line where it names none) and sets only Idle, Working, Done
-/// or Failed (idle where it names none): what waits on the owner, and the owner's colour, are the core's. A row may instead be a form (`form { verb, label, field,
-/// prompt, confidential }`): one field the owner fills under the row's title (`Titled`), its words as written, `confidential` (true or false, or the answer is refused) drawing it masked and never shown back. An answer is bounded: at
+/// or Failed (idle where it names none): what waits on root, and root's colour, are the core's. A row may instead be a form (`form { verb, label, field,
+/// prompt, confidential }`): one field root fills under the row's title (`Titled`), its words as written, `confidential` (true or false, or the answer is refused) drawing it masked and never shown back. An answer is bounded: at
 /// most 50 rows, 3 acts a row and 200 characters a title. A press on an act or a form's send, at the version the presser read, returns to the plugin with what it
 /// carried (its payload, whatever it is), which this unit relays and never keeps, logs or journals (D390).</summary>
 sealed class ServedRows(Plugins plugins, Func<string?, Words> describe, IClock clock) : IRowSource

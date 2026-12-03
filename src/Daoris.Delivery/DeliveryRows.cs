@@ -41,7 +41,7 @@ internal sealed class DeliveryRows(Func<IReadOnlyList<Row>> build, Func<string, 
             Step.Stopped => RowState.Failed,
             _ => waiting.On switch
             {
-                "code" => RowState.Working, "conflict" or "abandoned" or "requirement:owner" => RowState.NeedsYou, _ => RowState.Waiting,
+                "code" => RowState.Working, "conflict" or "abandoned" or "requirement:root" => RowState.NeedsYou, _ => RowState.Waiting,
             },
         };
         var on = waiting.On;

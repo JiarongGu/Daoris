@@ -1,6 +1,6 @@
 # Wave 1, the pilot: unit 2 (Agents) with the kernel's first slice
 
-Purpose: run another maker's agent as a process under one of the owner's accounts, tell what it says and what happens
+Purpose: run another maker's agent as a process under one of root’s accounts, tell what it says and what happens
 to it as facts, and say which tier ran. Ceiling: Agents 3,500 / 2,818 lines (`tools/units.json`, the M1 pass's 3,500 / 2,800),
 the tests raised by the measured 10 of a served tool's typed fields (`Field`: text, a flag, a number or a list, optional where it says; `05-lines.md`,
 *Daoris's own tools*) and 8 of a builder's run naming who commits in its launch environment; the kernel slice counts toward the kernel's. Builders read this note and its harvest sheet, `02-agents-harvest.md`; they never
@@ -37,7 +37,7 @@ public sealed record ProcessSpec(string Program, IReadOnlyList<string> Arguments
 public sealed class HeldProcesses
 {
     public HeldProcesses(string recordsFolder);
-    public HeldProcess Start(ProcessSpec spec, string owner);   // records pid, start time and owner beside it, for the toolchain's live programs
+    public HeldProcess Start(ProcessSpec spec, string root);   // records pid, start time and root beside it, for the toolchain's live programs
 }
 public sealed class HeldProcess : IAsyncDisposable
 {
@@ -73,7 +73,7 @@ public sealed record StartRequest(AgentId Agent, AccountId? Account, string Work
 public enum RunMode { Own, Ask, Full, Read }
 
 public enum VerdictKind { AllowOnce, Deny }
-public sealed record PermissionVerdict(VerdictKind Kind, string? Reason = null);   // who answers, and whether it waits on the owner, is the caller's
+public sealed record PermissionVerdict(VerdictKind Kind, string? Reason = null);   // who answers, and whether it waits on root, is the caller's
 
 public interface IAgents
 {
@@ -82,7 +82,7 @@ public interface IAgents
                                                            // refuses a resume under an account other than the conversation's, naming both (a conversation lives in its account's home)
     Task<Used?> ReadUsageAsync(AccountId account, CancellationToken ct);  // no model turn; one per account at a time, timed out, never at its limit; null when nothing was read
     Task<bool?> SignInAsync(AccountId account, CancellationToken ct, Action<SignInPhase>? phase = null);   // through ACP: a session the agent takes is signed in; refused for want of authentication, it runs `authenticate`; `phase` hears Installing (only where no adapter is installed), Starting, then (only where `authenticate` runs) Browser and Checking
-                                                           // with the method `initialize` offered (the owner completes it in their browser), then asks again; records SignedIn or SignedOut; null: could not be asked;
+                                                           // with the method `initialize` offered (root completes it in their browser), then asks again; records SignedIn or SignedOut; null: could not be asked;
                                                            // AgentUnstarted: the adapter could not be installed (none installs it, the install failed, or passed its deadline) or the program did not start
 }
 
@@ -149,7 +149,7 @@ is unit 6's (the request's `AskPermission`). This unit reports facts and never d
   recorded signed out). Only Claude names a credential file (`AgentAdapter.CredentialFile`). **The limit:** the guard's lock covers this
   product's starts only. A Daoris-owned account home (signed in through ACP, which is the only way Daoris reaches an agent) is covered
   whole by the lock, since no other program shares it; only a `--machine` account shares its folder with programs outside Daoris, the
-  owner's own Claude Code, which may still renew the token meanwhile (the re-read before the move is the whole defence there). A
+ root’s own Claude Code, which may still renew the token meanwhile (the re-read before the move is the whole defence there). A
   renewal's own refresh has no restore, so a refresh the agent is refused leaves the file cleared and the account signed out.
 - **Adapters, one per agent** (the three kinds; the tests register a stub): its launch (program, arguments, home
   variable, the variables it needs), its failure table (limit, access, transient, fatal by recorded words; unread is
@@ -174,7 +174,7 @@ is unit 6's (the request's `AskPermission`). This unit reports facts and never d
   folder, on, signedIn, failCount, retryAt, note; per window: used share, resetsAt, observedAt, source). No history.
   State is derived, never stored, first match wins: Off, Signed out, Extra billing, Limited, Unclear, Near limit, Ready.
   Five events change facts: switch, limit message, readout, start result, clock. Off is one flag and tears nothing down;
-  on clears failCount and retryAt and is choosable at once. "Extra usage allowed" is a per-account owner boolean,
+  on clears failCount and retryAt and is choosable at once. "Extra usage allowed" is a per-account root boolean,
   default off. Choice is a pure function: most headroom among accounts on, signed in and unblocked, a tie within five
   points broken by the weekly window that lapses first; one try per account per backoff step, then a stored wait.
 - **Usage reads** pull one per account at a time, with a timeout, only for accounts in use or asked about, with backoff
@@ -279,7 +279,7 @@ Slice 2 as built (`AgentFleet : IAgents`, `AcpDoor`, `Daoris.Agents.Stub`):
 - On Windows a process starts suspended, joins its job and only then runs (`Child` in the kernel, from the old `HeldChild`), so no
   child it makes is outside the job; its three streams are the host's own pipes. Elsewhere there is no job and the process starts as
   the platform starts it.
-- The Daoris assistant (`Desk`, window slice 8, `13-window.md`, D393) is the owner's conversation with one agent cast as the `assistant` role: the tools it is
+- The Daoris assistant (`Desk`, window slice 8, `13-window.md`, D393) is root’s conversation with one agent cast as the `assistant` role: the tools it is
   served act when called and answer in text, its harness runs in the mode its row says (`Modes.Of`, which a line's builder uses too), and its permission asks go to the
   callback the host gives it (the one ruler); it also judges *Get started*.
 - `StartRequest.Mode` is Own (the default), Ask, Full or Read, each but Own set as the agent's own mode
@@ -290,7 +290,7 @@ Slice 2 as built (`AgentFleet : IAgents`, `AcpDoor`, `Daoris.Agents.Stub`):
   `current_mode_update` or `config_option_update` after the open is a `ModeChanged` fact. A run also hands on
   `MessageEnded` when the agent's message is cut by a call, so a starter can read its last message alone.
 
-## Cut-over (after slice 2, on the owner-agreed rebuild rule D379)
+## Cut-over (after slice 2, on root-agreed rebuild rule D379)
 
 Deleted in one change: `src/Daoris.Desktop/Daoris.Desktop.Driver/Agents/` and the account parts of `Settings/`, their
 tests in every project, their fixtures, `docs/areas/agents-and-harnesses.md`, and every open backlog row that repairs

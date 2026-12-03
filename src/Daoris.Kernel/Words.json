@@ -1,5 +1,5 @@
 {
-  "actor.owner": { "en": "the owner", "zh": "所有者" },
+  "actor.root": { "en": "root", "zh": "root" },
   "actor.anonymous": { "en": "an outside caller", "zh": "外部调用者" },
   "actor.unknown": { "en": "an actor this machine does not know", "zh": "本机不认识的参与者" },
   "actor.holder": { "en": "the {role} holder ({agent})", "zh": "担任{role}的智能体（{agent}）" },

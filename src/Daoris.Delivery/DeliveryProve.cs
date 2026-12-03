@@ -77,7 +77,7 @@ public sealed partial class Delivery
         var requirement = need.Name;
         var declaration = Declaration.At(options.Locate(new RepoId(landing.Land.Repo)));
         if (declaration.Checks.FirstOrDefault(c => c.Name == requirement) is not { } check)
-            return await AskReviewAsync(id, landing, requirement, requirement, "no reviewer is ready", ct: ct);   // a review the policy makes this landing's: the role's holder, or the owner
+            return await AskReviewAsync(id, landing, requirement, requirement, "no reviewer is ready", ct: ct);   // a review the policy makes this landing's: the role's holder, or root
         var mine = landing.History.Where(h => h.Requirement == requirement && h.Check).ToList();
         if (Judgement.RetryAt(mine) is { } at)
         {

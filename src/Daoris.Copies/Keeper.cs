@@ -77,7 +77,7 @@ internal sealed class Keeper : IDisposable
     /// <summary>What a held copy holds against its base (see <see cref="CopyChanges"/>), read from its folder; nothing where git cannot say.</summary>
     public CopyChanges.Seen ChangesOf(SlotView slot) => CopyChanges.Read(slot.Path, main, slot.Base);
 
-    /// <summary>A slot's folder, for the desktop to open for the owner: it goes to the opener and never into a row.</summary>
+    /// <summary>A slot's folder, for the desktop to open for root: it goes to the opener and never into a row.</summary>
     public string FolderOf(int n) { lock (sync) return slots.ContainsKey(n) ? PathOf(n) : throw CopyWords.Refuse("no such copy", CopyWords.RefusedRow, ("id", NameOf(n))); }
 
     public Task StartAsync(CancellationToken ct) => Locked(() => 0, ct);
@@ -342,7 +342,7 @@ internal sealed class Keeper : IDisposable
 
     /// <summary>The first use after a start: the log's fold, the slot folders and the registered worktrees agree again. A half-made or
     /// half-removed slot is removed; one whose holder is gone, and a folder nothing logged, is saved then freed or removed; a slot
-    /// whose save is refused stays, with the reason, for the owner.</summary>
+    /// whose save is refused stays, with the reason, for root.</summary>
     void Start()
     {
         Keep();

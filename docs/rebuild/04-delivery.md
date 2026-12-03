@@ -1,20 +1,20 @@
 # Wave 3: unit 4 (Delivery)
 
-Purpose: take one piece of work from its first commit to on the line, Prove, Land, with the owner asked only what the
+Purpose: take one piece of work from its first commit to on the line, Prove, Land, with root asked only what the
 risk policy makes theirs, and say at every moment what the run waits on, since when, and until when. Ceiling: 12,000 /
 9,000 lines; tests at most 0.7 of production. Builders read this note and `04-delivery-pass.md` (the design pass, a record
 of reasons); there is no old code to read.
 
 Settled (the pass's questions, answered 2026-11-30): a reading carries over a clean replay whose change is identical
 (same patch id), a resolved replay is read again; a run may land with files nobody committed, told once and saved when the
-session returns its copy; a release is a route with its own proof, later; whether the owner is asked is a condition code evaluates; a later
+session returns its copy; a release is a route with its own proof, later; whether root is asked is a condition code evaluates; a later
 revert is new work, never an un-landing.
 
 ## The steps
 
 | Step | Waits on | Ends with |
 |---|---|---|
-| Prove | each requirement: the declared checks (a command, or a reading by a role's seat), and the review the policy asks for (the owner, or a role) | every requirement `pass` for this candidate |
+| Prove | each requirement: the declared checks (a command, or a reading by a role's seat), and the review the policy asks for (root, or a role) | every requirement `pass` for this candidate |
 | Land | code | `Landed(witness)`: Copies' proof says the candidate is on the line |
 
 The act begins at the session's first commit (D399, `27-session.md`): `LandAsync` writes `Land(repo, line)` and `Submitted(candidate)`. The session takes its copy
@@ -94,15 +94,15 @@ proof nor the proof of the merge result sees them differ, and a generated file t
   candidate with the same tree reuses it. A red's findings are the last lines of its output, kept in the run's folder, each line as a row may show it (the copy's root relative, the home `~`:
   `CopyPaths.Scrubbed`, its roots read once a check). A red on a check the candidate's own `daoris.json` declares otherwise says so (`Red.Moved`), on the candidate as on
   the merge result: the check runs as the line declares it all the same. A check's row says it ran in a proof copy of its own, never the builder's.
-- **The reading** (a `role` check): the agent of the seat the role is cast to (`ISeats`: agent, account, model and effort, read afresh at each ask; nobody seated: nothing is asked, and the check goes to the owner), never an agent of a session that made the work, asked through `IInquirer`, started in the copy with a read-only answer to
+- **The reading** (a `role` check): the agent of the seat the role is cast to (`ISeats`: agent, account, model and effort, read afresh at each ask; nobody seated: nothing is asked, and the check goes to root), never an agent of a session that made the work, asked through `IInquirer`, started in the copy with a read-only answer to
   every permission ask, given the change against the line and the repository's brief; its last message begins `PASS` or
-  `RED` and the rest are findings. A review of the change (the reader, or the role or the owner the policy asks) is keyed by the candidate's change, a clean replay keeps it; which requirement is a review is an attribute set where the requirements are made (`Need.Review`: a `role` check, or the one the policy adds), never read from its name.
-- **The owner**: a requirement only when the policy (Access, asked through unit 6) classes the landing (`land` at the repository's place, with
-  the change's paths) as `owner`; it is asked through unit 6. The condition lives in the home's policy (`policy.json`, Access), never in this
+  `RED` and the rest are findings. A review of the change (the reader, or the role or root the policy asks) is keyed by the candidate's change, a clean replay keeps it; which requirement is a review is an attribute set where the requirements are made (`Need.Review`: a `role` check, or the one the policy adds), never read from its name.
+- **Root**: a requirement only when the policy (Access, asked through unit 6) classes the landing (`land` at the repository's place, with
+  the change's paths) as `root`; it is asked through unit 6. The condition lives in the home's policy (`policy.json`, Access), never in this
   tracked file, so a branch cannot loosen it (D392). The starting rule puts a landing that changes (or renames away)
-  `daoris.json` or `daoris.lock` to the owner, because the next landing runs on the declaration read from the line's head; the owner may
+  `daoris.json` or `daoris.lock` to root, because the next landing runs on the declaration read from the line's head; root may
   change or delete it, and adds what else they want guarded (checks run in the candidate's own copy, as a CI runs a pull request's code, and the reading
-  takes `AGENTS.md` from the line, so a check's script or the brief is theirs to name). A record with no such row asks the owner for nothing.
+  takes `AGENTS.md` from the line, so a check's script or the brief is theirs to name). A record with no such row asks root for nothing.
 
 Five outcomes, each with its next party: `Pass` → the next requirement; `Red` → the act ends for that candidate, with the findings (unit 5 tells the
 builder); `Refused` and `TimedOut` → root's card at once (D398: no other answerer is tried; yes passes the check, no (the card's, or the console's refusal) is a red, and a timeout stops the run); `Broken` → asked again
@@ -128,7 +128,7 @@ the run is looked at once more, for a stop or a new candidate, right before the 
 A proof of `Unknown` with conflict paths is never landed: the act ends as a `Red` naming the paths and the line's tip,
 so the builder rebases and submits again. After two such reds in a row (an attempt that ended any other way starts the count again; it is folded from the run’s facts, so a restart keeps it) the way out is spent. The land lease is let go and the run is `Blocked` on `conflict` with the paths, and the decision is asked through
 unit 6 (`IReviews.AskAsync`, with its words for what yes and no do): the line’s `supervisor`, through the work unit’s question with its deadline;
-where nobody supervises, the question waits vacant and its exit reaches the `owner`, the final exit. The question is a bus request the run waits on (`Deciding` names it), never a look: its end wakes the run.
+where nobody supervises, the question waits vacant and its exit reaches the `root`, the final exit. The question is a bus request the run waits on (`Deciding` names it), never a look: its end wakes the run.
 A yes is one more `Red` to the session (the next conflict asks again); anything else is a `Stopped` with the conflict and the answer as its reason,
 and the copy returns. Either fact names the request (the question's) and reads its end, which a restart finds again: no receipt is written, so a kill loses
 nothing. An `Unknown` with no paths (a read git could not make) waits as `git`. The session returns its own copy, and Copies saves what it holds; files nobody committed were told
@@ -148,16 +148,16 @@ a state that says nothing was done is told and performed again at the next reche
 recheck; an uncertain state (broken, timed out: a plugin that cannot read it, its sign-in refused or its host unreachable, answers broken) is told and
 asked again at the recheck, never taken as abandoned. A state refused (what was done was abandoned: a pull request closed unmerged) ends the wait: the
 run is blocked on `abandoned` with the route's words, and the line's supervisor decides as for a spent conflict (`Deciding` names the route's words;
-the owner at the question's exit): a yes sends the builder back to revise and submit again, a new candidate the route performs anew; anything else
+root at the question's exit): a yes sends the builder back to revise and submit again, a new candidate the route performs anew; anything else
 stops the run with the route's words. While the decision waits, the recheck still reads the line, so a change merged by hand lands the run and
 withdraws the question. `Landed` is written on Copies' proof alone, never on the route's word.
 
 ## Rows
 
 Kind `landing`, one per open landing and one per landing finished in the last day: Title `delivery.landing.title` ("Landing · attempt {attempt}"), Detail `delivery.landing.commit`; State Working
-(Prove, Land under way), Waiting (a requirement's answer or a lease, with its place), NeedsYou (an owner
+(Prove, Land under way), Waiting (a requirement's answer or a lease, with its place), NeedsYou (an root
 requirement, a spent conflict or an abandoned route, each a decision), Done, Failed (stopped); `WaitsOn`, `Since`, `Deadline` from the judge; acts `stop` (confirm) while a candidate is in hand
-(Prove, Land): the owner's stop sends it back to the session as a `Red` (`stopped`), ending what proves or lands it and withdrawing what it asked (a red clears the open
+(Prove, Land): root’s stop sends it back to the session as a `Red` (`stopped`), ending what proves or lands it and withdrawing what it asked (a red clears the open
 ask); only the line's stop ends a landing (`StopAsync`). The last look before the line is written (`Standing`) and the merge's checks both find such a red and land
 nothing. A landing stopped with nothing delivered is Off, not Failed. Children: one
 row per requirement (kind `requirement`), each with its outcome and evidence (which agent and tier read it, which check
@@ -172,7 +172,7 @@ each requirement a command check answered, a row of kind `output` (a `well` of t
    same tree reuses the verdict.
 3. A reading's `RED` returns findings; a refusal goes to root, whose refusal stops it.
 4. A clean replay on a moved line keeps the reading; a changed patch is read again.
-5. A conflict on landing goes back to the builder with the paths and asks no owner; once two rebases in a row are spent the supervisor (the owner at its
+5. A conflict on landing goes back to the builder with the paths and asks no root; once two rebases in a row are spent the supervisor (root at its
    question's exit) is asked with what yes and no do: a yes gives another try, a no stops the run; nothing lands. A line that moved gets its merge proved again, and a red there does not land. A generated
    file that differs neither blocks nor conflicts.
 6. A restart in Prove closes the open ask as broken and asks again; a restart in Land ends with one landing and one
@@ -185,8 +185,8 @@ each requirement a command check answered, a row of kind `output` (a `well` of t
    (`MergeToLineAsync`, `PushAsync`), with `LandAsync` as the only way a candidate arrives: behaviours 1, 5, 6 (land), 7.
 2. Prove (landed): the checks, a reading through the seat and `IInquirer`, the five outcomes and their next parties: behaviours 2, 3, 4,
    6 (prove). Prove works in a copy of its own at the candidate (`prove/<run>`), never the builder's; the reader starts in
-   Agents' read mode. Unit 6 stands behind the `IReviews` port (the role's holder, and whether the owner is asked): its
-   default answers nobody and never asks the owner, until unit 6 implements it.
+   Agents' read mode. Unit 6 stands behind the `IReviews` port (the role's holder, and whether root is asked): its
+   default answers nobody and never asks root, until unit 6 implements it.
 
 M1 needs units 5 and 6 beside it: unit 6 turns an ask into a quest and answers who holds a role; unit 5 starts the
 builder on the run's copy, submits its commit, and carries a red's findings back to it.

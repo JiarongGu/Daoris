@@ -3,7 +3,7 @@ using Daoris.Kernel.Rows;
 namespace Daoris.Views;
 
 /// <summary>One section of a region: the rows chosen for it, in order, a note the section itself carries (how many are not shown) and the acts it offers.</summary>
-/// <summary>`State` is the section's own (the sections that wait on the owner are NeedsYou while they hold anything, so the window colours them without reading an id), and `Draw`, where set, is the shape its members are drawn in here.
+/// <summary>`State` is the section's own (the sections that wait on root are NeedsYou while they hold anything, so the window colours them without reading an id), and `Draw`, where set, is the shape its members are drawn in here.
 /// `Lead` is the rows that stand first in the section and are none of its members (the composer that adds one), so the count the section states is its members'.
 /// A section with an `Opens` is a link to that place: it states its count and draws no rows. A section with a `Fold` (`fold` closed, `fold-open` open) is drawn as a fold whose
 /// line shows its members' values; the section row carries it as its `Class`. `Args` are the arguments its title takes beside its count (the repository a rail card is about).</summary>
@@ -12,7 +12,7 @@ public sealed record Section(string Id, string Title, IReadOnlyList<string> Memb
 /// <summary>A region of a place (`region/side`, `region/main`, `region/composer`): its sections, and rows that stand directly in it. The window's template maps a region to a slot. `Title` is its words where the window reads them (the rail's cards tab).</summary>
 public sealed record Region(string Id, IReadOnlyList<Section> Sections, IReadOnlyList<string> Own, string? Title = null);
 
-/// <summary>A place: its root row, its regions, what the shell around every place says (what waits on the owner, what moves, how many accounts there are) and, for the
+/// <summary>A place: its root row, its regions, what the shell around every place says (what waits on root, what moves, how many accounts there are) and, for the
 /// conversations it lists, the place each opens and the activity it belongs to (a line's transcript belongs to Home, whose side lists the conversations).</summary>
 public sealed record Layout(string Root, string Title, IReadOnlyList<Region> Regions, int Waiting, int Moving, int Accounts, IReadOnlyDictionary<string, string> Opens, string Belongs, string? Greeting = null, IReadOnlyDictionary<string, string>? TitleArgs = null)
 {
@@ -73,7 +73,7 @@ public static class Places
     static Section Of(string id, string title, IReadOnlyList<Row> rows, Shape? draw = null, bool waits = false) =>
         new(id, title, Ids(rows), State: waits && rows.Count > 0 ? RowState.NeedsYou : RowState.Idle, Draw: draw);
 
-    /// <summary>The conversations, from the one selection Home reads too: what needs the owner, what moves, what ended since the owner left, and the earlier ones;
+    /// <summary>The conversations, from the one selection Home reads too: what needs root, what moves, what ended since root left, and the earlier ones;
     /// only the sections that hold something, and where none does one section that says there is no conversation yet.</summary>
     static Region SideOf(HomePlace.Chosen chosen, IReadOnlyCollection<Row> rows)
     {
@@ -119,7 +119,7 @@ public static class Places
         [.. rows.Where(r => r.Shape == Shape.Setting && r.Kind is "setting" or "preference" && r.Subject == domain).OrderBy(r => r.Id, StringComparer.Ordinal)];
 
     /// <summary>Settings, a list and a page: the side lists the domains as links with how many settings each holds, and the page is one domain. The policy's acts stand in
-    /// folds by the effect each holds (the owner's open, the others closed), then the one list of the statements, where there are any; the machine's settings in one open
+    /// folds by the effect each holds (root's open, the others closed), then the one list of the statements, where there are any; the machine's settings in one open
     /// fold. Each fold line shows its values.</summary>
     static (Region Side, IReadOnlyList<Section> Main) SettingsPlace(string domain, IReadOnlyCollection<Row> rows)
     {
@@ -133,7 +133,7 @@ public static class Places
             "risk" when unreadable.Count > 0 => [new Section("section/settings-unreadable", DomainTitle(domain), Ids(unreadable), State: RowState.Failed)],   // the record cannot be read: its reason, not folds that hold nothing
             "risk" =>
             [
-                new Section("section/settings-owner", "views.settings.risk.owner", Ids(mine.Where(r => r.Class == "owner")), Fold: "fold-open"),
+                new Section("section/settings-root", "views.settings.risk.root", Ids(mine.Where(r => r.Class == "root")), Fold: "fold-open"),
                 new Section("section/settings-role", "views.settings.risk.role", Ids(mine.Where(r => r.Class?.StartsWith("role:", StringComparison.Ordinal) == true)), Fold: "fold"),
                 new Section("section/settings-none", "views.settings.risk.none", Ids(mine.Where(r => r.Class == "none")), Fold: "fold"),
                 .. rules.Count > 0 ? [new Section("section/settings-rules", "views.settings.risk.rules", Ids(rules))] : Array.Empty<Section>(),
@@ -144,7 +144,7 @@ public static class Places
         return (side, sections);
     }
 
-    /// <summary>The place's layout; `seen` is the owner's seen mark (Home's "finished since you left") and `tail` how many story entries a line's panel shows.</summary>
+    /// <summary>The place's layout; `seen` is root's seen mark (Home's "finished since you left") and `tail` how many story entries a line's panel shows.</summary>
     public static Layout Of(string place, IReadOnlyCollection<Row> rows, DateTimeOffset seen, int tail)
     {
         IReadOnlyList<string> Own(string id) => Ids(rows.Where(r => r.Id == id));
@@ -168,7 +168,7 @@ public static class Places
         if (place.StartsWith(RepositoryPrefix, StringComparison.Ordinal))
         {
             // A repository's set-up: its settings in the order its source gives them, the plan (the row that applies it, then its changes), what stops it, what
-            // the owner accepts, and what Apply did. A plan's row says which it is by its class.
+            // root accepts, and what Apply did. A plan's row says which it is by its class.
             var name = place[RepositoryPrefix.Length..];
             IReadOnlyList<string> Mine(string kind, params string[] of) =>
                 Ids(rows.Where(r => r.Kind == kind && r.Subject == name && (of.Length == 0 || of.Contains(r.Class)) && r.Id.Count(c => c == '/') == 2).OrderBy(r => r.Id, StringComparer.Ordinal));
@@ -191,7 +191,7 @@ public static class Places
                 return Place("home", "views.place.home",
                 [
                     .. started.Any(s => s.State != RowState.Done) ? [new Section("section/get-started", "views.home.get-started", Ids(started))] : Array.Empty<Section>(),
-                    // What waits on the owner (a Get started step that does among it, as the strip counts) is drawn as decision cards, what moves and what finished as lines.
+                    // What waits on root (a Get started step that does among it, as the strip counts) is drawn as decision cards, what moves and what finished as lines.
                     Of(HomePlace.Waiting, "views.home.waiting", chosen.Owing, Shape.Card, waits: true),
                     Of(HomePlace.Moving, "views.home.moving", chosen.Moving),
                     Of(HomePlace.Finished, "views.home.finished", chosen.Finished) with { Acts = chosen.Finished.Count > 0 ? CaughtUp : null },
@@ -213,7 +213,7 @@ public static class Places
                 var earlier = Math.Max(0, story.Count - tail);
                 // The line's landing is one row among its story, at the time it began (a landing's Since is its start): it names its line by Subject, the key a line
                 // is published under, so no wording joins them. Its requirements (the checks, the reader, each with state, findings and the tier that ran) stand under it as its children.
-                // What waited on the owner and is settled stands where it arose; what still waits is pinned above the composer, the oldest first.
+                // What waited on root and is settled stands where it arose; what still waits is pinned above the composer, the oldest first.
                 var mine = chosen.Opens.Where(o => o.Value == place).Select(o => o.Key).ToHashSet();
                 var cards = rows.Where(r => r.Shape == Shape.Card && mine.Contains(r.Id)).ToList();
                 // An ask stands once, where it was asked: settled, as its question (an agent's ask folded with its answer, a decision card) with the requests it opened
@@ -240,15 +240,15 @@ public static class Places
         }
     }
 
-    /// <summary>The story with its digest at the read mark: where the owner left (the window's one seen mark, not one per session), a row that counts what happened since
-    /// by the class the units gave each entry (the owner's own words and acts and what has no class are not counted), each line about the line (Subject) and naming the first
-    /// entry of its class as its child, which the window brings into view. None when the owner never left, or nothing stands before or after the mark. No model, no wording
+    /// <summary>The story with its digest at the read mark: where root left (the window's one seen mark, not one per session), a row that counts what happened since
+    /// by the class the units gave each entry (root's own words and acts and what has no class are not counted), each line about the line (Subject) and naming the first
+    /// entry of its class as its child, which the window brings into view. None when root never left, or nothing stands before or after the mark. No model, no wording
     /// of its own beyond the counted classes.</summary>
     static (IReadOnlyList<string> Members, IReadOnlyList<Row> Digest) Digested(string line, IReadOnlyList<Row> told, DateTimeOffset seen)
     {
         var at = told.TakeWhile(r => At(r) <= seen).Count();
         if (seen == DateTimeOffset.MinValue || at == 0 || at == told.Count) return (Ids(told), []);
-        var since = told.Skip(at).Where(r => r.Class is not (null or "owner")).GroupBy(r => r.Class!).ToList();
+        var since = told.Skip(at).Where(r => r.Class is not (null or "root")).GroupBy(r => r.Class!).ToList();
         if (since.Count == 0) return (Ids(told), []);
         var when = new Evidence("measured", told.Skip(at).Max(At), null);
         var lines = since.Select(g => new Row($"digest/{line}/{g.Key}", "digest", 1, Text.Of($"views.digest.{g.Key}", new Dictionary<string, string> { ["count"] = g.Count().ToString(System.Globalization.CultureInfo.InvariantCulture) }),

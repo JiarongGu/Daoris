@@ -16,7 +16,7 @@ import "./transcript.css";
 /// prose at the reading size, a fold that counts a burst of tool runs and opens in place, or a step rule where the work moved.
 export function Entry({ row }: { row: Row }) {
   switch (row.shape) {
-    case "SaidOwner": return <Box className="said-owner" data={row.id}><Paragraph lines>{show(row.title)}</Paragraph></Box>;
+    case "SaidRoot": return <Box className="said-root" data={row.id}><Paragraph lines>{show(row.title)}</Paragraph></Box>;
     case "SaidAgent":
       return (
         <Box as="article" className="said-agent" data={row.id}>

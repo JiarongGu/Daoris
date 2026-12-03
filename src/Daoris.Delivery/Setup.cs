@@ -11,7 +11,7 @@ using LibGit2Sharp;
 namespace Daoris.Delivery;
 
 /// <summary>Where a set-up value comes from: the repository (its `daoris.json`, or its `daoris.lock` for the doctrine), the machine's casting (a role's,
-/// at its own place or a wider one), Daoris's default, or the owner's choice that Apply writes.</summary>
+/// at its own place or a wider one), Daoris's default, or root's choice that Apply writes.</summary>
 public enum Source { Declared, Cast, Default, Chosen }
 
 /// <summary>One value of a repository's set-up, as text (a list is one item a line; a role `agent/account`, or
@@ -55,14 +55,14 @@ public sealed record PlannedCast(string Role, Seat? Before, Seat? After, bool Re
 /// <summary>What a plan warns of: a short title, and why, with where it leads.</summary>
 
 /// <summary>The plan of one repository's set-up: the values, the files and the casting rows it writes, what stops it, the tip it was read at and the
-/// repository's place; what it warns of (it never stops it: the owner decides), the message of the commit it makes and who it commits as (`Author`, the repository's own identity else Daoris's). `Digest` binds an Apply to the plan it
+/// repository's place; what it warns of (it never stops it: root decides), the message of the commit it makes and who it commits as (`Author`, the repository's own identity else Daoris's). `Digest` binds an Apply to the plan it
 /// was shown: the line's tip, each file's text after, each casting row.</summary>
 public sealed record SetupPlan(string Line, bool Push, bool Adopt, IReadOnlyList<Choice> Choices, IReadOnlyList<PlannedFile> Files, IReadOnlyList<PlannedCast> Casts,
     IReadOnlyList<Words> Stops, string? Head, string Place, string Message)
 {
     public string? Author { get; init; }
 
-    /// <summary>What the plan warns of and never stops: the owner decides.</summary>
+    /// <summary>What the plan warns of and never stops: root decides.</summary>
     public IReadOnlyList<Words> Warns { get; init; } = [];
 
     /// <summary>Apply is offered only when something changes and nothing stops it.</summary>
@@ -73,7 +73,7 @@ public sealed record SetupPlan(string Line, bool Push, bool Adopt, IReadOnlyList
 }
 
 /// <summary>A repository's set-up (`docs/rebuild/16-setup.md`): the choices of how its work lands read from its `daoris.json` and who drives it from the
-/// machine's casting, over the owner's draft; the plan of what changes (computed, nothing written); and Apply's steps: the declaration, the doctrine, one
+/// machine's casting, over root's draft; the plan of what changes (computed, nothing written); and Apply's steps: the declaration, the doctrine, one
 /// commit on the line, the push where chosen, and the casting rows through its port.</summary>
 public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationToken, Task> push, ISeats seats)
 {

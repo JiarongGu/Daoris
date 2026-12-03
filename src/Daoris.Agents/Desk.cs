@@ -36,7 +36,7 @@ internal static class DeskWords
 /// as, and whether anything was asked. The desk reads the accounts itself.</summary>
 public sealed record Machine(IReadOnlyList<string> Repositories, IReadOnlyList<string> NotSetUp, IReadOnlyList<string> Uncast, bool Asked);
 
-/// <summary>What a turn of hers is, as her tools are handed it: the owner's words that began it, who said them, and the agent that answers it.</summary>
+/// <summary>What a turn of hers is, as her tools are handed it: root's words that began it, who said them, and the agent that answers it.</summary>
 public sealed record DeskTurn(string Words, Actor By, string Agent);
 
 /// <summary>Her session and her agent's conversation, kept in the desk's state folder (`session.json`), never the agent's working directory: the id is hers across restarts, the conversation resumed while the same agent is cast.</summary>
@@ -48,14 +48,12 @@ sealed record DeskSession(string Id, string? Agent, string? Account, string? Con
 public sealed record DeskOptions(string Folder, IActors Actors, Func<Actor, DeskTurn, IReadOnlyList<Tool>> Tools, Func<Machine> Machine, Func<Seat?>? Cast = null,
     Func<PermissionAsk, Actor, Seat, CancellationToken, Task<PermissionVerdict>>? Permit = null)
 {
-    /// <summary>Where her kept session lives (the working folder where none is given); `Taken` says an id is a session of the ledger's, which she never takes (a new one begins); `Log` is the host's.</summary>
+    /// <summary>Where her kept session lives (the working folder where none is given).</summary>
     public string? State { get; init; }
-    public Func<string, bool>? Taken { get; init; }
-    public Action<string>? Log { get; init; }
 }
 
-/// <summary>The Daoris assistant's place (`17-assistant.md`; the code keeps the desk's name): the owner's conversation with one agent cast as the `assistant` role at
-/// the machine. The conversation is an `Agent` actor of that role, started by the owner, minted at each start in her one stable session (`session.json` in her folder keeps its id and her agent's conversation, which a restart resumes); the tools it is served act when called, and its harness runs
+/// <summary>The Daoris assistant's place (`17-assistant.md`; the code keeps the desk's name): root's conversation with one agent cast as the `assistant` role at
+/// the machine. The conversation is an `Agent` actor of that role, started by root, minted at each start in her one stable session (`session.json` in her folder keeps its id and her agent's conversation, which a restart resumes); the tools it is served act when called, and its harness runs
 /// in the mode its row says (`own` where none), its permission asks answered by the one ruler the host hands it. It also judges *Get started* (`start/1` to `start/5`: an
 /// account signed in, a repository, set up, its builder cast, an ask), the floor that needs no model. Each turn says which tier ran. Her story rows live in this process.</summary>
 public sealed class Desk : IRowSource, IDisposable
@@ -109,7 +107,7 @@ public sealed class Desk : IRowSource, IDisposable
         }
     }
 
-    /// <summary>A press is answered only where the channel it came through stood for the owner (`By`); the only one is the owner's words.</summary>
+    /// <summary>A press is answered only where the channel it came through stood for root (`By`); the only one is root's words.</summary>
     public Task<Answer> PressAsync(Press press, CancellationToken ct)
     {
         if (press.By is not { } by) return Task.FromResult(Refuse(DeskWords.RefusedPermission));   // the press came through Views, which asked for `operate` of its caller
@@ -128,7 +126,7 @@ public sealed class Desk : IRowSource, IDisposable
         else conversation ??= kept.Conversation;
         var actor = speaker ??= o.Actors.Mint(ActorKind.Agent, by, new ActorScope(Role: Role, Session: kept.Id, Agent: who.Agent));
         (turning, tier, turnStart) = (true, null, story.Count);   // a new turn's rows carry no tier until this turn's is reported
-        story.Add(Said(Shape.SaidOwner, Text.Written(words), null, "owner"));
+        story.Add(Said(Shape.SaidRoot, Text.Written(words), null, "root"));
         var place = PlaceOf(press.Payload);
         Func<bool, string> prompt = fresh => (fresh ? Brief() + "\n\n" : "") + Prompt(place, words);
         feed.Refresh();
@@ -144,17 +142,15 @@ public sealed class Desk : IRowSource, IDisposable
     static bool Printable(char c) => c is not ('"' or '\\') && (c == ' ' || char.GetUnicodeCategory(c) is not (System.Globalization.UnicodeCategory.Control or System.Globalization.UnicodeCategory.Format or System.Globalization.UnicodeCategory.LineSeparator
         or System.Globalization.UnicodeCategory.ParagraphSeparator or System.Globalization.UnicodeCategory.SpaceSeparator or System.Globalization.UnicodeCategory.PrivateUse or System.Globalization.UnicodeCategory.Surrogate or System.Globalization.UnicodeCategory.OtherNotAssigned));
 
-    /// <summary>The turn's prompt: the place the owner is looking at, quoted, where there is one, then their words, so "this repository" needs no name.</summary>
-    static string Prompt(string? place, string words) => place is null ? words : $"(The owner's window is showing the place \"{place}\".)\n{words}";
+    /// <summary>The turn's prompt: the place root is looking at, quoted, where there is one, then their words, so "this repository" needs no name.</summary>
+    static string Prompt(string? place, string words) => place is null ? words : $"(Root's window is showing the place \"{place}\".)\n{words}";
 
     /// <summary>One turn of the desk's agent: its words as they come, each message a row with the agent and the tier that ran; a turn that fails says so.</summary>
-    /// <summary>Her kept session, or a new one where none is kept or its id is a session of the ledger's (the host log says so).</summary>
+    /// <summary>Her kept session, or a new one where none is kept.</summary>
     DeskSession Loaded()
     {
         var read = store.Read<DeskSession>("session");
-        if (read is not null && o.Taken?.Invoke(read.Id) != true) return read;
-        if (read is not null) o.Log?.Invoke($"the assistant's kept session {read.Id} is a session of the ledger's: a new one begins");
-        return new DeskSession("s-" + Guid.NewGuid().ToString("N")[..8], null, null, null);
+        return read ?? new DeskSession("s-" + Guid.NewGuid().ToString("N")[..8], null, null, null);
     }
 
     void Keep(DeskSession now) => store.Write("session", kept = now);
@@ -262,12 +258,12 @@ public sealed class Desk : IRowSource, IDisposable
     {
         var m = o.Machine();
         static string Listed(IEnumerable<string> names) => string.Join(", ", names.DefaultIfEmpty("none"));
-        return "You are the Daoris assistant, which runs AI coding agents for its owner on this machine. You help the owner add repositories and accounts, set a "
+        return "You are the Daoris assistant, which runs AI coding agents for its root on this machine. You help root add repositories and accounts, set a "
             + "repository up and change its settings by calling your tools: each does what it says at once, and answers with what was done or why it was refused. Do only "
             + "what they asked for. To answer how something is set up (who builds or reviews where, its checks, the accounts), call your read_ tools first: they change nothing. "
             + "Work on a repository's files is a session opened there: call open_session with the repository, a title and a brief (what is wanted and the context it needs); it answers at once, and how the session ended you read later with read_sessions, for nothing wakes you. "
-            + "Changing configuration asks the owner the first time: where it is refused, say so and do not try again. You may tidy rules with set_rule and remove_rule, never leaving a role looser than you are yourself. "
-            + "The first account is added in the Studio's form, never by you. Answer briefly, in the owner's language.\n"
+            + "Changing configuration asks root the first time: where it is refused, say so and do not try again. You may tidy rules with set_rule and remove_rule, never leaving a role looser than you are yourself. "
+            + "The first account is added in the Studio's form, never by you. Answer briefly, in root's language.\n"
             + $"Accounts: {Listed(accounts.List().Select(a => $"{a.Name} ({a.Agent.Value}, {a.State})"))}.\nRepositories: {Listed(m.Repositories)}.\n"
             + $"Not set up: {Listed(m.NotSetUp)}. Builder not cast: {Listed(m.Uncast)}. Asked anything yet: {(m.Asked ? "yes" : "no")}.";
     }
@@ -276,7 +272,7 @@ public sealed class Desk : IRowSource, IDisposable
         new($"desk/{story.Count + 1:D4}", RowKind, 0, words, who is null ? null : new Text(new Words(tier is null ? DeskWords.WhoUntold : DeskWords.Who, null, new Dictionary<string, Words> { ["by"] = Actors.Worded(ActorKind.Agent, Role, agent: who.Agent) }), null),
             RowState.Idle, null, clock.Now, null, [], new Evidence("said", clock.Now, shape == Shape.SaidAgent ? tier : null), [], shape, Class: @class);
 
-    /// <summary>The steps in order, as of this reading: each done, the first not done the next (it needs the owner), the rest to come; each opens the screen that does it.</summary>
+    /// <summary>The steps in order, as of this reading: each done, the first not done the next (it needs root), the rest to come; each opens the screen that does it.</summary>
     IEnumerable<Row> Started()
     {
         var m = o.Machine();

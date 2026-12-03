@@ -4,7 +4,7 @@ using Daoris.Kernel.Rows;
 
 namespace Daoris.Lines;
 
-/// <summary>A line's story as rows (kind `story`, id `story/&lt;line&gt;/&lt;n&gt;`, `n` the fact's place in the log, so an id never moves): one row for each fact the owner
+/// <summary>A line's story as rows (kind `story`, id `story/&lt;line&gt;/&lt;n&gt;`, `n` the fact's place in the log, so an id never moves): one row for each fact root
 /// reads, at the moment the fact was written, Idle (nothing in a story is waited on). Which stand under a line and in what order is the window's to choose.</summary>
 internal static class StoryRows
 {
@@ -16,7 +16,7 @@ internal static class StoryRows
     {
         var agents = new Dictionary<int, string>();
         var tiers = new Dictionary<int, string>();
-        var newest = facts.Select((f, n) => (f.Fact, n)).LastOrDefault(f => f.Fact is TurnEnded).n;   // the turn the owner reads whole; the earlier ones are one line each
+        var newest = facts.Select((f, n) => (f.Fact, n)).LastOrDefault(f => f.Fact is TurnEnded).n;   // the turn root reads whole; the earlier ones are one line each
         // A word stands as it is now: taken back, it says so and never what it would have said; changed, it says what was told.
         var taken = facts.Select(f => f.Fact).OfType<Withdrawn>().Select(w => w.Word).ToHashSet();
         var now = new Dictionary<int, string>();
@@ -30,9 +30,9 @@ internal static class StoryRows
             else if (fact is Said changed && now.TryGetValue(changed.Word, out var words)) fact = changed with { Words = words };
             var (title, detail) = Entry(line, sessionTitle, fact);
             if (title is null) continue;
-            // An agent's words (or any other speaker's) name who spoke and the tier that ran; the owner's are the owner's; the rest of the story is steps and short lines.
+            // An agent's words (or any other speaker's) name who spoke and the tier that ran; root's are root's; the rest of the story is steps and short lines.
             var turn = fact as TurnEnded;
-            var shape = fact switch { Said { By: LinesOptions.Owner } => Shape.SaidOwner, Said => Shape.SaidAgent, TurnEnded => Shape.SaidAgent, _ => Shape.Rule };
+            var shape = fact switch { Said { By: LinesOptions.Root } => Shape.SaidRoot, Said => Shape.SaidAgent, TurnEnded => Shape.SaidAgent, _ => Shape.Rule };
             if (fact is Said { By: "lines", Key: { } nudge })
             {
                 // Daoris's nudge is one line in the reader's language that says what it reminded the builder of, opening to the words it was told, as written.
@@ -46,7 +46,7 @@ internal static class StoryRows
             var evidence = new Evidence("read", at, turn is not null ? tiers.GetValueOrDefault(turn.Part) : null);
             if (turn is not null && i != newest)
             {
-                // An ended turn is one line that opens to what the agent said; a failure, the owner's words, a closing word, an outside effect and a part's boundary are never folded.
+                // An ended turn is one line that opens to what the agent said; a failure, root's words, a closing word, an outside effect and a part's boundary are never folded.
                 var inside = $"said/{line}/{number}";
                 yield return new Row($"story/{line}/{number}", StoryKind, 0, Text.Written(FirstLine(turn.Last)), detail, RowState.Idle, null, at, null, [], evidence, [inside], Shape.Fold, Class: Class(fact));
                 yield return new Row(inside, StoryKind, 0, title, detail, RowState.Idle, null, at, null, [], evidence, [], Shape.SaidAgent);
@@ -68,7 +68,7 @@ internal static class StoryRows
             var call = c.Call!;
             var title = call.Verdict is not { } verdict ? Say(LinesWords.CallTool, ("tool", call.Tool), ("words", FirstLine(call.Asked)))
                 : new Text(new Words(call.Asked.Length == 0 ? LinesWords.CallPermissionBare : LinesWords.CallPermission, new Dictionary<string, string> { ["tool"] = call.Tool, ["paths"] = FirstLine(call.Asked) },
-                    new Dictionary<string, Words> { ["verdict"] = verdict.StartsWith("role:", StringComparison.Ordinal) ? new Words(LinesWords.VerdictRole, null, new Dictionary<string, Words> { ["role"] = Wording.Role(verdict[5..]) }) : new Words(LinesWords.VerdictOwner) }), null);
+                    new Dictionary<string, Words> { ["verdict"] = verdict.StartsWith("role:", StringComparison.Ordinal) ? new Words(LinesWords.VerdictRole, null, new Dictionary<string, Words> { ["role"] = Wording.Role(verdict[5..]) }) : new Words(LinesWords.VerdictRoot) }), null);
             var own = call.Verdict is null && OwnTools.Names.Contains(call.Tool);
             var detail = call.Reason is { } reason ? Say(reason)   // refused by Daoris with nobody asked
                 : call.Why is { } why ? new Text(why, null)   // refused by the copy, in its own words
@@ -90,7 +90,7 @@ internal static class StoryRows
         PartOpened p => (Say(LinesWords.StoryPartOpened, ("agent", p.Agent), ("account", p.Account)), null),
         // A red Delivery relays: what is red in words (a check by its name, and that the line's declaration runs it where the candidate moved it), its output under it
         // as written; where the rest of it is in a file, an ellipsis (the file is the builder's alone).
-        Said { By: "delivery", Red: Daoris.Delivery.Delivery.OwnerStop } => (Say(LinesWords.StoryRedStopped), null),   // the owner's own press: the catalogue's words, no English of Daoris's
+        Said { By: "delivery", Red: Daoris.Delivery.Delivery.RootStop } => (Say(LinesWords.StoryRedStopped), null),   // root's own press: the catalogue's words, no English of Daoris's
         Said { By: "delivery", Red: { } red } s => (Text.Written(Cut((s.Words.StartsWith(red + IsRed, StringComparison.Ordinal) ? s.Words[(red.Length + IsRed.Length)..] : s.Words).Replace(CheckMoved, "", StringComparison.Ordinal) + (s.Rest is null ? "" : "…"))),
             red switch { _ when s.Key?.EndsWith(":review", StringComparison.Ordinal) == true => Say(LinesWords.StoryRedReview, ("review", red)), "conflict" => Say(LinesWords.StoryRedConflict), "route" => Say(LinesWords.StoryRedRoute),
                 _ => Say(s.Key?.EndsWith(":moved", StringComparison.Ordinal) == true ? LinesWords.StoryRedCheckMoved : LinesWords.StoryRedCheck, ("check", red)) }),
@@ -112,18 +112,18 @@ internal static class StoryRows
     public const string IsRed = " is red: ";
 
     /// <summary>What the builder is told after a red of a check its candidate moved; the story says it in the catalogue's words (`lines.story.red.check-moved`) instead.</summary>
-    public const string CheckMoved = "\n\nThe check runs as the line declares it; your change to it in daoris.json takes effect only once the owner moves it on the line.";
+    public const string CheckMoved = "\n\nThe check runs as the line declares it; your change to it in daoris.json takes effect only once root moves it on the line.";
 
-    /// <summary>A speaker of a line's story as the one wording of an actor says it: the owner, else an agent of that name on the line.</summary>
-    static Words Speaker(string line, string by) => by == LinesOptions.Owner ? Kernel.Actors.Worded(ActorKind.Owner) : Kernel.Actors.Worded(ActorKind.Agent, by, true);
+    /// <summary>A speaker of a line's story as the one wording of an actor says it: root, else an agent of that name on the line.</summary>
+    static Words Speaker(string line, string by) => by == LinesOptions.Root ? Kernel.Actors.Worded(ActorKind.Root) : Kernel.Actors.Worded(ActorKind.Agent, by, true);
 
-    /// <summary>A word the owner took back, as its story entry stands in for it.</summary>
+    /// <summary>A word root took back, as its story entry stands in for it.</summary>
     sealed record TakenBack : LineFact;
 
-    /// <summary>What a story entry is among its kind, which the window counts by: the owner's words and acts, an agent's turn, a part's boundary, an outside effect, a failure, or a closing word.</summary>
+    /// <summary>What a story entry is among its kind, which the window counts by: root's words and acts, an agent's turn, a part's boundary, an outside effect, a failure, or a closing word.</summary>
     static string? Class(LineFact fact) => fact switch
     {
-        Said { By: LinesOptions.Owner } or TurnStopped or Finishing or TakenBack => "owner",
+        Said { By: LinesOptions.Root } or TurnStopped or Finishing or TakenBack => "root",
         Said => "said",
         TurnEnded => "turn",
         PartOpened or PartEnded { How: "Done" or "Cancelled" } => "part",

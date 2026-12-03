@@ -5,12 +5,12 @@ using Daoris.Kernel.Rows;
 
 namespace Daoris.Host;
 
-/// <summary>The owner's three composers and what they pick from, as rows: `composer/ask` (children: the registered repositories, kind `repository`, which this
+/// <summary>Root's three composers and what they pick from, as rows: `composer/ask` (children: the registered repositories, kind `repository`, which this
 /// source also publishes from `repositories.json`), `composer/repository` and `composer/account` (children: the agents the window can sign in (not a kind signed in by a key),
 /// kind `choice`). A press with its words as payload (a pick as the id of the choice row) runs the very verb of the command line (`open`, `repo add`, `account add --machine`) through
-/// <see cref="Verbs"/> as the owner, so the host stays the one place each is judged; a refusal comes back as its words. Views has already refused any press that
-/// is not the owner's.</summary>
-sealed class OwnerRows : IRowSource
+/// <see cref="Verbs"/> as root, so the host stays the one place each is judged; a refusal comes back as its words. Views has already refused any press that
+/// is not root's.</summary>
+sealed class RootRows : IRowSource
 {
     public const string ComposerKind = "composer", OpenFolder = "open-folder";
 
@@ -21,7 +21,7 @@ sealed class OwnerRows : IRowSource
     readonly DateTimeOffset start;
     readonly RowFeed feed;
 
-    public OwnerRows(Home home, Units units, Verbs verbs, Daoris.Kernel.IClock clock, Action<string>? openFolder = null)
+    public RootRows(Home home, Units units, Verbs verbs, Daoris.Kernel.IClock clock, Action<string>? openFolder = null)
     {
         (this.home, this.units, this.verbs, this.openFolder, start) = (home, units, verbs, openFolder, clock.Now);
         feed = new(start.ToUnixTimeMilliseconds(), Build);

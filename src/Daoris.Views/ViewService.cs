@@ -5,7 +5,7 @@ namespace Daoris.Views;
 
 /// <summary>The views service: it merges the units' row sources into one picture and composes a place from it for the window's module.
 /// It judges nothing. A press gets its actor from the seat it came through and goes to the unit that published the row.
-/// What it keeps: the owner's seen mark, the moment the window last closed (durable, which "finished since you left" reads), and in memory only the window's standing (in front or
+/// What it keeps: root's seen mark, the moment the window last closed (durable, which "finished since you left" reads), and in memory only the window's standing (in front or
 /// behind, as the desktop says; unknown until it does), the place shown, which waits were noticed and which shown, and the places a click on a notice asked to open.</summary>
 public sealed class ViewService : IDisposable
 {
@@ -34,7 +34,7 @@ public sealed class ViewService : IDisposable
         this.permits = permits;
         this.words = words;
         announcer = new Announcer(words);
-        this.sources = [.. sources, new Preferences(folder, clock)];   // the owner's window preferences are this unit's own
+        this.sources = [.. sources, new Preferences(folder, clock)];   // root's window preferences are this unit's own
         this.clock = clock;
         this.log = log;
         Directory.CreateDirectory(folder);
@@ -72,7 +72,7 @@ public sealed class ViewService : IDisposable
     /// <summary>Completes when some unit's rows next change.</summary>
     internal Task Changed() { lock (gate) return pulse.Task; }
 
-    /// <summary>What shows the owner a wait outside the window: the desktop's notice and taskbar count. None in a host without a window.</summary>
+    /// <summary>What shows root a wait outside the window: the desktop's notice and taskbar count. None in a host without a window.</summary>
     public IOutside? Outside { get; set; }
 
     /// <summary>The window came in front or went behind (the desktop says, as the window is activated and deactivated); only a change is a pulse.</summary>
@@ -91,7 +91,7 @@ public sealed class ViewService : IDisposable
 
     internal IReadOnlyList<string> TakeGoes() { lock (gate) { var taken = goes.ToArray(); goes.Clear(); return taken; } }
 
-    /// <summary>Judges the waits on the owner against the window as it is: raises the notice of each new wait while the window is behind, tells the taskbar the count when
+    /// <summary>Judges the waits on root against the window as it is: raises the notice of each new wait while the window is behind, tells the taskbar the count when
     /// it moved, and answers the waits not yet shown.</summary>
     public Announced Announce()
     {
@@ -107,7 +107,7 @@ public sealed class ViewService : IDisposable
         return step.Said;
     }
 
-    /// <summary>The language of what the window says outside itself: the owner's choice, else the system's. Called with the gate held.</summary>
+    /// <summary>The language of what the window says outside itself: root's choice, else the system's. Called with the gate held.</summary>
     string Language() => known.TryGetValue(Preferences.Language, out var row) && row.Class is "en" or "zh-Hans" ? row.Class : System.Globalization.CultureInfo.CurrentUICulture.Name;
 
     /// <summary>The palette `place` closed: a press on one of its rows goes nowhere any more.</summary>
@@ -166,7 +166,7 @@ public sealed class ViewService : IDisposable
                     foreach (var member in section.Members)
                     {
                         Take(member);
-                        // A conversation opens its session, and the section that says how it is drawn here draws it so (a line that waits on the owner as a decision card).
+                        // A conversation opens its session, and the section that says how it is drawn here draws it so (a line that waits on root as a decision card).
                         if (rows.TryGetValue(member, out var taken))
                             rows[member] = taken with { Shape = section.Draw ?? taken.Shape, Opens = layout.Opens.GetValueOrDefault(member) ?? taken.Opens };
                     }
@@ -203,15 +203,15 @@ public sealed class ViewService : IDisposable
                 var toasts = unshown.Select(w => Make($"announce/{w.Row}", w.Text, [], "announce", Shape.Item, state: RowState.NeedsYou, opens: w.Opens)).ToList();
                 foreach (var toast in toasts) rows[toast.Id] = toast;
                 Put(Make("shell/announced", Text.Of("views.region"), [.. toasts.Select(t => t.Id)], "shell"));
-                // The owner's preferences, which the page applies before it draws any place; they are not an item of the shell the page lists.
+                // Root's preferences, which the page applies before it draws any place; they are not an item of the shell the page lists.
                 var preferences = new[] { Preferences.Theme, Preferences.Language }.Where(known.ContainsKey).ToList();
                 foreach (var id in preferences) Take(id);
                 rows["shell/preferences"] = Make("shell/preferences", Text.Of("views.region"), preferences, "shell");
                 return items;
             }
 
-            // The title strip: the one count in the window of what waits on the owner (a press goes
-            // Home), and a toggle for each of the two regions the owner may show or hide (every place has both). Whether a region is shown is the window's to keep.
+            // The title strip: the one count in the window of what waits on root (a press goes
+            // Home), and a toggle for each of the two regions root may show or hide (every place has both). Whether a region is shown is the window's to keep.
             Row Strip(Layout around)
             {
                 var items = new List<string>();
@@ -240,7 +240,7 @@ public sealed class ViewService : IDisposable
                 press = target with { Payload = target.Payload ?? press.Payload };   // a palette row that carries words (the ask to the desk) presses with them
             }
         if (press is { RowId: "composer/ask", Verb: "ask", Payload: { ValueKind: System.Text.Json.JsonValueKind.Object } asked } && !(asked.TryGetProperty("repo", out var repo) && repo.ValueKind == System.Text.Json.JsonValueKind.String && repo.GetString() is { Length: > 0 }))
-            press = new Press(Places.DeskComposer, "say", asked);   // the owner's words with no repository picked are put to the assistant
+            press = new Press(Places.DeskComposer, "say", asked);   // root's words with no repository picked are put to the assistant
         if (press is { RowId: Places.DeskComposer, Verb: "say" }) lock (gate) press = press with { Payload = Stamped(press.Payload, shown) };
         if (press is { RowId: HomePlace.Finished, Verb: HomePlace.CaughtUpVerb })   // the one press Views answers itself: the seen mark moves to now
         {
@@ -254,7 +254,7 @@ public sealed class ViewService : IDisposable
         return await source.PressAsync(press with { By = by }, ct);   // the unit hears who pressed from the seat, never from the press
     }
 
-    /// <summary>The words of a send to the assistant with the place the window shows set as their `place` (one the sender put there is replaced): she is told where the owner is
+    /// <summary>The words of a send to the assistant with the place the window shows set as their `place` (one the sender put there is replaced): she is told where root is
     /// by the place Views recorded, never by what a page said.</summary>
     static System.Text.Json.JsonElement Stamped(System.Text.Json.JsonElement? payload, string? place)
     {
@@ -263,7 +263,7 @@ public sealed class ViewService : IDisposable
         return System.Text.Json.JsonSerializer.SerializeToElement(kept);
     }
 
-    /// <summary>The moment the owner's window last closed (the minimum when it never has): what "finished since you left" reads.</summary>
+    /// <summary>The moment root's window last closed (the minimum when it never has): what "finished since you left" reads.</summary>
     public DateTimeOffset Since { get { lock (gate) return left; } }
 
     /// <summary>The window closed: the seen mark moves to now.</summary>

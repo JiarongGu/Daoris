@@ -38,7 +38,7 @@ way per job; React and `@shenora/react` are the only runtime dependencies; every
     each greyed where there is nowhere to go.
   - **Centre**: the command centre, a bounded field-like press (VS Code's) that says *Search everything* and prints Ctrl+K; it opens the
     palette. **The title is the bar's alone** (a place's title, a session's own with its state): the strip says no title, so none is said twice.
-  - **Right**: what waits on the owner (◆ and its words in amber, a ghost press that goes Home; *Nothing waits on you* quiet), the sidebar
+  - **Right**: what waits on root (◆ and its words in amber, a ghost press that goes Home; *Nothing waits on you* quiet), the sidebar
     toggle (Ctrl+B: from 64rem it shows or hides the side panel, kept per window; below, it opens the drawer), the rail toggle
     (Ctrl+Alt+B; every place has a rail), then the room for the caption buttons. The window paints minimize, maximize and close
     there itself: the page reserves three slots, reports their rectangles and colours them from its tokens, so the maximize button is
@@ -48,7 +48,7 @@ way per job; React and `@shenora/react` are the only runtime dependencies; every
     caption buttons and the frame's edge follow the theme, light or dark.
   - **Narrow**: under 64rem the waits' words leave for their count; under 45rem the command centre is its glyph alone.
   - **What it takes over** (one way per job): the bar's rail toggle and its menu press (the drawer) move up into it, the side panel's
-    wordmark leaves for the strip's mark, and what waits on the owner leaves the status bar and Home's activity: the strip's is the one
+    wordmark leaves for the strip's mark, and what waits on root leaves the status bar and Home's activity: the strip's is the one
     count in the window (a section states its own count only when it holds some, so *Waiting on you* on Home and in the side states none when nothing waits). The strip is mounted once above every place. Its toggles are pressed when their region is on show at the width the window has. Its words are rows of
     `place/shell` (`shell/strip`: the count, the toggles the place offers); the page draws them, and keeps per window only
     whether a region is shown, as it keeps the rail's.
@@ -71,8 +71,8 @@ way per job; React and `@shenora/react` are the only runtime dependencies; every
   | **Agents** | every actor working for this line (builder parts, readers, holders, panel members, plugins): agent and maker, account, the tier that ran, its state now (thinking, in a tool, waiting on a permission, limited until, ended), elapsed, *Open* its output, *Stop* where offered | Lines, Delivery, Work, Agents, Kernel's held processes |
   | **Progress** | the requirements as a checklist (mark, attempt, tier), gate runs with *Open* and *Stop* | Delivery |
   | **Changes** | commits, changed files with +/-, the checks line, landed where | Copies, Delivery |
-  | **Calls** | Daoris's internal calls on this line, the newest fifty and how many came before: the tools served over ACP (`ask`, `say`, `quest`) with their answers, the permission asks put to a role's holder or the owner with the judge's verdict and who settled them (those the policy allows, one counted line a kind), each with its requests under it, the requests no call holds with who answers, until when and the outcome (D387), the run's route call; plugin tool calls once plugins serve tools | Lines, Work, Delivery |
-  | **Context** | per agent part (the newest ten, and how many came before, as for each of these three cards), the share `used / size` of its latest `usage_update` (both adapters; Claude's size reads its 1M default until a result confirms the window, shown as reported); opened, what Daoris sent it (the brief with Daoris's own words, the tools served, the owner's own words), each Daoris's own count marked as an estimate, the rest *the agent's own*; *not reported* until the agent reports, *not kept across a restart* for a part opened before the host began. Rejected: running `/context` and parsing its markdown (it lands in the transcript as the agent's message, twice, and its table is no contract) | Agents, Lines |
+  | **Calls** | Daoris's internal calls on this line, the newest fifty and how many came before: the tools served over ACP (`ask`, `say`, `quest`) with their answers, the permission asks put to a role's holder or root with the judge's verdict and who settled them (those the policy allows, one counted line a kind), each with its requests under it, the requests no call holds with who answers, until when and the outcome (D387), the run's route call; plugin tool calls once plugins serve tools | Lines, Work, Delivery |
+  | **Context** | per agent part (the newest ten, and how many came before, as for each of these three cards), the share `used / size` of its latest `usage_update` (both adapters; Claude's size reads its 1M default until a result confirms the window, shown as reported); opened, what Daoris sent it (the brief with Daoris's own words, the tools served, root’s own words), each Daoris's own count marked as an estimate, the rest *the agent's own*; *not reported* until the agent reports, *not kept across a restart* for a part opened before the host began. Rejected: running `/context` and parsing its markdown (it lands in the transcript as the agent's message, twice, and its table is no contract) | Agents, Lines |
   | **MCP** | per part, the servers Daoris gave its session (what it put in `session/new`) with the calls through each, read from `tool_call` (Claude `mcp__<server>__<tool>`, Codex `rawInput {server, tool}`): *given* until a call ends, then *answered*, or *failed* once every call through it failed (calls counted by id; the card counts servers, not rows), Daoris's own served server *connected* once the agent reaches it and never *failed* for a tool's own error; one uncounted line for *the agent's own* servers (an account's connectors, a home's config). Codex's Guardian Review is the agent's own check, not a call. Rejected: parsing `/mcp` markdown | Agents, Lines |
   | **Usage** | this line's tokens per part, input / cached / output, the sum of its turns' prompt results (neither adapter gives a session total), opened by model (`_meta.quota.model_usage`); the windows with resets of each account the line ran on, each under its account's line, Claude's live from its `usage_update` rate limit, Codex's from the usage probe after a turn. Rejected: cost (Claude's `usage_update.cost` is a running total at API prices, not what a plan pays, and Codex gives none: shown as an estimate it invites a wrong reading) | Agents, Lines |
 
@@ -85,7 +85,7 @@ way per job; React and `@shenora/react` are the only runtime dependencies; every
   fullest window of the account the line's newest part runs on, with its reset, and opens Usage. The Asks page reuses the cards grouped by repository. Drag-to-resize is later.
   What the plan pulls in from the old window, and why, is in the steward's scratch (`window-design/pull-in.md`).
 - **Status bar** (24px): rows of kind `status` from the core, drawn as items: host state, moving, accounts in a sentence, the
-  language, the version (what waits on the owner is the strip's). An item with an act is a press; the page computes none of the numbers.
+  language, the version (what waits on root is the strip's). An item with an act is a press; the page computes none of the numbers.
 - **Palette** (Ctrl+K, also the sidebar's field): a box over a scrim, 640px. The core answers `OPEN { place: "palette", query }`
   with rows of kind `command` (places, sessions, the acts a row offers that one press takes, settings, and *Ask the Daoris assistant: "…"* last, once words are typed and the assistant has a composer); arrows
   move, Enter opens the row's place or presses its first act (the *Ask* line sends the words with the place in view and opens the rail on the assistant). Views ranks and matches (a subsequence, a word's start first) in the reader's language; the page ranks
@@ -101,20 +101,20 @@ Every place is a root row whose children are **region rows** (`…/side`, `…/m
 
 | Place | Sidebar | Main pane |
 |---|---|---|
-| **Home** `#home` | conversations | A greeting line, then *Waiting on you* as decision cards, *Moving now* and *Finished since you left* as lines (a *Caught up* press moves the seen mark). The composer is docked: its picks are the repositories and *Daoris assistant*, so the first thing the owner can do is type. With nothing set up, the *Get started* section stands first (below). |
+| **Home** `#home` | conversations | A greeting line, then *Waiting on you* as decision cards, *Moving now* and *Finished since you left* as lines (a *Caught up* press moves the seen mark). The composer is docked: its picks are the repositories and *Daoris assistant*, so the first thing root can do is type. With nothing set up, the *Get started* section stands first (below). |
 | **Session** `#session/<id>` | conversations | The transcript (below), the composer where the line takes words. |
-| **Asks** `#asks`, `#ask/<id>` | the asks, newest first | One ask: the owner's words, its requirements each with its evidence, a session row per repository with its session and line (a press opens the session), what waits on what. |
-| **Studio** `#studio` | Accounts and Repositories as links to their sections, each with its count the core states (later Roles, Connectors) | Accounts: one card each (agent, name, state mark, limit and reset as the row words them, acts: sign in, switch off), the form that adds one standing first in its section (slice 5; rename comes later) and offering only the agents the window can sign in. Repositories: one line each (name, state, and *Open folder*, which the desktop answers; no row carries a machine path), *Add a repository* with the folder dialog; a repository's line opens its set-up (`#repository/<name>`, `16-setup.md`): its settings, the plan and what Apply did. Plugins: one line each (its id, version and what it declares, state mark and switch, whose on grants what the line the owner read declares, the CLI sign-in it uses among it; `15-bus.md`). What a plugin serves follows, its own settings among it: a form, its title as the plugin wrote it over the field, whose confidential field is masked (the browser's own eye shows it to the owner typing), starts empty and empties however the send ends (D390). *Ask the Daoris assistant* opens it in the rail. |
-| **Settings** `#settings` | the domains (Appearance, Language, Risk policy, Machine settings), each a link with how many settings it holds | One domain (`settings`, `settings/language`, `settings/risk`, `settings/machine`): setting rows (label, where the value comes from, control), each a row of shape `Setting`. Risk policy: what waits on the owner as a decision card first (a change is a proposal; *Hold to accept* is the owner's channel alone, D380), then the acts in folds by class, each fold line showing its values, then the one ruler's rules for commands in one list (each labelled with its pattern, its answer and scope, the pattern in a field, made, by, last used, uses, *Save*, a menu that sets its answer, and a held *Remove*). Machine settings: casting's `vacancyHours` and `turnMinutes`, each with its source and *Clear*. Updates and About come with their units. |
+| **Asks** `#asks`, `#ask/<id>` | the asks, newest first | One ask: root’s words, its requirements each with its evidence, a session row per repository with its session and line (a press opens the session), what waits on what. |
+| **Studio** `#studio` | Accounts and Repositories as links to their sections, each with its count the core states (later Roles, Connectors) | Accounts: one card each (agent, name, state mark, limit and reset as the row words them, acts: sign in, switch off), the form that adds one standing first in its section (slice 5; rename comes later) and offering only the agents the window can sign in. Repositories: one line each (name, state, and *Open folder*, which the desktop answers; no row carries a machine path), *Add a repository* with the folder dialog; a repository's line opens its set-up (`#repository/<name>`, `16-setup.md`): its settings, the plan and what Apply did. Plugins: one line each (its id, version and what it declares, state mark and switch, whose on grants what the line root read declares, the CLI sign-in it uses among it; `15-bus.md`). What a plugin serves follows, its own settings among it: a form, its title as the plugin wrote it over the field, whose confidential field is masked (the browser's own eye shows it to root typing), starts empty and empties however the send ends (D390). *Ask the Daoris assistant* opens it in the rail. |
+| **Settings** `#settings` | the domains (Appearance, Language, Risk policy, Machine settings), each a link with how many settings it holds | One domain (`settings`, `settings/language`, `settings/risk`, `settings/machine`): setting rows (label, where the value comes from, control), each a row of shape `Setting`. Risk policy: what waits on root as a decision card first (a change is a proposal; *Hold to accept* is root’s channel alone, D380), then the acts in folds by class, each fold line showing its values, then the one ruler's rules for commands in one list (each labelled with its pattern, its answer and scope, the pattern in a field, made, by, last used, uses, *Save*, a menu that sets its answer, and a held *Remove*). Machine settings: casting's `vacancyHours` and `turnMinutes`, each with its source and *Clear*. Updates and About come with their units. |
 
 **A session's transcript** reads like a conversation, in the core's time order, one renderer per shape:
-- the owner's words: a bubble on the `sunken` ground, right-aligned, authored text as written;
+- root’s words: a bubble on the `sunken` ground, right-aligned, authored text as written;
 - an agent's words: no bubble, a small head (role, agent, **the tier that ran**, time) and prose at the reading size;
 - a burst of tool runs: one folded line that counts them (*Worked for 9 min · 14 tool runs · 6 files changed*), opening in place
   to one mono line per run;
 - a step rule: a labelled hairline where the workflow moved (build, review, land);
 - **the delivery run, inline**: a card with one line per requirement (gates, the wide review, the close review, the reader, the
-  landing, what is the owner's), each with its mark, its words, the agent and tier that ran, and its findings opening under it;
+  landing, what is root’s), each with its mark, its words, the agent and tier that ran, and its findings opening under it;
   the head carries the evidence line (measured here, when, on which commit). A new attempt is a new card; older ones fold;
 - a decision: the decision card, in place, where the story reached it; it is also on Home;
 - the read mark: a dashed rule before the first entry after the seen mark; *Earlier entries* asks for more (`tail`).
@@ -135,8 +135,8 @@ properties. Components name roles, never a value; only `tokens.css` holds one.
 - **Colour roles** (light / dark): surfaces `page` #f6f7f8 / #111316, `raised` #fff / #191b1f, `sunken` #eeeff1 / #0b0c0e,
   `overlay`, `hover`, `scrim`; lines `line-subtle`, `line`, `line-strong` (a control's edge, 3:1); ink `ink`, `ink-soft`,
   `ink-faint` (each 4.5:1), `ink-disabled`; **one accent** `accent` #2f5bd3 / #5f86f2 with `accent-ink`, `on-accent`,
-  `accent-soft`: what can be pressed, the focus ring, what moves; **the owner's amber** `you` #b27400 / #f0b03a with `you-ink`,
-  `you-soft`, `on-you`: what waits on the owner and nothing else; `fail` (crimson) for a failure alone; `ok` (green) for an
+  `accent-soft`: what can be pressed, the focus ring, what moves; **root’s amber** `you` #b27400 / #f0b03a with `you-ink`,
+  `you-soft`, `on-you`: what waits on root and nothing else; `fail` (crimson) for a failure alone; `ok` (green) for an
   outcome, never a large fill; `close` (Windows' red, both themes) for the close button under the pointer alone. No neutral state colour: waiting, idle, off and ended are told by the mark's shape in `ink-soft`.
 - **State is colour, glyph and word**: NeedsYou ◆ amber, Working ● accent (pulses three times on arriving, then still),
   Waiting ◷ soft ink, Done ✓ green, Failed ▲ crimson, Idle ○, To do ○ and Off ⊘ faint ink.
@@ -197,7 +197,7 @@ One CSS file beside each component, in tokens only. A layer imports only the lay
 | `row-view` (the one renderer: a row's shape picks its organism) | — | reused; the `card` flag goes |
 | `row-list`, `section` | empty, loading, with earlier entries | reused |
 | `decision-card` (mark and who asks, title, what each answer does and where to look, evidence, acts) | waiting, sending, refused, settled, withdrawn | reused, restyled; also draws a proposal |
-| `transcript` (said-owner, said-agent, tool fold, step rule, read mark) | empty, live, ended | new; replaces the story's `row-line`s |
+| `transcript` (said-root, said-agent, tool fold, step rule, read mark) | empty, live, ended | new; replaces the story's `row-line`s |
 | `landing-card` (a landing: head, one line per requirement, findings under it) | running, passed, failed, waits on you, older attempt folded | new |
 | a session row (a session's row in an ask: a `row-line`, `nested`, with its landing's card drawn under it, no component of its own) | as the line's | new (slice 10) |
 | `composer` (words, picks, send; a folder press for a repository) | empty, typing, sending, refused, nothing to pick, queued words | replaces `composer` and its `forms` table: the row's children say what to pick |
@@ -216,11 +216,11 @@ One CSS file beside each component, in tokens only. A layer imports only the lay
 `#settings`; `keys` (the bindings, with `overlay` and `use-keys`) built (slice 6); `appearance` (applies the theme row and takes the language row before anything draws).
 
 **What the core must send that it does not yet** (requests to Views and the units, same repository):
-1. `Row.Shape` (line, card, said-owner, said-agent, fold, rule, run, requirement, form, command, status, setting, phase, activity): how a
+1. `Row.Shape` (line, card, said-root, said-agent, fold, rule, run, requirement, form, command, status, setting, phase, activity): how a
    row is drawn is said by its source, so the page never reads a kind or a state to choose. The fallback with no contract
    change is one kind-to-shape table in `row-view`; the field is better because a new unit then needs no page change.
 2. Region rows and `place/shell`; the `palette` place with `query`; `status`, `command`, `setting` and `phase` rows; story rows
-   split into owner's words, agent's words, tool runs and step rules; the seen mark's position in a story.
+   split into root’s words, agent's words, tool runs and step rules; the seen mark's position in a story.
 3. A sign-in's link and code as fields of its phase row (read from the tool's output in C#, never by the page).
 4. Built with slices 1 to 4: `Row.Subject` (the key of what a row is about, so a run and a question join their line by it, never by their words), `Row.Opens` (the place a
    row opens, which the page links to and the router never has to guess) and `Row.Form` (a composer's send act, field, pick and folder key, so the page keeps no table of
@@ -253,7 +253,7 @@ component's CSS in tokens. Nothing is imported from the reference area, and noth
   (left out, §8); Storybook stories (a dependency; a state is proved by its row in a .NET test).
 
 **Molecules and organisms** (`src/work`, `src/person`, `src/agents`, `src/settings`, `src/help`, `src/app`)
-- Ported: `StoryStream`'s reading (the owner's words on the sunken ground, the agent named with maker and model, a burst as
+- Ported: `StoryStream`'s reading (root’s words on the sunken ground, the agent named with maker and model, a burst as
   one counted line, labelled step rules, the dashed read mark) as `transcript`; `ToolCard`'s line anatomy (kind glyph, title,
   path, status) inside `fold`; `SessionRow`'s anatomy as `side-item` and `SessionList`'s group heads as `side-list`;
   `Composer`'s box, its queued-words row and its rule that finish and stop are never one button; `InlineConfirm`'s contract
@@ -264,7 +264,7 @@ component's CSS in tokens. Nothing is imported from the reference area, and noth
   (pressed is shown); `RightDock` and the session panel (Passage, Running, Made) as `rail`; the palette's box and keys; `GetStarted`'s ordered
   steps; Ask Daoris's place in the dock, its starters and the palette's *Ask: "…"* line, as the Daoris assistant; `SettingsView` and
   `DomainList`'s list-and-page layout, `AppearanceDomain`.
-- **The account flow, ported in what the owner sees; slice 5 built the steps and the card, and the rest has a place**: `AddAccount`'s three steps (signing back in? use its row; the
+- **The account flow, ported in what root sees; slice 5 built the steps and the card, and the rest has a place**: `AddAccount`'s three steps (signing back in? use its row; the
   tool's own sign-in; *Signed in as …, its name, Done*), `SignInSteps` (the phases *Starting*, *Waiting on your browser*,
   *Checking who signed in* (Daoris does not read who signed in, so the step reads *Checking the sign-in*), *Joining the lists*; copy link, the device code and its expiry, the code box, *Try again*, *Use a
   device code*, the tool's own output one disclosure away), `AccountRow`'s card and its allowance bar (thin, square, never
@@ -272,7 +272,7 @@ component's CSS in tokens. Nothing is imported from the reference area, and noth
 - Replaced, and this is where the old flow's complexity was: `agents.ts`, `harnessRuns.tsx`, `SignIn.tsx`'s console hook and
   the reading of link, code and prompt "from the tool's lines by their shape" (about 1,100 lines of page judgement): Agents
   does it in C# and sends phase rows. Likewise `groups.ts`, `useSessionGroups`, `attention.ts`, `AttentionRow`,
-  `AttentionBand`, `person/Confirmations` (about 2,800 lines choosing what needs the owner and wording it by kind): Home's
+  `AttentionBand`, `person/Confirmations` (about 2,800 lines choosing what needs root and wording it by kind): Home's
   sections and the one decision card over rows. `useCommands` and the menus (the page knowing what is true now): the core's
   command rows. `useWords`, `useBoxWords`, `conversation.ts` (the page holding a conversation's state): story rows. The strip's
   application menus, its workspace scope and its bell: the palette, one repository list and the strip's count. `AgentsView`, `AgentPage`, roles, setup places, workflow, map, knowledge,
@@ -290,10 +290,10 @@ component's CSS in tokens. Nothing is imported from the reference area, and noth
 
 ## 6. Key interactions
 
-- **Asking.** Home's composer has focus when the window opens. The owner picks a repository chip (the last used is picked),
+- **Asking.** Home's composer has focus when the window opens. Root picks a repository chip (the last used is picked),
   types, presses Enter. The press carries `{ repo, words }` on the composer row; a refusal is said under the box and the words
   stay. Accepted, the box clears, a new item arrives at the top of *Moving now* and the window goes to its session.
-- **Following a line.** A press on a sidebar item opens `#session/<id>` at its newest entry; while the owner is at the foot the
+- **Following a line.** A press on a sidebar item opens `#session/<id>` at its newest entry; while root is at the foot the
   transcript follows new rows, and once they scroll up it holds its place and a *Newest* press appears. Tool bursts stay
   folded. The delivery run updates in place, one requirement line at a time. Back returns to the place and scroll before.
 - **Answering.** A decision card says what it is, what each answer does and where to look; each act is a button named for its
@@ -301,9 +301,9 @@ component's CSS in tokens. Nothing is imported from the reference area, and noth
   Space or Enter held for one second while the button fills; letting go early does nothing; no dialog follows. The card then
   settles to *You answered: …* and leaves *Waiting on you* when the core removes it. A row that moved under the press is
   refused with its words (`work.refused.version`) and the card redraws. A stale question withdraws itself with a line why.
-- **The Daoris assistant acting.** The owner types *add the orchard-api folder and sign Codex in*. The assistant answers in the
-  transcript and does both through its tools: the repository orchard-api is registered from the folder the owner named, and the Codex account's own sign-in starts and your browser
-  opens (in its ask mode its harness first asks the owner once, or always). The sign-in's phases then run on the account's card in the Studio;
+- **The Daoris assistant acting.** Root types *add the orchard-api folder and sign Codex in*. The assistant answers in the
+  transcript and does both through its tools: the repository orchard-api is registered from the folder root named, and the Codex account's own sign-in starts and your browser
+  opens (in its ask mode its harness first asks root once, or always). The sign-in's phases then run on the account's card in the Studio;
 - **Keys.** Ctrl+K palette; Ctrl+/ the shortcuts sheet; Ctrl+1…3 the places; Ctrl+B the sidebar and Ctrl+Alt+B the rail (the
   strip's toggles); Ctrl+Alt+I the rail on the assistant, her composer in focus; Alt+Left and Alt+Right back and forward; Esc closes what floats (Ctrl+N new ask comes with the slice that needs it); Tab order follows
   reading order; every press has a focus ring.
@@ -313,7 +313,7 @@ component's CSS in tokens. Nothing is imported from the reference area, and noth
 Each is small, visible in the window, tests first where it has a behaviour, and lands with its area sentences. The page is
 1,183 lines today; the ceiling is 8,000. Budgets are production lines added net of what the slice deletes.
 
-| # | Slice | What the owner sees | Net lines |
+| # | Slice | What root sees | Net lines |
 |---|---|---|---|
 | 1 | **Tokens and shell.** Port the tokens and base rules; atoms restyled; `shell` with the activity bar, the sidebar and the status bar from `place/shell` and region rows; theme by `data-theme`. The CSS check: no value outside `tokens.css`. | The new frame, light and dark, the same places inside it | +700 |
 | 2 | **Transcript.** Shapes for story rows; `prose`, `fold`, `said-head`, `transcript`, `landing-card`; follow-the-foot scrolling; `reading` template. | A session reads as a conversation with its landing inline | +800 |
@@ -327,7 +327,7 @@ Each is small, visible in the window, tests first where it has a behaviour, and 
 | 10 | **Asks** (built). The ask page: requirements with evidence, a session row per repository, what waits on what, the rail reused with Progress and Changes by repository (`13-window.md`). Not built: the composer's pick of several repositories. | One ask across repositories | +450 |
 | 11 | **The session, pinned and caught up.** The state line (state, cause, age); open waits pinned above the composer; *Since you left*; never-folded rules; stop, finish and *Send now* apart; the limit wait line; the rail's **Agents** card (every actor on the line and its state). | What is true now stays in view; coming back reads in ten seconds | +490 |
 | 12 | **Set a repository up** (built; `16-setup.md`). Choices, the plan, Apply, outcome per step; a setting on its thing (`board`). | A repository ready for work without a file edited by hand | +400 |
-| 13 | **Announce and survive.** An OS notice, a taskbar count, a toast that stays while a wait is unshown; *page stopped*, *host not answering*. Built but for the OS notice and the taskbar count, which wait for Shenora's release. | A wait reaches the owner as a toast that stays, and a stopped page or host is said | +370 |
+| 13 | **Announce and survive.** An OS notice, a taskbar count, a toast that stays while a wait is unshown; *page stopped*, *host not answering*. Built but for the OS notice and the taskbar count, which wait for Shenora's release. | A wait reaches root as a toast that stays, and a stopped page or host is said | +370 |
 | 14 | **Requests, talk, plugin rows** (built but for a panel card (the bus's slice 4 draws a round as one call, its requests under it) and the waits on a route or on a line's supervisor, which do not name their request yet; `13-window.md`). Every wait on a question names its request (who answers, until when, who is next); the rail's **Calls** card; agents' asks and panels as story rows; a plugin's rows. | Who answers what, and Daoris's own calls, in view | +350 |
 | 15 | **What each agent holds** (built; measured 2026-12-02, `02-agents-harvest.md`). The rail's Context, MCP and Usage cards and the ring under the composer; the Agents card's *in a tool* while a `tool_call` of the part is open, and its actor's line (`Actors.Describe`); the Studio account card's plan and windows with resets, from the usage probe (never `auth/status_update`, which carries the email and organisation), and *Read again*. Not built: cost and the `/context` and `/mcp` markdown (rejected, rail table); plugin servers in Context and MCP, which wait for plugins to serve tools. | Context share, servers and tokens per agent part | +200 |
 | 16 | **Title strip.** The desktop on Shenora's frameless chrome with the window's own caption buttons; `title-strip` with the mark, back and forward, the command centre, the waits, the toggles and the caption room; the strip's rows in `place/shell`. | The window's own title bar: drag, double-click, Snap Layouts, light and dark | +380 |
@@ -342,7 +342,7 @@ would pass its budget redraws its note. Order toward M2: 5, then 12, with 11 bes
 
 - Window zoom, a second window, a tray; a menu bar in the strip (the palette is the way to every act).
 - The canvas, the workflow and map views, roles, connectors, knowledge, plugins beyond their rows in the Studio, sync, logs, terminals, a diff viewer (a changed
-  file shows its counts and opens in the owner's editor until a slice needs more).
+  file shows its counts and opens in root’s editor until a slice needs more).
 - Attachments and `@` files in the composer.
 - Tables and images in `prose`; syntax colouring in code blocks.
 - Two densities: one density (row 32) until use asks for a second.

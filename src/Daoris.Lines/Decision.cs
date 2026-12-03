@@ -10,7 +10,7 @@ internal enum Trigger { WordKept, TurnEnded, Place, HandOver }
 /// the account the line opens (one walk).</summary>
 internal sealed record Candidate(AgentId Agent, IReadOnlyList<AccountReading> Accounts);
 
-/// <summary>What a decision may weigh of accounts. Current is the account of the part that cannot go on; Picked the owner's choice for the line;
+/// <summary>What a decision may weigh of accounts. Current is the account of the part that cannot go on; Picked root's choice for the line;
 /// Same the accounts of the part's agent; Next the role's other agents in order; Named the accounts of the agent a hand-over names.</summary>
 internal sealed record Reach(AccountId Current, AccountId? Picked, IReadOnlyList<AccountReading> Same, IReadOnlyList<Candidate> Next, IReadOnlyList<AccountReading> Named);
 
@@ -21,7 +21,7 @@ internal abstract record Decision
     public sealed record Resume : Decision;
     /// <summary>Stop the running turn, then go on in the same conversation with the words.</summary>
     public sealed record Interrupt : Decision;
-    /// <summary>The owner stopped the turn and has spoken since (or a word of theirs goes now): the conversation goes on, told the held words.</summary>
+    /// <summary>Root stopped the turn and has spoken since (or a word of theirs goes now): the conversation goes on, told the held words.</summary>
     public sealed record Reopen : Decision;
     /// <summary>The turn ended with no commit while the landing waits for one: say so once, as an ordinary word.</summary>
     public sealed record Nudge : Decision;
@@ -32,7 +32,7 @@ internal abstract record Decision
     /// <summary>The line is closed, stopped or has no part: nothing is done.</summary>
     public sealed record Hold : Decision;
     /// <summary>Open the next part on this agent and account: the part's own account, where it is ready again, goes on in its conversation;
-    /// any other is briefed. Why is `limit`, `restart`, `transient`, `now` (the owner's word after a stopped turn) or `agent`.</summary>
+    /// any other is briefed. Why is `limit`, `restart`, `transient`, `now` (root's word after a stopped turn) or `agent`.</summary>
     public sealed record Move(AgentId Agent, AccountId Account, string Why) : Decision;
     /// <summary>No account is ready: wait for the earliest moment one is.</summary>
     public sealed record Park(DateTimeOffset Until) : Decision;
@@ -54,7 +54,7 @@ static class Decider
         if (trigger == Trigger.Place) return Place(line, reach!);
         if (trigger == Trigger.HandOver)
         {
-            if (line.Open is null && line.StoppedTurn is null || line.HandingTo is null) return new Decision.Hold();   // a line whose turn the owner stopped is handed over at once
+            if (line.Open is null && line.StoppedTurn is null || line.HandingTo is null) return new Decision.Hold();   // a line whose turn root stopped is handed over at once
             if (line.Running) return new Decision.Wait();
             return HandOver(line, reach) is { } handing ? handing : new Decision.Wait();   // the look asks again
         }
@@ -62,7 +62,7 @@ static class Decider
         if (trigger == Trigger.WordKept)
         {
             if (pending.Count == 0) return new Decision.Wait();
-            if (line.StoppedTurn is not null)   // the line waits for the owner's next word; nobody else's starts it
+            if (line.StoppedTurn is not null)   // the line waits for root's next word; nobody else's starts it
                 return line.Open is not null ? new Decision.Wait()
                     : line.Woken || pending.Any(w => w.Level == Level.Now) ? new Decision.Reopen() : new Decision.Wait();
             if (line.Open is null) return new Decision.Hold();
@@ -87,7 +87,7 @@ static class Decider
         line.HandingTo is { } to && reach?.Named.FirstOrDefault(a => a.Ready) is { } named ? new Decision.Move(new AgentId(to), named.Id, "agent") : null;
 
     /// <summary>Where a part that cannot go on goes: the agent a hand-over names, where an account of it is ready; its own account where it is ready again, another ready account of the same agent, the
-    /// role's next agent; else the earliest reset of any of them. A line the owner picked an account for has that account only.</summary>
+    /// role's next agent; else the earliest reset of any of them. A line root picked an account for has that account only.</summary>
     static Decision Place(LineState line, Reach reach)
     {
         var last = line.Parts.LastOrDefault();

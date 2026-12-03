@@ -11,7 +11,7 @@ public sealed record CopiesOptions(Func<RepoId, string> Locate, string Root, str
     public int Max { get; init; } = 3;
     /// <summary>Free bytes the machine's drive must keep: no slot is made at or below it.</summary>
     public long DiskFloor { get; init; }
-    /// <summary>Opens a slot's folder for the owner on the desktop; where none is given the copy rows offer no such act. A row never carries the path.</summary>
+    /// <summary>Opens a slot's folder for root on the desktop; where none is given the copy rows offer no such act. A row never carries the path.</summary>
     public Action<string>? OpenFolder { get; init; }
     /// <summary>The oldest Node major a builder's script runs under: Node 26 closes the network under its permission model.</summary>
     public int LeastNode { get; init; } = 26;

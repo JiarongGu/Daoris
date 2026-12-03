@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 namespace Daoris.Copies;
 
 /// <summary>A copy's paths as anyone but its agent reads them: the one rewrite of a copy's root and the user's home that every row showing what ran in a
-/// copy shares (an agent's ask on the owner's card, a gate's output, a relayed red).</summary>
+/// copy shares (an agent's ask on root's card, a gate's output, a relayed red).</summary>
 public static class CopyPaths
 {
     /// <summary>Text as written, but for the copy's root, which reads as a path relative to the copy (the root itself `.`), and the user's home, which

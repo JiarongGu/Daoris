@@ -105,7 +105,7 @@ public sealed class AccountRows : IRowSource
             }
             else if (press.Verb == "sign-in")
             {
-                // The agent's own authentication, the one the host's `account sign-in` runs; where it needs the owner it opens a browser.
+                // The agent's own authentication, the one the host's `account sign-in` runs; where it needs root it opens a browser.
                 if (Check(press) is { } no) return no;
                 // A sign-in that did not come to pass says its sentence once, in the step it stopped at; only a refusal before any step is the press's.
                 if (await StartSignInAsync(id) is { } busy) return new Answer(null, busy);
@@ -142,8 +142,8 @@ public sealed class AccountRows : IRowSource
         return null;
     }
 
-    /// <summary>The one sign-in of an account, for the press and for the host's verb: the agent's own authentication (where it needs the owner it opens a
-    /// browser, and the owner completes it there), judged here with its words. A second one for an account while one is in flight is refused.
+    /// <summary>The one sign-in of an account, for the press and for the host's verb: the agent's own authentication (where it needs root it opens a
+    /// browser, and root completes it there), judged here with its words. A second one for an account while one is in flight is refused.
     /// An account that is not known throws <see cref="KeyNotFoundException"/>.</summary>
     public async Task<SignInVerdict> SignInAsync(AccountId id, CancellationToken ct)
     {
@@ -237,7 +237,7 @@ public sealed class AccountRows : IRowSource
         acts.Add(a.AllowExtra ? new("forbid-extra", Say(AccountWords.ActForbidExtra), true) : new("allow-extra", Say(AccountWords.ActAllowExtra), true));
         if (!a.On) acts.RemoveAll(x => x.Verb is "allow-extra" or "forbid-extra" or "read-usage");
         else if (a.State == AccountState.SignedOut && standing != Standing.InFlight) acts.Insert(0, new("sign-in", Say(AccountWords.ActSignIn), false));
-        // A sign-in in flight reads as work, not as a wait on the owner (its browser step is the phase's own), whoever looks.
+        // A sign-in in flight reads as work, not as a wait on root (its browser step is the phase's own), whoever looks.
         if (standing == Standing.InFlight && a.On) (state, detail, waits) = (RowState.Working, Say(AccountWords.DetailSigningIn, agent), null);
         else if (standing == Standing.Failed && a.State == AccountState.SignedOut) detail = Say(AccountWords.DetailSignInFailed, agent);
 
@@ -276,7 +276,7 @@ public sealed class AccountRows : IRowSource
 
     static string KeyOf(SignInPhase phase) => phase switch { SignInPhase.Installing => "install", SignInPhase.Starting => "start", SignInPhase.Browser => "browser", _ => "check" };
 
-    /// <summary>The phase rows of an account's sign-in, in their order: done ones, the one in flight (a wait for the owner's browser is a wait on them), the failed one, and those to come.</summary>
+    /// <summary>The phase rows of an account's sign-in, in their order: done ones, the one in flight (a wait for root's browser is a wait on them), the failed one, and those to come.</summary>
     IEnumerable<Row> PhaseRows(AccountView a)
     {
         if (!phases.TryGetValue(a.Id.Value, out var list)) return [];

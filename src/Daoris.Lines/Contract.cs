@@ -24,7 +24,7 @@ public sealed class LineRefusedException(string reason, string message, IReadOnl
 public sealed record AccountReading(AccountId Id, bool Ready, DateTimeOffset? ReadyAt);
 
 /// <summary>What a line reads of accounts when a part must go somewhere: the accounts of an agent in the order to try them, and the one the
-/// owner picked for a line, if any (a line is never moved off it). Changed is raised after each change of an account: a line that waits for one is
+/// root picked for a line, if any (a line is never moved off it). Changed is raised after each change of an account: a line that waits for one is
 /// looked at again then, never on a period.</summary>
 public interface ILineAccounts
 {
@@ -41,7 +41,7 @@ public sealed class NoAccounts : ILineAccounts
     public event Action? Changed { add { } remove { } }
 }
 
-/// <summary>Agents' accounts as lines read them; the owner's picks are given by <paramref name="picked"/>.</summary>
+/// <summary>Agents' accounts as lines read them; root's picks are given by <paramref name="picked"/>.</summary>
 public sealed class FleetAccounts(Accounts accounts, Func<SessionId, AccountId?>? picked = null) : ILineAccounts
 {
     public IReadOnlyList<AccountReading> Of(AgentId agent) =>
@@ -59,18 +59,18 @@ public sealed class FleetAccounts(Accounts accounts, Func<SessionId, AccountId?>
 /// <summary>What the lines work with. State is where each line keeps its fact log; Builder is the agent the `builder` role casts.</summary>
 public sealed record LinesOptions(IWork Work, IDelivery Delivery, ICopies Copies, IAgents Agents, string State, AgentId Builder, IActors Actors)
 {
-    /// <summary>The owner's name on a word; only that name's `now` stops a turn.</summary>
-    public const string Owner = "owner";
+    /// <summary>Root's name on a word; only that name's `now` stops a turn.</summary>
+    public const string Root = "root";
 
     public IClock? Clock { get; init; }
     public ILineAccounts Accounts { get; init; } = new NoAccounts();
-    /// <summary>An account as the owner knows it; its id by default.</summary>
+    /// <summary>An account as root knows it; its id by default.</summary>
     public Func<AccountId, string> AccountName { get; init; } = id => id.Value;
     /// <summary>Who each role is cast to, and where a repository sits: the builder's start carries the model and effort its role is cast with.</summary>
     public ISeats Seats { get; init; } = new NobodySeats();
     /// <summary>Whether the home knows a repository by name: a builder's part may be asked only of one it knows.</summary>
     public Func<string, bool> Known { get; init; } = _ => false;
-    /// <summary>A role holder's turn (the casting's `turnMinutes`, read when asked): the supervisor asked about a stall has that long, then the owner is told.</summary>
+    /// <summary>A role holder's turn (the casting's `turnMinutes`, read when asked): the supervisor asked about a stall has that long, then root is told.</summary>
     public Func<TimeSpan> Turn { get; init; } = () => TimeSpan.FromMinutes(30);
     /// <summary>The bus whose timers wake a line when what it waits for is due (a retry, an account's reset, a try after a failed open or a fault); with
     /// none, nothing is due at a time: a line is looked at at its start and on the words, facts and account changes that come to it.</summary>

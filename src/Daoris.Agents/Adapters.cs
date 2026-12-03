@@ -189,7 +189,7 @@ internal sealed class CodexAdapter(string profile) : AgentAdapter
     public override string? ReviewModeId => "agent";   // its default, "Auto review: only ask for actions detected as potentially unsafe" (its recorded mode list)
     public override bool QuietEndsTurn => true;
     protected override IReadOnlyList<string> Openings =>
-        ["you(?:'|’)ve hit your usage limit", "you hit your spend cap set by the owner of your workspace", "not logged in"];
+        ["you(?:'|’)ve hit your usage limit", "you hit your spend cap set by root of your workspace", "not logged in"];
 
     public override UsageProbe Usage => new(new Command("codex", ["app-server"]),
     [
@@ -205,7 +205,7 @@ internal sealed class CodexAdapter(string profile) : AgentAdapter
         if (Hit.Match(message) is { Success: true } hit)
             return Limit(message, hit.Groups["family"].Success ? hit.Groups["family"].Value : null,
                 hit.Groups["clause"].Success ? hit.Groups["clause"].Value : null, now, zone);
-        if (Matches(@"you hit your spend cap set by the owner of your workspace", message)) return Limit(message, null, null, now, zone);
+        if (Matches(@"you hit your spend cap set by root of your workspace", message)) return Limit(message, null, null, now, zone);
         if (Matches(@"not logged in", message)) return new(EndKind.Access, null, null, message);
         if (Matches(@"at capacity|overloaded|ECONNRESET|stream disconnected", message)) return new(EndKind.Transient, null, null, message);
         return new(EndKind.Fatal, null, null, message);

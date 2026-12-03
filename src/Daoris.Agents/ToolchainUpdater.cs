@@ -147,7 +147,7 @@ public sealed class ToolchainUpdater(Toolchain toolchain, IToolInstaller install
 
     static string Said(string words) => words.Length == 0 ? "" : ": " + words;
 
-    // A version is a folder name and an npm argument: a plain semver, never a path or a range, whether the owner named it or the registry did.
+    // A version is a folder name and an npm argument: a plain semver, never a path or a range, whether root named it or the registry did.
     static readonly System.Text.RegularExpressions.Regex Semver = new(@"^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?\z", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
     static void Check(string version)

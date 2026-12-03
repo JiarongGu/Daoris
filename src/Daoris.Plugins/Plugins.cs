@@ -17,16 +17,16 @@ public sealed record PluginOptions(string Folder, Bus Bus, IActors Actors, ICloc
     public TimeSpan WriteBound { get; init; } = TimeSpan.FromSeconds(30);
 }
 
-/// <summary>An installed plugin: its version, the folder it was added from, the surface digest the owner granted, and its one switch.</summary>
+/// <summary>An installed plugin: its version, the folder it was added from, the surface digest root granted, and its one switch.</summary>
 public sealed record PluginState(string Id, string Version, string Source, string Granted, bool On);
 
-/// <summary>What an update of a plugin from its source is: applied at once where the surface is the one granted, else the change shown, which the owner
+/// <summary>What an update of a plugin from its source is: applied at once where the surface is the one granted, else the change shown, which root
 /// accepts by its digest.</summary>
 public sealed record PluginUpdate(bool Applied, string Version, string Digest, IReadOnlyList<string> Changes);
 
 /// <summary>A home's plugins (D387, `docs/rebuild/15-bus.md`): each a folder copied to `&lt;id&gt;/app` from the source it was added from (recorded), with a
 /// data folder of its own (`&lt;id&gt;/data`) an update never touches. Each act is held by the caller (`plugin.accept` adds, updates and accepts, `plugin.switch` switches; D397) and the unit records who acted; it is added off,
-/// its surface granted by the digest the owner saw. The facts are `plugins.jsonl`; a state is their fold. A plugin that speaks is started when due and
+/// its surface granted by the digest root saw. The facts are `plugins.jsonl`; a state is their fold. A plugin that speaks is started when due and
 /// ended when idle (`Running.cs`); its process's record is kept in `held`, and what it emits in `emitted`, the unit's own folders beside the plugins'.</summary>
 public sealed partial class Plugins : IRoutes, IAsyncDisposable
 {
@@ -66,7 +66,7 @@ public sealed partial class Plugins : IRoutes, IAsyncDisposable
 
     public PluginState? Get(string id) => Fold().GetValueOrDefault(id);
 
-    /// <summary>The plugin's own folder for what it keeps, kept across updates, a token the owner gave its own row among it: only its process is pointed to it, and
+    /// <summary>The plugin's own folder for what it keeps, kept across updates, a token root gave its own row among it: only its process is pointed to it, and
     /// its path is handed to no agent and no row (D390).</summary>
     public string DataOf(string id) => Directory.CreateDirectory(Path.Combine(options.Folder, id, "data")).FullName;
 
@@ -88,7 +88,7 @@ public sealed partial class Plugins : IRoutes, IAsyncDisposable
         return Get(manifest.Id)!;
     }
 
-    /// <summary>The plugin's one switch, a caller's holding `plugin.switch`. On takes the digest of the surface the owner was shown (`plugin add` and `plugin on` show it, and
+    /// <summary>The plugin's one switch, a caller's holding `plugin.switch`. On takes the digest of the surface root was shown (`plugin add` and `plugin on` show it, and
     /// its row names what it declares), so nothing is switched on unseen; off ends its process, and what it had open ends Broken.</summary>
     public void Switch(string id, bool on, Actor by, string? digest = null)
     {
@@ -102,7 +102,7 @@ public sealed partial class Plugins : IRoutes, IAsyncDisposable
     }
 
     /// <summary>Reads the plugin's source again: where its surface is the one granted, the new version is installed now; else nothing changes and the
-    /// change is shown, for the owner to accept by its digest.</summary>
+    /// change is shown, for root to accept by its digest.</summary>
     public PluginUpdate Update(string id, Actor by)
     {
         Require(by, Acts.PluginAccept);
@@ -113,7 +113,7 @@ public sealed partial class Plugins : IRoutes, IAsyncDisposable
         return update;
     }
 
-    /// <summary>Installs the source whose change the owner was shown, granting its surface; refused where the source changed since.</summary>
+    /// <summary>Installs the source whose change root was shown, granting its surface; refused where the source changed since.</summary>
     public PluginState Accept(string id, string digest, Actor by)
     {
         Require(by, Acts.PluginAccept);
@@ -181,9 +181,9 @@ public sealed partial class Plugins : IRoutes, IAsyncDisposable
     Manifest Serving(string id)
     {
         var plugin = Known(id);
-        if (!plugin.On) throw Manifest.Refuse($"the plugin {id} is off: the owner switches it on", "plugins.refused.off", ("plugin", id));
+        if (!plugin.On) throw Manifest.Refuse($"the plugin {id} is off: root switches it on", "plugins.refused.off", ("plugin", id));
         var manifest = Installed(id);
-        if (manifest.Digest != plugin.Granted) throw Manifest.Refuse($"the plugin {id}'s surface is not the one granted: the owner accepts its update first", "plugins.refused.surface", ("plugin", id));
+        if (manifest.Digest != plugin.Granted) throw Manifest.Refuse($"the plugin {id}'s surface is not the one granted: root accepts its update first", "plugins.refused.surface", ("plugin", id));
         return manifest;
     }
 

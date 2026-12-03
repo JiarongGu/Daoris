@@ -1,6 +1,6 @@
 # The rail on every place, with the assistant in it (window slice 17)
 
-The owner, 2026-12-03, saw that the right side looked unbuilt and that the strip's top-right toggle worked the left
+Root, 2026-12-03, saw that the right side looked unbuilt and that the strip's top-right toggle worked the left
 panel. Today only a session or an ask has a rail (`Places.cs:37`), and Views offers the strip's rail toggle only there
 (`ViewService.cs:219`). The research behind this note (the old product's D334, which gave the right side bar to the
 assistant alone and was never built; Claude Code, Codex, Cursor, VS Code) and Fable's review are in

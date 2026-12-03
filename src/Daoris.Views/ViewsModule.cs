@@ -7,9 +7,9 @@ using Shenora.Core.Ipc;
 
 namespace Daoris.Views;
 
-/// <summary>The owner's seat: the views and the owner's actor. Only the page the desktop loaded reaches the module made from it, so a press through it is
-/// the owner's (D380); the host's pipe is anonymous and never holds one.</summary>
-public sealed record Seat(ViewService Views, Actor Owner);
+/// <summary>Root's seat: the views and root's actor. Only the page the desktop loaded reaches the module made from it, so a press through it is
+/// root's (D380); the host's pipe is anonymous and never holds one.</summary>
+public sealed record Seat(ViewService Views, Actor Root);
 
 /// <summary>Views as a Shenora IPC module. `OPEN { place }` answers the place's snapshot, `PRESS { row, verb, payload, version }` answers the row as it now
 /// stands or the refusal's words, and each change of the place is pushed as the event `CHANGE`. It judges nothing: the rows are the units'.</summary>
@@ -54,7 +54,7 @@ public sealed class ViewsModule : ModuleBase, IDisposable
             case "PRESS":
                 var press = request.Payload?.Deserialize<PressRequest>(Messages.Json) ?? throw new ShenoraException("VIEWS_BAD_PRESS");
                 if (!await ShownAsync(press.Row, ct)) return Element(new PressReply(null, new Words("views.refused.place")));   // a press acts on the place the window shows, nothing else
-                var answer = await seat.Views.PressAsync(seat.Owner, new Press(press.Row, press.Verb, press.Payload, press.Version), ct);
+                var answer = await seat.Views.PressAsync(seat.Root, new Press(press.Row, press.Verb, press.Payload, press.Version), ct);
                 return Element(new PressReply(answer.Row, answer.Refusal));
             default:
                 throw UnknownType(request);

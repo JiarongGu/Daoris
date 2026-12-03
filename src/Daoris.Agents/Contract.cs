@@ -35,7 +35,7 @@ public sealed record PermissionVerdict(VerdictKind Kind, string? Reason = null)
 
 /// <summary>The harness mode a run starts in. Own sets none: the agent runs its own default (Claude's `auto`, Codex's `agent`). Each other is set as the agent's own
 /// mode before the prompt (`session/set_mode`), and an agent with no such mode refuses the start, naming itself: Ask is its ask mode (Claude's `default`, Codex's
-/// `workspace-write`), each act it asks about reaching AskPermission and acts its own settings allow passing unasked (the owner's configuration); Full its full
+/// `workspace-write`), each act it asks about reaching AskPermission and acts its own settings allow passing unasked (root's configuration); Full its full
 /// access (Claude's `bypassPermissions`, Codex's `agent-full-access`), where no ask arises; Read its read-only mode (Claude's `plan`, Codex's `read-only`).</summary>
 public enum RunMode { Own, Ask, Full, Read }
 
@@ -74,13 +74,13 @@ public interface IAgents
     Task<Used?> ReadUsageAsync(AccountId account, CancellationToken ct);
     /// <summary>Signs the account in through the agent's own ACP door: true when the agent takes a session (signed in), false when it still
     /// refuses one for want of authentication, null when it could not be asked. A refusal makes the agent's `authenticate` run with the method it
-    /// offers, which may open the owner's browser; the owner completes it there.</summary>
+    /// offers, which may open root's browser; root completes it there.</summary>
     /// <paramref name="phase"/> hears each step as the sign-in reaches it, in order. A kind with no installed adapter is installed first, once however many
     /// sign-ins wait on it; where it cannot be installed or started, <see cref="AgentUnstarted"/> says why.
     Task<bool?> SignInAsync(AccountId account, CancellationToken ct, Action<SignInPhase>? phase = null);
 }
 
-/// <summary>The steps of a sign-in the owner can see: the agent's adapter installed where none is (only then), the agent starting, the owner completing the
+/// <summary>The steps of a sign-in root can see: the agent's adapter installed where none is (only then), the agent starting, root completing the
 /// agent's own authentication (a browser it opens), and the check of who signed in.</summary>
 public enum SignInPhase { Installing, Starting, Browser, Checking }
 

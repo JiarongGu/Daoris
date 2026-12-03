@@ -63,8 +63,8 @@ public interface IRowSource
   1,400, `tools/units.json`) is the measured lines since it holds this feed, which eight units' sources each repeated before.
 - **Acts are the only buttons.** A press names a verb the row offered; anything else is refused with its words.
 - **No machine path, credential or account secret in any field.** A shared host may relay rows; a row is safe to show
-  anyone the owner shows the window to. A folder is the owner's to open, so a row names the slot or the repository and offers the act `open-folder`, which the
-  desktop answers by opening the folder it reads from its own records. The one exception is what the owner decides on: the evidence under their card (Work's
+  anyone root shows the window to. A folder is root’s to open, so a row names the slot or the repository and offers the act `open-folder`, which the
+  desktop answers by opening the folder it reads from its own records. The one exception is what root decides on: the evidence under their card (Work's
   `evidence` row) shows what an agent asked to run as it wrote it, decoded but never prettier than the truth (the tool, a shell's command or the script of a shell argv, then each other argument as `name: value`, never the agent's JSON escapes; a control, format, line- or paragraph-separator character and anything beyond ASCII in a command reads `{XXXX}`, and its caption counts its lines: Lines' `Patterns.Readable`), whole up to 64 Ki characters, with only the line's copy rewritten to a path relative to it
   and the user's home to `~` (`CopyPaths.Scrubbed`, in Copies: the one rewrite, which a gate's output, the red that relays it to the builder and a builder's `say` share); any other path it names stands. Rows never leave the desktop (a shared host exchanges records, not rows), and
   no token reaches that evidence: a plugin's token is behind its wall, given through its own row and kept in its data folder, and Daoris writes no

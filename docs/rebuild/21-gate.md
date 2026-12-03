@@ -1,8 +1,10 @@
 # The gate's words and its ledger (D396)
 
 Slice 1 of the kernel route: Daoris is run as an operating system. A session is a process, one gate decides every outward act
-IAM-style, and the owner is root. This slice gives Access the route's words and the gate its ledger. It touches only Access, Work's settings and
+IAM-style, and root is root. This slice gives Access the route's words and the gate its ledger. It touches only Access, Work's settings and
 the callers' type names, and adds one refusal at each enforcement point: a deny is refused with no question, and root's press never meets it.
+
+Root is the seat's actor: the window, or a headless host's console seat; no other entry point acts as root. No feature asks whether a caller is root: every act asks the gate whether the caller holds the permission it needs, and that root holds every one is written once, inside the gate, as an attribute of the principal (the seat's actor holds every act at every place, and no rule binds it). An old home's `policy.json` that names the resolver `owner` (the word before this one) is unreadable, as an old shape is: its rules go to root until root writes again.
 
 ## The words
 
@@ -11,7 +13,7 @@ the callers' type names, and adds one refusal at each enforcement point: a deny 
 | `Pdp` | `Gate` |
 | `Statement(Principal, Action, Resource, Paths?, Effect, Reviewer?, ...)` | `Rule(Role, Act, Pattern?, Place, Paths?, Effect, Resolver?, Made, By, Used?, Uses)` |
 | `Request` (two forms: `Act`, `Harness`) | `Call(Role?, Actor, Act, Place, Parts?, Paths?)`: one form |
-| `Effect { Allow, Review, Owner }` | `Effect { Allow, Ask, Deny }`; an ask names its resolver, a role or `owner` |
+| `Effect { Allow, Review, Root }` | `Effect { Allow, Ask, Deny }`; an ask names its resolver, a role or `root` |
 | `daoris:<kind>`, `daoris:*`, `permission.ask` | `land`, `ask.part`, `run`, and `*` |
 | `Evaluate` | `Decide` (writes the fact) and `Explain` (the same walk, writes nothing: Settings and a re-check read it) |
 | window: statement, action, effect | Permissions 权限, Rule 规则, Act 操作 |
@@ -48,12 +50,12 @@ makes it: the builder for a landing and a part of a line. Work's question carrie
 ## Effects
 
 - `allow`: done, nobody asked;
-- `ask(resolver)`: the resolver answers, a role's holder or `owner` (root);
-- `deny`: refused, nobody asked. It is the strictest, and never refuses root: root is not evaluated, and a press of the owner
+- `ask(resolver)`: the resolver answers, a role's holder or `root`;
+- `deny`: refused, nobody asked. It is the strictest, and never refuses root: root is not evaluated, and a press of root
   on a card, a row or the console is never refused by a rule.
 
-Strictest wins: allow, then ask of a role, then ask of the owner, then deny. No matching rule, an act outside the list and an
-unreadable policy are `ask(owner)`. The wire words of a row stay `none`, `role:<r>`, `owner`, and `deny` is new.
+Strictest wins: allow, then ask of a role, then ask of root, then deny. No matching rule, an act outside the list and an
+unreadable policy are `ask(root)`. The wire words of a row stay `none`, `role:<r>`, `root`, and `deny` is new.
 
 At an enforcement point a deny is a refusal with no question: a permission ask is denied, a quest is not published, a
 landing's run stops. Delivery reads it through the port as the resolver `deny` (`IReviews.Denied`).
@@ -69,33 +71,33 @@ subject and rule, so a recheck, a conflict answered or a retry writes none again
 ## Storage
 
 `policy.json` is `{ revision, rules }`. There is no reader of the old file (D396, compatible-builds), and it is never read as the starting
-rules, which would loosen what its owner restricted: a file of `statements` is unreadable, every call goes to the owner, and root's first write replaces it with
+rules, which would loosen what its root restricted: a file of `statements` is unreadable, every call goes to root, and root's first write replaces it with
 the starting rules and that write; the grown answers are given again. The rules' facts, in `rules.jsonl`, are `rule.made`, `rule.changed`, `rule.removed`,
 `policy.unreadable` and `policy.restored`; the decisions are `decided` facts in `decided.jsonl`.
 
 ## Starting rules
 
-`* * machine allow`; `builder ask.part machine ask(supervisor)` (any other role's parts are allowed: the seed names the role it was written for, D401); `* land machine ask(owner)` for `daoris.json` and `daoris.lock`;
+`* * machine allow`; `builder ask.part machine ask(supervisor)` (any other role's parts are allowed: the seed names the role it was written for, D401); `* land machine ask(root)` for `daoris.json` and `daoris.lock`;
 the builder's sixteen `run` allows.
 
 ## What the gate decides
 
 Daoris's own acts (`land`, `ask.part`, and later `spend`) for every session, and commands only for roles
-cast `ask`. This is today's behaviour, kept as the owner's answer to Q1 (D396).
+cast `ask`. This is today's behaviour, kept as root’s answer to Q1 (D396).
 
 ## Behaviours (one test each)
 
-1. The starting rules reproduce today's outcomes under the new words, and an act outside the list is `ask(owner)`.
-2. The strictest matching rule decides: allow, ask(role), ask(owner), deny, whatever the place or paths.
+1. The starting rules reproduce today's outcomes under the new words, and an act outside the list is `ask(root)`.
+2. The strictest matching rule decides: allow, ask(role), ask(root), deny, whatever the place or paths.
 3. A rule names a role for any act; `run` rules apply to their role or `*`.
 4. A `run` pattern and a `land` path apply as today; a match that overruns applies only where its rule is stricter than allow.
 5. Deny refuses and names its rule; root's write is never refused.
 6. Each decision but a plain allow of a `run` is one `decided` fact; `Explain` writes none.
-7. An old `policy.json` (of `statements`) is unreadable: every call goes to the owner and Settings says so, never listing the starting rules as standing, until root's first write replaces it with the starting rules and that write; a reserved resolver in a file is unreadable too.
+7. An old `policy.json` (of `statements`) is unreadable: every call goes to root and Settings says so, never listing the starting rules as standing, until root's first write replaces it with the starting rules and that write; a reserved resolver in a file is unreadable too.
 8. Root writes a rule at once, one fact each; a caller without `grant` changes nothing (D397); malformed rules are refused.
 
 ## Size
 
 Measured, and the ceilings sit there: Access 326 / 351 (from 298 / 252: the deny, the ledger, the unreadable old file and their tests), Delivery 1922 / 2031,
-Lines tests 2458, Work 2369 / 1902 (the dead act words and rows went; the catalogue test, the role on a rule's row, the unreadable row and the owner's press past a deny came),
+Lines tests 2458, Work 2369 / 1902 (the dead act words and rows went; the catalogue test, the role on a rule's row, the unreadable row and root’s press past a deny came),
 Host 1291. Each is only the measured number.

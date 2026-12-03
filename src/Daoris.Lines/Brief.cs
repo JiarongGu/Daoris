@@ -69,7 +69,7 @@ static class Brief
         var used = 0;
         foreach (var word in pending)
         {
-            var text = word.By is LinesOptions.Owner or "lines" or "delivery" ? word.Words : $"{word.By} says: {word.Words}";
+            var text = word.By is LinesOptions.Root or "lines" or "delivery" ? word.Words : $"{word.By} says: {word.Words}";
             if (used + text.Length + 2 > budget)
             {
                 if (ids.Count > 0) break;

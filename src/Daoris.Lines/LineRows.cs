@@ -54,7 +54,7 @@ internal sealed class LineRows : IRowSource
                     break;
                 case "remove": await deeds.WithdrawAsync(line, WordOf(row.Id), ct); break;
                 case "send-now": await deeds.SendNowAsync(line, WordOf(row.Id), by, ct); break;
-                default:   // say, say-now and edit carry the owner's words
+                default:   // say, say-now and edit carry root's words
                     if (Payload("words") is not { } words || string.IsNullOrWhiteSpace(words)) return Refuse($"lines.refused.{press.Verb}.words");
                     await (press.Verb == "edit" ? deeds.RewordAsync(line, WordOf(row.Id), words, ct) : deeds.SayAsync(line, words, press.Verb == "say-now" ? Level.Now : Level.Ordinary, by, ct));
                     break;
@@ -82,7 +82,7 @@ internal sealed class LineRows : IRowSource
 
     static Dictionary<string, string> Args(params (string Name, string Value)[] args) => args.ToDictionary(a => a.Name, a => a.Value);
 
-    /// <summary>The line's row, a row for each of its parts (each with the output it has given) and one for each word the owner still has queued. `limit` is what
+    /// <summary>The line's row, a row for each of its parts (each with the output it has given) and one for each word root still has queued. `limit` is what
     /// the accounts say of a line that waits at a limit, read by the caller. Since is when the line came to stand where it stands; a wait's instant is its Deadline.</summary>
     public static IEnumerable<Row> Describe(string line, string title, LineState state, LimitView? limit = null, IReadOnlyDictionary<int, PartFigures>? figures = null, Func<string?, Words>? who = null, long questionsEarlier = 0)
     {
@@ -93,7 +93,7 @@ internal sealed class LineRows : IRowSource
             { Tip: not null } => (RowState.Done, null, null),
             { UnchangedBy: not null } => (RowState.Done, null, null),
             { Stopped: not null } => (RowState.Failed, null, null),
-            { OwnerAsks.Count: > 0 } => (RowState.NeedsYou, Text.Of(LinesWords.WaitsPermission), null),
+            { RootAsks.Count: > 0 } => (RowState.NeedsYou, Text.Of(LinesWords.WaitsPermission), null),
             { Waits: Line.RetryWait } => (RowState.Waiting, Text.Of(LinesWords.WaitsTransient, Args(("try", state.Tries.ToString(CultureInfo.InvariantCulture)))), state.RetryAt),
             { TransientAsk: "supervisor", Waits: "ended:Transient" } => (RowState.Waiting, Text.Of(LinesWords.WaitsTransientSpent), null),
             { Waits: { } w } when w.StartsWith("ended:", StringComparison.Ordinal) => (RowState.NeedsYou, new Text(new Words(LinesWords.WaitsEnded, null, new Dictionary<string, Words> { ["kind"] = LinesWords.Ended(w["ended:".Length..]) }), null), null),
@@ -116,7 +116,7 @@ internal sealed class LineRows : IRowSource
         Act[] finish = state.Finishing ? [] : [LinesWords.Do("finish", LinesWords.ActFinish, false)];
         Act[] stopTurn = state.Running ? [LinesWords.Do("stop-turn", LinesWords.ActStopTurn, false)] : [];
         IReadOnlyList<Act> acts = state.Over ? [] : [LinesWords.Do("hand-over", LinesWords.ActHandOver, false, true), .. goOn, .. finish, .. stopTurn, LinesWords.Do("stop", LinesWords.ActStop, true)];
-        // What the owner says to a live line goes in a box of its own: saying is the form's send (at the end of the turn) or its urgent send (now), not one of the line's other acts.
+        // What root says to a live line goes in a box of its own: saying is the form's send (at the end of the turn) or its urgent send (now), not one of the line's other acts.
         var form = state.Over ? null : new FormSpec(LinesWords.Do("say", LinesWords.ActSay, false), "words", LinesWords.Say(LinesWords.FormWords), 3,
             Urgent: LinesWords.Do("say-now", LinesWords.ActSayNow, false));
         var parts = state.Parts.Select(p => PartRow(line, p, state, limit, figures?.GetValueOrDefault(p.Id), who)).ToList();
@@ -167,7 +167,7 @@ internal sealed class LineRows : IRowSource
                 new() { ["added"] = f.Added, ["removed"] = f.Removed });
     }
 
-    /// <summary>A word the owner has queued, labelled with what it truly waits for: the turn's end, their next word after a stopped turn, or the line going on.</summary>
+    /// <summary>A word root has queued, labelled with what it truly waits for: the turn's end, their next word after a stopped turn, or the line going on.</summary>
     static Row WordRow(string line, WordView word, LineState state) =>
         new($"{WordKind}/{line}/{word.Id.ToString(CultureInfo.InvariantCulture)}", WordKind, 0, Text.Written(word.Words),
             Text.Of(state.Running ? LinesWords.WordQueued : state.StoppedTurn is not null ? LinesWords.WordNextWord : LinesWords.WordHeld), RowState.Waiting, null, null, null,
@@ -199,7 +199,7 @@ internal sealed class LineRows : IRowSource
             new(id, kind, 0, title, detail, state, null, part.At, null, [], new Evidence("read", part.At, part.Tier), children ?? [], Shape.Fact, line, Figures: figures);
 
         var context = $"context/{line}/{n}";
-        var sent = f is null ? new List<Row>() : new[] { (LinesWords.SentBrief, "brief", f.Daoris), (LinesWords.SentTools, "tools", f.Tools), (LinesWords.SentWords, "words", f.Owner) }
+        var sent = f is null ? new List<Row>() : new[] { (LinesWords.SentBrief, "brief", f.Daoris), (LinesWords.SentTools, "tools", f.Tools), (LinesWords.SentWords, "words", f.Root) }
             .Where(s => s.Item3 > 0).Select(s => Fact($"{context}/{s.Item2}", "sent", Text.Of(s.Item1), Text.Of(LinesWords.SentEstimate, Args(("tokens", N(s.Item3))))))
             .Append(Fact($"{context}/own", "sent", Text.Of(LinesWords.SentOwn), null)).ToList();
         var share = f is { Used: { } used, Size: { } size and > 0 } ? (long)Math.Round(100.0 * used / size) : (long?)null;
@@ -238,12 +238,12 @@ internal sealed class LineRows : IRowSource
         var detail = new Text(new Words(part.Ended is null ? LinesWords.PartRunning : LinesWords.PartEnded, args, said), null);
         var running = part.Ended is null && state.Running;
         var rowState = part.Ended switch { null => running ? RowState.Working : RowState.Idle, "Done" or "Cancelled" => RowState.Done, _ => RowState.Failed };
-        // What the part does now: it asks the owner's leave, it is in a tool (a call its agent reported is open in the turn), it thinks, it is between turns, it is at
+        // What the part does now: it asks root's leave, it is in a tool (a call its agent reported is open in the turn), it thinks, it is between turns, it is at
         // its limit (until the deadline, where a reset is known), or it has ended.
         var atLimit = part.Ended == "Limit" && limit is not null && state.Parts[^1].Id == part.Id;
         var now = part.Ended switch
         {
-            null when state.OwnerAsks.Count > 0 => Text.Of(LinesWords.PartPermission),
+            null when state.RootAsks.Count > 0 => Text.Of(LinesWords.PartPermission),
             null when running && figures?.InTool == true => Text.Of(LinesWords.PartTool),
             null => Text.Of(running ? LinesWords.PartThinking : LinesWords.PartIdle),
             _ when atLimit => Text.Of(limit!.At is null ? LinesWords.PartLimitedUnknown : LinesWords.PartLimited),

@@ -5,7 +5,7 @@ using Daoris.Kernel.Rows;
 namespace Daoris.Copies;
 
 /// <summary>The copies as rows (kind "copy"): one per slot and one per take waiting. State, wait and since are judged here from the
-/// keepers' facts; no path is shown (a copy's folder is the owner's to open, by the act the desktop answers), and a press names a verb the row offered or is refused.</summary>
+/// keepers' facts; no path is shown (a copy's folder is root's to open, by the act the desktop answers), and a press names a verb the row offered or is refused.</summary>
 internal sealed class CopyRows : IRowSource
 {
     public const string RowKind = "copy", OpenFolder = "open-folder";

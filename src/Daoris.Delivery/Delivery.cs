@@ -13,7 +13,7 @@ public sealed record DeliveryOptions(ICopies Copies, Func<RepoId, string> Locate
     public HeldProcesses? Held { get; init; }
     /// <summary>The way a reading agent is asked a question; null: a reading is root's, as for a seat nobody holds.</summary>
     public IInquirer? Inquirer { get; init; }
-    /// <summary>The reviews whose record is Work's question: a role's or the owner's review of a landing, a landing's decision, and root's card for a check not given.</summary>
+    /// <summary>The reviews whose record is Work's question: a role's or root's review of a landing, a landing's decision, and root's card for a check not given.</summary>
     public required IReviews Reviews { get; init; }
     /// <summary>Every check and review is a request on this bus, ended by whoever answers; its end wakes the landing, and its timers wake it too.</summary>
     public required Bus Bus { get; init; }
@@ -121,7 +121,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
     }
 
     /// <summary>The requirement of the red a press that sends a candidate back writes.</summary>
-    public const string OwnerStop = "stopped";
+    public const string RootStop = "stopped";
 
     /// <summary>A press on a landing, by whoever pressed it: its candidate goes back to its builder as a red naming who sent it back, what proves or lands it ends, and what it asked is withdrawn. The session
     /// goes on with the session's next commit: the session is not stopped; only the line's own stop ends it.</summary>
@@ -129,8 +129,8 @@ public sealed partial class Delivery : IDelivery, IDisposable
     {
         if (Fold(id) is { Stopped: null, Landed: null, Red: null, Candidate: { } candidate })
         {
-            var who = options.Permits.IsRoot(by) ? "The owner" : by.Role ?? by.Id;   // worded by who pressed
-            Append(id, new Red(OwnerStop, $"{who} sent this candidate back before it landed. The session goes on: whatever you commit is submitted again.", candidate.Commit));
+            var who = by.Called;   // worded by who pressed
+            Append(id, new Red(RootStop, $"{who} sent this candidate back before it landed. The session goes on: whatever you commit is submitted again.", candidate.Commit));
         }
         lock (sync) { if (stops.TryGetValue(id, out var running)) running.Cancel(); }   // ends the check's process tree, or the reader
         await ActAsync(id, ct);   // takes what the session asked, owed now
@@ -298,7 +298,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
         rows.Refresh();
     }
 
-    /// <summary>What a candidate must pass: the declared checks, the reader, and the review the policy makes this landing's (the owner, or a role), folded into a requirement or check of that name.</summary>
+    /// <summary>What a candidate must pass: the declared checks, the reader, and the review the policy makes this landing's (root, or a role), folded into a requirement or check of that name.</summary>
     IReadOnlyList<Need> Requirements(LandingState landing)
     {
         IReadOnlyList<Need> declared;

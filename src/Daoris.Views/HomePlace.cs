@@ -3,10 +3,10 @@ using Daoris.Kernel.Rows;
 namespace Daoris.Views;
 
 /// <summary>The conversations as the one selection every part of the window reads (the side list, Home's sections, the activity badge and the status counts), so
-/// they cannot disagree: the lines, each in its state, and the owner's decision cards (rows a unit shapes as Card that wait on the owner or ended), and Get started's
-/// steps in their order. What waits on the owner (`Owing`, which Home's Waiting holds; its count `Owed` is the strip's and the taskbar's) is the cards and lines that
+/// they cannot disagree: the lines, each in its state, and root's decision cards (rows a unit shapes as Card that wait on root or ended), and Get started's
+/// steps in their order. What waits on root (`Owing`, which Home's Waiting holds; its count `Owed` is the strip's and the taskbar's) is the cards and lines that
 /// wait on them and the steps that do, so Home and the strip count the same rows. A question names
-/// its line (`Subject`) and stands on it: when the line waits on the owner too it is the same wait, so the card is the entry and the line is not a second one. A
+/// its line (`Subject`) and stands on it: when the line waits on root too it is the same wait, so the card is the entry and the line is not a second one. A
 /// line's landing and parts stand under it, and copies, asks, accounts and a role's questions are not conversations. It computes no state, wait or deadline.</summary>
 public static class HomePlace
 {
@@ -21,7 +21,7 @@ public static class HomePlace
     /// <summary>A row's moment: when it began waiting or ended, else when it was last known.</summary>
     internal static DateTimeOffset At(Row row) => row.Since ?? row.Evidence.AsOf;
 
-    /// <summary>The selection: Waiting is what needs the owner, the oldest first; Moving is what works or waits, the oldest first; Finished is what ended after `seen`,
+    /// <summary>The selection: Waiting is what needs root, the oldest first; Moving is what works or waits, the oldest first; Finished is what ended after `seen`,
     /// the newest first; Earlier is what is idle or ended before it, the newest first. `Opens` maps each entry to the session of its line. </summary>
     public static Chosen Select(IEnumerable<Row> rows, DateTimeOffset seen)
     {

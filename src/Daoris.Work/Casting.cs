@@ -39,12 +39,12 @@ static class SeatWalk
 }
 
 /// <summary>The cast: a small table in the home (`casting.json`: role, place, agent kind, account rule, and a model, an effort and a harness `mode` when asked:
-/// `own`, the default, sets none; `full` its full access; `ask` its ask mode, whose asks go to the judge), read afresh by each caller. The owner edits it by
+/// `own`, the default, sets none; `full` its full access; `ask` its ask mode, whose asks go to the judge), read afresh by each caller. Root edits it by
 /// hand, so a change is seen by a watch on that one file, never read on a beat.</summary>
 sealed class Casting(string home)
 {
-    /// <summary>What a home with no `casting.json` casts: the machine's Claude (through ACP) answers `permissions`, so a fresh home is usable and nothing waits on the owner unless the policy makes it theirs;
-    /// the machine's Codex, on the model the owner named for it, is the other family's `reader`. A model is a record in `casting.json` the owner changes; this is only the fresh-home default.</summary>
+    /// <summary>What a home with no `casting.json` casts: the machine's Claude (through ACP) answers `permissions`, so a fresh home is usable and nothing waits on root unless the policy makes it theirs;
+    /// the machine's Codex, on the model root named for it, is the other family's `reader`. A model is a record in `casting.json` root changes; this is only the fresh-home default.</summary>
     static readonly Seat[] Starting =
     [
         new("permissions", "machine", "claude-code", "any"),

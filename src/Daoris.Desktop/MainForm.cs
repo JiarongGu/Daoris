@@ -9,7 +9,7 @@ using WebView2Control = Microsoft.Web.WebView2.WinForms.WebView2;
 namespace Daoris.Desktop;
 
 /// <summary>The window: a web view on the page, joined to the app's IPC dispatcher and event bus by Shenora's bridge. The page's calls reach Views' module
-/// through the bridge and nothing else reaches it, which is why a press through it is the owner's. The view is pinned to the page's own origin: a navigation
+/// through the bridge and nothing else reaches it, which is why a press through it is root's. The view is pinned to the page's own origin: a navigation
 /// or a frame that leaves it is cancelled and a new window is denied, so no other page holds the bridge. A failed renderer ends the app: the Host never runs behind
 /// a dead window.
 /// The frame is Shenora's frameless chrome: the page's title strip is the caption (it drags, maximizes and opens the system menu through Shenora's window commands),

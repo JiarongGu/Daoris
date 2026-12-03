@@ -1,13 +1,13 @@
 # One policy, in IAM's words (D394)
 
-The owner, 2026-12-03: what Daoris built is attribute-based access control (ABAC), in the shape of AWS IAM. The owner is
+Root, 2026-12-03: what Daoris built is attribute-based access control (ABAC), in the shape of AWS IAM. Root is
 root. A role is an attribute of a request, never an identity with logic of its own. Use IAM's nouns in the code. Today
 Work keeps two lists:
 - the **risk rows**, which judge Daoris's own acts by kind (`RiskRow`, `Class`, `Judge`);
 - the **ask rules**, which judge a harness's permission asks (`AskRule`, `Permit`).
 
-They differ in precedence, defaults, keys and write paths for no reason the owner needs. This slice makes them one
-policy: one list of statements, one evaluation, one write path. The behaviour the owner sees stays, except where noted
+They differ in precedence, defaults, keys and write paths for no reason root needs. This slice makes them one
+policy: one list of statements, one evaluation, one write path. The behaviour root sees stays, except where noted
 below.
 
 ## The model
@@ -19,7 +19,7 @@ where they differ.
 Rule(Role, Act, Pattern?, Place, Paths?, Effect, Resolver?, Made, By, Used?, Uses)
 Call(Role?, Actor, Act, Place, Parts?, Paths?)            // what is being decided
 Decision(Effect, Resolver?, Rule?, Reason)                // what the evaluation says
-enum Effect { Allow, Ask, Deny }                          // an ask names a role or the owner; deny is the strictest
+enum Effect { Allow, Ask, Deny }                          // an ask names a role or root; deny is the strictest
 ```
 
 **Principal** is a role, or `*` for any role. A statement written for a role applies only to requests made in it.
@@ -41,7 +41,7 @@ including the glob timeout that applies only on a statement stricter than Allow.
 **Effect** is one of:
 - `Allow`: done, nobody asked;
 - `Review`: the review of a request (a permission ask, a landing, a quest): the `Reviewer` role's holder answers, never from a session that made the work (separation of duties, D395: `Separation.Allows`); a check, of a result (a gate, a reader, a holder reading a change), is the same rule under another name;
-- `Owner`: root answers.
+- `Root`: root answers.
 
 `Made`, `By`, `Used` and `Uses` are kept on every statement, seed or not: they are what tidying reads (IAM's last
 accessed).
@@ -49,15 +49,15 @@ accessed).
 ## Evaluation (one walk, IAM's)
 
 1. Collect the statements whose Principal, Action, Resource and Paths all match the request.
-2. **The strictest effect wins**: Owner, then Review, then Allow. This is IAM's explicit deny overriding allow, with
+2. **The strictest effect wins**: Root, then Review, then Allow. This is IAM's explicit deny overriding allow, with
    Daoris's three effects. For a compound command, each part takes its strictest statement and the strictest part
    decides, as the ruler does today.
-3. **No statement matches**: Owner. This is IAM's implicit deny, here "ask root". The same holds for an action no
+3. **No statement matches**: Root. This is IAM's implicit deny, here "ask root". The same holds for an action no
    statement names and for an unreadable policy file.
 
 What changes from today, on purpose:
 - **Precedence.** The rows' "narrowest place wins" goes. A repository statement can no longer loosen a machine
-  statement; to loosen, the owner narrows or removes the broad one. One rule for both lists, and IAM's.
+  statement; to loosen, root narrows or removes the broad one. One rule for both lists, and IAM's.
 - **Defaults.** "No row is none" goes. Daoris's own acts pass because a starting statement allows them, and that
   statement can be edited or removed like any other.
 
@@ -66,7 +66,7 @@ What changes from today, on purpose:
 - `* daoris:* machine Allow`: Daoris's own acts pass unless a stricter statement says otherwise (today's "no row is
   none").
 - `* daoris:quest.publish machine Review supervisor`.
-- `* daoris:line.land machine Owner`, Paths `daoris.json`, `daoris.lock` (D392).
+- `* daoris:line.land machine Root`, Paths `daoris.json`, `daoris.lock` (D392).
 - The builder's sixteen allows at machine, as `Seeds` holds them today: the file tools in the copy and the nine served
   tools.
 
@@ -78,8 +78,8 @@ Root's presses write at once:
 - a console line;
 - a held Remove.
 
-The proposal, digest and accept ceremony goes. It was built for an assistant that proposed and an owner who confirmed,
-and today it makes root accept its own change. The walls are for agents, not the owner. A future grant (`daoris:policy.change`
+The proposal, digest and accept ceremony goes. It was built for an assistant that proposed and an root who confirmed,
+and today it makes root accept its own change. The walls are for agents, not root. A future grant (`daoris:policy.change`
 allowed to a role) lets that role write statements directly; a role without it asks, as for any act.
 
 Each write appends `statement.made`, `statement.changed` or `statement.removed`, naming who made it and the old and new
@@ -108,7 +108,7 @@ renamed `policy.unreadable` and `policy.restored`.
 `policy remove …`. There is no `accept`.
 
 **Catalogue words** say statement, action, place and effect in English, and 语句, 动作, 位置 and 效果 in Chinese. The
-effects read 直接放行, 交给某角色审 and 问主人.
+effects read 直接放行, 交给某角色审 and 问 root.
 
 ## Code names (IAM's nouns)
 
@@ -130,7 +130,7 @@ The enforcement points (`IReviews.Resolver`, Lines' `RoleAsk`, Work's `PartAsync
 ## Behaviours (one test each)
 
 1. The strictest matching statement decides. With none, root does: an act, a command, an unknown action and an unreadable
-   file each go to the owner.
+   file each go to root.
 2. A Principal statement applies only to its role, and `*` applies to every role.
 3. A Paths statement applies only when one of the request's paths matches, a renamed file under both names; a glob that
    overruns applies only when it is stricter than Allow.
@@ -145,13 +145,13 @@ The enforcement points (`IReviews.Resolver`, Lines' `RoleAsk`, Work's `PartAsync
 
 ## Rejected
 
-- **Two lists with two precedences.** No owner need was served by the difference.
+- **Two lists with two precedences.** No root need was served by the difference.
 - **"Narrowest place wins".** It is not IAM, and it lets a narrow statement silently loosen a broad one.
 - **The proposal and accept for root's own changes.** Walls are for agents.
 - **A deny effect now.** Nothing asks for it yet. It is the first thing to add when one does.
 - **IAM's JSON policy language.** Its nouns are enough.
 
-## Architecture (the owner's direction, 2026-12-03; it wins over the lines above where they place the policy in Work)
+## Architecture (root’s direction, 2026-12-03; it wins over the lines above where they place the policy in Work)
 
 With the concepts separated, the permission system is a module of its own and units stop adding checks. The unit is `src/Daoris.Access`, reading Kernel alone, in the
 names of XACML and Cedar (their semantics, no library: the evaluator is small and the repository keeps few outside dependencies):
@@ -160,7 +160,7 @@ names of XACML and Cedar (their semantics, no library: the evaluator is small an
   strictest-wins (Cedar's forbid-overrides, XACML's deny-overrides, with three effects); the `policy.json` store; the starting statements; the `statement.*` and
   `policy.*` facts; and the write path with its root-channel check. It is pure evaluation and its store: no question, row or words of another unit, and a refusal is a code
   (`Refusal`) the caller says in its own words.
-- **PEP, the policy enforcement points: the callers.** Work keeps the asking (a review or owner decision becomes a question, as before) and `IWork.Access` hands the one
+- **PEP, the policy enforcement points: the callers.** Work keeps the asking (a review or root decision becomes a question, as before) and `IWork.Access` hands the one
   decision point on; Delivery asks through its port (`IReviews.Resolver`, which Work answers); Lines asks for a harness ask and a quest's publishing; Host's verbs
   write. None of them evaluates for itself.
 - **PIP, the policy information points: the attribute providers.** Lines' `Patterns` (argv lowering, the `{repo}/` places) supplies the command predicates, and a
@@ -170,11 +170,11 @@ names of XACML and Cedar (their semantics, no library: the evaluator is small an
 - **Layering.** `access` references Kernel only; `work` and `lines` may reference `access` (`tools/references-census.ts`). The ceilings in `tools/units.json` are
   measured from what moved: Access 298 / 252, and Work's fall to 2387 / 1768 (on top of rail-everywhere).
 - **Moved with it.** `Globs` (the one glob) is Access's, as Lines' patterns and the statements' paths share it. The Views domain `risk`, the row kinds `rule` and `setting`
-  and the per-kind row's class words (`none`, `owner`, `role:<r>`) stay as the window groups them; renaming them is the window's own slice.
+  and the per-kind row's class words (`none`, `root`, `role:<r>`) stay as the window groups them; renaming them is the window's own slice.
 
 ## Not yet
 
-- A review effect on `daoris:line.land` is enforced (D395): `IReviews.Resolver` returns `owner`, the statement's role, or null, and Delivery appends the role as a requirement (folded into a declared requirement or gate of that name), answered under the review rule.
+- A review effect on `daoris:line.land` is enforced (D395): `IReviews.Resolver` returns `root`, the statement's role, or null, and Delivery appends the role as a requirement (folded into a declared requirement or gate of that name), answered under the review rule.
 - The rule facts are in `rules.jsonl`, the decisions in `decided.jsonl`; an old home's `policy.jsonl` (proposal lines) and `risk.json` are never read (compatible-builds).
 
 ## Size
@@ -183,17 +183,17 @@ Measured: Access 298 / 252, and Work from 2731 / 1973 to 2387 / 1768 (on top of 
 
 ## After Fable's review (2026-12-03); these lines win over those above
 1. **Two forms, never crossing.** A statement whose action starts `daoris:` matches only a Daoris act's request; any
-   other matches only a harness ask's request. An owner's broad `*` pattern never catches a Daoris act, and a harness tool
+   other matches only a harness ask's request. An root’s broad `*` pattern never catches a Daoris act, and a harness tool
    named `daoris:x` never matches `daoris:*`.
-2. **Unknown acts.** Evaluate checks the closed `Actions` list first. An unknown act is the owner's, with the `unknown`
+2. **Unknown acts.** Evaluate checks the closed `Actions` list first. An unknown act is root’s, with the `unknown`
    marker that `Work.cs:136` reads, before any statement (so `daoris:*` Allow cannot pass it).
 3. **What strictest-wins drops, said in full.** It loses three loosenings: narrowest place, exact kind over `*`, and a
-   paths statement over a pathless one (D392's walk, reversed). "Owner for every landing except `docs/**`" can no longer
-   be written. Exceptions come later as an "except" condition if the owner asks; no second precedence rule. Settings shows,
+   paths statement over a pathless one (D392's walk, reversed). "Root for every landing except `docs/**`" can no longer
+   be written. Exceptions come later as an "except" condition if root asks; no second precedence rule. Settings shows,
    on a statement another overrides, which one does (`Decision.Statement`).
 4. **Overruns, one rule.** A Paths glob or a harness pattern that overruns its time matches only where the statement is
-   stricter than Allow. Patterns.cs:163 today never matches, so an Owner statement there silently drops.
-5. **Root is never evaluated.** Delete the judgement of the owner's own `agent update` (Verbs.cs:140-144). Root's
+   stricter than Allow. Patterns.cs:163 today never matches, so an Root statement there silently drops.
+5. **Root is never evaluated.** Delete the judgement of root’s own `agent update` (Verbs.cs:140-144). Root's
    presses go through the channel check alone.
 6. **The check moves to the writes.** With accept gone, every direct write asks the gate (D397: `configure` for a setting, `grant` for a rule):
    - Settings presses check it, as `Mode` does (SettingRows.cs:183);
@@ -223,7 +223,7 @@ Measured: Access 298 / 252, and Work from 2731 / 1973 to 2387 / 1768 (on top of 
 2. **Acts.** `land`, `ask.part` and `run` (a command or a tool, with a `Pattern`), and `*` for every act with no pattern. The ten acts nothing enforced, the `daoris:` prefix, the
    two forms and `Pathed` are gone: paths belong to `land`, a pattern to `run`. "Two forms, never crossing" holds as a rule of `run` meeting only commands.
 3. **Roles.** A rule names a role for any act; the `*`-only restriction on Daoris acts is gone, and a call carries its role.
-4. **Effects.** `allow`, `ask(resolver)`, `deny`; strictest wins: allow, ask of a role, ask of the owner, deny. A deny, which D394 rejected for want of an asker, refuses with
+4. **Effects.** `allow`, `ask(resolver)`, `deny`; strictest wins: allow, ask of a role, ask of root, deny. A deny, which D394 rejected for want of an asker, refuses with
    no question and never refuses root, who is not evaluated.
 5. **Ledger.** One `decided` fact per decision but a plain allow of a `run`, in `decided.jsonl`, a log of its own; `rules.jsonl` holds the rule changes. The file is `{ revision, rules }`; an old file (of `statements`) is unreadable until root's first write replaces it.
 6. **Size.** Access's ceilings are the measured ones, set in `tools/units.json`.

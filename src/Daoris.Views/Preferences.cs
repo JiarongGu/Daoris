@@ -4,7 +4,7 @@ using Daoris.Kernel.Rows;
 
 namespace Daoris.Views;
 
-/// <summary>The owner's window preferences, which this unit owns because the window is what they are about: the theme (system, light, dark) and the language of the chrome
+/// <summary>Root's window preferences, which this unit owns because the window is what they are about: the theme (system, light, dark) and the language of the chrome
 /// (the system's, English, Chinese), kept in `preferences.json` in Views' folder. Each is a setting row (kind `preference`, its pick the options as rows, its `Class` the
 /// value held) that every place carries, so the page applies it before it draws. A press sets it at once; nothing else writes it, and no other store holds it.</summary>
 sealed class Preferences : IRowSource

@@ -103,13 +103,13 @@ public sealed class Work : IWork, IDisposable
 
     public IReadOnlyList<IRowSource> Rows => [asks, sessions, questionRows, holders, requests, settings.Source];
 
-    /// <summary>Whether an actor's words are its own to show: an agent's or a plugin's, not the owner's press or a unit's job.</summary>
+    /// <summary>Whether an actor's words are its own to show: an agent's or a plugin's, not root's press or a unit's job.</summary>
     bool Own(string? id) => actors.Get(id ?? "")?.Kind is ActorKind.Agent or ActorKind.Plugin;
 
     /// <summary>Whether an actor is a line's agent (its session is one the ledger holds), whose asks are agents' talk and calls of its line.</summary>
     bool Talk(string? id) => actors.Get(id ?? "") is { Kind: ActorKind.Agent, InSession: true } actor && Folded().Sessions.Any(s => s.Id == actor.Session);   // a session of the ledger's, not a role cast outside any
 
-    /// <summary>Whether the owner has asked for anything in this home (the Daoris assistant place's last step of *Get started*).</summary>
+    /// <summary>Whether root has asked for anything in this home (the Daoris assistant place's last step of *Get started*).</summary>
     public bool Asked => ledger.Saids().Count > 0;
 
     public Task<SaidId> SayAsync(string words, Actor by, CancellationToken ct) =>
@@ -129,10 +129,9 @@ public sealed class Work : IWork, IDisposable
 
     public async Task<Acted> ActAsync(ActAsk ask, Actor by, CancellationToken ct)
     {
-        if (policy.IsRoot(by)) return new(Outcome.Pass, null);
-        var decision = policy.Decide(Call.Of(ask.Act, PlaceOf(ask.Repo), by.Id, by.Role, ask.Paths));
+        var decision = policy.Decide(by, Call.Of(ask.Act, PlaceOf(ask.Repo), by.Id, by.Role, ask.Paths));
         if (decision.Effect != Effect.Ask) return new(decision.Effect == Effect.Allow ? Outcome.Pass : Outcome.Refused, null);   // a deny refuses with no card
-        var resolver = decision.Resolver == Gate.Owner ? null : decision.Resolver;
+        var resolver = decision.Resolver == IReviews.Root ? null : decision.Resolver;
         var answered = await (ask.Put is { } put ? put(resolver) : PutAsync(ask, resolver, by, ct));
         return new(answered.Outcome, answered);
     }
@@ -222,14 +221,14 @@ public sealed class Work : IWork, IDisposable
         Replied(session);   // a part's asker is told how it ended
     }
 
-    /// <summary>A question reaches the owner only for an act the judge classes owner, or a permission ask the ruler gives them (Lines asks it so); the flag alone is never enough.</summary>
+    /// <summary>A question reaches root only for an act the judge classes root, or a permission ask the ruler gives them (Lines asks it so); the flag alone is never enough.</summary>
     public Task<Asked> AskAsync(Question question, Actor asker, CancellationToken ct)
     {
         question.Check();
-        if (question.ToOwner && question.ActKind != Call.Run)
+        if (question.ToRoot && question.ActKind != Call.Run)
         {
-            if (string.IsNullOrWhiteSpace(question.ActKind) || policy.Explain(Call.Of(question.ActKind, Casting.Normalize(question.Place), question.Asker, question.Principal, question.Paths ?? [])) is not { Effect: Effect.Ask, Resolver: Gate.Owner, Reason: not Decision.Unknown } decision)
-                throw WorkWords.Refuse("the policy does not make this the owner's", WorkWords.RefusedNotOwners);
+            if (string.IsNullOrWhiteSpace(question.ActKind) || policy.Explain(Call.Of(question.ActKind, Casting.Normalize(question.Place), question.Asker, question.Principal, question.Paths ?? [])) is not { Effect: Effect.Ask, Resolver: IReviews.Root, Reason: not Decision.Unknown } decision)
+                throw WorkWords.Refuse("the policy does not make this root's", WorkWords.RefusedNotRoot);
             question = question with { Named = decision.Rule?.Paths is { Count: > 0 } };
         }
         return Moved(() => questions.AskAsync(question, asker, ct));
@@ -238,7 +237,7 @@ public sealed class Work : IWork, IDisposable
     /// <summary>Written when a holder is started for a role's question: only that session may answer it.</summary>
     public Task BindHolderAsync(QuestionId id, string session, Seat holder, CancellationToken ct, string? prompt = null) => Moved(() => questions.BindHolderAsync(id, session, holder, ct, prompt));
 
-    /// <summary>The holder could not answer: the question stands vacant, and is the owner's at its exit.</summary>
+    /// <summary>The holder could not answer: the question stands vacant, and is root's at its exit.</summary>
     internal Task FailedAsync(QuestionId id, Seat failed, string why, CancellationToken ct, string reason = "fault") => Moved(() => questions.FailedAsync(id, failed, why, ct, reason: reason));
 
     /// <summary>How many of a subject's ended questions no row shows (<see cref="WorkRows.Bounded"/>): its row counts them. Read from the count the last change
@@ -314,7 +313,7 @@ public sealed class Work : IWork, IDisposable
     /// <summary>A question as its facts leave it, else null.</summary>
     internal QuestionState? QuestionOf(string id) => questions.States().FirstOrDefault(q => q.Id == id);
 
-    /// <summary>A deadline a day past the longest a question may wait vacant (the casting's `vacancyHours`), so one nobody holds reaches the owner at its
+    /// <summary>A deadline a day past the longest a question may wait vacant (the casting's `vacancyHours`), so one nobody holds reaches root at its
     /// exit with a day to answer it, never ending as it does.</summary>
     internal DateTimeOffset PastVacancy(DateTimeOffset now) => now + TimeSpan.FromHours(questions.Casting.Read().VacancyHours) + TimeSpan.FromDays(1);
 
@@ -330,7 +329,7 @@ public sealed class Work : IWork, IDisposable
     public Gate Access => policy;
 
     /// <summary>A press on a question's row, yes as pass, no as refused (made red where Work answers a check, from any channel). An "always" (offered only on a permission ask a rule may name) is a yes, then writes its rules, one a line of the card's field as
-    /// the owner left it (the suggestions where it says none; five at most), each answered allow or by the role its
+    /// root left it (the suggestions where it says none; five at most), each answered allow or by the role its
     /// verb names; an allow broader than any suggestion is said on the card, never refused; an always its answerer may not set (a loosening of a pattern act is root's alone, D401) is refused as that, before the answer stands.</summary>
     async Task<Words?> PressQuestion(Row row, Press press, CancellationToken ct)
     {

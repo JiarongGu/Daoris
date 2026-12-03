@@ -10,7 +10,7 @@ namespace Daoris.Work;
 /// <summary>The settings this unit owns, as rows the window draws and presses (kind `setting`): one row per Daoris act (`policy/&lt;act&gt;`, its effect at the machine as the pick, the
 /// rule that decides it as the detail) and the casting's two numbers (`machine/vacancyHours`, `machine/turnMinutes`, each with its source and *Clear*). A press on an act's row
 /// writes or replaces the machine rule of that act without paths (*Clear* removes it, and the starting rule applies again), and a landing's files are a rule of their own; root's press
-/// writes at once, and the policy checks the channel of every write (D394). The rules stand in one list (`rule/&lt;hash&gt;`), each its action (a harness pattern in a field the owner
+/// writes at once, and the policy checks the channel of every write (D394). The rules stand in one list (`rule/&lt;hash&gt;`), each its action (a harness pattern in a field root
 /// saves), its effect and place, who made it and when, its uses and a held *Remove*. Each builder's casting row offers its harness mode (`mode/&lt;place&gt;/builder`: own, full or ask), the
 /// pick written to that row. Nothing here evaluates an act but to say which rule decides it.</summary>
 sealed class SettingRows
@@ -44,8 +44,8 @@ sealed class SettingRows
     static Words Say(string key, params (string Name, string Value)[] args) => WorkWords.Say(key, args);
     static Words Lacking => Say(WorkWords.RefusedPermission, ("act", Acts.Configure));
 
-    /// <summary>An act's effect as its row says it (the window groups the rows by it): `none` for an allow, `role:&lt;reviewer&gt;` or `owner`.</summary>
-    static string Value(Effect effect, string? resolver) => effect switch { Effect.Allow => "none", Effect.Deny => Policy.Deny, _ => resolver == Gate.Owner ? Policy.Owner : Policy.Reviewed + resolver };
+    /// <summary>An act's effect as its row says it (the window groups the rows by it): `none` for an allow, `role:&lt;reviewer&gt;` or `root`.</summary>
+    static string Value(Effect effect, string? resolver) => effect switch { Effect.Allow => "none", Effect.Deny => Policy.Deny, _ => resolver == IReviews.Root ? Policy.Root : Policy.Reviewed + resolver };
 
     IReadOnlyList<Row> Build()
     {
@@ -78,11 +78,11 @@ sealed class SettingRows
         }
     }
 
-    /// <summary>The effect a pick names (`none`, `owner`, `role:&lt;r&gt;`), none where it names no effect.</summary>
+    /// <summary>The effect a pick names (`none`, `root`, `role:&lt;r&gt;`), none where it names no effect.</summary>
     static (Effect Effect, string? Resolver)? Wanted(string option) => option == "none" ? (Effect.Allow, null) : Policy.Unwire(option);
 
-    /// <summary>The effects the owner may pick for an act, allow and owner and each role but the panel, which answers a brainstorm, never an act.</summary>
-    static List<string> Offered() => ["none", "owner", "deny", .. CastRoles.All.Where(r => r != Panel.Role).Select(r => $"role:{r}")];
+    /// <summary>The effects root may pick for an act, allow and root and each role but the panel, which answers a brainstorm, never an act.</summary>
+    static List<string> Offered() => ["none", "root", "deny", .. CastRoles.All.Where(r => r != Panel.Role).Select(r => $"role:{r}")];
 
     /// <summary>The role an act's own row is the rule of: the builder's for a part (the starting rule names it), any role's for the rest.</summary>
     static string RowRole(string kind) => kind == Call.Part ? CastRoles.Builder : "*";
@@ -126,8 +126,8 @@ sealed class SettingRows
         "rule/" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Gate.Key(s))))[..12].ToLowerInvariant();
 
     /// <summary>The rules, one list: each labelled with its action and its effect for its principal at its place, as the card's always said it; who made it (Daoris's
-    /// default for a starting one), its uses and the last, which is the row's time (the window draws it in the reader's own time); a harness rule's pattern in a field the owner's
-    /// channel saves; the items of one menu setting each other effect (allowed, the owner, a role cast at its place); and a held *Remove*.</summary>
+    /// default for a starting one), its uses and the last, which is the row's time (the window draws it in the reader's own time); a harness rule's pattern in a field root's
+    /// channel saves; the items of one menu setting each other effect (allowed, root, a role cast at its place); and a held *Remove*.</summary>
     IEnumerable<Row> RuleRows(IReadOnlyList<Rule> rules)
     {
         var cast = rules.Select(s => s.Place).Distinct().ToDictionary(p => p, p => reviewers(p));   // one casting read a place
@@ -136,7 +136,7 @@ sealed class SettingRows
             var detail = new Words(s.Used is null ? WorkWords.RuleUnused : WorkWords.RuleDetail, new Dictionary<string, string> { ["uses"] = s.Uses.ToString(CultureInfo.InvariantCulture) },
                 new Dictionary<string, Words> { ["by"] = s.By == Gate.Seeded ? new Words(WorkWords.RuleSeed) : who(s.By) });
             var current = Policy.Wire(s);
-            var answers = new[] { Policy.Allow, Policy.Owner, Policy.Deny }.Concat(cast[s.Place].Select(x => Policy.Reviewed + x)).Where(a => a != current)
+            var answers = new[] { Policy.Allow, Policy.Root, Policy.Deny }.Concat(cast[s.Place].Select(x => Policy.Reviewed + x)).Where(a => a != current)
                 .Select(a => new RowAct(Answering + a, new Words(WorkWords.RuleAnswerAct, null, new Dictionary<string, Words> { ["answer"] = WorkRows.AnswerWords(a) }), true,
                     Menu: Say(WorkWords.RuleAnswerMenu)));
             var harness = s.Act == Call.Run;
@@ -171,7 +171,7 @@ sealed class SettingRows
             held is null ? [] : [new RowAct("clear", Say("work.setting.act.clear"), false)], read, [.. picks.Select(o => $"{id}/{o.Agent}/{o.Account}")], Shape.Setting, Roles, null, form, held is null ? null : "cast"));
     }
 
-    /// <summary>Who holds a role at the machine, in the reader's words: the agent, and its account by the name the owner gave it (never its id), or any account.</summary>
+    /// <summary>Who holds a role at the machine, in the reader's words: the agent, and its account by the name root gave it (never its id), or any account.</summary>
     static Text HolderSaid(Seat? held, IReadOnlyList<(string Agent, string Account, string? Name)> offers) => held switch
     {
         null => Text.Of("work.setting.cast.vacant"),
@@ -215,7 +215,7 @@ sealed class SettingRows
         var (place, role) = (row.Id["mode/".Length..row.Id.LastIndexOf('/')], row.Id[(row.Id.LastIndexOf('/') + 1)..]);
         if (Field(press) is not { } picked || !picked.StartsWith(row.Id + "/", StringComparison.Ordinal) || !CastRoles.Modes.Contains(picked[(row.Id.Length + 1)..])) return Say(WorkWords.RefusedField);
         if (casting.Read().Rows.FirstOrDefault(r => r.Place == place && r.Role == role) is not { } h) return Say(WorkWords.RefusedRow);
-        if (!policy.IsRoot(by) && (h.Mode ?? "ask") == "ask" && picked[(row.Id.Length + 1)..] != "ask") return WorkWords.WiderWords(role);   // the gate would decide none of the role's commands: a loosening of `run`, root's alone
+        if ((h.Mode ?? "ask") == "ask" && picked[(row.Id.Length + 1)..] != "ask" && policy.WhyNot(by, new Rule(role, Call.Run, null, place, null, Effect.Allow, null, default, "")) is not null) return WorkWords.WiderWords(role);   // the gate would decide none of the role's commands: a loosening of `run`, which the bound decides
         return casting.Write(place, [h with { Mode = picked[(row.Id.Length + 1)..] }], []) ? null : Say("work.setting.refused.unreadable");
     }
 
@@ -246,7 +246,7 @@ sealed class SettingRows
     }
 
     /// <summary>A press on an act's effect, or on the files its rule names, written at once as root's. A pick replaces the machine rule of the act without files (*Clear*
-    /// removes it, so the starting rule applies again). The files are a line each: new files replace the files of the rule that names some (an owner rule where there was none),
+    /// removes it, so the starting rule applies again). The files are a line each: new files replace the files of the rule that names some (a root rule where there was none),
     /// and none typed removes it.</summary>
     async Task<Words?> Pick(Row row, Press press, Actor by, CancellationToken ct)
     {
@@ -259,7 +259,7 @@ sealed class SettingRows
             if (typed is null) return Say(WorkWords.RefusedField);
             var (named, files) = (Landing(rules, kind), Gate.Clean(typed));
             if (files is null && named is not null) await policy.RemoveAsync(named.Role, named.Act, named.Pattern, named.Place, named.Paths, by, ct);
-            else if (files is not null && named is null) await policy.SetAsync(new Rule("*", kind, null, Machine, files, Effect.Ask, Gate.Owner, default, ""), by, ct);
+            else if (files is not null && named is null) await policy.SetAsync(new Rule("*", kind, null, Machine, files, Effect.Ask, IReviews.Root, default, ""), by, ct);
             else if (files is not null) await policy.ChangeAsync(named, s => s! with { Paths = files }, by, ct);
             return null;
         }

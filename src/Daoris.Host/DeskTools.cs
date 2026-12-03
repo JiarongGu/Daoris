@@ -94,16 +94,16 @@ static class DeskTools
         var keys = string.Join(", ", Setup.Keys);
         var roles = string.Join(", ", CastRoles.All);
 
-        // The machine's configuration is changed only where the gate lets her (`configure`: a rule, or the owner's card the first time); the set-up's own presses decide for themselves (`SetupRows`), the
+        // The machine's configuration is changed only where the gate lets her (`configure`: a rule, or root's card the first time); the set-up's own presses decide for themselves (`SetupRows`), the
         // window's and hers alike. Root's own presses never ask.
         async Task<string> Configured(string name, IReadOnlyDictionary<string, string> f, DeskTurn turn, Actor by, Func<Task<string>> run, CancellationToken ct) =>
-            await Deciding.ActAsync(units.Work, Acts.Configure, null, $"{name} {string.Join(", ", f.Select(p => $"{p.Key}: {p.Value}"))}", null, false, by, Deciding.Speaker(turn.By), ct) is { } why ? "not done: " + why : await run();
+            await Deciding.ActAsync(units.Work, Acts.Configure, null, $"{name} {string.Join(", ", f.Select(p => $"{p.Key}: {p.Value}"))}", null, false, by, ct) is { } why ? "not done: " + why : await run();
 
         // A rule's write by her asks for `grant` at the rule's place the first time, then is bound as hers (the answer never loosens a pattern act).
         async Task<string> Granted(string name, IReadOnlyDictionary<string, string> f, DeskTurn turn, Actor by, Func<Task<string>> run, CancellationToken ct)
         {
             var repo = f["place"] == "machine" ? null : f["place"].Split('/') is ["machine", { Length: > 0 } named] ? named : throw new ArgumentException("a rule's place is the machine or machine/<repository>");
-            return await Deciding.ActAsync(units.Work, Acts.Grant, repo, $"{name} {string.Join(", ", f.Select(p => $"{p.Key}: {p.Value}"))}", null, false, by, Deciding.Speaker(turn.By), ct) is { } why ? "not done: " + why : await run();
+            return await Deciding.ActAsync(units.Work, Acts.Grant, repo, $"{name} {string.Join(", ", f.Select(p => $"{p.Key}: {p.Value}"))}", null, false, by, ct) is { } why ? "not done: " + why : await run();
         }
 
         // Her sessions as one turn opens them hang under one said, the words of that turn, written at the first open that passes and by whoever spoke them.
@@ -114,7 +114,7 @@ static class DeskTools
             var ask = new PartAsk(new RepoId(repo), title, brief)
             {
                 Said = said.IsValueCreated ? await said.Value : null, Saying = () => said.Value, From = new SessionId(by.Session),   // the turn's said is written at the first open the gate lets pass
-                Put = resolver => units.Work.PutAsync(new ActAsk(Daoris.Access.Call.Part, new RepoId(repo), $"The Daoris assistant asks {repo} for a part: {title}", turn.Agent, RoleAsk.Within, $"{repo}: {title}\n{brief}\nsaid by {Deciding.Speaker(turn.By)}"), resolver, by, ct),
+                Put = resolver => units.Work.PutAsync(new ActAsk(Daoris.Access.Call.Part, new RepoId(repo), $"{Deciding.Who(by)} asks {repo} for a part: {title}", turn.Agent, RoleAsk.Within, $"{repo}: {title}\n{brief}"), resolver, by, ct),
             };
             var parted = await units.Work.PartAsync(ask, by, ct);
             return parted.Session is { } session ? $"asked part {session.Value} of {repo}; it starts now, and you read how it ended with read_sessions"
@@ -142,7 +142,7 @@ static class DeskTools
                 {
                     var id = units.Accounts.List().FirstOrDefault(a => a.Name == f["account"])?.Id ?? throw new Refusal($"there is no account named {f["account"]}");
                     if (await units.AccountRows.StartSignInAsync(id) is { } busy) throw new Refusal(RowsText.Say(busy));
-                    return $"done: sign-in of {f["account"]} is started; the owner finishes it in the agent's own page";
+                    return $"done: sign-in of {f["account"]} is started; root finishes it in the agent's own page";
                 }, ct)),
                 Act("set_setting", $"Set a value of one of a repository's set-up settings, by its key: {keys}. It changes the draft only, until apply_setup. A setting that offers choices takes one of them, and a refusal names them.", ["repository", "setting", "value"],
                     (f, ct) => Setup.Keys.Contains(f["setting"]) ? Setting(Registered(f), f["setting"], f["value"], by, ct) : throw new ArgumentException($"there is no set-up setting {f["setting"]}; the settings are {keys}")),
@@ -150,7 +150,7 @@ static class DeskTools
                     (f, ct) => CastRoles.All.Contains(f["role"]) ? Setting(Registered(f), $"cast/{f["role"]}", $"{f["agent"]}/any", by, ct) : throw new ArgumentException($"there is no role {f["role"]}; the roles are {roles}")),
                 Act("apply_setup", "Apply a repository's set-up draft: its plan as it reads now is written, committed and cast.", ["repository"], (f, ct) => Apply(Registered(f), by, ct)),
                 Act("open_session", "Ask a registered repository for work: open a session there by its name, a title and a brief (what is wanted and the context it needs). It answers at once; read how it ended later with read_sessions.", ["repository", "title", "brief"], (f, ct) => OpenSession(f, said, turn, by, ct)),
-                Act("set_rule", $"Write a rule of the gate as the console's `policy set` does, never leaving a role looser than you are yourself: a role (or *), an act (land, ask.part, configure, run:<pattern>, ...), a place (machine, or machine/<repository>), an effect (allow, deny, owner, ask:<role>) and, for a landing, its paths separated by spaces (else empty).", ["role", "act", "place", "effect", "paths"],
+                Act("set_rule", $"Write a rule of the gate as the console's `policy set` does, never leaving a role looser than you are yourself: a role (or *), an act (land, ask.part, configure, run:<pattern>, ...), a place (machine, or machine/<repository>), an effect (allow, deny, root, ask:<role>) and, for a landing, its paths separated by spaces (else empty).", ["role", "act", "place", "effect", "paths"],
                     (f, ct) => Granted("set_rule", f, turn, by, () => Tidy(() => verbs.SetPolicyAsync(["--role", f["role"], f["act"], f["place"], f["effect"], .. Split(f["paths"])], by, ct, granted: true)), ct)),
                 Act("remove_rule", "Remove a rule of the gate as the console's `policy remove` does, never leaving a role looser than you are yourself: its role, act (as in set_rule), place and its paths separated by spaces (else empty).", ["role", "act", "place", "paths"],
                     (f, ct) => Granted("remove_rule", f, turn, by, () => Tidy(() => verbs.RemovePolicyAsync(["--role", f["role"], f["act"], f["place"], .. Split(f["paths"])], by, ct, granted: true)), ct)),
@@ -198,7 +198,7 @@ static class DeskTools
         ];
         var folder = home.Sub("desk");
         var front = new Desk(units.Accounts, units.Fleet, clock, new DeskOptions(folder, units.Actors, (by, turn) => [.. Served(by, turn), .. Reads(by)], Read, Cast,
-            (ask, by, who, ct) => RoleAsk.PermitAsync(units.Work, RoleAsk.Within, Desk.Role, RoleAsk.At(home.Repositories()), folder, who.Agent, ask, by, ct)) { State = home.Sub("desk-state"), Taken = id => units.Work.WordsOfSessions().ContainsKey(id), Log = log });
+            (ask, by, who, ct) => RoleAsk.PermitAsync(units.Work, RoleAsk.Within, Desk.Role, RoleAsk.At(home.Repositories()), folder, who.Agent, ask, by, ct)) { State = home.Sub("desk-state") });
         setup.Pressed += () => _ = Task.Run(front.Refresh);   // an Apply moves what Get started reads; never inside the set-up's press
         return front;
     }

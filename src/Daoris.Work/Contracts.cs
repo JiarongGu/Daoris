@@ -10,7 +10,7 @@ public sealed record WorkOptions(string Home, Bus Bus, IClock? Clock = null, IAc
     /// <summary>Whether a subject's own row has left the window (a landing finished a day ago, as Delivery says): its ended questions leave with it.</summary>
     public Func<string, bool>? Gone { get; init; }
 
-    /// <summary>The roles the host casts at the machine outside any repository's set-up, and the agents and accounts each may be cast to, read when the rows are built so a new account shows (an offer is an agent and one of its accounts: `Account` is the account's id, or `any`; `Name` the account's name as the owner gave it where it is one); the window's Settings offers a form for each.</summary>
+    /// <summary>The roles the host casts at the machine outside any repository's set-up, and the agents and accounts each may be cast to, read when the rows are built so a new account shows (an offer is an agent and one of its accounts: `Account` is the account's id, or `any`; `Name` the account's name as root gave it where it is one); the window's Settings offers a form for each.</summary>
     public (IReadOnlyList<string> Roles, Func<IReadOnlyList<(string Agent, string Account, string? Name)>> Offers)? Machine { get; init; }
 
     /// <summary>Starts the line of a session just opened (or found again, where a part is asked twice), outside the caller: the composition wires it to Lines. None: nothing is started.</summary>
@@ -20,8 +20,8 @@ public sealed record WorkOptions(string Home, Bus Bus, IClock? Clock = null, IAc
     public Func<RepoId, string>? PlaceOf { get; init; }
 }
 
-/// <summary>A session to open at a repository, by the one path (<see cref="IWork.PartAsync"/>). Said is the owner's words it comes of (root's say), From the session whose part it is
-/// (a part asked); the gate decides `ask.part` for a caller that is not root as the caller's own role at the repository's own place (never as the caller claims); Put asks the resolver the decision names (null: the owner) and answers
+/// <summary>A session to open at a repository, by the one path (<see cref="IWork.PartAsync"/>). Said is root's words it comes of (root's say), From the session whose part it is
+/// (a part asked); the gate decides `ask.part` for a caller that is not root as the caller's own role at the repository's own place (never as the caller claims); Put asks the resolver the decision names (null: root) and answers
 /// what it answered, for a caller that has a card to put.</summary>
 public sealed record PartAsk(RepoId Repo, string Title, string Brief)
 {
@@ -31,7 +31,7 @@ public sealed record PartAsk(RepoId Repo, string Title, string Brief)
     /// <summary>Writes the said where the caller has not (her turn's words), called once the decision lets the part open.</summary>
     public Func<Task<SaidId>>? Saying { get; init; }
 
-    /// <summary>The owner's words as a session: its title the first line, its brief the words verbatim.</summary>
+    /// <summary>Root's words as a session: its title the first line, its brief the words verbatim.</summary>
     public static PartAsk OfWords(RepoId repo, SaidId said, string words) => new(repo, Ledger.TitleOf(words), words) { Said = said };
 }
 
@@ -55,10 +55,10 @@ public sealed record Acted(Daoris.Kernel.Outcome Outcome, QuestionAnswer? Answer
 
 /// <summary>A session's title and brief, and the words of what was said that it came of, as the ledger holds them.</summary>
 public sealed record SessionWords(string Title, string Brief, string Said);
-/// <summary>What the owner said, as the ledger's `said` fact names it.</summary>
+/// <summary>What root said, as the ledger's `said` fact names it.</summary>
 public sealed record SaidId(string Value);
-/// <summary>What the owner's card offers a rule for: the asking role and the narrow patterns Claude Code's "don't ask again" would suggest, one a simple command of the
-/// ask (five at most), which the owner may widen; for a held act (<c>Act</c>) it is the act alone, whose always is the role's allow at the place.</summary>
+/// <summary>What root's card offers a rule for: the asking role and the narrow patterns Claude Code's "don't ask again" would suggest, one a simple command of the
+/// ask (five at most), which root may widen; for a held act (<c>Act</c>) it is the act alone, whose always is the role's allow at the place.</summary>
 public sealed record Suggestion(string Role, IReadOnlyList<string> Patterns, string? Act = null)
 {
     public const int Most = 5;
@@ -82,7 +82,7 @@ public interface IWork
     /// <summary>The title, brief and said words of every session by its id, from one read of the ledger.</summary>
     IReadOnlyDictionary<string, SessionWords> WordsOfSessions();
     /// <summary>The one path that opens a session at a repository: the cycle refusal; then, for a caller that is not root, the gate's decision of `ask.part` at the repository's place
-    /// (allow goes on, deny refuses with no card, an ask is put through <see cref="PartAsk.Put"/>); then `opened` (of the owner's said, or of the asking session's, whose part it is),
+    /// (allow goes on, deny refuses with no card, an ask is put through <see cref="PartAsk.Put"/>); then `opened` (of root's said, or of the asking session's, whose part it is),
     /// the line's start (<see cref="WorkOptions.Start"/>) and, for a part asked, its one `part` request (a term of a week). The same part asked again is the one it asked.</summary>
     Task<Parted> PartAsync(PartAsk ask, Actor by, CancellationToken ct);
     /// <summary>An act decided as the caller's own role at a place: root goes on, allow goes on, deny refuses with no card, an ask is put as a card and its answer decides (a held act's card offers an always
@@ -90,7 +90,7 @@ public interface IWork
     Task<Acted> ActAsync(ActAsk ask, Actor by, CancellationToken ct);
     /// <summary>Where an act at a repository is decided, "machine/..." (the machine for none): the resource's own place, never the caller's.</summary>
     string PlaceOf(RepoId? repo);
-    /// <summary>The card of an ask put to `resolver` (a role's holder; null the owner) and its answer, the question withdrawn if the wait is given up: what a caller whose gate decision named it puts.</summary>
+    /// <summary>The card of an ask put to `resolver` (a role's holder; null root) and its answer, the question withdrawn if the wait is given up: what a caller whose gate decision named it puts.</summary>
     Task<QuestionAnswer> PutAsync(ActAsk ask, string? resolver, Actor by, CancellationToken ct);
     /// <summary>Until the part's request ended, then its reply: the landed `line@tip` as evidence, or the reason it was given up, or `TimedOut` at its term.</summary>
     Task<Reply> ReplyAsync(SessionId part, CancellationToken ct);
@@ -102,7 +102,7 @@ public interface IWork
     Task ExitAsync(SessionId session, string? landed, string? reason, Actor by, CancellationToken ct);
     /// <summary>The policy decision point (D394) that the enforcement points evaluate against and root's writes go through: this unit asks what it decides, and never decides.</summary>
     Daoris.Access.Gate Access { get; }
-    /// <summary>To a role's holder, vacant when none holds it or its holder failed, or to the owner; the final exit when nobody can answer. Asked as <paramref name="asker"/>,
+    /// <summary>To a role's holder, vacant when none holds it or its holder failed, or to root; the final exit when nobody can answer. Asked as <paramref name="asker"/>,
     /// the minted actor of whoever asks (a session's, a part's), recorded on the question; an actor this home never minted asks nothing. Each question opens one bus
     /// request of kind `review`, ended with its answer or its withdrawal, whose id comes back with the question's: the same ask while the question waits is the same request.</summary>
     Task<Asked> AskAsync(Question question, Actor asker, CancellationToken ct);
@@ -110,7 +110,7 @@ public interface IWork
     long QuestionsEarlier(string subject);
     /// <summary>Raised after a change of the questions moved a subject's count of earlier questions, so a row that shows it is built again then.</summary>
     event Action? EarlierChanged;
-    /// <summary>The actor is the one the channel the answer came through was opened to, never named in the answer. The owner's questions take the owner;
+    /// <summary>The actor is the one the channel the answer came through was opened to, never named in the answer. Root's questions take root;
     /// an answer from a session of the asker or of a maker of the work judged is refused as `own-work`. Tier is what the answering session ran on.</summary>
     Task AnswerAsync(QuestionId id, Daoris.Kernel.Outcome outcome, string words, Actor by, CancellationToken ct, string? tier = null);
     /// <summary>The reply of the question's request, one of the five outcomes, once it ended: who answered and the tier, and the reason and holders' requests only the question keeps;

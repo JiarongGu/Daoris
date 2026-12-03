@@ -63,15 +63,15 @@ public sealed record Sending(int Word) : LineFact;
 public sealed record Delivered(int Word) : LineFact;
 /// <summary>Saying the word failed: it is held again, for the next turn's end.</summary>
 public sealed record Unsent(int Word) : LineFact;
-/// <summary>The owner took a held word back before it was said; it is never said.</summary>
+/// <summary>Root took a held word back before it was said; it is never said.</summary>
 public sealed record Withdrawn(int Word) : LineFact;
-/// <summary>The owner changed what a held word says.</summary>
+/// <summary>Root changed what a held word says.</summary>
 public sealed record Reworded(int Word, string Words) : LineFact;
-/// <summary>The owner sent a held word now: it is raised to `now`, and goes as any word of theirs at that level does.</summary>
+/// <summary>Root sent a held word now: it is raised to `now`, and goes as any word of theirs at that level does.</summary>
 public sealed record Hastened(int Word) : LineFact;
-/// <summary>The owner (By, their actor) asked the builder to finish: Daoris's own words, held as word Word for the end of the turn, which they never start.</summary>
+/// <summary>Root (By, their actor) asked the builder to finish: Daoris's own words, held as word Word for the end of the turn, which they never start.</summary>
 public sealed record Finishing(int Word, string By) : LineFact;
-/// <summary>The owner (By, their actor) stopped the part's turn: the part ends, nothing is told, and the line waits for their next word. The turn counts toward no streak.</summary>
+/// <summary>Root (By, their actor) stopped the part's turn: the part ends, nothing is told, and the line waits for their next word. The turn counts toward no streak.</summary>
 public sealed record TurnStopped(int Part, string By) : LineFact;
 /// <summary>Written before anything else is done with the turn. Last is the part's last message of it, built from its chunks and bounded; Rest the file that
 /// keeps the whole where it was longer; Used what its agent reported the turn spent.</summary>
@@ -96,26 +96,26 @@ public sealed record Spent(long Input, long Cached, long Output, IReadOnlyDictio
 public sealed record Submitted(string Commit) : LineFact;
 /// <summary>A call Daoris served the line's builder: a tool over its connection (`ask`, `ask_part`, `say`, and Daoris's own tools; Asked the words it was given, an own
 /// tool's arguments worded with no machine path, its `description` first where it gave one), or a permission ask the ruler put to a
-/// role's holder or the owner (Verdict `role:&lt;role&gt;` or `owner`), as its tool and the places it names as the window may show them (Asked; never its raw
+/// role's holder or root (Verdict `role:&lt;role&gt;` or `root`), as its tool and the places it names as the window may show them (Asked; never its raw
 /// arguments). Outcome and Words are the answer (a `say` told is a pass; an own tool's output as rows show it, folded), By the actor that settled it, Tier the tier that ran,
 /// Request the bus request of a `say`'s question, Requests the bus requests its question opened, Reason the catalogue key of why Daoris refused it with nothing asked (its Outcome `Refused`), Why the copy's own words
 /// where Copies refused an own tool, Question a `say`'s own question, whose answer the line tells its builder. An ask a rule allows writes none: the line counts it by tool.</summary>
 public sealed record Called(string Tool, string Asked, Daoris.Kernel.Outcome? Outcome = null, string? Words = null, string? Verdict = null, string? By = null, string? Tier = null, IReadOnlyList<string>? Requests = null, string? Reason = null,
     string? Question = null, Daoris.Kernel.Rows.Words? Why = null, string? Request = null) : LineFact;
-/// <summary>The line asked: Topic is `grant` (a builder's permission ask put to the owner: the line needs them until it is answered or its part ends), `stall` (the
-/// supervisor, about a streak of commitless turns, a new commit ends it; Until when the wait on it reaches the owner), `place` (the supervisor, about a part that could
+/// <summary>The line asked: Topic is `grant` (a builder's permission ask put to root: the line needs them until it is answered or its part ends), `stall` (the
+/// supervisor, about a streak of commitless turns, a new commit ends it; Until when the wait on it reaches root), `place` (the supervisor, about a part that could
 /// not be opened) or `transient` (the supervisor, about a provider that kept failing: the line reads its answer). Question is Work's question and Request the bus request it
 /// opened, which the line reads the reply of again after a restart; null where nobody is seated to be asked.</summary>
 public sealed record Requested(string Topic, string? Question = null, DateTimeOffset? Until = null, string? Request = null) : LineFact;
 /// <summary>The line took the answer to a question it asked, written before the line acts on it: after the transient tries, a yes is another round and anything else (a no, no
-/// answer by its deadline) leaves the line to the owner. A grant's is written when it is answered.</summary>
+/// answer by its deadline) leaves the line to root. A grant's is written when it is answered.</summary>
 public sealed record Replied(string Question, Daoris.Kernel.Outcome Outcome) : LineFact;
 /// <summary>Why the line waits on someone: `ended:&lt;kind&gt;` or `fault:&lt;why&gt;`. Cleared when a turn begins.</summary>
 public sealed record Waits(string Why) : LineFact;
 /// <summary>A part ended on a provider failure that passes: the try numbered Try (from one) goes in this conversation at At. A turn that ends ends the count.</summary>
 public sealed record Retrying(int Part, int Try, DateTimeOffset At) : LineFact;
 /// <summary>Why the line stopped: Said, where its landing's stop gave the reason in the catalogue's words, is what the story says; else the reason as written. Unchanged: the
-/// owner's Finish of a line that changed nothing, which ends it Done with nothing to land; By is the actor whose press it was, whom Work checks at the close.</summary>
+/// root's Finish of a line that changed nothing, which ends it Done with nothing to land; By is the actor whose press it was, whom Work checks at the close.</summary>
 public sealed record Stopped(string Reason, Daoris.Kernel.Rows.Words? Said = null, string? By = null, string? Actor = null) : LineFact;
 /// <summary>The builder said, through its `done` tool, that its ask needs no commit, and why: no word asks it to commit after.</summary>
 public sealed record SaidDone(string Why) : LineFact;
@@ -145,8 +145,8 @@ internal sealed record WordView(int Id, string Words, Level Level, string By, st
 internal sealed record TurnView(int Part, string Last, string? Rest = null);
 
 /// <summary>A line as its facts leave it. Streak counts the turns that ended with no commit while the landing waits on the build: nothing submitted yet, or a
-/// red said about the last submit since it (Redded); a commit ends it, and so ends the ask made for it (`Asked`), whose wait reaches the owner at AskedUntil. Says
-/// are the questions the builder's `say` opened, in order. StoppedTurn is the part whose turn the owner stopped, until a part opens;
+/// red said about the last submit since it (Redded); a commit ends it, and so ends the ask made for it (`Asked`), whose wait reaches root at AskedUntil. Says
+/// are the questions the builder's `say` opened, in order. StoppedTurn is the part whose turn root stopped, until a part opens;
 /// Woken that a word of theirs came after it. Since is the last fact's moment; StateSince the moment the line came to stand where it stands. Faults
 /// counts the faults in a row since the line last moved on (a part opened, a turn settled, a word delivered, a commit submitted, the end), FaultAt the
 /// last one's moment: the fault's timer is read from them. Calls counts the calls Daoris served its builder.</summary>
@@ -165,26 +165,26 @@ internal sealed record LineState(
     public string? Asked => Last("stall") is { Open: true } a ? a.Question is null ? "nobody" : "supervisor" : null;
     public DateTimeOffset? AskedUntil => Last("stall") is { Open: true } a ? a.Until : null;
     public bool PlaceAsked => Last("place") is { Open: true };
-    /// <summary>The wait on the supervisor about a spent provider: `supervisor` until it answers, `owner` once the answer was not a yes; none once a turn ended well or a yes came.</summary>
-    public string? TransientAsk => Last("transient") is { } t && (t.Open || t.Outcome is not null and not Daoris.Kernel.Outcome.Pass) ? t.Question is null ? "nobody" : t.Open ? "supervisor" : "owner" : null;
+    /// <summary>The wait on the supervisor about a spent provider: `supervisor` until it answers, `root` once the answer was not a yes; none once a turn ended well or a yes came.</summary>
+    public string? TransientAsk => Last("transient") is { } t && (t.Open || t.Outcome is not null and not Daoris.Kernel.Outcome.Pass) ? t.Question is null ? "nobody" : t.Open ? "supervisor" : "root" : null;
     public Asked? TransientQuestion => Last("transient") is { Open: true, Question: { } q, Request: { } r } ? new Asked(q, r) : null;
-    /// <summary>The questions the owner is asked for a builder's permission, still open.</summary>
-    public IReadOnlyList<string> OwnerAsks => [.. Asks.Where(a => a.Kind == "grant" && a.Open).Select(a => a.Question!)];
+    /// <summary>The questions root is asked for a builder's permission, still open.</summary>
+    public IReadOnlyList<string> RootAsks => [.. Asks.Where(a => a.Kind == "grant" && a.Open).Select(a => a.Question!)];
     /// <summary>Text as the builder is told it: where the whole is in a file, that file named after it. No row shows the file.</summary>
     public static string WithRest(string text, string? rest) => rest is null ? text : $"{text}\n[The rest is in the file {rest}]";
-    /// <summary>The key of the word that tells the builder a `say`'s answer, and that word's story line (`lines.story.heard.owner`).</summary>
+    /// <summary>The key of the word that tells the builder a `say`'s answer, and that word's story line (`lines.story.heard.root`).</summary>
     public static string HeardKey(string who, string question) => $"heard.{who}/{question}";
     /// <summary>The builder's `say` questions whose answer it was not told yet.</summary>
     public IEnumerable<Asked> OpenSays => (Says ?? []).Where(q => !Words.Any(w => w.Key?.EndsWith("/" + q.Value, StringComparison.Ordinal) == true && w.Key.StartsWith("heard.", StringComparison.Ordinal)));
     public PartView? Open => Parts.LastOrDefault(p => p.Ended is null);
     public IReadOnlyList<WordView> Pending => [.. Words.Where(w => w.Phase == Phase.Held)];
-    /// <summary>The held words the owner may still send now, change or take back: their own, at the end of the turn.</summary>
-    public IReadOnlyList<WordView> Queued => [.. Pending.Where(w => w.By == LinesOptions.Owner && w.Level == Level.Ordinary)];
+    /// <summary>The held words root may still send now, change or take back: their own, at the end of the turn.</summary>
+    public IReadOnlyList<WordView> Queued => [.. Pending.Where(w => w.By == LinesOptions.Root && w.Level == Level.Ordinary)];
     public bool Finishing => Pending.Any(w => w.Key == FinishKey);
     public const string FinishKey = "finish";
 
     /// <summary>Where the line stands, as far as its row's state and wait go: what moves StateSince.</summary>
-    string Stand => string.Join('|', Tip is null, Stopped is null, OwnerAsks.Count, Waits, TransientAsk, Running, Words.Count(w => w.Phase == Phase.Sending), Asked, StoppedTurn, Failures > 0);
+    string Stand => string.Join('|', Tip is null, Stopped is null, RootAsks.Count, Waits, TransientAsk, Running, Words.Count(w => w.Phase == Phase.Sending), Asked, StoppedTurn, Failures > 0);
     public IReadOnlyList<WordView> Uncertain => [.. Words.Where(w => w.Phase == Phase.Sending)];
     /// <summary>The last part ended on a provider failure that passes and nothing is open (and no later open failed): a try is owed, decided from this alone.</summary>
     public PartView? TransientEnd => Open is null && Failures == 0 && Parts.LastOrDefault() is { Ended: "Transient" } last ? last : null;
@@ -221,8 +221,8 @@ internal sealed record LineState(
                 PartMode m => state with { Parts = [.. state.Parts.Select(p => p.Id == m.Part ? p with { Access = m.Access, Mode = m.Mode, PreAllowed = m.PreAllowed } : p)] },
                 Said s => state with
                 {
-                    Words = [.. state.Words, new WordView(s.Word, WithRest(s.Words, s.Rest), s.Level, s.By, s.Key, Phase.Held)], Woken = state.Woken || state.StoppedTurn is not null && s.By == LinesOptions.Owner,
-                    Redded = state.Redded || s.By == "delivery" && s.Red != Daoris.Delivery.Delivery.OwnerStop && (s.Commit is null || s.Commit == state.Submitted),   // the owner's stop counts toward no streak: the builder waits for their word   // a red about a candidate since replaced marks nothing
+                    Words = [.. state.Words, new WordView(s.Word, WithRest(s.Words, s.Rest), s.Level, s.By, s.Key, Phase.Held)], Woken = state.Woken || state.StoppedTurn is not null && s.By == LinesOptions.Root,
+                    Redded = state.Redded || s.By == "delivery" && s.Red != Daoris.Delivery.Delivery.RootStop && (s.Commit is null || s.Commit == state.Submitted),   // root's stop counts toward no streak: the builder waits for their word   // a red about a candidate since replaced marks nothing
                 },
                 Finishing f => state with { Words = [.. state.Words, new WordView(f.Word, Line.FinishWords, Level.Ordinary, "lines", FinishKey, Phase.Held)] },
                 Hastened h => state with { Words = [.. state.Words.Select(w => w.Id == h.Word ? w with { Level = Level.Now } : w)], Woken = state.Woken || state.StoppedTurn is not null },
@@ -232,7 +232,7 @@ internal sealed record LineState(
                 Withdrawn w => state with { Words = Mark(state, w.Word, Phase.Withdrawn) },
                 Reworded r => state with { Words = [.. state.Words.Select(w => w.Id == r.Word ? w with { Words = r.Words } : w)] },
                 Unsent u => state with { Words = Mark(state, u.Word, Phase.Held), Running = false },
-                TurnEnded t when t.Part == state.StoppedTurn => state,   // the end of a turn the owner stopped: it counts toward nothing
+                TurnEnded t when t.Part == state.StoppedTurn => state,   // the end of a turn root stopped: it counts toward nothing
                 TurnEnded t => state with
                 {
                     Running = false, Turns = [.. state.Turns, new TurnView(t.Part, t.Last, t.Rest)], Unsettled = t.Part, Tries = 0, RetryAt = null, Asks = [.. state.Asks.Select(x => x.Kind == "transient" ? x with { Open = false, Outcome = null } : x)],   // a turn that ended well ends the episode, an answer taken or not

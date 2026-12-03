@@ -114,7 +114,7 @@
   "views.setting.language.hint": { "en": "The window’s own words; what you and your agents write stays as written", "zh": "仅限窗口自身的文字，你和智能体写下的内容保持原样" },
   "views.setting.language.system": { "en": "System", "zh": "跟随系统" },
   "views.settings.appearance": { "en": "Appearance", "zh": "外观" },
-  "views.settings.risk.owner": { "en": "Acts that are the owner’s", "zh": "归所有者的操作" },
+  "views.settings.risk.root": { "en": "Acts that are root’s", "zh": "归 root 的操作" },
   "views.settings.risk.role": { "en": "Acts a role answers", "zh": "由角色回答的操作" },
   "views.settings.risk.none": { "en": "Acts nothing is asked for", "zh": "无需询问的操作" },
   "views.settings.risk.rules": { "en": "Rules for commands and tools", "zh": "命令与工具的规则" },

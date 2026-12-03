@@ -28,7 +28,7 @@ sealed class Verbs(Home home, Units units, Action pressed)
     /// <summary>The verbs, written once: the usage line and the refusal of another verb say them.</summary>
     public const string List = "repo add, account add|sign-in, agent update|rollback, open, answer, say, stop, hand-over, rows, policy set|remove, plugin add|on|off|update|accept";
 
-    /// <summary>One verb for one actor, the one the channel it came through was opened to: the owner's seat, or the anonymous pipe. An anonymous
+    /// <summary>One verb for one actor, the one the channel it came through was opened to: root's seat, or the anonymous pipe. An anonymous
     /// caller reads rows; every other verb is the seat's.</summary>
     public async Task<string> RunAsync(string verb, string[] args, Actor by, CancellationToken ct)
     {
@@ -76,7 +76,7 @@ sealed class Verbs(Home home, Units units, Action pressed)
     static string Said(Daoris.Plugins.PluginState p) => $"plugin {p.Id} {p.Version}, {(p.On ? "on" : "off")}";
 
     /// <summary>What `plugin add` and `plugin on` show: the plugin, what it declares (its command and each section's entries, with their declarations) and
-    /// the digest that switches it on, so the owner grants only a surface they saw.</summary>
+    /// the digest that switches it on, so root grants only a surface they saw.</summary>
     string Declared(Daoris.Plugins.PluginState p)
     {
         var declared = units.Plugins.Installed(p.Id);
@@ -136,7 +136,7 @@ sealed class Verbs(Home home, Units units, Action pressed)
     async Task<string> RollBackAgentsAsync(string[] rest, CancellationToken ct) =>
         await units.Updater.RollbackAsync(rest.Length == 1 ? new AgentId(rest[0]) : null, ct);
 
-    /// <summary>The owner's words at a registered repository: said, then one session there by Work's one path, its line started at once. No question is asked and no agent runs before the builder's.</summary>
+    /// <summary>Root's words at a registered repository: said, then one session there by Work's one path, its line started at once. No question is asked and no agent runs before the builder's.</summary>
     async Task<string> OpenAsync(string repo, string words, Actor by, CancellationToken ct)
     {
         if (!home.Repositories().ContainsKey(repo)) throw new Refusal($"no repository named {repo}");
@@ -152,7 +152,7 @@ sealed class Verbs(Home home, Units units, Action pressed)
         return "answered";
     }
 
-    const string PolicyUsage = "policy set [--role <role>] <act> <place> allow|deny|owner|ask:<role> [paths...] | policy remove [--role <role>] <act> <place> [paths...]; an act is land, ask.part, * or run:<pattern>";
+    const string PolicyUsage = "policy set [--role <role>] <act> <place> allow|deny|root|ask:<role> [paths...] | policy remove [--role <role>] <act> <place> [paths...]; an act is land, ask.part, * or run:<pattern>";
 
     /// <summary>A rule from the console, written at once as the actor given (root's at the console; her own through her tools, bound by the gate): an act (`land`, `ask.part`, `*` or `run:&lt;pattern&gt;`), its place, its effect and, for a
     /// landing, the paths it names. `--role` names the role the rule is for (any role where none).</summary>
@@ -161,7 +161,7 @@ sealed class Verbs(Home home, Units units, Action pressed)
         var (role, rest) = Principal(words);
         if (rest is not [var action, var place, var effect, .. var paths]) throw new Refusal(PolicyUsage);
         var (kind, resolver) = effect.Split(':', 2) is [var k, var r] ? (k, r) : (effect, null);
-        var (chosen, who) = (kind, resolver) switch { ("allow", null) => (Effect.Allow, null), ("deny", null) => (Effect.Deny, null), ("owner", null) => (Effect.Ask, Gate.Owner), ("ask", not null) => (Effect.Ask, resolver), _ => throw new Refusal(PolicyUsage) };
+        var (chosen, who) = (kind, resolver) switch { ("allow", null) => (Effect.Allow, null), ("deny", null) => (Effect.Deny, null), ("root", null) => (Effect.Ask, IReviews.Root), ("ask", not null) => (Effect.Ask, resolver), _ => throw new Refusal(PolicyUsage) };
         var (act, pattern) = Acted(action);
         await units.Work.Access.SetAsync(new Rule(role, act, pattern, place, paths.Length == 0 ? null : paths, chosen, who, default, ""), by, ct, granted);
         return $"set {action} at {place}: {effect}";

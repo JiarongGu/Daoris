@@ -47,8 +47,8 @@ names the surface's digest.
   folder is copied to the home's `plugins/<id>/app` (whole beside it first, then swapped in, so a copy that fails leaves what was
   installed; a link or junction in it is never followed), its source recorded, the surface it declares granted, and it starts off; the
   seat shows what it declares (the command, each section's entries with their declarations) and the digest. `plugin on <id> <digest>`
-  switches it on with the digest the owner was shown (`plugin on <id>` shows it again), its row's act with the row the owner read (the
-  row names what it declares, and a press carries its version); `plugin off <id>` (or the row's act) switches it off; all the owner's
+  switches it on with the digest root was shown (`plugin on <id>` shows it again), its row's act with the row root read (the
+  row names what it declares, and a press carries its version); `plugin off <id>` (or the row's act) switches it off; all root’s
   alone. `plugin update <id>` reads the source again: the same
   surface is installed at once; a changed one changes nothing and shows its change (`+`, `-`, `~` per entry) with its digest, which
   `plugin accept <id> <digest>` installs (refused where the source changed since). A plugin runs only while the surface installed is
@@ -65,8 +65,8 @@ names the surface's digest.
   made, never inherited: what starts a program (`SystemRoot`, `PATH`, `PATHEXT`, `ComSpec`), `TEMP` and `TMP` inside its data
   folder, and its own names (`DAORIS_PLUGIN_ID`, `DAORIS_PLUGIN_DATA`, `DAORIS_PLUGIN_WIRE`), so no key, token or home of the Host's
   reaches it; a plugin whose granted surface names a host CLI in `cli` is also granted the user's profile environment, where that CLI
-  finds the owner's own login (`USERPROFILE`, `HOMEDRIVE`, `HOMEPATH`, `APPDATA`, `LOCALAPPDATA`, `HOME` where set). The program its command starts is a file of its app folder (a relative path is resolved there, never in its data
-  folder or the Host's) or a path the manifest declares absolute, which the owner saw in its surface; `${plugin}` and `${data}` in its
+  finds root’s own login (`USERPROFILE`, `HOMEDRIVE`, `HOMEPATH`, `APPDATA`, `LOCALAPPDATA`, `HOME` where set). The program its command starts is a file of its app folder (a relative path is resolved there, never in its data
+  folder or the Host's) or a path the manifest declares absolute, which root saw in its surface; `${plugin}` and `${data}` in its
   command are its app and data folders, and a program in its data folder is refused, so nothing it wrote there runs as it.
 - **A bounded wire.** Frames to a plugin wait in a queue of its own (256) that one writer drains, each write within 30 seconds; a line
   from it, on either stream, is at most 1 MiB; it emits, and writes lines to the Host's log, at most 200 times a second. Past any of
@@ -88,25 +88,25 @@ names the surface's digest.
 - **Subscriptions.** A switched-on plugin's `subscribes` are kind names, read through a subscriber of its own (`plugin.<id>`) from
   its durable cursor; a delivery is a wake, never evidence.
 - **Rows.** A switched-on plugin's `rows` entries are asked `rows.read@1` (answerer `plugin:<id>`, subject `plugin/<id>`, a minute), and the `rows` its answer
-  carries are served through Views (the Studio's, `13-window.md`, bounded and refused whole past the bounds); a row may be a form the owner fills
+  carries are served through Views (the Studio's, `13-window.md`, bounded and refused whole past the bounds); a row may be a form root fills
   (`form { verb, label, field, prompt, confidential }`); a press on one is a `rows.press@1` request asked as the presser, with the row's own
   id and the verb, its payload in the frame to the plugin alone, never in a fact, the journal, a log or a row (D390).
 - **Read and granted, served later:** `agents`, `servers` and `tools`. The two pull-request plugins become routes (`plugins/daoris-<host>/`
   at the repository's root, each a unit of its own, TypeScript run by the toolchain's Node, D388); the event
   relay ends; the in-app browser waits for a desktop browser window.
 
-What the owner settled for plugins:
+What root settled for plugins:
 
-- A plugin's sign-in comes from slice S (D388, D390), in one of two ways: a token the owner gives the plugin's own settings row, through
+- A plugin's sign-in comes from slice S (D388, D390), in one of two ways: a token root gives the plugin's own settings row, through
   a confidential field, which the plugin keeps in its own data folder; or a host CLI's own login (`gh`, `az`) that the manifest declares
-  and the owner grants, which gives the plugin's process the user's profile environment. Never to an agent: a token is behind the
+  and root grants, which gives the plugin's process the user's profile environment. Never to an agent: a token is behind the
   plugin's wall, and a sign-in refused by its host is said on that plugin's row.
 - Daoris holds no knowledge of any particular plugin: everything a plugin offers is contributed through its manifest, and a missing
   capability extends the plugin framework, never a special case in the core.
 - Daoris's own plugins are named `daoris-<name>` (`daoris-azure-devops`: the whole host integration, not only pull requests).
 - For a workspace whose work is released (the work workspace), an ask is complete only when every repository's release has succeeded
-  in the ask's order (schema owner, then API, then UI); a merged pull request is not done. Production release targets are confirmed
-  with the owner before they are declared.
+  in the ask's order (schema root, then API, then UI); a merged pull request is not done. Production release targets are confirmed
+  with root before they are declared.
 
 ## Agents' talk (Work, Lines, Agents)
 
@@ -136,10 +136,10 @@ correlation, drawn as story rows.
    question's request, which a restart reads again, so a kill between the answer and the run's fact loses nothing; a question is about
    one candidate (Delivery's) or one transient episode (Lines'), so a yes to one never passes the next, and the asker withdraws the one a new
    candidate, a turn that ended well or the end superseded, unanswered; a holder's question is asked whoever holds the
-   role, its vacancy carrying it to the owner, never re-asked on a timer; the open press returns at once, its session opened by Work's one path
+   role, its vacancy carrying it to root, never re-asked on a timer; the open press returns at once, its session opened by Work's one path
    and its line started outside the bus's handler for the host's
    life, a start heard again is the line there is, and a session whose line never began goes on at the next start; after five
-   transient tries the builder's supervisor's answer is read (yes: another round; no or `TimedOut`: the owner), and a word said after them tries
+   transient tries the builder's supervisor's answer is read (yes: another round; no or `TimedOut`: root), and a word said after them tries
    at once; Lines' retries, waits on an account's reset (a parked line opens at it, an account's change wakes the lines that wait on one, no
    recheck polls), tries after a failed open and a fault's look again (1, 4, 16 minutes, then every 16) are bus timers that a restart
    keeps, their due times read where the bus keeps them; a subject whose subscriber throws is one `stalled` row through the views. A run's
@@ -148,8 +148,8 @@ correlation, drawn as story rows.
    looked at again; the start judges each open run and line once.
 3. **Plugins**: the unit, the manifest, install and grants, the process and wire, a stub plugin answering `route.perform` and
    subscribing, and Delivery's landing through a declared route. Proofs: a manifest that does not read is refused with its reason
-   and nothing is installed; a plugin is off until the owner switches it on, and an agent's add or switch is refused; a changed
-   surface is shown and not granted until the owner accepts its digest; the stub (the test assembly run as `stub <mode>`) answers a
+   and nothing is installed; a plugin is off until root switches it on, and an agent's add or switch is refused; a changed
+   surface is shown and not granted until root accepts its digest; the stub (the test assembly run as `stub <mode>`) answers a
    route request as a `Plugin` actor of a session of its own and hears a public kind; its crash ends its open request `Broken`; it
    cannot emit a core kind (its `delivery.wake@1` is journaled as `stub/delivery.wake@1`, its own actor's, whatever actor it names)
    nor end a request it was never sent; its data folder survives an update; Delivery lands through a route only where Copies finds
@@ -168,7 +168,7 @@ correlation, drawn as story rows.
      and a line here that diverged is never moved and is said as a `git` block; a route that refuses every perform and whose state says
      nothing was done is performed again only at each recheck; an abandoned state (refused) ends the wait in the supervisor's decision,
      whose yes sends the builder back and whose no stops the run with the route's words, the route is not asked again, the run's row
-     needs the owner with the route's words, and its recheck still reads the line, so a change merged by hand lands it and withdraws the
+     needs root with the route's words, and its recheck still reads the line, so a change merged by hand lands it and withdraws the
      question; the call carries the push remote's address with its user-info, query and fragment left out, and Copies refuses, saying
      why, a repository with none, one that is a path on this machine (a `git` block, nothing pushed or performed) or one that keeps an
      `@`; every red Delivery writes reaches the builder (a gate's on the merge result, a landing conflict's, a decision's yes), Lines
@@ -176,19 +176,19 @@ correlation, drawn as story rows.
    - **S, the sign-in** (built, D390, which supersedes D389's secret store). Access, never a kind of data: no code branches on what a
      resource is (a token, an account number, an image). A token is a resource behind its plugin's wall: the plugin serves its own
      settings row through `rows.read@1`, a row of its answer may be a form (`form { verb, label, field, prompt, confidential }`, its
-     words as written), and the owner gives it there. The press reaches the plugin as `rows.press@1` with its payload whole, whatever it
+     words as written), and root gives it there. The press reaches the plugin as `rows.press@1` with its payload whole, whatever it
      holds, in the frame to the plugin alone: the frame names the row and the verb, and Daoris writes no part of a payload into a
      fact, the journal, a log or a row. The plugin keeps what it was given in its own data folder, which only its process is pointed to
      and whose path no agent or row is handed. `FormSpec.Confidential` is a property of any field: drawn masked (the browser's own eye
-     shows it to the owner typing), starting empty (never its `Initial`) and emptied however the send ends. Or `cli: ["gh"]` (or `az`),
-     in the digest, is the access the owner grants a plugin to the user's profile environment, where that CLI finds the owner's own
+     shows it to root typing), starting empty (never its `Initial`) and emptied however the send ends. Or `cli: ["gh"]` (or `az`),
+     in the digest, is the access root grants a plugin to the user's profile environment, where that CLI finds root’s own
      login (`USERPROFILE`, `HOMEDRIVE`, `HOMEPATH`, `APPDATA`, `LOCALAPPDATA`, `HOME`), and nothing else of the Host's. An agent's
      environment is the Host's (`LaunchEnvironment`), which holds no plugin's token. D389's store file (`secrets/secrets.bin`) is no
      longer read: a home that has one starts without it, and the file stays where it is. Copies' refusals carry git's words as git gave
-     them; the address handed to a route keeps P1's normalisation (no user-info). Proofs: what the owner gives a plugin's own form,
+     them; the address handed to a route keeps P1's normalisation (no user-info). Proofs: what root gives a plugin's own form,
      marked confidential, reaches that plugin as given and is in no file under the home but its data folder, and in no row, log or
      journal; a `cli` grant changes the digest, its row names it, and it gives the profile where none withholds it. Next (slice T and
-     the configuration wall): which windows each agent is given (served tools, a plugin's tools, MCP servers), set by the owner;
+     the configuration wall): which windows each agent is given (served tools, a plugin's tools, MCP servers), set by root;
      whatever sits behind a window, a token included, the agent never sees. Nothing here builds an access table or a store beyond that.
      Not built: a sign-in its host refused said on the plugin's row (P2, with the first plugin that meets one).
    - **P2, `plugins/daoris-github`**: TypeScript run by the toolchain's Node, no build step and no packages; wire 1, perform (find or
@@ -215,13 +215,13 @@ correlation, drawn as story rows.
    offers it as a class of the risk policy. The builder's `ask_part {repository, title, brief}` (`23-part.md`) names a repository the home knows, not the
    line's own, a title no other quest has, and none that would close a cycle back into a session that asked this one (each checked before anyone is asked; refused, the call is `Refused` with its reason); it is
    judged `ask.part` (the seed classes it to the `supervisor` role: agents review agents, and a home's policy may make it the
-   owner's), its actor the builder; a yes, or a pass, asks it as a quest of the line's own ask, its brief carrying the ask's requirements, taken
+ root’s), its actor the builder; a yes, or a pass, asks it as a quest of the line's own ask, its brief carrying the ask's requirements, taken
    for the lines in the same fact, with the bus's one `part` request about it (the line the asking session); its line starts now and a host that ends first starts it at its next start. Its
    reply (the landed reference, or why it was given up) reaches the builder later as a word. The
    same part asked again (from that line, for that repository, of that title) is the one there is, started again and asked of nobody; its
    call is written however it ends, with the requests its question opened.
    Left by slice 2 and closed here: a run's id is its quest's, so a start heard again is the run there is;
-   the owner's requirement is a question to the owner at once (`line.land`, the whole card, the line's session where to look), asked, and
+ root’s requirement is a question to root at once (`line.land`, the whole card, the line's session where to look), asked, and
    the landing judged, at the place of the run's repository (the Host gives its places to Reviews), and a role's requirement waits a day
    past its vacancy; a line's state is folded once a change, not on every look or row. Not yet: a per-row maker flag ("from another maker
    where the role's casting says so"; no case needs it yet). Rejected: the old answer-file box with its undo, assumptions, sources and

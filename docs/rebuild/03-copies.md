@@ -2,7 +2,7 @@
 
 Purpose: give a piece of work a bounded working copy of its repository, keep what it leaves until it is safe to lose,
 take every git act the product makes, and say by content whether a change is on a line. Ceiling: Copies 9,000 / 7,000
-lines, the kernel's second slice inside the kernel's 8,000 / 6,000; tests at most 0.7 of production (the owner: only the
+lines, the kernel's second slice inside the kernel's 8,000 / 6,000; tests at most 0.7 of production (root: only the
 tests that are needed). Builders read this note and `03-copies-harvest.md`; never the reference area.
 
 ## Kernel, slice 2
@@ -65,7 +65,7 @@ than `LeastNode` (`05-lines.md`). The reads, like a commit, open the copy only w
 
 ## Inside
 
-- **Git in-process, the git program only for the network** (the owner's direction). Local acts (refs, ancestry, trees,
+- **Git in-process, the git program only for the network** (root’s direction). Local acts (refs, ancestry, trees,
   commits, worktrees and their locks, switching, saving through a private index, the merge proof) use the LibGit2Sharp
   library in-process: no process per act, and no hooks run. The library is checked against each repository first and
   refuses what it cannot handle (a non-SHA-1 object format, replace refs, unusual config) with the reason; no library

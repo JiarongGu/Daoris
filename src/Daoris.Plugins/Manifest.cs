@@ -6,7 +6,7 @@ using Daoris.Kernel;
 
 namespace Daoris.Plugins;
 
-/// <summary>Why a plugin or a press about one was refused: a manifest that does not read, a press that is not the owner's, a route nobody serves.</summary>
+/// <summary>Why a plugin or a press about one was refused: a manifest that does not read, a press that is not root's, a route nobody serves.</summary>
 /// <summary>A refusal: its message is the console's and the log's, its reason the catalogue's words the window says it in.</summary>
 public sealed class PluginRefusedException(string message, Daoris.Kernel.Rows.Words reason) : InvalidOperationException(message)
 {
@@ -14,9 +14,9 @@ public sealed class PluginRefusedException(string message, Daoris.Kernel.Rows.Wo
 }
 
 /// <summary>A plugin's `plugin.json` (D64, D387), read whole before anything runs: its id, its version, the wire it speaks, the command that starts it where
-/// it speaks, and its sections (`agents`, `servers`, `tools`, `routes`, `subscribes`, `rows`). Surface is what the owner grants: the command and each section's
+/// it speaks, and its sections (`agents`, `servers`, `tools`, `routes`, `subscribes`, `rows`). Surface is what root grants: the command and each section's
 /// entries (`routes/land`), each with its declaration; a grant names the surface's digest, so a changed surface needs a new grant and a new version alone
-/// does not. Daoris knows no plugin by name: what one offers is what its manifest declares. The access it asks of the owner is in its surface too: `cli`, each
+/// does not. Daoris knows no plugin by name: what one offers is what its manifest declares. The access it asks of root is in its surface too: `cli`, each
 /// a host CLI whose own login it uses through the user's profile environment (D390).</summary>
 public sealed partial record Manifest(string Id, string Version, int Wire, IReadOnlyList<string> Command, IReadOnlyDictionary<string, string> Surface)
 {
@@ -44,7 +44,7 @@ public sealed partial record Manifest(string Id, string Version, int Wire, IRead
         try
         {
             using var document = JsonDocument.Parse(System.IO.File.ReadAllText(Path.Combine(folder, File)));
-            root = document.RootElement.Clone();
+ root = document.RootElement.Clone();
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { throw Refuse($"{File} does not read: {e.Message}", "plugins.refused.unreadable"); }
         if (root.ValueKind != JsonValueKind.Object) throw Refuse($"{File} is not an object", "plugins.refused.unreadable");
@@ -83,7 +83,7 @@ public sealed partial record Manifest(string Id, string Version, int Wire, IRead
         return manifest;
     }
 
-    /// <summary>The program its command starts: a path the manifest declares absolute, as written (the owner saw it in the surface), else a file of its
+    /// <summary>The program its command starts: a path the manifest declares absolute, as written (root saw it in the surface), else a file of its
     /// app folder, resolved there. One that leads out of the app folder, its data folder among them, is refused: nothing a plugin wrote into its data
     /// can be started as it.</summary>
     public string Program(string app)

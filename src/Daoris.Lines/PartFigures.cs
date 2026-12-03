@@ -5,7 +5,7 @@ namespace Daoris.Lines;
 
 /// <summary>What a part's agent reports while it runs, and what Daoris sent it, kept in memory and never in the line's facts (a part opened before this host
 /// began has none: its rows say they were not kept across a restart): its context now, the tool calls open in its turn, the MCP servers Daoris gave its
-/// session with the calls through each, and Daoris's own estimate, in tokens, of the brief with Daoris's own words, the tools served and the owner's words it
+/// session with the calls through each, and Daoris's own estimate, in tokens, of the brief with Daoris's own words, the tools served and root's words it
 /// sent. A call through a server Daoris did not give is the agent's own and is not kept.</summary>
 internal sealed record PartFigures
 {
@@ -15,7 +15,7 @@ internal sealed record PartFigures
     public ImmutableSortedDictionary<string, ServerFigures> Servers { get; init; } = ImmutableSortedDictionary<string, ServerFigures>.Empty.WithComparers(StringComparer.Ordinal);
     public long Daoris { get; init; }
     public long Tools { get; init; }
-    public long Owner { get; init; }
+    public long Root { get; init; }
 
     public bool InTool => !Open.IsEmpty;
 
@@ -32,8 +32,8 @@ internal sealed record PartFigures
         _ => this,
     };
 
-    /// <summary>What Daoris sent the part: Text in all, of it Owner (an estimate) the owner's own words, the rest Daoris's own (the brief, a nudge, a restart's words).</summary>
-    public PartFigures Sent(string text, long owner) => this with { Daoris = Daoris + Math.Max(0, Estimate(text) - owner), Owner = Owner + owner };
+    /// <summary>What Daoris sent the part: Text in all, of it Root (an estimate) root's own words, the rest Daoris's own (the brief, a nudge, a restart's words).</summary>
+    public PartFigures Sent(string text, long root) => this with { Daoris = Daoris + Math.Max(0, Estimate(text) - root), Root = Root + root };
 
     /// <summary>Daoris's own count of what it sent, in tokens: a guess (about four characters a token, one a character for Han, kana and Hangul), shown as one.</summary>
     public static long Estimate(string text) => (long)Math.Ceiling(text.Sum(c => c < 0x2E80 ? 0.25 : 1));

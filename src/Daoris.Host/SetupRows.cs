@@ -36,8 +36,8 @@ sealed class DoctrineCommand(HeldProcesses held, string? program = null) : IDoct
 
 /// <summary>Each registered repository's set-up as rows (`docs/rebuild/16-setup.md`), drawn from Delivery's plan, which judges it: a setting row per value
 /// (kind `setup`, its source as its detail, its value in its form, *Clear* where the plan says it sets something back), the plan (kind `plan`: the Apply row,
-/// then each change, what stops it and what the owner accepts, each by its `Class`) and what Apply did (kind `step`). Every row names its repository by
-/// `Subject`. The owner's choices are a draft held here until Apply; nothing is written before. One reading at a time: a refresh and an Apply never overlap,
+/// then each change, what stops it and what root accepts, each by its `Class`) and what Apply did (kind `step`). Every row names its repository by
+/// `Subject`. Root's choices are a draft held here until Apply; nothing is written before. One reading at a time: a refresh and an Apply never overlap,
 /// and a repository's plan is read again only where its draft, its checkout or its casting moved.</summary>
 sealed class SetupRows(Home home, Units units, IClock clock, Action<string> log) : IRowSource
 {
@@ -66,15 +66,15 @@ sealed class SetupRows(Home home, Units units, IClock clock, Action<string> log)
     /// Delivery refuses an Apply whose plan, read again, has another.</summary>
     public async Task<Answer> PressAsync(Daoris.Kernel.Rows.Press press, CancellationToken ct)
     {
-        // A caller that is not root is decided first, outside the reading lock (a card may wait): `configure` at the repository's place, and for what writes the declaration a landing too. An apply is then applied
+        // A caller is decided first (root passes by the gate), outside the reading lock (a card may wait): `configure` at the repository's place, and for what writes the declaration a landing too. An apply is then applied
         // only if the plan is the one its card showed.
         string? expected = null;
-        if (press.By is { } by && !units.Work.Access.IsRoot(by) && press.Verb is "set" or "apply" && feed.Find(press.RowId) is { Subject: { } named })
+        if (press.By is { } by && press.Verb is "set" or "apply" && feed.Find(press.RowId) is { Subject: { } named })
         {
             var (key0, applying) = (press.RowId[$"setup/{named}/".Length..], press.Verb == "apply");
             if (applying) await RefreshAsync(ct);   // the plan as it reads now
             expected = applying ? Digest(named) : null;
-            if (await Deciding.ActAsync(units.Work, Acts.Configure, named, $"{press.Verb} {key0}", applying ? PlanText(named) : null, applying || key0 == "checks", by, null, ct) is { } why)
+            if (await Deciding.ActAsync(units.Work, Acts.Configure, named, $"{press.Verb} {key0}", applying ? PlanText(named) : null, applying || key0 == "checks", by, ct) is { } why)
                 return new Answer(null, new Words("host.refused.configure", new Dictionary<string, string> { ["why"] = why }));
         }
         await reading.WaitAsync(ct);
@@ -101,7 +101,7 @@ sealed class SetupRows(Home home, Units units, IClock clock, Action<string> log)
                     lock (feed.Gate)
                     {
                         outcomes[repo] = steps;
-                        if (steps.All(s => s.Outcome != StepOutcome.Refused)) draft.Clear();   // a refused Apply keeps the draft, so the owner sees what is still to do
+                        if (steps.All(s => s.Outcome != StepOutcome.Refused)) draft.Clear();   // a refused Apply keeps the draft, so root sees what is still to do
                     }
                     plans.Remove(repo);
                     break;
@@ -200,7 +200,7 @@ sealed class SetupRows(Home home, Units units, IClock clock, Action<string> log)
         // The settings in their order, as the children of one row the place reads them from.
         rows.Add(Make($"setup/{repo}", SetupKind, repo, Text.Written(repo), children: [.. rows.Where(r => r.Shape == Shape.Setting).Select(r => r.Id)], shape: Shape.Region));
 
-        // The changes, each a row the plan's section counts; then what stops it and what the owner accepts; the ids sort in that order.
+        // The changes, each a row the plan's section counts; then what stops it and what root accepts; the ids sort in that order.
         var n = 0;
         string Next() => $"plan/{repo}/{n++:D3}";
         var changes = new List<Row>();

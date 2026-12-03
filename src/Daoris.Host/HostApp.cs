@@ -27,7 +27,7 @@ static class HostApp
 
     static async Task<int> ClientAsync(Home home, string[] args)
     {
-        using var stop = new CancellationTokenSource(TimeSpan.FromMinutes(15));   // a sign-in may wait for the owner's browser
+        using var stop = new CancellationTokenSource(TimeSpan.FromMinutes(15));   // a sign-in may wait for root's browser
         var reply = await Wire.SendAsync(home, args[0], args[1..], stop.Token);
         await (reply.Ok ? Console.Out : Console.Error).WriteLineAsync(reply.Text);
         return reply.Ok ? 0 : 1;
@@ -48,9 +48,9 @@ static class HostApp
         return 0;
     }
 
-    /// <summary>The headless host's owner seat, only where the launcher asked for it (`--seat console`, D384): the console that runs it (the desktop's is its
+    /// <summary>The headless host's root seat, only where the launcher asked for it (`--seat console`, D384): the console that runs it (the desktop's is its
     /// window). Without it a line on the standard input is answered that there is no console seat. Each line on its standard input is one press in the
-    /// command line's words (`answer q1 yes "fine"`), answered by one line (`{ ok, text }`); a press there is the owner's because the host opened that
+    /// command line's words (`answer q1 yes "fine"`), answered by one line (`{ ok, text }`); a press there is root's because the host opened that
     /// channel to its own console and to nobody else. Where nothing is attached the seat is empty.</summary>
     static async Task SeatAsync(HostRuntime host, bool open, CancellationToken ct)
     {
@@ -62,7 +62,7 @@ static class HostApp
                 if (!open) reply = new(false, "refused: this host has no console seat; start it with --seat console to open one");
                 else
                 {
-                    try { reply = new(true, await host.PressAsync([.. Words(line)], host.Seat.Owner, ct)); }
+                    try { reply = new(true, await host.PressAsync([.. Words(line)], host.Seat.Root, ct)); }
                     catch (Refusal e) { reply = new(false, e.Message); }
                     catch (FormatException e) { reply = new(false, "refused: the press could not be read: " + e.Message); }
                 }

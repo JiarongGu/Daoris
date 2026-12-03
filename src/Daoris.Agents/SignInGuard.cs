@@ -177,7 +177,7 @@ internal sealed class SignInGuard(IClock clock, TimeSpan stagger)
 
     /// <summary>Puts back the file a read emptied, from the bytes held before it: only bytes seen a moment ago, and only where the file still reads
     /// cleared when they are moved (a sign-in made meanwhile has tokens and is left). Null where there was nothing to put back. The held bytes are cleared.
-    /// This guard's lock covers this product's starts only, not the owner's own Claude Code.</summary>
+    /// This guard's lock covers this product's starts only, not root's own Claude Code.</summary>
     public static PutResult? Restore(AgentAdapter adapter, AccountFact account, byte[]? before)
     {
         if (before is null) return null;
