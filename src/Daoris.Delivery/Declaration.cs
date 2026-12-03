@@ -21,7 +21,7 @@ public sealed record Declaration(string Line, bool Push, IReadOnlyList<Gate> Gat
 
     /// <summary>The requirements a candidate must pass, by name: each gate, then the reader where readers are declared. The owner is a requirement only where the home's risk record
     /// puts the landing to them (judged from the change's paths where it is known), never by this declaration.</summary>
-    public IReadOnlyList<string> Requirements => [.. Gates.Select(g => g.Name), .. Readers is null ? [] : new[] { "reader" }];
+    public IReadOnlyList<Need> Requirements => [.. Gates.Select(g => new Need(g.Name)), .. Readers is null ? [] : new[] { new Need("reader", Review: true) }];
 
     public static Declaration Parse(string? json)
     {

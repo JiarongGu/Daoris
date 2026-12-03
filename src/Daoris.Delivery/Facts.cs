@@ -49,6 +49,13 @@ public sealed record Deciding(string Role, string Question, string Commit, strin
 /// asked at, without the candidate.</summary>
 public sealed record Routed(string Route, string Commit, string Ask, string? Request = null, string? Tip = null) : RunFact;
 
+/// <summary>What a candidate must pass: a check of the content (a declared gate) or a review of the change (the reader, or a role or the owner the policy asks), which
+/// the owner sets where the requirement is made, so no code tells one by its name.</summary>
+public sealed record Need(string Name, bool Review = false)
+{
+    public static implicit operator Need(string name) => new(name);
+}
+
 /// <summary>An answer as the fold keeps it, with who gave it and when.</summary>
 internal sealed record Response(string Requirement, string Answerer, Outcome Outcome, string? Findings, string Key, string? Tier, DateTimeOffset At);
 
@@ -66,11 +73,11 @@ internal sealed record RunState(
     // ended any other way starts the count again. Conflicted says whether the candidate now judged has conflicted. Deciding is the conflict's open
     // question; Asks every holder question the run asked, in order.
 
-    /// <summary>What a requirement's answer is given for: the content for a check, the change for a reading and the owner's look.</summary>
-    public static string KeyOf(string requirement, Candidate candidate) => requirement is "reader" or "owner" ? candidate.Change : candidate.Tree;
+    /// <summary>What a requirement's answer is given for: the content for a check, the change for a review.</summary>
+    public static string KeyOf(Need need, Candidate candidate) => need.Review ? candidate.Change : candidate.Tree;
 
-    public bool Passes(string requirement) =>
-        Candidate is not null && Kept.TryGetValue(requirement, out var reply) && reply.Key == KeyOf(requirement, Candidate);
+    public bool Passes(Need need) =>
+        Candidate is not null && Kept.TryGetValue(need.Name, out var reply) && reply.Key == KeyOf(need, Candidate);
 
     /// <summary>The holder questions the run waits on no more: one a fact recorded the answer of, one a new candidate superseded, every one once the
     /// run has ended. The run takes each (its receipt), which withdraws one still unanswered, so none is left open.</summary>

@@ -17,12 +17,12 @@ public class RailRowsTests
         var read = RunState.Of([(t, taken), (t.AddMinutes(1), new Submitted(candidate)), (t.AddMinutes(2), new Asked("reader", "agent:stub-quiet", null, "abc")),
             (t.AddMinutes(3), new Answered("reader", Outcome.Pass, null, "change", "stub-large", "abc"))]);
 
-        var requirements = DeliveryRows.Requirements("run-1", gate, ["checks", "reader"]);
-        var actors = DeliveryRows.Actors("run-1", gate, ["checks", "reader"]);
-        var read1 = DeliveryRows.Actors("run-1", read, ["checks", "reader"]);
+        var requirements = DeliveryRows.Requirements("run-1", gate, [new Need("checks"), new Need("reader", Review: true)]);
+        var actors = DeliveryRows.Actors("run-1", gate, [new Need("checks"), new Need("reader", Review: true)]);
+        var read1 = DeliveryRows.Actors("run-1", read, [new Need("checks"), new Need("reader", Review: true)]);
 
         Assert.All(requirements, r => Assert.Equal("quest", r.Subject));
-        Assert.Equal(["gate", "reader"], requirements.Select(r => r.Class));   // a gate, told from the reader and the owner, for those who count gates alone
+        Assert.Equal(["gate", "review"], requirements.Select(r => r.Class));   // a gate, told from a review of the change, for those who count gates alone
         Assert.Contains(requirements, r => r.Id == "run-1/checks" && r.Offers("stop"));   // the open gate offers its stop; a requirement nothing runs for offers none
         Assert.DoesNotContain(requirements, r => r.Id == "run-1/reader" && r.Offers("stop"));
         var process = Assert.Single(actors);

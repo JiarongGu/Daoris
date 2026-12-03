@@ -118,6 +118,12 @@ public sealed class Work : IWork, IDisposable
 
     public IReadOnlyList<(QuestId Part, string Repo, string Title)> PartsOf(QuestId from) => [.. ledger.Quests().Where(q => q.From == from.Value).Select(q => (new QuestId(q.Id), q.Repo, q.Title))];
 
+    public (string Title, string Brief, string Ask) QuestOf(QuestId quest)
+    {
+        var q = ledger.Quests().FirstOrDefault(x => x.Id == quest.Value) ?? throw WorkWords.Refuse($"no quest {quest.Value}", WorkWords.RefusedQuest);
+        return (q.Title, q.Brief, ledger.Asks().First(a => a.Id == q.Ask).Words);
+    }
+
     const string Part = "part";
     static readonly TimeSpan PartTerm = TimeSpan.FromDays(7);
     readonly object partGate = new();
@@ -180,7 +186,7 @@ public sealed class Work : IWork, IDisposable
 
     public async Task CloseAsync(QuestId quest, Closing closing, CancellationToken ct)
     {
-        if (closing is Closing.Unchanged { By: var by } && by != actors.Owner.Id) throw WorkWords.Refuse("only the owner's Finish closes a quest with nothing landed", WorkWords.RefusedWord);
+        if (closing is Closing.Unchanged { By.Kind: not ActorKind.Owner }) throw WorkWords.Refuse("only the owner's Finish closes a quest with nothing landed", WorkWords.RefusedWord);
         try { await Changed(() => ledger.CloseAsync(quest, closing, ct)); }
         catch (WorkRefusedException e) when (e.Reason.Key == WorkWords.RefusedClosed && Bus.Find(Part, quest.Value) is { End: null } && Closed(quest, closing)) { }   // closed so already, its request not ended: the retry ends it
         Replied(quest);   // a part's asker is told how it ended

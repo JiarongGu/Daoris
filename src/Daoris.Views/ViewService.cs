@@ -66,6 +66,9 @@ public sealed class ViewService : IDisposable
         done.SetResult();
     }
 
+    /// <summary>The rows the service has read from its sources so far: a snapshot, which a later change reaches by <see cref="Changed"/>.</summary>
+    public IReadOnlyList<Row> Rows { get { lock (gate) return [.. known.Values]; } }
+
     /// <summary>Completes when some unit's rows next change.</summary>
     internal Task Changed() { lock (gate) return pulse.Task; }
 

@@ -335,10 +335,10 @@ public sealed partial class Delivery : IDelivery, IDisposable
     }
 
     /// <summary>What a candidate must pass: the declared gates, the reader, and the review the policy makes this landing's (the owner, or a role), folded into a requirement or gate of that name.</summary>
-    IReadOnlyList<string> Requirements(RunState run)
+    IReadOnlyList<Need> Requirements(RunState run)
     {
         var declared = Declaration.At(options.Locate(new RepoId(run.Taken.Repo))).Requirements;
-        return run.Candidate is null || options.Answerers.Reviewer(new RepoId(run.Taken.Repo), run.Taken.Line, run.Paths) is not { } role || declared.Contains(role) ? declared : [.. declared, role];   // a denial is a requirement nothing meets, so no look lands it
+        return run.Candidate is null || options.Answerers.Reviewer(new RepoId(run.Taken.Repo), run.Taken.Line, run.Paths) is not { } role || declared.Any(n => n.Name == role) ? declared : [.. declared, new Need(role, Review: true)];   // a denial is a requirement nothing meets, so no look lands it
     }
 
     /// <summary>Whether a rule denies landing this run's paths, asked with the run and its candidate as the subject: the gate writes one fact for each subject and rule, wherever it is first acted on.</summary>

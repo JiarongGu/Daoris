@@ -168,7 +168,7 @@ public sealed class Lines : ILines, IDisposable
 
     async Task<LineId> StartNewAsync(QuestId quest, RepoId repo, CancellationToken ct)
     {
-        var (title, brief, ask) = await ReadQuestAsync(quest, ct);
+        var (title, brief, ask) = Options.Work.QuestOf(quest);
         if (!await Options.Work.TakeAsync(quest, Taker, ct)) throw new InvalidOperationException($"{quest.Value} is already taken");
         var run = await Options.Delivery.StartAsync(repo, quest.Value, quest.Value, ct);
         var taken = await TakenAsync(run, ct);
@@ -234,27 +234,5 @@ public sealed class Lines : ILines, IDisposable
         await foreach (var fact in Options.Delivery.Watch(run, ct))
             if (fact is Taken taken) return taken;
         throw new InvalidOperationException("the run took no copy");
-    }
-
-    /// <summary>The quest and its ask, as the work's rows show them: a snapshot comes first, so a quest that exists is found at once.</summary>
-    async Task<(string Title, string Brief, string Ask)> ReadQuestAsync(QuestId quest, CancellationToken ct)
-    {
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        limit.CancelAfter(TimeSpan.FromSeconds(15));
-        var id = "quest/" + quest.Value;
-        try
-        {
-            var q = await RowOf("quest", r => r.Id == id);
-            var a = await RowOf("ask", r => r.Children.Contains(id));
-            return (q.Title.Authored!, q.Detail?.Authored ?? "", a.Title.Authored!);
-        }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new InvalidOperationException($"no quest {quest.Value}"); }
-
-        async Task<Row> RowOf(string kind, Func<Row, bool> match)
-        {
-            await foreach (var change in Options.Work.Rows.Single(s => s.Kind == kind).Watch(limit.Token))
-                if (change is Upserted u && match(u.Row)) return u.Row;
-            throw new InvalidOperationException($"no {kind} row");
-        }
     }
 }

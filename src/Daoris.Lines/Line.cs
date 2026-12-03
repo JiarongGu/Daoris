@@ -857,7 +857,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         var state = State;
         if (state.Stopped is not { } reason || state.Released) return;
         await Options.Delivery.StopAsync(run, reason, ct);
-        await Options.Work.CloseAsync(new QuestId(state.Started.Quest), state.Unchanged ? new Closing.Unchanged(Options.Actors.Owner.Id) : new Closing.Declined(string.IsNullOrWhiteSpace(reason) ? "stopped" : reason), ct);
+        await Options.Work.CloseAsync(new QuestId(state.Started.Quest), state.Unchanged ? new Closing.Unchanged(Options.Actors.Owner) : new Closing.Declined(string.IsNullOrWhiteSpace(reason) ? "stopped" : reason), ct);
         await TakeOwedAsync();
         Append(new Released());
         await ReturnRetakenAsync();

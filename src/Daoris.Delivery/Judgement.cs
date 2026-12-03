@@ -6,14 +6,14 @@ namespace Daoris.Delivery;
 /// fact that began the wait, so a look that finds nothing new never moves it.</summary>
 static class Judgement
 {
-    public static Waiting Of(RunState run, IReadOnlyList<string> requirements)
+    public static Waiting Of(RunState run, IReadOnlyList<Need> requirements)
     {
         if (run.Freed) return new Waiting(run.Stopped is null ? Step.Done : Step.Stopped, "", run.FreedAt, null, null);
         if (run.Stopped is not null) return Blocked(run, Step.Stopped, run.StoppedAt, "return");
         if (run.Landed is not null) return Blocked(run, Step.Return, run.LandedAt, "return");
         if (run.Candidate is null) return new Waiting(Step.Build, "builder", run.TakenAt, null, "submit");
         if (run.Red is not null) return new Waiting(Step.Build, "builder", run.RedAt, null, "fix");
-        if (requirements.FirstOrDefault(r => !run.Passes(r)) is { } open) return Proving(run, open);
+        if (requirements.FirstOrDefault(r => !run.Passes(r)) is { } open) return Proving(run, open.Name);
         return Blocked(run, Step.Land, run.CandidateAt, "merge");
     }
 

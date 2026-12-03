@@ -171,7 +171,7 @@ public class DeliveryTests
         var taken = new Taken("r", "quest", "work", "main", "c1", "p");
         var candidate = new Candidate("abc", "tree", "change");
         (DateTimeOffset, RunFact) At(int minutes, RunFact fact) => (t.AddMinutes(minutes), fact);
-        Waiting Judge(string[] requirements, params (DateTimeOffset, RunFact)[] facts) => Judgement.Of(RunState.Of(facts), requirements);
+        Waiting Judge(Need[] requirements, params (DateTimeOffset, RunFact)[] facts) => Judgement.Of(RunState.Of(facts), requirements);
 
         Assert.Equal(new Waiting(Step.Build, "builder", t, null, "submit"), Judge([], At(0, taken)));
         Assert.Equal((Step.Land, "code", t.AddMinutes(1)), Tuple(Judge([], At(0, taken), At(1, new Submitted(candidate)))));
@@ -207,7 +207,7 @@ public class DeliveryTests
             """);
         Assert.Equal(("release", true), (full.Line, full.Push));
         Assert.Equal((new Gate("checks", "node tools/rebuild-checks.ts", true, 15), "openai,anthropic"), (Assert.Single(full.Gates), string.Join(",", full.Readers!.Families)));
-        Assert.Equal(["checks", "reader"], full.Requirements);
+        Assert.Equal([new Need("checks"), new Need("reader", Review: true)], full.Requirements);
     }
 
     [Fact]

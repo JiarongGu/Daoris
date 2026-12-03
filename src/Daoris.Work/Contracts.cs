@@ -28,7 +28,7 @@ public sealed record Suggestion(string Role, IReadOnlyList<string> Patterns)
 public abstract record Closing
 {
     public sealed record Done(BoundWitness Witness) : Closing;
-    public sealed record Unchanged(string By) : Closing;
+    public sealed record Unchanged(Actor By) : Closing;
     public sealed record Declined(string Reason) : Closing;
 }
 
@@ -49,6 +49,8 @@ public interface IWork
     QuestId? PartOf(QuestId from, RepoId repo, string title);
     /// <summary>The parts <paramref name="from"/> asked, each with its repository and title: what its session is owed a reply for, read from the ledger.</summary>
     IReadOnlyList<(QuestId Part, string Repo, string Title)> PartsOf(QuestId from);
+    /// <summary>The quest's title and brief and the owner's words of its ask, read from the ledger; refused (`quest`) where there is none.</summary>
+    (string Title, string Brief, string Ask) QuestOf(QuestId quest);
     /// <summary>The session of <paramref name="from"/> asks the repository for work: a quest of the same ask taken by <paramref name="taker"/> in the same write, and the one `part`
     /// request about it on the bus (a term of a week). The same part asked again is the one it asked.</summary>
     Task<QuestId> AskPartAsync(QuestId from, RepoId repo, string title, string brief, string taker, CancellationToken ct);
