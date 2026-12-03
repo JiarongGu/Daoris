@@ -359,7 +359,9 @@ public class ViewsTests
         Assert.False(File.Exists(Path.Combine(repo.Folder, "daoris.json")));   // a draft writes nothing
         await page.OpenShowingAsync("home", "composer/desk");
 
-        var applied = await Call("apply_setup", new { repository = "r" });
+        var applying = await DeskSay(page, $"stub:tool apply_setup {JsonSerializer.Serialize(new { repository = "r" })}");
+        await CardAsync(page, "yes");   // it writes the declaration, whose landing the starting rules put to the owner
+        var applied = await DeskHeard(page, applying);
         Assert.True(applied.Contains("ok: done: "), applied);
         Assert.True(File.Exists(Path.Combine(repo.Folder, "daoris.json")));
     }
@@ -398,7 +400,7 @@ public class ViewsTests
     static async Task Owner(Page page, params string[] words) => await page.Runtime.PressAsync(words, page.Runtime.Seat.Owner, Bounded.Token);
 
     [Fact]
-    public async Task The_assistant_opens_sessions_by_the_one_path_two_in_one_turn_hang_under_one_said_and_read_sessions_lists_them_and_an_ask_rule_has_its_card_and_a_deny_none()
+    public async Task Her_session_tools_and_configuring_tools_are_wired_through_the_gate_two_sessions_of_a_turn_share_one_said_a_card_gates_the_first_change_and_a_checks_change_asks_for_a_landing_though_configure_is_allowed()
     {
         using var home = new Home();
         await using var page = new Page(home);
@@ -414,42 +416,15 @@ public class ViewsTests
         var read = await DeskCall(page, "read_sessions", new { });
         Assert.All(new[] { "First", "Second" }, title => Assert.Contains(title, read));
 
-        await Owner(page, "policy", "set", "--role", "assistant", "ask.part", "machine/r1", "owner");
-        await Owner(page, "policy", "set", "--role", "assistant", "ask.part", "machine/r2", "deny");
-        var yes = await DeskSay(page, Open("r1", "Third"));
-        await CardAsync(page, "yes");
-        Assert.Contains("asked part s-", await DeskHeard(page, yes));
-        var no = await DeskSay(page, Open("r1", "Fourth"));
-        await CardAsync(page, "no");
-        Assert.Contains("not asked", await DeskHeard(page, no));
-        Assert.Contains("denied by a rule", await DeskCall(page, "open_session", new { repository = "r2", title = "Fifth", brief = "x" }));
-        Assert.Null(WaitingQuestion(await page.OpenAsync()));   // a deny put no card
-    }
-
-    [Fact]
-    public async Task A_configuring_tool_of_hers_with_no_rule_is_the_owners_card_once_asks_again_always_is_remembered_for_its_repository_no_leaves_it_undone_and_a_deny_has_no_card()
-    {
-        using var home = new Home();
-        await using var page = new Page(home);
-        var (one, two) = (home.NewRepo("r1"), home.NewRepo("r2"));
-        foreach (var step in new[] { new[] { "account", "add", "claude-code", "a" }, ["account", "sign-in", "a"], ["repo", "add", "r1", one.Folder], ["repo", "add", "r2", two.Folder] }) await Owner(page, step);
-        await page.OpenShowingAsync("home", "composer/desk");
-        object Set(string repo) => new { repository = repo, setting = "generated", value = "dist/**" };
-
-        var once = await DeskSay(page, $"stub:tool set_setting {JsonSerializer.Serialize(Set("r1"))}");
-        await CardAsync(page, "yes");
-        Assert.Contains("done: generated of r1", await DeskHeard(page, once));
-        var again = await DeskSay(page, $"stub:tool set_setting {JsonSerializer.Serialize(Set("r1"))}");   // asked again: nothing was remembered
+        object Set(string setting) => new { repository = "r1", setting, value = "dist/**" };
+        var once = await DeskSay(page, $"stub:tool set_setting {JsonSerializer.Serialize(Set("generated"))}");   // no rule: the owner's card the first time
         await CardAsync(page, "always-repository");
-        Assert.Contains("done: generated of r1", await DeskHeard(page, again));
-        Assert.Contains("done: generated of r1", await DeskCall(page, "set_setting", Set("r1")));   // no card: it came back
-        var elsewhere = await DeskSay(page, $"stub:tool set_setting {JsonSerializer.Serialize(Set("r2"))}");   // the rule is r1's alone
-        await CardAsync(page, "no");
-        Assert.Contains("not done", await DeskHeard(page, elsewhere));
+        Assert.Contains("done: generated of r1", await DeskHeard(page, once));
+        Assert.Contains("done: generated of r1", await DeskCall(page, "set_setting", Set("generated")));   // remembered: no card
 
-        await Owner(page, "policy", "set", "--role", "assistant", "configure", "machine/r2", "deny");
-        Assert.Contains("not done", await DeskCall(page, "set_setting", Set("r2")));
-        Assert.Null(WaitingQuestion(await page.OpenAsync()));   // a deny put no card
+        var checks = await DeskSay(page, $"stub:tool set_setting {JsonSerializer.Serialize(Set("checks"))}");   // the declaration's commands are a landing's: the seed asks the owner though configure is allowed
+        await CardAsync(page, "no");
+        Assert.Contains("not done", await DeskHeard(page, checks));
     }
 
     [Fact]

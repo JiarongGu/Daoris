@@ -172,7 +172,7 @@ public class SettingsTests
         using var work = s.Work();
         var settings = work.Rows.Single(r => r.Kind == "setting");
         async Task Press(string id, string verb, JsonElement? said = null) { var row = await Shown(settings, id); await settings.PressAsync(new Press(id, verb, said, row.Version, work.Actors.Owner), Ct); }
-        Effect Publish() => work.Access.Decide(Call.Of("ask.part", "machine/ws/repo", "a")).Effect;
+        Effect Publish() => work.Access.Decide(Call.Of("ask.part", "machine/ws/repo", "a", "builder")).Effect;   // what a builder's part actually gets
         string Landing(string path) => work.Access.Decide(Call.Of("land", "machine/ws/repo", "a", null, [path])) is var d && d.Effect == Effect.Allow ? "allow" : d.Resolver!;
 
         Assert.Equal(("none", "daoris.json\ndaoris.lock"), ((await Shown(settings, "policy/land")).Class, (await Shown(settings, "policy/land/paths/files")).Form!.Initial));
@@ -188,13 +188,13 @@ public class SettingsTests
         await Press("policy/land/paths/files", "set", Said("", "pattern"));   // none typed: that statement is removed
         Assert.Equal("supervisor", Landing("src/a.cs"));
 
-        Assert.Equal(Effect.Allow, Publish());   // the starting rule for a session is the builder's: the act's own row, for any role, holds none
-        await Press("policy/ask.part", "set", Said("policy/ask.part/owner"));
         Assert.Equal(Effect.Ask, Publish());
+        await Press("policy/ask.part", "set", Said("policy/ask.part/owner"));   // the row writes the builder's own rule, the seed's key
+        Assert.Equal(Gate.Owner, work.Access.Decide(Call.Of("ask.part", "machine/ws/repo", "a", "builder")).Resolver);
         await Press("policy/ask.part", "clear");   // nothing is out of root's reach
-        Assert.Equal(Effect.Allow, Publish());   // the builder's own rule stands (the starting rules name it), and the row says which statement gave it
+        Assert.Equal(Effect.Allow, Publish());   // `*` applies again, and the row says which statement gave it
         var publish = await Shown(settings, "policy/ask.part");
-        Assert.Equal("work.kind.ask.part", publish.Detail!.Words!.Parts!["action"].Key);
+        Assert.Equal("work.kind.*", publish.Detail!.Words!.Parts!["action"].Key);
         Assert.Contains("policy/ask.part/none", publish.Children);
         Assert.DoesNotContain("policy/ask.part/role:panel", publish.Children);   // a panel answers a brainstorm, never an act
     }

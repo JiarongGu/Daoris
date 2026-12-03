@@ -38,7 +38,7 @@ public class PermissionTests
     {
         using var world = new World();
         var actor = world.Actors.Mint(ActorKind.Agent, null, new ActorScope("assistant", Agent: "stub"));
-        Task<PermissionVerdict> Ask(string role, string command) => RoleAsk.PermitAsync(world.Work, world.Clock, TimeSpan.FromMinutes(1), role, _ => ("machine", null), world.Scratch.Path, "stub",
+        Task<PermissionVerdict> Ask(string role, string command) => RoleAsk.PermitAsync(world.Work, world.Clock, TimeSpan.FromMinutes(1), role, _ => (null, null), world.Scratch.Path, "stub",
             new PermissionAsk("Bash", $$"""{"command":"{{command}}"}"""), actor, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(60));
 
         var asking = Ask("assistant", "rm build/tmp.txt");   // no rule is for her: the owner's question, with the one's always
@@ -65,10 +65,11 @@ public class PermissionTests
         static string Edit(params string[] files) => System.Text.Json.JsonSerializer.Serialize(new { file_path = files[0], paths = files[1..] });
 
         Assert.Equal(VerdictKind.AllowOnce, (await Ask("Edit", Edit(Path.Combine(a, "x.txt"))).WaitAsync(TimeSpan.FromSeconds(60))).Kind);   // her rule at that repository's place allows it: nobody was asked
-        foreach (var detail in new[] { Edit(Path.Combine(b, "y.txt")), Edit(Path.Combine(a, "x.txt"), Path.Combine(b, "y.txt")), """{"file_path":"x.txt"}""" })   // another repository, two, and none
+        foreach (var (detail, always) in new[] { (Edit(Path.Combine(b, "y.txt")), "always-repository"), (Edit(Path.Combine(a, "x.txt"), Path.Combine(b, "y.txt")), "always-machine"), ("""{"file_path":"x.txt"}""", "always-machine") })   // another repository (its own place), two, and none (the machine)
         {
             var asking = Ask("Edit", detail);
             var card = await World.RowWhere(world.WorkRows("question"), r => r.Kind == "question" && r.State == RowState.NeedsYou);
+            Assert.Equal(always, card.Form!.Send.Verb);   // the question's place: what its always offers first
             await world.Work.AnswerAsync(new QuestionId(card.Id["question/".Length..]), Outcome.Refused, "no", world.Actors.Owner, World.Bound);
             Assert.Equal(VerdictKind.Deny, (await asking.WaitAsync(TimeSpan.FromSeconds(60))).Kind);
         }
@@ -458,7 +459,7 @@ public class PermissionTests
         using var world = new World();
         var actor = world.Actors.Mint(ActorKind.Agent, null, new ActorScope("assistant", Agent: "stub"));
         await world.Work.Access.SetAsync(new Rule("assistant", "run", "rm *", "machine", null, Effect.Deny, null, default, ""), world.Actors.Owner, CancellationToken.None);
-        var verdict = await RoleAsk.PermitAsync(world.Work, world.Clock, TimeSpan.FromMinutes(1), "assistant", _ => ("machine", null), world.Scratch.Path, "stub",
+        var verdict = await RoleAsk.PermitAsync(world.Work, world.Clock, TimeSpan.FromMinutes(1), "assistant", _ => (null, null), world.Scratch.Path, "stub",
             new PermissionAsk("Bash", """{"command":"rm build/tmp.txt"}"""), actor, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(60));   // no question waits: it came back
         Assert.Equal(VerdictKind.Deny, verdict.Kind);
 

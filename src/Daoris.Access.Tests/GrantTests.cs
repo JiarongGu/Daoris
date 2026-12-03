@@ -50,7 +50,7 @@ public sealed class GrantTests : IDisposable
     }
 
     [Fact]
-    public async Task A_role_holding_grant_writes_rules_only_for_acts_it_holds_within_its_places_and_root_is_bounded_by_nothing()
+    public async Task A_role_holding_grant_loosens_a_held_act_only_where_it_holds_it_within_its_places_and_root_is_bounded_by_nothing()
     {
         var gate = s.Policy();
         await gate.SetAsync(Give("assistant", Acts.Grant, Ws), s.Owner, Ct);
@@ -59,8 +59,9 @@ public sealed class GrantTests : IDisposable
         await gate.SetAsync(Give("helper", Acts.Configure, Repo), by, Ct);   // within
         await gate.SetAsync(Give("helper", Acts.Grant, Repo), by, Ct);   // grant itself, at no wider a place
         Assert.True(gate.Holds(Role("helper"), Acts.Configure, Repo));
-        foreach (var beyond in new[] { Give("helper", Acts.Answer, Repo), Give("helper", Acts.Configure), Give("helper", Acts.Configure, "machine/other"), Give("helper", Acts.Grant) })
-            Assert.Contains((await Assert.ThrowsAsync<AccessRefusedException>(() => gate.SetAsync(beyond, by, Ct))).Reason, new[] { Refusal.Permission, Refusal.Wider });   // no grant there, or looser than it is allowed itself
+        Assert.Equal(Refusal.Wider, (await Assert.ThrowsAsync<AccessRefusedException>(() => gate.SetAsync(Give("helper", Acts.Answer, Repo), by, Ct))).Reason);   // an act it does not hold
+        foreach (var beyond in new[] { Give("helper", Acts.Configure), Give("helper", Acts.Configure, "machine/other"), Give("helper", Acts.Grant) })
+            Assert.Equal(Refusal.Permission, (await Assert.ThrowsAsync<AccessRefusedException>(() => gate.SetAsync(beyond, by, Ct))).Reason);   // no grant at that place
         Assert.Equal(Refusal.Permission, (await Assert.ThrowsAsync<AccessRefusedException>(() => gate.RemoveAsync("*", "*", null, "machine", null, by, Ct))).Reason);   // a removal is bounded as a write is
         Assert.Equal(Refusal.Permission, (await Assert.ThrowsAsync<AccessRefusedException>(() => gate.SetAsync(Give("helper", Acts.Configure, Repo), Role("reviewer"), Ct))).Reason);   // no grant at all
         await gate.SetAsync(Give("helper", Acts.Answer), s.Owner, Ct);   // root's: wider, and of an act it did not give itself

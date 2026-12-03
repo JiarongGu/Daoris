@@ -31,7 +31,7 @@ public sealed class DeskTests : IDisposable
             return Task.FromResult($"done: {fields["name"]} is registered");
         });
         desk = new Desk(h.Accounts, h.Fleet, h.Clock, new DeskOptions(h.Dir.Sub("desk"), actors, (by, turn) => { performers.Add(by); turns.Add(turn); return [tool]; }, () => machine, () => cast,
-            (ask, by, _, _) => { asked.Add((ask, by)); return Task.FromResult(PermissionVerdict.AllowOnce); }));
+            (ask, by, _, _) => { asked.Add((ask, by)); return Task.FromResult(PermissionVerdict.AllowOnce); }) { State = h.Dir.Sub("desk-state") });
         rows = desk.Watch(life.Token).GetAsyncEnumerator();
     }
 
@@ -92,7 +92,7 @@ public sealed class DeskTests : IDisposable
         Assert.Equal(("hello\nstub:echo", actors.Owner.Id), (turns.Single().Words, turns.Single().By.Id));   // the tools are handed the turn's words and who said them
         desk.Dispose();
 
-        using var other = new Desk(h.Accounts, h.Fleet, h.Clock, new DeskOptions(h.Dir.Sub("desk"), actors, (by, turn) => { performers.Add(by); return []; }, () => machine, () => cast));
+        using var other = new Desk(h.Accounts, h.Fleet, h.Clock, new DeskOptions(h.Dir.Sub("desk"), actors, (by, turn) => { performers.Add(by); return []; }, () => machine, () => cast) { State = h.Dir.Sub("desk-state") });
         using var watch = new CancellationTokenSource(Harness.Guard);
         await using var seen = other.Watch(watch.Token).GetAsyncEnumerator();
         await other.PressAsync(new Press(Desk.Composer, "say", JsonSerializer.SerializeToElement(new { words = "again\nstub:echo" }), null, actors.Owner), CancellationToken.None);
@@ -103,9 +103,42 @@ public sealed class DeskTests : IDisposable
             if (told is not null && seen.Current is Upserted { Row: { Id: Desk.Composer, State: RowState.Idle } }) break;
         }
 
+        Assert.True(File.Exists(Path.Combine(h.Dir.Sub("desk-state"), "session.json")) && !File.Exists(Path.Combine(h.Dir.Sub("desk"), "session.json")));   // kept in her state folder, never the agent's working directory
         var second = performers.Last();
         Assert.Equal((first.Session, false), (second.Session, second.Id == first.Id));   // another actor, the same session
         Assert.DoesNotContain("You are the Daoris assistant", told);   // the kept conversation is resumed: it was briefed once
+    }
+
+    [Fact]
+    public async Task A_kept_conversation_the_agent_cannot_resume_is_dropped_and_a_fresh_one_starts_in_the_same_session_and_an_id_that_is_a_ledger_session_is_never_taken()
+    {
+        await Say("hello\nstub:echo");
+        var first = Assert.Single(performers);
+        desk.Dispose();
+        var kept = Path.Combine(h.Dir.Sub("desk-state"), "session.json");
+        File.WriteAllText(kept, System.Text.RegularExpressions.Regex.Replace(File.ReadAllText(kept), "(?i)\"conversation\"[ ]*:[ ]*\"[^\"]*\"", "\"conversation\":\"gone-1\""));   // a conversation the agent knows no more
+        var logged = new List<string>();
+        using var other = new Desk(h.Accounts, h.Fleet, h.Clock, new DeskOptions(h.Dir.Sub("desk"), actors, (by, turn) => { performers.Add(by); return []; }, () => machine, () => cast) { State = h.Dir.Sub("desk-state") });
+        using var watch = new CancellationTokenSource(Harness.Guard);
+        await using var seen = other.Watch(watch.Token).GetAsyncEnumerator();
+        await other.PressAsync(new Press(Desk.Composer, "say", JsonSerializer.SerializeToElement(new { words = "again\nstub:echo" }), null, actors.Owner), CancellationToken.None);
+        string? told = null;
+        while (await seen.MoveNextAsync())
+        {
+            if (seen.Current is Upserted { Row.Shape: Shape.SaidAgent } said) told = said.Row.Title.Authored;
+            if (told is not null && seen.Current is Upserted { Row: { Id: Desk.Composer, State: RowState.Idle } }) break;
+        }
+        Assert.Contains("You are the Daoris assistant", told);   // briefed again: a fresh conversation
+        Assert.Equal(first.Session, performers.Last().Session);   // the session is kept
+
+        other.Dispose();
+        using var taken = new Desk(h.Accounts, h.Fleet, h.Clock, new DeskOptions(h.Dir.Sub("desk"), actors, (by, turn) => { performers.Add(by); return []; }, () => machine, () => cast) { State = h.Dir.Sub("desk-state"), Taken = id => id == first.Session, Log = logged.Add });
+        using var again = new CancellationTokenSource(Harness.Guard);
+        await using var watching = taken.Watch(again.Token).GetAsyncEnumerator();
+        await taken.PressAsync(new Press(Desk.Composer, "say", JsonSerializer.SerializeToElement(new { words = "third\nstub:echo" }), null, actors.Owner), CancellationToken.None);
+        while (await watching.MoveNextAsync()) if (watching.Current is Upserted { Row: { Id: Desk.Composer, State: RowState.Idle } } && performers.Count > 2) break;
+        Assert.NotEqual(first.Session, performers.Last().Session);
+        Assert.Single(logged);   // said once in the host log
     }
 
     [Fact]

@@ -14,7 +14,7 @@ public class ActTests
 
     static Actor Assistant(Work work) => work.Actors.Mint(ActorKind.Agent, null, new ActorScope("assistant", Session: "s-desk0001"));
 
-    static ActAsk Configure(string place) => new(Acts.Configure, place, "The Daoris assistant asks to change configuration", "stub", TimeSpan.FromMinutes(5), "set_setting line main");
+    static ActAsk Configure(string repo) => new(Acts.Configure, new RepoId(repo), "The Daoris assistant asks to change configuration", "stub", TimeSpan.FromMinutes(5), "set_setting line main");
 
     static async Task<Row> Card(Work work)
     {
@@ -50,16 +50,16 @@ public class ActTests
         var work = s.Work();
         var by = Assistant(work);
 
-        var once = work.ActAsync(Configure("machine/r"), by, Ct);
+        var once = work.ActAsync(Configure("r"), by, Ct);
         await Press(work, await Card(work), "yes");
         Assert.Equal(Outcome.Pass, (await once.WaitAsync(Guard)).Outcome);
 
-        var again = work.ActAsync(Configure("machine/r"), by, Ct);   // asked again: nothing was remembered
+        var again = work.ActAsync(Configure("r"), by, Ct);   // asked again: nothing was remembered
         await Press(work, await Card(work), "no");
         var refused = await again.WaitAsync(Guard);
         Assert.Equal((Outcome.Refused, true), (refused.Outcome, refused.Answered is not null));
         Assert.DoesNotContain(work.Access.Standing().Rules, r => r.Act == Acts.Configure);
-        Assert.Equal(Outcome.Pass, (await work.ActAsync(Configure("machine/r"), work.Actors.Owner, Ct)).Outcome);   // root's own presses never ask
+        Assert.Equal(Outcome.Pass, (await work.ActAsync(Configure("r"), work.Actors.Owner, Ct)).Outcome);   // root's own presses never ask
     }
 
     [Fact]
@@ -69,19 +69,74 @@ public class ActTests
         var work = s.Work();
         var by = Assistant(work);
 
-        var always = work.ActAsync(Configure("machine/r"), by, Ct);
+        var always = work.ActAsync(Configure("r"), by, Ct);
         await Press(work, await Card(work), "always-repository");
         Assert.Equal(Outcome.Pass, (await always.WaitAsync(Guard)).Outcome);
         Assert.Contains(work.Access.Standing().Rules, r => (r.Role, r.Act, r.Place, r.Effect) == ("assistant", Acts.Configure, "machine/r", Effect.Allow));
-        Assert.Equal(Outcome.Pass, (await work.ActAsync(Configure("machine/r"), by, Ct).WaitAsync(Guard)).Outcome);   // no card: it came back
+        Assert.Equal(Outcome.Pass, (await work.ActAsync(Configure("r"), by, Ct).WaitAsync(Guard)).Outcome);   // no card: it came back
 
-        var other = work.ActAsync(Configure("machine/other"), by, Ct);   // a rule at one repository covers no other
+        var other = work.ActAsync(Configure("other"), by, Ct);   // a rule at one repository covers no other
         await Press(work, await Card(work), "no");
         Assert.Equal(Outcome.Refused, (await other.WaitAsync(Guard)).Outcome);
 
         await work.Access.SetAsync(new Rule("assistant", Acts.Configure, null, "machine/z", null, Effect.Deny, null, default, ""), work.Actors.Owner, Ct);
-        var denied = await work.ActAsync(Configure("machine/z"), by, Ct).WaitAsync(Guard);
+        var denied = await work.ActAsync(Configure("z"), by, Ct).WaitAsync(Guard);
         Assert.Equal(Outcome.Refused, denied.Outcome);
         Assert.Null(denied.Answered);   // nobody was asked
+    }
+
+    [Fact]
+    public async Task A_part_is_found_again_only_under_the_said_it_was_asked_in_so_a_later_turn_opens_anew_and_a_builders_reask_after_its_exit_finds_its_part()
+    {
+        using var s = new Scratch();
+        var work = s.Work();
+        var by = Assistant(work);
+        var (first, later) = (await work.SayAsync("one", work.Actors.Owner, Ct), await work.SayAsync("two", work.Actors.Owner, Ct));
+        var from = new SessionId(by.Session);
+        Task<Parted> Ask(SaidId said) => work.PartAsync(new PartAsk(new RepoId("alpha"), "the api", "add it") { Said = said, From = from }, by, Ct);
+
+        var part = (await Ask(first)).Session!;
+        Assert.Equal(part, (await Ask(first)).Session);   // the same turn's re-ask is the one part
+        await work.ExitAsync(part, "main@abc123", null, work.Actors.Owner, Ct);
+        Assert.NotEqual(part, (await Ask(later)).Session);   // a later turn asking the same title opens anew, never reuses the exited part
+
+        var said = await work.SayAsync("build", work.Actors.Owner, Ct);
+        var asker = await work.Opened(said, new RepoId("alpha"), "the thing", "build it");
+        var made = await work.Part(asker, new RepoId("beta"), "the docs", "write them");
+        await work.ExitAsync(made, null, "done elsewhere", work.Actors.Owner, Ct);
+        Assert.Equal(made, await work.Part(asker, new RepoId("beta"), "the docs", "again"));   // a builder's said is its chain's: its re-ask after a kill finds its part
+    }
+
+    [Fact]
+    public async Task A_said_is_written_at_the_first_open_that_passes_and_never_for_a_part_a_rule_denies()
+    {
+        using var s = new Scratch();
+        var work = s.Work();
+        var by = Assistant(work);
+        var from = new SessionId(by.Session);
+        var written = 0;
+        Task<SaidId> Saying() { written++; return work.SayAsync("words", work.Actors.Owner, Ct); }
+        await work.Access.SetAsync(new Rule("assistant", Call.Part, null, "machine/denied", null, Effect.Deny, null, default, ""), work.Actors.Owner, Ct);
+
+        var refused = await work.PartAsync(new PartAsk(new RepoId("denied"), "x", "y") { Saying = Saying, From = from }, by, Ct);
+        Assert.Equal((Outcome.Refused, 0, false), (refused.Outcome, written, work.Asked));
+        var opened = await work.PartAsync(new PartAsk(new RepoId("alpha"), "x", "y") { Saying = Saying, From = from }, by, Ct);
+        Assert.Equal((Outcome.Pass, 1, true), (opened.Outcome, written, work.Asked));
+    }
+
+    [Fact]
+    public async Task A_question_her_earlier_actor_asked_is_not_answered_from_her_session_after_a_restart_mints_another_actor_in_it()
+    {
+        using var s = new Scratch();
+        var work = s.Work();
+        var (before, after) = (Assistant(work), Assistant(work));   // the same session, two actors
+        await work.Access.SetAsync(new Rule("assistant", Acts.Answer, null, "machine", null, Effect.Allow, null, default, ""), work.Actors.Owner, Ct);
+
+        var asking = work.ActAsync(Configure("r"), before, Ct);
+        var card = await Card(work);
+        var refused = await Assert.ThrowsAsync<WorkRefusedException>(() => work.AnswerAsync(new QuestionId(card.Id["question/".Length..]), Outcome.Pass, "yes", after, Ct));
+        Assert.Equal(WorkWords.RefusedOwnWork, refused.Reason.Key);
+        await Press(work, card, "no");
+        Assert.Equal(Outcome.Refused, (await asking.WaitAsync(Guard)).Outcome);
     }
 }
