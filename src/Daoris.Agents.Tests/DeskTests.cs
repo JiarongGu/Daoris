@@ -54,13 +54,13 @@ public sealed class DeskTests : IDisposable
         throw new InvalidOperationException("the desk's watch ended");
     }
 
-    Task<Answer> Tell(string words, string? place = null) => desk.PressAsync(new Press(Desk.Composer, "say", JsonSerializer.SerializeToElement(new { words, place }), null, actors.Owner), CancellationToken.None);   // `place` is what Views stamps
+    Task<Answer> Tell(string words, string? place = null, Actor? by = null) => desk.PressAsync(new Press(Desk.Composer, "say", JsonSerializer.SerializeToElement(new { words, place }), null, by ?? actors.Owner), CancellationToken.None);   // `place` is what Views stamps
 
     /// <summary>The agent's first words of the turn the owner's words start, as the turn ends.</summary>
-    async Task<Row> Say(string words, string? place = null)
+    async Task<Row> Say(string words, string? place = null, Actor? by = null)
     {
         if (latest.Count == 0) await h.SignedIn(TestAgents.Stub, "a");   // the first turn's account
-        Assert.Null((await Tell(words, place)).Refusal);
+        Assert.Null((await Tell(words, place, by)).Refusal);
         var first = await Seen(r => r.Shape == Shape.SaidAgent);
         await Seen(r => r.Id == Desk.Composer && r.State == RowState.Idle);
         return latest[first.Id];
@@ -236,5 +236,13 @@ public sealed class DeskTests : IDisposable
         machine = new(["orchard"], [], [], true);
         desk.Refresh();
         Assert.Equal(RowState.Done, (await Seen(r => r.Id == "start/5")).State);
+    }
+
+    [Fact]
+    public async Task A_turn_a_non_root_actor_says_hands_its_tools_that_speaker_never_root()
+    {
+        var speaker = actors.Mint(ActorKind.Agent, null, new ActorScope("plain"));
+        await Say("hello\nstub:echo", null, speaker);
+        Assert.Equal(speaker.Id, turns.Single().By.Id);
     }
 }

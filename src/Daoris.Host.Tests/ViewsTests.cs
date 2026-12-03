@@ -387,12 +387,13 @@ public class ViewsTests
     }
 
     /// <summary>The card a turn of hers waits on, as the owner is shown it, answered by the verb.</summary>
-    static async Task<JsonNode> CardAsync(Page page, string verb)
+    static async Task<JsonNode> CardAsync(Page page, string verb, Func<Task>? between = null)
     {
         var from = page.Changes.Count;
         if (WaitingQuestion(await page.OpenAsync()) is null)
             await page.ChangeAsync("a card for the owner", c => c["upsert"]!.AsArray().Any(r => (string?)r!["kind"] == "question" && (string?)r["state"] == "NeedsYou"), from);
         var card = WaitingQuestion(await page.OpenAsync())!;
+        if (between is not null) await between();   // the owner's card waits while something else happens
         Assert.True((await page.PressAsync((string)card["id"]!, verb, (long)card["version"]!))["refusal"] is null);
         return card;
     }
@@ -425,6 +426,19 @@ public class ViewsTests
         var checks = await DeskSay(page, $"stub:tool set_setting {JsonSerializer.Serialize(Set("checks"))}");   // the declaration's commands are a landing's: the seed asks the owner though configure is allowed
         await CardAsync(page, "no");
         Assert.Contains("not done", await DeskHeard(page, checks));
+
+        var applying = await DeskSay(page, $"stub:tool apply_setup {JsonSerializer.Serialize(new { repository = "r1" })}");   // the plan the card shows is the plan applied: one changed meanwhile is not
+        await CardAsync(page, "yes", () => page.PressAsync("setup/r1/generated", "set", new { value = "other/**" }));
+        Assert.Contains("plan-changed", await DeskHeard(page, applying));
+        Assert.False(File.Exists(Path.Combine(one.Folder, "daoris.json")));
+
+        object Rule(string effect) => new { role = "helper", act = "run:curl *", place = "machine", effect, paths = "" };
+        var tighten = await DeskSay(page, $"stub:tool set_rule {JsonSerializer.Serialize(Rule("deny"))}");   // no grant: the owner's card, then the write bound as hers
+        await CardAsync(page, "yes");
+        Assert.Contains("set run:curl * at machine: deny", await DeskHeard(page, tighten));
+        var loosen = await DeskSay(page, $"stub:tool set_rule {JsonSerializer.Serialize(Rule("allow"))}");
+        await CardAsync(page, "yes");
+        Assert.Contains("not done: that would loosen helper", await DeskHeard(page, loosen));   // a pattern act's loosening is root's, whatever the answer
     }
 
     [Fact]

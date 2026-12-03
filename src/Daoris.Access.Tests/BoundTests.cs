@@ -111,4 +111,29 @@ public sealed class BoundTests : IDisposable
         await gate.RemoveAsync("helper", Call.Run, "rm *", "machine", null, s.Owner, Ct);
         Assert.DoesNotContain(gate.Standing().Rules, r => r.Pattern == "rm *" && r.Role == "helper");
     }
+
+    [Fact]
+    public async Task A_write_the_grant_card_answered_is_bound_as_any_write_a_tightening_passes_without_grant_held_and_a_pattern_loosening_stays_wider()
+    {
+        var gate = s.Policy();
+        var plain = Agent("plain");
+        Assert.Equal(Refusal.Permission, await Refused(gate.SetAsync(Make("helper", Call.Run, "machine", Effect.Deny, pattern: "curl *"), plain, Ct)));
+        await gate.SetAsync(Make("helper", Call.Run, "machine", Effect.Deny, pattern: "curl *"), plain, Ct, granted: true);   // the owner said yes once
+        Assert.Equal(Refusal.Wider, await Refused(gate.SetAsync(Make("helper", Call.Run, "machine", Effect.Allow, pattern: "ls"), plain, Ct, granted: true)));
+        Assert.Equal(Refusal.Wider, await Refused(gate.RemoveAsync("helper", Call.Run, "curl *", "machine", null, plain, Ct, granted: true)));   // the removal of a deny
+    }
+
+    [Fact]
+    public async Task A_match_that_overruns_its_time_counts_only_for_a_rule_that_asks_the_owner_or_denies_never_for_an_ask_of_a_role()
+    {
+        var gate = s.Policy();
+        Func<string, bool> overrun = _ => throw new System.Text.RegularExpressions.RegexMatchTimeoutException();
+        Decision Of() => gate.Decide(Call.Running("builder", "machine", "a", [overrun]));
+        await Root(gate, Make("*", Call.Run, "machine", Effect.Ask, "supervisor", pattern: "x *"));
+        Assert.Equal((Effect.Ask, Gate.Owner, Decision.Unmatched), (Of().Effect, Of().Resolver, Of().Reason));   // an ask of a role no longer answers for the owner
+        await Root(gate, Make("*", Call.Run, "machine", Effect.Ask, pattern: "x *"));
+        Assert.Equal((Effect.Ask, Gate.Owner, Decision.Matched), (Of().Effect, Of().Resolver, Of().Reason));
+        await Root(gate, Make("*", Call.Run, "machine", Effect.Deny, pattern: "x *"));
+        Assert.Equal(Effect.Deny, Of().Effect);
+    }
 }

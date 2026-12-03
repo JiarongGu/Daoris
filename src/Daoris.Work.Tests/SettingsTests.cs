@@ -195,6 +195,7 @@ public class SettingsTests
         Assert.Equal(Effect.Allow, Publish());   // `*` applies again, and the row says which statement gave it
         var publish = await Shown(settings, "policy/ask.part");
         Assert.Equal("work.kind.*", publish.Detail!.Words!.Parts!["action"].Key);
+        Assert.Equal("work.setting.policy.builder.part", publish.Title.Words!.Key);   // the row says what it governs: a builder's session asked of another repository
         Assert.Contains("policy/ask.part/none", publish.Children);
         Assert.DoesNotContain("policy/ask.part/role:panel", publish.Children);   // a panel answers a brainstorm, never an act
     }
@@ -308,5 +309,23 @@ public class SettingsTests
         }
         Assert.Equal(2, roles.Count(k => k == "work.rule.anyrole"));   // the starting rules for any role
         Assert.Equal(2, roles.Count(k => k != "work.rule.anyrole"));   // the builder's, by its own words
+    }
+
+    [Fact]
+    public async Task A_mode_that_leaves_the_gate_deciding_a_roles_commands_is_roots_alone_and_one_toward_ask_passes_with_configure()
+    {
+        using var s = new Scratch();
+        File.WriteAllText(System.IO.Path.Combine(s.Path, "casting.json"), """{"roles":[{"role":"builder","place":"machine/r","agent":"claude-code","account":"any","mode":"ask"}]}""");
+        using var work = s.Work();
+        await work.Access.SetAsync(new Rule("assistant", Acts.Configure, null, "machine", null, Effect.Allow, null, default, ""), work.Actors.Owner, Ct);
+        var by = work.Actors.Mint(ActorKind.Agent, null, new ActorScope("assistant"));
+        var settings = work.Rows.Single(r => r.Kind == "setting");
+        var mode = await Shown(settings, "mode/machine/r/builder");
+
+        Assert.Equal("work.refused.wider", (await settings.PressAsync(new Press(mode.Id, "set", Said("mode/machine/r/builder/own"), null, by), Ct)).Refusal!.Key);
+        Assert.Equal("ask", new Casting(s.Path).Read().Rows.Single().Mode);
+        Assert.Null((await settings.PressAsync(new Press(mode.Id, "set", Said("mode/machine/r/builder/own"), null, work.Actors.Owner), Ct)).Refusal);   // root's
+        Assert.Null((await settings.PressAsync(new Press(mode.Id, "set", Said("mode/machine/r/builder/ask"), null, by), Ct)).Refusal);   // toward ask
+        Assert.Equal("ask", new Casting(s.Path).Read().Rows.Single().Mode);
     }
 }
