@@ -19,9 +19,9 @@ test("in Chinese a value of Latin letters or digits beside a Han character is sp
   setLanguage("zh-Hans");
   try {
     assert.equal(say(rule), "“npm *”：构建者在 inkwell：直接放行");
-    assert.equal(say(detail), "由 Daoris 的初始语句设定 · 已使用 7 次，最近一次");
+    assert.equal(say(detail), "由 Daoris 的初始规则设定 · 已使用 7 次，最近一次");
   } finally { setLanguage("en"); }
-  assert.equal(say(detail), "By Daoris’s starting statement · used 7 times, last");
+  assert.equal(say(detail), "By Daoris’s starting rule · used 7 times, last");
 });
 
 test("a time argument of words is the reader's local time in the reader's language, never the instant's raw text", () => {
