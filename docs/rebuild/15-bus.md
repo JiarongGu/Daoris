@@ -125,8 +125,8 @@ correlation, drawn as story rows.
    handler had not returned comes again after a restart; a kill before a due time keeps it; an unanswered request ends
    `TimedOut` and moves up the chain (a holder's turn: the casting's `turnMinutes`, 30 unless it says, never past the question's
    deadline); a wait with neither a request nor a timer is refused; an answer given while nobody waits is never lost: every question opens a `review` request that ends with its answer,
-   and its asker (Delivery, Lines, the panel) keeps the request's id in its own fact and reads the reply again after a look cancelled mid-wait or
-   a restart (no receipt is written; asking again with the same asker, role, place and subject finds the question only while it waits); a
+   and its asker (Delivery; Lines for a stall, a place, a transient and a `say`) keeps the request's id in its own fact and reads the answer again after a look cancelled mid-wait or
+   a restart (what is heard is what Work recorded, the request's end being only the wake; no receipt is written; a grant, a role's ask and the panel wait in memory, and a question whose asking agent ended with the host is withdrawn at the next start; asking again with the same asker, role, place and subject finds the question only while it waits); a
    question's deadline is its request's term, and its vacancy is a timer, and a holder cast while a question is vacant takes it through a watch on
    `casting.json` (a touch, or an error of the watch, is one read on a bus timer two seconds later, read again a few times while
    the file cannot be read).

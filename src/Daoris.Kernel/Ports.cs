@@ -10,7 +10,7 @@ public interface IReviews
     /// <summary>The role of a check not given: root's (the owner's) card, at once, where yes passes the check and no sends the change back.</summary>
     public const string Root = "root";
     /// <summary>Puts a requirement on the run's candidate (its <paramref name="commit"/>) to the holder of the role that answers it at the place of the run's <paramref name="repo"/>: the id of the bus
-    /// request Work opened for the question (the one asked before about that candidate). A role nobody holds waits vacant until its exit, its deadline past it; `owner` is the owner's question at once, and
+    /// request Work opened for the question (the one asked before about that candidate, while it waits). A role nobody holds waits vacant until its exit, its deadline past it; `owner` is the owner's question at once, and
     /// <see cref="Root"/> is the owner's card for a check not given. IfYes and IfNo, where given, say what a yes and a no do; <paramref name="kind"/> is <see cref="Land"/> for a landing's decision;
     /// <paramref name="paths"/> are the paths the change touches, which the owner's card for a landing reads its words from; <paramref name="makers"/> are the sessions that made the work (none known: a
     /// review of it is the owner's, never a holder's), which never answer it. The question's subject names what it is asked for (<paramref name="requirement"/>, else the role; `land` for a landing's decision), so an answer to one is never read for another on the same candidate.</summary>

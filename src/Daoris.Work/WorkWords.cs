@@ -12,7 +12,7 @@ static class WorkWords
         RefusedWord = "work.refused.word", RefusedReason = "work.refused.reason", RefusedPermission = "work.refused.permission",
         RefusedRow = "work.refused.row", RefusedRule = "work.refused.rule", RefusedNoRule = "work.refused.norule", RefusedVerb = "work.refused.verb", RefusedField = "work.refused.field",
         RefusedQuestion = "work.refused.question", RefusedAnswered = "work.refused.answered",
-        RefusedOwnWork = "work.refused.own-work", RefusedUnbound = "work.refused.unbound", RefusedActor = "work.refused.actor",
+        RefusedOwnWork = "work.refused.own-work", RefusedUnbound = "work.refused.unbound", RefusedActor = "work.refused.actor", RefusedNotAsker = "work.refused.not-asker",
         RefusedNotOwners = "work.refused.not-owners", RefusedMoved = "work.refused.moved", RefusedVersion = "work.refused.version";
     public const string HolderOn = "work.holder.on";
     public const string WaitsRequest = "work.waits.request", RequestTitle = "work.request", RequestEnded = "work.request.ended", RequestEndedBare = "work.request.ended.bare", TalkAsk = "work.talk.ask", TalkAsking = "work.talk.asking",

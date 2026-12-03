@@ -593,7 +593,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
     }
 
     /// <summary>A part that ended transient, looked at: its try is written if the end's own call did not, and made when its time has come (or, the
-    /// five spent, when a word is held); the five spent, the supervisor's answer is recorded in the line's fact, then taken: a yes is another round.</summary>
+    /// five spent, when a word is held); the five spent, the supervisor's answer is recorded in the line's fact: a yes is another round.</summary>
     Task TransientLookAsync() => WithGate(async () =>
     {
         await TransientHeldAsync();
@@ -889,7 +889,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
     }
 
     /// <summary>The answer to the builder's `say`, the supervisor's or the owner's at the question's exit, told to the builder as an ordinary word that does what
-    /// the owner's card says (a yes goes on, a no waits for the next word), and named in the story by who answered; then taken. A line that landed or ended
+    /// the owner's card says (a yes goes on, a no waits for the next word), and named in the story by who answered. A line that landed or ended
     /// tells nothing: it withdrew the question.</summary>
     async Task HeardAsync(Asked asked)
     {

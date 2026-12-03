@@ -21,7 +21,7 @@ public static class RoleAsk
     internal sealed record Ruling(Daoris.Access.Decision Decision, string Tool, string Words, string? Evidence, string Places, Suggestion? Suggestion);
 
     /// <summary>The ruling of an ask of a role at a place, outside any line: its folder is where the agent runs. `within` bounds the wait on the answer; a wait given up, the
-    /// caller's cancellation included, takes the question unanswered, and the ask is denied.</summary>
+    /// caller's cancellation included, withdraws the question, and the ask is denied.</summary>
     public static async Task<PermissionVerdict> PermitAsync(IWork work, IClock clock, TimeSpan within, string role, string place, string folder, string agent, PermissionAsk ask, Actor asker, CancellationToken ct)
     {
         var ruling = Rule(work, role, place, asker.Id, ask, folder, $"The {role}");

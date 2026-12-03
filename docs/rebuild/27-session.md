@@ -161,9 +161,13 @@ Only the words this slice makes false; slice 11 redraws the places.
 
 ## 7. Behaviours to prove (one test each)
 
-- **(0)** A grant ask, a stall ask and a say are each heard by their request's reply, across a restart, with no
-  receipt. A withdrawn ask ends its request and its question. The panel's round and synthesis are heard by replies, and
-  an asker that leaves withdraws them all. An intake answer heard twice publishes once.
+- **(0)** A say is heard by its request across a restart, told once with no receipt; a grant waits in memory (a kill ends
+  its part, and a question whose asking agent ended with the host is withdrawn at the next start), and a stall's answer is
+  never read (the line waits for the holder's turn, and a commit withdraws it). What is heard is what Work recorded: a request
+  any other caller ended is no answer, and an answer to a question whose request ended is refused. Only the asking session
+  withdraws, and a withdrawn ask ends its request and its question. The panel's round and synthesis are heard, and an asker
+  that leaves withdraws them all. An intake answer heard twice publishes once, and a piece answered but not yet routed is
+  still in flight.
 - **(a)** A part, its hand-over and the session's jobs carry `Session` equal to the id; a reader minted for it does not,
   and Separation refuses the first three. A start heard again is the same session and takes no second copy.
 - **(b)** Words open one session (`said`, `opened`), and a restart before its first fact starts it. An exit ends the

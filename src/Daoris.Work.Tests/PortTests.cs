@@ -126,7 +126,7 @@ public class PortTests
         Assert.NotEqual(first, await answerers.AskAsync(new RunId("r1"), new RepoId("r"), "c1", "reader", "no answerer is ready", Ct));   // answered: asked again is a new question
         Assert.NotEqual(first, await answerers.AskAsync(new RunId("r1"), new RepoId("r"), "c2", "reader", "no answerer is ready", Ct));   // the next candidate's is its own
         Assert.Equal(Outcome.Red, work.Bus.Request(first)!.End!.Outcome);   // its reply stands in the bus's log: no receipt is written or needed
-        Assert.DoesNotContain(work.Bus.Journal(), p => p.Kind == "question.taken@1");
+        Assert.Equal("a gap in the tests", work.Bus.Request(first)!.End!.Words);
     }
 
     [Fact]

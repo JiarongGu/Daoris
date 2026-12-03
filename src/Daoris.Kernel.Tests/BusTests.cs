@@ -313,7 +313,7 @@ public class BusTests
         var bus = rig.Bus();
         var notes = rig.Notes();
         bus.Attach("unit", notes);
-        var timer = bus.Set("question.deadline@1", "n-1", rig.Clock.Now.AddDays(1), rig.Job);
+        var timer = bus.Set("note.due@1", "n-1", rig.Clock.Now.AddDays(1), rig.Job);
         using var life = new CancellationTokenSource(Bound);
         var waited = bus.WaitAsync(new Wait(Timer: timer, Fact: ("note.written", "n-1")), life.Token);
 

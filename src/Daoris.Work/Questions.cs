@@ -243,9 +243,12 @@ sealed class Questions
         catch (WorkRefusedException) { }   // answered, or moved on, meanwhile
     }
 
-    /// <summary>A kill between a question's answer (or its withdrawal) and the end of its review request leaves the request open: at the start it is ended with what the question recorded.</summary>
+    /// <summary>A kill between a question's answer (or its withdrawal) and the end of its review request leaves the request open: at the start it is ended with what the question recorded.
+    /// A question still open whose asking agent (a builder's part) ended with the host is withdrawn: nobody waits on it, and no card is left for nobody.</summary>
     public void Reconcile()
     {
+        foreach (var q in Fold().Where(q => q is { Answer: null, Taken: false } && actors.Get(q.Asked.AskerActor ?? "") is { Kind: ActorKind.Agent, Ended: not null }))
+            WithdrawAsync(new QuestionId(q.Id), self, CancellationToken.None).GetAwaiter().GetResult();
         foreach (var q in Fold().Where(q => q.Answer is not null || q.Taken))
             if (bus.Request(q.Review!) is { End: null })
                 _ = q.Answer is { } a ? bus.End(q.Review!, a.Outcome, a.Words, actors.Get(a.By) ?? self, a.Tier) : bus.End(q.Review!, Outcome.Refused, Withdrawn, self);
@@ -258,6 +261,8 @@ sealed class Questions
         var taker = actors.Get(by.Id) ?? throw WorkWords.Refuse($"{by.Id} is not an actor of this home", WorkWords.RefusedActor);
         using var _ = await locks.LockAsync("questions", Wait, ct);
         if (States().FirstOrDefault(s => s.Id == id.Value) is not { Answer: null, Taken: false } q) return false;
+        if (taker.Id != self.Id && !(actors.Get(q.Asked.AskerActor ?? "") is { } asker && (asker.Session == taker.Session || asker.Line is not null && asker.Line == taker.Line)))   // the line is the session that survives a restart: its supervisor is minted again
+            throw WorkWords.Refuse("only the session that asked withdraws a question", WorkWords.RefusedNotAsker);
         Append(new QuestionFact("taken", q.Id), taker, Cite(q.Last));
         if (q.Request is { } request) bus.End(request, Outcome.Refused, Withdrawn, taker);
         bus.End(q.Review!, Outcome.Refused, Withdrawn, taker);
@@ -274,6 +279,7 @@ sealed class Questions
         using var _ = await locks.LockAsync("questions", Wait, ct);
         var q = States().FirstOrDefault(s => s.Id == id.Value) ?? throw WorkWords.Refuse($"no question {id.Value}", WorkWords.RefusedQuestion);
         if (q.Answer is not null || q.Taken) throw WorkWords.Refuse($"{id.Value} is answered or withdrawn", WorkWords.RefusedAnswered);
+        if (q.Review is { } ended && bus.Request(ended)?.End is not null) throw WorkWords.Refuse($"{id.Value} is answered or withdrawn", WorkWords.RefusedAnswered);   // its asker was told already (the bus's deadline came first): a card never says yes to a denied asker
         var holds = permits.Holds(by, Acts.Answer, Casting.Normalize(q.Asked.Place));
         if (!holds && q.Held != "role") throw WorkWords.NoPermission(Acts.Answer);
         if (!permits.IsRoot(by))   // root's session is its own; a holder of `answer` is still a session that made nothing it judges
@@ -289,7 +295,7 @@ sealed class Questions
         Settle(q, outcome, words, by, tier, Cite(q.Last), reason);   // the tier the answerer told: none from a press, and from an agent that told none, none (its card says so in words)
     }
 
-    /// <summary>The answer, then the request it stood at ended with it and the deadline's timer cancelled: every wait on the question ends.</summary>
+    /// <summary>The answer, then the requests it stood at ended with it: every wait on the question ends.</summary>
     void Settle(QuestionState q, Outcome outcome, string words, Actor by, string? tier, string[] cause, string? reason = null)
     {
         Append(new QuestionFact("answered", q.Id, Outcome: outcome, Words: words, By: by.Id, Tier: tier, Reason: reason), by, cause);
@@ -305,15 +311,20 @@ sealed class Questions
             Settle(q, Outcome.TimedOut, "no answer came by its deadline", self, null, cause ?? Cite(q.Last), "deadline");
     }
 
-    /// <summary>The reply of the question's request, once it has ended: its outcome, words, who answered and the tier, with the reason and the holders' requests only the
-    /// question keeps. The request ends at the question's deadline `TimedOut`, and the question is answered so at once; a withdrawn one reads as refused.</summary>
+    /// <summary>The question's answer, heard when its request has ended: the request's end is only the wake, and what is heard is what this unit recorded, never the reply (a
+    /// request any caller ended is no answer). At the question's deadline the bus ends it `TimedOut` and the question is answered so at once; one with no answer recorded
+    /// is withdrawn and reads as refused.</summary>
     public async Task<QuestionAnswer> HeardAsync(Asked asked, CancellationToken ct)
     {
         await bus.WaitAsync(new Wait(Request: asked.Request), ct);
         await ExpireAsync(asked.Value, ct);
-        var reply = bus.Request(asked.Request)!.End!;
-        var q = States().FirstOrDefault(s => s.Id == asked.Value);
-        return new QuestionAnswer(asked, reply.Outcome, reply.Words, reply.By, reply.Tier, q?.Requests, q?.Answer?.Reason);
+        var q = States().FirstOrDefault(s => s.Id == asked.Value) ?? throw WorkWords.Refuse($"no question {asked.Value}", WorkWords.RefusedQuestion);
+        if (q is { Answer: null, Taken: false })
+        {
+            await WithdrawAsync(asked, self, ct);   // ended by someone else with nothing recorded: nobody answered it
+            q = States().First(s => s.Id == asked.Value);
+        }
+        return q.Answer is { } answer ? answer with { Id = asked, Requests = q.Requests } : new QuestionAnswer(asked, Outcome.Refused, Withdrawn, q.Asked.AskerActor ?? "", "none", q.Requests);
     }
 
     static string Key(Question q, string place) =>

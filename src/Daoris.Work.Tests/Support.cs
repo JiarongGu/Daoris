@@ -45,8 +45,8 @@ static class WorkExtensions
     /// <summary>The one agent actor a Work's tests start as the holder of its questions: its own family.</summary>
     public static Actor Holder(this Work work) => holders.GetValue(work, w => w.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("reader")));
 
-    /// <summary>The one agent actor a Work's tests ask its questions as, where the test is not about who asks: a builder of its own family.</summary>
-    public static Actor Asker(this Work work) => askers.GetValue(work, w => w.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("builder")));
+    /// <summary>The one job actor a Work's tests ask its questions as, where the test is not about who asks (a job outlives a restart; an asking agent does not).</summary>
+    public static Actor Asker(this Work work) => askers.GetValue(work, w => w.Actors.Mint(ActorKind.Job, null, false, new ActorScope("builder")));
 
     /// <summary>A question asked as the tests' asker.</summary>
     public static Task<Asked> AskAsync(this Work work, Question question, CancellationToken ct) => work.AskAsync(question, work.Asker(), ct);

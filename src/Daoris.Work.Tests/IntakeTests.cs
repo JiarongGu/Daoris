@@ -165,7 +165,36 @@ public class IntakeTests
         clock.Now += TimeSpan.FromMinutes(31);   // nobody answers it by its deadline
         var quests = await Rows.Of(work, "quest", 2);
         Assert.Equal((true, "修复 " + new string('页', 37) + "…"), (quests.Values.Any(q => q.Title.Authored == "fix the docs" + string.Concat(Enumerable.Repeat(" carefully", 6)) + "…"), Intake.Titled("修复 " + new string('页', 60))));   // a long first line is cut at a word and says so, a wide one by its width, never at an early space
-        Assert.DoesNotContain(work.Bus.Journal(), p => p.Kind == "question.taken@1" && p.Subject == asked);   // the answer is heard from its fact and the request's reply: no receipt follows it
+        stop.Cancel();
+        await timers;
+    }
+
+    [Fact]
+    public async Task A_piece_answered_but_not_yet_routed_is_still_in_flight_so_a_no_beside_a_yes_publishes_no_fallback_quest()
+    {
+        using var s = Cast();
+        var clock = new FakeClock();
+        var work = s.Work(clock);
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        var timers = work.Bus.RunAsync(stop.Token);
+        var routed = new TaskCompletionSource();
+        var intake = new Intake(work, clock, (_, _) => { routed.TrySetResult(); return Task.CompletedTask; });
+        await intake.AskAsync("add a note", Requirements, new RepoId("r"), new Dictionary<string, string> { ["r"] = "/repos/first", ["s"] = "/repos/second" }, Ct);
+        var routing = new QuestionId(work.Bus.Journal().Single(p => p.Kind == "question.asked@1").Subject);
+        await work.BindAsync(routing);
+        await work.AnswerAsync(routing, Outcome.Pass, Pieces(("s", "Note in s"), ("s", "Index in s")), work.Holder(), Ct);
+        await routed.Task.WaitAsync(stop.Token);
+        intake.Dispose();   // both pieces are answered while no intake hears; the test routes them in turn
+        var judged = work.Bus.Journal().Where(p => p.Kind == "question.asked@1" && p.Subject != routing.Value).Select(p => work.QuestionOf(p.Subject)!).ToList();
+        clock.Now += TimeSpan.FromHours(25);
+        await work.AnswerAsync(new QuestionId(judged[0].Id), Outcome.Refused, "no", work.Actors.Owner, Ct);
+        await work.AnswerAsync(new QuestionId(judged[1].Id), Outcome.Pass, "yes", work.Actors.Owner, Ct);
+
+        await intake.RouteAsync(judged[0].Id, Ct);   // the no is routed first, the yes answered and not yet routed
+        await intake.RouteAsync(judged[1].Id, Ct);
+
+        Assert.Equal([judged[1].Asked.Routing!.Title!], (await Rows.Of(work, "quest", 1)).Values.Select(q => q.Title.Authored!));   // the one piece the owner wanted; nothing in r
+        Assert.Single(work.QuestTitles());
         stop.Cancel();
         await timers;
     }

@@ -17,7 +17,7 @@ public sealed record Routing(string Named, IReadOnlyDictionary<string, string> R
 /// ask's requirements, and hands them to the composition to start. A piece for a repository the owner did not name is the act `ask.part` of the
 /// holder that routed it: published with the rest where the policy passes it, else put to the role or the owner the policy names as a question of its
 /// own (its deadline a day past the casting's vacancy, so one nobody holds reaches the owner in time), whose yes publishes it. Where nothing of the ask is
-/// published and nothing of it is still to be routed (no intake is held, or the intake settled nothing: it said `NO`, could not answer, named no
+/// published and nothing of it is still to be routed (a routing question unanswered, or answered and not yet routed: its asker's actor has not ended; no intake is held, or the intake settled nothing: it said `NO`, could not answer, named no
 /// registered repository or its deadline came; or each piece it routed elsewhere ended without a yes), the ask is one quest for the repository the owner
 /// named, titled from its first words. A repository that has a quest of the ask is published to no more by the intake's answer, nor a piece of a title
 /// it has there by its own, and a piece asked once is not asked again, so an answer heard twice (a restart before the quests' lines were started) starts what the first left.</summary>
@@ -73,7 +73,7 @@ public sealed class Intake : IDisposable
     /// <summary>An intake's question answered (or ended at its deadline), one at a time in this host: the intake's, its pieces; a piece's, its piece on a
     /// yes. Where then nothing of the ask is published nor still to be routed, the one quest for the named repository. Published and handed on; then the asker's actor
     /// ends (no receipt is written: an answer heard again publishes nothing more).</summary>
-    async Task RouteAsync(string id, CancellationToken ct)
+    internal async Task RouteAsync(string id, CancellationToken ct)
     {
         if (work.QuestionOf(id)?.Asked.Routing is null) return;
         await one.WaitAsync(ct);
@@ -84,7 +84,7 @@ public sealed class Intake : IDisposable
             var (of, quests) = work.AskOf(ask);
             IReadOnlyList<Piece> pieces = routing.Title is { } title ? (answer.Outcome == Outcome.Pass ? [new Piece(routing.Repo, title, routing.Brief)] : [])
                 : await JudgedAsync(ask, asked, routing, answer, answer.Outcome == Outcome.Pass ? Read(answer.Words, routing.Registered) : [], ct);
-            if (pieces.Count == 0 && quests.Count == 0 && !work.QuestionsAbout(ask.Value).Any(q => q is { Answer: null, Taken: false, Asked.Routing: not null } && q.Id != id))
+            if (pieces.Count == 0 && quests.Count == 0 && !work.QuestionsAbout(ask.Value).Any(q => q is { Taken: false, Asked.Routing: not null } && q.Id != id && (q.Answer is null || work.Actors.Get(q.Asked.AskerActor ?? "")?.Ended is null)))
                 pieces = [new Piece(routing.Named, Titled(of?.Words ?? asked.What), of?.Words ?? asked.What)];
             await PublishAsync(ask, of?.Requirements ?? [], pieces, ct, titled: routing.Title is not null);
             var asker = work.Actors.Get(by) ?? throw new InvalidOperationException($"{by} is not an actor of this home");

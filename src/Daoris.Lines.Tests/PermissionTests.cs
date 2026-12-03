@@ -108,9 +108,8 @@ public class PermissionTests
         var denied = await asking;
         Assert.Equal((VerdictKind.Deny, true), (denied.Kind, denied.Reason!.Contains("not this one")));
         var grant = world.Facts(line).OfType<Requested>().Single(r => r.Topic == "grant");
-        Assert.Equal((Outcome.Refused, "not this one"), (world.Bus.Request(grant.Request!)!.End!.Outcome, world.Bus.Request(grant.Request!)!.End!.Words));   // heard from its request's reply, which the line's own fact names
-        Assert.Equal(Outcome.Refused, Assert.Single(world.Facts(line).OfType<Replied>()).Outcome);
-        Assert.DoesNotContain(world.Bus.Journal(), p => p.Kind == "question.taken@1");   // no receipt follows an answer
+        Assert.Equal((Outcome.Refused, grant.Question), (Assert.Single(world.Facts(line).OfType<Replied>()).Outcome, Assert.Single(world.Facts(line).OfType<Replied>()).Question));   // the line heard the owner's no on the question its own fact names
+        Assert.Equal(world.Actors.Owner.Id, world.Facts(line).OfType<Called>().Single(c => c.Verdict == "owner").By);   // and who said it
         var call = await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Class == "permission");
         Assert.Equal(("lines.call.answered.bare", "outcome.refused"), (call.Detail!.Words!.Key, call.Detail.Words.Parts!["outcome"].Key));   // the owner's press is said by its outcome alone
         Assert.All(new[] { detail[12..^2], @"\\outside" }, never => Assert.DoesNotContain(never, System.Text.Json.JsonSerializer.Serialize(call)));   // its tool and its places, never the raw arguments nor a machine path
@@ -365,8 +364,7 @@ public class PermissionTests
         await world.Answer(line, Outcome.Refused, "not yet");
         await world.Until(line, f => f.OfType<Said>().Any(s => s.Key == LineState.HeardKey("owner", heard.Value) && s.Words.Contains("wait for")),
             "the owner's no told to the builder as its card says a no does");
-        Assert.Equal(Outcome.Refused, world.Bus.Request(heard.Request)!.End!.Outcome);   // heard from the request's reply after the restart, the line's own fact naming it
-        Assert.DoesNotContain(world.Bus.Journal(), p => p.Kind == "question.taken@1" && p.Subject == heard.Value);   // no receipt follows the answer
+        Assert.Single(world.Facts(line).OfType<Said>(), s => s.Key == LineState.HeardKey("owner", heard.Value));   // told once, after the restart, from the request the line's own fact names
         await world.Until(line, f => f.OfType<PartOpened>().Count() == 2, "the restarted part");
         Assert.Equal("told", await world.Spy.Started.Last().Tools.Single(t => t.Name == "say").Handler(new Dictionary<string, string> { ["words"] = "one more" }, World.Bound));
         await world.Lines.StopAsync(line, "done", world.Actors.Owner, World.Bound);

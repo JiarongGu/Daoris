@@ -28,6 +28,7 @@
   "work.refused.permission": { "en": "You have no permission for {act}", "zh": "你没有「{act}」的权限" },
   "work.refused.own-work": { "en": "The asker and the sessions that made the work cannot answer this question", "zh": "提问者和做出这份工作的会话都不能回答这个问题" },
   "work.refused.unbound": { "en": "Only the session started for this question answers it", "zh": "只有为此问题启动的会话才能回答" },
+  "work.refused.not-asker": { "en": "Only the session that asked withdraws a question", "zh": "只有提问的会话才能撤回问题" },
   "work.refused.actor": { "en": "Only an actor this home started asks a question", "zh": "只有本机启动的参与者才能提问" },
   "work.refused.moved": { "en": "The question has moved on to another holder", "zh": "问题已转交给其他担当者" },
   "work.refused.not-owners": { "en": "The policy does not make this the owner's question", "zh": "策略并未将此问题归为所有者" },

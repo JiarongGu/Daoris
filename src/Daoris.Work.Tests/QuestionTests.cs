@@ -340,8 +340,63 @@ public class QuestionTests
         var heard = await second.Answer(answered);
         Assert.Equal((Outcome.Pass, "sound", work.Holder().Id, "stub-large"), (heard.Outcome, heard.Words, heard.By, heard.Tier));
         Assert.Equal((Outcome.Refused, "withdrawn by its asker"), ((await second.Answer(withdrawn)).Outcome, (await second.Answer(withdrawn)).Words));   // a withdrawal is a refusal read the same way
-        Assert.Single(second.Bus.Journal(), p => p.Kind == "question.taken@1");   // the withdrawal's own fact alone: the answer wrote none
+        Assert.Equal((false, true), (second.QuestionOf(answered.Value)!.Taken, second.QuestionOf(withdrawn.Value)!.Taken));   // the answered one stays answered, the withdrawn one is withdrawn
         Assert.Equal(Outcome.Refused, second.Bus.Request(second.QuestionOf(withdrawn.Value)!.Request!)!.End!.Outcome);   // the holder's request ended with it
+    }
+
+    [Fact]
+    public async Task A_review_request_another_caller_ends_is_only_the_wake_and_the_asker_hears_what_work_recorded()
+    {
+        using var s = new Scratch();
+        Cast(s, Row("reader", "machine"));
+        var work = s.Work();
+        var asked = await Held(work, ToRole());
+
+        work.Bus.End(asked.Request, Outcome.Pass, "forged", work.Asker());   // not Work's answer: nothing was recorded
+
+        var heard = await work.Answer(asked);
+        Assert.Equal((Outcome.Refused, true), (heard.Outcome, work.QuestionOf(asked.Value)!.Taken));   // withdrawn, never a pass
+    }
+
+    [Fact]
+    public async Task An_answer_to_a_question_whose_review_request_has_ended_is_refused_so_the_card_never_shows_yes_to_a_denied_asker()
+    {
+        using var s = new Scratch();
+        Cast(s, Row("reader", "machine"));
+        var work = s.Work();
+        var asked = await Held(work, ToRole());
+
+        work.Bus.End(asked.Request, Outcome.TimedOut, "no answer came by its deadline", work.Asker());   // the bus's end came before Work settled it
+
+        Assert.Equal("work.refused.answered", await Refusal(() => work.AnswerAsync(asked, Outcome.Pass, "yes", work.Holder(), Ct)));
+    }
+
+    [Fact]
+    public async Task Only_the_asking_session_withdraws_a_question_so_a_line_minted_again_after_a_restart_still_does()
+    {
+        using var s = new Scratch();
+        Cast(s, Row("reader", "machine"));
+        var work = s.Work();
+        Actor Mint(string line) => work.Actors.Mint(ActorKind.Job, null, false, new ActorScope("lines", line));
+        var asked = await work.AskAsync(ToRole(), Mint("L1"), Ct);
+
+        Assert.Equal("work.refused.not-asker", await Refusal(() => work.WithdrawAsync(asked, Mint("L2"), Ct)));   // another session's
+        Assert.False(work.QuestionOf(asked.Value)!.Taken);
+        Assert.True(await work.WithdrawAsync(asked, Mint("L1"), Ct));   // the same line's supervisor, minted again
+    }
+
+    [Fact]
+    public async Task A_question_whose_asking_agent_died_with_the_host_is_withdrawn_at_the_next_start_so_no_card_is_left_for_nobody()
+    {
+        using var s = new Scratch();
+        Cast(s, Row("reader", "machine"));
+        var first = s.Work();
+        var asked = await first.AskAsync(ToRole(), first.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("builder")), Ct);   // asked as an agent: a builder's part
+
+        var restarted = s.Work();   // the host was killed; its actors are ended as interrupted
+
+        Assert.True(restarted.QuestionOf(asked.Value)!.Taken);
+        Assert.Equal(Outcome.Refused, restarted.Bus.Request(asked.Request)!.End!.Outcome);
     }
 
     [Fact]
@@ -360,6 +415,7 @@ public class QuestionTests
 
         var answered = await waiting.WaitAsync(TimeSpan.FromSeconds(20));
         Assert.Equal((id, Outcome.TimedOut, "deadline"), (answered.Id, answered.Outcome, answered.Reason));   // said by its reason, never as an answerer's words
+        Assert.Equal("work", work.Actors.Get(answered.By)!.Role);   // the deadline's answer is Work's own, as the unit recorded it, not the bus's
         life.Cancel();
         await bus;
     }
