@@ -36,14 +36,11 @@ internal static class DeskWords
 /// as, and whether anything was asked. The desk reads the accounts itself.</summary>
 public sealed record Machine(IReadOnlyList<string> Repositories, IReadOnlyList<string> NotSetUp, IReadOnlyList<string> Uncast, bool Asked);
 
-/// <summary>Who answers at the desk, as the casting's `assistant` row holds it: its agent, account and model, and the `mode` its harness runs in (`own`, `full` or `ask`).</summary>
-public sealed record DeskSeat(AgentId Agent, AccountId? Account, string? Model, string? Mode = null);
-
 /// <summary>`Folder` is where the desk's agent runs (a folder of its own: its brief names no other); `Actors` mints its actor; `Tools` are the tools it is served, each
 /// doing what it says when called and answering in text; `Cast` is the `assistant` role's row, null where nobody is cast, and then the first ready account answers;
 /// `Permit` answers a permission ask of its harness for the actor that asked (denied where none is given).</summary>
-public sealed record DeskOptions(string Folder, IActors Actors, Func<Actor, IReadOnlyList<Tool>> Tools, Func<Machine> Machine, Func<DeskSeat?>? Cast = null,
-    Func<PermissionAsk, Actor, DeskSeat, CancellationToken, Task<PermissionVerdict>>? Permit = null);
+public sealed record DeskOptions(string Folder, IActors Actors, Func<Actor, IReadOnlyList<Tool>> Tools, Func<Machine> Machine, Func<Seat?>? Cast = null,
+    Func<PermissionAsk, Actor, Seat, CancellationToken, Task<PermissionVerdict>>? Permit = null);
 
 /// <summary>The Daoris assistant's place (`17-assistant.md`; the code keeps the desk's name): the owner's conversation with one agent cast as the `assistant` role at
 /// the machine. The conversation is an `Agent` actor of that role, started by the owner, minted when it begins; the tools it is served act when called, and its harness runs
@@ -64,7 +61,7 @@ public sealed class Desk : IRowSource, IDisposable
     readonly List<Row> story = [];
     readonly CancellationTokenSource life = new();
     readonly DateTimeOffset begun;
-    DeskSeat? seat;
+    Seat? seat;
     Actor? speaker;   // the conversation's actor, minted when it begins
     string? conversation, tier;   // the tier the turn running now ran, once the agent reports it
     bool turning;
@@ -112,7 +109,7 @@ public sealed class Desk : IRowSource, IDisposable
         var who = Choose();   // the row is read at each turn: a change to it applies from this one
         if (who is null) return Refuse(DeskWords.RefusedNone);   // the first account is the Studio form's: no agent can act for it
         if (seat is { } before && before.Agent != who.Agent) (conversation, speaker) = (null, null);   // another agent starts a conversation of its own
-        var actor = speaker ??= o.Actors.Mint(ActorKind.Agent, by, false, new ActorScope(Role: Role, Agent: who.Agent.Value));
+        var actor = speaker ??= o.Actors.Mint(ActorKind.Agent, by, false, new ActorScope(Role: Role, Agent: who.Agent));
         (turning, tier, turnStart) = (true, null, story.Count);   // a new turn's rows carry no tier until this turn's is reported
         story.Add(Said(Shape.SaidOwner, Text.Written(words), null, "owner"));
         var prompt = (conversation is null ? Brief() + "\n\n" : "") + Prompt(PlaceOf(press.Payload), words);
@@ -133,15 +130,15 @@ public sealed class Desk : IRowSource, IDisposable
     static string Prompt(string? place, string words) => place is null ? words : $"(The owner's window is showing the place \"{place}\".)\n{words}";
 
     /// <summary>One turn of the desk's agent: its words as they come, each message a row with the agent and the tier that ran; a turn that fails says so.</summary>
-    async Task TurnAsync(DeskSeat who, Actor actor, string prompt)
+    async Task TurnAsync(Seat who, Actor actor, string prompt)
     {
         Ended? end = null;
         using var turn = CancellationTokenSource.CreateLinkedTokenSource(life.Token);   // an ask still waiting when the turn or the host ends is withdrawn
         try
         {
             var resume = conversation;
-            var run = await agents.StartAsync(new StartRequest(who.Agent, resume is null ? who.Account : null, Directory.CreateDirectory(o.Folder).FullName, prompt,
-                resume is null ? who.Model : null, null, resume, o.Tools(actor), (ask, ct) => PermitAsync(ask, actor, who, ct, turn.Token), Modes.Of(who.Mode)), life.Token);
+            var run = await agents.StartAsync(new StartRequest(new AgentId(who.Agent), resume is null && who.Account != "any" ? new AccountId(who.Account) : null, Directory.CreateDirectory(o.Folder).FullName, prompt,
+                resume is null ? who.Model : null, resume is null ? who.Effort : null, resume, o.Tools(actor), (ask, ct) => PermitAsync(ask, actor, who, ct, turn.Token), Modes.Of(who.Mode)), life.Token);
             lock (gate) (seat, conversation) = (who, run.Conversation.Length > 0 ? run.Conversation : resume);
             int? at = null;
             var message = new StringBuilder();
@@ -190,7 +187,7 @@ public sealed class Desk : IRowSource, IDisposable
         }
     }
 
-    async Task<PermissionVerdict> PermitAsync(PermissionAsk ask, Actor actor, DeskSeat who, CancellationToken ct, CancellationToken over)
+    async Task<PermissionVerdict> PermitAsync(PermissionAsk ask, Actor actor, Seat who, CancellationToken ct, CancellationToken over)
     {
         if (o.Permit is not { } permit) return PermissionVerdict.Deny("no ruler answers the assistant's asks");
         using var bound = CancellationTokenSource.CreateLinkedTokenSource(ct, over);
@@ -204,8 +201,8 @@ public sealed class Desk : IRowSource, IDisposable
     }
 
     /// <summary>The agent of the casting's `assistant` row, else the first agent with a ready account.</summary>
-    DeskSeat? Choose() => o.Cast?.Invoke()
-        ?? agents.Known.Select(a => accounts.Choose(a.Id, null) is { } account ? new DeskSeat(a.Id, account, null) : null).FirstOrDefault(s => s is not null);
+    Seat? Choose() => o.Cast?.Invoke()
+        ?? agents.Known.Select(a => accounts.Choose(a.Id, null) is { } account ? new Seat(Role, "machine", a.Id.Value, account.Value) : null).FirstOrDefault(s => s is not null);
 
     /// <summary>The machine as the agent reads it: what it has, with no folder named.</summary>
     string Brief()
@@ -220,8 +217,8 @@ public sealed class Desk : IRowSource, IDisposable
             + $"Not set up: {Listed(m.NotSetUp)}. Builder not cast: {Listed(m.Uncast)}. Asked anything yet: {(m.Asked ? "yes" : "no")}.";
     }
 
-    Row Said(Shape shape, Text words, DeskSeat? who, string @class) =>
-        new($"desk/{story.Count + 1:D4}", RowKind, 0, words, who is null ? null : new Text(new Words(tier is null ? DeskWords.WhoUntold : DeskWords.Who, null, new Dictionary<string, Words> { ["by"] = Actors.Worded(ActorKind.Agent, Role, null, who.Agent.Value) }), null),
+    Row Said(Shape shape, Text words, Seat? who, string @class) =>
+        new($"desk/{story.Count + 1:D4}", RowKind, 0, words, who is null ? null : new Text(new Words(tier is null ? DeskWords.WhoUntold : DeskWords.Who, null, new Dictionary<string, Words> { ["by"] = Actors.Worded(ActorKind.Agent, Role, null, who.Agent) }), null),
             RowState.Idle, null, clock.Now, null, [], new Evidence("said", clock.Now, shape == Shape.SaidAgent ? tier : null), [], shape, Class: @class);
 
     /// <summary>The steps in order, as of this reading: each done, the first not done the next (it needs the owner), the rest to come; each opens the screen that does it.</summary>

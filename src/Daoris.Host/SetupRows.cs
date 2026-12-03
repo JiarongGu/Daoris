@@ -273,7 +273,7 @@ sealed class SetupRows(Home home, Units units, IClock clock, Action<string> log)
     internal static Text Parted(Text text, params (string Name, Words Part)[] parts) => new(new Words(text.Words!.Key, text.Words.Args, parts.ToDictionary(p => p.Name, p => p.Part)), null);
 
     /// <summary>A holder in words, by what it is: an agent with one account, with any, or nobody.</summary>
-    Text Holder(string key, Casted? holder, params (string Name, string Value)[] args) => holder switch
+    Text Holder(string key, Seat? holder, params (string Name, string Value)[] args) => holder switch
     {
         null => Say($"{key}.vacant", args),
         { Account: "any" } => Say($"{key}.any", [.. args, ("agent", holder.Agent)]),

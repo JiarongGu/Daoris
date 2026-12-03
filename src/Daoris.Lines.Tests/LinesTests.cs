@@ -24,7 +24,7 @@ public class LinesTests
         using var world = new World(max: 2);
         world.SignInQuiet();
         var plain = await world.Lines.StartAsync(await world.Quest("Add a", "stub:say done"), World.Id, Bound);
-        world.BuilderCast = new Casted("stub-quiet", "any", null, null);
+        world.BuilderCast = new Seat("builder", "machine", "stub-quiet", "any");
         var cast = await world.Lines.StartAsync(await world.Quest("Add b", "stub:say done"), World.Id, Bound);
 
         Assert.Equal("stub", world.Facts(plain).OfType<Started>().Single().Agent);

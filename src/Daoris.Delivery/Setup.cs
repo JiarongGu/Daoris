@@ -50,7 +50,7 @@ public sealed record PlannedFile(string Path, string? Before, string? After, str
 
 /// <summary>A casting row the plan writes at the repository's place: who holds the role there before and after (null: vacant), and whether the place's own
 /// row is removed (the wider one then covers it) rather than written.</summary>
-public sealed record PlannedCast(string Role, Casted? Before, Casted? After, bool Removes);
+public sealed record PlannedCast(string Role, Seat? Before, Seat? After, bool Removes);
 
 /// <summary>What a plan warns of: a short title, and why, with where it leads.</summary>
 
@@ -72,7 +72,7 @@ public sealed record SetupPlan(string Line, bool Push, bool Adopt, IReadOnlyList
 /// <summary>A repository's set-up (`docs/rebuild/16-setup.md`): the choices of how its work lands read from its `daoris.json` and who drives it from the
 /// machine's casting, over the owner's draft; the plan of what changes (computed, nothing written); and Apply's steps: the declaration, the doctrine, one
 /// commit on the line, the push where chosen, and the casting rows through its port.</summary>
-public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationToken, Task> push, ICastSetup cast)
+public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationToken, Task> push, ISeats seats)
 {
     public static readonly IReadOnlyList<string> Keys = ["line", "push", "gates", "readers", "generated", "doctrine"];
     public static readonly IReadOnlyList<string> Steps = ["check", "declaration", "doctrine", "commit", "push", "casting"];
@@ -98,8 +98,9 @@ public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationT
         try { using var git = new Repository(main); tip = $"{git.Head.FriendlyName} {git.Head.Tip?.Sha}"; }
         catch (RepositoryNotFoundException) { }
         var declaration = Path.Combine(main, Declaration.File);
+        var (table, at) = (seats.Read(), seats.PlaceOf(repo));
         return string.Join('\n', [tip ?? "", File.Exists(declaration) ? File.ReadAllText(declaration) : "", File.Exists(Path.Combine(main, "daoris.lock")).ToString(),
-            .. CastRoles.All.Select(r => cast.Seat(r, repo).ToString())]);
+            $"{table.Fresh}|{table.Readable}", .. CastRoles.All.Select(r => $"{table.Own(r, at)}|{table.Wider(r, at)}")]);
     }
 
     public async Task<SetupPlan> PlanAsync(RepoId repo, string main, IReadOnlyDictionary<string, string?> draft, CancellationToken ct)
@@ -131,7 +132,7 @@ public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationT
         // A value that is not well formed is a stop in words; nothing is computed from it (the line is checked whatever its source, before git reads it).
         var bad = choices.Where(c => (c.Source == Source.Chosen || c.Key == "line") && !WellFormed(c.Key, c.Value)).ToList();
         foreach (var b in bad) stops.Add(Say(DeliveryWords.SetupValue, ("key", b.Key), ("value", b.Value)));
-        var place = cast.PlaceOf(repo);
+        var place = seats.PlaceOf(repo);
         var casts = Casting(repo, place, draft, choices, stops);
 
         var files = new List<PlannedFile>();
@@ -186,20 +187,19 @@ public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationT
     List<PlannedCast> Casting(RepoId repo, string place, IReadOnlyDictionary<string, string?> draft, List<Choice> choices, List<Words> stops)
     {
         var casts = new List<PlannedCast>();
-        var readable = true;
-        static string Value(Seated? s) => s is null ? "" : $"{s.Holder.Agent}/{s.Holder.Account}";
+        var table = seats.Read();
+        static string Value(Seat? s) => s is null ? "" : $"{s.Agent}/{s.Account}";
         foreach (var role in CastRoles.All)
         {
             var key = $"cast/{role}";
-            var seat = cast.Seat(role, repo);
-            readable &= seat.Readable;
-            var now = seat.Holder;
-            var shown = now is null ? new Choice(key, "", Source.Default) : new Choice(key, Value(now), seat.Fresh ? Source.Default : Source.Cast, now.Place, Clears: seat.Own is not null);
-            if (!draft.TryGetValue(key, out var wanted) || wanted is null && seat.Own is null) choices.Add(shown);
+            var (own, wider) = (table.Own(role, place), table.Wider(role, place));
+            var now = own ?? wider;
+            var shown = now is null ? new Choice(key, "", Source.Default) : new Choice(key, Value(now), table.Fresh ? Source.Default : Source.Cast, now.Place, Clears: own is not null);
+            if (!draft.TryGetValue(key, out var wanted) || wanted is null && own is null) choices.Add(shown);
             else if (wanted is null)
             {
-                choices.Add(new Choice(key, Value(seat.Wider), Source.Chosen, seat.Wider?.Place));
-                casts.Add(new PlannedCast(role, now!.Holder, seat.Wider?.Holder, true));
+                choices.Add(new Choice(key, Value(wider), Source.Chosen, wider?.Place));
+                casts.Add(new PlannedCast(role, now, wider, true));
             }
             else if (wanted.Split('/') is not [{ Length: > 0 } agent, { Length: > 0 } account])
             {
@@ -210,25 +210,25 @@ public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationT
             else
             {
                 choices.Add(new Choice(key, wanted, Source.Chosen, place, Clears: true));
-                casts.Add(new PlannedCast(role, now?.Holder, now?.Holder.Agent == agent ? now.Holder with { Account = account } : new Casted(agent, account, null, null, now?.Holder.Mode ?? "own"), false));
+                casts.Add(new PlannedCast(role, now, now?.Agent == agent ? now with { Account = account, Place = place } : new Seat(role, place, agent, account, Mode: now?.Mode ?? "own"), false));
             }
             if (role == CastRoles.Builder) Mode(casts, now, draft, choices, stops, place);
         }
-        if (!readable && casts.Count > 0) stops.Add(Say(DeliveryWords.SetupCastUnreadable));
+        if (!table.Readable && casts.Count > 0) stops.Add(Say(DeliveryWords.SetupCastUnreadable));
         return casts;
     }
 
     /// <summary>The builder's mode where somebody holds the role after the plan: as it is, or as the draft picks it, laid on the row the plan writes or on the holder there is.</summary>
-    static void Mode(List<PlannedCast> casts, Seated? now, IReadOnlyDictionary<string, string?> draft, List<Choice> choices, List<Words> stops, string place)
+    static void Mode(List<PlannedCast> casts, Seat? now, IReadOnlyDictionary<string, string?> draft, List<Choice> choices, List<Words> stops, string place)
     {
         const string key = "mode/" + CastRoles.Builder;
         var planned = casts.FirstOrDefault(c => c.Role == CastRoles.Builder);
-        if ((planned is null ? now?.Holder : planned.Removes ? null : planned.After) is not { } holder) return;
+        if ((planned is null ? now : planned.Removes ? null : planned.After) is not { } holder) return;
         if (!draft.TryGetValue(key, out var wanted) || wanted is null || wanted == holder.Mode) { choices.Add(new Choice(key, holder.Mode, holder.Mode == "own" ? Source.Default : Source.Cast, now?.Place)); return; }
         if (!CastRoles.Modes.Contains(wanted)) { choices.Add(new Choice(key, wanted, Source.Chosen, Clears: true)); stops.Add(Say(DeliveryWords.SetupValue, ("key", key), ("value", wanted))); return; }
         choices.Add(new Choice(key, wanted, Source.Chosen, place, Clears: true));
-        if (planned is not null) casts[casts.IndexOf(planned)] = planned with { After = holder with { Mode = wanted } };
-        else casts.Add(new PlannedCast(CastRoles.Builder, holder, holder with { Mode = wanted }, false));
+        if (planned is not null) casts[casts.IndexOf(planned)] = planned with { After = holder with { Mode = wanted, Place = place } };
+        else casts.Add(new PlannedCast(CastRoles.Builder, holder, holder with { Mode = wanted, Place = place }, false));
     }
 
     /// <summary>What stops a change of the repository's files: a folder that is no checkout, a line that does not exist or is not checked out, uncommitted work,
@@ -323,7 +323,7 @@ public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationT
         if (plan.Casts.Count == 0) return [.. steps, new SetupStep("casting", StepOutcome.Skipped)];
         try
         {
-            return cast.Write(repo, [.. plan.Casts.Select(c => (c.Role, c.Removes ? null : c.After))])
+            return seats.Write(repo, [.. plan.Casts.Where(c => !c.Removes).Select(c => c.After!)], [.. plan.Casts.Where(c => c.Removes).Select(c => c.Role)])
                 ? [.. steps, new SetupStep("casting", StepOutcome.Done)] : [.. steps, new SetupStep("casting", StepOutcome.Refused, Say(DeliveryWords.SetupCastUnreadable))];
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return [.. steps, new SetupStep("casting", StepOutcome.Refused, Say(DeliveryWords.SetupRefusedCasting, ("why", e.Message)))]; }

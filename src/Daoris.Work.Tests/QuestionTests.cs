@@ -354,7 +354,7 @@ public class QuestionTests
         async Task<QuestionId> Refused(string place)   // the reader refused it and nobody supervises: it waits vacant
         {
             var id = await work.AskAsync(ToRole(place: place) with { Deadline = clock.Now.AddDays(3) }, Ct);
-            await work.MoveUpAsync(id, new Holder("reader", "machine", "claude", "any", null, null, "own"), "refused", Ct, "refused");
+            await work.MoveUpAsync(id, new Seat("reader", "machine", "claude", "any", null, null, "own"), "refused", Ct, "refused");
             return id;
         }
         var (first, second) = (await Refused("machine/ws/repo"), await Refused("machine/other/repo"));
@@ -386,22 +386,22 @@ public class QuestionTests
     public void Casting_rows_written_at_a_repository_land_beside_the_rows_kept_and_answer_its_roles()
     {
         using var scratch = new Scratch();
-        var casts = new Casts(scratch.Work(), new Places(OfRepo: r => $"machine/{r.Value}"));
+        ISeats casts = new Seats(scratch.Work(), new Places(OfRepo: r => $"machine/{r.Value}"));
         var repo = new RepoId("r");
-        Assert.True(casts.Seat("reader", repo) is { Own: null, Fresh: true, Wider.Holder.Agent: "codex-acp" });   // a fresh home's default covers it
-        Assert.Null(casts.Seat("builder", repo).Holder);
-
-        Assert.True(casts.Write(repo, [("builder", new Casted("claude-code", "acc-1", null, null)), ("supervisor", new Casted("codex-acp", "any", "m", null))]));
-
-        Assert.Equal(new Casted("claude-code", "acc-1", null, null, "own"), casts.Of("builder", repo));   // a row that names no mode runs the harness's own
-        Assert.True(casts.Seat("supervisor", repo) is { Own.Holder: { Account: "any", Model: "m" } });
-        Assert.True(casts.Seat("reader", repo) is { Own: null, Fresh: false, Wider.Holder.Model: "gpt-6.2-sol" });   // the fresh rows were kept in the file
-        Assert.True(casts.Write(repo, [("builder", null)]));
+        Assert.True(casts.Read() is { Fresh: true } fresh && fresh.Own("reader", "machine/r") is null && fresh.Wider("reader", "machine/r") is { Agent: "codex-acp" });   // a fresh home's default covers it
         Assert.Null(casts.Of("builder", repo));
-        Assert.True(casts.Write(repo, [("panel", new Casted("claude-code", "any", null, null))]) && casts.Write(repo, [("panel", new Casted("codex-acp", "any", null, null))]));
+
+        Assert.True(casts.Write(repo, [new Seat("builder", "machine/r", "claude-code", "acc-1"), new Seat("supervisor", "machine/r", "codex-acp", "any", "m")], []));
+
+        Assert.Equal(new Seat("builder", "machine/r", "claude-code", "acc-1"), casts.Of("builder", repo));   // a row that names no mode runs the harness's own
+        Assert.True(casts.Read().Own("supervisor", "machine/r") is { Account: "any", Model: "m" });
+        Assert.True(casts.Read() is { Fresh: false } kept && kept.Own("reader", "machine/r") is null && kept.Wider("reader", "machine/r") is { Model: "gpt-6.2-sol" });   // the fresh rows were kept in the file
+        Assert.True(casts.Write(repo, [], ["builder"]));
+        Assert.Null(casts.Of("builder", repo));
+        Assert.True(casts.Write(repo, [new Seat("panel", "machine/r", "claude-code", "any")], []) && casts.Write(repo, [new Seat("panel", "machine/r", "codex-acp", "any")], []));
         Assert.Equal(2, System.Text.RegularExpressions.Regex.Count(File.ReadAllText(Path.Combine(scratch.Path, "casting.json")), "\"panel\""));   // a panel is a row an agent: casting one keeps the other
         File.WriteAllText(Path.Combine(scratch.Path, "casting.json"), "{ not json");
-        Assert.False(casts.Write(repo, [("builder", new Casted("claude-code", "any", null, null))]));   // a cast that cannot be read is left for its owner to mend
+        Assert.False(casts.Write(repo, [new Seat("builder", "machine/r", "claude-code", "any")], []));   // a cast that cannot be read is left for its owner to mend
         Assert.Equal("{ not json", File.ReadAllText(Path.Combine(scratch.Path, "casting.json")));
     }
 }

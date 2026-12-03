@@ -93,8 +93,3 @@ public sealed record QuestionAnswer(QuestionId Id, Outcome Outcome, string Words
 /// cannot be read (`unreadable`), its run was refused (`refused`), ran out of time (`timed-out`), did not start (`not-started`) or failed (`fault`), or no
 /// answer came within its turn (`turn`).</summary>
 public sealed record Tried(string Role, string Place, string Reason, string? Agent = null);
-
-/// <summary>Who a role is cast to: its agent kind and account rule (`any` or an account), the model and effort it asks for when the row
-/// names them and its harness mode (`own`, the default: none is set; `full`: its full access; `ask`: its ask mode, whose asks the judge answers), at the place the
-/// cast row names.</summary>
-public sealed record Holder(string Role, string Place, string Agent, string Account, string? Model = null, string? Effort = null, string Mode = "own");

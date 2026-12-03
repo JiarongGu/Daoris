@@ -41,7 +41,7 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
 
     async Task<PermissionVerdict> RuledAsync(PermissionAsk ask, Actor asker, CancellationToken ct)
     {
-        var place = Options.Casting.PlaceOf(new RepoId(state().Started.Repo));
+        var place = Options.Seats.PlaceOf(new RepoId(state().Started.Repo));
         var ruling = RoleAsk.Rule(Options.Work, CastRoles.Builder, place, $"line:{line}", ask, copy(), $"Line {line}'s builder");
         if (ruling.Decision.Effect == Effect.Allow)
         {
@@ -67,7 +67,7 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
     public async Task<string> AskRoleAsync(string role, string words, Actor asker, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(role) || string.IsNullOrWhiteSpace(words)) throw new ArgumentException("an ask names its role and its words");
-        var place = Options.Casting.PlaceOf(new RepoId(state().Started.Repo));
+        var place = Options.Seats.PlaceOf(new RepoId(state().Started.Repo));
         if (role == "panel")
         {
             var round = await Options.Work.PanelAsync(Asked(role, null, place, $"Line {line}'s builder asks: {words}"), asker, ct);
@@ -108,7 +108,7 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
         {
             if (quest is null)
             {
-                var place = Options.Casting.PlaceOf(repo);
+                var place = Options.Seats.PlaceOf(repo);
                 var decision = Options.Work.Access.Decide(Call.Of(Publish, place, asker.Id, CastRoles.Builder));
                 if (decision.Effect == Effect.Deny) { outcome = Outcome.Refused; reason = LinesWords.RefusedDenied; return "not published: denied by a rule"; }   // nobody is asked
                 answered = decision.Effect == Effect.Allow ? null

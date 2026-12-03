@@ -215,7 +215,7 @@ the side panel is a drawer (the strip's sidebar toggle, Esc closes); the drawer 
 A repository's line in the Studio opens its set-up (`repository/<name>`, a place of the Studio's; `16-setup.md` holds the design). Its settings are rows the host
 publishes (`SetupRows`, kind `setup`), each with where its value comes from and *Clear* where the plan says it sets something back: the line and the push, the
 checks, the readers, the generated paths, the doctrine (fixed once adopted), and the builder, reader and supervisor at the repository's place. The plan is
-Delivery's (`Setup`), which judges it, casting included through the kernel's `ICastSetup`, read again only where the draft, the checkout or the casting moved,
+Delivery's (`Setup`), which judges it, casting included through the kernel's `ISeats`, read again only where the draft, the checkout or the casting moved,
 with nothing written: `daoris.json` before and after in a well, the doctrine's files from `daoris apply --plan`, the casting rows, then what stops it and what the
 owner accepts in sections of their own, as lines with no state mark (`Shape.Item`). Apply is one held press, *Hold to apply*, bound to the plan's digest; each
 step says done, refused with its reason, or skipped (a skipped one says so once, with no state mark); the repository's files land as one commit on its line by its own identity, else Daoris's (Copies' `CommitIdentity`), and a refusal puts back only
@@ -305,7 +305,7 @@ let go. No new shape was needed.
   its caption (the row's detail) above it, its text (the title) in it; what Daoris put to a holder is such a well, captioned *The words sent to the holder, as written*. At an exit
   or a vacancy, whose detail ends naming them, what was tried stands first under the card, then the wells, then the requests.
 - **Asks grow the configuration.** The owner's card for a permission ask a rule may name (Home's, and the session's pinned card) answers it with held acts in the
-  catalogue's words: *Yes, once*; *Always…*, one menu (`work.act.always`) whose items stand under each scope's heading (*In lantern*, *In the room …* only where
+  catalogue's words: *Yes, once*; *Always…*, one menu (`work.act.always`) whose items stand under each scope's heading (*In lantern*, *In the group …* only where
   the place has one, *Everywhere*): *Allow*, and *Reviewed by the …* for each role cast at its place, each saying in full what it keeps as its tip (*Always
   allowed for the builder in lantern*, `work.rule`); and *No*. The card's form is the rules' patterns, a field above the acts that every always reads, a line a part of the command (`06-work.md`), prefilled with Claude Code's narrow suggestion
   (`npm test *`, or the exact command), which the owner may widen; an allow broader than any suggestion is said on the answered card. An always is a yes,

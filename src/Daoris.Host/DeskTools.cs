@@ -27,15 +27,15 @@ static class DeskTools
 
     public static Desk Open(Home home, Units units, Verbs verbs, SetupRows setup, IClock clock)
     {
-        var machine = new Casts(units.Work, new Places(OfRepo: _ => "machine"));   // the assistant is cast at the machine, outside every repository
-        var seats = new Casts(units.Work, new Places(OfRepo: repo => $"machine/{repo.Value}"));
-        DeskSeat? Cast() => machine.Seat(Desk.Role, new RepoId(Desk.Role)).Holder?.Holder is { } c ? new DeskSeat(new AgentId(c.Agent), c.Account == "any" ? null : new AccountId(c.Account), c.Model, c.Mode) : null;
+        ISeats machine = new Seats(units.Work, new Places(OfRepo: _ => "machine"));   // the assistant is cast at the machine, outside every repository
+        ISeats seats = new Seats(units.Work, new Places(OfRepo: repo => $"machine/{repo.Value}"));
+        Seat? Cast() => machine.Of(Desk.Role, new RepoId(Desk.Role));
         Machine Read()
         {
             var repositories = home.Repositories().OrderBy(r => r.Key, StringComparer.Ordinal).ToList();
             return new Machine([.. repositories.Select(r => r.Key)],
                 [.. repositories.Where(r => !File.Exists(Path.Combine(r.Value, "daoris.json")) && !File.Exists(Path.Combine(r.Value, "daoris.lock"))).Select(r => r.Key)],
-                [.. repositories.Where(r => seats.Seat("builder", new RepoId(r.Key)).Holder is null).Select(r => r.Key)], units.Work.Asked);
+                [.. repositories.Where(r => seats.Of("builder", new RepoId(r.Key)) is null).Select(r => r.Key)], units.Work.Asked);
         }
         static void Check(string? why) { if (why is not null) throw new ArgumentException(why); }
         string Registered(IReadOnlyDictionary<string, string> f) => home.Repositories().ContainsKey(f["repository"]) ? f["repository"] : throw new ArgumentException($"no repository named {f["repository"]}");
@@ -113,9 +113,9 @@ static class DeskTools
         // What a set-up question needs, read now and changed by nothing: what a repository's daoris.json declares, who holds each role at its place (the narrowest
         // row that covers it, with its account, model, effort and mode, and where it is cast), and each account's state. No machine path is said.
         string NameOf(string id) => units.Accounts.List().FirstOrDefault(a => a.Id.Value == id)?.Name ?? id;
-        string Held(string role, RepoId repo) => seats.Seat(role, repo).Holder is { } seat
-            ? $"{role}: {seat.Holder.Agent}, {(seat.Holder.Account == "any" ? "any account" : $"account {NameOf(seat.Holder.Account)}")}{(seat.Holder.Model is { } m ? $", model {m}" : "")}"
-                + $"{(seat.Holder.Effort is { } e ? $", effort {e}" : "")}, mode {seat.Holder.Mode}, cast at {(seat.Place == "machine" ? "the machine" : seat.Place["machine/".Length..])}"
+        string Held(string role, RepoId repo) => seats.Of(role, repo) is { } seat
+            ? $"{role}: {seat.Agent}, {(seat.Account == "any" ? "any account" : $"account {NameOf(seat.Account)}")}{(seat.Model is { } m ? $", model {m}" : "")}"
+                + $"{(seat.Effort is { } e ? $", effort {e}" : "")}, mode {seat.Mode}, cast at {(seat.Place == "machine" ? "the machine" : seat.Place["machine/".Length..])}"
             : $"{role}: nobody";
         string SetUp(string name)
         {
@@ -140,7 +140,7 @@ static class DeskTools
         ];
         var folder = home.Sub("desk");
         var front = new Desk(units.Accounts, units.Fleet, clock, new DeskOptions(folder, units.Actors, by => [.. Acts(by), .. reads], Read, Cast,
-            (ask, by, who, ct) => RoleAsk.PermitAsync(units.Work, clock, RoleAsk.Within, Desk.Role, "machine", folder, who.Agent.Value, ask, by, ct)));
+            (ask, by, who, ct) => RoleAsk.PermitAsync(units.Work, clock, RoleAsk.Within, Desk.Role, "machine", folder, who.Agent, ask, by, ct)));
         setup.Pressed += () => _ = Task.Run(front.Refresh);   // an Apply moves what Get started reads; never inside the set-up's press
         return front;
     }

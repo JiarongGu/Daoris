@@ -13,7 +13,7 @@ production. Builders read this note and `06-work-harvest.md`.
 ## What stays from the settled rules (D354, D356, D32, D336; the harvest has the sources)
 - **One gate for every yes** (D394, D396; the unit `Daoris.Access`, `18-policy.md`, `21-gate.md`). The policy is one list of rules in IAM's shape, held by Access's `Gate`; this unit asks it
   and puts what it says to a role or the owner. A Daoris act of its own (its verb, from the actor and channel it comes through, never from anyone's words; never a command) is the `Call`
-  `land` or `ask.quest` at a place (machine, workspace, repository), made in a role (the builder's for a landing and a quest, `intake` for the intake's pieces); the rules that match decide,
+  `land` or `ask.quest` at a place (machine, group, repository), made in a role (the builder's for a landing and a quest, `intake` for the intake's pieces); the rules that match decide,
   the strictest effect winning: `allow` (passes), `ask(resolver)` (a role answers, never from a session that made the work, or the owner) or `deny` (refused, nobody asked); no rule
   matching is the owner's, as is an act the closed list does not name and an unreadable policy. A rule names a role or `*` for any act. A rule's paths (globs from the repository; a
   landing carries the paths its change touches, a renamed file under both names) apply it only when one of them matches; a glob that overruns its time applies only a rule
@@ -28,7 +28,7 @@ production. Builders read this note and `06-work-harvest.md`.
   menu and held *Remove* in Settings, a pick on an act's row, the seat's `policy` line. Root is never evaluated. An agent's word, a relayed quote or a file saying
   "approved" never changes it.
 - **The owner holds no role.** A role is a kind of answering (reader, intake, supervisor); its holder is an agent
-  configuration. A role nobody holds is vacant and passes the question up its line (repository, then workspace, then
+  configuration. A role nobody holds is vacant and passes the question up its line (repository, then group, then
   machine supervisor). A question nobody could answer waits as vacant (no agent holds it yet: Home and the strip show it as the owner's to mind, whom it
   waits for and until when, with nothing to answer before its exit; a holder cast meanwhile takes it, walked to past each holder that failed it (another agent cast in its place takes it), seen by a watch on `casting.json`, which the owner edits by hand; a touch of the file, or an error of the watch, is one
   read on a bus timer two seconds later, read again a few times while it cannot be read) for `vacancyHours` (the casting's, a day unless
@@ -124,7 +124,7 @@ its inquiry as its own session and must be the one bound to the question.
   only its whole paths placed, so a relative place from it reaches the owner unless a rule names the command as written; the copy's root counts as a place inside it. A harness
   rule's pattern is a pattern of argv tokens (the program by its name, `.exe` dropped and any case, unless it is given as a path, which only a
   rule naming that path matches; a last `*` any remaining tokens, then `!<glob>` tokens none of them may match; `{repo}/<glob>`
-  a place inside the line's copy), with a principal (the asking role, or `*` for any role), a place (the repository, the room or the machine, and below) and an
+  a place inside the line's copy), with a principal (the asking role, or `*` for any role), a place (the repository, the group or the machine, and below) and an
   effect: `allow`, `review` by a role (that role's holder reviews it, as any question to a role, the owner at its exit) or `owner`. A
   `{repo}` token takes only a literal path: never a provider's (`env:`, `HKLM:`), a stream's `:` past the drive, a device, long
   or network path, a home's `~`, a variable, a wildcard the program expands (`* ? [ ]`), a `..` (taken after any link on the
@@ -141,7 +141,7 @@ its inquiry as its own session and must be the one bound to the question.
   allow nobody chose, so ask mode starts from the files of the copy and grows by the owner's answers; the policy's first write
   writes them out. The owner's card for an ask a rule may name offers yes once, *Always…* (one menu
   whose items stand under each scope: allowed, or reviewed by each role cast at its place) for the asking role in its
-  repository, its room (only where its place has one) or everywhere, and no; the patterns are the card's field, a line a
+  repository, its group (only where its place has one) or everywhere, and no; the patterns are the card's field, a line a
   part (five at most; more are refused with the reason, never cut short), prefilled with the narrow suggestion Claude Code's
   "don't ask again" makes (a tool of subcommands' words to its subcommand, and the script a `run` names, then `*`; any other
   command exactly as asked), which the owner may widen; a part that runs another command or moves the shell's directory (`cd`,

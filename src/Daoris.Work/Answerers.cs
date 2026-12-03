@@ -4,7 +4,7 @@ using Daoris.Kernel;
 
 namespace Daoris.Work;
 
-/// <summary>Where a run or a repository sits ("machine/workspace/repository"; the machine when the composition names no more), and
+/// <summary>Where a run or a repository sits ("machine/group/repository"; the machine when the composition names no more), and
 /// whose sessions made a run's work (they never answer a question about it).</summary>
 public sealed record Places(Func<RepoId, string>? OfRepo = null, Func<RunId, IReadOnlyList<string>>? MakersOfRun = null)
 {
@@ -57,20 +57,21 @@ public sealed class Answerers(Work work, Places? places = null, IClock? clock = 
 
 }
 
-/// <summary>The kernel's casting ports, answered by this unit: the cast row of a role at a repository's place, read afresh on each call, and the rows a
-/// repository's set-up reads and writes there.</summary>
-public sealed class Casts(Work work, Places? places = null) : ICasting, ICastSetup
+/// <summary>The kernel's seats port, answered by this unit: the seat of a role at a repository's place, read afresh on each call, and the rows a repository's set-up reads
+/// and writes there.</summary>
+public sealed class Seats(Work work, Places? places = null) : ISeats
 {
     readonly Places where = places ?? new();
 
     public string PlaceOf(RepoId repo) => where.Of(repo);
 
-    public Casted? Of(string role, RepoId repo) =>
-        work.HolderOf(role, where.Of(repo)) is { } holder && holder.Role == role ? new Casted(holder.Agent, holder.Account, holder.Model, holder.Effort, holder.Mode) : null;
+    public SeatTable Read()
+    {
+        var table = work.Casting.Read();
+        return new(table.Rows, work.Casting.Fresh, table.Readable);
+    }
 
-    public CastSeat Seat(string role, RepoId repo) => work.Seat(role, where.Of(repo));
-
-    public bool Write(RepoId repo, IReadOnlyList<(string Role, Casted? Holder)> rows) => work.Cast(where.Of(repo), rows);
+    public bool Write(RepoId repo, IReadOnlyList<Seat> put, IReadOnlyList<string> removed) => work.Casting.Write(where.Of(repo), put, removed);
 }
 
 /// <summary>The kernel's supervisor port, answered by this unit: the question goes to the supervisor the builder role reports to, asked as the line's

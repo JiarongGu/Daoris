@@ -95,7 +95,7 @@ public sealed record LinesOptions(IWork Work, IDelivery Delivery, ICopies Copies
     /// <summary>The maker's `Co-Authored-By` line the builder is told to end each commit message with; none when null.</summary>
     public string? Trailer { get; init; }
     /// <summary>Who each role is cast to, and where a repository sits: the builder's start carries the model and effort its role is cast with.</summary>
-    public ICasting Casting { get; init; } = new NobodyCasts();
+    public ISeats Seats { get; init; } = new NobodySeats();
     /// <summary>Whether the home knows a repository by name: a builder's linked quest may go only to one it knows.</summary>
     public Func<string, bool> Known { get; init; } = _ => false;
     /// <summary>Starts the line of a quest a builder published for another repository; the composition wires it (a line has no handle on the start).</summary>

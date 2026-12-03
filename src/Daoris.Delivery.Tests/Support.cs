@@ -162,7 +162,7 @@ sealed class Rig : IDisposable
     }
 
     /// <summary>Who the reader role is cast to; nobody by default.</summary>
-    public ICasting Casting { get; set; } = new NobodyCasts();
+    public ISeats Seats { get; set; } = new NobodySeats();
 
     /// <summary>What the delivery sees of the copies: a test wraps them to act between two of their calls.</summary>
     public Func<ICopies, ICopies> Wrap { get; set; } = copies => copies;
@@ -179,7 +179,7 @@ sealed class Rig : IDisposable
         Answerers.Facts = id => All(new RunId(id));
         return Delivery = new Delivery(new DeliveryOptions(Wrap(Slots), _ => Repo.Folder, Scratch.Sub("state"), Leases, Clock)
         {
-            Agents = Spy, Answerers = Answerers, Casting = Casting, HeavyPlaces = heavy, Minute = minute, Inquirer = new AgentInquirer(Spy),
+            Agents = Spy, Answerers = Answerers, Seats = Seats, HeavyPlaces = heavy, Minute = minute, Inquirer = new AgentInquirer(Spy),
             Bus = Bus, Self = self, Routes = Routes,
         });
     }
@@ -310,11 +310,11 @@ sealed class SpyAgents(IAgents inner) : IAgents
     public Task<bool?> SignInAsync(AccountId account, CancellationToken ct, Action<SignInPhase>? phase = null) => inner.SignInAsync(account, ct, phase);
 }
 
-/// <summary>A cast of one role to one agent with a model and effort, wherever a repository sits.</summary>
-sealed class CastOnce(string role, Casted row) : ICasting
+/// <summary>A seat of one role to one agent with a model and effort, wherever a repository sits.</summary>
+sealed class CastOnce(string role, Seat row) : ISeats
 {
     public string PlaceOf(RepoId repo) => "machine";
-    public Casted? Of(string asked, RepoId repo) => asked == role ? row : null;
+    public Seat? Of(string asked, RepoId repo) => asked == role ? row : null;
 }
 
 /// <summary>The work unit's part, scripted: what the role's holder answers at once (null: only when the test gives it, as a role nobody holds

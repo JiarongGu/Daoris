@@ -18,7 +18,7 @@ public sealed record Call(string? Role, string Actor, string Act, string Place, 
     public static Call Running(string role, string place, string actor, IReadOnlyList<Func<string, bool>> parts) => new(role, actor, Run, place, parts, null);
 }
 
-/// <summary>One rule of the policy: for a role (or `*` for any) an act on a place (`machine`, a room or a repository's, covering every place under it) and its effect. The act is a verb
+/// <summary>One rule of the policy: for a role (or `*` for any) an act on a place (`machine`, a group or a repository's, covering every place under it) and its effect. The act is a verb
 /// of the closed list, or `*` for every act that carries no pattern; `run` carries a pattern of argv tokens (a last `*` any remaining tokens, then `!&lt;glob&gt;` tokens none of them may match;
 /// `{repo}/&lt;glob&gt;` a place inside the line's copy). Paths (globs from the repository, a landing's alone) must match one of the call's paths. An ask names its resolver. Made when and by
 /// whom (`seed` for the starting rules), last used and how often: what tidying reads.</summary>

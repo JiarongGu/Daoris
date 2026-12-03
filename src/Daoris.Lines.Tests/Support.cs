@@ -174,7 +174,7 @@ sealed class World : IDisposable
     /// <summary>The account the owner picked for every line, if any.</summary>
     public AccountId? Pick { get; set; }
     /// <summary>What the builder role is cast to, wherever a repository sits; none: what the work unit's casting says.</summary>
-    public Casted? BuilderCast { get; set; }
+    public Seat? BuilderCast { get; set; }
     /// <summary>An account of the quiet stub, the second stub agent, signed in.</summary>
     public AccountId SignInQuiet()
     {
@@ -226,7 +226,7 @@ sealed class World : IDisposable
             Clock = Clock, Supervision = Supervision, Trailer = Trailer, Bus = work.Bus, Turn = () => work.Turn,
             AccountName = id => Accounts.List().Single(a => a.Id == id).Name,
             Accounts = new FleetAccounts(Accounts, _ => Pick),
-            Casting = new BuilderCastOver(() => BuilderCast, new Daoris.Work.Casts(work)),
+            Seats = new BuilderCastOver(() => BuilderCast, new Daoris.Work.Seats(work)),
             Known = name => name == "other", StartQuest = (quest, repo) => { lock (Linked) Linked.Add((quest, repo)); return Task.CompletedTask; },
         });
     }
@@ -324,8 +324,8 @@ sealed class World : IDisposable
 }
 
 /// <summary>The builder role cast to what a test sets; every other role as the casting under it says.</summary>
-sealed class BuilderCastOver(Func<Casted?> builder, ICasting inner) : ICasting
+sealed class BuilderCastOver(Func<Seat?> builder, ISeats inner) : ISeats
 {
     public string PlaceOf(RepoId repo) => inner.PlaceOf(repo);
-    public Casted? Of(string role, RepoId repo) => role == CastRoles.Builder && builder() is { } row ? row : inner.Of(role, repo);
+    public Seat? Of(string role, RepoId repo) => role == CastRoles.Builder && builder() is { } row ? row : inner.Of(role, repo);
 }

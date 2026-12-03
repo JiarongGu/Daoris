@@ -9,13 +9,13 @@ namespace Daoris.Work;
 /// question; `taken` is its asker's receipt for the answer; `casting.unreadable` and `casting.restored` say the cast's state once. `asked` is followed
 /// by `opened`, which names what the bus opened for it, citing it: Request is the bus request open to the holder it stands at; Timer is the question's
 /// deadline on the bus.</summary>
-sealed record QuestionFact(string Type, string Id, string? Key = null, Question? Asked = null, string? Held = null, Holder? Holder = null,
+sealed record QuestionFact(string Type, string Id, string? Key = null, Question? Asked = null, string? Held = null, Seat? Holder = null,
     IReadOnlyList<Tried>? Tried = null, Outcome? Outcome = null, string? Words = null, string? By = null, string? Tier = null, DateTimeOffset? Until = null,
     string? Request = null, string? Timer = null, string? Reason = null);
 
 /// <summary>Last is the sequence of the question's latest fact, which the next one cites; Requests are those the bus opened for it, in order; VacantFrom is when it
 /// first became vacant, which its vacancy is counted from.</summary>
-sealed record QuestionState(string Id, string Key, Question Asked, string Held, Holder? Holder, IReadOnlyList<Tried> Tried, QuestionAnswer? Answer,
+sealed record QuestionState(string Id, string Key, Question Asked, string Held, Seat? Holder, IReadOnlyList<Tried> Tried, QuestionAnswer? Answer,
     long Version, DateTimeOffset Since, string? Session, DateTimeOffset? VacantUntil = null, string? Request = null, string? Timer = null, bool Taken = false,
     long Last = 0, bool Opened = false, string? Prompt = null, IReadOnlyList<string>? Requests = null, DateTimeOffset? VacantFrom = null);
 
@@ -106,7 +106,7 @@ sealed class Questions
         return table;
     }
 
-    public (Holder? Holder, IReadOnlyList<Tried> Tried) Walk(string role, string place) => Cast().Walk(role, Casting.Normalize(place));
+    public (Seat? Holder, IReadOnlyList<Tried> Tried) Walk(string role, string place) => Cast().Walk(role, Casting.Normalize(place));
 
     /// <summary>Asked as the asker's own minted actor, which the question records; Work never stands in for an asker.</summary>
     public async Task<QuestionId> AskAsync(Question question, Actor by, CancellationToken ct)
@@ -121,7 +121,7 @@ sealed class Questions
         var id = "n-" + Guid.NewGuid().ToString("N")[..8];
         question = (question with { Place = place, AskerActor = asker.Id }).Bounded();
         var table = question.ToOwner ? null : Cast();
-        var (holder, tried) = question.NoChecker ? ((Holder?)null, (IReadOnlyList<Tried>)[new Tried(question.Role!, place, "separation")]) : table?.Walk(question.Role!, place, question.Agent) ?? (null, []);
+        var (holder, tried) = question.NoChecker ? ((Seat?)null, (IReadOnlyList<Tried>)[new Tried(question.Role!, place, "separation")]) : table?.Walk(question.Role!, place, question.Agent) ?? (null, []);
         var cause = Cite(Append(new QuestionFact("asked", id, key, question, table is null ? "owner" : holder is null ? "vacant" : "role", holder, tried), asker));
         var timer = bus.Set(DeadlineKind, id, question.Deadline, self, cause);
         var (request, until) = table is null ? (null, null) : Next(table, question, id, holder, null, asker, cause);
@@ -132,7 +132,7 @@ sealed class Questions
     /// <summary>What the question does at the holder it now stands at: a request to it for its turn, or, vacant, the vacancy's deadline, set once when
     /// it first becomes vacant (the casting's `vacancyHours` from now, or the question's own deadline when that comes first). Each cites the fact that
     /// put the question there.</summary>
-    (string? Request, DateTimeOffset? Until) Next(CastTable table, Question asked, string id, Holder? holder, DateTimeOffset? vacantUntil, Actor by, string[] cause)
+    (string? Request, DateTimeOffset? Until) Next(CastTable table, Question asked, string id, Seat? holder, DateTimeOffset? vacantUntil, Actor by, string[] cause)
     {
         if (holder is not null)
         {
@@ -149,7 +149,7 @@ sealed class Questions
 
     /// <summary>The open question, still standing at the holder the caller started for: else it is answered, or has moved on and the caller's
     /// attempt is stale.</summary>
-    QuestionState Standing(QuestionId id, Holder holder)
+    QuestionState Standing(QuestionId id, Seat holder)
     {
         var q = States().FirstOrDefault(s => s.Id == id.Value) ?? throw WorkWords.Refuse($"no question {id.Value}", WorkWords.RefusedQuestion);
         if (q.Answer is not null || q.Taken) throw WorkWords.Refuse($"{id.Value} is answered or withdrawn", WorkWords.RefusedAnswered);
@@ -163,7 +163,7 @@ sealed class Questions
 
     /// <summary>Written when a holder session is started for a role's question: the one session that may answer it. Refused when the question
     /// no longer stands at that holder.</summary>
-    public async Task BindHolderAsync(QuestionId id, string session, Holder holder, CancellationToken ct, string? prompt = null)
+    public async Task BindHolderAsync(QuestionId id, string session, Seat holder, CancellationToken ct, string? prompt = null)
     {
         using var _ = await locks.LockAsync("questions", Wait, ct);
         var q = Standing(id, holder);
@@ -177,7 +177,7 @@ sealed class Questions
     /// question was answered or no longer stands at the holder that failed. The move cites the bus fact that caused it, else the question's last. A
     /// question put to one agent's row is answered `Refused` with why instead, ended by that reason: nobody stands in for that holder. What was tried keeps the
     /// reason, a word of the catalogue's (<see cref="Tried"/>); why, in Daoris's words, ends the holder's request and is the asker's to read.</summary>
-    public async Task MoveUpAsync(QuestionId id, Holder failed, string why, CancellationToken ct, string[]? cause = null, string reason = "fault")
+    public async Task MoveUpAsync(QuestionId id, Seat failed, string why, CancellationToken ct, string[]? cause = null, string reason = "fault")
     {
         using var _ = await locks.LockAsync("questions", Wait, ct);
         var q = Standing(id, failed);

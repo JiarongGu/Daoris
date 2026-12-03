@@ -17,7 +17,7 @@ sealed class Scratch : IDisposable
     }
 
     /// <summary>A work unit over this home as the host composes one: its actors, and a bus of its own under the home.</summary>
-    public Work Work(FakeClock? clock = null, MachineCasting? machine = null)
+    public Work Work(FakeClock? clock = null, (IReadOnlyList<string> Roles, Func<IReadOnlyList<(string Agent, string Account, string? Name)>> Offers)? machine = null)
     {
         clock ??= new FakeClock();
         var actors = new Actors(System.IO.Path.Combine(Path, "actors"), clock);
