@@ -201,6 +201,31 @@ public class SettingsTests
     }
 
     [Fact]
+    public async Task A_rule_with_a_lifetime_says_its_end_or_its_session_offers_only_remove_and_remove_takes_it_out()
+    {
+        using var s = new Scratch();
+        var clock = new FakeClock();
+        using var work = s.Work(clock);
+        var session = await work.Opened(await work.SayAsync("go", work.Actors.Root, Ct), new RepoId("alpha"), "the api", "b");
+        await work.Access.SetAsync(new Rule("builder", Call.Run, "npm test *", "machine/ws", null, Effect.Allow, null, default, "", Until: clock.Now.AddHours(1)), work.Actors.Root, Ct);
+        await work.Access.SetAsync(new Rule("builder", Call.Run, "npm run *", "machine/ws", null, Effect.Allow, null, default, "", Session: session.Value), work.Actors.Root, Ct);
+        var settings = work.Rows.Single(r => r.Kind == "setting");
+        async Task<Row> RuleOf(string pattern)
+        {
+            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            await foreach (var change in settings.Watch(deadline.Token))
+                if (change is Upserted { Row: { Kind: "rule" } r } && r.Form?.Initial == pattern) return r;
+            throw new InvalidOperationException($"no rule {pattern}");
+        }
+        var timed = await RuleOf("npm test *");
+        Assert.Equal(("work.rule.detail.until", clock.Now.AddHours(1), "remove"), (timed.Detail!.Words!.Key, timed.Detail.Words.Times!["until"], string.Join(",", timed.Acts.Select(a => a.Verb))));
+        var held = await RuleOf("npm run *");
+        Assert.Equal(("work.rule.detail.session", "the api", "remove"), (held.Detail!.Words!.Key, held.Detail.Words.Args!["title"], string.Join(",", held.Acts.Select(a => a.Verb))));
+        Assert.Null((await settings.PressAsync(new Press(timed.Id, "remove", null, timed.Version, work.Actors.Root), Ct)).Refusal);
+        Assert.DoesNotContain(work.Access.Standing().Rules, r => r.Pattern == "npm test *");
+    }
+
+    [Fact]
     public async Task The_roots_always_keeps_one_statement_its_pattern_as_they_left_it_allowed_or_reviewed_evaluated_from_memory_its_uses_written_without_waiting_and_Settings_lists_saves_and_removes_it()
     {
         using var s = new Scratch();

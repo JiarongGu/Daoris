@@ -166,6 +166,28 @@ public class PermissionTests
         Assert.Equal((RowState.NeedsYou, VerdictKind.Deny), (deleting.State, (await home).Kind));
     }
 
+    [Fact]
+    public async Task A_builders_ask_with_one_part_under_a_stricter_rule_reaches_root_offering_only_once_and_no_and_naming_it_while_one_with_every_part_unmatched_offers_the_lifetimes()
+    {
+        using var world = new World();
+        await world.Work.Access.SetAsync(new Rule("builder", Call.Run, "git *", "machine", null, Effect.Ask, "supervisor", default, ""), world.Actors.Root, World.Bound);
+        var (_, _, ask) = await Open(world);
+
+        var covered = ask(new PermissionAsk("Bash", """{"command":"git status && npm test"}"""));   // one part a rule asks a role for, one nothing matches: root
+        var card = await QuestionAbout(world, "git status");
+        Assert.Equal(["yes", "no"], card.Acts.Select(a => a.Verb));
+        Assert.Equal(("work.permission.beneath", "git *"), (card.Detail!.Words!.Key, card.Detail.Words.Args!["pattern"]));
+        Assert.Equal("work.refused.verb", (await world.WorkRows("question").PressAsync(new Press(card.Id, "always-machine", null, card.Version, world.Actors.Root), World.Bound)).Refusal!.Key);
+        await world.Work.AnswerAsync(new QuestionId(card.Id["question/".Length..]), Outcome.Refused, "no", world.Actors.Root, World.Bound);
+        await covered;
+
+        var free = ask(new PermissionAsk("Bash", """{"command":"npm test && npm run lint"}"""));
+        var open = await QuestionAbout(world, "npm run lint");
+        Assert.Contains("for-60", open.Acts.Select(a => a.Verb));
+        await world.Work.AnswerAsync(new QuestionId(open.Id["question/".Length..]), Outcome.Refused, "no", world.Actors.Root, World.Bound);
+        await free;
+    }
+
     [Theory]
     [InlineData("YES", VerdictKind.AllowOnce)]
     [InlineData("NO", VerdictKind.Deny)]

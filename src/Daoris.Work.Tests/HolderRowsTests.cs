@@ -116,19 +116,35 @@ public class HolderRowsTests
         Assert.DoesNotContain("YES", System.Text.Json.JsonSerializer.Serialize(card));   // the holder's instruction is the holder's alone
         Assert.Equal(("yes,no", null), (string.Join(",", card.Acts.Select(a => a.Verb)), card.Form));   // a compound command: once or no, no rule
         var named = Card(asked with { Place = "machine/ws/repo", Suggestion = new("builder", ["rm -rf build"]) })[0];
-        Assert.Equal(["yes", "always-repository", "always-repository:supervisor", "always-group", "always-group:supervisor", "always-machine", "always-machine:supervisor", "no"], named.Acts.Select(a => a.Verb));
-        var (item, group) = (named.Acts[4], named.Acts[4].Tip!.Parts!);   // always, reviewed by a role cast there, for the asking role in its group: said before the press, an item of one menu under its scope
+        Assert.Equal(["yes", "for-60", "for-1440", "always-repository", "always-repository:supervisor", "always-group", "always-group:supervisor", "always-machine", "always-machine:supervisor", "no"], named.Acts.Select(a => a.Verb));
+        var (item, group) = (named.Acts[6], named.Acts[6].Tip!.Parts!);   // always, reviewed by a role cast there, for the asking role in its group: said before the press, an item of one menu under its scope
         Assert.Equal(("work.act.always", "work.act.always.in.group", "ws", "work.act.always.review"), (item.Menu!.Key, item.Group!.Key, item.Group.Parts!["place"].Args!["name"], item.Label.Key));
         Assert.All(new[] { named.Acts[0], named.Acts[^1] }, act => Assert.True(act.Menu is null && act.Group is null));   // once and no stand as buttons of their own
         Assert.Equal(("work.rule.review", "role.supervisor", "role.builder", "work.rule.scope.group", "ws", true), (group["answer"].Key, group["answer"].Parts!["reviewer"].Key, group["role"].Key, group["scope"].Key, group["scope"].Parts!["place"].Args!["name"], named.Acts.All(a => a.Confirm)));
         Assert.Equal(("pattern", "rm -rf build", "always-repository"), (named.Form!.Field, named.Form.Initial, named.Form.Send.Verb));   // every always keeps the field's pattern, prefilled with the suggestion
         var exit = Card(asked with { Place = "machine/repo", Suggestion = new("builder", ["rm -rf build"]), Role = "permissions", ToRoot = false }, "exit")[0].Acts;
-        Assert.Equal(["yes", "always-repository", "always-repository:supervisor", "always-machine", "always-machine:supervisor", "no"], exit.Select(a => a.Verb));   // no group where the place has none; the exit is root's
-        var scope = exit[1].Tip!.Parts!["scope"];   // a repository under the machine is no group
+        Assert.Equal(["yes", "for-60", "for-1440", "always-repository", "always-repository:supervisor", "always-machine", "always-machine:supervisor", "no"], exit.Select(a => a.Verb));   // no group where the place has none; the exit is root's
+        var scope = exit[3].Tip!.Parts!["scope"];   // a repository under the machine is no group
         Assert.Equal(("work.rule.scope.place", "repo"), (scope.Key, scope.Parts!["place"].Args!["name"]));
         Assert.Equal([("work.kind.land", "work.land.detail", "", "work.evidence.land"), ("work.kind.ask.part", "work.publish.detail", "", "work.evidence.piece"), ("work.land.decide", "work.land.decide.detail", "", "work.evidence.land"), ("work.land.decide", "work.land.decide.exit", "since", "work.evidence.land"), ("work.land.decide", "work.land.decide.vacant", "until", "work.evidence.land"), ("work.kind.change.check", "work.check.exit", "since", "work.evidence.land")], new[] { ("land", (string?)null, "root"), ("ask.part", null, "root"), ("land", "supervisor", "role"), ("land", "supervisor", "exit"), ("land", "supervisor", "vacant"), ("change.check", "reader", "exit") }
             .Select(k => Card(asked with { ActKind = k.Item1, Role = k.Item2, ToRoot = k.Item2 is null }, k.Item3))
             .Select(r => r.Single(x => x.Kind == "question") is var c ? (c.Title.Words!.Key, c.Detail!.Words!.Key, string.Join(",", c.Detail.Words.Times?.Keys ?? []), r.Single(x => x.Kind == "evidence").Detail!.Words!.Key) : default));   // a landing, a publishing, Delivery's decision (at an exit or a vacancy leading with since or until) and a requirement passed up (a review, never a landing's decision) each say what yes and no do, over what is decided on
+    }
+
+    [Fact]
+    public void A_card_offers_this_session_only_where_the_asker_session_is_open_and_only_once_and_no_where_a_stricter_rule_still_decides_naming_that_rule()
+    {
+        static IReadOnlyList<Row> Card(Question q, Func<string?, bool>? open = null) => WorkRows.QuestionRows([new QuestionState("q1", "q1", q, "root", null, [], null, 1, T, null, null)], id => new Words("actor." + id), _ => true, _ => true, _ => [], open);
+        var asked = new Question("line:l:ask-1", "m", null, true, "w", "on", "off", "line/l", "door", T.AddHours(1), "l")
+            { ActKind = Call.Run, Places = "build", Evidence = "rm -rf build", AskerActor = "builder", Place = "machine/ws/repo", Suggestion = new("builder", ["rm -rf build"]) };
+        Assert.DoesNotContain("session", Card(asked)[0].Acts.Select(a => a.Verb));
+        Assert.Equal(["yes", "session", "for-60", "for-1440"], Card(asked, id => id == "builder")[0].Acts.Select(a => a.Verb).Take(4));
+        var stricter = new Rule("builder", Call.Run, "rm *", "machine", null, Effect.Ask, "supervisor", default, "seed");
+        var beneath = Card(asked with { Suggestion = new Suggestion("builder", ["rm -rf build"]) { Beneath = stricter } }, _ => true)[0];
+        Assert.Equal(["yes", "no"], beneath.Acts.Select(a => a.Verb));
+        Assert.Null(beneath.Form);
+        var words = beneath.Detail!.Words!;
+        Assert.Equal(("work.permission.beneath", "rm *", "work.rule.review"), (words.Key, words.Args!["pattern"], words.Parts!["answer"].Key));
     }
 
     [Fact]

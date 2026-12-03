@@ -86,6 +86,67 @@ public class ActTests
     }
 
     [Fact]
+    public async Task A_session_grant_allows_within_the_askers_session_only_is_offered_only_where_the_ledger_holds_that_session_open_and_ends_with_the_sessions_exit()
+    {
+        using var s = new Scratch();
+        var work = s.Work();
+        var said = await work.SayAsync("Do two things", work.Actors.Root, Ct);
+        var (one, two) = (await work.Opened(said, new RepoId("alpha"), "first", "b"), await work.Opened(said, new RepoId("alpha"), "second", "b"));
+        Actor Builder(SessionId id) => work.Actors.Mint(ActorKind.Agent, null, new ActorScope("builder", Session: id.Value));
+        var (a, b) = (Builder(one), Builder(two));
+
+        var first = work.ActAsync(Configure("r"), a, Ct);
+        var card = await Card(work);
+        Assert.Equal(["yes", "session", "for-60", "for-1440", "always-repository", "always-machine", "no"], card.Acts.Select(x => x.Verb));
+        await Press(work, card, "session");
+        Assert.Equal(Outcome.Pass, (await first.WaitAsync(Guard)).Outcome);
+        Assert.Contains(work.Access.Standing().Rules, r => (r.Role, r.Act, r.Place, r.Session) == ("builder", Acts.Configure, "machine/r", one.Value));
+        Assert.Equal(Outcome.Pass, (await work.ActAsync(Configure("r"), a, Ct).WaitAsync(Guard)).Outcome);   // no card: the same session
+
+        var other = work.ActAsync(Configure("r"), b, Ct);   // another session of the same role is asked
+        await Press(work, await Card(work), "no");
+        Assert.Equal(Outcome.Refused, (await other.WaitAsync(Guard)).Outcome);
+
+        await work.ExitAsync(one, null, null, work.Actors.Root, Ct);
+        Assert.DoesNotContain(work.Access.Standing().Rules, r => r.Session is not null);
+    }
+
+    [Fact]
+    public async Task A_card_for_an_asker_whose_session_the_ledger_does_not_hold_offers_no_session_grant()
+    {
+        using var s = new Scratch();
+        var work = s.Work();
+        var asking = work.ActAsync(Configure("r"), Assistant(work), Ct);
+        Assert.Equal(["yes", "for-60", "for-1440", "always-repository", "always-machine", "no"], (await Card(work)).Acts.Select(x => x.Verb));
+        await Press(work, await Card(work), "no");
+        await asking.WaitAsync(Guard);
+    }
+
+    [Fact]
+    public async Task A_time_grant_allows_until_its_end_and_the_same_act_after_it_is_a_card_that_says_the_earlier_permission_ended()
+    {
+        using var s = new Scratch();
+        var clock = new FakeClock();
+        var work = s.Work(clock);
+        var by = Assistant(work);
+        var start = clock.Now;
+
+        var first = work.ActAsync(Configure("r"), by, Ct);
+        await Press(work, await Card(work), "for-60");
+        Assert.Equal(Outcome.Pass, (await first.WaitAsync(Guard)).Outcome);
+        Assert.Equal(start.AddHours(1), work.Access.Standing().Rules.Single(r => r.Act == Acts.Configure).Until);
+        clock.Now = start.AddMinutes(59);
+        Assert.Equal(Outcome.Pass, (await work.ActAsync(Configure("r"), by, Ct).WaitAsync(Guard)).Outcome);   // no card
+
+        clock.Now = start.AddMinutes(61);
+        var later = work.ActAsync(Configure("r"), by, Ct);
+        var card = await Card(work);
+        Assert.Equal(("work.configure.detail.ended", start.AddHours(1)), (card.Detail!.Words!.Key, card.Detail.Words.Times!["until"]));
+        await Press(work, card, "no");
+        await later.WaitAsync(Guard);
+    }
+
+    [Fact]
     public async Task A_part_is_found_again_only_under_the_said_it_was_asked_in_so_a_later_turn_opens_anew_and_a_builders_reask_after_its_exit_finds_its_part()
     {
         using var s = new Scratch();
