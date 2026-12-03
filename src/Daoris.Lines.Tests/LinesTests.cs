@@ -16,7 +16,7 @@ public class LinesTests
 
     /// <summary>A line's state from its facts, after its start.</summary>
     static LineState Of(params LineFact[] facts) =>
-        LineState.Of(facts.Select(f => (DateTimeOffset.UnixEpoch, f)).Prepend((DateTimeOffset.UnixEpoch, (LineFact)new Started("r", "T", "B", "A", "base", "c", "p", "stub"))));
+        LineState.Of(facts.Select(f => (DateTimeOffset.UnixEpoch, f)).Prepend((DateTimeOffset.UnixEpoch, (LineFact)new Started("r", "T", "B", "A", "base", "c", "p", "stub", "main"))));
 
     [Fact]
     public async Task A_line_builds_with_the_agent_the_builder_row_casts_and_with_the_default_builder_where_no_row_covers_it()
@@ -237,11 +237,7 @@ public class LinesTests
 
         await world.Until(line, f => f.OfType<Tidied>().Any(), "the tidy, from the line the session recorded");
         using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(40));
-        while (world.Delivery.Watching > 0)
-        {
-            if (stop.IsCancellationRequested) throw new TimeoutException("the over session still watches its landing");
-            await Task.Delay(25);
-        }
+        await world.Delivery.WatchEnded.WaitAsync(stop.Token);   // a hang is the watch that never ended
     }
 
     [Fact]
@@ -393,7 +389,7 @@ public class LinesTests
         Assert.Contains("word.txt", alone);
         Assert.Equal(100_000, Assert.Single(spilled).Length);
 
-        var started = new Started("r", new string('t', 5_000), new string('b', 100_000), new string('a', 100_000), "base", "c", "p", "stub");
+        var started = new Started("r", new string('t', 5_000), new string('b', 100_000), new string('a', 100_000), "base", "c", "p", "stub", "main");
         var state = LineState.Of([(DateTimeOffset.UnixEpoch, (LineFact)started)]);
         var prompt = Brief.Prompt(Brief.Standing("q", started), Brief.Of(state, 40_000), _ => "brief.md");
         Assert.True(prompt.Length < Brief.PromptLimit);

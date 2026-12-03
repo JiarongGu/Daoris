@@ -176,10 +176,11 @@ public sealed class Lines : IDisposable
     {
         var (title, brief, ask) = Options.Work.QuestOf(quest);
         if (!await Options.Work.TakeAsync(quest, Taker, ct)) throw new InvalidOperationException($"{quest.Value} is already taken");
-        var copy = await Options.Copies.TakeAsync(new CopyRequest(repo, quest.Value, Options.Delivery.LineOf(repo), quest.Value), ct);   // the session's own copy: holder and branch are its id; a start heard again finds it held
+        var declared = Options.Delivery.LineOf(repo);
+        var copy = await Options.Copies.TakeAsync(new CopyRequest(repo, quest.Value, declared, quest.Value), ct);   // the session's own copy: holder and branch are its id; a start heard again finds it held
         var line = new Line(this, quest.Value, copy, new FactLog<LineFact>(Folder, quest.Value, Clock));
         line.Append(new Started(repo.Value, title, brief, ask, await Options.Copies.HeadOfAsync(copy, ct),
-            copy.Id, copy.Path, Options.Seats.Of(CastRoles.Builder, repo)?.Agent ?? Options.Builder.Value));   // the builder row covering the repository, else the default
+            copy.Id, copy.Path, Options.Seats.Of(CastRoles.Builder, repo)?.Agent ?? Options.Builder.Value, declared));   // the builder row covering the repository, else the default
         lock (sync) lines[quest.Value] = line;   // found by a look only once its first fact is written
         line.Watch();
         await line.OpenFirstPartAsync(ct);

@@ -41,9 +41,9 @@ namespace Daoris.Lines;
 public abstract record LineFact;
 
 /// <summary>The session as opened (its repository, title, brief and the ask's words as written; its id, branch and run are the log's name) and the copy it took: its path goes to the
-/// builder, never to a row. Base is the commit the copy stood on, which is not the builder's work.</summary>
+/// builder, never to a row. Base is the commit the copy stood on, which is not the builder's work; Line is the repository's line it took the copy on, which its tidy reads.</summary>
 public sealed record Started(string Repo, string Title, string Brief, string AskWords, string Base,
-    string CopyId, string CopyPath, string Agent) : LineFact;
+    string CopyId, string CopyPath, string Agent, string Line) : LineFact;
 /// <summary>Access is what the agent's asks came to in the mode it reported once open (asks, full, readonly, own, review; unreported where it named none or its open failed), Mode that mode's
 /// own id, and PreAllowed whether its own settings allow some acts without asking.</summary>
 public sealed record PartOpened(int Part, string Agent, string Account, string AccountId, string Conversation, string Why, string? Actor = null, string? Access = null,

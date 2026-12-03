@@ -21,7 +21,7 @@ public interface IDelivery
     string LineOf(RepoId repo);
     /// <summary>The session's commit: the only way a candidate arrives. The first writes the landing's `Land`; the same commit again is the one there is. The session's id is the landing's name, the branch and the copy's holder.</summary>
     Task LandAsync(SessionId session, RepoId repo, string commit, CancellationToken ct);
-    /// <summary>Ends the landing; a session that never committed has none, and nothing happens. Delivery never takes or returns a copy.</summary>
+    /// <summary>Ends the landing; a session that never committed has none, and nothing happens. Delivery never takes or returns the session's copy (a proof copy of its own, it takes and returns itself).</summary>
     Task StopAsync(SessionId run, string reason, CancellationToken ct);
     /// <summary>Pure over the run's facts and the repository's declaration.</summary>
     Waiting Judge(SessionId run);

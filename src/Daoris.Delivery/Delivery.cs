@@ -37,7 +37,7 @@ public sealed record DeliveryOptions(ICopies Copies, Func<RepoId, string> Locate
 
 /// <summary>Runs, one fact log each (nothing else is stored). Code acts on a run when something wakes it: a candidate submitted, a holder's answer,
 /// a timer on the bus (a broken answer's retry, a block looked at again), a stop, or the start's one look at each open run. It lands a candidate
-/// whose requirements all pass, under the line's land lease, and takes or returns no copy (the session holds its own); where it cannot, it writes why.
+/// whose requirements all pass, under the line's land lease, and never takes or returns the session's copy (it holds its own; the proof copy is Delivery's); where it cannot, it writes why.
 /// One act per run at a time; a wake while it acts acts once more after it.</summary>
 public sealed partial class Delivery : IDelivery, IDisposable
 {
@@ -94,11 +94,13 @@ public sealed partial class Delivery : IDelivery, IDisposable
     public async Task LandAsync(SessionId session, RepoId repo, string commit, CancellationToken ct)
     {
         var id = session.Value;
-        var line = Log(id).Read().FirstOrDefault().Fact is Land land ? land.Line : LineOf(repo);
-        if (Log(id).Read().Count == 0) Append(id, new Land(repo.Value, line));   // the first candidate says what the act is for
+        var first = Log(id).Read().FirstOrDefault().Fact;
+        if (first is null) Append(id, new Land(repo.Value, LineOf(repo)));   // the first candidate says what the act is for
+        else if (first is not Land) throw new InvalidOperationException($"{id} has a log that is no landing");
         var state = Fold(id);
+        if (state.Land.Repo != repo.Value) throw new ArgumentException($"{id} lands on {state.Land.Repo}, not {repo.Value}", nameof(repo));
         if (state.Stopped is not null || state.Landed is not null) throw new InvalidOperationException("the landing has ended");
-        var (candidate, paths) = await Task.Run(() => Candidates.Describe(options.Locate(repo), state.Land.Line, commit), ct);
+        var (candidate, paths) = await Task.Run(() => Candidates.Describe(options.Locate(new RepoId(state.Land.Repo)), state.Land.Line, commit), ct);
         if (state.Candidate?.Commit == candidate.Commit) return;
         Append(id, new Submitted(candidate, paths));
         Withdraw(id);   // what the run asked about the candidate before is no longer wanted
@@ -283,8 +285,9 @@ public sealed partial class Delivery : IDelivery, IDisposable
 
     RunState Fold(string id) => RunState.Of(Log(id).Read().Select(e => (e.At, e.Fact)), Lookup);
 
+    /// <summary>The landings: the logs whose first fact is `Land`. A log of an earlier build opens with something else, and is no landing: it is not acted on, timed or drawn.</summary>
     IEnumerable<string> RunIds() =>
-        Directory.Exists(folder) ? Directory.GetFiles(folder, "*.jsonl").Select(f => Path.GetFileNameWithoutExtension(f)) : [];
+        Directory.Exists(folder) ? Directory.GetFiles(folder, "*.jsonl").Select(f => Path.GetFileNameWithoutExtension(f)).Where(id => Log(id).Read().FirstOrDefault().Fact is Land) : [];
 
     void Append(string id, RunFact fact)
     {

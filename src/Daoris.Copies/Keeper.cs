@@ -22,6 +22,7 @@ internal sealed class Keeper : IDisposable
         public int N = n;
         public string? Lease;
         public string? Branch;
+        public string? Holder;   // who took it, in this process: a holder that takes the same branch again is given it, not a second slot
         public string? Base;   // what the copy was cut from (null: not known, or the branch itself)
         public DateTimeOffset Since = since;
         public Words? Refused;
@@ -142,7 +143,7 @@ internal sealed class Keeper : IDisposable
             try { Settle(slot); }
             catch (CopyRefusedException e) { Refuse(slot, e); throw; }
             log.Append(new SlotFact("free", slot.N, SlotFact.End));
-            lock (sync) { slot.Lease = null; slot.Branch = null; slot.Base = null; slot.Refused = null; slot.Since = clock.Now; }
+            lock (sync) { slot.Lease = null; slot.Branch = null; slot.Holder = null; slot.Base = null; slot.Refused = null; slot.Since = clock.Now; }
             return 0;
         }, ct);
         WakeAll();
@@ -202,7 +203,12 @@ internal sealed class Keeper : IDisposable
     {
         blocked = null;
         Slot? slot;
-        lock (sync) slot = slots.Values.FirstOrDefault(s => s.Lease is null);
+        lock (sync)
+        {
+            if (slots.Values.FirstOrDefault(s => s.Holder == request.Holder && s.Branch == request.Branch && s.Lease is not null) is { } held)
+                return new CopyLease(held.Lease!, repo, request.Branch, PathOf(held.N));   // a take heard again: the slot it holds
+            slot = slots.Values.FirstOrDefault(s => s.Lease is null);
+        }
         if (slot is null)
         {
             blocked = Block();
@@ -224,7 +230,7 @@ internal sealed class Keeper : IDisposable
             throw;
         }
         log.Append(new SlotFact("take", slot.N, SlotFact.End, lease, request.Holder, request.Branch, pinned));   // pinned: what the branch held
-        lock (sync) { slot.Lease = lease; slot.Branch = request.Branch; slot.Base = request.Base == request.Branch ? null : request.Base; slot.Since = clock.Now; slot.Refused = null; }
+        lock (sync) { slot.Lease = lease; slot.Branch = request.Branch; slot.Holder = request.Holder; slot.Base = request.Base == request.Branch ? null : request.Base; slot.Since = clock.Now; slot.Refused = null; }
         return new CopyLease(lease, repo, request.Branch, PathOf(slot.N));
     }
 

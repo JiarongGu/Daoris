@@ -23,8 +23,8 @@ sealed class WatchedDelivery(IDelivery inner) : IDelivery, IDisposable
     public void Dispose() => (inner as IDisposable)?.Dispose();
 
     readonly List<Channel<RunFact>> subscribers = [];
-    /// <summary>The watches open now: a session that is over holds none.</summary>
-    public int Watching { get { lock (subscribers) return subscribers.Count; } }
+    /// <summary>Released as each watch of a landing ends: a session that is over holds none.</summary>
+    public readonly SemaphoreSlim WatchEnded = new(0);
 
     public void Inject(RunFact fact)
     {
@@ -46,6 +46,7 @@ sealed class WatchedDelivery(IDelivery inner) : IDelivery, IDisposable
         {
             stop.Cancel();
             lock (subscribers) subscribers.Remove(merged);
+            WatchEnded.Release();
         }
     }
 

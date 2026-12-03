@@ -152,7 +152,7 @@ held by an old run is the session's to return, as the holder is the same id. Lan
 
 **As built (c).** `LandAsync` takes `(session, repo, commit)`: the branch is the session's id, so the note's `branch` parameter and `Land`'s `Branch` field are left out.
 A declaration refused at the first commit refuses that commit (the session's submit faults and tries again), where it used to hold a run on a requirement nothing
-meets; once `Land` is written the line is the one it names. `Step` is `Prove, Land, Red, Done, Stopped`. Delivery's `LineOf(repo)` is the declared line.
+meets; once `Land` is written the line is the one it names. A session's `started` gains `line` (the line its copy was taken on, which its tidy reads); an older session log lacks it and is not read. `Step` is `Prove, Land, Red, Done, Stopped`. Delivery's `LineOf(repo)` is the declared line.
 
 ## 6. The window
 
@@ -213,8 +213,8 @@ Only the words this slice makes false; slice 11 redraws the places.
   given up (`Lines.cs:135-160`).
 - **The exit is written twice** (Work's `exited`, the session's `Closed`). Work's first, as today (`Line.cs:813`,
   `:817`); the look redoes the second after a kill (`:928`).
-- **(c) moves the lease.** A kill between the take and `Started` leaves a lease held by the id; the next start takes
-  it again under the same holder. Proved by the restart test.
+- **(c) moves the lease.** A kill, or a fault, between the take and `Started` leaves a lease held by the id; the next start in the same process takes it again: Copies gives a holder that takes
+  the same branch the slot it holds, never a second. After a restart Copies has freed the slot, and the line takes a copy again. Proved by the retried-start test.
 - **Intake is edited in (0) and (b) and deleted in slice 7.** Kept to the lines named; if either grows past that, slice
   7 goes first.
 - **Size** is a signal. Expected: Work and Delivery smaller, Lines about level (it gains the copy, loses the receipts),

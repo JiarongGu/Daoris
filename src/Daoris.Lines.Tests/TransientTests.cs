@@ -82,7 +82,7 @@ public class TransientTests
         await world.Work.TakeAsync(quest, "lines", Bound);
         var copy = await world.Copies.TakeAsync(new CopyRequest(World.Id, quest.Value, "main", quest.Value), Bound);   // the session's own copy, as its start takes it
         var log = new Daoris.Kernel.FactLog<LineFact>(Path.Combine(world.Scratch.Sub("lines-state"), "sessions"), quest.Value, world.Clock);
-        log.Append(new Started(World.Id.Value, "Add b", "Only think about it.", "Add a file.", await world.Copies.HeadOfAsync(copy, Bound), copy.Id, copy.Path, "stub"));
+        log.Append(new Started(World.Id.Value, "Add b", "Only think about it.", "Add a file.", await world.Copies.HeadOfAsync(copy, Bound), copy.Id, copy.Path, "stub", "main"));
         log.Append(new PartOpened(1, "stub", "a", world.A.Value, "", "start"));   // the session never opened: no conversation
         log.Append(new PartEnded(1, "Transient", "API Error: 529 overloaded_error"));
         log.Append(new Retrying(1, 1, world.Clock.Now.AddMinutes(1)));

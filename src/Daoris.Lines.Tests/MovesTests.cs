@@ -161,7 +161,7 @@ public class MovesTests
         await world.Work.TakeAsync(quest, "lines", Bound);   // what the start did before it died: took the quest, started the run, wrote the line's first fact
         var copy = await world.Copies.TakeAsync(new CopyRequest(World.Id, quest.Value, "main", quest.Value), Bound);   // the session's own copy, as its start takes it
         new Daoris.Kernel.FactLog<LineFact>(Path.Combine(world.Scratch.Sub("lines-state"), "sessions"), quest.Value, world.Clock).Append(new Started(World.Id.Value,
-            "Add b", "stub:build b.txt feature", "Add a file.", await world.Copies.HeadOfAsync(copy, Bound), copy.Id, copy.Path, "stub"));
+            "Add b", "stub:build b.txt feature", "Add a file.", await world.Copies.HeadOfAsync(copy, Bound), copy.Id, copy.Path, "stub", "main"));
 
         world.Reopen();
         var line = new SessionId(quest.Value);
@@ -355,7 +355,7 @@ public class MovesTests
     public void A_limit_goes_to_another_ready_account_then_the_roles_next_agent_then_waits_for_the_earliest_reset_and_never_leaves_a_picked_account()
     {
         var now = DateTimeOffset.UnixEpoch;
-        var started = new Started("r", "T", "B", "A", "base", "c", "p", "stub");
+        var started = new Started("r", "T", "B", "A", "base", "c", "p", "stub", "main");
         LineState Of(params LineFact[] facts) => LineState.Of(facts.Select(f => (now, f)).Prepend((now, (LineFact)started)));
         var limited = Of(new PartOpened(1, "stub", "a", "a-id", "conv", "start"), new PartEnded(1, "Limit"));
         AccountReading Ready(string id) => new(new AccountId(id), true, null);
@@ -381,7 +381,7 @@ public class MovesTests
     [Fact]
     public void A_brief_whose_ask_and_quest_are_in_han_characters_still_fits_the_bound_by_weight_and_says_what_it_cut()
     {
-        var started = new Started("r", "T", new string('简', 8_000), new string('问', 8_000), "base", "c", "p", "stub");
+        var started = new Started("r", "T", new string('简', 8_000), new string('问', 8_000), "base", "c", "p", "stub", "main");
         var state = LineState.Of([(DateTimeOffset.UnixEpoch, (LineFact)started)]);
         var brief = Brief.Of(state, 10_000);
         Assert.True(Brief.Weight(brief) <= 10_000);
