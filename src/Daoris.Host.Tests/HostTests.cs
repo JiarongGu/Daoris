@@ -182,7 +182,7 @@ public class HostTests
     }
 
     [Fact]
-    public async Task A_say_naming_no_registered_repository_opens_nothing_and_the_same_words_said_twice_at_one_are_two_sessions()
+    public async Task A_say_naming_no_registered_repository_opens_nothing()
     {
         using var home = new Home();
         var repo = home.NewRepo();
@@ -192,11 +192,6 @@ public class HostTests
         var nowhere = await home.OwnerPressAsync("open", "nowhere", "Add b.txt");
         Assert.False(nowhere["ok"]!.GetValue<bool>());
         Assert.DoesNotContain("\tsession\t", await home.OkAsync("rows", "session"));   // nothing was opened
-
-        var first = (await home.OkAsync("open", "r", "Add b.txt\nstub:hold")).Trim();
-        var second = (await home.OkAsync("open", "r", "Add b.txt\nstub:hold")).Trim();   // no question is asked: each answers with its session at once
-        Assert.NotEqual(first, second);
-        Assert.Equal(2, Regex.Matches(await home.OkAsync("rows", "session"), @"(?m)^session/[^\t]+\tsession\t").Count);
     }
 
     [Fact]

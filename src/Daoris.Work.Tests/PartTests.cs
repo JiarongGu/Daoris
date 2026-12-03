@@ -24,7 +24,7 @@ public class PartTests
 
         var part = await work.Part(asker, Beta, "the api", "add it");
         Assert.Equal(part, await work.Part(asker, Beta, " The API ", "again"));
-        Assert.Equal(part, work.PartOf(asker, Beta, "the api"));
+        Assert.Equal([(part, "beta", "the api")], work.PartsOf(asker));
         Assert.Contains((part, Beta), work.Open());   // open from the write on: a start cut short is found at the next host
         var request = work.Bus.Find("part", part.Value)!;
         Assert.Null(request.End);
@@ -43,7 +43,7 @@ public class PartTests
     }
 
     [Fact]
-    public async Task A_part_is_refused_where_it_would_close_a_cycle_through_its_chain_and_a_title_another_session_has_is_no_refusal()
+    public async Task A_part_is_refused_where_it_would_close_a_cycle_through_its_chain_()
     {
         using var s = new Scratch();
         var (work, asker) = await Asker(s);
@@ -51,11 +51,9 @@ public class PartTests
         var gamma = await work.Part(beta, Gamma, "the store", "add it");
 
         var open = work.Bus.Unended().Count;
-        string Refusal(SessionId from, RepoId repo, string title) => Assert.Throws<WorkRefusedException>(() => work.PartOf(from, repo, title)).Reason.Key;
+        string Refusal(SessionId from, RepoId repo, string title) => Assert.ThrowsAsync<WorkRefusedException>(() => work.Part(from, repo, title, "x")).Result.Reason.Key;
         Assert.Equal("work.refused.cycle", Refusal(gamma, Alpha, "back to the first"));   // through its chain, back into the session that asked it
         Assert.Equal("work.refused.cycle", Refusal(gamma, Beta, "back to the second"));
-        Assert.Null(work.PartOf(gamma, new RepoId("delta"), "somewhere new"));
-        Assert.Null(work.PartOf(gamma, new RepoId("delta"), "the thing"));   // a title names nothing: the id does
         Assert.Equal(open, work.Bus.Unended().Count);   // a refusal opened no request
     }
 

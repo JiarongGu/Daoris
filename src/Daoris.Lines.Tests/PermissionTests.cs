@@ -252,7 +252,7 @@ public class PermissionTests
         world.Clock.Now += TimeSpan.FromMinutes(11);
         Assert.Contains("not asked: TimedOut", await late);
         var asker = new SessionId(line.Value);
-        Assert.Null(world.Work.PartOf(asker, new RepoId("other"), "Docs"));   // none of the three was asked of the repository
+        Assert.Empty(world.Work.PartsOf(asker));   // none of the three was asked of the repository
 
         await world.Work.Access.SetAsync(new Rule("*", "ask.part", null, "machine", null, Effect.Allow, null, default, ""), world.Actors.Owner, CancellationToken.None);
         var asked = await Ask(tool, "other", "write the docs\nstub:hold");
@@ -446,8 +446,34 @@ public class PermissionTests
         await world.Work.Access.SetAsync(new Rule("*", "ask.part", null, "machine", null, Effect.Deny, null, default, ""), world.Actors.Owner, CancellationToken.None);
         var session = world.Spy.Started.First(r => r.WorkingDirectory == own).Tools.Single(t => t.Name == "ask_part");
         Assert.Contains("denied by a rule", await session.Handler(new Dictionary<string, string> { ["repository"] = "other", ["title"] = "Docs", ["brief"] = "write the docs" }, World.Bound).WaitAsync(TimeSpan.FromSeconds(60)));
-        Assert.Null(world.Work.PartOf(new SessionId(line.Value), new RepoId("other"), "Docs"));   // nothing was asked of the repository
+        Assert.Empty(world.Work.PartsOf(new SessionId(line.Value)));   // nothing was asked of the repository
         Assert.Equal(RowState.Failed, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Detail?.Words?.Key == "lines.call.refused.denied")).State);
+    }
+
+    [Fact]
+    public async Task A_part_is_decided_by_the_builders_own_role_at_the_repositorys_own_place_whatever_the_caller_would_claim()
+    {
+        using var world = new World();
+        var (line, own, _) = await Open(world);
+        await world.Work.Access.SetAsync(new Rule("builder", "ask.part", null, "machine/other", null, Effect.Deny, null, default, ""), world.Actors.Owner, CancellationToken.None);
+        var tool = world.Spy.Started.First(r => r.WorkingDirectory == own).Tools.Single(t => t.Name == "ask_part");
+
+        Assert.Contains("denied by a rule", await tool.Handler(new Dictionary<string, string> { ["repository"] = "other", ["title"] = "Docs", ["brief"] = "write the docs" }, World.Bound).WaitAsync(TimeSpan.FromSeconds(60)));
+        Assert.Empty(world.Work.PartsOf(new SessionId(line.Value)));
+    }
+
+    [Fact]
+    public async Task An_allowed_part_whose_opening_fails_is_a_failed_call()
+    {
+        using var world = new World();
+        var (_, own, _) = await Open(world);
+        await world.Work.Access.SetAsync(new Rule("*", "ask.part", null, "machine", null, Effect.Allow, null, default, ""), world.Actors.Owner, CancellationToken.None);
+        var tool = world.Spy.Started.First(r => r.WorkingDirectory == own).Tools.Single(t => t.Name == "ask_part");
+        world.Work.FailNextPart = true;
+
+        await Assert.ThrowsAnyAsync<Exception>(() => tool.Handler(new Dictionary<string, string> { ["repository"] = "other", ["title"] = "Docs", ["brief"] = "write the docs" }, World.Bound));
+
+        Assert.Equal(RowState.Failed, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Title.Words?.Args?["tool"] == "ask_part")).State);
     }
 
     [Fact]

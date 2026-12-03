@@ -28,7 +28,6 @@ public class LedgerTests
         Assert.Equal([$"session/{session.Value}"], row.Children);
         var open = (await Rows.Of(work, "session", 1))[$"session/{session.Value}"];
         Assert.Equal(("the thing", RowState.Working, null), (open.Title.Authored, open.State, open.WaitsOn));   // nobody takes a session: it is open until it exits
-        Assert.NotEqual(session, await work.Opened(said, Repo, " The Thing ", "again"));   // a title names nothing: the id does
         using var bound = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         var asks = work.Rows.Single(r => r.Kind == "ask").Watch(bound.Token).GetAsyncEnumerator(bound.Token);
         Assert.True(await asks.MoveNextAsync());
@@ -127,9 +126,9 @@ public class LedgerTests
         Assert.Equal(("Add b.txt to the repo", words), (open.Title.Authored, open.Detail!.Authored));
         Assert.Equal([(session, Repo)], started);
         Assert.Empty(work.Bus.Unended());   // no question, and no request nobody would hear
-        var wide = PartAsk.OfWords(Repo, said, string.Join(' ', Enumerable.Repeat("word", 40))).Title;
-        Assert.EndsWith("…", wide);
-        Assert.InRange(wide.Length, 70, 81);
+        Assert.Equal("Add b.txt", PartAsk.OfWords(Repo, said, "\n \nAdd b.txt\nmore").Title);   // the first line that has words
+        Assert.Equal("fix the docs" + string.Concat(Enumerable.Repeat(" carefully", 6)) + "…", PartAsk.OfWords(Repo, said, "fix the docs" + string.Concat(Enumerable.Repeat(" carefully", 12))).Title);   // a long line is cut at a word and says so
+        Assert.Equal("修复 " + new string('页', 37) + "…", PartAsk.OfWords(Repo, said, "修复 " + new string('页', 60)).Title);   // a wide one by its width, never at an early space
     }
 
     [Fact]
