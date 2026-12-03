@@ -12,7 +12,7 @@ internal static class StoryRows
     /// <summary>The most characters of a saying a row holds; the fact keeps the whole. A last message stands as its turn kept it.</summary>
     public const int Cap = 2000;
 
-    public static IEnumerable<Row> Of(string line, string sessionTitle, IReadOnlyList<(DateTimeOffset At, LineFact Fact)> facts)
+    public static IEnumerable<Row> Of(string line, string sessionTitle, IReadOnlyList<(DateTimeOffset At, LineFact Fact)> facts, Func<string?, Words> who)
     {
         var agents = new Dictionary<int, string>();
         var tiers = new Dictionary<int, string>();
@@ -28,7 +28,7 @@ internal static class StoryRows
             else if (fact is PartTier { Ran: not null } tier) tiers[tier.Part] = tier.Ran;
             if (fact is Said said && taken.Contains(said.Word)) fact = new TakenBack();
             else if (fact is Said changed && now.TryGetValue(changed.Word, out var words)) fact = changed with { Words = words };
-            var (title, detail) = Entry(line, sessionTitle, fact);
+            var (title, detail) = Entry(line, sessionTitle, fact, who);
             if (title is null) continue;
             // An agent's words (or any other speaker's) name who spoke and the tier that ran; root's are root's; the rest of the story is steps and short lines.
             var turn = fact as TurnEnded;
@@ -84,7 +84,7 @@ internal static class StoryRows
         }).Concat(allowed.Select(a => new Row($"call/{line}/allowed/{a.Tool}", "call", 0, new Text(new Words(LinesWords.CallAllowed, new Dictionary<string, string> { ["count"] = a.Count.ToString(CultureInfo.InvariantCulture), ["tool"] = a.Tool }), null),
             null, RowState.Done, null, a.Last, null, [], new Evidence("measured", a.Last, null), [], Shape.Line, line, Class: "allowed")));
 
-    static (Text? Title, Text? Detail) Entry(string line, string sessionTitle, LineFact fact) => fact switch
+    static (Text? Title, Text? Detail) Entry(string line, string sessionTitle, LineFact fact, Func<string?, Words> who) => fact switch
     {
         Started => (Say(LinesWords.StoryStarted, ("title", sessionTitle)), null),
         PartOpened p => (Say(LinesWords.StoryPartOpened, ("agent", p.Agent), ("account", p.Account)), null),
@@ -94,11 +94,12 @@ internal static class StoryRows
         Said { By: "delivery", Red: { } red } s => (Text.Written(Cut((s.Words.StartsWith(red + IsRed, StringComparison.Ordinal) ? s.Words[(red.Length + IsRed.Length)..] : s.Words).Replace(CheckMoved, "", StringComparison.Ordinal) + (s.Rest is null ? "" : "…"))),
             red switch { _ when s.Key?.EndsWith(":review", StringComparison.Ordinal) == true => Say(LinesWords.StoryRedReview, ("review", red)), "conflict" => Say(LinesWords.StoryRedConflict), "route" => Say(LinesWords.StoryRedRoute),
                 _ => Say(s.Key?.EndsWith(":moved", StringComparison.Ordinal) == true ? LinesWords.StoryRedCheckMoved : LinesWords.StoryRedCheck, ("check", red)) }),
-        Said s => (Text.Written(Cut(s.Words)), s.By switch { "lines" => Say(LinesWords.StorySaidLines), _ => new Text(new Words(LinesWords.StorySaid, null, new Dictionary<string, Words> { ["by"] = Speaker(s.By) }), null) }),
+        Said s => (Text.Written(Cut(s.Words)), s.By switch { "lines" => Say(LinesWords.StorySaidLines), _ => new Text(new Words(LinesWords.StorySaid, null, new Dictionary<string, Words> { ["by"] = who(s.By) }), null) }),
         TurnEnded t => (Text.Written(t.Rest is null ? t.Last : t.Last + "…"), Say(LinesWords.StoryTurn, ("part", t.Part.ToString(CultureInfo.InvariantCulture)))),   // whole, as its turn kept it
         PartEnded e => (new Text(new Words(LinesWords.StoryPartEnded, new Dictionary<string, string> { ["part"] = e.Part.ToString(CultureInfo.InvariantCulture) }, new Dictionary<string, Words> { ["how"] = LinesWords.Ended(e.How) }), null), null),
         Submitted s => (Say(LinesWords.StorySubmitted, ("commit", Short(s.Commit))), Text.Written(s.Commit)),   // a rule says the short commit; its detail keeps the whole
         Stopped { By: not null } => (Say(LinesWords.StoryUnchanged), null),
+        Stopped { Said.Key: LinesWords.StoppedBy } s => (new Text(s.Said, null), null),   // who stopped it says it whole: the actor's own wording is one level too deep to stand in a part
         Stopped s => (s.Said is { } why ? new Text(new Words(LinesWords.StoryStopped, null, new Dictionary<string, Words> { ["why"] = why }), null) : Say(LinesWords.StoryStopped, ("why", s.Reason)), null),   // a landing's stop in its own words
         LandedOn l => (Say(LinesWords.StoryLanded, ("tip", Short(l.Tip))), Text.Written(l.Tip)),
         Closed c => (Say(LinesWords.StoryClosed, ("tip", Short(c.Tip))), Text.Written(c.Tip)),
@@ -113,9 +114,6 @@ internal static class StoryRows
 
     /// <summary>What the builder is told after a red of a check its candidate moved; the story says it in the catalogue's words (`lines.story.red.check-moved`) instead.</summary>
     public const string CheckMoved = "\n\nThe check runs as the line declares it; your change to it in daoris.json takes effect only once root moves it on the line.";
-
-    /// <summary>A speaker of a story as the one wording of an actor says it, by the name `Actor.Called` gave: a kind's own, else a role.</summary>
-    static Words Speaker(string by) => Enum.TryParse<ActorKind>(by, true, out var kind) && kind != ActorKind.Job ? Kernel.Actors.Worded(kind, null, true) : Kernel.Actors.Worded(ActorKind.Agent, by, true);
 
     /// <summary>A word root took back, as its story entry stands in for it.</summary>
     sealed record TakenBack : LineFact;

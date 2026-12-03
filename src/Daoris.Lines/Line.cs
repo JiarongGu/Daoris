@@ -356,20 +356,22 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
 
     // ---- words ----
 
-    public Task SayAsync(string words, string speaker, Actor by, Level level, CancellationToken ct) => Keep(state => new Said(state.Words.Count + 1, words, level, speaker, null), ct, by);
+    public Task SayAsync(string words, Actor by, Level level, CancellationToken ct) => Keep(state => new Said(state.Words.Count + 1, words, level, by.Id, null), ct, by);
 
     static LineRefusedException Refused(string reason, string message, params (string Name, string Value)[] args) =>
         new(reason, message, args.ToDictionary(a => a.Name, a => a.Value));
 
-    /// <summary>A queued word, held for the end of the turn and not being said; with a caller, one that is its speaker's.</summary>
-    static void Queued(LineState state, int word, Actor? by = null) =>
-        _ = state.Queued.FirstOrDefault(w => w.Id == word) is not { } held ? throw Refused("gone", "that word is no longer queued")
-            : by is not null && held.By != by.Called ? throw Refused("theirs", "that word is another's to act on") : 0;   // by the name it was said under; raising a word to now is the act `interrupt`'s
+    /// <summary>A queued word, held for the end of the turn and not being said; with a caller, one that is its speaker's or one holding `interrupt`, as raising a word to now is.</summary>
+    void Queued(LineState state, int word, Actor? by = null)
+    {
+        if (state.Queued.FirstOrDefault(w => w.Id == word) is not { } held) throw Refused("gone", "that word is no longer queued");
+        if (by is not null && held.By != by.Id) Require(by, Acts.Interrupt);
+    }
 
-    /// <summary>Whoever said a queued word takes it back; it is never said.</summary>
+    /// <summary>Whoever said a queued word, or an actor holding `interrupt`, takes it back; it is never said.</summary>
     public Task WithdrawAsync(int word, Actor by, CancellationToken ct) => WithGate(() => { Queued(State, word, by); Append(new Withdrawn(word)); return Task.CompletedTask; }, ct);
 
-    /// <summary>Whoever said a queued word changes what it says.</summary>
+    /// <summary>Whoever said a queued word, or an actor holding `interrupt`, changes what it says.</summary>
     public Task RewordAsync(int word, string words, Actor by, CancellationToken ct) => WithGate(() => { Queued(State, word, by); Append(new Reworded(word, words)); return Task.CompletedTask; }, ct);
 
     /// <summary>A queued word goes now: one fact raises it, under the same gate hold as the decision any word of root's at that level gets.</summary>
@@ -489,7 +491,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
     async Task TellAsync(Func<string, long, Task> send, string? prefix = null)
     {
         var pending = State.Pending;
-        var (told, words) = Brief.Told(pending, TurnBudget, Spill("word"));
+        var (told, words) = Brief.Told(pending, TurnBudget, Spill("word"), by => Options.Actors.Get(by)?.Called ?? "someone");
         if (words.Count == 0 && prefix is null) return;
         var text = prefix is null ? told : words.Count == 0 ? prefix : prefix + "\n\n" + told;
         var root = pending.Where(w => !LinesOptions.Own(w.By) && words.Contains(w.Id)).Sum(w => PartFigures.Estimate(w.Words));
@@ -908,16 +910,16 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
         _ = Guarded(heard);
     }
 
-    /// <summary>The answer to the builder's `say`, the supervisor's or root's at the question's exit, told to the builder as an ordinary word that does what
+    /// <summary>The answer to the builder's `say`, whoever answered it (a deadline's is nobody's), told to the builder as an ordinary word that does what
     /// root's card says (a yes goes on, a no waits for the next word), and named in the story by who answered. A line that landed or ended
     /// tells nothing: it withdrew the question.</summary>
     async Task HeardAsync(Asked asked)
     {
         var (question, answer) = (asked.Value, await Asks.HeardAsync(asked, Life));
-        var role = Options.Actors.Get(answer.By)?.Role;   // root has none: its actor is minted again each epoch, and its answer is the one with no role
-        var key = LineState.HeardKey(role ?? "root", question);
-        var yes = answer.Outcome == Daoris.Kernel.Outcome.Pass;
-        var words = $"{(role is null ? "Root" : $"Your {role}")} answered {(yes ? "YES" : "NO")} to what you said{(string.IsNullOrWhiteSpace(answer.Words) ? "." : ": " + answer.Words)}"
+        var (timedOut, yes) = (answer.Outcome == Daoris.Kernel.Outcome.TimedOut, answer.Outcome == Daoris.Kernel.Outcome.Pass);
+        var who = timedOut ? "timeout" : Options.Actors.Get(answer.By)?.Called ?? "someone";   // the one wording's English name; the story line is the catalogue's `lines.story.heard.<who>`
+        var key = LineState.HeardKey(who, question);
+        var words = (timedOut ? "Nobody answered what you said by the deadline." : $"Your {who} answered {(yes ? "YES" : "NO")} to what you said{(string.IsNullOrWhiteSpace(answer.Words) ? "." : ": " + answer.Words)}")
             + (yes ? "\nGo on with the work." : "\nDo not act on what you said: end your turn and wait for the next word in this line.");
         await Keep(state => state.Over || state.Landing is not null || !state.OpenSays.Contains(asked) ? null : new Said(state.Words.Count + 1, words, Level.Ordinary, "lines", key), Life);
     }

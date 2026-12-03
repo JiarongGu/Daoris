@@ -117,21 +117,20 @@ sealed class Questions
     public async Task<Asked> AskAsync(Question question, Actor by, CancellationToken ct)
     {
         question.Check();
-        var asker = actors.Get(by.Id) ?? throw WorkWords.Refuse($"{by.Id} is not an actor of this home", WorkWords.RefusedActor);
         var place = Casting.Normalize(question.Place);
         using var _ = await locks.LockAsync("questions", Wait, ct);
         var key = Key(question, place);
         if (States().LastOrDefault(q => q.Key == key) is { Answer: null, Withdrawn: false } latest) return new Asked(latest.Id, latest.Review!);
 
         var id = "n-" + Guid.NewGuid().ToString("N")[..8];
-        question = (question with { Place = place, AskerActor = asker.Id }).Bounded();
+        question = (question with { Place = place, AskerActor = by.Id }).Bounded();
         var table = question.ToRoot ? null : Cast();
         if (question.ActKind == Question.Say && table is not null) question = question with { Deadline = clock.Now + TimeSpan.FromHours(table.VacancyHours) + TimeSpan.FromDays(1) };   // a say's exit comes first, with a day to answer it
         var root = question.Role == IReviews.Root;   // root's card for a check not given: root's at once, no holder walked to and no vacancy waited out
         var (holder, tried) = root ? ((Seat?)null, (IReadOnlyList<Tried>)[]) : question.NoChecker ? ((Seat?)null, (IReadOnlyList<Tried>)[new Tried(question.Role!, place, "separation")]) : table?.Walk(question.Role!, place, question.Agent) ?? (null, []);
-        var cause = Cite(Append(new QuestionFact("asked", id, key, question, table is null ? "root" : root ? "exit" : holder is null ? "vacant" : "role", holder, tried), asker));
-        var (request, until) = table is null || root ? (null, null) : Next(table, question, id, holder, null, asker, cause);
-        var review = bus.Open(new Daoris.Kernel.Request(question.Role ?? "root", question.Deadline, id, ReviewKind), asker, cause);
+        var cause = Cite(Append(new QuestionFact("asked", id, key, question, table is null ? "root" : root ? "exit" : holder is null ? "vacant" : "role", holder, tried), by));
+        var (request, until) = table is null || root ? (null, null) : Next(table, question, id, holder, null, by, cause);
+        var review = bus.Open(new Daoris.Kernel.Request(question.Role ?? "root", question.Deadline, id, ReviewKind), by, cause);
         Append(new QuestionFact("opened", id, Until: until, Request: request, Review: review), self, cause);
         return new Asked(id, review);
     }
@@ -258,16 +257,11 @@ sealed class Questions
     /// wait on it ends and nobody answers it. True when this withdrew it; false when it was answered or withdrawn already.</summary>
     public async Task<bool> WithdrawAsync(QuestionId id, Actor by, CancellationToken ct)
     {
-        var taker = actors.Get(by.Id) ?? throw WorkWords.Refuse($"{by.Id} is not an actor of this home", WorkWords.RefusedActor);
         using var _ = await locks.LockAsync("questions", Wait, ct);
         if (States().FirstOrDefault(s => s.Id == id.Value) is not { Answer: null, Withdrawn: false } q) return false;
-        var workItself = taker.Id == self.Id;   // Work's own channel: what its holders and requests no longer need
-        var askingSession = actors.Get(q.Asked.AskerActor ?? "") is { } asker && asker.Session == taker.Session;   // the session survives a restart: its supervisor is minted again with its id
-        if (!workItself && !askingSession)
-            throw WorkWords.Refuse("only the session that asked withdraws a question", WorkWords.RefusedNotAsker);
-        Append(new QuestionFact("withdrawn", q.Id), taker, Cite(q.Last));
-        if (q.Request is { } request) bus.End(request, Outcome.Refused, WithdrawnWords, taker);
-        bus.End(q.Review!, Outcome.Refused, WithdrawnWords, taker);
+        Append(new QuestionFact("withdrawn", q.Id), by, Cite(q.Last));
+        if (q.Request is { } request) bus.End(request, Outcome.Refused, WithdrawnWords, by);
+        bus.End(q.Review!, Outcome.Refused, WithdrawnWords, by);
         return true;
     }
 
@@ -284,7 +278,7 @@ sealed class Questions
         if (q.Review is { } ended && bus.Request(ended)?.End is not null) throw WorkWords.Refuse($"{id.Value} is answered or withdrawn", WorkWords.RefusedAnswered);   // its asker was told already (the bus's deadline came first): a card never says yes to a denied asker
         var holds = permits.Holds(by, Acts.Answer, Casting.Normalize(q.Asked.Place));
         if (!holds && q.Held != "role") throw WorkWords.NoPermission(Acts.Answer);
-        // One predicate (Separation): an answer counts only from a session other than the asking one, which is the session of the work judged (`AskAsync` took the asker as an actor of this home).
+        // One predicate (Separation): an answer counts only from a session other than the asking one, which is the session of the work judged.
         if (actors.Get(q.Asked.AskerActor ?? "") is { } asking && !Separation.Allows(by, asking.Session))
             throw WorkWords.Refuse("the session that asked, which made the work, does not answer this question", WorkWords.RefusedOwnWork);
         if (!holds && q.Session != by.Id) throw WorkWords.Refuse("no holder was started as this actor for the question", WorkWords.RefusedUnbound);

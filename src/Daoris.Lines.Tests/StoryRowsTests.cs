@@ -8,7 +8,10 @@ public class StoryRowsTests
 {
     static readonly DateTimeOffset At = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
-    static IReadOnlyList<Row> Rows(params LineFact[] facts) => [.. StoryRows.Of("l", "T", [.. facts.Select(f => (At, f))])];
+    /// <summary>The one wording of an actor, for the speakers these facts name: `root`, else a role.</summary>
+    internal static Words Who(string? by) => by == "root" ? new Words("actor.root") : Daoris.Kernel.Actors.Worded(Daoris.Kernel.ActorKind.Agent, by, true);
+
+    static IReadOnlyList<Row> Rows(params LineFact[] facts) => [.. StoryRows.Of("l", "T", [.. facts.Select(f => (At, f))], Who)];
 
     [Fact]
     public void A_saying_longer_than_the_cap_is_cut_with_an_ellipsis_and_a_last_message_as_its_turn_kept_it_and_a_short_one_stay_whole()

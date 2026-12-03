@@ -28,7 +28,8 @@ public sealed class Reviews(Work work, ISeats seats, IClock? clock = null) : IRe
         var question = role == IReviews.Root && !notGiven   // the policy made landing these paths root's: theirs at once, never a role's vacancy first
             ? new Question($"delivery:{session.Value}", "none", null, true, $"Land {repo.Value}'s change {commit[..Math.Min(7, commit.Length)]} on its line?", "the change lands on the line",
                 "the change does not land and the landing stops", "the line's session, where its builder made the change", "the risk policy makes landing these paths root's", deadline, subject)
-                { ActKind = IReviews.Land, Principal = CastRoles.Builder, Evidence = $"{repo.Value} {commit}", Paths = paths }
+                { ActKind = IReviews.Land, Principal = CastRoles.Builder, Evidence = $"{repo.Value} {commit}", Paths = paths,
+                    Named = work.Access.Explain(Call.Of(IReviews.Land, place, $"delivery:{session.Value}", CastRoles.Builder, paths ?? [])).Rule?.Paths is { Count: > 0 } }
             : new Question($"delivery:{session.Value}", "none", role, false, notGiven ? why : $"{role}: {why}", ifYes, ifNo, "", "", deadline, subject)
                 { ActKind = kind ?? Check, Evidence = $"{repo.Value} {commit}", NoChecker = notGiven };   // a decision code could not make (a conflict, an abandoned route) is a landing's, a requirement a check, both of this commit; root's has no holder to walk to
         question = question with { Place = place };
@@ -45,10 +46,10 @@ public sealed class Reviews(Work work, ISeats seats, IClock? clock = null) : IRe
 
 /// <summary>The kernel's seats port, answered by this unit: the seat of a role at a repository's place, read afresh on each call, and the rows a repository's set-up reads
 /// and writes there.</summary>
-public sealed class Seats(Work work, Func<RepoId, string>? placeOf = null) : ISeats
+public sealed class Seats(Work work) : ISeats
 {
-    /// <summary>Where a repository sits ("machine/group/repository"; the machine when the composition names no more).</summary>
-    public string PlaceOf(RepoId repo) => placeOf?.Invoke(repo) ?? "machine";
+    /// <summary>Where a repository sits ("machine/group/repository"): Work's one reading, the one the gate decides its acts at.</summary>
+    public string PlaceOf(RepoId repo) => work.PlaceOf(repo);
 
     public SeatTable Read() => work.Casting.Read();
 

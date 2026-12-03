@@ -166,28 +166,6 @@ public sealed class PolicyTests : IDisposable
     }
 
     [Fact]
-    public async Task An_old_policy_file_is_unreadable_so_every_call_goes_to_root_never_loosened_to_the_starting_rules_until_root_writes_and_that_write_makes_the_starting_rules_real()
-    {
-        var old = """{"revision":3,"statements":[{"principal":"*","action":"daoris:line.land","resource":"machine","effect":"root","made":"2026-01-01T00:00:00Z","by":"root"}]}""";
-        File.WriteAllText(Path.Combine(s.Path, "policy.json"), old);
-        var work = s.Policy();
-        var land = Act(work, "land", Place, null, "a.cs");   // the starting rules would pass it
-        Assert.Equal((Effect.Ask, IReviews.Root, Decision.Unreadable), (land.Effect, land.Resolver, land.Reason));
-        Assert.Equal(IReviews.Root, Run(work, "builder", Place, Part("Read {repo}/**")).Resolver);
-        Assert.Equal(1, Said(s, "policy.unreadable"));
-        Assert.Equal((false, true), (work.Standing().Readable, work.Standing().Old));   // unreadable, and root's next write replaces it
-        Run(work, "builder", Place, Part("Read {repo}/**"));
-        Assert.Equal(old, File.ReadAllText(Path.Combine(s.Path, "policy.json")));   // a use never overwrites it
-
-        await Set(work, Rule("ask.part", "machine/x", Effect.Deny));   // root's first write: the starting rules plus this
-        Assert.Equal(Effect.Allow, Act(work, "land", Place, null, "a.cs").Effect);
-        Assert.Equal(Effect.Allow, Run(work, "builder", Place, Part("Read {repo}/**")).Effect);
-        Assert.Equal(Effect.Deny, Act(work, "ask.part", "machine/x").Effect);
-        Assert.Contains(Rules(s), r => (string)r["act"]! == "land" && r["paths"] is not null);
-        Assert.Equal(1, Said(s, "policy.restored"));
-    }
-
-    [Fact]
     public async Task A_denied_part_denies_a_compound_command_whatever_the_other_parts_match_or_miss()
     {
         var work = s.Policy();
@@ -226,6 +204,7 @@ public sealed class PolicyTests : IDisposable
     [InlineData("""{"revision":1,"rules":[{"role":"*","act":"run","place":"machine","effect":"allow","made":"2026-01-01T00:00:00Z","by":"root"}]}""")]   // a run names its pattern
     [InlineData("""{"revision":1,"rules":[{"role":"*","act":"*","place":"machine","effect":"sometimes","made":"2026-01-01T00:00:00Z","by":"root"}]}""")]
     [InlineData("""{"revision":1,"rules":[{"role":"*","act":"*","place":"machine","effect":9,"made":"2026-01-01T00:00:00Z","by":"root"}]}""")]
+    [InlineData("""{"revision":3,"statements":[]}""")]   // the old shape is no starting rules and no policy: it is read as nothing, like any file of no shape
     [InlineData("null")]
     [InlineData("{ not json")]
     public void An_unreadable_policy_puts_every_act_and_command_to_root_says_so_once_never_throws_and_never_falls_back_to_its_spare_or_the_old_file(string text)

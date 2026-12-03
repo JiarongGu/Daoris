@@ -31,12 +31,12 @@ internal static class LinesWords
         StoryRedConflict = "lines.story.red.conflict", StoryRedRoute = "lines.story.red.route", StoryRedStopped = "lines.story.red.stopped", StoryUnchanged = "lines.story.unchanged",
         StoppedBy = "lines.stopped.by", WaitsDone = "lines.waits.done", RefusedCommitted = "lines.call.refused.committed", FactKept = "lines.fact.kept", TierUntold = "lines.tier.untold", EndDone = "lines.end.done", EndCancelled = "lines.end.cancelled",
         EndLost = "lines.end.lost", EndLimit = "lines.end.limit", EndAccess = "lines.end.access", EndTransient = "lines.end.transient", EndFatal = "lines.end.fatal", StoryTurnStopped = "lines.story.turn-stopped", StoryFinishing = "lines.story.finishing", StoryTakenBack = "lines.story.taken-back",
-        StoryHeardRoot = "lines.story.heard.root", StoryHeardPart = "lines.story.heard.part", StoryHeardPartLate = "lines.story.heard.part-late", StoryHeardSupervisor = "lines.story.heard.supervisor";
+        StoryHeardRoot = "lines.story.heard.root", StoryHeardPart = "lines.story.heard.part", StoryHeardPartLate = "lines.story.heard.part-late", StoryHeardSupervisor = "lines.story.heard.supervisor", StoryHeardTimeout = "lines.story.heard.timeout";
     public const string RefusedVerb = "lines.refused.verb", RefusedRow = "lines.refused.row";
     /// <summary>Each act's refusals, `lines.refused.&lt;verb&gt;.&lt;reason&gt;`: the reason a line gives (<see cref="LineRefusedException.Reason"/>), or the words a press lacks.</summary>
     public const string RefusedSayWords = "lines.refused.say.words", RefusedSayNowWords = "lines.refused.say-now.words", RefusedEditWords = "lines.refused.edit.words",
         RefusedEditGone = "lines.refused.edit.gone", RefusedRemoveGone = "lines.refused.remove.gone", RefusedSendNowGone = "lines.refused.send-now.gone",
-        RefusedStopTurnIdle = "lines.refused.stop-turn.idle", RefusedFinishOver = "lines.refused.finish.over", RefusedFinishAsked = "lines.refused.finish.asked", RefusedFinishPermission = "lines.refused.finish.permission",
+        RefusedStopTurnIdle = "lines.refused.stop-turn.idle", RefusedFinishOver = "lines.refused.finish.over", RefusedFinishAsked = "lines.refused.finish.asked", RefusedFinishPermission = "lines.refused.finish.permission", RefusedEditPermission = "lines.refused.edit.permission", RefusedRemovePermission = "lines.refused.remove.permission",
         RefusedHandOverAgent = "lines.refused.hand-over.agent", RefusedHandOverClosed = "lines.refused.hand-over.closed", RefusedHandOverStopped = "lines.refused.hand-over.stopped",
         RefusedHandOverUnknown = "lines.refused.hand-over.unknown", RefusedHandOverSame = "lines.refused.hand-over.same", RefusedHandOverNoAccount = "lines.refused.hand-over.no-account",
         RefusedGoOnClosed = "lines.refused.go-on.closed", RefusedGoOnStopped = "lines.refused.go-on.stopped", RefusedGoOnSame = "lines.refused.go-on.same";

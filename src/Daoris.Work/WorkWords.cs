@@ -12,8 +12,8 @@ static class WorkWords
         RefusedWord = "work.refused.word", RefusedReason = "work.refused.reason", RefusedPermission = "work.refused.permission",
         RefusedRow = "work.refused.row", RefusedRule = "work.refused.rule", RefusedNoRule = "work.refused.norule", RefusedVerb = "work.refused.verb", RefusedField = "work.refused.field",
         RefusedQuestion = "work.refused.question", RefusedAnswered = "work.refused.answered",
-        RefusedOwnWork = "work.refused.own-work", RefusedUnbound = "work.refused.unbound", RefusedActor = "work.refused.actor", RefusedNotAsker = "work.refused.not-asker",
-        RefusedNotRoot = "work.refused.not-root", RefusedMoved = "work.refused.moved", RefusedVersion = "work.refused.version";
+        RefusedOwnWork = "work.refused.own-work", RefusedUnbound = "work.refused.unbound",
+        RefusedMoved = "work.refused.moved", RefusedVersion = "work.refused.version";
     public const string HolderOn = "work.holder.on";
     public const string WaitsRequest = "work.waits.request", RequestTitle = "work.request", RequestEnded = "work.request.ended", RequestEndedBare = "work.request.ended.bare", TalkAsk = "work.talk.ask", TalkAsking = "work.talk.asking",
         WaitsRoot = "work.waits.root", ActYes = "work.act.yes", ActNo = "work.act.no", ActOnce = "work.act.once", Unreadable = "work.setting.policy.unreadable", PolicySource = "work.setting.policy.source", PolicySourceNone = "work.setting.policy.source.none", RuleOf = "work.rule.of", RuleOfPaths = "work.rule.of.paths", RuleAnyRole = "work.rule.anyrole",

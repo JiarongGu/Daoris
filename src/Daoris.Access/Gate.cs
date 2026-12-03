@@ -62,7 +62,7 @@ public sealed class Gate : IPermits
 
     /// <summary>The policy as last read, with the file's stamp then (its time and length, or whether a spare stands where it is missing) and how many writes of
     /// this policy came before the read.</summary>
-    sealed record Memory((DateTime, long, bool) Stamp, int Writes, PolicyFile File, bool Readable, bool Old);
+    sealed record Memory((DateTime, long, bool) Stamp, int Writes, PolicyFile File, bool Readable);
 
     public Gate(string folder, IClock clock)
     {
@@ -74,10 +74,11 @@ public sealed class Gate : IPermits
         unreadableSaid = journal.Fold(false, (said, f) => f.Type switch { "policy.unreadable" => true, "policy.restored" => false, _ => said });
     }
 
+    /// <summary>Whether the actor is root's seat: the principal attribute the decisions read, unrestricted, which no rule binds.</summary>
+    static bool Seated(Actor by) => by.Kind == ActorKind.Root;
+
     /// <summary>Whether the caller holds the act at the place (D397). Root holds every act, here alone, and no rule is read against it. Anyone else holds a held act only where a rule of its role
     /// (or `*`, for an actor that has a role) allows it at a place covering this one and none denies it; an actor with no role, the anonymous one, holds none. A rule of act `*` grants none of them, but a deny of `*` takes them all away.</summary>
-    static bool Seated(Actor by) => by.Kind == ActorKind.Root;   // the principal attribute the decisions read: the seat's actor is unrestricted, and no rule binds it
-
     public bool Holds(Actor by, string act, string place = "machine") =>
         Seated(by) || by.Role is { } role && Acts.Held.Contains(act) && Readable() is { } file && Held(role, act, place, Alive(RulesOf(file), by.Session, clock.Now)).Effect == Effect.Allow;
 
@@ -213,7 +214,7 @@ public sealed class Gate : IPermits
     /// <summary>The policy where it can be read, saying once when it cannot and once when it can again.</summary>
     PolicyFile? Readable()
     {
-        var (file, readable, _) = Load();
+        var (file, readable) = Load();
         if (!readable) { if (!unreadableSaid) { journal.Append(new PolicyFact("policy.unreadable")); unreadableSaid = true; } return null; }
         if (unreadableSaid) { journal.Append(new PolicyFact("policy.restored", Revision: file.Revision)); unreadableSaid = false; }
         return file;
@@ -223,10 +224,10 @@ public sealed class Gate : IPermits
     public event Action? Changed;
 
     /// <summary>The policy as the file holds it, its rules with the uses counted since it was written, and whether it can be read.</summary>
-    public (int Revision, IReadOnlyList<Rule> Rules, bool Readable, bool Old) Standing()
+    public (int Revision, IReadOnlyList<Rule> Rules, bool Readable) Standing()
     {
-        var (file, readable, old) = Load();
-        return (file.Revision, readable ? Counted([.. RulesOf(file).Where(s => s.Until is not { } end || end > clock.Now)]) : [], readable, old);   // Old: a file of the old shape, unreadable, which root's next write replaces
+        var (file, readable) = Load();
+        return (file.Revision, readable ? Counted([.. RulesOf(file).Where(s => s.Until is not { } end || end > clock.Now)]) : [], readable);
     }
 
     /// <summary>A rule's identity: its role, act, pattern, place, session and paths (its end is no part of it: a second grant of a key replaces the first). Writing the same key again replaces the rule.</summary>
@@ -272,8 +273,8 @@ public sealed class Gate : IPermits
         if (old is not null && !granted && !Holds(by, Acts.Grant, old.Place)) throw new AccessRefusedException(Refusal.Permission, $"no permission for {Acts.Grant} at {old.Place}");
         using (await home.LockAsync(Writing, TimeSpan.FromSeconds(30), ct))
         {
-            var (file, readable, replaceable) = Load();
-            if (!readable && !replaceable) throw new AccessRefusedException(Refusal.Unreadable, "the policy cannot be read");
+            var (file, readable) = Load();
+            if (!readable) throw new AccessRefusedException(Refusal.Unreadable, "the policy cannot be read");
             var every = RulesOf(file);
             var dead = every.Where(s => s.Until is { } end && end <= clock.Now).ToList();   // swept with this write
             var all = every.Except(dead).ToList();
@@ -300,7 +301,7 @@ public sealed class Gate : IPermits
     {
         using (await home.LockAsync(Writing, TimeSpan.FromSeconds(30), CancellationToken.None))
         {
-            if (Load() is not (var file, true, _) || file.Rules is not { } all) return;
+            if (Load() is not (var file, true) || file.Rules is not { } all) return;
             var gone = all.Where(s => s.Session == session || s.Until is { } end && end <= clock.Now).ToList();
             if (gone.Count == 0) return;
             Store(file with { Revision = file.Revision + 1, Rules = [.. all.Except(gone)] });
@@ -316,7 +317,7 @@ public sealed class Gate : IPermits
         bool due;
         lock (uses) (uses[Key(rule)], due) = ((uses.GetValueOrDefault(Key(rule)).Uses + 1, clock.Now), clock.Now - written >= UsesWithin);
         if (!due) return;
-        try { using var _ = home.Lock(Writing, TimeSpan.Zero); if (Load() is (var file, true, _)) Store(file); else return; }
+        try { using var _ = home.Lock(Writing, TimeSpan.Zero); if (Load() is (var file, true)) Store(file); else return; }
         catch (Exception e) when (e is IOException or TimeoutException or UnauthorizedAccessException) { return; }
         Changed?.Invoke();
     }
@@ -338,31 +339,29 @@ public sealed class Gate : IPermits
 
     /// <summary>The policy, from memory while the file is as it was read and this policy wrote nothing since, so an ask reads no file; a change, a hand's among
     /// them, is read at once.</summary>
-    (PolicyFile File, bool Readable, bool Old) Load()
+    (PolicyFile File, bool Readable) Load()
     {
         var path = Path.Combine(folder, Record + ".json");
         var (before, info) = (Volatile.Read(ref writes), new FileInfo(path));
         var stamp = info.Exists ? (info.LastWriteTimeUtc, info.Length, true) : (default(DateTime), 0L, File.Exists(path + ".spare"));
-        if (memory is { } held && held.Stamp == stamp && held.Writes == before) return (held.File, held.Readable, held.Old);
+        if (memory is { } held && held.Stamp == stamp && held.Writes == before) return (held.File, held.Readable);
         var read = Read(path);
-        memory = new(stamp, before, read.File, read.Readable, read.Old);
+        memory = new(stamp, before, read.File, read.Readable);
         return read;
     }
 
-    static (PolicyFile File, bool Readable, bool Old) Read(string path)
+    static (PolicyFile File, bool Readable) Read(string path)
     {
-        // The main file alone: the store's spare is an older policy and never stands in for it. A file of the old shape (`statements`, no `rules`) is unreadable, never read as the
-        // starting rules, which would loosen what its root restricted; root's first write replaces it (D396).
+        // The main file alone: the store's spare is an older policy and never stands in for it. A file that is not of this shape (the old `statements`, no `rules`, among them) is unreadable,
+        // never read as the starting rules, which would loosen what its root restricted.
         var empty = new PolicyFile(0, null);
-        if (!File.Exists(path)) return (empty, !File.Exists(path + ".spare"), false);
+        if (!File.Exists(path)) return (empty, !File.Exists(path + ".spare"));
         try
         {
             var file = JsonSerializer.Deserialize<PolicyFile>(FileStore.Text(path), new JsonSerializerOptions(JsonSerializerDefaults.Web));
-            if (file is null) return (empty, false, false);
-            if (file.Rules is null) return (file, false, true);
-            return file.Rules.All(Valid) ? (file, true, false) : (empty, false, false);
+            return file?.Rules is { } rules && rules.All(Valid) ? (file, true) : (empty, false);
         }
-        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return (empty, false, false); }
+        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return (empty, false); }
     }
 
     static bool Under(string place, string at) => place == at || place.StartsWith(at + "/", StringComparison.Ordinal);

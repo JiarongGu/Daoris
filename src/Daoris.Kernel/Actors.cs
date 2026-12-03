@@ -15,6 +15,7 @@ public sealed record Actor(string Id, ActorKind Kind, string? StartedBy, string 
 
     /// <summary>What a line of English calls it: its role, else its kind (`root`, `agent`, `job`).</summary>
     public string Called => Role ?? Kind.ToString().ToLowerInvariant();
+    public bool Speaks => Kind is ActorKind.Agent or ActorKind.Plugin;   // its words are its own to show: not root's press or a unit's job
 
     /// <summary>The one actor of a caller the core opened no channel to: it reads and does `none`-class acts.</summary>
     public static readonly Actor Anonymous = new("anonymous", ActorKind.Anonymous, null, "anonymous", null, null, "-");

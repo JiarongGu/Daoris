@@ -145,7 +145,6 @@ public sealed class Desk : IRowSource, IDisposable
     /// <summary>The turn's prompt: the place root is looking at, quoted, where there is one, then their words, so "this repository" needs no name.</summary>
     static string Prompt(string? place, string words) => place is null ? words : $"(Root's window is showing the place \"{place}\".)\n{words}";
 
-    /// <summary>One turn of the desk's agent: its words as they come, each message a row with the agent and the tier that ran; a turn that fails says so.</summary>
     /// <summary>Her kept session, or a new one where none is kept.</summary>
     DeskSession Loaded()
     {
@@ -155,6 +154,7 @@ public sealed class Desk : IRowSource, IDisposable
 
     void Keep(DeskSession now) => store.Write("session", kept = now);
 
+    /// <summary>One turn of the desk's agent: its words as they come, each message a row with the agent and the tier that ran; a turn that fails says so.</summary>
     async Task TurnAsync(Seat who, Actor actor, Func<bool, string> prompt, DeskTurn told)
     {
         Ended? end = null;
@@ -165,55 +165,55 @@ public sealed class Desk : IRowSource, IDisposable
                 resuming is null ? who.Model : null, resuming is null ? who.Effort : null, resuming, o.Tools(actor, told), (ask, ct) => PermitAsync(ask, actor, who, ct, turn.Token), Modes.Of(who.Mode)), life.Token);
             for (var resuming = conversation; ; resuming = null)   // the kept conversation first; one that cannot be resumed is dropped and a fresh one starts, the session kept
             {
-            var text = prompt(resuming is null);
-            var run = resuming is null ? await start(text, null) : await Tried(() => start(text, resuming));
-            if (run is null) { Forget(); continue; }   // the agent would not start it (the account is off, the conversation is gone)
-            end = null;
-            var spoke = false;
-            int? at = null;
-            var message = new StringBuilder();
-            try
-            {
-                lock (gate)   // kept inside the try that cancels the run, so a failed write leaks nothing
+                var text = prompt(resuming is null);
+                var run = resuming is null ? await start(text, null) : await Tried(() => start(text, resuming));
+                if (run is null) { Forget(); continue; }   // the agent would not start it (the account is off, the conversation is gone)
+                end = null;
+                var spoke = false;
+                int? at = null;
+                var message = new StringBuilder();
+                try
                 {
-                    (seat, conversation) = (who, run.Conversation.Length > 0 ? run.Conversation : resuming);
-                    if (conversation != kept!.Conversation) Keep(kept with { Conversation = conversation });
-                }
-                await foreach (var fact in run.Facts.WithCancellation(life.Token))
-                {
-                    switch (fact)
+                    lock (gate)   // kept inside the try that cancels the run, so a failed write leaks nothing
                     {
-                        case TierRan { Ran: { } ran }:
-                            lock (gate)
-                            {
-                                // An agent reports the tier that ran as its turn ends: what this turn said is stamped with it, never with a tier asked for.
-                                tier = ran;
-                                for (var i = turnStart; i < story.Count; i++)
-                                    if (story[i].Shape == Shape.SaidAgent)
-                                        story[i] = story[i] with { Evidence = story[i].Evidence with { Tier = tier }, Detail = story[i].Detail is { Words: { Key: DeskWords.WhoUntold } w } ? new Text(new Words(DeskWords.Who, w.Args, w.Parts), null) : story[i].Detail };
-                                feed.Refresh();
-                            }
-                            break;
-                        case Said s:
-                            spoke = true;
-                            message.Append(s.Text);
-                            lock (gate)
-                            {
-                                var row = Said(Shape.SaidAgent, Text.Written(message.ToString()), who, "turn");
-                                if (at is { } i) story[i] = row with { Id = story[i].Id, Since = story[i].Since };
-                                else { at = story.Count; story.Add(row); }
-                                feed.Refresh();
-                            }
-                            break;
-                        case MessageEnded: (at, message) = (null, new StringBuilder()); break;
-                        case TurnEnded: await run.FinishAsync(); break;
-                        case Ended e: end = e; break;
+                        (seat, conversation) = (who, run.Conversation.Length > 0 ? run.Conversation : resuming);
+                        if (conversation != kept!.Conversation) Keep(kept with { Conversation = conversation });
+                    }
+                    await foreach (var fact in run.Facts.WithCancellation(life.Token))
+                    {
+                        switch (fact)
+                        {
+                            case TierRan { Ran: { } ran }:
+                                lock (gate)
+                                {
+                                    // An agent reports the tier that ran as its turn ends: what this turn said is stamped with it, never with a tier asked for.
+                                    tier = ran;
+                                    for (var i = turnStart; i < story.Count; i++)
+                                        if (story[i].Shape == Shape.SaidAgent)
+                                            story[i] = story[i] with { Evidence = story[i].Evidence with { Tier = tier }, Detail = story[i].Detail is { Words: { Key: DeskWords.WhoUntold } w } ? new Text(new Words(DeskWords.Who, w.Args, w.Parts), null) : story[i].Detail };
+                                    feed.Refresh();
+                                }
+                                break;
+                            case Said s:
+                                spoke = true;
+                                message.Append(s.Text);
+                                lock (gate)
+                                {
+                                    var row = Said(Shape.SaidAgent, Text.Written(message.ToString()), who, "turn");
+                                    if (at is { } i) story[i] = row with { Id = story[i].Id, Since = story[i].Since };
+                                    else { at = story.Count; story.Add(row); }
+                                    feed.Refresh();
+                                }
+                                break;
+                            case MessageEnded: (at, message) = (null, new StringBuilder()); break;
+                            case TurnEnded: await run.FinishAsync(); break;
+                            case Ended e: end = e; break;
+                        }
                     }
                 }
-            }
-            finally { if (end is null) await run.CancelAsync(); }
-            if (resuming is not null && !spoke && end is { Kind: not (EndKind.Done or EndKind.Cancelled) }) { Forget(); continue; }   // it started and failed before a word: not resumable
-            break;
+                finally { if (end is null) await run.CancelAsync(); }
+                if (resuming is not null && !spoke && end is { Kind: not (EndKind.Done or EndKind.Cancelled) }) { Forget(); continue; }   // it started and failed before a word: not resumable
+                break;
             }
             if (end is { Kind: not (EndKind.Done or EndKind.Cancelled) }) Failed(end.Raw ?? end.Kind.ToString());
         }
@@ -258,7 +258,7 @@ public sealed class Desk : IRowSource, IDisposable
     {
         var m = o.Machine();
         static string Listed(IEnumerable<string> names) => string.Join(", ", names.DefaultIfEmpty("none"));
-        return "You are the Daoris assistant, which runs AI coding agents for its root on this machine. You help root add repositories and accounts, set a "
+        return "You are the Daoris assistant, which runs AI coding agents for the person on this machine. You help them add repositories and accounts, set a "
             + "repository up and change its settings by calling your tools: each does what it says at once, and answers with what was done or why it was refused. Do only "
             + "what they asked for. To answer how something is set up (who builds or reviews where, its checks, the accounts), call your read_ tools first: they change nothing. "
             + "Work on a repository's files is a session opened there: call open_session with the repository, a title and a brief (what is wanted and the context it needs); it answers at once, and how the session ended you read later with read_sessions, for nothing wakes you. "

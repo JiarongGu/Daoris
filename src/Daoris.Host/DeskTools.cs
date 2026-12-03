@@ -27,9 +27,8 @@ static class DeskTools
 
     public static Desk Open(Home home, Units units, Verbs verbs, SetupRows setup, IClock clock, Action<string> log)
     {
-        ISeats machine = new Seats(units.Work, _ => "machine");   // the assistant is cast at the machine, outside every repository
-        ISeats seats = new Seats(units.Work, repo => $"machine/{repo.Value}");
-        Seat? Cast() => machine.Of(Desk.Role, new RepoId(Desk.Role));
+        ISeats seats = new Seats(units.Work);
+        Seat? Cast() => seats.Read().Of(Desk.Role, "machine");   // the assistant is cast at the machine, outside every repository
         Machine Read()
         {
             var repositories = home.Repositories().OrderBy(r => r.Key, StringComparer.Ordinal).ToList();
@@ -198,7 +197,7 @@ static class DeskTools
         ];
         var folder = home.Sub("desk");
         var front = new Desk(units.Accounts, units.Fleet, clock, new DeskOptions(folder, units.Actors, (by, turn) => [.. Served(by, turn), .. Reads(by)], Read, Cast,
-            (ask, by, who, ct) => RoleAsk.PermitAsync(units.Work, RoleAsk.Within, Desk.Role, RoleAsk.At(home.Repositories()), folder, who.Agent, ask, by, ct)) { State = home.Sub("desk-state") });
+            (ask, by, who, ct) => RoleAsk.PermitAsync(units.Work, RoleAsk.Within, RoleAsk.At(home.Repositories()), folder, who.Agent, ask, by, ct)) { State = home.Sub("desk-state") });
         setup.Pressed += () => _ = Task.Run(front.Refresh);   // an Apply moves what Get started reads; never inside the set-up's press
         return front;
     }

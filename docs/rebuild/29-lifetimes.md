@@ -64,9 +64,10 @@ ledger holds that session open (`opened`, not `exited`): a rule keyed to somethi
 **Ending.** A session rule matches only calls of its session, and an exited session makes none (`Lines` refuses to
 start one), so the attribute is authoritative and removal is housekeeping. `Work.ExitAsync` (`Work.cs:218`) calls
 `Gate.EndAsync(session)` after the ledger write, and again on a repeated exit. A time is checked at the act; the dead
-rule stays in the file until the next rule write. One sweep, in the one write path: `ChangeAsync` first drops every rule
-whose `Until` has passed (`EndAsync`: and every rule of that session), each with a `rule.expired` fact that carries
-the rule and no `By`. The uses write (`Used`, `:272`) sweeps nothing.
+rule stays in the file until the next rule write. Three sweeps drop it (each with a `rule.expired` fact that carries the
+rule and no `By`): the write path's (`ChangeAsync` first drops every rule whose `Until` has passed), `EndAsync` at each
+exit (every rule of that session), and the start's (the rules of a session the ledger does not hold open). The uses write
+(`Used`, `:272`) sweeps nothing.
 
 ## 2. Offer only what can take effect
 

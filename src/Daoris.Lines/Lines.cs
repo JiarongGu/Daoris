@@ -183,7 +183,7 @@ public sealed class Lines : IDisposable
 
     /// <summary>A word to the line from <paramref name="by"/>: only an actor holding `interrupt` (root, or by a rule) carries a level, and root's word is recorded as root's; any other actor's is recorded under its role (else its id), and is an ordinary word unless it holds `interrupt`.</summary>
     public Task SayAsync(SessionId line, string words, Level level, Actor by, CancellationToken ct) =>
-        Find(line).SayAsync(words, by.Called, by, Find(line).Holds(by, Acts.Interrupt) ? level : Level.Ordinary, ct);
+        Find(line).SayAsync(words, by,Find(line).Holds(by, Acts.Interrupt) ? level : Level.Ordinary, ct);
 
     public Task HandOverAsync(SessionId line, AgentId agent, Actor by, CancellationToken ct) => Find(line).HandOverAsync(agent, by, ct);
 
@@ -194,7 +194,7 @@ public sealed class Lines : IDisposable
         found.Require(by, Acts.Close);
         if (reason is not null) return found.StopAsync(reason, ct, by);
         return found.StopAsync($"{by.Called} stopped this line.", ct, by,
-            new Words(LinesWords.StoppedBy, new Dictionary<string, string> { ["by"] = by.Called }));
+            new Words(LinesWords.StoppedBy, null, new Dictionary<string, Words> { ["by"] = Options.Actors.Describe(by.Id) }));
     }
 
     /// <summary>Ends the parts still open, as the end of the process would.</summary>

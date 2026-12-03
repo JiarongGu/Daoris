@@ -29,7 +29,7 @@ public class TransientTests
         var line = await world.Start("Add w", "stub:overloaded");   // the first turn meets the provider's failure
         await world.Until(line, f => f.OfType<Retrying>().Any(), "the transient end and its first wait");
         await world.Lines.SayAsync(line, "remember the second file stub:overloaded", Level.Ordinary, world.Actors.Root, Bound);   // held; the try that carries it fails once more
-        Assert.Equal(RowState.Waiting, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "line")).State);
+        await World.RowWhere(world.Lines.Rows, r => r.Kind == "line" && r.State == RowState.Waiting);
 
         async Task Parts(TimeSpan wait, int count)   // only the clock moves: the bus's timer opens the try, no look is asked for
         {
@@ -181,7 +181,7 @@ public class TransientTests
         await world.Until(line, f => f.OfType<Retrying>().Any(), "the first wait");
         await SpendAsync(world, line);
         await world.Until(line, f => f.OfType<Requested>().Any(a => a.Topic == "transient"), "the supervisor asked");
-        Assert.Equal(RowState.Waiting, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "line")).State);   // the supervisor has it, not root
+        await World.RowWhere(world.Lines.Rows, r => r.Kind == "line" && r.State == RowState.Waiting);   // the supervisor has it, not root
 
         await world.Answer(line, Outcome.Pass, "try again");   // yes: another round of tries
         await world.Until(line, f => f.OfType<Retrying>().Count() == 6, "the next round's first wait");

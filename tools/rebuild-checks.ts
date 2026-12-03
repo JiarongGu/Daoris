@@ -1,5 +1,6 @@
 // The check set for one landing. See docs/rebuild/00-loop-kit.md.
 import { spawnSync } from "node:child_process";
+import { spawnTimed } from "./timed.mjs";
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
@@ -42,7 +43,7 @@ export function check(dir: string, stepTimeoutMs = 300_000): { ok: boolean; red?
   for (const step of steps(dir)) {
     if (step.when && !step.when()) continue;
     const t = Date.now();
-    const r = spawnSync(step.cmd[0], step.cmd.slice(1), { cwd: dir, encoding: "utf8", timeout: stepTimeoutMs });
+    const r = spawnTimed(step.cmd[0], step.cmd.slice(1), { cwd: dir, encoding: "utf8", timeout: stepTimeoutMs });
     const out = (r.stdout ?? "") + (r.stderr ?? "");
     const green = r.status === 0 && (step.passes?.(out) ?? true);
     console.log(`${green ? "ok  " : "RED "} ${step.name} ${((Date.now() - t) / 1000).toFixed(1)}s`);

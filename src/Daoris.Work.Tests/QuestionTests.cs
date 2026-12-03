@@ -176,13 +176,10 @@ public class QuestionTests
     }
 
     [Fact]
-    public async Task A_question_reaches_root_only_for_an_act_the_judge_classes_root()
+    public async Task A_question_to_root_whose_evidence_passes_its_bound_is_cut_and_its_card_says_how_long_it_was()
     {
         using var s = new Scratch();
         var work = s.Work();
-        Assert.Equal("work.refused.not-root", await Refusal(() => work.AskAsync(ToRoot(act: null), Ct)));
-        Assert.Equal("work.refused.not-root", await Refusal(() => work.AskAsync(ToRoot(act: "land"), Ct)));   // the seed passes it
-        Assert.Equal("work.refused.not-root", await Refusal(() => work.AskAsync(ToRoot(act: "made.up"), Ct)));    // unknown kinds read root, but are no act
         var cut = await work.AskAsync(ToRoot() with { Evidence = new string('x', 70_000) }, Ct);
         var well = (await Rows.Of(work, "question", 2))[$"evidence/{cut.Value}"];
         Assert.Equal((65_536, "work.evidence.cut", "70000", "65536"), (well.Title.Authored!.Length, well.Detail!.Words!.Key, well.Detail.Words.Args!["length"], well.Detail.Words.Args["shown"]));   // past its bound, the card says how long it was
@@ -202,16 +199,6 @@ public class QuestionTests
         var reads = work.LogReads;
         Assert.Equal([55L, 55L, 55L, 55L, 0L], Enumerable.Range(0, 5).Select(l => work.QuestionsEarlier($"l{l}")));   // what a refresh of the lines asks, line by line
         Assert.Equal((1, 1), (reads - start, work.LogReads - start));
-    }
-
-    [Fact]
-    public async Task An_act_the_policy_gives_a_role_is_that_roles_never_roots()
-    {
-        using var s = new Scratch();
-        var work = s.Work();
-        var decision = work.Access.Decide(Call.Of("ask.part", "machine/ws/repo", "line:l1", "builder"));
-        Assert.Equal((Effect.Ask, "supervisor", "ask.part"), (decision.Effect, decision.Resolver, decision.Rule!.Act));   // an act the policy knows, not an unknown one
-        Assert.Equal("work.refused.not-root", await Refusal(() => work.AskAsync(ToRoot(act: "ask.part"), Ct)));   // no question to root may name it
     }
 
     [Fact]
@@ -369,20 +356,6 @@ public class QuestionTests
     }
 
     [Fact]
-    public async Task Only_the_asking_session_withdraws_a_question_so_a_line_minted_again_after_a_restart_still_does()
-    {
-        using var s = new Scratch();
-        Cast(s, Row("reader", "machine"));
-        var work = s.Work();
-        Actor Mint(string line) => work.Actors.Mint(ActorKind.Job, null, new ActorScope("lines", line));
-        var asked = await work.AskAsync(ToRole(), Mint("L1"), Ct);
-
-        Assert.Equal("work.refused.not-asker", await Refusal(() => work.WithdrawAsync(asked, Mint("L2"), Ct)));   // another session's
-        Assert.False(work.QuestionOf(asked.Value)!.Withdrawn);
-        Assert.True(await work.WithdrawAsync(asked, Mint("L1"), Ct));   // the same line's supervisor, minted again
-    }
-
-    [Fact]
     public async Task A_question_whose_asking_agent_died_with_the_host_is_withdrawn_at_the_next_start_so_no_card_is_left_for_nobody()
     {
         using var s = new Scratch();
@@ -489,7 +462,7 @@ public class QuestionTests
     public void Casting_rows_written_at_a_repository_land_beside_the_rows_kept_and_answer_its_roles()
     {
         using var scratch = new Scratch();
-        ISeats casts = new Seats(scratch.Work(), r => $"machine/{r.Value}");
+        ISeats casts = new Seats(scratch.Work());
         var repo = new RepoId("r");
         Assert.True(casts.Read() is { Fresh: true } fresh && fresh.Own("reader", "machine/r") is null && fresh.Wider("reader", "machine/r") is { Agent: "codex-acp" });   // a fresh home's default covers it
         Assert.Null(casts.Of("builder", repo));

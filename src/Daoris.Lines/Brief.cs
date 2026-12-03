@@ -62,14 +62,14 @@ static class Brief
     /// <summary>What a part is told at one turn: the held words in order, each as written (another's is a claim, said as one), while they fit
     /// <paramref name="budget"/> characters; the rest stay held for the next turn's end. A first word that alone passes it is cut and its
     /// whole goes to the file <paramref name="spill"/> names. Returns the text and the words in it.</summary>
-    public static (string Text, IReadOnlyList<int> Words) Told(IReadOnlyList<WordView> pending, int budget, Func<string, string> spill)
+    public static (string Text, IReadOnlyList<int> Words) Told(IReadOnlyList<WordView> pending, int budget, Func<string, string> spill, Func<string, string> called)
     {
         var told = new List<string>();
         var ids = new List<int>();
         var used = 0;
         foreach (var word in pending)
         {
-            var text = LinesOptions.Own(word.By) ? word.Words : $"{word.By} says: {word.Words}";
+            var text = LinesOptions.Own(word.By) ? word.Words : $"{called(word.By)} says: {word.Words}";
             if (used + text.Length + 2 > budget)
             {
                 if (ids.Count > 0) break;

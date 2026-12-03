@@ -25,7 +25,7 @@ public class FlowTests
         await world.Work.Access.SetAsync(new Daoris.Access.Rule("assistant", Daoris.Kernel.Acts.Operate, null, "machine", null, Daoris.Access.Effect.Allow, null, default, ""), world.Actors.Root, Bound);
         await world.Lines.SayAsync(line, "from the assistant", Level.Now, helper, Bound);
         var said = world.Facts(line).OfType<Said>().Single(s => s.Words == "from the assistant");
-        Assert.Equal(("assistant", Level.Ordinary), (said.By, said.Level));
+        Assert.Equal((helper.Id, Level.Ordinary), (said.By, said.Level));
         await world.Until(line, f => f.OfType<PartOpened>().Any(), "the part opened");
         var row = await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.Acts.Any(a => a.Verb == "stop-turn"));
         Assert.Null((await world.Lines.Rows.PressAsync(new Press(row.Id, "stop-turn", null, row.Version, helper), Bound)).Refusal);
@@ -57,7 +57,7 @@ public class FlowTests
 
         Assert.Equal(("", line.Value), (world.Repo.Git("branch", "--list", "prove/" + session.Value).Trim(), world.Repo.Git("branch", "--list", line.Value).Trim().TrimStart('*', '+', ' ')));   // its proof goes, its work stays
         Assert.Equal(line.Value, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "fact" && r.Title.Words?.Key == "lines.fact.kept")).Title.Words!.Args!["branch"]);
-        var why = (await World.RowWhere(world.Lines.Rows, r => r.Kind == "story" && r.Title.Words?.Key == "lines.story.stopped")).Title.Words!.Parts!["why"];
+        var why = (await World.RowWhere(world.Lines.Rows, r => r.Kind == "story" && r.Title.Words?.Key == "lines.stopped.by")).Title.Words!;
         Assert.Equal(("lines.stopped.by", "actor.root"), (why.Key, why.Parts!["by"].Key));   // worded by who stopped it, one wording for every actor, which the window translates
     }
 
@@ -78,7 +78,7 @@ public class FlowTests
 
         await Grant(world, "close", "machine");
         Assert.Null((await Press(world, world.Lines.Rows, $"line/{line.Value}", "stop", helper)).Refusal);
-        var why = (await World.RowWhere(world.Lines.Rows, r => r.Kind == "story" && r.Title.Words?.Key == "lines.story.stopped")).Title.Words!.Parts!["why"];
+        var why = (await World.RowWhere(world.Lines.Rows, r => r.Kind == "story" && r.Title.Words?.Key == "lines.stopped.by")).Title.Words!;
         Assert.Equal(("lines.stopped.by", "actor.holder.alone"), (why.Key, why.Parts!["by"].Key));
     }
 

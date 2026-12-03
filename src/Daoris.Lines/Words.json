@@ -80,6 +80,8 @@
   "lines.refused.say-now.words": { "en": "Send now needs words", "zh": "立即发送需要内容" },
   "lines.refused.edit.words": { "en": "The change needs words", "zh": "修改需要内容" },
   "lines.refused.edit.gone": { "en": "That word is no longer yours to change: it was told, taken back, or sent now", "zh": "这句话已不能由你修改：它已发出、已撤回或正在立即发送" },
+  "lines.refused.edit.permission": { "en": "You have no permission for {act}", "zh": "你没有「{act}」的权限" },
+  "lines.refused.remove.permission": { "en": "You have no permission for {act}", "zh": "你没有「{act}」的权限" },
   "lines.refused.remove.gone": { "en": "That word is no longer yours to remove: it was told, taken back, or sent now", "zh": "这句话已不能由你移除：它已发出、已撤回或正在立即发送" },
   "lines.refused.send-now.gone": { "en": "That word is no longer queued: it was told, taken back, or sent now", "zh": "这句话已不在队列中：它已发出、已撤回或正在立即发送" },
   "lines.refused.stop-turn.idle": { "en": "No turn runs to stop", "zh": "没有正在进行的一轮可停止" },
@@ -150,5 +152,6 @@
   "lines.story.heard.root": { "en": "Daoris told the builder your answer to what it said", "zh": "Daoris 把你对构建者所说之话的回答转告了它" },
   "lines.story.heard.part": { "en": "Daoris told the builder how the part it asked for ended", "zh": "Daoris 把它所请求的子会话的结果转告了构建者" },
   "lines.story.heard.part-late": { "en": "Daoris told the builder the part it asked for has not answered yet", "zh": "Daoris 告知构建者：它所请求的子会话尚未答复" },
-  "lines.story.heard.supervisor": { "en": "Daoris told the builder its supervisor's answer to what it said", "zh": "Daoris 把主管对构建者所说之话的回答转告了它" }
+  "lines.story.heard.supervisor": { "en": "Daoris told the builder its supervisor's answer to what it said", "zh": "Daoris 把主管对构建者所说之话的回答转告了它" },
+  "lines.story.heard.timeout": { "en": "Daoris told the builder nobody answered what it said by the deadline", "zh": "Daoris 告知构建者：无人在期限前回答它所说的话" }
 }

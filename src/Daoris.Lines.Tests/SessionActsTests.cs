@@ -117,7 +117,7 @@ public class SessionActsTests
         LineFact[] facts = [Open, new TurnEnded(1, "first\nand more"), new Said(1, "ok", Level.Ordinary, "root", null), new TurnEnded(1, "second"), new PartEnded(1, "Error"), new Submitted("abc"),
             new Finishing(2, "root-actor"), new TurnStopped(1, "root-actor")];
 
-        var rows = StoryRows.Of("l", "T", [.. facts.Select(f => (at, f))]).ToList();
+        var rows = StoryRows.Of("l", "T", [.. facts.Select(f => (at, f))], StoryRowsTests.Who).ToList();
 
         var entries = rows.Where(r => r.Id.Length == "story/l/000000".Length).ToList();
         Assert.Equal(["part", "turn", "told", "turn", "failure", "effect", "told", "told"], entries.Select(r => r.Class));
@@ -152,7 +152,7 @@ public class SessionPressTests
 
     static Press Of(string row, string verb, object? payload = null) => new(row, verb, payload is null ? null : JsonSerializer.SerializeToElement(payload));
 
-    static IReadOnlyList<Row> Story(IReadOnlyList<LineFact> facts) => [.. StoryRows.Of("l", "T", [.. facts.Select(f => (DateTimeOffset.UnixEpoch, f))])];
+    static IReadOnlyList<Row> Story(IReadOnlyList<LineFact> facts) => [.. StoryRows.Of("l", "T", [.. facts.Select(f => (DateTimeOffset.UnixEpoch, f))], StoryRowsTests.Who)];
 
     [Fact]
     public async Task Stop_the_turn_tells_the_builder_nothing_no_nudge_follows_finish_starts_nothing_and_the_next_word_goes_on_in_its_conversation()

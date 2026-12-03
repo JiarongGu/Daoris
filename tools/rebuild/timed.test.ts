@@ -1,0 +1,22 @@
+import assert from "node:assert/strict";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { spawnTimed } from "../timed.mjs";
+
+test("a command past its deadline is killed with its grandchildren, and one inside it answers as spawnSync does", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "timed-"));
+  const marker = join(dir, "marker");
+  try {
+    const grandchild = `setTimeout(() => require("fs").writeFileSync(${JSON.stringify(marker)}, "x"), 1500)`;
+    const parent = `require("child_process").spawn(process.execPath, ["-e", ${JSON.stringify(grandchild)}], { stdio: "ignore" }); setTimeout(() => {}, 60000)`;
+    const late = spawnTimed(process.execPath, ["-e", parent], { timeout: 500, encoding: "utf8" });
+    assert.equal(late.status, 124);
+    await new Promise((done) => setTimeout(done, 2500));
+    assert.equal(existsSync(marker), false, "the grandchild outlived the deadline");
+
+    const fine = spawnTimed(process.execPath, ["-e", "console.log('hi'); process.exit(3)"], { timeout: 10_000, encoding: "utf8" });
+    assert.deepEqual([fine.status, fine.stdout.trim()], [3, "hi"]);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});

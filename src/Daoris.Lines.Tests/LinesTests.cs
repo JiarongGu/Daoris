@@ -456,12 +456,12 @@ public class LinesTests
     {
         WordView Word(int id, int length) => new(id, new string('w', length), Level.Ordinary, "root", null, Phase.Held);
         var spilled = new List<string>();
-        var (text, told) = Brief.Told([Word(1, 20_000), Word(2, 20_000), Word(3, 10)], 28_000, whole => { spilled.Add(whole); return "word.txt"; });
-        Assert.StartsWith("root says: w", Brief.Told([Word(1, 5)], 28_000, _ => "").Text);   // every speaker is tagged alike; Daoris's own notes are not
-        Assert.Equal("go on", Brief.Told([new WordView(1, "go on", Level.Ordinary, "lines", null, Phase.Held)], 28_000, _ => "").Text);
+        var (text, told) = Brief.Told([Word(1, 20_000), Word(2, 20_000), Word(3, 10)], 28_000, whole => { spilled.Add(whole); return "word.txt"; }, by => by);
+        Assert.StartsWith("root says: w", Brief.Told([Word(1, 5)], 28_000, _ => "", by => by).Text);   // every speaker is tagged alike; Daoris's own notes are not
+        Assert.Equal("go on", Brief.Told([new WordView(1, "go on", Level.Ordinary, "lines", null, Phase.Held)], 28_000, _ => "", by => by).Text);
         Assert.Equal([1], told);   // the rest stay held for the next turn's end
         Assert.True(text.Length < Brief.FileAbove);
-        var (alone, one) = Brief.Told([Word(1, 100_000)], 28_000, whole => { spilled.Add(whole); return "word.txt"; });
+        var (alone, one) = Brief.Told([Word(1, 100_000)], 28_000, whole => { spilled.Add(whole); return "word.txt"; }, by => by);
         Assert.Equal([1], one);
         Assert.True(alone.Length < Brief.FileAbove);
         Assert.Contains("word.txt", alone);

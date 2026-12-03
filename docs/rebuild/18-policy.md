@@ -225,5 +225,5 @@ Measured: Access 298 / 252, and Work from 2731 / 1973 to 2387 / 1768 (on top of 
 3. **Roles.** A rule names a role for any act; the `*`-only restriction on Daoris acts is gone, and a call carries its role.
 4. **Effects.** `allow`, `ask(resolver)`, `deny`; strictest wins: allow, ask of a role, ask of root, deny. A deny, which D394 rejected for want of an asker, refuses with
    no question and never refuses root, who is not evaluated.
-5. **Ledger.** One `decided` fact per decision but a plain allow of a `run`, in `decided.jsonl`, a log of its own; `rules.jsonl` holds the rule changes. The file is `{ revision, rules }`; an old file (of `statements`) is unreadable until root's first write replaces it.
+5. **Ledger.** One `decided` fact per decision but a plain allow of a `run`, in `decided.jsonl`, a log of its own; `rules.jsonl` holds the rule changes. The file is `{ revision, rules }`; a file of any other shape (the old `statements` among them) is unreadable until it is mended by hand.
 6. **Size.** Access's ceilings are the measured ones, set in `tools/units.json`.

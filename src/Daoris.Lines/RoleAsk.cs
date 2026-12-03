@@ -29,18 +29,18 @@ public static class RoleAsk
 
     /// <summary>The ruling of an ask of a role, outside any line, at the repository `repo` names for what the ask names (Work derives its place): its folder is where the agent runs. `within` bounds the wait on the answer; a wait given up, the
     /// caller's cancellation included, withdraws the question, and the ask is denied.</summary>
-    public static async Task<PermissionVerdict> PermitAsync(IWork work, TimeSpan within, string role, Func<IReadOnlyList<string>, (RepoId? Repo, string? Root)> repo, string folder, string agent, PermissionAsk ask, Actor asker, CancellationToken ct)
+    public static async Task<PermissionVerdict> PermitAsync(IWork work, TimeSpan within, Func<IReadOnlyList<string>, (RepoId? Repo, string? Root)> repo, string folder, string agent, PermissionAsk ask, Actor asker, CancellationToken ct)
     {
-        var ruling = Rule(work, role, repo, asker, ask, folder, $"The {role}");
+        var ruling = Rule(work, repo, asker, ask, folder, $"The {asker.Role}");
         if (ruling.Decision.Effect == Effect.Allow) return PermissionVerdict.AllowOnce;
         if (ruling.Decision.Effect == Effect.Deny) return PermissionVerdict.Deny("a rule denies it");   // nobody is asked
         var holder = ruling.Decision.Resolver == IReviews.Root ? null : ruling.Decision.Resolver;
-        return Mapped(await work.PutAsync(new ActAsk(Call.Run, ruling.Repo, ruling.Words, agent, within, ruling.Evidence) { Role = role, Places = ruling.Places, Suggestion = ruling.Suggestion, Ended = ruling.Decision.Ended }, holder, asker, ct));   // Work's one put, hear and withdraw
+        return Mapped(await work.PutAsync(new ActAsk(Call.Run, ruling.Repo, ruling.Words, agent, within, ruling.Evidence) { Places = ruling.Places, Suggestion = ruling.Suggestion, Ended = ruling.Decision.Ended }, holder, asker, ct));   // Work's one put, hear and withdraw
     }
 
     /// <summary>An ask's simple commands (each an argv) for the role at the place go to Work's rules; one none allows is worded for the question that puts it. `who` is how its
     /// words call the asker.</summary>
-    internal static Ruling Rule(IWork work, string role, Func<IReadOnlyList<string>, (RepoId? Repo, string? Root)> placed, Actor asker, PermissionAsk ask, string folder, string who, string? at = null)
+    internal static Ruling Rule(IWork work, Func<IReadOnlyList<string>, (RepoId? Repo, string? Root)> placed, Actor asker, PermissionAsk ask, string folder, string who, string? at = null)
     {
         var asked = Patterns.Read(ask.Tool, ask.Detail, folder);
         var (repo, root) = placed(asked.Places);
@@ -48,6 +48,7 @@ public static class RoleAsk
         if (root is not null) (folder, asked) = (root, Patterns.Read(ask.Tool, ask.Detail, root));   // `{repo}` is the repository the ask names
         var tool = ask.Tool.Length > 0 ? ask.Tool : "?";   // a tool with no name is judged as one; its title, a label anyone may write, is shown and never matched
         var title = ask.Tool.Length == 0 && ask.Title.Length > 0 ? ask.Title : null;   // the agent's own label of a call it did not name: shown inside the ask, never as the tool
+        var role = asker.Role!;   // every asker is minted with its role
         var parts = (asked.Parts ?? []).Select(part => (Func<string, bool>)(pattern => asked.Matches(part, pattern))).ToList();   // none where it could not be lowered
         var call = Call.Running(role, place, asker.Id, parts, asker.Session);
         var decision = work.Access.Decide(call);

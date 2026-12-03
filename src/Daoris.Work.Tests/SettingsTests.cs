@@ -318,7 +318,7 @@ public class SettingsTests
     }
 
     [Fact]
-    public async Task An_old_policy_file_is_shown_as_unreadable_saying_the_next_write_replaces_it_and_the_starting_rules_are_not_listed_as_standing()
+    public async Task A_policy_file_that_cannot_be_read_is_shown_as_unreadable_and_the_starting_rules_are_not_listed_as_standing()
     {
         using var s = new Scratch();
         File.WriteAllText(System.IO.Path.Combine(s.Path, "policy.json"), """{"revision":3,"statements":[]}""");
@@ -328,7 +328,7 @@ public class SettingsTests
         var seen = new List<Row>();
         try { await foreach (var change in settings.Watch(deadline.Token)) if (change is Upserted u) seen.Add(u.Row); }
         catch (OperationCanceledException) { }
-        Assert.Equal("work.setting.policy.unreadable.old", Assert.Single(seen, r => r.Id == "policy/unreadable").Detail!.Words!.Key);
+        Assert.Equal("work.setting.policy.unreadable.detail", Assert.Single(seen, r => r.Id == "policy/unreadable").Detail!.Words!.Key);
         Assert.DoesNotContain(seen, r => r.Kind == "rule" || r.Id.StartsWith("policy/land", StringComparison.Ordinal));
     }
 

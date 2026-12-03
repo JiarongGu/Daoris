@@ -7,7 +7,7 @@ public interface IReviews
 {
     /// <summary>The act kind of the one landing decision Delivery puts to a role (a conflict its rebases did not settle, a route's landing abandoned); a requirement passed up names none, and is asked as a review.</summary>
     public const string Land = "land", Denied = "deny";
-    /// <summary>The role of a check not given: root's (root's) card, at once, where yes passes the check and no sends the change back.</summary>
+    /// <summary>The role of a check not given: root's card, at once, where yes passes the check and no sends the change back.</summary>
     public const string Root = "root";
     /// <summary>Puts a requirement on the run's candidate (its <paramref name="commit"/>) to the holder of the role that answers it at the place of the run's <paramref name="repo"/>: the id of the bus
     /// request Work opened for the question (the one asked before about that candidate, while it waits). A role nobody holds waits vacant until its exit, its deadline past it; `root` is root's question at once, and

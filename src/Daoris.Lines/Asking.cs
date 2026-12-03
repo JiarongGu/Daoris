@@ -43,7 +43,7 @@ internal sealed class Asking(Lines lines, string line, Func<LineState> state, Ac
     async Task<PermissionVerdict> RuledAsync(PermissionAsk ask, Actor asker, CancellationToken ct)
     {
         var place = Options.Seats.PlaceOf(new RepoId(state().Started.Repo));
-        var ruling = RoleAsk.Rule(Options.Work, CastRoles.Builder, _ => (new RepoId(state().Started.Repo), null), asker, ask, copy(), $"Line {line}'s builder", place);
+        var ruling = RoleAsk.Rule(Options.Work, _ => (new RepoId(state().Started.Repo), null), asker, ask, copy(), $"Line {line}'s builder", place);
         if (ruling.Decision.Effect == Effect.Allow)
         {
             lock (allowed) allowed[ruling.Tool] = (allowed.GetValueOrDefault(ruling.Tool).Count + 1, lines.Clock.Now);
@@ -134,7 +134,7 @@ internal sealed class Asking(Lines lines, string line, Func<LineState> state, Ac
 
     /// <summary>The answer's words where they are its answerer's own (an agent's or a plugin's, and not Daoris's reading of them); root's press and a unit's job
     /// are said by the outcome alone.</summary>
-    string? Own(QuestionAnswer answered) => answered.Reason is null && Options.Actors.Get(answered.By)?.Kind is ActorKind.Agent or ActorKind.Plugin ? answered.Words : null;
+    string? Own(QuestionAnswer answered) => answered.Reason is null && Options.Actors.Get(answered.By)?.Speaks == true ? answered.Words : null;
 
     /// <summary>A question of the line's builder to a role or (no role) root: each ask its own, asked from the line's place and by its deadline; the
     /// asking part serves the line's session, which made the work asked about, so no actor of that session answers it. What it asked to run (evidence) and the places it names

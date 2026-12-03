@@ -23,7 +23,7 @@ internal sealed class LineRows : IRowSource
         earlier = questionsEarlier;
         this.deeds = deeds;
         feed = new(clock.Now.ToUnixTimeMilliseconds(), () => [.. states().SelectMany(s => Describe(s.Id, s.Title, s.State, deeds.Limit(s.Id, s.State), s.Figures, who, earlier?.Invoke(s.Id) ?? 0)
-            .Concat(StoryRows.Of(s.Id, s.Title, s.Facts)).Concat(StoryRows.Calls(s.Id, s.Facts, who, s.Allowed)))]);
+            .Concat(StoryRows.Of(s.Id, s.Title, s.Facts, who)).Concat(StoryRows.Calls(s.Id, s.Facts, who, s.Allowed)))]);
     }
 
     /// <summary>How many of a line's ended questions Work no longer shows as rows, which the line's row counts.</summary>

@@ -72,8 +72,7 @@ subject and rule, so a recheck, a conflict answered or a retry writes none again
 
 `policy.json` is `{ revision, rules }`; a rule may carry `until` (an instant) and `session` (an allow's end, `29-lifetimes.md`: both absent on an always, so a policy written before them reads as always).
 The gate reads every rule list through one filter (`Alive`: not past its `until`, and every session's or the call's own), checks the end at the act and sweeps dead rules at the next rule write; no timer runs. There is no reader of the old file (D396, compatible-builds), and it is never read as the starting
-rules, which would loosen what its root restricted: a file of `statements` is unreadable, every call goes to root, and root's first write replaces it with
-the starting rules and that write; the grown answers are given again. The rules' facts, in `rules.jsonl`, are `rule.made`, `rule.changed`, `rule.removed`, `rule.expired` (a rule whose time or session ended, swept at the next write),
+rules, which would loosen what its root restricted: a file of `statements` is unreadable like any malformed one: every call goes to root, no write is taken, and the file is mended by hand. The rules' facts, in `rules.jsonl`, are `rule.made`, `rule.changed`, `rule.removed`, `rule.expired` (a rule whose time or session ended, swept at the next write),
 `policy.unreadable` and `policy.restored`; the decisions are `decided` facts in `decided.jsonl`.
 
 ## Starting rules
@@ -94,7 +93,7 @@ cast `ask`. This is today's behaviour, kept as root’s answer to Q1 (D396).
 4. A `run` pattern and a `land` path apply as today; a match that overruns applies only where its rule is stricter than allow.
 5. Deny refuses and names its rule; root's write is never refused.
 6. Each decision but a plain allow of a `run` is one `decided` fact; `Explain` writes none.
-7. An old `policy.json` (of `statements`) is unreadable: every call goes to root and Settings says so, never listing the starting rules as standing, until root's first write replaces it with the starting rules and that write; a reserved resolver in a file is unreadable too.
+7. A `policy.json` of no such shape (the old `statements` among them) is unreadable: every call goes to root and Settings says so, never listing the starting rules as standing, until it is mended by hand; a reserved resolver in a file is unreadable too.
 8. Root writes a rule at once, one fact each; a caller without `grant` changes nothing (D397); malformed rules are refused.
 
 ## Size

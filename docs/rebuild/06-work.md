@@ -39,7 +39,7 @@ production. Builders read this note and `06-work-harvest.md`.
   kept as a `said` and open one session there at once: its title the first line cut at 80 columns (`Ledger.TitleOf`), its brief the words verbatim, its line started through `WorkOptions.Start`; no question is asked and
   no agent runs before the builder's. Said with no repository picked, the composer puts them to the Daoris assistant. `Work.PartAsync(ask, by)` is the one path that opens a session at a repository, for root’s say and
   for a builder's `ask_part` alike: the cycle refusal, then for a caller that is not root the gate's decision of `ask.part` at the repository's place (root passes undecided), then `opened`, the `part` request where a
-  session asked it, and the start. A part asked again is the one found by its asker, repository and title; the same words said twice are two sessions.
+  session asked it, and the start. A part asked again is the one found by its asker, repository and title under the said it was asked in; the same words said twice are two sessions.
 - **An agent's word never exits a session as landed.** A session exits as landed only on a `line@tip` code proved landed (Delivery's witness, checked by Lines against Copies) or, where its
   work changed nothing, by root’s own *Finish* (an exit with neither a landed reference nor a reason), and with a reason otherwise. A session is open from its `opened` fact until its `exited` one (no take: D399, `27-session.md`); a builder's part (`ask_part`) is opened with its one `part` request (`23-part.md`), ended by the session's exit; nothing
   leaves an exit; a title names nothing, the id does.
@@ -76,7 +76,7 @@ public interface IWork
 `Outcome` is Delivery's five (pass, red, refused, timed out, broken). The `Actor` (Kernel, D380) is the one the channel an
 answer came through was opened to (root’s seat, a holder's or a builder's session), never named in the words. A question is asked as
 its asker's own minted actor (a job carrying the session for Delivery, the part for Lines), recorded on the
-question; an actor this home never minted asks nothing, and Work never stands in for an asker. One predicate decides independence: an
+question; Work never stands in for an asker, and checks no asker against its actors: every caller is in-process code that passes the actor it minted. One predicate decides independence: an
 answer by an actor of the session of the question's asker, or of a maker of the work judged, is refused as `own-work`; a holder is minted for
 its inquiry as its own session and must be the one bound to the question.
 
@@ -92,7 +92,7 @@ its inquiry as its own session and must be the one bound to the question.
   request it kept (Delivery's and Lines' facts name it), so no receipt is written. Withdrawn before it is answered (what it asked about has
   changed, or the asker is gone: `question.taken`, by ending its request), the question's requests end, nobody may answer it, and a wait on it
   reads a refusal.
-- The policy is one file in the home (`policy.json`, `{ revision, rules }`; an old file of `statements` is unreadable, so every call goes to root until root's first write replaces it with the starting rules and that write, D396), read by the gate and held in memory while the file's time and length are
+- The policy is one file in the home (`policy.json`, `{ revision, rules }`; a file of no such shape, the old `statements` among them, is unreadable, so every call goes to root until it is mended by hand, D396), read by the gate and held in memory while the file's time and length are
   as it read them and it wrote nothing since, so an ask reads no file and a change, a hand's among them, is read at once; the log (`rules.jsonl`) keeps the rule facts (`rule.made`, `rule.changed`, `rule.removed`, each
   naming who wrote it and the old and the new rule) and whether the policy could be read (`policy.unreadable`, `policy.restored`); the decisions are one `decided` fact each but a plain allow of a `run`, in `decided.jsonl`, a log of their own (a landing's once for its run, candidate and rule, at the act's start, where Delivery first acts on it).
 - **One ruler for commands** (D391, D394). A harness's permission ask (to run a command or a tool) is ruled by the same rules, as Claude Code's own `permissions` and

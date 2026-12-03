@@ -1,5 +1,6 @@
 // Lands one branch on main in the main checkout. See docs/rebuild/00-loop-kit.md.
 import { spawnSync } from "node:child_process";
+import { spawnTimed } from "./timed.mjs";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { census, format } from "./size-census.ts";
@@ -23,7 +24,7 @@ export function land(branch: string, o: Options): { ok: boolean; message: string
   const logFile = join(main, "local", "land", `${branch.replaceAll("/", "-")}.log`);
   const run = (cmd: string[], cwd: string, timeout = 120_000) => {
     // A fast-forward that deletes thousands of files prints a line each; the default 1 MB buffer killed git mid-checkout.
-    const r = spawnSync(cmd[0], cmd.slice(1), { cwd, encoding: "utf8", timeout, maxBuffer: 256 * 1024 * 1024 });
+    const r = spawnTimed(cmd[0], cmd.slice(1), { cwd, encoding: "utf8", timeout, maxBuffer: 256 * 1024 * 1024 });
     const out = ((r.stdout ?? "") + (r.stderr ?? "")).trim();
     appendFileSync(logFile, `$ ${cmd.join(" ")}\n${out}\n`);
     return { ok: r.status === 0, out };

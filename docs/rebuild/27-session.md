@@ -240,3 +240,4 @@ Only the words this slice makes false; slice 11 redraws the places.
 - **Each landing retires alone:** (0) restores two `IWork` members; (a) is a revert; without (b) the product runs with
   quests keyed by `SessionId`; without (c) the run still takes the copy. None leaves a half-state in a store, since each
   purges what it reshapes.
+- **A line's said word is stored under its speaker's actor id** (`Said.By`; a word of Daoris's own stays `lines` or `delivery`), where it was stored under the speaker's name (`root`, a role). By `compatible-builds` nothing reads the old: a line an earlier build wrote loses the speaker of its queued words (an old word names no actor of this home, so the story words it `actor.unknown`, the brief says `someone says:`, and only a holder of `interrupt` acts on it), and a line stopped before keeps its older wording, the actor's name untranslated. No reader, no migration.

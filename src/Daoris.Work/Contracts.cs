@@ -42,14 +42,15 @@ public sealed record Parted(SessionId? Session, QuestionAnswer? Answered, Daoris
 /// <summary>An act of a caller that is not root, decided at its repository's place (the machine where it names none) and, where the gate says ask, put as a card: `Words` and `Evidence` are what the card says, `Agent` the model behind the caller, `Within` how long the answer may take.</summary>
 public sealed record ActAsk(string Act, RepoId? Repo, string Words, string Agent, TimeSpan Within, string? Evidence = null)
 {
-    /// <summary>The role the question is for where it is not the caller's own, the places and paths the act names, the card's suggestion where the act is a `run`, and a caller's own way of putting the question (a builder's facts around it).</summary>
-    public string? Role { get; init; }
+    /// <summary>The places and paths the act names, the card's suggestion where the act is a `run`, and a caller's own way of putting the question (a builder's facts around it).</summary>
     public string? Places { get; init; }
     public IReadOnlyList<string>? Paths { get; init; }
     public Suggestion? Suggestion { get; init; }
     public Func<string?, Task<QuestionAnswer>>? Put { get; init; }
     /// <summary>When a permission the act had ended, as the gate read it: the card says so.</summary>
     public DateTimeOffset? Ended { get; init; }
+    /// <summary>Whether the rule that made the act root's names paths: the card says the settings named the files.</summary>
+    public bool Named { get; init; }
 }
 
 /// <summary>How an act was decided: `Pass` where it may go on (allowed, or the card's yes); a no, a timeout, or `Refused` with no answer where a rule denies it.</summary>

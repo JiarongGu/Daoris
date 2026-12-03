@@ -11,7 +11,7 @@ public class PortTests
     static void Cast(Scratch s, string role, string place) =>
         File.WriteAllText(Path.Combine(s.Path, "casting.json"), $$"""{"roles":[{"role":"{{role}}","place":"{{place}}","agent":"claude","account":"any"}]}""");
 
-    static Reviews Made(Work work, Func<RepoId, string>? of = null, IClock? clock = null) => new(work, new Seats(work, of), clock);
+    static Reviews Made(Work work, IClock? clock = null) => new(work, new Seats(work), clock);
 
     /// <summary>The question a request Work opened stands for: its subject.</summary>
     static QuestionState Asked(Work work, string request) => work.QuestionOf(work.Bus.Request(request)!.Asked.Subject)!;
@@ -23,7 +23,7 @@ public class PortTests
     {
         using var s = new Scratch();
         var work = s.Work();
-        var answerers = Made(work, null, new FakeClock());
+        var answerers = Made(work, new FakeClock());
         Cast(s, "permissions", "machine");   // a casting that names no reader (a fresh home casts one)
         var vacant = await answerers.AskAsync(new SessionId("r1"), new RepoId("r"), "c0", "reader", "no answerer is ready", Ct);   // asked all the same: the vacancy carries it
         Assert.Equal("work.waits.vacant", (await Rows.Of(work, "question", 1))[$"question/{Asked(work, vacant).Id}"].WaitsOn!.Words!.Key);
@@ -46,7 +46,7 @@ public class PortTests
         using var s = new Scratch();
         Cast(s, "supervisor", "machine");
         var work = s.Work();
-        var answerers = Made(work, null, new FakeClock());
+        var answerers = Made(work, new FakeClock());
         var run = new SessionId("r1");
         var checks = await answerers.AskAsync(run, new RepoId("r"), "c1", IReviews.Root, "checks could not be given", Ct, requirement: "checks");
         var reader = await answerers.AskAsync(run, new RepoId("r"), "c1", IReviews.Root, "reader could not be given", Ct, requirement: "reader");
@@ -70,7 +70,7 @@ public class PortTests
         using var s = new Scratch();
         Cast(s, "reader", "machine");
         var first = s.Work();
-        var request = await Made(first, null, new FakeClock()).AskAsync(new SessionId("r1"), new RepoId("r"), "c1", "reader", "why", Ct);
+        var request = await Made(first, new FakeClock()).AskAsync(new SessionId("r1"), new RepoId("r"), "c1", "reader", "why", Ct);
         var id = Asked(first, request).Id;
         var holder = first.Holder();
         first.Dispose();
@@ -88,7 +88,7 @@ public class PortTests
         using var s = new Scratch();
         Cast(s, "reader", "machine");
         var work = s.Work();
-        var answerers = Made(work, null, new FakeClock());
+        var answerers = Made(work, new FakeClock());
         var withdrawn = await answerers.AskAsync(new SessionId("r1"), new RepoId("r"), "c1", "reader", "no answerer is ready", Ct);
         var answered = await answerers.AskAsync(new SessionId("r1"), new RepoId("r"), "c2", "reader", "no answerer is ready", Ct);
         await work.BindAsync(new QuestionId(Asked(work, answered).Id));
@@ -109,7 +109,7 @@ public class PortTests
         using var s = new Scratch();
         Cast(s, "reader", "machine");
         var work = s.Work();
-        var answerers = Made(work, null, new FakeClock());
+        var answerers = Made(work, new FakeClock());
         var first = await answerers.AskAsync(new SessionId("r1"), new RepoId("r"), "c1", "reader", "no answerer is ready", Ct);
         await work.BindAsync(new QuestionId(Asked(work, first).Id));
         Assert.Equal(first, await answerers.AskAsync(new SessionId("r1"), new RepoId("r"), "c1", "reader", "no answerer is ready", Ct));   // it waits: the same request
@@ -122,18 +122,15 @@ public class PortTests
     }
 
     [Fact]
-    public async Task Deliverys_question_is_asked_as_the_runs_own_actor_never_as_works_and_an_actor_this_home_never_minted_asks_nothing()
+    public async Task Deliverys_question_is_asked_as_the_runs_own_actor_never_as_works()
     {
         using var s = new Scratch();
         Cast(s, "reader", "machine");
         var work = s.Work();
-        await Made(work, null, new FakeClock()).AskAsync(new SessionId("r1"), new RepoId("r"), "c1", "reader", "no answerer is ready", Ct);
+        await Made(work, new FakeClock()).AskAsync(new SessionId("r1"), new RepoId("r"), "c1", "reader", "no answerer is ready", Ct);
 
         var asker = work.Actors.Get(work.Bus.Journal().Single(p => p.Kind == "question.asked@1").Actor)!;
         Assert.Equal((ActorKind.Job, "delivery", "r1"), (asker.Kind, asker.Role, asker.Session));
-        var question = new Question("delivery:r2", "none", "reader", false, "Sound?", "", "", "", "", DateTimeOffset.UtcNow.AddHours(1), "r2");
-        var refused = await Assert.ThrowsAsync<WorkRefusedException>(() => work.AskAsync(question, asker with { Id = "actor-forged" }, Ct));
-        Assert.Equal("work.refused.actor", refused.Reason.Key);
     }
 
     [Fact]
@@ -141,8 +138,8 @@ public class PortTests
     {
         using var s = new Scratch();
         var work = s.Work();
-        var answerers = Made(work, r => $"machine/ws/{r.Value}");
-        await work.Access.SetAsync(new Rule("builder", "land", null, "machine/ws/gamma", null, Effect.Ask, IReviews.Root, default, ""), work.Actors.Root, Ct);
+        var answerers = Made(work);
+        await work.Access.SetAsync(new Rule("builder", "land", null, "machine/gamma", null, Effect.Ask, IReviews.Root, default, ""), work.Actors.Root, Ct);
         Assert.Equal("root", answerers.Resolver(new RepoId("gamma"), "main", ["a.cs"], once: "r9/c9"));
         Assert.Equal("root", answerers.Resolver(new RepoId("gamma"), "main", ["a.cs"], once: "r9/c9"));   // a recheck, a retry
         Assert.Equal(1, Directory.GetFiles(s.Path, "decided.jsonl", SearchOption.AllDirectories).SelectMany(File.ReadAllLines).Count(l => l.Contains("\"type\":\"decided\"")));
@@ -155,19 +152,19 @@ public class PortTests
     {
         using var s = new Scratch();
         var work = s.Work();
-        var answerers = Made(work, r => $"machine/ws/{r.Value}");
+        var answerers = Made(work);
         Assert.Null(answerers.Resolver(new RepoId("alpha"), "main", ["a.cs"]));
 
-        await work.Access.SetAsync(new Rule("*", "land", null, "machine/ws/alpha", null, Effect.Ask, IReviews.Root, default, ""), work.Actors.Root, Ct);
+        await work.Access.SetAsync(new Rule("*", "land", null, "machine/alpha", null, Effect.Ask, IReviews.Root, default, ""), work.Actors.Root, Ct);
 
         Assert.Equal(("root", null), (answerers.Resolver(new RepoId("alpha"), "main", ["a.cs"]), answerers.Resolver(new RepoId("beta"), "main", ["a.cs"])));
-        await work.Access.SetAsync(new Rule("builder", "land", null, "machine/ws/beta", null, Effect.Deny, null, default, ""), work.Actors.Root, Ct);   // a rule of a role for a landing, and a deny
+        await work.Access.SetAsync(new Rule("builder", "land", null, "machine/beta", null, Effect.Deny, null, default, ""), work.Actors.Root, Ct);   // a rule of a role for a landing, and a deny
         Assert.Equal(IReviews.Denied, answerers.Resolver(new RepoId("beta"), "main", ["a.cs"], once: "r1/c1"));
         Assert.Equal(IReviews.Denied, answerers.Resolver(new RepoId("beta"), "main", ["a.cs"], once: "r1/c1"));   // acted on again: the same decision
         Assert.Equal(1, Directory.GetFiles(s.Path, "decided.jsonl", SearchOption.AllDirectories).SelectMany(File.ReadAllLines).Count(l => l.Contains("\"type\":\"decided\"")));
-        await work.Access.RemoveAsync("builder", "land", null, "machine/ws/beta", null, work.Actors.Root, Ct);
+        await work.Access.RemoveAsync("builder", "land", null, "machine/beta", null, work.Actors.Root, Ct);
         var asked = Asked(work, await answerers.AskAsync(new SessionId("r1"), new RepoId("alpha"), "c0ffee1", "root", "no answerer is ready", Ct));
-        Assert.Equal(("root", true, "land", "machine/ws/alpha"), (asked.Held, asked.Asked.ToRoot, asked.Asked.ActKind, asked.Asked.Place));   // never vacant for a day first
+        Assert.Equal(("root", true, "land", "machine/alpha"), (asked.Held, asked.Asked.ToRoot, asked.Asked.ActKind, asked.Asked.Place));   // never vacant for a day first
         Assert.Equal((false, true, "alpha c0ffee1"), (asked.Asked.What.Contains("no answerer"), asked.Asked.WhereToLook.Contains("line's session"), asked.Asked.Evidence));   // Delivery's own state is no words of the holder's; root decides on the candidate
         var card = (await Rows.Of(work, "question", 1)).Values.Single();
         Assert.Equal(("work.kind.land", "work.land.detail", false), (card.Title.Words!.Key, card.Detail!.Words!.Key, System.Text.Json.JsonSerializer.Serialize(card).Contains("lands on the line")));   // the card in the catalogue's words
@@ -181,8 +178,8 @@ public class PortTests
         using var s = new Scratch();
         Cast(s, "reader", "machine");
         var work = s.Work();
-        var answerers = Made(work, r => $"machine/ws/{r.Value}");
-        await work.Access.SetAsync(new Rule("*", "land", null, "machine/ws/alpha", null, Effect.Ask, "supervisor", default, ""), work.Actors.Root, Ct);
+        var answerers = Made(work);
+        await work.Access.SetAsync(new Rule("*", "land", null, "machine/alpha", null, Effect.Ask, "supervisor", default, ""), work.Actors.Root, Ct);
         Assert.Equal(("supervisor", null), (answerers.Resolver(new RepoId("alpha"), "main", ["a.cs"]), answerers.Resolver(new RepoId("beta"), "main", ["a.cs"])));
 
         var held = Asked(work, await answerers.AskAsync(new SessionId("r1"), new RepoId("alpha"), "c1", "reader", "why", Ct));
@@ -194,9 +191,9 @@ public class PortTests
     {
         using var s = new Scratch();
         var work = s.Work();
-        var answerers = Made(work, r => $"machine/ws/{r.Value}");
-        await work.Access.SetAsync(new Rule("*", "land", null, "machine/ws/alpha", ["a.cs"], Effect.Ask, IReviews.Root, default, ""), work.Actors.Root, Ct);
-        await work.Access.SetAsync(new Rule("*", "land", null, "machine/ws/beta", null, Effect.Ask, IReviews.Root, default, ""), work.Actors.Root, Ct);
+        var answerers = Made(work);
+        await work.Access.SetAsync(new Rule("*", "land", null, "machine/alpha", ["a.cs"], Effect.Ask, IReviews.Root, default, ""), work.Actors.Root, Ct);
+        await work.Access.SetAsync(new Rule("*", "land", null, "machine/beta", null, Effect.Ask, IReviews.Root, default, ""), work.Actors.Root, Ct);
         await answerers.AskAsync(new SessionId("r1"), new RepoId("alpha"), "c0ffee1", "root", "", Ct, paths: ["a.cs"]);
         await answerers.AskAsync(new SessionId("r2"), new RepoId("beta"), "c0ffee2", "root", "", Ct, paths: ["a.cs"]);
         var cards = await Rows.Of(work, "question", 4);

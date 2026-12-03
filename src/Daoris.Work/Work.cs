@@ -104,8 +104,7 @@ public sealed class Work : IWork, IDisposable
 
     public IReadOnlyList<IRowSource> Rows => [asks, sessions, questionRows, holders, requests, settings.Source];
 
-    /// <summary>Whether an actor's words are its own to show: an agent's or a plugin's, not root's press or a unit's job.</summary>
-    bool Own(string? id) => actors.Get(id ?? "")?.Kind is ActorKind.Agent or ActorKind.Plugin;
+    bool Own(string? id) => actors.Get(id ?? "")?.Speaks == true;
 
     /// <summary>Whether an actor is a line's agent (its session is one the ledger holds), whose asks are agents' talk and calls of its line.</summary>
     bool Talk(string? id) => actors.Get(id ?? "") is { Kind: ActorKind.Agent, InSession: true } actor && Folded().Sessions.Any(s => s.Id == actor.Session);   // a session of the ledger's, not a role cast outside any
@@ -133,18 +132,18 @@ public sealed class Work : IWork, IDisposable
         var decision = policy.Decide(by, Call.Of(ask.Act, PlaceOf(ask.Repo), by.Id, by.Role, ask.Paths, by.Session));
         if (decision.Effect != Effect.Ask) return new(decision.Effect == Effect.Allow ? Outcome.Pass : Outcome.Refused, null);   // a deny refuses with no card
         var resolver = decision.Resolver == IReviews.Root ? null : decision.Resolver;
-        var answered = await (ask.Put is { } put ? put(resolver) : PutAsync(ask with { Ended = decision.Ended }, resolver, by, ct));
+        var answered = await (ask.Put is { } put ? put(resolver) : PutAsync(ask with { Ended = decision.Ended, Named = decision.Rule?.Paths is { Count: > 0 } }, resolver, by, ct));
         return new(answered.Outcome, answered);
     }
 
     public async Task<QuestionAnswer> PutAsync(ActAsk ask, string? resolver, Actor by, CancellationToken ct)
     {
-        var role = ask.Role ?? by.Role ?? "caller";
+        var role = by.Role ?? "caller";
         var question = new Question($"{role}:ask-{Guid.NewGuid().ToString("N")[..8]}", ask.Agent, resolver, resolver is null, ask.Words, $"the {role} goes on with it", $"the {role} is refused and goes on without it", role,
             $"the {role} asked through its agent's own door", clock.Now + ask.Within, role)
         {
-            Place = Casting.Normalize(PlaceOf(ask.Repo)), ActKind = ask.Act, Principal = ask.Role ?? by.Role, Evidence = ask.Evidence, Places = ask.Places, Paths = ask.Paths,
-            Ended = ask.Ended, Suggestion = ask.Suggestion ?? (Acts.Held.Contains(ask.Act) && by.Role is not null ? new Suggestion(by.Role, [], ask.Act) : null),
+            Place = Casting.Normalize(PlaceOf(ask.Repo)), ActKind = ask.Act, Principal = by.Role, Evidence = ask.Evidence, Places = ask.Places, Paths = ask.Paths,
+            Ended = ask.Ended, Named = ask.Named, Suggestion = ask.Suggestion ?? (Acts.Held.Contains(ask.Act) && by.Role is not null ? new Suggestion(by.Role, [], ask.Act) : null),
         };
         var id = await AskAsync(question, by, ct);
         try { return await HeardAsync(id, ct); }
@@ -224,18 +223,8 @@ public sealed class Work : IWork, IDisposable
         catch (Exception e) when (e is IOException or TimeoutException) { }
     }
 
-    /// <summary>A question reaches root only for an act the judge classes root, or a permission ask the ruler gives them (Lines asks it so); the flag alone is never enough.</summary>
-    public Task<Asked> AskAsync(Question question, Actor asker, CancellationToken ct)
-    {
-        question.Check();
-        if (question.ToRoot && question.ActKind != Call.Run)
-        {
-            if (string.IsNullOrWhiteSpace(question.ActKind) || policy.Explain(Call.Of(question.ActKind, Casting.Normalize(question.Place), question.Asker, question.Principal, question.Paths ?? [])) is not { Effect: Effect.Ask, Resolver: IReviews.Root, Reason: not Decision.Unknown } decision)
-                throw WorkWords.Refuse("the policy does not make this root's", WorkWords.RefusedNotRoot);
-            question = question with { Named = decision.Rule?.Paths is { Count: > 0 } };
-        }
-        return Moved(() => questions.AskAsync(question, asker, ct));
-    }
+    /// <summary>A question, put by a caller that decided it was this one's to ask (an act's judge, a permission's ruler): this decides nothing.</summary>
+    public Task<Asked> AskAsync(Question question, Actor asker, CancellationToken ct) => Moved(() => questions.AskAsync(question, asker, ct));
 
     /// <summary>Written when a holder is started for a role's question: only that session may answer it.</summary>
     public Task BindHolderAsync(QuestionId id, string session, Seat holder, CancellationToken ct, string? prompt = null) => Moved(() => questions.BindHolderAsync(id, session, holder, ct, prompt));
