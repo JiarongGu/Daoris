@@ -120,7 +120,7 @@ public sealed class Work : IWork, IDisposable
 
     public IReadOnlyList<(SessionId Part, string Repo, string Title)> PartsOf(SessionId from) => [.. ledger.Sessions().Where(s => s.From == from.Value).Select(s => (new SessionId(s.Id), s.Repo, s.Title))];
 
-    public IReadOnlyDictionary<string, SessionWords> Told() => Folded() switch { var (saids, sessions) => sessions.ToDictionary(s => s.Id, s => new SessionWords(s.Title, s.Brief, saids.First(a => a.Id == s.Said).Words)) };
+    public IReadOnlyDictionary<string, SessionWords> WordsOfSessions() => Folded() switch { var (saids, sessions) => sessions.ToDictionary(s => s.Id, s => new SessionWords(s.Title, s.Brief, saids.First(a => a.Id == s.Said).Words)) };
 
     const string Part = "part";
     static readonly TimeSpan PartTerm = TimeSpan.FromDays(7);

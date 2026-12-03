@@ -46,7 +46,7 @@ public interface IWork
     /// <summary>The parts <paramref name="from"/> asked, each with its repository and title: what its session is owed a reply for, read from the ledger.</summary>
     IReadOnlyList<(SessionId Part, string Repo, string Title)> PartsOf(SessionId from);
     /// <summary>The title, brief and said words of every session by its id, from one read of the ledger.</summary>
-    IReadOnlyDictionary<string, SessionWords> Told();
+    IReadOnlyDictionary<string, SessionWords> WordsOfSessions();
     /// <summary>The session of <paramref name="from"/> asks the repository for work: a session of the same said, and the one `part` request about it on the bus (a term of a
     /// week). The same part asked again is the one it asked.</summary>
     Task<SessionId> AskPartAsync(SessionId from, RepoId repo, string title, string brief, Actor by, CancellationToken ct);

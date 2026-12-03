@@ -75,7 +75,7 @@ public class LedgerTests
         foreach (var bad in new[] { "abc123", "main@", "@abc123", " " })
             await Assert.ThrowsAsync<WorkRefusedException>(() => work.ExitAsync(session, bad, null, work.Actors.Owner, Ct));
         await Assert.ThrowsAsync<WorkRefusedException>(() => work.ExitAsync(session, "main@abc123", "and a reason", work.Actors.Owner, Ct));   // landed or given up, never both
-        Assert.Equal(new SessionWords("the thing", "build it", "Make the thing, 做好它"), work.Told()[session.Value]);   // read from the ledger
+        Assert.Equal(new SessionWords("the thing", "build it", "Make the thing, 做好它"), work.WordsOfSessions()[session.Value]);   // read from the ledger
         Assert.Equal(RowState.Working, (await Rows.Of(work, "session", 1)).Values.Single().State);
 
         await work.ExitAsync(session, "main@abc123", null, work.Actors.Owner, Ct);
