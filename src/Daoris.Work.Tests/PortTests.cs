@@ -14,8 +14,8 @@ public class PortTests
     /// <summary>The port over a home, handing every question the makers a run has (the asker, unless it is told otherwise), as Delivery does.</summary>
     sealed class Reviewing(Answerers inner, Func<RunId, IReadOnlyList<string>> makers) : IReviews
     {
-        public Task<string> AskAsync(RunId run, RepoId repo, string commit, string role, string why, CancellationToken ct, string ifYes = "", string ifNo = "", string? kind = null, IReadOnlyList<string>? paths = null, IReadOnlyList<string>? given = null) =>
-            inner.AskAsync(run, repo, commit, role, why, ct, ifYes, ifNo, kind, paths, given ?? makers(run));
+        public Task<string> AskAsync(RunId run, RepoId repo, string commit, string role, string why, CancellationToken ct, string ifYes = "", string ifNo = "", string? kind = null, IReadOnlyList<string>? paths = null, IReadOnlyList<string>? given = null, string? requirement = null) =>
+            inner.AskAsync(run, repo, commit, role, why, ct, ifYes, ifNo, kind, paths, given ?? makers(run), requirement);
         public string? Resolver(RepoId repo, string line, IReadOnlyList<string> paths, string? once = null) => inner.Resolver(repo, line, paths, once);
     }
 
@@ -46,6 +46,48 @@ public class PortTests
 
         var end = work.Bus.Request(request)!.End!;   // the answer ends it, with who answered and the tier that ran
         Assert.Equal((Outcome.Red, "a gap in the tests", work.Holder().Id, "stub-large"), (end.Outcome, end.Words, end.By, end.Tier));
+    }
+
+    [Fact]
+    public async Task Each_requirement_and_the_landing_decision_on_one_candidate_is_its_own_question_so_one_answer_never_passes_another_and_roots_card_is_the_owners_at_once()
+    {
+        using var s = new Scratch();
+        Cast(s, "supervisor", "machine");
+        var work = s.Work();
+        var answerers = Made(work, null, new FakeClock());
+        var run = new RunId("r1");
+        var checks = await answerers.AskAsync(run, new RepoId("r"), "c1", IReviews.Root, "checks could not be given", Ct, requirement: "checks");
+        var reader = await answerers.AskAsync(run, new RepoId("r"), "c1", IReviews.Root, "reader could not be given", Ct, requirement: "reader");
+        Assert.NotEqual(checks, reader);
+        var root = Asked(work, reader);
+        Assert.Equal(("exit", "change.check", false), (root.Held, root.Asked.ActKind, root.Asked.ToOwner));   // the owner's card at once, no holder walked to
+        await work.AnswerAsync(new QuestionId(Asked(work, checks).Id), Outcome.Pass, "yes", work.Actors.Owner, Ct);
+        Assert.Null(work.Bus.Request(reader)!.End);   // root's yes to one check is not its yes to the other
+
+        var review = await answerers.AskAsync(run, new RepoId("r"), "c1", "supervisor", "no answerer is ready", Ct);
+        await work.BindAsync(new QuestionId(Asked(work, review).Id), "supervisor");
+        await work.AnswerAsync(new QuestionId(Asked(work, review).Id), Outcome.Pass, "fine", work.Holder(), Ct);
+        var decision = await answerers.AskAsync(run, new RepoId("r"), "c1", "supervisor", "it still conflicts", Ct, "sent back", "stops", IReviews.Land);
+        Assert.NotEqual(review, decision);
+        Assert.Null(work.Bus.Request(decision)!.End);   // the decision is put to its answerer, not read from the review that passed
+    }
+
+    [Fact]
+    public async Task An_answer_written_before_a_kill_ended_its_request_is_ended_with_the_recorded_answer_at_the_next_start()
+    {
+        using var s = new Scratch();
+        Cast(s, "reader", "machine");
+        var first = s.Work();
+        var request = await Made(first, null, new FakeClock()).AskAsync(new RunId("r1"), new RepoId("r"), "c1", "reader", "why", Ct);
+        var id = Asked(first, request).Id;
+        var holder = first.Holder();
+        first.Dispose();
+        new FactLog<QuestionFact>(s.Path, "questions", new FakeClock()).Append(new QuestionFact("answered", id, Outcome: Outcome.Pass, Words: "fine", By: holder.Id));   // the answer was written, the kill came before the request's end
+
+        var second = s.Work();
+
+        var end = second.Bus.Request(request)!.End!;
+        Assert.Equal((Outcome.Pass, "fine", holder.Id), (end.Outcome, end.Words, end.By));
     }
 
     [Fact]

@@ -353,7 +353,7 @@ sealed record Said(Outcome Outcome, string? Findings);
 /// as Work's questions are; its answer is the request's end. Asked again about the same candidate it is the same request.</summary>
 sealed class FakeReviews(Bus bus, Actor self, IClock clock) : IReviews
 {
-    readonly Dictionary<string, string> requests = [];   // each question's request, by the question's id
+    readonly Dictionary<string, string> requests = [];   // each question's request, by its subject: the candidate and what it is asked for, as Work keys them
     readonly Dictionary<string, string> last = [];   // each role's question asked last
 
     public Said? Answer { get; set; }
@@ -365,15 +365,15 @@ sealed class FakeReviews(Bus bus, Actor self, IClock clock) : IReviews
     public IReadOnlyList<string>? OwnerPaths { get; private set; }
     public IReadOnlyList<string>? Makers { get; private set; }
 
-    /// <summary>The id of the question asked of a role about a candidate.</summary>
-    public static string Id(string role, string commit) => $"q-{role}-{commit[..Math.Min(8, commit.Length)]}";
+    /// <summary>The subject of the question asked of a role about a candidate: what it is asked for (a requirement, or the landing's decision) is part of it.</summary>
+    public static string Id(string role, string commit, string? what = null) => $"q-{role}-{commit[..Math.Min(8, commit.Length)]}" + (what is null || what == role ? "" : "-" + what);
 
-    public Task<string> AskAsync(RunId run, RepoId repo, string commit, string role, string why, CancellationToken ct, string ifYes = "", string ifNo = "", string? kind = null, IReadOnlyList<string>? paths = null, IReadOnlyList<string>? makers = null)
+    public Task<string> AskAsync(RunId run, RepoId repo, string commit, string role, string why, CancellationToken ct, string ifYes = "", string ifNo = "", string? kind = null, IReadOnlyList<string>? paths = null, IReadOnlyList<string>? makers = null, string? requirement = null)
     {
         Asked.Add(role);
         Words.Add((why, ifYes, ifNo, kind));
         Makers = makers;
-        var id = Id(role, commit);
+        var id = Id(role, commit, kind == IReviews.Land ? "land" : requirement);
         string request;
         lock (requests)
         {
@@ -388,10 +388,10 @@ sealed class FakeReviews(Bus bus, Actor self, IClock clock) : IReviews
     void End(string request, Said said) => bus.End(request, said.Outcome, said.Findings ?? "", self);
 
     /// <summary>The answer of a role, given now, to its question about the candidate named, else to the one it was asked last.</summary>
-    public void Give(string role, Said answer, string? commit = null)
+    public void Give(string role, Said answer, string? commit = null, string? requirement = null)
     {
         string request;
-        lock (requests) request = requests[commit is null ? last[role] : Id(role, commit)];
+        lock (requests) request = requests[commit is null ? last[role] : Id(role, commit, requirement)];
         End(request, answer);
     }
 

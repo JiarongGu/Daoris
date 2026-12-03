@@ -19,7 +19,7 @@ public class RailRowsTests
             (t.AddMinutes(2), requests.End(requests.Ask("reader", "abc", key: "change", answerer: "role:reader"), Outcome.Pass, t.AddMinutes(3), tier: "stub-large", by: "reader-actor"))], requests.Of);
         Func<RequestState, string?> agent = _ => "stub-quiet";   // who read: the agent of the actor that ended it, as the unit knows it
 
-        var requirements = DeliveryRows.Requirements("run-1", gate, [new Need("checks"), new Need("reader", Review: true)], agent);
+        var requirements = DeliveryRows.Requirements("run-1", gate, [new Need("checks"), new Need("reader", Review: true)], agent, Who);
         var actors = DeliveryRows.Actors("run-1", gate, [new Need("checks"), new Need("reader", Review: true)], agent);
         var read1 = DeliveryRows.Actors("run-1", read, [new Need("checks"), new Need("reader", Review: true)], agent);
 
@@ -35,6 +35,21 @@ public class RailRowsTests
         Assert.False(reader.Offers("stop"));
     }
 
+    static Words Who(string? by) => new("who." + by);
+
+    [Fact]
+    public void A_review_answered_by_root_or_a_holder_says_who_answered_and_never_the_role_s_holder_alone()
+    {
+        var t = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
+        var requests = new Requests();
+        var answered = requests.End(requests.Ask("supervisor", "abc", "review"), Outcome.Pass, t.AddMinutes(3), by: "actor-9");
+        var run = RunState.Of([(t, new Taken("r", "quest", "work", "main", "c1", "p")), (t.AddMinutes(1), new Submitted(new Candidate("abc", "tree", "change"))), (t.AddMinutes(2), answered)], requests.Of);
+
+        var row = Assert.Single(DeliveryRows.Requirements("run-1", run, [new Need("supervisor", Review: true)], _ => null, Who));
+
+        Assert.Equal(("delivery.evidence.review", "who.actor-9"), (row.Detail!.Words!.Key, row.Detail.Words.Parts!["by"].Key));
+    }
+
     [Fact]
     public void A_stopped_run_has_no_gate_process_at_work_and_no_stop_on_its_open_requirement()
     {
@@ -44,7 +59,7 @@ public class RailRowsTests
         var stopped = RunState.Of([(t, taken), (t.AddMinutes(1), new Submitted(new Candidate("abc", "tree", "change"))), (t.AddMinutes(2), requests.Ask("checks", "abc", key: "tree")),
             (t.AddMinutes(3), new Stopped("the owner stopped it"))], requests.Of);
 
-        var requirements = DeliveryRows.Requirements("run-1", stopped, [new("checks")], _ => null);
+        var requirements = DeliveryRows.Requirements("run-1", stopped, [new("checks")], _ => null, Who);
         var actors = DeliveryRows.Actors("run-1", stopped, [new("checks")], _ => null);
 
         Assert.Empty(actors);

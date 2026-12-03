@@ -165,6 +165,17 @@ public class LandTests
     }
 
     [Fact]
+    public async Task The_decision_is_put_to_its_answerer_even_when_a_review_of_the_same_role_passed_on_the_same_candidate()
+    {
+        using var rig = new Rig();
+        (rig.Reviews.Role, rig.Reviews.Roles["supervisor"]) = ("supervisor", new Said(Outcome.Pass, "fine"));   // the policy's review passes at once
+        var (run, _) = await SpentRebases(rig);
+
+        Assert.Single(rig.Reviews.Words, w => w.Kind == "land");
+        Assert.Contains(rig.All(run), f => f is Deciding);
+    }
+
+    [Fact]
     public async Task A_no_from_the_supervisor_stops_the_run_with_the_reason_and_lands_nothing()
     {
         using var rig = new Rig();

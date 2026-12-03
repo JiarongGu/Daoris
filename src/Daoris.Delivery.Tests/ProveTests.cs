@@ -104,7 +104,7 @@ public class ProveTests
         await slow.Delivery.LookAsync(Bound);
         Assert.Equal(Outcome.TimedOut, Assert.Single(slow.Checks(stuck, "checks")).State.End!.Outcome);
         Assert.Equal(["root"], slow.Reviews.Asked);   // not given: root's at once, with no other answerer tried first
-        slow.Reviews.Give("root", new Said(Outcome.Refused, "nobody can pass it"));
+        slow.Reviews.Give("root", new Said(Outcome.TimedOut, "nobody answered"));   // root that does not answer in time stops the run
         await slow.UntilFact(stuck, f => f is Returned);
         Assert.Equal(Step.Stopped, slow.Delivery.Judge(stuck).Step);
         await Free(slow);
@@ -269,8 +269,8 @@ public class ProveTests
     {
         using var rig = new Rig(Gates(), files: Files);
         var (run, commit) = await Submitted(rig);
-        rig.Log(run).Append(new Requested("checks", await rig.Reviews.AskAsync(run, Rig.Id, commit, "root", "it timed out", Bound), commit));
-        rig.Reviews.Give("root", new Said(Outcome.Pass, null), commit);   // answered while no host waited
+        rig.Log(run).Append(new Requested("checks", await rig.Reviews.AskAsync(run, Rig.Id, commit, "root", "it timed out", Bound, requirement: "checks"), commit));
+        rig.Reviews.Give("root", new Said(Outcome.Pass, null), commit, "checks");   // answered while no host waited
 
         var again = rig.Open();
         await again.LookAsync(Bound);
@@ -289,13 +289,13 @@ public class ProveTests
         Assert.Equal(["role:reader", "root"], rig.Requests(run).Select(r => r.State.Asked.Answerer));   // the reading refused; no other answerer is tried
         Assert.Equal((Step.Prove, "requirement:reader"), (rig.Delivery.Judge(run).Step, rig.Delivery.Judge(run).On));   // its question waits, vacant where nobody holds the role
 
-        rig.Reviews.Give("root", new Said(Outcome.Refused, "not mine to pass"));   // the answer wakes the run
+        rig.Reviews.Give("root", new Said(Outcome.TimedOut, "no answer came"));   // the answer wakes the run
         await rig.UntilFact(run, f => f is Returned);
         var facts = rig.All(run);
-        Assert.All(rig.Requests(run), r => Assert.Equal(Outcome.Refused, r.State.End!.Outcome));
+        Assert.Equal([Outcome.Refused, Outcome.TimedOut], rig.Requests(run).Select(r => r.State.End!.Outcome));
         Assert.Equal(("root", (string?)null), (Assert.Single(rig.Reviews.Asked), rig.Reviews.Words.Single().Kind));   // a check passed up names no landing's kind
         var said = Assert.Single(facts.OfType<Stopped>()).Said!;
-        Assert.Equal((Step.Stopped, "delivery.stop.holder", "delivery.requirement.reader", "outcome.refused"), (rig.Delivery.Judge(run).Step, said.Key, said.Parts!["requirement"].Key, said.Parts["outcome"].Key));   // its stop in the catalogue's words, the outcome worded
+        Assert.Equal((Step.Stopped, "delivery.stop.holder", "delivery.requirement.reader", "outcome.timedout"), (rig.Delivery.Judge(run).Step, said.Key, said.Parts!["requirement"].Key, said.Parts["outcome"].Key));   // its stop in the catalogue's words, the outcome worded
         await Free(rig);
     }
 
@@ -487,20 +487,36 @@ public class ProveTests
     }
 
     [Theory]
-    [InlineData(true)]   // yes passes the check
-    [InlineData(false)]   // no is a red to Build
-    public async Task Root_answering_a_check_not_given_passes_it_on_a_yes_and_sends_the_change_back_as_a_red_on_a_no(bool yes)
+    [InlineData(Outcome.Pass)]   // yes passes the check
+    [InlineData(Outcome.Red)]   // no, from the card, is a red to Build
+    [InlineData(Outcome.Refused)]   // no, from the console, is the same: a red to Build, never a stop
+    public async Task Root_answering_a_check_not_given_passes_it_on_a_yes_and_sends_the_change_back_as_a_red_on_a_no(Outcome said)
     {
+        var yes = said == Outcome.Pass;
         using var rig = new Rig(Reader, files: Brief("PASS"));   // nobody is seated: the check is not given
         var (run, _) = await Submitted(rig);
         await rig.Delivery.LookAsync(Bound);
         var (_, ifYes, ifNo, _) = Assert.Single(rig.Reviews.Words);
         Assert.NotEqual(ifYes, ifNo);
 
-        rig.Reviews.Give("root", new Said(yes ? Outcome.Pass : Outcome.Red, yes ? null : "not good enough"));
+        rig.Reviews.Give("root", new Said(said, yes ? null : "not good enough"));
         await rig.UntilFact(run, f => f is Returned or Red);
         Assert.Equal(yes ? Step.Done : Step.Build, rig.Delivery.Judge(run).Step);
         if (!yes) Assert.Equal(("reader", "not good enough"), (rig.All(run).OfType<Red>().Single().Requirement, rig.All(run).OfType<Red>().Single().Findings));
+    }
+
+    [Fact]
+    public async Task Root_answering_one_check_not_given_passes_that_check_only_and_the_other_still_waits_for_root()
+    {
+        using var rig = new Rig(@"{ ""checks"": [ { ""name"": ""reader"", ""role"": ""reader"" }, { ""name"": ""second"", ""role"": ""reader"" } ] }");
+        var (run, commit) = await Submitted(rig);
+        await rig.Delivery.LookAsync(Bound);
+
+        rig.Reviews.Give("root", new Said(Outcome.Pass, null), commit, "reader");
+        await rig.UntilFact(run, f => f is Requested { Requirement: "second" });
+
+        Assert.Equal(["root", "root"], rig.Reviews.Asked);   // the second is root's own question, never the first's answer
+        Assert.Equal((Step.Prove, "requirement:second"), (rig.Delivery.Judge(run).Step, rig.Delivery.Judge(run).On));
     }
 
     [Theory]
