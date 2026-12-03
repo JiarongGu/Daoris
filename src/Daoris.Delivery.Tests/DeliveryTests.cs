@@ -12,6 +12,16 @@ public class DeliveryTests
     static CancellationToken Bound => Rig.Bound;
 
     [Fact]
+    public void A_second_land_for_the_same_session_is_refused_and_never_resets_what_the_run_folded()
+    {
+        var t = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
+        var candidate = new Candidate("abcdef0123", "tree", "change");
+        var run = RunState.Of([(t, new Land("r", "main")), (t.AddMinutes(1), new Submitted(candidate)), (t.AddMinutes(2), new Land("r", "other"))], _ => null);
+
+        Assert.Equal(("main", candidate.Commit), (run.Land.Line, run.Candidate?.Commit));
+    }
+
+    [Fact]
     public async Task A_candidate_with_no_requirement_lands_and_the_copy_stays_the_sessions_to_return()
     {
         using var rig = new Rig(max: 2);

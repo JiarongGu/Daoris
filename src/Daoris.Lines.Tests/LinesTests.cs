@@ -82,6 +82,58 @@ public class LinesTests
     }
 
     [Fact]
+    public async Task A_session_whose_first_part_cannot_open_for_want_of_an_account_is_not_exited_and_its_builder_opens_once_an_account_is_ready()
+    {
+        using var world = new World(max: 1);
+        world.Accounts.Switch(world.A, false);   // no account is ready at its start
+        var session = await world.Quest("Add b", "stub:wait");
+        var began = world.Clock.Now;
+
+        await world.Lines.StartPart(session, World.Id).WaitAsync(TimeSpan.FromSeconds(30));
+        await world.Until(session, f => f.OfType<Waits>().Any(), "the line waits to be placed");
+
+        Assert.Contains((session, World.Id), world.Work.Open());   // given up by nobody: the line's own timer is the one retry
+        world.Accounts.Switch(world.A, true);
+        await world.UntilDue(session, began + Line.Backoff(1));
+        world.Clock.Now = began + Line.Backoff(1);
+        await world.Until(session, f => f.OfType<PartOpened>().Any(), "the builder opens");
+        Assert.Contains((session, World.Id), world.Work.Open());
+    }
+
+    [Fact]
+    public async Task A_restarted_home_holds_no_line_for_a_session_that_exited_and_does_not_resume_its_log()
+    {
+        using var world = new World(max: 1);
+        var line = await world.Start("Add b", "stub:hold");   // the first turn is held until `release` exists
+        await world.Until(line, f => f.OfType<PartOpened>().Any(), "the part opened");
+        await world.Work.ExitAsync(line, null, "not wanted", Bound);   // the ledger says it is over; the line's log does not yet
+
+        world.Reopen();
+
+        Assert.Throws<ArgumentException>(() => world.Lines.Facts(line));   // the ledger is asked once: no line is held, none is resumed
+    }
+
+    [Fact]
+    public async Task A_say_the_builder_left_open_is_withdrawn_when_the_landing_is_seen_while_the_quests_close_still_waits()
+    {
+        using var world = new World(max: 1);
+        var close = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        world.Work.HoldExit = close.Task;   // the close under the line's lock does not return
+        var line = await world.Start("Add b", "stub:build b.txt feature");
+        await world.Until(line, f => f.OfType<Submitted>().Any(), "the builder's commit submitted");
+        Assert.Equal("told", await world.Spy.Started.Last().Tools.Single(t => t.Name == "say").Handler(new Dictionary<string, string> { ["words"] = "done, I think" }, Bound));
+        var said = world.Questions(line).Single();
+
+        await world.Delivery.LookAsync(Bound);
+        await world.Until(line, f => f.OfType<LandedOn>().Any(), "the landing seen");
+        Assert.Equal("withdrawn by its asker", (await world.Work.HeardAsync(said, Bound).WaitAsync(TimeSpan.FromSeconds(20))).Words);   // a wait that must end: a hang is the failure
+        Assert.DoesNotContain(world.Facts(line), f => f is Closed);
+
+        close.SetResult();
+        await world.Until(line, f => f.OfType<Closed>().Any(), "the line closed");
+    }
+
+    [Fact]
     public async Task A_session_that_exited_is_not_started_and_no_line_or_copy_is_made_for_it()
     {
         using var world = new World(max: 1);

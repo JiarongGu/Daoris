@@ -164,11 +164,13 @@ public class FlowTests
     public async Task A_part_ends_when_its_line_lands_and_an_ask_it_left_open_is_withdrawn_and_none_is_raised_after()
     {
         using var world = new World();
+        var landing = await new Daoris.Kernel.Leases(new Daoris.Kernel.FileStore(world.Scratch.Sub("leases")), world.Clock).TakeAsync("land.r.main", 1, "someone else", "landing", "other", Bound);   // the run waits for its line: delivery asks for the land at once, and would land before the say raises its question
         var line = await world.Start("Add b", "stub:build b.txt feature");
         await world.Until(line, f => f.OfType<Settled>().Any(), "the first turn's end");
         await world.Lines.SayAsync(line, """stub:ask Bash {"command":"rm -rf out"}""", Level.Ordinary, world.Actors.Owner, Bound);
         var card = await World.RowWhere(world.WorkRows("question"), r => r.Kind == "question" && r.State == RowState.NeedsYou);
 
+        await landing.DisposeAsync();
         await world.Delivery.LookAsync(Bound);   // the run lands the commit while the ask waits
         await World.RowWhere(world.WorkRows("question"), r => r.Id == card.Id && r.State == RowState.Off);   // withdrawn
         await world.Until(line, f => f.OfType<PartEnded>().Any(), "the part ended");

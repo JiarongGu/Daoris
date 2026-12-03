@@ -508,6 +508,20 @@ public class ProveTests
         Assert.Equal((Step.Prove, "requirement:second"), (rig.Delivery.Judge(run).Step, rig.Delivery.Judge(run).On));
     }
 
+    [Fact]
+    public async Task A_check_of_a_run_is_read_by_a_session_of_its_own_whatever_the_unit_is_told_of_the_runs_makers()
+    {
+        using var rig = new Rig(Reader, reader: "stub-quiet", files: Brief("PASS"));
+        await rig.SignIn("a");
+        rig.MakerIds = null;   // the session is the run's id: no list of makers is needed to know it
+        rig.Open();
+        var (run, _) = await Submitted(rig);
+        await rig.Delivery.LookAsync(Bound);
+
+        Assert.Single(rig.Spy.Started);
+        Assert.Contains(rig.Requests(run), r => r.State.End?.Outcome == Outcome.Pass);
+    }
+
     [Theory]
     [InlineData(false)]   // the reader answers from a session that made the work
     [InlineData(true)]   // the makers are not known: no reader starts
