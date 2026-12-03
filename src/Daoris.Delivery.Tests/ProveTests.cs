@@ -182,6 +182,19 @@ public class ProveTests
     }
 
     [Fact]
+    public async Task A_decision_that_changes_from_the_owners_to_a_deny_during_the_proof_never_lands_and_is_asked_for_again_to_be_recorded()
+    {
+        using var rig = new Rig(Gates(), files: Files);
+        (rig.Answerers.Owner, rig.Answerers.Then) = (true, IAnswerers.Denied);   // the act starts on "owner"; the rule is a deny by the time the gates have run
+        var (run, _) = await Submitted(rig);
+        await rig.Delivery.LookAsync(Bound).WaitAsync(TimeSpan.FromSeconds(30));
+        Assert.Equal(Step.Stopped, rig.Delivery.Judge(run).Step);
+        Assert.Empty(rig.All(run).OfType<Landed>());
+        Assert.DoesNotContain(IAnswerers.Denied, rig.Answerers.Asked);   // no holder of "deny" is asked
+        Assert.Equal(2, rig.Answerers.Recorded);   // at the act's start and where the deny was found; the gate writes the one fact
+    }
+
+    [Fact]
     public async Task A_readers_RED_returns_its_findings_and_the_requirement_row_says_who_read_and_which_tier()
     {
         using var rig = new Rig(Readers("\"stub-quiet\""), files: [.. Files, ("AGENTS.md", "stub:twice PASS too soon|  RED the loop never ends")]);

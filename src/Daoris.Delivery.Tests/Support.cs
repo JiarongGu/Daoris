@@ -379,11 +379,18 @@ sealed class FakeAnswerers : IAnswerers
 
     public int Recorded { get; private set; }
 
+    /// <summary>What the policy says from the second look on, once a decision was asked for.</summary>
+    public string? Then { get; set; }
+
+    bool flipped;
+
     public string? Reviewer(RepoId repo, string line, IReadOnlyList<string> paths, string? once = null)
     {
         OwnerPaths = paths;
         if (once is not null) Recorded++;
-        return Owner ? "owner" : Role;
+        var now = Owner ? "owner" : Role;
+        if (once is not null && Then is not null && !flipped) { flipped = true; (Owner, Role) = (false, Then); }   // a rule changed after the first decision
+        return now;
     }
 
 }

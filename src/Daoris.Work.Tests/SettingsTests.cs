@@ -241,6 +241,21 @@ public class SettingsTests
     }
 
     [Fact]
+    public async Task An_old_policy_file_is_shown_as_unreadable_saying_the_next_write_replaces_it_and_the_starting_rules_are_not_listed_as_standing()
+    {
+        using var s = new Scratch();
+        File.WriteAllText(System.IO.Path.Combine(s.Path, "policy.json"), """{"revision":3,"statements":[]}""");
+        using var work = s.Work();
+        var settings = work.Rows.Single(r => r.Kind == "setting");
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+        var seen = new List<Row>();
+        try { await foreach (var change in settings.Watch(deadline.Token)) if (change is Upserted u) seen.Add(u.Row); }
+        catch (OperationCanceledException) { }
+        Assert.Equal("work.setting.policy.unreadable.old", Assert.Single(seen, r => r.Id == "policy/unreadable").Detail!.Words!.Key);
+        Assert.DoesNotContain(seen, r => r.Kind == "rule" || r.Id.StartsWith("policy/land", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task A_rule_of_an_act_naming_a_role_says_that_role_on_its_row_and_the_acts_own_row_does_not_read_none_where_a_role_scoped_rule_decides_for_that_role()
     {
         using var s = new Scratch();

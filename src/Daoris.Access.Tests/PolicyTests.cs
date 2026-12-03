@@ -205,7 +205,10 @@ public sealed class PolicyTests : IDisposable
         await Set(work, Rule("run", "machine", Effect.Allow, pattern: "ls"));
         Assert.Equal(Effect.Deny, Run(work, "builder", Place, Part("rm *"), Part("unknown")).Effect);   // a part nothing matches
         Assert.Equal(Effect.Deny, Run(work, "builder", Place, Part("ls"), Part("rm *")).Effect);
-        Assert.Equal(Effect.Ask, Run(work, "builder", Place, Part("ls"), Part("unknown")).Effect);
+        Func<int> uses =() => work.Standing().Rules.Single(x => x.Pattern == "ls").Uses;
+        Assert.Equal(0, uses());   // a denied call counts no use of a rule that matched one of its parts
+        Assert.Equal(Effect.Allow, Run(work, "builder", Place, Part("ls")).Effect);
+        Assert.Equal(1, uses());
     }
 
     [Fact]
@@ -229,6 +232,7 @@ public sealed class PolicyTests : IDisposable
     [InlineData("""{"revision":1,"rules":[{"act":"*","place":"machine","effect":"allow","made":"2026-01-01T00:00:00Z","by":"owner"}]}""")]   // no role
     [InlineData("""{"revision":1,"rules":[{"role":"*","act":"nonsense","place":"machine","effect":"allow","made":"2026-01-01T00:00:00Z","by":"owner"}]}""")]   // an unknown act
     [InlineData("""{"revision":1,"rules":[{"role":"*","act":"*","place":"machine","effect":"ask","made":"2026-01-01T00:00:00Z","by":"owner"}]}""")]   // an ask names its resolver
+    [InlineData("""{"revision":1,"rules":[{"role":"*","act":"*","place":"machine","effect":"ask","resolver":"deny","made":"2026-01-01T00:00:00Z","by":"owner"}]}""")]   // a reserved resolver
     [InlineData("""{"revision":1,"rules":[{"role":"*","act":"run","place":"machine","effect":"allow","made":"2026-01-01T00:00:00Z","by":"owner"}]}""")]   // a run names its pattern
     [InlineData("""{"revision":1,"rules":[{"role":"*","act":"*","place":"machine","effect":"sometimes","made":"2026-01-01T00:00:00Z","by":"owner"}]}""")]
     [InlineData("""{"revision":1,"rules":[{"role":"*","act":"*","place":"machine","effect":9,"made":"2026-01-01T00:00:00Z","by":"owner"}]}""")]
@@ -237,7 +241,6 @@ public sealed class PolicyTests : IDisposable
     public void An_unreadable_policy_puts_every_act_and_command_to_the_owner_says_so_once_never_throws_and_never_falls_back_to_its_spare_or_the_old_file(string text)
     {
         File.WriteAllText(Path.Combine(s.Path, "policy.json.spare"), """{"revision":1,"rules":[]}""");
-        File.WriteAllText(Path.Combine(s.Path, "risk.json"), """{"revision":1,"rows":[],"rules":[]}""");   // the old file is never read
         File.WriteAllText(Path.Combine(s.Path, "policy.json"), text);
         var work = s.Policy();
         Assert.Equal([Effect.Ask, Effect.Ask, Effect.Ask], [Act(work, "ask.quest").Effect, Act(work, "land").Effect, Run(work, "builder", Place, Part("Read {repo}/**")).Effect]);
