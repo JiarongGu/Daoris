@@ -70,6 +70,20 @@ public class PortTests
     }
 
     [Fact]
+    public async Task A_landing_a_rule_of_the_builder_role_makes_the_owners_is_asked_of_the_owner_the_question_carrying_the_role_so_its_recheck_reads_the_same_call_and_a_recheck_is_one_decided_fact()
+    {
+        using var s = new Scratch();
+        var work = s.Work();
+        var answerers = new Answerers(work, Made(work, r => $"machine/ws/{r.Value}"));
+        await work.Access.SetAsync(new Rule("builder", "land", null, "machine/ws/gamma", null, Effect.Ask, Gate.Owner, default, ""), work.Actors.Owner, Ct);
+        Assert.Equal("owner", answerers.Reviewer(new RepoId("gamma"), "main", ["a.cs"], once: "r9/c9"));
+        Assert.Equal("owner", answerers.Reviewer(new RepoId("gamma"), "main", ["a.cs"], once: "r9/c9"));   // a recheck, a retry
+        Assert.Equal(1, Directory.GetFiles(s.Path, "decided.jsonl", SearchOption.AllDirectories).SelectMany(File.ReadAllLines).Count(l => l.Contains("\"type\":\"decided\"")));
+        var asked = work.QuestionOf((await answerers.AskAsync(new RunId("r9"), new RepoId("gamma"), "c9c9c9c", "owner", "no answerer is ready", Ct))!)!;   // the re-check at the question: not refused as no owner's
+        Assert.Equal(("builder", true), (asked.Asked.Principal, asked.Asked.ToOwner));
+    }
+
+    [Fact]
     public async Task A_landing_is_the_owners_where_the_policy_says_so_and_only_there_and_their_requirement_is_put_to_them_at_once()
     {
         using var s = new Scratch();
@@ -81,7 +95,9 @@ public class PortTests
 
         Assert.Equal(("owner", null), (answerers.Reviewer(new RepoId("alpha"), "main", ["a.cs"]), answerers.Reviewer(new RepoId("beta"), "main", ["a.cs"])));
         await work.Access.SetAsync(new Rule("builder", "land", null, "machine/ws/beta", null, Effect.Deny, null, default, ""), work.Actors.Owner, Ct);   // a rule of a role for a landing, and a deny
-        Assert.Equal((IAnswerers.Denied, 1), (answerers.Reviewer(new RepoId("beta"), "main", ["a.cs"], record: true), Directory.GetFiles(s.Path, "rules.jsonl", SearchOption.AllDirectories).Sum(f => File.ReadAllLines(f).Count(l => l.Contains("\"type\":\"decided\"")))));   // decided once, where it is recorded
+        Assert.Equal(IAnswerers.Denied, answerers.Reviewer(new RepoId("beta"), "main", ["a.cs"], once: "r1/c1"));
+        Assert.Equal(IAnswerers.Denied, answerers.Reviewer(new RepoId("beta"), "main", ["a.cs"], once: "r1/c1"));   // acted on again: the same decision
+        Assert.Equal(1, Directory.GetFiles(s.Path, "decided.jsonl", SearchOption.AllDirectories).SelectMany(File.ReadAllLines).Count(l => l.Contains("\"type\":\"decided\"")));
         await work.Access.RemoveAsync("builder", "land", null, "machine/ws/beta", null, work.Actors.Owner, Ct);
         var asked = work.QuestionOf((await answerers.AskAsync(new RunId("r1"), new RepoId("alpha"), "c0ffee1", "owner", "no answerer is ready", Ct))!)!;
         Assert.Equal(("owner", true, "land", "machine/ws/alpha"), (asked.Held, asked.Asked.ToOwner, asked.Asked.ActKind, asked.Asked.Place));   // never vacant for a day first

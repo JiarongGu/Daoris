@@ -239,4 +239,24 @@ public class SettingsTests
         Assert.Null((await settings.PressAsync(new Press(rule.Id, "remove", null, rule.Version, work.Actors.Owner), Ct)).Refusal);
         Assert.Null(Asked("npm run lint").Rule);
     }
+
+    [Fact]
+    public async Task A_rule_of_an_act_naming_a_role_says_that_role_on_its_row_and_the_acts_own_row_does_not_read_none_where_a_role_scoped_rule_decides_for_that_role()
+    {
+        using var s = new Scratch();
+        using var work = s.Work();
+        var settings = work.Rows.Single(r => r.Kind == "setting");
+        await work.Access.SetAsync(new Rule("builder", "land", null, "machine", null, Effect.Deny, null, default, ""), work.Actors.Owner, Ct);
+        var act = await Shown(settings, "policy/land");
+        Assert.Equal(("deny", "work.setting.policy.source.role"), (act.Class, act.Detail!.Words!.Key));   // the strictest a role meets, said with its role
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var roles = new List<string>();
+        await foreach (var change in settings.Watch(deadline.Token))
+        {
+            if (change is Upserted { Row: { Kind: "rule" } r } && r.Title.Words is { Key: "work.rule.of" or "work.rule.of.paths" } w) roles.Add(w.Parts!["role"].Key);
+            if (roles.Count >= 4) break;
+        }
+        Assert.Equal(3, roles.Count(k => k == "work.rule.anyrole"));   // the starting rules for any role
+        Assert.Single(roles, k => k != "work.rule.anyrole");   // the builder's, by its own words
+    }
 }

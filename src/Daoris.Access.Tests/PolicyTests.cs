@@ -176,13 +176,52 @@ public sealed class PolicyTests : IDisposable
     }
 
     [Fact]
-    public void An_old_policy_file_holds_no_rules_and_the_home_starts_from_the_starting_rules_and_what_it_granted_is_asked_again()
+    public async Task An_old_policy_file_is_unreadable_so_every_call_goes_to_the_owner_never_loosened_to_the_starting_rules_until_root_writes_and_that_write_makes_the_starting_rules_real()
     {
-        File.WriteAllText(Path.Combine(s.Path, "policy.json"), """{"revision":3,"statements":[{"principal":"builder","action":"npm *","resource":"machine","effect":"allow","made":"2026-01-01T00:00:00Z","by":"owner"}]}""");
+        var old = """{"revision":3,"statements":[{"principal":"*","action":"daoris:line.land","resource":"machine","effect":"owner","made":"2026-01-01T00:00:00Z","by":"owner"}]}""";
+        File.WriteAllText(Path.Combine(s.Path, "policy.json"), old);
         var work = s.Policy();
-        Assert.Equal(Gate.Owner, Run(work, "builder", Place, Part("npm *")).Resolver);   // the grown allow is gone
-        Assert.Equal(Effect.Allow, Run(work, "builder", Place, Part("Read {repo}/**")).Effect);   // the starting rules stand
-        Assert.True(work.Standing().Readable);
+        var land = Act(work, "land", Place, null, "a.cs");   // the starting rules would pass it
+        Assert.Equal((Effect.Ask, Gate.Owner, Decision.Unreadable), (land.Effect, land.Resolver, land.Reason));
+        Assert.Equal(Gate.Owner, Run(work, "builder", Place, Part("Read {repo}/**")).Resolver);
+        Assert.Equal(1, Said(s, "policy.unreadable"));
+        Assert.True(work.Standing().Readable);   // root may see and write it
+        Run(work, "builder", Place, Part("Read {repo}/**"));
+        Assert.Equal(old, File.ReadAllText(Path.Combine(s.Path, "policy.json")));   // a use never overwrites it
+
+        await Set(work, Rule("ask.quest", "machine/x", Effect.Deny));   // root's first write: the starting rules plus this
+        Assert.Equal(Effect.Allow, Act(work, "land", Place, null, "a.cs").Effect);
+        Assert.Equal(Effect.Allow, Run(work, "builder", Place, Part("Read {repo}/**")).Effect);
+        Assert.Equal(Effect.Deny, Act(work, "ask.quest", "machine/x").Effect);
+        Assert.Contains(Rules(s), r => (string)r["act"]! == "land" && r["paths"] is not null);
+        Assert.Equal(1, Said(s, "policy.restored"));
+    }
+
+    [Fact]
+    public async Task A_denied_part_denies_a_compound_command_whatever_the_other_parts_match_or_miss()
+    {
+        var work = s.Policy();
+        await Set(work, Rule("run", "machine", Effect.Deny, pattern: "rm *"));
+        await Set(work, Rule("run", "machine", Effect.Allow, pattern: "ls"));
+        Assert.Equal(Effect.Deny, Run(work, "builder", Place, Part("rm *"), Part("unknown")).Effect);   // a part nothing matches
+        Assert.Equal(Effect.Deny, Run(work, "builder", Place, Part("ls"), Part("rm *")).Effect);
+        Assert.Equal(Effect.Ask, Run(work, "builder", Place, Part("ls"), Part("unknown")).Effect);
+    }
+
+    [Fact]
+    public async Task A_decision_acted_on_again_under_the_same_subject_and_rule_is_one_fact_and_a_changed_rule_or_a_new_subject_is_another_and_decided_facts_stay_out_of_the_rules_log()
+    {
+        var work = s.Policy();
+        await Set(work, Rule("land", "machine", Effect.Ask, "supervisor"));
+        var call = Call.Of("land", Place, "line:l", "builder", ["a.cs"]);
+        work.Decide(call, "run1/c1");
+        work.Decide(call, "run1/c1");   // a recheck, a retry, a conflict answered
+        Assert.Single(Decided(s));
+        work.Decide(call, "run1/c2");
+        await Set(work, Rule("land", "machine", Effect.Ask));
+        work.Decide(call, "run1/c2");
+        Assert.Equal(["run1/c1", "run1/c2", "run1/c2"], Decided(s).Select(f => (string)f["verdict"]!["subject"]!));
+        Assert.DoesNotContain(File.ReadAllLines(Path.Combine(s.Path, "rules.jsonl")), l => l.Contains("\"type\":\"decided\""));
     }
 
     [Theory]
@@ -207,7 +246,7 @@ public sealed class PolicyTests : IDisposable
         Assert.Equal(Effect.Allow, Act(work, "ask.quest").Effect);   // mended by hand: read at once
         Assert.Equal(1, Said(s, "policy.restored"));
         File.Delete(Path.Combine(s.Path, "policy.json"));
-        Assert.Equal(Effect.Ask, Act(s.Policy(), "work.done").Effect);   // a spare without its policy is not the policy either
+        Assert.Equal(Decision.Unreadable, Act(s.Policy(), "ask.quest").Reason);   // a spare without its policy is not the policy either
     }
 
     [Fact]
@@ -249,7 +288,7 @@ public sealed class PolicyTests : IDisposable
         foreach (var bad in new[]
         {
             made with { Act = "nonsense" }, made with { Role = " " }, made with { Place = " " },
-            made with { Resolver = null }, made with { Effect = (Effect)7 }, made with { Paths = ["a"], Act = "ask.quest" }, made with { Act = "run" }, Rule("run", "machine", Effect.Ask, pattern: " "),
+            made with { Resolver = null }, made with { Resolver = "deny" }, made with { Resolver = "allow" }, made with { Effect = (Effect)7 }, made with { Paths = ["a"], Act = "ask.quest" }, made with { Act = "run" }, Rule("run", "machine", Effect.Ask, pattern: " "),
         })
             await Assert.ThrowsAsync<AccessRefusedException>(() => work.SetAsync(bad, s.Owner, Ct));
     }
@@ -272,11 +311,10 @@ public sealed class PolicyTests : IDisposable
 
     static List<JsonNode> Rules(Scratch s) => [.. JsonNode.Parse(File.ReadAllText(Path.Combine(s.Path, "policy.json")))!["rules"]!.AsArray().Select(r => r!)];
 
-    static List<JsonNode> Facts(Scratch s, string prefix = "rule.") =>
-        [.. File.ReadAllLines(Path.Combine(s.Path, "rules.jsonl")).Select(l => JsonNode.Parse(l)!["fact"]!).Where(f => ((string)f["type"]!).StartsWith(prefix, StringComparison.Ordinal))];
+    static List<JsonNode> Facts(Scratch s, string prefix = "rule.", string log = "rules") =>
+        File.Exists(Path.Combine(s.Path, log + ".jsonl")) ? [.. File.ReadAllLines(Path.Combine(s.Path, log + ".jsonl")).Select(l => JsonNode.Parse(l)!["fact"]!).Where(f => ((string)f["type"]!).StartsWith(prefix, StringComparison.Ordinal))] : [];
 
-    static List<JsonNode> Decided(Scratch s) => Facts(s, "decided");
+    static List<JsonNode> Decided(Scratch s) => Facts(s, "decided", "decided");
 
-    static int Said(Scratch s, string type) =>
-        File.Exists(Path.Combine(s.Path, "rules.jsonl")) ? File.ReadAllLines(Path.Combine(s.Path, "rules.jsonl")).Count(l => l.Contains($"\"type\":\"{type}\"")) : 0;
+    static int Said(Scratch s, string type) => Facts(s, type, type == "decided" ? "decided" : "rules").Count;
 }

@@ -379,10 +379,10 @@ sealed class FakeAnswerers : IAnswerers
 
     public int Recorded { get; private set; }
 
-    public string? Reviewer(RepoId repo, string line, IReadOnlyList<string> paths, bool record = false)
+    public string? Reviewer(RepoId repo, string line, IReadOnlyList<string> paths, string? once = null)
     {
         OwnerPaths = paths;
-        if (record) Recorded++;
+        if (once is not null) Recorded++;
         return Owner ? "owner" : Role;
     }
 
