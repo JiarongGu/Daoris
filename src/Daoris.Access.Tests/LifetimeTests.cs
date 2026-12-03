@@ -68,7 +68,7 @@ public sealed class LifetimeTests : IDisposable
 
         open.Remove("s-1");   // the reader says it closed: nothing was told to the gate
         Assert.Equal([Effect.Ask, Effect.Allow, Effect.Ask], [Configure(gate, "s-1").Effect, Configure(gate, "s-2").Effect, Ran("s-1").Effect]);
-        Assert.Equal((["s-2"], 0), (gate.Standing().Rules.Where(r => r.Session is not null).Select(r => r.Session).ToList(), Facts("rules", "rule.expired")));   // no exit sweeps it
+        Assert.Equal("s-2, 0", string.Join(", ", gate.Standing().Rules.Select(r => r.Session).OfType<string>().Append($"{Facts("rules", "rule.expired")}")));   // only the open session's rule stands, and no exit swept the other
         await gate.SetAsync(Allow("assistant", Acts.Configure, "machine/other"), s.Root, Ct);
         Assert.Equal(2, Facts("rules", "rule.expired"));   // the one write path sweeps both
     }
