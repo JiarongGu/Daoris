@@ -79,7 +79,6 @@ public class TransientTests
     {
         using var world = new World();
         var quest = await world.Quest("Add b", "Only think about it.");
-        await world.Work.TakeAsync(quest, "lines", Bound);
         await world.Delivery.StartAsync(quest, World.Id, Bound);
         var taken = world.RunFacts(quest).OfType<Taken>().Single();
         var copy = new CopyLease(taken.CopyId, World.Id, quest.Value, taken.CopyPath);

@@ -65,24 +65,24 @@ sealed class WatchedDelivery(IDelivery inner) : IDelivery, IDisposable
     public IRowSource Rows => inner.Rows;
 }
 
-/// <summary>The real work, except that a close can be made to fail once.</summary>
+/// <summary>The real work, except that an exit can be made to fail once.</summary>
 sealed class FlakyWork(IWork inner) : IWork
 {
-    public bool FailNextClose;
-    /// <summary>While set, a close waits for it: the slow call a landing makes under its line's lock.</summary>
-    public Task? HoldClose;
+    public bool FailNextExit;
+    /// <summary>While set, an exit waits for it: the slow call a landing makes under its line's lock.</summary>
+    public Task? HoldExit;
 
-    public async Task CloseAsync(SessionId quest, Closing closing, CancellationToken ct)
+    public async Task ExitAsync(SessionId session, string? landed, string? reason, CancellationToken ct)
     {
-        if (HoldClose is { } hold) await hold.WaitAsync(ct);
-        if (FailNextClose) { FailNextClose = false; throw new IOException("the close failed once"); }
-        await inner.CloseAsync(quest, closing, ct);
+        if (HoldExit is { } hold) await hold.WaitAsync(ct);
+        if (FailNextExit) { FailNextExit = false; throw new IOException("the close failed once"); }
+        await inner.ExitAsync(session, landed, reason, ct);
     }
 
-    public Task<AskId> AskAsync(string words, IReadOnlyList<Requirement> requirements, CancellationToken ct) => inner.AskAsync(words, requirements, ct);
-    public Task<SessionId> PublishAsync(AskId ask, RepoId repo, string title, string brief, CancellationToken ct) => inner.PublishAsync(ask, repo, title, brief, ct);
-    public (string Title, string Brief, string Ask) QuestOf(SessionId quest) => inner.QuestOf(quest);
-    public Task<bool> TakeAsync(SessionId quest, string taker, CancellationToken ct) => inner.TakeAsync(quest, taker, ct);
+    public Task<SaidId> SayAsync(string words, Actor by, CancellationToken ct) => inner.SayAsync(words, by, ct);
+    public Task<SessionId> OpenAsync(SaidId said, RepoId repo, string title, string brief, CancellationToken ct) => inner.OpenAsync(said, repo, title, brief, ct);
+    public (string Title, string Brief, string Said) QuestOf(SessionId session) => inner.QuestOf(session);
+    public IReadOnlyList<(SessionId Session, RepoId Repo)> Open() => inner.Open();
     public Task<Asked> AskAsync(Question question, Actor asker, CancellationToken ct) => inner.AskAsync(question, asker, ct);
     public long QuestionsEarlier(string subject) => inner.QuestionsEarlier(subject);
     public event Action? EarlierChanged { add => inner.EarlierChanged += value; remove => inner.EarlierChanged -= value; }
@@ -93,7 +93,7 @@ sealed class FlakyWork(IWork inner) : IWork
     public Task<PanelAnswer> PanelAsync(Question question, Actor asker, CancellationToken ct) => inner.PanelAsync(question, asker, ct);
     public SessionId? PartOf(SessionId from, RepoId repo, string title) => inner.PartOf(from, repo, title);
     public IReadOnlyList<(SessionId Part, string Repo, string Title)> PartsOf(SessionId from) => inner.PartsOf(from);
-    public Task<SessionId> AskPartAsync(SessionId from, RepoId repo, string title, string brief, string taker, CancellationToken ct) => inner.AskPartAsync(from, repo, title, brief, taker, ct);
+    public Task<SessionId> AskPartAsync(SessionId from, RepoId repo, string title, string brief, CancellationToken ct) => inner.AskPartAsync(from, repo, title, brief, ct);
     public Task<Reply> ReplyAsync(SessionId part, CancellationToken ct) => inner.ReplyAsync(part, ct);
     public IReadOnlyList<IRowSource> Rows => inner.Rows;
 }
@@ -248,11 +248,11 @@ sealed class World : IDisposable
     public IReadOnlyList<RunFact> RunFacts(SessionId run) =>
         [.. new FactLog<RunFact>(Path.Combine(Scratch.Sub("runs"), "landings"), run.Value, Clock).Read().Select(e => e.Fact)];
 
-    /// <summary>An ask, published as a quest.</summary>
+    /// <summary>Words said and opened as a session.</summary>
     public async Task<SessionId> Quest(string title, string brief, string ask = "Add a file.")
     {
-        var asked = await Work.AskAsync(ask, [new Requirement("a file is added", null)], Bound);
-        return await Work.PublishAsync(asked, Id, title, brief, Bound);
+        var said = await Work.SayAsync(ask, Actors.Owner, Bound);
+        return await Work.OpenAsync(said, Id, title, brief, Bound);
     }
 
     public async Task<SessionId> Start(string title, string brief) => await Lines.StartAsync(await Quest(title, brief), Id, Bound);

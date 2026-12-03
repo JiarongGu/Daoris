@@ -7,7 +7,6 @@ namespace Daoris.Work.Tests;
 public class IntakeTests
 {
     static readonly CancellationToken Ct = CancellationToken.None;
-    static readonly IReadOnlyList<Requirement> Requirements = [new Requirement("a note is added", null)];
 
     static Scratch Cast(string cast = """{"role":"intake","place":"machine","agent":"claude","account":"any"}""")
     {
@@ -28,7 +27,7 @@ public class IntakeTests
         var inquirer = ScriptedInquirer.Says(Pieces(("r", "Note in r")));
         await using var running = new Running(work, inquirer, clock);
 
-        await new Intake(work, clock).AskAsync("add a note", Requirements, new RepoId("r"),
+        await new Intake(work, clock).AskAsync("add a note", work.Actors.Owner, new RepoId("r"),
             new Dictionary<string, string> { ["s"] = "/repos/second", ["r"] = "/repos/first" }, Ct);
         await Rows.Of(work, "quest", 1);   // the intake's answer published its piece
         var rows = await Rows.Of(work, "question", 2);
@@ -53,7 +52,7 @@ public class IntakeTests
         var timers = work.Bus.RunAsync(stop.Token);   // no holder runs: only the test answers
         var routed = new TaskCompletionSource();   // the intake hands the quests on once it has routed an answer
         using var intake = new Intake(work, clock, (_, _) => { routed.TrySetResult(); return Task.CompletedTask; });
-        await intake.AskAsync("add a note", Requirements, new RepoId("r"), new Dictionary<string, string> { ["r"] = "/repos/first", ["s"] = "/repos/second" }, Ct);
+        await intake.AskAsync("add a note", work.Actors.Owner, new RepoId("r"), new Dictionary<string, string> { ["r"] = "/repos/first", ["s"] = "/repos/second" }, Ct);
         var routing = new QuestionId(work.Bus.Journal().Single(p => p.Kind == "question.asked@1").Subject);
         await work.BindAsync(routing);
 
@@ -83,7 +82,7 @@ public class IntakeTests
         await work.Access.SetAsync(new Daoris.Access.Rule("reader", Acts.Answer, null, "machine", null, Daoris.Access.Effect.Allow, null, default, ""), work.Actors.Owner, Ct);
         var routed = new TaskCompletionSource();   // the intake hands the quests on once it has routed an answer
         using var intake = new Intake(work, clock, (_, _) => { routed.TrySetResult(); return Task.CompletedTask; });
-        await intake.AskAsync("add a note", Requirements, new RepoId("r"), new Dictionary<string, string> { ["r"] = "/repos/first", ["s"] = "/repos/second" }, Ct);
+        await intake.AskAsync("add a note", work.Actors.Owner, new RepoId("r"), new Dictionary<string, string> { ["r"] = "/repos/first", ["s"] = "/repos/second" }, Ct);
         var routing = new QuestionId(work.Bus.Journal().Single(p => p.Kind == "question.asked@1").Subject);
         await work.BindAsync(routing);
 
@@ -105,7 +104,7 @@ public class IntakeTests
         await work.Access.SetAsync(new Daoris.Access.Rule("*", "ask.part", null, "machine", null, Daoris.Access.Effect.Deny, null, default, ""), work.Actors.Owner, Ct);
         var routed = new TaskCompletionSource();   // the intake hands the quests on once it has routed an answer
         using var intake = new Intake(work, clock, (_, _) => { routed.TrySetResult(); return Task.CompletedTask; });
-        await intake.AskAsync("add a note", Requirements, new RepoId("r"), new Dictionary<string, string> { ["r"] = "/repos/first", ["s"] = "/repos/second" }, Ct);
+        await intake.AskAsync("add a note", work.Actors.Owner, new RepoId("r"), new Dictionary<string, string> { ["r"] = "/repos/first", ["s"] = "/repos/second" }, Ct);
         var routing = new QuestionId(work.Bus.Journal().Single(p => p.Kind == "question.asked@1").Subject);
         await work.BindAsync(routing);
 
@@ -123,7 +122,7 @@ public class IntakeTests
         using var s = Cast();
         var work = s.Work(new FakeClock());
 
-        await new Intake(work, new FakeClock()).AskAsync("add a note", Requirements, new RepoId("r"), new Dictionary<string, string> { ["r"] = "/repos/first" }, Ct);
+        await new Intake(work, new FakeClock()).AskAsync("add a note", work.Actors.Owner, new RepoId("r"), new Dictionary<string, string> { ["r"] = "/repos/first" }, Ct);
 
         Assert.Equal(RowState.Waiting, (await Rows.Of(work, "ask", 1)).Values.Single().State);
     }
@@ -136,10 +135,10 @@ public class IntakeTests
         var work = s.Work(clock);
         var inquirer = ScriptedInquirer.Says(Pieces(("r", "Add the note"), ("r", "Add the note"), ("r", "Fresh")));
         await using var running = new Running(work, inquirer, clock);
-        var earlier = await work.AskAsync("earlier", Requirements, Ct);
-        await work.PublishAsync(earlier, new RepoId("r"), "add the note", "an open quest of the same title", Ct);
+        var earlier = await work.SayAsync("earlier", work.Actors.Owner, Ct);
+        await work.OpenAsync(earlier, new RepoId("r"), "add the note", "an open quest of the same title", Ct);
 
-        await new Intake(work, clock).AskAsync("add a note", Requirements, new RepoId("r"),
+        await new Intake(work, clock).AskAsync("add a note", work.Actors.Owner, new RepoId("r"),
             new Dictionary<string, string> { ["r"] = "/repos/first", ["s"] = "/repos/second" }, Ct);
 
         var titles = (await Rows.Of(work, "quest", 4)).Values.Select(r => r.Title.Authored!.Trim().ToLowerInvariant()).ToList();
@@ -156,12 +155,12 @@ public class IntakeTests
         var timers = work.Bus.RunAsync(stop.Token);   // no holder runs: only the test answers
         var registered = new Dictionary<string, string> { ["r"] = "/repos/first", ["s"] = "/repos/second" };
 
-        Assert.Empty(await new Intake(work, clock).AskAsync("add a note", Requirements, new RepoId("r"), registered, Ct).WaitAsync(TimeSpan.FromSeconds(20)));
+        Assert.Empty(await new Intake(work, clock).AskAsync("add a note", work.Actors.Owner, new RepoId("r"), registered, Ct).WaitAsync(TimeSpan.FromSeconds(20)));
         var asked = work.Bus.Journal().Single(p => p.Kind == "question.asked@1").Subject;
         await work.AnswerAsync(new QuestionId(asked), Outcome.Pass, Pieces(("r", "Note in r")), work.Actors.Owner, Ct);
         Assert.Equal("Note in r", Assert.Single(await Rows.Of(work, "quest", 1)).Value.Title.Authored);
 
-        Assert.Empty(await new Intake(work, clock).AskAsync("fix the docs" + string.Concat(Enumerable.Repeat(" carefully", 12)), Requirements, new RepoId("r"), registered, Ct).WaitAsync(TimeSpan.FromSeconds(20)));
+        Assert.Empty(await new Intake(work, clock).AskAsync("fix the docs" + string.Concat(Enumerable.Repeat(" carefully", 12)), work.Actors.Owner, new RepoId("r"), registered, Ct).WaitAsync(TimeSpan.FromSeconds(20)));
         clock.Now += TimeSpan.FromMinutes(31);   // nobody answers it by its deadline
         var quests = await Rows.Of(work, "quest", 2);
         Assert.Equal((true, "修复 " + new string('页', 37) + "…"), (quests.Values.Any(q => q.Title.Authored == "fix the docs" + string.Concat(Enumerable.Repeat(" carefully", 6)) + "…"), Intake.Titled("修复 " + new string('页', 60))));   // a long first line is cut at a word and says so, a wide one by its width, never at an early space
@@ -179,7 +178,7 @@ public class IntakeTests
         var timers = work.Bus.RunAsync(stop.Token);
         var routed = new TaskCompletionSource();
         var intake = new Intake(work, clock, (_, _) => { routed.TrySetResult(); return Task.CompletedTask; });
-        await intake.AskAsync("add a note", Requirements, new RepoId("r"), new Dictionary<string, string> { ["r"] = "/repos/first", ["s"] = "/repos/second" }, Ct);
+        await intake.AskAsync("add a note", work.Actors.Owner, new RepoId("r"), new Dictionary<string, string> { ["r"] = "/repos/first", ["s"] = "/repos/second" }, Ct);
         var routing = new QuestionId(work.Bus.Journal().Single(p => p.Kind == "question.asked@1").Subject);
         await work.BindAsync(routing);
         await work.AnswerAsync(routing, Outcome.Pass, Pieces(("s", "Note in s"), ("s", "Index in s")), work.Holder(), Ct);
@@ -216,7 +215,7 @@ public class IntakeTests
             heard.TrySetResult();
             return Task.CompletedTask;
         });
-        await intake.AskAsync("add a note", Requirements, new RepoId("r"), new Dictionary<string, string> { ["r"] = "/repos/first" }, Ct);
+        await intake.AskAsync("add a note", work.Actors.Owner, new RepoId("r"), new Dictionary<string, string> { ["r"] = "/repos/first" }, Ct);
         var asked = work.Bus.Journal().Single(p => p.Kind == "question.asked@1").Subject;
         var parked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         work.Bus.ParkedChanged += () => { if (work.Bus.Parked.Any(p => p.Subject == asked)) parked.TrySetResult(); };

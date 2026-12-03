@@ -3,7 +3,7 @@ using Xunit;
 
 namespace Daoris.Views.Tests;
 
-/// <summary>The ask's page: the owner's words, the requirements with each quest's proof, a lane for each repository, what waits on what across the lanes, and the rail
+/// <summary>The ask's page: the owner's words, a session for each repository, what waits on what across the lanes, and the rail
 /// reused with its Progress and Changes cards grouped by repository. Views chooses, groups and words; the units' rows carry every state.</summary>
 public class AskPlaceTests
 {
@@ -18,14 +18,11 @@ public class AskPlaceTests
         R("ask/a1", "ask", 0, RowState.Working, title: Text.Written("export it and say so"), detail: Text.Of("work.ask.progress"), figures: new Dictionary<string, long> { ["questions-earlier"] = 4 }, children: ["quest/q1", "quest/q2", "quest/q3"]),
         R("ask/a0", "ask", -60, RowState.Done, title: Text.Written("an older ask")),
         R("quest/q1", "quest", 1, RowState.Working, @class: "api", title: Text.Written("Add export")),
-        R("quest/q2", "quest", 2, RowState.Waiting, @class: "docs", title: Text.Written("Add docs"), waits: Text.Of("work.waits.taker")),
+        R("quest/q2", "quest", 2, RowState.Working, @class: "docs", title: Text.Written("Add docs")),
         R("quest/q3", "quest", -10, RowState.Working, @class: "api", title: Text.Written("Add tests")),   // published last, moved first
         R("line/q1", "line", 3, RowState.Working, subject: "q1", detail: Text.Of("line.detail")),
         R("run-1", "run", 4, RowState.Waiting, Shape.Run, "q1", title: Text.Of("delivery.run.title"), detail: Text.Of("delivery.run.commit"), waits: Text.Of("delivery.waits.lease"), children: ["run-1/checks"]),
         R("run-1/checks", "requirement", 4, RowState.Done, Shape.Requirement, "q1", "check"),
-        R("need/a1/0", "need", 0, RowState.Working, Shape.Need, "a1", children: ["proof/a1/0/q1", "proof/a1/0/q2"]),
-        R("proof/a1/0/q1", "proof", 5, RowState.Done, subject: "q1", @class: "api"),
-        R("proof/a1/0/q2", "proof", 6, RowState.Waiting, subject: "q2", @class: "docs"),
         R("run-2/wait", "wait", 7, RowState.Waiting, subject: "q2", @class: "q1"),
         R("run-3/wait", "wait", 8, RowState.Waiting, subject: "q2", @class: "q-elsewhere"),
         R("c1", "change", 5, subject: "q1", @class: "commit"),
@@ -40,18 +37,16 @@ public class AskPlaceTests
     static Section Section(Layout page, string id) => page.Regions.SelectMany(r => r.Sections).Single(s => s.Id == id);
 
     [Fact]
-    public void The_page_holds_the_owners_words_then_each_requirement_with_the_proofs_under_it_and_a_proof_opens_the_line_that_gave_it_where_there_is_one()
+    public void The_page_holds_the_owners_words_then_the_sessions_by_repository_and_what_waits_on_what_and_no_requirements()
     {
         var page = Page(Rows());
 
         Assert.True(Places.Exists("ask/a1"));
-        Assert.Equal(["section/ask", "section/words", "section/needs", "section/lanes", "section/waits"], page.Regions.Single(r => r.Id == "region/main").Sections.Select(s => s.Id));
+        Assert.Equal(["section/ask", "section/words", "section/lanes", "section/waits"], page.Regions.Single(r => r.Id == "region/main").Sections.Select(s => s.Id));
         var words = Extra(page, "words/a1");
         Assert.Equal((Shape.SaidOwner, "export it and say so"), (words.Shape, words.Title.Authored));
         var earlier = Extra(page, Section(page, "section/ask").Members[^1]).Title.Words!;   // the questions about the ask no row shows, counted under its header
         Assert.Equal(("views.questions.earlier", "4"), (earlier.Key, earlier.Args!["count"]));
-        Assert.Equal(["need/a1/0"], Section(page, "section/needs").Members);
-        Assert.Equal(("session/q1", null), (Extra(page, "proof/a1/0/q1").Opens, Extra(page, "proof/a1/0/q2").Opens));
     }
 
     [Fact]
@@ -69,7 +64,7 @@ public class AskPlaceTests
         var over = Extra(closed, "lane/q1");   // a closed lane drops the line's detail and evidence and takes the quest's
         Assert.Equal((RowState.Done, null, null, Noon.AddMinutes(1), "session/q1"), (over.State, over.Detail, over.WaitsOn, over.Since, over.Opens));
         var bare = Extra(page, "lane/q2");   // no line yet: the quest's own state and wait, nothing to open, no run
-        Assert.Equal((RowState.Waiting, "work.waits.taker", null, 0), (bare.State, bare.WaitsOn!.Words!.Key, bare.Opens, bare.Children.Count));
+        Assert.Equal((RowState.Working, null, null, 0), (bare.State, bare.WaitsOn, bare.Opens, bare.Children.Count));
     }
 
     [Fact]

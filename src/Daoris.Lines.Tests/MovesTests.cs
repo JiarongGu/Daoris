@@ -158,7 +158,6 @@ public class MovesTests
     {
         using var world = new World(max: 1);
         var quest = await world.Quest("Add b", "stub:build b.txt feature");
-        await world.Work.TakeAsync(quest, "lines", Bound);   // what the start did before it died: took the quest, started the run, wrote the line's first fact
         await world.Delivery.StartAsync(quest, World.Id, Bound);
         var taken = world.RunFacts(quest).OfType<Taken>().Single();
         var copy = new CopyLease(taken.CopyId, World.Id, quest.Value, taken.CopyPath);

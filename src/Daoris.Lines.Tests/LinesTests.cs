@@ -50,11 +50,22 @@ public class LinesTests
     }
 
     [Fact]
+    public async Task A_session_that_exited_is_not_started_and_no_line_or_copy_is_made_for_it()
+    {
+        using var world = new World(max: 1);
+        var session = await world.Quest("Add b", "stub:wait");
+        await world.Work.ExitAsync(session, null, "not wanted", Bound);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => world.Lines.StartAsync(session, World.Id, Bound));
+        Assert.Throws<ArgumentException>(() => world.Lines.Facts(session));
+        await world.Copies.TakeAsync(new CopyRequest(World.Id, "next", "main", "test"), Bound);   // the one copy this repository may hold was never taken
+    }
+
+    [Fact]
     public async Task An_ask_becomes_a_quest_and_a_line_the_builder_commits_the_run_lands_it_returns_the_copy_and_the_quest_is_done()
     {
         using var world = new World(max: 1);
         var quest = await world.Quest("Add b", "stub:build b.txt feature");
-        Assert.True(await world.Work.TakeAsync(quest, "lines", Bound));   // a host that ended between its take and its line: the line starts now
         var line = await world.Lines.StartAsync(quest, World.Id, Bound);
         Assert.Equal(line, await world.Lines.StartAsync(quest, World.Id, Bound));   // heard again: nothing more starts
 
@@ -169,7 +180,7 @@ public class LinesTests
     public async Task A_failure_closing_the_quest_is_a_wait_its_timer_retries_a_minute_later_and_the_run_is_watched_on()
     {
         using var world = new World();
-        world.Work.FailNextClose = true;
+        world.Work.FailNextExit = true;
         var quest = await world.Quest("Add b", "stub:build b.txt feature");
         var line = await world.Lines.StartAsync(quest, World.Id, Bound);
         await world.Until(line, f => f.OfType<Submitted>().Any(), "the commit submitted");

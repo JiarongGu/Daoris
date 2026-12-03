@@ -12,30 +12,30 @@ public class PartTests
     static async Task<(Work Work, SessionId Asker)> Asker(Scratch s)
     {
         var work = s.Work();
-        var ask = await work.AskAsync("Make the thing", [new Requirement("it works", null)], Ct);
-        return (work, await work.PublishAsync(ask, Alpha, "the thing", "build it", Ct));
+        var said = await work.SayAsync("Make the thing", work.Actors.Owner, Ct);
+        return (work, await work.OpenAsync(said, Alpha, "the thing", "build it", Ct));
     }
 
     [Fact]
-    public async Task A_part_is_a_taken_quest_of_the_askers_ask_with_one_open_request_of_its_own_kind_asked_again_it_is_the_same_and_its_close_is_the_reply_with_the_landed_reference_or_the_reason()
+    public async Task A_part_is_a_session_of_the_askers_ask_with_one_open_request_of_its_own_kind_asked_again_it_is_the_same_and_its_close_is_the_reply_with_the_landed_reference_or_the_reason()
     {
         using var s = new Scratch();
         var (work, asker) = await Asker(s);
 
-        var part = await work.AskPartAsync(asker, Beta, "the api", "add it", "lines", Ct);
-        Assert.Equal(part, await work.AskPartAsync(asker, Beta, " The API ", "again", "lines", Ct));
+        var part = await work.AskPartAsync(asker, Beta, "the api", "add it", Ct);
+        Assert.Equal(part, await work.AskPartAsync(asker, Beta, " The API ", "again", Ct));
         Assert.Equal(part, work.PartOf(asker, Beta, "the api"));
-        Assert.Equal([(part, Beta)], work.Held("lines"));   // taken as it is published: a start cut short is found at the next host
+        Assert.Contains((part, Beta), work.Open());   // open from the write on: a start cut short is found at the next host
         var request = work.Bus.Find("part", part.Value)!;
         Assert.Null(request.End);
         Assert.Single(work.Bus.Unended());   // asked again opened nothing
 
-        await work.CloseAsync(part, new Closing.Done(new BoundWitness(part, "main", "abc123", Landing.Landed)), Ct);
+        await work.ExitAsync(part, "main@abc123", null, Ct);
         var reply = await work.ReplyAsync(part, Ct);
         Assert.Equal((Outcome.Pass, "main@abc123"), (reply.Outcome, reply.Evidence));
 
-        var declined = await work.AskPartAsync(asker, Gamma, "the docs", "write them", "lines", Ct);
-        await work.CloseAsync(declined, new Closing.Declined("nobody can review it"), Ct);
+        var declined = await work.AskPartAsync(asker, Gamma, "the docs", "write them", Ct);
+        await work.ExitAsync(declined, null, "nobody can review it", Ct);
         var gaveUp = await work.ReplyAsync(declined, Ct);
         Assert.Equal(Outcome.Refused, gaveUp.Outcome);
         Assert.Null(gaveUp.Evidence);
@@ -47,8 +47,8 @@ public class PartTests
     {
         using var s = new Scratch();
         var (work, asker) = await Asker(s);
-        var beta = await work.AskPartAsync(asker, Beta, "the api", "add it", "lines", Ct);
-        var gamma = await work.AskPartAsync(beta, Gamma, "the store", "add it", "lines", Ct);
+        var beta = await work.AskPartAsync(asker, Beta, "the api", "add it", Ct);
+        var gamma = await work.AskPartAsync(beta, Gamma, "the store", "add it", Ct);
 
         var open = work.Bus.Unended().Count;
         string Refusal(SessionId from, RepoId repo, string title) => Assert.Throws<WorkRefusedException>(() => work.PartOf(from, repo, title)).Reason.Key;
@@ -59,23 +59,22 @@ public class PartTests
         Assert.Equal(open, work.Bus.Unended().Count);   // a refusal opened no request
     }
 
-    static BoundWitness Landed(SessionId part, string tip = "abc123") => new(part, "main", tip, Landing.Landed);
 
     [Fact]
     public async Task A_kill_between_the_quest_and_its_request_is_mended_when_the_reply_is_awaited_and_a_close_cut_short_after_the_ledger_is_finished_by_its_retry()
     {
         using var s = new Scratch();
         var (work, asker) = await Asker(s);
-        var killed = await new Ledger(s.Path, new FakeClock()).PublishAsync(null, "beta", "the api", "x", Ct, asker, "lines");   // the quest was written, its request never opened
+        var killed = await new Ledger(s.Path, new FakeClock()).OpenAsync(null, "beta", "the api", "x", Ct, asker);   // the session was written, its request never opened
         var again = s.Work();
         var waiting = again.ReplyAsync(killed, Ct);
-        await again.CloseAsync(killed, new Closing.Done(Landed(killed)), Ct);
+        await again.ExitAsync(killed, "main@abc123", null, Ct);
         Assert.Equal("main@abc123", (await waiting.WaitAsync(TimeSpan.FromSeconds(30))).Evidence);
 
-        var part = await work.AskPartAsync(asker, Gamma, "the store", "x", "lines", Ct);
-        await new Ledger(s.Path, new FakeClock()).CloseAsync(part, new Closing.Done(Landed(part, "def456")), Ct);   // the ledger closed, the request still open
+        var part = await work.AskPartAsync(asker, Gamma, "the store", "x", Ct);
+        await new Ledger(s.Path, new FakeClock()).ExitAsync(part, "main@def456", null, Ct);   // the ledger closed, the request still open
         var restarted = s.Work();
-        await restarted.CloseAsync(part, new Closing.Done(Landed(part, "def456")), Ct);   // the retry finishes it
+        await restarted.ExitAsync(part, "main@def456", null, Ct);   // the retry finishes it
         Assert.Equal("main@def456", (await restarted.ReplyAsync(part, Ct)).Evidence);
     }
 
@@ -84,12 +83,12 @@ public class PartTests
     {
         using var s = new Scratch();
         var (work, asker) = await Asker(s);
-        var part = await work.AskPartAsync(asker, Beta, "the api", "x", "lines", Ct);
-        await new Ledger(s.Path, new FakeClock()).CloseAsync(part, new Closing.Done(Landed(part)), Ct);   // landed, and the kill came before the request ended
+        var part = await work.AskPartAsync(asker, Beta, "the api", "x", Ct);
+        await new Ledger(s.Path, new FakeClock()).ExitAsync(part, "main@abc123", null, Ct);   // landed, and the kill came before the request ended
         var restarted = s.Work();
-        var key = (await Assert.ThrowsAsync<WorkRefusedException>(() => restarted.CloseAsync(part, new Closing.Declined("stopped"), Ct))).Reason.Key;
+        var key = (await Assert.ThrowsAsync<WorkRefusedException>(() => restarted.ExitAsync(part, null, "stopped", Ct))).Reason.Key;
         Assert.Equal("work.refused.closed", key);   // the owner's stop is not the landing's close
-        await restarted.CloseAsync(part, new Closing.Done(Landed(part)), Ct);   // the same close is its retry
+        await restarted.ExitAsync(part, "main@abc123", null, Ct);   // the same close is its retry
         Assert.Equal("main@abc123", (await restarted.ReplyAsync(part, Ct)).Evidence);
     }
 
@@ -98,13 +97,13 @@ public class PartTests
     {
         using var s = new Scratch();
         var (work, asker) = await Asker(s);
-        var part = await work.AskPartAsync(asker, Beta, "the api", "x", "lines", Ct);
+        var part = await work.AskPartAsync(asker, Beta, "the api", "x", Ct);
         work.Bus.End(work.Bus.Find("part", part.Value)!.Id, Outcome.TimedOut, "no answer came by its deadline", work.Actors.Owner);
 
         Assert.Equal(Outcome.TimedOut, (await work.ReplyAsync(part, Ct)).Outcome);
         var next = work.ReplyAsync(part, Ct);   // the part may still be running: its next reply is awaited
         Assert.False(next.IsCompleted);
-        await work.CloseAsync(part, new Closing.Done(Landed(part)), Ct);
+        await work.ExitAsync(part, "main@abc123", null, Ct);
         Assert.Equal("main@abc123", (await next.WaitAsync(TimeSpan.FromSeconds(30))).Evidence);
     }
 }

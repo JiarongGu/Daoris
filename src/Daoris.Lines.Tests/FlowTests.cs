@@ -182,7 +182,7 @@ public class FlowTests
     {
         using var world = new World();
         var close = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        world.Work.HoldClose = close.Task;   // the quest's close, the first slow call under the lock, does not return
+        world.Work.HoldExit = close.Task;   // the quest's close, the first slow call under the lock, does not return
         var line = await world.Start("Add b", "stub:build b.txt feature");
         await world.Until(line, f => f.OfType<Settled>().Any(), "the first turn's end");
         await world.Lines.SayAsync(line, """stub:ask Bash {"command":"rm -rf out"}""", Level.Ordinary, world.Actors.Owner, Bound);

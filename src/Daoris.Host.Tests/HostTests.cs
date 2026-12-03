@@ -249,6 +249,27 @@ public class HostTests
     }
 
     [Fact]
+    public async Task A_session_opened_in_the_ledger_that_nobody_took_and_has_no_log_is_started_when_the_host_is_served_and_lands()
+    {
+        using var home = new Home();
+        var repo = home.NewRepo();
+        var host = await home.ServeAsync();
+        await SetUp(home, repo);
+        host.Crash();   // the host ended between its words and any start
+        var at = DateTimeOffset.UtcNow.ToString("O");
+        File.WriteAllLines(Path.Combine(home.Folder, "work", "ledger.jsonl"),
+        [
+            $$$"""{"seq":1,"at":"{{{at}}}","fact":{"type":"said","said":"a-0001","words":"Add b.txt","by":"owner"}}""",
+            $$$"""{"seq":2,"at":"{{{at}}}","fact":{"type":"opened","session":"s-00000001","said":"a-0001","repo":"r","title":"Add b.txt","brief":"stub:build b.txt feature"}}""",
+        ]);
+
+        await home.ServeAsync();
+
+        await home.UntilAsync("the unstarted session done", QuestDone, "rows");
+        Assert.Equal("feature", File.ReadAllText(Path.Combine(repo.Folder, "b.txt")));
+    }
+
+    [Fact]
     public async Task A_fact_its_subscriber_cannot_take_is_one_stalled_row_and_the_host_serves_on()
     {
         using var home = new Home();

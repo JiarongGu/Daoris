@@ -262,8 +262,8 @@ public class PermissionTests
         var row = await World.RowWhere(world.WorkRows("quest"), r => r.Title.Authored == "Docs");
         var part = new SessionId(row.Id["quest/".Length..]);
         Assert.Contains($"quest/{line.Value}", (await World.RowWhere(world.WorkRows("ask"), r => r.Children.Contains(row.Id))).Children);   // a lane of the asker's ask: the asks page shows it
-        Assert.Equal(RowState.Working, row.State);   // taken for the lines as it is asked
-        Assert.Contains("a file is added", row.Detail!.Authored);   // the ask's requirements ride its brief
+        Assert.Equal(RowState.Working, row.State);   // open as it is asked: no one takes it
+        Assert.Equal("stub:hold", row.Detail!.Authored);   // the brief is the builder's own words, nothing of an ask's requirements added
 
         // The part's own builder, in its own line, asks back into the asker's repository: refused, nothing asked.
         await World.RowWhere(world.Lines.Rows, r => r.Kind == "part" && r.Id.Contains(part.Value, StringComparison.Ordinal));   // its line is open
@@ -274,7 +274,7 @@ public class PermissionTests
         Assert.DoesNotContain(world.Facts(line).OfType<Said>(), s => s.Key?.StartsWith("heard.part/", StringComparison.Ordinal) == true);   // nothing landed yet
 
         world.Reopen();   // the host ends with the part still open; the reply is written to the host that starts
-        await world.Work.CloseAsync(part, new Closing.Done(new BoundWitness(part, "main", "abc123", Landing.Landed)), World.Bound);
+        await world.Work.ExitAsync(part, "main@abc123", null, World.Bound);
         await world.Until(line, f => f.OfType<Said>().Any(s => s.Key == $"heard.part/{part.Value}"), "the part's reply as a word");
         var word = world.Facts(line).OfType<Said>().Single(s => s.Key == $"heard.part/{part.Value}");
         Assert.Contains("main@abc123", word.Words);
@@ -320,7 +320,7 @@ public class PermissionTests
         world.Delivery.StartFails.Enqueue(new IOException("a fifth, never asked for"));
         await tool.Handler(new Dictionary<string, string> { ["repository"] = "other", ["title"] = "Docs", ["brief"] = "stub:hold" }, World.Bound);
         var docs = new SessionId((await World.RowWhere(world.WorkRows("quest"), r => r.Title.Authored == "Docs")).Id["quest/".Length..]);
-        world.Work.FailNextClose = true;   // the decline's own close fails once
+        world.Work.FailNextExit = true;   // the decline's own close fails once
         for (var i = 1; i <= 4; i++)
         {
             await world.Delivery.Failures.WaitAsync(World.Bound);
@@ -340,9 +340,9 @@ public class PermissionTests
     {
         using var world = new World();
         var (line, _, _) = await Open(world);
-        var part = await world.Work.AskPartAsync(new SessionId(line.Value), new RepoId("other"), "Docs", "x", Lines.Taker, World.Bound);   // asked, and the kill came before the call was written
+        var part = await world.Work.AskPartAsync(new SessionId(line.Value), new RepoId("other"), "Docs", "x", World.Bound);   // asked, and the kill came before the call was written
         world.Reopen();
-        await world.Work.CloseAsync(part, new Closing.Done(new BoundWitness(part, "main", "abc123", Landing.Landed)), World.Bound);
+        await world.Work.ExitAsync(part, "main@abc123", null, World.Bound);
         await world.Until(line, f => f.OfType<Said>().Any(s => s.Key == $"heard.part/{part.Value}" && s.Words.Contains("main@abc123")), "the part's reply as a word");
     }
 
