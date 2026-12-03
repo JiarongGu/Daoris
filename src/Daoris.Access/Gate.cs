@@ -7,8 +7,8 @@ namespace Daoris.Access;
 /// <summary>The policy: its rules (none written: the starting rules) and the revision of its last change.</summary>
 sealed record PolicyFile(int Revision, IReadOnlyList<Rule>? Rules);
 /// <summary>One decision as the ledger keeps it: who called (role, actor), the act, the place and paths, what was decided, by which resolver and rule, and why.</summary>
-sealed record Verdict(string? Role, string Actor, string Act, string Place, IReadOnlyList<string>? Paths, Effect Effect, string? Resolver, string Reason, string? Rule, string? Subject = null);
-/// <summary>The log of the rules (`rules.jsonl`): `rule.made`, `rule.changed` and `rule.removed` with who wrote it and the old and the new rule (what tidying and Undo read),
+sealed record Verdict(string? Role, string Actor, string Act, string Place, IReadOnlyList<string>? Paths, Effect Effect, string? Resolver, string Reason, string? Rule, string? Subject = null, string? Session = null, DateTimeOffset? Until = null);
+/// <summary>The log of the rules (`rules.jsonl`): `rule.made`, `rule.changed` and `rule.removed` with who wrote it, `rule.expired` (a rule whose time or session ended, swept at the next write: no `by`) and the old and the new rule (what tidying and Undo read),
 /// and `policy.unreadable` and `policy.restored`; the decisions are `decided` facts in `decided.jsonl`, a log of their own (D396).</summary>
 sealed record PolicyFact(string Type, Rule? Old = null, Rule? New = null, string? By = null, int Revision = 0, Verdict? Verdict = null);
 
@@ -79,7 +79,13 @@ public sealed class Gate : IPermits
     static bool Seated(Actor by) => by.Kind == ActorKind.Root;   // the principal attribute the decisions read: the seat's actor is unrestricted, and no rule binds it
 
     public bool Holds(Actor by, string act, string place = "machine") =>
-        Seated(by) || by.Role is { } role && Acts.Held.Contains(act) && Readable() is { } file && Held(role, act, place, RulesOf(file)).Effect == Effect.Allow;
+        Seated(by) || by.Role is { } role && Acts.Held.Contains(act) && Readable() is { } file && Held(role, act, place, Alive(RulesOf(file), by.Session, clock.Now)).Effect == Effect.Allow;
+
+    /// <summary>The rules in force for a session at an instant (29-lifetimes): those whose end is not past and which are every session's or this one's; `ended` leaves the time out, to read what a call had before a rule ended. Every list the gate decides on is made through it.</summary>
+    static IReadOnlyList<Rule> Alive(IReadOnlyList<Rule> rules, string? session, DateTimeOffset now, bool ended = false) =>
+        [.. rules.Where(s => (ended || s.Until is not { } end || end > now) && (s.Session is null || s.Session == session))];
+
+    static DateTimeOffset Ends(Rule rule) => rule.Until ?? DateTimeOffset.MaxValue;
 
     /// <summary>A held act, decided as any is: a rule of the role (or `*`) at a place covering this one that denies it denies it (a deny of `*` too), one that allows it allows it, else root is asked.</summary>
     static Decision Held(string? role, string act, string place, IReadOnlyList<Rule> rules)
@@ -96,16 +102,16 @@ public sealed class Gate : IPermits
     Refusal? Unbound(Actor by, Rule? old, Rule? made, IReadOnlyList<Rule> rules, bool granted = false)
     {
         var rule = made ?? old!;
-        bool Unrestricted(string act) => Seated(by) || Clear(by.Role, act, rule.Place, rules);   // the seat's actor by its attribute; a role where it holds the act and no rule of its role or `*` is stricter there or below
-        if (!granted && !Unrestricted(Acts.Grant)) return Refusal.Permission;
+        bool Unrestricted(string act, IReadOnlyList<Rule> held) => Seated(by) || Clear(by.Role, act, rule.Place, held);   // the seat's actor by its attribute; a role where it holds the act and no rule of its role or `*` is stricter there or below
+        if (!granted && !Unrestricted(Acts.Grant, rules)) return Refusal.Permission;   // what was written stands after its `grant` goes: every rule in force counts
         if (Tightens(old, made)) return null;
-        return Unrestricted(rule.Act) ? null : Refusal.Wider;
+        return Unrestricted(rule.Act, [.. rules.Where(s => Ends(s) >= Ends(rule))]) ? null : Refusal.Wider;   // a hold hands on only what ends no later than it does
     }
 
     static bool Tightens(Rule? old, Rule? made) =>
         made is null ? old?.Effect == Effect.Allow
         : old is null ? made.Effect == Effect.Deny || made.Effect == Effect.Ask && made.Resolver == Root
-        : Rank(made) > Rank(old) || Rank(made) == Rank(old) && made.Resolver == old.Resolver;   // no change loosens nothing
+        : Rank(made) > Rank(old) || Rank(made) == Rank(old) && made.Resolver == old.Resolver && Ends(made) <= Ends(old);   // no change loosens nothing; a later or removed end does
 
     /// <summary>Whether the role holds the act at the place and no rule of its role or `*` is stricter than allow for it there or below.</summary>
     static bool Clear(string? role, string act, string place, IReadOnlyList<Rule> rules) =>
@@ -114,7 +120,7 @@ public sealed class Gate : IPermits
 
     /// <summary>Why `by` may not write this rule now, as a write would be judged (null: it may); what the answer of a card that writes a rule is held to before it stands.</summary>
     public Refusal? WhyNot(Actor by, Rule rule) =>
-        (Readable() is { } file ? RulesOf(file) : []) is var rules && Unbound(by, rules.FirstOrDefault(s => Key(s) == Key(rule)), rule, rules) is { } refused ? Readable() is null ? Refusal.Unreadable : refused : null;
+        (Readable() is { } file ? Alive(RulesOf(file), null, clock.Now) : []) is var rules && Unbound(by, rules.FirstOrDefault(s => Key(s) == Key(rule)), rule, rules) is { } refused ? Readable() is null ? Refusal.Unreadable : refused : null;
 
     /// <summary>How strict a rule is: allow, an ask of a role, an ask of root, deny.</summary>
     static int Rank(Rule rule) => Strictness(rule.Effect, rule.Resolver);
@@ -132,13 +138,14 @@ public sealed class Gate : IPermits
     {
         var used = new List<Rule>();
         var decision = Walk(call, used);
+        if (decision.Effect != Effect.Allow) decision = decision with { Ended = EndedOf(call) };
         if (call.Act == Call.Run && decision.Effect == Effect.Allow) { foreach (var rule in used) Used(rule); return decision; }
         var key = decision.Rule is null ? null : Key(decision.Rule).Replace('\n', ' ');
         var subjectKey = $"{subject}|{key}|{decision.Effect}|{decision.Resolver}";
         lock (told)
         {
             if (subject is not null && told.Contains(subjectKey)) return decision;   // the same subject under the same rule is the one decision, acted on again
-            ledger.Append(new PolicyFact("decided", Verdict: new(call.Role, call.Actor, call.Act, call.Place, call.Paths, decision.Effect, decision.Resolver, decision.Reason, key, subject)));
+            ledger.Append(new PolicyFact("decided", Verdict: new(call.Role, call.Actor, call.Act, call.Place, call.Paths, decision.Effect, decision.Resolver, decision.Reason, key, subject, call.Session, decision.Rule?.Until)));
             if (subject is not null) told.Add(subjectKey);
         }
         return decision;
@@ -147,6 +154,17 @@ public sealed class Gate : IPermits
     /// <summary>The decision of a call by this caller: the seat's actor is allowed every act, and no rule is read against it; anyone else's is `Decide`'s.</summary>
     public Decision Decide(Actor by, Call call) => Seated(by) ? new(Effect.Allow, null, null, Decision.Matched) : Decide(call);
 
+    /// <summary>When the allow a call would have had ended, the latest end, where only rules that have ended stand between it and an allow: what a card says of an earlier grant.</summary>
+    DateTimeOffset? EndedOf(Call call)
+    {
+        var used = new List<Rule>();
+        var counted = Walk(call, used, null, true);
+        return counted.Effect == Effect.Allow ? used.Append(counted.Rule!).Where(s => s.Until is { } end && end <= clock.Now).Max(s => s.Until) : null;
+    }
+
+    /// <summary>The decision the call would get with these rules added (one of a key replaces the rule of it), written nowhere: what a card asks before it offers an allow, so none is offered that a stricter rule would leave without effect.</summary>
+    public Decision With(Call call, IReadOnlyList<Rule> candidates) => Walk(call, null, candidates);
+
     /// <summary>The same decision, written nowhere: what Settings reads to say which rule decides, and a question's re-check of the decision its asker made.</summary>
     public Decision Explain(Call call) => Walk(call, null);
 
@@ -154,13 +172,14 @@ public sealed class Gate : IPermits
     /// none does, for an act the closed list does not name (before any rule) and where the policy cannot be read. A `run` meets only rules of the act `run`, a Daoris act only the others.
     /// Every simple command of a compound must be matched; the strictest part decides the whole. A pattern or glob that overruns its time matches only a rule stricter than allow. The rules
     /// that matched a `run` are put in <paramref name="used"/>.</summary>
-    Decision Walk(Call call, List<Rule>? used)
+    Decision Walk(Call call, List<Rule>? used, IReadOnlyList<Rule>? extra = null, bool ended = false)
     {
         var run = call.Act == Call.Run;
         var held = Acts.Held.Contains(call.Act);
         if (!run && !held && !Kinds.Contains(call.Act)) return new(Effect.Ask, Root, null, Decision.Unknown);
-        var rules = Readable() is { } file ? RulesOf(file) : null;
+        var rules = Readable() is { } file ? Alive(RulesOf(file), call.Session, clock.Now, ended) : null;
         if (rules is null) return new(Effect.Ask, Root, null, Decision.Unreadable);
+        if (extra is not null) rules = [.. rules.Where(s => extra.All(c => Key(c) != Key(s))), .. extra];
         if (held) return Held(call.Role, call.Act, call.Place, rules);
         var here = rules.Where(s => (s.Act == Call.Run) == run && (s.Role == Star || s.Role == call.Role) && Under(call.Place, s.Place)).ToList();
         if (!run) return Decided(here.Where(s => s.Act == Star || s.Act == call.Act).Where(s => Fits(s, call.Paths)).MaxBy(Rank));
@@ -203,11 +222,11 @@ public sealed class Gate : IPermits
     public (int Revision, IReadOnlyList<Rule> Rules, bool Readable, bool Old) Standing()
     {
         var (file, readable, old) = Load();
-        return (file.Revision, readable ? Counted(RulesOf(file)) : [], readable, old);   // Old: a file of the old shape, unreadable, which root's next write replaces
+        return (file.Revision, readable ? Counted([.. RulesOf(file).Where(s => s.Until is not { } end || end > clock.Now)]) : [], readable, old);   // Old: a file of the old shape, unreadable, which root's next write replaces
     }
 
-    /// <summary>A rule's identity: its role, act, pattern, place and paths. Writing the same key again replaces the rule.</summary>
-    public static string Key(Rule s) => string.Join('\n', [s.Role, s.Act, s.Pattern ?? "", s.Place, .. s.Paths ?? []]);
+    /// <summary>A rule's identity: its role, act, pattern, place, session and paths (its end is no part of it: a second grant of a key replaces the first). Writing the same key again replaces the rule.</summary>
+    public static string Key(Rule s) => string.Join('\n', [s.Role, s.Act, s.Pattern ?? "", s.Place, s.Session ?? "", .. s.Paths ?? []]);
 
     /// <summary>A rule's paths as the gate's globs read them: forward-slashed, with no leading `./`, none where none remain.</summary>
     public static IReadOnlyList<string>? Clean(IEnumerable<string>? paths)
@@ -222,7 +241,8 @@ public sealed class Gate : IPermits
         s is { Role.Length: > 0, Act.Length: > 0, Place.Length: > 0, By.Length: > 0 }
         && Enum.IsDefined(s.Effect) && (s.Effect == Effect.Ask) == !string.IsNullOrWhiteSpace(s.Resolver) && s.Resolver?.Trim() is not ("deny" or "allow")   // those two are the words of an effect, never of a resolver
         && (s.Act == Call.Run) == !string.IsNullOrWhiteSpace(s.Pattern) && (s.Act is Call.Run or Star || Kinds.Contains(s.Act) || Acts.Held.Contains(s.Act)) && !(s.Effect == Effect.Ask && Acts.Held.Contains(s.Act))
-        && (s.Paths ?? []).All(g => !string.IsNullOrWhiteSpace(g)) && (s.Paths is not { Count: > 0 } || s.Act == Call.Land);
+        && (s.Paths ?? []).All(g => !string.IsNullOrWhiteSpace(g)) && (s.Paths is not { Count: > 0 } || s.Act == Call.Land)
+        && (s.Effect == Effect.Allow || s.Until is null && s.Session is null) && s.Session is not { Length: 0 };   // only an allow may end: a restriction that lapsed would be a loosening nobody pressed
 
     /// <summary>What root may write: a valid rule in its clean form. Only a landing's rule names files, only a `run` rule a pattern.</summary>
     static Rule Admitted(Rule s)
@@ -250,7 +270,9 @@ public sealed class Gate : IPermits
         {
             var (file, readable, replaceable) = Load();
             if (!readable && !replaceable) throw new AccessRefusedException(Refusal.Unreadable, "the policy cannot be read");
-            var all = RulesOf(file);
+            var every = RulesOf(file);
+            var dead = every.Where(s => s.Until is { } end && end <= clock.Now).ToList();   // swept with this write
+            var all = every.Except(dead).ToList();
             var stored = old is null ? null : all.FirstOrDefault(s => Key(s) == Key(old)) ?? throw new AccessRefusedException(Refusal.Gone, "the rule is gone");
             var made = make(stored) is { } wanted ? Admitted(wanted) : null;
             var rest = all.Where(s => (stored is null || Key(s) != Key(stored)) && (made is null || Key(s) != Key(made))).ToList();
@@ -258,11 +280,26 @@ public sealed class Gate : IPermits
             if (stored is not null) changes.Add((stored, made is not null && Key(made) == Key(stored) ? made : null));
             if (made is not null && (stored is null || Key(made) != Key(stored))) changes.Add((all.FirstOrDefault(s => Key(s) == Key(made)), made));
             foreach (var (was, now) in changes)
-                if (Unbound(by, was, now, all, granted) is { } refused) throw new AccessRefusedException(refused, refused == Refusal.Wider ? (now ?? was)!.Role : $"no permission for {Acts.Grant} at {(now ?? was)!.Place}");
+                if (Unbound(by, was, now, Alive(all, null, clock.Now), granted) is { } refused) throw new AccessRefusedException(refused, refused == Refusal.Wider ? (now ?? was)!.Role : $"no permission for {Acts.Grant} at {(now ?? was)!.Place}");
             var replaced = stored ?? (made is null ? null : all.FirstOrDefault(s => Key(s) == Key(made)));
             lock (uses) { if (stored is null && made is not null) uses.Remove(Key(made)); else if (made is null) uses.Remove(Key(stored!)); }   // a rule written afresh or removed leaves no counted use behind
             Store(file with { Revision = file.Revision + 1, Rules = [.. rest, .. made is null ? [] : new[] { made }] });
+            foreach (var gone in dead) journal.Append(new PolicyFact("rule.expired", gone, Revision: file.Revision + 1));
             journal.Append(new PolicyFact(made is null ? "rule.removed" : replaced is null ? "rule.made" : "rule.changed", replaced, made, by.Id, file.Revision + 1));
+        }
+        Changed?.Invoke();
+    }
+
+    /// <summary>A session ended: its rules go, with every rule whose time has passed, each said by a `rule.expired` fact. Housekeeping, bound by nothing: it only takes away what the session alone made reach; again, it is nothing.</summary>
+    public async Task EndAsync(string session)
+    {
+        using (await home.LockAsync(Writing, TimeSpan.FromSeconds(30), CancellationToken.None))
+        {
+            if (Load() is not (var file, true, _) || file.Rules is not { } all) return;
+            var gone = all.Where(s => s.Session == session || s.Until is { } end && end <= clock.Now).ToList();
+            if (gone.Count == 0) return;
+            Store(file with { Revision = file.Revision + 1, Rules = [.. all.Except(gone)] });
+            foreach (var rule in gone) journal.Append(new PolicyFact("rule.expired", rule, Revision: file.Revision + 1));
         }
         Changed?.Invoke();
     }
