@@ -189,7 +189,7 @@ sealed class World : IDisposable
         var actors = new Actors(Path.Combine(Scratch.Sub("work"), "actors"), Clock);
         var work = new WorkUnit(new WorkOptions(Scratch.Sub("work"), new Bus(Path.Combine(Scratch.Sub("work"), "bus"), Clock, actors.Mint(ActorKind.Job, null, false, new ActorScope("bus"))), Clock, actors));
         Delivery = new WatchedDelivery(new DeliveryUnit(new DeliveryOptions(Copies, repo => Locate(repo.Value), Scratch.Sub("runs"),
-            new Leases(new FileStore(Scratch.Sub("leases")), Clock), Clock) { Agents = Spy, Inquirer = new AgentInquirer(Spy), Answerers = new Daoris.Work.Answerers(work, new NobodySeats(), clock: Clock) }));
+            new Leases(new FileStore(Scratch.Sub("leases")), Clock), Clock) { Inquirer = new AgentInquirer(Spy), Answerers = new Daoris.Work.Answerers(work, new NobodySeats(), clock: Clock), Seats = new BuilderCastOver(() => null, () => false, () => null, new NobodySeats(), () => ReaderAgent) }));
         // Work's bus runs its timers, and its role holders are run by Agents' inquirer over the same fleet: the composition wires the port.
         holders = new CancellationTokenSource();
         _ = Task.WhenAll(work.Bus.RunAsync(holders.Token), new HolderRunner(work, new AgentInquirer(Spy), Clock, new HolderOptions(_ => Repo.Folder)).RunAsync(holders.Token)).ContinueWith(_ => { }, TaskScheduler.Default);

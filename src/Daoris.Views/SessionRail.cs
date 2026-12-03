@@ -25,7 +25,7 @@ static class SessionRail
     static DateTimeOffset At(Row row) => row.Since ?? DateTimeOffset.MinValue;
 
     /// <summary>What one line stands at for the rail's Progress and Changes cards: its delivery run (the latest) standing for its requirements in the run's own order (the run card's rows,
-    /// joined by Subject, never copied), the commits and files it changed and the gates line that counts the gates alone. The session's rail and an ask's, by repository, read it alike.</summary>
+    /// joined by Subject, never copied), the commits and files it changed and the checks line that counts the checks of the tree alone. The session's rail and an ask's, by repository, read it alike.</summary>
     internal sealed record Standing(Row? Run, IReadOnlyList<Row> Requirements, int Done, bool Copy, IReadOnlyList<Row> Files, long Added, long Removed, Row? Checks, List<string> Changes, bool Landed);
 
     /// <summary>What the Changes card says over its rows: the figures where a copy reports (a held one, or a landed line's once its copy is returned); a line that
@@ -40,11 +40,11 @@ static class SessionRail
         IEnumerable<Row> Class(string kind, string @class) => Kind(kind).Where(r => r.Class == @class);
         var run = Kind("run").OrderByDescending(At).FirstOrDefault();
         var requirements = run is null ? [] : run.Children.Select(c => rows.FirstOrDefault(r => r.Id == c)).OfType<Row>().ToList();
-        var gates = requirements.Where(r => r.Class == "gate").ToList();
+        var measured = requirements.Where(r => r.Class == "check").ToList();
         var copy = Class("fact", "folder").Any() || Kind("change").Any();   // a held copy reports its changes; a landed line, its commit's
         var files = Class("change", "file").OrderBy(r => r.Title.Authored, StringComparer.Ordinal).ThenBy(r => r.Id, StringComparer.Ordinal).ToList();
-        var checks = gates.Count == 0 ? null : new Row($"rail/checks/{line}", "checks", 1, Count("views.rail.checks", ("done", gates.Count(g => g.State == RowState.Done)), ("total", gates.Count)), null,
-            gates.All(g => g.State == RowState.Done) ? RowState.Done : RowState.Idle, null, null, null, [], new Evidence("measured", At(run!), null), [], Shape.Fact, line);
+        var checks = measured.Count == 0 ? null : new Row($"rail/checks/{line}", "checks", 1, Count("views.rail.checks", ("done", measured.Count(g => g.State == RowState.Done)), ("total", measured.Count)), null,
+            measured.All(g => g.State == RowState.Done) ? RowState.Done : RowState.Idle, null, null, null, [], new Evidence("measured", At(run!), null), [], Shape.Fact, line);
         var changes = new List<string>([.. Ids(Class("change", "commit").OrderBy(At).ThenBy(r => r.Id, StringComparer.Ordinal)), .. Ids(files)]);
         if (checks is not null) changes.Add(checks.Id);
         changes.AddRange(Ids(Class("fact", "landed")));
@@ -52,7 +52,7 @@ static class SessionRail
             Class("fact", "landed").Any());
     }
 
-    /// <summary>The rail of an ask's page: the Progress and Changes cards, one pair for each repository (in its order), each figured from the lanes in that repository alone, plus the gates lines.</summary>
+    /// <summary>The rail of an ask's page: the Progress and Changes cards, one pair for each repository (in its order), each figured from the lanes in that repository alone, plus the checks lines.</summary>
     public static (Region Region, IReadOnlyList<Row> Extra) OfAsk(IEnumerable<IGrouping<string, string>> lanes, IReadOnlyCollection<Row> rows)
     {
         var sections = new List<Section>();

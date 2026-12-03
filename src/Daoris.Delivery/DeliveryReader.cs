@@ -1,11 +1,10 @@
 using System.Text.RegularExpressions;
-using Daoris.Agents;
 using Daoris.Copies;
 using Daoris.Kernel;
 
 namespace Daoris.Delivery;
 
-/// <summary>The reader: an agent of a family the declaration names, asked in the run's copy (Agents' inquiry: read-only, every permission
+/// <summary>The reader: the agent of the seat a role check names, asked in the run's copy (Agents' inquiry: read-only, every permission
 /// ask denied, ended at the deadline), given the change against the line and the repository's brief. What it says begins `PASS` or `RED`
 /// (then its findings); anything else is Broken. This unit reads the verdict; Agents never reads the words.</summary>
 public sealed partial class Delivery
@@ -18,8 +17,8 @@ public sealed partial class Delivery
     {
         var main = options.Locate(new RepoId(run.Taken.Repo));
         var prompt = Prompt(Candidates.Patch(main, run.Taken.Line, run.Candidate!.Commit, MaxPatch), Candidates.Brief(main, run.Taken.Line, MaxBrief));
-        var cast = options.Seats.Of("reader", new RepoId(run.Taken.Repo)) is { } row && row.Agent == who.Agent!.Value ? row : null;   // a model names one agent's own
-        var answer = await options.Inquirer!.InquireAsync(new InquiryAsk(who.Agent!.Value, null, cast?.Model, cast?.Effort, copyPath, prompt, limit), _ => Task.CompletedTask, ct);
+        var seat = who.Seat!;
+        var answer = await options.Inquirer!.InquireAsync(new InquiryAsk(seat.Agent, seat.Account == "any" ? null : seat.Account, seat.Model, seat.Effort, copyPath, prompt, limit), _ => Task.CompletedTask, ct);
         return answer.Outcome == Outcome.Pass ? Parse(answer.LastMessage.Trim(), answer.Tier) : new Result(answer.Outcome, answer.Raw, answer.Tier);
     }
 

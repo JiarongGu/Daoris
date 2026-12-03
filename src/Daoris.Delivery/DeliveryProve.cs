@@ -1,4 +1,3 @@
-using Daoris.Agents;
 using Daoris.Copies;
 using Daoris.Kernel;
 
@@ -9,10 +8,10 @@ namespace Daoris.Delivery;
 /// then the run stops; Broken is asked again after 1, 4 and 16 minutes and then counts as Refused.</summary>
 public sealed partial class Delivery
 {
-    const int DefaultGateMinutes = 15, DefaultReaderMinutes = 20;
+    const int DefaultCheckMinutes = 15, DefaultReaderMinutes = 20;
 
-    /// <summary>Who may answer a requirement: the machine's answerers, in the order they are tried. The role's holder is never in it.</summary>
-    sealed record Answerer(string Id, AgentId? Agent);
+    /// <summary>Who may answer a requirement: a declared command, or the agent of the seat a role check names (read afresh at each ask). The role's holder is never in it.</summary>
+    sealed record Answerer(string Id, Seat? Seat);
 
     /// <summary>The copy Prove works in: its own, a clean checkout at the candidate on a branch of its own, never the builder's working copy.
     /// Taken when the first ask needs it, and again if a new candidate arrives; returned when Prove is done.</summary>
@@ -111,14 +110,14 @@ public sealed partial class Delivery
     async Task<bool> AskAsync(string id, RunState run, Need need, Answerer who, Declaration declaration, ProveCopy copy, CancellationToken ct)
     {
         var requirement = need.Name;
-        var gate = declaration.Gates.FirstOrDefault(g => g.Name == requirement);
-        var span = TimeSpan.FromMinutes(gate?.Minutes ?? declaration.Readers?.Minutes ?? (gate is null ? DefaultReaderMinutes : DefaultGateMinutes));
-        // A heavy gate's time begins when its place is granted, so the ask, with its deadline, is written then.
-        await using var place = gate is null ? null : await HeavyPlaceAsync(gate, id, $"gate {gate.Name}", $"{id}:{gate.Name}", ct);
+        var check = declaration.Checks.FirstOrDefault(g => g.Name == requirement);
+        var span = TimeSpan.FromMinutes(check?.Minutes ?? (check?.Role is null ? DefaultCheckMinutes : DefaultReaderMinutes));
+        // A heavy check's time begins when its place is granted, so the ask, with its deadline, is written then.
+        await using var place = check?.Run is null ? null : await HeavyPlaceAsync(check, id, $"check {check.Name}", $"{id}:{check.Name}", ct);
         var path = await copy.PathAsync(run.Candidate!.Commit, ct);
         Append(id, new Asked(requirement, who.Id, clock.Now + span, run.Candidate.Commit));
         Result result;
-        try { result = gate is not null ? await RunGateAsync(id, gate, path, run.Candidate.Tree, span * options.Minute.TotalMinutes, ct) : await ReadAsync(id, run, who, path, span * options.Minute.TotalMinutes, ct); }
+        try { result = check?.Run is not null ? await RunCheckAsync(id, check, path, run.Candidate.Tree, span * options.Minute.TotalMinutes, ct) : await ReadAsync(id, run, who, path, span * options.Minute.TotalMinutes, ct); }
         catch (Exception e) when (e is not OperationCanceledException) { result = new Result(Outcome.Broken, e.Message, null); }
         return Conclude(id, run.Candidate!, need, result);
     }
@@ -139,10 +138,11 @@ public sealed partial class Delivery
 
     IReadOnlyList<Answerer> Answerers(string id, string requirement, Declaration declaration)
     {
-        if (declaration.Gates.Any(g => g.Name == requirement)) return [new Answerer("gate:" + requirement, null)];
-        if (requirement != "reader" || declaration.Readers is not { } readers || options.Agents is not { } agents || options.Inquirer is null) return [];
-        // A reader is an agent of a family the declaration names, and nothing else: each inquiry starts a fresh session, so a reader never answers from a session that made the work.
-        return [.. agents.Known.Where(info => readers.Families.Contains(info.Family, StringComparer.OrdinalIgnoreCase)).Select(info => new Answerer($"agent:{info.Id.Value}", info.Id))];
+        if (declaration.Checks.FirstOrDefault(c => c.Name == requirement) is not { } check) return [];
+        if (check.Run is not null) return [new Answerer("check:" + requirement, null)];
+        // A reading is the agent of the seat the role is cast to, started fresh for each ask, so it never answers from a session that made the work. Nobody seated: nothing to ask.
+        if (check.Role is not { } role || options.Inquirer is null || options.Seats.Of(role, new RepoId(Fold(id).Taken.Repo)) is not { } seat) return [];
+        return [new Answerer($"agent:{seat.Agent}" + (seat.Account == "any" ? "" : ":" + seat.Account), seat)];
     }
 }
 

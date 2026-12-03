@@ -161,7 +161,7 @@ public class DeliveryTests
         Assert.Equal("delivery.requirement.review", DeliveryWords.Requirement(new Need("supervisor", Review: true)).Key);   // a role's review is worded as a review, never as a gate
         var pass = new Answered("checks", Outcome.Pass, null, "tree", null, "abc");
         Assert.Equal((Step.Prove, "requirement:reader", t.AddMinutes(2)), Tuple(Judge([new("checks"), new("reader", true)], At(0, taken), At(1, new Submitted(candidate)), At(2, pass))));
-        var ask = new Asked("checks", "gate:checks", t.AddMinutes(16), "abc");
+        var ask = new Asked("checks", "check:checks", t.AddMinutes(16), "abc");
         Assert.Equal(new Waiting(Step.Prove, "requirement:checks", t.AddMinutes(2), t.AddMinutes(16), "answer"), Judge([new("checks")], At(0, taken), At(1, new Submitted(candidate)), At(2, ask)));
         Assert.Equal(new Waiting(Step.Build, "builder", t.AddMinutes(3), null, "fix"),   // a red goes back to the builder
             Judge([new("checks")], At(0, taken), At(1, new Submitted(candidate)), At(2, ask), At(3, new Red("checks", "why", "abc"))));
@@ -194,14 +194,14 @@ public class DeliveryTests
     }
 
     [Theory]
-    [InlineData("""{ "gates": [ { "name": "checks", "run": "node t.ts" } ] }""")]
-    [InlineData("""{ "delivery": { "readers": { "families": ["openai"] } } }""")]
-    [InlineData("""{ "checks": [ { "name": "x", "run": "node t.ts", "role": "reader" } ] }""")]
-    [InlineData("""{ "checks": [ { "name": "x" } ] }""")]
-    public void A_declaration_in_the_old_form_or_with_a_check_that_is_neither_a_command_nor_a_role_is_refused_in_one_sentence(string json)
+    [InlineData("""{ "gates": [ { "name": "checks", "run": "node t.ts" } ] }""", "daoris apply")]
+    [InlineData("""{ "delivery": { "readers": { "families": ["openai"] } } }""", "daoris apply")]
+    [InlineData("""{ "checks": [ { "name": "x", "run": "node t.ts", "role": "reader" } ] }""", "exactly one of run and role")]
+    [InlineData("""{ "checks": [ { "name": "x" } ] }""", "exactly one of run and role")]
+    public void A_declaration_in_the_old_form_or_with_a_check_that_is_neither_a_command_nor_a_role_is_refused_in_one_sentence(string json, string said)
     {
         var refused = Assert.Throws<DeclarationRefused>(() => Declaration.Parse(json));
-        Assert.Contains(json.Contains("\"checks\"") ? "exactly one of run and role" : "daoris apply", refused.Message);
+        Assert.Contains(said, refused.Message);
     }
 
     [Fact]

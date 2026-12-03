@@ -76,7 +76,7 @@ internal sealed class DeliveryRows(Func<IReadOnlyList<Row>> build, Func<string, 
 
     static readonly IReadOnlyList<Act> Stops = [new Act("stop", DeliveryWords.Say(DeliveryWords.ActStop), true)];
 
-    /// <summary>What works for the run, as actors the rail lists with the others: the process of the gate that runs now (kind "process", with the run's stop) and the
+    /// <summary>What works for the run, as actors the rail lists with the others: the process of the check that runs now (kind "process", with the run's stop) and the
     /// agent that reads (kind "reader"; the tier that ran once it has answered). Each is about the run's quest, like its requirements.</summary>
     public static IReadOnlyList<Row> Actors(string runId, RunState run, IReadOnlyList<Need> requirements)
     {
@@ -85,7 +85,7 @@ internal sealed class DeliveryRows(Func<IReadOnlyList<Row>> build, Func<string, 
         {
             var name = need.Name;
             var open = OpenFor(run, name);
-            if (open is not null && open.Answerer.StartsWith("gate:", StringComparison.Ordinal))
+            if (open is not null && open.Answerer.StartsWith("check:", StringComparison.Ordinal))
             {
                 rows.Add(new Row($"{runId}/{name}/process", "process", 0, Text.Written(name), Text.Of(DeliveryWords.ProcessRunning), RowState.Working, null, run.OpenAt, open.Deadline, Stops,
                     new Evidence("measured", run.OpenAt, null), [], Shape.Agent, run.Taken.Quest));
@@ -93,7 +93,7 @@ internal sealed class DeliveryRows(Func<IReadOnlyList<Row>> build, Func<string, 
             }
             var reply = run.Passes(need) ? run.Kept[name] : run.History.LastOrDefault(h => h.Requirement == name);
             var answerer = open?.Answerer ?? reply?.Answerer ?? "";
-            if (name != "reader" || !answerer.StartsWith("agent:", StringComparison.Ordinal)) continue;
+            if (!need.Review || !answerer.StartsWith("agent:", StringComparison.Ordinal)) continue;
             var agent = answerer["agent:".Length..].Split(':')[0];
             var state = open is not null ? RowState.Working : reply?.Outcome == Outcome.Pass ? RowState.Done : RowState.Failed;
             var tier = reply?.Tier;
@@ -116,7 +116,7 @@ internal sealed class DeliveryRows(Func<IReadOnlyList<Row>> build, Func<string, 
                 null, asked.Opened, asked.Asked.Deadline, [], new Evidence("read", asked.End?.At ?? asked.Opened, null), [], Shape.Line, run.Taken.Quest, Class: "route")
             : null;
 
-    /// <summary>One row per requirement (kind "requirement"): its outcome and what answered it, which gate ran or which agent read at which
+    /// <summary>One row per requirement (kind "requirement"): its outcome and what answered it, which check ran or which agent read at which
     /// tier, and when. A pass kept from an earlier candidate that still fits shows as it was given.</summary>
     public static IReadOnlyList<Row> Requirements(string runId, RunState run, IReadOnlyList<Need> requirements) =>
     [
@@ -133,17 +133,17 @@ internal sealed class DeliveryRows(Func<IReadOnlyList<Row>> build, Func<string, 
                 null => RowState.Todo,
                 _ => RowState.Failed,
             };
-            var how = answerer.StartsWith("gate:", StringComparison.Ordinal) ? "measured" : answerer.Length > 0 ? "said" : "read";
-            // Who answered is worded by the one wording of an actor: a gate is run by this unit's job, a reader is the role's holder on the agent that read ("agent:{id}[:{account}]").
+            var how = answerer.StartsWith("check:", StringComparison.Ordinal) ? "measured" : answerer.Length > 0 ? "said" : "read";
+            // Who answered is worded by the one wording of an actor: a check is run by this unit's job, a reader is the role's holder on the agent that read ("agent:{id}[:{account}]").
             Text? detail = answerer.Length == 0 ? null : answerer == "holder" ? Text.Of(DeliveryWords.EvidenceHolder)
-                : answerer.StartsWith("gate:", StringComparison.Ordinal) ? new Text(new Words(DeliveryWords.EvidenceGate, null, new Dictionary<string, Words> { ["by"] = Kernel.Actors.Worded(ActorKind.Job, "delivery") }), null)
+                : answerer.StartsWith("check:", StringComparison.Ordinal) ? new Text(new Words(DeliveryWords.EvidenceCheck, null, new Dictionary<string, Words> { ["by"] = Kernel.Actors.Worded(ActorKind.Job, "delivery") }), null)
                 : new Text(new Words(DeliveryWords.EvidenceAgent, null, new Dictionary<string, Words> { ["by"] = Kernel.Actors.Worded(ActorKind.Agent, "reader", null, answerer.Split(':')[1]) }), null);
             var title = name switch
             {
                 "reader" => Text.Of(DeliveryWords.RequirementReader), "owner" => Text.Of(DeliveryWords.RequirementOwner), _ => Text.Written(name),
             };
-            return new Row($"{runId}/{name}", RequirementKind, 0, title, detail, state, null, open is not null ? run.OpenAt : reply?.At, open?.Deadline, open is not null && answerer.StartsWith("gate:", StringComparison.Ordinal) ? Stops : [],
-                new Evidence(how, reply?.At ?? run.CandidateAt, reply?.Tier), [], Shape.Requirement, run.Taken.Quest, Class: need.Review ? "review" : "gate");
+            return new Row($"{runId}/{name}", RequirementKind, 0, title, detail, state, null, open is not null ? run.OpenAt : reply?.At, open?.Deadline, open is not null && answerer.StartsWith("check:", StringComparison.Ordinal) ? Stops : [],
+                new Evidence(how, reply?.At ?? run.CandidateAt, reply?.Tier), [], Shape.Requirement, run.Taken.Quest, Class: need.Review ? "review" : "check");
         }),
     ];
 }

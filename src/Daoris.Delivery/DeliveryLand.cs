@@ -3,7 +3,7 @@ using Daoris.Kernel;
 
 namespace Daoris.Delivery;
 
-/// <summary>Land: one at a time per line, under its lease. A line that moved since the gates ran is proved again as merged; a conflict goes
+/// <summary>Land: one at a time per line, under its lease. A line that moved since the checks ran is proved again as merged; a conflict goes
 /// back to the builder to rebase, and waits on the owner only once those tries are spent.</summary>
 public sealed partial class Delivery
 {
@@ -13,8 +13,8 @@ public sealed partial class Delivery
     /// <summary>How many times the line may move under one landing, each time proved again, before it is a block its recheck looks at again.</summary>
     const int MovedTries = 5;
 
-    /// <summary>The key a gate's pass on a merge result is kept under, apart from its pass on the candidate: a pass on one never stands for the other.</summary>
-    const string MergedGate = "merge:";
+    /// <summary>The key a check's pass on a merge result is kept under, apart from its pass on the candidate: a pass on one never stands for the other.</summary>
+    const string MergedCheck = "merge:";
 
     /// <summary>A landing conflict: the candidate, the line and where it stands, and the paths.</summary>
     sealed record Conflict(string Candidate, string Line, string Tip, IReadOnlyList<string> Paths);
@@ -69,8 +69,8 @@ public sealed partial class Delivery
             if (proof.Answer == Landing.Landed) break;
             var merged = await ProvedAsMergedAsync(id, run, declaration, ct);
             if (merged.Proved is not { } proved) return merged.Conflict;
-            if (!Standing(id, asked)) return null;   // the last look before the line is written: a stop or a new submit since the gates ended
-            try { await options.Copies.MergeToLineAsync(repo, asked, line, CancellationToken.None, generated, before = proved.LineTip); }   // only the tree the gates saw: a moved line is proved again
+            if (!Standing(id, asked)) return null;   // the last look before the line is written: a stop or a new submit since the checks ended
+            try { await options.Copies.MergeToLineAsync(repo, asked, line, CancellationToken.None, generated, before = proved.LineTip); }   // only the tree the checks saw: a moved line is proved again
             catch (CopyRefusedException e) when (e.Reason.Key == CopyRefusedException.Moved && tries < MovedTries)
             {
                 before = null;
@@ -185,8 +185,8 @@ public sealed partial class Delivery
     /// <summary>Whether the run still stands at the candidate that was judged ready: not stopped, no other candidate submitted.</summary>
     bool Standing(string id, string asked) => Fold(id) is { Stopped: null, Red: null } now && now.Candidate?.Commit == asked;   // a red (the owner's stop among them) sent it back
 
-    /// <summary>Whether the candidate may land: the gates passed on its own tree, and where the line moved so that the merge makes another tree,
-    /// they pass on that tree too, in a copy of its own. A red there sends the run back to Build; a gate that gives no answer is a block its recheck looks at again.
+    /// <summary>Whether the candidate may land: the checks passed on its own tree, and where the line moved so that the merge makes another tree,
+    /// they pass on that tree too, in a copy of its own. A red there sends the run back to Build; a check that gives no answer is a block its recheck looks at again.
     /// Returns the merge result proved, whose line tip is the one it must land on, or the conflict;
     /// neither where nothing may land now.</summary>
     async Task<Merged> ProvedAsMergedAsync(string id, RunState run, Declaration declaration, CancellationToken ct)
@@ -198,23 +198,23 @@ public sealed partial class Delivery
         if (merged.Tree == asked.Tree) return new Merged(merged);   // the line's moves are in the candidate already, or the candidate is on its tip
 
         await using var copy = new ProveCopy(options.Copies, repo, "prove/" + id, id + ":merge");
-        foreach (var gate in declaration.Gates)
+        foreach (var check in declaration.Checks.Where(c => c.Run is not null))
         {
-            if (run.Kept.TryGetValue(MergedGate + gate.Name, out var kept) && kept.Key == merged.Tree) continue;
-            var span = TimeSpan.FromMinutes(gate.Minutes ?? DefaultGateMinutes);
-            await using var place = await HeavyPlaceAsync(gate, id, $"gate {gate.Name} as merged", $"{id}:{gate.Name}", ct);
+            if (run.Kept.TryGetValue(MergedCheck + check.Name, out var kept) && kept.Key == merged.Tree) continue;
+            var span = TimeSpan.FromMinutes(check.Minutes ?? DefaultCheckMinutes);
+            await using var place = await HeavyPlaceAsync(check, id, $"check {check.Name} as merged", $"{id}:{check.Name}", ct);
             var path = await copy.PathAsync(merged.Commit, ct);
             Result result;
-            try { result = await RunGateAsync(id, gate, path, merged.Tree, span * options.Minute.TotalMinutes, ct); }
+            try { result = await RunCheckAsync(id, check, path, merged.Tree, span * options.Minute.TotalMinutes, ct); }
             catch (Exception e) when (e is not OperationCanceledException) { result = new Result(Outcome.Broken, e.Message, null); }
             lock (sync)   // the check and the append are one step: a stop or a submit cannot come between them
             {
                 var now = Fold(id);
                 if (now.Stopped is not null || now.Red is not null || now.Candidate?.Commit != asked.Commit) return new Merged(null);
-                if (result.Outcome == Outcome.Pass) Append(id, new Answered(MergedGate + gate.Name, Outcome.Pass, null, merged.Tree, null, asked.Commit));
+                if (result.Outcome == Outcome.Pass) Append(id, new Answered(MergedCheck + check.Name, Outcome.Pass, null, merged.Tree, null, asked.Commit));
                 else if (result.Outcome == Outcome.Red)
-                    Append(id, new Red(gate.Name, $"{gate.Name} fails on the merge with '{run.Taken.Line}' (at {merged.LineTip[..8]}), though it passed on the change alone:\n{result.Findings}", asked.Commit, Moved: result.Moved));
-                else Block(id, new Blocked(Step.Land, "fault", $"{gate.Name} gave no answer on the merge with '{run.Taken.Line}': {result.Outcome}", []));
+                    Append(id, new Red(check.Name, $"{check.Name} fails on the merge with '{run.Taken.Line}' (at {merged.LineTip[..8]}), though it passed on the change alone:\n{result.Findings}", asked.Commit, Moved: result.Moved));
+                else Block(id, new Blocked(Step.Land, "fault", $"{check.Name} gave no answer on the merge with '{run.Taken.Line}': {result.Outcome}", []));
             }
             if (result.Outcome != Outcome.Pass) return new Merged(null);
             run = Fold(id);

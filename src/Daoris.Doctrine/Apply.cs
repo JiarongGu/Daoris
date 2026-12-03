@@ -13,6 +13,7 @@ sealed class Plan
     public const string LockFile = "daoris.lock";
 
     public List<string> Conflicts { get; } = [];
+    public List<string> Stops { get; } = [];
     public List<(string Path, string Text)> Writes { get; } = [];
     public List<string> Removes { get; } = [];
     public List<string> Kept { get; } = [];
@@ -24,6 +25,9 @@ sealed class Plan
     public static Plan Of(string root, Canon canon)
     {
         var plan = new Plan();
+        var (rewritten, stop) = Declaration.Rewritten(root);   // first: the declaration is read as it will stand
+        if (stop is not null) plan.Stops.Add(stop);
+        if (rewritten is not null) plan.Writes.Add((Path.Combine(root, Declaration.File), rewritten));
         var declaration = Declaration.Read(root);
         string At(string relative) => Path.Combine(root, relative.Replace('/', Path.DirectorySeparatorChar));
         var lockPath = At(LockFile);
@@ -122,7 +126,8 @@ sealed class Plan
     {
         var plan = Of(root, canon);
         foreach (var part in plan.Conflicts) output.WriteLine($"stopped: {part} was edited since it was written");
-        if (plan.Conflicts.Count > 0) return 1;
+        foreach (var why in plan.Stops) output.WriteLine($"stopped: {why}");
+        if (plan.Conflicts.Count + plan.Stops.Count > 0) return 1;
         foreach (var (path, text) in plan.Writes) output.WriteLine(Wrote(root, path, text));
         foreach (var path in plan.Removes) output.WriteLine($"remove {Relative(root, path)}");
         if (plan.Lock is { } l) output.WriteLine(Wrote(root, l.Path, l.Text));
@@ -137,6 +142,11 @@ sealed class Plan
     public static int Apply(string root, Canon canon, TextWriter output)
     {
         var plan = Of(root, canon);
+        if (plan.Stops.Count > 0)
+        {
+            foreach (var why in plan.Stops) output.WriteLine($"stopped: {why}");
+            return 1;
+        }
         if (plan.Conflicts.Count > 0)
         {
             foreach (var part in plan.Conflicts) output.WriteLine($"stopped: {part} was edited since it was written, and nothing has been changed");

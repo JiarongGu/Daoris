@@ -308,7 +308,7 @@ public class ProveTests
     {
         using var rig = new Rig(Gates(), files: Files);
         var (run, commit) = await Submitted(rig);
-        rig.Log(run).Append(new Asked("checks", "gate:checks", null, commit));   // what the process that died had begun
+        rig.Log(run).Append(new Asked("checks", "check:checks", null, commit));   // what the process that died had begun
 
         var again = rig.Open();
         await again.LookAsync(Bound);
@@ -370,7 +370,7 @@ public class ProveTests
     [Fact]
     public async Task A_rename_names_both_paths_to_the_policy_so_moving_the_declaration_away_is_judged_as_changing_it()
     {
-        using var rig = new Rig("{ \"gates\": [] }\n");
+        using var rig = new Rig("{ \"checks\": [] }\n");
         var run = await rig.Delivery.StartAsync(Rig.Id, "quest rename", "rename", Bound);
         var copy = rig.CopyPath("rename");
         Repo.GitIn(copy, "mv", "daoris.json", "daoris.old.json");

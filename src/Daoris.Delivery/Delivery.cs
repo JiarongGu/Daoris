@@ -1,6 +1,5 @@
 using System.Runtime.CompilerServices;
 using System.Threading.Channels;
-using Daoris.Agents;
 using Daoris.Copies;
 using Daoris.Kernel;
 using Daoris.Kernel.Rows;
@@ -10,15 +9,14 @@ namespace Daoris.Delivery;
 /// <summary>Where runs keep their facts and how their repositories are found. Leases is the machine's queue (the land lease is one of its kinds).</summary>
 public sealed record DeliveryOptions(ICopies Copies, Func<RepoId, string> Locate, string State, Leases Leases, IClock? Clock = null)
 {
-    /// <summary>Starts the gates; null keeps one under State.</summary>
+    /// <summary>Starts the checks; null keeps one under State.</summary>
     public HeldProcesses? Held { get; init; }
-    /// <summary>The agents a reader may be of, and the way one is asked a question; null of either leaves a declared reader with no answerer.</summary>
-    public IAgents? Agents { get; init; }
+    /// <summary>The way a reading agent is asked a question; null leaves a role check with no answerer.</summary>
     public IInquirer? Inquirer { get; init; }
     public required IAnswerers Answerers { get; init; }
-    /// <summary>Who the `reader` role is cast to: a reader asked of the agent the cast row names carries that row's model and effort.</summary>
+    /// <summary>Who each role a check names is cast to: the reading is of that seat's agent, account, model and effort, read afresh at each ask.</summary>
     public ISeats Seats { get; init; } = new NobodySeats();
-    /// <summary>How many gates marked heavy run at once on this machine.</summary>
+    /// <summary>How many checks marked heavy run at once on this machine.</summary>
     public int HeavyPlaces { get; init; } = 2;
     /// <summary>What one declared minute lasts when a deadline is enforced.</summary>
     public TimeSpan Minute { get; init; } = TimeSpan.FromMinutes(1);
@@ -53,7 +51,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
     readonly DeliveryRows rows;
     readonly object sync = new();
     readonly Dictionary<string, FactLog<RunFact>> logs = [];
-    readonly Dictionary<string, CancellationTokenSource> stops = [];   // what ends the gate or reader a look is running for a run
+    readonly Dictionary<string, CancellationTokenSource> stops = [];   // what ends the check or reader a look is running for a run
     readonly Dictionary<string, Acting> acting = [];   // the runs an act is carrying out now
     readonly Dictionary<string, Task<HolderAnswer>> answers = [];   // each holder's question waited on, by its id
     readonly HashSet<string> taken = [];   // the questions this process wrote the receipt of
@@ -72,7 +70,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
         rows = new DeliveryRows(BuildRows, SendBackAsync, clock);
         woken = options.Bus?.Subscribe(new Subscriber("delivery", [WakeKind[..WakeKind.IndexOf('@')]], (told, _) =>
         {
-            Wake(told.Subject);   // the act runs on its own: a gate may take a quarter of an hour, past any handler's bound
+            Wake(told.Subject);   // the act runs on its own: a check may take a quarter of an hour, past any handler's bound
             return Task.CompletedTask;
         }));
     }
@@ -111,7 +109,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
     {
         var state = Fold(run.Value);
         if (state.Stopped is null && state.Landed is null) Append(run.Value, new Stopped(reason));
-        lock (sync) { if (stops.TryGetValue(run.Value, out var running)) running.Cancel(); }   // ends the gate's process tree, or the reader
+        lock (sync) { if (stops.TryGetValue(run.Value, out var running)) running.Cancel(); }   // ends the check's process tree, or the reader
         await ActAsync(run.Value, ct);   // an act in flight acts once more when what it runs has ended, and returns the copies
     }
 
@@ -124,7 +122,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
     {
         if (Fold(id) is { Stopped: null, Landed: null, Red: null, Candidate: { } candidate })
             Append(id, new Red(OwnerStop, "The owner stopped this run before it landed. Go on as the owner says next; whatever you commit is submitted again.", candidate.Commit));
-        lock (sync) { if (stops.TryGetValue(id, out var running)) running.Cancel(); }   // ends the gate's process tree, or the reader
+        lock (sync) { if (stops.TryGetValue(id, out var running)) running.Cancel(); }   // ends the check's process tree, or the reader
         await ActAsync(id, ct);   // takes what the run asked, owed now
     }
 
@@ -199,7 +197,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
             if (state.Stopped is null && state.Landed is null && state.Candidate is not null)
             {
                 step = Step.Prove;
-                using var stop = new CancellationTokenSource();   // one for the whole act, the landing included: a stop reaches the gates on a merge too
+                using var stop = new CancellationTokenSource();   // one for the whole act, the landing included: a stop reaches the checks on a merge too
                 lock (sync) stops[id] = stop;
                 try
                 {
@@ -334,20 +332,20 @@ public sealed partial class Delivery : IDelivery, IDisposable
         rows.Refresh();
     }
 
-    /// <summary>What a candidate must pass: the declared gates, the reader, and the review the policy makes this landing's (the owner, or a role), folded into a requirement or gate of that name.</summary>
+    /// <summary>What a candidate must pass: the declared checks, the reader, and the review the policy makes this landing's (the owner, or a role), folded into a requirement or check of that name.</summary>
     IReadOnlyList<Need> Requirements(RunState run)
     {
         var declared = Declaration.At(options.Locate(new RepoId(run.Taken.Repo))).Requirements;
         return run.Candidate is null || options.Answerers.Reviewer(new RepoId(run.Taken.Repo), run.Taken.Line, run.Paths) is not { } role || declared.Any(n => n.Name == role) ? declared : [.. declared, new Need(role, Review: true)];   // a denial is a requirement nothing meets, so no look lands it
     }
 
-    /// <summary>Whether a rule denies landing this run's paths, asked with the run and its candidate as the subject: the gate writes one fact for each subject and rule, wherever it is first acted on.</summary>
+    /// <summary>Whether a rule denies landing this run's paths, asked with the run and its candidate as the subject: the check writes one fact for each subject and rule, wherever it is first acted on.</summary>
     bool Denies(string id, RunState run) => options.Answerers.Reviewer(new RepoId(run.Taken.Repo), run.Taken.Line, run.Paths, once: $"{id}/{run.Candidate!.Commit}") == IAnswerers.Denied;
 
     const int TailBytes = 16 * 1024;
 
-    /// <summary>What a gate gave, the end of the output kept in the run's folder, as a text that scrolls inside its own box; none for a requirement no gate answered.</summary>
-    Row? GateOutput(string run, Row requirement, string quest)
+    /// <summary>What a check gave, the end of the output kept in the run's folder, as a text that scrolls inside its own box; none for a requirement no check answered.</summary>
+    Row? CheckOutput(string run, Row requirement, string quest)
     {
         var name = requirement.Id[(run.Length + 1)..];
         var keep = Path.Combine(folder, run);
@@ -355,7 +353,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
         string[] tail;
         using (var stream = new FileStream(log.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
         {
-            // Only the end of the log is read: a gate that wrote a great deal costs one block, not its whole output, on every refresh.
+            // Only the end of the log is read: a check that wrote a great deal costs one block, not its whole output, on every refresh.
             var from = Math.Max(0, stream.Length - TailBytes);
             stream.Seek(from, SeekOrigin.Begin);
             using var reader = new StreamReader(stream);
@@ -395,7 +393,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
             var place = queue.FirstOrDefault(v => v.Holder == id)?.Place ?? 0;
             var requirements = Requirements(run);
             var children = DeliveryRows.Requirements(id, run, requirements);
-            var outputs = children.Select(c => (c, Output: GateOutput(id, c, run.Taken.Quest))).ToList();
+            var outputs = children.Select(c => (c, Output: CheckOutput(id, c, run.Taken.Quest))).ToList();
             children = [.. outputs.Select(o => o.Output is null ? o.c : o.c with { Children = [o.Output.Id] })];
             var judged = Judgement.Of(run, requirements);
             built.Add(DeliveryRows.Describe(id, run, judged, place, children));

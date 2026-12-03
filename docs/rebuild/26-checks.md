@@ -109,7 +109,7 @@ given, and a role's review of a landing, use them. `HeavyPlaces`: slice 8's.
   onto the `reader` check. Also `AGENTS.md:6`, `examples/README.md:12`, `docs/areas/doctrine.md:14`, `04-delivery.md`,
   `16-setup.md`, `20-review.md`, and `test-worth.md:31` (then apply again for the skill and the lock).
 
-A repository with a declaration and no doctrine renames two keys by hand; the refusal says how.
+A repository with a declaration and no doctrine is rewritten by the set-up: its plan shows the old keys as a change to the new `checks` list and its Apply writes it. The run stays blocked, with the sentence naming the set-up or `daoris apply`, until the declaration is in the new form.
 
 ## Restart and separation
 
@@ -159,11 +159,12 @@ A repository with a declaration and no doctrine renames two keys by hand; the re
 - **`delivery.readers` kept with its minutes alone.** Two words for one thing, and code that tells a check by its name.
 - **A family beside the seat, or `AgentInfo.Family` kept as a description.** Nothing reads it.
 - **Reading `gates` as `checks`, or ignoring it.** One is the old reader; the other lands unchecked changes.
-- **The rewrite in the set-up too, or the doctrine reading Delivery's types.** One rewriter, no dependency.
+- **The doctrine reading Delivery's types.** The rewrite is its own, no dependency. (The set-up rewrites too, as the steward decided: a repository with a declaration and no doctrine is never left to rename keys by hand; both are deleted with slice 11.)
 - **Separation inside `Bus.End`.** The kernel knows no makers.
 
 ## Not yet
 
+- The bus half of this note (the `Requested` fact, the request per check, `IReviews`, separation at the end of a check request, the restart rule, the withdrawal) was not built in the first pass of the slice: `TASKS.md` CHECKSBUS1. The form, the reader's seat, the rename, the old-form refusal and the rewrites were.
 - Lines, the panel and intake hear a question by `IWork.AnsweredAsync` and `TakeAnswerAsync`; after this slice Delivery
   hears one by its request. That is two ways for one job until Lines moves: the next slice on the asking paths, a TASKS
   row.

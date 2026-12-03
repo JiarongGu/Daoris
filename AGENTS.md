@@ -3,7 +3,7 @@
 Daoris is a desktop application that runs a software company of AI coding agents for one owner. This repository is the
 product, developed by agents, the product's own sessions among them. It is being rebuilt unit by unit (D379, `ROADMAP.md`):
 the rebuilt units are the projects of `Daoris.Rebuild.slnx`. `src/Daoris.Doctrine/` is the doctrine command and holds the
-gates; `canon/` is the doctrine it distributes.
+checks; `canon/` is the doctrine it distributes.
 
 Every change keeps these:
 

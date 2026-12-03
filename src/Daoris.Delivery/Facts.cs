@@ -23,14 +23,14 @@ public sealed record Taken(string Repo, string Quest, string Branch, string Line
 /// <summary>Paths are the files the candidate changes against the line (what the owner's condition reads).</summary>
 public sealed record Submitted(Candidate Candidate, IReadOnlyList<string>? Paths = null) : RunFact;
 /// <summary>Asked, Answered and Red are for one candidate, named by its Commit: a fact for another is ignored.
-/// A requirement put to an answerer (`gate:&lt;name&gt;`, `agent:&lt;id&gt;[:&lt;account&gt;]` or `holder`), to answer by Deadline; a holder's is the work
+/// A requirement put to an answerer (`check:&lt;name&gt;`, `agent:&lt;id&gt;[:&lt;account&gt;]` or `holder`), to answer by Deadline; a holder's is the work
 /// unit's Question, which the run waits on.</summary>
 public sealed record Asked(string Requirement, string Answerer, DateTimeOffset? Deadline, string Commit = "", string? Question = null) : RunFact;
-/// <summary>The answer to the open ask. Key is what it was given for: the candidate's tree for a gate, its change for the reader and the owner.
+/// <summary>The answer to the open ask. Key is what it was given for: the candidate's tree for a check, its change for the reader and the owner.
 /// Tier is the model tier that ran, where a model read. Question names the holder's question it records, written before that question is taken.</summary>
 public sealed record Answered(string Requirement, Outcome Outcome, string? Findings, string Key = "", string? Tier = null, string Commit = "", string? Question = null) : RunFact;
-/// <summary>The run goes back to Build: what the requirement found, for the builder; Question, where a decision's yes sent it. Moved: a gate red on a
-/// candidate whose own `daoris.json` declares that gate otherwise, which runs as the line declares it all the same. The requirement `stopped` is the owner's stop of the run.</summary>
+/// <summary>The run goes back to Build: what the requirement found, for the builder; Question, where a decision's yes sent it. Moved: a check red on a
+/// candidate whose own `daoris.json` declares that check otherwise, which runs as the line declares it all the same. The requirement `stopped` is the owner's stop of the run.</summary>
 public sealed record Red(string Requirement, string Findings, string Commit = "", string? Question = null, bool Moved = false) : RunFact;
 /// <summary>Why code could not act at a step; written once per reason, so its time is when the wait began.</summary>
 public sealed record Blocked(Step Step, string On, string Why, IReadOnlyList<string> Paths) : RunFact;
@@ -49,7 +49,7 @@ public sealed record Deciding(string Role, string Question, string Commit, strin
 /// asked at, without the candidate.</summary>
 public sealed record Routed(string Route, string Commit, string Ask, string? Request = null, string? Tip = null) : RunFact;
 
-/// <summary>What a candidate must pass: a check of the content (a declared gate) or a review of the change (the reader, or a role or the owner the policy asks), which
+/// <summary>What a candidate must pass: a check of the content (a declared check) or a review of the change (the reader, or a role or the owner the policy asks), which
 /// the owner sets where the requirement is made, so no code tells one by its name.</summary>
 public sealed record Need(string Name, bool Review = false);
 

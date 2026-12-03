@@ -180,7 +180,7 @@ sealed class Rig : IDisposable
         Answerers.Facts = id => All(new RunId(id));
         return Delivery = new Delivery(new DeliveryOptions(Wrap(Slots), _ => Repo.Folder, Scratch.Sub("state"), Leases, Clock)
         {
-            Agents = Spy, Answerers = Answerers, Seats = Seats, HeavyPlaces = heavy, Minute = minute, Inquirer = new AgentInquirer(Spy),
+            Answerers = Answerers, Seats = Seats, HeavyPlaces = heavy, Minute = minute, Inquirer = new AgentInquirer(Spy),
             Bus = Bus, Self = self, Routes = Routes,
         });
     }

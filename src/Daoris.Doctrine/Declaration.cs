@@ -2,7 +2,7 @@ using System.Text.Json.Nodes;
 
 namespace Daoris.Doctrine;
 
-/// <summary>What a repository says of itself in `daoris.json`. The sections this tool reads; `gates`, `delivery` and `copies` belong to
+/// <summary>What a repository says of itself in `daoris.json`. The sections this tool reads; `checks`, `delivery` and `copies` belong to
 /// the tools that read them from the same file.</summary>
 sealed record Declaration(
     IReadOnlyList<(string Name, string Path)> Paths,
@@ -14,6 +14,36 @@ sealed record Declaration(
     string? Entries)
 {
     public const string File = "daoris.json";
+
+    static readonly System.Text.Json.JsonSerializerOptions Indented = new() { WriteIndented = true, NewLine = "\n", Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
+    /// <summary>The declaration with the old form (`gates`, `delivery.readers`) rewritten as one `checks` list (`gates` where it stood, the readers a check of the role `reader`
+    /// keeping its minutes), every other key kept; comments and blank lines are lost. None where it holds neither key; a Stop where it holds the old and the new. Deleted with
+    /// the old form (rebuild slice 11).</summary>
+    public static (string? Text, string? Stop) Rewritten(string root)
+    {
+        var path = System.IO.Path.Combine(root, File);
+        if (!System.IO.File.Exists(path) || JsonNode.Parse(Text.Read(path), documentOptions: new() { CommentHandling = System.Text.Json.JsonCommentHandling.Skip }) is not JsonObject json) return (null, null);
+        var readers = (json["delivery"] as JsonObject)?["readers"] as JsonObject;
+        if (!json.ContainsKey("gates") && readers is null) return (null, null);
+        if (json.ContainsKey("checks")) return (null, "daoris.json holds both gates and checks, so nothing was rewritten: remove the old key by hand");
+        var list = new JsonArray([.. (json["gates"] as JsonArray ?? []).Select(g => g!.DeepClone())]);
+        if (readers is not null)
+        {
+            var reading = new JsonObject { ["name"] = "reader", ["role"] = "reader" };
+            if (readers["minutes"] is { } minutes) reading["minutes"] = minutes.DeepClone();
+            list.Add(reading);
+        }
+        var at = json.IndexOf("gates");
+        json.Remove("gates");
+        if (json["delivery"] is JsonObject delivery)
+        {
+            delivery.Remove("readers");
+            if (delivery.Count == 0) json.Remove("delivery");
+        }
+        if (list.Count > 0) json.Insert(at < 0 ? json.Count : at, "checks", list);
+        return (json.ToJsonString(Indented) + "\n", null);
+    }
 
     public static Declaration Read(string root)
     {

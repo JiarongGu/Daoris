@@ -123,17 +123,16 @@ static class DeskTools
             var text = Declaration.Committed(main);   // what a landing runs: the declaration at the main checkout's committed head
             Declaration declared;
             try { declared = Declaration.Parse(text); }
-            catch (JsonException e) { throw new ArgumentException($"{name}'s committed {Declaration.File} cannot be read ({e.Message}), so nothing it declares is known"); }
+            catch (Exception e) when (e is JsonException or DeclarationRefused) { throw new ArgumentException($"{name}'s committed {Declaration.File} cannot be read ({e.Message}), so nothing it declares is known"); }
             return string.Join('\n', [(text is null ? $"{name} has no {Declaration.File} committed, so Daoris's defaults hold" : $"{name}, as its committed {Declaration.File} declares")
                 + $": line {declared.Line}, push {(declared.Push ? "yes" : "no")}",
-                $"gates: {(declared.Gates.Count == 0 ? "none" : string.Join("; ", declared.Gates.Select(g => $"{g.Name} ({g.Run})")))}",
-                $"readers: {(declared.Readers is { Families.Count: > 0 } r ? string.Join(", ", r.Families) : "none")}",
+                $"checks: {(declared.Checks.Count == 0 ? "none" : string.Join("; ", declared.Checks.Select(c => c.Run is { } run ? $"{c.Name} ({run})" : $"{c.Name} (read by the role {c.Role})")))}",
                 "Who holds each role here, as this machine's casting says:", .. CastRoles.All.Select(role => Held(role, new RepoId(name)))]);
         }
         static Task<string> Answer(Func<string> read) { try { return Task.FromResult(read()); } catch (ArgumentException e) { return Task.FromResult("not read: " + e.Message); } }
         Tool[] reads =
         [
-            new("read_setup", $"Read how a repository is set up now, by its name: what its daoris.json declares (line, push, gates, readers) and who holds each role there ({roles}) with its account, model and mode. Changes nothing.",
+            new("read_setup", $"Read how a repository is set up now, by its name: what its daoris.json declares (line, push, checks) and who holds each role there ({roles}) with its account, model and mode. Changes nothing.",
                 ["repository"], (f, _) => Answer(() => SetUp(f["repository"]))),
             new("read_accounts", "Read each account: its name, its agent and its state now. Changes nothing.", [],
                 (_, _) => Answer(() => string.Join('\n', units.Accounts.List().Select(a => $"{a.Name}: {a.Agent.Value}, {a.State}").DefaultIfEmpty("no accounts")))),

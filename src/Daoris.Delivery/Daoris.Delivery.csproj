@@ -9,6 +9,5 @@
   <ItemGroup>
     <ProjectReference Include="..\Daoris.Kernel\Daoris.Kernel.csproj" />
     <ProjectReference Include="..\Daoris.Copies\Daoris.Copies.csproj" />
-    <ProjectReference Include="..\Daoris.Agents\Daoris.Agents.csproj" />
   </ItemGroup>
 </Project>

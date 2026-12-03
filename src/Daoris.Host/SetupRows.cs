@@ -42,7 +42,7 @@ sealed class DoctrineCommand(HeldProcesses held, string? program = null) : IDoct
 sealed class SetupRows(Home home, Units units, IClock clock, Action<string> log) : IRowSource
 {
     public const string SetupKind = "setup";
-    static readonly string[] Picked = ["push", "doctrine"];
+    static readonly string[] Picked = ["push", "reader", "doctrine"];
 
     readonly SemaphoreSlim reading = new(1, 1);
     readonly RowFeed feed = new(clock.Now.ToUnixTimeMilliseconds());   // given the rows read outside its lock: a plan is read from git
@@ -169,11 +169,11 @@ sealed class SetupRows(Home home, Units units, IClock clock, Action<string> log)
             var options = role is not null ? CastOptions(id, repo)
                 : choice.Key.StartsWith("mode/", StringComparison.Ordinal) ? [.. CastRoles.Modes.Select(o => Make($"{id}/{o}", "choice", repo, Say($"mode.{o}")))]
                 : Picked.Contains(choice.Key) ? [.. (choice.Fixed ? [choice.Value] : new[] { "yes", "no" }).Select(o => Make($"{id}/{o}", "choice", repo, Say($"host.setup.option.{o}")))]
-                : choice.Key == "readers" ? ReaderOptions(id, repo, choice.Value) : new List<Row>();
+                : new List<Row>();
             rows.AddRange(options);
             var pick = role is not null || options.Count > 0;
             var form = new FormSpec(new Act("set", new Words("host.setup.act.set"), false), "value", new Words(role is null ? $"host.setup.key.{choice.Key.Replace('/', '.')}" : $"host.setup.key.cast.{role}"),
-                pick ? 0 : choice.Key is "gates" or "generated" ? 4 : 1, pick ? "value" : null, pick ? new Words("host.setup.pick") : null, Initial: pick ? (choice.Value.Length == 0 ? "" : $"{id}/{choice.Value}") : choice.Value);
+                pick ? 0 : choice.Key is "checks" or "generated" ? 4 : 1, pick ? "value" : null, pick ? new Words("host.setup.pick") : null, Initial: pick ? (choice.Value.Length == 0 ? "" : $"{id}/{choice.Value}") : choice.Value);
             rows.Add(Make(id, SetupKind, repo, Say(form.FieldLabel.Key), SourceOf(choice, plan.Place), acts: choice.Clears ? clear : [], children: [.. options.Select(o => o.Id)], shape: Shape.Setting, form: form));
         }
         // The settings in their order, as the children of one row the place reads them from.
@@ -207,6 +207,7 @@ sealed class SetupRows(Home home, Units units, IClock clock, Action<string> log)
                     shape: Shape.Item, state: RowState.Todo, @class: "change"));
         }
         rows.AddRange(changes);
+        foreach (var warn in plan.Warns) rows.Add(Make(Next(), "plan", repo, new Text(warn, null), shape: Shape.Item, @class: "warn"));
         foreach (var stop in plan.Stops) rows.Add(Make(Next(), "plan", repo, new Text(stop, null), state: RowState.Failed, shape: Shape.Item, @class: "stop"));
         if (plan.Ready)
         {
@@ -252,15 +253,6 @@ sealed class SetupRows(Home home, Units units, IClock clock, Action<string> log)
         var accounts = units.Accounts.List();
         return [.. units.Fleet.Known.Where(a => !a.KeySigned).SelectMany(a => new[] { Make($"{id}/{a.Id.Value}/any", "choice", repo, Say("host.setup.option.any", ("agent", a.Id.Value))) }
             .Concat(accounts.Where(c => c.Agent == a.Id).Select(c => Make($"{id}/{a.Id.Value}/{c.Id.Value}", "choice", repo, Say("host.setup.option.account", ("agent", a.Id.Value), ("name", c.Name))))))];
-    }
-
-    /// <summary>The families the changes may be read by: each of the agents this home knows, by its name in the catalogue (`host.setup.family.<family>`, "Anthropic
-    /// (Claude)"), and a declared list none of them is, as written; never a word the owner types.</summary>
-    List<Row> ReaderOptions(string id, string repo, string value)
-    {
-        var known = units.Fleet.Known.Select(a => a.Family).ToHashSet(StringComparer.Ordinal);
-        return [.. known.Append(value).Where(f => f.Length > 0).Distinct().Order(StringComparer.Ordinal)
-            .Select(f => Make($"{id}/{f}", "choice", repo, known.Contains(f) ? Say($"host.setup.family.{f}") : Text.Written(f)))];
     }
 
     /// <summary>Words with parts said in the reader's language (a role, a place) beside their arguments, made new so the depth of their parts is checked.</summary>

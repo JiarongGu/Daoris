@@ -9,4 +9,4 @@ requires `daoris check` (managed parts, links, budget) to pass. No stock output 
 1. Write `daoris.json` (its paths, the rules it drops, the brief's budget, its own entries folder) and the brief, with
    the markers `<!-- daoris:begin -->` and `<!-- daoris:end -->` where the block goes, or none: apply appends them.
 2. Run `daoris apply`: the block, the entries under `.claude/skills/` and `daoris.lock` are written. Commit them.
-3. Put `daoris check` in the repository's gates.
+3. Put `daoris check` in the repository's checks.

@@ -40,7 +40,7 @@ internal sealed class OwnTools(LinesOptions options, RunId run, Func<CopyLease> 
             [new Field("count", FieldKind.Number, true), Paths, Description],
             (a, ct) => CallAsync("git_log", a, Worded(Count(a).ToString(CultureInfo.InvariantCulture), a), async ct =>
                 new Ran(Outcome.Pass, await options.Copies.LogAsync(copy(), Count(a), Places(a), ct)), r => r.Output.Length == 0 ? "No commits." : r.Output, ct)),
-        new("run_check", "Runs a check this repository declares (its daoris.json gates) by name, in the copy, with its declared command.\n"
+        new("run_check", "Runs a check this repository declares (its daoris.json checks that run a command) by name, in the copy, with its declared command.\n"
             + "Use this to run the repository's build, tests or checks instead of typing their commands in the shell.\n"
             + "It takes a declared name, never a command; an unknown name is refused with the declared ones. `timeout` is in milliseconds (120000 if left out, at most 600000). "
             + "A failed check returns the start and the end of its output.", ["name", Timeout, Description],

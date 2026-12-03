@@ -28,7 +28,7 @@ it: it measures the machine. It trains readers to rerun red until green, which i
   - assert the relation the clock only measures: the held answer came back while the work still ran; the cache was read
     and no process started;
   - hand the code a clock or sleep the test advances, where it takes one from a seam;
-  - leave speed to a gate that judges durations across the suite, naming and ranking the slow ones;
+  - leave speed to a check that judges durations across the suite, naming and ranking the slow ones;
   - give a wait that must end a bound the test's own timeout holds: its failure is a hang, not an assertion.
 - **A fix's test fails without the fix.** Run it against the code before the fix and see it fail for the bug's reason; a
   test never seen red proves only that it passes.

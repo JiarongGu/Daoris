@@ -15,11 +15,11 @@ revert is new work, never an un-landing.
 | Step | Waits on | Ends with |
 |---|---|---|
 | Build | the builder (unit 5 runs it) | `Submitted(candidate)`: a commit on the run's branch |
-| Prove | each requirement: the declared gates, a declared reader, and the review the policy asks for (the owner, or a role) | every requirement `pass` for this candidate |
+| Prove | each requirement: the declared checks (a command, or a reading by a role's seat), and the review the policy asks for (the owner, or a role) | every requirement `pass` for this candidate |
 | Land | code | `Landed(witness)`: Copies' proof says the candidate is on the line |
 | Return | code | `Returned(save)`: the copy saved and freed |
 
-A red, a refusal or a timeout in Prove sends the run back to Build or to the next party, as does a red of the gates on the merge
+A red, a refusal or a timeout in Prove sends the run back to Build or to the next party, as does a red of the checks on the merge
 result or a conflict at Land; nothing else is a step.
 
 ## The contract
@@ -44,10 +44,10 @@ public interface IDelivery
 }
 ```
 
-`CheckAsync` is the builder's `run_check` (`05-lines.md`, *Daoris's own tools*): a gate the repository declares, found by name in the declaration at the
-main checkout's committed head (as a landing runs it, never the copy's own `daoris.json`), run by the one gate runner in the run's copy with its declared
+`CheckAsync` is the builder's `run_check` (`05-lines.md`, *Daoris's own tools*): a check of a command the repository declares, found by name in the declaration at the
+main checkout's committed head (as a landing runs it, never the copy's own `daoris.json`), run by the one check runner in the run's copy with its declared
 command, under the `heavy` places where it is heavy, ended at the caller's timeout, which covers the wait for that place too; it writes no fact, keeps no
-log (a run's row shows a gate's newest log as its output) and decides nothing about the run. A gate runs through the kernel's one bounded run
+log (a run's row shows a check's newest log as its output) and decides nothing about the run. A check runs through the kernel's one bounded run
 (`HeldProcesses.RunAsync`), as a builder's script does. An undeclared name is
 refused naming the declared ones, and an ended run is refused.
 
@@ -72,11 +72,13 @@ The repository's `daoris.json` declares them; a variant is configuration, never 
 
 ```json
 {
-  "gates": [ { "name": "checks", "run": "node tools/rebuild-checks.ts", "heavy": true, "minutes": 15 } ],
+  "checks": [
+    { "name": "checks", "run": "node tools/rebuild-checks.ts", "heavy": true, "minutes": 15 },
+    { "name": "reader", "role": "reader", "minutes": 20 }
+  ],
   "delivery": {
     "line": "main", "push": true,
-    "generated": ["*.lock", "docs/index/**"],
-    "readers": { "families": ["openai", "anthropic"], "minutes": 20 }
+    "generated": ["*.lock", "docs/index/**"]
   }
 }
 ```
@@ -87,20 +89,21 @@ in the middle is anchored at the root, a trailing `/` names a folder and matches
 backslash, a negation, a character class) is refused there with its words. At a merge they take the line's copy: they never conflict, neither the landing
 proof nor the proof of the merge result sees them differ, and a generated file the candidate adds that the line lacks is dropped.
 
-- **Checks**: each gate runs as a process in the run's copy (the kernel's held processes), a heavy gate under the
-  machine lease kind `heavy`, each with its deadline. A verdict is keyed by the candidate's tree and the gate's name, so a
+- **Checks** (D398): one list, two forms. Exactly one of `run` and `role` is set on each, or the declaration is refused (`DeclarationRefused`). A file in the old form (`gates`,
+  `delivery.readers`) is refused with a sentence naming `daoris apply` and the set-up: a run there is blocked and lands nothing, and either of the two rewrites the file once. A `run` check runs as a process in the run's copy (the kernel's held processes), a heavy one under the
+  machine lease kind `heavy`, each with its deadline. A verdict is keyed by the candidate's tree and the check's name, so a
   candidate with the same tree reuses it. A red's findings are the last lines of its output, kept in the run's folder, each line as a row may show it (the copy's root relative, the home `~`:
-  `CopyPaths.Scrubbed`, its roots read once a gate). A red on a gate the candidate's own `daoris.json` declares otherwise says so (`Red.Moved`), on the candidate as on
-  the merge result: the gate runs as the line declares it all the same. A gate's row says it ran in a proof copy of its own, never the builder's.
-- **The reader**: an agent of a family the declaration names (`AgentInfo.Family`, which each adapter states; Agents; no built-in exclusion of the builder's family), asked through `IInquirer`, started in the copy with a read-only answer to
+  `CopyPaths.Scrubbed`, its roots read once a check). A red on a check the candidate's own `daoris.json` declares otherwise says so (`Red.Moved`), on the candidate as on
+  the merge result: the check runs as the line declares it all the same. A check's row says it ran in a proof copy of its own, never the builder's.
+- **The reading** (a `role` check): the agent of the seat the role is cast to (`ISeats`: agent, account, model and effort, read afresh at each ask; nobody seated: nothing is asked, and the check goes to the role's holder), never an agent of a session that made the work, asked through `IInquirer`, started in the copy with a read-only answer to
   every permission ask, given the change against the line and the repository's brief; its last message begins `PASS` or
-  `RED` and the rest are findings. A review of the change (the reader, or the role or the owner the policy asks) is keyed by the candidate's change, a clean replay keeps it; which requirement is a review is an attribute set where the requirements are made (`Need.Review`), never read from its name.
+  `RED` and the rest are findings. A review of the change (the reader, or the role or the owner the policy asks) is keyed by the candidate's change, a clean replay keeps it; which requirement is a review is an attribute set where the requirements are made (`Need.Review`: a `role` check, or the one the policy adds), never read from its name.
 - **The owner**: a requirement only when the policy (Access, asked through unit 6) classes the landing (`land` at the repository's place, with
   the change's paths) as `owner`; it is asked through unit 6. The condition lives in the home's policy (`policy.json`, Access), never in this
   tracked file, so a branch cannot loosen it (D392). The starting rule puts a landing that changes (or renames away)
   `daoris.json` or `daoris.lock` to the owner, because the next landing runs on the declaration read from the line's head; the owner may
-  change or delete it, and adds what else they want guarded (gates run in the candidate's own copy, as a CI runs a pull request's code, and the reader
-  takes `AGENTS.md` from the line, so a gate script or the brief is theirs to name). A record with no such row asks the owner for nothing.
+  change or delete it, and adds what else they want guarded (checks run in the candidate's own copy, as a CI runs a pull request's code, and the reading
+  takes `AGENTS.md` from the line, so a check's script or the brief is theirs to name). A record with no such row asks the owner for nothing.
 
 Five outcomes, each with its next party: `Pass` → the next requirement; `Red` → Build, with the findings (unit 5 tells the
 builder); `Refused` and `TimedOut` → the same requirement asked once of another answerer (another agent of the
@@ -120,12 +123,12 @@ line through Copies (new members: `MergeToLineAsync` makes a merge commit, or fa
 with the first line commit seen (a sticky witness) and the line's tip before it landed (`Before`: the tip its merge was proved on, or the one a route was
 last asked at; none where the candidate was found landed with nothing asked), which what the landing brought is read from.
 
-A line that moved since the gates ran is proved again as merged: where merging the candidate into the line makes a tree other than
-the candidate's (`MergeResultAsync`), each declared gate runs on that tree in a copy of its own (`prove/<run>`, held `<run>:merge`),
-its pass kept as `merge:<gate>` by the merge tree. A red there is a `Red` back to Build and nothing lands; a gate that gives no
+A line that moved since the checks ran is proved again as merged: where merging the candidate into the line makes a tree other than
+the candidate's (`MergeResultAsync`), each declared command check runs on that tree in a copy of its own (`prove/<run>`, held `<run>:merge`),
+its pass kept as `merge:<check>` by the merge tree. A red there is a `Red` back to Build and nothing lands; a check that gives no
 answer is looked at again at the run's recheck. Two changes each green alone never land untested together.
 The merge lands only at the tip it was proved at (`MergeToLineAsync` with `onTip`): where the line moved in between, by a commit from outside
-Delivery, the merge refuses as moved and the run goes back to the re-proof, so no tree lands that no gate saw. One stop source covers a run’s whole act, Prove and Land: a stop ends the gates on a merge result as it ends the others, and
+Delivery, the merge refuses as moved and the run goes back to the re-proof, so no tree lands that no check saw. One stop source covers a run’s whole act, Prove and Land: a stop ends the gates on a merge result as it ends the others, and
 the run is looked at once more, for a stop or a new candidate, right before the line is written.
 
 A proof of `Unknown` with conflict paths is never landed: the run goes back to Build as a `Red` naming the paths and the line's tip,
@@ -161,19 +164,19 @@ Kind `run`, one per open run and one per run finished in the last day: Title the
 (Build, Prove, Land, Return under way), Waiting (a requirement's answer or a lease, with its place), NeedsYou (an owner
 requirement, a spent conflict or an abandoned route, each a decision), Done, Failed (stopped); `WaitsOn`, `Since`, `Deadline` from the judge; acts `stop` (confirm) while a candidate is in hand
 (Prove, Land): the owner's stop sends it back to Build as a `Red` (`stopped`), ending what proves or lands it and withdrawing what it asked (a red clears the open
-ask); only the line's stop ends a run (`StopAsync`). The last look before the line is written (`Standing`) and the merge's gates both find such a red and land
+ask); only the line's stop ends a run (`StopAsync`). The last look before the line is written (`Standing`) and the merge's checks both find such a red and land
 nothing. A run stopped with nothing delivered is Off, not Failed. Children: one
-row per requirement (kind `requirement`), each with its outcome and evidence (which agent and tier read it, which gate
-ran, and when), and each names its quest by `Subject`; the requirement a gate runs for offers `stop` (the run's). Beside them stand what works for the run, as actors the
-session rail lists: a row of kind `process` for the gate that runs now and one of kind `reader` for the agent that reads (the tier that ran once it has answered); and, for
-each requirement a gate answered, a row of kind `output` (a `well` of the last forty lines of the output the run keeps, as its child). A run queued for its line's landing lease also has a row of kind `wait` from the moment it stands in the queue (about its quest by `Subject`, its `Class` the quest of the run ahead of it, read from that run), which goes when the run holds the lease. Words in `src/Daoris.Delivery/Words.json`.
+row per requirement (kind `requirement`), each with its outcome and evidence (which agent and tier read it, which check
+ran, and when), and each names its quest by `Subject`; the requirement a check runs for offers `stop` (the run's). Beside them stand what works for the run, as actors the
+session rail lists: a row of kind `process` for the check that runs now and one of kind `reader` for the agent that reads (the tier that ran once it has answered); and, for
+each requirement a command check answered, a row of kind `output` (a `well` of the last forty lines of the output the run keeps, as its child). A run queued for its line's landing lease also has a row of kind `wait` from the moment it stands in the queue (about its quest by `Subject`, its `Class` the quest of the run ahead of it, read from that run), which goes when the run holds the lease. Words in `src/Daoris.Delivery/Words.json`.
 
 ## Behaviours to prove (tests first, through the contract, with the stub agent and scratch repositories)
 
 1. A submitted candidate with no requirements lands, is proved on the line and returns its copy; the run's row ends Done.
-2. A red gate sends the run to Build with the gate's findings; a new submit runs the gates again; a candidate with the
+2. A red check sends the run to Build with the check's findings; a new submit runs the checks again; a candidate with the
    same tree reuses the verdict.
-3. A reader's `RED` returns findings; a refusal is asked of another answerer once, then of the role's holder, then stops.
+3. A reading's `RED` returns findings; a refusal is asked of the role's holder, then stops.
 4. A clean replay on a moved line keeps the reading; a changed patch is read again.
 5. A conflict on landing goes back to the builder with the paths and asks no owner; once two rebases in a row are spent the supervisor (the owner at its
    question's exit) is asked with what yes and no do: a yes gives another try, a no stops the run; nothing lands. A line that moved gets its merge proved again, and a red there does not land. A generated
@@ -186,7 +189,7 @@ each requirement a gate answered, a row of kind `output` (a `well` of the last f
 
 1. The fact log per run, the judge, the rows, the declaration's reading, Land and Return with Copies' two new members
    (`MergeToLineAsync`, `PushAsync`), with `SubmitAsync` as the only way a candidate arrives: behaviours 1, 5, 6 (land), 7.
-2. Prove (landed): the gates, the reader through Agents, the five outcomes and their next parties: behaviours 2, 3, 4,
+2. Prove (landed): the checks, a reading through the seat and `IInquirer`, the five outcomes and their next parties: behaviours 2, 3, 4,
    6 (prove). Prove works in a copy of its own at the candidate (`prove/<run>`), never the builder's; the reader starts in
    Agents' read mode. Unit 6 stands behind the `IAnswerers` port (the role's holder, and whether the owner is asked): its
    default answers nobody and never asks the owner, until unit 6 implements it.

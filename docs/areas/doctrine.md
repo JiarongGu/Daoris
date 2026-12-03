@@ -11,7 +11,7 @@ The executable `daoris`: two commands that install and check what every session 
 - `Checks.cs`: `names` (shapes, the untracked list, tracked files), `links`, `budget`, `managed`.
 - `Canon.cs`: the canon, from the executable's resources (`canon/rules.md`, `canon/entries/*.md`) or a folder, as tests do.
   Its version is a digest of its content: a changed canon is a new version with nothing to bump.
-- `Declaration.cs`: the sections of `daoris.json` this unit reads. `gates`, `delivery` and `copies` in the same file belong to
+- `Declaration.cs`: the sections of `daoris.json` this unit reads. `checks`, `delivery` and `copies` in the same file belong to
   Delivery, Copies and `tools/worktree-setup.mjs`.
 
 ## How it behaves

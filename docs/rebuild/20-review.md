@@ -5,7 +5,7 @@ lineage and no vendor. The base is one Daoris **session** with its context, behi
 the session. The session belongs to the one doing the work. Separation of duties is just this: neither a check nor a review is ever answered from a session
 that made the work. Even the same model in a fresh session reaches its own conclusions.
 
-- A **check** (检查) is of a result: a gate, a declared reader, a holder reading a change (`change.check`).
+- A **check** (检查) is of a result: a declared check (a command, or a role's seat reading the change), a holder reading a change (`change.check`).
 - A **review** (审查) is of a request: Access's `ask(resolver)` effect on a permission ask, a landing or a quest. The word stays for that alone.
 
 ## The rule, in one place (Kernel, `Separation`)
@@ -25,13 +25,12 @@ that made the work. Even the same model in a fresh session reaches its own concl
 ## What is gone
 
 The vendor rule, `Actor.Vendor`, `VendorOf`, the lineage name `Family`, Delivery's built-in exclusion of the builder's family and Set-up's family warnings.
-Delivery's readers follow the repository's declared `readers.families` and nothing else. The agent keeps one descriptive attribute, `AgentInfo.Family` (the
-name a declaration's reader picks match, drawn in set-up's picker); no rule reads it.
+Delivery's readings follow the seat of the role the repository's declared `role` check names and nothing else (D398). `AgentInfo.Family`, which only the pick and the picker read, is deleted.
 
 ## A Review on a landing is enforced
 
 - The Kernel port `NeedsOwner` is `IAnswerers.Reviewer(...)`, returning `owner`, a role name, or null; a string, so Kernel and Delivery need not see Access.
-- Delivery's `Requirements` appends the role; a role named like a declared requirement or gate is folded into it, never added twice. A requirement that is
+- Delivery's `Requirements` appends the role; a role named like a declared check is folded into it, never added twice. A requirement that is
   neither goes to the role's holder as a check.
 
 ## Behaviours (one test each)

@@ -765,7 +765,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
                             var key = $"red:{seen}" + (red.Moved ? ":moved" : "");   // a gate the candidate moved: the line's declaration runs it all the same
                             if (State.Words.Any(w => w.Key == key)) break;
                             var rest = red.Findings.Length > FindingsCap ? Spilled("red", red.Findings) : null;   // the builder is told the file, no row shows it
-                            var moved = red.Moved ? StoryRows.GateMoved : "";
+                            var moved = red.Moved ? StoryRows.CheckMoved : "";
                             await Keep(state => state.Words.Any(w => w.Key == key) ? null : new Said(state.Words.Count + 1, $"{red.Requirement}{StoryRows.IsRed}{red.Findings[..Math.Min(FindingsCap, red.Findings.Length)]}{moved}",
                                 Level.Ordinary, "delivery", key, red.Requirement, rest, red.Commit.Length == 0 ? null : red.Commit), Life);
                             break;

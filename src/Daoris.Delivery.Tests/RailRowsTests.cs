@@ -13,7 +13,7 @@ public class RailRowsTests
         var t = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
         var candidate = new Candidate("abc", "tree", "change");
         var taken = new Taken("r", "quest", "work", "main", "c1", "p");
-        var gate = RunState.Of([(t, taken), (t.AddMinutes(1), new Submitted(candidate)), (t.AddMinutes(2), new Asked("checks", "gate:checks", null, "abc"))]);
+        var gate = RunState.Of([(t, taken), (t.AddMinutes(1), new Submitted(candidate)), (t.AddMinutes(2), new Asked("checks", "check:checks", null, "abc"))]);
         var read = RunState.Of([(t, taken), (t.AddMinutes(1), new Submitted(candidate)), (t.AddMinutes(2), new Asked("reader", "agent:stub-quiet", null, "abc")),
             (t.AddMinutes(3), new Answered("reader", Outcome.Pass, null, "change", "stub-large", "abc"))]);
 
@@ -38,7 +38,7 @@ public class RailRowsTests
     {
         var t = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
         var taken = new Taken("r", "quest", "work", "main", "c1", "p");
-        var stopped = RunState.Of([(t, taken), (t.AddMinutes(1), new Submitted(new Candidate("abc", "tree", "change"))), (t.AddMinutes(2), new Asked("checks", "gate:checks", null, "abc")),
+        var stopped = RunState.Of([(t, taken), (t.AddMinutes(1), new Submitted(new Candidate("abc", "tree", "change"))), (t.AddMinutes(2), new Asked("checks", "check:checks", null, "abc")),
             (t.AddMinutes(3), new Stopped("the owner stopped it"))]);
 
         var requirements = DeliveryRows.Requirements("run-1", stopped, [new("checks")]);

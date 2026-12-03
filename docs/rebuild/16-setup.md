@@ -9,8 +9,9 @@ weight stays behind (workspaces, driving, adoption quests, presets, receipts, ac
 
 A repository's line in the Studio opens its set-up (`repository/<name>`, a place of the Studio's), one setting row per value:
 - **How work lands**: the line (`delivery.line`, default `main`) and whether to push it (`delivery.push`, default no).
-- **The checks**: `gates`, one `name: command` a line; none by default.
-- **Who reads the changes**: `delivery.readers.families`, picked among the families of the agents the home knows, each by its name ("Anthropic (Claude)", "OpenAI (Codex)"), never typed; a declared list none of them is shows as written; none by default.
+- **The checks**: the commands of `checks`, one `name: command` a line; none by default. The checks that are a role's reading stay as they are.
+- **Changes are read before they land**: yes or no; yes writes the `reader` check (`{ "name": "reader", "role": "reader" }`), no removes it. Who reads is the reader's seat under *Who drives*; a yes with nobody seated is a warning in the plan, and each reading then goes to the role's holder or the owner. No is the default.
+- **A declaration in the old form** (`gates`, `delivery.readers`) is not an error here: the plan shows its rewrite into one `checks` list (the readers become the `reader` check, keeping its minutes; every other key stays) as a change, and Apply writes it with the other changes. One that holds both forms stops the plan.
 - **Generated paths**: `delivery.generated`, one glob a line.
 - **Daoris's doctrine**: whether to run `daoris apply`; yes where the repository holds a `daoris.lock`, and then fixed:
   nothing un-adopts it, so neither *No* nor *Clear* is offered.
@@ -39,7 +40,7 @@ its `daoris.json` or `daoris.lock`, or the casting of its roles moved; Apply rea
   that does not exist, a main checkout on another branch, and a
   planned path the repository ignores (named, with the shallowest part of it git ignores; nothing is force-added).
 - **What the owner accepts**: one commit on the line, as whom it commits (the repository's own identity, else Daoris's: an item, never a stop), with its message (the first set-up's where the repository had no declaration, else what changes: *set
-  the syntax gate*); the push where chosen; the doctrine's managed block
+  the syntax check*); the push where chosen; the doctrine's managed block
   and skills; the rows written to this machine's casting.
 
 The changes, what stops it and what the owner accepts stand in sections of their own, under the row that applies the plan,

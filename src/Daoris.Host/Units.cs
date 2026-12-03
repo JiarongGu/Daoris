@@ -66,7 +66,6 @@ sealed class Units : IDisposable
         Plugins = new PluginsUnit(new PluginOptions(home.Sub("plugins"), Bus, Actors, clock, Work.Access) { Log = log });
         Delivery = new DeliveryUnit(new DeliveryOptions(Copies, locate, home.Sub("delivery/runs"), new Leases(new FileStore(home.Sub("delivery/leases")), clock), clock)
         {
-            Agents = Fleet,
             Held = new HeldProcesses(home.Sub("delivery/held")),
             Answerers = new Answerers(Work, seats, run => Lines?.MakersOfRun(run.Value) ?? [], clock),   // the makers are the parts of the line that holds the run;   // a requirement asked, and a landing judged, at the place of the run's repository
             Seats = seats,
