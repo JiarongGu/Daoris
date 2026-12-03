@@ -776,7 +776,6 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
                             break;
                         case DeliveryStopped stopped when !State.Over: await StopAsync(stopped.Reason, Life, stopped.Said); break;
                         case Returned:
-                            returned = true;
                             await TidyAsync(line);
                             return;
                     }
@@ -866,7 +865,6 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         await ReturnRetakenAsync();
     }
 
-    bool returned;   // the run returned the line's copy
     readonly HashSet<string> hearing = [];   // the `say` questions and `ask_part` parts this process waits on
 
     /// <summary>Waits on a `say`'s answer or a part's reply once in this process: the call's own fact keeps it, so a restart's look waits on it again.</summary>
@@ -895,7 +893,8 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
     /// answered by its term is told once as no answer yet, and its landing, when it comes, is told as the reply.</summary>
     async Task HeardPartAsync(string part)
     {
-        var asked = Facts().OfType<Called>().First(c => c.Question == part).Asked;
+        var (_, repo, title) = Options.Work.PartsOf(new QuestId(id)).First(p => p.Part.Value == part);
+        var asked = $"{repo}: {title}";
         var reply = await Options.Work.ReplyAsync(new QuestId(part), Life);
         while (reply.Outcome == Daoris.Kernel.Outcome.TimedOut)
         {
@@ -907,7 +906,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         var words = reply.Outcome != Daoris.Kernel.Outcome.Pass ? $"The part you asked for ({asked}) was given up: {reply.Words}"
             : reply.Evidence is { } landed ? $"The part you asked for ({asked}) landed as {landed}.\nGo on with the work."
             : $"The part you asked for ({asked}) finished with nothing to land.\nGo on with the work.";
-        await Keep(state => state.Over || state.Landing is not null || !state.OpenParts.Contains(part) ? null : new Said(state.Words.Count + 1, words, Level.Ordinary, "lines", LineState.HeardKey("part", part)), Life);
+        await Keep(state => state.Over || state.Landing is not null || state.Words.Any(w => w.Key == LineState.HeardKey("part", part)) ? null : new Said(state.Words.Count + 1, words, Level.Ordinary, "lines", LineState.HeardKey("part", part)), Life);
     }
 
     /// <summary>The look: finishes what a failure left undone.</summary>
@@ -915,7 +914,6 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
     {
         var state = State;
         if (!state.Over) await TakeOwedAsync();   // one a kill left between the line's fact and its receipt
-        if (returned && state is { Over: true, Tidied: false }) await TidyAsync(null);   // the copy came back while the line was not over: its branches are tidied once it is
         if (state.Stopped is not null) await ReleaseAsync(ct);
         else if (state.Landing is not null && state.Tip is null) await LandedAsync();
         else if (state.Over) return;
@@ -926,7 +924,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         else if (state.HandingTo is not null) await WithGate(HandHeldAsync);   // a hand-over that waits for an account
         if (State is not { Over: false, Landing: null }) return;
         foreach (var question in State.OpenSays) Hear(question, HeardAsync);   // a say asked before a restart: its answer is waited on again
-        foreach (var part in State.OpenParts) Hear(part, HeardPartAsync);   // a part asked before a restart: its reply is waited on again
+        foreach (var (part, _, _) in Options.Work.PartsOf(new QuestId(id))) if (!State.Words.Any(w => w.Key == LineState.HeardKey("part", part.Value))) Hear(part.Value, HeardPartAsync);   // a part asked before a restart: its reply is waited on again
         await WithGate(() => { Stalled(); return Task.CompletedTask; });
     });
 

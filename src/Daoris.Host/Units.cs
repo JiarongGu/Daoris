@@ -84,6 +84,7 @@ sealed class Units : IDisposable
             Accounts = new FleetAccounts(Accounts),
             AccountName = id => Accounts.List().FirstOrDefault(a => a.Id == id)?.Name ?? id.Value,
             Bus = Bus,
+            Log = log,
             Known = name => home.Repositories().ContainsKey(name),
         });
         Holders = new HolderRunner(Work, new AgentInquirer(Fleet), clock, new HolderOptions(place =>

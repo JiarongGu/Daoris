@@ -131,6 +131,7 @@
   "lines.call.unsupervised": { "en": "Nobody supervises the builder role, so nobody was told", "zh": "无人主管构建者角色，未告知任何人" },
   "lines.call.allowed": { "en": "{tool} ×{count}: a rule allows it", "zh": "{tool} ×{count}：规则允许" },
   "lines.call.refused.denied": { "en": "Refused by a rule, and nobody asked", "zh": "被规则拒绝，也未询问任何人" },
+  "lines.call.refused.own": { "en": "Not asked, and nobody was put the question: that is this line's own repository", "zh": "未发出请求，也未询问任何人：那是本线自己的仓库" },
   "lines.call.refused.unknown": { "en": "Not asked, and nobody was put the question: this home does not know that repository", "zh": "未发出请求，也未询问任何人：本机不认识该仓库" },
   "lines.call.refused.title": { "en": "Not asked, and nobody was put the question: another quest has that title", "zh": "未发出请求，也未询问任何人：已有同名任务" },
   "lines.call.refused.cycle": { "en": "Not asked, and nobody was put the question: that part would ask back into a session that asked this one", "zh": "未发出请求，也未询问任何人：该部分会回头请求最初请求本线的会话" },

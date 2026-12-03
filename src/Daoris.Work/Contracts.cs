@@ -47,6 +47,8 @@ public interface IWork
     /// <summary>The part <paramref name="from"/> already asked of the repository under this title, else null; checked before anyone is asked. Refused (`cycle`) where a quest up
     /// the chain from <paramref name="from"/>, itself included, is the repository's; refused (`title`) where another quest holds the title.</summary>
     QuestId? PartOf(QuestId from, RepoId repo, string title);
+    /// <summary>The parts <paramref name="from"/> asked, each with its repository and title: what its session is owed a reply for, read from the ledger.</summary>
+    IReadOnlyList<(QuestId Part, string Repo, string Title)> PartsOf(QuestId from);
     /// <summary>The session of <paramref name="from"/> asks the repository for work: a quest of the same ask taken by <paramref name="taker"/> in the same write, and the one `part`
     /// request about it on the bus (a term of a week). The same part asked again is the one it asked.</summary>
     Task<QuestId> AskPartAsync(QuestId from, RepoId repo, string title, string brief, string taker, CancellationToken ct);

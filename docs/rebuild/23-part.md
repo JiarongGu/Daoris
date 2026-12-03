@@ -19,13 +19,12 @@ section 6): if a kind-specific record or port proves necessary, the slice stops 
   repository asked is the repository of any quest up the chain of `From`, the asker's own included). `CloseAsync` ends
   the part's request: a landed witness is `Pass` with evidence `line@tip`, a decline is `Refused` with the reason as written, a
   finish with nothing to land is `Pass` with no evidence; the term ends it `TimedOut` through the bus. `CloseAsync` is
-  idempotent: a quest closed in the ledger whose request is still open has the request ended by the retry. `ReplyAsync`
+  idempotent for the same close: a quest closed in the ledger with this very close and its request still open has the request ended by the retry; a different close is refused as closed. `ReplyAsync`
   opens the request where a kill came before it, ends it where the quest closed, waits for the end, and after a `TimedOut`
   opens the next (the part may still be running), so a landing after the term is a later reply.
 - **Lines.** The tool is `ask_part` (its act for the gate is `ask.part`; the agents' tool names admit no dot). It checks
   the repository, the title and the cycle, asks the gate (`ask.part`, renamed from `ask.quest`, with its statement
-  word in both languages), publishes, starts the part's line itself, and returns at once. The start is tried again on the lines' usual schedule (1, 4, 16 minutes) where it fails and may pass, and the quest is declined, so the asker is told, where it cannot (the host's restart of a held quest takes the same path). The `Called` fact keeps the
-  part's quest; `LineState.OpenParts` are those not yet heard. The line waits on `ReplyAsync` for each (again after a
+  word in both languages), publishes, starts the part's line itself, and returns at once. The start is tried again at 1, 4 and 16 minutes where it fails in a way that may pass (IO, a timeout); any other failure, or the last, declines the quest with its reason, so the asker is told (the host's restart of a held quest takes the same path). A decline that cannot be written is logged and tried on the same schedule. The parts a line is owed a reply for are read from the ledger (`PartsOf`: the quests whose `From` is the line), those without a heard word, so a kill before the call's fact loses none. The line waits on `ReplyAsync` for each (again after a
   restart, from its look) and keeps the reply as a `Said` word keyed `heard.part/<quest>` (given up once in its words; a term past is a first word of no answer yet, keyed `heard.part-late/<quest>`), as it does a `say`'s answer:
   the asker's next word, written once, whatever the order of a kill.
 - **Deleted.** `LinkAsync`, `Linked`, `LinesOptions.StartQuest` and the host's wiring of it, the "lane" of the tool's

@@ -124,23 +124,40 @@ public sealed class Lines : ILines, IDisposable
         }
     }
 
-    /// <summary>Starts the line of a quest this unit took (a part a builder asked, or one a host's end cut short), outside the caller, for the unit's life. A start that fails is
-    /// tried again on the lines' usual schedule; one that cannot succeed (no such repository, a refusal) gives the quest up, so its asker is told.</summary>
+    /// <summary>Starts the line of a quest this unit took (a part a builder asked, or one a host's end cut short), outside the caller, for the unit's life. A start that fails in a way that may pass (IO, a timeout) is
+    /// tried again at one, four and sixteen minutes; any other failure, or the last, gives the quest up, so its asker is told.</summary>
     public void StartPart(QuestId part, RepoId repo) => _ = Task.Run(async () =>
     {
-        for (var tries = 1; ; tries++)
+        Exception? last = null;
+        for (var tries = 1; tries <= 4; tries++)   // the first try, then those at one, four and sixteen minutes
         {
             var at = Clock.Now;
             try { await StartAsync(part, repo, Life.Token); return; }
             catch (OperationCanceledException) when (Life.IsCancellationRequested) { return; }
-            catch (Exception e) when (e is ArgumentException or WorkRefusedException)
+            catch (Exception e)
             {
-                await Options.Work.CloseAsync(part, new Closing.Declined($"its line did not start: {e.Message}"), CancellationToken.None);
-                return;
+                last = e;
+                if (e is not (IOException or TimeoutException) || tries == 4) break;   // only a failure that may pass is tried again
+                if (!await Paused(at + Line.Backoff(tries))) return;
             }
-            catch (Exception) { try { await Clock.UntilAsync(at + Line.Backoff(tries), Life.Token); } catch (OperationCanceledException) { return; } }
+        }
+        for (var tries = 1; last is not null && tries <= 4; tries++)   // the decline is written on the same schedule, each failure logged
+        {
+            var at = Clock.Now;
+            try { await Options.Work.CloseAsync(part, new Closing.Declined($"its line did not start: {last.Message}"), CancellationToken.None); return; }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                Options.Log($"quest {part.Value} could not be given up (try {tries}): {e.Message}");
+                if (tries == 4 || !await Paused(at + Line.Backoff(tries))) return;
+            }
         }
     });
+
+    async Task<bool> Paused(DateTimeOffset until)
+    {
+        try { await Clock.UntilAsync(until, Life.Token); return true; }
+        catch (OperationCanceledException) { return false; }
+    }
 
     async Task<LineId> BeginAsync(QuestId quest, RepoId repo, CancellationToken ct)
     {

@@ -107,4 +107,6 @@ public sealed record LinesOptions(IWork Work, IDelivery Delivery, ICopies Copies
     /// <summary>The bus whose timers wake a line when what it waits for is due (a retry, an account's reset, a try after a failed open or a fault); with
     /// none, nothing is due at a time: a line is looked at at its start and on the words, facts and account changes that come to it.</summary>
     public Bus? Bus { get; init; }
+    /// <summary>Told what went wrong that a unit went on past (a decline that could not be written).</summary>
+    public Action<string> Log { get; init; } = _ => { };
 }

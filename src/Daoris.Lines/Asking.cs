@@ -98,7 +98,11 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
         if (!Options.Known(repository)) (reason, why) = (LinesWords.RefusedUnknown, $"{repository} is not a repository this home knows");
         else
             try { part = Options.Work.PartOf(new QuestId(line), repo, title); }   // its title and its cycle are checked before anyone is asked
-            catch (WorkRefusedException e) { (reason, why) = (e.Reason.Key == WorkRefusedException.Cycle ? LinesWords.RefusedCycle : LinesWords.RefusedTitle, e.Message); }
+            catch (WorkRefusedException e)
+            {
+                (reason, why) = e.Reason.Key != WorkRefusedException.Cycle ? (LinesWords.RefusedTitle, e.Message)
+                    : repository == state().Started.Repo ? (LinesWords.RefusedOwn, $"{repository} is this line's own repository: its work is yours") : (LinesWords.RefusedCycle, e.Message);   // the first of the chain is its own
+            }
         if (reason is not null) { append(new Called("ask_part", asked, Outcome.Refused, Reason: reason)); return "not asked: " + why; }   // nothing was asked
         QuestionAnswer? answered = null;
         Outcome? outcome = null;
@@ -121,8 +125,7 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
         }
         finally
         {
-            append(new Called("ask_part", asked, outcome, answered is null ? null : Own(answered), By: answered?.By, Tier: answered?.Tier, Requests: answered?.Requests, Reason: reason,
-                Question: outcome == Outcome.Pass ? part?.Value : null));   // the line waits on the part's reply, which a restart reads from here
+            append(new Called("ask_part", asked, outcome, answered is null ? null : Own(answered), By: answered?.By, Tier: answered?.Tier, Requests: answered?.Requests, Reason: reason));
             if (outcome == Outcome.Pass && part is not null) hearPart(part.Value);
         }
     }

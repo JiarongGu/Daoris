@@ -120,6 +120,8 @@ public sealed class Work : IWork, IDisposable
 
     public QuestId? PartOf(QuestId from, RepoId repo, string title) => ledger.PartOf(from, repo.Value, title);
 
+    public IReadOnlyList<(QuestId Part, string Repo, string Title)> PartsOf(QuestId from) => [.. ledger.Quests().Where(q => q.From == from.Value).Select(q => (new QuestId(q.Id), q.Repo, q.Title))];
+
     const string Part = "part";
     static readonly TimeSpan PartTerm = TimeSpan.FromDays(7);
     readonly object partGate = new();
@@ -158,6 +160,15 @@ public sealed class Work : IWork, IDisposable
         }
     }
 
+    /// <summary>Whether the ledger recorded this very close: the same landed witness, the same nothing landed, the same reason.</summary>
+    bool Closed(QuestId quest, Closing closing) => ledger.Quests().FirstOrDefault(q => q.Id == quest.Value) is { } q && closing switch
+    {
+        Closing.Done done => q.Phase == Phase.Done && q.Witness == $"{done.Witness.Line}@{done.Witness.Tip}",
+        Closing.Unchanged => q.Phase == Phase.Done && q.Witness is null,
+        Closing.Declined declined => q.Phase == Phase.Declined && q.Reason == declined.Reason,
+        _ => false,
+    };
+
     /// <summary>Ends the part's open request with what its quest's close says: landed (a pass, its evidence the witness), nothing to land (a pass), given up (refused, the reason).</summary>
     void Replied(QuestId quest)
     {
@@ -175,7 +186,7 @@ public sealed class Work : IWork, IDisposable
     {
         if (closing is Closing.Unchanged { By: var by } && by != actors.Owner.Id) throw WorkWords.Refuse("only the owner's Finish closes a quest with nothing landed", WorkWords.RefusedWord);
         try { await Changed(() => ledger.CloseAsync(quest, closing, ct)); }
-        catch (WorkRefusedException e) when (e.Reason.Key == WorkWords.RefusedClosed && Bus.Find(Part, quest.Value) is { End: null }) { }   // closed, its request not ended: the retry ends it
+        catch (WorkRefusedException e) when (e.Reason.Key == WorkWords.RefusedClosed && Bus.Find(Part, quest.Value) is { End: null } && Closed(quest, closing)) { }   // closed so already, its request not ended: the retry ends it
         Replied(quest);   // a part's asker is told how it ended
     }
 
