@@ -17,7 +17,6 @@ public class OwnerRowsTests
         var verbs = new Verbs(home, units, () => { });
         var rows = new OwnerRows(home, units, verbs, new SystemClock());
         var payload = JsonSerializer.SerializeToElement(new { name = "r", path = repo.Folder });
-
         var anonymous = await rows.PressAsync(new Daoris.Kernel.Rows.Press("composer/repository", "add", payload, null, Actor.Anonymous), Bounded.Token);
         Assert.NotNull(anonymous.Refusal);
         Assert.Empty(home.Repositories());
