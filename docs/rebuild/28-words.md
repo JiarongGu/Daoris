@@ -196,6 +196,13 @@ Two, in order. Each lands on its own.
 and start. After (a) the assistant cannot yet ask a repository: asked for work there she says to pick it in the
 composer.
 
+**As built (a).** `PartAsk` carries `Put`, a callback the caller gives for the question the decision names, so the question itself (its card, its deadline, the line's `requested` and `replied` facts around it) stays in
+`Asking.PutAsync` and Work only decides and calls it: the question needs Lines' `RoleAsk.Within` and the line's own state, which Work cannot see. `PartAsync` returns `Parted` (the session, what the resolver
+answered, the outcome), so the caller words a refusal and writes its `Called`; the cycle is still the exception `Ledger.PartOf` throws. The request is opened before the start, not after, so a line that exits
+at once finds it. Root's say gives `PartAsk.OfWords` no `From`, no place and no `Put`. The composer's no-pick route is in Views (`ViewService.PressAsync`), where the place the window shows is stamped on the words
+for the assistant, not in `OwnerRows`; the composer's own press still carries its `repo` as before, and the row's id and verb stay `composer/ask` and `ask`. The empty-title refusal stays in `Ledger.OpenAsync`.
+The rows in the note's section 8 changed as listed; the evidence key `work.evidence.piece` keeps its name and says "part". Work ended at 2106 / 2102 (from 2274 / 2292), not the 2125 estimated.
+
 **(b) The assistant's acts** (Access, Work, Host, Lines, Agents). Her tool as the third caller, with the said fix; her
 stable session; the seed named for builders; a held act decided; `configure` on her six tools; the one bound; `read_sessions`, `set_rule`, `remove_rule`; a harness
 ask decided at the repository of its paths; `Desk` hands its tools the turn's words and who said them. **Deletes:**

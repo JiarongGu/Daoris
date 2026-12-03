@@ -34,7 +34,7 @@
   "views.ask.header": { "en": "This ask", "zh": "这个请求" },
   "views.ask.words": { "en": "Your words", "zh": "你的原话" },
   "views.ask.sessions": { "en": "Sessions, by repository", "zh": "各仓库的会话" },
-  "views.ask.sessions.none": { "en": "No session yet: the intake is still splitting the ask", "zh": "还没有会话：接收环节仍在拆分这个请求" },
+  "views.ask.sessions.none": { "en": "No session was opened for these words", "zh": "这些话没有开启会话" },
   "views.ask.waits": { "en": "What waits on what", "zh": "谁在等谁" },
   "views.ask.none": { "en": "No such ask", "zh": "没有这个请求" },
   "views.ask.waits.none": { "en": "No session waits on another's landing", "zh": "没有会话在等另一个会话并入" },

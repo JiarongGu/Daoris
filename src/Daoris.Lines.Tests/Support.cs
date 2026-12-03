@@ -217,7 +217,7 @@ sealed class World : IDisposable
         Spy = new SpyAgents(Fleet);
         // The composition: Work answers Delivery's port (nobody holds a role here, and no policy makes a landing the owner's).
         var actors = new Actors(Path.Combine(Scratch.Sub("work"), "actors"), Clock);
-        var work = new WorkUnit(new WorkOptions(Scratch.Sub("work"), new Bus(Path.Combine(Scratch.Sub("work"), "bus"), Clock, actors.Mint(ActorKind.Job, null, new ActorScope("bus"))), Clock, actors) { Start = (session, repo) => _ = Lines!.StartPart(session, repo) });
+        var work = new WorkUnit(new WorkOptions(Scratch.Sub("work"), new Bus(Path.Combine(Scratch.Sub("work"), "bus"), Clock, actors.Mint(ActorKind.Job, null, new ActorScope("bus"))), Clock, actors) { Start = (session, repo) => { if (!Quiet) _ = Lines.StartPart(session, repo); } });
         Taking = new MovingCopies(Copies, () => { });
         Delivery = new WatchedDelivery(new DeliveryUnit(new DeliveryOptions(Copies, repo => Locate(repo.Value), Scratch.Sub("delivery"),
             new Leases(new FileStore(Scratch.Sub("leases")), Clock), Clock) { Inquirer = new AgentInquirer(Spy), Reviews = new Daoris.Work.Reviews(work, new NobodySeats(), Clock), Permits = work.Access, Seats = new BuilderCastOver(() => null, () => false, () => null, new NobodySeats(), () => ReaderAgent), Bus = work.Bus, Self = actors.Mint(ActorKind.Job, null, new ActorScope("delivery")), Actors = actors }));
@@ -276,14 +276,19 @@ sealed class World : IDisposable
     public IReadOnlyList<LandingFact> LandingFacts(SessionId session) =>
         [.. new FactLog<LandingFact>(Path.Combine(Scratch.Sub("delivery"), "landings"), session.Value, Clock).Read().Select(e => e.Fact)];
 
-    /// <summary>Words said and opened as a session.</summary>
     /// <summary>The words a fold of a line's facts is handed where a test needs none of its own.</summary>
     public static readonly SessionWords Told = new("T", "B", "A");
 
+    /// <summary>While set, a session opened has no line started (the host's start is not made): what the test starts itself.</summary>
+    bool Quiet;
+
+    /// <summary>Words said and opened as a session, with no line started.</summary>
     public async Task<SessionId> Session(string title, string brief, string ask = "Add a file.")
     {
         var said = await Work.SayAsync(ask, Actors.Owner, Bound);
-        return (await Work.PartAsync(new PartAsk(Id, title, brief) { Said = said }, Actors.Owner, Bound)).Session!;
+        Quiet = true;
+        try { return (await Work.PartAsync(new PartAsk(Id, title, brief) { Said = said }, Actors.Owner, Bound)).Session!; }
+        finally { Quiet = false; }
     }
 
     public async Task<SessionId> Start(string title, string brief) => await Lines.StartAsync(await Session(title, brief), Id, Bound);

@@ -42,7 +42,7 @@ A write to `host.log` that fails is swallowed, counted and said on the error str
 | `repo add <name> <path>` | registers a repository (its git root; refuses a path that is not one) |
 | `account add <agent> <name> [--machine]` / `account sign-in <account>` | Agents' accounts: one of its own home under this home, whose sign-in runs the agent's ACP authentication (the owner completes it in the browser it opens), or with `--machine` one that uses the agent's own sign-in on this machine (its own folder, whose sign-in reads the agent's state there; refused for a kind signed in by a key). No two accounts keep one folder |
 | `agent update [kind] [--version v]` / `agent rollback [kind]` | installs the latest (or the named) version of an agent's adapter and switches to it after a handshake, or goes back to the previous one; the seat's only, root's own press and never evaluated |
-| `ask <repo> "<words>"` | Work's ask, answered at once: with an intake cast, put to it (its answer opens the sessions and starts their lines); else one session in that repository, whose line starts after the press returns |
+| `open <repo> "<words>"` | The words said, then one session in that repository by Work's one path (`PartAsync`), answered at once with its id; its line starts after the press returns and no question is asked; a repository not registered opens nothing |
 | `answer <question> yes|no "<words>"` | Work's answer as the owner's actor (the seat's) |
 | `say <line> "<words>"` / `stop <line> "<why>"` / `hand-over <line> <agent>` | Lines' |
 | `rows [kind]` | every row source's current rows, printed as text (id, kind, state, waits on, since, deadline, title), children indented |
@@ -54,7 +54,7 @@ A write to `host.log` that fails is swallowed, counted and said on the error str
 
 1. A second host on the same home refuses, naming the first.
 2. A verb typed at the seat is the owner's; the same verb through the command line from another process is anonymous, and an owner's verb there is refused as the seat's.
-3. `repo add`, `ask` and `rows` take M1's path end to end through the host: the quest lands and `rows` shows it Done.
+3. `repo add`, `open` and `rows` take M1's path end to end through the host: the quest lands and `rows` shows it Done.
 4. A host killed in the middle of a run and served again recovers the run and the line, and the run lands once.
 5. A fact its subscriber cannot take is one `stalled` row, and the host serves on.
 

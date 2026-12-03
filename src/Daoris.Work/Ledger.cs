@@ -50,30 +50,39 @@ sealed class Ledger
         if (from is not null) said = new SaidId(Find(from).Said);
         var saids = Read().Saids;
         var found = saids.FirstOrDefault(s => s.Id == said?.Value) ?? throw WorkWords.Refuse($"nothing said as {said?.Value}", WorkWords.RefusedAsk);
-        if ((from is null ? Titled(title) : PartOf(from, repo, title)) is { } there) return there;
+        if (string.IsNullOrWhiteSpace(title)) throw WorkWords.Refuse("a session has a title", WorkWords.RefusedEmpty);
+        if (from is not null && PartOf(from, repo, title) is { } there) return there;
         var id = "s-" + Guid.NewGuid().ToString("N")[..8];
         log.Append(new LedgerFact("opened", By: by, Session: id, Said: found.Id, Repo: repo, Title: title.Trim(), Brief: brief, From: from?.Value));
         return new SessionId(id);
     }
 
     /// <summary>The part <paramref name="from"/> asked of the repository under this title, else null; refused where the repository is that of a session up the chain of asks
-    /// from <paramref name="from"/> (its own included): the part would close a cycle back into a session that asked it. Refused (`title`) where another session holds the title.</summary>
+    /// from <paramref name="from"/> (its own included): the part would close a cycle back into a session that asked it.</summary>
     public SessionId? PartOf(SessionId from, string repo, string title)
     {
         var all = Sessions();
         for (var s = all.FirstOrDefault(x => x.Id == from.Value); s is not null; s = s.From is null ? null : all.FirstOrDefault(x => x.Id == s.From))
             if (s.Repo == repo) throw WorkWords.Refuse($"asking {repo} would close a cycle: {s.Title} was asked from there", WorkRefusedException.Cycle);
-        return all.FirstOrDefault(s => s.From == from.Value && s.Repo == repo && Same(s.Title, title)) is { } there ? new SessionId(there.Id) : Titled(title);
+        return all.FirstOrDefault(s => s.From == from.Value && s.Repo == repo && Same(s.Title, title)) is { } there ? new SessionId(there.Id) : null;
     }
 
     internal static bool Same(string a, string b) => string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Refuses a title that is empty or already a session's; null otherwise.</summary>
-    SessionId? Titled(string title)
+    const int TitleCap = 80;
+
+    /// <summary>The words' first line, bound by its width (a Han, kana, Hangul or full-width character counts two): past it, cut at the last word that ends in the
+    /// bound's second half, else at the bound itself (never inside a surrogate pair), with an ellipsis. A title names nothing: the session's id does.</summary>
+    internal static string TitleOf(string words)
     {
-        if (string.IsNullOrWhiteSpace(title)) throw WorkWords.Refuse("a session has a title", WorkWords.RefusedEmpty);
-        if (Sessions().Any(s => Same(s.Title, title))) throw WorkWords.Refuse($"'{title.Trim()}' is already a session", WorkWords.RefusedTitle);
-        return null;
+        var title = words.Split('\n')[0].Trim();
+        static int Width(char c) => c is (>= 'ᄀ' and <= 'ᅟ') or (>= '⺀' and <= '꓏') or (>= '가' and <= '힣') or (>= '豈' and <= '﫿') or (>= '︰' and <= '﹏') or (>= '！' and <= '｠') or (>= '￠' and <= '￦') ? 2 : 1;
+        var (at, width) = (0, 0);
+        while (at < title.Length && width + Width(title[at]) <= TitleCap) width += Width(title[at++]);
+        if (at == title.Length) return title;
+        if (char.IsHighSurrogate(title[at - 1])) at--;
+        var space = title.LastIndexOf(' ', at - 1);
+        return title[..(space > at / 2 ? space : at)].TrimEnd() + "…";
     }
 
     /// <summary>The exit of an open session: landed (`line@tip`), or a reason, or neither (nothing to land). The same exit again is the one already written; a different one

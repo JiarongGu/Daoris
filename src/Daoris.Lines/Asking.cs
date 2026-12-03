@@ -87,42 +87,43 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
         };
     }
 
-    /// <summary>The builder's `ask_part`: work for another repository the home knows, under a title no other session has and closing no cycle, judged as `ask.part` and, passed or
-    /// answered yes, asked as a session of the line's own ask, with its request, and its line started. This returns at once: how it ended comes later as a word (the line waits on it,
-    /// across a restart). The same part asked again is the one there is, started again and asked of nobody. Its call is written however it ends.</summary>
+    /// <summary>The builder's `ask_part`: work for another repository the home knows, closing no cycle, asked of Work's one path (<see cref="IWork.PartAsync"/>), which judges it as `ask.part`, opens the session
+    /// of the line's own ask with its request and starts its line. This puts the question the judge names (<see cref="PutAsync"/>, its facts written around it) and returns at once: how it ended comes later as a
+    /// word (the line waits on it, across a restart). The same part asked again is the one there is, started again and asked of nobody. Its call is written however it ends.</summary>
     public async Task<string> PartAsync(string repository, string title, string brief, Actor asker, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(repository) || string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(brief)) throw new ArgumentException("a part names its repository, its title and its brief");
-        var (asked, repo) = ($"{repository}: {title}", new RepoId(repository));
-        string? reason = null, why = null;
-        SessionId? part = null;
-        if (!Options.Known(repository)) (reason, why) = (LinesWords.RefusedUnknown, $"{repository} is not a repository this home knows");
-        else
-            try { part = Options.Work.PartOf(new SessionId(line), repo, title); }   // its title and its cycle are checked before anyone is asked
-            catch (WorkRefusedException e)
-            {
-                (reason, why) = e.Reason.Key != WorkRefusedException.Cycle ? (LinesWords.RefusedTitle, e.Message)
-                    : repository == state().Started.Repo ? (LinesWords.RefusedOwn, $"{repository} is this line's own repository: its work is yours") : (LinesWords.RefusedCycle, e.Message);   // the first of the chain is its own
-            }
-        if (reason is not null) { append(new Called("ask_part", asked, Outcome.Refused, Reason: reason)); return "not asked: " + why; }   // nothing was asked
+        var (asked, repo, place) = ($"{repository}: {title}", new RepoId(repository), Options.Seats.PlaceOf(new RepoId(repository)));
+        if (!Options.Known(repository)) { append(new Called("ask_part", asked, Outcome.Refused, Reason: LinesWords.RefusedUnknown)); return $"not asked: {repository} is not a repository this home knows"; }   // nothing was asked
+        string? reason = null;
         QuestionAnswer? answered = null;
         Outcome? outcome = null;
+        SessionId? part = null;
         try
         {
-            if (part is null)
+            var ask = new PartAsk(repo, title, brief)
             {
-                var place = Options.Seats.PlaceOf(repo);
-                var decision = Options.Work.Access.Decide(Call.Of(Call.Part, place, asker.Id, CastRoles.Builder));
-                if (decision.Effect == Effect.Deny) { outcome = Outcome.Refused; reason = LinesWords.RefusedDenied; return "not asked: denied by a rule"; }   // nobody is asked
-                answered = decision.Effect == Effect.Allow ? null
-                    : await PutAsync(decision.Resolver == Gate.Owner ? null : decision.Resolver, Call.Part, place, $"Line {line}'s builder asks {repository} for a part: {title}\n{brief}", asker, ct, CopyPaths.Scrubbed($"{repository}: {title}\n{brief}", copy()));
-                if (answered is { Outcome: not Outcome.Pass and var no }) { outcome = no; return $"not asked: {no}: {answered.Words}"; }
-                outcome = Outcome.Broken;   // a fault from here on: the yes came, and nothing is asked
-                part = await Options.Work.AskPartAsync(new SessionId(line), repo, title, brief, asker, ct);
+                From = new SessionId(line), Place = place,
+                Put = async resolver =>
+                {
+                    answered = await PutAsync(resolver, Call.Part, place, $"Line {line}'s builder asks {repository} for a part: {title}\n{brief}", asker, ct, CopyPaths.Scrubbed($"{repository}: {title}\n{brief}", copy()));
+                    if (answered.Outcome == Outcome.Pass) outcome = Outcome.Broken;   // a fault from here on: the yes came, and nothing is asked
+                    return answered;
+                },
+            };
+            var parted = await Options.Work.PartAsync(ask, asker, ct);
+            (part, outcome) = (parted.Session, parted.Outcome);
+            if (part is null)   // nobody was asked, or the answer was no
+            {
+                if (answered is null) { reason = LinesWords.RefusedDenied; return "not asked: denied by a rule"; }
+                return $"not asked: {outcome}: {answered.Words}";
             }
-            outcome = Outcome.Pass;
-            _ = owner.StartPart(part, repo);
             return $"asked part {part.Value} of {repository}; its line starts, and how it ended comes to you as a word";
+        }
+        catch (WorkRefusedException e) when (e.Reason.Key == WorkRefusedException.Cycle)
+        {
+            (outcome, reason) = (Outcome.Refused, repository == state().Started.Repo ? LinesWords.RefusedOwn : LinesWords.RefusedCycle);   // the first of the chain is its own
+            return repository == state().Started.Repo ? $"not asked: {repository} is this line's own repository: its work is yours" : "not asked: " + e.Message;
         }
         finally
         {

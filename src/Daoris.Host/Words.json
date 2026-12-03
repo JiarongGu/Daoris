@@ -1,5 +1,5 @@
 {
-  "host.composer.ask": { "en": "Ask for work on one repository", "zh": "就一个仓库提出请求" },
+  "host.composer.ask": { "en": "Say what you want: pick a repository to start a session there, or none to tell the Daoris assistant", "zh": "说出你要的：选一个仓库就在那里开启会话，不选则交给 Daoris 助手" },
   "host.composer.repository": { "en": "Add a repository", "zh": "添加仓库" },
   "host.composer.account": { "en": "Add an account", "zh": "添加账号" },
   "host.form.words": { "en": "What do you want done? Enter sends, Shift+Enter breaks a line.", "zh": "你想让它做什么？回车发送，Shift+回车换行。" },

@@ -7,7 +7,7 @@ The owner's rule: there is no owner or guest, only whether you have the permissi
 ## The model
 
 - **Root** is the owner's actor of any epoch, as `Actors.Get` resolves it: the one `Owner` actor that opening the actors mints, which the window's seat and the console use; `Actors.Mint` refuses the kind, so nothing else mints one.
-  It holds every act, in one place: `Gate.Holds`, and `Gate.IsRoot` (`IPermits.IsRoot`) is the one question that is not an act, asked where a decision is skipped for root (intake's `ask.part`, the separation of an answer) or a record names the owner. No other code compares an actor's kind
+  It holds every act, in one place: `Gate.Holds`, and `Gate.IsRoot` (`IPermits.IsRoot`) is the one question that is not an act, asked where a decision is skipped for root (`Work.PartAsync`'s `ask.part`, the separation of an answer) or a record names the owner. No other code compares an actor's kind
   to the owner. A rule never denies root and the gate never evaluates rules against it, so root is never locked out; its writes are bounded by nothing.
 - **Anyone else** holds an act only where a rule grants it: an `allow` rule of that role (or `*`, any actor that has a role) for that act, at a place covering the
   call's, and no `deny` rule matching (deny is the strictest). An actor with no role, the anonymous pipe among them, holds nothing: it reads rows, which is no act.
@@ -50,7 +50,7 @@ the host's and the lines' own sentences), in English and Chinese, naming the act
 
 ## Holding an act is not being root
 
-Only root skips a decision. A holder of `answer` still meets `Separation.Allows` (it never answers a check or review of work its own session made), and an intake answer by a holder still has each piece decided for `ask.part`, so the supervisor's review and a deny stand. Without `answer`, the question's bound session answers, as before. A machine number needs `configure` like every other setting. A record names who acted: only root's word is the owner's and locks an account pick, and a word carries a level only for an actor holding `interrupt` (root, or a rule at the line's repository place); any other actor's is recorded under its role (else its id), and a stopped turn names whoever pressed.
+Only root skips a decision. A holder of `answer` still meets `Separation.Allows` (it never answers a check or review of work its own session made), and a builder's part is still decided for `ask.part`, so the supervisor's review and a deny stand. Without `answer`, the question's bound session answers, as before. A machine number needs `configure` like every other setting. A record names who acted: only root's word is the owner's and locks an account pick, and a word carries a level only for an actor holding `interrupt` (root, or a rule at the line's repository place); any other actor's is recorded under its role (else its id), and a stopped turn names whoever pressed.
 
 ## Behaviours (one test each)
 

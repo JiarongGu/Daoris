@@ -32,8 +32,6 @@ sealed class Units : IDisposable
     public readonly LinesUnit Lines;
     /// <summary>Runs the role holders Work's casting names (a read-only inquiry each), so a question to a role is answered by its agent.</summary>
     public readonly HolderRunner Holders;
-    /// <summary>Turns an ask into sessions and starts their lines: through the intake role where one is cast (its answer does it), else one session for the named repository.</summary>
-    public readonly Intake Intake;
     /// <summary>Every actor of this home: the one place identities are minted.</summary>
     public readonly Actors Actors;
     /// <summary>A repository's set-up: its plan and Apply's repository steps, with the doctrine command shipped beside the host.</summary>
@@ -60,7 +58,11 @@ sealed class Units : IDisposable
         Copies = new Slots(new CopiesOptions(locate, home.Sub("copies/slots"), home.Sub("copies/state"), clock) { OpenFolder = openFolder });
         Actors = new Actors(home.Sub("actors"), clock);   // a new epoch: the actors of the one before are ended as interrupted
         Bus = new Bus(home.Sub("bus"), clock, Actors.Mint(ActorKind.Job, null, new ActorScope("bus")), log);
-        Work = new WorkUnit(new WorkOptions(home.Sub("work"), Bus, clock, Actors) { Gone = run => Delivery?.Gone(run) == true, Machine = ([Desk.Role], Offers) });   // a run's ended questions leave with its row; the assistant is cast at the machine, by the Settings form
+        Work = new WorkUnit(new WorkOptions(home.Sub("work"), Bus, clock, Actors) {
+            Gone = run => Delivery?.Gone(run) == true,   // a run's ended questions leave with its row
+            Machine = ([Desk.Role], Offers),   // the assistant is cast at the machine, by the Settings form
+            Start = (session, repo) => Lines!.StartPart(session, repo),   // outside the bus's handler (a start may take minutes), for the host's life; a start that fails is tried again, or the session given up
+        });
         Accounts.Changed += () => _ = Task.Run(Work.RefreshSettings);   // never inside the writer's call
         var seats = new Seats(Work, repo => $"machine/{repo.Value}");   // a repository's place, where its set-up casts its roles
         Plugins = new PluginsUnit(new PluginOptions(home.Sub("plugins"), Bus, Actors, clock, Work.Access) { Log = log });
@@ -87,15 +89,7 @@ sealed class Units : IDisposable
         });
         Holders = new HolderRunner(Work, new AgentInquirer(Fleet), clock, new HolderOptions(place =>
             home.Repositories().TryGetValue(place.Split('/').Last(), out var path) ? path : Directory.CreateDirectory(home.Sub("holders")).FullName) { Log = log });   // a holder reads the repository its place names, else a folder of its own
-        // The sessions an ask became start their lines outside the bus's handler (a start may take minutes), for the host's life; a session heard again is
-        // the line it already has.
-        Intake = new Intake(Work, clock, (routed, _) =>
-        {
-            foreach (var (repo, session) in routed) StartLine(session, repo);
-            return Task.CompletedTask;
-        }, seats: seats);   // a piece routed elsewhere is judged at its repository's place
-        void StartLine(SessionId session, RepoId repo) => Lines!.StartPart(session, repo);   // the lines exist before any of them can publish; a start that fails is tried again, or the session given up
-        foreach (var (session, repo) in Work.Open()) StartLine(session, repo);   // every session opened and not exited: one with no line yet (a host's end cut short its start, or nobody began it) starts, one with a line is that line
+        foreach (var (session, repo) in Work.Open()) Lines.StartPart(session, repo);   // every session opened and not exited: one with no line yet (a host's end cut short its start, or nobody began it) starts, one with a line is that line
         AccountRows = new AccountRows(Accounts, Fleet, clock);
         Setup = new Setup(new DoctrineCommand(new HeldProcesses(home.Sub("setup/held"))), Copies.PushAsync, seats);
         Sources = [AccountRows, Copies.Rows, .. Work.Rows, Delivery.Rows, Lines.Rows, Plugins.Rows, Plugins.Served, new StalledRows(Bus, clock)];   // the last: each subject the bus parked
@@ -104,7 +98,6 @@ sealed class Units : IDisposable
     /// <summary>Ends the lines' parts as the end of the process would, and lets go of what the units hold.</summary>
     public void Dispose()
     {
-        Intake.Dispose();
         Lines.Dispose();
         Delivery.Dispose();
         Plugins.DisposeAsync().AsTask().GetAwaiter().GetResult();   // ends the plugins' processes

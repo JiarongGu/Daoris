@@ -239,6 +239,8 @@ public sealed class ViewService : IDisposable
                 if (target.RowId != HomePlace.Finished && (!known.TryGetValue(target.RowId, out var listed) || !(listed.Acts.Any(a => a.Verb == target.Verb && Palette.Takes(listed, a)) || target.Payload is not null && listed.Offers(target.Verb)))) return new Answer(null, new Words("views.refused.act"));   // the row no longer offers it
                 press = target with { Payload = target.Payload ?? press.Payload };   // a palette row that carries words (the ask to the desk) presses with them
             }
+        if (press is { RowId: "composer/ask", Verb: "ask", Payload: { ValueKind: System.Text.Json.JsonValueKind.Object } asked } && !(asked.TryGetProperty("repo", out var repo) && repo.ValueKind == System.Text.Json.JsonValueKind.String && repo.GetString() is { Length: > 0 }))
+            press = new Press(Places.DeskComposer, "say", asked);   // the owner's words with no repository picked are put to the assistant
         if (press is { RowId: Places.DeskComposer, Verb: "say" }) lock (gate) press = press with { Payload = Stamped(press.Payload, shown) };
         if (press is { RowId: HomePlace.Finished, Verb: HomePlace.CaughtUpVerb })   // the one press Views answers itself: the seen mark moves to now
         {

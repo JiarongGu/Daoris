@@ -108,7 +108,7 @@ public sealed class Actors : IActors
         };
     }
 
-    static readonly HashSet<string> JobRoles = ["work", "delivery", "lines", "intake", "bus"];
+    static readonly HashSet<string> JobRoles = ["work", "delivery", "lines", "bus"];
 
     Dictionary<string, Actor> All() => log.Fold(new Dictionary<string, Actor>(), (all, f) =>
     {

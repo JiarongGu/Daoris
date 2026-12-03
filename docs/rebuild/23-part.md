@@ -12,9 +12,9 @@ section 6): if a kind-specific record or port proves necessary, the slice stops 
   renamed `Reply` and gains `Evidence` (what the verdict stands on). `Bus.End` takes the evidence; `Bus.Find(kind,
   subject)` reads the one request of that kind about that subject. There is no new record: the reply is the request's
   end, in the same log. There is no separate `Ack`: the asker's receipt is the word it keeps (below).
-- **Work.** `LinkAsync` and `Linked` are gone. `AskPartAsync(from, repo, title, brief)` opens a session under the
+- **Work.** `LinkAsync` and `Linked` are gone. `PartAsync(ask, by)` (the one open path, `28-words.md`) opens a session under the
   asking session's said, and opens the request (`part`, the session as subject, a term of a week); the same part asked again is the one there is. `PartOf` is the check made before
-  anyone is asked: the part already asked, else null, refused as a title another session holds or as a cycle (the
+  anyone is asked: the part already asked, else null, refused as a cycle (the
   repository asked is the repository of any session up the chain of `From`, the asker's own included). `ExitAsync` ends
   the part's request: a landed `line@tip` is `Pass` with evidence `line@tip`, a reason is `Refused` with the reason as written, a
   finish with nothing to land is `Pass` with no evidence; the term ends it `TimedOut` through the bus. `ExitAsync` is

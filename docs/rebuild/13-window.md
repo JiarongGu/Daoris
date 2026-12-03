@@ -87,7 +87,7 @@ module has open shows or on a row of the palette the page shows (`views.refused.
 
 The three composers are rows of kind `composer` (`composer/ask`, `composer/repository`, `composer/account`) published by the Host (`OwnerRows`), with the
 registered repositories (kind `repository`, read from `repositories.json`) and the agents (kind `choice`) as children. A
-press carries the owner's words as its payload (`{ repo, words }`, `{ path, name? }`, `{ agent, name }`; a pick, `repo` or `agent`, is the id of the choice row, never its title, and the Host reads it among the composer's own children) and runs the verb of the command line (`ask`, `repo
+press carries the owner's words as its payload (`{ repo, words }`, `{ path, name? }`, `{ agent, name }`; a pick, `repo` or `agent`, is the id of the choice row, never its title, and the Host reads it among the composer's own children) and runs the verb of the command line (`open`, `repo
 add`, `account add`) through `Verbs` as the owner, so each is judged where it was; a refusal comes back as its words. The account composer sends `add` into a home of Daoris's own and offers `add-machine` (`account add --machine`, the agent's own sign-in on this machine; refused in words for a kind signed in by a key). The folder is chosen in
 Shenora's folder dialog (its `FileDialogModule` is registered and the shell offers the folder picker). Signing in is the act `sign-in` of a signed-out account's
 row, which runs the agent's own authentication through the same call the verb `account sign-in` makes: Agents judges and words it (`AccountRows.SignInAsync`), and a second sign-in for an account while one is in flight is refused with words. An account row is drawn as `Shape.Account`; while its sign-in runs it names phase rows (`Shape.Phase`: Starting, Waiting on your browser, Checking the sign-in, each Done, in flight, Failed with the refusal's words, or To do (`Todo`), a finished one with its time) as children, which leave when it is signed in and stay, the failed one marked, after a sign-in that did not come to pass. While one runs the account itself reads Working (no wait on the owner, no second sign-in offered), so a reload or a second window sees the same; a failed one says its sentence once, in the failed step, and the account says in a word that it failed. The page draws all of it (`organisms/composer`,
@@ -288,7 +288,7 @@ let go. No new shape was needed.
 
 - **The owner's cards speak the owner's language.** A question carries what the window needs as fields, never parsed from its words: its act kind,
   `Evidence` (what the owner decides on, as its asker wrote it: a permission ask's tool and whole input, a part's repository, title and brief, a landing's
-  repository and commit, an intake's piece's title and brief) and `Places` (the places a permission ask names, relative to the copy). A question with a kind is said
+  repository and commit, a part's title and brief) and `Places` (the places a permission ask names, relative to the copy). A question with a kind is said
   as `work.kind.<kind>` (*Deleting data*, *A line is landed*), its detail what yes and no do, a key of its own for a landing (`work.land.detail`), the one decision
   Delivery puts to a role as a landing's (a conflict its rebases did not settle, a route's landing abandoned: kind `land`, which only that decision passes
   through `IReviews.AskAsync`; titled *A landing conflict to decide*, `work.land.decide`), a check Delivery passes up to root (a reader's or a
@@ -298,7 +298,7 @@ let go. No new shape was needed.
   owner's card once vacant (shown, nothing to answer) and at its exit, by the same exit variant (`work.say.exit`: since when, what yes and no tell the builder, then *What was tried:*), and a publishing
   (`work.publish.detail`), else the places a permission ask names (`work.permission.detail`), the asker a part; its `What`, with the YES/NO
   instruction, and the asker's English (`IfYes`, `IfNo`, `WhereToLook`, `HowKnown`) are its holder's prompt's, and a question with no kind waiting at a holder says
-  only who asked. The evidence stands under the card as a well, captioned by what is decided on (*The commit to land*, a review's too, *The piece as the intake wrote it*,
+  only who asked. The evidence stands under the card as a well, captioned by what is decided on (*The commit to land*, a review's too, *The part as its asker wrote it*,
   *What the builder said*, else *What … asked to run*), whole up to 64 Ki characters (`Question.EvidenceCap`): one longer is cut when asked
   and its caption (each kind's own, with a `.cut` variant) says how long it was and how much is shown; the holder's prompt keeps its own cut. A well under a card is drawn as everywhere:
   its caption (the row's detail) above it, its text (the title) in it; what Daoris put to a holder is such a well, captioned *The words sent to the holder, as written*. At an exit

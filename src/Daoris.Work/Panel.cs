@@ -74,7 +74,7 @@ sealed partial class Panel(Work work, Casting casting, IClock clock)
             QuestionAnswer? synthesis = null;
             if (work.Seated("supervisor", place))
             {
-                ids.Add(await work.AskAsync(asked with { Role = "supervisor", ToOwner = false, What = $"Synthesise the panel's proposals for: {asked.What}", Detail = Rules + listed, Shown = null }, asker, ct));   // until the asker's deadline
+                ids.Add(await work.AskAsync(asked with { Role = "supervisor", ToOwner = false, What = $"Synthesise the panel's proposals for: {asked.What}", Detail = Rules + listed }, asker, ct));   // until the asker's deadline
                 synthesis = await work.HeardAsync(ids[^1], ct);
                 requests.AddRange(synthesis.Requests ?? []);
             }

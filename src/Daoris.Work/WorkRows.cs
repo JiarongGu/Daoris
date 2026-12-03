@@ -64,7 +64,7 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
         {
             var mine = sessions.Where(q => q.Said == a.Id).ToList();
             var closed = mine.Count(q => q.Exited);
-            var state = mine.Count == 0 ? RowState.Waiting :   // the intake is still routing it
+            var state = mine.Count == 0 ? RowState.Idle :   // no session was opened for it: nothing waits
                 closed == mine.Count ? RowState.Done : RowState.Working;
             var detail = Text.Of(WorkWords.AskProgress, new Dictionary<string, string> { ["done"] = closed.ToString(), ["total"] = mine.Count.ToString() });
             return new Row($"ask/{a.Id}", "ask", a.Version, Text.Written(a.Words), detail, state, null, null, null, [],

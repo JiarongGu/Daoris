@@ -12,7 +12,29 @@ public sealed record WorkOptions(string Home, Bus Bus, IClock? Clock = null, IAc
 
     /// <summary>The roles the host casts at the machine outside any repository's set-up, and the agents and accounts each may be cast to, read when the rows are built so a new account shows (an offer is an agent and one of its accounts: `Account` is the account's id, or `any`; `Name` the account's name as the owner gave it where it is one); the window's Settings offers a form for each.</summary>
     public (IReadOnlyList<string> Roles, Func<IReadOnlyList<(string Agent, string Account, string? Name)>> Offers)? Machine { get; init; }
+
+    /// <summary>Starts the line of a session just opened (or found again, where a part is asked twice), outside the caller: the composition wires it to Lines. None: nothing is started.</summary>
+    public Action<SessionId, RepoId>? Start { get; init; }
 }
+
+/// <summary>A session to open at a repository, by the one path (<see cref="IWork.PartAsync"/>). Said is the owner's words it comes of (root's say), From the session whose part it is
+/// (a part asked); Place is the repository's, where the gate decides `ask.part` for a caller that is not root; Put asks the resolver the decision names (null: the owner) and answers
+/// what it answered, for a caller that has a card to put.</summary>
+public sealed record PartAsk(RepoId Repo, string Title, string Brief)
+{
+    public SaidId? Said { get; init; }
+    public SessionId? From { get; init; }
+    public string Place { get; init; } = "machine";
+    public string Role { get; init; } = CastRoles.Builder;
+    public Func<string?, Task<QuestionAnswer>>? Put { get; init; }
+
+    /// <summary>The owner's words as a session: its title the first line, its brief the words verbatim.</summary>
+    public static PartAsk OfWords(RepoId repo, SaidId said, string words) => new(repo, Ledger.TitleOf(words), words) { Said = said };
+}
+
+/// <summary>How a part was asked: its session where it opened (or was there already), what the resolver answered where one was asked, and the outcome (`Pass` where it opened; a
+/// no, or `Refused` with no answer where a rule denies it).</summary>
+public sealed record Parted(SessionId? Session, QuestionAnswer? Answered, Daoris.Kernel.Outcome Outcome);
 
 /// <summary>A session's title and brief, and the words of what was said that it came of, as the ledger holds them.</summary>
 public sealed record SessionWords(string Title, string Brief, string Said);
@@ -36,20 +58,19 @@ public interface IWork
 {
     /// <summary>What <paramref name="by"/> said, verbatim: the ledger's `said`.</summary>
     Task<SaidId> SayAsync(string words, Actor by, CancellationToken ct);
-    /// <summary>A session for what was said, opened by <paramref name="by"/>: the ledger's `opened`. It is open until it exits, and nobody takes it: whoever starts its line finds it here (<see cref="Open"/>).</summary>
-    Task<SessionId> OpenAsync(SaidId said, RepoId repo, string title, string brief, Actor by, CancellationToken ct);
-    /// <summary>The sessions opened and not exited, each with its repository: what a host's start looks at for a line to start.</summary>
+    /// <summary>The sessions opened and not exited, each with its repository: what a host's start looks at for a line to start. A session is open until it exits, and nobody takes it.</summary>
     IReadOnlyList<(SessionId Session, RepoId Repo)> Open();
     /// <summary>The part <paramref name="from"/> already asked of the repository under this title, else null; checked before anyone is asked. Refused (`cycle`) where a session up
-    /// the chain from <paramref name="from"/>, itself included, is the repository's; refused (`title`) where another session holds the title.</summary>
+    /// the chain from <paramref name="from"/>, itself included, is the repository's.</summary>
     SessionId? PartOf(SessionId from, RepoId repo, string title);
     /// <summary>The parts <paramref name="from"/> asked, each with its repository and title: what its session is owed a reply for, read from the ledger.</summary>
     IReadOnlyList<(SessionId Part, string Repo, string Title)> PartsOf(SessionId from);
     /// <summary>The title, brief and said words of every session by its id, from one read of the ledger.</summary>
     IReadOnlyDictionary<string, SessionWords> WordsOfSessions();
-    /// <summary>The session of <paramref name="from"/> asks the repository for work: a session of the same said, and the one `part` request about it on the bus (a term of a
-    /// week). The same part asked again is the one it asked.</summary>
-    Task<SessionId> AskPartAsync(SessionId from, RepoId repo, string title, string brief, Actor by, CancellationToken ct);
+    /// <summary>The one path that opens a session at a repository: the cycle refusal; then, for a caller that is not root, the gate's decision of `ask.part` at the repository's place
+    /// (allow goes on, deny refuses with no card, an ask is put through <see cref="PartAsk.Put"/>); then `opened` (of the owner's said, or of the asking session's, whose part it is),
+    /// the line's start (<see cref="WorkOptions.Start"/>) and, for a part asked, its one `part` request (a term of a week). The same part asked again is the one it asked.</summary>
+    Task<Parted> PartAsync(PartAsk ask, Actor by, CancellationToken ct);
     /// <summary>Until the part's request ended, then its reply: the landed `line@tip` as evidence, or the reason it was given up, or `TimedOut` at its term.</summary>
     Task<Reply> ReplyAsync(SessionId part, CancellationToken ct);
     /// <summary>A brainstorm: the question to each agent cast to the `panel` role at its place in one round, then the supervisor's synthesis of
@@ -61,7 +82,7 @@ public interface IWork
     /// <summary>The policy decision point (D394) that the enforcement points evaluate against and root's writes go through: this unit asks what it decides, and never decides.</summary>
     Daoris.Access.Gate Access { get; }
     /// <summary>To a role's holder, vacant when none holds it or its holder failed, or to the owner; the final exit when nobody can answer. Asked as <paramref name="asker"/>,
-    /// the minted actor of whoever asks (a session's, an intake's, a part's), recorded on the question; an actor this home never minted asks nothing. Each question opens one bus
+    /// the minted actor of whoever asks (a session's, a part's), recorded on the question; an actor this home never minted asks nothing. Each question opens one bus
     /// request of kind `review`, ended with its answer or its withdrawal, whose id comes back with the question's: the same ask while the question waits is the same request.</summary>
     Task<Asked> AskAsync(Question question, Actor asker, CancellationToken ct);
     /// <summary>How many of a subject's ended questions (a line's, an ask's) no row shows: its row counts them. Counted once a change, so asking line by line reads nothing.</summary>

@@ -26,7 +26,7 @@ sealed class Verbs(Home home, Units units, Action pressed)
     internal static string? Unrooted(string root) => Directory.Exists(Path.Combine(root, ".git")) || File.Exists(Path.Combine(root, ".git")) ? null : $"{root} is not the root of a git repository";
 
     /// <summary>The verbs, written once: the usage line and the refusal of another verb say them.</summary>
-    public const string List = "repo add, account add|sign-in, agent update|rollback, ask, answer, say, stop, hand-over, rows, policy set|remove, plugin add|on|off|update|accept";
+    public const string List = "repo add, account add|sign-in, agent update|rollback, open, answer, say, stop, hand-over, rows, policy set|remove, plugin add|on|off|update|accept";
 
     /// <summary>One verb for one actor, the one the channel it came through was opened to: the owner's seat, or the anonymous pipe. An anonymous
     /// caller reads rows; every other verb is the seat's.</summary>
@@ -45,7 +45,7 @@ sealed class Verbs(Home home, Units units, Action pressed)
                 ("account", ["sign-in", var account]) => await SignInAsync(account, ct),
                 ("agent", ["update", .. var rest]) => await UpdateAgentsAsync(rest, ct),
                 ("agent", ["rollback", .. var rest]) when rest.Length <= 1 => await RollBackAgentsAsync(rest, ct),
-                ("ask", [var repo, var words]) => await AskAsync(repo, words, by, ct),
+                ("open", [var repo, var words]) => await OpenAsync(repo, words, by, ct),
                 ("answer", [var question, var yesNo, var words]) => await AnswerAsync(question, yesNo, words, by, ct),
                 ("say", [var line, var words]) => await Done(units.Lines.SayAsync(new SessionId(line), words, Level.Ordinary, by, ct), "said"),
                 ("stop", [var line, var why]) => await Done(units.Lines.StopAsync(new SessionId(line), why, by, ct), "stopped"),
@@ -136,14 +136,13 @@ sealed class Verbs(Home home, Units units, Action pressed)
     async Task<string> RollBackAgentsAsync(string[] rest, CancellationToken ct) =>
         await units.Updater.RollbackAsync(rest.Length == 1 ? new AgentId(rest[0]) : null, ct);
 
-    async Task<string> AskAsync(string repo, string words, Actor by, CancellationToken ct)
+    /// <summary>The owner's words at a registered repository: said, then one session there by Work's one path, its line started at once. No question is asked and no agent runs before the builder's.</summary>
+    async Task<string> OpenAsync(string repo, string words, Actor by, CancellationToken ct)
     {
         if (!home.Repositories().ContainsKey(repo)) throw new Refusal($"no repository named {repo}");
-        // The one path of an ask: the intake role splits and routes it where one is cast (its answer opens the sessions and starts their lines, so
-        // the press returns at once), else it is one session for the repository named, started now.
-        var routed = await units.Intake.AskAsync(words, by, new RepoId(repo), home.Repositories(), ct);
-        return routed.Count == 0 ? "asked the intake: its answer opens the sessions and starts their lines"
-            : string.Join('\n', routed.Select(r => $"session {r.Session.Value}"));
+        var said = await units.Work.SayAsync(words, by, ct);
+        var opened = await units.Work.PartAsync(PartAsk.OfWords(new RepoId(repo), said, words), by, ct);
+        return $"session {opened.Session!.Value}";
     }
 
     async Task<string> AnswerAsync(string question, string yesNo, string words, Actor by, CancellationToken ct)

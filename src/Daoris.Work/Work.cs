@@ -35,6 +35,7 @@ public sealed class Work : IWork, IDisposable
         ledger = new Ledger(options.Home, clock);
         policy = new Gate(options.Home, clock);
         gone = options.Gone;
+        start = options.Start;
         asks = new WorkRows("ask", () => WorkRows.AskRows(Folded().Saids, Folded().Sessions, Earlier()));   // read once the questions are open
         sessions = new WorkRows("session", () => WorkRows.SessionRows(Folded().Sessions));
         actors = options.Actors ?? new Actors(Path.Combine(options.Home, "actors"), clock);
@@ -81,6 +82,7 @@ public sealed class Work : IWork, IDisposable
     }
 
     readonly Func<string, bool>? gone;
+    readonly Action<SessionId, RepoId>? start;
     readonly object earlierGate = new();
     IReadOnlyDictionary<string, long>? earlier;
 
@@ -111,9 +113,6 @@ public sealed class Work : IWork, IDisposable
     public Task<SaidId> SayAsync(string words, Actor by, CancellationToken ct) =>
         Changed(() => ledger.Say(words, by.Id));
 
-    public Task<SessionId> OpenAsync(SaidId said, RepoId repo, string title, string brief, Actor by, CancellationToken ct) =>
-        Changed(() => ledger.OpenAsync(said, repo.Value, title, brief, by.Id, ct));
-
     public IReadOnlyList<(SessionId Session, RepoId Repo)> Open() => [.. ledger.Sessions().Where(s => !s.Exited).Select(s => (new SessionId(s.Id), new RepoId(s.Repo)))];
 
     public SessionId? PartOf(SessionId from, RepoId repo, string title) => ledger.PartOf(from, repo.Value, title);
@@ -126,12 +125,24 @@ public sealed class Work : IWork, IDisposable
     static readonly TimeSpan PartTerm = TimeSpan.FromDays(7);
     readonly object partGate = new();
 
-    public async Task<SessionId> AskPartAsync(SessionId from, RepoId repo, string title, string brief, Actor by, CancellationToken ct)
+    public async Task<Parted> PartAsync(PartAsk ask, Actor by, CancellationToken ct)
     {
-        var part = await Changed(() => ledger.OpenAsync(null, repo.Value, title, brief, by.Id, ct, from));
-        Requested(part);
-        Replied(part);
-        return part;
+        var found = ask.From is { } from ? ledger.PartOf(from, ask.Repo.Value, ask.Title) : null;   // the cycle refusal, before anyone is asked
+        QuestionAnswer? answered = null;
+        if (found is null && !policy.IsRoot(by) && policy.Decide(Call.Of(Call.Part, ask.Place, by.Id, ask.Role)) is var decision and not { Effect: Effect.Allow })
+        {
+            if (decision.Effect == Effect.Deny) return new Parted(null, null, Outcome.Refused);   // nobody is asked
+            answered = await (ask.Put ?? throw new ArgumentException("a part the policy asks about is put to someone"))(decision.Resolver == Gate.Owner ? null : decision.Resolver);
+            if (answered.Outcome != Outcome.Pass) return new Parted(null, answered, answered.Outcome);
+        }
+        var part = found ?? await Changed(() => ledger.OpenAsync(ask.Said, ask.Repo.Value, ask.Title, ask.Brief, by.Id, ct, ask.From));
+        if (ask.From is not null)   // root's say is the head of its thread: no request waits on it
+        {
+            Requested(part);
+            Replied(part);
+        }
+        start?.Invoke(part, ask.Repo);
+        return new Parted(part, answered, Outcome.Pass);
     }
 
     public async Task<Reply> ReplyAsync(SessionId part, CancellationToken ct)
@@ -269,19 +280,12 @@ public sealed class Work : IWork, IDisposable
     /// <summary>A question as its facts leave it, else null.</summary>
     internal QuestionState? QuestionOf(string id) => questions.States().FirstOrDefault(q => q.Id == id);
 
-    /// <summary>The questions about a subject (an ask's: its intake's and its pieces').</summary>
-    internal IEnumerable<QuestionState> QuestionsAbout(string subject) => questions.States().Where(q => q.Asked.Subject == subject);
-
     /// <summary>A deadline a day past the longest a question may wait vacant (the casting's `vacancyHours`), so one nobody holds reaches the owner at its
     /// exit with a day to answer it, never ending as it does.</summary>
     internal DateTimeOffset PastVacancy(DateTimeOffset now) => now + TimeSpan.FromHours(questions.Casting.Read().VacancyHours) + TimeSpan.FromDays(1);
 
     /// <summary>A role holder's turn on a question (the casting's `turnMinutes`), read now.</summary>
     public TimeSpan Turn => TimeSpan.FromMinutes(questions.Casting.Read().TurnMinutes);
-
-    /// <summary>What was said, and the sessions opened for it so far.</summary>
-    internal (SaidState? Said, IReadOnlyList<SessionState> Sessions) SaidOf(SaidId said) =>
-        (ledger.Saids().FirstOrDefault(a => a.Id == said.Value), [.. ledger.Sessions().Where(s => s.Said == said.Value)]);
 
     public Task<bool> WithdrawAsync(Asked asked, Actor asker, CancellationToken ct) => Moved(() => questions.WithdrawAsync(asked, asker, ct));
 
@@ -327,12 +331,9 @@ public sealed class Work : IWork, IDisposable
     /// <summary>The roles that may review a permission ask at a place: those cast there or above, but the builder's own and the roles that answer no act.</summary>
     IReadOnlyList<string> Reviewers(string? place) => [.. questions.Casting.Read().Rows
         .Where(r => Casting.Normalize(place) is var at && (at == r.Place || at.StartsWith(r.Place + "/", StringComparison.Ordinal)))
-        .Select(r => r.Role).Except([CastRoles.Builder, Intake.Role, Panel.Role, "assistant"]).Distinct().Order(StringComparer.Ordinal)];
+        .Select(r => r.Role).Except([CastRoles.Builder, Panel.Role, "assistant"]).Distinct().Order(StringComparer.Ordinal)];
 
     internal bool Seated(string role, string place) => questions.Seated(role, place);
-
-    /// <summary>The titles of every session opened: what a new title may not repeat.</summary>
-    internal IReadOnlyList<string> SessionTitles() => [.. ledger.Sessions().Select(s => s.Title)];
 
     /// <summary>The ledger's saids and sessions, read once per change and shared by the two kinds of rows built from them.</summary>
     (IReadOnlyList<SaidState> Saids, IReadOnlyList<SessionState> Sessions) Folded()

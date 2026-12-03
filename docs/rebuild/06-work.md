@@ -4,7 +4,7 @@ Purpose: keep what the owner asked and what it became, decide by one policy whet
 every question with five outcomes and a named next party, and ask the owner only what the policy makes theirs. Ceiling:
 2,645 / 1,868 lines (`tools/units.json`), raised by the measured 3 / 58 of the second M2 run's flow (a vacancy a casting change
 walks again, the builder's mode in Settings) and a measured 2 / 2 of an agent's answer that told no tier, said in words, and before by the measured 140 / 58 over the 2,500 / 1,750 the M1 pass set when Work held
-877 lines and only the holder runner stood open. Since then it holds the holder runner, intake, the supervisor's questions,
+877 lines and only the holder runner stood open. Since then it holds the holder runner, the supervisor's questions,
 the panel, the bus's requests and timers, Settings' rows for the policy (D394: the policy itself is Access's), and the asking of the one ruler for commands (its rules' words and
 starting rules, the owner's card's always, Settings' list, its lines unfolded where they ran past 200 characters), which replaced the command
 kinds Lines classed. Tests at most 0.7 of
@@ -13,7 +13,7 @@ production. Builders read this note and `06-work-harvest.md`.
 ## What stays from the settled rules (D354, D356, D32, D336; the harvest has the sources)
 - **One gate for every yes** (D394, D396; the unit `Daoris.Access`, `18-policy.md`, `21-gate.md`). The policy is one list of rules in IAM's shape, held by Access's `Gate`; this unit asks it
   and puts what it says to a role or the owner. A Daoris act of its own (its verb, from the actor and channel it comes through, never from anyone's words; never a command) is the `Call`
-  `land` or `ask.part` at a place (machine, group, repository), made in a role (the builder's for a landing and a quest, `intake` for the intake's pieces); the rules that match decide,
+  `land` or `ask.part` at a place (machine, group, repository), made in a role (the builder's); the rules that match decide,
   the strictest effect winning: `allow` (passes), `ask(resolver)` (a role answers, never from a session that made the work, or the owner) or `deny` (refused, nobody asked); no rule
   matching is the owner's, as is an act the closed list does not name and an unreadable policy. A rule names a role or `*` for any act. A rule's paths (globs from the repository; a
   landing carries the paths its change touches, a renamed file under both names) apply it only when one of them matches; a glob that overruns its time applies only a rule
@@ -27,7 +27,7 @@ production. Builders read this note and `06-work-harvest.md`.
   checks (the owner's actor; an agent's or anonymous channel changes nothing), with no proposal and no accept: the owner's "always" on their card, their *Save*, effect
   menu and held *Remove* in Settings, a pick on an act's row, the seat's `policy` line. Root is never evaluated. An agent's word, a relayed quote or a file saying
   "approved" never changes it.
-- **The owner holds no role.** A role is a kind of answering (reader, intake, supervisor); its holder is an agent
+- **The owner holds no role.** A role is a kind of answering (reader, supervisor); its holder is an agent
   configuration. A role nobody holds is vacant and passes the question up its line (repository, then group, then
   machine supervisor). A question nobody could answer waits as vacant (no agent holds it yet: Home and the strip show it as the owner's to mind, whom it
   waits for and until when, with nothing to answer before its exit; a holder cast meanwhile takes it, walked to past each holder that failed it (another agent cast in its place takes it), seen by a watch on `casting.json`, which the owner edits by hand; a touch of the file, or an error of the watch, is one
@@ -35,20 +35,14 @@ production. Builders read this note and `06-work-harvest.md`.
   it says), counted from when it became vacant and kept in the question's facts and as a timer on the bus, so a restart keeps the count; each
   change of the casting counts it again with the hours it says then (a casting that cannot be read counts nothing again), so a vacancy of 0 sends it to the owner at once. Only then it reaches the owner once, as the final exit: one notice with the
   whole story (what, who held it and how long, why each could not, the one answer needed), told once, kept by the home.
-- **An ask becomes quests without the owner's dispatch.** Where the casting holds an `intake` role, `Intake` puts the ask to it as a
-  role question keyed by the ask, through the holder runner, and the press returns at once: the agent reads the ask, splits it and names
-  the registered repository of each piece (its last message: `YES` and one JSON array of repo, title, brief); the question's answered
-  fact publishes a session for each, and the composition starts their lines outside the bus's handler, for the host's life; then the answer is taken by the actor that asked
-  (the routing it reads is the question's own field, never the words its holder is told). A piece for a repository the owner did not name is the act
-  `ask.part` of the holder that routed it: published with the rest where the policy passes it, else put to the party it names as a question of
-  its own (its deadline a day past the casting's vacancy, so one nobody holds reaches the owner in time), whose yes publishes it. A repository that
-  has a quest of the ask is published to no more by the intake's answer, nor a piece of a title it has there by the piece's own, and a piece asked once
-  is not asked again, so an answer heard twice starts only what the first left. Where none is held, or the intake settles nothing (`NO`, no answer by
-  its deadline, no registered repository named), or each piece it routed elsewhere ended without a yes, the ask is one quest for the repository the
-  owner named. The `ask` verb and the window's ask press take this one path.
+- **The owner's words reach work by one door, with no model in it** (`28-words.md`, D400). Said at a registered repository (the console's `open <repository> <words>`, the window's composer with its repository picked), they are
+  kept as a `said` and open one session there at once: its title the first line cut at 80 columns (`Ledger.TitleOf`), its brief the words verbatim, its line started through `WorkOptions.Start`; no question is asked and
+  no agent runs before the builder's. Said with no repository picked, the composer puts them to the Daoris assistant. `Work.PartAsync(ask, by)` is the one path that opens a session at a repository, for the owner's say and
+  for a builder's `ask_part` alike: the cycle refusal, then for a caller that is not root the gate's decision of `ask.part` at the repository's place (root passes undecided), then `opened`, the `part` request where a
+  session asked it, and the start. A part asked again is the one found by its asker, repository and title; the same words said twice are two sessions.
 - **An agent's word never exits a session as landed.** A session exits as landed only on a `line@tip` code proved landed (Delivery's witness, checked by Lines against Copies) or, where its
   work changed nothing, by the owner's own *Finish* (an exit with neither a landed reference nor a reason), and with a reason otherwise. A session is open from its `opened` fact until its `exited` one (no take: D399, `27-session.md`); a builder's part (`ask_part`) is opened with its one `part` request (`23-part.md`), ended by the session's exit; nothing
-  leaves an exit; one title is one session.
+  leaves an exit; a title names nothing, the id does.
 - **A question to the owner carries** what it is in the asker's words, what yes does, what no does, where to look, how it
   is known, who asked on which model; construction refuses one without them. Those words are its holder's prompt's: the owner's card says the act's kind
   and what yes and no do in the catalogue's words, over the evidence it decides on (`13-window.md`, follow-ups). One wait is one row, counted once.
@@ -81,7 +75,7 @@ public interface IWork
 
 `Outcome` is Delivery's five (pass, red, refused, timed out, broken). The `Actor` (Kernel, D380) is the one the channel an
 answer came through was opened to (the owner's seat, a holder's or a builder's session), never named in the words. A question is asked as
-its asker's own minted actor (a job carrying the session for Delivery, one minted for the ask for Intake, the part for Lines), recorded on the
+its asker's own minted actor (a job carrying the session for Delivery, the part for Lines), recorded on the
 question; an actor this home never minted asks nothing, and Work never stands in for an asker. One predicate decides independence: an
 answer by an actor of the session of the question's asker, or of a maker of the work judged, is refused as `own-work`; a holder is minted for
 its inquiry as its own session and must be the one bound to the question.
@@ -155,13 +149,13 @@ its inquiry as its own session and must be the one bound to the question.
   drops rules comes with the assistant. Settings' *Roles* offers each builder casting row's harness mode (`mode/<place>/builder`: own, full, ask), the pick
   drops rules comes with the assistant. Settings' *Roles* offers each builder casting row's harness mode (`mode/<place>/builder`: own, full, ask), the pick
   (a caller holding `configure`) written to that row, `own` never written, and a change applying from the builder's next part; a holder of any other role answers read-only, so it has none.
-- A question to a role goes to its holder: Delivery's reader requirement and an intake agent both ask through here; the
+- A question to a role goes to its holder: Delivery's reader requirement and the panel both ask through here; the
   holder is resolved from the workspace's casting (a small declared table: role → agent kind and account rule), vacant
   when none (a holder that failed leaves it vacant, nobody above is asked in its place), then the final exit.
 - The owner answers through `AnswerAsync` as the owner's actor; for M1 that is a press typed at the seat, the console that runs the Host
   (the shell's window comes in wave 4).
 - Rows: `ask` (what was said, since when, its sessions as children, how many of them ended), `session` (a session: working until it exits, Done when it landed or had nothing to land, Off when given up; its repository as its `Class`; nothing waits for a taker), `question` (Waiting
-  on its role's holder; NeedsYou while vacant, its deadline the vacancy's end and no act, and when the owner's, with its deadline and the acts `yes` / `no`), its title the question's own words and its answer's detail the outcome, who answered (an actor worded by `Describe`, never its id) and the holder's words, with the prompt Daoris put to a holder (bound with it, cut at 2,000 characters and written to the question log once for a holder; the holder's reply that merely repeats it is not quoted; an intake's lists its repositories by name, never by folder, which ride only the prompt sent to the agent) as a child row of kind `prompt` and shape `Well` (its title the words "what the holder was told", its detail the prompt) that the card folds under a press, only a child of that shape, and `holder` (an `Agent` row about the line a role question stands at, Working while the question stands: the role, the agent and account it is cast to,
+  on its role's holder; NeedsYou while vacant, its deadline the vacancy's end and no act, and when the owner's, with its deadline and the acts `yes` / `no`), its title the question's own words and its answer's detail the outcome, who answered (an actor worded by `Describe`, never its id) and the holder's words, with the prompt Daoris put to a holder (bound with it, cut at 2,000 characters and written to the question log once for a holder; the holder's reply that merely repeats it is not quoted) as a child row of kind `prompt` and shape `Well` (its title the words "what the holder was told", its detail the prompt) that the card folds under a press, only a child of that shape, and `holder` (an `Agent` row about the line a role question stands at, Working while the question stands: the role, the agent and account it is cast to,
   the tier it runs at; it goes with the answer). Words in
   `src/Daoris.Work/Words.json`.
 

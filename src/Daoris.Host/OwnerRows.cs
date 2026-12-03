@@ -7,7 +7,7 @@ namespace Daoris.Host;
 
 /// <summary>The owner's three composers and what they pick from, as rows: `composer/ask` (children: the registered repositories, kind `repository`, which this
 /// source also publishes from `repositories.json`), `composer/repository` and `composer/account` (children: the agents the window can sign in (not a kind signed in by a key),
-/// kind `choice`). A press with its words as payload (a pick as the id of the choice row) runs the very verb of the command line (`ask`, `repo add`, `account add --machine`) through
+/// kind `choice`). A press with its words as payload (a pick as the id of the choice row) runs the very verb of the command line (`open`, `repo add`, `account add --machine`) through
 /// <see cref="Verbs"/> as the owner, so the host stays the one place each is judged; a refusal comes back as its words. Views has already refused any press that
 /// is not the owner's.</summary>
 sealed class OwnerRows : IRowSource
@@ -47,7 +47,7 @@ sealed class OwnerRows : IRowSource
         string? Picked(string name, string prefix) => Field(name) is { } id && id.StartsWith(prefix, StringComparison.Ordinal) && row.Children.Contains(id) ? id[prefix.Length..] : null;
         string[]? words = row.Id switch
         {
-            "composer/ask" when Picked("repo", "repository/") is { } repo && Field("words") is { } said => ["ask", repo, said],
+            "composer/ask" when Picked("repo", "repository/") is { } repo && Field("words") is { } said => ["open", repo, said],
             "composer/repository" when Field("path") is { } path => ["repo", "add", Field("name") ?? Verbs.NameOf(path), path],
             "composer/account" when Picked("agent", "choice/agent/") is { } agent && Field("name") is { } name =>
                 press.Verb == "add-machine" ? ["account", "add", agent, name, "--machine"] : ["account", "add", agent, name],

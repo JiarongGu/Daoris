@@ -61,7 +61,7 @@ sealed class SettingRows
         if (casting.Read() is { Readable: true } table)
         {
             foreach (var role in machine?.Roles ?? []) rows.AddRange(CastRows(role, table.Rows.FirstOrDefault(r => r.Role == role && r.Place == Machine)));
-            foreach (var holder in table.Rows.Where(r => r.Role == CastRoles.Builder || !(CastRoles.All.Contains(r.Role) || r.Role == Intake.Role))) rows.AddRange(ModeRows(holder));
+            foreach (var holder in table.Rows.Where(r => r.Role == CastRoles.Builder || !(CastRoles.All.Contains(r.Role)))) rows.AddRange(ModeRows(holder));
         }
         return rows;
     }

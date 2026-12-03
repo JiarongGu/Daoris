@@ -43,12 +43,8 @@ public sealed record Question
     /// <summary>The paths the change this question is about touches, which the policy judges a landing by; <see cref="Named"/> is set where the row that made it the owner's has paths.</summary>
     public IReadOnlyList<string>? Paths { get; init; }
     public bool Named { get; init; }
-    /// <summary>What the holder is also told, set apart from the asker's words (the repositories an intake may route to).</summary>
+    /// <summary>What the holder is also told, set apart from the asker's words (a panel's rules and lists).</summary>
     public string? Detail { get; init; }
-    /// <summary>Detail as a row may show it, where Detail holds what a row may not (a machine path): the holder is told Detail, the owner reads this; Detail itself when null.</summary>
-    public string? Shown { get; init; }
-    /// <summary>What an intake routes its answer by; its holder is told it in Detail.</summary>
-    public Routing? Routing { get; init; }
     /// <summary>The actor that asked, recorded from the one the question was asked as: its session is the one that made the work asked about, and no actor of it answers.</summary>
     [System.Text.Json.Serialization.JsonInclude]
     public string? AskerActor { get; internal init; }

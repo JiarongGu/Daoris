@@ -24,7 +24,7 @@ Searched by name across `src/`, each of the twelve of D394's closed list: ten ha
 What stays:
 
 - `land`: a landing's paths (Delivery, through `IReviews.Resolver`);
-- `ask.part`: work for another repository (Lines' `ask_part`, Intake's pieces; named `ask.quest` before slice 3, `23-part.md`);
+- `ask.part`: work for another repository (Lines' `ask_part`, through `Work.PartAsync`; named `ask.quest` before slice 3, `23-part.md`);
 - `run`: a harness's ask to run a command or a tool (Lines' `RoleAsk`). A rule for it carries a `Pattern` of argv tokens, as
   today. The file tools are `run` patterns too, so a distinct `write` has no point of its own and is not kept.
 
@@ -42,7 +42,7 @@ against a pattern, a path against a glob); that is the walk's one branch on the 
 ## Roles
 
 A rule names a role or `*` for any act; the restriction of Daoris acts to `*` is deleted. A call carries the role of whoever
-makes it: the builder for a landing and a quest of a line, `intake` for Intake's pieces. Work's question carries it as
+makes it: the builder for a landing and a part of a line. Work's question carries it as
 `Question.Principal`, so the re-check at the question reads the same call.
 
 ## Effects

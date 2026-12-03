@@ -136,10 +136,9 @@ correlation, drawn as story rows.
    question's request, which a restart reads again, so a kill between the answer and the run's fact loses nothing; a question is about
    one candidate (Delivery's) or one transient episode (Lines'), so a yes to one never passes the next, and the asker withdraws the one a new
    candidate, a turn that ended well or the end superseded, unanswered; a holder's question is asked whoever holds the
-   role, its vacancy carrying it to the owner, never re-asked on a timer; the ask press returns at once, the intake's question keyed by the
-   ask, its answer publishing the quests once (an answer heard again publishes nothing more) and its deadline falling back to one quest for
-   the named repository, the quests' lines start outside the bus's handler for the host's
-   life, a start heard again is the line there is, and a quest the lines took whose line never began goes on at the next start; after five
+   role, its vacancy carrying it to the owner, never re-asked on a timer; the open press returns at once, its session opened by Work's one path
+   and its line started outside the bus's handler for the host's
+   life, a start heard again is the line there is, and a session whose line never began goes on at the next start; after five
    transient tries the builder's supervisor's answer is read (yes: another round; no or `TimedOut`: the owner), and a word said after them tries
    at once; Lines' retries, waits on an account's reset (a parked line opens at it, an account's change wakes the lines that wait on one, no
    recheck polls), tries after a failed open and a fault's look again (1, 4, 16 minutes, then every 16) are bus timers that a restart
@@ -220,11 +219,8 @@ correlation, drawn as story rows.
    for the lines in the same fact, with the bus's one `part` request about it (the line the asking session); its line starts now and a host that ends first starts it at its next start. Its
    reply (the landed reference, or why it was given up) reaches the builder later as a word. The
    same part asked again (from that line, for that repository, of that title) is the one there is, started again and asked of nobody; its
-   call is written however it ends, with the requests its question opened. A piece the intake routes to a repository the owner did not
-   name is the same act, its actor the holder that routed it (who never answers for it), each piece its own question, its deadline a day
-   past the casting's vacancy so that one nobody holds reaches the owner with a day to answer: its party's yes publishes it, and the
-   named repository's pieces publish at once; where every piece ends without a yes and nothing of the ask is published, the ask is its one
-   quest for the named repository. Left by slice 2 and closed here: a run's id is its quest's, so a start heard again is the run there is;
+   call is written however it ends, with the requests its question opened.
+   Left by slice 2 and closed here: a run's id is its quest's, so a start heard again is the run there is;
    the owner's requirement is a question to the owner at once (`line.land`, the whole card, the line's session where to look), asked, and
    the landing judged, at the place of the run's repository (the Host gives its places to Reviews), and a role's requirement waits a day
    past its vacancy; a line's state is folded once a change, not on every look or row. Not yet: a per-row maker flag ("from another maker

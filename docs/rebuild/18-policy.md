@@ -125,7 +125,7 @@ effects read 直接放行, 交给某角色审 and 问主人.
 | `Kinds` | `Actions` (the closed list of Daoris acts; a statement naming an unknown one is refused) |
 | `Pathed` | stays: only `daoris:line.land` takes Paths |
 
-The enforcement points (`IReviews.Resolver`, Lines' `RoleAsk`, Intake, Verbs) ask `IWork.Access`, the one decision point, and change only their type names.
+The enforcement points (`IReviews.Resolver`, Lines' `RoleAsk`, Work's `PartAsync`) ask `IWork.Access`, the one decision point, and change only their type names.
 
 ## Behaviours (one test each)
 

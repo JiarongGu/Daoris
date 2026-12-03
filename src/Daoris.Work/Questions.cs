@@ -110,7 +110,7 @@ sealed class Questions
         return table;
     }
 
-    /// <summary>Whether a role has a holder at a place (its own row or a wider one): what Intake and the panel ask before they put a question to one.</summary>
+    /// <summary>Whether a role has a holder at a place (its own row or a wider one): what the panel asks before they put a question to one.</summary>
     public bool Seated(string role, string place) => Cast().Of(role, Casting.Normalize(place)) is not null;
 
     /// <summary>Asked as the asker's own minted actor, which the question records; Work never stands in for an asker.</summary>

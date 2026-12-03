@@ -134,7 +134,6 @@
   "lines.call.refused.denied": { "en": "Refused by a rule, and nobody asked", "zh": "被规则拒绝，也未询问任何人" },
   "lines.call.refused.own": { "en": "Not asked, and nobody was put the question: that is this line's own repository", "zh": "未发出请求，也未询问任何人：那是本线自己的仓库" },
   "lines.call.refused.unknown": { "en": "Not asked, and nobody was put the question: this home does not know that repository", "zh": "未发出请求，也未询问任何人：本机不认识该仓库" },
-  "lines.call.refused.title": { "en": "Not asked, and nobody was put the question: another session has that title", "zh": "未发出请求，也未询问任何人：已有同名会话" },
   "lines.call.refused.cycle": { "en": "Not asked, and nobody was put the question: that part would ask back into a session that asked this one", "zh": "未发出请求，也未询问任何人：该子会话会回头请求最初请求本线的会话" },
   "lines.call.refused.no-panel": { "en": "Nobody asked: no panel is cast here", "zh": "未询问任何人：此处未指派头脑风暴小组" },
   "lines.call.ran": { "en": "{outcome}: {words}", "zh": "{outcome}；输出：{words}" },
