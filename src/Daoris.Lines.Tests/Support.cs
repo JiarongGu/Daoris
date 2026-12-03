@@ -154,6 +154,10 @@ sealed class World : IDisposable
     public const string Trailer = "Co-Authored-By: Test Maker <maker@example.invalid>";
 
     public readonly Scratch Scratch = new();
+    readonly Scratch otherScratch = new();
+    Repo? other;
+    /// <summary>Where a repository sits: `other` has a repository of its own, every other name is the one `r`.</summary>
+    string Locate(string name) => name == "other" ? (other ??= Repo.Seeded(otherScratch, null, null)).Folder : Repo.Folder;
     public readonly FakeClock Clock = new();
     public readonly Repo Repo;
     public readonly RecordingSupervision Supervision = new();
@@ -201,7 +205,7 @@ sealed class World : IDisposable
     /// <summary>Every unit over the same folders: what the process starting again is.</summary>
     void Open()
     {
-        Copies = new Slots(new CopiesOptions(_ => Repo.Folder, Scratch.Sub("root"), Scratch.Sub("copies-state")) { Max = max });
+        Copies = new Slots(new CopiesOptions(repo => Locate(repo.Value), Scratch.Sub("root"), Scratch.Sub("copies-state")) { Max = max });
         var stub = Path.Combine(AppContext.BaseDirectory, "Daoris.Agents.Stub" + (OperatingSystem.IsWindows() ? ".exe" : ""));
         Fleet = new AgentFleet(Accounts, new HeldProcesses(Scratch.Sub("held")), Clock, new AgentFleetOptions
         {
@@ -213,7 +217,7 @@ sealed class World : IDisposable
         // The composition: Work answers Delivery's port (nobody holds a role here, and no policy makes a landing the owner's).
         var actors = new Actors(Path.Combine(Scratch.Sub("work"), "actors"), Clock);
         var work = new WorkUnit(new WorkOptions(Scratch.Sub("work"), new Bus(Path.Combine(Scratch.Sub("work"), "bus"), Clock, actors.Mint(ActorKind.Job, null, false, new ActorScope("bus"))), Clock, actors));
-        Delivery = new WatchedDelivery(new DeliveryUnit(new DeliveryOptions(Copies, _ => Repo.Folder, Scratch.Sub("runs"),
+        Delivery = new WatchedDelivery(new DeliveryUnit(new DeliveryOptions(Copies, repo => Locate(repo.Value), Scratch.Sub("runs"),
             new Leases(new FileStore(Scratch.Sub("leases")), Clock), Clock) { Agents = Spy, Inquirer = new AgentInquirer(Spy), Answerers = new Daoris.Work.Answerers(work, clock: Clock) }));
         // Work's bus runs its timers, and its role holders are run by Agents' inquirer over the same fleet: the composition wires the port.
         holders = new CancellationTokenSource();
@@ -319,6 +323,7 @@ sealed class World : IDisposable
         Fleet.Dispose();
         Copies.Dispose();
         Scratch.Dispose();
+        otherScratch.Dispose();
     }
 }
 

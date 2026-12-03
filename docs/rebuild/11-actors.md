@@ -51,7 +51,7 @@ work and host fell from 6,480 to about 6,450 with it.
 - Each part of a line is minted an `Agent` actor, scope role `builder`, its line and repository: the first part a session of its own,
   a later one (a resume, a part after a restart, a hand-over) the previous part's session. Its tools and its permission asks are
   bound to that part's actor, so a late call on an older part's connection is that part's. The tools are `ask { role, words }`,
-  `quest { repository, title, brief }` (its act `ask.quest`, its actor that part's) and `say { words }`: no line, session or sender field.
+  `ask_part { repository, title, brief }` (its act `ask.part`, its actor that part's) and `say { words }`: no line, session or sender field.
 - Work's `AskAsync`, `AnswerAsync` and `AcceptAsync` take the `Actor` (and the tier its session reports). The owner is `Kind == Owner`. An answer
   to a role's question is refused as `own-work` when the answerer shares a session with the asker or any maker of the work (a check, kind `change.check`, or a review alike); a maker
   id this home never minted refuses too, since it cannot be checked. A holder is minted `Agent` with a session of its own and is the

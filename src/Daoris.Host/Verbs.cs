@@ -150,9 +150,9 @@ sealed class Verbs(Home home, Units units, Action pressed)
         return "answered";
     }
 
-    const string PolicyUsage = "policy set [--role <role>] <act> <place> allow|deny|owner|ask:<role> [paths...] | policy remove [--role <role>] <act> <place> [paths...]; an act is land, ask.quest, * or run:<pattern>";
+    const string PolicyUsage = "policy set [--role <role>] <act> <place> allow|deny|owner|ask:<role> [paths...] | policy remove [--role <role>] <act> <place> [paths...]; an act is land, ask.part, * or run:<pattern>";
 
-    /// <summary>A rule from the console, written at once as root: an act (`land`, `ask.quest`, `*` or `run:&lt;pattern&gt;`), its place, its effect and, for a
+    /// <summary>A rule from the console, written at once as root: an act (`land`, `ask.part`, `*` or `run:&lt;pattern&gt;`), its place, its effect and, for a
     /// landing, the paths it names. `--role` names the role the rule is for (any role where none).</summary>
     async Task<string> SetPolicyAsync(string[] words, Actor by, CancellationToken ct)
     {

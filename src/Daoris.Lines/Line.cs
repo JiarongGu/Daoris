@@ -54,18 +54,18 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
     Part? current;
 
     Asking? asking;
-    Asking Asks => asking ??= new Asking(owner, id, () => State, Append, () => copy.Path);
+    Asking Asks => asking ??= new Asking(owner, id, () => State, Append, () => copy.Path, HearPart);
 
-    /// <summary>The tools one part's builder is served over its own connection: `ask` to a role (the `panel` a brainstorm), `quest` for another
+    /// <summary>The tools one part's builder is served over its own connection: `ask` to a role (the `panel` a brainstorm), `ask_part` for another
     /// repository, `say` to the line's supervisor, and Daoris's own tools (`OwnTools`). They speak as that part's actor from this line: none takes a line, a session or a sender, so
     /// nothing in a call says who calls.</summary>
     IReadOnlyList<Tool> ToolsOf(Actor actor) => [
         new("ask", "Ask the holder of a role a question about your work and wait for its YES or NO and its words; the role `panel` brainstorms it, "
             + "each panel holder listing proposals on its own and the supervisor synthesising them.", ["role", "words"],
             (a, ct) => Asks.AskRoleAsync(a["role"], a["words"], actor, ct)),
-        new("quest", "Publish a quest for another repository this home knows, as a lane of your own ask: its title and its brief, which its builder "
-            + "starts from. It is judged first, and its line starts once it is published.", ["repository", "title", "brief"],
-            (a, ct) => Asks.QuestAsync(a["repository"], a["title"], a["brief"], actor, ct)),
+        new("ask_part", "Ask another repository this home knows for a part of your own ask: its title and its brief, which its builder "
+            + "starts from. It is judged first. This returns at once; how the part ended (what landed, or why it was given up) comes to you later as a word.", ["repository", "title", "brief"],
+            (a, ct) => Asks.PartAsync(a["repository"], a["title"], a["brief"], actor, ct)),
         new("say", "Tell your line's supervisor something it should know; nothing is returned but that it was told. Its answer, when it gives one, comes to you as a word.", ["words"],
             async (a, ct) =>
             {
@@ -889,6 +889,26 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         await TakeOwedAsync();
     }
 
+    readonly HashSet<string> hearingParts = [];   // the parts whose reply this process waits on
+
+    /// <summary>Waits on a part's reply once in this process; the call's own fact keeps the part, so a restart's look waits again.</summary>
+    void HearPart(string part)
+    {
+        lock (hearingParts) if (!hearingParts.Add(part)) return;
+        _ = Guarded(() => HeardPartAsync(part));
+    }
+
+    /// <summary>The reply to the builder's `ask_part`, told as an ordinary word keyed by the part (so told once): the landed reference, or why it was given up.</summary>
+    async Task HeardPartAsync(string part)
+    {
+        var reply = await Options.Work.ReplyAsync(new QuestId(part), Life);
+        var asked = Facts().OfType<Called>().First(c => c.Question == part).Asked;
+        var words = reply.Outcome != Daoris.Kernel.Outcome.Pass ? $"The part you asked for ({asked}) was given up: {reply.Words}"
+            : reply.Evidence is { } landed ? $"The part you asked for ({asked}) landed as {landed}.\nGo on with the work."
+            : $"The part you asked for ({asked}) finished with nothing to land.\nGo on with the work.";
+        await Keep(state => state.Over || state.Landing is not null || !state.OpenParts.Contains(part) ? null : new Said(state.Words.Count + 1, words, Level.Ordinary, "lines", LineState.HeardKey("part", part)), Life);
+    }
+
     /// <summary>The look: finishes what a failure left undone.</summary>
     public Task LookAsync(CancellationToken ct) => Guarded(async () =>
     {
@@ -904,6 +924,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         else if (state.HandingTo is not null) await WithGate(HandHeldAsync);   // a hand-over that waits for an account
         if (State is not { Over: false, Landing: null }) return;
         foreach (var question in State.OpenSays) Hear(question);   // a say asked before a restart: its answer is waited on again
+        foreach (var part in State.OpenParts) HearPart(part);   // a part asked before a restart: its reply is waited on again
         await WithGate(() => { Stalled(); return Task.CompletedTask; });
     });
 

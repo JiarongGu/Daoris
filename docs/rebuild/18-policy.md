@@ -220,7 +220,7 @@ Measured: Access 298 / 252, and Work from 2731 / 1973 to 2387 / 1768 (on top of 
 
 ## After D396 (`21-gate.md`); these lines win over those above
 1. **Words.** `Pdp` is `Gate`, `Statement` is `Rule`, Access's `Request` is `Call`, `Evaluate` is `Decide` (writes the fact) and `Explain` (writes none).
-2. **Acts.** `land`, `ask.quest` and `run` (a command or a tool, with a `Pattern`), and `*` for every act with no pattern. The ten acts nothing enforced, the `daoris:` prefix, the
+2. **Acts.** `land`, `ask.part` and `run` (a command or a tool, with a `Pattern`), and `*` for every act with no pattern. The ten acts nothing enforced, the `daoris:` prefix, the
    two forms and `Pathed` are gone: paths belong to `land`, a pattern to `run`. "Two forms, never crossing" holds as a rule of `run` meeting only commands.
 3. **Roles.** A rule names a role for any act; the `*`-only restriction on Daoris acts is gone, and a call carries its role.
 4. **Effects.** `allow`, `ask(resolver)`, `deny`; strictest wins: allow, ask of a role, ask of the owner, deny. A deny, which D394 rejected for want of an asker, refuses with

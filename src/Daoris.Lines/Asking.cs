@@ -11,7 +11,7 @@ namespace Daoris.Lines;
 /// builder's own `ask` to a role. The wait is on the question's answer, woken by its fact and ended by its deadline, never under the line's gate;
 /// a question to the owner is a fact of the line while it stands, so its row says it needs them. An ask a rule allows writes no fact: it is counted by its tool, in
 /// memory, one row a tool.</summary>
-internal sealed class Asking(Lines owner, string line, Func<LineState> state, Action<LineFact> append, Func<string> copy)
+internal sealed class Asking(Lines owner, string line, Func<LineState> state, Action<LineFact> append, Func<string> copy, Action<string> hearPart)
 {
     readonly Dictionary<string, (int Count, DateTimeOffset Last)> allowed = [];
     readonly CancellationTokenSource over = new();
@@ -86,48 +86,47 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
         };
     }
 
-    /// <summary>The builder's linked `quest`: work for another repository the home knows, under a title no other quest has, judged as `ask.quest`
-    /// (its actor the builder) and, passed or answered yes, published as a lane of the line's own ask (its correlation the ask's), taken for the lines in
-    /// the same write and handed to the composition to start. The same quest asked again is the one there is, started again and asked of nobody. Its call
-    /// is written however it ends, with the requests its question opened.</summary>
-    public async Task<string> QuestAsync(string repository, string title, string brief, Actor asker, CancellationToken ct)
+    /// <summary>The builder's `ask_part`: work for another repository the home knows, under a title no other quest has and closing no cycle, judged as `ask.part` and, passed or
+    /// answered yes, asked as a quest of the line's own ask, with its request, and its line started. This returns at once: how it ended comes later as a word (the line waits on it,
+    /// across a restart). The same part asked again is the one there is, started again and asked of nobody. Its call is written however it ends.</summary>
+    public async Task<string> PartAsync(string repository, string title, string brief, Actor asker, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(repository) || string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(brief)) throw new ArgumentException("a quest names its repository, its title and its brief");
+        if (string.IsNullOrWhiteSpace(repository) || string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(brief)) throw new ArgumentException("a part names its repository, its title and its brief");
         var (asked, repo) = ($"{repository}: {title}", new RepoId(repository));
         string? reason = null, why = null;
-        QuestId? quest = null;
+        QuestId? part = null;
         if (repository == state().Started.Repo) (reason, why) = (LinesWords.RefusedOwn, $"{repository} is this line's own repository: its work is yours");
         else if (!Options.Known(repository)) (reason, why) = (LinesWords.RefusedUnknown, $"{repository} is not a repository this home knows");
         else
-            try { quest = Options.Work.Linked(new QuestId(line), repo, title); }   // its title is checked before anyone is asked
-            catch (WorkRefusedException e) { (reason, why) = (LinesWords.RefusedTitle, e.Message); }
-        if (reason is not null) { append(new Called("quest", asked, Outcome.Refused, Reason: reason)); return "not published: " + why; }   // nothing was asked
+            try { part = Options.Work.PartOf(new QuestId(line), repo, title); }   // its title and its cycle are checked before anyone is asked
+            catch (WorkRefusedException e) { (reason, why) = (e.Reason.Key == WorkRefusedException.Cycle ? LinesWords.RefusedCycle : LinesWords.RefusedTitle, e.Message); }
+        if (reason is not null) { append(new Called("ask_part", asked, Outcome.Refused, Reason: reason)); return "not asked: " + why; }   // nothing was asked
         QuestionAnswer? answered = null;
         Outcome? outcome = null;
         try
         {
-            if (quest is null)
+            if (part is null)
             {
                 var place = Options.Seats.PlaceOf(repo);
-                var decision = Options.Work.Access.Decide(Call.Of(Publish, place, asker.Id, CastRoles.Builder));
-                if (decision.Effect == Effect.Deny) { outcome = Outcome.Refused; reason = LinesWords.RefusedDenied; return "not published: denied by a rule"; }   // nobody is asked
+                var decision = Options.Work.Access.Decide(Call.Of(Call.Part, place, asker.Id, CastRoles.Builder));
+                if (decision.Effect == Effect.Deny) { outcome = Outcome.Refused; reason = LinesWords.RefusedDenied; return "not asked: denied by a rule"; }   // nobody is asked
                 answered = decision.Effect == Effect.Allow ? null
-                    : await PutAsync(decision.Resolver == Gate.Owner ? null : decision.Resolver, Publish, place, $"Line {line}'s builder asks to publish a quest for {repository}: {title}\n{brief}", asker, ct, CopyPaths.Scrubbed($"{repository}: {title}\n{brief}", copy()));
-                if (answered is { Outcome: not Outcome.Pass and var no }) { outcome = no; return $"not published: {no}: {answered.Words}"; }
-                outcome = Outcome.Broken;   // a fault from here on: the yes came, and nothing is published
-                quest = await Options.Work.LinkAsync(new QuestId(line), repo, title, brief, Lines.Taker, ct);
+                    : await PutAsync(decision.Resolver == Gate.Owner ? null : decision.Resolver, Call.Part, place, $"Line {line}'s builder asks {repository} for a part: {title}\n{brief}", asker, ct, CopyPaths.Scrubbed($"{repository}: {title}\n{brief}", copy()));
+                if (answered is { Outcome: not Outcome.Pass and var no }) { outcome = no; return $"not asked: {no}: {answered.Words}"; }
+                outcome = Outcome.Broken;   // a fault from here on: the yes came, and nothing is asked
+                part = await Options.Work.AskPartAsync(new QuestId(line), repo, title, brief, Lines.Taker, ct);
             }
             outcome = Outcome.Pass;
-            await Options.StartQuest(quest, repo);
-            return $"published as quest {quest.Value} for {repository}; its line starts";
+            owner.StartPart(part, repo);
+            return $"asked part {part.Value} of {repository}; its line starts, and how it ended comes to you as a word";
         }
         finally
         {
-            append(new Called("quest", asked, outcome, answered is null ? null : Own(answered), By: answered?.By, Tier: answered?.Tier, Requests: answered?.Requests, Reason: reason));
+            append(new Called("ask_part", asked, outcome, answered is null ? null : Own(answered), By: answered?.By, Tier: answered?.Tier, Requests: answered?.Requests, Reason: reason,
+                Question: outcome == Outcome.Pass ? part?.Value : null));   // the line waits on the part's reply, which a restart reads from here
+            if (outcome == Outcome.Pass && part is not null) hearPart(part.Value);
         }
     }
-
-    const string Publish = Call.Quest;
 
     /// <summary>The answer's words where they are its answerer's own (an agent's or a plugin's, and not Daoris's reading of them); the owner's press and a unit's job
     /// are said by the outcome alone.</summary>

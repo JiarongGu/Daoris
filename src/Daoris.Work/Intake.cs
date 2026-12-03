@@ -14,7 +14,7 @@ public sealed record Routing(string Named, IReadOnlyDictionary<string, string> R
 /// <summary>An ask becomes quests with no press of the owner's. Where the casting holds an `intake` role, the ask is put to it as one role question
 /// keyed by the ask, and the call returns at once: its agent reads the ask, splits it and names the registered repository each piece belongs to (its last
 /// message begins `YES` and one JSON array of `{repo, title, brief}`), and the question's answered fact publishes the quests here, each carrying the
-/// ask's requirements, and hands them to the composition to start. A piece for a repository the owner did not name is the act `quest.publish` of the
+/// ask's requirements, and hands them to the composition to start. A piece for a repository the owner did not name is the act `ask.part` of the
 /// holder that routed it: published with the rest where the policy passes it, else put to the role or the owner the policy names as a question of its
 /// own (its deadline a day past the casting's vacancy, so one nobody holds reaches the owner in time), whose yes publishes it. Where nothing of the ask is
 /// published and nothing of it is still to be routed (no intake is held, or the intake settled nothing: it said `NO`, could not answer, named no
@@ -23,7 +23,7 @@ public sealed record Routing(string Named, IReadOnlyDictionary<string, string> R
 /// it has there by its own, and a piece asked once is not asked again, so an answer heard twice (a restart before its receipt) starts what the first left.</summary>
 public sealed class Intake : IDisposable
 {
-    public const string Role = "intake", Publish = Call.Quest;
+    public const string Role = "intake", Publish = Call.Part;
     const int TitleCap = 80;
     const string Named = "the repository the owner named: ", Registered = "registered repositories (name: path):", Listed = "registered repositories:";
 

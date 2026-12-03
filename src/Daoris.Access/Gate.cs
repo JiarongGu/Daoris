@@ -25,7 +25,7 @@ public sealed class Gate
     static readonly TimeSpan UsesWithin = TimeSpan.FromMinutes(1);
 
     /// <summary>The closed list of the acts a rule may name besides `run` and `*`, compared exactly; a call outside it is the owner's, before any rule. A later slice adds its own here.</summary>
-    static readonly string[] Kinds = [Call.Land, Call.Quest];
+    static readonly string[] Kinds = [Call.Land, Call.Part];
 
     /// <summary>The acts the owner may set, in order.</summary>
     public static IReadOnlyList<string> Actions { get; } = [.. Kinds.Order(StringComparer.Ordinal)];
@@ -39,11 +39,11 @@ public sealed class Gate
     static readonly IReadOnlyList<Rule> Starting =
     [
         Seed(Star, Star, "machine", Effect.Allow),
-        Seed(Star, Call.Quest, "machine", Effect.Ask, "supervisor"),
+        Seed(Star, Call.Part, "machine", Effect.Ask, "supervisor"),
         Seed(Star, Call.Land, "machine", Effect.Ask, Owner, paths: ["daoris.json", "daoris.lock"]),
         .. new[]
         {
-            "Edit {repo}/**", "Write {repo}/**", "MultiEdit {repo}/**", "NotebookEdit {repo}/**", "Read {repo}/**", "Grep {repo}/**", "Glob {repo}/**", "mcp__daoris__ask *", "mcp__daoris__quest *", "mcp__daoris__say *", "mcp__daoris__git_status *", "mcp__daoris__git_diff *", "mcp__daoris__git_log *", "mcp__daoris__run_check *", "mcp__daoris__commit *", "mcp__daoris__run_script *",
+            "Edit {repo}/**", "Write {repo}/**", "MultiEdit {repo}/**", "NotebookEdit {repo}/**", "Read {repo}/**", "Grep {repo}/**", "Glob {repo}/**", "mcp__daoris__ask *", "mcp__daoris__ask_part *", "mcp__daoris__say *", "mcp__daoris__git_status *", "mcp__daoris__git_diff *", "mcp__daoris__git_log *", "mcp__daoris__run_check *", "mcp__daoris__commit *", "mcp__daoris__run_script *",
         }.Select(p => Seed(CastRoles.Builder, Call.Run, "machine", Effect.Allow, pattern: p)),
     ];
 

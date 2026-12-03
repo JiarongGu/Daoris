@@ -64,7 +64,7 @@ public class HolderRowsTests
         var q = new QuestionState("q1", "q1", asked, "role", new Seat("reviewer", "m", "stub", "any"), [], null, 1, t, null, Request: "rq-2", Requests: ["rq-1", "rq-2"]);
         var requests = new Dictionary<string, RequestState>
         {
-            ["rq-1"] = new("rq-1", new Daoris.Kernel.Request("role:reviewer@m", t.AddMinutes(30), "q1"), "builder", new RequestEnd(Outcome.TimedOut, "no answer", "bus", null, t.AddMinutes(30)), t),
+            ["rq-1"] = new("rq-1", new Daoris.Kernel.Request("role:reviewer@m", t.AddMinutes(30), "q1"), "builder", new Reply(Outcome.TimedOut, "no answer", "bus", null, t.AddMinutes(30)), t),
             ["rq-2"] = new("rq-2", new Daoris.Kernel.Request("role:reviewer@m", t.AddMinutes(45), "q1"), "work", null, t.AddMinutes(30)),
         };
         Words Who(string? id) => new("actor." + id);
@@ -76,7 +76,7 @@ public class HolderRowsTests
         var exits = WorkRows.QuestionRows([q with { Held = "exit", Tried = [new Tried("reviewer", "m", "turn"), new Tried("supervisor", "m", "unset")] }], t, Who, Own, _ => true);
         var exit = exits.Single(r => r.Kind == "question");
         var rows = WorkRows.RequestRows([q], requests.GetValueOrDefault, Who, Own, id => id == "builder", _ => null).OrderBy(r => r.Id, StringComparer.Ordinal).ToList();
-        requests["rq-2"] = requests["rq-2"] with { End = new RequestEnd(Outcome.Pass, "yes", "holder", "stub-large", t.AddMinutes(40)) };
+        requests["rq-2"] = requests["rq-2"] with { End = new Reply(Outcome.Pass, "yes", "holder", "stub-large", t.AddMinutes(40)) };
         var settled = WorkRows.RequestRows([answered], requests.GetValueOrDefault, Who, Own, id => id == "builder", _ => null).Single(r => r.Id == "request/rq-2");
         var unread = WorkRows.QuestionRows([q with { Answer = new QuestionAnswer(new QuestionId("q1"), Outcome.Broken, "the holder's last words began with neither YES nor NO: hm", "holder", "x", Reason: "unreadable") }], t, Who, Own, _ => false).Single();
         var job = WorkRows.QuestionRows([q with { Answer = new QuestionAnswer(new QuestionId("q1"), Outcome.Refused, "Daoris's own English", "work", "none") }], t, Who, Own, id => id == "builder").Single(r => r.Kind == "answer");

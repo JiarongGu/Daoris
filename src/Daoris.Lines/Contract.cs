@@ -96,10 +96,8 @@ public sealed record LinesOptions(IWork Work, IDelivery Delivery, ICopies Copies
     public string? Trailer { get; init; }
     /// <summary>Who each role is cast to, and where a repository sits: the builder's start carries the model and effort its role is cast with.</summary>
     public ISeats Seats { get; init; } = new NobodySeats();
-    /// <summary>Whether the home knows a repository by name: a builder's linked quest may go only to one it knows.</summary>
+    /// <summary>Whether the home knows a repository by name: a builder's part may be asked only of one it knows.</summary>
     public Func<string, bool> Known { get; init; } = _ => false;
-    /// <summary>Starts the line of a quest a builder published for another repository; the composition wires it (a line has no handle on the start).</summary>
-    public Func<QuestId, RepoId, Task> StartQuest { get; init; } = (_, _) => Task.CompletedTask;
     /// <summary>How long a question put to a role or the owner may wait before its ask is denied.</summary>
     public TimeSpan AskWithin { get; init; } = RoleAsk.Within;
     /// <summary>A role holder's turn (the casting's `turnMinutes`, read when asked): the supervisor asked about a stall has that long, then the owner is told.</summary>

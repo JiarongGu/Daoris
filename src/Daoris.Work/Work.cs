@@ -118,18 +118,51 @@ public sealed class Work : IWork, IDisposable
     public Task<QuestId> PublishAsync(AskId ask, RepoId repo, string title, string brief, CancellationToken ct) =>
         Changed(() => ledger.PublishAsync(ask, repo.Value, title, brief, ct));
 
-    public Task<QuestId> LinkAsync(QuestId from, RepoId repo, string title, string brief, string taker, CancellationToken ct) =>
-        Changed(() => ledger.LinkAsync(from, repo.Value, title, brief, taker, ct));
+    public QuestId? PartOf(QuestId from, RepoId repo, string title) => ledger.PartOf(from, repo.Value, title);
 
-    public QuestId? Linked(QuestId from, RepoId repo, string title) => ledger.Linked(from, repo.Value, title);
+    const string Part = "part";
+    static readonly TimeSpan PartTerm = TimeSpan.FromDays(7);
+    readonly object partGate = new();
+
+    public async Task<QuestId> AskPartAsync(QuestId from, RepoId repo, string title, string brief, string taker, CancellationToken ct)
+    {
+        var (asked, found) = ledger.Read();
+        var asker = found.FirstOrDefault(q => q.Id == from.Value) ?? throw WorkWords.Refuse($"no quest {from.Value}", WorkWords.RefusedQuest);
+        var ask = asked.First(a => a.Id == asker.Ask);
+        var part = await Changed(() => ledger.PublishAsync(new AskId(ask.Id), repo.Value, title, Ledger.Briefed(brief, ask.Requirements), ct, from, taker));
+        lock (partGate)   // a kill between the quest and its request is mended by the part asked again
+            if (Bus.Find(Part, part.Value) is null) Bus.Open(new Request("part:" + repo.Value, clock.Now + PartTerm, part.Value, Part, from.Value), self);
+        Replied(part);
+        return part;
+    }
+
+    public async Task<Reply> ReplyAsync(QuestId part, CancellationToken ct)
+    {
+        Replied(part);
+        var request = Bus.Find(Part, part.Value) ?? throw WorkWords.Refuse($"no part {part.Value}", WorkWords.RefusedQuest);
+        await Bus.WaitAsync(new Wait(Request: request.Id), ct);
+        return Bus.Request(request.Id)!.End!;
+    }
+
+    /// <summary>Ends the part's open request with what its quest's close says: landed (a pass, its evidence the witness), nothing to land (a pass), given up (refused).</summary>
+    void Replied(QuestId quest)
+    {
+        if (Bus.Find(Part, quest.Value) is not { End: null } open || ledger.Quests().FirstOrDefault(q => q.Id == quest.Value) is not { } q) return;
+        if (q is { Phase: Phase.Done, Witness: { } witness }) Bus.End(open.Id, Outcome.Pass, $"landed as {witness}", self, null, witness);
+        else if (q.Phase == Phase.Done) Bus.End(open.Id, Outcome.Pass, "finished with nothing to land", self);
+        else if (q.Phase == Phase.Declined) Bus.End(open.Id, Outcome.Refused, $"given up: {q.Reason}", self);
+    }
 
     public Task<PanelAnswer> PanelAsync(Question question, Actor asker, CancellationToken ct) => panel.AskAsync(question, asker, ct);
 
     public Task<bool> TakeAsync(QuestId quest, string taker, CancellationToken ct) => Changed(() => ledger.TakeAsync(quest, taker, ct));
 
-    public Task CloseAsync(QuestId quest, Closing closing, CancellationToken ct) =>
-        closing is Closing.Unchanged { By: var by } && by != actors.Owner.Id ? throw WorkWords.Refuse("only the owner's Finish closes a quest with nothing landed", WorkWords.RefusedWord)
-            : Changed(() => ledger.CloseAsync(quest, closing, ct));
+    public async Task CloseAsync(QuestId quest, Closing closing, CancellationToken ct)
+    {
+        if (closing is Closing.Unchanged { By: var by } && by != actors.Owner.Id) throw WorkWords.Refuse("only the owner's Finish closes a quest with nothing landed", WorkWords.RefusedWord);
+        await Changed(() => ledger.CloseAsync(quest, closing, ct));
+        Replied(quest);   // a part's asker is told how it ended
+    }
 
     /// <summary>A question reaches the owner only for an act the judge classes owner, or a permission ask the ruler gives them (Lines asks it so); the flag alone is never enough.</summary>
     public Task<QuestionId> AskAsync(Question question, Actor asker, CancellationToken ct)

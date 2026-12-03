@@ -554,7 +554,7 @@ sealed class Rig : IAsyncDisposable
         Plugins.Ask(kind, new RouteCall(route, "r", "work", "main", "c0ffee", "run-1/c0ffee", "https://example.test/r.git"), "run-1", Owner, Clock.Now.AddMinutes(1));
 
     /// <summary>The route asked (performed, unless another kind is named), and how its request ended.</summary>
-    public async Task<RequestEnd> Land(string route = "stub/land", string kind = RouteCall.Perform)
+    public async Task<Reply> Land(string route = "stub/land", string kind = RouteCall.Perform)
     {
         var request = Perform(route, kind);
         await Bus.WaitAsync(new Wait(Request: request), Bound);

@@ -288,7 +288,7 @@ let go. No new shape was needed.
 ## Window follow-ups (from the reviews of slices 14 and 15)
 
 - **The owner's cards speak the owner's language.** A question carries what the window needs as fields, never parsed from its words: its act kind,
-  `Evidence` (what the owner decides on, as its asker wrote it: a permission ask's tool and whole input, a linked quest's repository, title and brief, a landing's
+  `Evidence` (what the owner decides on, as its asker wrote it: a permission ask's tool and whole input, a part's repository, title and brief, a landing's
   repository and commit, an intake's piece's title and brief) and `Places` (the places a permission ask names, relative to the copy). A question with a kind is said
   as `work.kind.<kind>` (*Deleting data*, *A line is landed*), its detail what yes and no do, a key of its own for a landing (`work.land.detail`), the one decision
   Delivery puts to a role as a landing's (a conflict its rebases did not settle, a route's landing abandoned: kind `land`, which only that decision passes

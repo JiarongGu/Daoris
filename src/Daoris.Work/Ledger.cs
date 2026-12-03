@@ -5,7 +5,7 @@ namespace Daoris.Work;
 public enum Phase { Open, Taken, Done, Declined }
 
 sealed record AskFact(string Type, string Ask, string Words, IReadOnlyList<Requirement> Requirements);
-/// <summary>A `published` fact with Who is a linked quest published already taken by Who, From the quest whose line published it.</summary>
+/// <summary>A `published` fact with Who is a part published already taken by Who, From the quest whose session asked it.</summary>
 sealed record QuestFact(string Type, string Quest, string? Ask = null, string? Repo = null, string? Title = null, string? Brief = null,
     string? Who = null, string? Witness = null, string? Reason = null, string? From = null);
 
@@ -52,32 +52,28 @@ sealed class Ledger
         return new AskId(id);
     }
 
-    public async Task<QuestId> PublishAsync(AskId ask, string repo, string title, string brief, CancellationToken ct)
+    /// <summary>A quest under the ask. Where <paramref name="from"/> is given it is a part that quest's session asked, published taken by <paramref name="taker"/> in the
+    /// same write, so a start a host's end cut short finds it held; the same part asked again (from that quest, of that repository, under that title) is the one it
+    /// published.</summary>
+    public async Task<QuestId> PublishAsync(AskId ask, string repo, string title, string brief, CancellationToken ct, QuestId? from = null, string? taker = null)
     {
         using var _ = await locks.LockAsync("quests", Wait, ct);
         if (asks.Read().All(e => e.Fact.Ask != ask.Value)) throw WorkWords.Refuse($"no ask {ask.Value}", WorkWords.RefusedAsk);
-        Titled(title);
+        if ((from is null ? Titled(title) : PartOf(from, repo, title)) is { } there) return there;
         var id = "q-" + Guid.NewGuid().ToString("N")[..8];
-        quests.Append(new QuestFact("published", id, ask.Value, repo, title.Trim(), brief));
+        quests.Append(new QuestFact("published", id, ask.Value, repo, title.Trim(), brief, Who: taker, From: from?.Value));
         return new QuestId(id);
     }
 
-    /// <summary>A quest published under the ask of <paramref name="from"/> and taken by <paramref name="taker"/> in one fact, its brief carrying the ask's
-    /// requirements; the same link asked again is the quest it published.</summary>
-    public async Task<QuestId> LinkAsync(QuestId from, string repo, string title, string brief, string taker, CancellationToken ct)
+    /// <summary>The part <paramref name="from"/> asked of the repository under this title, else null; refused where the repository is that of a quest up the chain of asks
+    /// from <paramref name="from"/> (its own included): the part would close a cycle back into a session that asked it. Refused (`title`) where another quest holds the title.</summary>
+    public QuestId? PartOf(QuestId from, string repo, string title)
     {
-        using var _ = await locks.LockAsync("quests", Wait, ct);
-        if (Linked(from, repo, title) is { } there) return there;
-        var ask = Find(from).Ask;
-        var id = "q-" + Guid.NewGuid().ToString("N")[..8];
-        quests.Append(new QuestFact("published", id, ask, repo, title.Trim(), Briefed(brief, asks.Read().First(e => e.Fact.Ask == ask).Fact.Requirements), Who: taker, From: from.Value));
-        return new QuestId(id);
+        var all = Quests();
+        for (var q = all.FirstOrDefault(x => x.Id == from.Value); q is not null; q = q.From is null ? null : all.FirstOrDefault(x => x.Id == q.From))
+            if (q.Repo == repo) throw WorkWords.Refuse($"asking {repo} would close a cycle: {q.Title} was asked from there", WorkWords.RefusedCycle);
+        return all.FirstOrDefault(q => q.From == from.Value && q.Repo == repo && Same(q.Title, title)) is { } there ? new QuestId(there.Id) : Titled(title);
     }
-
-    /// <summary>The quest a link from <paramref name="from"/> published for the repository under this title, else null; refused where the title is empty or
-    /// another quest's.</summary>
-    public QuestId? Linked(QuestId from, string repo, string title) =>
-        Quests().FirstOrDefault(q => q.From == from.Value && q.Repo == repo && Same(q.Title, title)) is { } there ? new QuestId(there.Id) : Titled(title);
 
     internal static bool Same(string a, string b) => string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
 

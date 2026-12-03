@@ -13,15 +13,15 @@ production. Builders read this note and `06-work-harvest.md`.
 ## What stays from the settled rules (D354, D356, D32, D336; the harvest has the sources)
 - **One gate for every yes** (D394, D396; the unit `Daoris.Access`, `18-policy.md`, `21-gate.md`). The policy is one list of rules in IAM's shape, held by Access's `Gate`; this unit asks it
   and puts what it says to a role or the owner. A Daoris act of its own (its verb, from the actor and channel it comes through, never from anyone's words; never a command) is the `Call`
-  `land` or `ask.quest` at a place (machine, group, repository), made in a role (the builder's for a landing and a quest, `intake` for the intake's pieces); the rules that match decide,
+  `land` or `ask.part` at a place (machine, group, repository), made in a role (the builder's for a landing and a quest, `intake` for the intake's pieces); the rules that match decide,
   the strictest effect winning: `allow` (passes), `ask(resolver)` (a role answers, never from a session that made the work, or the owner) or `deny` (refused, nobody asked); no rule
   matching is the owner's, as is an act the closed list does not name and an unreadable policy. A rule names a role or `*` for any act. A rule's paths (globs from the repository; a
   landing carries the paths its change touches, a renamed file under both names) apply it only when one of them matches; a glob that overruns its time applies only a rule
   stricter than allow. Paths are for a landing's rules alone. A home starts with rules, written out with the policy's first write and root's to change
-  or delete like any: `* * machine allow` (the act `*` is every act with no pattern), `ask.quest` the `supervisor`'s to ask, and `land` at the machine with the paths `daoris.json` and
+  or delete like any: `* * machine allow` (the act `*` is every act with no pattern), `ask.part` the `supervisor`'s to ask, and `land` at the machine with the paths `daoris.json` and
   `daoris.lock` the owner's (D392; the owner adds the gate scripts and the brief to its globs where they want them guarded). Settings shows each act's effect at the machine
   with the rule that decides it, and for a landing the files of its rule as a line a glob; a press writes at once. The console's `policy set <act> <place>
-  allow|deny|owner|ask:<role> [paths…]` (an act is `land`, `ask.quest`, `*` or `run:<pattern>`) and `policy remove <act> <place> [paths…]` write the same rules. The landing's card says the owner is asked because the
+  allow|deny|owner|ask:<role> [paths…]` (an act is `land`, `ask.part`, `*` or `run:<pattern>`) and `policy remove <act> <place> [paths…]` write the same rules. The landing's card says the owner is asked because the
   change touches files the settings name only where the deciding rule has paths. The policy lives in the home, never in a repository: a branch cannot loosen it. A deny never refuses a press of the owner.
 - **The policy changes only by root's own act** (D394, superseding D354 point 6): a window press or a press at the host's seat, each a direct write whose channel Access
   checks (the owner's actor; an agent's or anonymous channel changes nothing), with no proposal and no accept: the owner's "always" on their card, their *Save*, effect
@@ -40,14 +40,14 @@ production. Builders read this note and `06-work-harvest.md`.
   the registered repository of each piece (its last message: `YES` and one JSON array of repo, title, brief); the question's answered
   fact publishes a quest for each, carrying the ask's requirements, and the composition starts their lines outside the bus's handler, for the host's life; then the answer is taken by the actor that asked
   (the routing it reads is the question's own field, never the words its holder is told). A piece for a repository the owner did not name is the act
-  `ask.quest` of the holder that routed it: published with the rest where the policy passes it, else put to the party it names as a question of
+  `ask.part` of the holder that routed it: published with the rest where the policy passes it, else put to the party it names as a question of
   its own (its deadline a day past the casting's vacancy, so one nobody holds reaches the owner in time), whose yes publishes it. A repository that
   has a quest of the ask is published to no more by the intake's answer, nor a piece of a title it has there by the piece's own, and a piece asked once
   is not asked again, so an answer heard twice starts only what the first left. Where none is held, or the intake settles nothing (`NO`, no answer by
   its deadline, no registered repository named), or each piece it routed elsewhere ended without a yes, the ask is one quest for the repository the
   owner named. The `ask` verb and the window's ask press take this one path.
 - **An agent's word never closes work.** A quest is Done only on code's proof (Delivery's landed witness) or, where its
-  work changed nothing, by the owner's own *Finish* (`Closing.Unchanged`, refused for any actor but the owner), Declined only with a reason. Open → Taken (an atomic take) → Done | Declined; a builder's linked quest is published taken by the lines, in one fact; nothing
+  work changed nothing, by the owner's own *Finish* (`Closing.Unchanged`, refused for any actor but the owner), Declined only with a reason. Open → Taken (an atomic take) → Done | Declined; a builder's part (`ask_part`) is published taken by the lines, in one fact, with its one `part` request (`23-part.md`), ended by the quest's close; nothing
   leaves a close; one title is one quest.
 - **A question to the owner carries** what it is in the asker's words, what yes does, what no does, where to look, how it
   is known, who asked on which model; construction refuses one without them. Those words are its holder's prompt's: the owner's card says the act's kind

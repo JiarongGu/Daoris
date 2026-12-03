@@ -85,7 +85,6 @@ sealed class Units : IDisposable
             AccountName = id => Accounts.List().FirstOrDefault(a => a.Id == id)?.Name ?? id.Value,
             Bus = Bus,
             Known = name => home.Repositories().ContainsKey(name),
-            StartQuest = (quest, repo) => { StartLine(quest, repo); return Task.CompletedTask; },   // a builder's linked quest starts as the intake's do
         });
         Holders = new HolderRunner(Work, new AgentInquirer(Fleet), clock, new HolderOptions(place =>
             home.Repositories().TryGetValue(place.Split('/').Last(), out var path) ? path : Directory.CreateDirectory(home.Sub("holders")).FullName) { Log = log });   // a holder reads the repository its place names, else a folder of its own

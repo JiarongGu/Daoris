@@ -183,7 +183,7 @@ public class RouteRowTests
     {
         var t = DateTimeOffset.UnixEpoch;
         var run = RunState.Of([(t, new Taken("r", "q1", "work", "main", "c", "p")), (t, new Submitted(new Candidate("c0ffee", "tree", "change"))), (t, new Routed("stub/land", "c0ffee", "perform", "rq"))]);
-        var ended = new RequestState("rq", new Request("plugin:stub", t.AddMinutes(5), "run-1"), "delivery", new RequestEnd(Outcome.Broken, "the plugin's process ended", "job", null, t), t);
+        var ended = new RequestState("rq", new Request("plugin:stub", t.AddMinutes(5), "run-1"), "delivery", new Daoris.Kernel.Reply(Outcome.Broken, "the plugin's process ended", "job", null, t), t);
 
         var row = DeliveryRows.Route("run-1", run, _ => ended)!;
 

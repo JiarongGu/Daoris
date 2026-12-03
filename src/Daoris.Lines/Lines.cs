@@ -124,6 +124,14 @@ public sealed class Lines : ILines, IDisposable
         }
     }
 
+    /// <summary>Starts the line of a part a builder asked, outside the asking call, for the unit's life; a start that fails gives the part up, and its asker is told.</summary>
+    internal void StartPart(QuestId part, RepoId repo) =>
+        _ = StartAsync(part, repo, Life.Token).ContinueWith(async started =>
+        {
+            if (started.IsFaulted && !Life.IsCancellationRequested)
+                await Options.Work.CloseAsync(part, new Closing.Declined($"its line did not start: {started.Exception!.GetBaseException().Message}"), CancellationToken.None);
+        }, TaskScheduler.Default).Unwrap().ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
+
     async Task<LineId> BeginAsync(QuestId quest, RepoId repo, CancellationToken ct)
     {
         await Task.Yield();   // the caller has put this start in its place before it can end

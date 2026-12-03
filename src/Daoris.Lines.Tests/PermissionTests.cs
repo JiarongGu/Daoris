@@ -287,12 +287,12 @@ public class PermissionTests
     static async Task<T> Found<T>(Func<T?> look) where T : class
     {
         using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(40));
-        while (look() is not { } found)
+        while (true)
         {
+            if (look() is { } found) return found;
             if (stop.IsCancellationRequested) throw new TimeoutException("never found it");
             await Task.Delay(25);
         }
-        return found;
     }
 
     [Fact]

@@ -5,13 +5,13 @@ namespace Daoris.Access;
 [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter))]
 public enum Effect { Allow, Ask, Deny }
 
-/// <summary>An outward act put to the gate (D396), one form: a Daoris act (`land` with the paths it changes, `ask.quest`) or a harness's ask to `run` a command or a tool, which carries,
+/// <summary>An outward act put to the gate (D396), one form: a Daoris act (`land` with the paths it changes, `ask.part`) or a harness's ask to `run` a command or a tool, which carries,
 /// for each simple command it lowers to, whether a rule's pattern matches that part (the caller lowers it to argv, as Claude Code and Codex do; none where it cannot be lowered, so the
 /// owner answers; a predicate that overruns its time throws a <see cref="System.Text.RegularExpressions.RegexMatchTimeoutException"/>). The role is whoever makes the call; root is
 /// never evaluated.</summary>
 public sealed record Call(string? Role, string Actor, string Act, string Place, IReadOnlyList<Func<string, bool>>? Parts, IReadOnlyList<string>? Paths)
 {
-    public const string Run = "run", Land = "land", Quest = "ask.quest", Any = "*";
+    public const string Run = "run", Land = "land", Part = "ask.part", Any = "*";
 
     public static Call Of(string act, string place, string actor, string? role = null, IReadOnlyList<string>? paths = null) => new(role, actor, act, place, null, paths);
 

@@ -146,7 +146,7 @@ internal sealed record TurnView(int Part, string Last, string? Rest = null);
 
 /// <summary>A line as its facts leave it. Streak counts the turns that ended with no commit while the run waits on the build: nothing submitted yet, or a
 /// red said about the last submit since it (Redded); a commit ends it, and so ends the ask made for it (`Asked`), whose wait reaches the owner at AskedUntil. Says
-/// are the questions the builder's `say` opened, in order. StoppedTurn is the part whose turn the owner stopped, until a part opens;
+/// are the questions the builder's `say` opened, in order, PartsAsked the quests it asked of other repositories. StoppedTurn is the part whose turn the owner stopped, until a part opens;
 /// Woken that a word of theirs came after it. Since is the last fact's moment; StateSince the moment the line came to stand where it stands. Faults
 /// counts the faults in a row since the line last moved on (a part opened, a turn settled, a word delivered, a commit submitted, the end), FaultAt the
 /// last one's moment: the fault's timer is read from them. Calls counts the calls Daoris served its builder.</summary>
@@ -157,7 +157,7 @@ internal sealed record LineState(
     int Tries, DateTimeOffset? RetryAt, string? TransientAsk, DateTimeOffset Since, int? StoppedTurn = null, bool Woken = false, DateTimeOffset StateSince = default,
     string? TransientQuestion = null, int Faults = 0, DateTimeOffset? FaultAt = null, IReadOnlyList<string>? TransientAsks = null, int Calls = 0,
     DateTimeOffset? AskedUntil = null, bool Redded = false, LandedFiles? Work = null, IReadOnlyList<string>? Says = null, bool Tidied = false,
-    bool Unchanged = false, bool SaidDone = false, IReadOnlyList<string>? Kept = null)
+    bool Unchanged = false, bool SaidDone = false, IReadOnlyList<string>? Kept = null, IReadOnlyList<string>? PartsAsked = null)
 {
     public bool Changed => Work is not null;
     /// <summary>Text as the builder is told it: where the whole is in a file, that file named after it. No row shows the file.</summary>
@@ -166,6 +166,8 @@ internal sealed record LineState(
     public static string HeardKey(string who, string question) => $"heard.{who}/{question}";
     /// <summary>The builder's `say` questions whose answer it was not told yet.</summary>
     public IEnumerable<string> OpenSays => (Says ?? []).Where(q => !Words.Any(w => w.Key?.EndsWith("/" + q, StringComparison.Ordinal) == true && w.Key.StartsWith("heard.", StringComparison.Ordinal)));
+    /// <summary>The parts the builder asked (`ask_part`, each the quest asked of another repository) whose reply it was not told yet.</summary>
+    public IEnumerable<string> OpenParts => (PartsAsked ?? []).Where(q => !Words.Any(w => w.Key == HeardKey("part", q)));
     public PartView? Open => Parts.LastOrDefault(p => p.Ended is null);
     public IReadOnlyList<WordView> Pending => [.. Words.Where(w => w.Phase == Phase.Held)];
     /// <summary>The held words the owner may still send now, change or take back: their own, at the end of the turn.</summary>
@@ -236,7 +238,8 @@ internal sealed record LineState(
                 Waits w when w.Why.StartsWith("fault:", StringComparison.Ordinal) => state with { Waits = w.Why, Faults = state.Faults + 1, FaultAt = at },
                 Waits w => state with { Waits = w.Why },
                 Handing h => state with { HandingTo = h.Agent },
-                Called c => state with { Calls = state.Calls + 1, Says = c is { Tool: "say", Question: { } q } ? [.. state.Says ?? [], q] : state.Says },
+                Called c => state with { Calls = state.Calls + 1, Says = c is { Tool: "say", Question: { } q } ? [.. state.Says ?? [], q] : state.Says,
+                    PartsAsked = c is { Tool: "ask_part", Question: { } part } && state.PartsAsked?.Contains(part) != true ? [.. state.PartsAsked ?? [], part] : state.PartsAsked },
                 Stopped s => state with { Stopped = s.Reason, Running = false, Unchanged = s.Unchanged },
                 Daoris.Lines.SaidDone => state with { SaidDone = true },
                 Daoris.Lines.Released => state with { Released = true, Waits = null },

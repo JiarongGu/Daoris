@@ -113,8 +113,8 @@ What the owner settled for plugins:
 `ask { role, words }` is a request to a role; `say { words }` is a word. Roles that answer: `helper` (read-only, once),
 `reader` (reviews), `panel` (a brainstorm: a holder of each agent kind cast to the panel answers the same words on its own as a
 list of idea, reason, effort, risk and reversible; the supervisor's holder synthesises, ranks and marks the hard to reverse
-unverified; one round). A builder may also publish a linked quest for another repository (`quest { repository, title, brief }`,
-judged as `quest.publish`). Holders get no tools. An answer counts from another session. A thread is the read of an ask's
+unverified; one round). A builder may also ask a part of another repository (`ask_part { repository, title, brief }`, `23-part.md`;
+judged as `ask.part`). Holders get no tools. An answer counts from another session. A thread is the read of an ask's
 correlation, drawn as story rows.
 
 ## Slices
@@ -199,7 +199,7 @@ correlation, drawn as story rows.
      `hooks` on `work/perform` and `work/state`, `steps`), its token file and `DAORIS_HOST_TOKEN` end.
    - **P3, `plugins/daoris-azure-devops`**: its pull-request core alone (find or open by key, state, a refused token) against a
      fake server; release stages, auto-complete and the browser stand-in are not in it.
-4. **The panel and the linked quest** (a plugin's rows in the Studio are built: window slice 14). The builder's `ask` with role `panel`
+4. **The panel and the part** (a plugin's rows in the Studio are built: window slice 14). The builder's `ask` with role `panel`
    puts its words to every `panel` row cast at the line's place, one holder an agent kind (of one kind's rows the narrowest), as one
    question each standing at that row alone: a holder that cannot start, is refused or times out answers its question with why and never
    moves it up its line. One round has one deadline (the casting's turn, never past two thirds of the time left to the asker's deadline),
@@ -214,13 +214,13 @@ correlation, drawn as story rows.
    builder reads "no panel is cast here" at once, nothing is asked, and the call is `Refused` with that reason. A round, or any ask of the
    builder's, given up withdraws the questions it left open. The round is one call on the rail's Calls card, every question's request
    under it. The panel is cast as a row an agent (set-up and the desk replace only the row of the agent they cast), and Settings never
-   offers it as a class of the risk policy. The builder's `quest {repository, title, brief}` names a repository the home knows, not the
-   line's own, and a title no other quest has (each checked before anyone is asked; refused, the call is `Refused` with its reason); it is
-   judged `quest.publish` (the seed classes it to the `supervisor` role: agents review agents, and a home's policy may make it the
-   owner's), its actor the builder; a yes, or a pass, publishes it under the line's own ask, its brief carrying the ask's requirements, and
-   taken for the lines in the same fact, so the start port starts its line now and a host that ends first starts it at its next start. Its
-   correlation is its ask (a lane of the ask, as the intake's quests are); a correlation of the bus across the two lines is not built. The
-   same quest asked again (from that line, for that repository, of that title) is the one there is, started again and asked of nobody; its
+   offers it as a class of the risk policy. The builder's `ask_part {repository, title, brief}` (`23-part.md`) names a repository the home knows, not the
+   line's own, a title no other quest has, and none that would close a cycle back into a session that asked this one (each checked before anyone is asked; refused, the call is `Refused` with its reason); it is
+   judged `ask.part` (the seed classes it to the `supervisor` role: agents review agents, and a home's policy may make it the
+   owner's), its actor the builder; a yes, or a pass, asks it as a quest of the line's own ask, its brief carrying the ask's requirements, taken
+   for the lines in the same fact, with the bus's one `part` request about it (the line the asking session); its line starts now and a host that ends first starts it at its next start. Its
+   reply (the landed reference, or why it was given up) reaches the builder later as a word. The
+   same part asked again (from that line, for that repository, of that title) is the one there is, started again and asked of nobody; its
    call is written however it ends, with the requests its question opened. A piece the intake routes to a repository the owner did not
    name is the same act, its actor the holder that routed it (who never answers for it), each piece its own question, its deadline a day
    past the casting's vacancy so that one nobody holds reaches the owner with a day to answer: its party's yes publishes it, and the

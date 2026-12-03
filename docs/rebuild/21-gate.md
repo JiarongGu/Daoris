@@ -12,7 +12,7 @@ the callers' type names, and adds one refusal at each enforcement point: a deny 
 | `Statement(Principal, Action, Resource, Paths?, Effect, Reviewer?, ...)` | `Rule(Role, Act, Pattern?, Place, Paths?, Effect, Resolver?, Made, By, Used?, Uses)` |
 | `Request` (two forms: `Act`, `Harness`) | `Call(Role?, Actor, Act, Place, Parts?, Paths?)`: one form |
 | `Effect { Allow, Review, Owner }` | `Effect { Allow, Ask, Deny }`; an ask names its resolver, a role or `owner` |
-| `daoris:<kind>`, `daoris:*`, `permission.ask` | `land`, `ask.quest`, `run`, and `*` |
+| `daoris:<kind>`, `daoris:*`, `permission.ask` | `land`, `ask.part`, `run`, and `*` |
 | `Evaluate` | `Decide` (writes the fact) and `Explain` (the same walk, writes nothing: Settings and a re-check read it) |
 | window: statement, action, effect | Permissions 权限, Rule 规则, Act 操作 |
 
@@ -24,7 +24,7 @@ Searched by name across `src/`, each of the twelve of D394's closed list: ten ha
 What stays:
 
 - `land`: a landing's paths (Delivery, through `IAnswerers.Reviewer`);
-- `ask.quest`: work for another repository (Lines' `quest`, Intake's pieces); slice 3 renames it `ask.part`;
+- `ask.part`: work for another repository (Lines' `ask_part`, Intake's pieces; named `ask.quest` before slice 3, `23-part.md`);
 - `run`: a harness's ask to run a command or a tool (Lines' `RoleAsk`). A rule for it carries a `Pattern` of argv tokens, as
   today. The file tools are `run` patterns too, so a distinct `write` has no point of its own and is not kept.
 
@@ -75,12 +75,12 @@ the starting rules and that write; the grown answers are given again. The rules'
 
 ## Starting rules
 
-`* * machine allow`; `* ask.quest machine ask(supervisor)`; `* land machine ask(owner)` for `daoris.json` and `daoris.lock`;
+`* * machine allow`; `* ask.part machine ask(supervisor)`; `* land machine ask(owner)` for `daoris.json` and `daoris.lock`;
 the builder's sixteen `run` allows.
 
 ## What the gate decides
 
-Daoris's own acts (`land`, `ask.quest`, and later `open`, `spend`, `configure`) for every session, and commands only for roles
+Daoris's own acts (`land`, `ask.part`, and later `open`, `spend`, `configure`) for every session, and commands only for roles
 cast `ask`. This is today's behaviour, kept as the owner's answer to Q1 (D396).
 
 ## Behaviours (one test each)
