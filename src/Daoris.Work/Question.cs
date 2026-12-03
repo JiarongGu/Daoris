@@ -66,6 +66,8 @@ public sealed record Question
     public string? Places { get; init; }
     /// <summary>A permission ask a rule may name: with it root's card offers a rule for it, its pattern prefilled with the suggestion.</summary>
     public Suggestion? Suggestion { get; init; }
+    /// <summary>When a permission this act had ended (read from the gate's dead rule): the card's detail begins by saying so.</summary>
+    public DateTimeOffset? Ended { get; init; }
 
     /// <summary>The question as it is kept: its evidence cut to its bound (never inside a surrogate pair), saying how long it was.</summary>
     internal Question Bounded() => Evidence is { Length: > EvidenceCap } whole

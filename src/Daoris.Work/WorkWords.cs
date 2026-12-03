@@ -20,7 +20,7 @@ static class WorkWords
         Rule = "work.rule", RuleReview = "work.rule.review", RulePattern = "work.rule.pattern", RuleSeed = "work.rule.seed", RuleDetail = "work.rule.detail", RuleUnused = "work.rule.unused",
         RuleRemove = "work.rule.act.remove", RuleSet = "work.rule.act.set", RuleAnswerAct = "work.rule.act.answer", RuleAnswerMenu = "work.rule.act.answers",
         RuleWith = "work.rule.with", Always = "work.act.always", AlwaysAllow = "work.act.always.allow",
-        AlwaysReview = "work.act.always.review", RuleMany = "work.rule.refused.many",
+        AlwaysReview = "work.act.always.review", RuleMany = "work.rule.refused.many", ActSession = "work.act.session", ActFor = "work.act.for.", PermissionBeneath = "work.permission.beneath", RuleUntil = "work.rule.detail.until", RuleSession = "work.rule.detail.session",
         WaitsVacant = "work.waits.vacant", VacantDetail = "work.vacant.detail", QuestionDetail = "work.question.detail", ExitDetail = "work.exit.detail", AnswerDetail = "work.answer.detail", AnswerUntold = "work.answer.detail.untold", AnswerUntoldBare = "work.answer.detail.bare.untold", AnswerDetailBare = "work.answer.detail.bare",
         WithdrawnDetail = "work.withdrawn.detail", PromptTitle = "work.prompt", Evidence = "work.evidence", EvidenceCut = "work.evidence.cut", PermissionDetail = "work.permission.detail",
         PermissionDetailBare = "work.permission.detail.bare", LandDetail = "work.land.detail", LandDetailNamed = "work.land.detail.paths", RefusedPaths = "work.refused.paths", PublishDetail = "work.publish.detail", ConfigureDetail = "work.configure.detail", RefusedWider = "work.refused.wider", LandDecideDetail = "work.land.decide.detail",

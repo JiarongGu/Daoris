@@ -23,16 +23,18 @@ sealed class SettingRows
     readonly (IReadOnlyList<string> Roles, Func<IReadOnlyList<(string Agent, string Account, string? Name)>> Offers)? machine;
     readonly Func<string?, Words> who;
     readonly Func<string?, IReadOnlyList<string>> reviewers;
+    readonly Func<string, string?> titleOf;
     readonly object gate = new();
     readonly Dictionary<string, (string Signature, long Version)> made = [];
 
-    public SettingRows(Gate policy, Casting casting, IClock clock, Func<string?, Words> who, Func<string?, IReadOnlyList<string>> reviewers, (IReadOnlyList<string> Roles, Func<IReadOnlyList<(string Agent, string Account, string? Name)>> Offers)? machine = null)
+    public SettingRows(Gate policy, Casting casting, IClock clock, Func<string?, Words> who, Func<string?, IReadOnlyList<string>> reviewers, Func<string, string?> titleOf, (IReadOnlyList<string> Roles, Func<IReadOnlyList<(string Agent, string Account, string? Name)>> Offers)? machine = null)
     {
         this.machine = machine;
         this.policy = policy;
         this.casting = casting;
         this.who = who;
         this.reviewers = reviewers;
+        this.titleOf = titleOf;
         read = new Evidence("read", clock.Now, null);
         Source = new WorkRows("setting", Build, Pressed);
     }
@@ -133,16 +135,18 @@ sealed class SettingRows
         var cast = rules.Select(s => s.Place).Distinct().ToDictionary(p => p, p => reviewers(p));   // one casting read a place
         return rules.Select(s =>
         {
-            var detail = new Words(s.Used is null ? WorkWords.RuleUnused : WorkWords.RuleDetail, new Dictionary<string, string> { ["uses"] = s.Uses.ToString(CultureInfo.InvariantCulture) },
-                new Dictionary<string, Words> { ["by"] = s.By == Gate.Seeded ? new Words(WorkWords.RuleSeed) : who(s.By) });
+            var by = new Dictionary<string, Words> { ["by"] = s.By == Gate.Seeded ? new Words(WorkWords.RuleSeed) : who(s.By) };
+            var detail = s.Until is { } until ? new Words(WorkWords.RuleUntil, null, by, new Dictionary<string, DateTimeOffset> { ["until"] = until })   // a rule with a lifetime says its end or its session
+                : s.Session is { } session ? new Words(WorkWords.RuleSession, new Dictionary<string, string> { ["title"] = titleOf(session) ?? session }, by)
+                : new Words(s.Used is null ? WorkWords.RuleUnused : WorkWords.RuleDetail, new Dictionary<string, string> { ["uses"] = s.Uses.ToString(CultureInfo.InvariantCulture) }, by);
             var current = Policy.Wire(s);
-            var answers = new[] { Policy.Allow, Policy.Root, Policy.Deny }.Concat(cast[s.Place].Select(x => Policy.Reviewed + x)).Where(a => a != current)
+            var answers = new[] { Policy.Allow, Policy.Root, Policy.Deny }.Concat(cast[s.Place].Select(x => Policy.Reviewed + x)).Where(a => a != current && s.Until is null && s.Session is null)   // only an allow may end, and an ask or a deny cannot
                 .Select(a => new RowAct(Answering + a, new Words(WorkWords.RuleAnswerAct, null, new Dictionary<string, Words> { ["answer"] = WorkRows.AnswerWords(a) }), true,
                     Menu: Say(WorkWords.RuleAnswerMenu)));
             var harness = s.Act == Call.Run;
             return Made(new Row(RuleId(s), "rule", 0, new Text(harness ? WorkRows.RuleWords(current, s.Role, s.Place, pattern: s.Pattern) : DaorisWords(s, current), null), new Text(detail, null),
                 RowState.Idle, null, s.Used, null, [.. answers, new RowAct("remove", Say(WorkWords.RuleRemove), true)], read, [], Shape.Setting, "risk",
-                Form: harness ? WorkRows.PatternForm(new RowAct("set", Say(WorkWords.RuleSet), false), [s.Pattern!]) : null));
+                Form: harness && s.Until is null && s.Session is null ? WorkRows.PatternForm(new RowAct("set", Say(WorkWords.RuleSet), false), [s.Pattern!]) : null));
         });
     }
 

@@ -214,7 +214,7 @@ public class SettingsTests
         {
             using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
             await foreach (var change in settings.Watch(deadline.Token))
-                if (change is Upserted { Row: { Kind: "rule" } r } && r.Form?.Initial == pattern) return r;
+                if (change is Upserted { Row: { Kind: "rule" } r } && r.Title.Words?.Args?.GetValueOrDefault("pattern") == pattern) return r;
             throw new InvalidOperationException($"no rule {pattern}");
         }
         var timed = await RuleOf("npm test *");

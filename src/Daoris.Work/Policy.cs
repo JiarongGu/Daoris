@@ -11,7 +11,17 @@ static class Policy
     internal const string Allow = "allow", Root = "root", Deny = "deny", Reviewed = "role:";   // the words of a rule's effect in a row: `role:<r>` an ask of a role, `root` an ask of root
     internal const string Always = "always-";   // the verb of root's "always" at a scope, a role's after a colon: `always-machine`, `always-group:supervisor`
 
-    /// <summary>The acts root may set, in order.</summary>
+    /// <summary>The times a card offers, in minutes: the one list (a verb `for-<minutes>`, its words `work.act.for.<minutes>`).</summary>
+    internal static readonly int[] Lifetimes = [60, 1440];
+    internal const string Session = "session", For = "for-";   // the verbs of a grant for the asking session and for a time
+
+    /// <summary>A rule-writing verb of a card: for a session, for minutes, or always at a scope (and, after a colon, reviewed by a role).</summary>
+    internal sealed record Grant(bool Session, int? Minutes, string? Scope, string? Role);
+
+    /// <summary>The grant a verb names, none where it names no rule.</summary>
+    internal static Grant? Parse(string verb) => verb == Session ? new(true, null, null, null)
+        : verb.StartsWith(For, StringComparison.Ordinal) && int.TryParse(verb[For.Length..], out var minutes) && Lifetimes.Contains(minutes) ? new(false, minutes, null, null)
+        : verb.StartsWith(Always, StringComparison.Ordinal) ? verb[Always.Length..].Split(':') is [var at, var role] ? new(false, null, at, role) : new(false, null, verb[Always.Length..], null) : null;
 
     /// <summary>Where a root's "always" may hold for an ask at a place: its repository (below the machine), its group (the workspace above it, where it has one), everywhere.</summary>
     internal static IReadOnlyList<(string Scope, string Place)> Scopes(string place) =>

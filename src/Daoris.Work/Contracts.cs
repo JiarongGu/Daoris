@@ -48,6 +48,8 @@ public sealed record ActAsk(string Act, RepoId? Repo, string Words, string Agent
     public IReadOnlyList<string>? Paths { get; init; }
     public Suggestion? Suggestion { get; init; }
     public Func<string?, Task<QuestionAnswer>>? Put { get; init; }
+    /// <summary>When a permission the act had ended, as the gate read it: the card says so.</summary>
+    public DateTimeOffset? Ended { get; init; }
 }
 
 /// <summary>How an act was decided: `Pass` where it may go on (allowed, or the card's yes); a no, a timeout, or `Refused` with no answer where a rule denies it.</summary>
@@ -58,10 +60,11 @@ public sealed record SessionWords(string Title, string Brief, string Said);
 /// <summary>What root said, as the ledger's `said` fact names it.</summary>
 public sealed record SaidId(string Value);
 /// <summary>What root's card offers a rule for: the asking role and the narrow patterns Claude Code's "don't ask again" would suggest, one a simple command of the
-/// ask (five at most), which root may widen; for a held act (<c>Act</c>) it is the act alone, whose always is the role's allow at the place.</summary>
+/// ask (five at most), which root may widen; for a held act (<c>Act</c>) it is the act alone, whose always is the role's allow at the place. <c>Beneath</c> is the stricter rule that still decides the ask with every suggested allow added: then the card offers once and no, and names it.</summary>
 public sealed record Suggestion(string Role, IReadOnlyList<string> Patterns, string? Act = null)
 {
     public const int Most = 5;
+    public Daoris.Access.Rule? Beneath { get; init; }
 }
 
 /// <summary>What the unit says when it will not act: the reason as words for a row, English for the caller.</summary>

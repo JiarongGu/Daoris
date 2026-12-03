@@ -45,10 +45,10 @@ public sealed class Work : IWork, IDisposable
         questions = new Questions(options.Home, clock, actors, Bus, self, policy);
         questions.Reconcile();   // an answer a kill cut off from its request's end is ended now
         panel = new Panel(this, questions.Casting, clock);
-        questionRows = new WorkRows("question", () => WorkRows.QuestionRows(WorkRows.Bounded(questions.States(), gone).Shown, actors.Describe, Own, Talk, Reviewers), PressQuestion);
+        questionRows = new WorkRows("question", () => WorkRows.QuestionRows(WorkRows.Bounded(questions.States(), gone).Shown, actors.Describe, Own, Talk, Reviewers, id => OpenSession(id) is not null), PressQuestion);
         requests = new WorkRows("request", () => WorkRows.RequestRows(WorkRows.Bounded(questions.States(), gone).Shown, Bus.Request, actors.Describe, Own, Talk));
         holders = new WorkRows("holder", () => WorkRows.HolderRows(questions.States()));
-        settings = new SettingRows(policy, questions.Casting, clock, actors.Describe, Reviewers, options.Machine);
+        settings = new SettingRows(policy, questions.Casting, clock, actors.Describe, Reviewers, id => Folded().Sessions.FirstOrDefault(s => s.Id == id)?.Title, options.Machine);
         policy.Changed += settings.Refresh;   // a verb of the policy, the console's or the window's, shows at once
         subscription = Bus.Subscribe(new Subscriber("work", ["question.vacancy", "request.ended", "casting.read"], async (told, ct) =>
         {
@@ -129,10 +129,10 @@ public sealed class Work : IWork, IDisposable
 
     public async Task<Acted> ActAsync(ActAsk ask, Actor by, CancellationToken ct)
     {
-        var decision = policy.Decide(by, Call.Of(ask.Act, PlaceOf(ask.Repo), by.Id, by.Role, ask.Paths));
+        var decision = policy.Decide(by, Call.Of(ask.Act, PlaceOf(ask.Repo), by.Id, by.Role, ask.Paths, by.Session));
         if (decision.Effect != Effect.Ask) return new(decision.Effect == Effect.Allow ? Outcome.Pass : Outcome.Refused, null);   // a deny refuses with no card
         var resolver = decision.Resolver == IReviews.Root ? null : decision.Resolver;
-        var answered = await (ask.Put is { } put ? put(resolver) : PutAsync(ask, resolver, by, ct));
+        var answered = await (ask.Put is { } put ? put(resolver) : PutAsync(ask with { Ended = decision.Ended }, resolver, by, ct));
         return new(answered.Outcome, answered);
     }
 
@@ -143,7 +143,7 @@ public sealed class Work : IWork, IDisposable
             $"the {role} asked through its agent's own door", clock.Now + ask.Within, role)
         {
             Place = Casting.Normalize(PlaceOf(ask.Repo)), ActKind = ask.Act, Principal = ask.Role ?? by.Role, Evidence = ask.Evidence, Places = ask.Places, Paths = ask.Paths,
-            Suggestion = ask.Suggestion ?? (Acts.Held.Contains(ask.Act) && by.Role is not null ? new Suggestion(by.Role, [], ask.Act) : null),
+            Ended = ask.Ended, Suggestion = ask.Suggestion ?? (Acts.Held.Contains(ask.Act) && by.Role is not null ? new Suggestion(by.Role, [], ask.Act) : null),
         };
         var id = await AskAsync(question, by, ct);
         try { return await HeardAsync(id, ct); }
@@ -218,6 +218,7 @@ public sealed class Work : IWork, IDisposable
     public async Task ExitAsync(SessionId session, string? landed, string? reason, Actor by, CancellationToken ct)
     {
         await Changed(() => ledger.ExitAsync(session, landed, reason, by.Id, ct));   // the same exit again is no change: a kill before the request ended is mended by its retry
+        await policy.EndAsync(session.Value);   // its grants end with it, again on a repeated exit: a kill between the two is mended
         Replied(session);   // a part's asker is told how it ended
     }
 
@@ -328,29 +329,31 @@ public sealed class Work : IWork, IDisposable
 
     public Gate Access => policy;
 
-    /// <summary>A press on a question's row, yes as pass, no as refused (made red where Work answers a check, from any channel). An "always" (offered only on a permission ask a rule may name) is a yes, then writes its rules, one a line of the card's field as
-    /// root left it (the suggestions where it says none; five at most), each answered allow or by the role its
-    /// verb names; an allow broader than any suggestion is said on the card, never refused; an always its answerer may not set (a loosening of a pattern act is root's alone, D401) is refused as that, before the answer stands.</summary>
+    /// <summary>A press on a question's row, yes as pass, no as refused (made red where Work answers a check, from any channel). A grant (offered only on a permission ask a rule may name; <see cref="Policy.Grant"/>) is a yes, then writes its rules,
+    /// one a line of the card's field as root left it (the suggestions where it says none; five at most), each answered allow or, for an always, by the role its verb names: *always* at the scope it names, *this session* and a time at the ask's own place,
+    /// keyed to the asking session or ending at the time. An allow broader than any suggestion is said on the card, never refused; a grant its answerer may not set (a loosening of a pattern act is root's alone, D401) is refused as that, before the answer stands.</summary>
     async Task<Words?> PressQuestion(Row row, Press press, CancellationToken ct)
     {
-        var always = press.Verb.StartsWith(Policy.Always, StringComparison.Ordinal);
-        if (press.Verb is not ("yes" or "no") && !always) return WorkWords.Say(WorkWords.RefusedVerb);   // never read as a "no"
+        var grant = Policy.Parse(press.Verb);
+        if (grant is null && press.Verb is not ("yes" or "no")) return WorkWords.Say(WorkWords.RefusedVerb);   // never read as a "no"
         try
         {
             var id = new QuestionId(row.Id["question/".Length..]);
             if (press.By is not { } by) return WorkWords.Say(WorkWords.RefusedPermission, ("act", Acts.Answer));   // the permission to answer is judged once, where the answer is made
             List<Rule> rules = [];
-            if (always && QuestionOf(id.Value)?.Asked is { Suggestion: { } s } asked)
+            if (grant is not null && QuestionOf(id.Value)?.Asked is { Suggestion: { } s } asked)
             {
-                var (scope, role) = press.Verb[Policy.Always.Length..].Split(':') is [var at, var r] ? (at, r) : (press.Verb[Policy.Always.Length..], null);
+                var session = grant.Session ? OpenSession(asked.AskerActor) ?? throw WorkWords.Refuse("that session is not open", WorkWords.RefusedVerb) : null;
                 var typed = press.Payload is { ValueKind: JsonValueKind.Object } p && p.TryGetProperty(WorkRows.PatternField, out var v) ? v.GetString() : null;
                 var lines = (typed ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-                var place = Policy.Scopes(Casting.Normalize(asked.Place)).Single(x => x.Scope == scope).Place;
+                var scopes = Policy.Scopes(Casting.Normalize(asked.Place));
+                var place = (grant.Scope is null ? scopes[0] : scopes.Single(x => x.Scope == grant.Scope)).Place;   // a session's or a time's grant holds at the ask's own place
+                var until = grant.Minutes is { } minutes ? clock.Now.AddMinutes(minutes) : (DateTimeOffset?)null;
                 if (lines.Length > Suggestion.Most)   // never cut short in silence: nothing is answered
                     throw WorkWords.Refuse($"at most {Suggestion.Most} rules at once", WorkWords.RuleMany, ("most", $"{Suggestion.Most}"), ("count", $"{lines.Length}"));
-                rules = s.Act is { } held ? [new Rule(s.Role, held, null, place, null, Effect.Allow, null, clock.Now, by.Id)]   // a held act's always is the role's allow at the place
+                rules = s.Act is { } held ? [new Rule(s.Role, held, null, place, null, Effect.Allow, null, clock.Now, by.Id, Until: until, Session: session)]   // a held act's grant is the role's allow at the place
                     : [.. (lines.Length > 0 ? lines : s.Patterns).Select(Policy.Checked)
-                    .Select(pattern => new Rule(s.Role, Call.Run, pattern, place, null, role is null ? Effect.Allow : Effect.Ask, role, clock.Now, by.Id))];
+                    .Select(pattern => new Rule(s.Role, Call.Run, pattern, place, null, grant.Role is null ? Effect.Allow : Effect.Ask, grant.Role, clock.Now, by.Id, Until: until, Session: session))];
             }
             foreach (var rule in rules)   // before the answer stands, so a yes is never given half
                 if (policy.WhyNot(by, rule) is { } why) return why == Refusal.Wider ? WorkWords.WiderWords(rule.Role) : WorkWords.Say(WorkWords.RefusedPermission, ("act", Acts.Grant));
@@ -362,6 +365,9 @@ public sealed class Work : IWork, IDisposable
         }
         catch (WorkRefusedException e) { return e.Reason; }
     }
+
+    /// <summary>The session of an actor, where the ledger holds it open: the one a grant for this session is keyed to (an asker whose session never ends has none).</summary>
+    string? OpenSession(string? actor) => actors.Get(actor ?? "")?.Session is { } id && Folded().Sessions.Any(s => s.Id == id && !s.Exited) ? id : null;
 
     /// <summary>The roles that may review a permission ask at a place: those cast there or above, but the builder's own and the roles that answer no act.</summary>
     IReadOnlyList<string> Reviewers(string? place) => [.. questions.Casting.Read().Rows
