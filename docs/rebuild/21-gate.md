@@ -94,6 +94,6 @@ cast `ask`. This is today's behaviour, kept as the owner's answer to Q1 (D396).
 
 ## Size
 
-Measured, and the ceilings sit there: Access 309 / 310 (from 298 / 252: the deny, the ledger and their tests), Delivery 1917 / 2006 (from
-1913 / 1990: the denied landing and its test), Lines tests 2458, Work tests 1808, Host 1291. Work's production falls to 2391 as the dead act words and
+Measured, and the ceilings sit there: Access 309 / 310 (from 298 / 252: the deny, the ledger and their tests), Delivery 1917 / 2011 (from
+1913 / 1990 on main's 1995: the denied landing and its test), Lines tests 2458, Work tests 1808 (production 2367 as on main), Host 1291. Work's production falls to 2391 as the dead act words and
 rows go; Access's tests add the deny, the ledger and the old-file behaviours, and that is where the raise is.
