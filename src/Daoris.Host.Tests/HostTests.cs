@@ -68,6 +68,7 @@ public class HostTests
 
         Assert.False(reply["ok"]!.GetValue<bool>());
         Assert.Contains("no console seat", reply["text"]!.GetValue<string>());
+        Assert.DoesNotContain("repository r", (await home.RunAsync("rows")).Out);
     }
 
     [Fact]
@@ -124,8 +125,7 @@ public class HostTests
         var elsewhere = await home.RunAsync("repo", "add", "x", repo.Folder);   // the same verb, from the command line
         Assert.Equal(1, elsewhere.Exit);
         Assert.Contains("seat", elsewhere.Error);
-        var rows = await home.UntilAsync("the repository r the seat added", t => t.Contains("repository/r\t"), "rows");   // what is asserted absent is asserted once the snapshot holds what was added
-        Assert.DoesNotContain("x at", rows + (await home.OkAsync("repo", "add", "y", repo.Folder)));
+        Assert.DoesNotContain("x at", await home.OkAsync("rows") + (await home.OkAsync("repo", "add", "y", repo.Folder)));
         foreach (var verb in new[] { new[] { "answer", "q", "yes", "ok" }, ["policy", "remove", "ask.part", "machine"], ["ask", "r", "words"], ["stop", "l", "why"] })
         {
             var refused = await home.RunAsync(verb);
@@ -260,9 +260,7 @@ public class HostTests
         await home.ServeAsync();
 
         await home.LogUntilAsync("the subject parked", t => t.Contains("parked gone"));
-        var rows = await home.RunAsync("rows", "stalled");
-        Assert.Equal(0, rows.Exit);
-        Assert.Contains("stalled/lines/gone", rows.Out);
+        await home.UntilAsync("the stalled row", t => t.Contains("stalled/lines/gone"), "rows", "stalled");   // the subject is parked in the log before its row is read
     }
 
     [Fact]

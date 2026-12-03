@@ -158,6 +158,7 @@ public class DeliveryTests
         Assert.Equal((Step.Land, "code", t.AddMinutes(1)), Tuple(Judge([], At(0, taken), At(1, new Submitted(candidate)))));
         Assert.Equal((Step.Prove, "requirement:checks", t.AddMinutes(1)), Tuple(Judge(["checks", "reader"], At(0, taken), At(1, new Submitted(candidate)))));
         Assert.True(RunState.Of([At(0, taken), At(1, new Submitted(candidate)), At(2, new Answered("supervisor", Outcome.Pass, null, "change", null, "abc")), At(3, new Submitted(candidate with { Commit = "def", Tree = "tree2" }))]).Passes(new Need("supervisor", Review: true)));   // a review of any name is of the change: a merge that moves the tree keeps its yes
+        Assert.Equal("delivery.requirement.review", DeliveryWords.Requirement(new Need("supervisor", Review: true)).Key);   // a role's review is worded as a review, never as a gate
         var pass = new Answered("checks", Outcome.Pass, null, "tree", null, "abc");
         Assert.Equal((Step.Prove, "requirement:reader", t.AddMinutes(2)), Tuple(Judge(["checks", "reader"], At(0, taken), At(1, new Submitted(candidate)), At(2, pass))));
         var ask = new Asked("checks", "gate:checks", t.AddMinutes(16), "abc");

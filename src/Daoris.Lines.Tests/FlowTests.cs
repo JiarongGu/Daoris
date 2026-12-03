@@ -1,3 +1,4 @@
+using Daoris.Kernel;
 using Daoris.Agents;
 using Daoris.Delivery;
 using Daoris.Kernel.Rows;
@@ -56,6 +57,9 @@ public class FlowTests
 
         Assert.DoesNotContain(world.Facts(line).OfType<Said>(), s => s.Key == Line.NudgeKey);   // it said it is done: no word asks it to commit
         await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.State == RowState.NeedsYou && r.WaitsOn?.Words?.Key == "lines.waits.done");   // the owner is told Finish ends it
+        var row = await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.State == RowState.NeedsYou);
+        var agent = world.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("builder"));
+        Assert.NotNull((await world.Lines.Rows.PressAsync(new Press(row.Id, "finish", null, row.Version, agent), Bound)).Refusal);   // only the owner's channel finishes it
         Assert.Null((await Press(world, world.Lines.Rows, $"line/{line.Value}", "finish")).Refusal);
         await World.RowWhere(world.WorkRows("quest"), r => r.State == RowState.Done);
         await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.State == RowState.Done);
