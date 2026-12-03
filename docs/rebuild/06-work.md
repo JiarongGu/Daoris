@@ -14,7 +14,7 @@ production. Builders read this note and `06-work-harvest.md`.
 - **One policy for every yes** (D394; the unit `Daoris.Access`, `18-policy.md`). The policy is one list of statements in IAM's shape, held by Access, the decision
   point; this unit asks it and puts what it says to a role or the owner. A Daoris act of its own (its kind, from the actor and channel it comes through, never from
   anyone's words; never a command) is the request `daoris:<kind>` at a place (machine, workspace, repository); the statements that match decide, the strictest
-  effect winning: `allow` (passes, recorded), `review` (the reviewer role answers, never the act's author or anyone of its family) or `owner`; no statement
+  effect winning: `allow` (passes, recorded), `review` (the reviewer role answers, never from a session that made the work) or `owner`; no statement
   matching is the owner's, as is an act the closed list does not name and an unreadable policy. A statement's paths (globs from the repository, the ruler's glob; a
   landing's act carries the paths its change touches, a renamed file under both names) apply it only when one of them matches; a glob that overruns its time applies only a statement
   stricter than allow. Paths are for a landing's statements alone. A home starts with statements, written out with the policy's first write and root's to change
@@ -85,8 +85,8 @@ public interface IWork
 answer came through was opened to (the owner's seat, a holder's or a builder's session), never named in the words. A question is asked as
 its asker's own minted actor (a job scoped to the run for Delivery, one minted for the ask for Intake, the part for Lines), recorded on the
 question; an actor this home never minted asks nothing, and Work never stands in for an asker. One predicate decides independence: an
-answer by an actor of the family of the question's asker, or of a maker of the work judged, is refused as `own-work`; a holder is minted for
-its inquiry as its own family and must be the one bound to the question.
+answer by an actor of the session of the question's asker, or of a maker of the work judged, is refused as `own-work`; a holder is minted for
+its inquiry as its own session and must be the one bound to the question.
 
 ## Inside
 
@@ -176,7 +176,7 @@ its inquiry as its own family and must be the one bound to the question.
 2. The decision, which is Access's (`Daoris.Access.Tests`): the starting statements, the strictest matching statement winning, an unreadable policy and an act the list does not name giving `owner`, a write refused unless it came from the owner's actor.
 3. A question to a role reaches its holder; a vacant role passes up; nobody → one final-exit notice, never repeated after
    a restart.
-4. An owner question missing a field is refused at construction; one answered from its asker's family is refused.
+4. An owner question missing a field is refused at construction; one answered from its asker's session is refused.
 5. Each of the five outcomes reaches the asker through `AnsweredAsync`; one given while nobody waited is read by the asker's next
    ask of the same question, until the asker takes it.
 

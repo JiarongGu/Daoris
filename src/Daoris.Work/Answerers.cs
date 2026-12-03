@@ -22,7 +22,7 @@ public sealed record Places(Func<RepoId, string>? OfRepo = null, Func<RunId, IRe
 public sealed class Answerers(Work work, Places? places = null, IClock? clock = null) : IAnswerers
 {
     /// <summary>The act of landing a run's candidate on its line; the owner's card for it decides on the repository and the commit, as its evidence. A requirement
-    /// passed up (a reader's, a gate's) is a review of that commit: yes passes the check, no sends the change back to its builder.</summary>
+    /// passed up (a reader's, a gate's) is a check of that commit: yes passes the check, no sends the change back to its builder.</summary>
     public const string Land = IAnswerers.Land, Check = "change.check";
 
     readonly Places where = places ?? new();
@@ -35,7 +35,7 @@ public sealed class Answerers(Work work, Places? places = null, IClock? clock = 
     {
         var (place, deadline, subject) = (where.Of(repo), work.PastVacancy(time.Now), $"{run.Value}/{commit}");   // asked whoever holds the role: one nobody holds waits vacant, and its exit reaches the owner
         var makers = where.Makers(run);
-        var unknown = role != "owner" && kind is null && !makers.Any(m => work.Actors.Get(m) is not null);   // a check of a run whose makers are not known fails toward the owner, never to anyone
+        var unknown = role != "owner" && kind is null && (makers.Count == 0 || makers.Any(m => work.Actors.Get(m) is null));   // a check of a run whose makers are not all known (none, or any one unreadable) fails toward the owner, never to anyone
         var question = role == "owner"   // the policy made landing these paths the owner's: theirs at once, never a role's vacancy first
             ? new Question($"delivery:{run.Value}", "none", null, true, $"Land {repo.Value}'s change {commit[..Math.Min(7, commit.Length)]} on its line?", "the change lands on the line",
                 "the change does not land and the run stops", "the line's session, where its builder made the change", "the risk policy makes landing these paths the owner's", deadline, subject)

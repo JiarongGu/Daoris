@@ -57,7 +57,7 @@ names the surface's digest.
 - **The process and the wire.** A plugin that speaks runs beside the Host on the Kernel's one line peer (`LinePeer`: JSON-RPC lines
   over stdio, moved out of the ACP door, which speaks it too), wire 1: `deliver` to it (a request with its id, the key it
   performs under (a route's), its kind and body, and the actor that asked; or a fact it subscribes to, as its journal pointer: ids and codes only),
-  `answer { request, outcome, words }` (and `rows` where it answers `rows.read@1`) and `emit { kind, subject }` from it. Each start mints a `Plugin` actor of a family of its own (scope
+  `answer { request, outcome, words }` (and `rows` where it answers `rows.read@1`) and `emit { kind, subject }` from it. Each start mints a `Plugin` actor of a session of its own (scope
   `plugin:<id>`): what it emits is that actor's, its kind prefixed `<id>/` by the Host (never a core kind; a kind with a `/` is
   refused), and it ends only the requests delivered to it. It is started when something is due to it and ended after five minutes
   with nothing open or delivered (a request the bus ended, at its deadline or otherwise, is no longer open); its end, a crash among
@@ -114,7 +114,7 @@ What the owner settled for plugins:
 `reader` (reviews), `panel` (a brainstorm: a holder of each agent kind cast to the panel answers the same words on its own as a
 list of idea, reason, effort, risk and reversible; the supervisor's holder synthesises, ranks and marks the hard to reverse
 unverified; one round). A builder may also publish a linked quest for another repository (`quest { repository, title, brief }`,
-judged as `quest.publish`). Holders get no tools. An answer counts from another family. A thread is the read of an ask's
+judged as `quest.publish`). Holders get no tools. An answer counts from another session. A thread is the read of an ask's
 correlation, drawn as story rows.
 
 ## Slices
@@ -152,7 +152,7 @@ correlation, drawn as story rows.
    subscribing, and Delivery's landing through a declared route. Proofs: a manifest that does not read is refused with its reason
    and nothing is installed; a plugin is off until the owner switches it on, and an agent's add or switch is refused; a changed
    surface is shown and not granted until the owner accepts its digest; the stub (the test assembly run as `stub <mode>`) answers a
-   route request as a `Plugin` actor of a family of its own and hears a public kind; its crash ends its open request `Broken`; it
+   route request as a `Plugin` actor of a session of its own and hears a public kind; its crash ends its open request `Broken`; it
    cannot emit a core kind (its `delivery.wake@1` is journaled as `stub/delivery.wake@1`, its own actor's, whatever actor it names)
    nor end a request it was never sent; its data folder survives an update; Delivery lands through a route only where Copies finds
    the candidate on the line. After the first review: a start while its row is read neither hangs nor shows it idle; a variable of the

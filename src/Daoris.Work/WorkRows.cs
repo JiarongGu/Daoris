@@ -125,7 +125,7 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
             static Dictionary<string, string> args(params (string, string)[] pairs) => pairs.ToDictionary(p => p.Item1, p => p.Item2);
             var asker = new Dictionary<string, Words> { ["asker"] = who(a.AskerActor) };
             var kinded = a.ActKind is not null;
-            // Delivery's, put to a role (a landing it could not decide, a requirement passed up as a review), and a builder's say: it says what yes and no do wherever it is
+            // Delivery's, put to a role (a landing it could not decide, a requirement passed up as a check), and a builder's say: it says what yes and no do wherever it is
             // held, and at an exit or a vacancy leads with since or until and ends naming what was tried, as any question does there. A say is agents' talk until its
             // exit, so only its exit's words are ever drawn.
             string[]? decided = a.ActKind == Answerers.Check ? [WorkWords.CheckDetail, WorkWords.CheckExit, WorkWords.CheckVacant]

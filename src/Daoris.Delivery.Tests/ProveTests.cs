@@ -118,7 +118,7 @@ public class ProveTests
         await rig.Delivery.LookAsync(Bound);
 
         var start = Assert.Single(rig.Spy.Started);
-        Assert.Equal("stub-quiet", start.Agent.Value);   // not the builder's family
+        Assert.Equal("stub-quiet", start.Agent.Value);   // the declared family's agent
         Assert.NotEqual(rig.All(run).OfType<Taken>().Single().CopyPath, start.WorkingDirectory);   // in a copy of Prove's own
         Assert.Equal((RunMode.Read, "read"), (start.Mode, File.ReadAllText(Path.Combine(rig.Home("a"), "mode"))));   // read-only by the agent's own mode
         Assert.Contains("+feature", start.Prompt);   // the change
@@ -162,8 +162,9 @@ public class ProveTests
         var (again, _) = await Submitted(folded);
         await folded.Delivery.LookAsync(Bound);
         Assert.Equal((Step.Done, 1), (folded.Delivery.Judge(again).Step, Asks(folded, again, "checks").Count()));
-        Assert.Equal(["checks"], folded.Delivery.RequiredOf(again));   // folded, never listed twice
-        Assert.Equal(["checks", "supervisor"], rig.Delivery.RequiredOf(run));
+        var listed = Assert.Single(await folded.Rows(2), r => r.Kind == "run").Children!;   // folded, never listed twice
+        Assert.Single(listed, c => c.EndsWith("checks"));
+        Assert.Single(Assert.Single(await rig.Rows(3), r => r.Kind == "run").Children!, c => c.EndsWith("supervisor"));
         Assert.Empty(folded.Answerers.Asked);
     }
 
@@ -239,7 +240,7 @@ public class ProveTests
     }
 
     [Fact]
-    public async Task A_refusal_is_asked_of_another_family_then_of_the_roles_holder_whose_refusal_stops_the_run_and_returns_its_copy()
+    public async Task A_refusal_is_asked_of_another_declared_reader_then_of_the_roles_holder_whose_refusal_stops_the_run_and_returns_its_copy()
     {
         using var rig = new Rig(Readers(), max: 2, files: Brief("stub:refuse"));
         await rig.SignIn("a");

@@ -170,7 +170,7 @@ public class HostTests
         var path = Path.Combine(home.Folder, "work", "questions.jsonl");
         await home.UntilAsync("the check asked", _ => TryRead(path, out var text) && text.Contains("change.check"), "rows");
         TryRead(path, out var asked);
-        var maker = Regex.Match(asked, "\"[Mm]akers\":\\[\"(actor-[0-9a-f]+)\"").Groups[1].Value;   // the run's id is not its line's: the host maps one to the other
+        var maker = Regex.Match(asked.Split('\n').First(l => l.Contains("change.check")), "\"[Mm]akers\":\\[\"(actor-[0-9a-f]+)\"").Groups[1].Value;   // the run's id is not its line's: the host maps one to the other
         Assert.NotEqual("", maker);
         Assert.Contains(ActorFacts(home), f => f["id"]!.GetValue<string>() == maker && f["role"]?.GetValue<string>() == "builder");
     }
@@ -240,7 +240,7 @@ public class HostTests
         await home.UntilAsync("the quest done after recovery", QuestDone, "rows");
         Assert.Equal("feature", File.ReadAllText(Path.Combine(repo.Folder, "b.txt")));
         Assert.Single(repo.Git("log", "--format=%s", "main", "--", "b.txt").Split('\n', StringSplitOptions.RemoveEmptyEntries));   // landed once
-        var facts = ActorFacts(home);   // the crash ended the first epoch's builder as interrupted; the part that went on is minted of its family
+        var facts = ActorFacts(home);   // the crash ended the first epoch's builder as interrupted; the part that went on is minted of its session
         var builders = facts.Where(f => f["type"]!.GetValue<string>() == "minted" && f["role"]?.GetValue<string>() == "builder").ToList();
         Assert.True(builders.Count >= 2);   // the resume that was refused and the briefed part after it are each minted
         Assert.Contains(facts, f => f["type"]!.GetValue<string>() == "ended" && f["id"]!.GetValue<string>() == builders[0]["id"]!.GetValue<string>() && f["why"]!.GetValue<string>() == "interrupted");

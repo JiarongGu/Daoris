@@ -87,7 +87,7 @@ public class PortTests
         var card = (await Rows.Of(work, "question", 1)).Values.Single();
         Assert.Equal(("work.kind.line.land", "work.land.detail", false), (card.Title.Words!.Key, card.Detail!.Words!.Key, System.Text.Json.JsonSerializer.Serialize(card).Contains("lands on the line")));   // the card in the catalogue's words
         var (decided, reviewed) = (work.QuestionOf((await answerers.AskAsync(new RunId("r2"), new RepoId("alpha"), "c0ffee2", "supervisor", "it still conflicts", Ct, "sent back", "stops", IAnswerers.Land))!)!, work.QuestionOf((await answerers.AskAsync(new RunId("r3"), new RepoId("alpha"), "c0ffee3", "reader", "no answerer is ready", Ct))!)!);
-        Assert.Equal(("line.land", "alpha c0ffee2", "change.check"), (decided.Asked.ActKind, decided.Asked.Evidence, reviewed.Asked.ActKind));   // only the landing decision Delivery puts to a role is a landing's; a requirement passed up is a review
+        Assert.Equal(("line.land", "alpha c0ffee2", "change.check"), (decided.Asked.ActKind, decided.Asked.Evidence, reviewed.Asked.ActKind));   // only the landing decision Delivery puts to a role is a landing's; a requirement passed up is a check
     }
 
     [Fact]
@@ -97,13 +97,13 @@ public class PortTests
         Cast(s, "reader", "machine");
         var work = s.Work();
         var maker = work.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("builder", Agent: "claude-code"));
-        var places = new Places(OfRepo: r => $"machine/ws/{r.Value}", MakersOfRun: run => run.Value == "r1" ? [maker.Id] : run.Value == "r2" ? ["actor-forgotten"] : []);
+        var places = new Places(OfRepo: r => $"machine/ws/{r.Value}", MakersOfRun: run => run.Value == "r1" ? [maker.Id] : run.Value == "r2" ? [maker.Id, "actor-forgotten"] : []);
         var answerers = new Answerers(work, places);
         await work.Access.SetAsync(new Statement("*", "daoris:line.land", "machine/ws/alpha", null, Effect.Review, "supervisor", default, ""), work.Actors.Owner, Ct);
         Assert.Equal(("supervisor", null), (answerers.Reviewer(new RepoId("alpha"), "main", ["a.cs"]), answerers.Reviewer(new RepoId("beta"), "main", ["a.cs"])));
 
         var held = work.QuestionOf((await answerers.AskAsync(new RunId("r1"), new RepoId("alpha"), "c1", "reader", "why", Ct))!)!;
-        var gone = work.QuestionOf((await answerers.AskAsync(new RunId("r2"), new RepoId("alpha"), "c1", "reader", "why", Ct))!)!;   // its makers cannot be read
+        var gone = work.QuestionOf((await answerers.AskAsync(new RunId("r2"), new RepoId("alpha"), "c1", "reader", "why", Ct))!)!;   // one of its makers cannot be read: no waiting a turn per holder
         var none = work.QuestionOf((await answerers.AskAsync(new RunId("r3"), new RepoId("alpha"), "c1", "reader", "why", Ct))!)!;   // its line is gone
         Assert.Equal(("role", "vacant", "vacant", "change.check", "separation"), (held.Held, gone.Held, none.Held, none.Asked.ActKind, Assert.Single(none.Tried).Reason));   // vacant, and the owner's at its exit, never a holder's
     }

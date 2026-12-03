@@ -20,7 +20,7 @@ public class MovesTests
     const string GateScript = "import fs from 'node:fs'; const marker = process.argv[2]; if (!marker || fs.existsSync(marker)) process.exit(0); "
         + "fs.writeFileSync(marker, 'started'); setInterval(() => {}, 1000);";
 
-    /// <summary>One gate and a reader of family `stub-quiet`, the builder's being `stub`.</summary>
+    /// <summary>One gate and a reader of family `stub-quiet`.</summary>
     static string Declared(string gate) =>
         $$"""{ "gates": [ { "name": "checks", "run": {{JsonSerializer.Serialize(gate)}}, "minutes": 1 } ], "delivery": { "readers": { "families": ["stub-quiet"], "minutes": 1 } } }""";
 
@@ -34,7 +34,7 @@ public class MovesTests
     }
 
     [Fact]
-    public async Task M1_an_ask_becomes_a_quest_the_stub_builds_the_gate_and_a_reader_of_another_family_pass_in_proves_copy_it_lands_and_both_copies_return()
+    public async Task M1_an_ask_becomes_a_quest_the_stub_builds_the_gate_and_a_declared_reader_pass_in_proves_copy_it_lands_and_both_copies_return()
     {
         using var world = new World(declaration: Declared("node gate.mjs"), files: Repository);
         var quest = await world.Quest("Add b", "stub:build b.txt feature");
@@ -50,7 +50,7 @@ public class MovesTests
         var answers = world.RunFacts(run).OfType<Answered>().Select(a => (a.Requirement, a.Outcome)).ToList();
         Assert.Equal([("checks", Outcome.Pass), ("reader", Outcome.Pass)], answers);
         var read = Assert.Single(world.Spy.Started, s => s.Mode == RunMode.Read);
-        Assert.Equal("stub-quiet", read.Agent.Value);   // not the builder's family
+        Assert.Equal("stub-quiet", read.Agent.Value);   // the declared family's agent
         Assert.NotEqual(started.CopyPath, read.WorkingDirectory);   // in the copy Prove took, not the builder's
         Assert.Single(world.RunFacts(run).OfType<Landed>());
         var facts = world.Facts(line);
@@ -346,7 +346,7 @@ public class MovesTests
         Assert.Single(facts.OfType<PartEnded>());   // the old part ended first
         Assert.Contains("not your memory", facts.OfType<TurnEnded>().Single(t => t.Part == 2).Last);
         Assert.Equal(world.Spy.Started[0].WorkingDirectory, world.Spy.Started[1].WorkingDirectory);   // the same copy
-        var makers = world.Lines.MakersOf(line.Value).Select(m => world.Actors.Get(m)!).ToList();   // each part's actor, the vendor its agent states
+        var makers = world.Lines.MakersOf(line.Value).Select(m => world.Actors.Get(m)!).ToList();   // each part's actor, its agent
         Assert.Equal(["stub", "stub-quiet"], makers.Select(m => m.Agent));
         Assert.Single(makers.Select(m => m.Session).Distinct());   // a hand-over keeps the session, so the part handed over to cannot check the work either
         Assert.Equal(makers.Select(m => m.Id), world.Lines.MakersOfRun(world.Facts(line).OfType<Started>().Single().Run));   // a run's id is not its line's
