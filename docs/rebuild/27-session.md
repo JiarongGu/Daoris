@@ -44,7 +44,7 @@ as a line today) carry it too; they only ask. A reader or holder is minted with 
 (`DeliveryProve.cs:130`, `HolderRunner.cs:87`), and `Separation.Allows` is unchanged.
 
 **The owner's words open one.** Until slice 7 the door is still `Verbs.cs:139` and `Intake`: `SayAsync(words, by)`
-writes `said`; `OpenAsync(said, repo, title, brief)` writes `opened` with a new id; the host hands it to
+writes `said`; `OpenAsync(said, repo, title, brief)` (since slice 7, `Work.PartAsync`) writes `opened` with a new id; the host hands it to
 `Lines.StartAsync(session)`, which takes the copy and writes its first fact. No take stands between.
 
 ## 2. The map
@@ -62,7 +62,7 @@ writes `said`; `OpenAsync(said, repo, title, brief)` writes `opened` with a new 
 | `Closing`, `BoundWitness`, `CloseAsync` (`Contracts.cs:28-33`, `Identities.cs:13`, `Work.cs:188`) | `ExitAsync(session, landed line@tip, or reason, or neither)` | merge (b) |
 | two logs, two locks, the version sum (`Ledger.cs:23-24`, `:38-45`) | one log, `ledger.jsonl` | merge (b) |
 | `Started.Title`, `.Brief`, `.AskWords` | read from `Opened`, handed to the line once | delete (b) |
-| `QuestOf`, `PartOf`, `PartsOf`, `AskPartAsync`, `ReplyAsync` (`Contracts.cs:46-58`) | the same over `SessionId` | keep |
+| `QuestOf`, `PartOf` (gone in slice 7), `PartsOf`, `AskPartAsync` (since slice 7, `PartAsync`), `ReplyAsync` (`Contracts.cs:46-58`) | the same over `SessionId` | keep |
 | lane (`Views/AskPage.cs:53-69`, `Shape.Lane`) | a session row under its repository | rename (b) |
 | `IDelivery.StartAsync`, `SubmitAsync` (`Delivery/Contract.cs:22-24`) | `LandAsync(session, repo, branch, commit)` | merge (c) |
 | `Taken` (`Delivery/Facts.cs:21`) | `Land(Repo, Branch, Line)`, written at the first candidate | shrink (c) |
@@ -201,7 +201,7 @@ Only the words this slice makes false; slice 11 redraws the places.
   and Separation refuses the first three. A start heard again is the same session and takes no second copy.
 - **(b)** Words open one session (`said`, `opened`), and a restart before its first fact starts it. An exit ends the
   part's request (landed reference, nothing to land, or reason); the same exit twice is one and a different one is
-  refused. A cycle and a taken title are refused before anything is opened. A thread's row counts its ended sessions.
+  refused. A cycle is refused before anything is opened (a taken title was too until slice 7: a title may repeat). A thread's row counts its ended sessions.
 - **(c)** No commit, no landing log, and stopping such a session returns its copy. A red ends the act and the next
   commit is judged in the same log. The session returns its copy at its exit and retakes it after a restart, and
   Delivery never returns one. `run_check` runs in the path the session passes.

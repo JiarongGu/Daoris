@@ -142,7 +142,7 @@ sealed class Verbs(Home home, Units units, Action pressed)
         if (!home.Repositories().ContainsKey(repo)) throw new Refusal($"no repository named {repo}");
         var said = await units.Work.SayAsync(words, by, ct);
         var opened = await units.Work.PartAsync(PartAsk.OfWords(new RepoId(repo), said, words), by, ct);
-        return $"session {opened.Session!.Value}";
+        return opened.Session is { } session ? $"session {session.Value}" : throw new Refusal($"not opened: {(opened.Answered is { } no ? $"{no.Outcome}: {no.Words}" : "denied by a rule")}");   // a caller that is not root may be refused or asked
     }
 
     async Task<string> AnswerAsync(string question, string yesNo, string words, Actor by, CancellationToken ct)

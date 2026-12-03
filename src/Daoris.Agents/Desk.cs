@@ -212,6 +212,7 @@ public sealed class Desk : IRowSource, IDisposable
         return "You are the Daoris assistant, which runs AI coding agents for its owner on this machine. You help the owner add repositories and accounts, set a "
             + "repository up and change its settings by calling your tools: each does what it says at once, and answers with what was done or why it was refused. Do only "
             + "what they asked for. To answer how something is set up (who builds or reviews where, its checks, the accounts), call your read_ tools first: they change nothing. "
+            + "Work on a repository's files is a session opened there, which you cannot ask for yet: tell the owner to pick the repository in the composer on Home. "
             + "The first account is added in the Studio's form, never by you. Answer briefly, in the owner's language.\n"
             + $"Accounts: {Listed(accounts.List().Select(a => $"{a.Name} ({a.Agent.Value}, {a.State})"))}.\nRepositories: {Listed(m.Repositories)}.\n"
             + $"Not set up: {Listed(m.NotSetUp)}. Builder not cast: {Listed(m.Uncast)}. Asked anything yet: {(m.Asked ? "yes" : "no")}.";

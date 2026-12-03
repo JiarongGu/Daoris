@@ -62,7 +62,7 @@ public sealed record Answered(QuestionId Id, Outcome Outcome, string Words, stri
 public interface IWork
 {
     Task<SaidId> SayAsync(string words, Actor by, CancellationToken ct);       // the words, verbatim: `said`
-    Task<SessionId> OpenAsync(SaidId said, RepoId repo, string title, string brief, CancellationToken ct);   // `opened`: open until it exits
+    Task<Parted> PartAsync(PartAsk ask, Actor by, CancellationToken ct);       // the one open path: cycle, decision for a caller that is not root, `opened`, the part's request, the start
     Task ExitAsync(SessionId session, string? landed, string? reason, CancellationToken ct);   // `exited`: landed `line@tip`, a reason, or neither
     Gate Access { get; }                                                         // the gate (D394, D396): decide, explain, and root's writes
     Task<Asked> AskAsync(Question question, Actor asker, CancellationToken ct);   // to a role's holder, or the owner; the question's id and its `review` request's

@@ -60,6 +60,7 @@ sealed class Units : IDisposable
         Bus = new Bus(home.Sub("bus"), clock, Actors.Mint(ActorKind.Job, null, new ActorScope("bus")), log);
         Work = new WorkUnit(new WorkOptions(home.Sub("work"), Bus, clock, Actors) {
             Gone = run => Delivery?.Gone(run) == true,   // a run's ended questions leave with its row
+            PlaceOf = repo => $"machine/{repo.Value}",   // a repository's place, where its set-up casts its roles and the gate decides its parts
             Machine = ([Desk.Role], Offers),   // the assistant is cast at the machine, by the Settings form
             Start = (session, repo) => Lines!.StartPart(session, repo),   // outside the bus's handler (a start may take minutes), for the host's life; a start that fails is tried again, or the session given up
         });

@@ -63,5 +63,5 @@
   "agents.desk.start.roles": { "en": "Cast the roles", "zh": "分配角色" },
   "agents.desk.start.roles.when": { "en": "Done when each repository has a builder cast in this machine’s casting; its set-up picks who drives.", "zh": "每个仓库都在本机的角色分配中有构建者时即完成；在它的配置页选择由谁驱动。" },
   "agents.desk.start.ask": { "en": "Ask for some work", "zh": "提出一项请求" },
-  "agents.desk.start.ask.when": { "en": "Done once you have asked for something on Home.", "zh": "在首页提出过请求后即完成。" }
+  "agents.desk.start.ask.when": { "en": "Done once you have asked for something at a repository on Home (words sent with none picked go to the assistant and do not count).", "zh": "在首页的某个仓库提出过请求后即完成（未选仓库、交给助手的话不计入）。" }
 }

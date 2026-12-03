@@ -199,7 +199,7 @@ composer.
 **As built (a).** `PartAsk` carries `Put`, a callback the caller gives for the question the decision names, so the question itself (its card, its deadline, the line's `requested` and `replied` facts around it) stays in
 `Asking.PutAsync` and Work only decides and calls it: the question needs Lines' `RoleAsk.Within` and the line's own state, which Work cannot see. `PartAsync` returns `Parted` (the session, what the resolver
 answered, the outcome), so the caller words a refusal and writes its `Called`; the cycle is still the exception `Ledger.PartOf` throws. The request is opened before the start, not after, so a line that exits
-at once finds it. Root's say gives `PartAsk.OfWords` no `From`, no place and no `Put`. The composer's no-pick route is in Views (`ViewService.PressAsync`), where the place the window shows is stamped on the words
+at once finds it. Root's say gives `PartAsk.OfWords` no `From` and no `Put`. `PartAsk` names no role and no place: Work decides as the caller's own role (`by.Role`) at the repository's place (`WorkOptions.PlaceOf`), and `IWork.PartOf` is gone. The composer's no-pick route is in Views (`ViewService.PressAsync`), where the place the window shows is stamped on the words
 for the assistant, not in `OwnerRows`; the composer's own press still carries its `repo` as before, and the row's id and verb stay `composer/ask` and `ask`. The empty-title refusal stays in `Ledger.OpenAsync`.
 The rows in the note's section 8 changed as listed; the evidence key `work.evidence.piece` keeps its name and says "part". Work ended at 2106 / 2102 (from 2274 / 2292), not the 2125 estimated.
 
@@ -226,10 +226,12 @@ No reader, converter or guard for an earlier shape (compatible-builds).
 | (b) | `decided.jsonl` | decisions of `ask.part` for the role `assistant`, of `configure` and of `grant` |
 
 **What an old home loses.** (a): an ask its intake was still routing stays a thread with no session; the owner says
-it again at a repository. A routing or piece question still open runs to its deadline and nothing hears it. An `intake`
-casting row does nothing and shows in Settings as a role the workspace named; the owner removes it. A rule written for
-the role `intake` matches no call. Sessions, landings, rules, seats, accounts and plugins are untouched. Land with no
-intake question open. (b): nothing is lost, and
+it again at a repository. **An open `intake:` question** is not inert: if the home still has one and the `intake`
+casting row, the holder runner holds it again and its prompt row shows the registered folders, which `Shown` used to hide.
+Before upgrading, remove the `intake` casting row and let no intake question be open. **The `intake` row is not inert
+either**: it is a role the workspace names, like any, so Settings gives it a mode row, review choices offer it and old
+intake job actors are worded by the raw role id; the owner removes it. A rule written for the role `intake` matches no
+call. Sessions, landings, rules, seats, accounts and plugins are untouched. (b): nothing is lost, and
 one thing is kept: a home whose `policy.json` was already written keeps its rules as written, the `*` rule for
 `ask.part` among them, so there her parts go to the supervisor until the owner changes that row to `builder`. Only a
 home that never wrote its policy reads the new starting rules. A home with no `configure` rule for her gets the card
@@ -242,7 +244,7 @@ Only the words this slice makes false; slice 11 redraws the places.
 - **(a)** "No session yet: the intake is still splitting the ask" (`Views/Words.json`) becomes "No session was
   opened for these words" (这些话没有开启会话), and such a thread is idle, not waiting (`WorkRows.cs`). `role.intake`
   and `actor.job.intake` go (`Kernel/Words.json`). "The piece as the intake wrote it" (`Work/Words.json`,
- ) becomes "The part as its asker wrote it" (提出方写下的部分（原文）). The composer's "Ask for work on one
+ ) becomes "The part as its asker wrote it" (提出方写下的子会话（原文）). The composer's "Ask for work on one
   repository" (`Host/Words.json`) becomes "Say what you want: pick a repository to start a session there, or none to
   tell the Daoris assistant" (说出你要的：选一个仓库就在那里开启会话，不选则交给 Daoris 助手). The console's usage says
   `open`, and "asked the intake…" goes.

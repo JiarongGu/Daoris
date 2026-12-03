@@ -93,7 +93,7 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
     public async Task<string> PartAsync(string repository, string title, string brief, Actor asker, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(repository) || string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(brief)) throw new ArgumentException("a part names its repository, its title and its brief");
-        var (asked, repo, place) = ($"{repository}: {title}", new RepoId(repository), Options.Seats.PlaceOf(new RepoId(repository)));
+        var (asked, repo) = ($"{repository}: {title}", new RepoId(repository));
         if (!Options.Known(repository)) { append(new Called("ask_part", asked, Outcome.Refused, Reason: LinesWords.RefusedUnknown)); return $"not asked: {repository} is not a repository this home knows"; }   // nothing was asked
         string? reason = null;
         QuestionAnswer? answered = null;
@@ -103,14 +103,14 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
         {
             var ask = new PartAsk(repo, title, brief)
             {
-                From = new SessionId(line), Place = place,
+                From = new SessionId(line),
                 Put = async resolver =>
                 {
-                    answered = await PutAsync(resolver, Call.Part, place, $"Line {line}'s builder asks {repository} for a part: {title}\n{brief}", asker, ct, CopyPaths.Scrubbed($"{repository}: {title}\n{brief}", copy()));
-                    if (answered.Outcome == Outcome.Pass) outcome = Outcome.Broken;   // a fault from here on: the yes came, and nothing is asked
+                    answered = await PutAsync(resolver, Call.Part, Options.Seats.PlaceOf(repo), $"Line {line}'s builder asks {repository} for a part: {title}\n{brief}", asker, ct, CopyPaths.Scrubbed($"{repository}: {title}\n{brief}", copy()));
                     return answered;
                 },
             };
+            outcome = Outcome.Broken;   // a fault from here on, however it was allowed: the call is failed, never not run
             var parted = await Options.Work.PartAsync(ask, asker, ct);
             (part, outcome) = (parted.Session, parted.Outcome);
             if (part is null)   // nobody was asked, or the answer was no

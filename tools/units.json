@@ -22,7 +22,7 @@
         "src/Daoris.Agents.Tests/"
       ],
       "ceiling": {
-        "production": 3188,
+        "production": 3189,
         "tests": 2799
       }
     },
@@ -62,7 +62,7 @@
       ],
       "ceiling": {
         "production": 2955,
-        "tests": 2838
+        "tests": 2869
       }
     },
     {
@@ -87,8 +87,8 @@
         "src/Daoris.Work.Tests/"
       ],
       "ceiling": {
-        "production": 2106,
-        "tests": 2102
+        "production": 2104,
+        "tests": 2099
       }
     },
     {
@@ -126,8 +126,8 @@
         "src/Daoris.Host.Tests/"
       ],
       "ceiling": {
-        "production": 1269,
-        "tests": 1115
+        "production": 1270,
+        "tests": 1110
       }
     },
     {

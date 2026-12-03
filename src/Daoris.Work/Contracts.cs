@@ -15,17 +15,18 @@ public sealed record WorkOptions(string Home, Bus Bus, IClock? Clock = null, IAc
 
     /// <summary>Starts the line of a session just opened (or found again, where a part is asked twice), outside the caller: the composition wires it to Lines. None: nothing is started.</summary>
     public Action<SessionId, RepoId>? Start { get; init; }
+
+    /// <summary>Where a repository sits ("machine/group/repository"), which the gate decides `ask.part` at; the machine where the composition names no more.</summary>
+    public Func<RepoId, string>? PlaceOf { get; init; }
 }
 
 /// <summary>A session to open at a repository, by the one path (<see cref="IWork.PartAsync"/>). Said is the owner's words it comes of (root's say), From the session whose part it is
-/// (a part asked); Place is the repository's, where the gate decides `ask.part` for a caller that is not root; Put asks the resolver the decision names (null: the owner) and answers
+/// (a part asked); the gate decides `ask.part` for a caller that is not root as the caller's own role at the repository's own place (never as the caller claims); Put asks the resolver the decision names (null: the owner) and answers
 /// what it answered, for a caller that has a card to put.</summary>
 public sealed record PartAsk(RepoId Repo, string Title, string Brief)
 {
     public SaidId? Said { get; init; }
     public SessionId? From { get; init; }
-    public string Place { get; init; } = "machine";
-    public string Role { get; init; } = CastRoles.Builder;
     public Func<string?, Task<QuestionAnswer>>? Put { get; init; }
 
     /// <summary>The owner's words as a session: its title the first line, its brief the words verbatim.</summary>
@@ -60,9 +61,6 @@ public interface IWork
     Task<SaidId> SayAsync(string words, Actor by, CancellationToken ct);
     /// <summary>The sessions opened and not exited, each with its repository: what a host's start looks at for a line to start. A session is open until it exits, and nobody takes it.</summary>
     IReadOnlyList<(SessionId Session, RepoId Repo)> Open();
-    /// <summary>The part <paramref name="from"/> already asked of the repository under this title, else null; checked before anyone is asked. Refused (`cycle`) where a session up
-    /// the chain from <paramref name="from"/>, itself included, is the repository's.</summary>
-    SessionId? PartOf(SessionId from, RepoId repo, string title);
     /// <summary>The parts <paramref name="from"/> asked, each with its repository and title: what its session is owed a reply for, read from the ledger.</summary>
     IReadOnlyList<(SessionId Part, string Repo, string Title)> PartsOf(SessionId from);
     /// <summary>The title, brief and said words of every session by its id, from one read of the ledger.</summary>

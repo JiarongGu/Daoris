@@ -228,7 +228,7 @@ public sealed class ViewService : IDisposable
         }
     }
 
-    /// <summary>A press: a caller holding `operate`'s only; the row's own unit judges it and answers.</summary>
+    /// <summary>A press: a caller holding `operate`'s only; the row's own unit judges it and answers (the ask composer with no repository picked is the desk's: it is put to the assistant).</summary>
     public async Task<Answer> PressAsync(Actor by, Press press, CancellationToken ct)
     {
         if (!permits.Holds(by, Acts.Operate)) return new Answer(null, new Words("views.refused.permission", new Dictionary<string, string> { ["act"] = Acts.Operate }));

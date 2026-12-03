@@ -71,11 +71,11 @@ sealed class Ledger
 
     const int TitleCap = 80;
 
-    /// <summary>The words' first line, bound by its width (a Han, kana, Hangul or full-width character counts two): past it, cut at the last word that ends in the
+    /// <summary>The words' first line that has words, bound by its width (a Han, kana, Hangul or full-width character counts two): past it, cut at the last word that ends in the
     /// bound's second half, else at the bound itself (never inside a surrogate pair), with an ellipsis. A title names nothing: the session's id does.</summary>
     internal static string TitleOf(string words)
     {
-        var title = words.Split('\n')[0].Trim();
+        var title = words.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.Length > 0) ?? "";
         static int Width(char c) => c is (>= 'ᄀ' and <= 'ᅟ') or (>= '⺀' and <= '꓏') or (>= '가' and <= '힣') or (>= '豈' and <= '﫿') or (>= '︰' and <= '﹏') or (>= '！' and <= '｠') or (>= '￠' and <= '￦') ? 2 : 1;
         var (at, width) = (0, 0);
         while (at < title.Length && width + Width(title[at]) <= TitleCap) width += Width(title[at++]);

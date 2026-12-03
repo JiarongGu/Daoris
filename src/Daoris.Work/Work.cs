@@ -36,6 +36,7 @@ public sealed class Work : IWork, IDisposable
         policy = new Gate(options.Home, clock);
         gone = options.Gone;
         start = options.Start;
+        placeOf = options.PlaceOf;
         asks = new WorkRows("ask", () => WorkRows.AskRows(Folded().Saids, Folded().Sessions, Earlier()));   // read once the questions are open
         sessions = new WorkRows("session", () => WorkRows.SessionRows(Folded().Sessions));
         actors = options.Actors ?? new Actors(Path.Combine(options.Home, "actors"), clock);
@@ -83,6 +84,7 @@ public sealed class Work : IWork, IDisposable
 
     readonly Func<string, bool>? gone;
     readonly Action<SessionId, RepoId>? start;
+    readonly Func<RepoId, string>? placeOf;
     readonly object earlierGate = new();
     IReadOnlyDictionary<string, long>? earlier;
 
@@ -115,8 +117,6 @@ public sealed class Work : IWork, IDisposable
 
     public IReadOnlyList<(SessionId Session, RepoId Repo)> Open() => [.. ledger.Sessions().Where(s => !s.Exited).Select(s => (new SessionId(s.Id), new RepoId(s.Repo)))];
 
-    public SessionId? PartOf(SessionId from, RepoId repo, string title) => ledger.PartOf(from, repo.Value, title);
-
     public IReadOnlyList<(SessionId Part, string Repo, string Title)> PartsOf(SessionId from) => [.. ledger.Sessions().Where(s => s.From == from.Value).Select(s => (new SessionId(s.Id), s.Repo, s.Title))];
 
     public IReadOnlyDictionary<string, SessionWords> WordsOfSessions() => Folded() switch { var (saids, sessions) => sessions.ToDictionary(s => s.Id, s => new SessionWords(s.Title, s.Brief, saids.First(a => a.Id == s.Said).Words)) };
@@ -129,7 +129,7 @@ public sealed class Work : IWork, IDisposable
     {
         var found = ask.From is { } from ? ledger.PartOf(from, ask.Repo.Value, ask.Title) : null;   // the cycle refusal, before anyone is asked
         QuestionAnswer? answered = null;
-        if (found is null && !policy.IsRoot(by) && policy.Decide(Call.Of(Call.Part, ask.Place, by.Id, ask.Role)) is var decision and not { Effect: Effect.Allow })
+        if (found is null && !policy.IsRoot(by) && policy.Decide(Call.Of(Call.Part, placeOf?.Invoke(ask.Repo) ?? "machine", by.Id, by.Role)) is var decision and not { Effect: Effect.Allow })
         {
             if (decision.Effect == Effect.Deny) return new Parted(null, null, Outcome.Refused);   // nobody is asked
             answered = await (ask.Put ?? throw new ArgumentException("a part the policy asks about is put to someone"))(decision.Resolver == Gate.Owner ? null : decision.Resolver);
