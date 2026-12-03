@@ -16,7 +16,7 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
     readonly Dictionary<string, (int Count, DateTimeOffset Last)> allowed = [];
     readonly CancellationTokenSource over = new();
 
-    /// <summary>The line is over: each ask still waiting is withdrawn (its wait given up takes it unanswered) and none is put again.</summary>
+    /// <summary>The line is over: each ask still waiting is withdrawn (its wait given up withdraws it unanswered) and none is put again.</summary>
     public void End() => over.Cancel();
 
     LinesOptions Options => owner.Options;

@@ -54,7 +54,7 @@ public sealed class Intake : IDisposable
     {
         var ask = await work.AskAsync(words, requirements, ct);
         if (!work.Seated(Role, "machine")) return await PublishAsync(ask, requirements, [new Piece(named.Value, Titled(words), words)], ct);
-        var asker = work.Actors.Mint(ActorKind.Job, null, false, new ActorScope(Role));   // the intake's own actor, a job minted for this ask: it writes the receipt too
+        var asker = work.Actors.Mint(ActorKind.Job, null, false, new ActorScope(Role));   // the intake's own actor, a job minted for this ask: it ends once the answer is routed
         var question = new Question($"intake:{ask.Value}", "none", Role, false, words, "", "", "", "", time.Now + Patience, ask.Value)
         {
             Detail = $"{Named}{named.Value}\n{Registered}\n" + string.Join("\n", registered.OrderBy(r => r.Key, StringComparer.Ordinal).Select(r => $"{r.Key}: {r.Value}")),
@@ -71,8 +71,8 @@ public sealed class Intake : IDisposable
     }
 
     /// <summary>An intake's question answered (or ended at its deadline), one at a time in this host: the intake's, its pieces; a piece's, its piece on a
-    /// yes. Where then nothing of the ask is published nor still to be routed, the one quest for the named repository. Published and handed on; then the
-    /// receipt, written by the actor that asked.</summary>
+    /// yes. Where then nothing of the ask is published nor still to be routed, the one quest for the named repository. Published and handed on; then the asker's actor
+    /// ends (no receipt is written: an answer heard again publishes nothing more).</summary>
     async Task RouteAsync(string id, CancellationToken ct)
     {
         if (work.QuestionOf(id)?.Asked.Routing is null) return;
