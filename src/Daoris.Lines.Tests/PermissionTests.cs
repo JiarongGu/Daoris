@@ -196,9 +196,9 @@ public class PermissionTests
     {
         using var world = new World();
         Cast(world, """{"role":"reviewer","place":"machine","agent":"stub","account":"any"}""");
-        await Open(world);
+        var (_, own, _) = await Open(world);
 
-        var ask = world.Spy.Started.Last().Tools.Single(t => t.Name == "ask");
+        var ask = world.Spy.Started.First(r => r.WorkingDirectory == own).Tools.Single(t => t.Name == "ask");
         Assert.Equal(["role", "words"], ask.Fields.Select(f => f.Name));   // no line, session or sender: the tool is served on this line's connection
         var answer = await ask.Handler(new Dictionary<string, string> { ["role"] = "reviewer", ["words"] = $"is it sound? stub:say {said} fine" }, World.Bound).WaitAsync(TimeSpan.FromSeconds(60));
 
@@ -214,8 +214,8 @@ public class PermissionTests
     public async Task The_builders_ask_of_the_panel_is_one_call_with_its_rounds_requests_under_it_with_no_panel_cast_nothing_is_asked_and_an_ask_given_up_is_withdrawn()
     {
         using var world = new World();
-        var (line, _, _) = await Open(world);
-        var ask = world.Spy.Started.Last().Tools.Single(t => t.Name == "ask");
+        var (line, own, _) = await Open(world);
+        var ask = world.Spy.Started.First(r => r.WorkingDirectory == own).Tools.Single(t => t.Name == "ask");
         using var cancel = new CancellationTokenSource();
         var given = ask.Handler(new Dictionary<string, string> { ["role"] = "reviewer", ["words"] = "Is it sound?" }, cancel.Token);   // nobody holds the reviewer: vacant
         var question = await World.RowWhere(world.WorkRows("question"), r => r.Kind == "question");
@@ -240,8 +240,8 @@ public class PermissionTests
     {
         using var world = new World();
         Cast(world, """{"role":"supervisor","place":"machine","agent":"stub","account":"any"}""");
-        var (line, _, _) = await Open(world);
-        var tool = world.Spy.Started.Last().Tools.Single(t => t.Name == "ask_part");
+        var (line, own, _) = await Open(world);
+        var tool = world.Spy.Started.First(r => r.WorkingDirectory == own).Tools.Single(t => t.Name == "ask_part");
         Task<string> Ask(Tool by, string repo, string brief, string title = "Docs") => by.Handler(new Dictionary<string, string> { ["repository"] = repo, ["title"] = title, ["brief"] = brief }, World.Bound).WaitAsync(TimeSpan.FromSeconds(60));
 
         Assert.Contains("not a repository this home knows", await Ask(tool, "nowhere", "x"));
@@ -285,8 +285,8 @@ public class PermissionTests
     public async Task A_part_whose_line_cannot_start_is_tried_again_where_the_failure_may_pass_and_given_up_where_it_cannot_so_its_asker_is_told()
     {
         using var world = new World();
-        var (line, _, _) = await Open(world);
-        var tool = world.Spy.Started.Last().Tools.Single(t => t.Name == "ask_part");
+        var (line, own, _) = await Open(world);
+        var tool = world.Spy.Started.First(r => r.WorkingDirectory == own).Tools.Single(t => t.Name == "ask_part");
         await world.Work.Access.SetAsync(new Rule("*", "ask.part", null, "machine", null, Effect.Allow, null, default, ""), world.Actors.Owner, CancellationToken.None);
         Task<string> Ask(string title) => tool.Handler(new Dictionary<string, string> { ["repository"] = "other", ["title"] = title, ["brief"] = "stub:hold" }, World.Bound);
 
@@ -313,8 +313,8 @@ public class PermissionTests
     public async Task A_start_that_keeps_failing_is_tried_at_one_four_and_sixteen_minutes_then_given_up_with_the_last_reason_and_a_decline_that_fails_is_logged_and_tried_again()
     {
         using var world = new World();
-        var (line, _, _) = await Open(world);
-        var tool = world.Spy.Started.Last().Tools.Single(t => t.Name == "ask_part");
+        var (line, own, _) = await Open(world);
+        var tool = world.Spy.Started.First(r => r.WorkingDirectory == own).Tools.Single(t => t.Name == "ask_part");
         await world.Work.Access.SetAsync(new Rule("*", "ask.part", null, "machine", null, Effect.Allow, null, default, ""), world.Actors.Owner, CancellationToken.None);
         for (var i = 1; i <= 4; i++) world.Delivery.StartFails.Enqueue(new IOException($"try {i}"));
         world.Delivery.StartFails.Enqueue(new IOException("a fifth, never asked for"));
@@ -444,9 +444,9 @@ public class PermissionTests
         Assert.Equal(VerdictKind.Deny, verdict.Kind);
 
         Cast(world, """{"role":"supervisor","place":"machine","agent":"stub","account":"any"}""");
-        var (line, _, _) = await Open(world);
+        var (line, own, _) = await Open(world);
         await world.Work.Access.SetAsync(new Rule("*", "ask.part", null, "machine", null, Effect.Deny, null, default, ""), world.Actors.Owner, CancellationToken.None);
-        var quest = world.Spy.Started.Last().Tools.Single(t => t.Name == "ask_part");
+        var quest = world.Spy.Started.First(r => r.WorkingDirectory == own).Tools.Single(t => t.Name == "ask_part");
         Assert.Contains("denied by a rule", await quest.Handler(new Dictionary<string, string> { ["repository"] = "other", ["title"] = "Docs", ["brief"] = "write the docs" }, World.Bound).WaitAsync(TimeSpan.FromSeconds(60)));
         Assert.Null(world.Work.PartOf(new QuestId(line.Value), new RepoId("other"), "Docs"));   // nothing was asked of the repository
         Assert.Equal(RowState.Failed, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Detail?.Words?.Key == "lines.call.refused.denied")).State);
