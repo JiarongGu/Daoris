@@ -57,7 +57,39 @@ public class FlowTests
 
         Assert.Equal(("", line.Value), (world.Repo.Git("branch", "--list", "prove/" + run.Value).Trim(), world.Repo.Git("branch", "--list", line.Value).Trim().TrimStart('*', '+', ' ')));   // its proof goes, its work stays
         Assert.Equal(line.Value, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "fact" && r.Title.Words?.Key == "lines.fact.kept")).Title.Words!.Args!["branch"]);
-        Assert.Equal("lines.stopped.owner", (await World.RowWhere(world.Lines.Rows, r => r.Kind == "story" && r.Title.Words?.Key == "lines.story.stopped")).Title.Words!.Parts!["why"].Key);
+        var why = (await World.RowWhere(world.Lines.Rows, r => r.Kind == "story" && r.Title.Words?.Key == "lines.story.stopped")).Title.Words!.Parts!["why"];
+        Assert.Equal(("lines.stopped", "actor.owner"), (why.Key, why.Parts!["by"].Key));   // worded by who stopped it
+    }
+
+    [Fact]
+    public async Task A_whole_line_stop_is_worded_by_the_actor_that_pressed_it_and_never_as_the_owners()
+    {
+        using var world = new World();
+        var line = await world.Start("Hold", "stub:hold");
+        var helper = world.Actors.Mint(Daoris.Kernel.ActorKind.Agent, null, false, new Daoris.Kernel.ActorScope("assistant"));
+
+        Assert.Null((await Press(world, world.Lines.Rows, $"line/{line.Value}", "stop", helper)).Refusal);
+
+        var why = (await World.RowWhere(world.Lines.Rows, r => r.Kind == "story" && r.Title.Words?.Key == "lines.story.stopped")).Title.Words!.Parts!["why"];
+        Assert.Equal(world.Actors.Describe(helper.Id), why.Parts!["by"]);
+    }
+
+    [Fact]
+    public async Task An_actor_holding_interrupt_carries_a_level_and_the_turn_it_stops_is_recorded_under_that_actor_while_one_without_it_never_does()
+    {
+        using var world = new World();
+        var line = await world.Start("Hold", "stub:hold");
+        var helper = world.Actors.Mint(Daoris.Kernel.ActorKind.Agent, null, false, new Daoris.Kernel.ActorScope("assistant"));
+        foreach (var act in new[] { Daoris.Kernel.Acts.Operate, "interrupt" })
+            await world.Work.Access.SetAsync(new Daoris.Access.Rule("assistant", act, null, "machine", null, Daoris.Access.Effect.Allow, null, default, ""), world.Actors.Owner, Bound);
+        await world.Until(line, f => f.OfType<PartOpened>().Any(), "the part opened");
+
+        await world.Lines.SayAsync(line, "stop what you do", Level.Now, helper, Bound);
+
+        Assert.Equal(Level.Now, world.Facts(line).OfType<Said>().Single(s => s.Words == "stop what you do").Level);
+        await world.Until(line, f => f.OfType<TurnStopped>().Any(), "the turn stopped");
+        Assert.Equal(helper.Id, world.Facts(line).OfType<TurnStopped>().Single().By);
+        File.WriteAllText(Path.Combine(world.StubHome, "release"), "");
     }
 
     [Fact]
@@ -108,5 +140,25 @@ public class FlowTests
         var later = await world.Spy.Started.Last().AskPermission(new PermissionAsk("Bash", """{"command":"ls"}"""), Bound);
         Assert.Equal(VerdictKind.Deny, later.Kind);
         Assert.DoesNotContain(world.Facts(line).OfType<TurnEnded>(), t => t.Part > 1);
+    }
+
+    [Fact]
+    public async Task A_line_withdraws_its_open_asks_as_soon_as_its_landing_is_seen_before_the_slower_calls_it_makes_under_its_lock()
+    {
+        using var world = new World();
+        var close = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        world.Work.HoldClose = close.Task;   // the quest's close, the first slow call under the lock, does not return
+        var line = await world.Start("Add b", "stub:build b.txt feature");
+        await world.Until(line, f => f.OfType<Settled>().Any(), "the first turn's end");
+        await world.Lines.SayAsync(line, """stub:ask Bash {"command":"rm -rf out"}""", Level.Ordinary, world.Actors.Owner, Bound);
+        var card = await World.RowWhere(world.WorkRows("question"), r => r.Kind == "question" && r.State == RowState.NeedsYou);
+
+        await world.Delivery.LookAsync(Bound);
+        await world.Until(line, f => f.OfType<LandedOn>().Any(), "the landing seen");
+        await World.RowWhere(world.WorkRows("question"), r => r.Id == card.Id && r.State == RowState.Off);   // withdrawn while the close still waits
+        Assert.DoesNotContain(world.Facts(line), f => f is Closed);
+
+        close.SetResult();
+        await world.Until(line, f => f.OfType<Closed>().Any(), "the line closed");
     }
 }

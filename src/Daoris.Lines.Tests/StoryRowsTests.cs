@@ -20,14 +20,15 @@ public class StoryRowsTests
         Assert.Equal((long_, "short"), (rows[1].Title.Authored, rows[2].Title.Authored));   // the builder's last message whole, bounded where its turn was kept
     }
 
-    [Theory, InlineData("syntax", "lines.story.red.check", "syntax"), InlineData("reader", "lines.story.red.reader", null), InlineData("conflict", "lines.story.red.conflict", null), InlineData("route", "lines.story.red.route", null)]
-    public void A_word_Daoris_said_itself_is_worded_and_never_named_by_its_raw_author_and_a_relayed_red_names_what_is_red_over_its_output(string red, string key, string? gate)
+    [Theory, InlineData("syntax", "lines.story.red.check", "syntax"), InlineData("reader", "lines.story.red.check", "reader"), InlineData("audit:review", "lines.story.red.review", "audit"), InlineData("conflict", "lines.story.red.conflict", null), InlineData("route", "lines.story.red.route", null)]
+    public void A_word_Daoris_said_itself_is_worded_and_never_named_by_its_raw_author_and_a_relayed_red_names_what_is_red_over_its_output(string named, string key, string? gate)
     {
-        var rows = Rows(new Said(1, "carry on", Level.Ordinary, "lines", Line.NudgeKey), new Said(2, $"{red} is red: boom", Level.Ordinary, "delivery", null, red), new Said(3, "hi", Level.Ordinary, "reviewer", null));
+        var (red, said) = named.EndsWith(":review") ? (named[..^7], "red:2:review") : (named, null);   // a review is told from a check by the red's own mark, never by its name
+        var rows = Rows(new Said(1, "carry on", Level.Ordinary, "lines", Line.NudgeKey), new Said(2, $"{red} is red: boom", Level.Ordinary, "delivery", said, red), new Said(3, "hi", Level.Ordinary, "reviewer", null));
 
         Assert.Equal((Shape.Fold, "lines.story.nudge.commit", "carry on"), (rows[0].Shape, rows[0].Title.Words!.Key, rows.Single(r => r.Id == rows[0].Children.Single()).Title.Authored));   // what Daoris reminded the builder of, the words it was told under it as written
         Assert.Equal(["lines.story.said-lines", key, "lines.story.said"], rows.Skip(1).Select(r => r.Detail!.Words!.Key));   // a relayed red: what is red named in words (a gate by its name), its output as written
-        Assert.Equal((gate, "boom", "actor.agent.alone", "role.named", "reviewer"), (rows[2].Detail!.Words!.Args?.GetValueOrDefault("check"),rows[2].Title.Authored, rows[^1].Detail!.Words!.Parts!["by"].Key, rows[^1].Detail!.Words!.Parts!["by"].Parts!["role"].Key, rows[^1].Detail!.Words!.Parts!["by"].Parts!["role"].Args!["role"]));
+        Assert.Equal((gate, "boom", "actor.agent.alone", "role.named", "reviewer"), (rows[2].Detail!.Words!.Args?.Values.FirstOrDefault(),rows[2].Title.Authored, rows[^1].Detail!.Words!.Parts!["by"].Key, rows[^1].Detail!.Words!.Parts!["by"].Parts!["role"].Key, rows[^1].Detail!.Words!.Parts!["by"].Parts!["role"].Args!["role"]));
     }
 
     [Fact]

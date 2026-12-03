@@ -44,7 +44,7 @@ public class MovesTests
 
         await world.Until(line, f => f.OfType<Submitted>().Any(), "the builder's commit submitted");
         await world.Delivery.LookAsync(Bound);
-        await world.Until(line, f => f.OfType<Closed>().Any(), "the line closed");   // the line writes it after the quest's close
+        await world.Until(line, f => f.OfType<Closed>().Any() && f.OfType<Tidied>().Any(), "the line closed and tidied");   // Closed is written before the tidy returns the copy and deletes the branches, and a read beside that fails
         await World.RowWhere(world.WorkRows("quest"), r => r.Id == $"quest/{quest.Value}" && r.State == RowState.Done);
         await Free(world);   // both copies are back before the repository is read: what returns them still writes to it, and a read beside that fails
 

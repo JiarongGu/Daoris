@@ -100,6 +100,22 @@ public class DeliveryTests
         Assert.NotNull((await rig.Delivery.Rows.PressAsync(new Press(second.Value, "stop", null), Bound)).Refusal);   // nothing to send back: only its line's stop ends a run
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_run_sent_back_by_a_press_tells_its_builder_who_pressed_and_never_the_owner_for_another_actor(bool owner)
+    {
+        using var rig = new Rig();
+        var (run, commit) = await rig.Build("work", "y.txt", "y\n");
+        await rig.Delivery.SubmitAsync(run, commit, Bound);
+        var by = owner ? rig.Actors.Owner : rig.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("assistant"));
+
+        Assert.Null((await rig.Delivery.Rows.PressAsync(new Press(run.Value, "stop", null, null, by), Bound)).Refusal);
+
+        var findings = Assert.Single(rig.All(run).OfType<Red>()).Findings;
+        Assert.Equal((owner, !owner), (findings.StartsWith("The owner stopped"), findings.StartsWith("assistant stopped")));
+    }
+
     [Fact]
     public async Task A_push_follows_the_proof_and_one_that_fails_is_a_wait_on_the_push_not_a_landing()
     {

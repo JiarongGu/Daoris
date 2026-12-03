@@ -220,7 +220,8 @@ public class LinesTests
         await world.Until(line, f => f.OfType<Submitted>().Any(), "the word's work submitted");
 
         var facts = world.Facts(line);
-        Assert.Equal((1, "2", 1, false), (facts.OfType<Delivered>().Single().Word, world.Turns(line), facts.OfType<Said>().Count(), facts.OfType<Waits>().Any()));   // the word came before the no-commit word would have
+        var seen = $"word={facts.OfType<Delivered>().SingleOrDefault()?.Word} turns={world.Turns(line)} said={facts.OfType<Said>().Count()} waits={facts.OfType<Waits>().Any()}";   // each fact named, so a failure says which one differs
+        Assert.Equal("word=1 turns=2 said=1 waits=False", seen + (seen == "word=1 turns=2 said=1 waits=False" ? "" : " of " + string.Join(",", facts.Select(f => f.GetType().Name))));   // the word came before the no-commit word would have
     }
 
     [Fact]

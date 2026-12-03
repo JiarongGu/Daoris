@@ -87,6 +87,44 @@ public class BusTests
         Assert.DoesNotContain("b1", seen);   // handled before the kill: its cursor was written
     }
 
+    [Fact]
+    public async Task A_retry_that_comes_while_a_later_fact_is_still_on_its_way_to_the_park_never_delivers_it_before_the_parked_one()
+    {
+        using var rig = new Rig();
+        var maker = rig.Agent();
+        var logged = Signal<bool>();
+        using var release = new ManualResetEventSlim();
+        var bus = rig.Bus(line => { if (line.Contains("parked")) { logged.TrySetResult(true); release.Wait(Bound); } });   // the park is told after it stands and its retry is set: the later fact waits behind that
+        var notes = rig.Notes();
+        bus.Attach("unit", notes);
+        var seen = new ConcurrentQueue<string>();
+        var both = Signal<bool>();
+        var first = 1;
+        Task Handle(Pointer p, CancellationToken ct)
+        {
+            if (Interlocked.Exchange(ref first, 0) == 1) throw new InvalidOperationException("a broken handler");
+            seen.Enqueue($"{p.Subject}{p.Seq}");
+            if (seen.Count == 2) both.TrySetResult(true);
+            return Task.CompletedTask;
+        }
+        using var reader = bus.Subscribe(new Subscriber("reader", ["note.written"], Handle));
+        using var life = new CancellationTokenSource(Bound);
+        var running = bus.RunAsync(life.Token);
+        foreach (var _ in new[] { 1, 2 }) notes.Append("a", new Envelope("note.written@1", "a", maker.Id));
+
+        await logged.Task.WaitAsync(Bound);
+        rig.Clock.Now += TimeSpan.FromSeconds(61);   // the retry's timer fires while the second fact is still behind the first's delivery
+        var until = DateTime.UtcNow + Bound;
+        while (!bus.Journal().Any(p => p.Kind == "bus.retry@1") && DateTime.UtcNow < until) await Task.Delay(5);
+        _ = bus.Parked;   // the bus's gate: the retry has been handled when it returns
+        release.Set();
+
+        await both.Task.WaitAsync(Bound);
+        Assert.Equal(["a1", "a2"], seen);
+        life.Cancel();
+        await running.WaitAsync(Bound);
+    }
+
     [Theory]
     [InlineData("throws")]
     [InlineData("overruns")]

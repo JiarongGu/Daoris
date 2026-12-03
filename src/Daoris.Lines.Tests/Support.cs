@@ -69,9 +69,15 @@ sealed class WatchedDelivery(IDelivery inner) : IDelivery, IDisposable
 sealed class FlakyWork(IWork inner) : IWork
 {
     public bool FailNextClose;
+    /// <summary>While set, a close waits for it: the slow call a landing makes under its line's lock.</summary>
+    public Task? HoldClose;
 
-    public Task CloseAsync(QuestId quest, Closing closing, CancellationToken ct) =>
-        FailNextClose ? Task.Run(() => { FailNextClose = false; throw new IOException("the close failed once"); }) : inner.CloseAsync(quest, closing, ct);
+    public async Task CloseAsync(QuestId quest, Closing closing, CancellationToken ct)
+    {
+        if (HoldClose is { } hold) await hold.WaitAsync(ct);
+        if (FailNextClose) { FailNextClose = false; throw new IOException("the close failed once"); }
+        await inner.CloseAsync(quest, closing, ct);
+    }
 
     public Task<AskId> AskAsync(string words, IReadOnlyList<Requirement> requirements, CancellationToken ct) => inner.AskAsync(words, requirements, ct);
     public Task<QuestId> PublishAsync(AskId ask, RepoId repo, string title, string brief, CancellationToken ct) => inner.PublishAsync(ask, repo, title, brief, ct);

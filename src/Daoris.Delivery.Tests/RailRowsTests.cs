@@ -35,6 +35,18 @@ public class RailRowsTests
         Assert.False(reader.Offers("stop"));
     }
 
+    [Fact]
+    public void A_requirement_is_said_a_review_by_its_attribute_and_never_by_its_name()
+    {
+        var t = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
+        var run = RunState.Of([(t, new Taken("r", "quest", "work", "main", "c1", "p")), (t.AddMinutes(1), new Submitted(new Candidate("abc", "tree", "change")))], new Requests().Of);
+
+        var rows = DeliveryRows.Requirements("run-1", run, [new Need("reader"), new Need("second", Review: true)], _ => null, Who);
+
+        Assert.Equal(("reader", "delivery.requirement.review"), (rows[0].Title.Authored, rows[1].Title.Words!.Key));
+        Assert.Equal(("delivery.requirement.check", "delivery.requirement.review"), (DeliveryWords.Requirement(new Need("reader")).Key, DeliveryWords.Requirement(new Need("reader", Review: true)).Key));
+    }
+
     static Words Who(string? by) => new("who." + by);
 
     [Fact]

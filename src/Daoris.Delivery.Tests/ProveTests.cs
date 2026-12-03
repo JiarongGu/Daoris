@@ -280,6 +280,20 @@ public class ProveTests
     }
 
     [Fact]
+    public async Task A_review_the_bus_ends_unanswered_stays_a_timeout_that_stops_the_run_and_is_never_a_broken_answer_asked_again()
+    {
+        using var rig = new Rig(Gates(), files: Files);
+        var (run, commit) = await Submitted(rig);
+        var request = await rig.Reviews.AskAsync(run, Rig.Id, commit, "root", "nobody gave it", Bound, requirement: "checks");
+        rig.Log(run).Append(new Requested("checks", request, commit));
+        rig.Bus.End(request, Outcome.TimedOut, "no answer came by its deadline", rig.BusActor);
+
+        await rig.Delivery.LookAsync(Bound);
+
+        Assert.Equal("outcome.timedout", Assert.Single(rig.All(run).OfType<Stopped>()).Said!.Parts!["outcome"].Key);
+    }
+
+    [Fact]
     public async Task A_refusal_goes_to_root_whose_refusal_stops_the_run_and_returns_its_copy()
     {
         using var rig = new Rig(Reader, reader: "stub", max: 2, files: Brief("stub:refuse"));
@@ -295,7 +309,7 @@ public class ProveTests
         Assert.Equal([Outcome.Refused, Outcome.TimedOut], rig.Requests(run).Select(r => r.State.End!.Outcome));
         Assert.Equal(("root", (string?)null), (Assert.Single(rig.Reviews.Asked), rig.Reviews.Words.Single().Kind));   // a check passed up names no landing's kind
         var said = Assert.Single(facts.OfType<Stopped>()).Said!;
-        Assert.Equal((Step.Stopped, "delivery.stop.holder", "delivery.requirement.reader", "outcome.timedout"), (rig.Delivery.Judge(run).Step, said.Key, said.Parts!["requirement"].Key, said.Parts["outcome"].Key));   // its stop in the catalogue's words, the outcome worded
+        Assert.Equal((Step.Stopped, "delivery.stop.holder", "delivery.requirement.review", "outcome.timedout"), (rig.Delivery.Judge(run).Step, said.Key, said.Parts!["requirement"].Key, said.Parts["outcome"].Key));   // its stop in the catalogue's words, the outcome worded
         await Free(rig);
     }
 
@@ -488,8 +502,7 @@ public class ProveTests
 
     [Theory]
     [InlineData(Outcome.Pass)]   // yes passes the check
-    [InlineData(Outcome.Red)]   // no, from the card, is a red to Build
-    [InlineData(Outcome.Refused)]   // no, from the console, is the same: a red to Build, never a stop
+    [InlineData(Outcome.Red)]   // no is a red to Build (Work maps a no on a check once, from either channel)
     public async Task Root_answering_a_check_not_given_passes_it_on_a_yes_and_sends_the_change_back_as_a_red_on_a_no(Outcome said)
     {
         var yes = said == Outcome.Pass;

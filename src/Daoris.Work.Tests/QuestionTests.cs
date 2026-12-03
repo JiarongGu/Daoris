@@ -97,6 +97,22 @@ public class QuestionTests
     }
 
     [Theory]
+    [InlineData(true)]   // the console
+    [InlineData(false)]   // the window's card
+    public async Task A_no_on_a_check_is_red_whoever_gives_it_and_through_whichever_channel(bool console)
+    {
+        using var s = new Scratch();
+        Cast(s, Row("reader", "machine/other"));   // nobody holds the role here: the exit is the owner's
+        var work = s.Work();
+        var id = await work.AskAsync(ToRole() with { ActKind = Answerers.Check, Subject = "run-2" }, Ct);
+
+        if (console) await work.AnswerAsync(id, Outcome.Refused, "no", work.Actors.Owner, Ct);
+        else Assert.Null((await work.Rows.Single(r => r.Kind == "question").PressAsync(new Press($"question/{id.Value}", "no", null, null, work.Actors.Owner), Ct)).Refusal);
+
+        Assert.Equal(Outcome.Red, (await work.Answer(id)).Outcome);
+    }
+
+    [Theory]
     [InlineData("""{"role":"reader","place":"machine","agent":"claude"}""")]                              // no account
     [InlineData("""{"role":"reader","place":"machine","agent":"claude","account":"any","tier":"x"}""")]    // an unknown field
     [InlineData("""{"role":"reader","place":"machine","agent":"claude","account":"any","mode":"restricted"}""")]   // a mode the harness has not
