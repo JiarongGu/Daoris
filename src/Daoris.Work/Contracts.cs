@@ -65,8 +65,9 @@ public interface IWork
     /// <summary>The policy decision point (D394) that the enforcement points evaluate against and root's writes go through: this unit asks what it decides, and never decides.</summary>
     Daoris.Access.Gate Access { get; }
     /// <summary>To a role's holder, vacant when none holds it or its holder failed, or to the owner; the final exit when nobody can answer. Asked as <paramref name="asker"/>,
-    /// the minted actor of whoever asks (a run's, an intake's, a part's), recorded on the question; an actor this home never minted asks nothing.</summary>
-    Task<QuestionId> AskAsync(Question question, Actor asker, CancellationToken ct);
+    /// the minted actor of whoever asks (a run's, an intake's, a part's), recorded on the question; an actor this home never minted asks nothing. Each question opens one bus
+    /// request of kind `review`, ended with its answer or its withdrawal, whose id comes back with the question's: the same ask while the question waits is the same request.</summary>
+    Task<Asked> AskAsync(Question question, Actor asker, CancellationToken ct);
     /// <summary>How many of a subject's ended questions (a line's, an ask's) no row shows: its row counts them. Counted once a change, so asking line by line reads nothing.</summary>
     long QuestionsEarlier(string subject);
     /// <summary>Raised after a change of the questions moved a subject's count of earlier questions, so a row that shows it is built again then.</summary>
@@ -74,13 +75,11 @@ public interface IWork
     /// <summary>The actor is the one the channel the answer came through was opened to, never named in the answer. The owner's questions take the owner;
     /// an answer from a session of the asker or of a maker of the work judged is refused as `own-work`. Tier is what the answering session ran on.</summary>
     Task AnswerAsync(QuestionId id, Daoris.Kernel.Outcome outcome, string words, Actor by, CancellationToken ct, string? tier = null);
-    /// <summary>The question's answer, one of the five outcomes, once it has one: read from its facts, and `TimedOut` at its deadline. Asking again
-    /// with the same asker, role, place and subject returns the same question until its asker takes the answer, so a wait that was cancelled or a
-    /// restart reads the answer that came while nobody awaited it.</summary>
-    Task<QuestionAnswer> AnsweredAsync(QuestionId id, CancellationToken ct);
-    /// <summary>The asker's receipt, written by its own actor once it has acted on the answer; the next ask with the same key is a new question. True
-    /// when this wrote it; false when there is no answer yet or it was taken.</summary>
-    Task<bool> TakeAnswerAsync(QuestionId id, Actor asker, CancellationToken ct);
+    /// <summary>The reply of the question's request, one of the five outcomes, once it ended: who answered and the tier, and the reason and holders' requests only the question keeps;
+    /// `TimedOut` at its deadline. The request stays in the bus's log, so a wait that was cancelled or a restart reads the answer again: no receipt is written.</summary>
+    Task<QuestionAnswer> HeardAsync(Asked asked, CancellationToken ct);
+    /// <summary>The asker needs the answer no more: the question is withdrawn and its requests end, refused. True when this withdrew it; false when it was answered or withdrawn already.</summary>
+    Task<bool> WithdrawAsync(Asked asked, Actor asker, CancellationToken ct);
     /// <summary>Kinds `ask`, `quest` and `question`.</summary>
     IReadOnlyList<IRowSource> Rows { get; }
 }

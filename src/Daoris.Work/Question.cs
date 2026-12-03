@@ -2,7 +2,10 @@ using Daoris.Kernel;
 
 namespace Daoris.Work;
 
-public sealed record QuestionId(string Value);
+public record QuestionId(string Value);
+
+/// <summary>A question asked: its id, and the id of the bus request opened with it, which its asker waits on and ends to withdraw it.</summary>
+public sealed record Asked(string Value, string Request) : QuestionId(Value);
 
 ///<summary>A question to a role's holder or to the owner. Subject is what it is about (a run, a line); with its asker, role and place it
 /// is the question's identity. One to the owner is refused at construction unless it says what it is, what yes does, what no does,
@@ -53,8 +56,6 @@ public sealed record Question
     public IReadOnlyList<string>? Makers { get; init; }
     /// <summary>A check of work whose makers are not known: no holder can be told from them, so none is chosen and it stands vacant, until its exit reaches the owner.</summary>
     public bool NoChecker { get; init; }
-    /// <summary>A bus request of kind `review` stands for the question (its subject the question's id), opened with it and ended with its answer or its withdrawal: what Delivery waits on.</summary>
-    public bool Reviewed { get; init; }
     /// <summary>The agent kind of the one row of its role it is put to (a panel's question): its holder's failure is its answer, never a vacancy.</summary>
     public string? Agent { get; init; }
     /// <summary>What the owner decides on, as its asker wrote it (a permission ask's tool and its whole input, a landing's repository and commit, a piece's title and

@@ -32,9 +32,8 @@ public sealed class Reviews(Work work, ISeats seats, IClock? clock = null) : IRe
                 { ActKind = IReviews.Land, Principal = CastRoles.Builder, Evidence = $"{repo.Value} {commit}", Paths = paths }
             : new Question($"delivery:{run.Value}", "none", role, false, role == IReviews.Root ? why : $"{role}: {why}", ifYes, ifNo, "", "", deadline, subject)
                 { ActKind = kind ?? Check, Evidence = $"{repo.Value} {commit}", NoChecker = unknown || role == IReviews.Root };   // a decision code could not make (a conflict, an abandoned route) is a landing's, a requirement a check, both of this commit; root's has no holder to walk to
-        question = question with { Place = place, Makers = makers, Reviewed = true };
-        var asked = await work.AskAsync(question, Asker(run), ct);   // the one asked before: its request stands
-        return work.QuestionOf(asked.Value)?.Review ?? throw new InvalidOperationException($"question {asked.Value} has no request");
+        question = question with { Place = place, Makers = makers };
+        return (await work.AskAsync(question, Asker(run), ct)).Request;   // the one asked before: its request stands
     }
 
     public string? Resolver(RepoId repo, string line, IReadOnlyList<string> paths, string? once = null)

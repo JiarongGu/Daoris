@@ -58,11 +58,11 @@ sealed partial class Panel(Work work, Casting casting, IClock clock)
         var holders = table.All(Role, place);
         if (holders.Count == 0) return new(Outcome.Refused, "no panel is cast here: nothing was asked", null, null, null, []);
         var (turn, round) = (clock.Now + TimeSpan.FromMinutes(table.TurnMinutes), clock.Now + (asked.Deadline - clock.Now) * 2 / 3);   // the synthesis keeps the last third
-        var ids = new List<QuestionId>();
+        var ids = new List<Asked>();
         try
         {
             foreach (var holder in holders) ids.Add(await work.AskAsync(asked with { Role = Role, ToOwner = false, Agent = holder.Agent, Deadline = turn < round ? turn : round }, asker, ct));
-            var answers = await Task.WhenAll(ids.Select(id => work.AnsweredAsync(id, ct)));
+            var answers = await Task.WhenAll(ids.Select(id => work.HeardAsync(id, ct)));
             var requests = answers.SelectMany(a => a.Requests ?? []).ToList();
             var lists = answers.Where(a => a.Outcome == Outcome.Pass).Select(a => Read(a.Words).List).ToList();
             var counted = $"{lists.Count} of {holders.Count} panel holders answered" + string.Concat(answers.Where(a => a.Outcome != Outcome.Pass)
@@ -75,7 +75,7 @@ sealed partial class Panel(Work work, Casting casting, IClock clock)
             if (work.Seated("supervisor", place))
             {
                 ids.Add(await work.AskAsync(asked with { Role = "supervisor", ToOwner = false, What = $"Synthesise the panel's proposals for: {asked.What}", Detail = Rules + listed, Shown = null }, asker, ct));   // until the asker's deadline
-                synthesis = await work.AnsweredAsync(ids[^1], ct);
+                synthesis = await work.HeardAsync(ids[^1], ct);
                 requests.AddRange(synthesis.Requests ?? []);
             }
             if (synthesis is not { Outcome: Outcome.Pass } s)
@@ -86,7 +86,7 @@ sealed partial class Panel(Work work, Casting casting, IClock clock)
         }
         finally
         {
-            foreach (var id in ids) await work.TakeAnswerAsync(id, asker, CancellationToken.None);   // each read, or, its asker gone, withdrawn unanswered
+            foreach (var id in ids) await work.WithdrawAsync(id, asker, CancellationToken.None);   // each read already, or, its asker gone, withdrawn unanswered
         }
     }
 }

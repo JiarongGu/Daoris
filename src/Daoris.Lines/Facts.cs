@@ -1,3 +1,4 @@
+using Asked = Daoris.Work.Asked;
 using System.Text.Json.Serialization;
 
 namespace Daoris.Lines;
@@ -97,15 +98,15 @@ public sealed record Submitted(string Commit) : LineFact;
 /// tool's arguments worded with no machine path, its `description` first where it gave one), or a permission ask the ruler put to a
 /// role's holder or the owner (Verdict `role:&lt;role&gt;` or `owner`), as its tool and the places it names as the window may show them (Asked; never its raw
 /// arguments). Outcome and Words are the answer (a `say` told is a pass; an own tool's output as rows show it, folded), By the actor that settled it, Tier the tier that ran,
-/// Requests the bus requests its question opened, Reason the catalogue key of why Daoris refused it with nothing asked (its Outcome `Refused`), Why the copy's own words
+/// Request the bus request of a `say`'s question, Requests the bus requests its question opened, Reason the catalogue key of why Daoris refused it with nothing asked (its Outcome `Refused`), Why the copy's own words
 /// where Copies refused an own tool, Question a `say`'s own question, whose answer the line tells its builder. An ask a rule allows writes none: the line counts it by tool.</summary>
 public sealed record Called(string Tool, string Asked, Daoris.Kernel.Outcome? Outcome = null, string? Words = null, string? Verdict = null, string? By = null, string? Tier = null, IReadOnlyList<string>? Requests = null, string? Reason = null,
-    string? Question = null, Daoris.Kernel.Rows.Words? Why = null) : LineFact;
+    string? Question = null, Daoris.Kernel.Rows.Words? Why = null, string? Request = null) : LineFact;
 /// <summary>The line asked: Topic is `grant` (a builder's permission ask put to the owner: the line needs them until it is answered or its part ends), `stall` (the
 /// supervisor, about a streak of commitless turns, a new commit ends it; Until when the wait on it reaches the owner), `place` (the supervisor, about a part that could
-/// not be opened) or `transient` (the supervisor, about a provider that kept failing: the line reads its answer). Question is Work's question; null where nobody is
-/// seated to be asked.</summary>
-public sealed record Requested(string Topic, string? Question = null, DateTimeOffset? Until = null) : LineFact;
+/// not be opened) or `transient` (the supervisor, about a provider that kept failing: the line reads its answer). Question is Work's question and Request the bus request it
+/// opened, which the line reads the reply of again after a restart; null where nobody is seated to be asked.</summary>
+public sealed record Requested(string Topic, string? Question = null, DateTimeOffset? Until = null, string? Request = null) : LineFact;
 /// <summary>The line took the answer to a question it asked, written before the line acts on it: after the transient tries, a yes is another round and anything else (a no, no
 /// answer by its deadline) leaves the line to the owner. A grant's is written when it is answered.</summary>
 public sealed record Replied(string Question, Daoris.Kernel.Outcome Outcome) : LineFact;
@@ -133,7 +134,7 @@ public sealed record Tidied(IReadOnlyList<string>? Kept = null) : LineFact;
 /// <summary>The quest closed Done on this landed tip.</summary>
 public sealed record Closed(string Tip) : LineFact;
 /// <summary>One thing the line asked, as its state keeps it: Open until answered, superseded or ended by what came after; Outcome the answer it took.</summary>
-public sealed record Ask(string Kind, string? Question, DateTimeOffset? Until, bool Open = true, Daoris.Kernel.Outcome? Outcome = null);
+public sealed record Ask(string Kind, string? Question, DateTimeOffset? Until, bool Open = true, Daoris.Kernel.Outcome? Outcome = null, string? Request = null);
 
 /// <summary>A part as its facts leave it; Used is what its turns spent, summed (null where its agent reported none).</summary>
 internal sealed record PartView(int Id, string Agent, string Account, string AccountId, string Conversation, string Why, DateTimeOffset At, string? Tier, string? Ended, DateTimeOffset EndedAt, string? Actor = null, string? EndedWords = null, string? Access = null,
@@ -155,7 +156,7 @@ internal sealed record LineState(
     int Failures, string? FailedWhy, DateTimeOffset? FailedAt, IReadOnlyList<Ask> Asks,
     int Tries, DateTimeOffset? RetryAt, DateTimeOffset Since, int? StoppedTurn = null, bool Woken = false, DateTimeOffset StateSince = default,
     int Faults = 0, DateTimeOffset? FaultAt = null, int Calls = 0,
-    bool Redded = false, LandedFiles? Work = null, IReadOnlyList<string>? Says = null, bool Tidied = false,
+    bool Redded = false, LandedFiles? Work = null, IReadOnlyList<Asked>? Says = null, bool Tidied = false,
     string? UnchangedBy = null, bool SaidDone = false, IReadOnlyList<string>? Kept = null)
 {
     public bool Changed => Work is not null;
@@ -166,7 +167,7 @@ internal sealed record LineState(
     public bool PlaceAsked => Last("place") is { Open: true };
     /// <summary>The wait on the supervisor about a spent provider: `supervisor` until it answers, `owner` once the answer was not a yes; none once a turn ended well or a yes came.</summary>
     public string? TransientAsk => Last("transient") is { } t && (t.Open || t.Outcome is not null and not Daoris.Kernel.Outcome.Pass) ? t.Question is null ? "nobody" : t.Open ? "supervisor" : "owner" : null;
-    public string? TransientQuestion => Last("transient") is { Open: true } t ? t.Question : null;
+    public Asked? TransientQuestion => Last("transient") is { Open: true, Question: { } q, Request: { } r } ? new Asked(q, r) : null;
     /// <summary>The questions the owner is asked for a builder's permission, still open.</summary>
     public IReadOnlyList<string> OwnerAsks => [.. Asks.Where(a => a.Kind == "grant" && a.Open).Select(a => a.Question!)];
     /// <summary>Text as the builder is told it: where the whole is in a file, that file named after it. No row shows the file.</summary>
@@ -174,7 +175,7 @@ internal sealed record LineState(
     /// <summary>The key of the word that tells the builder a `say`'s answer, and that word's story line (`lines.story.heard.owner`).</summary>
     public static string HeardKey(string who, string question) => $"heard.{who}/{question}";
     /// <summary>The builder's `say` questions whose answer it was not told yet.</summary>
-    public IEnumerable<string> OpenSays => (Says ?? []).Where(q => !Words.Any(w => w.Key?.EndsWith("/" + q, StringComparison.Ordinal) == true && w.Key.StartsWith("heard.", StringComparison.Ordinal)));
+    public IEnumerable<Asked> OpenSays => (Says ?? []).Where(q => !Words.Any(w => w.Key?.EndsWith("/" + q.Value, StringComparison.Ordinal) == true && w.Key.StartsWith("heard.", StringComparison.Ordinal)));
     public PartView? Open => Parts.LastOrDefault(p => p.Ended is null);
     public IReadOnlyList<WordView> Pending => [.. Words.Where(w => w.Phase == Phase.Held)];
     /// <summary>The held words the owner may still send now, change or take back: their own, at the end of the turn.</summary>
@@ -189,10 +190,10 @@ internal sealed record LineState(
     public PartView? TransientEnd => Open is null && Failures == 0 && Parts.LastOrDefault() is { Ended: "Transient" } last ? last : null;
     public bool Over => Stopped is not null || Tip is not null;
 
-    /// <summary>The supervisor's questions the line waits on no more: one it took the answer of, one a commit, a turn that ended well or a part opened superseded, every one
-    /// once the line is over. The line takes each, which withdraws one still unanswered.</summary>
-    public IEnumerable<string> Owed => Asks.Where(a => a.Kind != "grant" && a.Question is not null && (Over || !a.Open)).Select(a => a.Question!)
-        .Concat((Says ?? []).Where(q => Over || Landing is not null || !OpenSays.Contains(q)));   // a say once its answer is told, every one once the line lands or ends
+    /// <summary>The supervisor's questions the line waits on no more: one it read the answer of, one a commit, a turn that ended well or a part opened superseded, every one
+    /// once the line is over, every `say` once the line lands. The line withdraws each, which does nothing to one answered.</summary>
+    public IEnumerable<Asked> Unwanted => Asks.Where(a => a.Kind != "grant" && a.Question is not null && a.Request is not null && (Over || !a.Open)).Select(a => new Asked(a.Question!, a.Request!))
+        .Concat((Says ?? []).Where(_ => Over || Landing is not null));
 
     public static LineState Of(IEnumerable<(DateTimeOffset At, LineFact Fact)> facts)
     {
@@ -209,7 +210,7 @@ internal sealed record LineState(
                     Parts = [.. state.Parts, new PartView(p.Part, p.Agent, p.Account, p.AccountId, p.Conversation, p.Why, at, null, null, at, p.Actor, null, p.Access, Mode: p.Mode, PreAllowed: p.PreAllowed)], Running = true, Waits = null, Failures = 0, FailedWhy = null, FailedAt = null, RetryAt = null, Asks = Closing(state.Asks, "place"),
                     HandingTo = state.HandingTo == p.Agent ? null : state.HandingTo, StoppedTurn = null, Woken = false,
                 },
-                Requested r => state with { Asks = [.. state.Asks, new Ask(r.Topic, r.Question, r.Until)] },
+                Requested r => state with { Asks = [.. state.Asks, new Ask(r.Topic, r.Question, r.Until, Request: r.Request)] },
                 Replied r => state with
                 {
                     Asks = [.. state.Asks.Select(a => a.Question == r.Question ? a with { Open = false, Outcome = r.Outcome } : a)],
@@ -245,7 +246,7 @@ internal sealed record LineState(
                 Waits w when w.Why.StartsWith("fault:", StringComparison.Ordinal) => state with { Waits = w.Why, Faults = state.Faults + 1, FaultAt = at },
                 Waits w => state with { Waits = w.Why },
                 Handing h => state with { HandingTo = h.Agent },
-                Called c => state with { Calls = state.Calls + 1, Says = c is { Tool: "say", Question: { } q } ? [.. state.Says ?? [], q] : state.Says },
+                Called c => state with { Calls = state.Calls + 1, Says = c is { Tool: "say", Question: { } q, Request: { } r } ? [.. state.Says ?? [], new Asked(q, r)] : state.Says },
                 Stopped s => state with { Stopped = s.Reason, Running = false, UnchangedBy = s.By },
                 Daoris.Lines.SaidDone => state with { SaidDone = true },
                 Daoris.Lines.Released => state with { Released = true, Waits = null },

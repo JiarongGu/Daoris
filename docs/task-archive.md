@@ -58,3 +58,5 @@ Rows finished before the rebuild (D379) are in the reference area's copy of this
   and `f9ceb68f54:docs/backlog-parked.md`, in the pre-rebuild archive bundle. `TASKS.md` became the board of the eleven units.
 - **The history truncated (2026-12-01, records; D379):** the root is the first tree with no old code; the 21,000-odd
   commits, branches and tags before it are in an archive bundle outside the repository, and the remote holds only `main`.
+
+- **Lines, the panel and intake hear a question by its request (2026-12-03, lines, work; D399, CHECKSLINES1):** every question opens its `review` request, and every asker waits on that request's reply; Lines' `Requested` and a `say`'s call carry the request id, as Delivery's does. `IWork.AnsweredAsync` and `TakeAnswerAsync`, the taken receipt, `Question.Reviewed` and the question's deadline timer were deleted. Work 2,353 / 2,205, Lines 2,958 / 2,695 lines.

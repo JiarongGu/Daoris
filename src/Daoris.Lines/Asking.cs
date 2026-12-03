@@ -147,23 +147,22 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
         { Place = place, ActKind = actKind, Principal = CastRoles.Builder, Makers = [.. s.Parts.Select(p => p.Actor).OfType<string>()], Evidence = evidence, Places = places, Suggestion = suggestion };
     }
 
-    /// <summary>Puts a question to the role's holder (or the owner when no role), waits for its answer and takes it; a wait given up takes it unanswered,
-    /// withdrawing it. It is asked as the part whose connection it came over.</summary>
+    /// <summary>Puts a question to the role's holder (or the owner when no role) and waits for its request's reply; a wait given up withdraws it. It is asked as the part whose connection it came over.</summary>
     async Task<QuestionAnswer> PutAsync(string? role, string? actKind, string place, string words, Actor askerActor, CancellationToken ct, string? evidence = null, string? places = null, Suggestion? suggestion = null)
     {
         var question = Asked(role, actKind, place, words, evidence, places, suggestion);
         var id = await Options.Work.AskAsync(question, askerActor, ct);
-        if (role is null) append(new Requested("grant", id.Value));
+        if (role is null) append(new Requested("grant", id.Value, Request: id.Request));
         Outcome? outcome = null;
         try
         {
-            var answered = await Options.Work.AnsweredAsync(id, ct);
+            var answered = await Options.Work.HeardAsync(id, ct);
             outcome = answered.Outcome;
             return answered;
         }
         finally
         {
-            await Options.Work.TakeAnswerAsync(id, askerActor, CancellationToken.None);
+            await Options.Work.WithdrawAsync(id, askerActor, CancellationToken.None);   // nothing where it was answered
             if (role is null) append(new Replied(id.Value, outcome ?? Outcome.Refused));
         }
     }
@@ -172,28 +171,28 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
     Actor Supervisor => supervisor ??= Options.Actors.Mint(ActorKind.Job, null, false, new ActorScope("lines", line));   // the line's own, minted once
 
     /// <summary>The line asks its supervisor, at the place of its repository: Work's question, never answered by a session that made the line's work. Null where none is seated:
-    /// the line says so at once and puts nothing to Work. About is its own question's name, the same one until the line takes its answer.</summary>
-    public async Task<string?> SupervisorAsync(string words, string about, CancellationToken ct)
+    /// the line says so at once and puts nothing to Work. About is its own question's name, the same one while it waits.</summary>
+    public async Task<Asked?> SupervisorAsync(string words, string about, CancellationToken ct)
     {
         var repo = new RepoId(state().Started.Repo);
         if (Options.Seats.Of("supervisor", repo) is null) return null;
         var question = new Question($"line:{line}", "none", "supervisor", false, $"{CastRoles.Builder}: {words}", "", "", "", "", owner.Clock.Now + TimeSpan.FromDays(1), $"{line}/{about}")
         { Place = Options.Seats.PlaceOf(repo), Makers = owner.MakersOf(line) };
-        return (await Options.Work.AskAsync(question, Supervisor, ct)).Value;
+        return await Options.Work.AskAsync(question, Supervisor, ct);
     }
 
     /// <summary>A builder's word for its supervisor (its `say`), each its own question and asked whoever holds the role: one nobody holds waits vacant until its exit, the owner, whose
     /// card it then is. Work sets its deadline a day past the vacancy's exit.</summary>
-    public async Task<string> TellAsync(string words, CancellationToken ct)
+    public Task<Asked> TellAsync(string words, CancellationToken ct)
     {
         var repo = new RepoId(state().Started.Repo);
         var question = new Question($"line:{line}", "none", "supervisor", false, $"{CastRoles.Builder}: {words}", "the builder is told you agree and goes on",
             "the builder is told you do not, and waits for your word in its line", $"line/{line}", "", owner.Clock.Now + TimeSpan.FromDays(1), $"{line}/say-{Guid.NewGuid().ToString("N")[..8]}")
         { Place = Options.Seats.PlaceOf(repo), Makers = owner.MakersOf(line), ActKind = Question.Say, Evidence = words };
-        return (await Options.Work.AskAsync(question, Supervisor, ct)).Value;
+        return Options.Work.AskAsync(question, Supervisor, ct);
     }
 
-    public Task<QuestionAnswer> AnsweredAsync(string question, CancellationToken ct) => Options.Work.AnsweredAsync(new QuestionId(question), ct);
+    public Task<QuestionAnswer> HeardAsync(Asked asked, CancellationToken ct) => Options.Work.HeardAsync(asked, ct);
 
-    public Task TakeAsync(string question, CancellationToken ct) => Options.Work.TakeAnswerAsync(new QuestionId(question), Supervisor, ct);
+    public Task WithdrawAsync(Asked asked, CancellationToken ct) => Options.Work.WithdrawAsync(asked, Supervisor, ct);
 }

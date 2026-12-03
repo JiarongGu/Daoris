@@ -20,7 +20,7 @@ public sealed record Routing(string Named, IReadOnlyDictionary<string, string> R
 /// published and nothing of it is still to be routed (no intake is held, or the intake settled nothing: it said `NO`, could not answer, named no
 /// registered repository or its deadline came; or each piece it routed elsewhere ended without a yes), the ask is one quest for the repository the owner
 /// named, titled from its first words. A repository that has a quest of the ask is published to no more by the intake's answer, nor a piece of a title
-/// it has there by its own, and a piece asked once is not asked again, so an answer heard twice (a restart before its receipt) starts what the first left.</summary>
+/// it has there by its own, and a piece asked once is not asked again, so an answer heard twice (a restart before the quests' lines were started) starts what the first left.</summary>
 public sealed class Intake : IDisposable
 {
     public const string Role = "intake";
@@ -79,17 +79,16 @@ public sealed class Intake : IDisposable
         await one.WaitAsync(ct);
         try
         {
-            if (work.QuestionOf(id) is not { Answer: { } answer, Taken: false, Asked: { Routing: { } routing, AskerActor: { } by } asked }) return;
+            if (work.QuestionOf(id) is not { Answer: { } answer, Asked: { Routing: { } routing, AskerActor: { } by } asked }) return;
             var ask = new AskId(asked.Subject);
             var (of, quests) = work.AskOf(ask);
             IReadOnlyList<Piece> pieces = routing.Title is { } title ? (answer.Outcome == Outcome.Pass ? [new Piece(routing.Repo, title, routing.Brief)] : [])
                 : await JudgedAsync(ask, asked, routing, answer, answer.Outcome == Outcome.Pass ? Read(answer.Words, routing.Registered) : [], ct);
-            if (pieces.Count == 0 && quests.Count == 0 && !work.QuestionsAbout(ask.Value).Any(q => q is { Taken: false, Asked.Routing: not null } && q.Id != id))
+            if (pieces.Count == 0 && quests.Count == 0 && !work.QuestionsAbout(ask.Value).Any(q => q is { Answer: null, Taken: false, Asked.Routing: not null } && q.Id != id))
                 pieces = [new Piece(routing.Named, Titled(of?.Words ?? asked.What), of?.Words ?? asked.What)];
             await PublishAsync(ask, of?.Requirements ?? [], pieces, ct, titled: routing.Title is not null);
             var asker = work.Actors.Get(by) ?? throw new InvalidOperationException($"{by} is not an actor of this home");
-            await work.TakeAnswerAsync(new QuestionId(id), asker, ct);
-            work.Actors.End(asker, "taken");
+            work.Actors.End(asker, "routed");
         }
         finally { one.Release(); }
     }

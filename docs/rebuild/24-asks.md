@@ -14,8 +14,8 @@ Purpose: a line asks others in two ways today. A builder's permission ask and it
   supervises is read from the seats port the line already holds (`ISeats.Of("supervisor", repo)`), as the line's own
   repository's place is; nobody seated is still said at once, as the owner's row (`lines.waits.nobody`), and a say still stands
   vacant until the owner's exit.
-- **One fact pair.** `Requested(Topic, Question, Until)` is written when the line asked; `Replied(Question, Outcome)` when the line
-  took the answer (the receipt follows it, as the decision did). `Topic` is `grant`, `stall`, `place`, `transient`. They replace
+- **One fact pair.** `Requested(Topic, Question, Until, Request)` is written when the line asked, naming the question's bus request, which the line
+  reads the reply of again after a restart; `Replied(Question, Outcome)` when the line read the answer (no receipt follows it). `Topic` is `grant`, `stall`, `place`, `transient`. They replace
   `Asked`, `Decided`, `OwnerAsked` and `OwnerAnswered`; a line's state keeps one list of asks, from which its rows read what it
   waits on (the owner's permission card, the supervisor's turn, a spent provider). A `Requested` with no question is "nobody
   was seated".

@@ -124,22 +124,21 @@ correlation, drawn as story rows.
    kill between a fact and its journal line is repaired; delivery is serial per subject and parallel across, and a fact whose
    handler had not returned comes again after a restart; a kill before a due time keeps it; an unanswered request ends
    `TimedOut` and moves up the chain (a holder's turn: the casting's `turnMinutes`, 30 unless it says, never past the question's
-   deadline); a wait with neither a request nor a timer is refused; an answer given while nobody waits is never lost: asking again with the same
-   asker, role, place and subject returns the same question, answered or not, until its asker writes `question.taken` (the
-   receipt) once it has acted on the answer, so a look cancelled mid-wait or a restart reads the answer it missed (Delivery's,
-   Intake's and Lines' asks take what they read; a supervision ask reads none, so the next one takes the last unread); a
-   question's deadline and vacancy are timers, and a holder cast while a question is vacant takes it through a watch on
+   deadline); a wait with neither a request nor a timer is refused; an answer given while nobody waits is never lost: every question opens a `review` request that ends with its answer,
+   and its asker (Delivery, Lines, the panel) keeps the request's id in its own fact and reads the reply again after a look cancelled mid-wait or
+   a restart (no receipt is written; asking again with the same asker, role, place and subject finds the question only while it waits); a
+   question's deadline is its request's term, and its vacancy is a timer, and a holder cast while a question is vacant takes it through a watch on
    `casting.json` (a touch, or an error of the watch, is one read on a bus timer two seconds later, read again a few times while
    the file cannot be read).
 2. **Delivery and Lines off the look**, one obligation at a time; the Host's periodic look deleted with its last duty. Proofs: no look awaits a
    holder: Delivery's holder asks and its landing-conflict decision are work-unit questions the run waits on as facts, its act returning at
    once and the answer waking the run, so no stage bound cancels them and Lines never waits behind Delivery; the run's own fact names the
-   question and is written before `question.taken`, so a kill between taking an answer and recording it loses nothing; a question is about
-   one candidate (Delivery's) or one transient episode (Lines'), so a yes to one never passes the next, and the asker takes the one a new
-   candidate, a turn that ended well or the end superseded, which withdraws it unanswered; a holder's question is asked whoever holds the
+   question's request, which a restart reads again, so a kill between the answer and the run's fact loses nothing; a question is about
+   one candidate (Delivery's) or one transient episode (Lines'), so a yes to one never passes the next, and the asker withdraws the one a new
+   candidate, a turn that ended well or the end superseded, unanswered; a holder's question is asked whoever holds the
    role, its vacancy carrying it to the owner, never re-asked on a timer; the ask press returns at once, the intake's question keyed by the
    ask, its answer publishing the quests once (an answer heard again publishes nothing more) and its deadline falling back to one quest for
-   the named repository, its receipt written by the actor that asked; the quests' lines start outside the bus's handler for the host's
+   the named repository, the quests' lines start outside the bus's handler for the host's
    life, a start heard again is the line there is, and a quest the lines took whose line never began goes on at the next start; after five
    transient tries the builder's supervisor's answer is read (yes: another round; no or `TimedOut`: the owner), and a word said after them tries
    at once; Lines' retries, waits on an account's reset (a parked line opens at it, an account's change wakes the lines that wait on one, no

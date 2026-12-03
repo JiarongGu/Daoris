@@ -32,8 +32,8 @@ public static class RoleAsk
             $"{role}", $"the {role} asked through its agent's permission door", clock.Now + within, role)
         { Place = place, ActKind = Call.Run, Evidence = ruling.Evidence, Places = ruling.Places, Suggestion = ruling.Suggestion };
         var id = await work.AskAsync(question, asker, ct);
-        try { return Mapped(await work.AnsweredAsync(id, ct)); }
-        finally { await work.TakeAnswerAsync(id, asker, CancellationToken.None); }
+        try { return Mapped(await work.HeardAsync(id, ct)); }
+        finally { await work.WithdrawAsync(id, asker, CancellationToken.None); }
     }
 
     /// <summary>An ask's simple commands (each an argv) for the role at the place go to Work's rules; one none allows is worded for the question that puts it. `who` is how its

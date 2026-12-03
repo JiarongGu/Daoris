@@ -46,7 +46,5 @@ sheet, never back here as a row.
 - **READERWORDS1** (delivery): the reader is not told which checks already passed, so a reader that cannot run them in its
   read-only copy answers with no verdict word (Broken, asked again after a minute). Its prompt names the checks and their
   outcomes and says not to run them. Found at M1.5.
-- **CHECKSLINES1** (lines, work): Lines, the panel and intake hear a question by `IWork.AnsweredAsync` and `TakeAnswerAsync` while Delivery
-  will hear one by its request: two ways for one job until Lines moves onto the request. The next slice on the asking paths.
 - **CHECKSREWRITE1** (doctrine, delivery): `Declaration.Rewritten` in Doctrine and `Setup.Renamed` in Delivery rewrite the old `gates` and
   `delivery.readers` once. Delete both with the old form's last repository (slice 11).

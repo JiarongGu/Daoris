@@ -73,10 +73,10 @@ public interface IWork
     Task<bool> TakeAsync(QuestId quest, string taker, CancellationToken ct);
     Task CloseAsync(QuestId quest, Closing closing, CancellationToken ct);     // Done(witness) | Declined(reason)
     Gate Access { get; }                                                         // the gate (D394, D396): decide, explain, and root's writes
-    Task<QuestionId> AskAsync(Question question, Actor asker, CancellationToken ct);   // to a role's holder, or the owner
+    Task<Asked> AskAsync(Question question, Actor asker, CancellationToken ct);   // to a role's holder, or the owner; the question's id and its `review` request's
     Task AnswerAsync(QuestionId id, Outcome outcome, string words, Actor by, CancellationToken ct, string? tier = null);
-    Task<Answered> AnsweredAsync(QuestionId id, CancellationToken ct);         // read from its facts; TimedOut at its deadline
-    Task<bool> TakeAnswerAsync(QuestionId id, Actor asker, CancellationToken ct);   // the receipt: the next ask is a new question
+    Task<QuestionAnswer> HeardAsync(Asked asked, CancellationToken ct);        // the reply of its request; TimedOut at its deadline
+    Task<bool> WithdrawAsync(Asked asked, Actor asker, CancellationToken ct);  // the asker needs it no more: its requests end, refused
     IRowSource Rows { get; }                                                     // kinds `ask`, `quest`, `question`, `holder`
 }
 ```
@@ -92,14 +92,14 @@ its inquiry as its own session and must be the one bound to the question.
 
 - Asks, quests and questions are fact logs (the kernel's); every state is a fold. A take is a compare-and-set under the
   quest's lock. Question facts are enveloped for the bus (`15-bus.md`): a holder's turn is a request to it for the casting's
-  `turnMinutes` (30 unless it says, never past the question's deadline), and one the bus ends `TimedOut` makes the question the owner's; the question's deadline and its vacancy are timers. A question is `asked`, then `opened` once the bus holds what it opened
-  for it, citing the asked fact; one asked with no `opened` (a kill came between) was never asked. An asker waits on the question's
-  `question.answered` fact or its deadline timer, whichever comes first. Asking again with the same
-  asker, role, place and subject returns the same question while it waits, and once answered until the asker writes `question.taken`
-  by its own actor (the receipt), once it has acted on the answer; so an asker whose wait was cancelled, or that restarted, reads the
-  answer it missed by asking again, and its next ask after the receipt is a new question. Taken before it is answered (what it asked about has
-  changed), the question is withdrawn: the request it stands at ends, its deadline is cancelled, nobody may answer it, and a wait on it reads
-  a refusal.
+  `turnMinutes` (30 unless it says, never past the question's deadline), and one the bus ends `TimedOut` makes the question the owner's; the question's deadline is the term of its asker's request, and its vacancy is a timer. A question is `asked`, then `opened` once the bus holds what it opened
+  for it, citing the asked fact; one asked with no `opened` (a kill came between) was never asked. Every question opens one bus request of kind `review`
+  with it (its term the question's deadline); the asker waits on that request and reads its reply (outcome, words, who, tier), and the
+  reason and the holders' requests from the question. Asking again with the same asker, role, place and subject returns the same question,
+  and the same request, while it waits; once answered it is a new question, and an asker that restarted reads the answer again from the
+  request it kept (Delivery's and Lines' facts name it), so no receipt is written. Withdrawn before it is answered (what it asked about has
+  changed, or the asker is gone: `question.taken`, by ending its request), the question's requests end, nobody may answer it, and a wait on it
+  reads a refusal.
 - The policy is one file in the home (`policy.json`, `{ revision, rules }`; an old file of `statements` is unreadable, so every call goes to the owner until root's first write replaces it with the starting rules and that write, D396), read by the gate and held in memory while the file's time and length are
   as it read them and it wrote nothing since, so an ask reads no file and a change, a hand's among them, is read at once; the log (`rules.jsonl`) keeps the rule facts (`rule.made`, `rule.changed`, `rule.removed`, each
   naming who wrote it and the old and the new rule) and whether the policy could be read (`policy.unreadable`, `policy.restored`); the decisions are one `decided` fact each but a plain allow of a `run`, in `decided.jsonl`, a log of their own (a landing's once for its run, candidate and rule, at the act's start, where Delivery first acts on it).
@@ -175,8 +175,8 @@ its inquiry as its own session and must be the one bound to the question.
 3. A question to a role reaches its holder; a vacant role passes up; nobody → one final-exit notice, never repeated after
    a restart.
 4. An owner question missing a field is refused at construction; one answered from its asker's session is refused.
-5. Each of the five outcomes reaches the asker through `AnsweredAsync`; one given while nobody waited is read by the asker's next
-   ask of the same question, until the asker takes it.
+5. Each of the five outcomes reaches the asker through its request's reply (`HeardAsync`); one given while nobody waited is read again from the
+   request the asker kept, and asked again once answered is a new question.
 
 ## Slices
 

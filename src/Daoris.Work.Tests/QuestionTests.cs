@@ -330,7 +330,6 @@ public class QuestionTests
         Cast(s, Row("reader", "machine"));
         var work = s.Work();
         var answered = await Held(work, ToRole());
-        var owners = await work.AskAsync(ToOwner(), Ct);
         var withdrawn = await Held(work, ToRole(what: "Is that one sound?") with { Subject = "run-2" });
 
         await work.AnswerAsync(answered, Outcome.Pass, "sound", work.Holder(), Ct, "stub-large");
@@ -340,9 +339,7 @@ public class QuestionTests
         var second = s.Work();   // a restart: the answer is read from the request again
         var heard = await second.Answer(answered);
         Assert.Equal((Outcome.Pass, "sound", work.Holder().Id, "stub-large"), (heard.Outcome, heard.Words, heard.By, heard.Tier));
-        Assert.Equal((Outcome.Refused, "withdrawn by its asker"), ((await second.Answer(withdrawn)).Outcome, (await second.Answer(withdrawn)).Words));
-        Assert.All(new[] { answered, owners, withdrawn }, q => Assert.Equal(q.Request, second.QuestionOf(q.Value)!.Review));
-        Assert.Null(second.Bus.Request(owners.Request)!.End);   // the owner's, still asked
+        Assert.Equal((Outcome.Refused, "withdrawn by its asker"), ((await second.Answer(withdrawn)).Outcome, (await second.Answer(withdrawn)).Words));   // a withdrawal is a refusal read the same way
         Assert.Single(second.Bus.Journal(), p => p.Kind == "question.taken@1");   // the withdrawal's own fact alone: the answer wrote none
         Assert.Equal(Outcome.Refused, second.Bus.Request(second.QuestionOf(withdrawn.Value)!.Request!)!.End!.Outcome);   // the holder's request ended with it
     }

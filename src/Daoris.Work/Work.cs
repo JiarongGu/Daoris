@@ -49,7 +49,7 @@ public sealed class Work : IWork, IDisposable
         holders = new WorkRows("holder", () => WorkRows.HolderRows(questions.States()));
         settings = new SettingRows(policy, questions.Casting, clock, actors.Describe, Reviewers, options.Machine);
         policy.Changed += settings.Refresh;   // a verb of the policy, the console's or the window's, shows at once
-        subscription = Bus.Subscribe(new Subscriber("work", ["question.deadline", "question.vacancy", "request.ended", "casting.read"], async (told, ct) =>
+        subscription = Bus.Subscribe(new Subscriber("work", ["question.vacancy", "request.ended", "casting.read"], async (told, ct) =>
         {
             if (told.Kind == CastingReadKind) await ReadCastingAsync(ct);
             else await questions.ChainAsync(told, ct);
@@ -193,7 +193,7 @@ public sealed class Work : IWork, IDisposable
     }
 
     /// <summary>A question reaches the owner only for an act the judge classes owner, or a permission ask the ruler gives them (Lines asks it so); the flag alone is never enough.</summary>
-    public Task<QuestionId> AskAsync(Question question, Actor asker, CancellationToken ct)
+    public Task<Asked> AskAsync(Question question, Actor asker, CancellationToken ct)
     {
         question.Check();
         if (question.ToOwner && question.ActKind != Call.Run)
@@ -279,7 +279,7 @@ public sealed class Work : IWork, IDisposable
     internal Task AnswerAsync(QuestionId id, Outcome outcome, string words, Actor by, string? tier, string? reason, CancellationToken ct) =>
         Moved(() => questions.AnswerAsync(id, outcome, words, by, tier, ct, reason));
 
-    public Task<QuestionAnswer> AnsweredAsync(QuestionId id, CancellationToken ct) => questions.AnsweredAsync(id, ct);
+    public Task<QuestionAnswer> HeardAsync(Asked asked, CancellationToken ct) => questions.HeardAsync(asked, ct);
 
     /// <summary>A question as its facts leave it, else null.</summary>
     internal QuestionState? QuestionOf(string id) => questions.States().FirstOrDefault(q => q.Id == id);
@@ -298,7 +298,7 @@ public sealed class Work : IWork, IDisposable
     internal (AskState? Ask, IReadOnlyList<QuestState> Quests) AskOf(AskId ask) =>
         (ledger.Asks().FirstOrDefault(a => a.Id == ask.Value), [.. ledger.Quests().Where(q => q.Ask == ask.Value)]);
 
-    public Task<bool> TakeAnswerAsync(QuestionId id, Actor asker, CancellationToken ct) => Moved(() => questions.TakeAsync(id, asker, ct));
+    public Task<bool> WithdrawAsync(Asked asked, Actor asker, CancellationToken ct) => Moved(() => questions.WithdrawAsync(asked, asker, ct));
 
     /// <summary>The seats the home's `casting.json` holds, for the port that answers them.</summary>
     internal Casting Casting => questions.Casting;

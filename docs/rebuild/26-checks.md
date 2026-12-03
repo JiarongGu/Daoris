@@ -176,9 +176,6 @@ A review's question is keyed by the candidate and what is asked of it (`run/comm
 
 ## Not yet
 
-- Lines, the panel and intake hear a question by `IWork.AnsweredAsync` and `TakeAnswerAsync`; after this slice Delivery
-  hears one by its request. That is two ways for one job until Lines moves: the next slice on the asking paths, a TASKS
-  row.
 - The run as the session's `land` act and one `SessionId` (slice 6). `HeavyPlaces` (slice 8).
 - A window act that rewrites a declaration; READERWORDS1 (`TASKS.md:46`); the remaining window words (slice 11).
 - A verdict reused across runs: the subject allows it, but it needs the check's command in the key.
