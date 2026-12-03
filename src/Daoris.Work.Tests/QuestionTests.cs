@@ -387,7 +387,7 @@ public class QuestionTests
     public void Casting_rows_written_at_a_repository_land_beside_the_rows_kept_and_answer_its_roles()
     {
         using var scratch = new Scratch();
-        var casts = new Seats(scratch.Work(), new Places(OfRepo: r => $"machine/{r.Value}"));
+        ISeats casts = new Seats(scratch.Work(), new Places(OfRepo: r => $"machine/{r.Value}"));
         var repo = new RepoId("r");
         Assert.True(casts.Read() is { Fresh: true } fresh && fresh.Own("reader", "machine/r") is null && fresh.Wider("reader", "machine/r") is { Agent: "codex-acp" });   // a fresh home's default covers it
         Assert.Null(casts.Of("builder", repo));

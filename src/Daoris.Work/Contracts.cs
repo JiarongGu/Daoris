@@ -10,12 +10,8 @@ public sealed record WorkOptions(string Home, Bus Bus, IClock? Clock = null, IAc
     /// <summary>Whether a subject's own row has left the window (a delivery run finished a day ago, as Delivery says): its ended questions leave with it.</summary>
     public Func<string, bool>? Gone { get; init; }
 
-    /// <summary>The roles the host casts at the machine outside any repository's set-up, and the agents and accounts each may be cast to; the window's Settings offers a form for each.</summary>
-    public IReadOnlyList<string> MachineRoles { get; init; } = [];
-
-    /// <summary>What may fill them now, read when the rows are built so a new account shows: each pick an agent and one of its accounts (`Account` is the account's id, or `any`),
-    /// `Name` the account's name as the owner gave it where it is one.</summary>
-    public Func<IReadOnlyList<(string Agent, string Account, string? Name)>>? Offers { get; init; }
+    /// <summary>The roles the host casts at the machine outside any repository's set-up, and the agents and accounts each may be cast to, read when the rows are built so a new account shows (an offer is an agent and one of its accounts: `Account` is the account's id, or `any`; `Name` the account's name as the owner gave it where it is one); the window's Settings offers a form for each.</summary>
+    public (IReadOnlyList<string> Roles, Func<IReadOnlyList<(string Agent, string Account, string? Name)>> Offers)? Machine { get; init; }
 }
 
 public sealed record AskId(string Value);

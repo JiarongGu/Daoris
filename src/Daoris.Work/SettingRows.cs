@@ -21,17 +21,15 @@ sealed class SettingRows
     readonly Pdp policy;
     readonly Casting casting;
     readonly Evidence read;
-    readonly IReadOnlyList<string> machineRoles;
-    readonly Func<IReadOnlyList<(string Agent, string Account, string? Name)>>? offers;
+    readonly (IReadOnlyList<string> Roles, Func<IReadOnlyList<(string Agent, string Account, string? Name)>> Offers)? machine;
     readonly Func<string?, Words> who;
     readonly Func<string?, IReadOnlyList<string>> reviewers;
     readonly object gate = new();
     readonly Dictionary<string, (string Signature, long Version)> made = [];
 
-    public SettingRows(Pdp policy, Casting casting, IClock clock, Func<string?, Words> who, Func<string?, IReadOnlyList<string>> reviewers, IReadOnlyList<string>? machineRoles = null, Func<IReadOnlyList<(string Agent, string Account, string? Name)>>? offers = null)
+    public SettingRows(Pdp policy, Casting casting, IClock clock, Func<string?, Words> who, Func<string?, IReadOnlyList<string>> reviewers, (IReadOnlyList<string> Roles, Func<IReadOnlyList<(string Agent, string Account, string? Name)>> Offers)? machine = null)
     {
-        this.machineRoles = machineRoles ?? [];
-        this.offers = offers;
+        this.machine = machine;
         this.policy = policy;
         this.casting = casting;
         this.who = who;
@@ -62,7 +60,7 @@ sealed class SettingRows
         foreach (var (name, fallback, _, _) in Casting.Numbers) rows.Add(NumberRow(name, fallback));
         if (casting.Read() is { Readable: true } table)
         {
-            foreach (var role in machineRoles) rows.AddRange(CastRows(role, table.Rows.FirstOrDefault(r => r.Role == role && r.Place == Machine)));
+            foreach (var role in machine?.Roles ?? []) rows.AddRange(CastRows(role, table.Rows.FirstOrDefault(r => r.Role == role && r.Place == Machine)));
             foreach (var holder in table.Rows.Where(r => r.Role == CastRoles.Builder || !(CastRoles.All.Contains(r.Role) || r.Role == Intake.Role))) rows.AddRange(ModeRows(holder));
         }
         return rows;
@@ -161,7 +159,7 @@ sealed class SettingRows
     IEnumerable<Row> CastRows(string role, Seat? held)
     {
         var id = $"cast/{Machine}/{role}";
-        var picks = offers!();
+        var picks = machine!.Value.Offers();
         foreach (var o in picks)
             yield return Made(new Row($"{id}/{o.Agent}/{o.Account}", "choice", 0, o.Name is null ? Text.Of("work.setting.cast.any", new Dictionary<string, string> { ["agent"] = o.Agent }) : Text.Of("work.setting.cast.pick", new Dictionary<string, string> { ["agent"] = o.Agent, ["account"] = o.Name }),
                 null, RowState.Idle, null, null, null, [], read, [], Shape.Line, Roles));
@@ -189,7 +187,7 @@ sealed class SettingRows
         Seat? next = null;
         if (press.Verb == "set")
         {
-            var chosen = offers!().Where(o => Field(press) == $"{row.Id}/{o.Agent}/{o.Account}").ToList();
+            var chosen = machine!.Value.Offers().Where(o => Field(press) == $"{row.Id}/{o.Agent}/{o.Account}").ToList();
             if (chosen is not [var pick]) return Say(WorkWords.RefusedField);
             var h = casting.Read().Rows.FirstOrDefault(r => r.Role == role && r.Place == Machine);
             var same = h?.Agent == pick.Agent;

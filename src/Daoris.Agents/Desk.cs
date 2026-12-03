@@ -138,7 +138,7 @@ public sealed class Desk : IRowSource, IDisposable
         {
             var resume = conversation;
             var run = await agents.StartAsync(new StartRequest(new AgentId(who.Agent), resume is null && who.Account != "any" ? new AccountId(who.Account) : null, Directory.CreateDirectory(o.Folder).FullName, prompt,
-                resume is null ? who.Model : null, null, resume, o.Tools(actor), (ask, ct) => PermitAsync(ask, actor, who, ct, turn.Token), Modes.Of(who.Mode)), life.Token);
+                resume is null ? who.Model : null, resume is null ? who.Effort : null, resume, o.Tools(actor), (ask, ct) => PermitAsync(ask, actor, who, ct, turn.Token), Modes.Of(who.Mode)), life.Token);
             lock (gate) (seat, conversation) = (who, run.Conversation.Length > 0 ? run.Conversation : resume);
             int? at = null;
             var message = new StringBuilder();

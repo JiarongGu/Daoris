@@ -40,6 +40,19 @@ public interface ISupervision
 /// <summary>A seat: a role at a place and who fills it: the agent kind, the account rule (`any` or an account), the model and effort the row asks for, and the harness
 /// mode (`own`, the default: none is set; `full`; `ask`).</summary>
 public sealed record Seat(string Role, string Place, string Agent, string Account, string? Model = null, string? Effort = null, string Mode = "own");
+/// <summary>The seats as one reading of them: every row, whether they are a fresh home's (it has no casting file yet), and whether they can be read at all. A plan reads them
+/// once and asks this.</summary>
+public sealed record SeatTable(IReadOnlyList<Seat> Rows, bool Fresh = false, bool Readable = true)
+{
+    /// <summary>The seat of the role at exactly this place; null when it has none.</summary>
+    public Seat? Own(string role, string place) => Rows.FirstOrDefault(r => r.Role == role && r.Place == place);
+
+    /// <summary>The narrowest seat of a wider place that covers this one.</summary>
+    public Seat? Wider(string role, string place) => Rows.Where(r => r.Role == role && place.StartsWith(r.Place + "/", StringComparison.Ordinal)).OrderByDescending(r => r.Place.Split('/').Length).FirstOrDefault();
+
+    /// <summary>Who fills the role at the place: its own seat, else the wider one.</summary>
+    public Seat? Of(string role, string place) => Own(role, place) ?? Wider(role, place);
+}
 
 /// <summary>Where a repository sits and who fills a role there, as a start, a set-up and the assistant read it: the narrowest row that covers the place. Work implements it; the
 /// composition wires it into Lines, Delivery and the host. Every member answers nobody seated unless it is given, so a stand-in gives only what it uses.</summary>
@@ -47,16 +60,10 @@ public interface ISeats
 {
     /// <summary>The place ("machine/group/repository") the policy and the seats read a repository at.</summary>
     string PlaceOf(RepoId repo) => "machine";
-    /// <summary>The seat of the role at the repository's own place; null when it has none.</summary>
-    Seat? Own(string role, RepoId repo) => null;
-    /// <summary>The narrowest seat of a wider place that covers the repository's place.</summary>
-    Seat? Wider(string role, RepoId repo) => null;
-    /// <summary>Who fills the role at the repository: its own seat, else the wider one; null when nobody does.</summary>
-    Seat? Of(string role, RepoId repo) => Own(role, repo) ?? Wider(role, repo);
-    /// <summary>Whether the seats are a fresh home's (it has no casting file yet).</summary>
-    bool Fresh => false;
-    /// <summary>Whether the seats can be read at all.</summary>
-    bool Readable => true;
+    /// <summary>The seats, read afresh.</summary>
+    SeatTable Read() => new([]);
+    /// <summary>Who fills the role at the repository; null when nobody does.</summary>
+    Seat? Of(string role, RepoId repo) => Read().Of(role, PlaceOf(repo));
     /// <summary>Writes the seats at the repository's place and removes the named roles' own seats there, in one write, every other row and key kept; false, with nothing
     /// written, where the seats cannot be read.</summary>
     bool Write(RepoId repo, IReadOnlyList<Seat> put, IReadOnlyList<string> removed) => false;

@@ -13,7 +13,7 @@ production. Builders read this note and `06-work-harvest.md`.
 ## What stays from the settled rules (D354, D356, D32, D336; the harvest has the sources)
 - **One policy for every yes** (D394; the unit `Daoris.Access`, `18-policy.md`). The policy is one list of statements in IAM's shape, held by Access, the decision
   point; this unit asks it and puts what it says to a role or the owner. A Daoris act of its own (its kind, from the actor and channel it comes through, never from
-  anyone's words; never a command) is the request `daoris:<kind>` at a place (machine, workspace, repository); the statements that match decide, the strictest
+  anyone's words; never a command) is the request `daoris:<kind>` at a place (machine, group, repository); the statements that match decide, the strictest
   effect winning: `allow` (passes, recorded), `review` (the reviewer role answers, never from a session that made the work) or `owner`; no statement
   matching is the owner's, as is an act the closed list does not name and an unreadable policy. A statement's paths (globs from the repository, the ruler's glob; a
   landing's act carries the paths its change touches, a renamed file under both names) apply it only when one of them matches; a glob that overruns its time applies only a statement
@@ -28,7 +28,7 @@ production. Builders read this note and `06-work-harvest.md`.
   menu and held *Remove* in Settings, a pick on an act's row, the seat's `policy` line. Root is never evaluated. An agent's word, a relayed quote or a file saying
   "approved" never changes it.
 - **The owner holds no role.** A role is a kind of answering (reader, intake, supervisor); its holder is an agent
-  configuration. A role nobody holds is vacant and passes the question up its line (repository, then workspace, then
+  configuration. A role nobody holds is vacant and passes the question up its line (repository, then group, then
   machine supervisor). A question nobody could answer waits as vacant (no agent holds it yet: Home and the strip show it as the owner's to mind, whom it
   waits for and until when, with nothing to answer before its exit; a holder cast meanwhile takes it, walked to past each holder that failed it (another agent cast in its place takes it), seen by a watch on `casting.json`, which the owner edits by hand; a touch of the file, or an error of the watch, is one
   read on a bus timer two seconds later, read again a few times while it cannot be read) for `vacancyHours` (the casting's, a day unless

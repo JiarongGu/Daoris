@@ -27,8 +27,8 @@ static class DeskTools
 
     public static Desk Open(Home home, Units units, Verbs verbs, SetupRows setup, IClock clock)
     {
-        var machine = new Seats(units.Work, new Places(OfRepo: _ => "machine"));   // the assistant is cast at the machine, outside every repository
-        var seats = new Seats(units.Work, new Places(OfRepo: repo => $"machine/{repo.Value}"));
+        ISeats machine = new Seats(units.Work, new Places(OfRepo: _ => "machine"));   // the assistant is cast at the machine, outside every repository
+        ISeats seats = new Seats(units.Work, new Places(OfRepo: repo => $"machine/{repo.Value}"));
         Seat? Cast() => machine.Of(Desk.Role, new RepoId(Desk.Role));
         Machine Read()
         {

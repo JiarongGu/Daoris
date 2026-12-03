@@ -8,12 +8,12 @@ converted to the next. This slice leaves one record and one port, and the word *
 ## What it is
 
 - **Kernel**: `Seat` replaces `Holder`, `CastRow`, `Casted`, `Seated`, `CastSeat` and `DeskSeat`. `ISeats` replaces `ICasting` and `ICastSetup`:
-  `PlaceOf(repo)`, `Own(role, repo)` (the repository's own row), `Wider(role, repo)` (the narrowest row of a wider place that covers it),
-  `Of(role, repo)` (the narrowest covering row, `Own` else `Wider`), `Fresh`, `Readable` and `Write(repo, put, removed)`. Every member has the
+  `PlaceOf(repo)`, `Read()` (the seats as one `SeatTable`: the rows, whether they are a fresh home's and whether they can be read; its `Own`,
+  `Wider` and `Of` answer from that one reading, so a plan reads once), `Of(role, repo)` (`Read().Of`) and `Write(repo, put, removed)`. Every member has the
   default of nobody seated, so a test's stand-in and `NobodySeats` give only what they use.
 - **Work**: `casting.json` keeps the shape it has (`roles`, each row `role`, `place`, `agent`, `account`, optional `model`, `effort`, `mode`; the
   two numbers); its rows now read straight into `Seat`. `Casting.Seat`, `Work.Seat` and `Work.Cast` go (`Work.HolderOf` stays, for the supervisor walk): `Seats` answers
-  `ISeats` from the table. The machine form takes its roles and offers as two plain options, `MachineRoles` and `Offers` (tuples), not
+  `ISeats` from the table. The machine form takes its roles and offers as one option, `Machine` (a tuple), not
   `MachineCasting` and `CastOffer`.
 - **Agents**: the assistant's `Cast` option returns a `Seat`; the turn converts its account (`any` is none) once, where it starts the agent.
 - **Delivery, Host, Lines**: the wiring says `ISeats`; Setup plans `Seat`s and writes them with the roles it removes.
@@ -24,7 +24,7 @@ converted to the next. This slice leaves one record and one port, and the word *
 
 The narrowest covering row wins; a same-agent recast keeps the model, effort and mode, another agent keeps the mode alone; the machine form
 casts the assistant; the set-up casts; the builder is taken from its row. No reader for an older file or fact: the verbs and keys that said
-*room* are not read (compatible-builds); the one place that wrote them is a rule's verb in a card, never stored.
+*room* are not read (compatible-builds); the verb that said *room* is stored, as the words of an answer, and never read.
 
 ## Tests
 
@@ -37,4 +37,4 @@ The change is net negative in production lines. Ceilings go to the measured size
 
 ## Found on the way
 
-`Daoris.Views` already has a `Seat` (the window's pair of the view service and its owner). Host spells it `Views.Seat`; the two meanings are named apart in a later slice (the window's words).
+`Daoris.Views` already has a `Seat` (the window's pair of the view service and its owner). Host spells it `Views.Seat`; the two meanings are named apart in a later slice (the window's words). Later, too: the three "seats" (the casting seat, `Views.Seat` and the console's seat) get names apart.

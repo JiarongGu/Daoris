@@ -39,7 +39,7 @@ sealed record CastTable(IReadOnlyList<Seat> Rows, bool Readable, double VacancyH
         }
     }
 
-    /// <summary>The holder of the question's role, else the supervisor of its repository, its workspace, then the machine; what was
+    /// <summary>The holder of the question's role, else the supervisor of its repository, its group, then the machine; what was
     /// tried, and why each could not, goes with a miss. A normalized place always ends at the machine. A question put to one agent's row
     /// (<paramref name="agent"/>) stands there or nowhere. A holder <paramref name="failed"/> names is passed over, as one that already could not answer.</summary>
     public (Seat? Holder, IReadOnlyList<Tried> Tried) Walk(string role, string place, string? agent = null, Func<Seat, bool>? failed = null)
@@ -84,7 +84,7 @@ sealed class Casting(string home)
 
     static readonly JsonSerializerOptions Strict = new(JsonSerializerDefaults.Web) { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow };
 
-    /// <summary>A place as machine/workspace/repository: blanks and doubled slashes dropped, the machine first.</summary>
+    /// <summary>A place as machine/group/repository: blanks and doubled slashes dropped, the machine first.</summary>
     public static string Normalize(string? place)
     {
         var parts = (place ?? "").Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
@@ -108,12 +108,6 @@ sealed class Casting(string home)
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return new([], false, Within("vacancyHours"), Within("turnMinutes")); }
     }
-
-    /// <summary>The role's seat at exactly this place.</summary>
-    public Seat? Own(string role, string place) => Read().Rows.FirstOrDefault(r => r.Role == role && r.Place == Normalize(place));
-
-    /// <summary>The role's narrowest seat at a wider place that covers this one.</summary>
-    public Seat? Wider(string role, string place) => Read().Rows.Where(r => r.Role == role && Normalize(place).StartsWith(r.Place + "/", StringComparison.Ordinal)).OrderByDescending(r => r.Place.Split('/').Length).FirstOrDefault();
 
     /// <summary>Whether the home has no casting file yet, so the seats are a fresh home's.</summary>
     public bool Fresh => !File.Exists(Path.Combine(home, "casting.json"));

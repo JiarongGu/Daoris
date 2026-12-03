@@ -98,8 +98,9 @@ public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationT
         try { using var git = new Repository(main); tip = $"{git.Head.FriendlyName} {git.Head.Tip?.Sha}"; }
         catch (RepositoryNotFoundException) { }
         var declaration = Path.Combine(main, Declaration.File);
+        var (table, at) = (seats.Read(), seats.PlaceOf(repo));
         return string.Join('\n', [tip ?? "", File.Exists(declaration) ? File.ReadAllText(declaration) : "", File.Exists(Path.Combine(main, "daoris.lock")).ToString(),
-            .. CastRoles.All.Select(r => $"{seats.Own(r, repo)}|{seats.Wider(r, repo)}|{seats.Fresh}|{seats.Readable}")]);;
+            $"{table.Fresh}|{table.Readable}", .. CastRoles.All.Select(r => $"{table.Own(r, at)}|{table.Wider(r, at)}")]);
     }
 
     public async Task<SetupPlan> PlanAsync(RepoId repo, string main, IReadOnlyDictionary<string, string?> draft, CancellationToken ct)
@@ -186,13 +187,14 @@ public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationT
     List<PlannedCast> Casting(RepoId repo, string place, IReadOnlyDictionary<string, string?> draft, List<Choice> choices, List<Words> stops)
     {
         var casts = new List<PlannedCast>();
+        var table = seats.Read();
         static string Value(Seat? s) => s is null ? "" : $"{s.Agent}/{s.Account}";
         foreach (var role in CastRoles.All)
         {
             var key = $"cast/{role}";
-            var (own, wider) = (seats.Own(role, repo), seats.Wider(role, repo));
+            var (own, wider) = (table.Own(role, place), table.Wider(role, place));
             var now = own ?? wider;
-            var shown = now is null ? new Choice(key, "", Source.Default) : new Choice(key, Value(now), seats.Fresh ? Source.Default : Source.Cast, now.Place, Clears: own is not null);
+            var shown = now is null ? new Choice(key, "", Source.Default) : new Choice(key, Value(now), table.Fresh ? Source.Default : Source.Cast, now.Place, Clears: own is not null);
             if (!draft.TryGetValue(key, out var wanted) || wanted is null && own is null) choices.Add(shown);
             else if (wanted is null)
             {
@@ -212,7 +214,7 @@ public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationT
             }
             if (role == CastRoles.Builder) Mode(casts, now, draft, choices, stops, place);
         }
-        if (!seats.Readable && casts.Count > 0) stops.Add(Say(DeliveryWords.SetupCastUnreadable));
+        if (!table.Readable && casts.Count > 0) stops.Add(Say(DeliveryWords.SetupCastUnreadable));
         return casts;
     }
 

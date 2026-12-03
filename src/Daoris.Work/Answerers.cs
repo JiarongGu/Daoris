@@ -5,7 +5,7 @@ using Daoris.Kernel;
 
 namespace Daoris.Work;
 
-/// <summary>Where a run or a repository sits ("machine/workspace/repository"; the machine when the composition names no more), and
+/// <summary>Where a run or a repository sits ("machine/group/repository"; the machine when the composition names no more), and
 /// whose sessions made a run's work (they never answer a question about it).</summary>
 public sealed record Places(Func<RepoId, string>? OfRepo = null, Func<RunId, IReadOnlyList<string>>? MakersOfRun = null)
 {
@@ -62,15 +62,11 @@ public sealed class Seats(Work work, Places? places = null) : ISeats
 
     public string PlaceOf(RepoId repo) => where.Of(repo);
 
-    public Seat? Own(string role, RepoId repo) => work.Casting.Own(role, where.Of(repo));
-
-    public Seat? Wider(string role, RepoId repo) => work.Casting.Wider(role, where.Of(repo));
-
-    public Seat? Of(string role, RepoId repo) => work.HolderOf(role, where.Of(repo)) is { } seat && seat.Role == role ? seat : null;
-
-    public bool Fresh => work.Casting.Fresh;
-
-    public bool Readable => work.Casting.Read().Readable;
+    public SeatTable Read()
+    {
+        var table = work.Casting.Read();
+        return new(table.Rows, work.Casting.Fresh, table.Readable);
+    }
 
     public bool Write(RepoId repo, IReadOnlyList<Seat> put, IReadOnlyList<string> removed) => work.Casting.Write(where.Of(repo), put, removed);
 }
