@@ -42,25 +42,35 @@ internal sealed class Asking(Lines lines, string line, Func<LineState> state, Ac
 
     async Task<PermissionVerdict> RuledAsync(PermissionAsk ask, Actor asker, CancellationToken ct)
     {
-        var place = Options.Seats.PlaceOf(new RepoId(state().Started.Repo));
-        var ruling = RoleAsk.Rule(Options.Work, _ => (new RepoId(state().Started.Repo), null), asker, ask, copy(), $"Line {line}'s builder", place);
-        if (ruling.Decision.Effect == Effect.Allow)
+        var lowered = RoleAsk.Lower(_ => (new RepoId(state().Started.Repo), null), asker, ask, copy(), $"Line {line}'s builder", Agent, RoleAsk.Within);
+        var (card, done) = Carded(lowered.Act);
+        Acted? acted = null;
+        try { acted = await Options.Work.ActAsync(card, asker, ct); }
+        finally { done(acted?.Answered?.Outcome); }
+        if (acted.Answered is not { } answered)   // no card: a rule decided
         {
-            lock (allowed) allowed[ruling.Tool] = (allowed.GetValueOrDefault(ruling.Tool).Count + 1, lines.Clock.Now);
-            lines.Changed();
-            return PermissionVerdict.AllowOnce;
+            if (acted.Outcome == Outcome.Pass)
+            {
+                lock (allowed) allowed[lowered.Tool] = (allowed.GetValueOrDefault(lowered.Tool).Count + 1, lines.Clock.Now);
+                lines.Changed();
+            }
+            else append(new Called(lowered.Tool, lowered.Act.Places!, Outcome.Refused, Reason: LinesWords.RefusedDenied));   // nobody is asked
         }
-        var decision = ruling.Decision;
-        if (decision.Effect == Effect.Deny)
+        else append(new Called(lowered.Tool, lowered.Act.Places!, answered.Outcome, Own(answered), acted.Resolver is null ? "root" : $"role:{acted.Resolver}", answered.By, answered.Tier, answered.Requests));
+        return RoleAsk.Mapped(acted);
+    }
+
+    string Agent => state() is var s && s.Parts.LastOrDefault()?.Agent is { } part ? part : s.Started.Agent;
+
+    /// <summary>The act as this line's builder puts it: its question named by the line, and one to root a fact of the line while it stands (its row says it needs them). `done` ends that fact, whatever the wait came to.</summary>
+    (ActAsk Ask, Action<Outcome?> Done) Carded(ActAsk ask)
+    {
+        string? rooted = null;
+        return (ask with
         {
-            append(new Called(ruling.Tool, ruling.Places, Outcome.Refused, Reason: LinesWords.RefusedDenied));   // nobody is asked
-            return PermissionVerdict.Deny("a rule denies it");
-        }
-        var role = decision.Resolver == IReviews.Root ? null : decision.Resolver;
-        var answered = await PutAsync(role, Call.Run, place, ruling.Words, asker, ct, ruling.Evidence, ruling.Places, ruling.Suggestion, ruling.Decision.Ended);
-        append(new Called(ruling.Tool, ruling.Places, answered.Outcome, Own(answered), role is null ? "root" : $"role:{role}",
-            answered.By, answered.Tier, answered.Requests));
-        return RoleAsk.Mapped(answered);
+            Label = $"session:{line}", Subject = line,
+            OnAsked = (asked, root) => { if (root) { rooted = asked.Value; append(new Requested("grant", asked.Value, Request: asked.Request)); } },
+        }, outcome => { if (rooted is not null) append(new Replied(rooted, outcome ?? Outcome.Refused)); });
     }
 
     /// <summary>The builder's `ask` to a role: the holder's words with YES or NO, or why no answer came. An ask of the `panel` is one round of
@@ -71,12 +81,12 @@ internal sealed class Asking(Lines lines, string line, Func<LineState> state, Ac
         var place = Options.Seats.PlaceOf(new RepoId(state().Started.Repo));
         if (role == "panel")
         {
-            var round = await Options.Work.PanelAsync(Asked(role, null, place, $"Line {line}'s builder asks: {words}"), asker, ct);
+            var round = await Options.Work.PanelAsync(Asked(role, place, $"Line {line}'s builder asks: {words}"), asker, ct);
             append(new Called("ask", words, round.Outcome, round.Said, By: round.By, Tier: round.Tier, Requests: round.Requests,
                 Reason: round.Requests.Count == 0 ? LinesWords.RefusedNoPanel : null));   // a round nothing was asked in: no panel is cast here
             return round.Words;
         }
-        var answered = await PutAsync(role, null, place, $"Line {line}'s builder asks: {words}", asker, ct);
+        var answered = await Options.Work.PutAsync(Asked(role, place, $"Line {line}'s builder asks: {words}"), asker, ct);
         append(new Called("ask", words, answered.Outcome, Own(answered), By: answered.By, Tier: answered.Tier, Requests: answered.Requests));
         return answered.Outcome switch   // what the builder reads; the row says the outcome in the reader's language
         {
@@ -99,20 +109,13 @@ internal sealed class Asking(Lines lines, string line, Func<LineState> state, Ac
         QuestionAnswer? answered = null;
         Outcome? outcome = null;
         SessionId? part = null;
+        var (card, done) = Carded(new ActAsk(Call.Part, repo, $"Line {line}'s builder asks {repository} for a part: {title}\n{brief}", Agent, RoleAsk.Within, CopyPaths.Scrubbed($"{repository}: {title}\n{brief}", copy())));
         try
         {
-            var ask = new PartAsk(repo, title, brief)
-            {
-                From = new SessionId(line),
-                Put = async resolver =>
-                {
-                    answered = await PutAsync(resolver, Call.Part, Options.Seats.PlaceOf(repo), $"Line {line}'s builder asks {repository} for a part: {title}\n{brief}", asker, ct, CopyPaths.Scrubbed($"{repository}: {title}\n{brief}", copy()));
-                    return answered;
-                },
-            };
+            var ask = new PartAsk(repo, title, brief) { From = new SessionId(line), Card = card };
             outcome = Outcome.Broken;   // a fault from here on, however it was allowed: the call is failed, never not run
             var parted = await Options.Work.PartAsync(ask, asker, ct);
-            (part, outcome) = (parted.Session, parted.Outcome);
+            (part, outcome, answered) = (parted.Session, parted.Outcome, parted.Answered);
             if (part is null)   // nobody was asked, or the answer was no
             {
                 if (answered is null) { reason = LinesWords.RefusedDenied; return "not asked: denied by a rule"; }
@@ -127,6 +130,7 @@ internal sealed class Asking(Lines lines, string line, Func<LineState> state, Ac
         }
         finally
         {
+            done(answered?.Outcome);
             append(new Called("ask_part", asked, outcome, answered is null ? null : Own(answered), By: answered?.By, Tier: answered?.Tier, Requests: answered?.Requests, Reason: reason));
             if (outcome == Outcome.Pass && part is not null) hearPart(part.Value);
         }
@@ -139,34 +143,12 @@ internal sealed class Asking(Lines lines, string line, Func<LineState> state, Ac
     /// <summary>A question of the line's builder to a role or (no role) root: each ask its own, asked from the line's place and by its deadline; the
     /// asking part serves the line's session, which made the work asked about, so no actor of that session answers it. What it asked to run (evidence) and the places it names
     /// are root's card's, which says the rest in the catalogue's words; the words are the holder's.</summary>
-    Question Asked(string? role, string? actKind, string place, string words, string? evidence = null, string? places = null, Suggestion? suggestion = null, DateTimeOffset? ended = null)
+    Question Asked(string role, string place, string words)
     {
-        var s = state();
         var asker = $"session:{line}:ask-{Guid.NewGuid().ToString("N")[..8]}";   // each ask is its own question
-        var agent = s.Parts.LastOrDefault()?.Agent ?? s.Started.Agent;
-        return new Question(asker, agent, role, role is null, words, "the builder goes on with it", "the builder is refused and goes on without it",
-            $"line/{line}", "the builder asked through its agent's permission door", lines.Clock.Now + RoleAsk.Within, line)
-        { Place = place, ActKind = actKind, Principal = CastRoles.Builder, Evidence = evidence, Places = places, Suggestion = suggestion, Ended = ended };
-    }
-
-    /// <summary>Puts a question to the role's holder (or root when no role) and waits for its request's reply; a wait given up withdraws it. It is asked as the part whose connection it came over.</summary>
-    async Task<QuestionAnswer> PutAsync(string? role, string? actKind, string place, string words, Actor askerActor, CancellationToken ct, string? evidence = null, string? places = null, Suggestion? suggestion = null, DateTimeOffset? ended = null)
-    {
-        var question = Asked(role, actKind, place, words, evidence, places, suggestion, ended);
-        var id = await Options.Work.AskAsync(question, askerActor, ct);
-        if (role is null) append(new Requested("grant", id.Value, Request: id.Request));
-        Outcome? outcome = null;
-        try
-        {
-            var answered = await Options.Work.HeardAsync(id, ct);
-            outcome = answered.Outcome;
-            return answered;
-        }
-        finally
-        {
-            await Options.Work.WithdrawAsync(id, askerActor, CancellationToken.None);   // nothing where it was answered
-            if (role is null) append(new Replied(id.Value, outcome ?? Outcome.Refused));
-        }
+        return new Question(asker, Agent, role, false, words, "the builder goes on with it", "the builder is refused and goes on without it",
+            $"line/{line}", "the builder asked through its agent's own door", lines.Clock.Now + RoleAsk.Within, line)
+        { Place = place, Principal = CastRoles.Builder };
     }
 
     Actor? supervisor;

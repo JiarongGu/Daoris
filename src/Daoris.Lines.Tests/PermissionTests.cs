@@ -202,10 +202,10 @@ public class PermissionTests
             await asking;
             return card.Acts.Select(a => a.Verb).ToList();
         }
-        var atRepo = await VerbsWith(place, "make docs");   // the ask sits where the repository's always would land: that answer replaces it
+        var atRepo = await VerbsWith(place, "rm build/tmp.txt");   // the ask sits where the repository's always would land: that answer replaces it
         Assert.Contains("always-repository", atRepo);
         Assert.All(new[] { "session", "for-60", "for-1440", "always-machine" }, hidden => Assert.DoesNotContain(hidden, atRepo));   // each changes nothing
-        var atMachine = await VerbsWith("machine", "make code");   // here only the everywhere answer replaces it
+        var atMachine = await VerbsWith("machine", "rm build/other.txt");   // here only the everywhere answer replaces it
         Assert.Contains("always-machine", atMachine);
         Assert.All(new[] { "always-repository", "for-60" }, hidden => Assert.DoesNotContain(hidden, atMachine));
     }

@@ -113,7 +113,7 @@ static class DeskTools
             var ask = new PartAsk(new RepoId(repo), title, brief)
             {
                 Said = said.IsValueCreated ? await said.Value : null, Saying = () => said.Value, From = new SessionId(by.Session),   // the turn's said is written at the first open the gate lets pass
-                Put = resolver => units.Work.PutAsync(new ActAsk(Daoris.Access.Call.Part, new RepoId(repo), $"{Deciding.Who(by)} asks {repo} for a part: {title}", turn.Agent, RoleAsk.Within, $"{repo}: {title}\n{brief}"), resolver, by, ct),
+                Card = new ActAsk(Daoris.Access.Call.Part, new RepoId(repo), $"{Deciding.Who(by)} asks {repo} for a part: {title}", turn.Agent, RoleAsk.Within, $"{repo}: {title}\n{brief}"),
             };
             var parted = await units.Work.PartAsync(ask, by, ct);
             return parted.Session is { } session ? $"asked part {session.Value} of {repo}; it starts now, and you read how it ended with read_sessions"

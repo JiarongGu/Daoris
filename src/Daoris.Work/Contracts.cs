@@ -21,13 +21,13 @@ public sealed record WorkOptions(string Home, Bus Bus, IClock? Clock = null, IAc
 }
 
 /// <summary>A session to open at a repository, by the one path (<see cref="IWork.PartAsync"/>). Said is root's words it comes of (root's say), From the session whose part it is
-/// (a part asked); the gate decides `ask.part` for a caller that is not root as the caller's own role at the repository's own place (never as the caller claims); Put asks the resolver the decision names (null: root) and answers
-/// what it answered, for a caller that has a card to put.</summary>
+/// (a part asked); the gate decides `ask.part` for a caller that is not root as the caller's own role at the repository's own place (never as the caller claims); Card says
+/// the question put where the decision asks (none: a card with no words), as any act's is.</summary>
 public sealed record PartAsk(RepoId Repo, string Title, string Brief)
 {
     public SaidId? Said { get; init; }
     public SessionId? From { get; init; }
-    public Func<string?, Task<QuestionAnswer>>? Put { get; init; }
+    public ActAsk? Card { get; init; }
     /// <summary>Writes the said where the caller has not (her turn's words), called once the decision lets the part open.</summary>
     public Func<Task<SaidId>>? Saying { get; init; }
 
@@ -39,22 +39,23 @@ public sealed record PartAsk(RepoId Repo, string Title, string Brief)
 /// no, or `Refused` with no answer where a rule denies it).</summary>
 public sealed record Parted(SessionId? Session, QuestionAnswer? Answered, Daoris.Kernel.Outcome Outcome);
 
-/// <summary>An act of a caller that is not root, decided at its repository's place (the machine where it names none) and, where the gate says ask, put as a card: `Words` and `Evidence` are what the card says, `Agent` the model behind the caller, `Within` how long the answer may take.</summary>
+/// <summary>An act of a caller, decided as its own role at its repository's place (the machine where it names none) and, where the gate says ask, put as a card: `Words` and `Evidence` are what the card says, `Agent` the model behind the caller, `Within` how long the answer may take.</summary>
 public sealed record ActAsk(string Act, RepoId? Repo, string Words, string Agent, TimeSpan Within, string? Evidence = null)
 {
-    /// <summary>The places and paths the act names, the card's suggestion where the act is a `run`, and a caller's own way of putting the question (a builder's facts around it).</summary>
+    /// <summary>The places and paths the act names; for a `run`, each simple command's test of a rule's pattern (<see cref="Call.Parts"/>) and the narrow patterns its card suggests (<see cref="Suggestion"/>).</summary>
     public string? Places { get; init; }
     public IReadOnlyList<string>? Paths { get; init; }
-    public Suggestion? Suggestion { get; init; }
-    public Func<string?, Task<QuestionAnswer>>? Put { get; init; }
-    /// <summary>When a permission the act had ended, as the gate read it: the card says so.</summary>
-    public DateTimeOffset? Ended { get; init; }
-    /// <summary>Whether the rule that made the act root's names paths: the card says the settings named the files.</summary>
-    public bool Named { get; init; }
+    public IReadOnlyList<Func<string, bool>>? Parts { get; init; }
+    public IReadOnlyList<string>? Patterns { get; init; }
+    /// <summary>What names the question: the asker's label (its id's front; the asking role where none) and the subject its row counts under (the role where none).</summary>
+    public string? Label { get; init; }
+    public string? Subject { get; init; }
+    /// <summary>Told when the question is put, with whether it stands at root: a caller's facts around the wait (a builder's line while root's card stands).</summary>
+    public Action<Asked, bool>? OnAsked { get; init; }
 }
 
-/// <summary>How an act was decided: `Pass` where it may go on (allowed, or the card's yes); a no, a timeout, or `Refused` with no answer where a rule denies it.</summary>
-public sealed record Acted(Daoris.Kernel.Outcome Outcome, QuestionAnswer? Answered);
+/// <summary>How an act was decided: `Pass` where it may go on (allowed, or the card's yes); a no, a timeout, or `Refused` with no answer where a rule denies it. `Resolver` is the role the card was put to (null: root's, or none was put).</summary>
+public sealed record Acted(Daoris.Kernel.Outcome Outcome, QuestionAnswer? Answered, string? Resolver = null);
 
 /// <summary>A session's title and brief, and the words of what was said that it came of, as the ledger holds them.</summary>
 public sealed record SessionWords(string Title, string Brief, string Said);
@@ -66,7 +67,7 @@ public sealed record Suggestion(string Role, IReadOnlyList<string> Patterns, str
 {
     public const int Most = 5;
     public Daoris.Access.Rule? Beneath { get; init; }
-    /// <summary>The answers that would change nothing, each tried as it would be written (`session@<place>`, `for@<place>`, `always@<place>[:<role>]`): the card leaves them out, and where none is left names <c>Beneath</c>.</summary>
+    /// <summary>The verbs of the offered answers (<see cref="Policy.Offers"/>) that would change nothing, each tried as it would be written: the card leaves them out, and where none is left names <c>Beneath</c>.</summary>
     public IReadOnlyList<string>? Hidden { get; init; }
 }
 
@@ -88,16 +89,16 @@ public interface IWork
     /// <summary>The title, brief and said words of every session by its id, from one read of the ledger.</summary>
     IReadOnlyDictionary<string, SessionWords> WordsOfSessions();
     /// <summary>The one path that opens a session at a repository: the cycle refusal; then, for a caller that is not root, the gate's decision of `ask.part` at the repository's place
-    /// (allow goes on, deny refuses with no card, an ask is put through <see cref="PartAsk.Put"/>); then `opened` (of root's said, or of the asking session's, whose part it is),
+    /// (allow goes on, deny refuses with no card, an ask is put as <see cref="PartAsk.Card"/> says); then `opened` (of root's said, or of the asking session's, whose part it is),
     /// the line's start (<see cref="WorkOptions.Start"/>) and, for a part asked, its one `part` request (a term of a week). The same part asked again is the one it asked.</summary>
     Task<Parted> PartAsync(PartAsk ask, Actor by, CancellationToken ct);
-    /// <summary>An act decided as the caller's own role at a place: root goes on, allow goes on, deny refuses with no card, an ask is put as a card and its answer decides (a held act's card offers an always
-    /// that writes the role's allow at the place).</summary>
+    /// <summary>The one path that decides an act as the caller's own role at a place and puts it: root goes on, allow goes on, deny refuses with no card, an ask is put as a card and its answer decides (the card offers
+    /// each rule that would change the decision: a held act's an allow, a command's its patterns').</summary>
     Task<Acted> ActAsync(ActAsk ask, Actor by, CancellationToken ct);
     /// <summary>Where an act at a repository is decided, "machine/..." (the machine for none): the resource's own place, never the caller's.</summary>
     string PlaceOf(RepoId? repo);
-    /// <summary>The card of an ask put to `resolver` (a role's holder; null root) and its answer, the question withdrawn if the wait is given up: what a caller whose gate decision named it puts.</summary>
-    Task<QuestionAnswer> PutAsync(ActAsk ask, string? resolver, Actor by, CancellationToken ct);
+    /// <summary>A question put, heard and withdrawn if the wait is given up: the one put, of an act's card and of a caller's own question to a role. `asked` is told once it stands.</summary>
+    Task<QuestionAnswer> PutAsync(Question question, Actor by, CancellationToken ct, Action<Asked>? asked = null);
     /// <summary>Until the part's request ended, then its reply: the landed `line@tip` as evidence, or the reason it was given up, or `TimedOut` at its term.</summary>
     Task<Reply> ReplyAsync(SessionId part, CancellationToken ct);
     /// <summary>A brainstorm: the question to each agent cast to the `panel` role at its place in one round, then the supervisor's synthesis of

@@ -71,7 +71,7 @@ subject and rule, so a recheck, a conflict answered or a retry writes none again
 ## Storage
 
 `policy.json` is `{ revision, rules }`; a rule may carry `until` (an instant) and `session` (an allow's end, `29-lifetimes.md`: both absent on an always, so a policy written before them reads as always).
-The gate reads every rule list through one filter (`Alive`: not past its `until`, and every session's or the call's own), checks the end at the act and sweeps dead rules at the next rule write; no timer runs. There is no reader of the old file (D396, compatible-builds), and it is never read as the starting
+The gate reads every rule list through one filter (`Alive`: not past its `until`, its session open, and every session's or the call's own), checks the end at the act and sweeps dead rules at the next rule write; no timer runs. There is no reader of the old file (D396, compatible-builds), and it is never read as the starting
 rules, which would loosen what its root restricted: a file of `statements` is unreadable like any malformed one: every call goes to root, no write is taken, and the file is mended by hand. The rules' facts, in `rules.jsonl`, are `rule.made`, `rule.changed`, `rule.removed`, `rule.expired` (a rule whose time or session ended, swept at the next write),
 `policy.unreadable` and `policy.restored`; the decisions are `decided` facts in `decided.jsonl`.
 

@@ -54,6 +54,7 @@ public sealed class Gate : IPermits
     readonly FactLog<PolicyFact> journal, ledger;   // the rules' own changes, and the decisions apart from them, which grow with every ask
     readonly HashSet<string> told = [];
     readonly IClock clock;
+    readonly Func<string, bool> open;
     readonly Dictionary<string, (int Uses, DateTimeOffset Last)> uses = [];
     DateTimeOffset written = DateTimeOffset.MinValue;
     bool unreadableSaid;
@@ -64,10 +65,12 @@ public sealed class Gate : IPermits
     /// this policy came before the read.</summary>
     sealed record Memory((DateTime, long, bool) Stamp, int Writes, PolicyFile File, bool Readable);
 
-    public Gate(string folder, IClock clock)
+    /// <summary>`open` says whether a session is open (Work's reader of its sessions; none: every session is), so a closed session's rules are never in force.</summary>
+    public Gate(string folder, IClock clock, Func<string, bool>? open = null)
     {
         this.folder = folder;
         this.clock = clock;
+        this.open = open ?? (_ => true);
         home = new FileStore(folder);
         journal = new FactLog<PolicyFact>(folder, "rules", clock);
         ledger = new FactLog<PolicyFact>(folder, "decided", clock);
@@ -80,11 +83,14 @@ public sealed class Gate : IPermits
     /// <summary>Whether the caller holds the act at the place (D397). Root holds every act, here alone, and no rule is read against it. Anyone else holds a held act only where a rule of its role
     /// (or `*`, for an actor that has a role) allows it at a place covering this one and none denies it; an actor with no role, the anonymous one, holds none. A rule of act `*` grants none of them, but a deny of `*` takes them all away.</summary>
     public bool Holds(Actor by, string act, string place = "machine") =>
-        Seated(by) || by.Role is { } role && Acts.Held.Contains(act) && Readable() is { } file && Held(role, act, place, Alive(RulesOf(file), by.Session, clock.Now)).Effect == Effect.Allow;
+        Seated(by) || by.Role is { } role && Acts.Held.Contains(act) && Readable() is { } file && Held(role, act, place, Alive(RulesOf(file), by.Session)).Effect == Effect.Allow;
 
-    /// <summary>The rules in force for a session at an instant (29-lifetimes): those whose end is not past and which are every session's or this one's; `ended` leaves the time out, to read what a call had before a rule ended. Every list the gate decides on is made through it.</summary>
-    static IReadOnlyList<Rule> Alive(IReadOnlyList<Rule> rules, string? session, DateTimeOffset now, bool ended = false) =>
-        [.. rules.Where(s => (ended || s.Until is not { } end || end > now) && (s.Session is null || s.Session == session))];
+    /// <summary>Whether a rule's end is past: its time has come, or its session is not open (29-lifetimes). The one test of an end: what is decided on, shown and swept all leave out what it names.</summary>
+    bool Gone(Rule rule) => rule.Until is { } end && end <= clock.Now || rule.Session is { } session && !open(session);
+
+    /// <summary>The rules in force for a session (29-lifetimes): those not gone which are every session's or this one's; `ended` leaves the end out, to read what a call had before a rule ended. Every list the gate decides on is made through it.</summary>
+    IReadOnlyList<Rule> Alive(IReadOnlyList<Rule> rules, string? session, bool ended = false) =>
+        [.. rules.Where(s => (ended || !Gone(s)) && (s.Session is null || s.Session == session))];
 
     static DateTimeOffset Ends(Rule rule) => rule.Until ?? DateTimeOffset.MaxValue;
 
@@ -124,8 +130,13 @@ public sealed class Gate : IPermits
         && !rules.Any(s => (s.Act == act || s.Act == Star && s.Effect == Effect.Deny) && (s.Role == Star || s.Role == role) && Rank(s) > 0 && Under(s.Place, place));
 
     /// <summary>Why `by` may not write this rule now, as a write would be judged (null: it may); what the answer of a card that writes a rule is held to before it stands.</summary>
-    public Refusal? WhyNot(Actor by, Rule rule) =>
-        (Readable() is { } file ? Alive(RulesOf(file), null, clock.Now) : []) is var rules && Unbound(by, rules.FirstOrDefault(s => Key(s) == Key(rule)), rule, rules) is { } refused ? Readable() is null ? Refusal.Unreadable : refused : null;
+    public Refusal? WhyNot(Actor by, Rule rule)
+    {
+        var rules = Readable() is { } file ? Alive(RulesOf(file), null) : [];
+        var old = rules.FirstOrDefault(s => Key(s) == Key(rule));
+        var refused = old is not null && !Replaces(rule, old) && old.Effect != Effect.Allow ? Refusal.Row : Unbound(by, old, rule, rules);   // a rule that ends never takes the place of an ask or a deny
+        return refused is { } why ? Readable() is null ? Refusal.Unreadable : why : null;
+    }
 
     /// <summary>How strict a rule is: allow, an ask of a role, an ask of root, deny.</summary>
     static int Rank(Rule rule) => Strictness(rule.Effect, rule.Resolver);
@@ -182,7 +193,7 @@ public sealed class Gate : IPermits
         var run = call.Act == Call.Run;
         var held = Acts.Held.Contains(call.Act);
         if (!run && !held && !Kinds.Contains(call.Act)) return new(Effect.Ask, Root, null, Decision.Unknown);
-        var rules = Readable() is { } file ? Alive(RulesOf(file), call.Session, clock.Now, ended) : null;
+        var rules = Readable() is { } file ? Alive(RulesOf(file), call.Session, ended) : null;
         if (rules is null) return new(Effect.Ask, Root, null, Decision.Unreadable);
         if (extra is not null) rules = [.. rules.Where(s => extra.All(c => Key(c) != Key(s) || !Replaces(c, s))), .. extra.Where(c => rules.All(s => Key(s) != Key(c) || Replaces(c, s)))];   // a candidate that ends adds beside a rule it may not replace: it is dropped, and that rule decides
         if (held) return Held(call.Role, call.Act, call.Place, rules);
@@ -227,7 +238,7 @@ public sealed class Gate : IPermits
     public (int Revision, IReadOnlyList<Rule> Rules, bool Readable) Standing()
     {
         var (file, readable) = Load();
-        return (file.Revision, readable ? Counted([.. RulesOf(file).Where(s => s.Until is not { } end || end > clock.Now)]) : [], readable);
+        return (file.Revision, readable ? Counted([.. RulesOf(file).Where(s => !Gone(s))]) : [], readable);
     }
 
     /// <summary>A rule's identity: its role, act, pattern, place, session and paths (its end is no part of it: a second grant of a key replaces the first). Writing the same key again replaces the rule.</summary>
@@ -270,42 +281,31 @@ public sealed class Gate : IPermits
     /// counted once; a rule of the same key is replaced). The first change writes the starting rules out with it, and the fact names who and the old and the new rule. `granted` says the card for `grant` at the place was answered yes for this write, read as that permission: the bound otherwise applies as ever.</summary>
     public async Task ChangeAsync(Rule? old, Func<Rule?, Rule?> make, Actor by, CancellationToken ct, bool granted = false)
     {
-        if (old is not null && !granted && !Holds(by, Acts.Grant, old.Place)) throw new AccessRefusedException(Refusal.Permission, $"no permission for {Acts.Grant} at {old.Place}");
         using (await home.LockAsync(Writing, TimeSpan.FromSeconds(30), ct))
         {
             var (file, readable) = Load();
             if (!readable) throw new AccessRefusedException(Refusal.Unreadable, "the policy cannot be read");
             var every = RulesOf(file);
-            var dead = every.Where(s => s.Until is { } end && end <= clock.Now).ToList();   // swept with this write
+            var dead = every.Where(Gone).ToList();   // swept with this write
             var all = every.Except(dead).ToList();
             var stored = old is null ? null : all.FirstOrDefault(s => Key(s) == Key(old)) ?? throw new AccessRefusedException(Refusal.Gone, "the rule is gone");
             var made = make(stored) is { } wanted ? Admitted(wanted) : null;
-            if (made is not null && all.FirstOrDefault(s => Key(s) == Key(made)) is { } same && !Replaces(made, same)) throw new AccessRefusedException(Refusal.Row, "a rule that ends never takes the place of one that does not");
+            if (made is not null && all.FirstOrDefault(s => Key(s) == Key(made)) is { } same && !Replaces(made, same))
+            {
+                if (same.Effect == Effect.Allow) return;   // over an equal always it changes nothing
+                throw new AccessRefusedException(Refusal.Row, "a rule that ends never takes the place of an ask or a deny");
+            }
             var rest = all.Where(s => (stored is null || Key(s) != Key(stored)) && (made is null || Key(s) != Key(made))).ToList();
             var changes = new List<(Rule? Was, Rule? Now)>();
             if (stored is not null) changes.Add((stored, made is not null && Key(made) == Key(stored) ? made : null));
             if (made is not null && (stored is null || Key(made) != Key(stored))) changes.Add((all.FirstOrDefault(s => Key(s) == Key(made)), made));
             foreach (var (was, now) in changes)
-                if (Unbound(by, was, now, Alive(all, null, clock.Now), granted) is { } refused) throw new AccessRefusedException(refused, refused == Refusal.Wider ? (now ?? was)!.Role : $"no permission for {Acts.Grant} at {(now ?? was)!.Place}");
+                if (Unbound(by, was, now, Alive(all, null), granted) is { } refused) throw new AccessRefusedException(refused, refused == Refusal.Wider ? (now ?? was)!.Role : $"no permission for {Acts.Grant} at {(now ?? was)!.Place}");
             var replaced = stored ?? (made is null ? null : all.FirstOrDefault(s => Key(s) == Key(made)));
             lock (uses) { if (stored is null && made is not null) uses.Remove(Key(made)); else if (made is null) uses.Remove(Key(stored!)); }   // a rule written afresh or removed leaves no counted use behind
             Store(file with { Revision = file.Revision + 1, Rules = [.. rest, .. made is null ? [] : new[] { made }] });
             foreach (var gone in dead) journal.Append(new PolicyFact("rule.expired", gone, Revision: file.Revision + 1));
             journal.Append(new PolicyFact(made is null ? "rule.removed" : replaced is null ? "rule.made" : "rule.changed", replaced, made, by.Id, file.Revision + 1));
-        }
-        Changed?.Invoke();
-    }
-
-    /// <summary>A session ended: its rules go, with every rule whose time has passed, each said by a `rule.expired` fact. Housekeeping, bound by nothing: it only takes away what the session alone made reach; again, it is nothing.</summary>
-    public async Task EndAsync(string session)
-    {
-        using (await home.LockAsync(Writing, TimeSpan.FromSeconds(30), CancellationToken.None))
-        {
-            if (Load() is not (var file, true) || file.Rules is not { } all) return;
-            var gone = all.Where(s => s.Session == session || s.Until is { } end && end <= clock.Now).ToList();
-            if (gone.Count == 0) return;
-            Store(file with { Revision = file.Revision + 1, Rules = [.. all.Except(gone)] });
-            foreach (var rule in gone) journal.Append(new PolicyFact("rule.expired", rule, Revision: file.Revision + 1));
         }
         Changed?.Invoke();
     }

@@ -123,7 +123,7 @@ sealed class FlakyWork(IWork inner) : IWork
     public Task<Reply> ReplyAsync(SessionId part, CancellationToken ct) => inner.ReplyAsync(part, ct);
     public string PlaceOf(RepoId? repo) => inner.PlaceOf(repo);
     public Task<Acted> ActAsync(ActAsk ask, Actor by, CancellationToken ct) => inner.ActAsync(ask, by, ct);
-    public Task<QuestionAnswer> PutAsync(ActAsk ask, string? resolver, Actor by, CancellationToken ct) => inner.PutAsync(ask, resolver, by, ct);
+    public Task<QuestionAnswer> PutAsync(Question question, Actor by, CancellationToken ct, Action<Asked>? asked = null) => inner.PutAsync(question, by, ct, asked);
     public IReadOnlyList<IRowSource> Rows => inner.Rows;
 }
 

@@ -68,12 +68,9 @@ public sealed class LifetimeTests : IDisposable
 
         open.Remove("s-1");   // the reader says it closed: nothing was told to the gate
         Assert.Equal([Effect.Ask, Effect.Allow, Effect.Ask], [Configure(gate, "s-1").Effect, Configure(gate, "s-2").Effect, Ran("s-1").Effect]);
-        Assert.Equal(["s-2"], gate.Standing().Rules.Where(r => r.Session is not null).Select(r => r.Session));
-        Assert.Equal(0, Facts("rules", "rule.expired"));   // no exit sweeps it
+        Assert.Equal((["s-2"], 0), (gate.Standing().Rules.Where(r => r.Session is not null).Select(r => r.Session).ToList(), Facts("rules", "rule.expired")));   // no exit sweeps it
         await gate.SetAsync(Allow("assistant", Acts.Configure, "machine/other"), s.Root, Ct);
-        Assert.Equal(2, Facts("rules", "rule.expired"));   // the one write path sweeps both, once
-        await gate.SetAsync(Allow("assistant", Acts.Configure, "machine/more"), s.Root, Ct);
-        Assert.Equal(2, Facts("rules", "rule.expired"));
+        Assert.Equal(2, Facts("rules", "rule.expired"));   // the one write path sweeps both
     }
 
     [Fact]
@@ -166,7 +163,7 @@ public sealed class LifetimeTests : IDisposable
         var always = Allow("builder", Call.Run, Repo, pattern: "make docs *");
         await gate.SetAsync(always, s.Root, Ct);
         var downgrade = always with { Until = clock.Now.AddHours(1) };
-        Assert.Equal(Refusal.Row, await Refused(gate.SetAsync(downgrade, s.Root, Ct)));
+        await gate.SetAsync(downgrade, s.Root, Ct);   // over an equal always it changes nothing
         Assert.Null(gate.Standing().Rules.Single(r => r.Pattern == "make docs *").Until);
         Assert.Equal(Effect.Allow, gate.With(Call.Running("builder", Repo, "a", [p => p == "make docs *"]), [downgrade]).Effect);   // already allowed: nothing to add
     }

@@ -81,24 +81,19 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
     static IReadOnlyList<Kernel.Rows.Act> Answers(Question a, IReadOnlyList<Kernel.Rows.Act> granted) => a.ActKind != Call.Run && a.Suggestion is null ? YesNo :
         [new("yes", WorkWords.Say(WorkWords.ActOnce), true), .. granted, YesNo[1]];
 
-    /// <summary>The answers that write a rule, each a rule for the asking role: for the asking session (only where the ledger holds it open: <paramref name="session"/>) and each time of <see cref="Policy.Lifetimes"/> at the ask's own place; then the items of one menu,
-    /// *Always…*: under each place a rule may hold for the asking role (its repository, its group where the place has one, everywhere), allowed or reviewed by each role cast at its place (allowed alone for a held act). An answer the suggestion lists as hidden (it would change nothing) is left out.</summary>
+    /// <summary>The answers that write a rule, each a rule for the asking role: <see cref="Policy.Offers"/>, in its order (for the asking session only where the ledger holds it open: <paramref name="session"/>; then the items of one menu, *Always…*), without the verbs the
+    /// suggestion lists as hidden (they would change nothing).</summary>
     static IReadOnlyList<Kernel.Rows.Act> Grants(Question a, Func<string?, IReadOnlyList<string>> reviewers, bool session)
     {
         if (a.Suggestion is not { } s) return [];
-        var scopes = Policy.Scopes(Casting.Normalize(a.Place));
-        bool Shown(string key) => s.Hidden?.Contains(key) != true;
-        var own = scopes[0];
-        var lifetimes = (session ? [(Policy.Session, "session", WorkWords.Say(WorkWords.ActSession))] : new List<(string, string, Words)>())
-            .Concat(Policy.Lifetimes.Select(m => (Policy.For + m, "for", WorkWords.Say(WorkWords.ActFor + m))))
-            .Where(l => Shown($"{l.Item2}@{own.Place}"))
-            .Select(l => new Kernel.Rows.Act(l.Item1, l.Item3, true, Tip: RuleWords(Policy.Allow, s.Role, own.Place, own.Scope)));
-        var always = scopes.SelectMany(scope => new string?[] { null }.Concat(s.Act is null ? reviewers(a.Place) : []).Where(role => Shown($"always@{scope.Place}" + (role is null ? "" : ":" + role))).Select(role =>
-            new Kernel.Rows.Act(Policy.Always + scope.Scope + (role is null ? "" : ":" + role),
-                role is null ? WorkWords.Say(WorkWords.AlwaysAllow) : new Words(WorkWords.AlwaysReview, null, Said(("reviewer", Wording.Role(role)))), true,
-                Tip: RuleWords(role is null ? Policy.Allow : Policy.Reviewed + role, s.Role, scope.Place, scope.Scope),
-                Menu: WorkWords.Say(WorkWords.Always), Group: ScopeWords(WorkWords.AlwaysIn, scope.Place, scope.Scope))));
-        return [.. lifetimes, .. always];
+        return [.. Policy.Offers(a.Place, s.Role, s.Act, session ? "" : null, s.Patterns, reviewers(a.Place), default).Where(o => s.Hidden?.Contains(o.Verb) != true).Select(o =>
+        {
+            var tip = RuleWords(o.Effect == Effect.Allow ? Policy.Allow : Policy.Reviewed + o.Resolver, s.Role, o.Place, o.Scope);
+            return o.Verb.StartsWith(Policy.Always, StringComparison.Ordinal)
+                ? new Kernel.Rows.Act(o.Verb, o.Resolver is null ? WorkWords.Say(WorkWords.AlwaysAllow) : new Words(WorkWords.AlwaysReview, null, Said(("reviewer", Wording.Role(o.Resolver)))), true, Tip: tip,
+                    Menu: WorkWords.Say(WorkWords.Always), Group: ScopeWords(WorkWords.AlwaysIn, o.Place, o.Scope))
+                : new Kernel.Rows.Act(o.Verb, WorkWords.Say(o.Verb == Policy.Session ? WorkWords.ActSession : WorkWords.ActFor + o.Verb[Policy.For.Length..]), true, Tip: tip);
+        })];
     }
 
     /// <summary>A card whose grants a stricter rule would leave without effect: its asker and the rule that still decides, in Settings' own words.</summary>

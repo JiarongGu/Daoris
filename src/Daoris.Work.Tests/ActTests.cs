@@ -137,31 +137,20 @@ public class ActTests
 
         var unruled = work.ActAsync(Run("make docs"), by, Ct);   // no rule: root, and every answer would change the decision
         var card = await Card(work);
-        Assert.Equal(["yes", "for-60", "for-1440", "always-machine", "no"], card.Acts.Select(x => x.Verb));
+        Assert.Equal(["yes", "for-60", "for-1440", "always-machine", "no"], card.Acts.Select(x => x.Verb).Where(v => !v.Contains(':')));   // not the reviews of each role cast
         await Press(work, card, "no");
         Assert.Equal(Outcome.Refused, (await unruled.WaitAsync(Guard)).Outcome);
 
         await Rule("make docs", Effect.Ask, "root");   // an ask of root stands at the machine: only the always that replaces it changes anything
         var asked = work.ActAsync(Run("make docs"), by, Ct);
         card = await Card(work);
-        Assert.Equal(["yes", "always-machine", "no"], card.Acts.Select(x => x.Verb));
+        Assert.Equal(["yes", "always-machine", "no"], card.Acts.Select(x => x.Verb).Where(v => !v.Contains(':')));
         await Press(work, card, "always-machine");
         Assert.Equal(Outcome.Pass, (await asked.WaitAsync(Guard)).Outcome);
         Assert.Equal((Outcome.Pass, false), await Acted(work.ActAsync(Run("make docs"), by, Ct)));   // the always took the ask's place
     }
 
     static async Task<(Outcome, bool)> Acted(Task<Acted> acting) => await acting.WaitAsync(Guard) is var acted ? (acted.Outcome, acted.Answered is not null) : default;
-
-    [Fact]
-    public async Task A_card_for_an_asker_whose_session_the_ledger_does_not_hold_offers_no_session_grant()
-    {
-        using var s = new Scratch();
-        var work = s.Work();
-        var asking = work.ActAsync(Configure("r"), Assistant(work), Ct);
-        Assert.Equal(["yes", "for-60", "for-1440", "always-repository", "always-machine", "no"], (await Card(work)).Acts.Select(x => x.Verb));
-        await Press(work, await Card(work), "no");
-        await asking.WaitAsync(Guard);
-    }
 
     [Fact]
     public async Task A_time_grant_allows_until_its_end_and_the_same_act_after_it_is_a_card_that_says_the_earlier_permission_ended()

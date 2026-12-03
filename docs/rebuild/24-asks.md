@@ -1,7 +1,7 @@
 # Asks: one way for a line to ask (kernel route, slice 4)
 
 Purpose: a line asks others in two ways today. A builder's permission ask and its `ask` go through Work's question
-(`IWork.AskAsync`, `Asking.PutAsync`); the line's own asks (a stall, a failed place, a provider that kept failing, a builder's
+(`IWork.AskAsync`, `IWork.PutAsync`); the line's own asks (a stall, a failed place, a provider that kept failing, a builder's
 `say`) go through a second port, `ISupervision`, which Work answers by wrapping the same question again
 (`SupervisorQuestions`), and the line keeps four facts of its own for them (`Asked`, `Decided`, `RootAsked`,
 `RootAnswered`) beside the call's answer fields. This slice makes it one way, as slice 3 did for the part.

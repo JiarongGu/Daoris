@@ -62,12 +62,12 @@ ledger holds that session open (`opened`, not `exited`): a rule keyed to somethi
   no in words and has no menu (`WorkRows.cs:173`), so its yes is once.
 
 **Ending.** A session rule matches only calls of its session, and an exited session makes none (`Lines` refuses to
-start one), so the attribute is authoritative and removal is housekeeping. `Work.ExitAsync` (`Work.cs:218`) calls
-`Gate.EndAsync(session)` after the ledger write, and again on a repeated exit. A time is checked at the act; the dead
-rule stays in the file until the next rule write. Three sweeps drop it (each with a `rule.expired` fact that carries the
-rule and no `By`): the write path's (`ChangeAsync` first drops every rule whose `Until` has passed), `EndAsync` at each
-exit (every rule of that session), and the start's (the rules of a session the ledger does not hold open). The uses write
-(`Used`, `:272`) sweeps nothing.
+start one), so the attribute is authoritative and removal is housekeeping. Work gives the gate `open(session)`, a reader
+of its ledger's open sessions, and one test, `Gate.Gone` (the time has come, or the session is not open), ends a rule
+everywhere: `Alive` leaves it out of every decision, `Standing` out of Settings, and the write path's one sweep
+(`ChangeAsync` first drops every rule that is gone, each with a `rule.expired` fact that carries the rule and no `By`)
+removes it from the file at the next rule write. An exit takes no policy lock and a start sweeps nothing. The uses write
+(`Used`) sweeps nothing.
 
 ## 2. Offer only what can take effect
 
@@ -185,7 +185,7 @@ Behaviours to prove (one test each):
 
 - **Access.** A timed allow decides until its `Until` and not from it on; the dead rule is absent from `Standing`, and
   the next write removes it with one `rule.expired`. A session allow decides only calls of its session, for a pattern
-  act and a held act; `EndAsync` removes it with `rule.expired` and touches no other. A lifetime on an ask or a deny is
+  act and a held act; once the session is not open its rule decides nothing and is absent from `Standing`, and the next write removes it with `rule.expired`. A lifetime on an ask or a deny is
   refused at the write. The bound: a later or removed `Until` over a timed allow is `Wider` and an earlier one passes; a
   writer whose hold is timed hands on within its end and is refused past it or with none; a hold by a session rule
   hands nothing on; root is unbounded. `With` names the stricter matching rule, and allows where there is none. A call
@@ -244,8 +244,8 @@ those rows first; say so in the landing's message.
 ## 11. Risks
 
 - **A clock set back lengthens a grant.** The machine's clock is root's own; no defence is written.
-- **A kill between `exited` and `EndAsync`** leaves a session rule that matches nothing. The repeated exit removes it,
-  else root's Remove; its row names the session.
+- **A session the ledger never records as exited** keeps its rules in force while it is open, as an open session should;
+  its exit, when written, ends them with no further step.
 - **Root rewrites the card's field** to a pattern that does not match, or that a stricter rule covers. The check is of
   the suggested patterns; what root types is root's, as today.
 - **A time grant for the assistant's `configure` at the machine** covers registering a repository for that hour
@@ -256,4 +256,4 @@ those rows first; say so in the landing's message.
 
 Built as designed, with these departures. **`Rule`, `Call` and `Decision` take their new fields last, with defaults** (`Until`, `Session`; `Session`; `Ended`), so no caller changed shape; `Call.Of` and `Call.Running` take an optional session. **The card's field is sent by the first always**, not by the first rule-writing act: a time or session grant reads the field, but the always stays its submit, so the field's button is as before. **`Decision.Ended` is read inside `Decide`** (one more walk, only where the decision is not an allow), so the gate's ledger and every caller see it; `Explain` and `With` carry none. **`Question.Ended` and `ActAsk.Ended` carry it to the card**; the ended sentence is three catalogue variants (`work.permission.detail`, its bare form and `work.configure.detail`, each `.ended`), and the beneath card one key, `work.permission.beneath`, which names the rule by Settings' own words. **The Settings row of a rule with a lifetime has no pattern form** as well as no effect menu (only Remove), and Work gives the settings rows a session-title reader. **A row of a dead rule leaves Settings at the next refresh**, which any rule write, a session exit or a use write brings: no timer draws it away. **The assistant's card in a harness ask passes the actor itself** to `RoleAsk.Rule` (its id and session), which is what removed the `session:<id>` actor string. **The lifetime verbs' words** are `work.act.session` and the family `work.act.for.<minutes>`. **Lines is the hand-over of the ask** only: no change of the three files `fold-identity` touches.
 
-**Fix pass.** A rule that ends never replaces a same-key rule that is not one that ends the same way (`Gate.Replaces`): the gate refuses such a write, `With` drops such a candidate, and the card's lifetime answer skips a candidate whose key an always allow already holds; replacing or removing an ask or a deny counts as endless in the bound. `With` tries each answer as it would be written, so the card's suggestion lists the answers that would change nothing (`Suggestion.Hidden`, keys `session@<place>`, `for@<place>`, `always@<place>[:<role>]`) and each is left out; the stricter rule is named only where none is left. A builder's ask is tried at the place its question stands at. `Work.ExitAsync` tells the part's asker first and then ends the grants (a lock failure is left to the sweep), and each start ends the rules of every session the ledger does not hold open.
+**Fix pass.** A rule that ends never replaces a same-key rule that is not one that ends the same way (`Gate.Replaces`): the gate refuses such a write over an ask or a deny (`WhyNot` says it before a card's answer stands) and writes nothing over an equal always, and `With` drops such a candidate; replacing or removing an ask or a deny counts as endless in the bound. `With` tries each answer as it would be written, so the card's suggestion lists the answers that would change nothing (`Suggestion.Hidden`, keyed by the verbs of `Policy.Offers`: `session`, `for-60`, `always-repository`, `always-machine:<role>`, ...) and each is left out; the stricter rule is named only where none is left. A builder's ask is tried at the place its question stands at. `Work.ExitAsync` tells the part's asker and ends the grants by the gate's reader of open sessions (clean-5b: no `EndAsync`, no start sweep, no policy lock at an exit).
