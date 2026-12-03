@@ -260,6 +260,28 @@ public sealed class DoctrineTests
         Assert.Equal(before, scratch.Snapshot());
     }
 
+    [Theory]
+    [InlineData("""{ "gates": [ { "name": "a", "run": "x" } ], "checks": [] }""", "gates and checks")]
+    [InlineData("""{ "delivery": { "readers": { "families": ["a"] } }, "checks": [] }""", "delivery.readers and checks")]
+    [InlineData("""{ "delivery": { "readers": ["openai"] } }""", "delivery.readers is not an object")]
+    [InlineData("""{ "gates": { "name": "a" } }""", "gates is not a list")]
+    public void A_declaration_that_cannot_be_rewritten_stops_apply_and_fails_check_managed_saying_what_to_change(string declaration, string said)
+    {
+        using var scratch = new Scratch();
+        var canon = CanonIn(scratch, "canon");
+        scratch.Write("daoris.json", declaration);
+        var before = scratch.Snapshot();
+
+        var applied = Run(scratch, canon, "apply");
+        var managed = Run(scratch, canon, "check", "managed");
+
+        Assert.Equal(1, applied.Code);
+        Assert.Contains(said, applied.Output);
+        Assert.NotEqual(0, managed.Code);
+        Assert.Contains(said, managed.Output);
+        Assert.Equal(before, scratch.Snapshot());
+    }
+
     [Fact]
     public void Check_names_fails_on_a_planted_machine_path_and_on_a_listed_term_passes_clean_and_fails_without_the_list()
     {

@@ -301,7 +301,33 @@ public class SetupTests
         Assert.True(vacant.Ready);
         Assert.Equal("delivery.setup.warn.reader", Assert.Single(vacant.Warns).Key);
         Assert.Empty(seated.Warns);
-        Assert.DoesNotContain(vacant.Choices, c => c.Key == "readers");   // no family is offered
+    }
+
+    [Theory]
+    [InlineData("""{ "gates": [ { "name": "a", "run": "x" } ], "checks": [ { "name": "b", "run": "y" } ] }""")]
+    [InlineData("""{ "delivery": { "readers": { "families": ["a"] } }, "checks": [] }""")]
+    [InlineData("""{ "delivery": { "readers": ["openai"] } }""")]
+    [InlineData("""{ "gates": { "name": "a" } }""")]
+    public async Task A_declaration_holding_both_forms_or_an_old_key_that_cannot_be_rewritten_stops_the_plan_in_words(string declaration)
+    {
+        using var scratch = new Scratch();
+        var repo = Repo.Seeded(scratch, declaration, null);
+
+        var plan = await Make().PlanAsync(Rig.Id, repo.Folder, new Dictionary<string, string?>(), Rig.Bound);
+
+        Assert.Equal("delivery.setup.stop.unparsed", Assert.Single(plan.Stops).Key);
+        Assert.False(plan.Ready);
+    }
+
+    [Fact]
+    public async Task A_chosen_command_named_like_a_check_the_declaration_holds_is_a_stop_never_a_duplicate()
+    {
+        using var scratch = new Scratch();
+        var repo = Repo.Seeded(scratch, """{ "checks": [ { "name": "reader", "role": "reader" } ] }""", null);
+
+        var plan = await Make().PlanAsync(Rig.Id, repo.Folder, new Dictionary<string, string?> { ["checks"] = "reader: node t.ts" }, Rig.Bound);
+
+        Assert.Equal("delivery.setup.stop.unparsed", Assert.Single(plan.Stops).Key);
     }
 
     [Fact]

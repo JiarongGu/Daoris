@@ -368,6 +368,51 @@ public class ProveTests
     }
 
     [Fact]
+    public async Task A_declaration_main_comes_to_refuse_holds_its_run_on_a_requirement_nothing_meets_with_the_sentence_and_no_act_or_look_throws()
+    {
+        using var rig = new Rig(Gates(), files: Files);
+        var run = await rig.Delivery.StartAsync(Rig.Id, "quest refused", "refused", Bound);
+        var commit = rig.Commit("refused", "b.txt", "feature\n");
+        rig.Repo.Commit("daoris.json", """{ "gates": [ { "name": "checks", "run": "node gate.mjs" } ] }""", "the old form again");
+
+        await rig.Delivery.SubmitAsync(run, commit, Bound);   // every append refreshes the rows, which read the declaration
+        await rig.Delivery.LookAsync(Bound);
+
+        Assert.Equal((Step.Prove, "requirement:daoris.json"), (rig.Delivery.Judge(run).Step, rig.Delivery.Judge(run).On));
+        Assert.Contains(rig.All(run).OfType<Blocked>(), b => b.Why.Contains("daoris apply"));
+        Assert.DoesNotContain(rig.All(run), f => f is Landed);
+    }
+
+    [Fact]
+    public async Task A_vacant_reader_seat_never_passes_the_reading_goes_to_the_role_holder_and_the_run_waits()
+    {
+        using var rig = new Rig(Reader, files: Brief("PASS"));
+        await rig.SignIn("a");
+        var (run, _) = await Submitted(rig);
+        await rig.Delivery.LookAsync(Bound);
+
+        Assert.Empty(rig.Spy.Started);
+        Assert.Equal(["reader"], rig.Answerers.Asked);
+        Assert.DoesNotContain(rig.All(run).OfType<Answered>(), a => a.Outcome == Outcome.Pass);
+        Assert.Equal((Step.Prove, "requirement:reader"), (rig.Delivery.Judge(run).Step, rig.Delivery.Judge(run).On));
+    }
+
+    [Fact]
+    public async Task A_reader_seat_cast_anew_is_read_at_the_next_ask()
+    {
+        using var rig = new Rig(Reader, reader: "stub-quiet", files: Brief("RED fix it"));
+        await rig.SignIn("a");
+        var (run, _) = await Submitted(rig);
+        await rig.Delivery.LookAsync(Bound);
+        rig.Seats = new CastOnce("reader", new Seat("reader", "machine", "stub", "any"));
+        rig.Open();
+        await rig.Delivery.SubmitAsync(run, rig.Commit("work", "c.txt", "more\n"), Bound);
+        await rig.Delivery.LookAsync(Bound);
+
+        Assert.Equal(["stub-quiet", "stub"], rig.Spy.Started.Select(s => s.Agent.Value));
+    }
+
+    [Fact]
     public async Task A_rename_names_both_paths_to_the_policy_so_moving_the_declaration_away_is_judged_as_changing_it()
     {
         using var rig = new Rig("{ \"checks\": [] }\n");

@@ -198,6 +198,8 @@ public class DeliveryTests
     [InlineData("""{ "delivery": { "readers": { "families": ["openai"] } } }""", "daoris apply")]
     [InlineData("""{ "checks": [ { "name": "x", "run": "node t.ts", "role": "reader" } ] }""", "exactly one of run and role")]
     [InlineData("""{ "checks": [ { "name": "x" } ] }""", "exactly one of run and role")]
+    [InlineData("""{ "checks": [ { "name": "x", "run": "a" }, { "name": "x", "role": "reader" } ] }""", "declared twice")]
+    [InlineData("""{ "checks": [ null ] }""", "a check is empty")]
     public void A_declaration_in_the_old_form_or_with_a_check_that_is_neither_a_command_nor_a_role_is_refused_in_one_sentence(string json, string said)
     {
         var refused = Assert.Throws<DeclarationRefused>(() => Declaration.Parse(json));
