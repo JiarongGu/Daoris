@@ -12,7 +12,7 @@ public class DeliveryTests
     static CancellationToken Bound => Rig.Bound;
 
     [Fact]
-    public void A_second_land_for_the_same_session_is_refused_and_never_resets_what_the_run_folded()
+    public void A_second_land_for_the_same_session_is_ignored_and_never_resets_what_the_run_folded()
     {
         var run = RunState.Of([(default, new Land("r", "main")), (default, new Submitted(new Candidate("abcdef0123", "tree", "change"))), (default, new Land("r", "other"))], _ => null);
         Assert.Equal(("main", "abcdef0123"), (run.Land.Line, run.Candidate?.Commit));

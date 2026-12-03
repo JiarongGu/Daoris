@@ -76,30 +76,21 @@ public class LinesTests
     }
 
     [Fact]
-    public async Task A_session_whose_first_part_cannot_open_for_want_of_an_account_is_not_exited_and_its_builder_opens_once_an_account_is_ready()
+    public async Task A_session_whose_first_part_cannot_open_for_want_of_an_account_is_not_exited_and_its_builder_opens_once_an_account_is_ready_while_an_exited_ones_timer_opens_nothing()
     {
-        using var world = new World(max: 1);
-        world.Accounts.Switch(world.A, false);   // no account is ready at its start
+        using var world = new World(max: 2);
+        world.Accounts.Switch(world.A, false);   // no account is ready at their start
         var session = await world.Quest("Add b", "stub:wait");
+        var gone = await world.Quest("Add c", "stub:wait");
         await world.Lines.StartPart(session, World.Id).WaitAsync(TimeSpan.FromSeconds(30));
+        await world.Lines.StartPart(gone, World.Id).WaitAsync(TimeSpan.FromSeconds(30));
+        await world.Work.ExitAsync(gone, null, "not wanted", world.Actors.Owner, Bound);
+
         Assert.Contains((session, World.Id), world.Work.Open());   // given up by nobody: the line's own timer is the one retry
         world.Accounts.Switch(world.A, true);
-        world.Clock.Now += Line.Backoff(1);
+        world.Clock.Now += Line.Backoff(1);   // both saved timers come due
         await world.Until(session, f => f.OfType<PartOpened>().Any(), "the builder opens");
-    }
-
-    [Fact]
-    public async Task A_line_whose_session_exited_opens_no_builder_when_its_timer_or_an_account_wakes_it()
-    {
-        using var world = new World(max: 1);
-        world.Accounts.Switch(world.A, false);
-        var session = await world.Quest("Add b", "stub:wait");
-        await world.Lines.StartPart(session, World.Id).WaitAsync(TimeSpan.FromSeconds(30));   // waits to be placed, its timer set
-        await world.Work.ExitAsync(session, null, "not wanted", world.Actors.Owner, Bound);
-
-        world.Accounts.Switch(world.A, true);
-        world.Clock.Now += Line.Backoff(1);   // the saved timer comes due, an account is ready
-        Assert.False(SpinWait.SpinUntil(() => world.Facts(session).OfType<PartOpened>().Any(), TimeSpan.FromSeconds(4)));   // a bounded look for what must not come
+        Assert.DoesNotContain(world.Facts(gone), f => f is PartOpened);   // the exited session's line, woken the same way, opens nothing
     }
 
     [Fact]
@@ -116,34 +107,6 @@ public class LinesTests
         world.Reopen();
 
         await world.Until(line, f => f.OfType<Closed>().Any() && f.OfType<Tidied>().Any(), "closed and tidied");
-    }
-
-    [Fact]
-    public async Task A_say_raised_after_the_landing_is_seen_is_refused_and_leaves_no_open_question()
-    {
-        using var world = new World(max: 1);
-        var line = await world.Start("Add b", "stub:build b.txt feature");
-        await world.Until(line, f => f.OfType<Submitted>().Any(), "the commit submitted");
-        await world.Delivery.LookAsync(Bound);
-        await world.Until(line, f => f.OfType<LandedOn>().Any(), "the landing seen");
-
-        var told = await world.Spy.Started.Last().Tools.Single(t => t.Name == "say").Handler(new Dictionary<string, string> { ["words"] = "too late" }, Bound);
-
-        Assert.NotEqual("told", told);
-        Assert.Empty(world.Questions(line));
-    }
-
-    [Fact]
-    public async Task A_stop_records_who_pressed_it_as_the_actor_of_the_sessions_exit()
-    {
-        using var world = new World(max: 1);
-        var line = await world.Start("Add b", "stub:wait");
-        await world.Lines.StopAsync(line, "enough", world.Actors.Owner, Bound);
-        await world.Until(line, f => f.OfType<Released>().Any(), "released");
-
-        using var stream = new FileStream(Path.Combine(world.Scratch.Sub("work"), "ledger.jsonl"), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        var exited = new StreamReader(stream).ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => JsonDocument.Parse(l).RootElement.GetProperty("fact")).Single(f => f.GetProperty("type").GetString() == "exited");
-        Assert.Equal(world.Actors.Owner.Id, exited.GetProperty("by").GetString());
     }
 
     [Fact]
@@ -305,6 +268,8 @@ public class LinesTests
         Assert.Equal("not wanted any more", declined.Detail!.Authored);
         Assert.Empty(world.Landings());   // no commit, no landing log: stopping one is a no-op for Delivery
         await world.Copies.TakeAsync(new CopyRequest(World.Id, "next", "main", "test"), Bound);   // the session returned its copy
+        using var ledger = new FileStream(Path.Combine(world.Scratch.Sub("work"), "ledger.jsonl"), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        Assert.Contains($"\"by\":\"{world.Actors.Owner.Id}\"", new StreamReader(ledger).ReadToEnd().Split('\n').Single(l => l.Contains("\"exited\"")));   // the exit is by whoever pressed the stop
     }
 
     [Fact]

@@ -18,6 +18,7 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
 
     /// <summary>The line is over: each ask still waiting is withdrawn (its wait given up withdraws it unanswered) and none is put again.</summary>
     public void End() => over.Cancel();
+    public bool Ended => over.IsCancellationRequested || state().Over;   // nothing more is asked of the supervisor or taken from the builder
 
     LinesOptions Options => owner.Options;
 

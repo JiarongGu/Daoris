@@ -68,6 +68,7 @@ internal sealed class Line(Lines owner, string id, CopyLease copy, FactLog<LineF
         new("say", "Tell your line's supervisor something it should know; nothing is returned but that it was told. Its answer, when it gives one, comes to you as a word.", ["words"],
             async (a, ct) =>
             {
+                if (Asks.Ended) return "Not told: the line has landed or ended, so nothing more is taken from you.";
                 var words = CopyPaths.Scrubbed(a["words"], copy.Path);   // as rows show it
                 var asked = await Asks.TellAsync(words, ct);
                 Append(new Called("say", words, Daoris.Kernel.Outcome.Pass, Question: asked.Value, Request: asked.Request));   // its answer is owed the builder, across a restart
@@ -400,7 +401,7 @@ internal sealed class Line(Lines owner, string id, CopyLease copy, FactLog<LineF
             if (state.Over) throw Refused("over", "the line is over");
             if (state is { SaidDone: true, Running: false } && await UnchangedAsync(ct))
             {
-                Append(new Stopped("The owner finished the line with nothing to land.", null, by.Id));
+                Append(new Stopped("The owner finished the line with nothing to land.", null, by.Id, by.Id));
                 (ending, unchanged) = (current, true);
                 return;
             }
@@ -807,7 +808,7 @@ internal sealed class Line(Lines owner, string id, CopyLease copy, FactLog<LineF
                             await WithdrawUnwantedAsync();   // nor does a say it left open
                             await LandedAsync();
                             break;
-                        case DeliveryStopped stopped when !State.Over: await StopAsync(stopped.Reason, Life, stopped.Said); break;
+                        case DeliveryStopped stopped when !State.Over: await StopAsync(stopped.Reason, Life, owner.Self, stopped.Said); break;
                     }
                 }
                 catch (Exception e) when (e is not OperationCanceledException) { Fault(e); }
@@ -860,7 +861,7 @@ internal sealed class Line(Lines owner, string id, CopyLease copy, FactLog<LineF
 
     /// <summary>Stops the part and its landing (none where it never committed), returns its copy, then declines the quest with the reason; `said` is the reason in the catalogue's words, where the run
     /// or the window gave them.</summary>
-    public async Task StopAsync(string reason, CancellationToken ct, Daoris.Kernel.Rows.Words? said = null)
+    public async Task StopAsync(string reason, CancellationToken ct, Actor by, Daoris.Kernel.Rows.Words? said = null)
     {
         Part? part;
         await gate.WaitAsync(ct);
@@ -868,7 +869,7 @@ internal sealed class Line(Lines owner, string id, CopyLease copy, FactLog<LineF
         {
             var state = State;
             if (state.Stopped is not null || state.Tip is not null) return;
-            Append(new Stopped(reason, said));
+            Append(new Stopped(reason, said, Actor: by.Id));
             part = current;
         }
         finally { gate.Release(); }
@@ -891,7 +892,7 @@ internal sealed class Line(Lines owner, string id, CopyLease copy, FactLog<LineF
         {
             await ReturnCopyAsync();
             await Options.Delivery.StopAsync(Session, reason, ct);
-            await Options.Work.ExitAsync(Session, null, state.UnchangedBy is not null ? null : string.IsNullOrWhiteSpace(reason) ? "stopped" : reason, owner.Self, ct);
+            await Options.Work.ExitAsync(Session, null, state.UnchangedBy is not null ? null : string.IsNullOrWhiteSpace(reason) ? "stopped" : reason, Options.Actors.Get(state.StoppedBy ?? "") ?? owner.Self, ct);
             await WithdrawUnwantedAsync();
             Append(new Released());
         }
@@ -913,7 +914,7 @@ internal sealed class Line(Lines owner, string id, CopyLease copy, FactLog<LineF
     async Task HeardAsync(Asked asked)
     {
         var (question, answer) = (asked.Value, await Asks.HeardAsync(asked, Life));
-        var owner = answer.By == Options.Actors.Owner.Id;
+        var owner = Options.Actors.Get(answer.By) is { } answerer && Options.Work.Access.IsRoot(answerer);   // root across a restart too: the owner is minted again each epoch
         var key = LineState.HeardKey(owner ? "owner" : "supervisor", question);
         var yes = answer.Outcome == Daoris.Kernel.Outcome.Pass;
         var words = $"{(owner ? "The owner" : "Your supervisor")} answered {(yes ? "YES" : "NO")} to what you said{(string.IsNullOrWhiteSpace(answer.Words) ? "." : ": " + answer.Words)}"
@@ -945,6 +946,7 @@ internal sealed class Line(Lines owner, string id, CopyLease copy, FactLog<LineF
     public Task LookAsync(CancellationToken ct) => Guarded(async () =>
     {
         var state = State;
+        if (state is { Over: false, Landing: null } && !Options.Work.Open().Any(o => o.Session == Session)) return;   // its session exited: nothing is opened for it
         if (!state.Over) await WithdrawUnwantedAsync();   // one a kill left between the line's fact and its withdrawal
         if (state.Stopped is not null) await ReleaseAsync(ct);
         else if (state.Landing is not null && state.Tip is null) await LandedAsync();

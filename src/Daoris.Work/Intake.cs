@@ -96,7 +96,7 @@ public sealed class Intake : IDisposable
     }
 
     /// <summary>The pieces published now: the named repository's, and each other one whose act the policy passes. Each other piece is asked of the
-    /// party the policy names, as a job of its own, the holder that routed it among the makers (it never answers for its own routing); a piece asked
+    /// party the policy names, as a job in the session of the holder that routed it (no actor of that session answers for its own routing); a piece asked
     /// already (an answer heard again) is neither.</summary>
     async Task<IReadOnlyList<Piece>> JudgedAsync(SaidId ask, Question asked, Routing routing, QuestionAnswer answer, IReadOnlyList<Piece> pieces, CancellationToken ct)
     {

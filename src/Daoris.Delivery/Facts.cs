@@ -97,7 +97,7 @@ internal sealed record RunState(
         var deciding = new List<string>();
         foreach (var (at, fact) in facts)
         {
-            if (fact is Land land && state is null)   // the first `Land` is the act; a second never resets what the run folded
+            if (fact is Land land && state is null)   // the first `Land` is the act; a second is ignored and never resets what the run folded
             {
                 state = new RunState(land, at, null, at, [], new Dictionary<string, Given>(), [], null, at, null, at, null, at, null, at, null, at);
                 (asked, candidates, live, deciding) = ([], [], [], []);

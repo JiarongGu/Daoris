@@ -84,7 +84,7 @@ public sealed partial class HolderRunner(Work work, IInquirer inquirer, IClock c
         var ask = new InquiryAsk(holder.Agent, holder.Account == "any" ? null : holder.Account, holder.Model, holder.Effort,
             options.WorkingDirectoryOf(q.Asked.Place ?? "machine"), Prompt(q, holder, fence, q.Asked.Detail), left);
         var shown = Prompt(q, holder, Fence, q.Asked.Shown ?? q.Asked.Detail);   // what a row may show: no path, the same words each time it is made
-        var actor = work.Actors.Mint(ActorKind.Agent, null, new ActorScope(holder.Role, Agent: holder.Agent));   // a holder is its own session: the question's asker and makers are not
+        var actor = work.Actors.Mint(ActorKind.Agent, null, new ActorScope(holder.Role, Agent: holder.Agent));   // a holder is its own session: the question's asker is not
         try
         {
             var reply = await inquirer.InquireAsync(ask, async session =>

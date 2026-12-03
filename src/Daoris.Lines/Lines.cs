@@ -20,8 +20,7 @@ public sealed class Lines : IDisposable
     readonly Dictionary<string, Line> lines = [];
     /// <summary>The bus timer that wakes a line, its subject the line.</summary>
     const string DueKind = "line.due@1";
-    /// <summary>Lines' own actor, which its acts on a session (its exit, its timer) are by.</summary>
-    internal readonly Actor Self;
+    internal readonly Actor Self;   // Lines' own: its acts on a session (its timer, a landing's exit) are by it
     readonly IDisposable? woken;
 
     public Lines(LinesOptions options)
@@ -62,7 +61,7 @@ public sealed class Lines : IDisposable
     }
 
     /// <summary>The lines this home already holds: each is read from its facts. Where its session is still open in the ledger it watches its run again, and where its
-    /// part's process is gone (this host did not start it) resumes it or opens a briefed part; a line whose session exited, and is not over, is held and does nothing.</summary>
+    /// part's process is gone (this host did not start it) resumes it or opens a briefed part; a line whose session exited, and has neither landed nor ended, is held and does nothing (a look of it, by timer or account, opens nothing).</summary>
     void Restore()
     {
         if (!Directory.Exists(Folder)) return;
@@ -75,8 +74,7 @@ public sealed class Lines : IDisposable
             var line = new Line(this, quest, new CopyLease(started.CopyId, new RepoId(started.Repo), quest, started.CopyPath), log);
             lines[quest] = line;
         }
-        foreach (var line in lines.Values)
-            if (open.Contains(line.Id) || line.State.Over) line.Resume();   // an over line still tidies what a kill left
+        foreach (var line in lines.Values.Where(l => open.Contains(l.Id) || l.State.Over || l.State.Landing is not null)) line.Resume();   // an over or landed line still closes and tidies what a kill left
     }
 
     public IRowSource Rows => rows;
@@ -197,10 +195,9 @@ public sealed class Lines : IDisposable
     {
         var found = Find(line);
         found.Require(by, Acts.Close);
-        if (reason is not null) return found.StopAsync(reason, ct);
-        var owner = Options.Work.Access.IsRoot(by);
-        var who = by.Role ?? by.Id;
-        return found.StopAsync(owner ? "The owner stopped this line." : $"{who} stopped this line.", ct,
+        if (reason is not null) return found.StopAsync(reason, ct, by);
+        var (owner, who) = (Options.Work.Access.IsRoot(by), by.Role ?? by.Id);
+        return found.StopAsync(owner ? "The owner stopped this line." : $"{who} stopped this line.", ct, by,
             owner ? new Words(LinesWords.StoppedOwner) : new Words(LinesWords.StoppedBy, new Dictionary<string, string> { ["by"] = who }));
     }
 

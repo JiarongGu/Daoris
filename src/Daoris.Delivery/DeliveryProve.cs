@@ -5,7 +5,7 @@ namespace Daoris.Delivery;
 
 /// <summary>Prove: each open requirement, in order, is one bus request, and the run waits on its end. A declared check or a reading is a request Delivery opens and ends (kind `check`, its subject
 /// `&lt;repo&gt;/&lt;name&gt;@&lt;tree or change&gt;`); a review the policy makes the landing's is one Work opens and ends. Pass goes on to the next requirement; Red ends the act for the candidate with the findings, the session told;
-/// Broken is asked again after 1, 4 and 16 minutes; a check not given (refused, timed out, broken for good,a reader nobody is seated for) is root's at once: yes passes it, no (the card's red or the console's refusal) is a red, and no answer in time stops the run.</summary>
+/// Broken is asked again after 1, 4 and 16 minutes; a check not given (refused, timed out, broken for good, a reader nobody is seated for) is root's at once: yes passes it, no (the card's red or the console's refusal) is a red, and no answer in time stops the run.</summary>
 public sealed partial class Delivery
 {
     const int DefaultCheckMinutes = 15, DefaultReaderMinutes = 20;

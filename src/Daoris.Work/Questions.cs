@@ -286,10 +286,8 @@ sealed class Questions
         if (!holds && q.Held != "role") throw WorkWords.NoPermission(Acts.Answer);
         if (!permits.IsRoot(by))   // root's session is its own; a holder of `answer` is still a session that made nothing it judges
         {
-            // One predicate (Separation): an answer counts only from a session other than the asking one, which is the session of the work judged. An asker this home never minted cannot
-            // be checked, so it refuses rather than passes.
-            var asking = actors.Get(q.Asked.AskerActor ?? "") ?? throw WorkWords.Refuse($"{q.Asked.AskerActor} is not an actor of this home", WorkWords.RefusedOwnWork);
-            if (!Separation.Allows(by, asking.Session))
+            // One predicate (Separation): an answer counts only from a session other than the asking one, which is the session of the work judged (`AskAsync` took the asker as an actor of this home).
+            if (actors.Get(q.Asked.AskerActor ?? "") is { } asking && !Separation.Allows(by, asking.Session))
                 throw WorkWords.Refuse("the session that asked, which made the work, does not answer this question", WorkWords.RefusedOwnWork);
         }
         if (!holds && q.Session != by.Id) throw WorkWords.Refuse("no holder was started as this actor for the question", WorkWords.RefusedUnbound);

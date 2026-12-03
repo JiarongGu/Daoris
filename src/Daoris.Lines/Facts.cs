@@ -116,7 +116,7 @@ public sealed record Waits(string Why) : LineFact;
 public sealed record Retrying(int Part, int Try, DateTimeOffset At) : LineFact;
 /// <summary>Why the line stopped: Said, where its run's stop gave the reason in the catalogue's words, is what the story says; else the reason as written. Unchanged: the
 /// owner's Finish of a line that changed nothing, which ends it Done with nothing to land; By is the actor whose press it was, whom Work checks at the close.</summary>
-public sealed record Stopped(string Reason, Daoris.Kernel.Rows.Words? Said = null, string? By = null) : LineFact;
+public sealed record Stopped(string Reason, Daoris.Kernel.Rows.Words? Said = null, string? By = null, string? Actor = null) : LineFact;
 /// <summary>The builder said, through its `done` tool, that its ask needs no commit, and why: no word asks it to commit after.</summary>
 public sealed record SaidDone(string Why) : LineFact;
 /// <summary>A stopped line's run is stopped, its copy returned and its quest declined.</summary>
@@ -157,7 +157,7 @@ internal sealed record LineState(
     int Tries, DateTimeOffset? RetryAt, DateTimeOffset Since, int? StoppedTurn = null, bool Woken = false, DateTimeOffset StateSince = default,
     int Faults = 0, DateTimeOffset? FaultAt = null, int Calls = 0,
     bool Redded = false, LandedFiles? Work = null, IReadOnlyList<Asked>? Says = null, bool Tidied = false,
-    string? UnchangedBy = null, bool SaidDone = false, IReadOnlyList<string>? Kept = null)
+    string? UnchangedBy = null, bool SaidDone = false, IReadOnlyList<string>? Kept = null, string? StoppedBy = null)
 {
     public bool Changed => Work is not null;
     Ask? Last(string kind) => Asks.LastOrDefault(a => a.Kind == kind);
@@ -247,7 +247,7 @@ internal sealed record LineState(
                 Waits w => state with { Waits = w.Why },
                 Handing h => state with { HandingTo = h.Agent },
                 Called c => state with { Calls = state.Calls + 1, Says = c is { Tool: "say", Question: { } q, Request: { } r } ? [.. state.Says ?? [], new Asked(q, r)] : state.Says },
-                Stopped s => state with { Stopped = s.Reason, Running = false, UnchangedBy = s.By },
+                Stopped s => state with { Stopped = s.Reason, Running = false, UnchangedBy = s.By, StoppedBy = s.Actor },
                 Daoris.Lines.SaidDone => state with { SaidDone = true },
                 Daoris.Lines.Released => state with { Released = true, Waits = null },
                 LandedOn l => state with { Landing = l },
