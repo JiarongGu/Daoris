@@ -9,7 +9,7 @@
         "src/Daoris.Kernel.Tests/"
       ],
       "ceiling": {
-        "production": 2096,
+        "production": 2093,
         "tests": 1137
       }
     },
@@ -61,8 +61,8 @@
         "src/Daoris.Lines.Tests/"
       ],
       "ceiling": {
-        "production": 2950,
-        "tests": 2708
+        "production": 2948,
+        "tests": 2717
       }
     },
     {
@@ -87,8 +87,8 @@
         "src/Daoris.Work.Tests/"
       ],
       "ceiling": {
-        "production": 2365,
-        "tests": 2296
+        "production": 2278,
+        "tests": 2293
       }
     },
     {
@@ -127,7 +127,7 @@
       ],
       "ceiling": {
         "production": 1277,
-        "tests": 1096
+        "tests": 1117
       }
     },
     {
