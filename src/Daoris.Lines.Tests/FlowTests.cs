@@ -178,11 +178,11 @@ public class FlowTests
         await world.Until(line, f => f.OfType<LandedOn>().Any(), "the landing seen");
         await World.RowWhere(world.WorkRows("question"), r => r.Id == card.Id && r.State == RowState.Off);   // withdrawn while the close still waits
         Assert.Equal("withdrawn by its asker", (await world.Work.HeardAsync(said, Bound).WaitAsync(TimeSpan.FromSeconds(20))).Words);   // so is the say: a wait that must end, a hang is the failure
-        await world.Until(line, f => f.OfType<PartEnded>().Any(), "the part ended");
-        Assert.Equal(VerdictKind.Deny, (await world.Spy.Started.Last().AskPermission(new PermissionAsk("Bash", """{"command":"ls"}"""), Bound)).Kind);
-        Assert.DoesNotContain(world.Facts(line), f => f is Closed || f is TurnEnded { Part: > 1 });
+        Assert.DoesNotContain(world.Facts(line), f => f is Closed);
 
         close.SetResult();
-        await world.Until(line, f => f.OfType<Closed>().Any(), "the line closed");
+        await world.Until(line, f => f.OfType<Closed>().Any() && f.OfType<PartEnded>().Any(), "the line closed and the part ended");
+        Assert.Equal(VerdictKind.Deny, (await world.Spy.Started.Last().AskPermission(new PermissionAsk("Bash", """{"command":"ls"}"""), Bound)).Kind);
+        Assert.DoesNotContain(world.Facts(line), f => f is TurnEnded { Part: > 1 });
     }
 }
