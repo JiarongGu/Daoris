@@ -185,9 +185,9 @@ public class QuestionTests
     {
         using var s = new Scratch();
         var work = s.Work();
-        var decision = work.Access.Decide(Call.Of("ask.quest", "machine/ws/repo", "line:l1"));
-        Assert.Equal((Effect.Ask, "supervisor", "ask.quest"), (decision.Effect, decision.Resolver, decision.Rule!.Act));   // an act the policy knows, not an unknown one
-        Assert.Equal("work.refused.not-owners", await Refusal(() => work.AskAsync(ToOwner(act: "ask.quest"), Ct)));   // no question to the owner may name it
+        var decision = work.Access.Decide(Call.Of("ask.part", "machine/ws/repo", "line:l1"));
+        Assert.Equal((Effect.Ask, "supervisor", "ask.part"), (decision.Effect, decision.Resolver, decision.Rule!.Act));   // an act the policy knows, not an unknown one
+        Assert.Equal("work.refused.not-owners", await Refusal(() => work.AskAsync(ToOwner(act: "ask.part"), Ct)));   // no question to the owner may name it
     }
 
     [Fact]

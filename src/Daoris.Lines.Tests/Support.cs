@@ -77,8 +77,9 @@ sealed class FlakyWork(IWork inner) : IWork
     public Task<bool> TakeAnswerAsync(QuestionId id, Actor asker, CancellationToken ct) => inner.TakeAnswerAsync(id, asker, ct);
     public Daoris.Access.Gate Access => inner.Access;
     public Task<PanelAnswer> PanelAsync(Question question, Actor asker, CancellationToken ct) => inner.PanelAsync(question, asker, ct);
-    public Task<QuestId> LinkAsync(QuestId from, RepoId repo, string title, string brief, string taker, CancellationToken ct) => inner.LinkAsync(from, repo, title, brief, taker, ct);
-    public QuestId? Linked(QuestId from, RepoId repo, string title) => inner.Linked(from, repo, title);
+    public QuestId? PartOf(QuestId from, RepoId repo, string title) => inner.PartOf(from, repo, title);
+    public Task<QuestId> AskPartAsync(QuestId from, RepoId repo, string title, string brief, string taker, CancellationToken ct) => inner.AskPartAsync(from, repo, title, brief, taker, ct);
+    public Task<Reply> ReplyAsync(QuestId part, CancellationToken ct) => inner.ReplyAsync(part, ct);
     public IReadOnlyList<IRowSource> Rows => inner.Rows;
 }
 
@@ -169,8 +170,6 @@ sealed class World : IDisposable
     public IActors Actors = null!;
     public readonly FlakyAgents Flaky;
     public Lines Lines = null!;
-    /// <summary>The quests a builder published that the composition was handed to start.</summary>
-    public readonly List<(QuestId Quest, RepoId Repo)> Linked = [];
     /// <summary>The account the owner picked for every line, if any.</summary>
     public AccountId? Pick { get; set; }
     /// <summary>What the builder role is cast to, wherever a repository sits; none: what the work unit's casting says.</summary>
@@ -227,7 +226,7 @@ sealed class World : IDisposable
             AccountName = id => Accounts.List().Single(a => a.Id == id).Name,
             Accounts = new FleetAccounts(Accounts, _ => Pick),
             Seats = new BuilderCastOver(() => BuilderCast, new Daoris.Work.Seats(work)),
-            Known = name => name == "other", StartQuest = (quest, repo) => { lock (Linked) Linked.Add((quest, repo)); return Task.CompletedTask; },
+            Known = name => name is "other" or "r",
         });
     }
 

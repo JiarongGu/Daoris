@@ -46,6 +46,7 @@ public class MovesTests
         await world.Delivery.LookAsync(Bound);
         await world.Until(line, f => f.OfType<Closed>().Any(), "the line closed");   // the line writes it after the quest's close
         await World.RowWhere(world.WorkRows("quest"), r => r.Id == $"quest/{quest.Value}" && r.State == RowState.Done);
+        await Free(world);   // both copies are back before the repository is read: what returns them still writes to it, and a read beside that fails
 
         var answers = world.RunFacts(run).OfType<Answered>().Select(a => (a.Requirement, a.Outcome)).ToList();
         Assert.Equal([("checks", Outcome.Pass), ("reader", Outcome.Pass)], answers);
@@ -56,9 +57,9 @@ public class MovesTests
         var facts = world.Facts(line);
         Assert.Equal("main", Assert.Single(facts.OfType<LandedOn>()).Line);
         Assert.Single(facts.OfType<Closed>());
-        Assert.Equal(Landing.Landed, (await world.Copies.IsOnAsync(World.Id, facts.OfType<Submitted>().Single().Commit, "main", Bound)).Answer);
+        var proof = await world.Copies.IsOnAsync(World.Id, facts.OfType<Submitted>().Single().Commit, "main", Bound);
+        Assert.True(proof.Answer == Landing.Landed, proof.How);
         Assert.Equal("feature", File.ReadAllText(Path.Combine(world.Repo.Folder, "b.txt")));
-        await Free(world);
     }
 
     [Fact]

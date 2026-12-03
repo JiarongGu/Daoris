@@ -139,7 +139,7 @@ public class SettingsTests
         using var work = s.Work();
         var settings = work.Rows.Single(r => r.Kind == "setting");
         async Task Press(string id, string verb, JsonElement? said = null) { var row = await Shown(settings, id); await settings.PressAsync(new Press(id, verb, said, row.Version, work.Actors.Owner), Ct); }
-        Effect Publish() => work.Access.Decide(Call.Of("ask.quest", "machine/ws/repo", "a")).Effect;
+        Effect Publish() => work.Access.Decide(Call.Of("ask.part", "machine/ws/repo", "a")).Effect;
         string Landing(string path) => work.Access.Decide(Call.Of("land", "machine/ws/repo", "a", null, [path])) is var d && d.Effect == Effect.Allow ? "allow" : d.Resolver!;
 
         Assert.Equal(("none", "daoris.json\ndaoris.lock"), ((await Shown(settings, "policy/land")).Class, (await Shown(settings, "policy/land/paths/files")).Form!.Initial));
@@ -148,7 +148,7 @@ public class SettingsTests
         await Press("policy/land/paths/files", "set", Said("canon/**\nsrc/**", "pattern"));   // the files of the landing statement: replaced at once
         Assert.Equal(["owner", "allow"], [Landing("src/a.cs"), Landing("daoris.json")]);
         var written = JsonNode.Parse(File.ReadAllText(System.IO.Path.Combine(s.Path, "policy.json")))!["rules"]!.AsArray().Select(r => (string)r!["act"]!).Where(a => a != "run").Order().ToList();
-        Assert.Equal(["*", "ask.quest", "land"], written);   // the first write wrote out the starting statements
+        Assert.Equal(["*", "ask.part", "land"], written);   // the first write wrote out the starting statements
 
         await Press("policy/land", "set", Said("policy/land/role:supervisor"));   // the pathless choice, beside the statement with files
         Assert.Equal(["supervisor", "owner"], [Landing("x.cs"), Landing("src/a.cs")]);   // the strictest of those that match
@@ -156,12 +156,12 @@ public class SettingsTests
         Assert.Equal("supervisor", Landing("src/a.cs"));
 
         Assert.Equal(Effect.Ask, Publish());
-        await Press("policy/ask.quest", "clear");   // nothing is out of root's reach
+        await Press("policy/ask.part", "clear");   // nothing is out of root's reach
         Assert.Equal(Effect.Allow, Publish());   // `*` applies again, and the row says which statement gave it
-        var publish = await Shown(settings, "policy/ask.quest");
+        var publish = await Shown(settings, "policy/ask.part");
         Assert.Equal("work.kind.*", publish.Detail!.Words!.Parts!["action"].Key);
-        Assert.Contains("policy/ask.quest/none", publish.Children);
-        Assert.DoesNotContain("policy/ask.quest/role:panel", publish.Children);   // a panel answers a brainstorm, never an act
+        Assert.Contains("policy/ask.part/none", publish.Children);
+        Assert.DoesNotContain("policy/ask.part/role:panel", publish.Children);   // a panel answers a brainstorm, never an act
     }
 
     [Fact]

@@ -62,7 +62,7 @@ public class IntakeTests
         var judged = work.Bus.Journal().Where(p => p.Kind == "question.asked@1" && p.Subject != routing.Value).Select(p => work.QuestionOf(p.Subject)!).ToList();
 
         Assert.Equal(2, judged.Count);   // each piece its own question
-        Assert.All(judged, q => Assert.Equal(("supervisor", "ask.quest", work.Holder().Id, $"{q.Asked.Routing!.Title}\ndo it in s"), (q.Asked.Role, q.Asked.ActKind, Assert.Single(q.Asked.Makers!), q.Asked.Evidence)));   // the seed's party (the router never answers for it), deciding on the piece as written
+        Assert.All(judged, q => Assert.Equal(("supervisor", "ask.part", work.Holder().Id, $"{q.Asked.Routing!.Title}\ndo it in s"), (q.Asked.Role, q.Asked.ActKind, Assert.Single(q.Asked.Makers!), q.Asked.Evidence)));   // the seed's party (the router never answers for it), deciding on the piece as written
         Assert.All(judged, q => Assert.True(q.Asked.Deadline > q.VacantUntil));   // vacant, its exit reaches the owner before its deadline
         clock.Now += TimeSpan.FromHours(how == "late" ? 49 : 25);
         if (how != "late") foreach (var q in judged) await work.AnswerAsync(new QuestionId(q.Id), how == "yes" ? Outcome.Pass : Outcome.Refused, how, work.Actors.Owner, Ct);
@@ -79,7 +79,7 @@ public class IntakeTests
         var work = s.Work(clock);
         using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(60));
         var timers = work.Bus.RunAsync(stop.Token);
-        await work.Access.SetAsync(new Daoris.Access.Rule("*", "ask.quest", null, "machine", null, Daoris.Access.Effect.Deny, null, default, ""), work.Actors.Owner, Ct);
+        await work.Access.SetAsync(new Daoris.Access.Rule("*", "ask.part", null, "machine", null, Daoris.Access.Effect.Deny, null, default, ""), work.Actors.Owner, Ct);
         await new Intake(work, clock).AskAsync("add a note", Requirements, new RepoId("r"), new Dictionary<string, string> { ["r"] = "/repos/first", ["s"] = "/repos/second" }, Ct);
         var routing = new QuestionId(work.Bus.Journal().Single(p => p.Kind == "question.asked@1").Subject);
         await work.BindAsync(routing);
